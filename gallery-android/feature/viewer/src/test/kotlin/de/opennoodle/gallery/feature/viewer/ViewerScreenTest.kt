@@ -2,6 +2,7 @@ package de.opennoodle.gallery.feature.viewer
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -199,7 +200,9 @@ class ViewerScreenTest {
     compose.onNodeWithTag("bar:Delete").performClick()
     compose.waitForIdle()
     assertTrue("asked first", scene.actions.acts.isEmpty())
-    compose.onNodeWithTag("confirm").performClick()
+    // The shared confirmation, its verb in red: Cancel at the start.
+    compose.onNodeWithTag("other").assertTextEquals("Cancel")
+    compose.onNodeWithTag("confirm").assertTextEquals("Delete permanently").performClick()
     compose.waitForIdle()
     assertEquals(ViewerAct.Bar(ViewerButton.Delete), scene.actions.acts.single().first)
   }
@@ -222,7 +225,7 @@ class ViewerScreenTest {
     }
     compose.onNodeWithTag("bar:Delete").performClick()
     compose.onNodeWithText("Moved to trash").assertIsDisplayed()
-    compose.onNodeWithTag("viewer-undo").performClick()
+    compose.onNodeWithTag("toast-action").performClick()
     compose.waitForIdle()
     assertTrue(undone)
   }

@@ -88,7 +88,7 @@ class ExtrasScreenTest {
     compose.waitForIdle()
   }
 
-  private fun said(text: String) = compose.onNodeWithTag("viewer-message").assertIsDisplayed().also { compose.onNodeWithText(text).assertIsDisplayed() }
+  private fun said(text: String) = compose.onNodeWithTag("toast").assertIsDisplayed().also { compose.onNodeWithText(text).assertIsDisplayed() }
 
   /** The scene moves every frame while it is shown: the clock is the test's from then on. */
   private fun inDepth() {

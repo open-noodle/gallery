@@ -25,9 +25,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -58,10 +58,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -71,6 +69,7 @@ import de.opennoodle.gallery.core.rest.extras.VideoMoment
 import de.opennoodle.gallery.core.rest.extras.momentTime
 import de.opennoodle.gallery.core.rest.extras.starredMoment
 import de.opennoodle.gallery.feature.viewer.spatial.TiltTracker
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.Haptic
@@ -133,11 +132,11 @@ internal fun MomentsPanel(stage: ViewerStage, moments: MomentsState, row: RowKey
   val open = moments.open?.takeIf { it.first == row }?.second
   Column(
     Modifier.widthIn(max = 620.dp).fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp)
-      .background(Color.Black.copy(.55f), RoundedCornerShape(18.dp)).padding(vertical = 8.dp).testTag("viewer-moments"),
+      .background(OnPhoto.scrim, MaterialTheme.shapes.medium).padding(vertical = 8.dp).testTag("viewer-moments"),
   ) {
     Text(
-      tr(S.video_moments_people), Modifier.padding(horizontal = 14.dp).semantics { heading() }, color = Color.White.copy(.8f), fontSize = 12.sp,
-      fontWeight = FontWeight.Medium,
+      tr(S.video_moments_people), Modifier.padding(horizontal = 14.dp).semantics { heading() }, color = OnPhoto.content.copy(.8f),
+      style = MaterialTheme.typography.labelMedium,
     )
     LazyRow(contentPadding = PaddingValues(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
       items(people, key = { "${it.person}" }) { person -> PersonChip(stage, person, person.person == open) { moments.choose(row, person) } }
@@ -147,14 +146,15 @@ internal fun MomentsPanel(stage: ViewerStage, moments: MomentsState, row: RowKey
     val list = moments.moments[key]
     when {
       list == null && moments.failed[key] == true -> Text(
-        tr(if (online) S.error_title else S.video_moments_need_server), Modifier.padding(horizontal = 14.dp, vertical = 8.dp), color = Color.White, fontSize = 13.sp,
+        tr(if (online) S.error_title else S.video_moments_need_server), Modifier.padding(horizontal = 14.dp, vertical = 8.dp), color = OnPhoto.content,
+        style = MaterialTheme.typography.bodySmall,
       )
       list == null -> Box(Modifier.fillMaxWidth().heightIn(min = 92.dp), Alignment.Center) {
-        CircularProgressIndicator(Modifier.size(24.dp).clearAndSetSemantics { }, color = Color.White, strokeWidth = 2.dp)
+        CircularProgressIndicator(Modifier.size(24.dp).clearAndSetSemantics { }, color = OnPhoto.content, strokeWidth = 2.dp)
       }
-      list.isEmpty() -> Text(tr(S.video_person_sightings_none), Modifier.padding(horizontal = 14.dp, vertical = 8.dp).testTag("viewer-moments-none"), color = Color.White, fontSize = 13.sp)
+      list.isEmpty() -> Text(tr(S.video_person_sightings_none), Modifier.padding(horizontal = 14.dp, vertical = 8.dp).testTag("viewer-moments-none"), color = OnPhoto.content, style = MaterialTheme.typography.bodySmall)
       else -> {
-        Text(tr(S.video_face_sightings_count, "count" to list.size), Modifier.padding(horizontal = 14.dp, vertical = 4.dp), color = Color.White.copy(.8f), fontSize = 12.sp)
+        Text(tr(S.video_face_sightings_count, "count" to list.size), Modifier.padding(horizontal = 14.dp, vertical = 4.dp), color = OnPhoto.content.copy(.8f), style = MaterialTheme.typography.bodySmall)
         val starred = remember(list) { starredMoment(list) }
         LazyRow(contentPadding = PaddingValues(horizontal = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           items(list, key = { it.key }) { moment ->
@@ -175,7 +175,7 @@ private fun PersonChip(stage: ViewerStage, person: MomentPerson, selected: Boole
   LaunchedEffect(person.person) { face = runCatching { stage.extras.face(person.person, side) }.getOrNull() }
   val name = person.name.ifEmpty { tr(S.unknown) }
   Row(
-    Modifier.clip(CircleShape).background(if (selected) Color.White else Color.White.copy(.14f)).heightIn(min = 48.dp)
+    Modifier.clip(CircleShape).background(if (selected) OnPhoto.content else OnPhoto.content.copy(.14f)).heightIn(min = 48.dp)
       .clickable(role = Role.Tab) {
         haptics.play(Haptic.Tick)
         onClick()
@@ -190,7 +190,7 @@ private fun PersonChip(stage: ViewerStage, person: MomentPerson, selected: Boole
     Box(Modifier.size(32.dp).clip(CircleShape).background(Color.DarkGray)) {
       face?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }
-    Text(name, Modifier.padding(start = 8.dp), color = if (selected) Color.Black else Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(name, Modifier.padding(start = 8.dp), color = if (selected) Color.Black else OnPhoto.content, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
   }
 }
 
@@ -202,7 +202,7 @@ private fun MomentTile(stage: ViewerStage, moment: VideoMoment, active: Boolean,
   val time = momentTime(moment.time)
   val label = tr(S.video_face_sightings_show_at, "time" to time)
   Column(
-    Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick)
+    Modifier.clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onClick)
       .semantics(mergeDescendants = true) {
         contentDescription = label
         selected = active
@@ -211,17 +211,17 @@ private fun MomentTile(stage: ViewerStage, moment: VideoMoment, active: Boolean,
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
     Box(
-      Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)).border(2.dp, if (active) Color.White else Color.Transparent, RoundedCornerShape(10.dp))
+      Modifier.size(64.dp).clip(MaterialTheme.shapes.small).border(2.dp, if (active) OnPhoto.content else Color.Transparent, MaterialTheme.shapes.small)
         .background(Color.DarkGray),
     ) {
       picture?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
       if (starred) {
-        Box(Modifier.align(Alignment.TopEnd).padding(3.dp).background(Color.Black.copy(.55f), CircleShape).padding(2.dp).testTag("viewer-moment-best")) {
-          Icon(ViewerIcons.Star, null, Modifier.size(12.dp), tint = Color(0xFFFFC107))
+        Box(Modifier.align(Alignment.TopEnd).padding(3.dp).background(OnPhoto.scrim, CircleShape).padding(2.dp).testTag("viewer-moment-best")) {
+          Icon(ViewerIcons.Star, null, Modifier.size(12.dp), tint = STAR)
         }
       }
     }
-    Text(time, Modifier.padding(top = 4.dp), color = Color.White, style = androidx.compose.ui.text.TextStyle(fontSize = 12.sp, fontFeatureSettings = "tnum"))
+    Text(time, Modifier.padding(top = 4.dp), color = OnPhoto.content, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"))
   }
 }
 

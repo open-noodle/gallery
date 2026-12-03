@@ -27,8 +27,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -78,7 +78,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -96,6 +95,9 @@ import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.LocalBackDepth
 import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
+import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.Sheet
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.Duration
@@ -421,8 +423,8 @@ private fun ShowContent(
   }
   if (settingsOpen) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet({ settingsOpen = false }, sheetState = sheet, modifier = Modifier.testTag("slideshow-settings")) {
-      SlideshowOptions(settings, { edit -> stage.changeSettings { it.copy(slideshow = edit(it.slideshow)) } }, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
+    Sheet(tr(S.slideshow), { settingsOpen = false }, Modifier.testTag("slideshow-settings"), sheet) {
+      SlideshowOptions(settings, { edit -> stage.changeSettings { it.copy(slideshow = edit(it.slideshow)) } }, isTitled = false)
     }
   }
 }
@@ -549,19 +551,19 @@ private fun Modifier.layoutSize(width: Int, height: Int) = this.then(
 private fun Controls(ui: ShowState, casting: Boolean, rtl: Boolean, onBack: () -> Unit, onToggle: () -> Unit, onSettings: () -> Unit) {
   val policy = LocalMotionPolicy.current
   AnimatedVisibility(ui.controls, enter = fadeIn(policy.fade()), exit = fadeOut(policy.fade())) {
-    Column(Modifier.fillMaxWidth().background(Color.Black.copy(.55f)).testTag("slideshow-controls")) {
+    Column(Modifier.fillMaxWidth().background(OnPhoto.scrim).testTag("slideshow-controls")) {
       Row(
         Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(8.dp).fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Round(de.opennoodle.gallery.ui.design.components.Icons.Back, tr(S.exit_slideshow), "slideshow-back", onClick = onBack)
+        RoundButton(de.opennoodle.gallery.ui.design.components.Icons.Back, tr(S.exit_slideshow), "slideshow-back", tint = OnPhoto.content, onClick = onBack)
         Text(
-          tr(S.slideshow), Modifier.weight(1f).padding(start = 6.dp).semantics { heading() }, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp,
+          tr(S.slideshow), Modifier.weight(1f).padding(start = 6.dp).semantics { heading() }, color = OnPhoto.content, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
           maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
-        if (casting) Round(ViewerIcons.CastConnected, tr(S.cast), "slideshow-casting", on = true) { }
-        Round(if (ui.paused) ViewerIcons.Play else ViewerIcons.Pause, tr(if (ui.paused) S.play else S.pause), "slideshow-play", onClick = onToggle)
-        Round(de.opennoodle.gallery.ui.design.components.Icons.Settings, tr(S.slideshow_settings), "slideshow-settings-button", onClick = onSettings)
+        if (casting) RoundButton(ViewerIcons.CastConnected, tr(S.cast), "slideshow-casting", Modifier.on(true), tint = OnPhoto.content) { }
+        RoundButton(if (ui.paused) ViewerIcons.Play else ViewerIcons.Pause, tr(if (ui.paused) S.play else S.pause), "slideshow-play", tint = OnPhoto.content, onClick = onToggle)
+        RoundButton(de.opennoodle.gallery.ui.design.components.Icons.Settings, tr(S.slideshow_settings), "slideshow-settings-button", tint = OnPhoto.content, onClick = onSettings)
       }
       // The bar fills the way the words read.
       Canvas(

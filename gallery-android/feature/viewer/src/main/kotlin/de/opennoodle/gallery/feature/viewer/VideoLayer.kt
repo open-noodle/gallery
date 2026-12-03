@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -41,7 +42,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -49,6 +49,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.ViewerSettings
+import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.Duration
@@ -240,8 +242,8 @@ internal fun VideoControls(player: Player) {
       player.playing -> ViewerIcons.Pause
       else -> ViewerIcons.Play
     }
-    Round(icon, tr(if (player.playing) S.pause else S.play), "viewer-play") { player.toggle() }
-    Text(time(player.position), color = Color.White, fontSize = 12.sp)
+    RoundButton(icon, tr(if (player.playing) S.pause else S.play), "viewer-play", tint = OnPhoto.content) { player.toggle() }
+    Text(time(player.position), color = OnPhoto.content, style = MaterialTheme.typography.bodySmall)
     val length = player.duration.coerceAtLeast(1)
     var seeking by remember { mutableStateOf(false) }
     fun seek(x: Float, width: Int) = player.seek((length * (x / width).coerceIn(0f, 1f)).toLong())
@@ -279,8 +281,8 @@ internal fun VideoControls(player: Player) {
       drawLine(Color.White, Offset(0f, y), Offset(x, y), thick, StrokeCap.Round)
       drawCircle(Color.White, if (seeking) 9.dp.toPx() else 7.dp.toPx(), Offset(x, y))
     }
-    Text(time(player.duration), color = Color.White.copy(.8f), fontSize = 12.sp)
-    Round(if (player.muted) ViewerIcons.Muted else ViewerIcons.Sound, tr(if (player.muted) S.media_chrome_unmute else S.media_chrome_mute), "viewer-sound") {
+    Text(time(player.duration), color = OnPhoto.content.copy(.8f), style = MaterialTheme.typography.bodySmall)
+    RoundButton(if (player.muted) ViewerIcons.Muted else ViewerIcons.Sound, tr(if (player.muted) S.media_chrome_unmute else S.media_chrome_mute), "viewer-sound", tint = OnPhoto.content) {
       player.mute(!player.muted)
     }
   }

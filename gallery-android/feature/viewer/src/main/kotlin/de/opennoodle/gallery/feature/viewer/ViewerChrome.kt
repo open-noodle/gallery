@@ -26,15 +26,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,7 +62,6 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.ViewerAction
@@ -73,6 +72,10 @@ import de.opennoodle.gallery.core.api.viewerMenu
 import de.opennoodle.gallery.core.image.ImagePurpose
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.ui.design.components.Confirm
+import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.ToastHost
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
@@ -81,7 +84,6 @@ import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -122,6 +124,15 @@ internal fun ViewerChrome(
   val actions = stage.actions
   val context = actions.context(photo, origin)
   var message by remember { mutableStateOf<Message?>(null) }
+  val toasts = remember { SnackbarHostState() }
+  val undoLabel = tr(S.undo)
+  LaunchedEffect(message) {
+    val shown = message ?: return@LaunchedEffect
+    val undo = shown.undo
+    val result = toasts.showSnackbar(shown.text, undo?.let { undoLabel }, duration = SnackbarDuration.Short)
+    if (result == SnackbarResult.ActionPerformed && undo != null) scope.launch { undo() }
+    message = null
+  }
   var confirm by remember { mutableStateOf<ViewerAct?>(null) }
   val strings = LocalStrings.current
 
@@ -167,7 +178,7 @@ internal fun ViewerChrome(
         TopBar(stage, context, photo, origin, online, motionPlaying, onBack, onDetails, onMotion, ::ask, extras)
         Column(
           Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-            .background(Brush.verticalGradient(0f to Color.Transparent, .55f to Color.Black.copy(.5f), 1f to Color.Black.copy(.72f)))
+            .background(Brush.verticalGradient(0f to Color.Transparent, .55f to OnPhoto.scrim.copy(alpha = .5f), 1f to OnPhoto.scrim.copy(alpha = .72f)))
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(top = 26.dp),
           horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -190,22 +201,16 @@ internal fun ViewerChrome(
         }
       }
     }
-    message?.let { told ->
-      Toast(told, Modifier.align(Alignment.BottomCenter).padding(bottom = 140.dp)) { message = null }
-    }
+    ToastHost(toasts, Modifier.align(Alignment.BottomCenter).padding(bottom = 124.dp), onPhoto = true)
   }
   confirm?.let { act ->
-    AlertDialog(
-      onDismissRequest = { confirm = null },
-      title = { Text(tr(S.delete_dialog_title)) },
-      text = { Text(tr(S.permanently_delete_assets_prompt, "count" to 1)) },
-      confirmButton = {
-        TextButton({
-          confirm = null
-          run(act)
-        }, Modifier.testTag("confirm")) { Text(tr(S.delete_permanently)) }
+    Confirm(
+      tr(S.delete_dialog_title), tr(S.permanently_delete_assets_prompt, "count" to 1), tr(S.delete_permanently),
+      onConfirm = {
+        confirm = null
+        run(act)
       },
-      dismissButton = { TextButton({ confirm = null }) { Text(tr(S.cancel)) } },
+      onDismiss = { confirm = null }, danger = true,
     )
   }
 }
@@ -227,26 +232,26 @@ private fun TopBar(
   extras: ChromeExtras?,
 ) {
   val actions = stage.actions
-  Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(.6f), Color.Transparent)))) {
+  Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(OnPhoto.scrim, Color.Transparent)))) {
     Row(
       Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(8.dp).fillMaxWidth(),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Round(de.opennoodle.gallery.ui.design.components.Icons.Back, tr(S.back), "viewer-back", onClick = onBack)
+      RoundButton(de.opennoodle.gallery.ui.design.components.Icons.Back, tr(S.back), "viewer-back", tint = OnPhoto.content, onClick = onBack)
       Column(Modifier.weight(1f).padding(start = 6.dp).semantics(mergeDescendants = true) { heading() }) {
         val (day, time) = whenTaken(photo)
-        Text(day, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(time, color = Color.White.copy(.78f), fontSize = 13.sp, maxLines = 1)
+        Text(day, color = OnPhoto.content, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(time, color = OnPhoto.content.copy(.78f), style = MaterialTheme.typography.bodySmall, maxLines = 1)
       }
       if (!online) Note(tr(S.offline), small = true)
       // In the locked folder only the menu (appendix B), and nothing while somebody else has the phone.
       val open = !context.isInLockedFolder && !context.readOnly
       if (open && photo.isMotion) {
-        Round(ViewerIcons.Motion, tr(if (motionPlaying) S.stop_motion_photo else S.play_motion_photo), "viewer-motion", on = motionPlaying, onClick = onMotion)
+        RoundButton(ViewerIcons.Motion, tr(if (motionPlaying) S.stop_motion_photo else S.play_motion_photo), "viewer-motion", Modifier.on(motionPlaying), tint = OnPhoto.content, onClick = onMotion)
       }
       if (open && photo.ref.remote != null && actions.mayFavorite(photo, origin)) {
         val label = tr(if (photo.isFavorite) S.unfavorite else S.favorite)
-        Round(if (photo.isFavorite) ViewerIcons.Favorite else ViewerIcons.FavoriteBorder, label, "viewer-favorite", enabled = online) {
+        RoundButton(if (photo.isFavorite) ViewerIcons.Favorite else ViewerIcons.FavoriteBorder, label, "viewer-favorite", tint = OnPhoto.content, enabled = online) {
           act(ViewerAct.Favorite(!photo.isFavorite))
         }
       }
@@ -272,16 +277,16 @@ private fun ExtraButtons(stage: ViewerStage, photo: AssetDetails, online: Boolea
     val on = spatial.on == row
     val haptics = LocalHaptics.current
     Box(contentAlignment = Alignment.Center) {
-      Round(ViewerIcons.Scene, tr(if (on) S.spatial_scene_hide else S.spatial_scene_show), "viewer-spatial", on = on) {
+      RoundButton(ViewerIcons.Scene, tr(if (on) S.spatial_scene_hide else S.spatial_scene_show), "viewer-spatial", Modifier.on(on), tint = OnPhoto.content) {
         haptics.play(if (on) Haptic.ToggleOff else Haptic.ToggleOn)
         spatial.toggle(row, photo) { stage.pictures.load(photo, ImagePurpose.Preview, stage.screenSide()).bitmap }
       }
-      if (on && spatial.isLoading) CircularProgressIndicator(Modifier.size(40.dp).clearAndSetSemantics { }, color = Color.White, strokeWidth = 2.dp)
+      if (on && spatial.isLoading) CircularProgressIndicator(Modifier.size(40.dp).clearAndSetSemantics { }, color = OnPhoto.content, strokeWidth = 2.dp)
     }
   }
   val moments = extras.moments
   if (photo.isVideo() && moments.peopleOf(row).isNotEmpty()) {
-    Round(ViewerIcons.Moments, tr(S.video_person_sightings_show), "viewer-moments-button", on = moments.isPanel) { moments.togglePanel(row) }
+    RoundButton(ViewerIcons.Moments, tr(S.video_person_sightings_show), "viewer-moments-button", Modifier.on(moments.isPanel), tint = OnPhoto.content) { moments.togglePanel(row) }
   }
 }
 
@@ -305,7 +310,7 @@ private fun Menu(stage: ViewerStage, context: de.opennoodle.gallery.core.api.Vie
   if (entries.isEmpty() && extra.isEmpty()) return
   var open by remember { mutableStateOf(false) }
   Box {
-    Round(ViewerIcons.More, tr(S.more), "viewer-menu") { open = true }
+    RoundButton(ViewerIcons.More, tr(S.more), "viewer-menu", tint = OnPhoto.content) { open = true }
     DropdownMenu(open, { open = false }, Modifier.testTag("viewer-menu-list").semantics { testTagsAsResourceId = true }) {
       for ((action, disabled) in entries) {
         DropdownMenuItem(
@@ -373,7 +378,7 @@ private fun StackStrip(stage: ViewerStage, stack: List<AssetDetails>, shown: Ass
   val haptics = LocalHaptics.current
   val policy = LocalMotionPolicy.current
   Row(
-    Modifier.padding(horizontal = 10.dp).background(Color.Black.copy(.45f), RoundedCornerShape(20.dp)).padding(5.dp).horizontalScroll(rememberScrollState())
+    Modifier.padding(horizontal = 10.dp).background(OnPhoto.scrim, MaterialTheme.shapes.large).padding(5.dp).horizontalScroll(rememberScrollState())
       .testTag("viewer-stack"),
     Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
   ) {
@@ -388,7 +393,7 @@ private fun StackStrip(stage: ViewerStage, stack: List<AssetDetails>, shown: Ass
           scaleX = z
           scaleY = z
           alpha = .62f + .38f * on
-        }.clip(RoundedCornerShape(12.dp)).border(if (isShown) 2.dp else .5.dp, if (isShown) Color.White else Color.Gray, RoundedCornerShape(12.dp))
+        }.clip(MaterialTheme.shapes.medium).border(if (isShown) 2.dp else .5.dp, if (isShown) OnPhoto.content else Color.Gray, MaterialTheme.shapes.medium)
           .background(Color.DarkGray)
           .semantics { selected = isShown }
           .testTag("viewer-stack-member")
@@ -404,60 +409,30 @@ private fun StackStrip(stage: ViewerStage, stack: List<AssetDetails>, shown: Ass
 }
 
 @Composable
-private fun Toast(message: Message, modifier: Modifier, onGone: () -> Unit) {
-  val scope = rememberCoroutineScope()
-  LaunchedEffect(message) {
-    delay(TOAST_MS)
-    onGone()
-  }
-  Row(
-    modifier.padding(horizontal = 16.dp).background(Color(0xF0303030), RoundedCornerShape(14.dp)).padding(start = 16.dp, end = 4.dp).heightIn(min = 48.dp)
-      .testTag("viewer-message"),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Text(message.text, Modifier.weight(1f, fill = false), color = Color.White, fontSize = 14.sp)
-    message.undo?.let { undo ->
-      TextButton({
-        onGone()
-        scope.launch { undo() }
-      }, Modifier.testTag("viewer-undo")) { Text(tr(S.undo), color = Color(0xFFB4C5FF)) }
-    }
-  }
-}
-
-@Composable
 internal fun Note(text: String, small: Boolean = false) {
   Row(
-    Modifier.padding(end = if (small) 6.dp else 0.dp).background(Color.Black.copy(.45f), CircleShape).padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 6.dp)
+    Modifier.padding(end = if (small) 6.dp else 0.dp).background(OnPhoto.scrim, CircleShape).padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 6.dp)
       .testTag("viewer-note"),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(ViewerIcons.CloudOff, null, Modifier.size(18.dp), tint = Color.White)
-    Text(text, Modifier.padding(start = 7.dp), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    Icon(ViewerIcons.CloudOff, null, Modifier.size(18.dp), tint = OnPhoto.content)
+    Text(text, Modifier.padding(start = 7.dp), color = OnPhoto.content, style = MaterialTheme.typography.labelLarge)
   }
 }
 
-@Composable
-internal fun Round(icon: ImageVector, label: String, tag: String, enabled: Boolean = true, on: Boolean = false, onClick: () -> Unit) {
-  // The label is the button's own, so that one node says what it does.
-  IconButton(onClick, Modifier.testTag(tag).semantics {
-    contentDescription = label
-    if (on) selected = true
-  }, enabled = enabled) {
-    Icon(icon, null, tint = if (enabled) Color.White else Color.White.copy(.38f))
-  }
-}
+/** A [RoundButton] that is on: Spatial Scene, the moments, a motion photo playing. */
+internal fun Modifier.on(on: Boolean) = semantics { if (on) selected = true }
 
 @Composable
 private fun BarButton(icon: ImageVector, label: String, tag: String, enabled: Boolean, onClick: () -> Unit) {
   Column(
-    Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp)
+    Modifier.clip(MaterialTheme.shapes.medium).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp)
       .widthIn(min = 56.dp).testTag(tag).semantics(mergeDescendants = true) { contentDescription = label },
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
-    val tint = if (enabled) Color.White else Color.White.copy(.38f)
+    val tint = if (enabled) OnPhoto.content else OnPhoto.content.copy(.38f)
     Icon(icon, null, tint = tint)
-    Text(label, color = tint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(label, color = tint, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
   }
 }
 
@@ -527,4 +502,3 @@ internal fun errorText(error: AppError): StringKey = when (error) {
 }
 
 private const val STRIP_SIDE = 132
-private const val TOAST_MS = 4_000L

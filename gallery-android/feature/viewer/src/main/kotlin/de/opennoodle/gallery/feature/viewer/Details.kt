@@ -29,7 +29,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -103,9 +104,11 @@ internal fun DetailsPanel(m: ViewerMotion, w: Float, h: Float, photo: AssetDetai
     }
   }
   val tracker = remember { VelocityTracker() }
+  val large = MaterialTheme.shapes.large
+  val none = CornerSize(0.dp)
   val shape = when {
-    !side -> RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-    else -> RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp)
+    !side -> large.copy(bottomStart = none, bottomEnd = none)
+    else -> large.copy(topEnd = none, bottomEnd = none)
   }
   Box(Modifier.fillMaxSize(), if (side) Alignment.CenterEnd else Alignment.BottomCenter) {
     Column(
@@ -140,7 +143,7 @@ internal fun DetailsPanel(m: ViewerMotion, w: Float, h: Float, photo: AssetDetai
         .testTag("viewer-details"),
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-      if (!side) Box(Modifier.padding(top = 10.dp).size(36.dp, 4.dp).background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)))
+      if (!side) Box(Modifier.padding(top = 10.dp).size(36.dp, 4.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape))
       Column(
         Modifier.fillMaxWidth().nestedScroll(pulling).verticalScroll(rememberScrollState()).imePadding()
           .padding(start = 20.dp, end = 20.dp, top = if (side) 24.dp else 16.dp, bottom = 28.dp),

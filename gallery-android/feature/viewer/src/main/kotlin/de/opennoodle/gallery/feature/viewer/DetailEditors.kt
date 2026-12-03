@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -23,7 +21,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
@@ -36,10 +33,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,6 +50,11 @@ import de.opennoodle.gallery.core.api.chosen
 import de.opennoodle.gallery.core.api.initialZone
 import de.opennoodle.gallery.core.api.pickerZones
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.ui.design.components.LoadingSpinner
+import de.opennoodle.gallery.ui.design.components.MainButton
+import de.opennoodle.gallery.ui.design.components.Problem
+import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.components.Sheet
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -78,22 +83,17 @@ fun DateTimeDialog(start: LocalDateTime, zone: String, onSave: (OffsetDateTime) 
   val locale = LocalStrings.current.locale.locale
   val is24 = DateFormat.is24HourFormat(LocalContext.current)
   when (step) {
-    Step.Main -> AlertDialog(
-      onDismissRequest = onDismiss,
-      modifier = Modifier.testTag("date-time-dialog").inWindow(),
-      title = { Text(tr(S.date_and_time)) },
-      text = {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-          Field(
-            DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, if (is24) "yMMMdHHmm" else "yMMMdhmma"), locale).format(moment),
-            tr(S.edit_date_and_time), "date-time-field",
-          ) { step = Step.Date }
-          Field("${zoneId} (${gmt(chosen(moment, chosenZone).offset).removePrefix("GMT")})", tr(S.timezone), "zone-field") { step = Step.Zone }
-        }
-      },
-      confirmButton = { TextButton({ onSave(chosen(moment, chosenZone)) }, Modifier.testTag("date-time-save")) { Text(tr(S.action_common_update)) } },
-      dismissButton = { TextButton(onDismiss) { Text(tr(S.cancel)) } },
-    )
+    Step.Main -> Sheet(tr(S.date_and_time), onDismiss, Modifier.testTag("date-time-dialog"), rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Field(
+          DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, if (is24) "yMMMdHHmm" else "yMMMdhmma"), locale).format(moment),
+          tr(S.edit_date_and_time), "date-time-field",
+        ) { step = Step.Date }
+        Field("${zoneId} (${gmt(chosen(moment, chosenZone).offset).removePrefix("GMT")})", tr(S.timezone), "zone-field") { step = Step.Zone }
+      }
+      MainButton(tr(S.action_common_update), { onSave(chosen(moment, chosenZone)) }, Modifier.testTag("date-time-save"))
+      QuietButton(tr(S.cancel), "date-time-cancel", Modifier.fillMaxWidth(), onClick = onDismiss)
+    }
     Step.Date -> {
       val today = LocalDate.now()
       val state = rememberDatePickerState(
@@ -108,29 +108,25 @@ fun DateTimeDialog(start: LocalDateTime, zone: String, onSave: (OffsetDateTime) 
       DatePickerDialog(
         onDismissRequest = { step = Step.Main },
         confirmButton = {
-          TextButton({
+          QuietButton(tr(S.select), "date-next") {
             state.selectedDateMillis?.let { at = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().atTime(moment.toLocalTime()).toString() }
             step = Step.Time
-          }, Modifier.testTag("date-next")) { Text(tr(S.action_common_update)) }
+          }
         },
-        dismissButton = { TextButton({ step = Step.Main }) { Text(tr(S.cancel)) } },
+        dismissButton = { QuietButton(tr(S.cancel), "date-cancel") { step = Step.Main } },
         modifier = Modifier.inWindow(),
       ) { DatePicker(state) }
     }
     Step.Time -> {
       val state = rememberTimePickerState(moment.hour, moment.minute, is24)
-      AlertDialog(
-        onDismissRequest = { step = Step.Main },
-        modifier = Modifier.inWindow(),
-        text = { TimePicker(state) },
-        confirmButton = {
-          TextButton({
-            at = moment.withHour(state.hour).withMinute(state.minute).toString()
-            step = Step.Main
-          }, Modifier.testTag("time-next")) { Text(tr(S.action_common_update)) }
-        },
-        dismissButton = { TextButton({ step = Step.Main }) { Text(tr(S.cancel)) } },
-      )
+      Sheet(tr(S.time), { step = Step.Main }, state = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        TimePicker(state, Modifier.align(Alignment.CenterHorizontally))
+        MainButton(tr(S.select), {
+          at = moment.withHour(state.hour).withMinute(state.minute).toString()
+          step = Step.Main
+        }, Modifier.testTag("time-next"))
+        QuietButton(tr(S.cancel), "time-cancel", Modifier.fillMaxWidth()) { step = Step.Main }
+      }
     }
     Step.Zone -> ZonePicker(moment, zoneId, { zoneId = it; step = Step.Main }) { step = Step.Main }
   }
@@ -157,6 +153,7 @@ private fun Field(value: String, label: String, tag: String, onClick: () -> Unit
 }
 
 /** Every place, by its offset on the chosen day; a search narrows them (`search_timezone`). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ZonePicker(at: LocalDateTime, current: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
   var query by rememberSaveable { mutableStateOf("") }
@@ -165,35 +162,27 @@ private fun ZonePicker(at: LocalDateTime, current: String, onPick: (String) -> U
     val words = query.trim().lowercase().replace(' ', '_')
     if (words.isEmpty()) zones else zones.filter { words in it.id.lowercase() || words in gmt(it.offset).lowercase() }
   }
-  AlertDialog(
-    onDismissRequest = onDismiss,
-    modifier = Modifier.testTag("zone-picker").inWindow(),
-    title = { Text(tr(S.timezone)) },
-    text = {
-      Column {
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag("zone-search"), placeholder = { Text(tr(S.search_timezone)) }, singleLine = true)
-        LazyColumn(Modifier.padding(top = 8.dp).heightIn(max = 420.dp)) {
-          items(shown, key = { it.id }) { zone ->
-            Row(
-              Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { onPick(zone.id) }.padding(horizontal = 8.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Text(zone.id.replace('_', ' '), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (zone.id == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-              Text(gmt(zone.offset), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-          }
+  Sheet(tr(S.timezone), onDismiss, Modifier.testTag("zone-picker"), rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag("zone-search"), placeholder = { Text(tr(S.search_timezone)) }, singleLine = true)
+    LazyColumn(Modifier.heightIn(max = 420.dp).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+      items(shown, key = { it.id }) { zone ->
+        Row(
+          Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { onPick(zone.id) }.padding(start = 18.dp, end = 14.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(zone.id.replace('_', ' '), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (zone.id == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+          Text(gmt(zone.offset), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
       }
-    },
-    confirmButton = {},
-    dismissButton = { TextButton(onDismiss) { Text(tr(S.cancel)) } },
-  )
+    }
+  }
 }
 
 /**
  * The viewer's tags to put on photos, and new ones to make (`tag_picker.dart`). [on] are there already and stay. [onSave] gets the
  * chosen ones and the names of new ones; the dialog says when the server could not be asked.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TagPicker(load: suspend () -> List<Tag>?, on: Set<RemoteId>, onSave: (Set<RemoteId>, Set<String>) -> Unit, onDismiss: () -> Unit) {
   var all by remember { mutableStateOf<List<Tag>?>(null) }
@@ -207,40 +196,33 @@ fun TagPicker(load: suspend () -> List<Tag>?, on: Set<RemoteId>, onSave: (Set<Re
   var picked by rememberSaveable { mutableStateOf(listOf<String>()) }
   var made by rememberSaveable { mutableStateOf(listOf<String>()) }
   val name = query.trim().trim('/')
-  AlertDialog(
-    onDismissRequest = onDismiss,
-    modifier = Modifier.testTag("tag-picker").inWindow(),
-    title = { Text(tr(S.add_tag), Modifier.semantics { heading() }) },
-    text = {
-      Column {
-        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag("tag-search"), placeholder = { Text(tr(S.filter_tags)) }, singleLine = true)
-        val tags = all
-        when {
-          tags == null -> CircularProgressIndicator(Modifier.padding(24.dp).align(Alignment.CenterHorizontally))
-          failed -> Text(tr(S.details_tags_offline), Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.error)
-          else -> LazyColumn(Modifier.padding(top = 8.dp).heightIn(max = 420.dp)) {
-            // Making one: the Flutter app offers what was typed when no tag has that name.
-            if (name.isNotEmpty() && tags.none { it.value.equals(name, ignoreCase = true) }) item(key = "new") {
-              Choice("${tr(S.create_tag)}: $name", name in made, "tag-create") { made = if (name in made) made - name else made + name }
-            }
-            items(made.filter { it != name }, key = { "made $it" }) { Choice(it, true, "tag-made") { made = made - it } }
-            items(tags.filter { name.isEmpty() || name.lowercase() in it.value.lowercase() }, key = { "${it.id}" }) { tag ->
-              val there = tag.id in on
-              Choice(tag.value, there || "${tag.id}" in picked, "pick-${tag.value}", enabled = !there) {
-                picked = if ("${tag.id}" in picked) picked - "${tag.id}" else picked + "${tag.id}"
-              }
+  Sheet(tr(S.add_tag), onDismiss, Modifier.testTag("tag-picker"), rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    Column {
+      OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth().testTag("tag-search"), placeholder = { Text(tr(S.filter_tags)) }, singleLine = true)
+      val tags = all
+      when {
+        tags == null -> LoadingSpinner(Modifier.height(96.dp))
+        failed -> Problem(tr(S.details_tags_offline), Modifier.padding(top = 12.dp))
+        else -> LazyColumn(Modifier.padding(top = 8.dp).heightIn(max = 420.dp)) {
+          // Making one: the Flutter app offers what was typed when no tag has that name.
+          if (name.isNotEmpty() && tags.none { it.value.equals(name, ignoreCase = true) }) item(key = "new") {
+            Choice("${tr(S.create_tag)}: $name", name in made, "tag-create") { made = if (name in made) made - name else made + name }
+          }
+          items(made.filter { it != name }, key = { "made $it" }) { Choice(it, true, "tag-made") { made = made - it } }
+          items(tags.filter { name.isEmpty() || name.lowercase() in it.value.lowercase() }, key = { "${it.id}" }) { tag ->
+            val there = tag.id in on
+            Choice(tag.value, there || "${tag.id}" in picked, "pick-${tag.value}", enabled = !there) {
+              picked = if ("${tag.id}" in picked) picked - "${tag.id}" else picked + "${tag.id}"
             }
           }
         }
       }
-    },
-    confirmButton = {
-      TextButton(
-        { onSave(picked.mapNotNull(RemoteId::parse).toSet(), made.toSet()) }, Modifier.testTag("tag-save"), enabled = picked.isNotEmpty() || made.isNotEmpty(),
-      ) { Text(tr(S.action_common_update)) }
-    },
-    dismissButton = { TextButton(onDismiss) { Text(tr(S.cancel)) } },
-  )
+    }
+    MainButton(
+      tr(S.add), { onSave(picked.mapNotNull(RemoteId::parse).toSet(), made.toSet()) }, Modifier.testTag("tag-save"), enabled = picked.isNotEmpty() || made.isNotEmpty(),
+    )
+    QuietButton(tr(S.cancel), "tag-cancel", Modifier.fillMaxWidth(), onClick = onDismiss)
+  }
 }
 
 @Composable
