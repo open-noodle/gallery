@@ -32,7 +32,6 @@ feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/sp
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/spaces/SpaceAlbumsPage.kt:8
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/spaces/SpacePage.kt:4
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/spaces/SpacesTab.kt:2
-feature/connect/src/main/kotlin/de/opennoodle/gallery/feature/connect/ConnectScreen.kt:1
 feature/folders/src/main/kotlin/de/opennoodle/gallery/feature/folders/FolderPage.kt:4
 feature/incoming/src/main/kotlin/de/opennoodle/gallery/feature/incoming/IncomingPage.kt:2
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/DeviceAlbumsPage.kt:2
@@ -153,7 +152,6 @@ feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/links/Link
 feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/links/LinkScreens.kt:1
 
 [FilledTonalButton(] 1
-feature/connect/src/main/kotlin/de/opennoodle/gallery/feature/connect/ConnectScreen.kt:1
 
 [TextButton(] 111
 feature/actions/src/main/kotlin/de/opennoodle/gallery/feature/actions/ActionDialogs.kt:2

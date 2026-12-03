@@ -21,6 +21,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -214,19 +215,21 @@ class ConnectScreenTest {
   }
 
   @Test
-  fun `an open connection is asked about in its place, with a way to the private one`() {
+  fun `an open connection is asked about in a confirmation, as in the settings, with a way to the private one`() {
     show("plain-http")
-    gone("next")
-    tap("other")
-    tap("confirm")
+    compose.onNode(isDialog()).assertExists()
+    compose.onNodeWithText("Connection not encrypted").assertExists()
+    node("other").performClick()
+    node("confirm").performClick()
     assertEquals(listOf("dismiss", "address https://192.168.1.4:2283", "find", "answer true"), actions.done)
   }
 
   @Test
   fun `at the password the question can be declined`() {
     show("plain-login")
-    tap("other")
-    tap("confirm")
+    compose.onNode(isDialog()).assertExists()
+    node("other").performClick()
+    node("confirm").performClick()
     assertEquals(listOf("dismiss", "answer true"), actions.done)
   }
 
