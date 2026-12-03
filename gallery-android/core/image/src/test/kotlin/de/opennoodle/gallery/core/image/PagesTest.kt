@@ -112,6 +112,11 @@ class PagesTest {
     val versions = HashMap<Long, Long>()
     val loads = mutableListOf<String>()
     var resolves = 0
+    val later = mutableListOf<Long>()
+
+    /** What needs no server. */
+    var near: suspend (ImageSubject.Photo, Int) -> Loaded<FakePicture>? = { _, _ -> null }
+    var database: () -> Unit = {}
     var load: suspend (ImageSubject.Photo, Int) -> Loaded<FakePicture> = { photo, side ->
       delay(10)
       picture(photo, side)
@@ -121,13 +126,16 @@ class PagesTest {
       test.backgroundScope, graphics,
       { rows ->
         resolves++
+        database()
         rows.mapNotNull { row -> versions[row.low]?.let { photo(row.low, it) } }
       },
-      { photo, side ->
+      { photo, side, isLater ->
+        if (isLater()) later += photo.ref.row.low
         loads += "${photo.ref.row.low}v${photo.version}"
         load(photo, side)
       },
-      squares, StandardTestDispatcher(test.testScheduler), { test.currentTime }, workers,
+      squares, StandardTestDispatcher(test.testScheduler), { test.currentTime }, workers, reach = workers,
+      near = { photo, side -> near(photo, side) },
     ) { readies++ }
 
     fun photo(row: Long, version: Long, hash: String? = null) =
@@ -371,7 +379,7 @@ class PagesTest {
   fun `a large cell shows its blur first`() = scene {
     val hash = "1QcSHQRnh493V4dIh4eXh1h4kJUI"
     val page = Pages(
-      test.backgroundScope, graphics, { rows -> rows.map { photo(it.low, 1, hash) } }, { photo, side -> delay(5_000); picture(photo, side) },
+      test.backgroundScope, graphics, { rows -> rows.map { photo(it.low, 1, hash) } }, { photo, side, _ -> delay(5_000); picture(photo, side) },
       squares, StandardTestDispatcher(test.testScheduler), { test.currentTime },
     ) { }.let { pages ->
       val page = pages.get(PageGeometry(1, 2, 200f, 4f), index(listOf(1, 2)), 0, 2)
@@ -459,6 +467,139 @@ class PagesTest {
     assertEquals(listOf("1v1 2v1 3v2 4v1"), settle(page))
     assertTrue(page.isComplete)
     assertEquals(8, loads.size)
+  }
+
+  @Test
+  fun `what is here does not wait for what the server has`() = scene {
+    load = { _, _ -> kotlinx.coroutines.awaitCancellation() }
+    near = { photo, side -> if (photo.ref.row.low % 2 == 0L) picture(photo, side) else null }
+    val many = PageGeometry(1, 10, 60f, 4f)
+    val page = pages.get(many, rows(*LongArray(60) { it + 1L }), 0, 60)
+    want(page)
+    pass(1_000)
+    assertEquals((2L..60L step 2).toSet(), (0 until 60).filter { page.done[it] }.map { it + 1L }.toSet())
+    assertEquals("and no more are on their way than may be", 8, loads.size)
+  }
+
+  @Test
+  fun `more are on their way than workers work, what is on screen first`() = runTest {
+    val graphics = FakeGraphics()
+    val asked = mutableListOf<Long>()
+    val dispatcher = StandardTestDispatcher(testScheduler)
+    val pages = Pages(
+      backgroundScope, graphics, { rows -> rows.map { ImageSubject.Photo(AssetRef(it, RemoteId(1, it.low)), 1) } },
+      { photo, _, _ -> asked += photo.ref.row.low; delay(1_000); Loaded(graphics.picture("x", 60), true) },
+      Squares(graphics), dispatcher, { currentTime }, workers = 2, reach = 20,
+    ) { }
+    val many = PageGeometry(1, 10, 60f, 4f)
+    val index = index(List(120) { it + 1L })
+    val list = listOf(0, 30, 60, 90).map { pages.get(many, index, it, it + 30) }
+    pages.want(list, 2, false, Long.MAX_VALUE)
+    advanceTimeBy(500)
+    assertEquals(20, asked.size)
+    assertEquals("of both on screen", setOf(0L, 1L), asked.map { (it - 1) / 30 }.toSet())
+    // Away from there: the others are not asked for.
+    pages.want(list.drop(2), 2, false, Long.MAX_VALUE)
+    advanceTimeBy(500)
+    assertEquals(setOf(2L, 3L), asked.drop(20).map { (it - 1) / 30 }.toSet())
+    advanceTimeBy(10_000)
+    assertEquals(60, asked.drop(20).toSet().size)
+    pages.close()
+  }
+
+  @Test
+  fun `the margin is for later, and what comes on screen is not`() = scene {
+    val index = rows(1, 2, 3, 4, 5, 6, 7, 8)
+    val list = listOf(0, 4).map { pages.get(two, index, it, it + 4) }
+    want(*list.toTypedArray(), visible = 1)
+    settle(*list.toTypedArray())
+    assertEquals(setOf(5L, 6L, 7L, 8L), later.toSet())
+  }
+
+  @Test
+  fun `small copies for later are asked for when nothing else is`() = scene(workers = 2) {
+    load = { photo, side -> delay(100); picture(photo, side) }
+    val page = pages.get(two, rows(1, 2, 3, 4, 11, 12), 0, 4)
+    want(page)
+    pages.prepare(listOf(RowKey(0, 11), RowKey(0, 12)))
+    settle(page)
+    assertEquals(setOf("11v1", "12v1"), loads.drop(4).toSet())
+    assertEquals(listOf(11L, 12L), later.sorted())
+    near = { photo, side -> picture(photo, side) }
+    versions[13] = 1
+    pages.prepare(listOf(RowKey(0, 13)))
+    pass(100)
+    assertEquals("near is asked first", 6, loads.size)
+    assertTrue(photo(13, 1).key in squares)
+  }
+
+  @Test
+  fun `rows that come later are looked at again`() = scene {
+    val index = rows(1, 2, 3, 4)
+    versions.remove(2L)
+    versions.remove(3L)
+    val page = pages.get(two, index, 0, 4)
+    want(page)
+    assertEquals(listOf("1v1 4v1"), settle(page))
+    assertTrue(page.isComplete)
+    versions[2] = 1
+    versions[3] = 1
+    pages.indexChanged()
+    assertSame(page, pages.get(two, index(listOf(1, 2, 3, 4), 2), 0, 4))
+    assertEquals(listOf("1v1 2v1 3v1 4v1"), settle(page))
+  }
+
+  @Test
+  fun `an index that changes while the page is read is not missed`() = scene {
+    val gate = CompletableDeferred<Unit>()
+    val index = rows(1, 2)
+    versions.remove(2L)
+    val found = ArrayList<Int>()
+    val slow = Pages(
+      test.backgroundScope, graphics,
+      { rows ->
+        // As it was when the question was asked.
+        val then = rows.mapNotNull { row -> versions[row.low]?.let { photo(row.low, it) } }
+        found += then.size
+        if (found.size == 1) gate.await()
+        then
+      },
+      { photo, side, _ -> picture(photo, side) }, squares, StandardTestDispatcher(test.testScheduler), { test.currentTime },
+    ) { }
+    val page = slow.get(two, index, 0, 2)
+    slow.want(listOf(page), 1, false, Long.MAX_VALUE)
+    pass(10)
+    versions[2] = 1
+    slow.indexChanged()
+    slow.get(two, index, 0, 2)
+    gate.complete(Unit)
+    repeat(4) {
+      pass(Pages.FADE + 1)
+      slow.refresh(page, test.currentTime)
+    }
+    assertEquals("1v1 2v1", page.shown?.text)
+    assertEquals(listOf(1, 2, 2), found)
+    slow.close()
+  }
+
+  @Test
+  fun `a look at the photos that failed is made again`() = scene {
+    val index = rows(1, 2)
+    versions.remove(2L)
+    val page = pages.get(two, index, 0, 2)
+    want(page)
+    assertEquals(listOf("1v1"), settle(page))
+    versions[2] = 1
+    database = { error("busy") }
+    pages.indexChanged()
+    want(page)
+    pass(100)
+    val tries = resolves
+    pass(Retries.FIRST * 2)
+    assertTrue("not all the time: ${resolves - tries}", resolves - tries in 1..3)
+    database = {}
+    pass(Retries.FIRST)
+    assertEquals(listOf("1v1 2v1"), settle(page))
   }
 
   @Test
@@ -689,12 +830,17 @@ class PagesStressTest {
     val pages = Pages(
       scope, graphics,
       { rows -> rows.map { ImageSubject.Photo(AssetRef(it, RemoteId(1, it.low)), version.get() / 20 + it.low % 2 * (version.get() / 7)) } },
-      { photo, side ->
+      { photo, side, _ ->
         delay(photo.ref.row.low % 5)
         if (photo.ref.row.low % 37 == 0L) throw ImageError.Unavailable(null)
         Loaded(graphics.picture(side), photo.ref.row.low % 41 != 0L)
       },
       squares, Dispatchers.Default, { System.nanoTime() / 1_000_000 },
+      near = { photo, side ->
+        delay(photo.ref.row.low % 2)
+        if (photo.ref.row.low % 43 == 0L) throw ImageError.Undecodable(null)
+        if (photo.ref.row.low % 3 == 0L) Loaded(graphics.picture(side), true) else null
+      },
     ) { }
     val random = SplittableRandom(4)
     val geometries = List(3) { PageGeometry(it, 4 + it * 4, 100f - it * 30, 4f) }

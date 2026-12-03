@@ -137,6 +137,12 @@ class Page<B : Any> internal constructor(internal val content: PageContent, priv
   /** Slots that failed and may work later. */
   internal val failed = ArrayList<Int>()
   internal val loading = HashMap<Int, Job>()
+
+  /** Slots whose pictures only the server has. */
+  internal val far = ArrayDeque<Int>()
+
+  /** It is on screen, or was when it was wanted last. */
+  @Volatile internal var isSeen = false
   internal var left = size
   internal var dirty = false
   internal var publishing = false
@@ -156,7 +162,11 @@ class Page<B : Any> internal constructor(internal val content: PageContent, priv
     step
   }
 
-  internal fun fraction() = 1 - left / size.toFloat()
+  /** How much of it nobody has looked for yet. What is on its way counts as there, so a screen advances together. */
+  internal fun untried() = (left - far.size - loading.size) / size.toFloat()
+
+  /** How much of it the server has still to be asked for. */
+  internal fun unasked() = far.size / size.toFloat()
 
   /** The next slot worth loading, or -1. */
   internal fun take(wait: (Int) -> Long): Int {
@@ -187,6 +197,7 @@ class Page<B : Any> internal constructor(internal val content: PageContent, priv
     done.fill(false)
     next = 0
     again.clear()
+    far.clear()
     failed.clear()
     left = size
     dirty = false
