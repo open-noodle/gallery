@@ -1,0 +1,135 @@
+#if canImport(UIKit)
+import CoreModel
+import GalleryStrings
+import SwiftUI
+import UIDesign
+import UIMotion
+
+/// The editor (34), built from system parts: a bar with Cancel and Save, the photo, and the tools under it. The app shows it
+/// full screen; it closes itself through `model.onClose`.
+public struct EditorScreen: View {
+  @State private var model: EditorModel
+  @Environment(\.strings) private var tr
+  @Environment(\.horizontalSizeClass) private var width
+
+  public init(_ model: EditorModel) { _model = State(initialValue: model) }
+
+  public var body: some View {
+    NavigationStack {
+      content
+        .navigationTitle(tr(S.edit))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { bar }
+        .toolbarBackground(.visible, for: .navigationBar)
+    }
+    // Photos are judged on black, as in Flutter's editor; a presented controller does not take the preference alone.
+    .environment(\.colorScheme, .dark)
+    .preferredColorScheme(.dark)
+    .interactiveDismissDisabled(model.hasChanges || model.isSaving)
+    .confirmationDialog(tr(S.editor_discard_edits_title), isPresented: $model.asksToDiscard, titleVisibility: .visible) {
+      Button(tr(S.editor_discard_edits_confirm), role: .destructive) { model.discard() }
+      Button(tr(S.cancel), role: .cancel) {}
+    } message: {
+      Text(tr(S.editor_discard_edits_prompt))
+    }
+    .task { if model.phase == .loading { await model.load() } }
+  }
+
+  @ToolbarContentBuilder private var bar: some ToolbarContent {
+    ToolbarItem(placement: .cancellationAction) {
+      Button(tr(S.cancel)) { model.close() }
+        .disabled(model.isSaving)
+        .keyboardShortcut(.cancelAction)
+        .accessibilityIdentifier("editor-cancel")
+    }
+    ToolbarItem(placement: .confirmationAction) {
+      if model.isSaving {
+        ProgressView().accessibilityLabel(tr(S.editor_saving))
+      } else if model.services.isOffline() {
+        // Nothing is queued (4.12): it says why it cannot save.
+        Text(tr(S.offline)).foregroundStyle(.secondary).accessibilityIdentifier("editor-offline")
+      } else {
+        Button(tr(S.save)) { Task { await model.save() } }
+          .disabled(!model.canSave)
+          .keyboardShortcut(.defaultAction)
+          .accessibilityIdentifier("editor-save")
+      }
+    }
+  }
+
+  @ViewBuilder private var content: some View {
+    switch model.phase {
+    case .loading:
+      ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.black)
+    case .failed:
+      ContentUnavailableView {
+        Label(tr(S.errors_failed_to_load_asset), systemImage: "exclamationmark.triangle")
+      } actions: {
+        Button(tr(S.retry)) { Task { await model.load() } }.accessibilityIdentifier("editor-retry")
+      }
+      .background(Color.black)
+    case let .unsupported(why):
+      ContentUnavailableView(tr(why), systemImage: "slider.horizontal.3").background(Color.black)
+    case .ready:
+      ready
+    }
+  }
+
+  private var ready: some View {
+    VStack(spacing: 0) {
+      Group {
+        if model.tool == .trim { TrimPreview(model: model) } else { CropStage(model: model) }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(Color.black)
+      .disabled(model.isSaving)
+      ScrollView {
+        VStack(spacing: 16) {
+          if model.hasUnknownEdits { Notice(tr(S.editor_unknown_edits), .note) }
+          if imageTools.count > 1 {
+            Picker(tr(S.editor), selection: $model.tool) {
+              ForEach(imageTools, id: \.self) { tool in Text(tr(title(tool))).tag(tool) }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("editor-tools")
+          }
+          switch model.tool {
+          case .transform: CropControls(model: model)
+          case .adjust: AdjustControls(model: model)
+          case .trim: TrimControls(model: model)
+          }
+          HStack {
+            Spacer()
+            Button(model.tool == .trim ? tr(S.editor_trim_reset_to_full_duration) : tr(S.editor_reset_all_changes)) {
+              model.reset()
+            }
+            .disabled(!model.canReset || model.isSaving)
+            .accessibilityIdentifier("editor-reset")
+          }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 16)
+        .frame(maxWidth: 640)
+        .frame(maxWidth: .infinity)
+        .disabled(model.isSaving)
+      }
+      .scrollBounceBehavior(.basedOnSize)
+      .frame(maxHeight: width == .regular ? 340 : 300)
+      .fixedSize(horizontal: false, vertical: true)
+      .background(.bar)
+    }
+  }
+
+  private var imageTools: [EditorTool] {
+    [EditorTool.transform, .adjust].filter { model.tools[$0, default: .hidden] != .hidden }
+  }
+
+  private func title(_ tool: EditorTool) -> StringKey {
+    switch tool {
+    case .transform: S.crop
+    case .adjust: S.editor_adjust
+    case .trim: S.edit
+    }
+  }
+}
+#endif

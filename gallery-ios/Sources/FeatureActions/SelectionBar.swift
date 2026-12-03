@@ -22,7 +22,7 @@ public struct SelectionBar: View {
           ForEach(offer.bar, id: \.self) { item in
             if item == .action(.share) { share(item) } else { button(item) }
           }
-          if !offer.menu.isEmpty { more }
+          if !offer.menu.isEmpty || !extras.isEmpty { more }
         }
         .padding(.horizontal, 8)
         .frame(minHeight: Approved.Selection.bar)
@@ -44,6 +44,8 @@ public struct SelectionBar: View {
     if let heart = model.pendingHeart { offer.favorite = !heart }
     return offer
   }
+
+  private var extras: [SelectionMore] { model.actions.hooks.more.filter { $0.shows() } }
 
   private func button(_ item: SelectionItem) -> some View {
     Button { model.perform(item) } label: { label(item) }
@@ -78,6 +80,16 @@ public struct SelectionBar: View {
         }
         .disabled(off)
         .accessibilityIdentifier("selection-\(SelectionModel.name(item))")
+      }
+      ForEach(extras) { extra in
+        let off = extra.needsServer && model.actions.ports.isOffline()
+        Button { model.perform(extra) } label: {
+          Text(tr(extra.title))
+          if off { Text(tr(S.offline)) }
+          Image(systemName: extra.symbol)
+        }
+        .disabled(off)
+        .accessibilityIdentifier("selection-\(extra.id)")
       }
     } label: {
       BarLabel(title: tr(S.more), symbol: "ellipsis", isOff: false, tint: .primary)

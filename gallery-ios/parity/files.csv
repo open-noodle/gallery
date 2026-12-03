@@ -325,7 +325,7 @@ mobile/test/unit/presentation/actions/asset_debug_action_test.dart,504b205412d5,
 mobile/test/unit/presentation/actions/cast_action_test.dart,4956e97a0d7b,widget,37,todo,,
 mobile/test/unit/presentation/actions/delete_action_test.dart,31fa632f90e8,widget,16,ported,,"swift_test: PlannedActionTests, PhotoActionsTests, CheckedDeletionTests"
 mobile/test/unit/presentation/actions/download_tag_action_test.dart,5680b3ff38ec,widget,16,todo,,
-mobile/test/unit/presentation/actions/edit_action_test.dart,150055a598b2,widget,34,todo,,
+mobile/test/unit/presentation/actions/edit_action_test.dart,150055a598b2,widget,34,ported,,"swift_test: EditorEntryTests, EditorModelTests; the date cases are 23's, the location cases 24's"
 mobile/test/unit/presentation/actions/favorite_action_test.dart,d2c2c9824825,widget,16,ported,,"swift_test: PlannedActionTests, PhotoActionsTests, MutationConformanceTests"
 mobile/test/unit/presentation/actions/lock_action_test.dart,2c4e9a508571,widget,30,todo,,
 mobile/test/unit/presentation/actions/open_in_browser_action_test.dart,c546b59638ae,widget,16,ported,,swift_test: PhotoActionsTests
@@ -348,7 +348,7 @@ mobile/test/unit/services/gallery_permission_service_test.dart,3074e906ae5c,serv
 mobile/test/unit/services/hash_service_test.dart,ce446868be23,service,7,ported,,swift_test: HasherTests; per case
 mobile/test/unit/services/remote_album_service_test.dart,0278a51fff4d,service,17,ported,,swift_test: AlbumPhotosTests
 mobile/test/unit/utils/asset_filter_test.dart,035768c28397,pure,13,todo,,
-mobile/test/unit/utils/editor_test.dart,003763f000de,pure,34,todo,,
+mobile/test/unit/utils/editor_test.dart,003763f000de,pure,34,ported,,swift_test: EditorTransformTests
 mobile/test/unit/utils/isolate_worker_test.dart,0112606ffe8f,pure,6,na,"Dart isolate pool: tasks, ended with the session (SessionManagerTests)",
 mobile/test/unit/utils/option_test.dart,a7ba8a0f7c54,pure,2,todo,,
 mobile/test/unit/utils/semver_test.dart,a844d599383e,pure,5,todo,,
