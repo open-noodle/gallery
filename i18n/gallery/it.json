@@ -1725,6 +1725,7 @@
   "settings_device_language": "Lingua del dispositivo",
   "settings_header_invalid": "Intestazione non valida",
   "settings_logs_clear_confirmation": "Eliminare tutte le voci di log su questo dispositivo?",
+  "settings_logs_clear_title": "Cancella i log",
   "settings_logs_empty": "Non è ancora stato registrato nulla",
   "settings_logs_none": "Niente a questo livello",
   "settings_photo_gone": "Questa foto non è più qui",

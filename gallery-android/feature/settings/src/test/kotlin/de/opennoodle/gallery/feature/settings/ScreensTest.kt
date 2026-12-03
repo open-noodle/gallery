@@ -382,6 +382,9 @@ class ScreensTest {
     compose.onNodeWithTag("share-logs").performClick()
     assertEquals(1, shared)
     compose.onNodeWithTag("clear-logs").performClick()
+    // A confirmation has a title, and says what it does.
+    compose.onNodeWithText("Clear logs").assertIsDisplayed()
+    compose.onNodeWithTag("confirm").assert(hasText("Clear"))
     compose.onNodeWithTag("other").performClick()
     entries().assertCountEquals(5)
     compose.onNodeWithTag("clear-logs").performClick()
@@ -476,7 +479,8 @@ class ScreensTest {
     compose.onNodeWithTag("other").performClick()
     assertEquals(listOf("clear"), jobs)
     node("reset").performClick()
-    compose.onNodeWithTag("confirm").performClick()
+    // Its verb, not "Confirm".
+    compose.onNodeWithTag("confirm").assert(hasText("Reset")).performClick()
     assertEquals(listOf("clear", "reset"), jobs)
     sync = synced.copy(resetting = true)
     node("reset").assertIsNotEnabled()
@@ -492,7 +496,7 @@ class ScreensTest {
   @Test
   fun `what is stored of a photo and of its copies`() {
     compose.setContent { Host { TroubleshootScreen(photo, {}) } }
-    compose.onNodeWithText("Loading").assertIsDisplayed()
+    compose.onNodeWithTag("loading").assertIsDisplayed()
     val server = StoredFacts(StoredIn.Server, listOf("Remote ID" to "r1", "Stack ID" to null))
     val file = StoredFacts(StoredIn.Device, listOf("Local ID" to "d1"))
     photo = Troubleshooting.Found(Inspected("a.jpg", true, listOf(server), listOf(file, file)))
@@ -531,7 +535,7 @@ class ScreensTest {
       compose.onNodeWithTag("next").assert(hasText("Next")).performClick()
       compose.waitForIdle()
     }
-    compose.onNodeWithTag("next").assert(hasText("Ok")).performClick()
+    compose.onNodeWithTag("next").assert(hasText("Done")).performClick()
     assertGone("whats-new")
     shown = true
     compose.onNodeWithTag("skip").performClick()

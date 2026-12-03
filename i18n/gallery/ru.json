@@ -1726,6 +1726,7 @@
   "settings_device_language": "Язык устройства",
   "settings_header_invalid": "Недопустимый заголовок",
   "settings_logs_clear_confirmation": "Удалить все записи журнала на этом устройстве?",
+  "settings_logs_clear_title": "Очистить журнал",
   "settings_logs_empty": "В журнале пока нет записей",
   "settings_logs_none": "На этом уровне ничего нет",
   "settings_photo_gone": "Этой фотографии здесь больше нет",

@@ -11,7 +11,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,11 +28,9 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,7 +54,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.ui.design.components.Confirm
-import de.opennoodle.gallery.ui.design.components.PageBar
+import de.opennoodle.gallery.ui.design.components.EmptyState
+import de.opennoodle.gallery.ui.design.components.GroupHeading
+import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.LargePage
+import de.opennoodle.gallery.ui.design.components.LoadingSpinner
+import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.largePageBottom
+import de.opennoodle.gallery.ui.design.components.largePageTop
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.strings.S
@@ -111,14 +122,15 @@ fun LogsScreen(
   val shown = remember(entries, least) { entries?.filter { (it.level ?: LogLevel.Error) >= least } }
   val detail = entries?.firstOrNull { it.key == opened }
   OnBack(BackLayer.Details, detail != null) { opened = null }
-  Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-    if (detail != null) Detail(detail, zone, onCopy) { opened = null }
-    else Column(Modifier.safeDrawingPadding()) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        @Suppress("DEPRECATION") PageBar(tr(S.logs), onBack, Modifier.weight(1f))
-        IconButton({ confirming = true }, Modifier.testTag("clear-logs"), enabled = !lines.isNullOrEmpty()) { Icon(SettingsIcons.Delete, tr(S.clear)) }
-        IconButton(onShare, Modifier.padding(end = 4.dp).testTag("share-logs")) { Icon(SettingsIcons.Share, tr(S.share_logs)) }
-      }
+  if (detail != null) Detail(detail, zone, onCopy, modifier) { opened = null }
+  else LargePage(
+    tr(S.logs), onBack, modifier,
+    actions = {
+      RoundButton(SettingsIcons.Delete, tr(S.clear), "clear-logs", tint = MaterialTheme.colorScheme.error, enabled = !lines.isNullOrEmpty()) { confirming = true }
+      RoundButton(SettingsIcons.Share, tr(S.share_logs), "share-logs", onClick = onShare)
+    },
+  ) {
+    Column(Modifier.padding(top = largePageTop()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
       Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup().padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
         for (level in LogLevel.entries) FilterChip(
           level == least, { least = level }, { Text(level.name) }, Modifier.heightIn(min = 48.dp).testTag("level:$level").semantics { role = Role.RadioButton },
@@ -126,25 +138,27 @@ fun LogsScreen(
       }
       val list = rememberLazyListState()
       LaunchedEffect(least) { list.scrollToItem(0) }
-      if (shown?.isEmpty() == true) {
-        Text(tr(if (entries.isNullOrEmpty()) S.settings_logs_empty else S.settings_logs_none), Modifier.padding(24.dp).semantics { liveRegion = LiveRegionMode.Polite })
-      }
-      LazyColumn(Modifier.fillMaxSize().testTag("log"), list) {
-        items(shown.orEmpty()) { entry ->
-          Entry(entry, zone) { opened = entry.key }
-          HorizontalDivider()
+      when {
+        shown == null -> LoadingSpinner()
+        shown.isEmpty() -> EmptyState(Icons.Logs, tr(if (entries.isNullOrEmpty()) S.settings_logs_empty else S.settings_logs_none), null)
+        else -> LazyColumn(Modifier.fillMaxSize().testTag("log"), list) {
+          items(shown) { entry ->
+            Entry(entry, zone) { opened = entry.key }
+            HorizontalDivider()
+          }
         }
       }
     }
   }
   if (confirming) {
-    @Suppress("DEPRECATION") Confirm(
-      null, tr(S.settings_logs_clear_confirmation), tr(S.clear),
+    Confirm(
+      tr(S.settings_logs_clear_title), tr(S.settings_logs_clear_confirmation), tr(S.clear),
       onConfirm = {
         confirming = false
         onClear()
       },
       onDismiss = { confirming = false },
+      danger = true,
     )
   }
 }
@@ -177,15 +191,17 @@ private fun Entry(entry: LogEntry, zone: ZoneId, onOpen: () -> Unit) {
         style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr), color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
-    Icon(de.opennoodle.gallery.ui.design.components.Icons.Forward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    Icon(Icons.Forward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
   }
 }
 
 @Composable
-private fun Detail(entry: LogEntry, zone: ZoneId, onCopy: (String) -> Unit, onBack: () -> Unit) {
-  Column(Modifier.safeDrawingPadding()) {
-    @Suppress("DEPRECATION") PageBar(tr(S.log_detail_title), onBack)
-    LazyColumn(Modifier.fillMaxSize().testTag("log-detail"), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 8.dp)) {
+private fun Detail(entry: LogEntry, zone: ZoneId, onCopy: (String) -> Unit, modifier: Modifier, onBack: () -> Unit) {
+  LargePage(tr(S.log_detail_title), onBack, modifier) {
+    LazyColumn(
+      Modifier.fillMaxSize().testTag("log-detail"),
+      contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = largePageTop(), bottom = largePageBottom()),
+    ) {
       item {
         Text(
           listOfNotNull(entry.level?.name, entry.at?.let { DAY.format(it.atZone(zone)) }, entry.tag.ifEmpty { null }).joinToString(" · "),
@@ -201,14 +217,11 @@ private fun Detail(entry: LogEntry, zone: ZoneId, onCopy: (String) -> Unit, onBa
 @Composable
 private fun Part(title: String?, text: String, tag: String, onCopy: (String) -> Unit) {
   Column(Modifier.padding(vertical = 8.dp)) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-      Text(title.orEmpty(), Modifier.weight(1f).semantics { if (title != null) heading() }, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-      TextButton({ onCopy(text) }, Modifier.heightIn(min = 48.dp).testTag(tag)) {
-        Icon(SettingsIcons.Copy, null, Modifier.padding(end = 8.dp).size(18.dp))
-        Text(tr(S.copy_to_clipboard))
-      }
+    Row(verticalAlignment = Alignment.Bottom) {
+      Box(Modifier.weight(1f)) { if (title != null) GroupHeading(title) }
+      QuietButton(tr(S.copy_to_clipboard), tag) { onCopy(text) }
     }
-    Surface(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainerHigh) {
+    Surface(Modifier.fillMaxWidth(), MaterialTheme.shapes.medium, MaterialTheme.colorScheme.surfaceContainerHigh) {
       SelectionContainer {
         Text(text, Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr))
       }

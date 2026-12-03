@@ -1728,6 +1728,7 @@
   "settings_device_language": "Device language",
   "settings_header_invalid": "Not a valid header",
   "settings_logs_clear_confirmation": "Delete all log entries on this device?",
+  "settings_logs_clear_title": "Clear logs",
   "settings_logs_empty": "Nothing has been logged yet",
   "settings_logs_none": "Nothing at this level",
   "settings_photo_gone": "This photo is no longer here",

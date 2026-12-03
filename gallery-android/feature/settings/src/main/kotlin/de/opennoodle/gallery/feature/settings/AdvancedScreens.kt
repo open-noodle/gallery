@@ -12,17 +12,17 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -37,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -50,9 +49,19 @@ import de.opennoodle.gallery.core.api.ClientCertificate
 import de.opennoodle.gallery.core.api.CustomHeader
 import de.opennoodle.gallery.core.api.ImageSettings
 import de.opennoodle.gallery.core.api.LogLevel
+import de.opennoodle.gallery.ui.design.components.ActionRow
 import de.opennoodle.gallery.ui.design.components.FormPage
+import de.opennoodle.gallery.ui.design.components.Group
+import de.opennoodle.gallery.ui.design.components.GroupHeading
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.MainButton
+import de.opennoodle.gallery.ui.design.components.Problem
+import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.SecondButton
+import de.opennoodle.gallery.ui.design.components.Sheet
+import de.opennoodle.gallery.ui.design.components.StatusIcons
+import de.opennoodle.gallery.ui.design.components.SwitchRow
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 
@@ -106,20 +115,18 @@ interface AdvancedActions {
 @Composable
 fun AdvancedScreen(state: AdvancedState, actions: AdvancedActions, onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
   FormPage(modifier, tr(S.advanced), onBack) {
-    Toggle(
-      tr(S.advanced_settings_troubleshooting_title), state.troubleshooting, "troubleshooting", tr(S.advanced_settings_troubleshooting_subtitle), actions::setTroubleshooting,
-    )
-    Text(
-      tr(S.advanced_settings_log_level_title, "level" to state.level.name),
-      Modifier.semantics { heading() },
-      style = MaterialTheme.typography.titleMedium,
-    )
-    Column(Modifier.selectableGroup()) {
-      for (level in LogLevel.entries) Choice(level.name, level == state.level, "level:$level") { actions.setLevel(level) }
+    Group {
+      SwitchRow(null, tr(S.advanced_settings_troubleshooting_title), tr(S.advanced_settings_troubleshooting_subtitle), state.troubleshooting, "troubleshooting", onChange = actions::setTroubleshooting)
     }
-    Toggle(
-      tr(S.advanced_settings_prefer_remote_title), state.preferRemote, "prefer-remote", tr(S.advanced_settings_prefer_remote_subtitle), actions::setPreferRemote,
-    )
+    Column {
+      GroupHeading(tr(S.advanced_settings_log_level_title, "level" to state.level.name))
+      Group(Modifier.selectableGroup()) {
+        for (level in LogLevel.entries) Choice(level.name, level == state.level, "level:$level") { actions.setLevel(level) }
+      }
+    }
+    Group {
+      SwitchRow(null, tr(S.advanced_settings_prefer_remote_title), tr(S.advanced_settings_prefer_remote_subtitle), state.preferRemote, "prefer-remote", onChange = actions::setPreferRemote)
+    }
     var server by rememberSaveable(stateSaver = Saver<String, String>({ actions.saved(it) }, { it })) { mutableStateOf(state.server) }
     val origin = actions.originOf(server)
     Text(tr(S.settings_server_only), style = MaterialTheme.typography.bodyMedium)
@@ -131,11 +138,16 @@ fun AdvancedScreen(state: AdvancedState, actions: AdvancedActions, onBack: (() -
       textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
       keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
     )
-    OutlinedButton(
-      { origin?.let(actions::openHeaders) }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("headers"), enabled = origin != null,
-    ) { Text(tr(S.headers_settings_tile_title) + state.headers[origin]?.let { " (${it.size})" }.orEmpty()) }
+    Group {
+      ActionRow(
+        SettingsIcons.Tag, tr(S.headers_settings_tile_title) + state.headers[origin]?.let { " (${it.size})" }.orEmpty(), "headers", enabled = origin != null,
+        trailing = { Icon(Icons.Forward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+      ) { origin?.let(actions::openHeaders) }
+    }
     Certificate(state, origin, actions)
-    Toggle(tr(S.advanced_settings_readonly_mode_title), state.readOnly, "read-only-switch", tr(S.advanced_settings_readonly_mode_subtitle), actions::setReadOnly)
+    Group {
+      SwitchRow(null, tr(S.advanced_settings_readonly_mode_title), tr(S.advanced_settings_readonly_mode_subtitle), state.readOnly, "read-only-switch", onChange = actions::setReadOnly)
+    }
     Cache(state.cache, actions)
   }
 }
@@ -145,20 +157,15 @@ private val SIZES = listOf(256L shl 20, 512L shl 20, 1L shl 30, 2L shl 30, 4L sh
 @Composable
 private fun Cache(cache: CacheState, actions: AdvancedActions) {
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Text(tr(S.settings_cache), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+    GroupHeading(tr(S.settings_cache))
     Sizes(tr(S.settings_cache_thumbnails), cache.thumbnails, "thumbnails", actions::sizeOf) { actions.setCache(it, cache.previews) }
     Sizes(tr(S.settings_cache_previews), cache.previews, "previews", actions::sizeOf) { actions.setCache(cache.thumbnails, it) }
-    OutlinedButton(actions::clearImageCache, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("clear-image-cache"), enabled = !cache.clearing) {
-      Text(tr(S.advanced_settings_clear_image_cache))
-    }
-    val said = when {
-      cache.failed -> tr(S.advanced_settings_clear_image_cache_error)
-      else -> cache.cleared?.let { tr(S.advanced_settings_clear_image_cache_success, "size" to it) }
-    }
-    said?.let {
-      Text(
-        it, Modifier.testTag("image-cache").semantics { liveRegion = LiveRegionMode.Polite },
-        color = if (cache.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+    SecondButton(tr(S.advanced_settings_clear_image_cache), actions::clearImageCache, Modifier.padding(top = 8.dp).testTag("clear-image-cache"), enabled = !cache.clearing)
+    when {
+      cache.failed -> Problem(tr(S.advanced_settings_clear_image_cache_error), Modifier.testTag("image-cache"))
+      cache.cleared != null -> Text(
+        tr(S.advanced_settings_clear_image_cache_success, "size" to cache.cleared), Modifier.testTag("image-cache").semantics { liveRegion = LiveRegionMode.Polite },
+        style = MaterialTheme.typography.bodyMedium,
       )
     }
   }
@@ -180,35 +187,29 @@ private fun Certificate(state: AdvancedState, origin: String?, actions: Advanced
   var file by rememberSaveable { mutableStateOf<Uri?>(null) }
   val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file = it }
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Text(tr(S.client_cert_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+    GroupHeading(tr(S.client_cert_title))
     Text(tr(S.client_cert_subtitle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     state.certificate?.let { Text("${it.name}\n${it.origin}", Modifier.testTag("certificate"), style = MaterialTheme.typography.bodyLarge) }
-    OutlinedButton({ open.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("import"), enabled = origin != null) {
-      Text(tr(S.client_cert_import))
-    }
-    OutlinedButton(
-      {
+    Group {
+      ActionRow(SettingsIcons.Add, tr(S.client_cert_import), "import", enabled = origin != null) { open.launch(arrayOf("*/*")) }
+      ActionRow(StatusIcons.Key, tr(S.settings_certificate_installed), "installed", enabled = origin != null) {
         // Answers on a thread of its own, with null when the user cancels.
         if (activity != null && origin != null) {
           val done = { alias: String? -> if (alias != null) actions.useInstalledCertificate(origin, alias) }
           KeyChain.choosePrivateKeyAlias(activity, { done(it) }, null, null, null, null)
         }
-      },
-      Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("installed"),
-      enabled = origin != null,
-    ) { Text(tr(S.settings_certificate_installed)) }
-    OutlinedButton(
-      actions::removeCertificate,
-      Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("remove"),
-      enabled = state.certificate != null,
-    ) { Text(tr(S.remove)) }
-    state.message?.let {
-      val text = when (it) {
-        CertificateMessage.Imported -> tr(S.client_cert_import_success_msg)
-        CertificateMessage.Invalid -> tr(S.client_cert_invalid_msg)
-        CertificateMessage.Removed -> tr(S.client_cert_remove_msg)
       }
-      Text(text, Modifier.testTag("message").semantics { liveRegion = LiveRegionMode.Polite })
+      HorizontalDivider()
+      ActionRow(SettingsIcons.Delete, tr(S.remove), "remove", enabled = state.certificate != null, danger = true, onClick = actions::removeCertificate)
+    }
+    state.message?.let {
+      when (it) {
+        CertificateMessage.Invalid -> Problem(tr(S.client_cert_invalid_msg), Modifier.testTag("message"))
+        else -> Text(
+          tr(if (it == CertificateMessage.Imported) S.client_cert_import_success_msg else S.client_cert_remove_msg),
+          Modifier.testTag("message").semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium,
+        )
+      }
     }
   }
   file?.let { chosen ->
@@ -222,27 +223,23 @@ private fun Certificate(state: AdvancedState, origin: String?, actions: Advanced
   }
 }
 
+/** Asked in a sheet: it is not a confirmation. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CertificatePassword(onDone: (String) -> Unit, onDismiss: () -> Unit) {
   var password by remember { mutableStateOf("") }
-  AlertDialog(
-    onDismissRequest = onDismiss,
-    title = { Text(tr(S.client_cert_password_title)) },
-    text = {
-      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(tr(S.client_cert_password_message))
-        OutlinedTextField(
-          password, { password = it }, Modifier.testTag("certificate-password"),
-          label = { Text(tr(S.password)) },
-          singleLine = true,
-          visualTransformation = PasswordVisualTransformation(),
-          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        )
-      }
-    },
-    confirmButton = { TextButton({ onDone(password) }, Modifier.testTag("confirm")) { Text(tr(S.confirm)) } },
-    dismissButton = { TextButton(onDismiss) { Text(tr(S.cancel)) } },
-  )
+  Sheet(tr(S.client_cert_password_title), onDismiss, state = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    Text(tr(S.client_cert_password_message), style = MaterialTheme.typography.bodyMedium)
+    OutlinedTextField(
+      password, { password = it }, Modifier.fillMaxWidth().testTag("certificate-password"),
+      label = { Text(tr(S.password)) },
+      singleLine = true,
+      visualTransformation = PasswordVisualTransformation(),
+      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+    )
+    MainButton(tr(S.client_cert_import), { onDone(password) }, Modifier.testTag("confirm"))
+    QuietButton(tr(S.cancel), "other", Modifier.fillMaxWidth(), onClick = onDismiss)
+  }
 }
 
 /** Null when [header] can be sent. */
@@ -289,12 +286,10 @@ fun HeadersScreen(origin: String, headers: List<CustomHeader>, onSave: (List<Cus
           }
           HeaderField(row.value, tr(S.header_settings_header_value_input), "header-value:$i", problem) { rows[i] = row.copy(value = it) }
         }
-        IconButton({ rows.removeAt(i) }, Modifier.testTag("header-remove:$i")) { Icon(Icons.Close, tr(S.remove)) }
+        RoundButton(Icons.Close, tr(S.remove), "header-remove:$i", tint = MaterialTheme.colorScheme.error) { rows.removeAt(i) }
       }
     }
-    OutlinedButton({ rows.add(CustomHeader("", "")) }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("header-add")) {
-      Text(tr(S.header_settings_add_header_tip))
-    }
+    QuietButton(tr(S.header_settings_add_header_tip), "header-add") { rows.add(CustomHeader("", "")) }
     MainButton(tr(S.save), { onSave(HeaderProblem.cleaned(rows)) }, Modifier.testTag("header-save"), problems.all { it == null })
   }
 }

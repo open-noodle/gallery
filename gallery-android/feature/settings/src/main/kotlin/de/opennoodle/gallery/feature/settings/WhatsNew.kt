@@ -6,26 +6,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -41,14 +36,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import de.opennoodle.gallery.core.model.Capabilities
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.ui.design.components.FormPage
+import de.opennoodle.gallery.ui.design.components.MainButton
+import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.components.Sheet
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -89,7 +83,7 @@ object WhatsNew {
 fun WhatsNewScreen(onBack: (() -> Unit)?, modifier: Modifier = Modifier, highlights: List<Highlight> = WhatsNew.highlights) {
   FormPage(modifier, tr(S.whats_new), onBack) {
     for (one in highlights) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-      Picture(one, Modifier.height(256.dp))
+      Picture(one, Modifier.height(220.dp))
       Words(one)
     }
   }
@@ -98,7 +92,7 @@ fun WhatsNewScreen(onBack: (() -> Unit)?, modifier: Modifier = Modifier, highlig
 @Composable
 private fun Words(one: Highlight) {
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Text(tr(one.title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    Text(tr(one.title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
     Text(tr(one.body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
   }
 }
@@ -115,7 +109,7 @@ private fun Picture(one: Highlight, modifier: Modifier) {
       }
     }
   }
-  Box(modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHighest), Alignment.Center) {
+  Box(modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHighest), Alignment.Center) {
     val shown = picture
     if (shown != null) Image(shown, null, Modifier.fillMaxSize().testTag("feature-picture"), contentScale = ContentScale.Fit)
     else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -125,45 +119,36 @@ private fun Picture(one: Highlight, modifier: Modifier) {
   }
 }
 
-/** The same, once, when it is new. */
+/** The same, once, when it is new: a sheet, as it confirms nothing. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WhatsNewDialog(highlights: List<Highlight>, onClose: () -> Unit) {
   val pages = rememberPagerState { highlights.size }
   val scope = rememberCoroutineScope()
   val motion = LocalMotionPolicy.current
   val title = tr(S.whats_new)
-  Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
-    Surface(
-      Modifier.padding(16.dp).widthIn(max = 480.dp).fillMaxWidth().semantics {
-        testTagsAsResourceId = true
-        paneTitle = title
-      }.testTag("whats-new"),
-      MaterialTheme.shapes.extraLarge, MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
-      Column(Modifier.padding(vertical = 20.dp).verticalScroll(rememberScrollState())) {
-        Column(Modifier.padding(horizontal = 24.dp)) {
-          Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-          Text(tr(S.whats_new_version, "version" to WhatsNew.RELEASE), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+  Sheet(title, onClose, Modifier.semantics { paneTitle = title }.testTag("whats-new"), rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(16.dp)) {
+      Text(tr(S.whats_new_version, "version" to WhatsNew.RELEASE), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      HorizontalPager(pages, verticalAlignment = Alignment.Top, pageSpacing = 24.dp) { page ->
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+          Picture(highlights[page], Modifier.height(220.dp))
+          Words(highlights[page])
         }
-        HorizontalPager(pages, Modifier.padding(top = 20.dp), verticalAlignment = Alignment.Top) { page ->
-          Column(Modifier.padding(horizontal = 24.dp), Arrangement.spacedBy(16.dp)) {
-            Picture(highlights[page], Modifier.height(220.dp))
-            Words(highlights[page])
-          }
+      }
+      if (highlights.size > 1) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+        repeat(highlights.size) { i ->
+          Box(Modifier.size(7.dp).background(if (i == pages.currentPage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape))
         }
-        if (highlights.size > 1) Row(Modifier.fillMaxWidth().padding(top = 16.dp), Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
-          repeat(highlights.size) { i ->
-            Box(Modifier.size(7.dp).background(if (i == pages.currentPage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape))
-          }
-        }
-        val last = pages.currentPage == highlights.lastIndex
-        FlowRow(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp), Arrangement.spacedBy(8.dp, Alignment.End), Arrangement.Center) {
-          if (!last) TextButton(onClose, Modifier.heightIn(min = 48.dp).testTag("skip")) { Text(tr(S.skip)) }
-          Button(
-            { if (last) onClose() else scope.launch { pages.animateScrollToPage(pages.currentPage + 1, animationSpec = motion.movement(Spring.Snappy)) } },
-            Modifier.heightIn(min = 52.dp).testTag("next"),
-          ) { Text(tr(if (last) S.ok else S.next)) }
-        }
+      }
+      val last = pages.currentPage == highlights.lastIndex
+      Column {
+        MainButton(
+          tr(if (last) S.done else S.next),
+          { if (last) onClose() else scope.launch { pages.animateScrollToPage(pages.currentPage + 1, animationSpec = motion.movement(Spring.Snappy)) } },
+          Modifier.testTag("next"),
+        )
+        if (!last) QuietButton(tr(S.skip), "skip", Modifier.fillMaxWidth(), onClick = onClose)
       }
     }
   }

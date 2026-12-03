@@ -97,8 +97,6 @@ feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/al
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/spaces/SpaceAlbumsPage.kt:2
 feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/PersonDialogs.kt:1
 feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/LocationScreens.kt:1
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/AdvancedScreens.kt:1
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/NetworkingScreen.kt:1
 feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/links/LinkForm.kt:1
 feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/partners/PartnersScreen.kt:1
 feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/CastDialog.kt:1
@@ -109,7 +107,6 @@ feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/ViewerChrome
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/pick/UserPicker.kt:1
 feature/incoming/src/main/kotlin/de/opennoodle/gallery/feature/incoming/IncomingPage.kt:1
 feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/LocationScreens.kt:1
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/WhatsNew.kt:1
 
 [ModalBottomSheet(] 13
 feature/actions/src/main/kotlin/de/opennoodle/gallery/feature/actions/SelectionBar.kt:1
@@ -139,7 +136,6 @@ feature/memories/src/main/kotlin/de/opennoodle/gallery/feature/memories/Chrome.k
 feature/photos/src/main/kotlin/de/opennoodle/gallery/feature/photos/EmptyPhotos.kt:1
 feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/LocationScreens.kt:1
 feature/search/src/main/kotlin/de/opennoodle/gallery/feature/search/Sheets.kt:1
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/WhatsNew.kt:1
 feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/partners/PartnersScreen.kt:1
 
 [OutlinedButton(] 26
@@ -152,8 +148,6 @@ feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/sp
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/spaces/SpacePage.kt:2
 feature/incoming/src/main/kotlin/de/opennoodle/gallery/feature/incoming/IncomingPage.kt:2
 feature/locked/src/main/kotlin/de/opennoodle/gallery/feature/locked/LockedScreen.kt:1
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/AdvancedScreens.kt:6
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/NetworkingScreen.kt:2
 feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/Parts.kt:1
 feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/links/LinkForm.kt:1
 feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/links/LinkScreens.kt:1
@@ -193,11 +187,6 @@ feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/MapSettingsS
 feature/search/src/main/kotlin/de/opennoodle/gallery/feature/search/Head.kt:2
 feature/search/src/main/kotlin/de/opennoodle/gallery/feature/search/SearchScreen.kt:1
 feature/search/src/main/kotlin/de/opennoodle/gallery/feature/search/Sheets.kt:9
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/AdvancedScreens.kt:2
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/DeviceIndexScreen.kt:5
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/LogsScreen.kt:1
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/NetworkingScreen.kt:6
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/WhatsNew.kt:1
 feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/links/LinkForm.kt:4
 feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/partners/PartnersScreen.kt:1
 feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/account/AccountSheet.kt:4
@@ -209,8 +198,4 @@ feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/ViewerChrome
 [PageBar(] 9
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/Parts.kt:2
 feature/memories/src/main/kotlin/de/opennoodle/gallery/feature/memories/MemoryListPage.kt:1
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/DeviceIndexScreen.kt:1
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/LicensesScreen.kt:1
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/LogsScreen.kt:2
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/SettingsScreens.kt:1
 feature/widget/src/main/kotlin/de/opennoodle/gallery/feature/widget/ConfigureScreen.kt:1
