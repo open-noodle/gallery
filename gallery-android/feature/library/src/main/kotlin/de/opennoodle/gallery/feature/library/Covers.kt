@@ -38,7 +38,8 @@ fun interface LibraryPictures {
     fun of(loader: ImageLoader<Bitmap>) = LibraryPictures { photo, side ->
       val purpose = if (side <= CELL) ImagePurpose.Cell else ImagePurpose.Preview
       try {
-        loader.load(ImageRequest(ImageSubject.Photo.of(photo), purpose, side)).picture.asImageBitmap()
+        // Sent to the GPU now, off the main thread, and not in the frame that first draws it.
+        loader.load(ImageRequest(ImageSubject.Photo.of(photo), purpose, side)).picture.also { it.prepareToDraw() }.asImageBitmap()
       } catch (_: ImageError) {
         null
       }
