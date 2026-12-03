@@ -12,6 +12,8 @@ public struct DetailsPart {
   public let id: String
   public let order: Int
   public let view: @MainActor (ViewerRow, PhotoDetails?) -> AnyView
+  /// Told of each photo the details open for, before the part draws anything (the viewer section's `shown`).
+  public var shown: (@MainActor (ViewerRow) -> Void)? = nil
 }
 
 /// A button the viewer puts beside what it shows, such as the date (23.1).
@@ -29,7 +31,8 @@ extension PhotoEdits {
       DetailsPart(id: "description", order: 200) { row, facts in AnyView(DescriptionPart(edits: self, row: row, facts: facts)) },
       DetailsPart(id: "rating", order: 250) { row, facts in AnyView(RatingPart(edits: self, row: row, facts: facts)) },
       DetailsPart(id: "tags", order: 260) { row, _ in AnyView(TagsPart(edits: self, row: row)) },
-      DetailsPart(id: "text", order: 270) { row, _ in AnyView(TextPart(edits: self, row: row)) },
+      // Reads what the text and albums parts show: each draws nothing until it is read, so cannot ask itself (22).
+      DetailsPart(id: "text", order: 270, view: { row, _ in AnyView(TextPart(edits: self, row: row)) }, shown: { [weak self] in self?.shown($0) }),
       DetailsPart(id: "albums", order: 450) { row, _ in AnyView(AlbumsPart(edits: self, row: row)) },
     ]
   }
@@ -282,22 +285,16 @@ struct FlowLayout: Layout {
 struct TextPart: View {
   let edits: PhotoEdits
   let row: ViewerRow
-  @State private var lines: [RecognizedText] = []
   @Environment(\.strings) private var strings
 
   var body: some View {
-    Group {
-      if !lines.isEmpty {
-        Section(strings(S.text_recognition)) {
-          Toggle(strings(S.show_text_recognition), isOn: Binding(get: { edits.showsText }, set: { edits.showsText = $0 }))
-          // Selectable as one text, in reading order.
-          Text(RecognizedText.readingOrder(lines).map(\.text).joined(separator: "\n")).textSelection(.enabled).font(.callout)
-        }
+    let lines = edits.shownFor == row.ref.remote ? edits.shownText : []
+    if !lines.isEmpty {
+      Section(strings(S.text_recognition)) {
+        Toggle(strings(S.show_text_recognition), isOn: Binding(get: { edits.showsText }, set: { edits.showsText = $0 }))
+        // Selectable as one text, in reading order.
+        Text(RecognizedText.readingOrder(lines).map(\.text).joined(separator: "\n")).textSelection(.enabled).font(.callout)
       }
-    }
-    .task(id: row.ref.remote) {
-      guard let id = row.ref.remote, let texts = edits.services.texts else { return lines = [] }
-      lines = (try? await texts.text(in: id)) ?? []
     }
   }
 }
@@ -372,26 +369,19 @@ public final class TextLayer: UIView {
 struct AlbumsPart: View {
   let edits: PhotoEdits
   let row: ViewerRow
-  @State private var albums: [AlbumMention] = []
   @Environment(\.strings) private var strings
 
   var body: some View {
-    Group {
-      if !albums.isEmpty {
-        Section(strings(S.appears_in)) {
-          ForEach(albums) { album in
-            Button { edits.hooks.openAlbum?(album) } label: {
-              Label(album.name, systemImage: "rectangle.stack")
-            }
-            .disabled(edits.hooks.openAlbum == nil)
+    let albums = edits.shownFor == row.ref.remote ? edits.shownAlbums : []
+    if !albums.isEmpty {
+      Section(strings(S.appears_in)) {
+        ForEach(albums) { album in
+          Button { edits.hooks.openAlbum?(album) } label: {
+            Label(album.name, systemImage: "rectangle.stack")
           }
+          .disabled(edits.hooks.openAlbum == nil)
         }
       }
-    }
-    .task(id: row.ref.remote) {
-      guard let id = row.ref.remote, !edits.services.isOffline() else { return albums = [] }
-      let read = (try? await edits.services.server.albums(with: id)) ?? []
-      albums = read.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
   }
 }

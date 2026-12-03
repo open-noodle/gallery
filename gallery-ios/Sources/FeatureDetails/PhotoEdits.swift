@@ -65,6 +65,10 @@ import UIMotion
   /// Text recognition shown on the photo; off until asked for (`ocr_toggle_button.widget.dart`).
   public var showsText = false
   @ObservationIgnored private var reading: Set<RemoteId> = []
+  /// The photo whose details were last shown, the text in it and the albums it is in, by name (22).
+  private(set) var shownFor: RemoteId?
+  private(set) var shownText: [RecognizedText] = []
+  private(set) var shownAlbums: [AlbumMention] = []
 
   struct Confirmed: Hashable {
     var description: String?
@@ -78,6 +82,29 @@ import UIMotion
   public init(_ services: DetailsServices) { self.services = services }
 
   var strings: Strings { services.strings }
+
+  /// The details opened for a photo: reads what only the server knows of it, which their sections draw once it is there.
+  public func shown(_ row: ViewerRow) { Task { await readShown(row) } }
+
+  func readShown(_ row: ViewerRow) async {
+    shownFor = row.ref.remote
+    shownText = []
+    shownAlbums = []
+    guard let id = row.ref.remote else { return }
+    async let text: Void = readText(id)
+    async let albums: Void = readAlbums(id)
+    _ = await (text, albums)
+  }
+
+  private func readText(_ id: RemoteId) async {
+    guard let texts = services.texts, let lines = try? await texts.text(in: id), shownFor == id else { return }
+    shownText = lines
+  }
+
+  private func readAlbums(_ id: RemoteId) async {
+    guard !services.isOffline(), let read = try? await services.server.albums(with: id), shownFor == id else { return }
+    shownAlbums = read.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+  }
 
   // MARK: what may be done
 

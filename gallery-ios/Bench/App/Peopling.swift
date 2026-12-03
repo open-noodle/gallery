@@ -72,7 +72,7 @@ import UITimeline
           strip, asset: row.ref.remote, owner: row.owner, takenOn: dayOf(wallMillis: row.localDateTime ?? row.createdAt),
           cameFrom: nil, back: {}))
     }
-    s.details = [people] + edits.parts().map { part in ViewerDetailsSection(part.id, order: part.order, content: part.view) }
+    s.details = [people] + edits.parts().map { part in ViewerDetailsSection(part.id, order: part.order, shown: part.shown, content: part.view) }
     s.editDate = { row, facts in
       edits.dateOffer(row, facts).map { ViewerDetailsButton(isEnabled: $0.isEnabled, note: $0.note, perform: $0.perform) }
     }

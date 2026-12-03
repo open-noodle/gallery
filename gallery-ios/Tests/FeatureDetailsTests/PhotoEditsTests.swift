@@ -15,6 +15,7 @@ import UIDesign
       var refuse: AppError?
       var calls: [String] = []
       var details = ServerPhotoDetails()
+      var albums: [AlbumMention] = []
     }
     let state = Mutex(State())
     private func call(_ text: String) throws {
@@ -36,7 +37,11 @@ import UIDesign
     }
     func tag(_ assets: [RemoteId], with tags: [RemoteId]) async throws -> Int { try call("tag \(assets.count) \(tags.count)"); return assets.count }
     func untag(_ assets: [RemoteId], _ tag: RemoteId) async throws -> Int { try call("untag"); return 1 }
-    func albums(with asset: RemoteId) async throws -> [AlbumMention] { [] }
+    func albums(with asset: RemoteId) async throws -> [AlbumMention] { try call("albums"); return state.withLock { $0.albums } }
+  }
+
+  struct Texts: RecognizedTexts {
+    func text(in asset: RemoteId) async throws -> [RecognizedText] { [RecognizedText("Exit \(asset.low)", corners: [])] }
   }
 
   final class Flags: @unchecked Sendable {
@@ -55,7 +60,7 @@ import UIDesign
 
   func edits(_ server: Server, _ flags: Flags = Flags()) -> (PhotoEdits, Toasts) {
     let toasts = Toasts()
-    var s = DetailsServices(server: server, texts: nil, troubleshoot: nil, strings: StringCatalog.shared.strings(.english), toasts: toasts)
+    var s = DetailsServices(server: server, texts: Texts(), troubleshoot: nil, strings: StringCatalog.shared.strings(.english), toasts: toasts)
     s.user = { Self.me }
     s.isOffline = { flags.offline }
     s.isReadOnly = { flags.readOnly }
@@ -166,4 +171,26 @@ import UIDesign
     let (edits, _) = edits(Server(), flags)
     for edit in FactEdit.allCases { #expect(edits.access(edit, Self.row(1)) == .hidden) }
   }
+
+  /// The text and albums sections draw nothing until they have something, so they cannot ask for it themselves: the details tell
+  /// the edits of each photo shown, and the sections draw what was read for theirs (22).
+  @Test func showingAPhotoReadsItsTextAndAlbums() async {
+    let server = Server()
+    server.state.withLock { $0.albums = [AlbumMention(id: RemoteId(high: 9, low: 2), name: "b"), AlbumMention(id: RemoteId(high: 9, low: 1), name: "A")] }
+    let flags = Flags()
+    let (edits, _) = edits(server, flags)
+    #if canImport(UIKit)
+      #expect(edits.parts().filter { $0.shown != nil }.map(\.id) == ["text"], "the app passes it on as the section's shown")
+    #endif
+    await edits.readShown(Self.row(3))
+    #expect(edits.shownFor == Self.row(3).ref.remote)
+    #expect(edits.shownText.map(\.text) == ["Exit 3"])
+    #expect(edits.shownAlbums.map(\.name) == ["A", "b"])
+    flags.offline = true
+    await edits.readShown(Self.row(4))
+    #expect(edits.shownFor == Self.row(4).ref.remote)
+    #expect(edits.shownAlbums.isEmpty, "offline the albums are not asked for, and the last photo's are gone")
+    #expect(server.calls.filter { $0 == "albums" }.count == 1)
+  }
+
 }

@@ -429,7 +429,7 @@ import UITimeline
       ))
     }
     let place = ViewerDetailsSection("place", order: 100) { row, facts in locations.section(row, facts) }
-    viewer.details = [faces, place] + edits.parts().map { ViewerDetailsSection($0.id, order: $0.order, content: $0.view) }
+    viewer.details = [faces, place] + edits.parts().map { ViewerDetailsSection($0.id, order: $0.order, shown: $0.shown, content: $0.view) }
     viewer.editDate = { row, facts in
       edits.dateOffer(row, facts).map { ViewerDetailsButton(isEnabled: $0.isEnabled, note: $0.note, perform: $0.perform) }
     }

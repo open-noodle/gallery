@@ -42,7 +42,12 @@ The prototype is in `prototypes/native-ios` (simulators `gni_phone`, `gni_pad`; 
 | 37 slideshow and cast | Merged 2026-12-03: slideshow seen against the test server; Google Cast through our own client (spec 7, no AirPlay), never against a receiver. Cast accepts any receiver certificate, as Flutter (only in `NetworkCast.swift`). A locked photo is never cast (fixed at merge, `aLockedPhotoIsNeverSentAndStopsWhatPlays`) |
 | 30 locked folder | Merged 2026-12-03: PIN, Face ID (simulated), re-lock on background, leaving, idle and server timeout, app switcher covered, nothing of a locked photo on disk. The PIN is kept only with Face ID: keychain, `.biometryCurrentSet`, passcode set, this device, not synced; the keychain test names it as the second writer. Device only: a newly enrolled face invalidating it, the switcher picture |
 | 31 share extension, links | Merged 2026-12-03: shared photos and a video reached the test server through the extension's own background session. **Upload keys are off** (`ShareUploadKeys.isOn = false`, owner to decide): the extension hands over and the app sends. Links of the signed-in server open photos, albums, spaces, people, memories; never a locked photo |
-| 35 widgets | With an agent, on `feat/native-ios-s35` |
+| 35 widgets | Merged 2026-12-03: random and memories widgets, fed by the app; a widget's photo opens in the viewer. Not in a device build while Xcode has no account (app groups) |
+| 9c upload extension | Merged 2026-12-03 with `POST /assets/raw` on the server (declared as `rawUpload`; upstream: one line in `getFeatures`). Rules written after a complete sync, only on iOS 27, with full access and an upload key: **never offered while upload keys are off** (31), so 9b uploads. Never run on a device |
+| 20 Library | Merged 2026-12-03: pinned row, shelves, lists of the database (favorites, videos, recently added and taken, archive, trash), trash emptied or restored through the server, the phone's albums |
+| 32 device albums | Merged 2026-12-03: device albums to server albums, Organize now, uploads into albums as a follow-up; checked against Gallery 5.11, Gallery 5.2 and Immich 3.4.2 |
+| 36 folders | Merged 2026-12-03 (36.1): tree, breadcrumbs, sort, viewer |
+| 38 Spatial Scene, video moments | Merged 2026-12-03 (38.1, 38.2): depth from the server's map with the device's tilt (Core Motion, never sent), not under reduced motion; a video's people and their moments. Tilt only on a device |
 
 ## Working in parallel
 
@@ -53,12 +58,13 @@ The owner allows subagents for slices that need no input. Rules: own worktree an
 - Fixed 2026-12-03: the viewer's controls were in the accessibility tree after all, but the list behind it was too (now hidden while the viewer is up), and its actions sat on the controller (now on the photo). The clock over a memory came from the toast window, always up and so deciding the status bar; it is now up only while a toast is. Not checked: real VoiceOver, Voice Control, a hardware keyboard (the simulator's test runner never delivers Escape or Delete).
 - Bench UI tests `testInTheTrashThereIsNoStrip` and `testOfflineWhatNeedsTheServerIsDisabledAndAPhotoThatIsNotHereSaysSo` fail since before the wiring.
 - Settings (29): endpoint switching (29.4) and the iCloud ids job not built; a reset keeps headers, client certificate and language. Once a timeline showed photos while sync status counted 0 server photos minutes earlier: not explained.
+- Fixed 2026-12-03: three details sections never showed (People, text in the photo, albums it is in). Each drew nothing until it had read something and read only when drawn; the details now tell them of each photo (`ViewerDetailsSection.shown`), tested on a simulator by `PeopleStripTests` and `DetailsPartsTests`. No other view of the app has that shape.
 - Nothing implements `PictureStore`: the viewer keeps no previews on the device.
 - `SharedLinkCalls` wants `knowsSpaceLinks`, which `ServerFacts` lacks; the app uses "has spaces".
 - Person pages have no photos (needs a person timeline, with 21); uploads into albums and spaces (`CollectionUploads`) not built; view in timeline jumps by index; map options last a session.
 - Public names in two modules (qualify where both are imported): BackupMark, InviteModel, Problem, Said, TileUpload. `CoreAPI.TileUpload` and FeaturePhotos' are different types, so tile marks are not wired.
 - The bench needs `prototypes/native-ios/fx` although `project.yml` says optional.
-- **Load-only test failures, open:** now and then a request to a local fake server gets no answer for the system's full 60 s (`aQuestionOfAnOAuthAttemptIsOverOnceSomeoneElseSignedIn`, earlier a fake-proxy and an upload test); `OrderTests.whatIsNotAheadAnyMoreIsNotFetched` explained 2026-12-03: a worker takes a photo from the ahead list just before it is replaced and asks for it after the rest was let go, so one photo per worker may still be fetched; the test allows that one. The fake-server stalls remain unexplained.
+- **Load-only test failures, open:** now and then a request to a local fake server gets no answer for the system's full 60 s (`aQuestionOfAnOAuthAttemptIsOverOnceSomeoneElseSignedIn`, earlier a fake-proxy and an upload test); `OrderTests.whatIsNotAheadAnyMoreIsNotFetched` explained 2026-12-03: a worker takes a photo from the ahead list just before it is replaced and asks for it after the rest was let go, so one photo per worker may still be fetched; the test allows that one. The fake-server stalls remain unexplained (2026-12-03: `aQuestionOfAnOAuthAttemptIsOverOnceSomeoneElseSignedIn` again in a full run, five of five alone in 0.03 s).
 
 ## Needs the owner, so skipped
 
