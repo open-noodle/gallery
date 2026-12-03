@@ -33,6 +33,19 @@ class GridModelTest {
     model.frame(FRAME)
   }
 
+  @Test
+  fun `the furthest level is one filled grid with the years as chips, without day headings`() {
+    start(Levels.last, 0f)
+    assertEquals(Arrangement.Flow, model.layout(Levels.last).arrangement)
+    assertEquals(Period.Year, model.layout(Levels.last).period)
+  }
+
+  @Test
+  fun `the furthest level keeps its gaps between years with day headings`() {
+    start(Levels.last, 0f, headings = true)
+    assertEquals(Arrangement.Gaps, model.layout(Levels.last).arrangement)
+  }
+
   /** What the eye follows: the grid that covers most. */
   private fun shown(): DrawnGrid {
     var best = model.drawn[0]

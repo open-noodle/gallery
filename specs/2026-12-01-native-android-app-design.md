@@ -376,7 +376,7 @@ From `i18n/` plus the overlay, branded by `branding/i18n/`, formatted at runtime
 
 - A grid filled with photos, no day headings. Day headings are a choice in the display-options menu. This replaces the Group by setting; tiles per row seeds the starting density.
 - The title is the time on screen: a day, a range of days, months or years. It rolls, at most a few times a second.
-- The two middle dense levels are one unbroken flow. Months are light chips down the leading edge at the row where each starts; a long press selects the month. The furthest level has a gap between years and no labels.
+- The two middle dense levels are one unbroken flow. Months are light chips down the leading edge at the row where each starts; a long press selects the month. The furthest level is one filled grid too, with the years as light chips down the leading edge, as on iOS (owner, 2026-12-03); with day headings on, years are blocks with a gap between them.
 - Dates fade out when a pinch starts and return when it settles.
 - Photos do not slide sideways. Every other unbroken density starts part-way along its first row, so the pinched photo and its neighbours sit in the same cells at both. That row never changes; the others fade in place. The first row straightens once the top of the list rests on screen. Steps to or from day headings and year gaps cannot do this.
 - The incoming grid waits for its pictures (at most 0.5 s) and fades over at least 240 ms above an opaque background. Both ends of the list stay pinned.
