@@ -1,6 +1,8 @@
 package de.opennoodle.gallery.feature.collections
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,12 +21,10 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -32,9 +32,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -43,6 +44,10 @@ import de.opennoodle.gallery.core.api.Selection
 import de.opennoodle.gallery.core.api.SelectionState
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.LargePage
+import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.focusRing
+import de.opennoodle.gallery.ui.design.components.largePageTop
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.GroupingRow
 import de.opennoodle.gallery.ui.design.shell.OnBack
@@ -92,10 +97,15 @@ internal fun PhotosPage(
   val open by rememberUpdatedState(onOpen)
   val system = WindowInsets.safeDrawing.asPaddingValues()
   val hasGrouping = shown is PagePhotos.Shown && count == 0
-  val top: Dp = system.calculateTopPadding() + BAR + if (hasGrouping) GROUPING else 0.dp
+  val head = largePageTop()
+  val top: Dp = head + if (hasGrouping) GROUPING else 0.dp
   val bottom: Dp = system.calculateBottomPadding() + if (count > 0) BAR else 0.dp
-  Surface(modifier.fillMaxSize().testTag("photos-page"), color = MaterialTheme.colorScheme.surface) {
-    Box(Modifier.fillMaxSize()) {
+  // While some are chosen the header says how many, and its button lets go of them.
+  LargePage(
+    if (count > 0) tr(S.selected_count, "count" to count) else title, onBack.takeIf { count == 0 }, modifier.testTag("photos-page"),
+    actions = { if (count > 0) RoundButton(Icons.Close, tr(S.close), "stop-selecting") { chosen?.clear() } else actions() },
+  ) {
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
       when (val now = shown) {
         PagePhotos.Loading -> Column(Modifier.fillMaxSize().padding(top = top)) {
           header()
@@ -121,33 +131,16 @@ internal fun PhotosPage(
           header,
         )
       }
-      // The bar lies over the photos, which scroll under it.
-      Column(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface.copy(alpha = .94f))
-          .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
-      ) {
-        Row(Modifier.fillMaxWidth().height(BAR).padding(horizontal = 6.dp), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
-          if (count > 0) {
-            RoundButton(Icons.Close, tr(S.close), "stop-selecting") { chosen?.clear() }
-            Text(
-              tr(S.selected_count, "count" to count), Modifier.weight(1f).padding(start = 4.dp).testTag("selected"),
-              style = MaterialTheme.typography.titleLarge, maxLines = 1,
-            )
-          } else {
-            RoundButton(Icons.Back, tr(S.back), "back", onClick = onBack)
-            Text(
-              title, Modifier.weight(1f).padding(start = 4.dp).semantics { heading() }.testTag("title"),
-              style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            actions()
-          }
+      // Under the header, over the photos, which scroll under both.
+      if (hasGrouping) {
+        Box(Modifier.padding(top = head).fillMaxWidth().height(GROUPING).background(MaterialTheme.colorScheme.surface), Alignment.TopCenter) {
+          GroupingRow(overview, Modifier.padding(horizontal = 14.dp).widthIn(max = 420.dp).fillMaxWidth().height(GROUPING - 8.dp).testTag("grouping"))
         }
-        if (hasGrouping) GroupingRow(overview, Modifier.padding(horizontal = 14.dp).widthIn(max = 420.dp).fillMaxWidth().height(GROUPING - 8.dp).testTag("grouping"))
       }
       if (count > 0 && chosen != null && bar != null) {
         Row(
           Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
             .height(BAR).padding(horizontal = 8.dp).testTag("selection-bar"),
           Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
         ) { with(bar) { Buttons(selected, chosen) } }
@@ -159,20 +152,23 @@ internal fun PhotosPage(
 
 /** A button of a selection's bar: its icon over its word. */
 @Composable
-internal fun BarButton(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, tag: String, enabled: Boolean = true, onClick: () -> Unit) {
-  TextButton(onClick, Modifier.heightIn(min = 48.dp).testTag(tag), enabled = enabled) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-      Icon(icon, null)
-      Text(text, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+internal fun BarButton(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, tag: String, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
+  val source = remember { MutableInteractionSource() }
+  val ink = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+  Column(
+    Modifier.heightIn(min = 48.dp).widthIn(min = 64.dp).testTag(tag).focusRing(source, MaterialTheme.shapes.medium).clip(MaterialTheme.shapes.medium)
+      .clickable(source, ripple(), enabled, role = Role.Button, onClick = onClick).alpha(if (enabled) 1f else .38f).padding(horizontal = 8.dp, vertical = 4.dp),
+    Arrangement.Center, Alignment.CenterHorizontally,
+  ) {
+    Icon(icon, null, tint = ink)
+    Text(text, color = ink, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
   }
 }
 
 /** A button of a page's bar. */
 @Composable
-internal fun BarIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tag: String, enabled: Boolean = true, onClick: () -> Unit) {
-  IconButton(onClick, Modifier.testTag(tag), enabled = enabled) { Icon(icon, label) }
-}
+internal fun BarIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tag: String, enabled: Boolean = true, onClick: () -> Unit) =
+  RoundButton(icon, label, tag, enabled = enabled, onClick = onClick)
 
 private val Nothing = MutableStateFlow(SelectionState.Empty)
 private val BAR = 64.dp

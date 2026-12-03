@@ -121,7 +121,7 @@ class SpacesScreenTest {
   fun `sorting is chosen from the menu`() {
     show()
     compose.onNodeWithTag("spaces-sort").performClick()
-    compose.onNodeWithTag("spaces-sort:Members").performClick()
+    compose.onNodeWithTag("choice:spaces-sort:Members").performClick()
     assertEquals(listOf(SpaceSortMode.Members), sorted)
   }
 

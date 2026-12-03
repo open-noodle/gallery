@@ -180,7 +180,7 @@ class SpacePagesTest {
     page { MembersPage(it, NoPictures, { left++ }) { leftSpace++ } }
     compose.onNodeWithTag("role:${id("cleo")}", useUnmergedTree = true).assertIsDisplayed()
     compose.onNodeWithTag("member:${id("cleo")}").performClick()
-    compose.onNodeWithTag("make:Editor").performClick()
+    compose.onNodeWithTag("choice:make:Editor").performClick()
     compose.waitForIdle()
     assertEquals(CollectionChange.SetSpaceRole(family, id("cleo"), SpaceRole.Editor), collections.changes.last())
     compose.onNodeWithText("Changed Cleo's role to Editor").assertIsDisplayed()
@@ -223,7 +223,6 @@ class SpacePagesTest {
   @Test
   fun `in a folder, its albums and folders, and its name as the title`() {
     albums(id("Trips"))
-    compose.onNodeWithTag("title").assertIsDisplayed()
     compose.onNodeWithText("Trips").assertIsDisplayed()
     compose.onNodeWithTag("space-album:${id("Summer")}").assertIsDisplayed()
     compose.onNodeWithTag("folder:${id("Winter")}").assertIsDisplayed()
@@ -287,7 +286,7 @@ class SpacePagesTest {
     compose.onNodeWithTag("bar-remove").performClick()
     compose.waitForIdle()
     compose.onNodeWithText("Error removing assets from space", substring = true).assertExists()
-    compose.onNodeWithTag("selected").assertIsDisplayed()
+    compose.onNodeWithText("1 selected").assertIsDisplayed()
   }
 
   @Test

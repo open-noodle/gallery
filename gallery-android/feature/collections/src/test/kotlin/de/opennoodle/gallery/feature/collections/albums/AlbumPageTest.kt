@@ -206,7 +206,7 @@ class AlbumPageTest {
   fun `the owner removes selected photos, and one photo becomes the cover`() {
     show()
     compose.onNodeWithTag("tile:0").performTouchInput { longClick() }
-    compose.onNodeWithTag("selected").assertIsDisplayed()
+    compose.onNodeWithText("1 selected").assertIsDisplayed()
     compose.onNodeWithTag("bar-cover").performClick()
     compose.waitForIdle()
     assertEquals(listOf<Mutation>(Mutation.SetAlbumCover(alps, RemoteId(1, 1))), mutations.asked)
