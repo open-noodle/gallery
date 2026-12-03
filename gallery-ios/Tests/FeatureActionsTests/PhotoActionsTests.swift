@@ -281,6 +281,21 @@ func eventually(_ what: Comment = "", _ fits: @MainActor () -> Bool) async throw
     #expect(actions.can(.action(.share)) && actions.can(.action(.stack)))
   }
 
+  /// A server without the locked folder offers no way into it, from the viewer or a selection (30.3).
+  @Test func lockingIsOfferedOnlyWhereTheServerHasTheFolder() {
+    let w = World()
+    #expect(!w.actions.can(.action(.lock)))
+    var ports = ActionPorts(library: w.library, mutations: w.server, share: w.share, downloads: w.loads)
+    ports.user = { id(100) }
+    ports.capabilities = { Capabilities([.trash, .lockedFolder], loaded: true) }
+    let actions = PhotoActions(ports, toasts: w.toasts, strings: english)
+    #expect(actions.can(.action(.lock)))
+    let photos = actions.photos([w.row(1)], in: ActionPlace(.photos)), policy = actions.policy(ActionPlace(.photos))
+    let without = SelectionOffer(photos, in: ActionPlace(.photos), policy) { w.actions.can($0) }
+    let with = SelectionOffer(photos, in: ActionPlace(.photos), policy) { actions.can($0) }
+    #expect(!(without.bar + without.menu).contains(.action(.lock)) && (with.bar + with.menu).contains(.action(.lock)))
+  }
+
   // MARK: Files
 
   @Test func sharingAsksForTheQualityWhenItWasHeldAndCleansUp() async {
@@ -352,6 +367,53 @@ func eventually(_ what: Comment = "", _ fits: @MainActor () -> Bool) async throw
     toasts.say("two")
     if let one { toasts.dismiss(one) }
     #expect(toasts.current?.text == "two", "the one that left does not take the next along")
+  }
+}
+
+/// Locking and unlocking from the viewer and a selection (30.3), as `lock_action_test.dart` has them.
+@MainActor struct LockActionTests {
+  private func locked(_ w: World, _ n: UInt64, device: Bool = false) -> ViewerRow {
+    var row = w.row(n, device: device)
+    row.visibility = .locked
+    return row
+  }
+
+  @Test func aPhotoOnlyOnTheServerIsLockedWithoutAQuestionAndLeavesTheList() async throws {
+    let w = World()
+    let plan = try w.plan(.lock, [w.row(1), w.row(2, mine: false)])
+    #expect(plan.question == nil && plan.mutation == .lock([id(1)]))
+    #expect(await w.actions.perform(plan, .action(.lock), on: w.stage))
+    #expect(w.server.asked == [.lock([id(1)])] && w.screen.asked.isEmpty)
+    #expect(w.stage.events.last == "gone [1] back []", "the selection lets it go once the server took it")
+  }
+
+  @Test func whoDeclinesTheQuestionAboutTheCopyLocksNothing() async throws {
+    let w = World()
+    w.screen.answer = false
+    let plan = try w.plan(.lock, [w.row(1, device: true)])
+    #expect(plan.mutation == .lock([id(1)]) && plan.mutation.copies.isEmpty, "the device copy stays until slice 11")
+    #expect(await !w.actions.perform(plan, .action(.lock), on: w.stage))
+    #expect(w.server.asked.isEmpty && w.stage.events.isEmpty)
+  }
+
+  @Test func inTheFolderItUnlocksAndLeavesTheDeviceAlone() throws {
+    let w = World()
+    let plan = try #require(w.actions.plan(.lock, [locked(w, 1, device: true), locked(w, 2)], in: ActionPlace(.locked)))
+    #expect(plan.mutation == .unlock([id(1), id(2)]) && plan.mutation.copies.isEmpty && plan.question == nil)
+    // A mixed selection locks what is not locked yet.
+    #expect(try w.plan(.lock, [w.row(3), locked(w, 4)]).mutation == .lock([id(3)]))
+  }
+
+  @Test func unlockingCanBeTakenBackAndLockingCannot() async throws {
+    let w = World()
+    w.server.state.withLock { $0.answer = { m in MutationResult(done: m.assets, undo: m == .unlock(m.assets) ? .lock(m.assets) : nil) } }
+    let unlock = try #require(w.actions.plan(.lock, [locked(w, 1)], in: ActionPlace(.locked)))
+    _ = await w.actions.perform(unlock, .action(.lock), on: w.stage)
+    let toast = try #require(w.toasts.current)
+    toast.undo?()
+    try await eventually { w.server.asked == [.unlock([id(1)]), .lock([id(1)])] }
+    _ = await w.actions.perform(try w.plan(.lock, [w.row(2)]), .action(.lock), on: w.stage)
+    #expect(w.toasts.current?.undo == nil)
   }
 }
 

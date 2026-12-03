@@ -22,13 +22,24 @@ struct ServerFactsTests {
     #expect(
       try can(facts("gallery-5.11.1")) == [
         .memories, .trash, .map, .declaredSyncTypes, .sharedSpaces, .spaceAlbums, .viewerFavorites, .albumEditors, .spaceAlbumFolders,
+        .lockedFolder,
       ])
-    #expect(try can(facts("gallery-5.2.0")) == [.memories, .trash, .map, .sharedSpaces, .spaceAlbums, .albumEditors], "by version where nothing is declared")
-    #expect(try can(facts("immich-3.4.2")) == [.memories, .trash, .map, .albumEditors], "no fork feature on stock Immich")
+    #expect(
+      try can(facts("gallery-5.2.0")) == [.memories, .trash, .map, .sharedSpaces, .spaceAlbums, .albumEditors, .lockedFolder],
+      "by version where nothing is declared")
+    #expect(try can(facts("immich-3.4.2")) == [.memories, .trash, .map, .albumEditors, .lockedFolder], "no fork feature on stock Immich")
     for server in ["gallery-5.11.1", "gallery-5.2.0", "immich-3.4.2"] {
       let facts = try facts(server)
       #expect(facts.isComplete && facts.capabilities.loaded && facts.config?.oauthButtonText == "Sign in with Test IdP", "\(server)")
     }
+  }
+
+  /// The PIN and the elevated session came with Immich 1.133 (30): an older server shows no locked folder.
+  @Test func theLockedFolderCameWithImmich1133() {
+    func has(_ version: ServerVersion) -> Bool {
+      ServerFacts(version: version, features: ServerFeatures()).capabilities.contains(.lockedFolder)
+    }
+    #expect(!has(ServerVersion(1, 132, 3)) && has(ServerVersion(1, 133, 0)) && has(ServerVersion(5, 0, 0)))
   }
 
   /// 5.1 has albums in spaces and no folders, and takes a link into a folder by putting it at the top: only a declaration says so.

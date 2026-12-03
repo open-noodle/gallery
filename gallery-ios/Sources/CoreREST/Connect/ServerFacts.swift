@@ -146,6 +146,8 @@ public struct ServerFacts: Hashable, Codable, Sendable {
     // The endpoint and the stream came together.
     if features.syncRequestTypes?.contains("AssetFavoritesV1") == true { available.insert(.viewerFavorites) }
     if version >= ServerVersion(2, 6, 2) { available.insert(.albumEditors) }
+    // The PIN and the session's elevation came together; an older server answers neither.
+    if version >= ServerVersion(1, 133, 0) { available.insert(.lockedFolder) }
     if syncs("SharedSpacesV1") { available.insert(.sharedSpaces) }
     if syncs("SharedSpaceAlbumsV1") { available.insert(.spaceAlbums) }
     // Only a server that declares the folders has them: 5.1 takes the calls' neighbours and answers 404 to these.

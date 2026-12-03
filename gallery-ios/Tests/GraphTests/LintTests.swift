@@ -46,7 +46,22 @@ struct LintTests {
       pattern: #"import VisionKit|\bImageAnalyzer\b|\bImageAnalysisInteraction\b|\bVNRecognizeTextRequest\b"#,
       why: "text recognition outside LiveTextSystem.swift", except: [], files: ["LiveTextSystem.swift"]
     ),
+    // The locked folder's PIN goes into a request body and, when the user asks for Face ID, the keychain: nowhere else (30).
+    Rule(
+      pattern: #"digitsForServer"#, why: "the PIN outside its request and its keychain item", except: [],
+      files: ["Locking.swift", "LockedFolder.swift", "PinKeeper.swift"]
+    ),
   ]
+
+  /// The app's own code never reaches the PIN's digits either.
+  @Test func theAppNeverReadsThePin() throws {
+    for folder in ["App", "Extensions", "Bench"] {
+      let walk = FileManager.default.enumerator(at: GraphTests.root.appendingPathComponent(folder), includingPropertiesForKeys: nil)
+      for case let file as URL in try #require(walk) where file.pathExtension == "swift" {
+        #expect(!(try String(contentsOf: file, encoding: .utf8)).contains("digitsForServer"), "\(file.lastPathComponent)")
+      }
+    }
+  }
 
   static func violations(module: String, file: String = "", source: String) -> [String] {
     let code = source.split(separator: "\n", omittingEmptySubsequences: false).filter { !$0.drop { $0 == " " }.hasPrefix("//") }.joined(separator: "\n")
@@ -180,7 +195,7 @@ struct LintTests {
     "JSONSerialization.jsonObject(with: x)", "print(token)", "PHPhotoLibrary.shared().performChanges {}",
     "PHAssetChangeRequest.deleteAssets(x)", "PHAssetCollectionChangeRequest(for: x)", "PHAssetCreationRequest.forAsset()",
     "PHContentEditingOutput(contentEditingInput: x)", "try! x()", "y as! Z", "fatalError()", "UIImageWriteToSavedPhotosAlbum(x, nil, nil, nil)",
-    "struct Mine: PhotoRemover {", "PhotoDeleter().remove(x)", "NSClassFromString(name)", "import VisionKit",
+    "struct Mine: PhotoRemover {", "PhotoDeleter().remove(x)", "NSClassFromString(name)", "import VisionKit", "log.info(pin.digitsForServer)",
     "let a = ImageAnalyzer()", "VNRecognizeTextRequest()",
   ])
   func eachRuleCanFail(_ code: String) { #expect(!Self.violations(module: "FeatureConnect", source: code).isEmpty) }

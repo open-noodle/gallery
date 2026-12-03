@@ -18,7 +18,9 @@ import UITimeline
       _ id: ViewerItemID, _ title: StringKey, _ symbol: String, _ action: PhotoAction, red: Bool = false, flies: Bool = true,
       titled: (@MainActor (ViewerSubject) -> StringKey)? = nil
     ) -> ViewerItem {
-      ViewerItem(id, title, symbol: symbol, isDestructive: red, shows: { plan(action, $0) != nil }, titled: titled) { s, stage in
+      ViewerItem(
+        id, title, symbol: symbol, isDestructive: red, shows: { actions.can(.action(action)) && plan(action, $0) != nil }, titled: titled
+      ) { s, stage in
         guard let plan = plan(action, s) else { return }
         Task { await actions.perform(plan, .action(action), on: Over(stage, id, flies: flies)) }
       }

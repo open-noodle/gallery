@@ -7,6 +7,8 @@ public enum Capability: CaseIterable, Sendable {
   case albumEditors
   /// Folders for the albums of a space (19.3). Declared only: an older Gallery takes a link into a folder and puts it at the top.
   case spaceAlbumFolders
+  /// Photos that only a PIN shows (30), from Immich 1.133 on.
+  case lockedFolder
 }
 
 /// Absent means "no" and "not known yet" alike, so a control is hidden until the server says otherwise. `loaded` tells the

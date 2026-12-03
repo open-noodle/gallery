@@ -4,6 +4,7 @@ import CoreModel
 import FeatureAlbums
 import FeatureBackup
 import FeatureCleanup
+import FeatureLocked
 import FeatureMemories
 import FeaturePeople
 import FeaturePhotos
@@ -37,6 +38,9 @@ enum Registry {
 
   fileprivate static func libraryRows(_ main: MainModel) -> [LibraryRow] {
     let hasSpaces = main.core.facts.state.value.capabilities.contains(.sharedSpaces)
+    // A server without the folder shows no row for it (30).
+    let locked = main.core.facts.state.value.capabilities.contains(.lockedFolder)
+      ? [LibraryRow("locked", "lock", S.locked_folder, .lockedFolder)] : []
     let entry = main.features.cleanupEntry
     // Only where the probe found cleanup on the server (`library_cleanup_button.dart`).
     let cleanup = entry.isShown ? [
@@ -52,6 +56,7 @@ enum Registry {
       LibraryRow("places", "mappin.and.ellipse", S.places, .places),
       LibraryRow("map", "map", S.map, .map),
       LibraryRow("memories", "clock.arrow.circlepath", S.memories, .memories),
+    ] + locked + [
       LibraryRow("shared-links", "link", S.shared_links, .sharedLinks),
       LibraryRow("partners", "person.2.circle", S.partners, .partners),
       // Backup's screens have a stack of their own.
@@ -81,6 +86,7 @@ enum Registry {
         case .spaces: AnyView(SpacesScreen(f.spaces) { nav.open(.space($0)) })
         case .memories: AnyView(MemoryListScreen(f.memories))
         case let .albumActivity(id): AnyView(AlbumActivity(features: f, album: id))
+        case .lockedFolder: AnyView(LockedFolderPage(f.locked))
         default: nil
         }
       },
@@ -175,7 +181,7 @@ enum Registry {
       .viewerSettings, .notificationSettings, .syncStatus, .whatsNew:
       true
     case .album, .space, .spaceAlbums, .spaceAlbum, .memories, .memory, .albumActivity, .albums, .spaces, .people, .person, .spacePerson, .places, .place, .map,
-      .sharedLinks, .sharedLink, .partners, .partner:
+      .sharedLinks, .sharedLink, .partners, .partner, .lockedFolder:
       true
     default: false
     }

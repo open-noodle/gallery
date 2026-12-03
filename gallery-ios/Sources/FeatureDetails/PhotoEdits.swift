@@ -106,6 +106,14 @@ import UIMotion
     }
   }
 
+  /// The locked folder closed: what the server said of its photos is not kept past it (30).
+  public func forget(_ ids: Set<RemoteId>) {
+    for id in ids {
+      server[id] = nil
+      confirmed[id] = nil
+    }
+  }
+
   public func description(_ row: ViewerRow, _ facts: PhotoDetails?) -> String {
     guard let id = row.ref.remote else { return facts?.description ?? "" }
     return confirmed[id]?.description ?? facts?.description ?? server[id]?.description ?? ""

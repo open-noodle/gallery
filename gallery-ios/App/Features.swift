@@ -10,6 +10,7 @@ import FeatureBackup
 import FeatureCleanup
 import FeatureDetails
 import FeatureEditor
+import FeatureLocked
 import FeatureMemories
 import FeaturePeople
 import FeaturePhotos
@@ -68,6 +69,12 @@ import UITimeline
   weak var slideshowOpen: SlideshowController?
   /// What the open viewer pages through, for a slideshow started from it.
   weak var openSurface: (any ViewerSurface)?
+  /// The locked folder (30): its question, and its photos from an opening to the next closing.
+  let locked: LockedFeature
+  /// What the viewer is over, for its actions: the locked folder's photos are acted on as such.
+  private var viewerPlace = ActionPlace(.photos)
+  /// Photos of the locked folder whose details were read, forgotten when it closes.
+  private var lockedSeen: Set<RemoteId> = []
   /// One editor at a time: a second one would be left under the first.
   private var isEditing = false
   private let albumsPort: SyncedAlbums
@@ -121,8 +128,15 @@ import UITimeline
     viewer.settings = viewerSettings
     readiness = ViewerReadiness(TimelineSurface(photos.grid), viewer.rows)
 
-    // Actions (16).
-    var ports = ActionPorts(library: library, mutations: core.mutations, share: core.share, downloads: core.downloads)
+    // Actions (16). A photo that is locked leaves the caches it was in (30).
+    let lockedPhotos = DatabaseLockedPhotos(db, core.library.timelines, isOpen: core.locked.isOpen)
+    let pictures = core.library.pictures, thumbs = photos.grid.thumbs
+    let mutations = ForgettingLocked(mutations: core.mutations) { ids in
+      let former = (try? await lockedPhotos.formerPictures(of: ids)) ?? []
+      pictures.forget(former)
+      await MainActor.run { for photo in former { thumbs.invalidate(photo.ref.row) } }
+    }
+    var ports = ActionPorts(library: library, mutations: mutations, share: core.share, downloads: core.downloads)
     let user = session.account.userId, sync = core.sync, sessions = core.sessions
     ports.user = { user }
     ports.capabilities = { facts.value.capabilities }
@@ -316,6 +330,14 @@ import UITimeline
       rows: { await rows.load($0) }, pictures: viewer.pictures, videos: viewer.videos, settings: settings, strings: strings,
       words: DateText(locale: strings.locale.locale)
     )
+    // The locked folder (30): each opening reads its photos anew, through pictures that keep nothing.
+    let account = "\(session.account.local)"
+    let keeper = AppCore.pinKeeper(reason: { strings(S.please_auth_to_access) }) { account }
+    let loader = core.library.loader, words = DateText(locale: strings.locale.locale)
+    locked = LockedFeature(LockedModel(core.locked, keeper: keeper, link: link), folder: core.locked) {
+      let catalog = PhotoCatalog { rows in try await lockedPhotos.facts(rows, of: user) }
+      return LockedPhotos(lockedPhotos.source(), OpeningPictures(catalog, loader), strings: strings, words: words)
+    }
 
     // Backup's screens (10).
     backup = BackupModel(BackupPorts(
@@ -353,12 +375,12 @@ import UITimeline
     connectEditor()
     connectCleanup()
     connectSlideshow()
+    connectLocked()
     let engine = core.backup
     actions.hooks.upload = { _ = try await engine.upload($0) }
     main.photos.hooks.setUpBackup = { [weak self] in self?.showBackup() }
     // Last: the actions offer in the viewer only what has a hook by now (Add to, upload, link).
-    let place = ActionPlace(.photos)
-    viewer.items = ActionItems.make(actions) { place } + viewer.items
+    viewer.items = ActionItems.make(actions) { [weak self] in self?.viewerPlace ?? ActionPlace(.photos) } + viewer.items
     main.shell.toasts = toasts
   }
 
@@ -400,7 +422,10 @@ import UITimeline
     viewer.editDate = { row, facts in
       edits.dateOffer(row, facts).map { ViewerDetailsButton(isEnabled: $0.isEnabled, note: $0.note, perform: $0.perform) }
     }
-    viewer.detailsShown = { edits.load($0) }
+    viewer.detailsShown = { [weak self] row in
+      if row.visibility == .locked, let id = row.ref.remote { self?.lockedSeen.insert(id) }
+      edits.load(row)
+    }
     viewer.overlay = { row in row.ref.remote.map { TextLayer(edits, asset: $0) } }
     viewer.showsServerText = { edits.showsText }
     viewer.items.append(
@@ -530,6 +555,31 @@ import UITimeline
     cleanup.hooks.showDay = nil
   }
 
+  /// The locked folder's photos open as locked ones (15.8), its selection acts as the folder's (16.2), and nothing of it stays
+  /// open, in the viewer or in memory, once it closes (30).
+  private func connectLocked() {
+    let toasts = toasts, strings = main.strings, edits = edits
+    locked.model.onMessage = { toasts.say(strings(FeatureLocked.text($0))) }
+    locked.hooks.open = { [weak self] key, rect, grid in
+      self?.show(key, rect, over: TimelineSurface(grid), kind: .locked, place: ActionPlace(.locked))
+    }
+    // Made with the grid, or the first selection, which makes the bar appear, would pass before the model listens.
+    locked.hooks.opened = { [weak self] grid in
+      guard let self else { return }
+      _ = bars.model(grid, actions, flights, place: ActionPlace(.locked))
+    }
+    locked.hooks.selectionBar = { [weak self] grid in
+      guard let self else { return AnyView(EmptyView()) }
+      return AnyView(SelectionBar(bars.model(grid, actions, flights, place: ActionPlace(.locked))))
+    }
+    locked.hooks.closed = { [weak self] in
+      guard let self else { return }
+      if viewerPlace.surface == .locked { closeViewer() }
+      edits.forget(lockedSeen)
+      lockedSeen = []
+    }
+  }
+
   /// Cleanup's pages come as a sheet with a stack of their own, as backup's do: the shell's stack holds routes alone.
   func showCleanup() {
     let cleanup = cleanup
@@ -574,6 +624,7 @@ import UITimeline
   /// Once the window is there.
   func attach(_ scene: UIWindowScene?) {
     toastWindow.attach(to: scene)
+    locked.cover.attach(to: scene)
   }
 
   // MARK: The viewer
@@ -585,11 +636,16 @@ import UITimeline
     if let grid = (places as? GridView)?.timeline { show(key, rect, over: grid) }
   }
 
-  func show(_ key: RowKey, _ rect: CGRect?, over surface: any ViewerSurface) {
+  func show(
+    _ key: RowKey, _ rect: CGRect?, over surface: any ViewerSurface, kind: ViewerSurfaceKind = .normal,
+    place: ActionPlace = ActionPlace(.photos)
+  ) {
     guard open == nil, let window = main.photos.grid.view?.window ?? Sheets.keyWindow() else { return }
-    let controller = ViewerController(viewer, over: surface, at: key, from: rect)
+    let controller = ViewerController(viewer, over: surface, at: key, from: rect, kind: kind)
     openSurface = surface
+    viewerPlace = place
     controller.onClosed = { [weak self] _ in
+      self?.viewerPlace = ActionPlace(.photos)
       self?.open = nil
       self?.cast.show(nil)
       self?.onClose?()

@@ -159,6 +159,17 @@ public final class ImageLoader: Sendable {
     cleared.update { $0 += 1 }
   }
 
+  /// What was kept of a photo before it was locked (30): from now on it is kept nowhere.
+  func forget(_ photo: PhotoPicture) {
+    var before = photo
+    before.isLocked = false
+    guard let remote = photo.ref.remote else { return }
+    for size in [ServerPicture.Size.thumbnail, .preview] {
+      let picture = serverPicture(remote, before, size)
+      if let key = picture.cacheKey { cache(of: picture)?.remove(key) }
+    }
+  }
+
   /// What is on the disk, decoded here and now. For a worker thread.
   func onDisk(_ picture: ServerPicture, side: Int, isSquare: Bool) -> CGImage? {
     guard let data = cached(picture) else { return nil }

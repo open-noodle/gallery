@@ -43,4 +43,6 @@ public enum Route: Hashable, Codable, Sendable {
   case backup
   /// Its pages have a stack of their own (39).
   case cleanup
+  /// It always opens closed, with the question for the PIN (30).
+  case lockedFolder
 }

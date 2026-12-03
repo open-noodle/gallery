@@ -46,6 +46,7 @@ targets:
       - { package: GalleryKit, product: FeatureEditor }
       - { package: GalleryKit, product: FeatureCleanup }
       - { package: GalleryKit, product: FeatureSlideshow }
+      - { package: GalleryKit, product: FeatureLocked }
       - { package: GalleryKit, product: CoreBackup }
       - { package: GalleryKit, product: GalleryStrings }
       - { package: GalleryKit, product: UIDesign }
@@ -70,6 +71,8 @@ targets:
         # Receivers to cast to (37.2), found on the local network.
         NSBonjourServices: [_googlecast._tcp]
         NSPhotoLibraryUsageDescription: Shows the photos on this device and backs up the albums you choose.
+        # Face ID opens the locked folder with the PIN it keeps (30.2).
+        NSFaceIDUsageDescription: Opens your locked folder without typing its PIN.
         # The app offers the picker itself, under limited access (7.1).
         PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
         # The app's locales, or the system lays nothing out from right to left and offers no language for the app in Settings.
