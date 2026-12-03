@@ -95,7 +95,7 @@ class BackupEngine(
   private val log: (String, Throwable?) -> Unit = { _, _ -> },
 ) {
   private val uploads = BackupServer.uploads(connection.client)
-  private val linked = LinkedAlbums(sessions, facts, device, journal, clock, steps, log)
+  private val linked = LinkedAlbums(sessions, facts, device, sync, journal, clock, steps, log)
   private val settler = Settler(facts, device, sync, journal, clock, steps, log, linked::target)
   internal val gates = Gates(sessions, connection, device, sync, journal, conditions, clock)
   private val factsVersion = AtomicLong()
@@ -402,7 +402,6 @@ class BackupEngine(
         currentCoroutineContext().ensureActive()
         log("after the uploads", e)
       }
-      if (reason(UploadKind.Shared) == null && active == session) linked.organize(session, server, relink = false, often = false)
       val unsettled = journal.accepted(account).mapTo(HashSet()) { it.sha1 }
       for ((row, sha1) in uploadedRows.toMap()) if (sha1 !in unsettled) {
         uploadedRows -= row

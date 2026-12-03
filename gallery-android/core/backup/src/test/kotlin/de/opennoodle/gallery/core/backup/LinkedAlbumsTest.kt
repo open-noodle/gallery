@@ -275,4 +275,31 @@ class LinkedAlbumsTest(private val gallery: Boolean) : BackupTest() {
     run()
     assertEquals(listOf("a.jpg"), albums()["Trips"])
   }
+
+  @Test
+  fun `an upload is in its album at once, before the run ends`() = app {
+    phone.add("a.jpg", TRIPS)
+    phone.now += 1
+    phone.add("b.jpg", TRIPS)
+    ready()
+    var seen: List<String>? = null
+    onStep = { if (it == "upload: before" && names().size == 1) seen = albums()["Trips"] }
+    assertDone(2, backUp())
+    assertEquals(listOf("b.jpg"), seen)
+  }
+
+  @Test
+  fun `a photo of a device album that is no longer chosen does not go into its album, also when asked for`() = app {
+    phone.add("a.jpg", TRIPS)
+    ready()
+    assertDone(1, backUp())
+    choose(TRIPS, AlbumSelection.None)
+    phone.add("b.jpg", TRIPS)
+    index()
+    engine.request(listOf(key(phone.files.single { it.name == "b.jpg" })))
+    run()
+    engine.organize()
+    assertEquals(listOf("a.jpg", "b.jpg"), names().sorted())
+    assertEquals(listOf("a.jpg"), albums()["Trips"])
+  }
 }

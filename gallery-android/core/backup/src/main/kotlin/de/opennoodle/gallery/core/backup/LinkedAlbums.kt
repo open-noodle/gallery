@@ -9,6 +9,7 @@ import de.opennoodle.gallery.core.api.DeviceCatalogPort
 import de.opennoodle.gallery.core.api.Outcome
 import de.opennoodle.gallery.core.api.ServerCopy
 import de.opennoodle.gallery.core.api.SessionPort
+import de.opennoodle.gallery.core.api.SyncStatusPort
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
@@ -45,6 +46,7 @@ internal class LinkedAlbums(
   private val sessions: SessionPort,
   private val facts: BackupFacts,
   private val device: DeviceCatalogPort,
+  private val sync: SyncStatusPort,
   private val journal: Journal,
   private val clock: () -> Long,
   private val steps: Steps,
@@ -73,6 +75,8 @@ internal class LinkedAlbums(
     try {
       val changed = link(session, server, relink)
       if (!often && !changed && filledAt[account]?.let { clock() - it in 0 until FILL_EVERY } == true) return Organized.Done(0)
+      // Before a complete sync every photo looks as if the server had none.
+      if (sync.status.value.completedAt == null) return Organized.Done(0)
       Organized.Done(fill(session, server)).also { filledAt[account] = clock() }
     } catch (e: AppException) {
       currentCoroutineContext().ensureActive()
