@@ -258,20 +258,22 @@ import UITimeline
     connectCollections()
     connectMemories()
     connectSharing()
-    let engine = core.backup, nav = main.nav
+    let engine = core.backup
     actions.hooks.upload = { _ = try await engine.upload($0) }
-    main.photos.hooks.setUpBackup = { nav.open(.backup, in: .library) }
+    main.photos.hooks.setUpBackup = { [weak self] in self?.showBackup() }
+    // Last: the actions offer in the viewer only what has a hook by now (Add to, upload, link).
+    let place = ActionPlace(.photos)
+    viewer.items = ActionItems.make(actions) { place } + viewer.items
     main.shell.toasts = toasts
   }
 
   private func connectActions() {
-    let place = ActionPlace(.photos)
     actions.hooks.openURL = { UIApplication.shared.open($0) }
     actions.hooks.openDownloads = { [weak self] in
       guard let self else { return }
       sheets.present(AnyView(NavigationStack { DownloadsScreen(DownloadsModel(core.downloads)) }))
     }
-    viewer.items = ActionItems.make(actions) { place } + [
+    viewer.items = [
       ViewerItem(.action(.viewInTimeline), S.view_in_timeline, symbol: "photo.on.rectangle.angled", needsServer: false) {
         [weak self] subject, stage in
         stage.close()
@@ -383,6 +385,20 @@ import UITimeline
     albums.hooks.activity = { nav.open(.albumActivity($0)) }
     places.hooks.openPlace = { nav.open(.place($0)) }
     places.hooks.openMap = { _ in nav.open(.map) }
+  }
+
+  /// Backup's screens bring their own navigation stack, so they come as a sheet.
+  func showBackup() {
+    let core = core, shell = main.shell, sheets = sheets
+    sheets.present(AnyView(BackupScreen(backup, links: BackupLinks(
+      // The device's albums and photos have no page of their own yet.
+      openAlbum: { _ in }, openPhoto: { _ in },
+      signIn: { Task { await core.signIn.signOut() } },
+      approveNetwork: {
+        sheets.dismiss()
+        shell.isAccountOpen = true
+      }
+    ))))
   }
 
   /// An album as synced, once.

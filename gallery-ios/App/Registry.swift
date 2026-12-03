@@ -45,7 +45,8 @@ enum Registry {
       LibraryRow("memories", "clock.arrow.circlepath", S.memories, .memories),
       LibraryRow("shared-links", "link", S.shared_links, .sharedLinks),
       LibraryRow("partners", "person.2.circle", S.partners, .partners),
-      LibraryRow("backup", "icloud.and.arrow.up", S.backup, .backup),
+      // Backup's screens have a stack of their own.
+      LibraryRow("backup", "icloud.and.arrow.up", S.backup, .backup) { main.features.showBackup() },
     ]
   }
 
@@ -96,12 +97,6 @@ enum Registry {
       },
       { route in
         switch route {
-        case .backup:
-          AnyView(BackupScreen(f.backup, links: BackupLinks(
-            // The device's albums and photos have no page of their own yet.
-            openAlbum: { _ in }, openPhoto: { _ in },
-            signIn: { Task { await main.core.signIn.signOut() } }, approveNetwork: { main.shell.isAccountOpen = true }
-          )))
         case .sharedLinks: AnyView(SharedLinksPage(f.sharing) { nav.open(.sharedLink($0)) })
         case let .sharedLink(id):
           AnyView(Kept { EditLinkModel(f.sharing, id: id) } content: { EditLinkPage($0) { back(nav) } })
@@ -149,7 +144,8 @@ enum Registry {
   static func accountRows(_ main: MainModel) -> [AccountRow] {
     let backup = AccountRow("backup", "icloud.and.arrow.up", S.backup, text: { nil }) {
       main.shell.isAccountOpen = false
-      main.nav.open(.backup, in: .library)
+      // After the account sheet has gone: one sheet at a time.
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { main.features.showBackup() }
     }
     // Only while something is under way or waits.
     guard let loading = main.loading, loading.isWorthSaying else { return [backup] }
@@ -165,7 +161,7 @@ enum Registry {
     switch route {
     case .settings, .logs, .preferenceSettings, .gridSettings, .languageSettings, .advancedSettings, .pictureCacheSettings: true
     case .album, .space, .memories, .memory, .albumActivity, .albums, .spaces, .people, .person, .spacePerson, .places, .place, .map,
-      .sharedLinks, .sharedLink, .partners, .partner, .backup:
+      .sharedLinks, .sharedLink, .partners, .partner:
       true
     default: false
     }
