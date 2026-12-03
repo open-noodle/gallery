@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -58,13 +59,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.Selection
+import de.opennoodle.gallery.core.api.SelectionState
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.image.Images
 import de.opennoodle.gallery.core.model.PhotoList
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.GroupingRow
+import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -77,6 +82,8 @@ import de.opennoodle.gallery.ui.timeline.FactsLoader
 import de.opennoodle.gallery.ui.timeline.GridListener
 import de.opennoodle.gallery.ui.timeline.GridPictures
 import de.opennoodle.gallery.ui.timeline.GridRoom
+import de.opennoodle.gallery.ui.timeline.GridSelection
+import de.opennoodle.gallery.ui.timeline.SelectionOnGrid
 import de.opennoodle.gallery.ui.timeline.MarkRules
 import de.opennoodle.gallery.ui.timeline.Timeline
 import de.opennoodle.gallery.ui.timeline.TimelineOptions
@@ -109,8 +116,10 @@ class ListPageContext(
   val isOnline: Boolean = true,
   val trashDays: Int? = null,
   val trash: TrashActions? = null,
-  /** A photo was tapped (slice 15). */
+  /** A photo was tapped: the viewer (slice 15). */
   val open: (RowKey) -> Unit = {},
+  /** The bar of a selection (slice 16), drawn over the photos. Null: nothing can be selected, as in read-only mode. */
+  val actions: (@Composable BoxScope.(Selection) -> Unit)? = null,
 )
 
 /**
@@ -158,13 +167,19 @@ fun ListPage(
     }
   }
   val isTrash = model.scope == TimelineScope.Trash
+  val chosen = model.selection?.takeIf { context.actions != null }
+  val onGrid = remember(chosen) { chosen?.let(::SelectionOnGrid) }
+  val selected by remember(chosen) { chosen?.state ?: nothingSelected }.collectAsStateWithLifecycle()
+  val selecting = selected.size > 0
+  OnBack(BackLayer.Selection, selecting) { chosen?.clear() }
   Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).testTag("list-page")) {
     TimelineLayers(
       overview, index, made.years, made.months, model.scope, Modifier.fillMaxSize(), OverviewRoom(top, bottom, HEADER, GROUPING), allPhotos = timeline,
     ) { isCovered ->
       Timeline(
         timeline, list, made.grid, list = model.scope, modifier = Modifier.fillMaxSize().testTag("grid"), room = room,
-        options = TimelineOptions(rules = MarkRules.of(model.scope)), facts = facts, listener = listener, hold = isCovered,
+        options = TimelineOptions(rules = MarkRules.of(model.scope), isSelectable = chosen != null), facts = facts, listener = listener, hold = isCovered,
+        selection = onGrid ?: GridSelection.None, selectionVersion = selected.version,
         lane = if (isTrash && context.trashDays != null && snapshot != null) ({ TrashNote(context.trashDays) }) else null,
       )
     }
@@ -173,31 +188,38 @@ fun ListPage(
       ListContent.Failed -> Note(Icons.Warning, tr(S.failed_to_load_assets), "failed") { TextButton(model::retry, Modifier.testTag("retry")) { Text(tr(S.retry)) } }
       else -> Unit
     }
-    Header(title, snapshot?.size, onBack) {
-      if (isTrash && context.trash != null) TrashMenu(context.trash, context.isOnline, snapshot != null, messages)
+    if (selecting) {
+      Header(tr(S.selected_count, "count" to selected.size), null, { chosen?.clear() }, close = true) { }
+    } else {
+      Header(title, snapshot?.size, onBack) {
+        if (isTrash && context.trash != null) TrashMenu(context.trash, context.isOnline, snapshot != null, messages)
+      }
     }
-    if (snapshot != null) {
+    if (snapshot != null && !selecting) {
       Surface(
         Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 16.dp).width(264.dp).height(44.dp).testTag("grouping"),
         CircleShape, MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 3.dp,
       ) { GroupingRow(overview, Modifier.fillMaxSize()) }
     }
+    if (chosen != null) context.actions?.invoke(this, chosen)
     SnackbarHost(messages, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(bottom = GROUPING))
   }
 }
 
 private val HEADER = 64.dp
+private val nothingSelected = kotlinx.coroutines.flow.MutableStateFlow(SelectionState.Empty)
 private val GROUPING = 76.dp
 
 @Composable
-private fun Header(title: String, count: Int?, onBack: () -> Unit, actions: @Composable () -> Unit) {
+private fun Header(title: String, count: Int?, onBack: () -> Unit, close: Boolean = false, actions: @Composable () -> Unit) {
   Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = .94f)) {
     Row(
       Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
         .padding(start = 6.dp, end = 10.dp, top = 4.dp, bottom = 4.dp).heightIn(min = HEADER - 8.dp),
       Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
     ) {
-      IconButton(onBack, Modifier.size(48.dp).testTag("back")) { Icon(Icons.Back, tr(S.back)) }
+      if (close) IconButton(onBack, Modifier.size(48.dp).testTag("stop-selecting")) { Icon(Icons.Close, tr(S.close)) }
+      else IconButton(onBack, Modifier.size(48.dp).testTag("back")) { Icon(Icons.Back, tr(S.back)) }
       Column(Modifier.weight(1f).padding(start = 4.dp)) {
         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (count != null) {

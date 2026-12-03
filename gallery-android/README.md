@@ -387,6 +387,22 @@ real sessions against the strict contract server and serves all 76 fixtures.
 - `feature:cleanup` has the pages (`OverviewPage`, `SessionPage`, `SeriesPage`, `YearPage`) and `cleanupRows` for Library; the app draws
   them in `CleanupDestination`. Choices are `AppSettings.cleanup`. A photo opens `Route.Asset` once `Registry.canOpen` allows it.
 
+## Spatial Scene and moments in videos
+
+`core:rest`'s `extras`: what the server says of a photo's depth (`spatialFactsOf`, read by hand from `GET /assets/{id}`), its actions
+(`refreshDepth`, `offerSpatialScene`), who is in a video (`peopleInVideo`) and when (`momentsOf`). Nothing of it is synced. Pictures go
+through the image loader as `ImageSubject.Depth` (kept with previews) and `ImageSubject.Moment` (with thumbnails), so a scene or a
+moment seen before opens offline; the rest says it needs the server. `ExtrasContractTest` replays `tools/record_extras.py`.
+
+- **Who has it**: `Capability.SpatialScene` (the server's feature flag) and Android 13 for the shader (`drawsScenes`); a photo's own
+  actions only where the server sends `spatialSceneChoice` (releases after 5.11.1) and lets this viewer edit it (`SpatialFacts.mayChange`).
+  Moments where the server is a Gallery and answers `GET /faces/{id}/sightings` (`listsMoments`: only a missing route says no).
+- **The viewer**: `ViewerExtras` is the app's (`AppViewerExtras`); `SpatialState` and `MomentsState` live for one opening. The scene is
+  drawn in the page's own canvas by `ScenePainter` (AGSL), moved by `SceneMotion` (frames and the accelerometer while it shows and
+  the app is in front), a held finger (`steering`), or the page's "Look around" action.
+- **A person's page**: `PersonVideos` lists their videos; one opens with `ViewerStage.open(…, person =)`, their moments open and the
+  video goes to the starred one.
+
 ## Editor
 
 `core:rest`'s `editor` package holds all of it but the pages. Crop, mirror and turn are Immich's (`/assets/{id}/edits`, from 2.6.0 or
@@ -422,6 +438,22 @@ without the system's network constraint, which asks for the internet. The names 
 
 `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.opennoodle.gallery.app.WidgetOnDeviceTest`
 binds them as a launcher does, on an emulator where nobody is signed in.
+
+## Slideshow and cast
+
+`ViewerStage.play(scope, from)` plays any `TimelineScope` over everything (`SlideshowOverlay`): from the viewer's menu, an album's bar
+and an album's selection. `SlideClock` is Flutter's controller (a video plays to its end, its time only watches for a stall) with time
+given by the caller; `SlideOrder` is forward, backward or shuffle (each slide once per round, seeded, so process death keeps the order).
+`OpenShow` is what survives process death. Settings: `ViewerSettings.slideshow`, drawn by `SlideshowOptions` in Viewer settings and in
+the slideshow's own sheet.
+
+`Casting` (core:api) is the port; `app/cast` speaks Google Cast's channel itself, as Flutter's `cast` package does: mDNS
+`_googlecast._tcp` (`CastNsd`), TLS to the receiver (`CastTls`, unchecked, as Flutter), the default media receiver `CC1AD845`. No
+Google library, so no licence or Play services: a build for F-Droid keeps it, and `-Pgallery.cast=false` builds `Casting.None`, which
+hides every way in. The receiver fetches each photo itself with `apiKey=` of a key that may only view and download photos
+(`core:rest` `CastKeys`), made when the first photo is cast and deleted when casting ends; one an ended process left is deleted at the
+next start of that account (`ServerCastMedia`). Flutter sends `sessionKey=` of a new 15-minute session instead (`CastKeysEndToEndTest`
+shows what that session can do). Tests: `FakeReceiver` is a television over TLS that can fetch what it is sent.
 
 ## Addresses, and the rest of the settings
 

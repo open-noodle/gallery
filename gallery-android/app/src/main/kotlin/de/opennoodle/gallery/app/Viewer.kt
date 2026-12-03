@@ -59,8 +59,22 @@ import de.opennoodle.gallery.feature.viewer.ActOutcome
 import de.opennoodle.gallery.feature.viewer.ClipSources
 import de.opennoodle.gallery.feature.viewer.ExoClips
 import de.opennoodle.gallery.feature.viewer.OpenPhoto
+import de.opennoodle.gallery.feature.viewer.OpenShow
 import de.opennoodle.gallery.feature.viewer.ViewerAct
 import de.opennoodle.gallery.feature.viewer.ViewerActions
+import de.opennoodle.gallery.feature.viewer.ViewerExtras
+import de.opennoodle.gallery.feature.viewer.spatial.drawsScenes
+import de.opennoodle.gallery.core.model.AppException
+import de.opennoodle.gallery.core.rest.ApiCaller
+import de.opennoodle.gallery.core.rest.extras.MomentPerson
+import de.opennoodle.gallery.core.rest.extras.SpatialFacts
+import de.opennoodle.gallery.core.rest.extras.VideoMoment
+import de.opennoodle.gallery.core.rest.extras.listsMoments
+import de.opennoodle.gallery.core.rest.extras.momentsOf
+import de.opennoodle.gallery.core.rest.extras.offerSpatialScene
+import de.opennoodle.gallery.core.rest.extras.peopleInVideo
+import de.opennoodle.gallery.core.rest.extras.refreshDepth
+import de.opennoodle.gallery.core.rest.extras.spatialFactsOf
 import de.opennoodle.gallery.feature.viewer.ViewerPicture
 import de.opennoodle.gallery.feature.viewer.ViewerPictures
 import de.opennoodle.gallery.feature.viewer.ViewerStage
@@ -89,8 +103,16 @@ fun rememberViewer(core: AppCore, model: MainViewModel, activity: Activity): Vie
     ViewerStage(
       scope, core.timelines, AppViewerPictures(core), ExoClips(activity.applicationContext, SessionClips(activity.applicationContext, core)::sourceOf),
       AppViewerActions(core, model, activity) { strings }, online, settings, { min(metrics.widthPixels, metrics.heightPixels) },
+      core.casting, { edit -> core.appSettings.change { it.copy(viewer = edit(it.viewer)) } }, AppViewerExtras(core),
     )
   }
+  // The slideshow too: where it was, and whether it was paused.
+  rememberSaveable(
+    saver = Saver<Unit, String>(
+      save = { stage.show?.save().orEmpty() },
+      restore = { saved -> if (saved.isNotEmpty()) stage.restoreShow(OpenShow.restore(saved)) },
+    ),
+  ) { }
   rememberSaveable(
     saver = Saver<Unit, String>(
       save = { stage.opened?.save().orEmpty() },
@@ -102,7 +124,12 @@ fun rememberViewer(core: AppCore, model: MainViewModel, activity: Activity): Vie
     onDispose { if (core.viewer === stage) core.viewer = null }
   }
   // Somebody else has the phone now: only Photos, and its photos.
-  LaunchedEffect(stage) { core.appSettings.state.collect { if (it.readOnly && stage.opened?.scope !is TimelineScope.Main) stage.close() } }
+  LaunchedEffect(stage) {
+    core.appSettings.state.collect {
+      if (it.readOnly && stage.opened?.scope !is TimelineScope.Main) stage.close()
+      if (it.readOnly && stage.show?.scope?.let { scope -> scope !is TimelineScope.Main } == true) stage.stopShow()
+    }
+  }
   return stage
 }
 
@@ -190,12 +217,12 @@ private class AppViewerActions(
   override fun context(photo: AssetDetails, origin: ViewerOrigin): ViewerContext {
     val settings = core.appSettings.state.value
     return ViewerContext(
-      photo.facts(), viewer, origin, troubleshooting = settings.troubleshooting, isOnline = online, readOnly = settings.readOnly,
-      deviceDeletion = false,
+      photo.facts(), viewer, origin, isCasting = core.casting.state.value.isConnected, troubleshooting = settings.troubleshooting, isOnline = online,
+      readOnly = settings.readOnly, deviceDeletion = false,
     )
   }
 
-  override fun handles(action: ViewerAction) = action in HANDLED
+  override fun handles(action: ViewerAction) = action in HANDLED || action == ViewerAction.Cast && core.casting.isAvailable
 
   override fun handles(button: ViewerButton) = button in BUTTONS
 
@@ -303,9 +330,77 @@ private class AppViewerActions(
     val HANDLED = setOf(
       ViewerAction.OpenInfo, ViewerAction.Share, ViewerAction.ShareLink, ViewerAction.Download, ViewerAction.OpenInBrowser, ViewerAction.ViewInTimeline,
       ViewerAction.Archive, ViewerAction.Unarchive, ViewerAction.Unstack, ViewerAction.RestoreFromTrash, ViewerAction.Delete, ViewerAction.Troubleshoot,
+      ViewerAction.Slideshow,
     )
     val BUTTONS = setOf(ViewerButton.Share, ViewerButton.Delete, ViewerButton.Restore, ViewerButton.Add, ViewerButton.Edit)
   }
+}
+
+/**
+ * Spatial Scene and people's moments in videos (slice 38), asked of the server of this session; pictures go through the image
+ * loader, which keeps depth maps with previews and moments' pictures with thumbnails, for offline.
+ */
+private class AppViewerExtras(private val core: AppCore) : ViewerExtras {
+  private val session get() = (core.sessions.state.value as? SessionState.Active)?.session
+
+  private fun caller(): ApiCaller = ApiCaller(core.connection.transport(session ?: throw AppException(AppError.Unauthorized)))
+
+  /** Whether the server of this account lists moments, once it was found out. */
+  private var listsMoments: Pair<String, Boolean>? = null
+
+  override fun hasSpatial() = drawsScenes && Capability.SpatialScene in core.facts.state.value.capabilities()
+
+  override suspend fun spatialFacts(photo: AssetDetails): SpatialFacts {
+    val id = photo.ref.remote ?: return SpatialFacts.None
+    return spatialFactsOf(caller(), id, session?.account?.userId)
+  }
+
+  override suspend fun depthMap(photo: AssetDetails, facts: SpatialFacts): android.graphics.Bitmap {
+    val id = photo.ref.remote ?: throw AppException(AppError.Gone)
+    val subject = ImageSubject.Depth(id, facts.depthVersion, ImageSubject.Photo.of(photo).thumbHash)
+    return core.images.loader.load(ImageRequest(subject, de.opennoodle.gallery.core.image.ImagePurpose.Preview, DEPTH_SIDE)).picture
+  }
+
+  override suspend fun refreshDepth(photo: AssetDetails) = refreshDepth(caller(), photo.ref.remote ?: throw AppException(AppError.Gone))
+
+  override suspend fun offer(photo: AssetDetails, offered: Boolean?) =
+    offerSpatialScene(caller(), photo.ref.remote ?: throw AppException(AppError.Gone), offered)
+
+  // Stock Immich has none; whether a Gallery has them its answer tells.
+  override fun mayHaveMoments() = core.facts.state.value.let { it.version != null && !it.isStockImmich }
+
+  override suspend fun peopleInVideo(photo: AssetDetails): List<MomentPerson>? {
+    val id = photo.ref.remote ?: return emptyList()
+    val caller = caller()
+    val people = peopleInVideo(caller, id)
+    val first = people.firstOrNull()?.faces?.firstOrNull() ?: return people
+    val server = "${session?.account}"
+    val lists = listsMoments?.takeIf { it.first == server }?.second ?: listsMoments(caller, first).also { listsMoments = server to it }
+    return if (lists) people else null
+  }
+
+  override suspend fun moments(person: MomentPerson) = momentsOf(caller(), person.faces)
+
+  override suspend fun momentPicture(moment: VideoMoment, side: Int) =
+    core.images.loader.load(ImageRequest(ImageSubject.Moment(moment.face, moment.time), de.opennoodle.gallery.core.image.ImagePurpose.Cell, side)).picture
+
+  override suspend fun face(person: RemoteId, side: Int) =
+    core.images.loader.load(ImageRequest(ImageSubject.Face(person), de.opennoodle.gallery.core.image.ImagePurpose.Cell, side)).picture
+
+  private companion object {
+    /** Depth maps are smaller than this; the loader never makes a picture larger than it is. */
+    const val DEPTH_SIDE = 1024
+  }
+}
+
+/** Somebody's videos on their page, each opening in the viewer with their moments (slice 38); only where a server may list them. */
+@Composable
+fun rememberPersonVideos(core: AppCore): de.opennoodle.gallery.feature.people.PersonVideos = remember(core) {
+  de.opennoodle.gallery.feature.people.PersonVideos(
+    mayShow = { core.facts.state.value.let { it.version != null && !it.isStockImmich } },
+    picture = { core.images.loader.load(it).picture },
+    open = { scope, row, person -> core.viewer?.open(scope, row, origin = ViewerOrigin.Other, person = person.id) },
+  )
 }
 
 /** The clip sources of no server, for a viewer without one. */

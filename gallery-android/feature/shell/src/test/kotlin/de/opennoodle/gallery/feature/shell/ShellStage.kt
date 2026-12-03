@@ -117,8 +117,12 @@ class ShellStage {
   var hasSearch by mutableStateOf(false)
   var selecting by mutableStateOf(false)
   var grouping by mutableStateOf<FakeGrouping?>(FakeGrouping())
+  /** Search's own Years, Months and All. */
+  var searchGrouping by mutableStateOf<FakeGrouping?>(null)
   var display by mutableStateOf<DisplayOptions?>(null)
   var accounts = 0
+  var castingTo by mutableStateOf<String?>(null)
+  var casts = 0
 
   /** Something over everything. Null: there is nothing. */
   var over by mutableStateOf<OverHost?>(null)
@@ -140,6 +144,9 @@ class ShellStage {
     override fun toggleReadOnly() {
       readOnly = !readOnly
       if (readOnly) navigation = navigation.readOnly()
+    }
+    override fun openCast() {
+      casts++
     }
   }
 
@@ -167,9 +174,13 @@ class ShellStage {
 
   @Composable
   fun Show() = Shell(
-    ShellState(navigation, capabilities, Policy(readOnly = readOnly), spacesInDock, connection, syncing, AccountMark("Anna", "pink", null, backup, hasNotice)),
+    ShellState(navigation, capabilities, Policy(readOnly = readOnly), spacesInDock, connection, syncing, AccountMark("Anna", "pink", null, backup, hasNotice), castingTo),
     ShellContent(
-      pages, if (hasSearch) SearchPage { Box(Modifier.fillMaxSize().testTag("search").background(MaterialTheme.colorScheme.surface)) } else null,
+      pages,
+      if (hasSearch) SearchPage { host ->
+        LaunchedEffect(host, searchGrouping) { host.grouping = searchGrouping }
+        Box(Modifier.fillMaxSize().testTag("search").background(MaterialTheme.colorScheme.surface))
+      } else null,
       over = { host ->
         over = host
         if (hasOver) {

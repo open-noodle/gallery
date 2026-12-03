@@ -132,7 +132,7 @@ class HostActivity : ComponentActivity() {
       }
     }
     if (intent.getBooleanExtra("bench", false)) {
-      Bench.start(this, stage, GridScenes(view, core, selection, images, load, ShellStage(this, stage, grid, LibraryBench(core, images, scope)), overview, MemoriesStage(this, stage, grid), EditorBench(this, stage, grid), viewer, slow), meter)
+      Bench.start(this, stage, GridScenes(view, core, selection, images, load, ShellStage(this, stage, grid, LibraryBench(core, images, scope)), overview, MemoriesStage(this, stage, grid), SearchStage(this, stage, grid, images), EditorBench(this, stage, grid), viewer, slow), meter)
     }
   }
 
@@ -165,7 +165,7 @@ class HostActivity : ComponentActivity() {
 /** The grid's scenes, then those that run while a sync and the hasher do, then the shell's, then those of Years and Months. */
 private class GridScenes(
   private val view: TimelineView, private val core: FakeCore, private val selection: RowSelection, private val images: Images, private val load: Load,
-  private val shell: ShellStage, private val overview: OverviewStage, private val memories: MemoriesStage, private val editor: EditorBench,
+  private val shell: ShellStage, private val overview: OverviewStage, private val memories: MemoriesStage, private val search: SearchStage, private val editor: EditorBench,
   private val viewer: ViewerHost, slow: Slow,
 ) : SceneProvider {
   override val facts = mapOf("cells" to "200000", "variant" to slow.name.lowercase())
@@ -252,6 +252,22 @@ private class GridScenes(
         pinch(screen.width * .6f, screen.width * .2f, 400)
         pause(600)
       }
+    }
+    // Slice 38: the photo in depth, swaying on its own and steered by a held finger, then the photo again.
+    step {
+      viewer.close()
+      pause(500)
+      tap(screen.at(.5f, .5f))
+      await(2000) { viewer.isOpen }
+      pause(900)
+    }
+    scene("viewer spatial", Kind.VIEWER) {
+      tap(viewer.spatialButton())
+      pause(4500)
+      longPressDrag(screen.at(.3f, .55f), screen.at(.7f, .4f), 1400)
+      pause(1500)
+      tap(viewer.spatialButton())
+      pause(700)
     }
     scene("viewer close", Kind.VIEWER) {
       drag(screen.at(.5f, .45f), screen.at(.5f, .8f), 180)
@@ -367,6 +383,7 @@ private class GridScenes(
     step { shell.hide() }
     overview.scenes(this)
     memories.scenes(this)
+    search.scenes(this)
     editor.scenes(this)
   }
 }

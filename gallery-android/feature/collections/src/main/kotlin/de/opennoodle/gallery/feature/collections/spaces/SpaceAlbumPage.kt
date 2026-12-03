@@ -52,6 +52,7 @@ import de.opennoodle.gallery.feature.collections.albums.CollectionHooks
 import de.opennoodle.gallery.feature.collections.pick.AddToSheet
 import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
+import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import kotlinx.coroutines.CoroutineScope
@@ -90,6 +91,7 @@ fun SpaceAlbumPage(
     onOpen = hooks.openPhoto?.let { open -> { id: RemoteId -> open(id, null) } },
     actions = {
       if (space == null || shown == null) return@PhotosPage
+      if (state.context.isOnline) hooks.search?.let { search -> BarIcon(Icons.Search, tr(S.search), "album-search") { search(album, space.id, shown.name) } }
       if (add != CollectionAccess.Hidden) BarIcon(CollectionIcons.AddPhoto, tr(S.add_photos), "album-add", add == CollectionAccess.Allowed) {
         hooks.open(Route.AddPhotos(album = album, space = space.id))
       }

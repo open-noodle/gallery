@@ -22,7 +22,7 @@ The prototype was scoped as look and feel only: read-only against a server, no b
 
 ## 2. Owner decisions
 
-Made by Pierre while using it on a phone and a tablet. Treat these as requirements.
+Made by the owner while using it on a phone and a tablet. Treat these as requirements.
 
 | Decision | Detail |
 | --- | --- |
@@ -36,12 +36,12 @@ Made by Pierre while using it on a phone and a tablet. Treat these as requiremen
 
 Open questions:
 
-1. **Pinch direction in Months and Years.** Pierre described zooming *in* as showing several cards per row. The prototype
+1. **Pinch direction in Months and Years.** The owner described zooming *in* as showing several cards per row. The prototype
    does the opposite, to match All: pinch together for more. Not confirmed.
 2. **Headings at the dense levels of All** change from day to month to year. Proposed, not confirmed.
 3. **Back** after Years, Months, All leaves the app. Proposed: step back up one view. Not confirmed.
 4. **Years in tablet landscape** shows three columns. Two were mentioned as fine. Not confirmed.
-5. **The days panel** that replaced the blur (section 4.5) has not been reviewed by Pierre yet.
+5. **The days panel** that replaced the blur (section 4.5) has not been reviewed by the owner yet.
 
 ## 3. Code map
 
@@ -108,7 +108,7 @@ run, so **consider pages, or explicit recycling, for every level**. That is unte
 - A card's twelve month bars were about 24 layout nodes. One `Canvas` replaced them. Custom accessibility actions keep the
   months reachable.
 
-### 4.4 Loading states (reviewed on screen; "feels seamless" is for Pierre to judge)
+### 4.4 Loading states (reviewed on screen; "feels seamless" is for the owner to judge)
 
 - The placeholder must have the same geometry as the result, gaps included. Ours is one pixel per photo drawn with filtering
   off, plus gap lines (`drawGaps`).

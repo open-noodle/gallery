@@ -63,7 +63,7 @@ import java.time.format.FormatStyle
 
 /** Somebody: who they are and their photos. */
 @Composable
-fun PersonPage(model: PersonModel, faces: FacePictures, grid: PersonGrid, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun PersonPage(model: PersonModel, faces: FacePictures, grid: PersonGrid, onBack: () -> Unit, modifier: Modifier = Modifier, onSearch: ((Person) -> Unit)? = null, videos: PersonVideos? = null) {
   val state by model.state.collectAsStateWithLifecycle()
   PersonScreen(
     state, faces, grid,
@@ -74,9 +74,14 @@ fun PersonPage(model: PersonModel, faces: FacePictures, grid: PersonGrid, onBack
         override suspend fun details(rows: List<RowKey>) = model.photoDetails(rows)
         override fun retry() = model.retry()
         override fun back() = onBack()
+        override fun search(person: Person) {
+          onSearch?.invoke(person)
+        }
+        override val canSearch get() = onSearch != null
       }
     },
     modifier,
+    videos = videos,
   )
 }
 
@@ -87,12 +92,24 @@ interface PersonActions {
   suspend fun details(rows: List<RowKey>): List<AssetDetails>
   fun retry()
   fun back()
+
+  /** Search among this person's photos (slice 21), where [canSearch]. */
+  fun search(person: Person) = Unit
+  val canSearch: Boolean get() = false
 }
 
 private enum class Open { Nothing, Options, Name, Birthday }
 
 @Composable
-fun PersonScreen(state: PersonState, faces: FacePictures, grid: PersonGrid, actions: PersonActions, modifier: Modifier = Modifier, today: LocalDate = LocalDate.now()) {
+fun PersonScreen(
+  state: PersonState,
+  faces: FacePictures,
+  grid: PersonGrid,
+  actions: PersonActions,
+  modifier: Modifier = Modifier,
+  today: LocalDate = LocalDate.now(),
+  videos: PersonVideos? = null,
+) {
   var open by rememberSaveable { mutableStateOf(Open.Nothing) }
   var isHeaderGone by rememberSaveable { mutableStateOf(false) }
   val person = state.person
@@ -103,6 +120,9 @@ fun PersonScreen(state: PersonState, faces: FacePictures, grid: PersonGrid, acti
         actions::back,
         actions = {
           if (!state.rules.isOnline || isAway(state.details.error)) OfflineMark()
+          if (person != null && actions.canSearch && state.rules.isOnline) {
+            IconButton({ actions.search(person) }, Modifier.testTag("person-search")) { Icon(Icons.Search, tr(S.search)) }
+          }
           if (person != null && access != CollectionAccess.Hidden) {
             IconButton({ open = Open.Options }, Modifier.testTag("person-more")) { Icon(PeopleIcons.More, tr(S.show_person_options)) }
           }
@@ -118,7 +138,7 @@ fun PersonScreen(state: PersonState, faces: FacePictures, grid: PersonGrid, acti
           )
         }
       }
-      Content(state, faces, grid, actions, today, { isHeaderGone = it }) { open = it }
+      Content(state, faces, grid, actions, today, videos, { isHeaderGone = it }) { open = it }
     }
   }
   // Nothing stays open for somebody who may not any more.
@@ -134,7 +154,8 @@ fun PersonScreen(state: PersonState, faces: FacePictures, grid: PersonGrid, acti
 
 @Composable
 private fun Content(
-  state: PersonState, faces: FacePictures, grid: PersonGrid, actions: PersonActions, today: LocalDate, onHeader: (Boolean) -> Unit, onOpen: (Open) -> Unit,
+  state: PersonState, faces: FacePictures, grid: PersonGrid, actions: PersonActions, today: LocalDate, videos: PersonVideos?, onHeader: (Boolean) -> Unit,
+  onOpen: (Open) -> Unit,
 ) {
   val person = state.person
   if (person == null) {
@@ -147,7 +168,13 @@ private fun Content(
     }
     return
   }
-  val header: @Composable () -> Unit = { Header(person, state, faces, today, onOpen) }
+  val header: @Composable () -> Unit = {
+    Column {
+      Header(person, state, faces, today, onOpen)
+      val photos = state.photos
+      if (videos != null && photos is PhotosState.Photos) VideosShelf(person.ref, photos, videos, actions::details)
+    }
+  }
   val photos = state.photos
   if (photos is PhotosState.Photos) {
     val shown = remember(photos.snapshot, photos.list, actions) { PersonGridPhotos(photos.snapshot, photos.list, actions::details) }

@@ -105,6 +105,7 @@ class PicturesTest {
 
   @Test fun phoneSearch() {
     stage.navigation = Navigation(searching = true)
+    stage.searchGrouping = FakeGrouping()
     shell("phone-search")
   }
 

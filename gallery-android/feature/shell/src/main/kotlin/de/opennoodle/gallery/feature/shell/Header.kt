@@ -144,7 +144,17 @@ internal fun headerHeight(): Dp = with(LocalDensity.current) { HeaderTop + ((Tit
 internal fun topInset(): Dp = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
 
 @Composable
-internal fun Header(host: TabHost, name: String, connection: Connection, account: AccountMark, onAccount: () -> Unit, onReadOnly: () -> Unit, modifier: Modifier = Modifier) {
+internal fun Header(
+  host: TabHost,
+  name: String,
+  connection: Connection,
+  account: AccountMark,
+  onAccount: () -> Unit,
+  onReadOnly: () -> Unit,
+  modifier: Modifier = Modifier,
+  castingTo: String? = null,
+  onCast: () -> Unit = {},
+) {
   val title = host.title ?: TabTitle(name)
   val surface = MaterialTheme.colorScheme.surface
   val height = headerHeight()
@@ -166,6 +176,8 @@ internal fun Header(host: TabHost, name: String, connection: Connection, account
         title.line?.let { Rolling(it, title, LineSize, FontWeight.Medium, MaterialTheme.colorScheme.onSurfaceVariant) }
       }
       ConnectionMark(connection, onAccount)
+      // While photos are on a television, every main bar says so and leads to it (`immich_sliver_app_bar.dart`).
+      if (castingTo != null) CastMark(castingTo, onCast)
       host.actions?.invoke(this)
       AccountButton(account, onAccount, onReadOnly)
     }
@@ -353,3 +365,11 @@ private val TitleSize = 32.sp
 private val LineSize = 16.sp
 private const val LINE = 1.2f
 private const val STAYS = 2_000L
+
+@Composable
+private fun CastMark(receiver: String, onCast: () -> Unit) {
+  val label = tr(S.casting_to, "name" to de.opennoodle.gallery.core.model.ServerText.line(receiver))
+  androidx.compose.material3.IconButton(onCast, Modifier.testTag("header-cast").semantics { contentDescription = label }) {
+    Icon(Icons.CastConnected, null, tint = MaterialTheme.colorScheme.primary)
+  }
+}

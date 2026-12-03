@@ -283,6 +283,33 @@ private fun ViewerContent(
   // The picture of a stack that is shown instead of its cover.
   val stackShown = remember { mutableStateMapOf<RowKey, AssetDetails>() }
 
+  // ---- Spatial Scene and people's moments in videos (slice 38)
+  val spatial = remember { SpatialState(stage.extras, scope) }
+  val moments = remember { MomentsState(stage.extras, scope, firstRow.takeIf { opened.person != null }, opened.person) }
+  DisposableEffect(spatial) { onDispose { spatial.close() } }
+  LaunchedEffect(row, current, online) {
+    val photo = current ?: return@LaunchedEffect
+    spatial.read(row, photo)
+    moments.read(row, photo)
+  }
+  // Another photo: the scene and the moments of the last one go.
+  LaunchedEffect(row) {
+    if (spatial.on != null && spatial.on != row) spatial.leave()
+    moments.moved(row)
+  }
+  // Opened from somebody's page: their moments are read as soon as it is known who is in it.
+  LaunchedEffect(row, moments.people[row]) {
+    val (at, person) = moments.pending ?: return@LaunchedEffect
+    if (at == row) moments.peopleOf(row).firstOrNull { it.person == person }?.let { moments.load(row, it) }
+  }
+  LaunchedEffect(row, player) {
+    snapshotFlow { listOf(player.playing, player.position, player.isStarted, player.hasClip, moments.moments.size, moments.pending) }.collect {
+      moments.arrive(row, player)
+      moments.followed(row, player)
+    }
+  }
+  if (spatial.scene?.row == row) SceneMotion(spatial)
+
   // ---- open: from the tile, or growing from 90% where there is none
   LaunchedEffect(Unit) {
     val places = stage.places()
@@ -439,8 +466,25 @@ private fun ViewerContent(
       PhotoPage(
         stage, session, m, actions, pageRow, stackShown[pageRow], list.colors.getOrNull(index) ?: 0, isCurrent,
         isCurrent && index == pager.settledPage && !pager.isScrollInProgress, settings, online, motionPlaying && pageRow == row, player, note, w, h, ::pull,
+        spatial, moments.box?.takeIf { it.row == pageRow },
       )
     }
+
+    // While a television shows photos, it shows the one open here (`asset_viewer.page.dart`, `_handleCasting`).
+    val cast by stage.casting.state.collectAsStateWithLifecycle()
+    var castOpen by remember { mutableStateOf(false) }
+    var told by remember { mutableStateOf<String?>(null) }
+    val strings = de.opennoodle.gallery.ui.design.strings.LocalStrings.current
+    val castPhoto = stackShown[row] ?: current
+    LaunchedEffect(castPhoto?.ref, cast.isConnected) {
+      if (!cast.isConnected || castPhoto == null) return@LaunchedEffect
+      when (val shown = stage.casting.show(castPhoto)) {
+        de.opennoodle.gallery.core.api.CastShown.DeviceOnly -> told = strings.get(de.opennoodle.gallery.ui.design.strings.S.local_asset_cast_failed)
+        is de.opennoodle.gallery.core.api.CastShown.Failed -> told = strings.get(errorText(shown.error))
+        else -> Unit
+      }
+    }
+    if (castOpen) CastDialog(stage.casting, online) { castOpen = false }
 
     val photo = stackShown[row] ?: current
     if (photo != null && current != null) {
@@ -451,9 +495,14 @@ private fun ViewerContent(
         onBack = { close(stage, m, scope, policy, visit, row, Offset.Zero) },
         onDetails = { scope.launch { m.info.animateTo(1f, policy.movement(Spring.Photo)) } },
         onMotion = { motionPlaying = !motionPlaying },
+        extras = ChromeExtras(row, spatial, moments),
         modifier = Modifier.graphicsLayer {
           alpha = ((m.open.value - .72f) / .28f).coerceIn(0f, 1f) * (1 - m.info.value * 2).coerceIn(0f, 1f)
         },
+        onSlideshow = { stage.play(opened.scope, row) },
+        onCast = { castOpen = true },
+        told = told,
+        onTold = { told = null },
       )
       LaunchedEffect(row, current.stack) { session.needStack(row, current) }
       val showDetails by remember { derivedStateOf { m.info.value > 0f } }
@@ -519,7 +568,7 @@ private fun catchClose(m: ViewerMotion, scope: CoroutineScope) {
 
 /** The system's bars: light while the viewer is open, away while its own are. */
 @Composable
-private fun SystemBars(shown: Boolean) {
+internal fun SystemBars(shown: Boolean) {
   val view = LocalView.current
   val window = LocalContext.current.findActivity()?.window ?: return
   val controller = remember(window) { WindowCompat.getInsetsController(window, view) }

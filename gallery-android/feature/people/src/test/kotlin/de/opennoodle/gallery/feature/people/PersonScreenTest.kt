@@ -301,4 +301,52 @@ class PersonScreenTest {
     compose.waitForIdle()
     assertEquals(listOf(ben.ref to LocalDate.of(1990, 1, 16)), born)
   }
+
+  // Moments in videos (slice 38)
+
+  private val opened = ArrayList<Triple<de.opennoodle.gallery.core.api.TimelineScope, RowKey, PersonRef>>()
+
+  private fun videos(may: Boolean = true) = PersonVideos({ may }, { throw ImageError.Missing() }) { scope, row, person -> opened += Triple(scope, row, person) }
+
+  /** Twelve photos of which the third and the seventh are videos. */
+  private fun withVideos(videos: Set<Int> = setOf(2, 6)): PhotosState.Photos {
+    val plain = snapshot(12)
+    val flags = IntArray(12) { if (it in videos) de.opennoodle.gallery.core.api.TileFlags.VIDEO else 0 }
+    val keys = LongArray(12) { it + 1L }
+    val list = de.opennoodle.gallery.core.api.IndexSnapshot(1, 12, null, keys, plain.days, plain.colors, flags, plain.sectionStarts)
+    return PhotosState.Photos(list, "ann", de.opennoodle.gallery.core.api.TimelineScope.Main())
+  }
+
+  private fun showWith(person: Person, photos: PhotosState, videos: PersonVideos) {
+    state = state(person, photos)
+    compose.setContent { Window { PersonScreen(state, DrawnFaces(), grid, actions, today = today, videos = videos) } }
+  }
+
+  @Test
+  fun `their videos are listed apart, each opening in the viewer with them`() {
+    showWith(ann, withVideos(), videos())
+    compose.onNodeWithText("In videos").assertIsDisplayed().assert(isHeading())
+    compose.onAllNodesWithTag("person-video").assertCountEquals(2)
+    compose.onAllNodesWithTag("person-video")[1].performClick()
+    compose.waitForIdle()
+    assertEquals(listOf(Triple(de.opennoodle.gallery.core.api.TimelineScope.Main() as de.opennoodle.gallery.core.api.TimelineScope, RowKey(0, 7), ann.ref)), opened)
+  }
+
+  @Test
+  fun `nothing where they are in no video`() {
+    showWith(ann, withVideos(emptySet()), videos())
+    gone("person-videos")
+  }
+
+  @Test
+  fun `nothing where the server lists no moments, stock Immich`() {
+    showWith(ann, withVideos(), videos(may = false))
+    gone("person-videos")
+  }
+
+  @Test
+  fun `a space's profile has no videos of its own here`() {
+    showWith(ben, withVideos(), videos())
+    gone("person-videos")
+  }
 }

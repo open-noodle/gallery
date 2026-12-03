@@ -60,6 +60,8 @@ data class ServerFeatures(
   val syncRequestTypes: Set<String>? = null,
   val localTakenRange: Boolean? = null,
   val searchOptions: Boolean? = null,
+  /** Favorites may be searched across partners and spaces. */
+  val searchFavoritesAcrossSpaces: Boolean? = null,
   val spatialScene: Boolean? = null,
   val dataSaverVideo: Boolean? = null,
   /** Of Gallery's alone, from 5.0 on. */
@@ -129,6 +131,7 @@ data class ServerFacts(
       // Declared nowhere. A server without it takes the space and leaves it out.
       if (Capability.SharedSpaces in this && version >= ServerVersion(5, 5, 0)) add(Capability.SpaceLinks)
       if (features.dataSaverVideo == true) add(Capability.DataSaverVideo)
+      if (features.spatialScene == true) add(Capability.SpatialScene)
       if (declared?.contains("AssetEditsV1") ?: (version >= ServerVersion(2, 6, 0))) add(Capability.AssetEdits)
     }
     return Capabilities(available, loaded = true)

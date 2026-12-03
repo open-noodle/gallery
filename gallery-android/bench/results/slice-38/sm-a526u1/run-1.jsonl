@@ -1,0 +1,76 @@
+{"type":"device","v":1,"model":"SM-A526U1","soc":"SM7225","sdk":"34","fingerprint":"samsung/a52xque/a52xq:14/UP1A.231005.007/A526U1UESHGYC1:user/release-keys","compile":"speed","class":"phone","commit":"8f0d8d17883b6d1b0bb81a937a8595be8833a082","sources":"aa2727b0ec36bd16","dirty":false,"built":true,"apk":"0a257d6ecf552892002099afe660a9e264c2a3930a887d7537d59c2425f24408","battery":100,"at":"2026-12-03T07:20:50Z","extras":{},"only":"viewer spatial"}
+{"type":"start","run":"85a0712c9ee2","seq":0,"passes":2,"counting":true,"only":"viewer spatial","scenes":["viewer spatial"],"facts":{"class":"phone","window":"1080x2400","density":"420","hz":"120","debuggable":"false","cells":"200000","variant":"none"}}
+{"type":"scene","run":"85a0712c9ee2","seq":1,"name":"viewer spatial","kind":"viewer","pass":1,"counted":false,"state":"z2","ms":8856,"ticks":1060,"fps":119.693,"gap":24.98,"frames":1020,"dropped":0,"over33":4,"over100":0,"total":[9.271,9.552,52.739],"wait":[0.55,0.732,24.654],"ui":[0.696,2.142,9.438],"sync":[0.114,0.14,0.664],"issue":[1.044,1.18,8.499],"swap":[0.869,0.962,15.017],"gpu":[6.715,6.888,28.021],"stalls":[],"gc":0,"cpu":0.487}
+{"type":"memory","run":"85a0712c9ee2","seq":2,"after":"1 viewer spatial","pssMb":189,"nativeMb":51,"javaMb":21}
+{"type":"scene","run":"85a0712c9ee2","seq":3,"name":"viewer spatial","kind":"viewer","pass":2,"counted":false,"state":"z2","ms":8836,"ticks":1059,"fps":119.851,"gap":24.984,"frames":1013,"dropped":0,"over33":0,"over100":0,"total":[9.33,9.59,31.749],"wait":[0.619,0.808,8.02],"ui":[0.686,1.096,8.013],"sync":[0.113,0.132,0.476],"issue":[1.048,1.162,3.131],"swap":[0.844,0.956,12.316],"gpu":[6.715,6.87,25.302],"stalls":[],"gc":0,"cpu":0.46}
+{"type":"memory","run":"85a0712c9ee2","seq":4,"after":"2 viewer spatial","pssMb":279,"nativeMb":100,"javaMb":53}
+{"type":"scene","run":"85a0712c9ee2","seq":5,"name":"viewer spatial","kind":"viewer","pass":3,"counted":true,"state":"z2","ms":8841,"ticks":1058,"fps":119.67,"gap":24.981,"frames":1015,"dropped":0,"over33":0,"over100":0,"total":[9.301,10.119,32.263],"wait":[0.586,0.819,8.452],"ui":[0.7,1.741,3.376],"sync":[0.116,0.213,1.146],"issue":[1.053,1.239,3.87],"swap":[0.84,0.999,13.003],"gpu":[6.694,7.119,26.083],"stalls":[],"gc":0,"cpu":0.456,"drawing":{"frames":0,"objects":0,"bytes":0,"worst":0}}
+{"type":"memory","run":"85a0712c9ee2","seq":6,"after":"3 viewer spatial","pssMb":281,"nativeMb":101,"javaMb":53}
+{"type":"end","run":"85a0712c9ee2","seq":7,"scenes":3}
+{"type":"thermal","status":0,"skin":33.6,"at":"start"}
+{"type":"conditions","at":"start","battery":100,"batteryC":31.0,"status":0,"skinC":33.6,"cpuC":44.7,"hz":120.0,"brightness":3,"brightnessAuto":false,"load":1.59,"memAvailableMb":2357}
+{"type":"thermal","status":0,"skin":33.6,"at":"2s"}
+{"type":"thermal","status":0,"skin":34.3,"at":"4s"}
+{"type":"thermal","status":0,"skin":34.3,"at":"6s"}
+{"type":"thermal","status":0,"skin":34.3,"at":"9s"}
+{"type":"thermal","status":0,"skin":34.3,"at":"11s"}
+{"type":"thermal","status":0,"skin":33.7,"at":"13s"}
+{"type":"thermal","status":0,"skin":33.7,"at":"15s"}
+{"type":"thermal","status":0,"skin":33.7,"at":"17s"}
+{"type":"thermal","status":0,"skin":33.7,"at":"20s"}
+{"type":"thermal","status":0,"skin":33.7,"at":"22s"}
+{"type":"thermal","status":0,"skin":33.8,"at":"24s"}
+{"type":"thermal","status":0,"skin":33.8,"at":"27s"}
+{"type":"thermal","status":0,"skin":33.8,"at":"29s"}
+{"type":"thermal","status":0,"skin":33.8,"at":"31s"}
+{"type":"thermal","status":0,"skin":33.3,"at":"33s"}
+{"type":"thermal","status":0,"skin":33.3,"at":"35s"}
+{"type":"thermal","status":0,"skin":33.3,"at":"37s"}
+{"type":"thermal","status":0,"skin":33.3,"at":"40s"}
+{"type":"thermal","status":0,"skin":33.3,"at":"42s"}
+{"type":"thermal","status":0,"skin":33.2,"at":"44s"}
+{"type":"thermal","status":0,"skin":33.2,"at":"47s"}
+{"type":"thermal","status":0,"skin":33.2,"at":"49s"}
+{"type":"thermal","status":0,"skin":33.2,"at":"51s"}
+{"type":"thermal","status":0,"skin":33.0,"at":"53s"}
+{"type":"thermal","status":0,"skin":33.0,"at":"56s"}
+{"type":"thermal","status":0,"skin":33.0,"at":"58s"}
+{"type":"thermal","status":0,"skin":33.0,"at":"60s"}
+{"type":"thermal","status":0,"skin":33.0,"at":"62s"}
+{"type":"thermal","status":0,"skin":33.4,"at":"64s"}
+{"type":"thermal","status":0,"skin":33.4,"at":"66s"}
+{"type":"thermal","status":0,"skin":33.4,"at":"69s"}
+{"type":"thermal","status":0,"skin":33.4,"at":"71s"}
+{"type":"thermal","status":0,"skin":33.1,"at":"73s"}
+{"type":"thermal","status":0,"skin":33.1,"at":"76s"}
+{"type":"thermal","status":0,"skin":33.1,"at":"78s"}
+{"type":"thermal","status":0,"skin":33.1,"at":"80s"}
+{"type":"thermal","status":0,"skin":33.1,"at":"82s"}
+{"type":"thermal","status":0,"skin":32.9,"at":"84s"}
+{"type":"thermal","status":0,"skin":32.9,"at":"87s"}
+{"type":"thermal","status":0,"skin":32.9,"at":"89s"}
+{"type":"thermal","status":0,"skin":32.9,"at":"91s"}
+{"type":"thermal","status":0,"skin":33.0,"at":"93s"}
+{"type":"thermal","status":0,"skin":33.0,"at":"96s"}
+{"type":"thermal","status":0,"skin":33.0,"at":"98s"}
+{"type":"meminfo","pssMb":270,"bitmapsMb":0}
+{"type":"thermal","status":0,"skin":33.0,"at":"100s"}
+{"type":"meminfo","pssMb":244,"bitmapsMb":0}
+{"type":"thermal","status":0,"skin":33.5,"at":"103s"}
+{"type":"meminfo","pssMb":234,"bitmapsMb":0}
+{"type":"thermal","status":0,"skin":33.5,"at":"105s"}
+{"type":"meminfo","pssMb":243,"bitmapsMb":0}
+{"type":"thermal","status":0,"skin":33.5,"at":"107s"}
+{"type":"meminfo","pssMb":275,"bitmapsMb":0}
+{"type":"thermal","status":0,"skin":33.5,"at":"110s"}
+{"type":"meminfo","pssMb":269,"bitmapsMb":0}
+{"type":"thermal","status":0,"skin":33.5,"at":"112s"}
+{"type":"meminfo","pssMb":246,"bitmapsMb":0}
+{"type":"thermal","status":0,"skin":33.3,"at":"115s"}
+{"type":"meminfo","pssMb":212,"bitmapsMb":0}
+{"type":"thermal","status":0,"skin":33.3,"at":"117s"}
+{"type":"meminfo","pssMb":224,"bitmapsMb":0}
+{"type":"thermal","status":0,"skin":33.3,"at":"120s"}
+{"type":"meminfo","pssMb":225,"bitmapsMb":0}
+{"type":"conditions","at":"end","battery":100,"batteryC":30.700000000000003,"status":0,"skinC":33.0,"cpuC":33.9,"hz":120.0,"brightness":3,"brightnessAuto":false,"load":1.83,"memAvailableMb":2037}
+{"type":"result","ok":true}

@@ -48,6 +48,12 @@ sealed interface ImageSubject {
    * they do not exist. [updatedAt] changes with the picture.
    */
   data class Face(val person: RemoteId, val space: RemoteId? = null, val updatedAt: Long? = null) : ImageSubject
+
+  /** The depth map of a photo (Spatial Scene). [version] says when it was made; [thumbHash] is the photo's. */
+  data class Depth(val asset: RemoteId, val version: String?, val thumbHash: String?) : ImageSubject
+
+  /** A face where it was seen at [time] seconds into its video. */
+  data class Moment(val face: RemoteId, val time: Double) : ImageSubject
 }
 
 data class PictureKey(val row: RowKey, val version: Long)
@@ -90,6 +96,8 @@ enum class ServerSize { Thumbnail, Preview, Original }
  */
 fun locations(request: ImageRequest, preferRemote: Boolean): List<ImageLocation> = when (val subject = request.subject) {
   is ImageSubject.Face -> listOf(faceLocation(subject))
+  is ImageSubject.Depth -> listOf(depthLocation(subject))
+  is ImageSubject.Moment -> listOf(momentLocation(subject))
   is ImageSubject.Photo -> {
     val device = subject.ref.device?.let { ImageLocation.Device(it, subject.isVideo, subject.deviceVersion, subject.isRaw) }
     val server = subject.ref.remote?.let { serverLocation(it, subject, sizeFor(request)) }
@@ -149,6 +157,20 @@ private fun faceLocation(face: ImageSubject.Face): ImageLocation.Server {
   else listOf("shared-spaces", "${face.space}", "people", "${face.person}", "thumbnail")
   val version = listOfNotNull(face.updatedAt?.let { "c" to "$it" })
   return ImageLocation.Server(path, version, ServerSize.Thumbnail, "face ${face.space ?: "mine"} ${face.person} ${face.updatedAt ?: ""}")
+}
+
+/** Kept with previews, which it is drawn with: a scene that was seen once opens again without the server. */
+private fun depthLocation(depth: ImageSubject.Depth): ImageLocation.Server {
+  val query = listOfNotNull(depth.thumbHash?.let { "c" to it }, depth.version?.let { "v" to it })
+  return ImageLocation.Server(
+    listOf("assets", "${depth.asset}", "depth"), query, ServerSize.Preview, "depth ${depth.asset} ${depth.thumbHash.orEmpty()} ${depth.version.orEmpty()}",
+  )
+}
+
+private fun momentLocation(moment: ImageSubject.Moment): ImageLocation.Server {
+  // As the server listed it, which is how it finds the moment again.
+  val time = "${moment.time}"
+  return ImageLocation.Server(listOf("faces", "${moment.face}", "sightings", "thumbnail"), listOf("time" to time), ServerSize.Thumbnail, "moment ${moment.face} $time")
 }
 
 /**

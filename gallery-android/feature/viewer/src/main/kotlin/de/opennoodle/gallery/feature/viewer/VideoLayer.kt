@@ -46,6 +46,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.ViewerSettings
 import de.opennoodle.gallery.ui.design.strings.S
@@ -67,6 +68,9 @@ internal class Player {
 
   /** Seeking or details hold it; letting go plays on if it played. */
   var held by mutableStateOf(false)
+
+  /** It was told to play or not on its first frame: what is asked of it now stays. */
+  var isStarted by mutableStateOf(false)
 
   val hasClip get() = clip != null
 
@@ -112,9 +116,12 @@ internal fun VideoLayer(
   fit: RectF,
   zoomed: Boolean,
   player: Player,
+  faceBox: FaceBox? = null,
 ) {
   val isFilm = photo.isVideo()
-  val wanted = isSettled && m.landed && !m.isClosing && (isFilm || motionPlaying)
+  // A television plays it instead (`video_viewer.widget.dart`: no player while casting).
+  val cast by stage.casting.state.collectAsStateWithLifecycle()
+  val wanted = isSettled && m.landed && !m.isClosing && (isFilm || motionPlaying) && !(isFilm && cast.isConnected && photo.ref.remote != null)
   if (!wanted) return
   val clip = remember(photo.ref, settings.originalVideo, online) { stage.clips.open(photo, settings.originalVideo && isFilm) }
   if (clip == null) return
@@ -129,6 +136,7 @@ internal fun VideoLayer(
       if (player.clip === clip) {
         player.clip = null
         player.playing = false
+        player.isStarted = false
       }
       clip.release()
     }
@@ -155,9 +163,11 @@ internal fun VideoLayer(
         player.playing = false
       }
     })
-    val start = !isFilm || settings.autoplay
+    // A view made again (the layer was laid out anew) goes on as it was: playing, or paused where a moment put it.
+    val start = if (player.isStarted) player.playing else !isFilm || settings.autoplay
     clip.play(start)
     player.playing = start
+    player.isStarted = true
   }
   // Details hold it, and give it back.
   LaunchedEffect(clip) {
@@ -214,6 +224,10 @@ internal fun VideoLayer(
       Modifier.requiredSize(with(density) { fit.width().toDp() }, with(density) { fit.height().toDp() }).testTag("viewer-clip")
         .graphicsLayer { alpha = if (m.drag.value != Offset.Zero || m.info.value > 0f) 0f else seen.value },
     )
+  }
+  // Beside the video, not in its box: a box coming or going must leave the video's view as it is.
+  Box(Modifier.offset { IntOffset(fit.left.roundToInt(), fit.top.roundToInt()) }) {
+    FaceBoxLayer(faceBox, Modifier.requiredSize(with(density) { fit.width().toDp() }, with(density) { fit.height().toDp() }))
   }
 }
 

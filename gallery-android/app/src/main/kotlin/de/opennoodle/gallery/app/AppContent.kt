@@ -50,6 +50,7 @@ import de.opennoodle.gallery.core.model.Navigation
 import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.model.ShownPage
@@ -100,6 +101,9 @@ import de.opennoodle.gallery.feature.shell.account.AccountLink
 import de.opennoodle.gallery.feature.shell.account.AccountSheet
 import de.opennoodle.gallery.feature.shell.account.AccountState
 import de.opennoodle.gallery.feature.editor.EditorOverlay
+import de.opennoodle.gallery.feature.viewer.CastDialog
+import de.opennoodle.gallery.feature.viewer.SlideshowOptions
+import de.opennoodle.gallery.feature.viewer.SlideshowOverlay
 import de.opennoodle.gallery.feature.viewer.PhotoDetails
 import de.opennoodle.gallery.feature.viewer.ViewerOverlay
 import de.opennoodle.gallery.ui.design.components.rememberAvatar
@@ -183,6 +187,8 @@ private fun SignedIn(
   val known by core.account.facts.collectAsStateWithLifecycle()
   val file by core.account.picture.collectAsStateWithLifecycle()
   var account by rememberSaveable { mutableStateOf(false) }
+  var casting by rememberSaveable { mutableStateOf(false) }
+  val cast by core.casting.state.collectAsStateWithLifecycle()
   val backup = rememberBackupSlot(core) { model.navigate { it.push(Route.Backup) } }
   val backupRow = rememberBackupRow(core, backup)
   val isAccountOpen by rememberUpdatedState(account)
@@ -200,13 +206,15 @@ private fun SignedIn(
   val covering = remember { Covering() }
   val content = remember(page, stage, viewer, details, editor) {
     ShellContent(
-      Registry.tabs { core }, Registry.search(),
+      Registry.tabs { core }, Registry.search({ core }, model),
       over = { host ->
         MemoryPlayer(stage, covered = isAccountOpen) { host.covers = covering.memory(it) }
         // Above a memory, whose photos it may show.
         ViewerOverlay(viewer, { host.covers = covering.viewer(it) }, details = { PhotoDetails(it, details) })
         // Above the viewer, which stays open beneath it and shows the edited photo once it is saved.
         EditorOverlay(editor, { host.covers = covering.editor(it) })
+        // Above the viewer it may be started from.
+        SlideshowOverlay(viewer, { host.covers = covering.show(it) })
       },
       page,
     )
@@ -219,6 +227,9 @@ private fun SignedIn(
         account = true
       }
       override fun toggleReadOnly() = toggleReadOnly()
+      override fun openCast() {
+        casting = true
+      }
     }
   }
   val pictures = remember(core) { devicePictures(core) }
@@ -230,6 +241,8 @@ private fun SignedIn(
     ShellState(
       navigation, capabilities, policy, settings.spacesInDock, Connection.of(link), syncing,
       AccountMark(name, color, picture, backup, hasNotice = notice != null),
+      // Flutter's bars show it only while casting, and not to somebody else holding the phone.
+      castingTo = cast.receiver?.name?.takeIf { cast.isConnected && !settings.readOnly },
     ),
     content, actions,
   ) } }
@@ -237,6 +250,7 @@ private fun SignedIn(
   LaunchedEffect(core, navigation) { core.incoming.follow(navigation) }
   LaunchedEffect(core, navigation.isInLocked) { if (!navigation.isInLocked) core.locked.left() }
   (core.sessions.state.collectAsStateWithLifecycle().value as? SessionState.Active)?.let { News(core, it.session, navigation, settings, capabilities) }
+  if (casting) CastDialog(core.casting, link?.isAvailable == true) { casting = false }
   val sheet = remember(core, activity) { AccountSheetModel(graph, core, model, activity, toggleReadOnly) }
   if (account) {
     LaunchedEffect(core) { core.account.refresh() }
@@ -271,8 +285,9 @@ private class Covering {
   private var byMemory = false
   private var byViewer = false
   private var byEditor = false
+  private var byShow = false
 
-  private val any get() = byMemory || byViewer || byEditor
+  private val any get() = byMemory || byViewer || byEditor || byShow
 
   fun memory(on: Boolean): Boolean {
     byMemory = on
@@ -286,6 +301,11 @@ private class Covering {
 
   fun editor(on: Boolean): Boolean {
     byEditor = on
+    return any
+  }
+
+  fun show(on: Boolean): Boolean {
+    byShow = on
     return any
   }
 }
@@ -420,8 +440,19 @@ private fun Destination(
     is Route.Person -> {
       val scope = rememberCoroutineScope()
       val person = remember(core, route) { PersonModel(scope, core.collections, core.timelines, core.collectionContext, PersonRef(route.id, route.space)) }
-      if (settings.readOnly) LaunchedEffect(id) { leave() } else PersonPage(person, core.faces, remember(core) { PlainGrid(core.images.loader) }, leave)
+      val search = { found: de.opennoodle.gallery.core.api.Person ->
+        val ref = found.ref
+        model.navigate {
+          it.push(
+            searchRoute(
+              ref.space?.let { space -> SearchScope.SpacePerson("$space", "${ref.id}", found.name) } ?: SearchScope.PersonalPerson("${ref.id}", found.name),
+            ),
+          )
+        }
+      }
+      if (settings.readOnly) LaunchedEffect(id) { leave() } else PersonPage(person, core.faces, remember(core) { PlainGrid(core.images.loader) }, leave, onSearch = search, videos = rememberPersonVideos(core))
     }
+    is Route.Search -> if (settings.readOnly) LaunchedEffect(id) { leave() } else SearchDestination(route, core, model, leave)
     is Route.Photos, Route.DeviceAlbums, is Route.DeviceAlbum ->
       LibraryDestination(route, core, settings.readOnly, { to -> model.navigate { it.push(to) } }, leave)
     Route.LockedFolder -> {
@@ -491,7 +522,9 @@ private fun Section(
       val facts by core.facts.state.collectAsStateWithLifecycle()
       ViewerSettingsScreen(
         settings.viewer, Capability.DataSaverVideo in facts.capabilities(), { edit -> core.appSettings.change { it.copy(viewer = edit(it.viewer)) } }, onBack,
-      )
+      ) {
+        SlideshowOptions(settings.viewer.slideshow, { edit -> core.appSettings.change { it.copy(viewer = it.viewer.copy(slideshow = edit(it.viewer.slideshow))) } })
+      }
     }
     Route.LanguageSettings -> LanguageScreen(graph.strings.shipped, graph.language.current(), { graph.language.choose(it, activity) }, onBack)
     Route.AdvancedSettings -> Advanced(graph, core, model, connect, settings, activity, onBack)

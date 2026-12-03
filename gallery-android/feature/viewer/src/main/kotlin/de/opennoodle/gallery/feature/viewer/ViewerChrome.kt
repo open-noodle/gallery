@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -52,6 +53,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -61,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.ViewerAction
 import de.opennoodle.gallery.core.api.ViewerButton
@@ -69,6 +72,7 @@ import de.opennoodle.gallery.core.api.viewerBar
 import de.opennoodle.gallery.core.api.viewerMenu
 import de.opennoodle.gallery.core.image.ImagePurpose
 import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
@@ -106,6 +110,12 @@ internal fun ViewerChrome(
   onDetails: () -> Unit,
   onMotion: () -> Unit,
   modifier: Modifier = Modifier,
+  extras: ChromeExtras? = null,
+  onSlideshow: () -> Unit = {},
+  onCast: () -> Unit = {},
+  /** Something to say that did not come from a button here: casting a photo only this phone has. */
+  told: String? = null,
+  onTold: () -> Unit = {},
 ) {
   val scope = rememberCoroutineScope()
   val haptics = LocalHaptics.current
@@ -115,7 +125,20 @@ internal fun ViewerChrome(
   var confirm by remember { mutableStateOf<ViewerAct?>(null) }
   val strings = LocalStrings.current
 
+  LaunchedEffect(told) {
+    if (told != null) {
+      message = Message(told, null)
+      onTold()
+    }
+  }
+
   fun run(act: ViewerAct) {
+    // The slideshow and casting are the viewer's own.
+    when (act) {
+      ViewerAct.Menu(ViewerAction.Slideshow) -> return onSlideshow()
+      ViewerAct.Menu(ViewerAction.Cast) -> return onCast()
+      else -> Unit
+    }
     scope.launch {
       when (val outcome = actions.act(act, photo, origin)) {
         ActOutcome.Done -> Unit
@@ -133,19 +156,29 @@ internal fun ViewerChrome(
     if (act == ViewerAct.Bar(ViewerButton.Delete) && origin == ViewerOrigin.Trash || act == ViewerAct.Menu(ViewerAction.Delete) && origin == ViewerOrigin.Trash) confirm = act else run(act)
   }
 
+  // What Spatial Scene and the moments have to say, said like the rest.
+  extras?.let { more ->
+    LaunchedEffect(more.spatial.said) { more.spatial.said?.let { message = Message(strings.get(it.text), null) } }
+    LaunchedEffect(more.moments.said) { more.moments.said?.let { message = Message(strings.get(it.text), null) } }
+  }
   Box(modifier.fillMaxSize()) {
     AnimatedVisibility(shown, enter = fadeIn(LocalMotionPolicy.current.fade()), exit = fadeOut(LocalMotionPolicy.current.fade())) {
       Box(Modifier.fillMaxSize()) {
-        TopBar(stage, context, photo, origin, online, motionPlaying, onBack, onDetails, onMotion, ::ask)
+        TopBar(stage, context, photo, origin, online, motionPlaying, onBack, onDetails, onMotion, ::ask, extras)
         Column(
           Modifier.align(Alignment.BottomCenter).fillMaxWidth()
             .background(Brush.verticalGradient(0f to Color.Transparent, .55f to Color.Black.copy(.5f), 1f to Color.Black.copy(.72f)))
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(top = 26.dp),
           horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+          if (extras != null && extras.moments.isPanel && photo.isVideo() && photo.ref.row == extras.row) {
+            MomentsPanel(stage, extras.moments, extras.row, player, online)
+          }
           // The line keeps its height while it changes, so that nothing below it moves.
           Box(Modifier.heightIn(min = 54.dp).fillMaxWidth(), Alignment.Center) {
+            val cast by stage.casting.state.collectAsStateWithLifecycle()
             when {
+              photo.isVideo() && cast.isConnected && cast.showing == photo.ref.remote -> CastControls(stage.casting, cast)
               photo.isVideo() && player.hasClip -> VideoControls(player)
               !online && photo.ref.device == null && photo.isVideo() -> Note(tr(S.viewer_video_elsewhere))
               !online && photo.ref.device == null && !picture.isExact -> Note(tr(S.viewer_full_size_elsewhere))
@@ -191,6 +224,7 @@ private fun TopBar(
   onDetails: () -> Unit,
   onMotion: () -> Unit,
   act: (ViewerAct) -> Unit,
+  extras: ChromeExtras?,
 ) {
   val actions = stage.actions
   Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(.6f), Color.Transparent)))) {
@@ -216,15 +250,59 @@ private fun TopBar(
           act(ViewerAct.Favorite(!photo.isFavorite))
         }
       }
-      Menu(stage, context, onDetails, act)
+      if (open && extras != null) ExtraButtons(stage, photo, online, extras)
+      Menu(stage, context, onDetails, act, if (open && extras != null) extraEntries(photo, online, extras) else emptyList())
     }
   }
 }
 
+/** Spatial Scene and the moments of a video, beside what appendix B has (slice 38). */
+internal class ChromeExtras(val row: RowKey, val spatial: SpatialState, val moments: MomentsState)
+
+/** An entry of the menu that is no action of appendix B's. */
+internal class MenuExtra(val label: StringKey, val tag: String, val enabled: Boolean, val onClick: () -> Unit)
+
 @Composable
-private fun Menu(stage: ViewerStage, context: de.opennoodle.gallery.core.api.ViewerContext, onDetails: () -> Unit, act: (ViewerAct) -> Unit) {
+private fun ExtraButtons(stage: ViewerStage, photo: AssetDetails, online: Boolean, extras: ChromeExtras) {
+  val row = extras.row
+  // A picture of a stack shown instead of its cover is another photo, which was not asked about.
+  if (photo.ref.row != row) return
+  val spatial = extras.spatial
+  if (spatial.offered(row)) {
+    val on = spatial.on == row
+    val haptics = LocalHaptics.current
+    Box(contentAlignment = Alignment.Center) {
+      Round(ViewerIcons.Scene, tr(if (on) S.spatial_scene_hide else S.spatial_scene_show), "viewer-spatial", on = on) {
+        haptics.play(if (on) Haptic.ToggleOff else Haptic.ToggleOn)
+        spatial.toggle(row, photo) { stage.pictures.load(photo, ImagePurpose.Preview, stage.screenSide()).bitmap }
+      }
+      if (on && spatial.isLoading) CircularProgressIndicator(Modifier.size(40.dp).clearAndSetSemantics { }, color = Color.White, strokeWidth = 2.dp)
+    }
+  }
+  val moments = extras.moments
+  if (photo.isVideo() && moments.peopleOf(row).isNotEmpty()) {
+    Round(ViewerIcons.Moments, tr(S.video_person_sightings_show), "viewer-moments-button", on = moments.isPanel) { moments.togglePanel(row) }
+  }
+}
+
+/** The photo's own Spatial Scene actions, for who may edit it, as the web has them; they need the server. */
+private fun extraEntries(photo: AssetDetails, online: Boolean, extras: ChromeExtras): List<MenuExtra> {
+  val row = extras.row
+  val spatial = extras.spatial
+  val facts = spatial.facts[row]?.takeIf { spatial.isAvailable && photo.ref.row == row && it.mayChange } ?: return emptyList()
+  val enabled = online && !spatial.isBusy
+  return buildList {
+    add(MenuExtra(S.spatial_scene_refresh_depth_map, "menu:RefreshDepth", enabled) { spatial.act(row, photo, null, refresh = true) })
+    if (facts.isOffered) add(MenuExtra(S.spatial_scene_stop_offering_photo, "menu:StopOffering", enabled) { spatial.act(row, photo, false, refresh = false) })
+    else add(MenuExtra(S.spatial_scene_offer_photo, "menu:Offer", enabled) { spatial.act(row, photo, true, refresh = false) })
+    if (facts.choice != null) add(MenuExtra(S.spatial_scene_use_automatic, "menu:Automatic", enabled) { spatial.act(row, photo, null, refresh = false) })
+  }
+}
+
+@Composable
+private fun Menu(stage: ViewerStage, context: de.opennoodle.gallery.core.api.ViewerContext, onDetails: () -> Unit, act: (ViewerAct) -> Unit, extra: List<MenuExtra>) {
   val entries = viewerMenu(context).filter { (action, _) -> action == ViewerAction.OpenInfo || stage.actions.handles(action) }
-  if (entries.isEmpty()) return
+  if (entries.isEmpty() && extra.isEmpty()) return
   var open by remember { mutableStateOf(false) }
   Box {
     Round(ViewerIcons.More, tr(S.more), "viewer-menu") { open = true }
@@ -238,6 +316,17 @@ private fun Menu(stage: ViewerStage, context: de.opennoodle.gallery.core.api.Vie
             if (action == ViewerAction.OpenInfo) onDetails() else act(ViewerAct.Menu(action))
           },
           modifier = Modifier.testTag("menu:${action.name}"),
+        )
+      }
+      for (entry in extra) {
+        DropdownMenuItem(
+          text = { Text(tr(entry.label)) },
+          enabled = entry.enabled,
+          onClick = {
+            open = false
+            entry.onClick()
+          },
+          modifier = Modifier.testTag(entry.tag),
         )
       }
     }
@@ -376,12 +465,17 @@ private fun BarButton(icon: ImageVector, label: String, tag: String, enabled: Bo
 @Composable
 private fun whenTaken(photo: AssetDetails): Pair<String, String> {
   val locale = LocalStrings.current.locale.locale
-  return remember(photo.localDateTime, photo.createdAt, locale) {
-    val at = photo.localDateTime?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC) } ?: Instant.ofEpochMilli(photo.createdAt).atZone(ZoneId.systemDefault())
-    DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(at) to
-      DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(at)
-  }
+  return remember(photo.localDateTime, photo.createdAt, locale) { takenAt(photo, locale) }
 }
+
+internal fun takenAt(photo: AssetDetails, locale: java.util.Locale): Pair<String, String> {
+  val at = photo.localDateTime?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC) } ?: Instant.ofEpochMilli(photo.createdAt).atZone(ZoneId.systemDefault())
+  return DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(at) to
+    DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(at)
+}
+
+/** Both, as one sentence for TalkBack. */
+internal fun dayAndTime(photo: AssetDetails, locale: java.util.Locale): String = takenAt(photo, locale).let { (day, time) -> "$day, $time" }
 
 internal fun labelOf(action: ViewerAction): StringKey = when (action) {
   ViewerAction.OpenInfo -> S.info

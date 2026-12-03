@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,6 +25,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -93,8 +95,10 @@ fun LibraryPage(host: TabHost, model: LibraryModel, pictures: LibraryPictures, s
   val list = rememberLazyListState()
   val facts by model.facts.collectAsStateWithLifecycle()
   LaunchedEffect(host, list) { host.taps.collect { if (it.again) list.animateScrollToItem(0) } }
-  BoxWithConstraints(modifier.fillMaxSize().testTag("page:${host.tab}")) {
-    val wide = maxWidth >= WIDE
+  // Its own width from layout, not a subcomposition: the whole page is composed in one pass. A phone is composed once.
+  var wide by remember { mutableStateOf(false) }
+  val density = LocalDensity.current
+  Box(modifier.fillMaxSize().testTag("page:${host.tab}").onSizeChanged { wide = with(density) { it.width.toDp() } >= WIDE }) {
     val scope = remember(wide, host) { ShelfScope(wide, host.taps, host::open) }
     val lead = leadShelf(host.tabs, facts.capabilities)?.let { if (it == Tab.Albums) slots.albums else slots.spaces }
     LazyColumn(
