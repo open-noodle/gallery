@@ -39,8 +39,10 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/** Opaque ARGB. [placeholder] is a photo nobody knows the color of. */
-data class GridColors(val ink: Int, val surface: Int, val accent: Int, val onAccent: Int, val placeholder: Int)
+/** Opaque ARGB. [placeholder] is a photo nobody knows the color of; [chip] and [chipMuted] are the date chips' ground and year. */
+data class GridColors(
+  val ink: Int, val surface: Int, val accent: Int, val onAccent: Int, val placeholder: Int, val chip: Int = placeholder, val chipMuted: Int = ink,
+)
 
 /**
  * Draws what [GridModel] says. [plan] decides and asks for pictures, [paint] only draws: nothing in it makes an object, so a
@@ -1447,11 +1449,11 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       if (mid > model.metrics.height + high) break
       val x = chipLeft(chip)
       rect.set(x, mid - high / 2, x + chip.width, mid + high / 2)
-      fill.color = Color.WHITE
+      fill.color = colors.chip
       fill.alpha = (240 * alpha).toInt()
       c.drawRoundRect(rect, 9 * dp, 9 * dp, fill)
       stroke.strokeWidth = .5f * dp
-      stroke.color = Color.BLACK
+      stroke.color = colors.ink
       stroke.alpha = (41 * alpha).toInt()
       c.drawRoundRect(rect, 9 * dp, 9 * dp, stroke)
       val base = mid - chipMiddle
@@ -1482,8 +1484,8 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     for (k in firstChip(layout, chips) until chips.size) {
       val chip = chips[k]
       if (chipMiddle(layout, chip) > model.metrics.height + chipHeight) break
-      chip.text.prepare(0xFF0F0F0F.toInt())
-      chip.year.prepare(0xFF6B6B6B.toInt())
+      chip.text.prepare(colors.ink)
+      chip.year.prepare(colors.chipMuted)
     }
   }
 

@@ -110,7 +110,7 @@ fun MemoryListScreen(page: MemoryPage, saved: Boolean, stage: MemoryStage, actio
   Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
     Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        PageBar(tr(S.memories), actions::back, Modifier.weight(1f))
+        @Suppress("DEPRECATION") PageBar(tr(S.memories), actions::back, Modifier.weight(1f))
         if (!online) Icon(Icons.CloudOff, tr(S.offline), Modifier.padding(end = 8.dp).testTag("offline"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         val label = tr(S.memories_show_saved)
         IconToggleButton(saved, actions::showSaved, Modifier.padding(end = 8.dp).testTag("memories-saved").semantics { contentDescription = label }) {

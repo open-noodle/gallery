@@ -25,8 +25,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -60,7 +60,7 @@ import de.opennoodle.gallery.ui.motion.LocalHaptics
 /** Rows that belong together, on one rounded ground. */
 @Composable
 fun Group(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-  Column(modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), content = content)
+  Column(modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh), content = content)
 }
 
 /** The heading of a [Group]. */
@@ -72,21 +72,22 @@ fun GroupHeading(text: String, modifier: Modifier = Modifier) {
   )
 }
 
-/** Leads somewhere. One thing to read. */
+/** Leads somewhere. One thing to read. [danger] when it removes something: red, last, after a divider. */
 @Composable
 fun ActionRow(
   icon: ImageVector, label: String, tag: String, modifier: Modifier = Modifier, sub: String? = null, enabled: Boolean = true, tint: Color = Color.Unspecified,
-  trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit,
+  danger: Boolean = false, trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
+  val ink = if (danger) colors.error else Color.Unspecified
   Row(
     modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag).clickable(enabled, role = Role.Button, onClick = onClick).alpha(if (enabled) 1f else .5f)
       .padding(start = 18.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(icon, null, Modifier.size(24.dp), tint = if (tint == Color.Unspecified) colors.onSurfaceVariant else tint)
+    Icon(icon, null, Modifier.size(24.dp), tint = if (danger) ink else if (tint == Color.Unspecified) colors.onSurfaceVariant else tint)
     Column(Modifier.weight(1f).padding(start = 18.dp, end = 10.dp)) {
-      Text(label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+      Text(label, color = ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
       if (sub != null) Text(sub, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }
     trailing?.invoke()
@@ -115,14 +116,17 @@ fun SwitchRow(
   }
 }
 
+/** An icon action in a header or over photos ([tint] `OnPhoto.content` there). */
 @Composable
-fun RoundButton(icon: ImageVector, label: String, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun RoundButton(
+  icon: ImageVector, label: String, tag: String, modifier: Modifier = Modifier, tint: Color = Color.Unspecified, enabled: Boolean = true, onClick: () -> Unit,
+) {
   val source = remember { MutableInteractionSource() }
   Box(
     modifier.size(48.dp).testTag(tag).focusRing(source, CircleShape).pressed(source, Press.Control).clip(CircleShape)
-      .clickable(source, null, role = Role.Button, onClick = onClick).semantics { contentDescription = label },
+      .clickable(source, null, enabled, role = Role.Button, onClick = onClick).alpha(if (enabled) 1f else .38f).semantics { contentDescription = label },
     Alignment.Center,
-  ) { Icon(icon, null, Modifier.size(24.dp)) }
+  ) { Icon(icon, null, Modifier.size(24.dp), tint = if (tint == Color.Unspecified) LocalContentColor.current else tint) }
 }
 
 /** Above the status bar's end, and below the bar of a [LargePage]. */

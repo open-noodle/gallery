@@ -9,16 +9,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,23 +39,25 @@ import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 
-/** A plain page of text and controls, readable on any window: one column, scrolling, clear of bars and keyboard. */
+/** A plain page of text and controls under the large title: one readable column, scrolling, clear of bars and keyboard. */
 @Composable
 fun FormPage(modifier: Modifier = Modifier, title: String? = null, onBack: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-  Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-    Column(Modifier.safeDrawingPadding()) {
-      if (title != null || onBack != null) PageBar(title.orEmpty(), onBack)
-      Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Alignment.TopCenter) {
-        Column(
-          Modifier.widthIn(max = 528.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
-          verticalArrangement = Arrangement.spacedBy(16.dp),
-          content = content,
-        )
-      }
+  LargePage(title.orEmpty(), onBack, modifier) {
+    Box(
+      Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
+      Alignment.TopCenter,
+    ) {
+      Column(
+        Modifier.widthIn(max = 528.dp).fillMaxWidth().padding(top = largePageTop(), bottom = 24.dp).padding(horizontal = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        content = content,
+      )
     }
   }
 }
 
+@Deprecated("Every page has the large title: LargePage, or FormPage for a form.")
 @Composable
 fun PageBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
   Row(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -94,16 +98,21 @@ fun Notice(text: String, modifier: Modifier = Modifier, warning: Boolean = true)
   }
 }
 
+/** Asks before doing [confirm]: Cancel at the start, the verb at the end, in red when it removes something ([danger]). */
 @Composable
-fun MainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false) {
-  Button({ if (!busy) onClick() }, modifier.fillMaxWidth().heightIn(min = 52.dp), enabled = enabled || busy) {
-    if (busy) {
-      CircularProgressIndicator(Modifier.padding(end = 12.dp).heightIn(max = 20.dp).widthIn(max = 20.dp), LocalContentColor.current, 2.dp)
-    }
-    Text(text)
-  }
-}
+fun Confirm(
+  title: String,
+  text: String,
+  confirm: String,
+  onConfirm: () -> Unit,
+  onDismiss: () -> Unit,
+  other: String = tr(S.cancel),
+  onOther: () -> Unit = onDismiss,
+  danger: Boolean = false,
+) = ConfirmDialog(title, text, confirm, onConfirm, onDismiss, other, onOther, danger)
 
+@Deprecated("A confirmation always has a title.")
+@JvmName("ConfirmUntitled")
 @Composable
 fun Confirm(
   title: String?,
@@ -113,14 +122,20 @@ fun Confirm(
   onDismiss: () -> Unit,
   other: String = tr(S.cancel),
   onOther: () -> Unit = onDismiss,
+) = ConfirmDialog(title, text, confirm, onConfirm, onDismiss, other, onOther, danger = false)
+
+@Composable
+private fun ConfirmDialog(
+  title: String?, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, other: String, onOther: () -> Unit, danger: Boolean,
 ) {
+  val verb = if (danger) ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error) else ButtonDefaults.textButtonColors()
   AlertDialog(
     onDismissRequest = onDismiss,
     // A dialog is a window of its own and does not inherit it.
     modifier = Modifier.semantics { testTagsAsResourceId = true },
     title = title?.let { { Text(it) } },
     text = { Text(text) },
-    confirmButton = { TextButton(onConfirm, Modifier.testTag("confirm")) { Text(confirm) } },
+    confirmButton = { TextButton(onConfirm, Modifier.testTag("confirm"), colors = verb) { Text(confirm) } },
     dismissButton = { TextButton(onOther, Modifier.testTag("other")) { Text(other) } },
   )
 }

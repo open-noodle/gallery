@@ -180,7 +180,7 @@ fun Timeline(
   lane: (@Composable () -> Unit)? = null,
 ) {
   val colors = MaterialTheme.colorScheme
-  val gridColors = GridColors(colors.onSurface.toArgb(), colors.surface.toArgb(), colors.primary.toArgb(), colors.onPrimary.toArgb(), colors.surfaceContainerHigh.toArgb())
+  val gridColors = GridColors(colors.onSurface.toArgb(), colors.surface.toArgb(), colors.primary.toArgb(), colors.onPrimary.toArgb(), colors.surfaceContainerHigh.toArgb(), colors.surfaceContainerHigh.toArgb(), colors.onSurfaceVariant.toArgb())
   val density = LocalDensity.current
   val policy = LocalMotionPolicy.current
   val haptics = LocalHaptics.current

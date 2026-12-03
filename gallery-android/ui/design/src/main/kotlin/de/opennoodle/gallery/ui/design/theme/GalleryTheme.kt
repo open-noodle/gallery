@@ -46,7 +46,7 @@ fun GalleryTheme(settings: ThemeSettings = ThemeSettings(), content: @Composable
     if (settings.colorful) scheme else scheme.greySurfaces(dark)
   }
   // Material's own motion (sheets, menus) cannot be given our tokens yet: MotionScheme is internal in this version of it.
-  MaterialTheme(colorScheme = colors, typography = GalleryTypography, content = content)
+  MaterialTheme(colorScheme = colors, shapes = GalleryShapes, typography = GalleryTypography, content = content)
 }
 
 /** Whether Android has colors from the wallpaper. */

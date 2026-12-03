@@ -37,7 +37,7 @@ data class License(val name: String, val version: String, val license: String, v
 fun LicensesScreen(licenses: List<License>?, onOpen: (String) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
   Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
     Column(Modifier.safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-      PageBar(tr(S.licenses), onBack)
+      @Suppress("DEPRECATION") PageBar(tr(S.licenses), onBack)
       LazyColumn(Modifier.widthIn(max = 528.dp).fillMaxWidth().testTag("licenses-list")) {
         items(licenses.orEmpty()) {
           Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(it.url.isNotEmpty()) { onOpen(it.url) }.padding(horizontal = 24.dp, vertical = 10.dp)) {
