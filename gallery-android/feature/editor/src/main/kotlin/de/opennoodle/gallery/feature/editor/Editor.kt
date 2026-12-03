@@ -344,6 +344,7 @@ private fun PhotoPreview(open: OpenEdit, ready: EditorState.Ready, cropping: Boo
   }
   val bitmap = source ?: return Box(modifier)
   val renderer = remember(bitmap) { AdjustRenderer(bitmap) }
+  androidx.compose.runtime.DisposableEffect(renderer) { onDispose { renderer.release() } }
   var shown by remember(renderer) { mutableStateOf(renderer.original) }
   val adjust = ready.draft.adjust
   val latest by androidx.compose.runtime.rememberUpdatedState(adjust)

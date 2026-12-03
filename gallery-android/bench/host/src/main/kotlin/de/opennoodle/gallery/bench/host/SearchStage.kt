@@ -74,7 +74,8 @@ class SearchStage(private val activity: ComponentActivity, private val stage: Fr
   private var view: ComposeView? = null
   private var scope: CoroutineScope? = null
   private var model: SearchModel? = null
-  private val pictures by lazy { SearchPictures.of(images) }
+  /** Made for each showing and closed when it ends, as the app does: what it holds is pictures the GPU has copies of. */
+  private var pictures: SearchPictures? = null
 
   private object Settings : AppSettingsPort {
     override val state = MutableStateFlow(AppSettings())
@@ -138,6 +139,7 @@ class SearchStage(private val activity: ComponentActivity, private val stage: Fr
   fun show() {
     grid.visibility = View.GONE
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main).also { this.scope = it }
+    pictures = SearchPictures.of(images)
     model = SearchModel(SearchScope.Photos(), Server(), scope, SearchState(), Settings, "bench", MutableStateFlow(true))
     view = ComposeView(activity).also {
       stage.addView(it)
@@ -166,6 +168,8 @@ class SearchStage(private val activity: ComponentActivity, private val stage: Fr
     view = null
     model?.close()
     model = null
+    pictures?.close()
+    pictures = null
     scope?.cancel()
     grid.visibility = View.VISIBLE
   }
@@ -199,7 +203,7 @@ class SearchStage(private val activity: ComponentActivity, private val stage: Fr
           host.room = ShellRoom(0.dp, 96.dp)
           host.isShown = true
         }
-        SearchScreen(host, model, pictures, remember { SearchHooks() })
+        SearchScreen(host, model, pictures!!, remember { SearchHooks() })
       }
     }
   }
