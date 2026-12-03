@@ -499,6 +499,8 @@ actor UploadRun {
     let accepted = try await context.journal.accepted(account, items.map { $0.sha1 ?? Data() })
     let attempts = try await context.journal.attempts(account, items.map(\.device))
     let keptOff = Set(try await context.journal.keptOff(account))
+    // Deleted on the server on purpose: not uploaded again before the user answers the offer to delete it here too.
+    let held = try await heldForAnswer(context.session, context.facts, context.journal)
     let now = context.now(), handed = try await context.journal.handed(account), handsOver = await owner.handsOver(loop)
     let sent = Dictionary(handed.map { ($0.device, $0) }) { first, _ in first }, sentBytes = Set(handed.map(\.sha1))
     let withTheSystem = context.elsewhere(account)
@@ -507,6 +509,7 @@ actor UploadRun {
       if !isRepair, accepted[i] != nil { continue }
       // The user chose that it is never uploaded again.
       if !isRepair, keptOff.contains(item.device) { continue }
+      if !isRepair, held.contains(item.device) { continue }
       // The upload extension's job has it (9c); its outcome, or a day, brings it back.
       if !isRepair, !withTheSystem.isEmpty, withTheSystem.contains(UploadVersion.id(item.device, item.version)) { continue }
       if let file = sent[item.device] {

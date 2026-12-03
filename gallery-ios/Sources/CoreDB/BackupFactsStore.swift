@@ -154,6 +154,12 @@ public struct DatabaseBackupFacts: BackupFacts {
   }
 }
 
+extension DatabaseBackupFacts {
+  public func deletedOnServer(_ session: Session) async throws -> [DeletedOnServer]? {
+    try await db.read { try $0.deletedOnServer(session) }
+  }
+}
+
 private let mine = "r.owner_id = ?1 AND r.mark = \(mark)"
 
 let assetStatement = """

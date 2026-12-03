@@ -9,6 +9,8 @@ import UIMotion
 public enum BackupRoute: Hashable, Sendable {
   case albums, options, verify, runs, uploads
   case photos(BackupGroup)
+  /// Deleted on the server, still on this device.
+  case deletedOnServer
 }
 
 /// What the app does for these screens: show an album's or a photo's place elsewhere.
@@ -73,6 +75,7 @@ public struct BackupScreen: View {
     case .runs: RunsScreen(model: model)
     case .uploads: UploadsScreen(model: model)
     case let .photos(group): PhotosScreen(model: model, group: group, openPhoto: links.openPhoto, say: links.say)
+    case .deletedOnServer: DeletedOnServerScreen(model: model, say: links.say)
     }
   }
 
@@ -94,6 +97,11 @@ struct StatusView: View {
       Section { Hero(model: model, said: said, open: open) }
       ForEach(model.problems, id: \.self) { problem in
         Section { ProblemCard(problem: problem, model: model, links: links) }
+      }
+      if let deleted = model.situation.status?.totals?.deletedOnServer, deleted > 0,
+        ![.noPhotoAccess, .signedOut, .sessionEnded].contains(said.kind)
+      {
+        Section { DeletedOnServerCard(model: model, count: deleted, say: links.say) { open(.deletedOnServer) } }
       }
       if !(model.situation.status?.running ?? []).isEmpty {
         Section(tr(S.backup_on_their_way)) {

@@ -100,7 +100,9 @@ enum SyncEntity: String, CaseIterable, Sendable {
     case .AssetV2, .PartnerAssetV2, .PartnerAssetBackfillV2, .AlbumAssetCreateV2, .AlbumAssetUpdateV2, .AlbumAssetBackfillV2,
          .SharedSpaceAlbumAssetCreateV1, .SharedSpaceAlbumAssetUpdateV1, .SharedSpaceAlbumAssetBackfillV1:
       try asset(p, p.intOrNil("duration"))
-    case .AssetDeleteV1, .PartnerAssetDeleteV1, .LibraryAssetDeleteV1: try remove(p, "assetId") { try $0.deleteAssets([$1]) }
+    // The user's own: remembered when this device has the bytes, for the offer to delete them here too.
+    case .AssetDeleteV1: try remove(p, "assetId") { try $0.deleteAssets([$1], gone: true) }
+    case .PartnerAssetDeleteV1, .LibraryAssetDeleteV1: try remove(p, "assetId") { try $0.deleteAssets([$1]) }
     case .AssetExifV1, .PartnerAssetExifV1, .PartnerAssetExifBackfillV1, .AlbumAssetExifCreateV1, .AlbumAssetExifUpdateV1,
          .AlbumAssetExifBackfillV1, .SharedSpaceAssetExifCreateV1, .SharedSpaceAssetExifUpdateV1,
          .SharedSpaceAssetExifBackfillV1, .LibraryAssetExifCreateV1, .LibraryAssetExifBackfillV1,

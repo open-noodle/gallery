@@ -49,6 +49,7 @@ extension Transaction {
   public func wipeRemote() throws {
     for table in RemoteTable.allCases { try execute("DELETE FROM \(table.table)") }
     try execute("DELETE FROM space_summary")
+    try execute("DELETE FROM remote_asset_gone")
     try execute("DELETE FROM sync_ack")
     try execute("DELETE FROM sync_held")
     try execute("DELETE FROM patch")

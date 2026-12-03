@@ -68,7 +68,7 @@ struct ChangesTests {
             + "WHERE t.schema = 'main' AND t.type = 'table' AND t.name NOT LIKE 'sqlite_%' AND c.cid = 1"
         ) { (table: $0.text(0), withoutRowid: $0.bool(1), column: $0.text(2)) }
       }
-      #expect(columns.count == 43 && columns.filter(\.withoutRowid).count > 25, "\(columns.count)")
+      #expect(columns.count == 44 && columns.filter(\.withoutRowid).count > 25, "\(columns.count)")
       try await fillAll(w)
       for (table, _, column) in columns {
         let version = w.db.version
@@ -103,6 +103,7 @@ struct ChangesTests {
       try t.execute("INSERT INTO sync_held VALUES ('x', 0)")
       try t.patchFavorites([w.id("asset")], true, at: 0)
       try t.execute("INSERT INTO space_summary VALUES (?1, 3, NULL, 0)", w.id("space"))
+      try t.execute("INSERT INTO remote_asset_gone VALUES (?1, ?2, ?3)", w.id("viewer"), Data(repeating: 1, count: 20), w.id("gone"))
     }
   }
 

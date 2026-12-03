@@ -37,6 +37,44 @@ extension Sql {
   }
 }
 
+extension Sql {
+  /// See `BackupFacts.deletedOnServer`. Nil while checking.
+  public func deletedOnServer(_ session: Session) throws -> [DeletedOnServer]? {
+    guard try isComplete(session) else { return nil }
+    return try query(deletedOnServerStatement, session.account.userId, accountId(session.account)) { row in
+      DeletedOnServer(
+        device: DeviceKey(row.text(0)), row: RowKey(low: row.long(1)), name: row.text(2), createdAt: row.long(5), sha1: row.blob(3),
+        version: DeviceVersion(
+          adjustedAt: row.longOrNil(4), createdAt: row.long(5), width: row.longOrNil(6).map(Int.init),
+          height: row.longOrNil(7).map(Int.init), resourceName: row.text(8)
+        ),
+        isInherited: row.bool(9), isInTrash: row.bool(10)
+      )
+    }
+  }
+}
+
+/// The bytes the user's server had and keeps no more, from both ends: an uploaded asset of theirs in the trash as of this sync,
+/// or one a sync deleted. A photo with them counts only while no asset of the user's has them untrashed, stale ones too: in
+/// the timeline, the archive or the locked folder the server still has them.
+let deletedOnServerStatement = """
+  WITH deleted (checksum) AS (
+    SELECT r.checksum FROM remote_asset r
+    WHERE r.owner_id = ?1 AND r.deleted_at IS NOT NULL AND r.library_id IS NULL AND r.mark = \(mark)
+    UNION SELECT g.checksum FROM remote_asset_gone g WHERE g.owner_id = ?1
+  )
+  SELECT d.id, d.row_key, d.name, d.checksum, d.adjusted_at, d.created_at, d.width, d.height, d.resource_name, d.inherited,
+    EXISTS (
+      SELECT 1 FROM remote_asset r
+      WHERE r.checksum = d.checksum AND r.owner_id = ?1 AND r.deleted_at IS NOT NULL AND r.library_id IS NULL AND r.mark = \(mark)
+    )
+  FROM deleted x CROSS JOIN device_asset d ON d.checksum = x.checksum
+  WHERE d.available = 1
+  AND NOT EXISTS (SELECT 1 FROM remote_asset r WHERE r.checksum = d.checksum AND r.owner_id = ?1 AND r.deleted_at IS NULL)
+  AND \(selectedForBackup)
+  ORDER BY d.created_at DESC, d.row_key DESC
+  """
+
 /// Of `device_asset d`. `task` is the server row to attach a video to, or NULL.
 func backupItemOf(_ task: String) -> String {
   """

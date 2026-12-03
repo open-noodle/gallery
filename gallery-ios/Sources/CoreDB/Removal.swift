@@ -10,10 +10,21 @@ private let aboutAnAsset = [
 ].map { "DELETE FROM \($0) WHERE asset_id = ?1" }
 
 extension Transaction {
-  /// Also its place in albums and memories. Its links to spaces and their albums are the server's to delete.
-  public func deleteAssets(_ ids: [RemoteId]) throws {
+  /// Also its place in albums and memories. Its links to spaces and their albums are the server's to delete. `gone`: the server
+  /// deleted them for good, which is remembered of those whose bytes a photo of this device has (`remote_asset_gone`). Not of
+  /// an external library's: those were never this device's.
+  public func deleteAssets(_ ids: [RemoteId], gone: Bool = false) throws {
     if ids.isEmpty { return }
     for id in ids {
+      if gone {
+        try execute(
+          """
+          INSERT OR REPLACE INTO remote_asset_gone (owner_id, checksum, asset_id)
+          SELECT r.owner_id, r.checksum, r.id FROM remote_asset r
+          WHERE r.id = ?1 AND r.library_id IS NULL AND EXISTS (SELECT 1 FROM device_asset d WHERE d.checksum = r.checksum)
+          """, id
+        )
+      }
       try forgetPatches(id)
       try deleteAbout(id)
       try execute("DELETE FROM remote_asset WHERE id = ?1", id)

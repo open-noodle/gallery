@@ -319,4 +319,16 @@ extension Strings {
     case .cancelled, .died, .signedOut, .failed: self(S.backup_run_ended)
     }
   }
+
+  /// The toast after deleting from this device what the server deleted: what went, and honestly what stayed.
+  func removed(_ outcome: DeviceDeletionOutcome) -> String {
+    if outcome.failed { return self(S.errors_something_went_wrong) }
+    if outcome.deleted == 0, outcome.declined || outcome.kept == 0 {
+      return self(S.action_copies_stay, ["count": .number(max(outcome.kept, 1))])
+    }
+    var parts: [String] = []
+    if outcome.deleted > 0 { parts.append(count(S.cleanup_deleted_assets, outcome.deleted)) }
+    if outcome.kept > 0 { parts.append(count(S.action_copies_kept, outcome.kept)) }
+    return parts.joined(separator: ", ")
+  }
 }

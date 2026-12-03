@@ -126,6 +126,11 @@ public protocol BackupFacts: Sendable {
 
   /// The file extensions the server takes, lower case with the dot, or nil for all.
   func acceptTypes(_ account: AccountKey, _ extensions: Set<String>?) async throws
+
+  /// Photos selected for backup, hashed, whose exact bytes an asset of the user's had and that the server keeps no more: the
+  /// asset is in its trash, or a sync deleted it, and no other asset of the user's has them untrashed. The newest first. Nil
+  /// while checking.
+  func deletedOnServer(_ session: Session) async throws -> [DeletedOnServer]?
 }
 
 public enum OriginalPart: String, CaseIterable, Sendable { case photo, pairedVideo }

@@ -198,4 +198,5 @@ final class LateFacts: BackupFacts {
   func acceptTypes(_ account: AccountKey, _ extensions: Set<String>?) async throws {
     try await facts.acceptTypes(account, extensions)
   }
+  func deletedOnServer(_ session: Session) async throws -> [DeletedOnServer]? { try await facts.deletedOnServer(session) }
 }

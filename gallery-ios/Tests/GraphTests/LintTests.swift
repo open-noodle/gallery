@@ -48,7 +48,15 @@ struct LintTests {
       pattern: #"PHAssetCollectionChangeRequest|PHCollectionListChangeRequest|PHContentEditingOutput|performSelector|NSClassFromString"#,
       why: "another way to change the photo library", except: []
     ),
-    Rule(pattern: #":\s*(any )?PhotoRemover\b.*\{|PhotoRemover\s*\{"#, why: "another deleter", except: [], files: ["PhotoDeleter.swift", "CheckedDeletion.swift"]),
+    Rule(
+      pattern: #":\s*(any )?(PhotoRemover|DeletedOnServerRemover)\b.*\{|(PhotoRemover|DeletedOnServerRemover)\s*\{"#, why: "another deleter",
+      except: [], files: ["PhotoDeleter.swift", "CheckedDeletion.swift", "DeletedOnServerCopies.swift"]
+    ),
+    // The one exception to the switch (owner, 2026-12-03): photos the server deleted, checked again after the user asked.
+    Rule(
+      pattern: #"DeletedOnServerAllowance\("#, why: "a deleter's allowance made outside of what checks", except: [],
+      files: ["DeletedOnServerCopies.swift"]
+    ),
     Rule(pattern: #"PhotoDeleter\("#, why: "the deleter outside of what checks", except: [], files: ["PhotoDeleter.swift"]),
     Rule(pattern: #"try!|as!|fatalError\("#, why: "a crash", except: []),
     // Apple's recognition is read in one file, so what it may see (never a locked photo) is decided in one place (40).
@@ -109,7 +117,7 @@ struct LintTests {
   /// upload extension's one file of jobs (9c).
   @Test func nothingElseOfTheAppChangesThePhotoLibrary() throws {
     let about = Self.rules.filter { $0.why.contains("library") || $0.why.contains("deleter") }
-    #expect(about.count == 6)
+    #expect(about.count == 7)
     for folder in ["App", "Extensions", "Bench"] {
       let walk = FileManager.default.enumerator(at: GraphTests.root.appendingPathComponent(folder), includingPropertiesForKeys: nil)
       for case let file as URL in try #require(walk) where file.pathExtension == "swift" {
@@ -164,11 +172,20 @@ struct LintTests {
   /// The switch is one constant, off, and the first thing the only deleter asks.
   @Test func nothingReachesTheDeletionOfDevicePhotosAroundTheSwitch() throws {
     let deleter = try Self.source("Sources/GalleryPhotos/PhotoDeleter.swift")
-    #expect(Self.count("func ", in: deleter) == 1 && Self.count("performChanges", in: deleter) == 1)
+    #expect(Self.count("func ", in: deleter) == 4 && Self.count("performChanges", in: deleter) == 1)
     #expect(deleter.contains("""
         public func remove(_ photos: [DeviceKey]) async throws -> Set<DeviceKey> {
           guard DeviceDeletionSwitch.isOn else { return [] }
+          return try await delete(photos)
+        }
       """))
+    // The other way in takes an allowance, which only what checks photos the server deleted can make.
+    #expect(Self.count("delete(", in: deleter) == 3 && Self.count("try await delete(allowance.photos)", in: deleter) == 1)
+    #expect(deleter.contains("public func remove(_ allowance: DeletedOnServerAllowance) async throws -> Set<DeviceKey> {"))
+    let allowance = try Self.source("Sources/CoreDevice/DeletedOnServerCopies.swift")
+    #expect(Self.count("fileprivate init(", in: allowance) == 1)
+    #expect(Self.count("DeletedOnServerAllowance(", in: allowance) == 1)
+    #expect(Self.count("remover.remove(DeletedOnServerAllowance(checked))", in: allowance) == 1)
     let mutations = try Self.source("Sources/CoreAPI/Mutations.swift")
     #expect(mutations.contains("public enum DeviceDeletionSwitch {\n  public static let isOn = false\n}"))
     var named: [String: Int] = [:], deletions: Set<String> = []
@@ -225,7 +242,8 @@ struct LintTests {
     "JSONSerialization.jsonObject(with: x)", "print(token)", "PHPhotoLibrary.shared().performChanges {}",
     "PHAssetChangeRequest.deleteAssets(x)", "PHAssetCollectionChangeRequest(for: x)", "PHAssetCreationRequest.forAsset()",
     "PHContentEditingOutput(contentEditingInput: x)", "try! x()", "y as! Z", "fatalError()", "UIImageWriteToSavedPhotosAlbum(x, nil, nil, nil)",
-    "struct Mine: PhotoRemover {", "PhotoDeleter().remove(x)", "NSClassFromString(name)", "import VisionKit", "log.info(pin.digitsForServer)",
+    "struct Mine: PhotoRemover {", "PhotoDeleter().remove(x)", "struct Mine: DeletedOnServerRemover {",
+    "let a = DeletedOnServerAllowance([x])", "NSClassFromString(name)", "import VisionKit", "log.info(pin.digitsForServer)",
     "let a = ImageAnalyzer()", "VNRecognizeTextRequest()", "import CoreMotion", "let m = CMMotionManager()",
   ])
   func eachRuleCanFail(_ code: String) { #expect(!Self.violations(module: "FeatureConnect", source: code).isEmpty) }

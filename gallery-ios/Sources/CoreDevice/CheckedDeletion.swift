@@ -51,21 +51,15 @@ public final class CheckedDeletion: DeviceDeletion {
         out.kept[key] = .gone
         continue
       }
-      let isLive = photo.playbackStyle == .livePhoto
-      let job = HashJob(row: 0, key: key, name: photo.name, type: photo.type, isLivePhoto: isLive, version: photo.version, attempts: 0)
-      // Never from iCloud: what is only there takes no room here.
-      switch await files.read(job, network: false, progress: { _ in }) {
-      case let .bytes(sha1, paired):
-        if isLive, paired == nil {
+      switch await files.readNow(photo) {
+      case let .success(digest):
+        if photo.playbackStyle == .livePhoto, digest.video == nil {
           out.kept[key] = .incomplete
         } else {
-          digests[key] = CopyDigest(photo: sha1, video: paired)
+          digests[key] = digest
           out.sure[key] = photo.version
         }
-      case .inCloud, .noNetwork: out.kept[key] = .inCloud
-      case .failed(.changing): out.kept[key] = .differs
-      case .failed(.gone): out.kept[key] = .gone
-      case .failed, .noSpace, .noAccess, .stopped: out.kept[key] = .unreadable
+      case let .failure(refusal): out.kept[key] = refusal.reason
       }
     }
     if digests.isEmpty { return out }
@@ -78,11 +72,8 @@ public final class CheckedDeletion: DeviceDeletion {
 
   public func remove(_ checked: CheckedCopies) async -> CopyDeletion {
     guard allowed, !checked.sure.isEmpty else { return CopyDeletion(kept: checked.kept) }
-    var kept = checked.kept, sure: [DeviceKey] = []
-    let now = Dictionary(((try? await library.photos(Array(checked.sure.keys))) ?? []).map { ($0.key, $0.version) }) { a, _ in a }
-    for (key, version) in checked.sure {
-      if now[key] == version { sure.append(key) } else { kept[key] = now[key] == nil ? .gone : .differs }
-    }
+    var kept = checked.kept
+    let sure = await stillAsChecked(library, checked.sure, kept: &kept)
     if sure.isEmpty { return CopyDeletion(kept: kept) }
     return await remove(sure, kept: kept)
   }
@@ -91,4 +82,40 @@ public final class CheckedDeletion: DeviceDeletion {
     let gone = (try? await remover.remove(keys)) ?? []
     return CopyDeletion(deleted: gone, kept: kept, declined: gone.isEmpty)
   }
+}
+
+/// Why a photo's bytes could not be read now; a `CopyRefusal` as an error.
+struct Unread: Error {
+  let reason: CopyRefusal
+}
+
+extension PhotoFiles {
+  /// The bytes of `photo` as they are now on this device, never from iCloud: what is only there takes no room here, and
+  /// fetching it to compare is not this check's to do.
+  func readNow(_ photo: DevicePhoto) async -> Result<CopyDigest, Unread> {
+    let isLive = photo.playbackStyle == .livePhoto
+    let job = HashJob(
+      row: 0, key: photo.key, name: photo.name, type: photo.type, isLivePhoto: isLive, version: photo.version, attempts: 0
+    )
+    switch await read(job, network: false, progress: { _ in }) {
+    case let .bytes(sha1, paired): return .success(CopyDigest(photo: sha1, video: paired))
+    case .inCloud, .noNetwork: return .failure(Unread(reason: .inCloud))
+    case .failed(.changing): return .failure(Unread(reason: .differs))
+    case .failed(.gone): return .failure(Unread(reason: .gone))
+    case .failed, .noSpace, .noAccess, .stopped: return .failure(Unread(reason: .unreadable))
+    }
+  }
+}
+
+/// Of `checked`, those the library still has at the version they were checked at, read again just before the system is asked;
+/// the others go to `kept`.
+func stillAsChecked(
+  _ library: any PhotoLibrary, _ checked: [DeviceKey: DeviceVersion], kept: inout [DeviceKey: CopyRefusal]
+) async -> [DeviceKey] {
+  var sure: [DeviceKey] = []
+  let now = Dictionary(((try? await library.photos(Array(checked.keys))) ?? []).map { ($0.key, $0.version) }) { a, _ in a }
+  for (key, version) in checked {
+    if now[key] == version { sure.append(key) } else { kept[key] = now[key] == nil ? .gone : .differs }
+  }
+  return sure
 }

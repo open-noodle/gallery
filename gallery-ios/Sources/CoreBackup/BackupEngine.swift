@@ -468,8 +468,19 @@ public actor BackupEngine: Backup, RunOwner {
   public func allowAgain(_ photos: [DeviceKey]) async throws {
     guard let account = active?.account, !photos.isEmpty else { return }
     try await parts.journal.allowAgain(account, photos)
+    // "Upload again" of one the server deleted for good answers the offer to delete it here: it would otherwise wait for that
+    // answer again. It goes as a requested upload, which nothing holds back.
+    if let session = active {
+      let held = try await heldForAnswer(session, parts.facts, parts.journal).intersection(photos)
+      if !held.isEmpty { _ = try await upload(held.compactMap { AssetRef(row: RowKey(low: 0), device: $0) }) }
+    }
     gates.moves.update { $0 += 1 }
     await refreshStatus()
+  }
+
+  public func deletedOnServer() async throws -> [DeletedOnServer] {
+    guard let session = active else { return [] }
+    return try await offeredDeletedOnServer(session, parts.facts, parts.journal)
   }
 
   public func verify(progress: @escaping @Sendable (Int) -> Void) async -> VerifyOutcome {
@@ -545,8 +556,11 @@ public actor BackupEngine: Backup, RunOwner {
     let accepted = try await journal.accepted(session.account)
     let known = Set(accepted.map(\.sha1))
     let keptOff = try await journal.keptOff(session.account), isKeptOff = Set(keptOff)
+    let offered = try await offeredDeletedOnServer(session, facts, journal)
+    let held = Set(offered.filter { !$0.isInTrash }.map(\.device))
     let attempts = try await journal.attempts(session.account).filter {
       $0.error != nil && !$0.isDue(now) && !($0.sha1.map(known.contains) ?? false) && !isKeptOff.contains($0.device)
+        && !held.contains($0.device)
     }
     let handed = try await journal.handed(session.account)
     guard
@@ -601,6 +615,18 @@ public actor BackupEngine: Backup, RunOwner {
         totals.hashing = max(0, totals.hashing - 1)
       }
     }
+    // What waits for the user's answer about the server's deletion is not uploaded meanwhile: it leaves what waits too.
+    for photo in try await facts.selected(session, keys: Array(held)).compactMap(\.self) {
+      let facts = PhotoFacts(
+        copy: photo.copy, lacksVideo: photo.lacksVideo, journal: photo.item.sha1.flatMap { bySha1Fact[$0] } ?? .none,
+        isSupported: photo.isSupported, hash: photo.hash
+      )
+      guard facts.standing == .waiting else { continue }
+      totals.heldForAnswer += 1
+      totals.waiting = max(0, totals.waiting - 1)
+      if photo.item.inCloud { totals.inCloud = max(0, totals.inCloud - 1) }
+    }
+    totals.deletedOnServer = offered.count
     return totals
   }
 
@@ -610,6 +636,7 @@ public actor BackupEngine: Backup, RunOwner {
     let accepted = try await parts.journal.accepted(session.account, photos.map { $0.item.sha1 ?? Data() })
     let attempts = try await parts.journal.attempts(session.account, photos.map(\.item.device))
     let keptOff = Set(try await parts.journal.keptOff(session.account))
+    let held = try await heldForAnswer(session, parts.facts, parts.journal)
     let trashed = photos.filter { $0.copy == .trashed }
     let copies = trashed.isEmpty ? [] : try await parts.facts.copies(session, trashed.map { $0.item.sha1 ?? Data() })
     let trashedIds = Dictionary(zip(trashed.map(\.item.device), copies.map(\.id))) { first, _ in first }
@@ -622,6 +649,8 @@ public actor BackupEngine: Backup, RunOwner {
         hash: photo.hash, isKeptOff: keptOff.contains(item.device)
       )
       if facts.standing == .backedUp { continue }
+      // Shown on the card of what the server deleted, and in no group.
+      if facts.standing == .waiting, held.contains(item.device) { continue }
       let attempt = attempts[i].flatMap { $0.version == item.version && !$0.isDue(now) ? $0 : nil }
       var inTrash: TrashedAsset?
       if facts.standing == .inServerTrash {

@@ -22,6 +22,7 @@ import FeatureShell
 import FeatureSpaces
 import FeatureViewer
 import GalleryImages
+import struct GalleryPhotos.PhotoDeleter
 import GalleryStrings
 import SwiftUI
 import UIDesign
@@ -352,12 +353,16 @@ import UITimeline
 
     folders = FolderBrowser(.live(caller, connection, session, timelines: core.library.timelines), strings: strings)
 
-    // Backup's screens (10).
+    // Backup's screens (10). Photos the server deleted may be deleted from the device too, through their own checked path and
+    // the system's question; `DeviceDeletionSwitch` stays off for everything else (owner, 2026-12-03).
+    let devicePictures = core.library.pictures
     backup = BackupModel(BackupPorts(
       backup: core.backup, background: core.background, catalog: core.library.device, links: connection, sessions: core.sessions,
       device: core.system,
       albumSync: LinkedAlbums(core.sessions, db, log: log, transport: transport) { sync.request() },
-      closed: core.extensionUploads.state
+      closed: core.extensionUploads.state,
+      deletedOnServer: PhotoDeleter.deletedOnServer(),
+      thumbnail: { row, side in await devicePictures.picture(row, short: side) }
     ))
     connect()
   }

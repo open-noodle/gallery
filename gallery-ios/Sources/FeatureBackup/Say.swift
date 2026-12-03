@@ -115,7 +115,7 @@ extension BackupTotals {
 
   /// Of all that is chosen. What is on its way counts as far as it is.
   func progress(_ sent: Double) -> Double? {
-    total == 0 ? nil : min(1, max(0, (Double(backedUp + keptAsDuplicate + keptOff) + min(sent, Double(waiting))) / Double(total)))
+    total == 0 ? nil : min(1, max(0, (Double(backedUp + keptAsDuplicate + keptOff + heldForAnswer) + min(sent, Double(waiting))) / Double(total)))
   }
 }
 

@@ -151,7 +151,7 @@ public enum PhotoStanding: String, CaseIterable, Sendable {
 }
 
 /// Photos of the albums selected for backup. `total` is the sum of `backedUp`, `inServerTrash`, `confirming`, `keptAsDuplicate`,
-/// `waiting`, `unreadable` and `keptOff`; `notSupported` are outside it.
+/// `waiting`, `unreadable`, `keptOff` and `heldForAnswer`; `notSupported` are outside it.
 public struct BackupTotals: Hashable, Sendable {
   public var total = 0
   public var backedUp = 0
@@ -175,6 +175,10 @@ public struct BackupTotals: Hashable, Sendable {
   public var notSupported = 0
   /// Never uploaded again, as the user chose: neither in the server's trash nor waiting any more.
   public var keptOff = 0
+  /// Outside the sum, and some of them in `inServerTrash` or `heldForAnswer` too: what `Backup.deletedOnServer` lists.
+  public var deletedOnServer = 0
+  /// Of `deletedOnServer`, those deleted there for good: not uploaded until the user answers, and in no other count.
+  public var heldForAnswer = 0
 
   public init() {}
 
@@ -616,6 +620,10 @@ public protocol Backup: Sendable {
 
   /// They are backed up again as any other photo.
   func allowAgain(_ photos: [DeviceKey]) async throws
+
+  /// Photos deleted on the server that are still on this device, for the offer to delete them here too: `BackupFacts`'
+  /// `deletedOnServer`, without those the user keeps off the server and those on their way to it again. Empty while checking.
+  func deletedOnServer() async throws -> [DeletedOnServer]
 
   /// Asks the server about every selected photo, whatever is believed of it.
   func verify(progress: @escaping @Sendable (Int) -> Void) async -> VerifyOutcome

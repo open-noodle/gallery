@@ -1,4 +1,5 @@
 import CoreAPI
+import CoreGraphics
 import CoreModel
 import Foundation
 import Observation
@@ -27,13 +28,22 @@ public struct BackupPorts: Sendable {
   public let now: @Sendable () -> Int64
   /// Whether new photos go while the app is closed (9c).
   public let closed: LiveValue<UploadExtensionState>
+  /// Deletes from this device what the server deleted, only what was offered and only after the system asked (owner,
+  /// 2026-12-03). Without one nothing is deleted.
+  public let deletedOnServer: any DeletedOnServerRemoval
+  /// A device photo's picture, its shorter side about `side` pixels; nil: none.
+  public let thumbnail: @Sendable (RowKey, Int) async -> CGImage?
 
   public init(
     backup: any Backup, background: any BackgroundBackups, catalog: any DeviceCatalog, links: any ServerLinks,
     sessions: any SessionPort, device: any BackupDevice, albumSync: (any DeviceAlbumSync)? = nil,
     now: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) },
-    closed: LiveValue<UploadExtensionState> = .fixed(.none)
+    closed: LiveValue<UploadExtensionState> = .fixed(.none),
+    deletedOnServer: any DeletedOnServerRemoval = NoDeletedOnServerRemoval(),
+    thumbnail: @escaping @Sendable (RowKey, Int) async -> CGImage? = { _, _ in nil }
   ) {
+    self.deletedOnServer = deletedOnServer
+    self.thumbnail = thumbnail
     self.closed = closed
     self.backup = backup
     self.background = background
@@ -88,6 +98,17 @@ public enum RestoreOutcome: Hashable, Sendable {
   case restored(Int)
   /// `away`: the server could not be reached.
   case failed(away: Bool)
+}
+
+/// How deleting photos the server deleted from this device ended, for the toast that says so.
+public struct DeviceDeletionOutcome: Hashable, Sendable {
+  public var deleted = 0
+  /// Changed since, gone, unreadable, or declined.
+  public var kept = 0
+  /// The user said no to the system's question.
+  public var declined = false
+  /// Nothing could be read.
+  public var failed = false
 }
 
 /// How the user's choice to keep photos off the server, or to let them be uploaded again, ended.
@@ -305,6 +326,41 @@ public final class BackupModel {
   }
 
   private func checked(_ count: Int) { if case .running = verify { verify = .running(checked: count) } }
+
+  // Deleted on the server, still on this device (owner, 2026-12-03)
+
+  /// What is offered now; nil when it could not be read.
+  public func deletedOnServer() async -> [DeletedOnServer]? { try? await ports.backup.deletedOnServer() }
+
+  /// Deletes `chosen` from this device, of what is offered now: one the server has again, or that the user kept meanwhile, is
+  /// not among them. Each is read again before the system asks the user. Nil: all of them.
+  public func deleteFromDevice(_ chosen: Set<DeviceKey>?) async -> DeviceDeletionOutcome {
+    await Self.delete(chosen, of: await deletedOnServer(), with: ports.deletedOnServer)
+  }
+
+  /// `chosen` of `offered`, and nothing that is not offered any more.
+  nonisolated static func delete(
+    _ chosen: Set<DeviceKey>?, of offered: [DeletedOnServer]?, with removal: any DeletedOnServerRemoval
+  ) async -> DeviceDeletionOutcome {
+    guard let offered else { return DeviceDeletionOutcome(failed: true) }
+    let photos = offered.filter { chosen?.contains($0.device) ?? true }
+    if photos.isEmpty { return DeviceDeletionOutcome(kept: chosen?.count ?? 0) }
+    let done = await removal.remove(photos)
+    let kept = photos.count - done.deleted.count
+    return DeviceDeletionOutcome(deleted: done.deleted.count, kept: kept, declined: done.declined && done.deleted.isEmpty)
+  }
+
+  /// Kept on this device and off the server for good, as the "Kept off the server" group lists them. Nil: all of them.
+  public func keepOnDevice(_ chosen: Set<DeviceKey>?) async -> ChoiceOutcome {
+    guard let offered = await deletedOnServer() else { return .failed }
+    let keys = offered.map(\.device).filter { chosen?.contains($0) ?? true }
+    do {
+      try await ports.backup.keepOff(keys)
+      return .keptOff(keys.count)
+    } catch {
+      return .failed
+    }
+  }
 
   /// Pages of one group, the newest first. A page may hold none of it.
   public func photos(_ group: BackupGroup, after: BackupCursor?) async throws -> ([StandingPhoto], BackupCursor?) {

@@ -116,7 +116,7 @@ extension Transaction {
   /// until it is done, or for `deletionTakes` at most.
   public func patchDeleted(_ ids: [RemoteId], at: Int64) throws {
     let here = try ids.filter { try long("SELECT count(*) FROM remote_asset WHERE id = ?1", $0) == 1 }
-    try deleteAssets(here)
+    try deleteAssets(here, gone: true)
     for id in here { try remember(asset, id.bytes, deleted, at) }
   }
 
