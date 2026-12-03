@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -132,15 +133,21 @@ private fun QuickTiles(model: LibraryModel, pictures: LibraryPictures, open: (Ro
   // Known, and none has photos: the row goes, as an empty shelf.
   if (summaries.all { it.second?.isEmpty == true }) return
   val height = if (wide) 96.dp else 78.dp
-  Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 20.dp).testTag("quick"), Arrangement.spacedBy(10.dp)) {
+  // Large text does not fit three abreast: one under the other then, each as wide as the page.
+  val stacked = LocalDensity.current.fontScale >= 1.5f && !wide
+  @Composable
+  fun tiles(each: Modifier) {
     for ((list, summary) in summaries) {
       when {
-        summary == null -> Placeholder(Modifier.weight(1f).height(height).clip(RoundedCornerShape(22.dp)))
+        summary == null -> Placeholder(each.height(height).clip(RoundedCornerShape(22.dp)))
         summary.isEmpty -> Unit
-        else -> QuickTile(list, summary, pictures, Modifier.weight(1f).height(height)) { open(Route.Photos(list)) }
+        else -> QuickTile(list, summary, pictures, each.height(height)) { open(Route.Photos(list)) }
       }
     }
   }
+  val modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 20.dp).testTag("quick")
+  if (stacked) Column(modifier, Arrangement.spacedBy(10.dp)) { tiles(Modifier.fillMaxWidth()) }
+  else Row(modifier, Arrangement.spacedBy(10.dp)) { tiles(Modifier.weight(1f)) }
 }
 
 @Composable

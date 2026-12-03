@@ -16,7 +16,7 @@ mobile/test/data/store/util/cache_test.dart,7ebc23611444,pure,6,na,Dart cache of
 mobile/test/domain/models/base_asset_test.dart,552f94c21a81,pure,13,changed,"A photo is its row (RowKey, AssetRef), kept from the device file to the server photo; a file that turns out to be a photo already here is followed by its successor","IdentityTest, IdsTest, TimelinePositionTest, DatabaseTimelinesTest"
 mobile/test/domain/models/config/app_config_test.dart,9e1a88d1154f,pure,29,ported,,see cases; the sorts of spaces and space albums went to 18 and 19
 mobile/test/domain/models/feature_message_gallery_test.dart,3e83c98c209d,pure,29,ported,,kotlin_test: WhatsNewTest
-mobile/test/domain/models/memory_model_test.dart,83ea5fc2f969,pure,25,todo,,
+mobile/test/domain/models/memory_model_test.dart,83ea5fc2f969,pure,25,ported,,MemoriesTest; the kind is kept by name and not by an index
 mobile/test/domain/models/people_sort_test.dart,80b152315ee2,pure,22,ported,,kotlin_test: PeopleModelTest. Kept in AppSettings
 mobile/test/domain/models/timeline_grouping_model_test.dart,b5ad8fb2dd60,pure,14,na,No Group by setting: day headings are a choice of the display options and tiles per row seeds the density (5.1),
 mobile/test/domain/models/timeline_grouping_test.dart,519d1282e0a8,pure,14,na,Persisted indexes of a Dart enum,
@@ -27,7 +27,7 @@ mobile/test/domain/repositories/sync_stream_repository_test.dart,5e1dffb66715,da
 mobile/test/domain/services/background_worker_service_test.dart,49105b849593,database,9,ported,,see cases
 mobile/test/domain/services/local_sync_service_test.dart,ce85e49779c6,database,7,ported,,kotlin_test: MediaRowsTest; the trash cases are slice 33
 mobile/test/domain/services/log_service_test.dart,b3f0ee1a5086,database,5,changed,"Two bounded files instead of a table with a row limit; lines are written in order by one worker instead of in batches by a timer; addresses become one <address> label instead of named endpoints, and stay hidden after sign-out","kotlin_test: RedactionTest, CredentialsTest"
-mobile/test/domain/services/memory_service_test.dart,19d32bc32663,service,25,todo,,
+mobile/test/domain/services/memory_service_test.dart,19d32bc32663,service,25,ported,,LiveMemoriesTest
 mobile/test/domain/services/people_service_test.dart,8a17095840b8,service,22,ported,,"kotlin_test: PeopleTest. Photos of a space person that cannot be asked for are said to be so, not shown as none"
 mobile/test/domain/services/remote_album_service_test.dart,674e1c00ba9f,service,17,ported,,"kotlin_test: DatabaseCollectionsTest, CollectionContractTest"
 mobile/test/domain/services/space_sync_remote_album_service_test.dart,26c9e2eda907,service,18,changed,"every confirmed change asks for a sync, linked or not","kotlin_test: CollectionsTest, MutationConformance"
@@ -89,7 +89,7 @@ mobile/test/gallery/remove_from_spaces_action_test.dart,37675504ff36,widget,18,t
 mobile/test/gallery/search/filters_sheet_e2e_test.dart,812d0c3df9ff,widget,21,todo,,
 mobile/test/gallery/search/filters_sheet_test.dart,56d046e3c97b,widget,21,todo,,
 mobile/test/gallery/search/old_picker_routes_test.dart,0ff25f8a41e4,database,21,todo,,
-mobile/test/gallery/search/photos_memory_lane_test.dart,f5241d68f09c,pure,25,todo,,
+mobile/test/gallery/search/photos_memory_lane_test.dart,f5241d68f09c,pure,25,changed,Search is a place of the shell and covers the Photos tab; its lane is not drawn then and needs no rule of its own,MemoryLaneTest (empty lane)
 mobile/test/gallery/search/photos_search_library_view_test.dart,df7487a2d73e,widget,21,todo,,
 mobile/test/gallery/search/photos_search_mode_e2e_test.dart,0eb01168968f,widget,21,todo,,
 mobile/test/gallery/search/photos_search_mode_test.dart,b1abdb0ec8d8,widget,21,todo,,
@@ -118,7 +118,7 @@ mobile/test/gallery/spatial/spatial_scene_providers_test.dart,d8fa7503e915,servi
 mobile/test/gallery/spatial/spatial_scene_widgets_test.dart,9e997466e19b,widget,38,todo,,
 mobile/test/gallery/spatial/tilt_test.dart,b0848666d2d9,pure,38,todo,,
 mobile/test/gallery/stacks/album_stack_collapse_test.dart,00500dfd5c4e,database,13,ported,,"ScopeTimelineTest, ScopeOracleTest; without the temporal scope, which is not here"
-mobile/test/gallery/utils/geo_uri_test.dart,cf0a2ca4564f,pure,24,todo,,
+mobile/test/gallery/utils/geo_uri_test.dart,cf0a2ca4564f,pure,24,ported,,kotlin_test: GeoTest
 mobile/test/gallery/utils/person_thumbnail_url_test.dart,ce8687458ae6,database,22,ported,,"kotlin_test: ImageRequestTest, PeopleTest"
 mobile/test/gallery/utils/retired_store_keys_test.dart,e460ce067cf7,database,6,na,Dart StoreKey id migration: Flutter preference store internals,
 mobile/test/gallery/video/data_saver_video_test.dart,8927cee1eec6,database,15,todo,,
@@ -129,7 +129,7 @@ mobile/test/gallery/widgets/library_collection_order_test.dart,c751cabff7f7,pure
 mobile/test/infrastructure/db_watchers_test.dart,6a3bdca14c0e,pure,6,na,Drift watcher internals,
 mobile/test/infrastructure/loaders/remote_image_request_test.dart,dc51d62d2609,pure,15,todo,,
 mobile/test/infrastructure/repositories/local_album_repository_test.dart,91e7cb760eea,database,7,ported,,"kotlin_test: DeviceStoreTest, ScannerTest"
-mobile/test/infrastructure/repositories/map_repository_test.dart,2f0ed6c2f4d8,database,24,todo,,
+mobile/test/infrastructure/repositories/map_repository_test.dart,2f0ed6c2f4d8,database,24,ported,,"kotlin_test: ScopeOracleTest, DatabasePlacesTest. The matrix is ScopeTimelineTest"
 mobile/test/infrastructure/repositories/merged_asset_drift_test.dart,d8ef62105793,database,13,ported,,MainTimelineTest (6a)
 mobile/test/infrastructure/repositories/people_repository_test.dart,57ee130f0cbf,database,22,changed,"Without the server the order counts photos, not faces, as the server's list does, so that people keep their places",kotlin_test: DatabasePeopleTest
 mobile/test/infrastructure/repositories/search_api_repository_test.dart,f8fadbd93f51,service,21,todo,,
@@ -145,7 +145,7 @@ mobile/test/medium/providers/view_in_timeline_destination_test.dart,71cbf96b8ed2
 mobile/test/medium/repositories/backup_repository_test.dart,cfa3aec55a00,database,8,ported,,see cases
 mobile/test/medium/repositories/local_album_repository_test.dart,1f0657f922cb,database,7,ported,,kotlin_test: DeviceRowsTest
 mobile/test/medium/repositories/local_asset_repository_test.dart,91a0f3246a10,database,7,ported,,"kotlin_test: IdentityTest, BackupTest, MainTimelineTest; getPreviousRemoteId is slice 8, getRemovalCandidates slice 33"
-mobile/test/medium/repositories/memory_repository_test.dart,f673c33da74f,database,25,todo,,
+mobile/test/medium/repositories/memory_repository_test.dart,f673c33da74f,database,25,ported,,DatabaseMemoriesTest
 mobile/test/medium/repositories/partner_repository_test.dart,3a37681516db,database,27,ported,,"kotlin_test: DatabaseCollectionsTest, CollectionPatchTest"
 mobile/test/medium/repositories/people_repository_test.dart,33950ecc402c,database,22,ported,,kotlin_test: DatabasePeopleTest
 mobile/test/medium/repositories/remote_album_repository_test.dart,b49855f83879,database,17,changed,dates are those of photos the album shows; albums without photos are last in both directions,"kotlin_test: DatabaseCollectionsTest, AlbumListsTest, CollectionPatchTest"
@@ -165,7 +165,7 @@ mobile/test/models/search/search_filter_equality_test.dart,07ebab9cac63,pure,21,
 mobile/test/models/search/search_filter_sort_test.dart,9c330cba9af7,pure,21,todo,,
 mobile/test/modules/extensions/builtin_extensions_test.dart,46ca20c6b6b9,pure,2,todo,,
 mobile/test/modules/extensions/datetime_extensions_test.dart,a62384231dea,pure,2,todo,,
-mobile/test/modules/map/map_theme_override_test.dart,c434f3c8b461,database,24,todo,,
+mobile/test/modules/map/map_theme_override_test.dart,c434f3c8b461,database,24,ported,,"kotlin_test: ModelsTest, MapScreenTest. Skipped in Dart as flaky"
 mobile/test/modules/spaces/shared_space_api_repository_test.dart,bfa922e34cdf,service,18,ported,,see cases
 mobile/test/modules/spaces/shared_space_provider_test.dart,a9862355ce3b,service,18,changed,"what a server can do is absent until it is known, and remembered after","kotlin_test: LiveCollectionListsTest, ServerListTest, ServerFactsTest"
 mobile/test/modules/utils/async_mutex_test.dart,eacde3f80f51,pure,6,na,Dart mutex: kotlinx.coroutines has one,
@@ -187,11 +187,11 @@ mobile/test/policy/app_title_branding_test.dart,f213b6f8d394,pure,12,na,Reads Da
 mobile/test/policy/favorite_overlay_policy_test.dart,7a01dda7d303,pure,16,ported,,kotlin_test: MutationConformanceTest
 mobile/test/policy/location_disclosure_copy_test.dart,876b27d067d5,pure,29,ported,,kotlin_test: DisclosureCopyTest
 mobile/test/presentation/actions/remove_from_album_nudge_test.dart,0b8a5022b158,database,17,changed,"every confirmed change asks for a sync, linked or not, so no surface can forget it","kotlin_test: CollectionsTest, MutationConformance"
-mobile/test/presentation/memory/memory_title_test.dart,76b54d29dbbf,pure,25,todo,,
+mobile/test/presentation/memory/memory_title_test.dart,76b54d29dbbf,pure,25,ported,,MemoryWordsTest
 mobile/test/presentation/pages/cleanup_preview_page_test.dart,efdfc214e4cd,widget,39,todo,,
 mobile/test/presentation/pages/common/gallery_tab_shell_test.dart,9071e2b53514,widget,12,ported,,"kotlin_test: TabTest, NavigationTest, ShellTest; the route declarations are auto_route's"
 mobile/test/presentation/pages/dev/main_timeline_infinite_scroll_test.dart,0f8a1c76c4f4,widget,21,todo,,search results
-mobile/test/presentation/pages/dev/main_timeline_memory_lane_test.dart,a0d6986b2083,widget,25,todo,,
+mobile/test/presentation/pages/dev/main_timeline_memory_lane_test.dart,a0d6986b2083,widget,25,changed,Search is a place of the shell and covers the Photos tab,MemoryLaneTest; the lane in the grid is TimelineTest of slice 13
 mobile/test/presentation/pages/dev/main_timeline_orientation_test.dart,39ec0c867cfe,database,13,ported,,"GridModelTest, TimelineViewTest, TimelineTest"
 mobile/test/presentation/pages/dev/main_timeline_page_test.dart,0f186746e351,database,13,ported,,PhotosTabTest
 mobile/test/presentation/pages/dev/main_timeline_zoom_test.dart,a43146d67c9d,database,14,ported,,kotlin_test: TimelineLayersTest
@@ -220,7 +220,7 @@ mobile/test/presentation/widgets/asset_viewer/bottom_bar_test.dart,f713789cf0ef,
 mobile/test/presentation/widgets/asset_viewer/people_details_widget_test.dart,a6f65ff8264e,database,22,ported,,"kotlin_test: PeopleTest (who is on a photo and by which profile), PeopleScreenTest (its picture). The strip is 23"
 mobile/test/presentation/widgets/asset_viewer/video_viewer_test.dart,5682098632c8,widget,15,todo,,
 mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart,dd6d5c8f5341,widget,16,fixture,,kotlin_test: ActionFixtureTest; the picker itself 18
-mobile/test/presentation/widgets/bottom_sheet/map_bottom_sheet_timeline_test.dart,44722f95f135,widget,24,todo,,
+mobile/test/presentation/widgets/bottom_sheet/map_bottom_sheet_timeline_test.dart,44722f95f135,widget,24,ported,,"kotlin_test: MapScreenTest, ModelsTest"
 mobile/test/presentation/widgets/bottom_sheet/space_bottom_sheet_share_link_test.dart,7f006a7970b3,database,18,todo,,
 mobile/test/presentation/widgets/collection/collection_picker_test.dart,a71f1801b89c,widget,17,todo,,
 mobile/test/presentation/widgets/collection/space_collection_section_test.dart,26ee9399410b,widget,18,todo,,
@@ -229,7 +229,7 @@ mobile/test/presentation/widgets/images/cache_aware_listener_tracker_mixin_test.
 mobile/test/presentation/widgets/images/image_provider_test.dart,f984c707134a,widget,15,todo,,
 mobile/test/presentation/widgets/images/local_image_provider_test.dart,ad61a7fef70d,pure,15,todo,,
 mobile/test/presentation/widgets/images/progressive_image_test.dart,8ae51ea6a5ed,widget,15,todo,,
-mobile/test/presentation/widgets/map/map_state_provider_test.dart,53e04f70cb10,service,24,todo,,
+mobile/test/presentation/widgets/map/map_state_provider_test.dart,53e04f70cb10,service,24,changed,"markers come from a query that is observed; they are not refetched on a counter and not capped at 10,000",kotlin_test: DatabasePlacesTest
 mobile/test/presentation/widgets/people/people_filter_button_test.dart,c0b787522850,database,22,ported,,"kotlin_test: PeopleScreenTest, PeopleModelTest, LiveCollectionListsTest"
 mobile/test/presentation/widgets/people/people_grid_test.dart,111d8df02235,database,22,changed,A name of nothing but spaces is no name: it is asked for like a missing one,"kotlin_test: PeopleScreenTest, PeopleTest"
 mobile/test/presentation/widgets/people/people_sort_button_test.dart,a8479975defd,database,22,ported,,"kotlin_test: PeopleScreenTest, PeopleModelTest"
@@ -273,16 +273,16 @@ mobile/test/providers/asset_viewer/download_provider_test.dart,5cf664ed6643,serv
 mobile/test/providers/asset_viewer/scroll_to_asset_notifier_test.dart,d4b88163b36f,pure,15,todo,,
 mobile/test/providers/asset_viewer/view_in_timeline_action_test.dart,216cc797414d,pure,15,todo,,
 mobile/test/providers/auth_provider_test.dart,bc658b2e7194,database,5,changed,No token copy for widgets and no device id are written at sign-in; nothing reads them yet,"kotlin_test: SignInTest; widget credentials with slice 35, device id with slice 8"
-mobile/test/providers/backup/backup_provider_test.dart,97a8db5610cc,service,10,todo,,
+mobile/test/providers/backup/backup_provider_test.dart,97a8db5610cc,service,10,ported,,see cases
 mobile/test/providers/folder_provider_test.dart,d8837dd1e0a6,service,36,todo,,
 mobile/test/providers/gallery_nav/bottom_nav_height_provider_test.dart,2159eeab4a47,pure,12,changed,"A page is told the room the shell covers (TabHost.room); it never becomes 0 while the dock is hidden, so nothing jumps",kotlin_test: ShellTest
 mobile/test/providers/gallery_nav/gallery_nav_destination_test.dart,243c1bb01517,pure,12,changed,The same labels with the prototype's icons,kotlin_test: ShellTest
 mobile/test/providers/gallery_nav/gallery_search_action_test.dart,64036764cf4a,pure,21,todo,,The button is hidden until search is there; opening has no delay (ShellTest)
 mobile/test/providers/gallery_nav/gallery_tab_enum_test.dart,03bf517ed685,pure,12,ported,,kotlin_test: TabTest
-mobile/test/providers/infrastructure/asset_provider_test.dart,692f3c15219d,service,24,todo,,the places list
+mobile/test/providers/infrastructure/asset_provider_test.dart,692f3c15219d,service,24,changed,the list is observed and has counts and the newest photo as cover,kotlin_test: DatabasePlacesTest
 mobile/test/providers/infrastructure/collection_dispatch_test.dart,5f8e3ac155bd,service,17,changed,"photos only on the phone are handed to the uploader with their destination and added after, also with the app closed; the rest is added at once","kotlin_test: CollectionsTest, UploadsIntoCollectionsTest"
 mobile/test/providers/infrastructure/invalidate_server_people_lists_test.dart,061979a488ea,widget,22,ported,,kotlin_test: PeopleTest. The registry is ServerLists with CollectionTopics.PEOPLE
-mobile/test/providers/infrastructure/memory_provider_test.dart,61c6203996af,database,25,todo,,
+mobile/test/providers/infrastructure/memory_provider_test.dart,61c6203996af,database,25,ported,,LiveMemoriesTest
 mobile/test/providers/infrastructure/people_provider_stream_test.dart,307e4596a12e,database,22,ported,,"kotlin_test: DatabasePeopleTest, PeopleModelTest"
 mobile/test/providers/infrastructure/person_timeline_provider_test.dart,62ddfe18a723,service,22,ported,,"kotlin_test: PeopleTest, PeopleModelTest"
 mobile/test/providers/infrastructure/space_album_actions_test.dart,f76ba88df02f,service,19,changed,of several albums one that is refused takes no other with it,"kotlin_test: CollectionsTest, CollectionContractTest"
@@ -304,7 +304,7 @@ mobile/test/repositories/api_repository_lazy_resolution_test.dart,5f76f9cd717e,s
 mobile/test/repositories/asset_api_repository_test.dart,2eea785914dc,service,16,ported,,kotlin_test: MutationConformanceTest
 mobile/test/repositories/asset_media_repository_test.dart,cf50f3ca7c56,database,16,ported,,kotlin_test: TransferTest
 mobile/test/repositories/auth_api_repository_test.dart,3c7df9cae664,service,5,ported,,kotlin_test: SignInTest
-mobile/test/repositories/memory_api_repository_test.dart,b687f0c6672e,service,25,todo,,
+mobile/test/repositories/memory_api_repository_test.dart,b687f0c6672e,service,25,ported,,LiveMemoryListsTest
 mobile/test/repositories/person_api_repository_test.dart,4b5e4866c51a,service,22,ported,,"kotlin_test: LiveCollectionListsTest, PeopleTest, PeopleContractTest"
 mobile/test/repositories/upload_repository_test.dart,ec70745263a0,database,8,ported,,see cases
 mobile/test/routing/router_test.dart,6ff3b83ea415,database,2,na,auto_route router: Flutter navigation internals,
@@ -339,9 +339,9 @@ mobile/test/unit/presentation/actions/similar_photos_action_test.dart,2a8be50b30
 mobile/test/unit/presentation/actions/stack_action_test.dart,082edcb4e21e,widget,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/upload_action_test.dart,5314458ec78a,widget,16,todo,,
 mobile/test/unit/presentation/asset_owner_details_test.dart,e796c67bf8d8,widget,23,todo,,
-mobile/test/unit/presentation/memory_bottom_info_test.dart,8136ee9cd1b8,widget,25,todo,,
-mobile/test/unit/presentation/memory_list_page_test.dart,fcc1fd41af00,widget,25,todo,,
-mobile/test/unit/presentation/memory_title_test.dart,1d5cf2059b10,widget,25,todo,,
+mobile/test/unit/presentation/memory_bottom_info_test.dart,8136ee9cd1b8,widget,25,ported,,"MemoryPlayerTest, MemoryWordsTest; the long title in pictures"
+mobile/test/unit/presentation/memory_list_page_test.dart,fcc1fd41af00,widget,25,ported,,"MemoryListTest, MemoryWordsTest"
+mobile/test/unit/presentation/memory_title_test.dart,1d5cf2059b10,widget,25,ported,,MemoryWordsTest
 mobile/test/unit/presentation/partner_page_test.dart,8949ee78b193,widget,27,ported,,kotlin_test: PartnersTest
 mobile/test/unit/repositories/settings_repository_test.dart,7edb0bb5d435,pure,29,changed,No codec per key: the whole of the settings is serialized,kotlin_test: SettingsFileTest
 mobile/test/unit/services/asset_service_test.dart,16f137e00320,database,16,todo,,"date and time are 23, stacking an edited upload is 8"
@@ -359,7 +359,7 @@ mobile/test/utils/album_permissions_test.dart,0978092ec8fd,pure,17,ported,,kotli
 mobile/test/utils/camera_utils_test.dart,7963fef96a87,pure,23,todo,,
 mobile/test/utils/fallback_localizations_test.dart,f46ca9d2cc44,widget,2,todo,,
 mobile/test/utils/image_url_builder_test.dart,7a9c097065ce,database,13,ported,,ImageRequestTest
-mobile/test/utils/memory_card_text_test.dart,ba2313dc48d5,pure,25,todo,,
+mobile/test/utils/memory_card_text_test.dart,ba2313dc48d5,pure,25,ported,,MemoryWordsTest
 mobile/test/utils/migration_test.dart,9e9321752fc7,database,6,na,Migrates old Flutter preference values,
 mobile/test/utils/people_sort_test.dart,a3ca3f3f2e55,pure,22,ported,,kotlin_test: PeopleTest
 mobile/test/utils/selection_targets_test.dart,c883dd157341,pure,16,ported,,kotlin_test: EligibilityTest
@@ -370,9 +370,9 @@ mobile/test/utils/space_permissions_test.dart,c70cfa9d06fe,pure,18,ported,,"kotl
 mobile/test/utils_legacy/action_button_utils_test.dart,e9aeab601867,pure,16,fixture,,kotlin_test: ViewerFixtureTest
 mobile/test/widgets/common/collection_sort_button_test.dart,f16509a596f2,widget,17,todo,,
 mobile/test/widgets/common/immich_sliver_app_bar_logo_test.dart,46fcd3a7bd70,database,12,changed,The header names its page and has no logo; the sync line takes no room,kotlin_test: ShellTest
-mobile/test/widgets/common/location_picker_test.dart,ba2fa78a2c3b,widget,24,todo,,
-mobile/test/widgets/map_utils_location_permission_test.dart,d58bd23bd45e,widget,24,todo,,
-mobile/test/widgets/memory/memory_card_widget_test.dart,d23094b40d36,widget,25,todo,,
+mobile/test/widgets/common/location_picker_test.dart,ba2fa78a2c3b,widget,24,ported,,"kotlin_test: LocationScreensTest, CoordinatesTest"
+mobile/test/widgets/map_utils_location_permission_test.dart,d58bd23bd45e,widget,24,ported,,kotlin_test: LocatingTest
+mobile/test/widgets/memory/memory_card_widget_test.dart,d23094b40d36,widget,25,changed,There is no autoplay setting to ignore: a film of a memory always plays,MemoryPlayerTest
 mobile/test/widgets/settings/asset_list_group_settings_test.dart,9a3dd5d0b301,database,29,changed,"No group-by setting: Years, Months and All are the timeline's levels, and day headings a switch of the photo grid (D6, slices 13 and 14)",
 mobile/test/widgets/settings/beta_sync_settings/sync_status_and_actions_test.dart,88cd1b74546f,database,6,changed,"The reset of everything is offered where a start fails, and clears the app; counts per table are not shown",kotlin_test: StartupTest
 mobile/test/widgets/settings/nav_setting_test.dart,599f1241f15d,database,12,ported,,"kotlin_test: ScreensTest, SettingsFileTest"

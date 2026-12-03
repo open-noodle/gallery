@@ -50,12 +50,12 @@ class ForegroundBackup(
     val news = Channel<Unit>(Channel.CONFLATED)
     launch {
       var before: List<Any?>? = null
-      combine(engine.gates.facts, engine.journal.changes) { facts, _ ->
+      combine(engine.gates.facts, engine.journal.changes, engine.retries) { facts, _, retries ->
         // What the uploader itself finds out is no news to it.
         val gate = facts.copy(serverTrouble = false, quotaFull = false, journalWritable = true)
         fun reasons(of: GateFacts) = DeviceFileType.entries.flatMap { type -> UploadKind.entries.map { globalReason(of, it, type) } }
         // A server in trouble is seldom one that always answers: that it does again is worth a try, but not at once.
-        val chosen = reasons(gate.copy(link = null)) + engine.journal.manual(session.account).filterNot { it.failed }.map { it.id }
+        val chosen = reasons(gate.copy(link = null)) + engine.journal.manual(session.account).filterNot { it.failed }.map { it.id } + retries
         chosen to reasons(gate)
       }.distinctUntilChanged().collect { (chosen, _) ->
         (if (before == null || before == chosen) wake else news).trySend(Unit)

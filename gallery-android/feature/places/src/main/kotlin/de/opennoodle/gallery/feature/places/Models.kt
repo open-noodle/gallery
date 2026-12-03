@@ -1,0 +1,207 @@
+package de.opennoodle.gallery.feature.places
+
+import androidx.compose.runtime.Immutable
+import de.opennoodle.gallery.core.api.AppSettingsPort
+import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.AssetMutationsPort
+import de.opennoodle.gallery.core.api.CollectionsPort
+import de.opennoodle.gallery.core.api.IndexSnapshot
+import de.opennoodle.gallery.core.api.MapFilter
+import de.opennoodle.gallery.core.api.MapSettings
+import de.opennoodle.gallery.core.api.Mutation
+import de.opennoodle.gallery.core.api.MutationResult
+import de.opennoodle.gallery.core.api.Place
+import de.opennoodle.gallery.core.api.ThemeChoice
+import de.opennoodle.gallery.core.api.TimelinePort
+import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.api.TimelineState
+import de.opennoodle.gallery.core.model.GeoBounds
+import de.opennoodle.gallery.core.model.GeoPoint
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.ui.map.MapCluster
+import de.opennoodle.gallery.ui.map.MapLook
+import de.opennoodle.gallery.ui.map.MarkerIndex
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
+import java.text.Collator
+
+/** What the server says of maps. [isOff]: it has them turned off, which is not the same as not being known. */
+@Immutable
+data class MapServer(val light: String? = null, val dark: String? = null, val isOff: Boolean = false, val isOnline: Boolean = true) {
+  fun look(isDark: Boolean): MapLook = MapLook((if (isDark) dark else light)?.takeIf { it.startsWith("https://") || it.startsWith("http://") }, isDark, if (isDark) DARK else LIGHT)
+
+  companion object {
+    private const val LIGHT = 0xFFE4E9EC.toInt()
+    private const val DARK = 0xFF1B2025.toInt()
+  }
+}
+
+/** Whether a map is dark: as the device is, unless it was said otherwise for maps alone (`map_theme_override.dart`). */
+fun MapSettings.isDark(device: Boolean): Boolean = when (theme) {
+  ThemeChoice.System -> device
+  ThemeChoice.Light -> false
+  ThemeChoice.Dark -> true
+}
+
+@Immutable
+class PlacesState(
+  /** By name, as the language has it. Null before they were read. */
+  val places: List<Place>? = null,
+  /** Where most of the viewer's own photos were taken. */
+  val home: GeoPoint? = null,
+  val server: MapServer = MapServer(),
+)
+
+/** The list of places, and the card of the map. Reads nothing while nobody collects [state]. */
+class PlacesModel(scope: CoroutineScope, collections: CollectionsPort, server: Flow<MapServer>, worker: CoroutineDispatcher = Dispatchers.Default) {
+  private val places: Flow<List<Place>?> = collections.places.list.map { list ->
+    val names = Collator.getInstance().apply { strength = Collator.SECONDARY }
+    list.sortedWith(compareBy(names) { it.city })
+  }.flowOn(worker)
+  private val home: Flow<GeoPoint?> = collections.places.markers(MapFilter()).conflate().map { MarkerIndex(it).home() }.flowOn(worker).distinctUntilChanged()
+
+  val state: StateFlow<PlacesState> = combine(places.onStart { emit(null) }, home.onStart { emit(null) }, server, ::PlacesState)
+    .stateIn(scope, SharingStarted.WhileSubscribed(KEPT_MS), PlacesState())
+}
+
+/** Photos that are shown. Of an earlier [scope] while those of the next are read. */
+@Immutable
+class ShownPhotos(val scope: TimelineScope, val snapshot: IndexSnapshot)
+
+sealed interface PhotosState {
+  data object Loading : PhotosState
+  data object Failed : PhotosState
+  data class Shown(val photos: ShownPhotos) : PhotosState
+}
+
+/** Opens [scope] for as long as it is collected. */
+internal fun TimelinePort.photos(scope: TimelineScope): Flow<PhotosState> = flow {
+  val source = open(scope) ?: return@flow emit(PhotosState.Failed)
+  source.use {
+    source.state.collect { state ->
+      emit(
+        when (state) {
+          TimelineState.Loading -> PhotosState.Loading
+          is TimelineState.Failed -> PhotosState.Failed
+          is TimelineState.Ready -> PhotosState.Shown(ShownPhotos(scope, state.snapshot))
+        },
+      )
+    }
+  }
+}
+
+@Immutable
+class PlaceState(val city: String, val photos: PhotosState = PhotosState.Loading, val at: GeoPoint? = null, val server: MapServer = MapServer())
+
+/** One place: its photos, whoever took them. */
+class PlaceModel(scope: CoroutineScope, private val collections: CollectionsPort, timelines: TimelinePort, server: Flow<MapServer>, city: String) {
+  private val at = collections.places.list.map { list -> list.firstOrNull { it.city == city }?.at }.onStart { emit(null) }
+
+  val state: StateFlow<PlaceState> = combine(timelines.photos(TimelineScope.Place(city)), at, server) { photos, at, server -> PlaceState(city, photos, at, server) }
+    .stateIn(scope, SharingStarted.WhileSubscribed(KEPT_MS), PlaceState(city))
+
+  suspend fun details(rows: List<RowKey>): List<AssetDetails> = collections.places.details(rows)
+}
+
+@Immutable
+class MapPageState(
+  val settings: MapSettings = MapSettings(),
+  val server: MapServer = MapServer(),
+  /** Null before they were read. */
+  val index: MarkerIndex? = null,
+  val clusters: List<MapCluster> = emptyList(),
+  val photos: PhotosState = PhotosState.Loading,
+)
+
+/**
+ * The map of all photos. [shows] is told where it rests; what lies there is marked, and listed a moment later. While another page lies
+ * over it ([cover]) nothing is read and nothing changes: an open viewer keeps the list it was opened from (`map.widget.dart`).
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class MapModel(
+  scope: CoroutineScope,
+  private val collections: CollectionsPort,
+  private val timelines: TimelinePort,
+  private val settings: AppSettingsPort,
+  server: Flow<MapServer>,
+  worker: CoroutineDispatcher = Dispatchers.Default,
+) {
+  private data class View(val bounds: GeoBounds, val zoom: Double)
+
+  private val view = MutableStateFlow<View?>(null)
+  private val covered = MutableStateFlow(false)
+  private val chosen: Flow<MapSettings> = settings.state.map { it.map }.distinctUntilChanged()
+  private val filter: Flow<MapFilter> = chosen.map { it.filter }.distinctUntilChanged()
+
+  private val index: Flow<MarkerIndex> = filter.flatMapLatest { collections.places.markers(it) }.distinctUntilChanged { a, b -> a === b }.conflate()
+    .map(::MarkerIndex).flowOn(worker)
+
+  private val marked: Flow<Pair<MarkerIndex?, List<MapCluster>>> = combine(index, view, ::Pair).conflate()
+    .map { (index, view) -> index to view?.let { index.clusters(it.bounds, it.zoom) }.orEmpty() }.flowOn(worker)
+
+  private val photos: Flow<PhotosState> = combine(view.filterNotNull(), filter) { view, filter -> TimelineScope.Map(view.bounds, filter) }.distinctUntilChanged()
+    .flatMapLatest { scope ->
+      flow {
+        // While it is moved from one place to the next, those between are not read.
+        delay(REST_MS)
+        emit(scope)
+      }.flatMapLatest { timelines.photos(it) }
+    }
+
+  private val live: Flow<MapPageState> = combine(chosen, server, marked.onStart { emit(null to emptyList()) }, photos.onStart { emit(PhotosState.Loading) }) { chosen, server, (index, clusters), photos ->
+    MapPageState(chosen, server, index, clusters, photos)
+  }
+
+  private var last = MapPageState()
+
+  val state: StateFlow<MapPageState> = covered.flatMapLatest { if (it) emptyFlow() else live }.map { now ->
+    // What is read anew replaces what was there when it has come, and not before.
+    MapPageState(
+      now.settings, now.server, now.index ?: last.index, if (now.index == null) last.clusters else now.clusters,
+      if (now.photos == PhotosState.Loading && last.photos is PhotosState.Shown) last.photos else now.photos,
+    ).also { last = it }
+  }.stateIn(scope, SharingStarted.WhileSubscribed(KEPT_MS), last)
+
+  fun shows(bounds: GeoBounds, zoom: Double) {
+    if (!covered.value) view.value = View(bounds, zoom)
+  }
+
+  /** Another page lies over this one. */
+  fun cover(on: Boolean) {
+    covered.value = on
+  }
+
+  fun choose(edit: (MapSettings) -> MapSettings) = settings.change { it.copy(map = edit(it.map)) }
+
+  suspend fun details(rows: List<RowKey>): List<AssetDetails> = collections.places.details(rows)
+}
+
+/** Where photos were taken is changed (`edit_location.action.dart`). It goes on when the screen that began it is left. */
+class LocationEdits(private val collections: CollectionsPort, private val mutations: AssetMutationsPort) {
+  /** What is known of one photo; of several nothing is. */
+  suspend fun known(assets: List<RemoteId>): GeoPoint? = assets.singleOrNull()?.let { collections.places.locationOf(it) }
+
+  suspend fun save(assets: List<RemoteId>, at: GeoPoint): MutationResult = mutations.start(Mutation.SetLocation(assets, at.latitude, at.longitude)).await()
+}
+
+private const val KEPT_MS = 5_000L
+private const val REST_MS = 200L

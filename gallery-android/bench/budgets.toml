@@ -38,6 +38,10 @@ scenes = ["library open", "library scroll"]
 paths = ["ui/timeline/src/main/kotlin/de/opennoodle/gallery/ui/timeline/overview/**", "ui/timeline/src/main/kotlin/de/opennoodle/gallery/ui/timeline/scrub/**"]
 scenes = ["fling years", "scrub years", "pinch years", "years end", "fling months", "scrub months", "pinch months", "switching", "fling months, syncing"]
 
+[[ci.covered]]
+paths = ["feature/memories/src/main/**"]
+scenes = ["memory lane", "memory open", "memory play", "memory drag", "memory back"]
+
 [kinds.grid]
 gap = 50
 over33 = 1.0

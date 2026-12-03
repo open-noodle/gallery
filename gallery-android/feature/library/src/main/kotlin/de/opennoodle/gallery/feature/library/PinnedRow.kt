@@ -95,8 +95,8 @@ internal class OwnPins(private val model: LibraryModel) : PinFaces {
       }
       is Route.DeviceAlbum -> {
         val albums by model.deviceAlbums.collectAsStateWithLifecycle()
-        val album = albums?.firstOrNull { it.id.volume == route.volume && it.id.bucketId == route.bucket } ?: return null
-        val summary by model.summary(TimelineScope.DeviceAlbum(route.volume, route.bucket)).collectAsStateWithLifecycle()
+        val album = albums?.firstOrNull { it.id.volume == route.volume && it.id.bucketId == route.bucketId } ?: return null
+        val summary by model.summary(TimelineScope.DeviceAlbum(route.volume, route.bucketId)).collectAsStateWithLifecycle()
         PinFace(album.name ?: tr(S.on_this_device), summary?.cover, LibraryIcons.Phone)
       }
       is Route.Partner -> {

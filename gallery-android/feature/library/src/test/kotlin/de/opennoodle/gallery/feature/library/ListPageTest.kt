@@ -4,7 +4,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -142,7 +144,7 @@ class ListPageTest {
     compose.onNodeWithTag("trash-menu").assertIsEnabled().performClick()
     compose.onNodeWithTag("empty-trash").assertIsNotEnabled()
     compose.onNodeWithTag("restore-all").assertIsNotEnabled()
-    compose.onNodeWithText("Offline").assertExists()
+    compose.onNodeWithTag("empty-trash").assert(hasText("Offline", substring = true))
   }
 
   @Test

@@ -1,7 +1,7 @@
 package de.opennoodle.gallery.feature.library
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -50,7 +50,7 @@ class DeviceAlbumsPageTest {
       album("c", "Camera", 9, camera = true), album("n", null, 1),
     )
     show()
-    val shown = compose.onNodeWithTag("device-album-grid").onChildren().fetchSemanticsNodes().map { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag) }
+    val shown = compose.onNodeWithTag("device-album-grid").onChildren().fetchSemanticsNodes().map { it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.TestTag) { null } }
     assertEquals(listOf("device-album:c", "device-album:d", "device-album:w", "device-album:n"), shown)
     compose.onNodeWithTag("device-album:w").performClick()
     assertEquals(listOf<Route>(Route.DeviceAlbum("external_primary", "w")), opened)

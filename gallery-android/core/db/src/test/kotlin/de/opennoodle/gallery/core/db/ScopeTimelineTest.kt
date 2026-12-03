@@ -1,9 +1,11 @@
 package de.opennoodle.gallery.core.db
 
+import de.opennoodle.gallery.core.api.MapFilter
 import de.opennoodle.gallery.core.api.TileFlags
 import de.opennoodle.gallery.core.api.TimelineOrder
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.model.AccountKey
+import de.opennoodle.gallery.core.model.GeoBounds
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -26,7 +28,7 @@ class ScopeTimelineTest {
   private fun World.all() = listOf(
     TimelineScope.Main(), TimelineScope.Favorites, TimelineScope.Archive, TimelineScope.Trash, TimelineScope.Videos,
     TimelineScope.RecentlyAdded, TimelineScope.RecentlyTaken, albumOf("album"), space("space"), spaceAlbum("space album"),
-    person("person"), TimelineScope.Place("Berlin"), TimelineScope.Partner(id("partner")),
+    person("person"), TimelineScope.Place("Berlin"), TimelineScope.Partner(id("partner")), TimelineScope.Map(GeoBounds.World, MapFilter(archived = true, partners = true)),
     TimelineScope.RemoteAssets(listOf(id("locked"), id("trashed and locked"), id("theirs"))),
   )
 
@@ -412,8 +414,76 @@ class ScopeTimelineTest {
     city("archived", "Berlin")
     matrix(TimelineScope.Place("Berlin")) { name, owner, library ->
       asset(name, owner = owner, library = library)
-      city(name, "Berlin")
+      taken(name, 52.5, 13.4, "Berlin")
     }
+  }
+
+  // Maps
+
+  @Test
+  fun `photos of a map the viewer sees, with their partners`() = world {
+    matrix(TimelineScope.Map(GeoBounds(52.0, 13.0, 53.0, 14.0), MapFilter(partners = true))) { name, owner, library ->
+      asset(name, owner = owner, library = library)
+      taken(name, 52.5, 13.4)
+    }
+  }
+
+  @Test
+  fun `partners are left out of a map unless they are asked for, spaces never are`() = world {
+    partner("partner")
+    member("space")
+    for ((name, owner) in listOf("mine" to viewer, "partner's" to "partner", "theirs" to "peer")) {
+      asset(name, owner = owner)
+      taken(name, 52.5, 13.4)
+    }
+    inSpace("space", "theirs")
+    fun map(filter: MapFilter = MapFilter()) = TimelineScope.Map(GeoBounds.World, filter)
+    assertEquals(setOf("mine", "theirs"), shows(map()).toSet())
+    assertEquals(setOf("mine", "theirs", "partner's"), shows(map(MapFilter(partners = true))).toSet())
+  }
+
+  @Test
+  fun `a map shows what lies within it, its edges included, also across the date line`() = world {
+    for ((name, at) in listOf("west" to -180.0, "fiji" to 178.0, "samoa" to -172.0, "greenwich" to 0.0, "east" to 180.0)) {
+      asset(name)
+      taken(name, -15.0, at)
+    }
+    asset("nowhere")
+    city("nowhere", "Berlin")
+    suspend fun within(south: Double, west: Double, north: Double, east: Double) = shows(TimelineScope.Map(GeoBounds(south, west, north, east))).toSet()
+    assertEquals(setOf("fiji"), within(-15.0, 178.0, -15.0, 178.0))
+    assertEquals(setOf("fiji", "east", "west", "samoa"), within(-20.0, 170.0, -10.0, -170.0))
+    assertEquals(setOf("greenwich"), within(-20.0, -10.0, 0.0, 10.0))
+    assertEquals(emptySet<String>(), within(0.0, -180.0, 10.0, 180.0))
+    assertEquals(setOf("west", "fiji", "samoa", "greenwich", "east"), shows(TimelineScope.Map(GeoBounds.World)).toSet())
+  }
+
+  @Test
+  fun `a map shows so many days, or from one day to another, never both`() = world {
+    for ((name, at) in listOf("old" to "2025-11-01T12:00:00Z", "late" to "2025-12-30T12:00:00Z", "new" to "2025-12-31T12:00:00Z")) {
+      asset(name, at = at)
+      taken(name, 1.0, 1.0)
+    }
+    suspend fun with(filter: MapFilter) = shows(TimelineScope.Map(GeoBounds.World, filter))
+    assertEquals(listOf("new", "late", "old"), with(MapFilter()))
+    assertEquals(listOf("new"), with(MapFilter(days = 1)))
+    assertEquals(listOf("new", "late"), with(MapFilter(days = 7)))
+    assertEquals(listOf("new", "late"), with(MapFilter(from = World.millis("2025-12-30T12:00:00Z"))))
+    assertEquals(listOf("late", "old"), with(MapFilter(to = World.millis("2025-12-30T12:00:00Z"))))
+    assertEquals("the range decides alone", listOf("late", "old"), with(MapFilter(days = 1, to = World.millis("2025-12-30T12:00:00Z"))))
+  }
+
+  @Test
+  fun `a map shows archived photos and favorites alone where it is told to`() = world {
+    for ((name, visibility, favorite) in listOf(Triple("plain", "timeline", false), Triple("loved", "timeline", true), Triple("archived", "archive", true))) {
+      asset(name, visibility = visibility, favorite = favorite)
+      taken(name, 1.0, 1.0)
+    }
+    suspend fun with(filter: MapFilter) = shows(TimelineScope.Map(GeoBounds.World, filter)).toSet()
+    assertEquals(setOf("plain", "loved"), with(MapFilter()))
+    assertEquals(setOf("loved"), with(MapFilter(onlyFavorites = true)))
+    assertEquals(setOf("plain", "loved", "archived"), with(MapFilter(archived = true)))
+    assertEquals(setOf("loved", "archived"), with(MapFilter(onlyFavorites = true, archived = true)))
   }
 
   // People
@@ -505,7 +575,7 @@ class ScopeTimelineTest {
     member("space")
     for ((name, owner) in listOf("locked" to viewer, "partner's" to "partner", "theirs" to "peer")) {
       asset(name, owner = owner, visibility = "locked", favorite = true, type = "video", library = "library")
-      city(name, "Berlin")
+      taken(name, 52.5, 13.4, "Berlin")
       face("person", name)
       inSpace("space", name)
       inAlbum("space album", name)

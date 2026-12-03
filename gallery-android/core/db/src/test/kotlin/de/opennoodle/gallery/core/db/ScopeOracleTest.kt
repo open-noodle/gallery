@@ -1,8 +1,12 @@
 package de.opennoodle.gallery.core.db
 
 import de.opennoodle.gallery.core.api.IndexSnapshot
+import de.opennoodle.gallery.core.api.MapFilter
 import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.model.GeoBounds
+import de.opennoodle.gallery.core.model.GeoPoint
 import de.opennoodle.gallery.core.model.RemoteId
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,17 +38,26 @@ class ScopeOracleTest {
     val stacks: Map<RemoteId, Pair<RemoteId, RemoteId>>,
     val people: Set<Pair<RemoteId, RemoteId>>,
     val cities: Map<RemoteId, String>,
+    val taken: Map<RemoteId, GeoPoint>,
   ) {
     private val byId = assets.associateBy { it.id }
     private fun shown(a: Asset) = !a.deleted && a.visibility in setOf("timeline", "archive")
     private fun inTimeline(a: Asset) = !a.deleted && a.visibility == "timeline"
     private fun mine(a: Asset) = a.owner == viewer
 
-    private fun visible(a: Asset) = mine(a) || partners[a.owner] == true ||
+    private fun visible(a: Asset) = mine(a) || partners[a.owner] == true || throughSpace(a)
+
+    private fun throughSpace(a: Asset) =
       memberships.any { (space, shows) ->
         shows && ((space to a.id) in spaceAssets || a.library != null && (space to a.library) in spaceLibraries ||
           links.any { (link, flag) -> flag && link.first == space && (link.second to a.id) in linkedAssets })
       }
+
+    private fun onMap(a: Asset, filter: MapFilter) = taken[a.id] != null && !a.deleted && (a.visibility == "timeline" || filter.archived && a.visibility == "archive") &&
+      (!filter.onlyFavorites || a.favorite) && (mine(a) || filter.partners && partners[a.owner] == true || throughSpace(a)) &&
+      (filter.from == null || a.created >= filter.from!!) && (filter.to == null || a.created <= filter.to!!)
+
+    fun markers(filter: MapFilter) = assets.filter { onMap(it, filter) }.sortedWith(compareByDescending<Asset> { it.created }.thenByDescending { it.row }).map { it.name }
 
     private fun inAnySpace(a: Asset) = memberships.keys.any { space ->
       (space to a.id) in spaceAssets || a.library != null && (space to a.library) in spaceLibraries ||
@@ -78,6 +91,7 @@ class ScopeOracleTest {
       is TimelineScope.Space -> space(scope.space)
       is TimelineScope.Person -> assets.filter { inTimeline(it) && (scope.person to it.id) in people && (mine(it) || it.owner in partners) }
       is TimelineScope.Place -> assets.filter { inTimeline(it) && cities[it.id] == scope.city && visible(it) }
+      is TimelineScope.Map -> assets.filter { onMap(it, scope.filter) && taken.getValue(it.id) in scope.bounds }
       is TimelineScope.RemoteAssets -> assets.filter { shown(it) && it.id in scope.assets }
       else -> error("$scope")
     }.sortedWith(compareByDescending<Asset> { it.day }.thenByDescending { it.created }.thenByDescending { it.row }).map { it.name }
@@ -104,6 +118,7 @@ class ScopeOracleTest {
       query("SELECT id, owner_id, primary_asset_id FROM stack") { it.id(0) to (it.id(1) to it.id(2)) }.toMap(),
       pairs("SELECT person_id, asset_id FROM asset_face"),
       query("SELECT asset_id, city FROM remote_exif") { it.id(0) to it.text(1) }.toMap(),
+      query("SELECT asset_id, latitude, longitude FROM remote_exif WHERE latitude IS NOT NULL") { it.id(0) to GeoPoint(it.value(1) as Double, it.value(2) as Double) }.toMap(),
     )
   }
 
@@ -118,6 +133,9 @@ class ScopeOracleTest {
         TimelineScope.Partner(id("partner")), TimelineScope.Album(id("album 1")), TimelineScope.SpaceAlbum(id("space 0"), id("linked 1")),
         TimelineScope.Space(id("space 0")), TimelineScope.Space(id("space 1")), TimelineScope.Person(id("person 0")),
         TimelineScope.Place("Berlin"), TimelineScope.RemoteAssets(List(15) { id("asset $it") }),
+        TimelineScope.Map(GeoBounds.World), TimelineScope.Map(GeoBounds(-40.0, -90.0, 60.0, 90.0), MapFilter(partners = true)),
+        TimelineScope.Map(GeoBounds(-90.0, 90.0, 90.0, -90.0), MapFilter(archived = true, from = World.millis("2024-01-02T00:00:00Z"))),
+        TimelineScope.Map(GeoBounds.World, MapFilter(onlyFavorites = true, archived = true, partners = true, to = World.millis("2024-01-02T12:00:00Z"))),
       )
       for (scope in scopes) {
         val index = index(scope)
@@ -128,7 +146,29 @@ class ScopeOracleTest {
     }
     // A timeline that is always empty agrees with anything.
     for ((scope, size) in sizes) assertTrue("$scope $size", size >= 80)
-    assertEquals(12, sizes.size)
+    assertEquals(13, sizes.size)
+  }
+
+  @Test
+  fun `a map marks what its timeline of the whole world shows, the newest first`() {
+    var marked = 0
+    for (seed in 100L..160L) world {
+      everyPath(seed)
+      val model = model()
+      val read = DatabaseCollections(db)
+      for (filter in listOf(MapFilter(), MapFilter(onlyFavorites = true), MapFilter(archived = true, partners = true), MapFilter(partners = true, to = World.millis("2024-01-02T12:00:00Z")))) {
+        val markers = read.markers(session.account, filter) { World.millis(World.NOW) }.first()
+        val names = names(List(markers.size) { markers.row(it).low })
+        assertEquals("seed $seed, $filter", model.markers(filter), names)
+        assertEquals(names.sorted(), model.of(TimelineScope.Map(GeoBounds.World, filter)).sorted())
+        for (i in 0 until markers.size) {
+          assertEquals(model.taken[id(names[i])], markers.point(i))
+          assertEquals(model.assets.single { it.name == names[i] }.owner == model.viewer, markers.isOwn(i))
+        }
+        marked += markers.size
+      }
+    }
+    assertTrue("$marked", marked > 500)
   }
 
   private fun sections(index: IndexSnapshot) = (0 until index.size).filter { it == 0 || index.days[it] != index.days[it - 1] }

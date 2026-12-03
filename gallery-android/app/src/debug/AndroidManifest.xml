@@ -11,6 +11,11 @@
       android:name=".CompareReceiver"
       android:exported="true"
       android:permission="android.permission.DUMP" />
+    <!-- Every state of backup's pages: `am start -n PACKAGE/de.opennoodle.gallery.app.BackupGalleryActivity`. -->
+    <activity
+      android:name=".BackupGalleryActivity"
+      android:exported="true"
+      android:permission="android.permission.DUMP" />
     <!-- What backup does, before it has a screen: see its comment. -->
     <receiver
       android:name=".BackupReceiver"

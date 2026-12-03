@@ -46,9 +46,36 @@ sealed interface Route {
   @Serializable
   data object Licenses : Route
 
-  /** What the app knows of this phone's photos, as it is, until slice 10 says it in words. */
+  /** What the app knows of this phone's photos, as it is, for whoever looks into a problem. */
   @Serializable
   data object DeviceIndex : Route
+
+  @Serializable
+  data object Backup : Route
+
+  @Serializable
+  data object BackupAlbums : Route
+
+  @Serializable
+  data object BackupOptions : Route
+
+  @Serializable
+  data object BackupVerify : Route
+
+  /** A part of what is not simply backed up, by its name; one this version does not have leads nowhere. */
+  @Serializable
+  data class BackupPhotos(val group: String) : Route
+
+  /** The same of the last time every photo was checked. */
+  @Serializable
+  data class BackupChecked(val group: String) : Route
+
+  @Serializable
+  data object NotificationSettings : Route
+
+  /** Photos of a folder of this phone. */
+  @Serializable
+  data class DeviceAlbum(val volume: String, val bucketId: String) : Route
 
   /** [album] carries the likes and comments of an album link. */
   @Serializable
@@ -75,9 +102,24 @@ sealed interface Route {
   @Serializable
   data class Person(val id: RemoteId, val space: RemoteId? = null) : Route
 
+  /** The cities of the viewer's photos. */
+  @Serializable
+  data object Places : Route
+
+  @Serializable
+  data class Place(val city: String) : Route
+
+  /** Near [at], or else wherever there are photos. */
+  @Serializable
+  data class Map(val at: GeoPoint? = null) : Route
+
   /** Null [id] is today's lane. */
   @Serializable
   data class Memory(val id: RemoteId? = null) : Route
+
+  /** Every memory there is. */
+  @Serializable
+  data object Memories : Route
 
   @Serializable
   data object SharedLinks : Route
@@ -106,14 +148,11 @@ sealed interface Route {
   @Serializable
   data object DeviceAlbums : Route
 
-  /** One of them: [bucket] of [volume], as the media store names it. */
-  @Serializable
-  data class DeviceAlbum(val volume: String, val bucket: String) : Route
-
   companion object {
     /** Pages of the settings, which a wide window shows beside their list. */
     val sections: Set<Route> = setOf(
-      PreferenceSettings, PhotoGridSettings, LanguageSettings, NetworkingSettings, AdvancedSettings, SyncStatus, DeviceIndex, Logs, WhatsNew,
+      PreferenceSettings, PhotoGridSettings, BackupOptions, NotificationSettings, LanguageSettings, NetworkingSettings, AdvancedSettings, SyncStatus, DeviceIndex,
+      Logs, WhatsNew,
     )
   }
 }

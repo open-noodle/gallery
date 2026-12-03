@@ -152,6 +152,18 @@ turning backup on. Automatic backup uses regular jobs. Not asked for: exact alar
 (its state is only read; the app's settings may link to Android's page). `RUN_USER_INITIATED_JOBS`, `RECEIVE_BOOT_COMPLETED` and
 `POST_NOTIFICATIONS` need no declaration; photos and videos do ("core functionality: backup").
 
+## Backup screens
+
+`feature:backup` says what backup does. `say(Situation)` is the one sentence, a pure function over what the engine, the device index
+and Android report; `SayTest` goes through every combination and holds that nothing pending is ever called backed up, and
+`src/test/resources/said.txt` is every state in words. `problems` are the cards, `mark` the account picture, `notice` and
+`staleNotice` what is told outside the app. Strings are chosen in `Words.kt`.
+
+A new state is an entry in `src/debug`'s `States` or `Pages`: it is then in the gallery of states
+(`adb shell am start -n de.opennoodle.gallery.preview.debug/de.opennoodle.gallery.app.BackupGalleryActivity`), in the
+pictures of every setup and, for the status, in `said.txt`. The app gathers the situation in `BackupScreens` and does
+what the pages ask for in `BackupPages`. Sign-in (`feature:connect`) is drawn from the same steps (`ui:design`'s `Steps`).
+
 ## Shell
 
 `feature:shell` shows what the slices register and knows none of it. A slice changes `app/Registry.kt` and `Destination` in
@@ -251,6 +263,37 @@ trash is by the day things went there, and its actions are `TrashActions`.
 | --- | --- |
 | `./gradlew :feature:library:testDebugUnitTest` | the page, the pins, the lists' pages and their pictures |
 | `./gradlew :bench:connectedBenchmarkReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.opennoodle.gallery.bench.LibraryTest -Pandroid.testInstrumentationRunnerArguments.servers=gallery,old,immich` | Library against the test servers and without them, on the emulator |
+
+## Places and maps
+
+What draws maps is `ui:map`'s alone, behind `MapEngine` (why MapLibre:
+[`specs/research/2026-12-01-native-android-map-engine.md`](../specs/research/2026-12-01-native-android-map-engine.md)). It shows what
+the server's style says, and what it fetches goes through a client that knows nothing of the session. `MarkerIndex` joins photos that are
+near each other, so an engine only gets the few dozen markers in sight. Tests draw a map of one color (`FakeEngine`).
+
+`CollectionsPort.places` has cities and markers, `TimelineScope.Place` and `TimelineScope.Map` their photos; all of it is in the database.
+`feature:places` has the pages:
+
+- **Library (20)**: `PlacesShelf` with `rememberPlaces`; `placesRows` in `Registry.library` goes then.
+- **Grid and viewer (15)**: `PhotosHost` draws a page's photos, `OpenPhoto` opens one with the list it is seen in. A covered map
+  (`MapModel.cover`) reads and changes nothing. Still `PlainPhotos`: 13b's `Timeline` needs `GridPictures` for any scope (today
+  `PhotosPictures` reads the main timeline's details) and, in the map's sheet, nested scrolling between its view and the sheet.
+- **Edit location** (viewer 15 and 23, selection 16): `EditLocationOf(assets, …)`, offered where `eligibility(EditLocation)` allows it.
+- **Details (23)**: `MapEngine.picture` for the small map, `Activity.viewPlace` for other map apps.
+
+## Memories
+
+`CollectionsPort.memories`: the lane of the day, the list, and what a link finds. The server's answer comes first, since memories sync
+for their owner only; `laneOf` says what is shown without it, and photos are as they are known here (`KnownPhotos`), or not at all where
+they may not be shown any more. `MemoryWords` makes titles of the server's facts.
+
+`feature:memories`: `MemoryStage` opens the player over everything and keeps it across rotation and process death; it is the session's
+(`LocalMemoryStage`). `MemoryLane(memories, stage)` is for a grid's `lane` slot, `MemoryRow` for a shelf; whatever opens a memory gives it
+`MemoryCards`, which it flies out of and back into. `MemoryPlay` is the order of things without a screen, `PlayerState` what moves. Moving
+pictures are `ClipSources`: the app's go through the session's connection (`MemoryClips`), which slice 15 can use too.
+
+The player is drawn by `ShellContent.over`, above the bar and all pages: back reaches it first, and while `OverHost.covers` nothing beneath
+it is drawn. The photo viewer can lie there as well.
 
 ## Widgets
 

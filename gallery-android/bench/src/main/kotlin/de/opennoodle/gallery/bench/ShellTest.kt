@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.bench
 
+import android.graphics.Rect
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -7,12 +8,14 @@ import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import java.util.regex.Pattern
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
@@ -40,20 +43,49 @@ class ShellTest(private val variant: String, private val server: Int, private va
 
   private fun tag(tag: String) = find(By.res(tag))
 
+  /** Where it is once it has come to rest: cards and the keyboard move what is below them. */
   private fun tap(tag: String) {
     device.waitForIdle()
-    try {
-      tag(tag).click()
-    } catch (_: StaleObjectException) {
-      tag(tag).click()
+    var before: Rect? = null
+    repeat(20) {
+      try {
+        val found = tag(tag)
+        val now = found.visibleBounds
+        if (now == before) return found.click()
+        before = now
+      } catch (_: StaleObjectException) {
+        // The page was drawn anew between finding and tapping.
+        before = null
+      }
+      Thread.sleep(150)
     }
+    tag(tag).click()
   }
 
   private fun assertGone(tag: String) = assertTrue(tag, device.wait(Until.gone(By.res(tag)), TIMEOUT))
 
+  /** After the first sign-in the app asks for what backup needs. Not what is tested here. */
+  private fun arrive() {
+    val shown = device.wait(Until.findObject(By.res(Pattern.compile("signed-in|not-now"))), TIMEOUT)
+    assertNotNull("signed in", shown)
+    if (shown.resourceName == "not-now") shown.click()
+    tag("signed-in")
+  }
+
+  /** Only into a field that has the focus: the keyboard moves it while it comes, and its own key acts on the one that has it. */
   private fun type(tag: String, text: String) {
-    tap(tag)
-    tag(tag).text = text
+    for (attempt in 1..4) {
+      try {
+        tap(tag)
+        if (device.wait(Until.hasObject(By.res(tag).focused(true)), 3_000) != true) continue
+        device.waitForIdle()
+        tag(tag).text = text
+        return
+      } catch (e: StaleObjectException) {
+        if (attempt == 4) throw e
+      }
+    }
+    fail("$tag does not take the focus")
   }
 
   @Before
@@ -70,7 +102,7 @@ class ShellTest(private val variant: String, private val server: Int, private va
     type("password", "password")
     device.pressEnter()
     tap("confirm")
-    tag("signed-in")
+    arrive()
     tag("page:Photos")
   }
 

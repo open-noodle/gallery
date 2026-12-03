@@ -9,6 +9,7 @@ import androidx.core.net.toUri
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.opennoodle.gallery.app.background.AndroidHealth
 import de.opennoodle.gallery.app.background.AndroidJobs
+import de.opennoodle.gallery.app.background.BackupNotices
 import de.opennoodle.gallery.app.background.BackupNotifications
 import de.opennoodle.gallery.app.platform.AndroidBackupConditions
 import de.opennoodle.gallery.app.platform.AndroidNetworkState
@@ -50,6 +51,7 @@ import de.opennoodle.gallery.core.backup.BackupNotifier
 import de.opennoodle.gallery.core.backup.ForegroundBackup
 import de.opennoodle.gallery.core.backup.GlobalReason
 import de.opennoodle.gallery.core.backup.Journal
+import de.opennoodle.gallery.core.backup.NetworkKind
 import de.opennoodle.gallery.core.backup.UploadsIntoCollections
 import de.opennoodle.gallery.core.backup.endBackup
 import de.opennoodle.gallery.core.db.CoreDatabase
@@ -86,6 +88,7 @@ import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.Policy
+import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.feature.library.LibraryFacts
@@ -103,16 +106,24 @@ import de.opennoodle.gallery.core.rest.connect.ServerSignIn
 import de.opennoodle.gallery.core.rest.connect.SignIn
 import de.opennoodle.gallery.core.rest.links.LiveSharedLinks
 import de.opennoodle.gallery.core.rest.links.SharedLinks
+import de.opennoodle.gallery.core.rest.memories.LiveMemoryLists
 import de.opennoodle.gallery.core.rest.transfer.Downloads
 import de.opennoodle.gallery.core.rest.transfer.OutgoingShares
 import de.opennoodle.gallery.core.sync.AssetMutations
 import de.opennoodle.gallery.core.sync.Collections
 import de.opennoodle.gallery.core.sync.SyncCoordinator
 import de.opennoodle.gallery.core.sync.clearSyncedData
+import de.opennoodle.gallery.feature.memories.LoadedMemoryPictures
+import de.opennoodle.gallery.feature.memories.LocalMemoryStage
+import de.opennoodle.gallery.feature.memories.MemoryLane
 import de.opennoodle.gallery.feature.people.LoadedFaces
 import de.opennoodle.gallery.feature.photos.PhotosHooks
 import de.opennoodle.gallery.feature.photos.PhotosModel
 import de.opennoodle.gallery.feature.photos.PhotosPictures
+import de.opennoodle.gallery.feature.places.AndroidWhereabouts
+import de.opennoodle.gallery.feature.places.MapKit
+import de.opennoodle.gallery.feature.places.MapServer
+import de.opennoodle.gallery.feature.places.PlacePictures
 import de.opennoodle.gallery.feature.settings.themeSettings
 import de.opennoodle.gallery.feature.sharing.SharingPictures
 import de.opennoodle.gallery.feature.widget.LiveWidgetServer
@@ -121,6 +132,9 @@ import de.opennoodle.gallery.feature.widget.Widgets
 import de.opennoodle.gallery.feature.widget.sessionEnd
 import de.opennoodle.gallery.ui.design.strings.Strings
 import de.opennoodle.gallery.ui.design.strings.StringsLoader
+import de.opennoodle.gallery.ui.map.MapEngine
+import de.opennoodle.gallery.ui.map.MapLibreEngine
+import de.opennoodle.gallery.ui.timeline.PhotoPlaces
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -129,6 +143,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -237,17 +252,24 @@ class AppCore(
 
   private fun widgetProblem(e: Throwable) = log.write(LogLevel.Error, "widget", "failed", e)
 
+  /** Loads nothing before the first map. */
+  val mapEngine: MapEngine = MapLibreEngine(app, app.cacheDir.resolve("map"), "Gallery/${BuildConfig.VERSION_NAME}")
+  private val clearMap = SessionEndHook { _, reason -> if (AccountData.Caches in reason.clears) mapEngine.clear() }
+
   /** A session whose end was cut short ends before there are any. */
   @Volatile private var shownImages: Images? = null
   private val clearImages = SessionEndHook { account, reason ->
     shownImages?.let { images ->
       images.sessionEnd.onEnd(account, reason)
-      if (AccountData.Caches in reason.clears) faces.clear()
+      if (AccountData.Caches in reason.clears) {
+        faces.clear()
+        memoryPictures.clear()
+      }
     } ?: Images.wipe(app, reason)
   }
 
   val sessions: SessionManager = runBlocking {
-    SessionManager.restore(scope, store, listOf(clearCookies, clearAddresses(stored), clearSyncedData(database, serverCache), clearPicture, clearImages, clearWidgets, endBackup(journal))) { log.write(LogLevel.Error, "session", "end hook", it) }
+    SessionManager.restore(scope, store, listOf(clearCookies, clearAddresses(stored), clearSyncedData(database, serverCache), clearPicture, clearImages, clearMap, clearWidgets, endBackup(journal))) { log.write(LogLevel.Error, "session", "end hook", it) }
   }
 
   /** Who was signed in when the process started. */
@@ -288,12 +310,21 @@ class AppCore(
   val imageSettings: ImageSettings = StoredImageSettings(app)
   /** Faces in memory; what is on the disk is [images]'. */
   val faces: LoadedFaces by lazy { LoadedFaces(images.loader) }
+  val memoryPictures: LoadedMemoryPictures by lazy { LoadedMemoryPictures(images.loader) }
+
+  /** A photo the Photos tab is to show, and where its photos are. */
+  val shownInTimeline = MutableSharedFlow<RowKey>(extraBufferCapacity = 1)
+  var photoPlaces: () -> PhotoPlaces? = { null }
+    private set
   val images: Images = serverPictures(app, scope, imageSettings, connection) { (sessions.state.value as? SessionState.Active)?.session }.also { images ->
     shownImages = images
     app.registerComponentCallbacks(object : ComponentCallbacks2 {
       override fun onTrimMemory(level: Int) {
         images.onTrimMemory(level)
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) faces.clear()
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+          faces.clear()
+          memoryPictures.clear()
+        }
       }
 
       override fun onConfigurationChanged(newConfig: Configuration) = Unit
@@ -326,32 +357,6 @@ class AppCore(
     log = { text, error -> log.write(LogLevel.Warning, "backup", text, error) },
   ).also { ForegroundBackup(scope, it, sessions, backupFacts, foreground.state).start() }
 
-  val health = AndroidHealth(app, conditions.localNetworkAllowed)
-  val background = BackgroundBackup(
-    scope, backup, sessions, device, sync, conditions, AndroidJobs(app) { text, error -> log.write(LogLevel.Warning, "background", text, error) },
-    object : BackupNotifier {
-      // Its notice is slice 10's.
-      override fun onStale(since: Long, reason: GlobalReason?) = log.write(LogLevel.Warning, "background", "nothing whole since $since: $reason")
-    },
-    log = { text, error -> log.write(LogLevel.Warning, "background", text, error) },
-  ).also { it.start() }
-
-  init {
-    val chosen = sessions.state.flatMapLatest { state -> (state as? SessionState.Active)?.let { backup.settings(it.session.account) } ?: flowOf(null) }
-    scope.launch(Dispatchers.IO) {
-      notifications.channels()
-      notifications.follow(scope, backup, background, chosen, foreground.state)
-    }
-    scope.launch { connection.link.map { it?.address }.distinctUntilChanged().collect { conditions.checkLocalNetwork(connection.isLocal()) } }
-    // Nobody announces that a permission or a restriction changed.
-    scope.launch {
-      merge(foreground.resumes, background.running.map { }).collect {
-        conditions.checkLocalNetwork()
-        health.refresh()
-      }
-    }
-  }
-
   /** Device files stay: no [de.opennoodle.gallery.core.api.DeviceDeletion] but the one that is off is handed to anything. */
   val mutations: AssetMutationsPort = AssetMutations(
     scope, sessions, connection, database, { facts.state.value.capabilities() }, tasks, onChanged = sync::request,
@@ -367,6 +372,7 @@ class AppCore(
   val collections: CollectionsPort = Collections(
     scope, sessions, connection, database, LiveCollectionLists(serverLists, { facts.state.value.capabilities() }, connection::transport), serverLists, sync,
     UploadsIntoCollections(backup, backupFacts, sessions), log = { level, text, error -> log.write(level, "collections", text, error) },
+    memories = LiveMemoryLists(serverLists, { facts.state.value.capabilities() }, transport = connection::transport),
   )
 
   val links: SharedLinks = LiveSharedLinks(
@@ -393,6 +399,11 @@ class AppCore(
   )
   val libraryPictures = LibraryPictures.of(images.loader)
   val trash = TrashActions(mutations)
+  val mapServer: Flow<MapServer> = combine(facts.state, connection.link, ::mapServer).distinctUntilChanged()
+  val placePictures = PlacePictures.of(images.loader)
+  val mapKit = MapKit(
+    mapEngine, AndroidWhereabouts(app), { appSettings.state.value.askedForLocation }, { appSettings.change { it.copy(askedForLocation = true) } },
+  )
   val libraryRows = Registry.library(this)
 
   /** What decides who may do what with albums, spaces and people, besides the role. */
@@ -405,6 +416,39 @@ class AppCore(
   val shares = OutgoingShares(scope, sessions, connection, app.cacheDir.resolve("outgoing"), tasks).also { scope.launch { it.clearLeftovers() } }
   val selections = SelectionFiles(app.noBackupFilesDir.resolve("selections"))
 
+  val networkKind: StateFlow<NetworkKind> = conditions.network
+  val health = AndroidHealth(app, conditions.localNetworkAllowed)
+  val background = BackgroundBackup(
+    scope, backup, sessions, device, sync, conditions, AndroidJobs(app) { text, error -> log.write(LogLevel.Warning, "background", text, error) },
+    object : BackupNotifier {
+      override fun onStale(since: Long, reason: GlobalReason?) {
+        log.write(LogLevel.Warning, "background", "nothing whole since $since: $reason")
+        scope.launch(Dispatchers.IO) { notices.stale() }
+      }
+    },
+    log = { text, error -> log.write(LogLevel.Warning, "background", text, error) },
+  ).also { it.start() }
+
+  val screens = BackupScreens(scope, sessions, backup, background, device, sync, connection.link)
+  private val notices: BackupNotices = BackupNotices(app, strings, backup, screens, appSettings.state, foreground.state)
+
+  init {
+    scope.launch(Dispatchers.IO) { notices.follow(this@AppCore.scope, tasks, background) }
+    val chosen = sessions.state.flatMapLatest { state -> (state as? SessionState.Active)?.let { backup.settings(it.session.account) } ?: flowOf(null) }
+    scope.launch(Dispatchers.IO) {
+      notifications.channels()
+      notifications.follow(scope, backup, background, chosen, foreground.state)
+    }
+    scope.launch { connection.link.map { it?.address }.distinctUntilChanged().collect { conditions.checkLocalNetwork(connection.isLocal()) } }
+    // Nobody announces that a permission or a restriction changed.
+    scope.launch {
+      merge(foreground.resumes, background.running.map { }).collect {
+        conditions.checkLocalNetwork()
+        health.refresh()
+      }
+    }
+  }
+
   /** The Photos tab's, kept while the app runs: a window that turns finds them as they were. Nothing is read while it is not shown. */
   val photos = PhotosModel(
     scope, timelines, appSettings,
@@ -412,7 +456,9 @@ class AppCore(
     { (sessions.state.value as? SessionState.Active)?.session?.account }, selections,
   )
   val photoPictures by lazy { PhotosPictures.of(images, photos::details) }
-  val photosHooks = PhotosHooks(uploads = backup.tiles)
+  val photosHooks = PhotosHooks(
+    uploads = backup.tiles, lane = { LocalMemoryStage.current?.let { MemoryLane(collections.memories, it) } }, show = shownInTimeline, places = { photoPlaces = it },
+  )
 
   val widgets = Widgets(
     app, scope, sessions, timelines, collections, sync, connection.link, images, LiveWidgetServer { ApiCaller(connection.transport(it)) }, shownInWidgets, strings,

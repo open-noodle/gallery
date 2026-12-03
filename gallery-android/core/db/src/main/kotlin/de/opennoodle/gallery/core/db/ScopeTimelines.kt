@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.core.db
 
 import de.opennoodle.gallery.core.api.IndexSnapshot
+import de.opennoodle.gallery.core.api.MapFilter
 import de.opennoodle.gallery.core.api.TileFlags
 import de.opennoodle.gallery.core.api.TimelineOrder
 import de.opennoodle.gallery.core.api.TimelineScope
@@ -17,7 +18,7 @@ import kotlin.coroutines.coroutineContext
  * this one takes what its server shows there: the timeline and the archive. The order is day, instant, row key, as everywhere;
  * Flutter orders some of these by the instant alone and then counts them into days.
  */
-internal fun indexQuery(scope: TimelineScope, account: AccountKey?, zone: ZoneId): IndexQuery? {
+internal fun indexQuery(scope: TimelineScope, account: AccountKey?, zone: ZoneId, now: () -> Long = System::currentTimeMillis): IndexQuery? {
   if (scope is TimelineScope.Main) return MainTimeline(account, scope.view)
   if (scope is TimelineScope.DeviceAlbum) return DeviceAlbumTimeline(account, scope)
   if (account == null) return null
@@ -35,6 +36,7 @@ internal fun indexQuery(scope: TimelineScope, account: AccountKey?, zone: ZoneId
     is TimelineScope.Space -> Listed(SPACE, account, scope.space)
     is TimelineScope.Person -> Listed(PERSON, account, scope.person, showsTimelineOnly = true)
     is TimelineScope.Place -> Listed(PLACE, account, scope.city, showsTimelineOnly = true)
+    is TimelineScope.Map -> MapTimeline(account, scope, now)
     is TimelineScope.RemoteAssets -> Listed(NAMED, account, scope.assets.joinToString("\",\"", "[\"", "\"]") { it.toString().replace("-", "") })
     TimelineScope.RecentlyAdded -> ByMoment(RECENTLY_ADDED, TimelineOrder.LastAddedFirst, account, zone)
     is TimelineScope.Main, is TimelineScope.DeviceAlbum, is TimelineScope.Other -> null
@@ -69,6 +71,30 @@ private class Listed(
       }
     }
     return out.build(order)
+  }
+}
+
+/** What lies within the map, as `_watchMapBucket` and `inBounds` have it. */
+private class MapTimeline(private val account: AccountKey, private val scope: TimelineScope.Map, private val now: () -> Long) : IndexQuery {
+  private val sql = MAP.replace(DIRECTION, "DESC")
+  override val statements get() = listOf(sql)
+
+  // A favorite decides whether a photo is here at all.
+  override val isPatchable get() = !scope.filter.onlyFavorites
+  override val showsTimelineOnly get() = !scope.filter.archived
+
+  override suspend fun snapshot(sql: Sql, version: Long): IndexSnapshot {
+    val out = IndexBuilder(version, 1024)
+    val within = scope.bounds
+    val arguments = mapArguments(account, scope.filter, now()) + listOf(within.south, within.north, within.west, within.east)
+    sql.use(this.sql, arguments.toTypedArray()) {
+      var row = 0
+      while (step()) {
+        if (row++ and 0xfff == 0) coroutineContext.ensureActive()
+        out.add(getLong(0), getLong(1))
+      }
+    }
+    return out.build()
   }
 }
 
@@ -120,7 +146,7 @@ private class DeviceAlbumTimeline(private val account: AccountKey?, private val 
 
 private const val DIRECTION = "/*direction*/"
 internal const val SHOWN = "r.deleted_at IS NULL AND r.visibility IN ('timeline', 'archive')"
-private const val IN_TIMELINE = "r.deleted_at IS NULL AND r.visibility = 'timeline'"
+internal const val IN_TIMELINE = "r.deleted_at IS NULL AND r.visibility = 'timeline'"
 
 // A tile's bits are fixed (TileFlags), so the copy on this phone is one more of them.
 private const val COLUMNS = "r.row_key, r.tile | (EXISTS (SELECT 1 FROM device_asset d WHERE d.checksum = r.checksum) * ${TileFlags.ON_DEVICE})"
@@ -150,8 +176,8 @@ private const val IN_ANY_SPACE = """(
 )"""
 
 // `viewer_visibility.dart`: here it is the album's own flag that counts, not the viewer's hide, as in the server's search.
-private const val VISIBLE_TO_VIEWER = """(
-  r.owner_id = ?1 OR r.owner_id IN $OWNERS OR EXISTS (
+private const val THROUGH_SPACE = """(
+  EXISTS (
     SELECT 1 FROM shared_space_asset sa
     JOIN shared_space_member m ON m.space_id = sa.space_id AND m.user_id = ?1 AND m.show_in_timeline = 1
     WHERE sa.asset_id = r.id
@@ -166,6 +192,18 @@ private const val VISIBLE_TO_VIEWER = """(
     WHERE aa.asset_id = r.id
   )
 )"""
+
+internal const val VISIBLE_TO_VIEWER = "(r.owner_id = ?1 OR r.owner_id IN $OWNERS OR $THROUGH_SPACE)"
+
+/** What a map shows (`map.repository.dart`), with [mapArguments] from the second parameter on. */
+internal const val ON_MAP = """
+r.deleted_at IS NULL AND (r.visibility = 'timeline' OR ?2 AND r.visibility = 'archive')
+AND (NOT ?3 OR r.is_favorite = 1)
+AND (?5 IS NULL OR r.created_at >= ?5) AND (?6 IS NULL OR r.created_at <= ?6)
+AND (r.owner_id = ?1 OR ?4 AND r.owner_id IN $OWNERS OR $THROUGH_SPACE)"""
+
+internal fun mapArguments(account: AccountKey, filter: MapFilter, now: Long): List<Any?> =
+  listOf(account.userId, filter.archived, filter.onlyFavorites, filter.partners, filter.since(now), filter.until)
 
 /**
  * Of the viewer's own stacks an album shows one photo: the cover if the album has it, else the earliest the album has. Other
@@ -261,6 +299,13 @@ $ORDER"""
 private const val PLACE = """
 SELECT $COLUMNS FROM remote_exif e CROSS JOIN remote_asset r ON r.id = e.asset_id
 WHERE e.city = ?2 AND $IN_TIMELINE AND $VISIBLE_TO_VIEWER
+$ORDER"""
+
+private const val MAP = """
+SELECT $COLUMNS FROM remote_exif e CROSS JOIN remote_asset r ON r.id = e.asset_id
+WHERE e.latitude BETWEEN ?7 AND ?8 AND (
+  CASE WHEN ?9 <= ?10 THEN e.longitude BETWEEN ?9 AND ?10 ELSE e.longitude >= ?9 OR e.longitude <= ?10 END
+) AND $ON_MAP
 $ORDER"""
 
 private const val NAMED = """
