@@ -104,6 +104,7 @@ class ViewerRulesTest {
     assertEquals(ViewerOrigin.Favorites, originOf(TimelineScope.Favorites))
     assertEquals(ViewerOrigin.DeviceAlbum, originOf(TimelineScope.DeviceAlbum("external_primary", "1")))
     assertEquals(ViewerOrigin.Other, originOf(TimelineScope.Album(RemoteId(1, 2))))
+    assertEquals("the locked folder's own, and only there", ViewerOrigin.Locked, originOf(TimelineScope.Locked))
   }
 
   @Test

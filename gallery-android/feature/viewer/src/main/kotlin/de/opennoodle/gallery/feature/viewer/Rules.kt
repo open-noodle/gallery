@@ -105,6 +105,8 @@ fun originOf(scope: TimelineScope): ViewerOrigin = when (scope) {
   TimelineScope.Archive -> ViewerOrigin.Archive
   TimelineScope.Favorites -> ViewerOrigin.Favorites
   is TimelineScope.DeviceAlbum -> ViewerOrigin.DeviceAlbum
+  // Only the locked folder lists locked photos, and only there may they be shown.
+  TimelineScope.Locked -> ViewerOrigin.Locked
   else -> ViewerOrigin.Other
 }
 
