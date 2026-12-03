@@ -70,18 +70,22 @@ struct GraphTests {
     }
   }
 
-  /// Spec 4.1: an extension sees CoreModel, CoreHTTP and one small shared target of its own, which sees no more than they do.
-  static let extensionTargets: [String: String] = ["Widgets": "HomeWidgets"]
+  /// Spec 4.1: an extension sees CoreModel, CoreHTTP and one small shared target of its own, which sees no more than they do
+  /// (CoreHTTP brings CoreAPI). GalleryStrings, which sees nothing, gives the extensions' texts the nine locales (31).
+  static let extensionTargets: [String: String] = ["Widgets": "HomeWidgets", "Share": "ShareHandOver"]
+  /// The one module of the app that reads what an extension hands over, where the app does not do it itself.
+  static let receivers: [String: String] = ["ShareHandOver": "CoreBackup"]
 
   static func extensionViolations(_ name: String, source: String) -> [String] {
-    let allowed = Set(["CoreModel", "CoreHTTP"] + [extensionTargets[name]].compactMap { $0 })
+    let allowed = Set(["CoreModel", "CoreHTTP", "GalleryStrings"] + [extensionTargets[name]].compactMap { $0 })
     return imports(source).filter { (graph.modules[$0] != nil || graph.c[$0] != nil) && !allowed.contains($0) }
   }
 
   @Test func extensionsSeeLittle() throws {
     for shared in Self.extensionTargets.values {
-      #expect(Set(Self.graph.modules[shared] ?? ["?"]).isSubset(of: ["CoreModel", "CoreHTTP"]), "\(shared)")
-      #expect(!Self.graph.modules.contains { $0.value.contains(shared) }, "\(shared) is the extension's, no module builds on it")
+      #expect(Set(Self.graph.modules[shared] ?? ["?"]).isSubset(of: ["CoreModel", "CoreAPI", "CoreHTTP"]), "\(shared)")
+      let builders = Self.graph.modules.filter { $0.value.contains(shared) }.map(\.key)
+      #expect(builders.allSatisfy { $0 == Self.receivers[shared] }, "\(shared) is the extension's: only its receiver builds on it")
     }
     var files = 0
     for name in ["Widgets", "Share", "BackgroundUpload"] {
