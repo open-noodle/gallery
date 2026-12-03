@@ -120,10 +120,13 @@ class FaultMatrixTest {
     Fault("paused") { runBlocking { app.engine.pause(install.clock + 3_600_000) } },
     Fault("a sync from the start", ends = { app.sync.resync() }) { runBlocking { app.scope.async { app.sync.resync() } } },
     Fault("restored from a backup") {
-      takenAway += cloud.assets.values.map { it.sha1 }
-      cloud.restore { false }
-      me.sync.remove("X", SyncServerModel.data()) { _, _ -> true }
-      me.sync.forgetDeletions()
+      // At once, as for the server: an upload of the other two at work in between was otherwise taken away without being counted.
+      synchronized(cloud) {
+        takenAway += cloud.assets.values.map { it.sha1 }
+        cloud.restore { false }
+        me.sync.remove("X", SyncServerModel.data()) { _, _ -> true }
+        me.sync.forgetDeletions()
+      }
     },
     Fault("another app uploads the same") {
       for (file in phone.files) if (cloud.of(me).none { it.sha1 == Cloud.hex(file.data) }) cloud.store(me, file.data, file.name)
