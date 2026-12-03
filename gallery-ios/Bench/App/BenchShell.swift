@@ -1,3 +1,4 @@
+import FeatureMemories
 import FeatureShell
 import GalleryStrings
 import SwiftUI
@@ -11,6 +12,7 @@ struct BenchShell: View {
   let t: Timeline, o: Options
   @State private var shell = ShellContext()
   @State private var stage = GridStage()
+  @State private var remembering: Remembering?
   @State private var model = ShellModel(ShellBar(registered: Set(ShellPlace.allCases), spacesInBar: !UserDefaults.standard.bool(forKey: "albums")))
 
   var body: some View {
@@ -18,12 +20,13 @@ struct BenchShell: View {
       model,
       tabs: [
         ShellTab(
-          .photos, hasOwnHeader: true, root: { AnyView(BenchPhotos(t: t, o: o)) },
+          .photos, hasOwnHeader: true, root: { AnyView(BenchPhotos(t: t, o: o, remembering: remembering)) },
           again: { if t.model.mode == .all { t.model.view?.toTop() } else { t.model.go(.all) } }),
-        stand(.albums, "Albums"), stand(.spaces, "Spaces"), stand(.library, "Library"), stand(.search, "Search"),
+        stand(.albums, "Albums"), stand(.spaces, "Spaces"), library, stand(.search, "Search"),
       ],
       destinations: []
     )
+    .overlay { if let remembering { RememberingOverlay(remembering: remembering) } }
     .environment(shell)
     .environment(stage)
     .environment(\.accent, Accent(light: 0x007AFF, dark: 0x0A84FF))
@@ -31,6 +34,7 @@ struct BenchShell: View {
     .environment(\.layoutDirection, o.rtl ? .rightToLeft : .leftToRight)
     .preferredColorScheme(o.theme == 0 ? nil : o.theme == 1 ? .light : .dark)
     .onAppear {
+      if Remembering.isOn { remembering = Remembering(t, o) }
       shell.person = ShellPerson(name: "Pierre")
       shell.isOffline = UserDefaults.standard.bool(forKey: "offline")
       shell.isSyncing = UserDefaults.standard.bool(forKey: "syncing")
@@ -47,13 +51,18 @@ struct BenchShell: View {
     }
   }
 
+  private var library: ShellTab {
+    guard let remembering else { return stand(.library, "Library") }
+    return ShellTab(.library, root: { AnyView(MemoryListScreen(remembering.model)) })
+  }
+
   private func stand(_ place: ShellPlace, _ name: String) -> ShellTab {
     ShellTab(place, root: { AnyView(List(0..<40, id: \.self) { Text("\(name) \($0)") }.navigationTitle(name).shellToolbar()) })
   }
 }
 
 private struct BenchPhotos: View {
-  let t: Timeline, o: Options
+  let t: Timeline, o: Options, remembering: Remembering?
   @Environment(GridStage.self) private var stage
   @Environment(\.horizontalSizeClass) private var width
   @Environment(\.layoutDirection) private var direction
@@ -65,7 +74,8 @@ private struct BenchPhotos: View {
         TimelineLayers(
           s, head: geo.safeAreaInsets.top + Approved.Shell.head,
           foot: geo.safeAreaInsets.bottom + Approved.Shell.foot + (width == .regular ? GroupingPill.height : 0),
-          overviewHead: geo.safeAreaInsets.top + Approved.Shell.overviewHead, rtl: direction == .rightToLeft)
+          overviewHead: geo.safeAreaInsets.top + Approved.Shell.overviewHead, rtl: direction == .rightToLeft
+        ) { remembering?.place($0) }
         if s.index.size == 0 { EmptyMessage("photo.badge.plus", "No Photos", "Take a photo.") }
         UIDesign.Scrim(height: geo.safeAreaInsets.top + Approved.Shell.scrim).ignoresSafeArea()
         if s.selecting {

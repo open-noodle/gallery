@@ -17,4 +17,6 @@ public enum Route: Hashable, Codable, Sendable {
   case person(RemoteId)
   /// Nil is today's lane.
   case memory(RemoteId? = nil)
+  /// All of them.
+  case memories
 }
