@@ -214,8 +214,23 @@ interface TimelinePort {
   /** The row of a server's photo, to find it in a timeline. Null when it is not here. */
   suspend fun rowOf(asset: RemoteId): RowKey?
 
+  /** Where a link to a server's photo leads. */
+  suspend fun linked(asset: RemoteId): LinkedPhoto = rowOf(asset)?.let { LinkedPhoto.Shown(it) } ?: LinkedPhoto.NotHere
+
   /** For whoever looks into a problem. Null when it is not here, or locked; a locked photo is not among the others either. */
   suspend fun inspect(row: RowKey): Inspected? = null
+}
+
+/** What a link to a server's photo finds here. */
+sealed interface LinkedPhoto {
+  /** Among the photos of the timeline or the archive, the viewer's or others'. */
+  data class Shown(val row: RowKey) : LinkedPhoto
+
+  /** In the viewer's own trash, where it opens. */
+  data class Trashed(val row: RowKey) : LinkedPhoto
+
+  /** Not synced, not to be seen, or locked: a link says nothing of which. A locked photo opens in the locked folder alone. */
+  data object NotHere : LinkedPhoto
 }
 
 /** Shows what is not in the database: server search, memories, folders. */

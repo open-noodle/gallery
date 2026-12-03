@@ -340,6 +340,25 @@ The server takes any number of wrong PINs, and the app adds no limit of its own.
   comes in. A viewer over it is opened with `ViewerOrigin.Locked` from `PlainLockedGrid`'s `onOpen` and has to be `isInLocked` for `Navigation`.
 - **Locking from elsewhere**: `rememberLockPhotos(mutations, messages).start(eligible)` asks what has to be asked (`Locking`).
 
+## Links, shares, open with
+
+Slice 31. Nothing another app hands over is trusted, and nothing of it changes or deletes a file.
+
+- **Links**: `DeepLinkParser` reads `immich://` and `noodle-gallery://` as the Flutter app does, and the paths of `my.immich.app` and
+  `my.noodle.gallery`, which name a place and never a server: a link opens on the server signed in to, or waits for a sign-in
+  (`MainViewModel`'s pending route), and nothing else it carries is read. No link leads to the sign-in, the locked folder or what
+  another app shared. What opens nothing says so (`LinkNotice`); read-only mode opens nothing from outside. A photo is found with
+  `TimelinePort.linked`: shown, in the viewer's own trash (it opens as trash), or not here, which a locked one is too.
+- **The claim**: the filters are on `.Links`, an alias that is off in the manifest; `LinkClaim` turns it on at every start only where no
+  other app answers the links, because the Flutter app's widgets open them without naming a package.
+- **Shares and open with** (`feature:incoming`): `IncomingReader` takes `content:` addresses only, never one of this app's providers,
+  at most 500, each copied at once into `no_backup/incoming` (`BatchStore`) as far as the phone has room; names are cleaned
+  (`IncomingRules`). `Route.Incoming` and `Route.OpenedFile` show a batch; uploads are the uploader's (`BackupEngine.requestShared`,
+  into an album or a space), go on when the page is left, and survive a death (`BackupEngine.requested`). `IncomingKeeper` drops a copy
+  once uploaded and a batch once its page was left and nothing is on its way; `sweep` takes what is a day old.
+- `IncomingOnDeviceTest` on an emulator: the rules with another package's provider (`SenderProvider`), and with `-e server` the
+  whole way on a server of `tools/testserver.sh`.
+
 ## Folders
 
 Where the originals lie on the server (`view/folder/unique-paths`, `view/folder`), which every server has: stock Immich lists the

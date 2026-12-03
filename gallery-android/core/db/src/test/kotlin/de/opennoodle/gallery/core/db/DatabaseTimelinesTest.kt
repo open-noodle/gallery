@@ -5,6 +5,7 @@ import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.RowChange
 import de.opennoodle.gallery.core.api.TileFlags
 import de.opennoodle.gallery.core.api.TimelineCapability
+import de.opennoodle.gallery.core.api.LinkedPhoto
 import de.opennoodle.gallery.core.api.TimelineProvider
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.model.GeoBounds
@@ -383,6 +384,21 @@ class DatabaseTimelinesTest {
     assertEquals(1, snapshot.positionOf(timelines.rowOf(world.id("a"))!!))
     assertNull(timelines.rowOf(world.id("locked")))
     assertNull(timelines.rowOf(world.id("not here")))
+  }
+
+  @Test
+  fun `a link to a photo finds it where it is shown, the viewer's own trash as trash, and nothing locked even with the folder open`() = scene {
+    world.asset("shown")
+    world.asset("archived", visibility = "archive")
+    world.asset("theirs", owner = "peer")
+    world.asset("trashed", deleted = true)
+    world.asset("their trash", owner = "peer", deleted = true)
+    world.asset("locked", visibility = "locked")
+    world.asset("motion part", visibility = "hidden")
+    lockedFolder.value = true
+    for (name in listOf("shown", "archived", "theirs")) assertEquals(name, LinkedPhoto.Shown(timelines.rowOf(world.id(name))!!), timelines.linked(world.id(name)))
+    assertEquals(LinkedPhoto.Trashed(timelines.rowOf(world.id("trashed"))!!), timelines.linked(world.id("trashed")))
+    for (name in listOf("their trash", "locked", "motion part", "not here")) assertEquals(name, LinkedPhoto.NotHere, timelines.linked(world.id(name)))
   }
 
   @Test

@@ -188,6 +188,14 @@ sealed interface Route {
   @Serializable
   data class CleanupYear(val month: Int? = null) : Route
 
+  /** Files another app handed over to upload, kept as [batch]. No link leads here: only what another app shares. */
+  @Serializable
+  data class Incoming(val batch: String) : Route
+
+  /** A file another app asked to be shown, kept as [batch], with the Upload button. Not imported: it goes with the page. */
+  @Serializable
+  data class OpenedFile(val batch: String) : Route
+
   /** Photos behind the PIN, or the question for it. No link leads here, and nobody is taken back to what was open. */
   @Serializable
   data object LockedFolder : Route
