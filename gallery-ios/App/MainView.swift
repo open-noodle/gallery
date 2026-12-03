@@ -119,6 +119,24 @@ final class MainModel {
     }
   }
 
+  /// A photo's link, such as a widget's (35.5): the Photos tab at it, and the photo open. One that is not in the timeline (an album's
+  /// of somebody else, an archived one) leaves the timeline where it is.
+  func openPhoto(_ id: RemoteId) async {
+    // Right after a sign-in the photo arrives with the first sync.
+    var found: RowKey?
+    for _ in 0..<60 {
+      found = try? await core.library.timelines.row(of: id)
+      if found != nil || Task.isCancelled { break }
+      try? await Task.sleep(for: .milliseconds(500))
+    }
+    guard let key = found else { return }
+    showInPhotos(key)
+    for _ in 0..<30 {
+      if let view = photos.grid.view, let rect = view.rect(key) { return photos.hooks.open(key, rect, view) }
+      try? await Task.sleep(for: .milliseconds(100))
+    }
+  }
+
   func saved(_ session: Session) -> Saved {
     Saved(
       nav: nav.saved, photos: photos.saved, albums: features.albums.saved, spaces: features.spaces.saved,

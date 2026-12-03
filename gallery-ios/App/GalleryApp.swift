@@ -209,6 +209,7 @@ private struct ReadyView: View {
       .syncStatus, .whatsNew:
       settingsPath = [route]
     case let .memory(id): if let main { Task { await main.features.memories.follow(id) } }
+    case let .asset(id, _): if let main { Task { await main.openPhoto(id) } }
     default: if Registry.hasPage(route) { main?.nav.open(route) }
     }
   }

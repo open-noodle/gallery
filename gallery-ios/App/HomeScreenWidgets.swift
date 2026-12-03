@@ -17,7 +17,9 @@ final class HomeScreenWidgets: Sendable {
   private struct State {
     var running = false
     var again = false
+    /// When photos were last written; nil while there were none to write.
     var preparedAt: Int64?
+    var triedAt: Int64?
     var strings: Strings
   }
 
@@ -64,6 +66,10 @@ final class HomeScreenWidgets: Sendable {
           await refresh()
         } else {
           // The end hook has cleared it; this covers a start after the app was ended halfway through one.
+          state.withLock { state in
+            state.preparedAt = nil
+            state.triedAt = nil
+          }
           do { try await keeper.clear() } catch { log.error("widgets", "clear", error) }
           WidgetCenter.shared.reloadAllTimelines()
         }
@@ -74,6 +80,11 @@ final class HomeScreenWidgets: Sendable {
         // A sync writes in bursts.
         try? await Task.sleep(for: .seconds(2))
         await sweep()
+        // Without photos yet, the last change of a first sync must not be lost to the wait between tries.
+        let wait = state.withLock { state in
+          state.preparedAt == nil ? state.triedAt.map { max(0, 15_000 - (now - $0)) } : nil
+        }
+        if let wait, wait > 0 { try? await Task.sleep(for: .milliseconds(wait)) }
         if isStale { await refresh() }
       }
     }
@@ -104,7 +115,14 @@ final class HomeScreenWidgets: Sendable {
     if await isDue() { await refresh() }
   }
 
-  private var isStale: Bool { state.withLock { $0.preparedAt.map { now - $0 >= Self.fresh } ?? true } }
+  /// Its photos are older than `fresh`; without any, 15 seconds after the last try, since a first sync writes all the time.
+  private var isStale: Bool {
+    let now = now
+    return state.withLock { state in
+      if let at = state.preparedAt { return now - at >= Self.fresh }
+      return state.triedAt.map { now - $0 >= 15_000 } ?? true
+    }
+  }
 
   /// Its photos are old, or a widget was set to an album whose photos are not there yet.
   private func isDue() async -> Bool {
@@ -134,24 +152,31 @@ final class HomeScreenWidgets: Sendable {
     }
     guard isFirst else { return }
     repeat {
-      guard case let .active(session) = sessions.state.value else { break }
-      let strings = state.withLock { $0.strings }
-      let library = ShelfSource(session, photos, memories, loader, strings)
-      do {
-        let outcome = try await sessions.run(session, work: { try await self.keeper.prepare(library) }) { prepared in
-          try await self.keeper.commit(prepared, language: strings.locale.tag)
-        }
-        if outcome == .committed {
-          state.withLock { $0.preparedAt = now }
-          WidgetCenter.shared.reloadAllTimelines()
-        }
-      } catch {
-        log.error("widgets", "prepare", error)
-      }
+      if case let .active(session) = sessions.state.value { await prepare(session) }
     } while state.withLock { state in
       defer { state.again = false }
       state.running = state.again
       return state.again
+    }
+  }
+
+  private func prepare(_ session: Session) async {
+    let now = now
+    let strings = state.withLock { state in
+      state.triedAt = now
+      return state.strings
+    }
+    let library = ShelfSource(session, photos, memories, loader, strings)
+    do {
+      let outcome = try await sessions.run(session, work: { try await self.keeper.prepare(library) }) { prepared in
+        try await self.keeper.commit(prepared, language: strings.locale.tag)
+        // Right after a sign-in the database is still empty: the next change brings photos at once, not in half an hour.
+        let isEmpty = prepared.shelf[.all]?.photos.isEmpty ?? true
+        self.state.withLock { $0.preparedAt = isEmpty ? nil : now }
+      }
+      if outcome == .committed { WidgetCenter.shared.reloadAllTimelines() }
+    } catch {
+      log.error("widgets", "prepare", error)
     }
   }
 }
