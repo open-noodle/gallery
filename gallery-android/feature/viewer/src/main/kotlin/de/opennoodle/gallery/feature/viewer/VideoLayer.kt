@@ -68,6 +68,9 @@ internal class Player {
   /** Seeking or details hold it; letting go plays on if it played. */
   var held by mutableStateOf(false)
 
+  /** It was told to play or not on its first frame: what is asked of it now stays. */
+  var isStarted by mutableStateOf(false)
+
   val hasClip get() = clip != null
 
   fun toggle() {
@@ -112,6 +115,7 @@ internal fun VideoLayer(
   fit: RectF,
   zoomed: Boolean,
   player: Player,
+  faceBox: FaceBox? = null,
 ) {
   val isFilm = photo.isVideo()
   val wanted = isSettled && m.landed && !m.isClosing && (isFilm || motionPlaying)
@@ -129,6 +133,7 @@ internal fun VideoLayer(
       if (player.clip === clip) {
         player.clip = null
         player.playing = false
+        player.isStarted = false
       }
       clip.release()
     }
@@ -155,9 +160,11 @@ internal fun VideoLayer(
         player.playing = false
       }
     })
-    val start = !isFilm || settings.autoplay
+    // A view made again (the layer was laid out anew) goes on as it was: playing, or paused where a moment put it.
+    val start = if (player.isStarted) player.playing else !isFilm || settings.autoplay
     clip.play(start)
     player.playing = start
+    player.isStarted = true
   }
   // Details hold it, and give it back.
   LaunchedEffect(clip) {
@@ -214,6 +221,10 @@ internal fun VideoLayer(
       Modifier.requiredSize(with(density) { fit.width().toDp() }, with(density) { fit.height().toDp() }).testTag("viewer-clip")
         .graphicsLayer { alpha = if (m.drag.value != Offset.Zero || m.info.value > 0f) 0f else seen.value },
     )
+  }
+  // Beside the video, not in its box: a box coming or going must leave the video's view as it is.
+  Box(Modifier.offset { IntOffset(fit.left.roundToInt(), fit.top.roundToInt()) }) {
+    FaceBoxLayer(faceBox, Modifier.requiredSize(with(density) { fit.width().toDp() }, with(density) { fit.height().toDp() }))
   }
 }
 

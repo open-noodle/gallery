@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,12 +38,15 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.ViewerSettings
 import de.opennoodle.gallery.core.image.ImagePurpose
 import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.feature.viewer.spatial.drawsScenes
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.motion.Haptic
@@ -101,6 +105,8 @@ internal fun PhotoPage(
   w: Float,
   h: Float,
   pull: () -> Float,
+  spatial: SpatialState,
+  faceBox: FaceBox?,
 ) {
   val scope = rememberCoroutineScope()
   val policy = LocalMotionPolicy.current
@@ -181,10 +187,16 @@ internal fun PhotoPage(
   val moved = remember { RectF() }
   val clip = remember { Path() }
   val strings = LocalStrings.current
-  val label = photo?.let { strings.get(if (it.isVideo()) S.video else S.image) } ?: ""
+  val inDepth = isCurrent && spatial.on == row
+  val label = photo?.let { strings.get(if (inDepth) S.spatial_scene else if (it.isVideo()) S.video else S.image) } ?: ""
+  val lookAround = strings.get(S.spatial_scene_look_around)
 
   Box(
-    Modifier.fillMaxSize().testTag("viewer-page").semantics { contentDescription = label }
+    Modifier.fillMaxSize().testTag("viewer-page").semantics {
+      contentDescription = label
+      // Tilting or a finger moves the scene; this is the way without either.
+      if (inDepth) customActions = listOf(CustomAccessibilityAction(lookAround) { spatial.lookAround(System.nanoTime()); true })
+    }
       .pointerInput(row, isCurrent) {
         if (!isCurrent) return@pointerInput
         detectTapGestures(
@@ -197,7 +209,8 @@ internal fun PhotoPage(
             scope.launch { zoom.y.animateTo(y, policy.movement(Spring.Photo)) }
           },
           onLongPress = {
-            if (photo?.isMotion == true) {
+            // In depth a held finger steers the scene instead.
+            if (photo?.isMotion == true && !inDepth) {
               haptics.play(Haptic.LongPress)
               actions.onMotion(true)
             }
@@ -265,7 +278,9 @@ internal fun PhotoPage(
             1 -> settle(zoom, box(), speed, scope, policy)
           }
         }
-      },
+      }
+      // Innermost, so that it takes the moves before the pager and the drag down do: a held finger steers the scene.
+      .then(if (inDepth) Modifier.pointerInput(row) { steering(spatial, w, h) { haptics.play(Haptic.LongPress) } } else Modifier),
   ) {
     Canvas(Modifier.fillMaxSize()) {
       val b = picture.bitmap
@@ -292,7 +307,12 @@ internal fun PhotoPage(
           native.clipPath(clip)
         }
         val alpha = if (isCurrent && m.cell == null && stage.fromTile.not()) p.coerceIn(0f, 1f) else 1f
-        if (b == null) {
+        val scene = spatial.scene?.takeIf { inDepth && it.row == row && drawsScenes }
+        if (scene != null) {
+          // Read here, so that each frame draws again and composes nothing.
+          spatial.frame.longValue
+          spatial.painter?.draw(native, scene.image, scene.depth, scene.focus, dst, spatial.x.position, spatial.y.position, alpha)
+        } else if (b == null) {
           paint.color = if (color != 0) color else GREY
           paint.alpha = (255 * alpha).roundToInt()
           native.drawRect(dst, paint)
@@ -305,8 +325,25 @@ internal fun PhotoPage(
       }
     }
     if (isCurrent && photo != null) {
-      VideoLayer(stage, m, photo, isSettled, settings, online, motionPlaying, fitNow(), zoom.isZoomed, player)
+      VideoLayer(stage, m, photo, isSettled, settings, online, motionPlaying, fitNow(), zoom.isZoomed, player, faceBox)
     }
+  }
+}
+
+/** After a held finger, its moves steer the scene, from the middle of the page; letting go gives it back to the tilt. */
+private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.steering(spatial: SpatialState, w: Float, h: Float, onStart: () -> Unit) {
+  fun at(p: Offset) = spatial.steer((p.x - w / 2) / (w / 2), (p.y - h / 2) / (h / 2), System.nanoTime())
+  detectDragGesturesAfterLongPress(
+    onDragStart = {
+      onStart()
+      spatial.isSteered = true
+      at(it)
+    },
+    onDragEnd = { spatial.isSteered = false },
+    onDragCancel = { spatial.isSteered = false },
+  ) { change, _ ->
+    change.consume()
+    at(change.position)
   }
 }
 

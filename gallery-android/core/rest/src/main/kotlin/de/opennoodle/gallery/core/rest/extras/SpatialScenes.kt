@@ -21,7 +21,7 @@ import kotlinx.serialization.json.jsonObject
  * the depth map's address, so that a map made again is not taken from a cache. [mayChange]: the photo's actions (refresh, offer, stop
  * offering, automatic) are offered to this viewer, as the web does.
  */
-class SpatialFacts(val isOffered: Boolean, val hasChoice: Boolean, val choice: Boolean?, val depthVersion: String?, val mayChange: Boolean) {
+data class SpatialFacts(val isOffered: Boolean, val hasChoice: Boolean, val choice: Boolean?, val depthVersion: String?, val mayChange: Boolean) {
   companion object {
     val None = SpatialFacts(isOffered = false, hasChoice = false, choice = null, depthVersion = null, mayChange = false)
   }

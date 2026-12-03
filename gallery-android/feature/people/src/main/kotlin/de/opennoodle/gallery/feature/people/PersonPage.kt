@@ -63,7 +63,7 @@ import java.time.format.FormatStyle
 
 /** Somebody: who they are and their photos. */
 @Composable
-fun PersonPage(model: PersonModel, faces: FacePictures, grid: PersonGrid, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun PersonPage(model: PersonModel, faces: FacePictures, grid: PersonGrid, onBack: () -> Unit, modifier: Modifier = Modifier, videos: PersonVideos? = null) {
   val state by model.state.collectAsStateWithLifecycle()
   PersonScreen(
     state, faces, grid,
@@ -77,6 +77,7 @@ fun PersonPage(model: PersonModel, faces: FacePictures, grid: PersonGrid, onBack
       }
     },
     modifier,
+    videos = videos,
   )
 }
 
@@ -92,7 +93,15 @@ interface PersonActions {
 private enum class Open { Nothing, Options, Name, Birthday }
 
 @Composable
-fun PersonScreen(state: PersonState, faces: FacePictures, grid: PersonGrid, actions: PersonActions, modifier: Modifier = Modifier, today: LocalDate = LocalDate.now()) {
+fun PersonScreen(
+  state: PersonState,
+  faces: FacePictures,
+  grid: PersonGrid,
+  actions: PersonActions,
+  modifier: Modifier = Modifier,
+  today: LocalDate = LocalDate.now(),
+  videos: PersonVideos? = null,
+) {
   var open by rememberSaveable { mutableStateOf(Open.Nothing) }
   var isHeaderGone by rememberSaveable { mutableStateOf(false) }
   val person = state.person
@@ -118,7 +127,7 @@ fun PersonScreen(state: PersonState, faces: FacePictures, grid: PersonGrid, acti
           )
         }
       }
-      Content(state, faces, grid, actions, today, { isHeaderGone = it }) { open = it }
+      Content(state, faces, grid, actions, today, videos, { isHeaderGone = it }) { open = it }
     }
   }
   // Nothing stays open for somebody who may not any more.
@@ -134,7 +143,8 @@ fun PersonScreen(state: PersonState, faces: FacePictures, grid: PersonGrid, acti
 
 @Composable
 private fun Content(
-  state: PersonState, faces: FacePictures, grid: PersonGrid, actions: PersonActions, today: LocalDate, onHeader: (Boolean) -> Unit, onOpen: (Open) -> Unit,
+  state: PersonState, faces: FacePictures, grid: PersonGrid, actions: PersonActions, today: LocalDate, videos: PersonVideos?, onHeader: (Boolean) -> Unit,
+  onOpen: (Open) -> Unit,
 ) {
   val person = state.person
   if (person == null) {
@@ -147,7 +157,13 @@ private fun Content(
     }
     return
   }
-  val header: @Composable () -> Unit = { Header(person, state, faces, today, onOpen) }
+  val header: @Composable () -> Unit = {
+    Column {
+      Header(person, state, faces, today, onOpen)
+      val photos = state.photos
+      if (videos != null && photos is PhotosState.Photos) VideosShelf(person.ref, photos, videos, actions::details)
+    }
+  }
   val photos = state.photos
   if (photos is PhotosState.Photos) {
     val shown = remember(photos.snapshot, photos.list, actions) { PersonGridPhotos(photos.snapshot, photos.list, actions::details) }

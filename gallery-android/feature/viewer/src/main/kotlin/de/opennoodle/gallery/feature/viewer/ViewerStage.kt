@@ -15,6 +15,7 @@ import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.core.api.ViewerOrigin
 import de.opennoodle.gallery.core.api.ViewerSettings
 import de.opennoodle.gallery.core.image.ImagePurpose
+import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.timeline.PhotoPlaces
 import kotlinx.coroutines.CancellationException
@@ -36,6 +37,8 @@ class ViewerStage(
   internal val actions: ViewerActions,
   internal val isOnline: StateFlow<Boolean>,
   internal val settings: StateFlow<ViewerSettings>,
+  /** Spatial Scene and people's moments in videos (slice 38). */
+  internal val extras: ViewerExtras = ViewerExtras.None,
   /** The shorter side of the screen in pixels, for the size of a preview. */
   internal val screenSide: () -> Int,
 ) {
@@ -59,11 +62,12 @@ class ViewerStage(
   internal var visit by mutableStateOf(0)
     private set
 
-  fun open(scope: TimelineScope, row: RowKey, places: () -> PhotoPlaces? = { null }, origin: ViewerOrigin = originOf(scope)) {
+  /** [person]: opened from somebody's page; a video then shows their moments in it at once. */
+  fun open(scope: TimelineScope, row: RowKey, places: () -> PhotoPlaces? = { null }, origin: ViewerOrigin = originOf(scope), person: RemoteId? = null) {
     this.places = places
     fromTile = places() != null
     visit++
-    opened = OpenPhoto(scope, row, origin)
+    opened = OpenPhoto(scope, row, origin, person)
   }
 
   /** What [opened] last was, after the process was ended. Its grid, if any, says where it is through [attach]. */
