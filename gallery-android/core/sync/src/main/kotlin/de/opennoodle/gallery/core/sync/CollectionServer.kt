@@ -5,6 +5,7 @@ import de.opennoodle.gallery.core.api.HidePreview
 import de.opennoodle.gallery.core.api.MemberPermission
 import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.api.PersonRef
+import de.opennoodle.gallery.core.api.Tag
 import de.opennoodle.gallery.core.db.NewAlbum
 import de.opennoodle.gallery.core.db.NewSpace
 import de.opennoodle.gallery.core.http.ApiRequest
@@ -224,6 +225,21 @@ internal class CollectionServer(private val transport: HttpTransport) {
       )
     }
   }
+
+  // Tags
+
+  /** Those on a photo, by value. A server that sends none has none (`tags` is left out where tags are off). */
+  suspend fun tagsOn(asset: RemoteId): List<Tag> {
+    val answer = json("GET", listOf("assets", "$asset")) as? JsonObject ?: throw AppException(AppError.Unreachable)
+    return tagsOf(Payload(answer).list("tags"))
+  }
+
+  suspend fun allTags(): List<Tag> = tagsOf(json("GET", listOf("tags")) as? JsonArray ?: throw AppException(AppError.Unreachable))
+
+  private fun tagsOf(list: List<JsonElement>): List<Tag> = list.filterIsInstance<JsonObject>().map(::Payload).mapNotNull { tag ->
+    val value = ServerText.line(tag.textOrNull("value") ?: tag.textOrNull("name")).trim()
+    Tag(tag.idOrNull("id") ?: return@mapNotNull null, value).takeIf { value.isNotEmpty() }
+  }.distinctBy { it.id }.sortedWith(compareBy<Tag> { it.value.lowercase() }.thenBy { it.value })
 
   // Null leaves a field out; JsonNull sends one.
   private suspend fun call(method: String, path: List<String>, vararg body: Pair<String, JsonElement?>) {
