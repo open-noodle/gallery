@@ -17,6 +17,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -26,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -144,7 +146,20 @@ internal fun PhotoPage(
       picture.bitmap = loaded.bitmap
       picture.swap.snapTo(0f)
       policy.fading { picture.swap.animateTo(1f, policy.fade(de.opennoodle.gallery.ui.motion.Duration.Quick)) }
+      val gone = picture.before
       picture.before = null
+      // The page's own, drawn no more after this frame.
+      if (gone != null && gone !== stage.prepared(row) && gone !== m.first) {
+        withFrameNanos { }
+        gone.recycle()
+      }
+    }
+  }
+  // What a page decoded is its own, and goes with it; the picture a finger prepared is the stage's.
+  DisposableEffect(picture) {
+    onDispose {
+      val prepared = stage.prepared(row)
+      for (b in listOfNotNull(picture.bitmap, picture.before)) if (b !== prepared && b !== m.first) b.recycle()
     }
   }
   if (isCurrent) LaunchedEffect(picture) { snapshotFlow { picture.isExact && !picture.failed }.collect { note.isExact = it } }
