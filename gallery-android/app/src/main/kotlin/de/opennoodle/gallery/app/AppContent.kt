@@ -56,6 +56,8 @@ import de.opennoodle.gallery.feature.connect.ConnectModel
 import de.opennoodle.gallery.feature.connect.ConnectScreen
 import de.opennoodle.gallery.feature.connect.Question
 import de.opennoodle.gallery.feature.connect.Step
+import de.opennoodle.gallery.feature.locked.LockedScreen
+import de.opennoodle.gallery.feature.locked.PlainLockedGrid
 import de.opennoodle.gallery.feature.memories.LocalMemoryStage
 import de.opennoodle.gallery.feature.memories.MemoryPlayer
 import de.opennoodle.gallery.feature.people.PeopleModel
@@ -183,6 +185,7 @@ private fun SignedIn(
     content, actions,
   ) } }
   LaunchedEffect(core) { core.linkPhotos.keepOnly(navigation) }
+  LaunchedEffect(core, navigation.isInLocked) { if (!navigation.isInLocked) core.locked.left() }
   (core.sessions.state.collectAsStateWithLifecycle().value as? SessionState.Active)?.let { News(core, it.session, navigation, settings, capabilities) }
   val sheet = remember(core, activity) { AccountSheetModel(graph, core, model, activity, toggleReadOnly) }
   if (account) {
@@ -356,6 +359,10 @@ private fun Destination(
       if (settings.readOnly) LaunchedEffect(id) { leave() } else PersonPage(person, core.faces, remember(core) { PlainGrid(core.images.loader) }, leave, onSearch = search)
     }
     is Route.Search -> if (settings.readOnly) LaunchedEffect(id) { leave() } else SearchDestination(route, core, model, leave)
+    Route.LockedFolder -> {
+      val locked = remember(core) { core.lockedPage() }
+      if (settings.readOnly) LaunchedEffect(id) { leave() } else LockedScreen(locked, remember(core) { PlainLockedGrid(core.lockedPictures, locked::check) }, leave)
+    }
     Route.Places, is Route.Place, is Route.Map ->
       if (settings.readOnly) LaunchedEffect(id) { leave() } else PlacesDestination(id, route, core, model, leave)
     Route.Memories, is Route.Memory -> MemoryDestination(route, core, leave)

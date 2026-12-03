@@ -12,6 +12,7 @@ import de.opennoodle.gallery.app.background.AndroidJobs
 import de.opennoodle.gallery.app.background.BackupNotices
 import de.opennoodle.gallery.app.background.BackupNotifications
 import de.opennoodle.gallery.app.platform.AndroidBackupConditions
+import de.opennoodle.gallery.app.platform.AndroidBiometrics
 import de.opennoodle.gallery.app.platform.AndroidNetworkState
 import de.opennoodle.gallery.app.platform.AndroidWifi
 import de.opennoodle.gallery.app.platform.AppForeground
@@ -25,6 +26,7 @@ import de.opennoodle.gallery.app.platform.StoredImageSettings
 import de.opennoodle.gallery.app.platform.UserPictures
 import de.opennoodle.gallery.app.platform.aboutDevice
 import de.opennoodle.gallery.core.api.AccountData
+import de.opennoodle.gallery.core.api.ActionContext
 import de.opennoodle.gallery.core.api.AppLog
 import de.opennoodle.gallery.core.api.AppSettingsPort
 import de.opennoodle.gallery.core.api.AssetMutationsPort
@@ -56,6 +58,7 @@ import de.opennoodle.gallery.core.backup.UploadsIntoCollections
 import de.opennoodle.gallery.core.backup.endBackup
 import de.opennoodle.gallery.core.db.CoreDatabase
 import de.opennoodle.gallery.core.db.DatabaseBackupFacts
+import de.opennoodle.gallery.core.db.DatabaseLockedPhotos
 import de.opennoodle.gallery.core.db.DatabaseServerCache
 import de.opennoodle.gallery.core.db.DatabaseTimelines
 import de.opennoodle.gallery.core.db.DeviceStore
@@ -109,6 +112,7 @@ import de.opennoodle.gallery.core.sync.AssetMutations
 import de.opennoodle.gallery.core.sync.Collections
 import de.opennoodle.gallery.core.sync.SyncCoordinator
 import de.opennoodle.gallery.core.sync.clearSyncedData
+import de.opennoodle.gallery.feature.locked.LockedModel
 import de.opennoodle.gallery.feature.memories.LoadedMemoryPictures
 import de.opennoodle.gallery.feature.memories.LocalMemoryStage
 import de.opennoodle.gallery.feature.memories.MemoryLane
@@ -248,6 +252,11 @@ class AppCore(
 
   private fun widgetProblem(e: Throwable) = log.write(LogLevel.Error, "widget", "failed", e)
 
+  private val lockedMark = MarkFile(app.noBackupFilesDir.resolve("locked/open"))
+  private val biometrics = AndroidBiometrics(
+    app, app.noBackupFilesDir.resolve("locked/pin"), { (sessions.state.value as? SessionState.Active)?.session?.account?.local }, strings, problem("the kept PIN"),
+  )
+  private val clearPin = LockedVault.sessionEnd(biometrics, lockedMark)
   /** Loads nothing before the first map. */
   val mapEngine: MapEngine = MapLibreEngine(app, app.cacheDir.resolve("map"), "Gallery/${BuildConfig.VERSION_NAME}")
   private val clearMap = SessionEndHook { _, reason -> if (AccountData.Caches in reason.clears) mapEngine.clear() }
@@ -265,7 +274,7 @@ class AppCore(
   }
 
   val sessions: SessionManager = runBlocking {
-    SessionManager.restore(scope, store, listOf(clearCookies, clearAddresses(stored), clearSyncedData(database, serverCache), clearPicture, clearImages, clearMap, clearWidgets, endBackup(journal))) { log.write(LogLevel.Error, "session", "end hook", it) }
+    SessionManager.restore(scope, store, listOf(clearCookies, clearAddresses(stored), clearSyncedData(database, serverCache), clearPicture, clearImages, clearMap, clearPin, clearWidgets, endBackup(journal))) { log.write(LogLevel.Error, "session", "end hook", it) }
   }
 
   /** Who was signed in when the process started. */
@@ -300,8 +309,14 @@ class AppCore(
   )
   val appLog: AppLog = LogBook(log, stored, scope, logDisk) { aboutDevice(app) }
 
+  val locked = LockedVault(
+    scope, sessions.state, connection.link, lockedMark, connection::transport, { text, error -> log.write(LogLevel.Warning, "locked", "$text: ${error.javaClass.simpleName}") },
+    biometrics, sessions,
+  )
+  private val lockedPhotos = DatabaseLockedPhotos(database)
+
   val timelines: TimelinePort = DatabaseTimelines(
-    scope, database, sessions.state, zone.state, onFailure = { log.write(LogLevel.Error, "timeline", "cannot be read", it) },
+    scope, database, sessions.state, zone.state, onFailure = { log.write(LogLevel.Error, "timeline", "cannot be read", it) }, lockedFolder = locked.folder.isOpen,
   )
   val imageSettings: ImageSettings = StoredImageSettings(app)
   /** Faces in memory; what is on the disk is [images]'. */
@@ -331,7 +346,11 @@ class AppCore(
 
   /** Photos of this phone, with or without a server. */
   private val originals = AndroidOriginals(app)
-  val device: DeviceCatalogPort = AndroidMediaEvents(app).let { events ->
+  private val events = AndroidMediaEvents(app).also { events ->
+    locked.watch(foreground.state, events.screenOn)
+    scope.forgetLocked(lockedPhotos, images::forget)
+  }
+  val device: DeviceCatalogPort = events.let { events ->
     val signals = object : DeviceSignals {
       override val foreground = foreground.state
       override val resumes = foreground.resumes
@@ -384,7 +403,7 @@ class AppCore(
       connection.picture(session, listOf("users", "$user", "profile-image"), listOf("d" to "$version"), MAX_PICTURE)
     },
   )
-  val sharingPictures: SharingPictures = AppSharingPictures(images.loader, userPictures)
+  val sharingPictures: SharingPictures = AppSharingPictures(images.loader, userPictures, lockedPhotos::contains)
   val mapServer: Flow<MapServer> = combine(facts.state, connection.link, ::mapServer).distinctUntilChanged()
   val placePictures = PlacePictures.of(images.loader)
   val mapKit = MapKit(
@@ -400,6 +419,23 @@ class AppCore(
   }
   val downloads = Downloads(scope, sessions, connection, AndroidDeviceLibrary(app), device, tasks)
   val shares = OutgoingShares(scope, sessions, connection, app.cacheDir.resolve("outgoing"), tasks).also { scope.launch { it.clearLeftovers() } }
+  private val lockedTransfers = AppLockedTransfers(
+    app, scope,
+    OutgoingShares(scope, sessions, connection, app.cacheDir.resolve("outgoing-locked"), tasks).also { scope.launch { it.clearLeftovers() } }, downloads,
+  )
+  val lockedPictures = lockedPictures(images.loader)
+
+  /** What decides which actions are offered, besides the photos. */
+  val actionContext: Flow<ActionContext> =
+    combine(sessions.state, facts.state, appSettings.state, connection.link, sync.preferences) { session, facts, settings, link, preferences ->
+      ActionContext(
+        (session as? SessionState.Active)?.session?.account?.userId, facts.capabilities(), Policy(readOnly = settings.readOnly), preferences, link?.isAvailable == true,
+      )
+    }
+
+  /** Main thread. */
+  fun lockedPage(): LockedModel = locked.page(timelines, actionContext, mutations, lockedTransfers)
+
   val selections = SelectionFiles(app.noBackupFilesDir.resolve("selections"))
 
   val networkKind: StateFlow<NetworkKind> = conditions.network

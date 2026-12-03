@@ -77,10 +77,16 @@ class LinkPhotos(private val files: SelectionFiles) {
 }
 
 /** Pictures of the sharing pages. The last few people are kept: they come again in every row. */
-class AppSharingPictures(private val loader: ImageLoader<android.graphics.Bitmap>, private val users: UserPictures) : SharingPictures {
+class AppSharingPictures(
+  private val loader: ImageLoader<android.graphics.Bitmap>,
+  private val users: UserPictures,
+  /** While the locked folder is open, the server hands its photos to whoever asks in this session. */
+  private val isLocked: suspend (RemoteId) -> Boolean,
+) : SharingPictures {
   private val people = LruCache<Pair<RemoteId, Long>, ImageBitmap>(PEOPLE)
 
   override suspend fun photo(asset: RemoteId, side: Int): ImageBitmap? = try {
+    if (isLocked(asset)) return null
     // Named by its id alone: it may not be among the photos that were synced.
     val photo = ImageSubject.Photo(AssetRef(RowKey(asset.high, asset.low), asset), version = 0)
     loader.load(ImageRequest(photo, ImagePurpose.Cell, side)).picture.asImageBitmap()

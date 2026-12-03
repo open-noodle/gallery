@@ -73,6 +73,18 @@ class NavigationTest {
   }
 
   @Test
+  fun `the locked folder is left with all that lies on it`() {
+    val inside = Navigation().select(Tab.Library, free).push(Route.Partners).push(Route.LockedFolder)
+    assertEquals(true, inside.isInLocked)
+    assertEquals(listOf(Route.Partners), inside.withoutLocked().routes())
+    val above = inside.push(Route.Logs)
+    assertEquals("a page on top of it is not it", false, above.isInLocked)
+    assertEquals(listOf(Route.Partners), above.withoutLocked().routes())
+    val elsewhere = Navigation().push(Route.Settings)
+    assertEquals(elsewhere, elsewhere.withoutLocked())
+  }
+
+  @Test
   fun `read-only mode shows Photos and nothing else`() {
     val locked = Navigation().select(Tab.Library, free).search(true, free).push(Route.Settings).readOnly()
     assertEquals(Navigation(), locked.copy(nextPage = 0))

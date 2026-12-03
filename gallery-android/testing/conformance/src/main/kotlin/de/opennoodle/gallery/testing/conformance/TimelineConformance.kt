@@ -19,10 +19,12 @@ import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.data
 import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.id
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl
 import org.junit.Assert.assertEquals
@@ -40,6 +42,9 @@ interface TimelineCoreUnderTest : AutoCloseable {
   val session: SessionPort
   val sync: SyncStatusPort
   val timelines: TimelinePort
+
+  /** Whether the locked folder is open. */
+  val lockedFolder: MutableStateFlow<Boolean>
 }
 
 /**
@@ -119,6 +124,27 @@ abstract class TimelineConformance {
   }
 
   private fun remote(name: String) = RemoteId.parse(id(name))!!
+
+  @Test
+  fun `locked photos show in the locked folder alone, and there only while it is open`() = scene {
+    asset("shown", 1)
+    asset("secret", 2, "viewer", "visibility" to "locked")
+    asset("theirs", 3, "partner", "visibility" to "locked")
+    signIn()
+    core.sync.sync()
+    val locked = open(TimelineScope.Locked)
+    open().until("shown")
+    assertEquals(null, withTimeoutOrNull(300) { locked.state.filterIsInstance<TimelineState.Ready>().first() })
+    core.lockedFolder.value = true
+    val row = locked.until("secret").key(0)
+    for (scope in listOf(TimelineScope.Main(), TimelineScope.Archive, TimelineScope.RecentlyTaken, TimelineScope.Trash)) {
+      assertEquals("$scope", emptyList<Any>(), open(scope).details(listOf(row)))
+    }
+    assertEquals("a link finds it nowhere", null, core.timelines.rowOf(RemoteId.parse(id("secret"))!!))
+    core.lockedFolder.value = false
+    assertEquals(emptyList<Any>(), locked.details(listOf(row)))
+    withTimeout(5_000) { locked.state.first { it !is TimelineState.Ready } }
+  }
 
   @Test
   fun `photos come by day, the newest first, with what a tile draws`() = scene {
