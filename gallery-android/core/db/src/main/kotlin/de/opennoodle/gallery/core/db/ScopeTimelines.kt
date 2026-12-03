@@ -38,7 +38,10 @@ internal fun indexQuery(scope: TimelineScope, account: AccountKey?, zone: ZoneId
     is TimelineScope.Person -> Listed(PERSON, account, scope.person, showsTimelineOnly = true)
     is TimelineScope.Place -> Listed(PLACE, account, scope.city, showsTimelineOnly = true)
     is TimelineScope.Map -> MapTimeline(account, scope, now)
-    is TimelineScope.RemoteAssets -> Listed(NAMED, account, scope.assets.joinToString("\",\"", "[\"", "\"]") { it.toString().replace("-", "") })
+    is TimelineScope.RemoteAssets -> Listed(
+      NAMED, account, scope.assets.joinToString("\",\"", "[\"", "\"]") { it.toString().replace("-", "") },
+      order = if (scope.oldestFirst) TimelineOrder.OldestFirst else TimelineOrder.NewestFirst,
+    )
     TimelineScope.RecentlyAdded -> RecentlyAdded(account, zone)
     is TimelineScope.Main, is TimelineScope.DeviceAlbum, is TimelineScope.Other -> null
   }
@@ -53,12 +56,14 @@ private class Listed(
   override val showsTimelineOnly: Boolean = false,
   /** Says whether the list is there at all, and 'asc' or 'desc'. */
   private val orderedBy: String? = null,
+  /** The order where the page decides it, not [orderedBy]. */
+  private val order: TimelineOrder = TimelineOrder.NewestFirst,
 ) : IndexQuery {
   override val statements: List<String> get() = listOfNotNull(sql.replace(DIRECTION, "DESC"), orderedBy)
 
   override suspend fun snapshot(sql: Sql, version: Long): IndexSnapshot {
     val out = IndexBuilder(version, 1024)
-    val order = if (orderedBy == null) TimelineOrder.NewestFirst else when (sql.single(orderedBy, argument) { it.text(0) }) {
+    val order = if (orderedBy == null) order else when (sql.single(orderedBy, argument) { it.text(0) }) {
       null -> return out.build()
       "asc" -> TimelineOrder.OldestFirst
       else -> TimelineOrder.NewestFirst

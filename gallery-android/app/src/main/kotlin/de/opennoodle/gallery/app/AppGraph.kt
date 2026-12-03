@@ -39,6 +39,7 @@ import de.opennoodle.gallery.core.api.ConnectionSettings
 import de.opennoodle.gallery.core.api.CustomHeader
 import de.opennoodle.gallery.core.api.DeviceCatalogPort
 import de.opennoodle.gallery.core.api.DeviceSignals
+import de.opennoodle.gallery.core.api.FolderLists
 import de.opennoodle.gallery.core.api.ImageSettings
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.api.SelectionFiles
@@ -103,6 +104,7 @@ import de.opennoodle.gallery.core.rest.account.LiveAccount
 import de.opennoodle.gallery.core.rest.activity.Activities
 import de.opennoodle.gallery.core.rest.activity.LiveActivities
 import de.opennoodle.gallery.core.rest.collections.LiveCollectionLists
+import de.opennoodle.gallery.core.rest.folders.LiveFolderLists
 import de.opennoodle.gallery.core.rest.connect.LiveServerFacts
 import de.opennoodle.gallery.core.rest.connect.ServerSignIn
 import de.opennoodle.gallery.core.rest.connect.SignIn
@@ -397,6 +399,9 @@ class AppCore(
     UploadsIntoCollections(backup, backupFacts, sessions), log = { level, text, error -> log.write(level, "collections", text, error) },
     memories = LiveMemoryLists(serverLists, { facts.state.value.capabilities() }, transport = connection::transport),
   )
+
+  /** Slice 36: what only the server knows of folders. */
+  val folders: FolderLists = LiveFolderLists(serverLists, connection::transport)
 
   val links: SharedLinks = LiveSharedLinks(
     scope, sessions, serverLists, { facts.state.value.capabilities() }, { text, error -> log.write(LogLevel.Warning, "links", "$text: $error") }, connection::transport,

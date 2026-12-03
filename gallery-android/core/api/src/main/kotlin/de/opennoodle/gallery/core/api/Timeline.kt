@@ -65,9 +65,9 @@ sealed interface TimelineScope {
   @Serializable
   data class DeviceAlbum(val volume: String, val bucketId: String) : TimelineScope
 
-  /** Those of [assets] that are here, by day. */
+  /** Those of [assets] that are here, by day: the newest first, unless [oldestFirst]. */
   @Serializable
-  data class RemoteAssets(val assets: List<RemoteId>) : TimelineScope
+  data class RemoteAssets(val assets: List<RemoteId>, val oldestFirst: Boolean = false) : TimelineScope
 
   /** The viewer's locked photos, while the locked folder is open ([de.opennoodle.gallery.core.model.Capability.LockedFolder]). */
   @Serializable
