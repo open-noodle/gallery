@@ -129,11 +129,11 @@ fun AppContent(
 ) {
   val session = (main.session as? SessionState.Active)?.session
   val page: DrawPage = { shown, beside -> Destination(shown, beside, graph, core, model, connect, settings, activity) }
-  Box(Modifier.fillMaxSize()) {
+  Box(modifier.fillMaxSize()) {
     if (session == null) {
-      Pages(main.navigation, model::navigate, page, modifier) { Connect(main, connect, model, core) }
+      Pages(main.navigation, model::navigate, page, Modifier) { Connect(main, connect, model, core) }
     } else {
-      key(session) { SignedIn(session, graph, core, model, main.navigation, settings, page, activity, modifier) }
+      key(session) { SignedIn(session, graph, core, model, main.navigation, settings, page, activity, Modifier) }
     }
     LinkNotices(model, Modifier.align(Alignment.BottomCenter))
   }

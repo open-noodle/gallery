@@ -88,7 +88,7 @@ fun OpenedFilePage(state: IncomingState?, copy: File?, actions: IncomingActions,
   Box(modifier.fillMaxSize().background(Color.Black).testTag("opened-file")) {
     when {
       state == null || file == null || state.phase == Phase.Preparing -> Unit
-      copy == null || !copy.isFile || file.problem != null -> Unreadable(file.problem)
+      copy == null || file.problem != null -> Unreadable(file.problem)
       file.isVideo -> Video(copy)
       else -> Picture(copy)
     }

@@ -2,7 +2,10 @@ package de.opennoodle.gallery.feature.incoming
 
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -22,8 +25,11 @@ class BatchStore(private val root: File, private val now: () -> Long = System::c
   /** Counts every change, for whoever keeps all of them. */
   val changes: StateFlow<Long> = changed.asStateFlow()
 
-  /** One batch as it changes in this process; null once it is gone. */
-  fun watch(id: String): StateFlow<Batch?> = synchronized(watched) { watched.getOrPut(id) { MutableStateFlow(read(id)) } }
+  /** One batch as it changes in this process; null once it is gone. Read where it is collected, which is not the main thread. */
+  fun watch(id: String): Flow<Batch?> = flow {
+    val known = synchronized(watched) { watched[id] } ?: MutableStateFlow(read(id)).let { read -> synchronized(watched) { watched.getOrPut(id) { read } } }
+    emitAll(known)
+  }
 
   fun batches(): List<Batch> = root.listFiles().orEmpty().mapNotNull { read(it.name) }
 

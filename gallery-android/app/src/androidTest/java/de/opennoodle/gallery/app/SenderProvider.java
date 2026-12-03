@@ -4,6 +4,7 @@ import android.content.ContentProvider;
 import android.content.ContentValues;
 import android.database.Cursor;
 import android.database.MatrixCursor;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import android.provider.OpenableColumns;
@@ -13,7 +14,6 @@ import java.io.FileOutputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
 /**
@@ -91,11 +91,12 @@ public final class SenderProvider extends ContentProvider {
         return new byte[0];
       }
     }
-    byte[] tail = (name + " " + SALT).getBytes(StandardCharsets.UTF_8);
-    byte[] all = new byte[PNG.length + tail.length];
-    System.arraycopy(PNG, 0, all, 0, PNG.length);
-    System.arraycopy(tail, 0, all, PNG.length, tail.length);
-    return all;
+    // A picture of its own color, which any decoder reads.
+    Bitmap bitmap = Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888);
+    bitmap.eraseColor(0xff000000 | ((name + " " + SALT).hashCode() & 0xffffff));
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
+    return out.toByteArray();
   }
 
   @Override

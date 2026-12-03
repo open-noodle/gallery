@@ -137,9 +137,16 @@ class IncomingOnDeviceTest {
     context.startActivity(intent.setComponent(ComponentName(context, MainActivity::class.java)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
   }
 
-  private fun tap(tag: String) = checkNotNull(device.wait(Until.findObject(By.res(tag)), WAIT)) { "no $tag on screen" }.click()
+  private fun tap(tag: String) = checkNotNull(device.wait(Until.findObject(By.res(tag)), WAIT) ?: null.also { screen("no $tag") }) { "no $tag on screen" }.click()
 
-  private fun shows(tag: String) = device.wait(Until.hasObject(By.res(tag)), WAIT)
+  /** What is on screen goes to the log when it is not what was waited for. */
+  private fun shows(tag: String) = device.wait(Until.hasObject(By.res(tag)), WAIT).also { if (!it) screen("no $tag") }
+
+  private fun screen(why: String) {
+    val out = java.io.ByteArrayOutputStream()
+    device.dumpWindowHierarchy(out)
+    Log.i(TAG, "$why: " + Regex("resource-id=\"([^\"]+)\"|text=\"([^\"]+)\"").findAll(out.toString()).joinToString(" ") { it.value })
+  }
 
   private suspend fun until(what: String, check: suspend () -> Boolean) = withTimeout(60_000) {
     while (!check()) delay(250)
@@ -150,6 +157,8 @@ class IncomingOnDeviceTest {
   fun aShareIsUploadedIntoTheChosenAlbumAndAnOpenedFileWithItsButton() = runBlocking<Unit> {
     assumeTrue("needs -e server", arguments.getString("server") != null)
     signIn()
+    val before = store(core).batches().map { it.id }.toSet()
+    fun ours() = store(core).batches().filter { it.id !in before }
     val album = Json.parseToJsonElement(call("POST", "/albums", """{"albumName":"Shared in"}""")).jsonObject.getValue("id").jsonPrimitive.content
     until("the album is synced") { core.sync.sync(); core.collections.albums.first().any { "${it.id}" == album } }
     start(Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(sent("photo.png"), sent("doc"), sent("clip.mp4"))))
@@ -163,10 +172,11 @@ class IncomingOnDeviceTest {
     val ids = listOf(photo, clip).map { checkNotNull(find(it)) }
     assertNull("the document stayed where it was", find(bytes(sent("doc"))))
     until("both are in the album") {
-      Json.parseToJsonElement(call("GET", "/albums/$album")).jsonObject.getValue("assets").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }.toSet() == ids.toSet()
+      val found = call("POST", "/search/metadata", """{"albumIds":["$album"]}""")
+      Json.parseToJsonElement(found).jsonObject.getValue("assets").jsonObject.getValue("items").jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }.toSet() == ids.toSet()
     }
     tap("done")
-    until("the copies are gone") { store(core).batches().isEmpty() }
+    until("the copies are gone") { ours().isEmpty() }
 
     start(Intent(Intent.ACTION_VIEW).setDataAndType(sent("renamed"), "image/png"))
     assertTrue(shows("picture"))
@@ -175,7 +185,7 @@ class IncomingOnDeviceTest {
     assertTrue(shows("uploaded"))
     assertNotNull(find(bytes(sent("renamed"))))
     device.pressBack()
-    until("the copy is gone") { store(core).batches().isEmpty() }
+    until("the copy is gone") { ours().isEmpty() }
   }
 
   @Test

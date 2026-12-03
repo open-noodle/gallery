@@ -1,11 +1,15 @@
 package de.opennoodle.gallery.feature.incoming
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -91,13 +95,15 @@ class IncomingModel(
   online: StateFlow<Boolean>,
   mayUpload: StateFlow<Boolean>,
   private val now: () -> Long = System::currentTimeMillis,
+  /** Where the disk is read and written: not the main thread. */
+  private val disk: CoroutineContext = Dispatchers.IO,
 ) {
   private val asking = Mutex()
   private val states = uploads.states.stateIn(scope, SharingStarted.Eagerly, emptyMap())
   private val online = online
   private val mayUpload = mayUpload
 
-  val state: StateFlow<IncomingState?> = combine(store.watch(id), states, online, mayUpload) { batch, states, isOnline, may ->
+  val state: StateFlow<IncomingState?> = combine(store.watch(id).flowOn(disk), states, online, mayUpload) { batch, states, isOnline, may ->
     batch?.let { IncomingState(it, rowsOf(it, states), isOnline, may) }
   }.stateIn(scope, SharingStarted.Eagerly, null)
 
@@ -135,8 +141,10 @@ class IncomingModel(
   private fun change(work: suspend (IncomingState) -> Unit) {
     scope.launch {
       asking.withLock {
-        val batch = store.read(id) ?: return@withLock
-        work(IncomingState(batch, rowsOf(batch, states.value), online.value, mayUpload.value))
+        withContext(disk) {
+          val batch = store.read(id) ?: return@withContext
+          work(IncomingState(batch, rowsOf(batch, states.value), online.value, mayUpload.value))
+        }
       }
     }
   }

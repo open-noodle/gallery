@@ -61,7 +61,7 @@ class IncomingModelTest {
   ).also(store::save)
 
   private fun TestScope.model(id: String, scope: CoroutineScope = backgroundScope) =
-    IncomingModel(scope, store, uploads, id, online, mayUpload) { 7 }.also { runCurrent() }
+    IncomingModel(scope, store, uploads, id, online, mayUpload, { 7 }, kotlin.coroutines.EmptyCoroutineContext).also { runCurrent() }
 
   @Test
   fun `files are got ready first, then what can go is offered, and what cannot says why`() = runTest(StandardTestDispatcher()) {
