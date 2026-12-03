@@ -51,6 +51,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
@@ -471,7 +472,8 @@ private fun Slide(
       }
       .pointerInput(onTap) { detectTapGestures { onTap() } },
   ) {
-    Canvas(Modifier.fillMaxSize()) {
+    // A zoomed slide stays within its page, so that its neighbour does not show it at the edge.
+    Canvas(Modifier.fillMaxSize().clipToBounds()) {
       val zoom = if (isCurrent) slideZoom(ui.progress, ui.zoomOut, policy.reduced) else slideZoom(0f, !ui.zoomOut, policy.reduced)
       val shown = picture
       if (shown == null || shown.isRecycled) drawRect(Color(color or 0xFF000000.toInt()).copy(alpha = .35f)) else drawSlide(shown, look, zoom, soft)
