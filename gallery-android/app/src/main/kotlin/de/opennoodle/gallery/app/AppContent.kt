@@ -355,8 +355,11 @@ private fun Destination(
       if (settings.readOnly) LaunchedEffect(id) { leave() } else PlacesDestination(id, route, core, model, leave)
     Route.Memories, is Route.Memory -> MemoryDestination(route, core, leave)
     is Route.Troubleshoot -> if (settings.readOnly) LaunchedEffect(id) { leave() } else Troubleshoot(core, route.row, leave)
+    is Route.Album, is Route.Space, is Route.SpaceMembers, is Route.SpaceAlbums, is Route.SpaceAlbum, is Route.AddPhotos ->
+      // Somebody else has the phone: Photos is all there is.
+      if (settings.readOnly) LaunchedEffect(id) { leave() } else CollectionsDestination(route, id, core, model, activity, leave)
     // Destinations arrive with their slices.
-    Route.Connect, is Route.Asset, is Route.Album, is Route.Space ->
+    Route.Connect, is Route.Asset ->
       LaunchedEffect(id) { leave() }
   }
 }

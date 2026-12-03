@@ -167,6 +167,7 @@ dependencies {
   implementation(project(":core:sync"))
   implementation(project(":feature:actions"))
   implementation(project(":feature:backup"))
+  implementation(project(":feature:collections"))
   implementation(project(":feature:connect"))
   implementation(project(":feature:locked"))
   implementation(project(":feature:memories"))
