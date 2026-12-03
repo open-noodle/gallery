@@ -178,6 +178,26 @@ import UITimeline
     #expect(server.calls.isEmpty && b.links.isMissing && b.links.error.map { "\($0)" } == "offline")
   }
 
+  /// Below the pages too: whatever asks the book offline, nothing is sent and nothing kept to send later.
+  @Test func theBookSendsNothingWithoutTheServer() async {
+    let server = Server(), f = Flags()
+    f.offline = true
+    let b = book(server, f)
+    let place = ActivityPlace(album: Self.album, member: .owner, isActivityEnabled: true)
+    let link = SharedLink(id: Self.photo, key: "k")
+    #expect(await b.create(LinkDraft(assets: [Self.photo])).error.map { "\($0)" } == "offline")
+    #expect(await b.edit(link, from: LinkOptions(), to: LinkOptions(description: "x")).error.map { "\($0)" } == "offline")
+    #expect(await b.delete(Self.photo).map { "\($0)" } == "offline")
+    #expect(await b.addPartner(Self.ben) != nil)
+    #expect(await b.removePartner(Self.ben.id) != nil)
+    #expect(await b.show(Self.eve.id, inTimeline: true) != nil)
+    #expect(await b.comment(place, "x") != nil)
+    #expect(await b.like(place) != nil)
+    #expect(await b.remove(Activity(id: Self.photo, album: Self.album, kind: .like)) != nil)
+    f.offline = false
+    #expect(server.calls.isEmpty && f.changed == 0)
+  }
+
   @Test func whatWasReadStaysWithoutTheServer() async {
     let server = Server(), f = Flags()
     server.state.withLock { $0.links = [SharedLink(id: Self.photo, key: "k")] }
