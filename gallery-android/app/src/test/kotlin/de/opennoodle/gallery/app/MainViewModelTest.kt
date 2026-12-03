@@ -42,11 +42,13 @@ class MainViewModelTest {
   @After
   fun reset() = Dispatchers.resetMain()
 
-  private var unsupported = 0
+  private val notices = mutableListOf<LinkNotice>()
+  private val unsupported get() = notices.count { it == LinkNotice.Unsupported }
   private val id = RemoteId(1, 2)
+  private var readOnly = false
 
   /** As the app will be once a slice has a page for albums. */
-  private fun model() = MainViewModel(saved, CompletableDeferred(session), { it is Route.Album }) { unsupported++ }
+  private fun model() = MainViewModel(saved, CompletableDeferred(session), { it is Route.Album }, { readOnly }) { notices += it }
 
   private val MainViewModel.routes get() = state.value?.navigation?.pages?.map { it.route }
 
@@ -94,6 +96,49 @@ class MainViewModelTest {
     assertEquals(emptyList<Route>(), model.routes)
     model.open("immich://nothing")
     assertEquals(3, unsupported)
+  }
+
+  @Test
+  fun `a link to the start opens nothing and is no problem`() {
+    session.state.value = active
+    val model = model()
+    model.navigate { it.select(Tab.Library, Policy()) }
+    model.open("https://my.immich.app/")
+    assertEquals(Tab.Library, model.state.value?.navigation?.tab)
+    assertEquals(emptyList<Route>(), model.routes)
+    assertEquals(emptyList<LinkNotice>(), notices)
+  }
+
+  @Test
+  fun `what does not open is said once, and the page shows it until it is seen`() {
+    session.state.value = active
+    val model = model()
+    model.open("immich://nothing")
+    assertEquals(LinkNotice.Unsupported, model.notice.value)
+    model.noticed()
+    assertEquals(null, model.notice.value)
+    model.tell(LinkNotice.NotHere)
+    assertEquals(LinkNotice.NotHere, model.notice.value)
+    assertEquals(listOf(LinkNotice.Unsupported, LinkNotice.NotHere), notices)
+  }
+
+  @Test
+  fun `in read-only mode somebody else has the phone, so no link and nothing shared opens, now or after sign-in`() {
+    session.state.value = active
+    readOnly = true
+    val model = model()
+    model.open("immich://album?id=$id")
+    model.open(Route.Album(id))
+    assertEquals(emptyList<Route>(), model.routes)
+    assertEquals(listOf(LinkNotice.ReadOnly, LinkNotice.ReadOnly), notices)
+    session.state.value = SessionState.SignedOut
+    model.open("immich://album?id=$id")
+    session.state.value = active
+    assertEquals(emptyList<Route>(), model.routes)
+    assertEquals(LinkNotice.ReadOnly, notices.last())
+    readOnly = false
+    model.open("immich://album?id=$id")
+    assertEquals(listOf<Route>(Route.Album(id)), model.routes)
   }
 
   @Test

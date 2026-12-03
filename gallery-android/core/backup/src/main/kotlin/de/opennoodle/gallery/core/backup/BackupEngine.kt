@@ -782,6 +782,12 @@ class BackupEngine(
     id
   }
 
+  /** The uploads the user asked for that are not over, and whether they failed: after a restart nothing else knows. */
+  suspend fun requested(): Map<TaskId, TaskState> {
+    val account = active?.account ?: return emptyMap()
+    return journal.manual(account).associate { taskId(it) to if (it.failed) TaskState.Failed(error(it)) else TaskState.Waiting }
+  }
+
   /** What is on its way for them stops, unless automatic backup wants it too. */
   suspend fun cancel(ids: Collection<TaskId>) {
     val account = active?.account ?: return

@@ -171,6 +171,7 @@ dependencies {
   implementation(project(":feature:collections"))
   implementation(project(":feature:connect"))
   implementation(project(":feature:folders"))
+  implementation(project(":feature:incoming"))
   implementation(project(":feature:locked"))
   implementation(project(":feature:memories"))
   implementation(project(":feature:people"))
@@ -212,4 +213,5 @@ dependencies {
   androidTestImplementation(libs.mockwebserver)
   androidTestImplementation(libs.okhttp.tls)
   androidTestImplementation(libs.test.runner)
+  androidTestImplementation(libs.uiautomator)
 }

@@ -7,6 +7,7 @@ import de.opennoodle.gallery.core.api.SnapshotDiff
 import de.opennoodle.gallery.core.api.TileMarks
 import de.opennoodle.gallery.core.api.TimelineCapability
 import de.opennoodle.gallery.core.api.TimelinePort
+import de.opennoodle.gallery.core.api.LinkedPhoto
 import de.opennoodle.gallery.core.api.TimelineProvider
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.TimelineSource
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -83,6 +85,15 @@ class DatabaseTimelines internal constructor(
   override suspend fun rowOf(asset: RemoteId): RowKey? = db.read {
     single("SELECT row_key FROM remote_asset WHERE id = ?1 AND visibility <> 'locked'", asset) { RowKey(0, it.long(0)) }
   }
+
+  /** What [TimelineScope.RemoteAssets] shows, or what [TimelineScope.Trash] does. */
+  override suspend fun linked(asset: RemoteId): LinkedPhoto = account.first()?.let { viewer ->
+    db.read {
+      single("SELECT row_key, deleted_at IS NOT NULL FROM remote_asset WHERE id = ?1 AND visibility IN ('timeline', 'archive') AND (deleted_at IS NULL OR owner_id = ?2)", asset, viewer.userId) {
+        if (it.boolean(1)) LinkedPhoto.Trashed(RowKey(0, it.long(0))) else LinkedPhoto.Shown(RowKey(0, it.long(0)))
+      }
+    }
+  } ?: LinkedPhoto.NotHere
 
   override suspend fun inspect(row: RowKey): Inspected? = db.read { inspect(row.low) }
 
