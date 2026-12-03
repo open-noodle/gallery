@@ -90,7 +90,10 @@ class MemoryStage(
   }
 
   internal fun closed(one: MemoryPlay) {
-    if (play === one) play = null
+    if (play !== one) return
+    play = null
+    // Held on, they would weigh on the grid underneath, up to 96 MB of the GPU's memory.
+    pictures.playerClosed()
   }
 
   /** The same, whatever becomes of the caller. */

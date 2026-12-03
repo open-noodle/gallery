@@ -97,6 +97,17 @@ class MemoryPicturesTest {
   }
 
   @Test
+  fun `when the player closes its large ones go and the lane's cards stay`() = runBlocking {
+    val other = ServerMemoryPhoto(id("c"), id("me")).details()
+    val card = pictures.loadCard(photo, 500)
+    pictures.loadFull(other, 1440)
+    pictures.playerClosed()
+    assertNull(pictures.full(other))
+    assertNull(pictures.card(other))
+    assertSame(card, pictures.card(photo))
+  }
+
+  @Test
   fun `far away it is its color, and that of a hash nobody can read is grey`() = runBlocking {
     assertEquals(255, Color.alpha(pictures.color(photo)))
     assertNotNull(pictures.loadHash(photo))

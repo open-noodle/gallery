@@ -414,6 +414,16 @@ class MemoryPlayerTest {
   }
 
   @Test
+  fun `closed, it lets go of its large pictures, once`() {
+    show()
+    assertEquals(0, world.pictures.closings)
+    compose.onNodeWithTag("memory-close").performClick()
+    pass(2_000)
+    assertNull(play)
+    assertEquals(1, world.pictures.closings)
+  }
+
+  @Test
   fun `with reduced motion it fades, and the time goes on as it did`() {
     show(policy = MotionPolicy.Reduced)
     assertEquals(true, covers.last())
