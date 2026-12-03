@@ -36,7 +36,8 @@ public struct LockedPage<Content: View>: View {
       if phase != .active { Color(.systemBackground).ignoresSafeArea().accessibilityHidden(true) }
     }
     .navigationBarTitleDisplayMode(.inline)
-    .navigationBarBackButtonHidden(model.canGoBack)
+    // The open folder hides it itself while selecting.
+    .navigationBarBackButtonHidden(model.view != .open && model.canGoBack)
     .toolbar {
       if model.canGoBack {
         ToolbarItem(placement: .topBarLeading) {

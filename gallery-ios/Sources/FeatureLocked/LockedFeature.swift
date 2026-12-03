@@ -24,6 +24,8 @@ import UITimeline
   public var selectionBar: (TimelineModel) -> AnyView = { _ in AnyView(EmptyView()) }
   /// The folder closed: whatever else of it the app holds goes too.
   public var closed: () -> Void = {}
+  /// The folder opened with this grid: what selects in it follows it from the first tap.
+  public var opened: (TimelineModel) -> Void = { _ in }
   public init() {}
 }
 
@@ -51,7 +53,9 @@ public final class LockedFeature {
 
   private func opened(_ open: Bool) {
     if open, photos == nil {
-      photos = make()
+      let made = make()
+      photos = made
+      hooks.opened(made.grid)
     } else if !open, let photos {
       photos.close()
       self.photos = nil

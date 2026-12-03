@@ -535,6 +535,11 @@ import UITimeline
     locked.hooks.open = { [weak self] key, rect, grid in
       self?.show(key, rect, over: TimelineSurface(grid), kind: .locked, place: ActionPlace(.locked))
     }
+    // Made with the grid, or the first selection, which makes the bar appear, would pass before the model listens.
+    locked.hooks.opened = { [weak self] grid in
+      guard let self else { return }
+      _ = bars.model(grid, actions, flights, place: ActionPlace(.locked))
+    }
     locked.hooks.selectionBar = { [weak self] grid in
       guard let self else { return AnyView(EmptyView()) }
       return AnyView(SelectionBar(bars.model(grid, actions, flights, place: ActionPlace(.locked))))
