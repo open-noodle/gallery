@@ -125,6 +125,7 @@ private struct ShellToolbar: ViewModifier {
     content.toolbar {
       // An item without anything in it would be an empty piece of glass.
       if shell.isOffline { ToolbarItem(placement: .topBarTrailing) { OfflineMark(isShort: true) } }
+      if shell.isCasting, !shell.readOnly { ToolbarItem(placement: .topBarTrailing) { CastBarButton() } }
       ToolbarItem(placement: .topBarTrailing) { AvatarButton(size: 30) }
     }
   }

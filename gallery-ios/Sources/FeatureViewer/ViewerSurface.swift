@@ -153,6 +153,10 @@ import UITimeline
   public var showsServerText: (@MainActor () -> Bool)?
   /// Apple's text recognition (40); nil where the device has none.
   public var liveText: (any LiveTextReader)? = LiveTextLayer.reader()
+  /// The photo on screen, whenever the bars are set for it: casting follows it (37.2).
+  public var shown: (@MainActor (ViewerRow?) -> Void)?
+  /// Videos play elsewhere, on a receiver, and not here.
+  public var playsElsewhere: () -> Bool = { false }
   public var clock: any ViewerClock = SystemClock()
   public var player: () -> any ViewerPlayer = { SystemPlayer() }
   public var surroundings: any PlaybackSurroundings = SystemSurroundings()

@@ -4,12 +4,13 @@ import SwiftUI
 import UIDesign
 
 /// The viewer's settings, in the order of `asset_viewer_settings.dart` (29.1, rows of 15). The viewer reads them at every
-/// photo, so a change counts from the next one. Slideshow settings come with 37.
+/// photo, so a change counts from the next one. The slideshow's rows last, as `slideshow_settings.dart` (37.1).
 struct ViewerScreen: View {
   /// The server makes the small copies of videos; otherwise there is nothing to save.
   let offersDataSaver: Bool
   @State private var form: SettingsForm
   @Environment(\.strings) private var tr
+  @Environment(\.locale) private var locale
 
   init(_ settings: AppSettingsPort, offersDataSaver: Bool) {
     self.offersDataSaver = offersDataSaver
@@ -45,6 +46,28 @@ struct ViewerScreen: View {
         if offersDataSaver {
           toggle(\.dataSaver, S.setting_video_viewer_data_saver_title, S.setting_video_viewer_data_saver_subtitle, "data-saver")
         }
+      }
+      // The slideshow's own bar opens the same rows (37.1).
+      Section(tr(S.slideshow)) {
+        toggle(\.slideshowRepeat, S.slideshow_repeat, S.slideshow_repeat_description, "slideshow-repeat")
+        Picker(tr(S.duration), selection: form.binding(\.slideshowSeconds)) {
+          ForEach(SlideshowSettings.steps, id: \.self) { n in
+            Text(Duration.seconds(n).formatted(.units(allowed: [.seconds], width: .abbreviated).locale(locale))).tag(n)
+          }
+        }
+        .accessibilityIdentifier("slideshow-seconds")
+        Picker(tr(S.look), selection: form.binding(\.slideshowLook)) {
+          Text(tr(S.contain)).tag(SlideshowLook.contain)
+          Text(tr(S.cover)).tag(SlideshowLook.cover)
+          Text(tr(S.blurred_background)).tag(SlideshowLook.blurred)
+        }
+        .accessibilityIdentifier("slideshow-look")
+        Picker(tr(S.direction), selection: form.binding(\.slideshowDirection)) {
+          Text(tr(S.forward)).tag(SlideshowDirection.forward)
+          Text(tr(S.backward)).tag(SlideshowDirection.backward)
+          Text(tr(S.shuffle)).tag(SlideshowDirection.shuffle)
+        }
+        .accessibilityIdentifier("slideshow-direction")
       }
     }
     .formWidth()

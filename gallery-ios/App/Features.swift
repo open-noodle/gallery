@@ -15,6 +15,7 @@ import FeaturePeople
 import FeaturePhotos
 import FeaturePlaces
 import FeatureSharing
+import FeatureSlideshow
 import FeatureShell
 import FeatureSpaces
 import FeatureViewer
@@ -61,6 +62,12 @@ import UITimeline
   /// Cleanup (39) and its row in the Library.
   let cleanup: CleanupFeature
   let cleanupEntry: CleanupLibraryEntry
+  /// Slideshow and cast (37): the receiver is the account's, and ends with it.
+  let cast: CastModel
+  let slides: SlideshowServices
+  weak var slideshowOpen: SlideshowController?
+  /// What the open viewer pages through, for a slideshow started from it.
+  weak var openSurface: (any ViewerSurface)?
   /// One editor at a time: a second one would be left under the first.
   private var isEditing = false
   private let albumsPort: SyncedAlbums
@@ -71,9 +78,9 @@ import UITimeline
   /// Told once when the open viewer closes: the map lies under it (24.2).
   private var onClose: (() -> Void)?
   private let toastWindow: ToastWindow
-  private let core: AppCore
-  private let session: Session
-  private unowned let main: MainModel
+  let core: AppCore
+  let session: Session
+  unowned let main: MainModel
 
   private var user: RemoteId { session.account.userId }
   private var isOffline: Bool { core.connection.link.value?.isAvailable != true }
@@ -291,6 +298,25 @@ import UITimeline
     )
     cleanupEntry = CleanupLibraryEntry(cleanup)
 
+    // Slideshow and cast (37): pictures and videos through the viewer's loaders; the receiver's session from the server.
+    let castCalls = CastCalls(caller)
+    cast = CastModel(
+      CastPorts(
+        network: NetworkCast(),
+        key: {
+          let made = try await castCalls.receiverSession()
+          return CastKey(token: made.token, expires: made.expires)
+        },
+        mediaType: { await castCalls.mediaType($0) }, server: { sessions.secret?.endpoint }
+      ),
+      strings: strings
+    )
+    let rows = viewer.rows
+    slides = SlideshowServices(
+      rows: { await rows.load($0) }, pictures: viewer.pictures, videos: viewer.videos, settings: settings, strings: strings,
+      words: DateText(locale: strings.locale.locale)
+    )
+
     // Backup's screens (10).
     backup = BackupModel(BackupPorts(
       backup: core.backup, background: core.background, catalog: core.library.device, links: connection, sessions: core.sessions,
@@ -326,6 +352,7 @@ import UITimeline
     connectSharing()
     connectEditor()
     connectCleanup()
+    connectSlideshow()
     let engine = core.backup
     actions.hooks.upload = { _ = try await engine.upload($0) }
     main.photos.hooks.setUpBackup = { [weak self] in self?.showBackup() }
@@ -351,10 +378,11 @@ import UITimeline
     viewer.isOffline = { [weak self] in self?.isOffline ?? true }
     viewer.isReadOnly = { [weak self] in self?.isReadOnly ?? true }
     let user = user, look = core.appSettings
-    viewer.context = { row, tile in
+    viewer.context = { [weak self] row, tile in
       var context = ViewerServices.plain(row, tile)
       context.isOwner = row?.owner == user
       context.troubleshooting = look.value.troubleshooting
+      context.isCasting = self?.cast.isCasting ?? false
       return context
     }
   }
@@ -560,8 +588,10 @@ import UITimeline
   func show(_ key: RowKey, _ rect: CGRect?, over surface: any ViewerSurface) {
     guard open == nil, let window = main.photos.grid.view?.window ?? Sheets.keyWindow() else { return }
     let controller = ViewerController(viewer, over: surface, at: key, from: rect)
+    openSurface = surface
     controller.onClosed = { [weak self] _ in
       self?.open = nil
+      self?.cast.show(nil)
       self?.onClose?()
       self?.onClose = nil
     }

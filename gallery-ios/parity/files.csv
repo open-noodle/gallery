@@ -201,7 +201,7 @@ mobile/test/presentation/pages/drift_favorite_page_test.dart,05c1e3d10a60,databa
 mobile/test/presentation/pages/drift_people_collection_test.dart,68950f162b0b,database,22,todo,,"logic: PeopleModelTests, PeopleTests; screen not driven"
 mobile/test/presentation/pages/drift_remote_album_page_test.dart,6ee9700abeeb,database,17,changed,Layout rows are the prototype's; the edit and date rules are tested on the models,"swift_test: AlbumPageModelTests, AlbumFormsTests"
 mobile/test/presentation/pages/library_page_test.dart,34bbb251145c,widget,20,todo,,
-mobile/test/presentation/pages/slideshow_page_test.dart,f712b8ab3bd7,widget,37,todo,,
+mobile/test/presentation/pages/slideshow_page_test.dart,f712b8ab3bd7,widget,37,changed,"Its clock, zoom, progress and order are ported; shuffle never draws the photo on screen again, and reduced motion keeps a short fade (spec 5). The bar, the fade and the spinner are UIKit with no unit harness in the package and were seen on a simulator","swift_test: SlideshowClockTests, SlideshowOrderTests"
 mobile/test/presentation/pages/space_album_detail_page_test.dart,e15aa623f4d5,widget,19,changed,"The bar and its menu are the system's; the gates, add, remove, unlink and closing are tested on the model","swift_test: SpaceAlbumPageModelTests, SpaceAlbumPolicyTests"
 mobile/test/presentation/pages/space_albums_link_wiring_test.dart,13a033833770,database,19,ported,,"swift_test: SpaceAlbumLinkingTests, SpaceAlbumChangesTests, SpaceAlbumsModelTests"
 mobile/test/presentation/pages/space_albums_page_test.dart,7db017e340fc,database,19,changed,"Folder pages are the shell's routes, so the stacked self-pop is CloseWhenGone; levels, search, sort and every change on the model","swift_test: SpaceAlbumsModelTests, SpaceFolderTests, SpaceAlbumChangesTests"
@@ -236,7 +236,7 @@ mobile/test/presentation/widgets/people/person_edit_birthday_modal_test.dart,d17
 mobile/test/presentation/widgets/people/person_edit_modals_refresh_test.dart,8395a7244d99,widget,22,todo,,
 mobile/test/presentation/widgets/remote_album/album_option_widget_test.dart,a29affb58e66,widget,17,changed,The menu is the system's; what it offers per role is a pure rule,"swift_test: AlbumPolicyTests, AlbumPageModelTests"
 mobile/test/presentation/widgets/search/quick_date_picker_test.dart,02e9f53ed94a,widget,21,todo,,
-mobile/test/presentation/widgets/slideshow/slideshow_controller_test.dart,7dd0fb54891e,widget,37,todo,,
+mobile/test/presentation/widgets/slideshow/slideshow_controller_test.dart,7dd0fb54891e,widget,37,ported,,"swift_test: SlideshowClockTests"
 mobile/test/presentation/widgets/spaces/space_album_bottom_sheet_test.dart,ad0388d4c624,widget,19,changed,"Removing only; download, share and troubleshoot come with the actions' bar through albumSelectionBar (16)","swift_test: SpaceAlbumPageModelTests, SpaceAlbumCallMatrixTests"
 mobile/test/presentation/widgets/spaces/space_album_empty_state_test.dart,984a0ecf103a,widget,19,changed,"The call to action follows the policy (addPhotos, link), tested on the models","swift_test: SpaceAlbumPageModelTests, SpaceAlbumsModelTests"
 mobile/test/presentation/widgets/spaces/space_album_folder_card_test.dart,19e19b8975ee,widget,19,changed,"Count and covers are the model's summaries; the menu is the system's, gated by the policy","swift_test: SpaceAlbumsModelTests, SpaceAlbumPolicyTests"
@@ -322,7 +322,7 @@ mobile/test/services/view_intent_service_test.dart,d1b7e135b514,service,31,todo,
 mobile/test/unit/presentation/actions/album_action_test.dart,890e542d9539,widget,17,ported,,swift_test: AlbumPageModelTests
 mobile/test/unit/presentation/actions/archive_action_test.dart,c559ea4fce1e,widget,16,ported,,"swift_test: PlannedActionTests, PhotoActionsTests, MutationConformanceTests"
 mobile/test/unit/presentation/actions/asset_debug_action_test.dart,504b205412d5,widget,16,todo,,
-mobile/test/unit/presentation/actions/cast_action_test.dart,4956e97a0d7b,widget,37,todo,,
+mobile/test/unit/presentation/actions/cast_action_test.dart,4956e97a0d7b,widget,37,ported,,"swift_test: CastModelTests"
 mobile/test/unit/presentation/actions/delete_action_test.dart,31fa632f90e8,widget,16,ported,,"swift_test: PlannedActionTests, PhotoActionsTests, CheckedDeletionTests"
 mobile/test/unit/presentation/actions/download_tag_action_test.dart,5680b3ff38ec,widget,16,todo,,
 mobile/test/unit/presentation/actions/edit_action_test.dart,150055a598b2,widget,34,ported,,"swift_test: EditorEntryTests, EditorModelTests; the date cases are 23's, the location cases 24's"

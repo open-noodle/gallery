@@ -185,6 +185,7 @@ struct MainView: View {
       .onChange(of: main.account.person, initial: true) { _, now in main.shell.person = now }
       .onChange(of: main.account.isOffline, initial: true) { _, now in main.shell.isOffline = now }
       .onChange(of: main.account.isSyncing, initial: true) { _, now in main.shell.isSyncing = now }
+      .onChange(of: main.features.cast.isCasting, initial: true) { _, now in main.shell.isCasting = now }
       .onChange(of: mark(main.features.backup.said)?.shown, initial: true) { _, now in main.shell.backup = now ?? .unknown }
       .onChange(of: phase) {
         if phase != .active { keep(main.saved(session)) }
