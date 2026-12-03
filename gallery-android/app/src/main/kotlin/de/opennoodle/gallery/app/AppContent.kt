@@ -50,6 +50,7 @@ import de.opennoodle.gallery.core.model.Navigation
 import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.model.ShownPage
@@ -205,7 +206,7 @@ private fun SignedIn(
   val covering = remember { Covering() }
   val content = remember(page, stage, viewer, details, editor) {
     ShellContent(
-      Registry.tabs { core }, Registry.search(),
+      Registry.tabs { core }, Registry.search({ core }, model),
       over = { host ->
         MemoryPlayer(stage, covered = isAccountOpen) { host.covers = covering.memory(it) }
         // Above a memory, whose photos it may show.
@@ -439,8 +440,19 @@ private fun Destination(
     is Route.Person -> {
       val scope = rememberCoroutineScope()
       val person = remember(core, route) { PersonModel(scope, core.collections, core.timelines, core.collectionContext, PersonRef(route.id, route.space)) }
-      if (settings.readOnly) LaunchedEffect(id) { leave() } else PersonPage(person, core.faces, remember(core) { PlainGrid(core.images.loader) }, leave)
+      val search = { found: de.opennoodle.gallery.core.api.Person ->
+        val ref = found.ref
+        model.navigate {
+          it.push(
+            searchRoute(
+              ref.space?.let { space -> SearchScope.SpacePerson("$space", "${ref.id}", found.name) } ?: SearchScope.PersonalPerson("${ref.id}", found.name),
+            ),
+          )
+        }
+      }
+      if (settings.readOnly) LaunchedEffect(id) { leave() } else PersonPage(person, core.faces, remember(core) { PlainGrid(core.images.loader) }, leave, onSearch = search)
     }
+    is Route.Search -> if (settings.readOnly) LaunchedEffect(id) { leave() } else SearchDestination(route, core, model, leave)
     is Route.Photos, Route.DeviceAlbums, is Route.DeviceAlbum ->
       LibraryDestination(route, core, settings.readOnly, { to -> model.navigate { it.push(to) } }, leave)
     Route.LockedFolder -> {

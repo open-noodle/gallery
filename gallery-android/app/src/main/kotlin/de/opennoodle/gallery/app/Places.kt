@@ -13,6 +13,7 @@ import de.opennoodle.gallery.core.model.GeoPoint
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.rest.connect.ServerFacts
+import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.feature.places.EditLocation
 import de.opennoodle.gallery.feature.places.LocationEdits
 import de.opennoodle.gallery.feature.places.MapKit
@@ -60,7 +61,7 @@ fun PlacesDestination(page: Int, route: Route, core: AppCore, model: MainViewMod
     Route.Places -> PlacesPage(rememberPlaces(core), core.mapEngine, pictures, { open(Route.Place(it)) }, { open(Route.Map()) }, leave)
     is Route.Place -> {
       val place = remember(core, route) { PlaceModel(scope, core.collections, core.timelines, core.mapServer, route.city) }
-      PlacePage(place, host, { at: GeoPoint -> open(Route.Map(at)) }, leave)
+      PlacePage(place, host, { at: GeoPoint -> open(Route.Map(at)) }, leave, onSearch = { open(searchRoute(SearchScope.Place(route.city))) })
     }
     is Route.Map -> {
       val map = remember(core) { MapModel(scope, core.collections, core.timelines, core.appSettings, core.mapServer) }

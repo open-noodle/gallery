@@ -47,6 +47,10 @@ scenes = ["fling years", "scrub years", "pinch years", "years end", "fling month
 paths = ["feature/memories/src/main/**"]
 scenes = ["memory lane", "memory open", "memory play", "memory drag", "memory back"]
 
+[[ci.covered]]
+paths = ["feature/search/src/main/**", "core/rest/src/main/kotlin/de/opennoodle/gallery/core/rest/search/**"]
+scenes = ["search open", "search type", "search results", "search fling"]
+
 # Slice 34: the editor, its live preview of colours drawn off the main thread.
 [[ci.covered]]
 paths = ["feature/editor/src/main/**", "core/rest/src/main/kotlin/de/opennoodle/gallery/core/rest/editor/**"]

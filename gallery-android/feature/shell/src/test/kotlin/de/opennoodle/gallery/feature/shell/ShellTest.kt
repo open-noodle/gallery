@@ -256,6 +256,7 @@ class ShellTest {
   @Test
   fun `with search the row lies between the two circles`() {
     stage.hasSearch = true
+    stage.searchGrouping = FakeGrouping()
     show()
     drag(Tab.Photos, -200f)
     assertNear(392f - 56, bounds("dock-search").left)
@@ -267,6 +268,24 @@ class ShellTest {
     assertGone("tab:Search")
     tab(Tab.Photos).performClick()
     assertFalse("the circle leaves the search", stage.navigation.searching)
+  }
+
+  @Test
+  fun `in search the row is search's own, and the tab's comes back after it`() {
+    stage.hasSearch = true
+    val search = FakeGrouping()
+    stage.searchGrouping = search
+    show()
+    tab("Search").performClick()
+    compose.onNodeWithTag("grouping:Years").performClick()
+    assertEquals(Grouping.Years, search.current)
+    assertEquals("the tab's photos stay as they were", Grouping.All, stage.grouping!!.current)
+    stage.searchGrouping = null
+    compose.waitForIdle()
+    assertGone("grouping:Years")
+    tab(Tab.Photos).performClick()
+    compose.onNodeWithTag("grouping:Months").performClick()
+    assertEquals(Grouping.Months, stage.grouping!!.current)
   }
 
   @Test

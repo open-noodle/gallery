@@ -82,6 +82,8 @@ class CollectionHooks(
   val canOpen: (Route) -> Boolean = { true },
   /** A link to the selected photos, of a space where there is one. Null where links cannot be made yet. */
   val linkPhotos: ((List<AssetFacts>, RemoteId?) -> Unit)? = null,
+  /** Search among the page's photos (slice 21): an album, a space, or an album of a space, with its name. */
+  val search: ((album: RemoteId?, space: RemoteId?, name: String?) -> Unit)? = null,
   /** Plays the photos of a scope one after another. Null where there is no slideshow. */
   val slideshow: ((TimelineScope) -> Unit)? = null,
 )
@@ -125,6 +127,7 @@ fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, 
     canSelect = album != null && !state.context.policy.readOnly,
     onOpen = hooks.openPhoto?.let { open -> { id: RemoteId -> open(id, model.album) } },
     actions = {
+      if (album != null && state.context.isOnline) hooks.search?.let { search -> BarIcon(Icons.Search, tr(S.search), "album-search") { search(album.id, null, album.name) } }
       // As Flutter's album bar has it (`remote_album_sliver_app_bar.dart`), also offline: it plays what is here.
       if (album != null && hooks.slideshow != null) {
         BarIcon(Icons.Slideshow, tr(S.slideshow), "album-slideshow") { hooks.slideshow.invoke(TimelineScope.Album(album.id)) }

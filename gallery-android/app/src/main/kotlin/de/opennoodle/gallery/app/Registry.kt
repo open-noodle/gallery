@@ -63,8 +63,8 @@ object Registry {
     rows = core.libraryRows,
   )
 
-  /** Slice 21. Null: no search button. */
-  fun search(): SearchPage? = null
+  /** Slice 21: Photos search from the dock, over whatever tab is shown. */
+  fun search(core: () -> AppCore, model: MainViewModel): SearchPage = SearchPage { host -> PhotosSearch(core(), model, host) }
 
   /** Whether a link to [route] leads somewhere yet. A slice adds its pages. */
   fun canOpen(route: Route): Boolean = when (route) {
@@ -79,6 +79,7 @@ object Registry {
     Route.LockedFolder -> false
     Route.Places, is Route.Place, is Route.Map -> true
     Route.Memories, is Route.Memory -> true
+    is Route.Search -> true
     is Route.Folder -> true
     Route.Cleanup, is Route.CleanupRewind, is Route.CleanupQueue, is Route.CleanupYear -> true
     is Route.Album, is Route.Space, is Route.SpaceMembers, is Route.SpaceAlbums, is Route.SpaceAlbum, is Route.AddPhotos -> true

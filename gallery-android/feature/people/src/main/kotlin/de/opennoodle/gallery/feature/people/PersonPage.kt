@@ -63,7 +63,7 @@ import java.time.format.FormatStyle
 
 /** Somebody: who they are and their photos. */
 @Composable
-fun PersonPage(model: PersonModel, faces: FacePictures, grid: PersonGrid, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun PersonPage(model: PersonModel, faces: FacePictures, grid: PersonGrid, onBack: () -> Unit, modifier: Modifier = Modifier, onSearch: ((Person) -> Unit)? = null) {
   val state by model.state.collectAsStateWithLifecycle()
   PersonScreen(
     state, faces, grid,
@@ -74,6 +74,10 @@ fun PersonPage(model: PersonModel, faces: FacePictures, grid: PersonGrid, onBack
         override suspend fun details(rows: List<RowKey>) = model.photoDetails(rows)
         override fun retry() = model.retry()
         override fun back() = onBack()
+        override fun search(person: Person) {
+          onSearch?.invoke(person)
+        }
+        override val canSearch get() = onSearch != null
       }
     },
     modifier,
@@ -87,6 +91,10 @@ interface PersonActions {
   suspend fun details(rows: List<RowKey>): List<AssetDetails>
   fun retry()
   fun back()
+
+  /** Search among this person's photos (slice 21), where [canSearch]. */
+  fun search(person: Person) = Unit
+  val canSearch: Boolean get() = false
 }
 
 private enum class Open { Nothing, Options, Name, Birthday }
@@ -103,6 +111,9 @@ fun PersonScreen(state: PersonState, faces: FacePictures, grid: PersonGrid, acti
         actions::back,
         actions = {
           if (!state.rules.isOnline || isAway(state.details.error)) OfflineMark()
+          if (person != null && actions.canSearch && state.rules.isOnline) {
+            IconButton({ actions.search(person) }, Modifier.testTag("person-search")) { Icon(Icons.Search, tr(S.search)) }
+          }
           if (person != null && access != CollectionAccess.Hidden) {
             IconButton({ open = Open.Options }, Modifier.testTag("person-more")) { Icon(PeopleIcons.More, tr(S.show_person_options)) }
           }

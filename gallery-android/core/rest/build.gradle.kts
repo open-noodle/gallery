@@ -30,4 +30,6 @@ tasks.test {
   val recorded = layout.settingsDirectory.dir("../mobile/test/fixtures/cleanup_contract")
   systemProperty("gallery.contracts.dir", recorded.asFile.parentFile.path)
   inputs.dir(recorded)
+  // And the search contracts.
+  inputs.dir(recorded.dir("../search_contract")).withPropertyName("searchContracts")
 }

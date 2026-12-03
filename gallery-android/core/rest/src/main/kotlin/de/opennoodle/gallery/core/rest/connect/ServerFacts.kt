@@ -60,6 +60,8 @@ data class ServerFeatures(
   val syncRequestTypes: Set<String>? = null,
   val localTakenRange: Boolean? = null,
   val searchOptions: Boolean? = null,
+  /** Favorites may be searched across partners and spaces. */
+  val searchFavoritesAcrossSpaces: Boolean? = null,
   val spatialScene: Boolean? = null,
   val dataSaverVideo: Boolean? = null,
   /** Of Gallery's alone, from 5.0 on. */

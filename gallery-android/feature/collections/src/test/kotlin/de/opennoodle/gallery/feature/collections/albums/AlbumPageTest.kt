@@ -57,6 +57,7 @@ class AlbumPageTest {
   private val opened = ArrayList<Route>()
   private val photos = ArrayList<Pair<RemoteId, RemoteId?>>()
   private var left = 0
+  private val searched = ArrayList<Triple<RemoteId?, RemoteId?, String?>>()
   private val alps = id("Alps")
 
   private fun show(role: AlbumRole? = AlbumRole.Owner, online: Boolean = true, activity: Boolean = true, viewer: Boolean = true, capabilities: Capabilities = de.opennoodle.gallery.feature.collections.everything) {
@@ -66,7 +67,7 @@ class AlbumPageTest {
       Window {
         val scope = rememberCoroutineScope()
         val model = androidx.compose.runtime.remember { AlbumModel(scope, collections, mutations, timelines, MutableStateFlow(context(online, capabilities = capabilities)), alps) }
-        val hooks = CollectionHooks({ opened += it }, if (viewer) ({ id, album -> photos += id to album }) else null)
+        val hooks = CollectionHooks({ opened += it }, if (viewer) ({ id, album -> photos += id to album }) else null, search = { a, sp, name -> searched += Triple(a, sp, name) })
         AlbumPage(model, collections, PlainGrid, NoPictures, hooks) { left++ }
       }
     }
@@ -87,6 +88,19 @@ class AlbumPageTest {
     compose.onNodeWithTag("tile:1").performClick()
     assertEquals(listOf(RemoteId(1, 2) to alps), photos)
     assertEquals(TimelineScope.Album(alps), timelines.opened.single())
+  }
+
+  @Test
+  fun `search looks among the album's photos, and is not offered offline`() {
+    show()
+    compose.onNodeWithTag("album-search").performClick()
+    assertEquals(listOf(Triple(alps, null, "Alps")), searched)
+  }
+
+  @Test
+  fun `offline there is no search of the album`() {
+    show(online = false)
+    compose.onAllNodesWithTag("album-search").assertCountEquals(0)
   }
 
   @Test
