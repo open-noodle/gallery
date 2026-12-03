@@ -140,6 +140,10 @@ sealed interface Route {
   @Serializable
   data class Partner(val user: RemoteId) : Route
 
+  /** Search over one screen's photos (slice 21). [scope] is that screen's search scope as it is saved. */
+  @Serializable
+  data class Search(val scope: String) : Route
+
   companion object {
     /** Pages of the settings, which a wide window shows beside their list. */
     val sections: Set<Route> = setOf(

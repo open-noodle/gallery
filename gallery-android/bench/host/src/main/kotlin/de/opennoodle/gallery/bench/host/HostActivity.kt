@@ -128,7 +128,7 @@ class HostActivity : ComponentActivity() {
     view.submit(core.first, wave = true)
     val load = Load(core) { snapshot -> view.post { view.submit(snapshot) } }
     if (intent.getBooleanExtra("bench", false)) {
-      Bench.start(this, stage, GridScenes(view, core, selection, images, load, ShellStage(this, stage, grid), overview, MemoriesStage(this, stage, grid), slow), meter)
+      Bench.start(this, stage, GridScenes(view, core, selection, images, load, ShellStage(this, stage, grid), overview, MemoriesStage(this, stage, grid), SearchStage(this, stage, grid, images), slow), meter)
     }
   }
 
@@ -161,7 +161,7 @@ class HostActivity : ComponentActivity() {
 /** The grid's scenes, then those that run while a sync and the hasher do, then the shell's, then those of Years and Months. */
 private class GridScenes(
   private val view: TimelineView, private val core: FakeCore, private val selection: RowSelection, private val images: Images, private val load: Load,
-  private val shell: ShellStage, private val overview: OverviewStage, private val memories: MemoriesStage, slow: Slow,
+  private val shell: ShellStage, private val overview: OverviewStage, private val memories: MemoriesStage, private val search: SearchStage, slow: Slow,
 ) : SceneProvider {
   override val facts = mapOf("cells" to "200000", "variant" to slow.name.lowercase())
   override val countsDrawing = true
@@ -281,5 +281,6 @@ private class GridScenes(
     step { shell.hide() }
     overview.scenes(this)
     memories.scenes(this)
+    search.scenes(this)
   }
 }

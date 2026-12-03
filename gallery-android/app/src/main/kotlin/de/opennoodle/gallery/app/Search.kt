@@ -25,6 +25,14 @@ import de.opennoodle.gallery.feature.search.SearchHooks
 import de.opennoodle.gallery.feature.search.SearchModel
 import de.opennoodle.gallery.feature.search.SearchPictures
 import de.opennoodle.gallery.feature.search.SearchScreen
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.ui.unit.dp
+import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.ui.design.shell.BackLayer
+import de.opennoodle.gallery.ui.design.shell.DockFold
+import de.opennoodle.gallery.ui.design.shell.OnBack
+import de.opennoodle.gallery.ui.design.shell.ShellRoom
 import de.opennoodle.gallery.ui.design.shell.TabHost
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
@@ -82,3 +90,25 @@ fun PhotosSearch(core: AppCore, model: MainViewModel, host: TabHost) {
   val view = if (hasSpace) settings.photoGrid.libraryView else LibraryView.Both
   AppSearch(core, model, host, SearchScope.Photos(view)) { model.navigate { it.search(false, Policy()) } }
 }
+
+/** A page's own search (slice 21): the person, the place. Without the bar, so the photos are All. */
+@Composable
+fun SearchDestination(route: Route.Search, core: AppCore, model: MainViewModel, leave: () -> Unit) {
+  val scope = remember(route) { runCatching { Json.decodeFromString(SearchScope.serializer(), route.scope) }.getOrNull() }
+  if (scope == null) {
+    androidx.compose.runtime.LaunchedEffect(route) { leave() }
+    return
+  }
+  val density = androidx.compose.ui.platform.LocalDensity.current.density
+  val bottom = androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+  val host = remember(density) { TabHost(Tab.Photos, DockFold(density)) }
+  androidx.compose.runtime.SideEffect {
+    host.room = ShellRoom(0.dp, bottom)
+    host.isShown = true
+  }
+  OnBack(BackLayer.Page) { leave() }
+  AppSearch(core, model, host, scope, leave)
+}
+
+/** Where a page's search goes. */
+fun searchRoute(scope: SearchScope) = Route.Search(Json.encodeToString(SearchScope.serializer(), scope))

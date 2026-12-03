@@ -41,6 +41,7 @@ object Registry {
     Route.People, is Route.SpacePeople, is Route.Person -> true
     Route.Places, is Route.Place, is Route.Map -> true
     Route.Memories, is Route.Memory -> true
+    is Route.Search -> true
     Route.Connect, is Route.Asset, is Route.Album, is Route.Space -> false
   }
 }
