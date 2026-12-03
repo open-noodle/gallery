@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -272,17 +274,23 @@ private fun Results(
 
 /** What stands where the photos would: nothing found, a failure, no server. */
 @Composable
-private fun Message(answer: Answer, isEmpty: Boolean, words: Words, retry: () -> Unit, modifier: Modifier) {
+internal fun Message(answer: Answer, isEmpty: Boolean, words: Words, retry: () -> Unit, modifier: Modifier) {
   val text = when (answer) {
     Answer.Nothing -> words.noMatches
     Answer.Failed -> words.failed
     Answer.Offline -> words.needsServer
     else -> null
   } ?: return
-  Column(modifier.padding(32.dp).semantics { liveRegion = LiveRegionMode.Polite }, horizontalAlignment = Alignment.CenterHorizontally) {
-    Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (answer == Answer.Failed) TextButton(retry, Modifier.testTag("search-retry")) { Text(words.retry) }
-    if (answer == Answer.Nothing && isEmpty) Text(words.emptyAccount, style = MaterialTheme.typography.bodyMedium)
+  // On a surface of its own: offline it lies on the last photos, and has to be read on any of them, light or dark.
+  Surface(
+    modifier.padding(32.dp).testTag("search-message").semantics { liveRegion = LiveRegionMode.Polite },
+    RoundedCornerShape(24.dp), MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 2.dp,
+  ) {
+    Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+      Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+      if (answer == Answer.Failed) TextButton(retry, Modifier.testTag("search-retry")) { Text(words.retry) }
+      if (answer == Answer.Nothing && isEmpty) Text(words.emptyAccount, style = MaterialTheme.typography.bodyMedium)
+    }
   }
 }
 
