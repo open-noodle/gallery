@@ -138,6 +138,8 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
     fun column(name: String, i: Int): JsonPrimitive? = ((columns[name] as? JsonArray)?.getOrNull(i) as? JsonPrimitive)?.takeIf { it !is JsonNull }
     return ids.indices.mapNotNull { i ->
       val id = (ids[i] as? JsonPrimitive)?.content ?: return@mapNotNull null
+      // An elevated session (the locked folder open) answers with locked photos too: never shown here.
+      if (column("visibility", i)?.content == LOCKED) return@mapNotNull null
       SearchHit(
         id = id, owner = column("ownerId", i)?.content, isVideo = column("isImage", i)?.content == "false",
         localTime = column("fileCreatedAt", i)?.content?.let(::wallClock), isFavorite = column("isFavorite", i)?.content == "true",
@@ -349,8 +351,12 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
       null
     }
 
+    /** Never in search, whatever the session may see. */
+    private const val LOCKED = "locked"
+
     internal fun hit(a: JsonObject): SearchHit? {
       val id = a.text("id") ?: return null
+      if (a.text("visibility") == LOCKED) return null
       val width = a.int("width")
       val height = a.int("height")
       return SearchHit(
