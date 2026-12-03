@@ -148,6 +148,10 @@ import UITimeline
   public var detailsShown: (@MainActor (ViewerRow) -> Void)?
   /// Laid over a photo and zoomed with it, such as the text the server read in it (23.4).
   public var overlay: (@MainActor (ViewerRow) -> UIView?)?
+  /// The photo on screen, whenever the bars are set for it: casting follows it (37.2).
+  public var shown: (@MainActor (ViewerRow?) -> Void)?
+  /// Videos play elsewhere, on a receiver, and not here.
+  public var playsElsewhere: () -> Bool = { false }
   public var clock: any ViewerClock = SystemClock()
   public var player: () -> any ViewerPlayer = { SystemPlayer() }
   public var surroundings: any PlaybackSurroundings = SystemSurroundings()

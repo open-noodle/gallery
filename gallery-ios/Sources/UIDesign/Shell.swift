@@ -48,6 +48,9 @@ public final class ShellContext {
   public var person = ShellPerson()
   public var backup = BackupMark.unknown
   public var isAccountOpen = false
+  /// A receiver shows the photos (37.2): every main bar has its mark.
+  public var isCasting = false
+  @ObservationIgnored public var openCast: () -> Void = {}
   public private(set) var toast: Toast?
   @ObservationIgnored public var onReadOnly: (Bool) -> Void = { _ in }
   /// The actions' toasts (16), which stand above the viewer and keep a cover and a longer time under VoiceOver. Once they are

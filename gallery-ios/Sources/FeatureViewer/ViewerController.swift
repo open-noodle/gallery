@@ -588,6 +588,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     UIView.animate(withDuration: backdrop.backgroundColor == nil ? 0 : Motion.base) { self.backdrop.backgroundColor = tint }
     let s = subject, shown = s.shown
     facts.show(shown)
+    services.shown?(shown)
     var c = ChromeState()
     c.offline = services.isOffline()
     c.readOnly = services.isReadOnly()
@@ -658,6 +659,8 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   /// Plays what is in front, if it plays by itself.
   private func activate(after seconds: Double) {
     page?.resumeMoving()
+    // A video that plays on a television is not played here as well (37.2).
+    guard !services.playsElsewhere() else { return }
     guard page?.shown?.isVideo == true || (page?.shown == nil && position.map { index.tile($0).contains(.video) } == true) else {
       return
     }
