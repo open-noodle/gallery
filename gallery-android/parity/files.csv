@@ -274,7 +274,7 @@ mobile/test/providers/asset_viewer/scroll_to_asset_notifier_test.dart,d4b88163b3
 mobile/test/providers/asset_viewer/view_in_timeline_action_test.dart,216cc797414d,pure,15,todo,,
 mobile/test/providers/auth_provider_test.dart,bc658b2e7194,database,5,changed,No token copy for widgets and no device id are written at sign-in; nothing reads them yet,"kotlin_test: SignInTest; widget credentials with slice 35, device id with slice 8"
 mobile/test/providers/backup/backup_provider_test.dart,97a8db5610cc,service,10,ported,,see cases
-mobile/test/providers/folder_provider_test.dart,d8837dd1e0a6,service,36,todo,,
+mobile/test/providers/folder_provider_test.dart,d8837dd1e0a6,service,36,ported,,"kotlin_test: FolderModelTest (a finished sync reads again what is looked at), FolderContractTest"
 mobile/test/providers/gallery_nav/bottom_nav_height_provider_test.dart,2159eeab4a47,pure,12,changed,"A page is told the room the shell covers (TabHost.room); it never becomes 0 while the dock is hidden, so nothing jumps",kotlin_test: ShellTest
 mobile/test/providers/gallery_nav/gallery_nav_destination_test.dart,243c1bb01517,pure,12,changed,The same labels with the prototype's icons,kotlin_test: ShellTest
 mobile/test/providers/gallery_nav/gallery_search_action_test.dart,64036764cf4a,pure,21,todo,,The button is hidden until search is there; opening has no delay (ShellTest)

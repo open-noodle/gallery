@@ -38,6 +38,8 @@ data class AppSettings(
   val spaceAlbumSortReverse: Boolean = false,
   /** What the picker does with others' photos in a selection that goes into a space. */
   val spacePick: SpacePick = SpacePick.Default,
+  /** Of the folders view; Flutter starts there each time and does not keep it. */
+  val folderOrder: FolderOrder = FolderOrder.Ascending,
 )
 
 /**

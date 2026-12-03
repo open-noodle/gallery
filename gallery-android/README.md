@@ -35,6 +35,7 @@ Needs JDK 21, Node, Python 3.11 and `jq` on the PATH (mise provides the first tw
 | `GNA_PORT_OFFSET=… tools/record_sharing.py` | the same about shared links, partners and activity: `contracts/sharing` |
 | `GNA_SET=… GNA_PORT_OFFSET=… tools/record_people.py` | the same of people, whom it makes itself: `contracts/people` |
 | `GNA_SET=… GNA_PORT_OFFSET=… tools/record_locked.py` | the same about PIN, elevation and locked photos: `contracts/locked` |
+| `GNA_SET=… GNA_PORT_OFFSET=… tools/record_folders.py` | the same of folders and their photos: `contracts/folders` |
 | `./gradlew :core:device:test -Psequences=3000` | more random sequences of what can happen to a phone |
 | `./gradlew :core:device:test --tests '*BenchmarkTest*' -Pbenchmark` | a scan of 50,000 |
 | `tools/compare-flutter.sh export.sqlite` | checksums and album choices of the debug app on the connected phone against an exported Flutter database |
@@ -302,6 +303,19 @@ The server takes any number of wrong PINs, and the app adds no limit of its own.
 - **The page**: `LockedScreen` is `FLAG_SECURE` until something else has been drawn, and has keys of its own. `LockedGrid` is where the grid
   comes in. A viewer over it is opened with `ViewerOrigin.Locked` from `PlainLockedGrid`'s `onOpen` and has to be `isInLocked` for `Navigation`.
 - **Locking from elsewhere**: `rememberLockPhotos(mutations, messages).start(eligible)` asks what has to be asked (`Locking`).
+
+## Folders
+
+Where the originals lie on the server (`view/folder/unique-paths`, `view/folder`), which every server has: stock Immich lists the
+viewer's own photos, Gallery also those of their spaces. `FolderLists` (`core:rest`'s `LiveFolderLists`) keeps both answers as
+`ServerList`s, read on every visit and again after a sync while somebody looks; `folderTree` makes the tree, and a folder is its path.
+
+`feature:folders` has the page, one `Route.Folder(path)` per level, so back and a process death need nothing more; a crumb goes back
+to its page (`toFolder`). A folder's photos are the server's ids that are synced here (`TimelineScope.RemoteAssets`, in the user's
+order), in the timeline's grid without a selection; those not here yet are counted. The order is `AppSettings.folderOrder`.
+
+- **Library (20)**: `folderRows()` in `Registry.library`. The row needs nothing else, and is never hidden.
+- **Viewer (15)**: a tap opens `Route.Asset` once `Registry.canOpen` says so; until then it does nothing.
 
 ## Widgets
 

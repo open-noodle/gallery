@@ -529,6 +529,19 @@ class ScopeTimelineTest {
     assertEquals("the gap this closes", emptyList<String>(), shows(person("person")))
   }
 
+  @Test
+  fun `the photos the server named are newest first, or oldest first where the page says so`() = world {
+    asset("shifted later", at = "2024-09-02T12:00:00Z", local = "2024-09-03T12:00:00Z")
+    asset("later", at = "2024-09-04T14:00:00Z")
+    asset("earlier", at = "2024-09-04T12:00:00Z")
+    val named = listOf("shifted later", "later", "earlier").map { id(it) }
+    assertEquals(listOf("later", "earlier", "shifted later"), shows(TimelineScope.RemoteAssets(named)))
+    val up = TimelineScope.RemoteAssets(named, oldestFirst = true)
+    assertEquals(listOf("shifted later", "earlier", "later"), shows(up))
+    assertEquals(TimelineOrder.OldestFirst, index(up).order)
+    assertArrayEquals(intArrayOf(0, 1), index(up).sectionStarts)
+  }
+
   // This phone
 
   @Test
