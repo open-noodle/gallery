@@ -1,0 +1,169 @@
+import CoreAPI
+import CoreModel
+import Foundation
+import GalleryStrings
+import Synchronization
+import Testing
+import UIDesign
+@testable import FeatureDetails
+
+/// Changes of a photo's facts (23): nothing claims success before the server, a refusal puts it back and says why, offline nothing
+/// is sent.
+@MainActor struct PhotoEditsTests {
+  final class Server: PhotoFactsServer {
+    struct State {
+      var refuse: AppError?
+      var calls: [String] = []
+      var details = ServerPhotoDetails()
+    }
+    let state = Mutex(State())
+    private func call(_ text: String) throws {
+      try state.withLock { s in
+        s.calls.append(text)
+        if let e = s.refuse { throw e }
+      }
+    }
+    var calls: [String] { state.withLock { $0.calls } }
+
+    func details(_ asset: RemoteId) async throws -> ServerPhotoDetails { try call("details"); return state.withLock { $0.details } }
+    func setDescription(_ asset: RemoteId, _ text: String) async throws { try call("description \(text)") }
+    func setRating(_ asset: RemoteId, _ stars: Int?) async throws { try call("rating \(stars.map(String.init) ?? "none")") }
+    func setTakenAt(_ assets: [RemoteId], _ at: TakenAt) async throws { try call("date \(assets.count) \(at.wire)") }
+    func tags() async throws -> [PhotoTag] { try call("tags"); return [] }
+    func createTags(_ values: [String]) async throws -> [PhotoTag] {
+      try call("create \(values)")
+      return values.map { PhotoTag(id: RemoteId(high: 8, low: UInt64($0.count)), value: $0) }
+    }
+    func tag(_ assets: [RemoteId], with tags: [RemoteId]) async throws -> Int { try call("tag \(assets.count) \(tags.count)"); return assets.count }
+    func untag(_ assets: [RemoteId], _ tag: RemoteId) async throws -> Int { try call("untag"); return 1 }
+    func albums(with asset: RemoteId) async throws -> [AlbumMention] { [] }
+  }
+
+  final class Flags: @unchecked Sendable {
+    var offline = false
+    var readOnly = false
+  }
+
+  static let me = RemoteId(high: 1, low: 1)
+  static let tag = PhotoTag(id: RemoteId(high: 6, low: 6), value: "Trips")
+
+  static func row(_ n: UInt64, owner: RemoteId? = me) -> ViewerRow {
+    var r = ViewerRow(ref: AssetRef(row: RowKey(low: Int64(n)), remote: RemoteId(high: 4, low: n))!, createdAt: 0)
+    r.owner = owner
+    return r
+  }
+
+  func edits(_ server: Server, _ flags: Flags = Flags()) -> (PhotoEdits, Toasts) {
+    let toasts = Toasts()
+    var s = DetailsServices(server: server, texts: nil, troubleshoot: nil, strings: StringCatalog.shared.strings(.english), toasts: toasts)
+    s.user = { Self.me }
+    s.isOffline = { flags.offline }
+    s.isReadOnly = { flags.readOnly }
+    s.preferences = {
+      var p = UserPreferences()
+      p.tags = true
+      p.ratings = true
+      return p
+    }
+    return (PhotoEdits(s), toasts)
+  }
+
+  @Test func aDescriptionShowsOnlyOnceTheServerTookIt() async {
+    let server = Server()
+    let (edits, toasts) = edits(server)
+    let row = Self.row(1)
+    server.state.withLock { $0.refuse = .forbidden }
+    #expect(await edits.setDescription(row, " A day ", was: "") == false)
+    #expect(edits.description(row, nil) == "", "put back")
+    #expect(toasts.current?.text == "Error updating description")
+    server.state.withLock { $0.refuse = nil }
+    #expect(await edits.setDescription(row, " A day ", was: ""))
+    #expect(edits.description(row, nil) == "A day")
+    #expect(server.calls == ["description A day", "description A day"])
+    #expect(await edits.setDescription(row, "A day", was: "A day"), "the same text is no change")
+    #expect(server.calls.count == 2)
+  }
+
+  @Test func aRatingIsTheServersOrWhatWasThere() async {
+    let server = Server()
+    let (edits, toasts) = edits(server)
+    let row = Self.row(1)
+    var facts = PhotoFacts()
+    facts.rating = 2
+    server.state.withLock { $0.refuse = .unreachable }
+    #expect(await edits.setRating(row, 5) == false)
+    #expect(edits.rating(row, facts) == 2)
+    #expect(toasts.current?.text == "The rating could not be saved")
+    server.state.withLock { $0.refuse = nil }
+    #expect(await edits.setRating(row, nil))
+    #expect(edits.rating(row, facts) == nil, "cleared, though the synced facts still say 2")
+  }
+
+  /// Offline the control is disabled; a change that gets here anyway is not sent and not kept (4.12).
+  @Test func offlineNothingIsSent() async {
+    let server = Server()
+    let flags = Flags()
+    flags.offline = true
+    let (edits, toasts) = edits(server, flags)
+    let row = Self.row(1)
+    #expect(edits.access(.description, row) == .disabled(.offline))
+    #expect(await edits.setDescription(row, "x", was: "") == false)
+    #expect(await edits.setRating(row, 3) == false)
+    #expect(await edits.setTakenAt([row], TakenAt(year: 2020, month: 1, day: 1, hour: 0, minute: 0, offset: 0)) == false)
+    #expect(await edits.tag([row], chosen: [Self.tag], new: []) == false)
+    #expect(server.calls.isEmpty)
+    #expect(toasts.current?.text.hasSuffix("Offline") == true)
+    edits.load(row)
+    #expect(server.calls.isEmpty, "nothing is read either")
+  }
+
+  /// Somebody else's photo: nothing is offered and nothing is sent, whatever asks.
+  @Test func anothersPhotoIsNotChanged() async {
+    let server = Server()
+    let (edits, _) = edits(server)
+    let theirs = Self.row(2, owner: RemoteId(high: 7, low: 7))
+    for edit in [FactEdit.description, .dateTime, .rating, .addTag, .removeTag, .location] {
+      #expect(edits.access(edit, theirs) == .hidden, "\(edit)")
+    }
+    #expect(await edits.setDescription(theirs, "x", was: "") == false)
+    #expect(await edits.setRating(theirs, 1) == false)
+    #expect(await edits.setTakenAt([theirs], TakenAt(year: 2020, month: 1, day: 1, hour: 0, minute: 0, offset: 0)) == false)
+    #expect(await edits.tag([theirs], chosen: [Self.tag], new: []) == false)
+    #expect(server.calls.isEmpty)
+  }
+
+  /// From a selection only the viewer's own are changed, as Flutter's `ownedAssetsActionProvider` leaves the others out.
+  @Test func aSelectionChangesOnlyTheViewersOwn() async {
+    let server = Server()
+    let (edits, toasts) = edits(server)
+    let rows = [Self.row(1), Self.row(2, owner: RemoteId(high: 7, low: 7)), Self.row(3)]
+    #expect(await edits.setTakenAt(rows, TakenAt(year: 2020, month: 1, day: 2, hour: 3, minute: 4, offset: 3600)))
+    #expect(server.calls == ["date 2 2020-01-02T03:04:00+01:00"])
+    #expect(toasts.current?.text == "2 date and time edited")
+    #expect(await edits.tag(rows, chosen: [Self.tag], new: ["New"]))
+    #expect(server.calls.suffix(2) == [#"create ["New"]"#, "tag 2 2"])
+    #expect(edits.tags(rows[0])?.map(\.value) == ["New", "Trips"])
+  }
+
+  @Test func aRemovedTagGoesOnlyWhenTheServerSaysSo() async {
+    let server = Server()
+    server.state.withLock { $0.details = ServerPhotoDetails(tags: [Self.tag]) }
+    let (edits, _) = edits(server)
+    let row = Self.row(1)
+    edits.load(row)
+    for _ in 0..<100 where edits.tags(row) == nil { await Task.yield() }
+    server.state.withLock { $0.refuse = .forbidden }
+    #expect(await edits.removeTag(row, Self.tag) == false)
+    #expect(edits.tags(row) == [Self.tag])
+    server.state.withLock { $0.refuse = nil }
+    #expect(await edits.removeTag(row, Self.tag))
+    #expect(edits.tags(row)?.isEmpty == true)
+  }
+
+  @Test func readOnlyHidesEveryChange() {
+    let flags = Flags()
+    flags.readOnly = true
+    let (edits, _) = edits(Server(), flags)
+    for edit in FactEdit.allCases { #expect(edits.access(edit, Self.row(1)) == .hidden) }
+  }
+}

@@ -1,0 +1,248 @@
+import CoreAPI
+import CoreModel
+import Foundation
+import GalleryStrings
+import Observation
+import SwiftUI
+import UIDesign
+import UIMotion
+
+/// What the details ask of the rest. The app makes one.
+@MainActor public struct DetailsServices {
+  public let server: any PhotoFactsServer
+  /// The text of photos as synced (23.4); nil before that is wired.
+  public let texts: (any RecognizedTexts)?
+  public let troubleshoot: (any TroubleshootSource)?
+  public let strings: Strings
+  public let toasts: Toasts
+  public var user: () -> RemoteId? = { nil }
+  public var preferences: () -> UserPreferences = { UserPreferences() }
+  public var capabilities: () -> Capabilities = { .unknown }
+  public var isOffline: () -> Bool = { false }
+  public var isReadOnly: () -> Bool = { false }
+  /// The advanced setting that shows the troubleshooting page.
+  public var troubleshooting: () -> Bool = { false }
+  public var feel: (Haptic) -> Void = { _ in }
+  public var here: () -> TimeZone = { .current }
+
+  public init(
+    server: any PhotoFactsServer, texts: (any RecognizedTexts)?, troubleshoot: (any TroubleshootSource)?, strings: Strings,
+    toasts: Toasts
+  ) {
+    self.server = server
+    self.texts = texts
+    self.troubleshoot = troubleshoot
+    self.strings = strings
+    self.toasts = toasts
+  }
+}
+
+/// What other slices do from the details. Without one, its control is not shown.
+@MainActor public struct DetailsHooks {
+  /// Photos search with this tag chosen (21.7).
+  public var openTag: ((PhotoTag) -> Void)?
+  public var openAlbum: ((AlbumMention) -> Void)?
+  /// The location picker (24.4); the details only offer it.
+  public var editLocation: (([ViewerRow]) -> Void)?
+  /// Shows a sheet above whatever is on screen; the host knows its window. `dismiss` is called by the sheet when it is done.
+  public var present: ((AnyView) -> Void)?
+  public var dismiss: (() -> Void)?
+  public init() {}
+}
+
+/// Changes of a photo's facts (23). Each waits for the server: until it answers the control shows the change as asked and busy,
+/// after a refusal it is put back and says why, and offline it is disabled and says so (4.12). What the server confirmed is
+/// shown until the synced facts say it themselves.
+@MainActor @Observable public final class PhotoEdits {
+  @ObservationIgnored public let services: DetailsServices
+  @ObservationIgnored public var hooks = DetailsHooks()
+  /// What the server said of a photo when its details were opened.
+  private(set) var server: [RemoteId: ServerPhotoDetails] = [:]
+  private(set) var confirmed: [RemoteId: Confirmed] = [:]
+  /// Changes that are with the server.
+  private(set) var busy: Set<Busy> = []
+  private(set) var allTags: [PhotoTag]?
+  /// Text recognition shown on the photo; off until asked for (`ocr_toggle_button.widget.dart`).
+  public var showsText = false
+  @ObservationIgnored private var reading: Set<RemoteId> = []
+
+  struct Confirmed: Hashable {
+    var description: String?
+    /// `.some(nil)` is a cleared rating.
+    var rating: Int??
+    var tags: [PhotoTag]?
+  }
+
+  enum Busy: Hashable { case description(RemoteId), rating(RemoteId), tags(RemoteId), date }
+
+  public init(_ services: DetailsServices) { self.services = services }
+
+  var strings: Strings { services.strings }
+
+  // MARK: what may be done
+
+  public func facts(_ row: ViewerRow) -> EditFacts {
+    let prefs = services.preferences()
+    return EditFacts(
+      ownsPhoto: row.ref.remote != nil && row.owner != nil && row.owner == services.user(), isOnline: !services.isOffline(),
+      isReadOnly: services.isReadOnly(), tagsEnabled: prefs.tags, ratingsEnabled: prefs.ratings,
+      hasSpaces: services.capabilities().contains(.sharedSpaces))
+  }
+
+  public func access(_ edit: FactEdit, _ row: ViewerRow) -> EditAccess { editAccess(edit, facts(row)) }
+
+  // MARK: what it says
+
+  /// Reads what only the server knows, once per opening; offline what was synced stands.
+  public func load(_ row: ViewerRow) {
+    guard let id = row.ref.remote, server[id] == nil, !reading.contains(id), !services.isOffline() else { return }
+    reading.insert(id)
+    let server = services.server
+    Task { [weak self] in
+      let read = try? await server.details(id)
+      guard let self else { return }
+      reading.remove(id)
+      if let read { self.server[id] = read }
+    }
+  }
+
+  public func description(_ row: ViewerRow, _ facts: PhotoFacts?) -> String {
+    guard let id = row.ref.remote else { return facts?.description ?? "" }
+    return confirmed[id]?.description ?? facts?.description ?? server[id]?.description ?? ""
+  }
+
+  public func rating(_ row: ViewerRow, _ facts: PhotoFacts?) -> Int? {
+    guard let id = row.ref.remote else { return nil }
+    if let said = confirmed[id]?.rating { return said }
+    return facts?.rating ?? server[id]?.rating
+  }
+
+  /// Nil while nobody said.
+  public func tags(_ row: ViewerRow) -> [PhotoTag]? {
+    guard let id = row.ref.remote else { return nil }
+    return (confirmed[id]?.tags ?? server[id]?.tags).map { sortedTags($0) }
+  }
+
+  func isBusy(_ b: Busy) -> Bool { busy.contains(b) }
+
+  // MARK: changes
+
+  /// True when the server took it.
+  @discardableResult
+  public func setDescription(_ row: ViewerRow, _ text: String, was: String) async -> Bool {
+    let wanted = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let id = row.ref.remote, wanted != was else { return true }
+    let server = services.server
+    return await change(.description, row, .description(id), S.exif_bottom_sheet_description_error) {
+      try await server.setDescription(id, wanted)
+    } done: {
+      self.confirmed[id, default: Confirmed()].description = wanted
+    }
+  }
+
+  @discardableResult
+  public func setRating(_ row: ViewerRow, _ stars: Int?) async -> Bool {
+    guard let id = row.ref.remote else { return false }
+    let server = services.server
+    return await change(.rating, row, .rating(id), S.details_rating_error) {
+      try await server.setRating(id, stars)
+    } done: {
+      self.confirmed[id, default: Confirmed()].rating = .some(stars)
+    }
+  }
+
+  @discardableResult
+  public func removeTag(_ row: ViewerRow, _ tag: PhotoTag) async -> Bool {
+    guard let id = row.ref.remote, let now = tags(row) else { return false }
+    let server = services.server
+    return await change(.removeTag, row, .tags(id), S.details_tags_error) {
+      _ = try await server.untag([id], tag.id)
+    } done: {
+      self.confirmed[id, default: Confirmed()].tags = now.filter { $0.id != tag.id }
+      self.services.toasts.say(self.strings(S.removed_tagged_assets, ["count": .number(1)]))
+    }
+  }
+
+  /// The tags the user has, for the picker; read when it opens.
+  func readTags() async {
+    guard !services.isOffline(), let read = try? await services.server.tags() else { return }
+    allTags = read
+  }
+
+  /// Chosen and new ones, on these photos. Those not the viewer's are left out, as Flutter's `ownedAssetsActionProvider` does.
+  @discardableResult
+  public func tag(_ rows: [ViewerRow], chosen: [PhotoTag], new: [String]) async -> Bool {
+    let mine = rows.filter { access(.addTag, $0) != .hidden }
+    let ids = mine.compactMap(\.ref.remote)
+    guard !ids.isEmpty, !chosen.isEmpty || !new.isEmpty else { return false }
+    if services.isOffline() { return refused(AppError.offline, S.details_tags_error) }
+    let server = services.server
+    for id in ids { busy.insert(.tags(id)) }
+    defer { for id in ids { busy.remove(.tags(id)) } }
+    do {
+      let made = new.isEmpty ? [] : try await server.createTags(new)
+      let all = chosen + made
+      let count = try await server.tag(ids, with: all.map(\.id))
+      for (row, id) in zip(mine, ids) {
+        let had = tags(row) ?? []
+        confirmed[id, default: Confirmed()].tags = had + all.filter { t in !had.contains { $0.id == t.id } }
+      }
+      allTags = allTags.map { tags in tags + made.filter { m in !tags.contains { $0.id == m.id } } }
+      services.feel(.confirm)
+      services.toasts.say(strings(S.tagged_assets, ["count": .number(count)]))
+      return true
+    } catch {
+      return refused(error, S.details_tags_error)
+    }
+  }
+
+  /// Of one photo or a selection; only the viewer's own. `done` is told when the server took it.
+  @discardableResult
+  public func setTakenAt(_ rows: [ViewerRow], _ at: TakenAt) async -> Bool {
+    let ids = rows.filter { access(.dateTime, $0) != .hidden }.compactMap(\.ref.remote)
+    guard !ids.isEmpty else { return false }
+    if services.isOffline() { return refused(AppError.offline, S.details_date_error) }
+    busy.insert(.date)
+    defer { busy.remove(.date) }
+    do {
+      try await services.server.setTakenAt(ids, at)
+      services.feel(.confirm)
+      services.toasts.say(strings(S.edit_date_and_time_action_prompt, ["count": .number(ids.count)]))
+      return true
+    } catch {
+      return refused(error, S.details_date_error)
+    }
+  }
+
+  private func change(
+    _ edit: FactEdit, _ row: ViewerRow, _ marker: Busy, _ failure: StringKey, _ send: () async throws -> Void,
+    done: () -> Void
+  ) async -> Bool {
+    switch access(edit, row) {
+    case .hidden: return false
+    case .disabled: return refused(AppError.offline, failure)
+    case .allowed: break
+    }
+    busy.insert(marker)
+    defer { busy.remove(marker) }
+    do {
+      try await send()
+      done()
+      services.feel(.confirm)
+      return true
+    } catch {
+      return refused(error, failure)
+    }
+  }
+
+  /// The server says no more than that it refused: its words are the same for everything. Without it, that is said.
+  private func refused(_ error: any Error, _ failure: StringKey) -> Bool {
+    services.feel(.reject)
+    let away = if case AppError.offline = error { true } else { false }
+    services.toasts.say(strings(failure) + (away ? " · " + strings(S.offline) : ""))
+    return false
+  }
+}
+
+/// By path, as the picker lists them.
+func sortedTags(_ tags: [PhotoTag]) -> [PhotoTag] { tagChoices(tags, query: "").tags }

@@ -988,7 +988,9 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   }
 
   private var details: DetailsView {
-    DetailsView(model: facts, text: text, more: services.details, side: side) { [weak self] in self?.openInfo(false) }
+    DetailsView(
+      model: facts, text: text, more: services.details, editDate: services.editDate, shown: services.detailsShown, side: side
+    ) { [weak self] in self?.openInfo(false) }
   }
 
   private func layoutPanel() {

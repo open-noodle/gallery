@@ -4,6 +4,7 @@ import CoreModel
 import GalleryStrings
 import Observation
 import SwiftUI
+import UIKit
 import UITimeline
 
 /// A part of the details another slice brings: people (22), tags, rating, editing (23), a map (24).
@@ -17,6 +18,19 @@ public struct ViewerDetailsSection: Identifiable {
     self.id = id
     self.order = order
     self.content = content
+  }
+}
+
+/// A button beside a line of the details, such as the pencil of the date (23.1). Disabled offline, saying so.
+public struct ViewerDetailsButton {
+  public let isEnabled: Bool
+  public let note: String?
+  public let perform: @MainActor () -> Void
+
+  public init(isEnabled: Bool, note: String?, perform: @escaping @MainActor () -> Void) {
+    self.isEnabled = isEnabled
+    self.note = note
+    self.perform = perform
   }
 }
 
@@ -52,6 +66,8 @@ struct DetailsView: View {
   let model: DetailsModel
   let text: DetailsText
   let more: [ViewerDetailsSection]
+  var editDate: (@MainActor (ViewerRow, PhotoFacts?) -> ViewerDetailsButton?)?
+  var shown: (@MainActor (ViewerRow) -> Void)?
   let side: Bool
   let close: () -> Void
 
@@ -65,6 +81,7 @@ struct DetailsView: View {
     List {
       if let row = model.row { ForEach(parts(row, model.facts)) { $0.view } }
     }
+    .task(id: model.row?.ref.remote) { if let row = model.row { shown?(row) } }
     .scrollContentBackground(.hidden)
     .contentMargins(.top, 22)
     .background(Color(.systemGroupedBackground))
@@ -79,14 +96,29 @@ struct DetailsView: View {
   private func parts(_ row: ViewerRow, _ f: PhotoFacts?) -> [Part] {
     let s = text.strings, moment = DetailsText.moment(row, f)
     var all: [Part] = more.map { section in Part(id: section.id, order: section.order, view: section.content(row, f)) }
-    func add(_ id: String, _ order: Int, _ view: some View) { all.append(Part(id: id, order: order, view: AnyView(view))) }
+    // A section of another slice with the id of one of these takes its place.
+    let taken = Set(more.map(\.id))
+    func add(_ id: String, _ order: Int, _ view: some View) {
+      if !taken.contains(id) { all.append(Part(id: id, order: order, view: AnyView(view))) }
+    }
+    let pencil = editDate?(row, f)
     add(
       "when", 0,
       Section {
         VStack(alignment: .leading, spacing: 4) {
-          Text(text.date(moment)).font(.title3.weight(.bold)).accessibilityAddTraits(.isHeader)
-          if let f, let place = DetailsText.place(f) { Text(place).foregroundStyle(.secondary) }
-          if let f, let at = text.coordinates(f) { Text(at).font(.footnote).foregroundStyle(.secondary) }
+          HStack(alignment: .firstTextBaseline) {
+            Text(text.date(moment)).font(.title3.weight(.bold)).accessibilityAddTraits(.isHeader).copies(text.date(moment), s)
+            if let pencil {
+              Spacer(minLength: 8)
+              Button(action: pencil.perform) { Image(systemName: "pencil") }
+                .buttonStyle(.borderless).disabled(!pencil.isEnabled)
+                .accessibilityLabel(s(S.edit_date_and_time))
+                .accessibilityValue(pencil.note ?? "")
+            }
+          }
+          if let note = pencil?.note { Text(note).font(.footnote).foregroundStyle(.secondary) }
+          if let f, let place = DetailsText.place(f) { Text(place).foregroundStyle(.secondary).copies(place, s) }
+          if let f, let at = text.coordinates(f) { Text(at).font(.footnote).foregroundStyle(.secondary).copies(at, s) }
           if let name = f?.ownerName {
             Text(s(S.shared_by_user, ["user": .text(name)])).font(.footnote).foregroundStyle(.secondary)
           }
@@ -123,6 +155,14 @@ struct DetailsView: View {
       }
     }
     .accessibilityElement(children: .combine)
+    .copies(b.isEmpty ? a : a + "\n" + b, text.strings)
+  }
+}
+
+extension View {
+  /// A long press copies what it says (23.3, `sheet_tile.widget.dart`).
+  func copies(_ value: String, _ s: Strings) -> some View {
+    contextMenu { Button(s(S.copy_to_clipboard), systemImage: "doc.on.doc") { UIPasteboard.general.string = value } }
   }
 }
 #endif
