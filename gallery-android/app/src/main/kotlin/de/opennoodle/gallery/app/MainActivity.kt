@@ -48,9 +48,10 @@ class MainActivity : ComponentActivity() {
   private val model: MainViewModel by viewModels {
     viewModelFactory {
       initializer {
-        MainViewModel(createSavedStateHandle(), graph.scope.async { graph.core.await().sessions }, Registry::canOpen) {
-          graph.log.write(LogLevel.Info, "link", "a link nothing handles")
-        }
+        MainViewModel(
+          createSavedStateHandle(), graph.scope.async { graph.core.await().sessions }, Registry::canOpen,
+          { graph.coreNow()?.appSettings?.state?.value?.readOnly == true },
+        ) { graph.log.write(LogLevel.Info, "link", "opened nothing: $it") }
       }
     }
   }
