@@ -23,7 +23,7 @@ include(":core:model", ":core:api", ":core:http", ":core:rest", ":core:db", ":co
 include(":core:backup", ":core:media", ":core:image")
 include(":ui:design", ":ui:map", ":ui:motion", ":ui:timeline")
 include(
-  ":feature:actions", ":feature:backup", ":feature:cleanup", ":feature:collections", ":feature:connect", ":feature:folders", ":feature:locked",
+  ":feature:actions", ":feature:backup", ":feature:cleanup", ":feature:collections", ":feature:connect", ":feature:editor", ":feature:folders", ":feature:locked",
   ":feature:memories", ":feature:people", ":feature:photos", ":feature:places", ":feature:settings", ":feature:sharing", ":feature:shell", ":feature:viewer",
   ":feature:widget",
 )

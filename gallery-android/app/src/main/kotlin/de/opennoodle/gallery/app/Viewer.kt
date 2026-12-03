@@ -191,6 +191,8 @@ private class AppViewerActions(
 
   override fun handles(button: ViewerButton) = button in BUTTONS
 
+  override fun mayEdit(photo: AssetDetails): Boolean = core.editTools(photo) != null
+
   override fun mayFavorite(photo: AssetDetails, origin: ViewerOrigin): Boolean {
     val settings = core.appSettings.state.value
     val context = ActionContext(viewer, core.facts.state.value.capabilities(), Policy(readOnly = settings.readOnly), isOnline = online)
@@ -205,7 +207,8 @@ private class AppViewerActions(
         ViewerButton.Share -> share(photo)
         ViewerButton.Delete -> delete(photo, origin)
         ViewerButton.Restore -> mutate(Mutation.Restore(listOfNotNull(id)), null)
-        ViewerButton.Upload, ViewerButton.Edit, ViewerButton.Add -> ActOutcome.Done
+        ViewerButton.Edit -> edit(photo)
+        ViewerButton.Upload, ViewerButton.Add -> ActOutcome.Done
       }
       is ViewerAct.Menu -> when (act.action) {
         ViewerAction.Share -> share(photo)
@@ -232,6 +235,15 @@ private class AppViewerActions(
         else -> ActOutcome.Done
       }
     }
+  }
+
+  /** Over the viewer, which stays. Offline it does not open, and says why (4.12). */
+  private fun edit(photo: AssetDetails): ActOutcome {
+    val id = photo.ref.remote ?: return ActOutcome.Done
+    val tools = core.editTools(photo) ?: return ActOutcome.Done
+    if (!online) return ActOutcome.Told(strings().get(S.editor_needs_server))
+    core.editor?.open(id, tools)
+    return ActOutcome.Done
   }
 
   private fun page(route: Route?): ActOutcome {
@@ -284,7 +296,7 @@ private class AppViewerActions(
       ViewerAction.OpenInfo, ViewerAction.Share, ViewerAction.ShareLink, ViewerAction.Download, ViewerAction.OpenInBrowser, ViewerAction.ViewInTimeline,
       ViewerAction.Archive, ViewerAction.Unarchive, ViewerAction.Unstack, ViewerAction.RestoreFromTrash, ViewerAction.Delete, ViewerAction.Troubleshoot,
     )
-    val BUTTONS = setOf(ViewerButton.Share, ViewerButton.Delete, ViewerButton.Restore, ViewerButton.Add)
+    val BUTTONS = setOf(ViewerButton.Share, ViewerButton.Delete, ViewerButton.Restore, ViewerButton.Add, ViewerButton.Edit)
   }
 }
 

@@ -3,6 +3,7 @@ package de.opennoodle.gallery.core.rest.editor
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetKind
 import de.opennoodle.gallery.core.api.AssetVisibility
+import de.opennoodle.gallery.core.api.isEditableStill
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.rest.connect.ServerFacts
 import de.opennoodle.gallery.core.rest.connect.ServerVersion
@@ -45,8 +46,7 @@ data class EditTools(val transforms: Boolean = false, val adjust: Boolean = fals
       if (photo.deletedAt != null || photo.visibility == AssetVisibility.Locked) return null
       val tools = when (photo.kind) {
         AssetKind.Image -> {
-          val still = !photo.isMotion && !photo.isAnimated && photo.motionVideo == null &&
-            photo.name.substringAfterLast('.', "").lowercase() !in NOT_EDITABLE
+          val still = photo.isEditableStill
           EditTools(transforms = still && server.transforms, adjust = still && server.adjust)
         }
         AssetKind.Video -> EditTools(trim = server.trim && (photo.durationMs ?: 0) >= Trim.MIN_LENGTH_MS && !photo.isMotion)
@@ -54,7 +54,5 @@ data class EditTools(val transforms: Boolean = false, val adjust: Boolean = fals
       }
       return tools.takeIf { it.any }
     }
-
-    private val NOT_EDITABLE = setOf("gif", "svg", "insp")
   }
 }

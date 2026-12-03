@@ -90,6 +90,7 @@ import de.opennoodle.gallery.feature.shell.account.AccountActions
 import de.opennoodle.gallery.feature.shell.account.AccountLink
 import de.opennoodle.gallery.feature.shell.account.AccountSheet
 import de.opennoodle.gallery.feature.shell.account.AccountState
+import de.opennoodle.gallery.feature.editor.EditorOverlay
 import de.opennoodle.gallery.feature.viewer.ViewerOverlay
 import de.opennoodle.gallery.ui.design.components.rememberAvatar
 import de.opennoodle.gallery.ui.design.shell.BackLayer
@@ -158,14 +159,17 @@ private fun SignedIn(
   val notice = VersionNotice.of(facts, APP_VERSIONS, known.user?.isAdmin ?: user?.isAdmin ?: false)
   val stage = rememberMemories(core, session, model, activity)
   val viewer = rememberViewer(core, model, activity)
+  val editor = rememberEditor(core, activity)
   val covering = remember { Covering() }
-  val content = remember(page, stage, viewer) {
+  val content = remember(page, stage, viewer, editor) {
     ShellContent(
       Registry.tabs { core }, Registry.search(),
       over = { host ->
         MemoryPlayer(stage, covered = isAccountOpen) { host.covers = covering.memory(it) }
         // Above a memory, whose photos it may show.
         ViewerOverlay(viewer, { host.covers = covering.viewer(it) })
+        // Above the viewer, which stays open beneath it and shows the edited photo once it is saved.
+        EditorOverlay(editor, { host.covers = covering.editor(it) })
       },
       page,
     )
@@ -228,15 +232,23 @@ private fun setReadOnly(core: AppCore, model: MainViewModel, on: Boolean) {
 private class Covering {
   private var byMemory = false
   private var byViewer = false
+  private var byEditor = false
+
+  private val any get() = byMemory || byViewer || byEditor
 
   fun memory(on: Boolean): Boolean {
     byMemory = on
-    return byMemory || byViewer
+    return any
   }
 
   fun viewer(on: Boolean): Boolean {
     byViewer = on
-    return byMemory || byViewer
+    return any
+  }
+
+  fun editor(on: Boolean): Boolean {
+    byEditor = on
+    return any
   }
 }
 
