@@ -350,6 +350,31 @@ real sessions against the strict contract server and serves all 76 fixtures.
 - `feature:cleanup` has the pages (`OverviewPage`, `SessionPage`, `SeriesPage`, `YearPage`) and `cleanupRows` for Library; the app draws
   them in `CleanupDestination`. Choices are `AppSettings.cleanup`. A photo opens `Route.Asset` once `Registry.canOpen` allows it.
 
+## Editor
+
+`core:rest`'s `editor` package holds all of it but the pages. Crop, mirror and turn are Immich's (`/assets/{id}/edits`, from 2.6.0 or
+where `AssetEditsV1` is declared); colours (`/adjust`) and trims (`/trim`) are Gallery's side tables, from 5.11.1 only, because an older
+Gallery kept trims as an action of `asset_edit` and every installed app fails its sync on an action it cannot decode. Only those three
+actions are ever sent (`EditAction.wire`), and a photo whose edits hold one of a kind this app does not know keeps them: crop and turn are
+then not offered (`TransformEdits.of` is null). `EditorServer` and `EditTools` say who gets what: the owner's own stills and videos of two
+seconds, as appendix B has edits.
+
+- `Orientation` is one of the eight a photo can have, so any list of mirrors and turns compares by what it does; `CropFrame` is the crop
+  as seen and dragged, in pixels of the photo as seen. `AdjustPixels` draws colours as the server saves them (each step clamped, as the
+  web's CSS filters), within one step of its values; `AdjustRenderer` runs it off the main thread into two bitmaps that take turns.
+- `EditSession` reads, keeps the undo history (`EditHistory`: a drag is one step) and saves in the server's order: colours, then crop and
+  turn once the server has drawn those (the sync's `edited`), so two jobs never draw one photo at once; a trim on its own. What was saved
+  before a failure is not sent again. Its `Kept` form survives the process.
+- `Rotations` turns a selection, keeping each photo's crop and mirror (`AssetAction.Rotate`, Gallery's: the Flutter app has none).
+- `feature:editor`: `EditorStage` lies over the viewer in `ShellContent.over` and is kept across process death; `EditorPorts` is the
+  app's (`app/Editor.kt`): the unedited preview (`edited=false`), the original video for trimming, the session's calls. Offline the
+  viewer's Edit is dimmed and the editor does not open; a server lost while it is open holds Save and keeps the changes. Saved edits
+  reach the grid and the viewer through the sync, which stores the edit's event (`AssetEditReadyV2`) with the asset's new thumbhash.
+
+`GNA_SET=… GNA_PORT_OFFSET=… tools/record_editor.py` records what the three servers answer: `contracts/editor`, for `EditContractTest`.
+`bench`'s `EditorTest` runs it on an emulator against them; `bench/host`'s `EditorBench` has the scenes `editor colors`, `editor crop` and
+`editor turn`.
+
 ## Widgets
 
 `feature:widget`: `WidgetRefresher` chooses a photo from what was synced (`WidgetPhotos`), asks the server whether it may still be
