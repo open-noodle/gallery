@@ -247,8 +247,8 @@ struct JournalTests {
     let id = try await journal.deviceId()
     await journal.close()
     let sql = try JournalSql(path: path)
-    try sql.script("PRAGMA user_version = 3")
-    await #expect(throws: NewerJournal(found: 3)) { _ = try await Journal.open(path: path) }
+    try sql.script("PRAGMA user_version = 4")
+    await #expect(throws: NewerJournal(found: 4)) { _ = try await Journal.open(path: path) }
     #expect(try sql.single("SELECT device_id FROM install") { $0.text(0) } == id)
   }
 
@@ -315,7 +315,7 @@ struct JournalTests {
       } == [
       "accepted", "account", "attempt", "followup", "handed", "install", "manual", "run",
     ])
-    #expect(try sql.long("PRAGMA user_version") == 2 && sql.long("PRAGMA integrity_check") == 0)
+    #expect(try sql.long("PRAGMA user_version") == 3 && sql.long("PRAGMA integrity_check") == 0)
     #expect(try sql.single("PRAGMA journal_mode") { $0.text(0) } == "wal")
   }
 
@@ -328,6 +328,8 @@ struct JournalTests {
       INSERT INTO install VALUES (1, 'this one');
       INSERT INTO account (user_id, local, is_on, videos_on_cellular) VALUES ('\(anna.userId)', '\(anna.local)', 1, 1);
       INSERT INTO attempt VALUES (1, 'key', '{}', x'0102030405060708090a0b0c0d0e0f1011121314', 'r', 'checking', 2, 1, 5, 6, 'failed', 'x');
+      INSERT INTO followup (account, sha1, remote_id, kind, device, target, tries)
+        VALUES (1, x'0102030405060708090a0b0c0d0e0f1011121314', '\(RemoteId.number(7))', 'stack', '', x'01', 3);
       """)
     sql = nil
     let journal = try await Journal.open(path: path)
@@ -335,8 +337,13 @@ struct JournalTests {
     #expect(try await journal.settings(anna) == BackupSettings(isOn: true, rules: NetworkRules(videosOnCellular: true)))
     #expect(try await journal.attempts(anna).map(\.tries) == [2])
     #expect(try await journal.health(anna) == (nil, nil))
+    // 32 made the table again: what was to do stays, and album sync starts off.
+    #expect(try await journal.followups(anna).map { [$0.what, $0.tries] as [AnyHashable] } == [[Followup.stack(previous: Data([1])), 3]])
+    #expect(try await journal.settings(anna).syncAlbums == false)
+    try await journal.accept(anna, accepted(bytes), [key], [.albums(key)])
+    #expect(try await journal.followups(anna).count == 1, "off: no album follow-up")
     await journal.close()
-    #expect(try JournalSql(path: path).long("PRAGMA user_version") == 2)
+    #expect(try JournalSql(path: path).long("PRAGMA user_version") == 3)
   }
 
   @Test func runsAreKeptWithWhyTheyEndedAndOnlyTheLast() async throws {

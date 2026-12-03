@@ -44,10 +44,13 @@ public final class Journal: Sendable {
   func settings(_ account: AccountKey) async throws -> BackupSettings {
     try await file.read { sql in
       try sql.single(
-        "SELECT is_on, photos_on_cellular, videos_on_cellular FROM account WHERE user_id = ?1 AND local = ?2", account.userId,
-        account.local
-      ) { BackupSettings(isOn: $0.bool(0), rules: NetworkRules(photosOnCellular: $0.bool(1), videosOnCellular: $0.bool(2))) }
-        ?? BackupSettings()
+        "SELECT is_on, photos_on_cellular, videos_on_cellular, sync_albums FROM account WHERE user_id = ?1 AND local = ?2",
+        account.userId, account.local
+      ) {
+        BackupSettings(
+          isOn: $0.bool(0), rules: NetworkRules(photosOnCellular: $0.bool(1), videosOnCellular: $0.bool(2)), syncAlbums: $0.bool(3)
+        )
+      } ?? BackupSettings()
     }
   }
 
@@ -55,11 +58,16 @@ public final class Journal: Sendable {
     try await write("choose") { sql in
       try sql.execute(
         """
-        UPDATE account SET photos_on_cellular = ?3, videos_on_cellular = ?4, is_on = ?2,
+        UPDATE account SET photos_on_cellular = ?3, videos_on_cellular = ?4, is_on = ?2, sync_albums = ?6,
           on_since = CASE WHEN NOT ?2 THEN NULL WHEN is_on = 1 THEN coalesce(on_since, ?5) ELSE ?5 END
         WHERE id = ?1
-        """, sql.account(account), settings.isOn, settings.rules.photosOnCellular, settings.rules.videosOnCellular, now
+        """, sql.account(account), settings.isOn, settings.rules.photosOnCellular, settings.rules.videosOnCellular, now,
+        settings.syncAlbums
       )
+      // Off: what was still to go into albums goes nowhere.
+      if !settings.syncAlbums {
+        try sql.execute("DELETE FROM followup WHERE account = ?1 AND kind = 'albums'", sql.account(account))
+      }
     }
   }
 
@@ -234,11 +242,15 @@ public final class Journal: Sendable {
         """, id, accepted.sha1, accepted.id, accepted.relation.rawValue, accepted.isTrashed, accepted.acceptedAt,
         accepted.syncedAt
       )
+      let syncsAlbums = try sql.single("SELECT sync_albums FROM account WHERE id = ?1", id) { $0.bool(0) } ?? false
       for followup in followups {
         let (kind, device, target) = switch followup {
         case let .remember(key): ("remember", key.localIdentifier, Data())
         case let .stack(previous): ("stack", "", previous)
+        case let .albums(key): ("albums", key.localIdentifier, Data())
         }
+        // Decided in the write that accepts it: one that is turned off in between finds nothing to drop.
+        if kind == "albums", !syncsAlbums { continue }
         try sql.execute(
           """
           INSERT INTO followup (account, sha1, remote_id, kind, device, target) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
@@ -292,7 +304,7 @@ public final class Journal: Sendable {
       ) { row in
         PendingFollowup(
           row: row.long(0), sha1: row.blob(1), remote: row.id(2),
-          what: row.text(3) == "remember" ? .remember(DeviceKey(row.text(4))) : .stack(previous: row.blob(5)), tries: row.int(6),
+          what: followup(row.text(3), device: DeviceKey(row.text(4)), target: row.blob(5)), tries: row.int(6),
           failedAt: row.long(7), nextAt: row.long(8)
         )
       }
@@ -468,6 +480,14 @@ extension Journal {
         ($0.longOrNil(0), $0.longOrNil(1))
       } ?? (nil, nil)
     }
+  }
+}
+
+private func followup(_ kind: String, device: DeviceKey, target: Data) -> Followup {
+  switch kind {
+  case "remember": .remember(device)
+  case "albums": .albums(device)
+  default: .stack(previous: target)
   }
 }
 

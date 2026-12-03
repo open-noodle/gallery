@@ -7,10 +7,23 @@ import Foundation
 public struct BackupSettings: Hashable, Codable, Sendable {
   public var isOn: Bool
   public var rules: NetworkRules
+  /// Each selected device album has a server album, and what is uploaded of it goes there too (32, Flutter's `syncAlbums`).
+  public var syncAlbums: Bool
 
-  public init(isOn: Bool = false, rules: NetworkRules = NetworkRules()) {
+  public init(isOn: Bool = false, rules: NetworkRules = NetworkRules(), syncAlbums: Bool = false) {
     self.isOn = isOn
     self.rules = rules
+    self.syncAlbums = syncAlbums
+  }
+
+  private enum CodingKeys: String, CodingKey { case isOn, rules, syncAlbums }
+
+  /// What was written before 32 has no `syncAlbums`: off.
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    isOn = try c.decode(Bool.self, forKey: .isOn)
+    rules = try c.decode(NetworkRules.self, forKey: .rules)
+    syncAlbums = try c.decodeIfPresent(Bool.self, forKey: .syncAlbums) ?? false
   }
 }
 

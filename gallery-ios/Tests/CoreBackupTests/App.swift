@@ -4,6 +4,7 @@
 @testable import CoreDevice
 @testable import CoreHTTP
 import CoreModel
+import CoreSync
 import Foundation
 import Synchronization
 import Testing
@@ -123,14 +124,28 @@ final class FakeSync: SyncStatusPort {
     install.syncs.change { $0 += 1 }
     let forgets = forgets.value
     let at = install.syncs.value, held = holds.value
+    let there = Set(rows.map(\.id))
+    let albums = cloud.albums(of: user).map { album in
+      (
+        NewAlbum(
+          id: album.id, name: album.name, description: "", createdAt: album.createdAt, updatedAt: album.createdAt, thumbnail: nil,
+          isActivityEnabled: true, order: "desc"
+        ), album.assets.filter { there.contains($0) }
+      )
+    }
+    let owner = Cloud.id(user)
     do {
       try await db.write { transaction in
         try transaction.startSession(session)
-        let there = Set(rows.map(\.id))
         for id in try transaction.query("SELECT id FROM remote_asset", row: { $0.id(0) }) where forgets && !there.contains(id) {
           try transaction.delete(.remoteAsset, id)
         }
         try transaction.upsertAssets(rows, viewer: session.account.userId, now: 1, zone: .gmt)
+        let made = Set(albums.map(\.0.id))
+        for id in try transaction.query("SELECT id FROM remote_album", row: { $0.id(0) }) where forgets && !made.contains(id) {
+          try transaction.patchAlbumDeleted(id)
+        }
+        for (album, assets) in albums { try transaction.patchAlbumCreated(album, owner: owner, assets) }
         try transaction.completeSync(session, now: at, held: HeldBack(types: held ? ["AssetV9": true] : [:]))
       }
     } catch {
@@ -167,6 +182,8 @@ final class App: Sendable {
   let clock = ManualClock()
   let staging: Staging
   let engine: BackupEngine
+  /// Device albums to server albums (32).
+  let albums: LinkedAlbums
   /// Outlives the process.
   let system: FakeSystem?
   let logged = Events()
@@ -231,6 +248,7 @@ final class App: Sendable {
     parts.log = { [logged] text, error in logged.add("\(text): \(error.map { "\($0)" } ?? "")") }
     parts.steps = step
     engine = BackupEngine(parts)
+    albums = LinkedAlbums(sessions, db, log: log, steps: step, transport: { [connection] in connection.transport($0) }) {}
   }
 
   func close() async {
@@ -263,10 +281,11 @@ final class App: Sendable {
 
   /// Recents is selected, and backup is on.
   func choose(
-    _ isOn: Bool = true, rules: NetworkRules = NetworkRules(), albums: [String: AlbumSelection] = [Phone.recents: .selected]
+    _ isOn: Bool = true, rules: NetworkRules = NetworkRules(), albums: [String: AlbumSelection] = [Phone.recents: .selected],
+    syncAlbums: Bool = false
   ) async throws {
     try await index.choose(account, albums)
-    try await engine.choose(account, BackupSettings(isOn: isOn, rules: rules))
+    try await engine.choose(account, BackupSettings(isOn: isOn, rules: rules, syncAlbums: syncAlbums))
   }
 
   /// Looks at the library and hashes what is on the device.

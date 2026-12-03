@@ -92,7 +92,7 @@ public struct DeviceStore: DeviceIndexStore {
         for album in known where !albums.contains(album.id) {
           // Somebody chose it: it stays listed, empty, for them to take it off.
           if album.isChosen {
-            try transaction.setPhotos(ofAlbum: album.key, to: [])
+            try transaction.markDeviceAlbumGone(album.key, id: album.id)
           } else {
             try transaction.deleteDeviceAlbum(id: album.id)
           }

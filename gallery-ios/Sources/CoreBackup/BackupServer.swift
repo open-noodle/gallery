@@ -73,6 +73,12 @@ struct BackupServer: Sendable {
     _ = try await call("POST", ["stacks"], ["assetIds": ["\(top)", "\(below)"]])
   }
 
+  /// Into an album (32). The server answers for each photo (added, there already, not allowed); whatever it says, there is nothing
+  /// more to do for it. An album that is gone or not the user's is a 400.
+  func add(_ assets: [RemoteId], toAlbum album: RemoteId) async throws {
+    _ = try await call("PUT", ["albums", "\(album)", "assets"], ["ids": assets.map(\.description)])
+  }
+
   /// The owner may.
   func attach(video: RemoteId, to photo: RemoteId) async throws {
     _ = try await call("PUT", ["assets", "\(photo)"], ["livePhotoVideoId": "\(video)"])

@@ -296,6 +296,41 @@ struct BackupEndToEndTests {
     }
   }
 
+  /// Device albums to server albums (32), also on a Gallery from before sync request types and on stock Immich.
+  @Test(arguments: variants + [Variant(name: "old", port: 24812)])
+  func deviceAlbumsBecomeServerAlbumsAndWhatUploadsGoesIntoThem(_ server: Variant) async throws {
+    try await with(server) { api, app in
+      let one = UUID().uuidString, account = app.session.account
+      let before = app.phone.add("before.png", content: "before \(one)")
+      try await app.scan()
+      try await app.runs("backed up") { try await app.totals().backedUp == 1 }
+      let existing = try #require(try await api.call("POST", "/albums", ["albumName": "Trip \(one)"]) as? [String: Any])["id"]
+      let after = app.phone.add("after.png", content: "after \(one)")
+      let trip = app.phone.album("Trip \(one)", [before, after]), pets = app.phone.album("Pets \(one)", [after])
+      try await app.scan()
+      try await app.index.choose(account, [Phone.recents: .none, trip: .selected, pets: .selected])
+      try await app.engine.choose(account, BackupSettings(isOn: true, syncAlbums: true))
+      let log = FileLog(folder: app.folder.url.appendingPathComponent("albums-log"), redactor: Redactor())
+      let albums = LinkedAlbums(app.sessions, app.db, log: log, transport: { [connection = app.connection] in connection.transport($0) }) {}
+      _ = await app.sync.sync()
+      guard case let .done(result) = await albums.organize() else { Issue.record("organize"); return }
+      #expect(result == AlbumSyncResult(created: 1, linked: 1, added: 1), "\(result)")
+      func counts() async throws -> [String: Int] {
+        let list = try #require(try await api.call("GET", "/albums") as? [[String: Any]])
+        return Dictionary(list.map { ($0["albumName"] as? String ?? "", $0["assetCount"] as? Int ?? -1) }) { a, _ in a }
+      }
+      try await app.runs("into the albums") { try await counts() == ["Trip \(one)": 2, "Pets \(one)": 1] }
+      let list = try #require(try await api.call("GET", "/albums") as? [[String: Any]])
+      #expect(list.first { $0["albumName"] as? String == "Trip \(one)" }?["id"] as? String == existing as? String)
+      // Deleted on the phone: unlinked, and the server album stays as it is.
+      app.phone.deleteAlbum(pets)
+      try await app.scan()
+      let links = try await app.db.read { try $0.query("SELECT album_id FROM device_album_link") { $0.text(0) } }
+      #expect(links == [trip])
+      #expect(try await counts() == ["Trip \(one)": 2, "Pets \(one)": 1])
+    }
+  }
+
   @Test(arguments: variants.filter(\.isGallery))
   func aDuplicateThatWasResolvedIsNotSent(_ server: Variant) async throws {
     try await with(server) { api, app in

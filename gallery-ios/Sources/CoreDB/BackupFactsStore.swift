@@ -136,6 +136,17 @@ public struct DatabaseBackupFacts: BackupFacts {
     }
   }
 
+  public func linkedAlbums(_ session: Session, of keys: [DeviceKey]) async throws -> [[RemoteId]]? {
+    try await db.read { try $0.linkedAlbums(session, of: keys) }
+  }
+
+  public func unlinkAlbum(_ session: Session, _ album: RemoteId) async throws {
+    try await db.write { transaction in
+      guard try transaction.sql.isCurrent(session) else { return }
+      try transaction.unlinkAlbum(session.account, remote: album)
+    }
+  }
+
   public func acceptTypes(_ account: AccountKey, _ extensions: Set<String>?) async throws {
     let known = try await db.read { sql in
       try Set(sql.query("SELECT extension FROM server_media_type WHERE account = ?1", sql.accountId(account)) { $0.text(0) })

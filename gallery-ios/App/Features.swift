@@ -347,7 +347,8 @@ import UITimeline
     // Backup's screens (10).
     backup = BackupModel(BackupPorts(
       backup: core.backup, background: core.background, catalog: core.library.device, links: connection, sessions: core.sessions,
-      device: core.system
+      device: core.system,
+      albumSync: LinkedAlbums(core.sessions, db, log: log, transport: transport) { sync.request() }
     ))
     connect()
   }

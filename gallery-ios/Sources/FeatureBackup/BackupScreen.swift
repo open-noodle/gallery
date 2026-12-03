@@ -11,21 +11,19 @@ public enum BackupRoute: Hashable, Sendable {
   case photos(BackupGroup)
 }
 
-/// What the app does for these screens: show an album's or a photo's place elsewhere, and album sync (32), where there is one.
+/// What the app does for these screens: show an album's or a photo's place elsewhere.
 public struct BackupLinks {
   let openAlbum: (DeviceAlbum) -> Void
   let openPhoto: (StandingPhoto) -> Void
-  let albumSync: (() -> Void)?
   let signIn: () -> Void
   let approveNetwork: () -> Void
 
   public init(
-    openAlbum: @escaping (DeviceAlbum) -> Void, openPhoto: @escaping (StandingPhoto) -> Void, albumSync: (() -> Void)? = nil,
+    openAlbum: @escaping (DeviceAlbum) -> Void, openPhoto: @escaping (StandingPhoto) -> Void,
     signIn: @escaping () -> Void = {}, approveNetwork: @escaping () -> Void = {}
   ) {
     self.openAlbum = openAlbum
     self.openPhoto = openPhoto
-    self.albumSync = albumSync
     self.signIn = signIn
     self.approveNetwork = approveNetwork
   }
@@ -63,8 +61,11 @@ public struct BackupScreen: View {
 
   @ViewBuilder private func destination(_ route: BackupRoute) -> some View {
     switch route {
-    case .albums: AlbumSelectionScreen(model.ports.catalog, AlbumSelectionModel(model.ports.catalog, model.account ?? none), openAlbum: links.openAlbum)
-    case .options: OptionsScreen(model: model, albumSync: links.albumSync)
+    case .albums:
+      AlbumSelectionScreen(model.ports.catalog, AlbumSelectionModel(model.ports.catalog, model.account ?? none), openAlbum: links.openAlbum)
+        // New choices get their server albums (32), as when Flutter's page is left.
+        .onDisappear { Task { await model.albumsChosen() } }
+    case .options: OptionsScreen(model: model)
     case .verify: VerifyScreen(model: model)
     case .runs: RunsScreen(model: model)
     case .uploads: UploadsScreen(model: model)

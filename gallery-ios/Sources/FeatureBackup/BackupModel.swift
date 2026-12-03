@@ -21,14 +21,15 @@ public struct BackupPorts: Sendable {
   public let links: any ServerLinks
   public let sessions: any SessionPort
   public let device: any BackupDevice
+  /// Device albums to server albums (32). Nil: the option is not offered.
+  public let albumSync: (any DeviceAlbumSync)?
   /// Epoch milliseconds.
   public let now: @Sendable () -> Int64
 
   public init(
     backup: any Backup, background: any BackgroundBackups, catalog: any DeviceCatalog, links: any ServerLinks,
-    sessions: any SessionPort, device: any BackupDevice, now: @escaping @Sendable () -> Int64 = {
-      Int64(Date().timeIntervalSince1970 * 1000)
-    }
+    sessions: any SessionPort, device: any BackupDevice, albumSync: (any DeviceAlbumSync)? = nil,
+    now: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }
   ) {
     self.backup = backup
     self.background = background
@@ -36,6 +37,7 @@ public struct BackupPorts: Sendable {
     self.links = links
     self.sessions = sessions
     self.device = device
+    self.albumSync = albumSync
     self.now = now
   }
 }
@@ -85,6 +87,15 @@ public enum VerifyState: Sendable {
   case refused(BackupReason)
 }
 
+/// The last pass of album sync (32) in this screen.
+public enum AlbumSyncState: Hashable, Sendable {
+  case idle, running
+  case done(AlbumSyncResult)
+  case refused(BackupReason)
+  /// `away`: the server could not be reached.
+  case failed(away: Bool)
+}
+
 /// The backup screens' state, kept true by following the core.
 @MainActor @Observable
 public final class BackupModel {
@@ -94,6 +105,7 @@ public final class BackupModel {
   public private(set) var verify = VerifyState.idle
   public private(set) var begun: BackUpNowBegun?
   public private(set) var hasFailed = false
+  public private(set) var albumSync = AlbumSyncState.idle
 
   @ObservationIgnored let ports: BackupPorts
   @ObservationIgnored private var verifying: Task<Void, Never>?
@@ -178,6 +190,52 @@ public final class BackupModel {
       settings = before
       situation.settings = before
       hasFailed = true
+    }
+  }
+
+  // Device albums to server albums (32)
+
+  /// The server is out of reach: what needs it is disabled, and says so.
+  public var isAway: Bool {
+    if situation.link?.offline == true { return true }
+    switch situation.status?.reason {
+    case .offline, .serverUnreachable, .notThisServer, .networkNotApproved, .localNetworkNotAllowed: return true
+    default: return false
+    }
+  }
+
+  /// As Flutter's switch: turning it on makes the albums at once.
+  public func syncAlbums(_ isOn: Bool) async {
+    var new = settings ?? BackupSettings()
+    new.syncAlbums = isOn
+    await choose(new)
+    if isOn, settings?.syncAlbums == true { await runAlbumSync(organize: false) }
+  }
+
+  /// "Organize now".
+  public func organizeAlbums() async { await runAlbumSync(organize: true) }
+
+  /// The album choice was left: new choices get their albums, as Flutter does when its page is popped.
+  public func albumsChosen() async {
+    if settings?.syncAlbums == true, !isAway { await runAlbumSync(organize: false) }
+  }
+
+  private func runAlbumSync(organize: Bool) async {
+    guard let port = ports.albumSync else { return }
+    if case .running = albumSync { return }
+    albumSync = .running
+    let outcome = organize ? await port.organize() : await port.link()
+    albumSync = switch outcome {
+    case let .done(result): .done(result)
+    case let .notPossible(reason): .refused(reason)
+    case let .failed(error): .failed(away: isAboutTheServer(error))
+    }
+  }
+
+  private func isAboutTheServer(_ error: AppError) -> Bool {
+    switch error {
+    case .offline, .unreachable, .localNetworkNotAllowed, .unverifiedNetwork: true
+    default: false
     }
   }
 

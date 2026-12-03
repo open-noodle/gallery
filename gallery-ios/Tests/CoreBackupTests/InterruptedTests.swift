@@ -188,6 +188,10 @@ final class LateFacts: BackupFacts {
   }
   func hasSelection(_ account: AccountKey) async throws -> Bool { try await facts.hasSelection(account) }
   func albums(_ account: AccountKey, of keys: [DeviceKey]) async throws -> [[String]] { try await facts.albums(account, of: keys) }
+  func linkedAlbums(_ session: Session, of keys: [DeviceKey]) async throws -> [[RemoteId]]? {
+    try await facts.linkedAlbums(session, of: keys)
+  }
+  func unlinkAlbum(_ session: Session, _ album: RemoteId) async throws { try await facts.unlinkAlbum(session, album) }
   func acceptTypes(_ account: AccountKey, _ extensions: Set<String>?) async throws {
     try await facts.acceptTypes(account, extensions)
   }
