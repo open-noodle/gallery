@@ -15,6 +15,13 @@ import Testing
     return model
   }
 
+  /// Waits for the trash question, a bounded time: a rule that stops asking fails here instead of waiting for ever.
+  private func asked(_ model: SessionModel) async {
+    for _ in 0..<2000 where model.question == nil { await Task.yield() }
+    #expect(model.question != nil, "no question was asked")
+    if model.question == nil { model.answer(false) }
+  }
+
   @Test func theTitleCountsAndDoneCountsMarksWithNothingSent() async {
     let h = Harness()
     let model = await rewind(h)
@@ -120,14 +127,14 @@ import Testing
     model.mark("b", .trash)
     model.phase = .finish
     let applying = Task { await model.apply(.apply) }
-    while model.question == nil { await Task.yield() }
+    await asked(model)
     #expect(model.question?.title == nil && model.question?.button == "Trash")
     #expect(model.question?.message == "1 photo is also in a shared space. Trashing removes it for space members too.")
     model.answer(false)
     #expect(await applying.value == .stays)
     #expect(!h.server.calls.contains("commit") && model.pending == 1 && model.phase == .finish)
     let again = Task { await model.apply(.apply) }
-    while model.question == nil { await Task.yield() }
+    await asked(model)
     model.answer(true)
     #expect(await again.value == .closes && h.server.sentCommits.count == 1)
   }
@@ -140,7 +147,7 @@ import Testing
     await model.load()
     model.mark("q1", .trash)
     let applying = Task { await model.apply(.apply) }
-    while model.question == nil { await Task.yield() }
+    await asked(model)
     #expect(model.question?.title == "Permanently delete" && model.question?.isPermanent == true)
     #expect(model.question?.message == "The trash is turned off on this server, so this photo is deleted permanently. This cannot be undone.")
     model.answer(true)
