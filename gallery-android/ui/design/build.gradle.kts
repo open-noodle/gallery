@@ -42,6 +42,10 @@ tasks.withType<Test>().configureEach {
   systemProperty("gallery.strings", strings)
   systemProperty("gallery.branded", brandedPath)
   systemProperty("gallery.overlay", overlay)
+  // DesignGuardTest reads every screen's source.
+  val root = layout.settingsDirectory.asFile
+  inputs.files(fileTree(root) { include("feature/*/src/main/**/*.kt", "ui/*/src/main/**/*.kt") }).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("screens")
+  systemProperty("gallery.android", root.path)
 }
 
 dependencies {
