@@ -9,7 +9,7 @@ mobile/packages/ui/test/smart_punctuation_test.dart,b3eb1609f599,widget,2,na,Flu
 mobile/packages/ui/test/snackbar_test.dart,735b110c53a3,widget,2,na,Flutter widget package; the native app has its own ui modules,
 mobile/test/constants/app_store_links_test.dart,c163aa945eaf,pure,12,todo,,
 mobile/test/data/server/passkey_test.dart,cb1d4a81f48a,pure,5,na,Not carried: passkeys,
-mobile/test/data/store/activity_store_test.dart,ce3914016c3d,service,28,todo,,
+mobile/test/data/store/activity_store_test.dart,ce3914016c3d,service,28,changed,A failed fetch keeps what was known and says so instead of showing nothing,"swift_test: SharingContractTests, SharingModelTests"
 mobile/test/data/store/passkey_store_test.dart,dffbf6523fc6,service,5,na,Not carried: passkeys,
 mobile/test/data/store/person_store_test.dart,08b8dbd7bc63,database,22,todo,,local query: PeopleQueriesTests; not compared case by case
 mobile/test/data/store/util/cache_test.dart,7ebc23611444,pure,6,na,Dart cache of server lists over Riverpod scopes; ServerList (Android 4.2) comes with its first list,
@@ -145,7 +145,7 @@ mobile/test/medium/repositories/backup_repository_test.dart,cfa3aec55a00,databas
 mobile/test/medium/repositories/local_album_repository_test.dart,1f0657f922cb,database,17,todo,,
 mobile/test/medium/repositories/local_asset_repository_test.dart,91a0f3246a10,database,7,ported,,"swift_test: DeviceRowsTests, IdentityTests, BackupTests; per case; removal candidates are 33, the previous remote id 8"
 mobile/test/medium/repositories/memory_repository_test.dart,f673c33da74f,database,25,todo,,
-mobile/test/medium/repositories/partner_repository_test.dart,3a37681516db,database,27,todo,,
+mobile/test/medium/repositories/partner_repository_test.dart,3a37681516db,database,27,changed,"Partners are the synced rows; a change waits for the server and the next sync writes it, nothing is written here first",swift_test: PartnerQueriesTests
 mobile/test/medium/repositories/people_repository_test.dart,33950ecc402c,database,22,todo,,
 mobile/test/medium/repositories/remote_album_repository_test.dart,b49855f83879,database,17,todo,,
 mobile/test/medium/repositories/remote_asset_repository_test.dart,f3723dcf16bf,database,6,todo,,
@@ -155,7 +155,7 @@ mobile/test/medium/repositories/space_album_repository_test.dart,8da09d3aa202,da
 mobile/test/medium/repositories/sync_stream_folder_test.dart,39015ca2e9ff,database,6,ported,,"swift_test: RemovalTests, SyncFixtureTests, SyncStateTests"
 mobile/test/medium/repositories/timeline_repository_test.dart,e7a443508a5b,database,13,todo,,
 mobile/test/medium/repositories/trashed_local_asset_repository_test.dart,e0aa52a8a780,database,33,na,Device trash mirroring: Android only (spec 7),
-mobile/test/medium/services/partner_service_test.dart,2b3748f36c24,database,27,todo,,
+mobile/test/medium/services/partner_service_test.dart,2b3748f36c24,database,27,changed,"Partners are the synced rows; a change waits for the server and the next sync writes it, nothing is written here first","swift_test: SharingModelTests, SharingContractTests"
 mobile/test/medium/utils/datetime_clamp_type_test.dart,d1ff75cb2723,database,6,ported,,"swift_test: ValuesTests, SyncEntityTests"
 mobile/test/medium/utils/migrate_cloud_ids_test.dart,7f2fe3d0794f,database,7,ported,,"swift_test: CloudIdsTests; but for ""unsupported"", which iOS 26 never is"
 mobile/test/models/photos_filter/filter_person_model_test.dart,995309bb956e,pure,22,todo,,
@@ -178,7 +178,7 @@ mobile/test/modules/utils/version_compatibility_test.dart,48f3d7ea685f,pure,5,to
 mobile/test/openapi/person_update_dto_test.dart,9a163bc5a257,pure,2,na,Generated Dart OpenAPI client patches,
 mobile/test/pages/common/download_panel_test.dart,1fbb67339f11,widget,16,changed,a list with states of its own,swift_test: DownloadsModelTests
 mobile/test/pages/library/spaces/collection_sort_test.dart,d41fd55390ba,pure,19,fixture,,"swift_test: CollectionSortFixtureTests, CollectionSortTests"
-mobile/test/pages/shared_link_edit_consent_test.dart,b83d88fc8196,database,26,todo,,
+mobile/test/pages/shared_link_edit_consent_test.dart,b83d88fc8196,database,26,ported,,"swift_test: SharingRightsTests, SharingModelTests"
 mobile/test/pages/spaces/space_album_folder_errors_test.dart,3e9f52536a62,pure,19,todo,,
 mobile/test/pages/spaces/spaces_i18n_keys_test.dart,7a4c31475ab4,pure,18,todo,,
 mobile/test/platform/background_worker_native_files_test.dart,7d7b63b21b1b,pure,2,na,Flutter platform channel and Pigeon files,
@@ -316,7 +316,7 @@ mobile/test/services/foreground_upload.service_test.dart,a0209bc36368,database,8
 mobile/test/services/immich_logger.service_test.dart,25ce67f18001,widget,5,todo,,
 mobile/test/services/local_files_manager.service_test.dart,62fd608b12dc,pure,33,na,Not carried: the unused LocalFilesManagerPlugin,
 mobile/test/services/oauth_service_test.dart,46d1ff9ac671,pure,5,todo,,
-mobile/test/services/shared_link.service_test.dart,e08d0b06695d,service,26,todo,,
+mobile/test/services/shared_link.service_test.dart,e08d0b06695d,service,26,ported,,"swift_test: SharingContractTests, SharingModelTests"
 mobile/test/services/view_intent_asset_resolver_test.dart,fb1e1aa20287,database,31,todo,,
 mobile/test/services/view_intent_service_test.dart,d1b7e135b514,service,31,todo,,
 mobile/test/unit/presentation/actions/album_action_test.dart,890e542d9539,widget,17,todo,,
@@ -329,7 +329,7 @@ mobile/test/unit/presentation/actions/edit_action_test.dart,150055a598b2,widget,
 mobile/test/unit/presentation/actions/favorite_action_test.dart,d2c2c9824825,widget,16,ported,,"swift_test: PlannedActionTests, PhotoActionsTests, MutationConformanceTests"
 mobile/test/unit/presentation/actions/lock_action_test.dart,2c4e9a508571,widget,30,todo,,
 mobile/test/unit/presentation/actions/open_in_browser_action_test.dart,c546b59638ae,widget,16,ported,,swift_test: PhotoActionsTests
-mobile/test/unit/presentation/actions/partner_action_test.dart,666ed713a497,widget,27,todo,,
+mobile/test/unit/presentation/actions/partner_action_test.dart,666ed713a497,widget,27,todo,,see cases; the two dialog cases need a screen test
 mobile/test/unit/presentation/actions/remove_from_space_action_test.dart,7f77abe4a895,widget,18,todo,,
 mobile/test/unit/presentation/actions/restore_action_test.dart,d87dc48749b2,widget,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
 mobile/test/unit/presentation/actions/share_action_test.dart,a4879f8c04fe,widget,16,ported,,swift_test: PhotoActionsTests
@@ -341,7 +341,7 @@ mobile/test/unit/presentation/asset_owner_details_test.dart,e796c67bf8d8,widget,
 mobile/test/unit/presentation/memory_bottom_info_test.dart,8136ee9cd1b8,widget,25,todo,,
 mobile/test/unit/presentation/memory_list_page_test.dart,fcc1fd41af00,widget,25,todo,,
 mobile/test/unit/presentation/memory_title_test.dart,1d5cf2059b10,widget,25,todo,,the wording; which title a memory has is in MemoryTitleTests
-mobile/test/unit/presentation/partner_page_test.dart,8949ee78b193,widget,27,todo,,
+mobile/test/unit/presentation/partner_page_test.dart,8949ee78b193,widget,27,todo,,"models in SharingModelTests (candidates, add, remove); the page itself has no scripted screen test yet"
 mobile/test/unit/repositories/settings_repository_test.dart,7edb0bb5d435,pure,29,todo,,
 mobile/test/unit/services/asset_service_test.dart,16f137e00320,database,13,todo,,
 mobile/test/unit/services/gallery_permission_service_test.dart,3074e906ae5c,service,18,todo,,

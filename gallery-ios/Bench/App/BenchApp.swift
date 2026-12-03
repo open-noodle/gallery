@@ -23,6 +23,7 @@ struct Root: View {
   @State private var viewing: Viewing?
   @State private var acting: Acting?
   @State private var peopling: Peopling?
+  @State private var sharing: Sharing?
   @State private var page: String?
   @Environment(\.horizontalSizeClass) private var width
 
@@ -40,6 +41,9 @@ struct Root: View {
         Tab("Spaces", systemImage: "person.2", value: 1) { Color.clear }
         Tab("Library", systemImage: "books.vertical", value: 2) {
           if let peopling { PeopleStandIn(book: peopling.book) } else { Color.clear }
+        }
+        Tab("Sharing", systemImage: "link", value: 5) {
+          if let sharing { SharingStandIn(book: sharing.book) } else { Color.clear }
         }
         Tab(value: 3, role: .search) { Color.clear }
       }
@@ -79,6 +83,8 @@ struct Root: View {
       a.actions.hooks.openDownloads = { page = "downloads" }
       acting = a
       peopling = Peopling(v, a, o)
+      sharing = Sharing(v, a, o)
+      if ["links", "partners", "activity"].contains(o.page) { tab = 5 }
       if o.page == "people" { tab = 2 }
     }
     try? await Task.sleep(for: .seconds(0.6))
