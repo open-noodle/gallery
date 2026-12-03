@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -216,7 +217,8 @@ private fun OfflineNote(modifier: Modifier = Modifier) {
 @Composable
 private fun Sheet(actions: SelectionActions, selected: SelectionState, offered: List<Pair<AssetAction, Eligibility>>, busy: Boolean, onClose: () -> Unit) {
   val colors = MaterialTheme.colorScheme
-  ModalBottomSheet(onClose, Modifier.testTag("action-sheet"), rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = colors.surfaceContainerLow) {
+  // A sheet is a window of its own and does not inherit it.
+  ModalBottomSheet(onClose, Modifier.semantics { testTagsAsResourceId = true }.testTag("action-sheet"), rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = colors.surfaceContainerLow) {
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
       Text(
         tr(S.selected_count, "count" to selected.size), Modifier.padding(start = 4.dp, bottom = 12.dp).semantics { heading() },

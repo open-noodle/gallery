@@ -132,7 +132,12 @@ class ActionsTest(private val variant: String, private val server: Int) {
     some[0].longClick()
     tag("clear-selection")
     for (i in 1 until count) tiles()[i].click()
-    assertNotNull(device.wait(Until.findObject(By.res("clear-selection").descContains("$count")), TIMEOUT))
+    if (device.wait(Until.findObject(By.desc("$count selected")), TIMEOUT) == null) {
+      val out = java.io.ByteArrayOutputStream()
+      device.dumpWindowHierarchy(out)
+      val seen = Regex("(resource-id|content-desc)=\"([^\"]+)\"").findAll(out.toString()).map { it.groupValues[2] }.filter { it.isNotBlank() }.toList()
+      fail("$count selected; seen $seen")
+    }
   }
 
   private fun asset(id: String) = JSONObject(http("GET", "/assets/$id", ""))
@@ -152,6 +157,8 @@ class ActionsTest(private val variant: String, private val server: Int) {
 
   private fun more(action: String) {
     tap("action:more")
+    tag("action-sheet")
+    if (!has("sheet:$action")) device.findObject(By.res("action-sheet"))?.findObject(By.scrollable(true))?.scrollUntil(Direction.DOWN, Until.findObject(By.res("sheet:$action")))
     tap("sheet:$action")
   }
 
@@ -177,15 +184,18 @@ class ActionsTest(private val variant: String, private val server: Int) {
     type("email", name)
     type("password", "password")
     device.pressEnter()
-    device.waitForIdle()
-    if ("mInputShown=true" in shell("dumpsys input_method")) device.pressBack()
-    device.wait(Until.findObject(By.res("plain-http")), TIMEOUT)
-    if (!device.hasObject(By.res("confirm"))) device.findObject(By.scrollable(true))?.scrollUntil(Direction.DOWN, Until.findObject(By.res("confirm")))
-    device.waitForIdle()
-    tap("confirm")
-    val shown = device.wait(Until.findObject(By.res(java.util.regex.Pattern.compile("signed-in|not-now"))), TIMEOUT)
-    assertNotNull("signed in", shown)
-    if (shown.resourceName == "not-now") shown.click()
+    // Whatever comes between: a warning to confirm, and after the first sign-in what backup needs (as CollectionsTest).
+    val deadline = System.currentTimeMillis() + TIMEOUT * 3
+    while (System.currentTimeMillis() < deadline) {
+      val shown = device.wait(Until.findObject(By.res(java.util.regex.Pattern.compile("signed-in|not-now|confirm"))), 3_000)
+      if (shown == null) {
+        if (device.findObject(By.res("plain-http")) != null) device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 4, 20)
+        continue
+      }
+      if ((runCatching { shown.resourceName }.getOrNull() ?: continue) == "signed-in") break
+      runCatching { shown.click() }
+      device.waitForIdle()
+    }
     tag("page:Photos")
     assertEquals(3, device.wait(Until.findObjects(tile), 60_000).orEmpty().size)
   }
