@@ -124,6 +124,8 @@ fun SeriesPage(
   val scope = rememberCoroutineScope()
   var finishing by rememberSaveable(session.queue) { mutableStateOf(false) }
   var guard by remember { mutableStateOf(false) }
+  val lesson = rememberSaveable(session.queue) { mutableStateOf(!settings.seriesOverlaySeen) }
+  LaunchedEffect(lesson.value) { if (lesson.value && !settings.seriesOverlaySeen) changeSettings { it.copy(seriesOverlaySeen = true) } }
   val strings = LocalStrings.current
   AppliedMessages(hub, host)
   LaunchedEffect(state.restored) { if (state.restored && state.isReady) host.showSnackbar(strings.get(S.cleanup_restored_marks)) }
@@ -160,14 +162,13 @@ fun SeriesPage(
               val top = state.undecided.firstOrNull()
               LaunchedEffect(top == null) { if (top == null) finishing = true }
               if (top != null) SeriesCard(session, hub, state, top, pictures)
-              if (!settings.seriesOverlaySeen && top != null) {
+              if (lesson.value && top != null) {
                 Lesson(
                   listOfNotNull(
                     tr(S.cleanup_series_lesson_right) + " →", "← " + tr(S.skip), if (session.queue == CleanupQueue.Bursts) "↑ " + tr(S.stack) else null,
                     tr(S.cleanup_series_frames_hint),
                   ),
-                ) { changeSettings { it.copy(seriesOverlaySeen = true) } }
-                LaunchedEffect(Unit) { changeSettings { it.copy(seriesOverlaySeen = true) } }
+                ) { lesson.value = false }
               }
             }
           }

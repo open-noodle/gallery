@@ -136,6 +136,9 @@ fun SessionPage(
   var phase by rememberSaveable(session.key) { mutableStateOf(Phase.Cards) }
   var guard by remember { mutableStateOf(false) }
   var lastFinish by remember { mutableStateOf<ApplyResult?>(null) }
+  // The first deck's lesson stays for this visit; it counts as seen as soon as it shows (the web explainer's rule).
+  var lesson by rememberSaveable(session.key) { mutableStateOf(!settings.overlaySeen) }
+  LaunchedEffect(lesson) { if (lesson && !settings.overlaySeen) changeSettings { it.copy(overlaySeen = true) } }
   val strings = LocalStrings.current
   AppliedMessages(hub, host)
   LaunchedEffect(state.restored) { if (state.restored && state.isReady) host.showSnackbar(strings.get(S.cleanup_restored_marks)) }
@@ -180,7 +183,7 @@ fun SessionPage(
         CleanupBar({ if (state.pending > 0 && phase == Phase.Cards) guard = true else if (phase == Phase.Cards || phase == Phase.Done) nav.leave() else phase = Phase.Cards }, title) {
           if (phase == Phase.Cards) {
             DoneButton(state.pending, { phase = Phase.Finish }, enabled = state.isReady)
-            SessionMenu(session, state, settings, changeSettings, grid)
+            SessionMenu(session, state, settings, changeSettings, grid) { lesson = true }
           }
         }
         if (phase == Phase.Cards || phase == Phase.Finish) {
@@ -197,7 +200,7 @@ fun SessionPage(
             grid -> PhotoGrid(session, state, pictures, settings, changeSettings, hub)
             state.undecided.isEmpty() && state.photos.isEmpty() && !state.hasMore ->
               Note(CleanupIcons.Keep, tr(S.cleanup_all_clear) + "\n" + tr(S.cleanup_queue_empty), "all-clear")
-            else -> Cards(session, state, pictures, settings, changeSettings, hub, nav) { phase = Phase.Finish }
+            else -> Cards(session, state, pictures, settings, hub, nav, lesson, { lesson = false }) { phase = Phase.Finish }
           }
         }
       }
@@ -266,8 +269,8 @@ private fun Skeleton(grid: Boolean) {
 /** The deck, with the first-run lesson over it and the details sheet one tap away. */
 @Composable
 private fun Cards(
-  session: PhotoSession, state: SessionState, pictures: CleanupPictures, settings: CleanupSettings, changeSettings: ((CleanupSettings) -> CleanupSettings) -> Unit,
-  hub: CleanupHub, nav: SessionNav, onEnd: () -> Unit,
+  session: PhotoSession, state: SessionState, pictures: CleanupPictures, settings: CleanupSettings, hub: CleanupHub, nav: SessionNav, lesson: Boolean,
+  onLessonDone: () -> Unit, onEnd: () -> Unit,
 ) {
   val cards = state.undecided
   var details by remember { mutableStateOf<CleanupPhoto?>(null) }
@@ -282,10 +285,8 @@ private fun Cards(
   }
   Box(Modifier.fillMaxSize()) {
     Deck(cards, pictures, session.key.queue, settings.buttons, state.canUndo, { photo, mark -> session.mark(photo.id, mark) }, session::undo, { details = it }, nav.openPhoto, line, Modifier.fillMaxSize())
-    if (!settings.overlaySeen && cards.isNotEmpty()) {
-      Lesson(listOf(tr(S.cleanup_shortcut_keep) + " →", "← " + tr(S.trash), "↑ " + tr(S.favorite), tr(S.cleanup_overlay_nothing_deleted))) { changeSettings { it.copy(overlaySeen = true) } }
-      // Seen as soon as it shows (the web explainer's rule).
-      LaunchedEffect(Unit) { changeSettings { it.copy(overlaySeen = true) } }
+    if (lesson && cards.isNotEmpty()) {
+      Lesson(listOf(tr(S.cleanup_shortcut_keep) + " →", "← " + tr(S.trash), "↑ " + tr(S.favorite), tr(S.cleanup_overlay_nothing_deleted)), onLessonDone)
     }
   }
   details?.let { photo ->
@@ -307,6 +308,7 @@ internal fun Lesson(lines: List<String>, onDone: () -> Unit) {
 @Composable
 private fun SessionMenu(
   session: PhotoSession, state: SessionState, settings: CleanupSettings, changeSettings: ((CleanupSettings) -> CleanupSettings) -> Unit, grid: Boolean,
+  onLesson: () -> Unit,
 ) {
   var open by remember { mutableStateOf(false) }
   var filters by remember { mutableStateOf(false) }
@@ -319,7 +321,7 @@ private fun SessionMenu(
         { open = false; changeSettings { it.copy(buttons = !it.buttons) } }, Modifier.testTag("menu-mode"),
       )
       if (state.filters != null) DropdownMenuItem({ Text(tr(S.filters)) }, { open = false; filters = true }, Modifier.testTag("menu-filters"))
-      DropdownMenuItem({ Text(tr(S.cleanup_how_it_works)) }, { open = false; changeSettings { it.copy(overlaySeen = false) } }, Modifier.testTag("menu-how"))
+      DropdownMenuItem({ Text(tr(S.cleanup_how_it_works)) }, { open = false; onLesson() }, Modifier.testTag("menu-how"))
     }
   }
   val current = state.filters
@@ -424,12 +426,13 @@ private fun PhotoGrid(
         picked = emptySet()
       }
     }
-    if (!settings.gridHintSeen) {
+    val hint = rememberSaveable { !settings.gridHintSeen }
+    if (hint) {
       Text(
         tr(S.cleanup_grid_hold_hint), Modifier.align(Alignment.TopCenter).padding(8.dp).background(MaterialTheme.colorScheme.inverseSurface, CircleShape).padding(horizontal = 14.dp, vertical = 8.dp).testTag("hold-hint"),
         color = MaterialTheme.colorScheme.inverseOnSurface,
       )
-      LaunchedEffect(Unit) { changeSettings { it.copy(gridHintSeen = true) } }
+      LaunchedEffect(Unit) { if (!settings.gridHintSeen) changeSettings { it.copy(gridHintSeen = true) } }
     }
   }
   details?.let { photo ->
