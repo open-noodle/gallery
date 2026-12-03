@@ -36,6 +36,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.AlbumDetails
+import de.opennoodle.gallery.core.api.AssetFacts
+import de.opennoodle.gallery.core.api.linkAccess
 import de.opennoodle.gallery.core.api.AlbumOperation
 import de.opennoodle.gallery.core.api.AlbumOrder
 import de.opennoodle.gallery.core.api.CollectionAccess
@@ -76,6 +78,8 @@ class CollectionHooks(
   val spacePick: () -> SpacePick = { SpacePick.Default },
   /** Whether [Route] leads somewhere yet. */
   val canOpen: (Route) -> Boolean = { true },
+  /** A link to the selected photos, of a space where there is one. Null where links cannot be made yet. */
+  val linkPhotos: ((List<AssetFacts>, RemoteId?) -> Unit)? = null,
 )
 
 /** An album (slice 17): its photos, and what its owner and members may do with it. */
@@ -145,6 +149,10 @@ fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, 
     bar = if (album == null) null else SelectionBar { selected, selection ->
         val remote = selected.facts.mapNotNull { it.ref.remote }
         BarButton(CollectionIcons.Add, tr(S.add_to), "bar-add-to") { adding = true }
+        val link = linkAccess(state.context)
+        if (hooks.linkPhotos != null && remote.isNotEmpty() && link != CollectionAccess.Hidden) {
+          BarButton(CollectionIcons.Link, tr(S.share_link), "bar-link", link == CollectionAccess.Allowed) { hooks.linkPhotos.invoke(selected.facts, null) }
+        }
         if (isOwner && remote.isNotEmpty()) {
           val online = state.context.isOnline
           BarButton(CollectionIcons.Remove, tr(S.remove_from_album), "bar-remove", enabled = online) {

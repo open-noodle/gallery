@@ -7,7 +7,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.opennoodle.gallery.core.api.AssetFacts
 import de.opennoodle.gallery.core.api.CollectionContext
+import de.opennoodle.gallery.core.rest.links.LinkDraft
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import de.opennoodle.gallery.core.api.CollectionTarget
 import de.opennoodle.gallery.core.model.Navigation
 import de.opennoodle.gallery.core.model.RemoteId
@@ -25,12 +29,23 @@ import de.opennoodle.gallery.feature.collections.spaces.SpacePage
 import de.opennoodle.gallery.feature.collections.spaces.spaceAlbumPhotos
 
 /** What the pages of albums and spaces may lead to. A photo opens where the viewer is there (slice 15). */
-fun collectionHooks(core: AppCore, navigate: ((Navigation) -> Navigation) -> Unit) = CollectionHooks(
+fun collectionHooks(core: AppCore, scope: CoroutineScope, navigate: ((Navigation) -> Navigation) -> Unit) = CollectionHooks(
   open = { route -> navigate { it.push(route) } },
   openPhoto = { id: RemoteId, album: RemoteId? -> navigate { it.push(Route.Asset(id, album)) } }.takeIf { Registry.canOpen(Route.Asset(RemoteId(0, 0))) },
   spacePick = { core.appSettings.state.value.spacePick },
   canOpen = Registry::canOpen,
+  linkPhotos = { facts: List<AssetFacts>, space: RemoteId? ->
+    val viewer = core.accountKey()?.userId
+    launchLink(scope) {
+      val route = core.linkPhotos.routeOf(LinkDraft.of(facts, viewer, space))
+      navigate { it.push(route) }
+    }
+  },
 )
+
+private fun launchLink(scope: CoroutineScope, block: suspend () -> Unit) {
+  scope.launch { block() }
+}
 
 /** Slices 17 to 19: the pages of albums and spaces. */
 @Composable
@@ -38,7 +53,7 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
   val known by core.collectionContext.collectAsStateWithLifecycle(null as CollectionContext?)
   val context = known ?: return
   val scope = rememberCoroutineScope()
-  val hooks = remember(core, model) { collectionHooks(core, model::navigate) }
+  val hooks = remember(core, model, scope) { collectionHooks(core, scope, model::navigate) }
   val pictures = core.collectionPictures
   @Composable
   fun space(space: RemoteId) = remember(core, space) {

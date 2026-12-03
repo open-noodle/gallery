@@ -337,4 +337,22 @@ class SpacePagesTest {
     compose.waitForIdle()
     assertEquals(de.opennoodle.gallery.core.api.Mutation.RemoveFromAlbum(id("Summer"), listOf(RemoteId(1, 1))), mutations.asked.single())
   }
+
+  @Test
+  fun `writers of a space make a link of what they selected, scoped to the space, and viewers do not`() {
+    val linked = ArrayList<Pair<Int, RemoteId?>>()
+    collections.showSpace(space("Family", SpaceRole.Editor))
+    page(SpaceRole.Editor) { SpacePage(it, collections, PlainGrid, NoPictures, CollectionHooks({ opened += it }, linkPhotos = { facts, space -> linked += facts.size to space })) { left++ } }
+    compose.onNodeWithTag("tile:0").performTouchInput { longClick() }
+    compose.onNodeWithTag("bar-link").performClick()
+    assertEquals(listOf(1 to family), linked)
+  }
+
+  @Test
+  fun `a viewer of a space has no link to make`() {
+    collections.showSpace(space("Family", SpaceRole.Viewer))
+    page(SpaceRole.Viewer) { SpacePage(it, collections, PlainGrid, NoPictures, CollectionHooks({ opened += it }, linkPhotos = { _, _ -> })) { left++ } }
+    compose.onNodeWithTag("tile:0").performTouchInput { longClick() }
+    compose.onAllNodesWithTag("bar-link").assertCountEquals(0)
+  }
 }

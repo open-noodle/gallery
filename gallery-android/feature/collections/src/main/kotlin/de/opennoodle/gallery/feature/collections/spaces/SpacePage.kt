@@ -144,6 +144,10 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
     bar = if (space == null) null else SelectionBar { selected, selection ->
       val remote = selected.facts.mapNotNull { it.ref.remote }
       BarButton(CollectionIcons.Add, tr(S.add_to), "bar-add-to") { adding = true }
+      val link = access(SpaceOperation.ShareLink)
+      if (hooks.linkPhotos != null && remote.isNotEmpty() && link != CollectionAccess.Hidden) {
+        BarButton(CollectionIcons.Link, tr(S.share_link), "bar-link", link == CollectionAccess.Allowed) { hooks.linkPhotos.invoke(selected.facts, space.id) }
+      }
       val remove = access(SpaceOperation.RemovePhotos)
       if (remote.isNotEmpty() && remove != CollectionAccess.Hidden) BarButton(CollectionIcons.Remove, tr(S.remove_from_space), "bar-remove", remove == CollectionAccess.Allowed) {
         scope.launch {
