@@ -220,8 +220,17 @@ private struct Hero: View {
         .multilineTextAlignment(.center)
         .accessibilityIdentifier("sentence")
         .accessibilityAddTraits(.isHeader)
-      if let detail = detail(now) {
+      if let detail = tr.detail(said, now, carriesOn: model.situation.carriesOn) {
         Text(detail).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).accessibilityIdentifier("detail")
+      }
+      // On a line of its own, kept while uploading: beside the sentence it wrapped and unwrapped as the number changed, and
+      // it came and went whenever the speed fell to nothing for a moment. Either way the card jumped.
+      if said.kind == .uploading {
+        let speed = speed
+        Text(speed > 0 ? tr(S.backup_speed, ["speed": .text(Int64(speed).formatted(.byteCount(style: .file)))]) : " ")
+          .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
+          .accessibilityHidden(speed == 0)
+          .accessibilityIdentifier("speed")
       }
       if let progress = said.progress, said.kind.tone != .good {
         ProgressView(value: progress).accessibilityLabel(tr.sentence(said, now))
@@ -247,14 +256,7 @@ private struct Hero: View {
     .accessibilityElement(children: .contain)
   }
 
-  private func detail(_ now: Int64) -> String? {
-    let speed = model.situation.status?.running.reduce(0) { $0 + $1.speed } ?? 0
-    var parts = [tr.detail(said, now, carriesOn: model.situation.carriesOn)].compactMap(\.self)
-    if said.kind == .uploading, speed > 0 {
-      parts.append(tr(S.backup_speed, ["speed": .text(Int64(speed).formatted(.byteCount(style: .file)))]))
-    }
-    return parts.isEmpty ? nil : parts.joined(separator: " ")
-  }
+  private var speed: Double { model.situation.status?.running.reduce(0) { $0 + $1.speed } ?? 0 }
 
   private func act(_ remedy: Remedy) async {
     switch remedy {
