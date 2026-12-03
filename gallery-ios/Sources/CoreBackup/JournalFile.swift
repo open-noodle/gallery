@@ -226,7 +226,7 @@ actor JournalFile {
 }
 
 /// Each brings the one before it up to date. One that was released is never edited.
-let journalSchemas = [schema1, schema2, schema3]
+let journalSchemas = [schema1, schema2, schema3, schema4]
 
 private let schema1 = """
   -- What cannot be derived (4.5). Everything but the install's own id belongs to one account. Ids are text, times epoch
@@ -379,4 +379,25 @@ private let schema3 = """
   INSERT INTO followup_new SELECT * FROM followup;
   DROP TABLE followup;
   ALTER TABLE followup_new RENAME TO followup;
+  """
+
+private let schema4 = """
+  -- Photos only on this device that were put into an album or a space (17, 18): uploaded as asked for in manual, then put
+  -- there. remote_id: what the server has of them, once it has; they then only wait to be put there. given_up: the server will
+  -- not have one there, detail says why in its words; it shows as failed until the user forgets it or asks again. target is
+  -- 'album <id>', 'space <id>' or 'spaceAlbum <space> <album>'.
+  CREATE TABLE collection (
+    id INTEGER PRIMARY KEY,
+    account INTEGER NOT NULL REFERENCES account (id) ON DELETE CASCADE,
+    device TEXT NOT NULL,
+    name TEXT NOT NULL,
+    target TEXT NOT NULL,
+    remote_id TEXT,
+    tries INTEGER NOT NULL DEFAULT 0,
+    failed_at INTEGER NOT NULL DEFAULT 0,
+    next_at INTEGER NOT NULL DEFAULT 0,
+    given_up INTEGER NOT NULL DEFAULT 0 CHECK (given_up IN (0, 1)),
+    detail TEXT,
+    UNIQUE (account, device, target)
+  ) STRICT;
   """

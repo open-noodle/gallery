@@ -79,6 +79,12 @@ struct BackupServer: Sendable {
     _ = try await call("PUT", ["albums", "\(album)", "assets"], ["ids": assets.map(\.description)])
   }
 
+  /// Into a space (18), as its page adds them. All or nothing: one photo the user may not share there refuses all (400); what is
+  /// there already is no refusal. Not a member, or a viewer: 403.
+  func add(_ assets: [RemoteId], toSpace space: RemoteId) async throws {
+    _ = try await call("POST", ["shared-spaces", "\(space)", "assets"], ["assetIds": assets.map(\.description)])
+  }
+
   /// The owner may.
   func attach(video: RemoteId, to photo: RemoteId) async throws {
     _ = try await call("PUT", ["assets", "\(photo)"], ["livePhotoVideoId": "\(video)"])

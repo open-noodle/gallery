@@ -164,20 +164,23 @@ import UITimeline
       guard person.hasPicture else { return nil }
       return await Self.picture(connection, session, ["users", person.id.description, "profile-image"], side: 128)
     }
-    let albumsPort = SyncedAlbums(core.sessions, db, log: log, transport: transport) { sync.request() }
+    // Photos only on this device are uploaded and then put there, through the journal (17, 18).
+    let uploads = core.backup
+    let albumsPort = SyncedAlbums(core.sessions, db, uploads: uploads, log: log, transport: transport) { sync.request() }
     self.albumsPort = albumsPort
-    let spacesPort = SyncedSpaces(core.sessions, db, log: log, transport: transport) { sync.request() }
+    let spacesPort = SyncedSpaces(core.sessions, db, uploads: uploads, log: log, transport: transport) { sync.request() }
     let spaceAlbums = SyncedSpaceAlbums(spacesPort, albums: albumsPort)
     albums = AlbumsFeature(
       AlbumsPorts(
-        albums: albumsPort, timelines: timelines, settings: settings, link: link, facts: facts, sync: sync, portrait: portrait
+        albums: albumsPort, timelines: timelines, uploads: uploads, settings: settings, link: link, facts: facts, sync: sync,
+        portrait: portrait
       ),
       main.pictures, strings: strings
     )
     spaces = SpacesFeature(
       SpacesPorts(
-        spaces: spacesPort, timelines: timelines, settings: settings, session: core.sessions.state, link: link, facts: facts, sync: sync,
-        portrait: portrait, spaceAlbums: spaceAlbums
+        spaces: spacesPort, timelines: timelines, uploads: uploads, settings: settings, session: core.sessions.state, link: link,
+        facts: facts, sync: sync, portrait: portrait, spaceAlbums: spaceAlbums
       ),
       main.pictures, strings: strings
     )

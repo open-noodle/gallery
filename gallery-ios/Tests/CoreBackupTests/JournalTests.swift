@@ -247,8 +247,8 @@ struct JournalTests {
     let id = try await journal.deviceId()
     await journal.close()
     let sql = try JournalSql(path: path)
-    try sql.script("PRAGMA user_version = 4")
-    await #expect(throws: NewerJournal(found: 4)) { _ = try await Journal.open(path: path) }
+    try sql.script("PRAGMA user_version = 5")
+    await #expect(throws: NewerJournal(found: 5)) { _ = try await Journal.open(path: path) }
     #expect(try sql.single("SELECT device_id FROM install") { $0.text(0) } == id)
   }
 
@@ -313,9 +313,9 @@ struct JournalTests {
       try sql.query("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite%' ORDER BY name") {
         $0.text(0)
       } == [
-      "accepted", "account", "attempt", "followup", "handed", "install", "manual", "run",
+      "accepted", "account", "attempt", "collection", "followup", "handed", "install", "manual", "run",
     ])
-    #expect(try sql.long("PRAGMA user_version") == 3 && sql.long("PRAGMA integrity_check") == 0)
+    #expect(try sql.long("PRAGMA user_version") == 4 && sql.long("PRAGMA integrity_check") == 0)
     #expect(try sql.single("PRAGMA journal_mode") { $0.text(0) } == "wal")
   }
 
@@ -343,7 +343,7 @@ struct JournalTests {
     try await journal.accept(anna, accepted(bytes), [key], [.albums(key)])
     #expect(try await journal.followups(anna).count == 1, "off: no album follow-up")
     await journal.close()
-    #expect(try JournalSql(path: path).long("PRAGMA user_version") == 3)
+    #expect(try JournalSql(path: path).long("PRAGMA user_version") == 4)
   }
 
   @Test func runsAreKeptWithWhyTheyEndedAndOnlyTheLast() async throws {

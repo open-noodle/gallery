@@ -38,8 +38,8 @@ public enum SpaceAddMessage: Hashable, Sendable {
     case let .added(count): tr(S.added_to_space_count, ["count": .number(count)])
     case let .uploading(count): tr(S.album_uploads_first, ["count": .number(count)])
     case let .partly(done, all): tr(S.assets_added_to_album_partial_count, ["successCount": .number(done), "totalCount": .number(all)])
-    case .notUploaded: tr(S.add_to_album_bottom_sheet_some_local_assets)
-    case .failed: tr(S.errors_error_adding_assets_to_space)
+    // No string of its own says "space" and "on this device": the album one would name the wrong thing.
+    case .notUploaded, .failed: tr(S.errors_error_adding_assets_to_space)
     }
   }
 }

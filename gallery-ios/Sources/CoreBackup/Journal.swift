@@ -258,6 +258,20 @@ public final class Journal: Sendable {
           """, id, accepted.sha1, accepted.id, kind, device, target
         )
       }
+      // What waits for these bytes to go into an album or a space has them now, whatever else is done for the photo.
+      var devices = keys
+      for followup in followups {
+        if case let .remember(key) = followup { devices.append(key) }
+        if case let .albums(key) = followup { devices.append(key) }
+      }
+      for key in Set(devices) {
+        try sql.execute(
+          """
+          UPDATE collection SET remote_id = ?3, tries = 0, failed_at = 0, next_at = 0
+          WHERE account = ?1 AND device = ?2 AND remote_id IS NULL
+          """, id, key.localIdentifier, accepted.id
+        )
+      }
       return try keys.flatMap { key in
         try sql.execute("DELETE FROM attempt WHERE account = ?1 AND device = ?2", id, key.localIdentifier)
         let asked = try sql.query("\(manualColumns) WHERE account = ?1 AND device = ?2", id, key.localIdentifier, row: manualRow)
@@ -330,17 +344,26 @@ public final class Journal: Sendable {
   {
     try await write("request") { sql in
       let id = try sql.account(account)
+      return try photos.compactMap { try sql.request(id, $0) }
+    }
+  }
+
+  /// As `request`, and each of them is put into `target` once the server has it, also after the app was started again.
+  func request(
+    _ account: AccountKey, _ photos: [(key: DeviceKey, name: String, type: DeviceAssetType)], into target: CollectionTarget
+  ) async throws -> [ManualRequest] {
+    try await write("request into") { sql in
+      let id = try sql.account(account)
       return try photos.compactMap { photo in
+        // Asked again: tried again, also where the server refused it before.
         try sql.execute(
           """
-          INSERT INTO manual (account, device, name, video, state) VALUES (?1, ?2, ?3, ?4, 'waiting')
-          ON CONFLICT (account, device) DO UPDATE SET state = 'waiting', error = NULL, detail = NULL
-          """, id, photo.key.localIdentifier, photo.name, photo.type == .video
+          INSERT INTO collection (account, device, name, target) VALUES (?1, ?2, ?3, ?4)
+          ON CONFLICT (account, device, target) DO UPDATE SET name = ?3, tries = 0, failed_at = 0, next_at = 0, given_up = 0,
+            detail = NULL
+          """, id, photo.key.localIdentifier, photo.name, target.journalText
         )
-        try sql.execute(
-          "UPDATE attempt SET next_at = 0, failed_at = 0 WHERE account = ?1 AND device = ?2", id, photo.key.localIdentifier)
-        return try sql.single(
-          "\(manualColumns) WHERE account = ?1 AND device = ?2", id, photo.key.localIdentifier, row: manualRow)
+        return try sql.request(id, photo)
       }
     }
   }
@@ -375,8 +398,53 @@ public final class Journal: Sendable {
       return try ids.compactMap { id in
         let device = try sql.single("SELECT device FROM manual WHERE id = ?1 AND account = ?2", id, account) { $0.text(0) }
         try sql.execute("DELETE FROM manual WHERE id = ?1 AND account = ?2", id, account)
+        // Not uploaded, so it goes into nothing either.
+        if let device {
+          try sql.execute("DELETE FROM collection WHERE account = ?1 AND device = ?2 AND remote_id IS NULL", account, device)
+        }
         return device.map { DeviceKey($0) }
       }
+    }
+  }
+}
+
+// What is to go into albums and spaces
+
+extension Journal {
+  /// In the order they were asked for; of one target, or of all.
+  func collection(_ account: AccountKey, into target: CollectionTarget? = nil) async throws -> [CollectionRequest] {
+    try await read { sql in
+      let id = try sql.known(account)
+      if let target {
+        return try sql.query(
+          "\(collectionColumns) WHERE account = ?1 AND target = ?2 ORDER BY id", id, target.journalText, row: collectionRow)
+      }
+      return try sql.query("\(collectionColumns) WHERE account = ?1 ORDER BY id", id, row: collectionRow)
+    }
+  }
+
+  /// They are there, or nobody wants them there any more.
+  func collectionDone(_ ids: [Int64]) async throws {
+    if ids.isEmpty { return }
+    try await write("collection done") { sql in for id in ids { try sql.execute("DELETE FROM collection WHERE id = ?1", id) } }
+  }
+
+  func collectionFailed(_ ids: [Int64], now: Int64, wait: @Sendable (_ tries: Int) -> Int64) async throws {
+    if ids.isEmpty { return }
+    try await write("collection failed") { sql in
+      for id in ids {
+        let tries = (try sql.single("SELECT tries FROM collection WHERE id = ?1", id) { $0.int(0) } ?? 0) + 1
+        try sql.execute(
+          "UPDATE collection SET tries = ?2, failed_at = ?3, next_at = ?4 WHERE id = ?1", id, tries, now, now + wait(tries))
+      }
+    }
+  }
+
+  /// The server will not have it there. It shows as failed until the user forgets it or asks again.
+  func collectionRefused(_ ids: [Int64], _ detail: String?) async throws {
+    if ids.isEmpty { return }
+    try await write("collection refused") { sql in
+      for id in ids { try sql.execute("UPDATE collection SET given_up = 1, detail = ?2 WHERE id = ?1", id, detail) }
     }
   }
 }
@@ -565,6 +633,32 @@ private func acceptedRow(_ row: JournalRow) -> Accepted {
 }
 
 private let manualColumns = "SELECT id, device, name, video, state, error, detail FROM manual"
+
+private let collectionColumns = """
+  SELECT id, device, name, target, remote_id, tries, failed_at, next_at, given_up, detail FROM collection
+  """
+
+/// A target that cannot be read is one nothing is put into: such a row is only ever forgotten.
+private func collectionRow(_ row: JournalRow) -> CollectionRequest {
+  CollectionRequest(
+    id: row.long(0), device: DeviceKey(row.text(1)), name: row.text(2), target: CollectionTarget(journalText: row.text(3)),
+    remote: row.idOrNil(4), tries: row.int(5), failedAt: row.long(6), nextAt: row.long(7), isRefused: row.bool(8),
+    detail: row.textOrNil(9)
+  )
+}
+
+extension JournalSql {
+  fileprivate func request(_ account: Int64, _ photo: (key: DeviceKey, name: String, type: DeviceAssetType)) throws -> ManualRequest? {
+    try execute(
+      """
+      INSERT INTO manual (account, device, name, video, state) VALUES (?1, ?2, ?3, ?4, 'waiting')
+      ON CONFLICT (account, device) DO UPDATE SET state = 'waiting', error = NULL, detail = NULL
+      """, account, photo.key.localIdentifier, photo.name, photo.type == .video
+    )
+    try execute("UPDATE attempt SET next_at = 0, failed_at = 0 WHERE account = ?1 AND device = ?2", account, photo.key.localIdentifier)
+    return try single("\(manualColumns) WHERE account = ?1 AND device = ?2", account, photo.key.localIdentifier, row: manualRow)
+  }
+}
 
 private func manualRow(_ row: JournalRow) -> ManualRequest {
   ManualRequest(

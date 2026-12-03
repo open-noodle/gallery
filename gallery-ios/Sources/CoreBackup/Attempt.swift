@@ -118,3 +118,47 @@ struct ManualRequest: Hashable, Sendable {
 
 /// Told of every write to the journal, before and after it, and of every step of a request. A test ends the process there.
 typealias Steps = @Sendable (String) async -> Void
+
+/// A photo of this device that is to go into an album or a space once the server has it.
+struct CollectionRequest: Hashable, Sendable {
+  let id: Int64
+  let device: DeviceKey
+  let name: String
+  /// Nil: it was written by a later version of the app.
+  let target: CollectionTarget?
+  /// What the server has of it; nil while it is not uploaded.
+  let remote: RemoteId?
+  let tries: Int
+  let failedAt: Int64
+  let nextAt: Int64
+  /// The server will not have it there.
+  let isRefused: Bool
+  let detail: String?
+}
+
+extension CollectionTarget {
+  /// As the journal keeps it.
+  var journalText: String {
+    switch self {
+    case let .album(id): "album \(id)"
+    case let .space(id): "space \(id)"
+    case let .spaceAlbum(space, album): "spaceAlbum \(space) \(album)"
+    }
+  }
+
+  init?(journalText: String) {
+    let parts = journalText.split(separator: " ").map(String.init)
+    switch (parts.first, parts.count) {
+    case ("album", 2):
+      guard let id = RemoteId(parts[1]) else { return nil }
+      self = .album(id)
+    case ("space", 2):
+      guard let id = RemoteId(parts[1]) else { return nil }
+      self = .space(id)
+    case ("spaceAlbum", 3):
+      guard let space = RemoteId(parts[1]), let album = RemoteId(parts[2]) else { return nil }
+      self = .spaceAlbum(space: space, album: album)
+    default: return nil
+    }
+  }
+}

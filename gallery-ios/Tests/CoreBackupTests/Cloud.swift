@@ -40,6 +40,8 @@ final class Cloud: Sendable {
     case albumMade(String)
     /// What a request put into an album, of what it asked.
     case addedToAlbum(RemoteId, added: [RemoteId], asked: Int)
+    /// What a request put into a space: all it asked, or nothing.
+    case addedToSpace(RemoteId, [RemoteId])
     case checked(String, wanted: Bool)
     /// A whole body came. `isCreated` is false for a duplicate.
     case uploaded(String, isCreated: Bool, name: String)
@@ -54,6 +56,8 @@ final class Cloud: Sendable {
     var order: [RemoteId] = []
     var albums: [RemoteId: Album] = [:]
     var albumOrder: [RemoteId] = []
+    /// Who may add to each, and what is in it.
+    var spaces: [RemoteId: (editors: Set<String>, assets: [RemoteId])] = [:]
     /// Of one owner's bytes, the asset that is kept instead.
     var tombstones: [String: RemoteId] = [:]
     var quotas: [String: Int64] = [:]
@@ -114,6 +118,41 @@ final class Cloud: Sendable {
         out[album.name, default: []] += album.assets.compactMap { state.assets[$0]?.name }
       }
       return out
+    }
+  }
+
+  // Spaces (18)
+
+  /// One that `editors` may add their own photos to.
+  func space(_ editors: Set<String>) -> RemoteId {
+    let id = state.withLock { state in
+      state.next += 1
+      state.spaces[.number(state.next)] = (editors, [])
+      return RemoteId.number(state.next)
+    }
+    route("/api/shared-spaces/\(id)/assets")
+    return id
+  }
+
+  /// By name, the photos in it.
+  func spaceContents(_ id: RemoteId) -> [String] {
+    state.withLock { state in (state.spaces[id]?.assets ?? []).compactMap { state.assets[$0]?.name } }
+  }
+
+  /// As the server does it: a member who may not add is refused (403), and so is all of a request with one photo that is not
+  /// the user's to share (400). What is there already is no refusal.
+  private func spaceAssets(_ user: String, _ request: Received) -> Reply {
+    let parts = request.path.split(separator: "/")
+    guard request.method == "POST", parts.count == 4, let id = RemoteId(String(parts[2])) else {
+      return Self.error("Cannot \(request.method) \(request.path)", 404)
+    }
+    let ids = (request.json["assetIds"] as? [String] ?? []).compactMap { RemoteId($0) }
+    return state.withLock { state in
+      guard let space = state.spaces[id], space.editors.contains(user) else { return Self.error("Forbidden", 403) }
+      guard ids.allSatisfy({ state.assets[$0]?.owner == user }) else { return Self.error("Not found or no asset.share access") }
+      for asset in ids where !space.assets.contains(asset) { state.spaces[id]?.assets.append(asset) }
+      state.events.append(.addedToSpace(id, ids))
+      return Reply(code: 204)
     }
   }
 
@@ -305,6 +344,7 @@ final class Cloud: Sendable {
     case "/api/stacks": return stack(user, request)
     case "/api/albums": return albums(user, request)
     case let path where path.hasPrefix("/api/albums/"): return albumAssets(user, request)
+    case let path where path.hasPrefix("/api/shared-spaces/"): return spaceAssets(user, request)
     default: return asset(user, request)
     }
   }

@@ -139,6 +139,77 @@ struct Settler: Sendable {
       }
     }
     if !albums.isEmpty, everything || albums.count >= Self.albumBatch { try await fill(session, server, albums) }
+    try await putInto(session, server)
+  }
+
+  /// Puts what was uploaded for an album or a space there (17, 18): one request per target, at once, since the user waits for it.
+  /// What the server refuses there is tried alone, then shown as refused; when nobody answers, all of it waits for later.
+  private func putInto(_ session: Session, _ server: BackupServer) async throws {
+    let now = now()
+    let due = try await journal.collection(session.account).filter {
+      $0.remote != nil && !$0.isRefused && Backoff.isDue(now, failedAt: $0.failedAt, nextAt: $0.nextAt)
+    }
+    if due.isEmpty { return }
+    var put = false
+    defer { if put { sync.request() } }
+    // Written by a later version: nothing this one knows to do.
+    try await journal.collectionDone(due.filter { $0.target == nil }.map(\.id))
+    var targets: [CollectionTarget] = []
+    var of: [CollectionTarget: [CollectionRequest]] = [:]
+    for request in due {
+      guard let target = request.target else { continue }
+      if of[target] == nil { targets.append(target) }
+      of[target, default: []].append(request)
+    }
+    for target in targets {
+      let all = of[target] ?? []
+      for start in stride(from: 0, to: all.count, by: Self.albumStep) {
+        let part = Array(all[start..<min(start + Self.albumStep, all.count)])
+        // One of them may be why the server refuses: then each goes on its own.
+        for group in [part] + (part.count > 1 ? part.map { [$0] } : []) {
+          do {
+            try await add(group, into: target, server)
+            put = true
+            try await journal.collectionDone(group.map(\.id))
+            if group.count == part.count { break }
+          } catch let error as AppError where Self.isRefusal(error) {
+            if group.count > 1 { continue }
+            log("refused: into an album or a space", error)
+            try await journal.collectionRefused(group.map(\.id), Self.words(error))
+          } catch let error as AppError {
+            // Nobody answers the next one either.
+            log("into an album or a space", error)
+            let asked = Set(due.map(\.id))
+            let left = try await journal.collection(session.account).filter { asked.contains($0.id) && !$0.isRefused }
+            try await journal.collectionFailed(left.map(\.id), now: now) { Backoff.wait($0) }
+            return
+          }
+        }
+      }
+    }
+  }
+
+  private func add(_ requests: [CollectionRequest], into target: CollectionTarget, _ server: BackupServer) async throws {
+    let ids = unique(requests.compactMap(\.remote))
+    await steps("into: before")
+    switch target {
+    case let .album(album), let .spaceAlbum(_, album): try await server.add(ids, toAlbum: album)
+    case let .space(space): try await server.add(ids, toSpace: space)
+    }
+    await steps("into: after")
+  }
+
+  /// The server's no, which asking again does not change.
+  private static func isRefusal(_ error: AppError) -> Bool {
+    switch error {
+    case .validation, .forbidden, .gone, .unsupported: true
+    default: false
+    }
+  }
+
+  private static func words(_ error: AppError) -> String? {
+    if case let .validation(text) = error { return text }
+    return nil
   }
 
   /// Whether the next may be tried: false when nobody answers.

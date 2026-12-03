@@ -66,7 +66,7 @@ public actor BackupEngine: Backup, RunOwner {
 
   nonisolated let parts: BackupParts
   nonisolated let gates: Gates
-  private nonisolated let board: UploadBoard
+  nonisolated let board: UploadBoard
   nonisolated let kept = Kept()
   private nonisolated let following = AsyncLock()
   private nonisolated let settler: Settler
@@ -168,7 +168,7 @@ public actor BackupEngine: Backup, RunOwner {
     await loop?.task.value
   }
 
-  private nonisolated var active: Session? { if case let .active(session) = parts.sessions.state.value { session } else { nil } }
+  nonisolated var active: Session? { if case let .active(session) = parts.sessions.state.value { session } else { nil } }
 
   // Running
 
