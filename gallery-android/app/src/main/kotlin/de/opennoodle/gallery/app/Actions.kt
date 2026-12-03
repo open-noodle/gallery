@@ -55,8 +55,6 @@ import de.opennoodle.gallery.feature.actions.Shared
 import de.opennoodle.gallery.feature.collections.pick.AddToSheet
 import de.opennoodle.gallery.feature.locked.rememberLockPhotos
 import de.opennoodle.gallery.feature.viewer.TagPicker
-import de.opennoodle.gallery.ui.design.strings.LocalStrings
-import de.opennoodle.gallery.ui.design.strings.S
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
