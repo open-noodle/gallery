@@ -210,7 +210,8 @@ public final class SyncCoordinator: SyncStatusPort {
       log.info("sync", "\(text) after \(ContinuousClock.now - started), \(status.value.received) lines")
       if result.value == .incomplete { error = .unreachable }
     } catch is CancellationError {
-      // Nothing failed.
+      // Nothing failed. Said all the same: a sync that stops and starts again is otherwise known only by its last run.
+      log.info("sync", "stopped after \(ContinuousClock.now - started), \(status.value.received) lines")
     } catch let cause {
       error = Self.error(cause)
       log.warning("sync", "not finished", cause)
