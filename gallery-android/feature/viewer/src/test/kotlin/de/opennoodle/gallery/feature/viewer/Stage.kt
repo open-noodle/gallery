@@ -136,7 +136,9 @@ class FakeActions(var online: Boolean = true, var readOnly: Boolean = false) : V
   var outcome: ActOutcome = ActOutcome.Done
   override fun context(photo: AssetDetails, origin: ViewerOrigin) =
     ViewerContext(AssetFacts(photo.ref, photo.owner, photo.kind, photo.visibility, photo.deletedAt != null, photo.isFavorite, photo.stack), me, origin, isOnline = online, readOnly = readOnly)
-  override fun handles(action: ViewerAction) = action != ViewerAction.Slideshow && action != ViewerAction.Cast
+  /** Slideshow and Cast, which a slice adds, are handled once listed here. */
+  var also = emptySet<ViewerAction>()
+  override fun handles(action: ViewerAction) = action != ViewerAction.Slideshow && action != ViewerAction.Cast || action in also
   override fun handles(button: ViewerButton) = button != ViewerButton.Edit
   override fun mayFavorite(photo: AssetDetails, origin: ViewerOrigin) = photo.ref.remote != null
   override suspend fun act(act: ViewerAct, photo: AssetDetails, origin: ViewerOrigin): ActOutcome {

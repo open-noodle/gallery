@@ -58,6 +58,7 @@ import de.opennoodle.gallery.feature.viewer.ActOutcome
 import de.opennoodle.gallery.feature.viewer.ClipSources
 import de.opennoodle.gallery.feature.viewer.ExoClips
 import de.opennoodle.gallery.feature.viewer.OpenPhoto
+import de.opennoodle.gallery.feature.viewer.OpenShow
 import de.opennoodle.gallery.feature.viewer.ViewerAct
 import de.opennoodle.gallery.feature.viewer.ViewerActions
 import de.opennoodle.gallery.feature.viewer.ViewerPicture
@@ -88,8 +89,16 @@ fun rememberViewer(core: AppCore, model: MainViewModel, activity: Activity): Vie
     ViewerStage(
       scope, core.timelines, AppViewerPictures(core), ExoClips(activity.applicationContext, SessionClips(activity.applicationContext, core)::sourceOf),
       AppViewerActions(core, model, activity) { strings }, online, settings, { min(metrics.widthPixels, metrics.heightPixels) },
+      core.casting, { edit -> core.appSettings.change { it.copy(viewer = edit(it.viewer)) } },
     )
   }
+  // The slideshow too: where it was, and whether it was paused.
+  rememberSaveable(
+    saver = Saver<Unit, String>(
+      save = { stage.show?.save().orEmpty() },
+      restore = { saved -> if (saved.isNotEmpty()) stage.restoreShow(OpenShow.restore(saved)) },
+    ),
+  ) { }
   rememberSaveable(
     saver = Saver<Unit, String>(
       save = { stage.opened?.save().orEmpty() },
@@ -101,7 +110,12 @@ fun rememberViewer(core: AppCore, model: MainViewModel, activity: Activity): Vie
     onDispose { if (core.viewer === stage) core.viewer = null }
   }
   // Somebody else has the phone now: only Photos, and its photos.
-  LaunchedEffect(stage) { core.appSettings.state.collect { if (it.readOnly && stage.opened?.scope !is TimelineScope.Main) stage.close() } }
+  LaunchedEffect(stage) {
+    core.appSettings.state.collect {
+      if (it.readOnly && stage.opened?.scope !is TimelineScope.Main) stage.close()
+      if (it.readOnly && stage.show?.scope?.let { scope -> scope !is TimelineScope.Main } == true) stage.stopShow()
+    }
+  }
   return stage
 }
 
@@ -182,12 +196,12 @@ private class AppViewerActions(
   override fun context(photo: AssetDetails, origin: ViewerOrigin): ViewerContext {
     val settings = core.appSettings.state.value
     return ViewerContext(
-      photo.facts(), viewer, origin, troubleshooting = settings.troubleshooting, isOnline = online, readOnly = settings.readOnly,
-      deviceDeletion = false,
+      photo.facts(), viewer, origin, isCasting = core.casting.state.value.isConnected, troubleshooting = settings.troubleshooting, isOnline = online,
+      readOnly = settings.readOnly, deviceDeletion = false,
     )
   }
 
-  override fun handles(action: ViewerAction) = action in HANDLED
+  override fun handles(action: ViewerAction) = action in HANDLED || action == ViewerAction.Cast && core.casting.isAvailable
 
   override fun handles(button: ViewerButton) = button in BUTTONS
 
@@ -283,6 +297,7 @@ private class AppViewerActions(
     val HANDLED = setOf(
       ViewerAction.OpenInfo, ViewerAction.Share, ViewerAction.ShareLink, ViewerAction.Download, ViewerAction.OpenInBrowser, ViewerAction.ViewInTimeline,
       ViewerAction.Archive, ViewerAction.Unarchive, ViewerAction.Unstack, ViewerAction.RestoreFromTrash, ViewerAction.Delete, ViewerAction.Troubleshoot,
+      ViewerAction.Slideshow,
     )
     val BUTTONS = setOf(ViewerButton.Share, ViewerButton.Delete, ViewerButton.Restore, ViewerButton.Add)
   }

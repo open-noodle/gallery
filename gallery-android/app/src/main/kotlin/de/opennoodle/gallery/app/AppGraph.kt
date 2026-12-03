@@ -1,5 +1,12 @@
 package de.opennoodle.gallery.app
 
+import de.opennoodle.gallery.app.cast.CastClient
+import de.opennoodle.gallery.app.cast.CastNsd
+import de.opennoodle.gallery.app.cast.CastTls
+import de.opennoodle.gallery.app.cast.PassFiles
+import de.opennoodle.gallery.app.cast.ServerCastMedia
+import de.opennoodle.gallery.core.api.Casting
+import de.opennoodle.gallery.core.rest.cast.CastKeys
 import de.opennoodle.gallery.core.rest.cleanup.CleanupActions
 import de.opennoodle.gallery.core.rest.cleanup.CleanupHub
 import de.opennoodle.gallery.core.rest.cleanup.LiveCleanupServer
@@ -470,6 +477,25 @@ class AppCore(
   }
   val downloads = Downloads(scope, sessions, connection, AndroidDeviceLibrary(app), device, tasks)
   val shares = OutgoingShares(scope, sessions, connection, app.cacheDir.resolve("outgoing"), tasks).also { scope.launch { it.clearLeftovers() } }
+  private val castMedia = ServerCastMedia(
+    { session }, { connection.link.value?.address }, { s -> CastKeys(connection.transport(s)) }, PassFiles(app.noBackupFilesDir.resolve("cast")),
+  )
+
+  /** Photos on a television (slice 37). A build without it (`-Pgallery.cast=false`) has none, and shows no way to it. */
+  val casting: Casting = if (BuildConfig.CAST) CastClient(scope, CastNsd(app), CastTls, castMedia) else Casting.None
+
+  init {
+    // Casting ends with the session; a pass that an ended process left behind is taken back when its account is here again.
+    scope.launch {
+      sessions.state.collect { state ->
+        if (state is SessionState.Active) {
+          if (BuildConfig.CAST) castMedia.tidy(state.session)
+        } else {
+          casting.disconnect()
+        }
+      }
+    }
+  }
   private val lockedTransfers = AppLockedTransfers(
     app, scope,
     OutgoingShares(scope, sessions, connection, app.cacheDir.resolve("outgoing-locked"), tasks).also { scope.launch { it.clearLeftovers() } }, downloads,
