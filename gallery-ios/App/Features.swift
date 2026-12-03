@@ -3,12 +3,15 @@ import CoreDB
 import CoreHTTP
 import CoreModel
 import CoreREST
+import CoreSync
 import FeatureActions
+import FeatureAlbums
 import FeatureDetails
 import FeaturePeople
 import FeaturePhotos
 import FeaturePlaces
 import FeatureShell
+import FeatureSpaces
 import FeatureViewer
 import GalleryImages
 import GalleryStrings
@@ -36,6 +39,9 @@ import UITimeline
   let locations: LocationEdits
   let whereabouts = SystemWhereabouts()
   let sheets: Sheets
+  let albums: AlbumsFeature
+  let spaces: SpacesFeature
+  let addTo: AddToPresenter
   /// The photos the map has in sight, which its photos open among.
   var mapPhotos: ListPhotos?
   /// The viewer that is open, if one is.
@@ -106,6 +112,31 @@ import UITimeline
     actions.screen = screen
     selection = SelectionModel(photos.grid, actions, flights, place: ActionPlace(.photos))
 
+    // Albums (17) and spaces (18).
+    let log = core.log, timelines = core.library.timelines
+    let transport: @Sendable (Session) -> any HTTPTransport = { connection.transport($0) }
+    let portrait: @Sendable (AlbumUser) async -> CGImage? = { person in
+      guard person.hasPicture else { return nil }
+      return await Self.picture(connection, session, ["users", person.id.description, "profile-image"], side: 128)
+    }
+    let albumsPort = SyncedAlbums(core.sessions, db, log: log, transport: transport) { sync.request() }
+    let spacesPort = SyncedSpaces(core.sessions, db, log: log, transport: transport) { sync.request() }
+    albums = AlbumsFeature(
+      AlbumsPorts(
+        albums: albumsPort, timelines: timelines, settings: settings, link: link, facts: facts, sync: sync, portrait: portrait
+      ),
+      main.pictures, strings: strings
+    )
+    spaces = SpacesFeature(
+      SpacesPorts(
+        spaces: spacesPort, timelines: timelines, settings: settings, session: core.sessions.state, link: link, facts: facts, sync: sync,
+        portrait: portrait
+      ),
+      main.pictures, strings: strings
+    )
+    let toasts = toasts
+    addTo = AddToPresenter(albums, window: window, accent: { Accent.named(look.value.accent.rawValue) }) { toasts.say($0) }
+
     // People (22), the details' edits (23) and places (24).
     var p = PeopleServices(server: PeopleCalls(caller), own: DatabasePeople(db), faces: ServerFacePictures(connection, session), strings: strings)
     p.user = { user }
@@ -114,6 +145,10 @@ import UITimeline
     p.isOffline = offline
     p.isReadOnly = { settings.value.readOnly }
     p.feel = { Haptics.shared.play($0) }
+    p.role = { space in
+      for await now in spacesPort.space(space) { return now?.role }
+      return nil
+    }
     people = PeopleBook(p)
     strip = PhotoPeopleModel(people)
     var d = DetailsServices(server: PhotoFactsCalls(caller), texts: DatabasePeople(db), troubleshoot: DatabasePeople(db), strings: strings, toasts: toasts)
@@ -161,6 +196,7 @@ import UITimeline
     photos.hooks.tileActions = { [weak selection] in selection?.tileActions($0) ?? [] }
     connectActions()
     connectDetails()
+    connectCollections()
     main.shell.toasts = toasts
   }
 
@@ -241,6 +277,18 @@ import UITimeline
     }
   }
 
+  private func connectCollections() {
+    let addTo = addTo, spaces = spaces, nav = main.nav
+    actions.hooks.addTo = { rows, picker, _, done in addTo.present(AddToRequest(rows.map(\.ref), picker: picker, done: done)) }
+    albums.hooks.open = { [weak self] key, rect, places, _ in self?.show(key, rect, over: places) }
+    albums.hooks.spacesSection = { request, query, added in
+      AnyView(spaces.addSection(request.photos, except: request.inSpace, query: query, done: added))
+    }
+    spaces.hooks.open = { [weak self] key, rect, places, _ in self?.show(key, rect, over: places) }
+    spaces.hooks.addTo = { photos, space, done in addTo.present(AddToRequest(photos, picker: .albumsOnly, inSpace: space, done: done)) }
+    spaces.hooks.people = { nav.open(.people(space: $0)) }
+  }
+
   /// Once the window is there.
   func attach(_ scene: UIWindowScene?) {
     toastWindow.attach(to: scene)
@@ -249,6 +297,11 @@ import UITimeline
   // MARK: The viewer
 
   func show(_ key: RowKey, _ rect: CGRect?, over grid: TimelineModel) { show(key, rect, over: TimelineSurface(grid)) }
+
+  /// A grid of a page that hands on only where its photos stand.
+  func show(_ key: RowKey, _ rect: CGRect?, over places: any PhotoPlaces) {
+    if let grid = (places as? GridView)?.timeline { show(key, rect, over: grid) }
+  }
 
   func show(_ key: RowKey, _ rect: CGRect?, over surface: any ViewerSurface) {
     guard open == nil, let window = main.photos.grid.view?.window ?? Sheets.keyWindow() else { return }

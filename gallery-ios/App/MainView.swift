@@ -3,9 +3,11 @@ import CoreDB
 import CoreModel
 import CoreREST
 import FeatureActions
+import FeatureAlbums
 import FeaturePhotos
 import FeatureSettings
 import FeatureShell
+import FeatureSpaces
 import GalleryImages
 import GalleryStrings
 import SwiftUI
@@ -35,6 +37,8 @@ final class MainModel {
   struct Saved: Codable {
     var nav = ShellModel.Saved()
     var photos: TimelineModel.Saved?
+    var albums: AlbumsFeature.Saved?
+    var spaces: SpacesFeature.Saved?
     /// Whose it is: rows of one account mean nothing to another.
     var account = ""
   }
@@ -70,6 +74,10 @@ final class MainModel {
       shell?.say(strings(on ? S.readonly_mode_enabled : S.readonly_mode_disabled))
     }
     features = Features(core, session, self)
+    if isMine {
+      if let albums = saved.albums { features.albums.restore(albums) }
+      if let spaces = saved.spaces { features.spaces.restore(spaces) }
+    }
     var known = nav.bar
     known.registered = Set(Registry.tabs(self).map(\.place))
     nav.set(known)
@@ -87,8 +95,8 @@ final class MainModel {
   }
 
   func openSpace(_ space: RemoteId, at key: RowKey) {
+    features.spaces.aim(space, at: key)
     nav.open(.space(space), in: nav.bar.places.contains(.spaces) ? .spaces : .library)
-    _ = key
   }
 
   /// All of them, at this photo.
@@ -107,7 +115,11 @@ final class MainModel {
     }
   }
 
-  func saved(_ session: Session) -> Saved { Saved(nav: nav.saved, photos: photos.saved, account: "\(session.account.local)") }
+  func saved(_ session: Session) -> Saved {
+    Saved(
+      nav: nav.saved, photos: photos.saved, albums: features.albums.saved, spaces: features.spaces.saved, account: "\(session.account.local)"
+    )
+  }
 
   /// Until it is cancelled.
   func run() async {

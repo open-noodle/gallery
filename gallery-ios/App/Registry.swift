@@ -1,24 +1,41 @@
 import CoreModel
+import FeatureAlbums
 import FeaturePhotos
 import FeatureSettings
 import FeatureShell
+import FeatureSpaces
 import GalleryStrings
 import SwiftUI
+import UIDesign
 
 /// What the features bring to the shell. A place, a row or a destination exists here when its slice does: 17 albums, 18 spaces,
 /// 20 library, 21 search, 10 the backup's row and mark, 15 the viewer, 25 the memory lane.
 @MainActor
 enum Registry {
   static func tabs(_ main: MainModel) -> [ShellTab] {
-    [
+    let f = main.features!, nav = main.nav, sync = main.core.sync
+    return [
       ShellTab(
         .photos, hasOwnHeader: true, root: { AnyView(PhotosTab(main.photos, tab: ShellPlace.photos.rawValue)) },
         again: { main.photos.again() }
-      )
+      ),
+      ShellTab(.albums, root: { AnyView(AlbumsScreen(f.albums) { nav.open(.album($0)) }.shellToolbar()) }, tapped: { sync.request() }),
+      ShellTab(.spaces, root: { AnyView(SpacesScreen(f.spaces) { nav.open(.space($0)) }.shellToolbar()) }, tapped: { sync.request() }),
     ]
   }
 
-  static func destinations(_: MainModel) -> [ShellDestination] { [] }
+  static func destinations(_ main: MainModel) -> [ShellDestination] {
+    let f = main.features!
+    return [
+      { route in
+        switch route {
+        case let .album(id): AnyView(AlbumPage(f.albums, id))
+        case let .space(id): AnyView(SpacePage(f.spaces, id))
+        default: nil
+        }
+      }
+    ]
+  }
 
   static func accountRows(_ main: MainModel) -> [AccountRow] {
     // Only while something is under way or waits.
@@ -34,6 +51,7 @@ enum Registry {
   static func hasPage(_ route: Route) -> Bool {
     switch route {
     case .settings, .logs, .preferenceSettings, .gridSettings, .languageSettings, .advancedSettings, .pictureCacheSettings: true
+    case .album, .space: true
     default: false
     }
   }

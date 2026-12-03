@@ -56,30 +56,34 @@ import UIMotion
 
 /// Such a list as a grid under whatever the page puts above it. Its photos open as the Photos tab's do.
 public struct ListPhotosGrid: View {
-  private let photos: ListPhotos
+  private let source: () -> any TimelineSource
   private let pictures: GridPictures
   private let place: String
+  private let made: (ListPhotos) -> Void
   private let open: (RowKey, CGRect, any PhotoPlaces, TimelineModel) -> Void
+  /// Made once, whatever the page around it does.
+  @State private var photos: ListPhotos?
   @State private var grid: TimelineModel?
   @Environment(GridStage.self) private var stage
   @Environment(\.layoutDirection) private var direction
   @Environment(\.strings) private var tr
   @Environment(\.scenePhase) private var phase
 
-  /// `place` is the shell's place the page stands in, for the grouping row.
+  /// `place` is the shell's place the page stands in, for the grouping row. `made` is told the list once it is read.
   public init(
-    _ photos: ListPhotos, _ pictures: GridPictures, place: String,
+    _ source: @escaping () -> any TimelineSource, _ pictures: GridPictures, place: String, made: @escaping (ListPhotos) -> Void = { _ in },
     open: @escaping (RowKey, CGRect, any PhotoPlaces, TimelineModel) -> Void
   ) {
-    self.photos = photos
+    self.source = source
     self.pictures = pictures
     self.place = place
+    self.made = made
     self.open = open
   }
 
   public var body: some View {
     ZStack {
-      if let grid {
+      if let grid, let photos {
         TimelineLayers(grid, head: 8, foot: Approved.Shell.foot, overviewHead: 8, rtl: direction == .rightToLeft)
         switch photos.state {
         case .loading: if photos.index.size == 0 { GridSkeleton(head: 8) }
@@ -92,15 +96,18 @@ public struct ListPhotosGrid: View {
       }
     }
     .onAppear {
-      let grid = grid ?? make()
+      let photos = photos ?? ListPhotos(source())
+      let grid = grid ?? make(photos)
+      self.photos = photos
       self.grid = grid
+      made(photos)
       stage.appear(grid, in: place)
     }
     .onDisappear { if let grid { stage.disappear(grid, in: place) } }
-    .task(id: phase == .background) { if phase != .background { await photos.run() } }
+    .task(id: phase == .background || photos == nil) { if phase != .background { await photos?.run() } }
   }
 
-  private func make() -> TimelineModel {
+  private func make(_ photos: ListPhotos) -> TimelineModel {
     let grid = TimelineModel(pictures.thumbs, details: pictures, strings: tr, words: DateText(locale: tr.locale.locale))
     grid.selectable = false
     grid.update(photos.index, fresh: true)
