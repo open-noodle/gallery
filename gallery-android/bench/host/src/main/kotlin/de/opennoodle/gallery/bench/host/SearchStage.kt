@@ -209,7 +209,8 @@ class SearchStage(private val activity: ComponentActivity, private val stage: Fr
           pause(120)
         }
       }
-      back(commit = true, ms = 200)
+      // The keyboard goes with the focus: a tap on the photos, which open nothing here.
+      tap(screen.at(.5f, .85f))
       pause(600)
     }
     // New questions: the photos of each answer replace the last, at the top.
