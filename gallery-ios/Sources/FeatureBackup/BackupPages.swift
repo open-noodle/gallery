@@ -301,7 +301,7 @@ struct UploadsScreen: View {
     List {
       Section(tr(S.uploading)) {
         if running.isEmpty { Text(tr(S.backup_nothing_left)).foregroundStyle(.secondary) }
-        ForEach(running, id: \.device) { RunningRow(upload: $0) }
+        SteadyUploads(running: running)
       }
       if let totals = model.situation.status?.totals, totals.troubled > 0 {
         Section {

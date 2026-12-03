@@ -94,7 +94,7 @@ struct StatusView: View {
       }
       if !(model.situation.status?.running ?? []).isEmpty {
         Section(tr(S.backup_on_their_way)) {
-          ForEach(model.situation.status?.running ?? [], id: \.device) { RunningRow(upload: $0) }
+          SteadyUploads(running: model.situation.status?.running ?? [])
           Button(tr(S.upload_details)) { open(.uploads) }.accessibilityIdentifier("uploads")
         }
       }
@@ -305,25 +305,56 @@ private struct ProblemCard: View {
   }
 }
 
+/// What is on its way, in rows that keep their places (`UploadSlots`): the list does not move while a backup runs.
+struct SteadyUploads: View {
+  let running: [RunningUpload]
+  @State private var slots = UploadSlots()
+
+  var body: some View {
+    ForEach(slots.slots) { RunningRow(upload: $0.upload, isDone: $0.isDone) }
+      .onChange(of: running, initial: true) { slots.show(running) }
+  }
+}
+
+/// Always three lines, whatever the step, so that a row does not grow or shrink as its upload goes on.
 struct RunningRow: View {
   let upload: RunningUpload
+  var isDone = false
   @Environment(\.strings) private var tr
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
-      Text(upload.name).lineLimit(1).truncationMode(.middle)
-      switch upload.step {
-      case .preparing: ProgressView().progressViewStyle(LinearProgressViewStyle())
-      case let .fetching(fraction):
-        ProgressView(value: fraction) { Text(tr(S.downloading_from_icloud)).font(.footnote) }
-      case .sending, .sendingVideo:
-        ProgressView(value: upload.total.map { $0 > 0 ? min(1, Double(upload.sent) / Double($0)) : 0 } ?? 0)
-        if let total = upload.total {
-          Text("\(total.formatted(.byteCount(style: .file))) · \(Int64(upload.speed).formatted(.byteCount(style: .file)))/s")
-            .font(.footnote).foregroundStyle(.secondary)
+      HStack(spacing: 6) {
+        Text(upload.name).lineLimit(1).truncationMode(.middle)
+        Spacer(minLength: 0)
+        if isDone { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).accessibilityHidden(true) }
+      }
+      Group {
+        if isDone {
+          ProgressView(value: 1.0)
+        } else {
+          switch upload.step {
+          case .preparing: ProgressView().progressViewStyle(LinearProgressViewStyle())
+          case let .fetching(fraction): ProgressView(value: fraction)
+          case .sending, .sendingVideo: ProgressView(value: upload.total.map { $0 > 0 ? min(1, Double(upload.sent) / Double($0)) : 0 } ?? 0)
+          }
         }
       }
+      .animation(nil, value: upload.sent)
+      Text(status).font(.footnote.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
     }
     .accessibilityElement(children: .combine)
+  }
+
+  /// Blank rather than gone, for the row to keep its height.
+  private var status: String {
+    if isDone { return upload.total.map { $0.formatted(.byteCount(style: .file)) } ?? " " }
+    switch upload.step {
+    case .preparing: return " "
+    case .fetching: return tr(S.downloading_from_icloud)
+    case .sending, .sendingVideo:
+      guard let total = upload.total else { return " " }
+      return "\(total.formatted(.byteCount(style: .file))) · \(Int64(upload.speed).formatted(.byteCount(style: .file)))/s"
+    }
   }
 }
