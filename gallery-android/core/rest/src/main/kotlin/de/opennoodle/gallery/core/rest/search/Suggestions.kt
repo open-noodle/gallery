@@ -74,14 +74,21 @@ class SuggestionMatcher(
     )
   }
 
-  private fun people(q: String, o: Options, limit: Int) = rank(o.people.orEmpty(), q, { listOf(it.name) }, { it.count }).take(limit).map(Suggestion::Person)
+  /** Names as they are compared, kept: a key press compares every name of the lists again, and folding is most of that work. */
+  private val folded = object : LinkedHashMap<String, String>(256, .75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > FOLDED
+  }
 
-  private fun tags(q: String, o: Options, limit: Int) = rank(o.tags.orEmpty(), q, { listOf(it.value) }, { it.count }).take(limit).map(Suggestion::Tag)
+  private fun folding(text: String): String = synchronized(folded) { folded.getOrPut(text) { fold(text) } }
+
+  private fun people(q: String, o: Options, limit: Int) = rank(o.people.orEmpty(), q, { listOf(it.name) }, { it.count }, ::folding).take(limit).map(Suggestion::Person)
+
+  private fun tags(q: String, o: Options, limit: Int) = rank(o.tags.orEmpty(), q, { listOf(it.value) }, { it.count }, ::folding).take(limit).map(Suggestion::Tag)
 
   /** A city or a country, across all countries ("lis" finds Lisbon, Portugal). */
   private fun places(q: String, o: Options): List<Suggestion.Place> {
     val all = o.countries.orEmpty().flatMap { c -> listOf(Suggestion.Place(c.country, null, c.count)) + c.cities.orEmpty().map { Suggestion.Place(c.country, it.city, it.count) } }
-    return rank(all, q, { listOf(it.city ?: it.country) }, { it.count }).take(GROUP)
+    return rank(all, q, { listOf(it.city ?: it.country) }, { it.count }, ::folding).take(GROUP)
   }
 
   private fun dates(q: String, o: Options): List<Suggestion.Date> {
@@ -98,8 +105,8 @@ class SuggestionMatcher(
       return months.filter { it.month == m && it.count > 0 }.sortedByDescending { it.year }.take(GROUP).map { Suggestion.Date(DateFilter.Month(it.year, it.month), it.count) }
     }
     if (lower.length >= 3) {
-      val folded = fold(lower)
-      quick.entries.firstOrNull { fold(it.value).startsWith(folded) }?.let { return listOf(Suggestion.Date(DateFilter.Quick(it.key), null)) }
+      val typed = fold(lower)
+      quick.entries.firstOrNull { folding(it.value).startsWith(typed) }?.let { return listOf(Suggestion.Date(DateFilter.Quick(it.key), null)) }
     }
     return emptyList()
   }
@@ -114,9 +121,9 @@ class SuggestionMatcher(
   /** Two letters or more of a month's name, in the language shown or in English. */
   private fun month(q: String): Int? {
     if (q.length < 2 || !q.all(Char::isLetter)) return null
-    val folded = fold(q)
+    val typed = fold(q)
     for (names in listOf(months, englishMonths)) {
-      names.take(12).forEachIndexed { i, name -> if (fold(name).startsWith(folded)) return i + 1 }
+      names.take(12).forEachIndexed { i, name -> if (folding(name).startsWith(typed)) return i + 1 }
     }
     return null
   }
@@ -128,6 +135,9 @@ class SuggestionMatcher(
     /** For `@` and `#`. */
     const val PREFIX = 8
 
+    /** Names kept folded: more than a large library's people, tags and places. */
+    private const val FOLDED = 20_000
+
     private val words = Regex("[\\s\\-_/]+")
     private val marks = Regex("\\p{Mn}+")
 
@@ -135,10 +145,10 @@ class SuggestionMatcher(
     fun fold(text: String): String = marks.replace(Normalizer.normalize(text, Normalizer.Form.NFD), "").lowercase()
 
     /** The name starts with it, then a word of it does, then it is inside; then most photos; then as listed. */
-    fun <T> rank(items: List<T>, query: String, names: (T) -> List<String>, count: (T) -> Int?): List<T> {
+    fun <T> rank(items: List<T>, query: String, names: (T) -> List<String>, count: (T) -> Int?, folding: (String) -> String = ::fold): List<T> {
       val q = fold(query.trim())
       return items.mapIndexedNotNull { index, item ->
-        val best = names(item).map(::fold).mapNotNull { name ->
+        val best = names(item).map(folding).mapNotNull { name ->
           when {
             q.isEmpty() || name.startsWith(q) -> 0
             name.split(words).any { it.startsWith(q) } -> 1
