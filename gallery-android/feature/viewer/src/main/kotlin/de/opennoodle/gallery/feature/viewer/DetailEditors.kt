@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.api.PickerZone
@@ -79,7 +80,7 @@ fun DateTimeDialog(start: LocalDateTime, zone: String, onSave: (OffsetDateTime) 
   when (step) {
     Step.Main -> AlertDialog(
       onDismissRequest = onDismiss,
-      modifier = Modifier.testTag("date-time-dialog"),
+      modifier = Modifier.testTag("date-time-dialog").inWindow(),
       title = { Text(tr(S.date_and_time)) },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -113,12 +114,14 @@ fun DateTimeDialog(start: LocalDateTime, zone: String, onSave: (OffsetDateTime) 
           }, Modifier.testTag("date-next")) { Text(tr(S.action_common_update)) }
         },
         dismissButton = { TextButton({ step = Step.Main }) { Text(tr(S.cancel)) } },
+        modifier = Modifier.inWindow(),
       ) { DatePicker(state) }
     }
     Step.Time -> {
       val state = rememberTimePickerState(moment.hour, moment.minute, is24)
       AlertDialog(
         onDismissRequest = { step = Step.Main },
+        modifier = Modifier.inWindow(),
         text = { TimePicker(state) },
         confirmButton = {
           TextButton({
@@ -164,7 +167,7 @@ private fun ZonePicker(at: LocalDateTime, current: String, onPick: (String) -> U
   }
   AlertDialog(
     onDismissRequest = onDismiss,
-    modifier = Modifier.testTag("zone-picker"),
+    modifier = Modifier.testTag("zone-picker").inWindow(),
     title = { Text(tr(S.timezone)) },
     text = {
       Column {
@@ -206,7 +209,7 @@ fun TagPicker(load: suspend () -> List<Tag>?, on: Set<RemoteId>, onSave: (Set<Re
   val name = query.trim().trim('/')
   AlertDialog(
     onDismissRequest = onDismiss,
-    modifier = Modifier.testTag("tag-picker"),
+    modifier = Modifier.testTag("tag-picker").inWindow(),
     title = { Text(tr(S.add_tag), Modifier.semantics { heading() }) },
     text = {
       Column {
@@ -250,3 +253,6 @@ private fun Choice(text: String, on: Boolean, tag: String, enabled: Boolean = tr
     Text(text, Modifier.padding(start = 12.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
   }
 }
+
+/** A dialog is a window of its own: its tags are named to UI Automator there too. */
+private fun Modifier.inWindow() = semantics { testTagsAsResourceId = true }

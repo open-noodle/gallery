@@ -147,7 +147,9 @@ class DetailsTest(private val variant: String, private val server: Int) {
   private fun openDetails() {
     tiles().first().click()
     tag("viewer")
-    tap("viewer-pages")
+    // Android explains the full screen once.
+    device.wait(Until.findObject(By.res("com.android.systemui:id/ok")), 3_000)?.click()
+    if (!has("viewer-menu")) tap("viewer-pages")
     tap("viewer-menu")
     tap("menu:OpenInfo")
     tag("photo-details")
@@ -188,10 +190,13 @@ class DetailsTest(private val variant: String, private val server: Int) {
     device.pressEnter()
     device.waitForIdle()
     if ("mInputShown=true" in shell("dumpsys input_method")) device.pressBack()
-    device.wait(Until.findObject(By.res("plain-http")), TIMEOUT)
-    if (!device.hasObject(By.res("confirm"))) device.findObject(By.scrollable(true))?.scrollUntil(Direction.DOWN, Until.findObject(By.res("confirm")))
-    device.waitForIdle()
-    tap("confirm")
+    // Enter does not always reach the form while the keyboard goes.
+    if (device.wait(Until.findObject(By.res(java.util.regex.Pattern.compile("plain-http|signed-in|not-now"))), 5_000) == null && has("login")) tap("login")
+    if (device.wait(Until.findObject(By.res("plain-http")), TIMEOUT) != null) {
+      if (!device.hasObject(By.res("confirm"))) device.findObject(By.scrollable(true))?.scrollUntil(Direction.DOWN, Until.findObject(By.res("confirm")))
+      device.waitForIdle()
+      tap("confirm")
+    }
     val shown = device.wait(Until.findObject(By.res(java.util.regex.Pattern.compile("signed-in|not-now"))), TIMEOUT)
     assertNotNull("signed in", shown)
     if (shown!!.resourceName == "not-now") shown.click()
@@ -214,7 +219,13 @@ class DetailsTest(private val variant: String, private val server: Int) {
 
     // A description, written where it is shown
     type("details-description", "By the lake")
-    device.pressEnter()
+    // The keyboard goes, then the sheet: leaving the field saves it.
+    if ("mInputShown=true" in shell("dumpsys input_method")) device.pressBack()
+    device.pressBack()
+    assertTrue(device.wait(Until.gone(By.res("photo-details")), TIMEOUT))
+    if (!has("viewer-menu")) tap("viewer-pages")
+    tap("viewer-menu")
+    tap("menu:OpenInfo")
     awaitServer("the description") { photos.any { exif(it).optString("description") == "By the lake" } }
     val id = photos.first { exif(it).optString("description") == "By the lake" }
 

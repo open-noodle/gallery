@@ -125,8 +125,10 @@ fun PhotoDetails(photo: AssetDetails, source: DetailsSource) {
   val failed = tr(S.details_change_failed)
   fun change(mutation: Mutation, after: (Boolean) -> Unit = {}) {
     problem = null
+    // Begun here, so that it goes on when the sheet does not.
+    val started = source.change(mutation)
     scope.launch {
-      val result = source.change(mutation).await()
+      val result = started.await()
       if (!result.isSuccess) problem = failed
       after(result.isSuccess)
     }

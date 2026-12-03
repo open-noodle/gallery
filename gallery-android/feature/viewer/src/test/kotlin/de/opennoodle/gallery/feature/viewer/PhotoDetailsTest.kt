@@ -151,6 +151,18 @@ class PhotoDetailsTest {
   }
 
   @Test
+  fun `what is being written is saved when the sheet goes away`() {
+    val details = FakeDetails().apply { info.value = info(exif(description = "Old")) }
+    val shown = androidx.compose.runtime.mutableStateOf(true)
+    compose.setContent { Window { if (shown.value) Column(Modifier.verticalScroll(rememberScrollState())) { PhotoDetails(photo(1), details) } } }
+    compose.waitForIdle()
+    tag("details-description").performTextReplacement("Closed while writing")
+    compose.runOnIdle { shown.value = false }
+    compose.waitForIdle()
+    assertEquals(listOf(Mutation.SetDescription(asset, "Closed while writing")), details.changes)
+  }
+
+  @Test
   fun `the same text is not sent again`() {
     val details = FakeDetails().apply { info.value = info(exif(description = "Same")) }
     show(details)

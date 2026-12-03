@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -227,7 +228,7 @@ private fun Menu(stage: ViewerStage, context: de.opennoodle.gallery.core.api.Vie
   var open by remember { mutableStateOf(false) }
   Box {
     Round(ViewerIcons.More, tr(S.more), "viewer-menu") { open = true }
-    DropdownMenu(open, { open = false }, Modifier.testTag("viewer-menu-list")) {
+    DropdownMenu(open, { open = false }, Modifier.testTag("viewer-menu-list").semantics { testTagsAsResourceId = true }) {
       for ((action, disabled) in entries) {
         DropdownMenuItem(
           text = { Text(tr(labelOf(action))) },
