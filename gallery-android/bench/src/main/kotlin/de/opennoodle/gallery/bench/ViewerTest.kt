@@ -123,6 +123,8 @@ class ViewerTest {
     tag("viewer-pages").swipe(androidx.test.uiautomator.Direction.LEFT, .8f)
     Thread.sleep(1_000)
     kill()
+    // What's new may come first after a start, in a window of its own.
+    device.wait(Until.findObject(By.text("Ok")), 5_000)?.click()
     tag("viewer")
     device.pressBack()
     assertTrue(device.wait(Until.gone(By.res("viewer")), TIMEOUT))
