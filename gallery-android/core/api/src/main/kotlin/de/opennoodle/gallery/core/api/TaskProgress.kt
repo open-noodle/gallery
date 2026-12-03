@@ -60,11 +60,13 @@ class TaskRun private constructor(private val tasks: TaskProgressStore, val id: 
       return TaskRun(tasks, id, parts)
     }
 
-    /** [work] as a task that [TaskProgressStore.cancel] ends. Undispatched: however soon that is, the task ends. */
+    /** [work] as a task that [TaskProgressStore.cancel] ends. Undispatched: however soon that is, the task ends. [onBegin] is told its id. */
     fun <T> start(
-      scope: CoroutineScope, tasks: TaskProgressStore, kind: TaskKind, parts: Int, label: String, errorOf: (Throwable) -> AppError, work: suspend (TaskRun) -> T,
+      scope: CoroutineScope, tasks: TaskProgressStore, kind: TaskKind, parts: Int, label: String, errorOf: (Throwable) -> AppError,
+      onBegin: (TaskId) -> Unit = {}, work: suspend (TaskRun) -> T,
     ): Deferred<T> {
       val run = begin(tasks, kind, parts, label)
+      onBegin(run.id)
       val job = scope.async(start = CoroutineStart.UNDISPATCHED) {
         var cancelled = false
         try {
