@@ -7,7 +7,8 @@
     "CoreDB": ["CoreModel", "CoreAPI", "CSQLite"],
     "CoreSync": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreDB"],
     "CoreDevice": ["CoreModel", "CoreAPI"],
-    "CoreBackup": ["CoreModel", "CoreAPI", "CoreHTTP", "CSQLite"],
+    "CoreBackup": ["CoreModel", "CoreAPI", "CoreHTTP", "CSQLite", "ShareHandOver"],
+    "ShareHandOver": ["CoreModel", "CoreAPI", "CoreHTTP"],
     "GalleryPhotos": ["CoreModel", "CoreAPI", "CoreDevice"],
     "GalleryImages": ["CoreModel", "CoreAPI", "CoreHTTP"],
     "UIMotion": [],
@@ -55,9 +56,9 @@
   },
   "tests": {
     "CoreDeviceTests": ["CoreModel", "CoreAPI", "CoreDevice", "CoreDB"],
-    "CoreBackupTests": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreDB", "CoreSync", "CoreDevice", "CoreBackup"],
+    "CoreBackupTests": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreDB", "CoreSync", "CoreDevice", "CoreBackup", "ShareHandOver"],
     "FixtureTests": ["CoreModel"], "GraphTests": []
   },
-  "plain": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreREST", "CoreDB", "CoreSync", "CoreDevice", "CoreBackup", "GalleryStrings"],
+  "plain": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreREST", "CoreDB", "CoreSync", "CoreDevice", "CoreBackup", "ShareHandOver", "GalleryStrings"],
   "appleInPlain": ["Foundation", "CryptoKit", "Security", "Network", "Synchronization", "os"]
 }
