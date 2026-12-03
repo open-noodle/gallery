@@ -44,18 +44,18 @@ mobile/test/gallery/asset_viewer/tag_details_test.dart,6bcd59ea2d49,widget,23,to
 mobile/test/gallery/cleanup/cleanup_bursts_e2e_test.dart,d40928ab49bf,widget,39,todo,,screen; its requests and answers are in CleanupContractTests
 mobile/test/gallery/cleanup/cleanup_core_contract_test.dart,2c124f79c7cf,contract,39,fixture,,swift_test: CleanupContractTests
 mobile/test/gallery/cleanup/cleanup_day_photos_test.dart,09ed29a3644e,pure,39,todo,,
-mobile/test/gallery/cleanup/cleanup_deck_test.dart,7e9166a8cc7d,widget,39,todo,,
-mobile/test/gallery/cleanup/cleanup_details_sheet_test.dart,0a14d4c0191a,widget,39,todo,,
+mobile/test/gallery/cleanup/cleanup_deck_test.dart,7e9166a8cc7d,widget,39,ported,,"swift_test: DeckTests, SessionModelTests; gesture timing, haptics and reduced motion seen on a simulator only"
+mobile/test/gallery/cleanup/cleanup_details_sheet_test.dart,0a14d4c0191a,widget,39,ported,,swift_test: DetailsTests; the half and full sheet and the shrinking photo are the system sheet
 mobile/test/gallery/cleanup/cleanup_duplicates_e2e_test.dart,8808a993131f,widget,39,todo,,screen; its requests and answers are in CleanupContractTests
 mobile/test/gallery/cleanup/cleanup_overview_e2e_test.dart,37e10894a6c5,widget,39,todo,,screen; its requests and answers are in CleanupContractTests
-mobile/test/gallery/cleanup/cleanup_overview_test.dart,12380bb13a79,widget,39,todo,,"screen; figures, resume and hidden cards are in CleanupModelTests"
-mobile/test/gallery/cleanup/cleanup_queue_page_test.dart,9d8694b39f9f,widget,39,todo,,
+mobile/test/gallery/cleanup/cleanup_overview_test.dart,12380bb13a79,widget,39,ported,,swift_test: OverviewYearTests; arrival stagger and press seen on a simulator only
+mobile/test/gallery/cleanup/cleanup_queue_page_test.dart,9d8694b39f9f,widget,39,ported,,swift_test: SessionModelTests; flights between deck and grid not built
 mobile/test/gallery/cleanup/cleanup_queues_e2e_test.dart,ad1137d059d3,widget,39,todo,,screen; its requests and answers are in CleanupContractTests
-mobile/test/gallery/cleanup/cleanup_series_queue_test.dart,510455d79d0f,widget,39,todo,,"screen; marks, decisions and applying are in CleanupSeriesTests"
+mobile/test/gallery/cleanup/cleanup_series_queue_test.dart,510455d79d0f,widget,39,ported,,swift_test: SeriesModelTests
 mobile/test/gallery/cleanup/cleanup_session_consistency_test.dart,01452a4a8976,widget,39,todo,,
-mobile/test/gallery/cleanup/cleanup_trash_confirm_test.dart,0cfc945de55e,widget,39,todo,,
+mobile/test/gallery/cleanup/cleanup_trash_confirm_test.dart,0cfc945de55e,widget,39,ported,,"swift_test: WordsTests, SessionModelTests"
 mobile/test/gallery/cleanup/cleanup_year_e2e_test.dart,3e288a6bad35,widget,39,todo,,
-mobile/test/gallery/cleanup/cleanup_year_test.dart,93f14276920f,widget,39,todo,,"screen; months, glow and shades are in CleanupModelTests"
+mobile/test/gallery/cleanup/cleanup_year_test.dart,93f14276920f,widget,39,ported,,swift_test: OverviewYearTests; month slides and grow seen on a simulator only
 mobile/test/gallery/cleanup/library_cleanup_marks_store_test.dart,16cc7dd0ac3a,pure,39,ported,,"swift_test: CleanupModelTests, CleanupSessionTests"
 mobile/test/gallery/cleanup/library_cleanup_marks_test.dart,a20e113b809c,pure,39,ported,,swift_test: CleanupModelTests
 mobile/test/gallery/cleanup/library_cleanup_prefs_test.dart,f25df88fb259,pure,39,ported,,swift_test: CleanupModelTests
@@ -64,8 +64,8 @@ mobile/test/gallery/cleanup/library_cleanup_session_test.dart,1a4bc2997c1b,pure,
 mobile/test/gallery/cleanup/library_cleanup_support_test.dart,abe557ceb757,pure,39,changed,"iOS always knows a time zone, so there is no plugin to fail; the screen that opens asks again, which CleanupSupport.asksAgain tells it","swift_test: CleanupModelTests, CleanupContractTests"
 mobile/test/gallery/cleanup/rewind_e2e_test.dart,cd7e11e2bd0e,widget,39,todo,,screen; its requests and answers are in CleanupContractTests
 mobile/test/gallery/cleanup/rewind_grid_e2e_test.dart,cbfe3f1bef9c,widget,39,todo,,screen; its requests and answers are in CleanupContractTests
-mobile/test/gallery/cleanup/rewind_grid_test.dart,af8efc945ea7,widget,39,todo,,
-mobile/test/gallery/cleanup/rewind_page_test.dart,4fce77fbe538,widget,39,todo,,
+mobile/test/gallery/cleanup/rewind_grid_test.dart,af8efc945ea7,widget,39,ported,,swift_test: SessionModelTests
+mobile/test/gallery/cleanup/rewind_page_test.dart,4fce77fbe538,widget,39,ported,,"swift_test: SessionModelTests; the celebration is the end state with its haptic, no confetti or flight"
 mobile/test/gallery/dock/gallery_dock_test.dart,3ea4f459b965,widget,12,todo,,
 mobile/test/gallery/gallery_app_header_test.dart,49031de6b58f,pure,12,todo,,
 mobile/test/gallery/library_view_test.dart,e5c4a7a3683d,database,14,ported,,"swift_test: PhotosModelTests, AppSettingsTests, DatabaseTimelinesTests"
