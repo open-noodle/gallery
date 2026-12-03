@@ -128,7 +128,7 @@ mobile/test/gallery/widgets/library_collection_order_test.dart,c751cabff7f7,pure
 mobile/test/infrastructure/db_watchers_test.dart,6a3bdca14c0e,pure,6,na,Drift watcher internals,
 mobile/test/infrastructure/loaders/remote_image_request_test.dart,dc51d62d2609,pure,15,ported,,"swift_test: PictureFileTests, PictureLoaderTests; tiles of other sizes are 13.8"
 mobile/test/infrastructure/repositories/local_album_repository_test.dart,91e7cb760eea,database,17,todo,,
-mobile/test/infrastructure/repositories/map_repository_test.dart,2f0ed6c2f4d8,database,24,todo,,
+mobile/test/infrastructure/repositories/map_repository_test.dart,2f0ed6c2f4d8,database,24,ported,,swift_test: PlaceQueriesTests
 mobile/test/infrastructure/repositories/merged_asset_drift_test.dart,d8ef62105793,database,13,todo,,
 mobile/test/infrastructure/repositories/people_repository_test.dart,57ee130f0cbf,database,22,todo,,local query: PeopleQueriesTests; not compared case by case
 mobile/test/infrastructure/repositories/search_api_repository_test.dart,f8fadbd93f51,service,21,todo,,
@@ -164,7 +164,7 @@ mobile/test/models/search/search_filter_equality_test.dart,07ebab9cac63,pure,21,
 mobile/test/models/search/search_filter_sort_test.dart,9c330cba9af7,pure,21,todo,,
 mobile/test/modules/extensions/builtin_extensions_test.dart,46ca20c6b6b9,pure,2,todo,,
 mobile/test/modules/extensions/datetime_extensions_test.dart,a62384231dea,pure,2,todo,,
-mobile/test/modules/map/map_theme_override_test.dart,c434f3c8b461,database,24,todo,,
+mobile/test/modules/map/map_theme_override_test.dart,c434f3c8b461,database,24,ported,,"swift_test: PlacesValuesTests, PlacesModelTests; the system switch itself is SwiftUI's colorScheme"
 mobile/test/modules/spaces/shared_space_api_repository_test.dart,bfa922e34cdf,service,18,todo,,
 mobile/test/modules/spaces/shared_space_provider_test.dart,a9862355ce3b,service,18,todo,,
 mobile/test/modules/utils/async_mutex_test.dart,eacde3f80f51,pure,6,ported,,swift_test: SyncEngineTests
@@ -228,7 +228,7 @@ mobile/test/presentation/widgets/images/cache_aware_listener_tracker_mixin_test.
 mobile/test/presentation/widgets/images/image_provider_test.dart,f984c707134a,widget,15,na,Flutter image providers. Faces are 22,
 mobile/test/presentation/widgets/images/local_image_provider_test.dart,ad61a7fef70d,pure,13,todo,,the limits of a full picture are PictureFileTests; what thumbnails are kept under is 13.8
 mobile/test/presentation/widgets/images/progressive_image_test.dart,8ae51ea6a5ed,widget,15,ported,,swift_test: PictureLoaderTests
-mobile/test/presentation/widgets/map/map_state_provider_test.dart,53e04f70cb10,service,24,todo,,
+mobile/test/presentation/widgets/map/map_state_provider_test.dart,53e04f70cb10,service,24,ported,,swift_test: PlaceQueriesTests; aSpacePhotoGoesWithItsLink
 mobile/test/presentation/widgets/people/people_filter_button_test.dart,c0b787522850,database,22,todo,,
 mobile/test/presentation/widgets/people/people_grid_test.dart,111d8df02235,database,22,todo,,
 mobile/test/presentation/widgets/people/people_sort_button_test.dart,a8479975defd,database,22,todo,,
@@ -369,8 +369,8 @@ mobile/test/utils/space_permissions_test.dart,c70cfa9d06fe,pure,18,todo,,
 mobile/test/utils_legacy/action_button_utils_test.dart,e9aeab601867,pure,16,todo,,see cases
 mobile/test/widgets/common/collection_sort_button_test.dart,f16509a596f2,widget,17,todo,,
 mobile/test/widgets/common/immich_sliver_app_bar_logo_test.dart,46fcd3a7bd70,database,12,todo,,
-mobile/test/widgets/common/location_picker_test.dart,ba2fa78a2c3b,widget,24,todo,,
-mobile/test/widgets/map_utils_location_permission_test.dart,d58bd23bd45e,widget,24,todo,,
+mobile/test/widgets/common/location_picker_test.dart,ba2fa78a2c3b,widget,24,ported,,swift_test: PlacesValuesTests
+mobile/test/widgets/map_utils_location_permission_test.dart,d58bd23bd45e,widget,24,changed,iOS asks with its own prompt and cannot open its location settings; a refusal is explained before the app settings open,swift_test: PlacesValuesTests; whatShowMyLocationDoes
 mobile/test/widgets/memory/memory_card_widget_test.dart,d23094b40d36,widget,25,todo,,
 mobile/test/widgets/settings/asset_list_group_settings_test.dart,9a3dd5d0b301,database,29,todo,,
 mobile/test/widgets/settings/beta_sync_settings/sync_status_and_actions_test.dart,88cd1b74546f,database,6,todo,,

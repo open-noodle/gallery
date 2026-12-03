@@ -17,6 +17,8 @@ import UITimeline
   private(set) var services: ViewerServices!
   private(set) var readiness: ViewerReadiness!
   private(set) weak var open: ViewerController?
+  /// Told once when the viewer that is open closes: the map lies under it (24.2).
+  var onClose: (() -> Void)?
   nonisolated let state: Mutex<State>
   private nonisolated let isTrash: Bool
   private nonisolated let isArchive: Bool
@@ -66,7 +68,11 @@ import UITimeline
     guard open == nil, let window = timeline.model.view?.window else { return }
     let kind: ViewerSurfaceKind = options.kind == "trash" ? .trash : options.kind == "locked" ? .locked : .normal
     let v = ViewerController(services, over: surface, at: key, from: rect, kind: kind)
-    v.onClosed = { [weak self] _ in self?.open = nil }
+    v.onClosed = { [weak self] _ in
+      self?.open = nil
+      self?.onClose?()
+      self?.onClose = nil
+    }
     open = v
     ViewerPresenter.present(v, in: window)
   }
