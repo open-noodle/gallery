@@ -200,11 +200,15 @@ private func jobs(_ list: some Sequence<Int>, _ side: Int = 320) -> [ThumbJob] {
     await rig.until { rig.server.open.count == 8 }
     rig.thumbs.prefetch((55...80).map(key), .middle)
     await rig.until { rig.server.open.count == 16 }
-    #expect(began(rig.server.asked.suffix(8)) == Array(55...62), "\(began(rig.server.asked))")
+    // What the worker had taken from the old list just before it was replaced is asked for after it let go of the rest, and is
+    // then already on its way: one at most, with one worker, and never what was in neither list.
+    let strays = rig.server.asked.dropFirst(8).filter { !(55...80).contains($0) }
+    #expect(strays.count <= 1 && strays.allSatisfy { (29...54).contains($0) }, "\(rig.server.asked)")
     for n in 21...28 { rig.server.answer(n) }
-    await rig.serve(Array(55...80), before: 8)
+    for n in strays { rig.server.answer(n) }
+    await rig.serve(Array(55...80), before: 8 + strays.count)
     #expect(began(rig.server.asked) == Array(21...28) + rig.server.asked.dropFirst(8))
-    #expect(began(rig.server.asked.dropFirst(8)) == Array(55...80))
+    #expect(began(rig.server.asked.dropFirst(8).filter { !strays.contains($0) }) == Array(55...80), "\(rig.server.asked)")
   }
 
   /// Photos that come above move everything: what is in view now is another screen of the same photos.
