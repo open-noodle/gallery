@@ -376,6 +376,7 @@ import UITimeline
     connectCleanup()
     connectSlideshow()
     connectLocked()
+    connectScenes()
     let engine = core.backup
     actions.hooks.upload = { _ = try await engine.upload($0) }
     main.photos.hooks.setUpBackup = { [weak self] in self?.showBackup() }
@@ -654,7 +655,8 @@ import UITimeline
     controller.onClosed = { [weak self] _ in
       self?.viewerPlace = ActionPlace(.photos)
       self?.open = nil
-      self?.cast.show(nil)
+      // The cast and Spatial Scene follow the photo in front (37.2, 38.1).
+      self?.viewer.shown?(nil)
       self?.onClose?()
       self?.onClose = nil
     }

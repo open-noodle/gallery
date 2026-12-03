@@ -124,6 +124,7 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
   private var overlay: (id: RemoteId, view: UIView)?
 
   private func dress() {
+    dressScene()
     let id = shown?.ref.remote
     guard overlay?.id != id else { return }
     overlay?.view.removeFromSuperview()
@@ -132,7 +133,22 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
     view.frame = stage.bounds
     stage.addSubview(view)
     overlay = (id, view)
+    if let scene = scene?.view { stage.bringSubviewToFront(scene) }
     giveWay()
+  }
+
+  /// What draws the photo in its place on request (38.1); it shows itself when asked.
+  private var scene: (id: RemoteId, view: UIView)?
+
+  private func dressScene() {
+    let id = shown?.ref.remote
+    guard scene?.id != id else { return }
+    scene?.view.removeFromSuperview()
+    scene = nil
+    guard let row = shown, let id, let view = services.scene?(row) else { return }
+    view.frame = stage.bounds
+    stage.addSubview(view)
+    scene = (id, view)
   }
 
   /// Another photo of the stack, or nil for the one the stack stands for.
@@ -510,6 +526,7 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
     waiting = nil
     session?.close()
     session = nil
+    clearMark()
     if let v = video {
       video = nil
       v.removeFromSuperlayer()

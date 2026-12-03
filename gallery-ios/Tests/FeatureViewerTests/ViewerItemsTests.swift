@@ -34,7 +34,7 @@ struct ViewerBarsTests {
       .openInfo, .likeActivity, .shareLink, .cast, .setAlbumCover, .similarPhotos, .setProfilePicture, .viewInTimeline, .slideshow,
       .openInBrowser, .unstack, .removeFromAlbum, .deleteLocal, .advancedInfo
     ]
-    #expect(b.menu == [.edit] + rest.map { .action($0) })
+    #expect(b.menu == [.edit, .spatialScene] + rest.map { .action($0) })
   }
 
   @Test func nothingIsOfferedTwiceAndArchiveAndLockOnlyUnderAdd() {
@@ -94,7 +94,7 @@ struct ViewerBarsTests {
       let id = ViewerItemID.action(a)
       #expect(ViewerBars.inMenu.contains(id) != ViewerBars.underAdd.contains(id), "\(a)")
     }
-    #expect(ViewerBars.inMenu.count + ViewerBars.underAdd.count == ViewerAction.allCases.count + 2)
+    #expect(ViewerBars.inMenu.count + ViewerBars.underAdd.count == ViewerAction.allCases.count + 3)
   }
 }
 

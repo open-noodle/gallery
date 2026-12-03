@@ -47,6 +47,8 @@ struct LintTests {
       pattern: #"import VisionKit|\bImageAnalyzer\b|\bImageAnalysisInteraction\b|\bVNRecognizeTextRequest\b"#,
       why: "text recognition outside LiveTextSystem.swift", except: [], files: ["LiveTextSystem.swift"]
     ),
+    // The device's motion is read in one file, for the scene on screen, in a module that sees no network (38.1).
+    Rule(pattern: #"import CoreMotion|\bCMMotionManager\b|\bCMMotionActivity|\bCMPedometer|\bCMAltimeter"#, why: "motion read outside TiltSensor.swift", except: [], files: ["TiltSensor.swift"]),
     // The locked folder's PIN goes into a request body and, when the user asks for Face ID, the keychain: nowhere else (30).
     Rule(
       pattern: #"digitsForServer"#, why: "the PIN outside its request and its keychain item", except: [],
@@ -123,6 +125,22 @@ struct LintTests {
     #expect(found.count == 1 && found[0].hasSuffix("/Sources/FeatureViewer/LiveTextSystem.swift"), "\(found)")
   }
 
+  /// No reading of the device's motion leaves it (38.1): one file reads it, in a module that sees nothing of the network.
+  @Test func motionStaysOnTheDevice() throws {
+    let rule = try #require(Self.rules.first { $0.why.hasPrefix("motion read") })
+    var found: [String] = []
+    for folder in ["Sources", "App", "Extensions", "Bench"] {
+      let walk = FileManager.default.enumerator(at: GraphTests.root.appendingPathComponent(folder), includingPropertiesForKeys: nil)
+      for case let file as URL in try #require(walk) where file.pathExtension == "swift" {
+        let text = try String(contentsOf: file, encoding: .utf8)
+        if text.range(of: rule.pattern, options: .regularExpression) != nil { found.append(file.path) }
+      }
+    }
+    #expect(found.count == 1 && found[0].hasSuffix("/Sources/FeatureSpatial/TiltSensor.swift"), "\(found)")
+    let sees = try #require(GraphTests.graph.modules["FeatureSpatial"])
+    #expect(Set(sees).isDisjoint(with: ["CoreHTTP", "CoreREST", "CoreSync", "CoreBackup", "ShareHandOver"]), "\(sees)")
+  }
+
   @Test func whatAddsToThePhotoLibraryCanDoNothingElse() throws {
     let adder = try Self.source("Sources/GalleryPhotos/PhotoAdder.swift")
     #expect(Self.count("performChanges", in: adder) == 1 && Self.count("PHAssetCreationRequest.forAsset()", in: adder) == 1)
@@ -197,7 +215,7 @@ struct LintTests {
     "PHAssetChangeRequest.deleteAssets(x)", "PHAssetCollectionChangeRequest(for: x)", "PHAssetCreationRequest.forAsset()",
     "PHContentEditingOutput(contentEditingInput: x)", "try! x()", "y as! Z", "fatalError()", "UIImageWriteToSavedPhotosAlbum(x, nil, nil, nil)",
     "struct Mine: PhotoRemover {", "PhotoDeleter().remove(x)", "NSClassFromString(name)", "import VisionKit", "log.info(pin.digitsForServer)",
-    "let a = ImageAnalyzer()", "VNRecognizeTextRequest()",
+    "let a = ImageAnalyzer()", "VNRecognizeTextRequest()", "import CoreMotion", "let m = CMMotionManager()",
   ])
   func eachRuleCanFail(_ code: String) { #expect(!Self.violations(module: "FeatureConnect", source: code).isEmpty) }
 

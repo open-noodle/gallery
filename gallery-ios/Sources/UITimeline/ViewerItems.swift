@@ -7,6 +7,8 @@ import GalleryStrings
 /// (15.9).
 public enum ViewerItemID: Hashable, Sendable {
   case edit, favorite, addTo
+  /// Shows the photo with its depth, or the photo again (38.1).
+  case spatialScene
   case action(ViewerAction)
 }
 
