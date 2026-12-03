@@ -48,7 +48,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -189,7 +188,6 @@ internal fun Head(
               },
               Modifier.fillMaxWidth().testTag("search-field").onFocusChanged { focused = it.isFocused }.semantics {
                 contentDescription = words.hint(model.scope, hasToken)
-                if (!online) disabled()
               },
               enabled = online,
               singleLine = true,
