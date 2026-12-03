@@ -167,4 +167,54 @@ struct LintTests {
 
   @Test(arguments: ["// print(x)", "let spring = Motion.photo", "policy.move(Motion.flight)", "Motion.snappy", "LinearGradient(colors: x)", "try? y as? Z"])
   func whatIsFineIsFine(_ code: String) { #expect(Self.violations(module: "FeatureConnect", source: code).isEmpty) }
+
+  // MARK: Debug builds only (29.2)
+
+  /// What a release build must not have: the database export's row and the copy itself, as the Flutter app's (`kReleaseMode`).
+  static let debugOnly = #"export_database|ExportedDatabase|VACUUM INTO"#
+
+  /// Lines that name `pattern` outside every `#if DEBUG`, by number. `#if` blocks of other conditions nest inside.
+  static func outsideDebug(_ source: String, _ pattern: String) -> [Int] {
+    var stack: [Bool] = []
+    var found: [Int] = []
+    for (number, line) in source.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+      let text = line.trimmingCharacters(in: .whitespaces)
+      if text.hasPrefix("//") { continue }
+      if text.hasPrefix("#if") {
+        stack.append(text == "#if DEBUG")
+      } else if text.hasPrefix("#else") || text.hasPrefix("#elseif") {
+        // The other branch of `#if DEBUG` is what release builds get; of another condition, it is not DEBUG either.
+        if !stack.isEmpty { stack[stack.count - 1] = false }
+      } else if text.hasPrefix("#endif") {
+        _ = stack.popLast()
+      } else if !stack.contains(true), text.range(of: pattern, options: .regularExpression) != nil {
+        found.append(number + 1)
+      }
+    }
+    return found
+  }
+
+  @Test func theDatabaseExportIsInDebugBuildsOnly() throws {
+    var seen = 0
+    for folder in ["Sources", "App", "Extensions"] {
+      let walk = FileManager.default.enumerator(at: GraphTests.root.appendingPathComponent(folder), includingPropertiesForKeys: nil)
+      for case let file as URL in try #require(walk) where file.pathExtension == "swift" && !file.path.contains("/Generated/") {
+        let text = try String(contentsOf: file, encoding: .utf8)
+        if text.range(of: Self.debugOnly, options: .regularExpression) != nil { seen += 1 }
+        let outside = Self.outsideDebug(text, Self.debugOnly)
+        #expect(outside.isEmpty, "\(file.lastPathComponent): \(outside)")
+      }
+    }
+    // The page and the database.
+    #expect(seen >= 2)
+  }
+
+  @Test func theDebugRuleSeesThroughBranchesAndNesting() {
+    #expect(Self.outsideDebug("let a = S.export_database", Self.debugOnly) == [1])
+    #expect(Self.outsideDebug("#if DEBUG\n#if os(iOS)\nExportedDatabase()\n#endif\n#endif", Self.debugOnly).isEmpty)
+    #expect(Self.outsideDebug("#if DEBUG\nx\n#else\nsql.execute(\"VACUUM INTO ?1\")\n#endif", Self.debugOnly) == [4])
+    #expect(Self.outsideDebug("#if os(iOS)\nExportedDatabase()\n#endif", Self.debugOnly) == [2])
+    #expect(Self.outsideDebug("#if DEBUG\n#endif\nText(tr(S.export_database_description))", Self.debugOnly) == [3])
+    #expect(Self.outsideDebug("log.export(about: [])\n// S.export_database", Self.debugOnly).isEmpty)
+  }
 }

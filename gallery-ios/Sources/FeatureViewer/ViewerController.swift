@@ -674,7 +674,8 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   private func start(_ row: ViewerRow, on p: PhotoPage, autoplay: Bool, loops: Bool) -> VideoSession {
     let player = services.player()
     let session = VideoSession(
-      player, services.surroundings, clock: services.clock, autoplay: autoplay, loops: loops, sound: services.sound)
+      player, services.surroundings, clock: services.clock, autoplay: autoplay, loops: loops,
+      sound: .starting(services.sound, services.settings()))
     p.attach(session, (player as? SystemPlayer)?.layer)
     if info.target > 0.5 { session.hold(.details) }
     if flight.isMoving || presentedViewController != nil || UIApplication.shared.applicationState == .background {

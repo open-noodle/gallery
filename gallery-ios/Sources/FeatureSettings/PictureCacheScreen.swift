@@ -12,14 +12,25 @@ public struct PictureCaches: Sendable {
   public let sizes: @Sendable () async -> (thumbnails: Int, previews: Int)
   /// Bytes the system would give the app now. Nil when it does not say.
   public let free: @Sendable () -> Int?
+  /// Empties both caches on the disk (29.5). What is on the screen stays until it is drawn again.
+  public let clear: @Sendable () async -> Void
 
   public init(
     status: LiveValue<LibraryLoading?>, sizes: @escaping @Sendable () async -> (thumbnails: Int, previews: Int),
-    free: @escaping @Sendable () -> Int?
+    free: @escaping @Sendable () -> Int?, clear: @escaping @Sendable () async -> Void = {}
   ) {
     self.status = status
     self.sizes = sizes
     self.free = free
+    self.clear = clear
+  }
+
+  /// Bytes it freed: what both held before, less what they hold after.
+  public func clearNow() async -> Int {
+    let before = await sizes()
+    await clear()
+    let after = await sizes()
+    return max(0, before.thumbnails + before.previews - after.thumbnails - after.previews)
   }
 }
 

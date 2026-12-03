@@ -168,6 +168,11 @@ struct AdvancedSwitches: View {
 
   var body: some View {
     Section {
+      // The photo's troubleshooting page in the viewer's menu and its details (23.5).
+      toggle(
+        \.troubleshooting, S.advanced_settings_troubleshooting_title, S.advanced_settings_troubleshooting_subtitle,
+        "troubleshooting"
+      )
       toggle(\.preferRemote, S.advanced_settings_prefer_remote_title, S.advanced_settings_prefer_remote_subtitle, "prefer-remote")
       toggle(\.readOnly, S.advanced_settings_readonly_mode_title, S.advanced_settings_readonly_mode_subtitle, "read-only")
     }

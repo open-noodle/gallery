@@ -17,8 +17,8 @@ public enum CacheLimit: Int, CaseIterable, Codable, Sendable {
   public var bytes: Int { rawValue * 1_000_000 }
 }
 
-/// What the user chose on this device, whoever is signed in. A choice this version cannot read is the default and takes no other
-/// with it.
+/// What the user chose on this device, whoever is signed in: per app, as the Flutter app keeps its settings (`Store`). A choice
+/// this version cannot read is the default and takes no other with it.
 public struct AppSettings: Hashable, Sendable {
   public var theme = AppTheme.system
   public var accent = AppAccent.indigo
@@ -52,6 +52,22 @@ public struct AppSettings: Hashable, Sendable {
   public var spaceAlbumSort = SpaceAlbumSortMode.recentlyLinked
   public var spaceAlbumSortReverse = false
 
+  // The viewer (15), with the Flutter app's defaults (`app_settings.service.dart`).
+  public var loadOriginal = false
+  public var tapToNavigate = false
+  public var autoplay = true
+  public var loopVideos = true
+  public var originalVideo = false
+  /// Smaller videos on mobile data, where the server makes them.
+  public var dataSaver = true
+  /// Videos start muted until the sound button is used; otherwise they follow the silent switch (spec 4.7).
+  public var videosStartMuted = false
+
+  /// Offers the troubleshooting page of a photo (23.5); off, as in the Flutter app.
+  public var troubleshooting = false
+  /// The release of the last What's new shown or skipped (29.3). Nil: none was.
+  public var whatsNewSeen: String?
+
   public init() {}
 }
 
@@ -60,6 +76,8 @@ extension AppSettings: Codable {
     case theme, accent, colorful, haptics, spacesInBar, readOnly, libraryView, dayHeadings, density, preferRemote
     case storageIndicator, spaceBadges, thumbnailLimit, previewLimit, albumSort, albumSortReverse, albumGrid, spaceSort, spaceSortReverse
     case spaceAlbumSort, spaceAlbumSortReverse
+    case loadOriginal, tapToNavigate, autoplay, loopVideos, originalVideo, dataSaver, videosStartMuted
+    case troubleshooting, whatsNewSeen
   }
 
   public init(from decoder: any Decoder) throws {
@@ -87,6 +105,16 @@ extension AppSettings: Codable {
     spaceSortReverse = read(.spaceSortReverse, standard.spaceSortReverse)
     spaceAlbumSort = SpaceAlbumSortMode(rawValue: read(.spaceAlbumSort, "")) ?? standard.spaceAlbumSort
     spaceAlbumSortReverse = read(.spaceAlbumSortReverse, standard.spaceAlbumSortReverse)
+    loadOriginal = read(.loadOriginal, standard.loadOriginal)
+    tapToNavigate = read(.tapToNavigate, standard.tapToNavigate)
+    autoplay = read(.autoplay, standard.autoplay)
+    loopVideos = read(.loopVideos, standard.loopVideos)
+    originalVideo = read(.originalVideo, standard.originalVideo)
+    dataSaver = read(.dataSaver, standard.dataSaver)
+    videosStartMuted = read(.videosStartMuted, standard.videosStartMuted)
+    troubleshooting = read(.troubleshooting, standard.troubleshooting)
+    // What's new takes a release it cannot read as none seen.
+    whatsNewSeen = read(.whatsNewSeen, standard.whatsNewSeen)
   }
 
   public func encode(to encoder: any Encoder) throws {
@@ -112,6 +140,31 @@ extension AppSettings: Codable {
     try box.encode(spaceSortReverse, forKey: .spaceSortReverse)
     try box.encode(spaceAlbumSort.rawValue, forKey: .spaceAlbumSort)
     try box.encode(spaceAlbumSortReverse, forKey: .spaceAlbumSortReverse)
+    try box.encode(loadOriginal, forKey: .loadOriginal)
+    try box.encode(tapToNavigate, forKey: .tapToNavigate)
+    try box.encode(autoplay, forKey: .autoplay)
+    try box.encode(loopVideos, forKey: .loopVideos)
+    try box.encode(originalVideo, forKey: .originalVideo)
+    try box.encode(dataSaver, forKey: .dataSaver)
+    try box.encode(videosStartMuted, forKey: .videosStartMuted)
+    try box.encode(troubleshooting, forKey: .troubleshooting)
+    try box.encodeIfPresent(whatsNewSeen, forKey: .whatsNewSeen)
+  }
+}
+
+extension AppSettings {
+  /// What the viewer reads of them, at every photo, so that a change counts from the next one (29.1).
+  public var viewer: ViewerSettings {
+    var viewer = ViewerSettings()
+    viewer.loadOriginal = loadOriginal
+    viewer.tapToNavigate = tapToNavigate
+    viewer.autoplay = autoplay
+    viewer.loop = loopVideos
+    viewer.originalVideo = originalVideo
+    viewer.dataSaver = dataSaver
+    viewer.preferRemote = preferRemote
+    viewer.startsMuted = videosStartMuted
+    return viewer
   }
 }
 

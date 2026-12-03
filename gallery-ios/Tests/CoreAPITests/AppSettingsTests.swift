@@ -36,6 +36,15 @@ struct AppSettingsTests {
       $0.spaceSortReverse = true
       $0.spaceAlbumSort = .oldestPhoto
       $0.spaceAlbumSortReverse = true
+      $0.loadOriginal = true
+      $0.tapToNavigate = true
+      $0.autoplay = false
+      $0.loopVideos = false
+      $0.originalVideo = true
+      $0.dataSaver = false
+      $0.videosStartMuted = true
+      $0.troubleshooting = true
+      $0.whatsNewSeen = "5.6.0"
     }
     let made = settings.value
     #expect(AppSettingsPort(store).value == made)
@@ -53,6 +62,39 @@ struct AppSettingsTests {
     #expect(kept.theme == .system && kept.accent == .pink && kept.haptics && kept.libraryView == .both && kept.density == 2)
     #expect(AppSettingsPort(Store("{")).value == AppSettings())
     #expect(AppSettingsPort(Store()).value == AppSettings())
+  }
+
+  /// Flutter's defaults for 29's settings, and each damaged one falls back alone.
+  @Test func theSettingsOf29StartAsFluttersAndADamagedOneIsItsDefault() {
+    let standard = AppSettings()
+    #expect(!standard.loadOriginal && !standard.tapToNavigate && standard.autoplay && standard.loopVideos)
+    #expect(!standard.originalVideo && standard.dataSaver && !standard.videosStartMuted && !standard.troubleshooting)
+    #expect(standard.whatsNewSeen == nil)
+    let kept = AppSettingsPort(Store(
+      #"{"autoplay":"yes","loopVideos":false,"troubleshooting":1,"tapToNavigate":true,"whatsNewSeen":5,"videosStartMuted":null}"#
+    )).value
+    #expect(kept.autoplay && !kept.loopVideos && !kept.troubleshooting && kept.tapToNavigate)
+    #expect(kept.whatsNewSeen == nil && !kept.videosStartMuted)
+  }
+
+  @Test func theViewerReadsEveryOneOfItsSettings() {
+    var settings = AppSettings()
+    settings.loadOriginal = true
+    settings.tapToNavigate = true
+    settings.autoplay = false
+    settings.loopVideos = false
+    settings.originalVideo = true
+    settings.dataSaver = false
+    settings.preferRemote = true
+    settings.videosStartMuted = true
+    let viewer = settings.viewer
+    #expect(viewer.loadOriginal && viewer.tapToNavigate && !viewer.autoplay && !viewer.loop && viewer.originalVideo)
+    #expect(!viewer.dataSaver && viewer.preferRemote && viewer.startsMuted)
+    // Nothing of the viewer's is left at its default by the mapping.
+    for (a, b) in zip(Mirror(reflecting: viewer).children, Mirror(reflecting: ViewerSettings()).children) {
+      #expect("\(a.value)" != "\(b.value)", "\(a.label ?? "")")
+    }
+    #expect(AppSettings().viewer == ViewerSettings())
   }
 
   @Test func whatChangesNothingWritesNothing() {

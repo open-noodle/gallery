@@ -11,6 +11,13 @@ public struct SettingsTools: Sendable {
   public let log: any LogSettings
   public let app: AppSettingsPort
   public let pictures: PictureCaches?
+  /// Nil where the system has none to ask for.
+  public var notifications: NotificationAccess?
+  /// Shown only while somebody is signed in.
+  public var sync: SyncTools?
+  /// The server makes small copies of videos for mobile data.
+  public var offersDataSaver = false
+
   public init(connection: any ConnectionSettings, log: any LogSettings, app: AppSettingsPort, pictures: PictureCaches? = nil) {
     self.connection = connection
     self.log = log
@@ -19,76 +26,204 @@ public struct SettingsTools: Sendable {
   }
 }
 
-/// Reachable before sign-in. Each slice adds its own page. `server` is the one in use or about to be.
+/// The pages of the settings' first level, in their order (29.1).
+enum SettingsSection: String, CaseIterable, Identifiable {
+  case preferences, grid, viewer, language, notifications, syncStatus, advanced, whatsNew, logs
+
+  var id: Self { self }
+
+  var route: Route {
+    switch self {
+    case .preferences: .preferenceSettings
+    case .grid: .gridSettings
+    case .viewer: .viewerSettings
+    case .language: .languageSettings
+    case .notifications: .notificationSettings
+    case .syncStatus: .syncStatus
+    case .advanced: .advancedSettings
+    case .whatsNew: .whatsNew
+    case .logs: .logs
+    }
+  }
+
+  /// Sync status needs a session; the rest is reachable before sign-in (5.6).
+  static func shown(_ tools: SettingsTools, isSignedIn: Bool) -> [SettingsSection] {
+    allCases.filter { section in
+      switch section {
+      case .notifications: tools.notifications != nil
+      case .syncStatus: isSignedIn && tools.sync != nil
+      default: true
+      }
+    }
+  }
+
+  var symbol: String {
+    switch self {
+    case .preferences: "paintbrush"
+    case .grid: "square.grid.3x3"
+    case .viewer: "photo"
+    case .language: "globe"
+    case .notifications: "bell"
+    case .syncStatus: "arrow.triangle.2.circlepath"
+    case .advanced: "wrench.and.screwdriver"
+    case .whatsNew: "sparkles"
+    case .logs: "doc.text"
+    }
+  }
+
+  var title: StringKey {
+    switch self {
+    case .preferences: S.preferences_settings_title
+    case .grid: S.asset_list_settings_title
+    case .viewer: S.asset_viewer_settings_title
+    case .language: S.language
+    case .notifications: S.notifications
+    case .syncStatus: S.sync_status
+    case .advanced: S.advanced
+    case .whatsNew: S.whats_new
+    case .logs: S.logs
+    }
+  }
+
+  var text: StringKey? {
+    switch self {
+    case .preferences: S.preferences_settings_subtitle
+    case .grid: S.asset_list_settings_subtitle
+    case .viewer: S.asset_viewer_settings_subtitle
+    case .language: S.setting_languages_subtitle
+    case .notifications: S.setting_notifications_subtitle
+    case .syncStatus: S.sync_status_subtitle
+    case .whatsNew: S.whats_new_settings_subtitle
+    case .advanced, .logs: nil
+    }
+  }
+
+  /// As the tests and the drive find a row.
+  var identifier: String {
+    switch self {
+    case .preferences: "preferences"
+    case .grid: "grid"
+    case .viewer: "viewer"
+    case .language: "language"
+    case .notifications: "notifications"
+    case .syncStatus: "sync-status"
+    case .advanced: "advanced"
+    case .whatsNew: "whats-new"
+    case .logs: "logs"
+    }
+  }
+}
+
+/// Reachable before sign-in. Each slice adds its own page. `server` is the one in use or about to be. A list of pages on a
+/// phone; on a wide window the list beside the page (29.6).
 public struct SettingsScreen: View {
   private let tools: SettingsTools
   private let server: String
   private let language: AppLanguage
   private let hasSpaces: Bool
   private let hasBarChoice: Bool
+  private let isSignedIn: Bool
   private let done: () -> Void
   @State private var path: [Route]
+  /// Of the two panes: the page beside the list, and what was opened from it.
+  @State private var chosen: Route?
+  @State private var deeper: [Route]
   @Environment(\.strings) private var tr
+  @Environment(\.horizontalSizeClass) private var width
 
   /// `hasSpaces`: the server has them, so there is something to choose about them. `hasBarChoice`: the bar may show them or albums.
   public init(
     _ tools: SettingsTools, server: String, language: AppLanguage, hasSpaces: Bool = false, hasBarChoice: Bool = false,
-    path: [Route] = [], done: @escaping () -> Void
+    isSignedIn: Bool = false, path: [Route] = [], done: @escaping () -> Void
   ) {
     self.tools = tools
     self.server = server
     self.language = language
     self.hasSpaces = hasSpaces
     self.hasBarChoice = hasBarChoice
+    self.isSignedIn = isSignedIn
     self.done = done
     _path = State(initialValue: path)
+    _chosen = State(initialValue: path.first ?? SettingsSection.preferences.route)
+    _deeper = State(initialValue: Array(path.dropFirst()))
   }
 
+  private var sections: [SettingsSection] { SettingsSection.shown(tools, isSignedIn: isSignedIn) }
+
   public var body: some View {
+    Group { if width == .regular { twoPanes } else { onePane } }
+      // A form-sized sheet on an iPad is compact, and would never show two panes.
+      .presentationSizing(.page)
+  }
+
+  private var onePane: some View {
     NavigationStack(path: $path) {
       List {
-        row("paintbrush", S.preferences_settings_title, S.preferences_settings_subtitle, .preferenceSettings, "preferences")
-        row("square.grid.3x3", S.asset_list_settings_title, S.asset_list_settings_subtitle, .gridSettings, "grid")
-        row("globe", S.language, S.setting_languages_subtitle, .languageSettings, "language")
-        row("wrench.and.screwdriver", S.advanced, nil, .advancedSettings, "advanced")
-        row("doc.text", S.logs, nil, .logs, "logs")
+        ForEach(sections) { section in
+          NavigationLink(value: section.route) { label(section) }.accessibilityIdentifier(section.identifier)
+        }
       }
       .formWidth()
       .pageColor()
       .navigationTitle(tr(S.settings))
       .inlineTitle()
-      .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr(S.done), action: done) } }
-      .navigationDestination(for: Route.self) { route in
-        switch route {
-        case .preferenceSettings: PreferencesScreen(tools.app, hasBarChoice: hasBarChoice)
-        case .gridSettings: GridScreen(tools.app, hasSpaces: hasSpaces)
-        case .languageSettings: LanguageScreen(language: language)
-        case .advancedSettings: AdvancedScreen(tools: tools, server: server)
-        case .pictureCacheSettings: if let pictures = tools.pictures { PictureCacheScreen(tools.app, caches: pictures) }
-        case let .headerSettings(origin): HeadersScreen(connection: tools.connection, origin: origin)
-        case .logs: LogsScreen(log: tools.log)
-        default: EmptyView()
-        }
+      .toolbar { doneButton }
+      .navigationDestination(for: Route.self, destination: page)
+    }
+  }
+
+  private var twoPanes: some View {
+    NavigationSplitView {
+      List(selection: $chosen) {
+        ForEach(sections) { section in label(section).tag(section.route).accessibilityIdentifier(section.identifier) }
       }
+      .navigationTitle(tr(S.settings))
+      .toolbar { doneButton }
+    } detail: {
+      NavigationStack(path: $deeper) {
+        page(chosen ?? SettingsSection.preferences.route).navigationDestination(for: Route.self, destination: page)
+      }
+      // Another page starts at its top.
+      .id(chosen)
+    }
+    .navigationSplitViewStyle(.balanced)
+    .onChange(of: chosen) { deeper = [] }
+  }
+
+  private var doneButton: some ToolbarContent {
+    ToolbarItem(placement: .confirmationAction) { Button(tr(S.done), action: done).accessibilityIdentifier("settings-done") }
+  }
+
+  @ViewBuilder private func page(_ route: Route) -> some View {
+    switch route {
+    case .preferenceSettings: PreferencesScreen(tools.app, hasBarChoice: hasBarChoice)
+    case .gridSettings: GridScreen(tools.app, hasSpaces: hasSpaces)
+    case .viewerSettings: ViewerScreen(tools.app, offersDataSaver: tools.offersDataSaver)
+    case .languageSettings: LanguageScreen(language: language)
+    case .notificationSettings: if let notifications = tools.notifications { NotificationScreen(notifications) }
+    // Gone with the session, as the row is.
+    case .syncStatus: if isSignedIn, let sync = tools.sync { SyncStatusScreen(sync, onReset: done) }
+    case .advancedSettings: AdvancedScreen(tools: tools, server: server)
+    case .pictureCacheSettings: if let pictures = tools.pictures { PictureCacheScreen(tools.app, caches: pictures) }
+    case let .headerSettings(origin): HeadersScreen(connection: tools.connection, origin: origin)
+    case .whatsNew: WhatsNewScreen()
+    case .logs: LogsScreen(log: tools.log)
+    default: EmptyView()
+    }
+  }
+
+  private func label(_ section: SettingsSection) -> some View {
+    Label {
+      VStack(alignment: .leading) {
+        Text(tr(section.title))
+        if let text = section.text { Text(tr(text)).font(.footnote).foregroundStyle(.secondary) }
+      }
+    } icon: {
+      Image(systemName: section.symbol)
     }
   }
 }
 
-extension SettingsScreen {
-  private func row(_ symbol: String, _ title: StringKey, _ text: StringKey?, _ route: Route, _ id: String) -> some View {
-    NavigationLink(value: route) {
-      Label {
-        VStack(alignment: .leading) {
-          Text(tr(title))
-          if let text { Text(tr(text)).font(.footnote).foregroundStyle(.secondary) }
-        }
-      } icon: {
-        Image(systemName: symbol)
-      }
-    }
-    .accessibilityIdentifier(id)
-  }
-}
 
 /// Level of the log, and how this device reaches a server.
 struct AdvancedScreen: View {
@@ -103,7 +238,12 @@ struct AdvancedScreen: View {
   @State private var file: Data?
   @State private var password = ""
   @State private var message: Message?
+  @State private var isAskingToClear = false
+  @State private var isClearing = false
+  /// Bytes the last clearing freed.
+  @State private var cleared: Int?
   @Environment(\.strings) private var tr
+  @Environment(\.locale) private var locale
 
   init(tools: SettingsTools, server: String) {
     self.tools = tools
@@ -150,8 +290,20 @@ struct AdvancedScreen: View {
             }
           }
           .accessibilityIdentifier("picture-cache")
+          Button(tr(S.advanced_settings_clear_image_cache), systemImage: "trash") { isAskingToClear = true }
+            .disabled(isClearing)
+            .accessibilityIdentifier("clear-image-cache")
+          if let cleared {
+            Notice(tr(S.advanced_settings_clear_image_cache_success, ["size": .text(PictureSize.text(cleared, locale))]), .note)
+          }
         }
       }
+    }
+    .confirmationDialog(tr(S.advanced_settings_clear_image_cache), isPresented: $isAskingToClear, titleVisibility: .visible) {
+      Button(tr(S.confirm), role: .destructive, action: clearImages)
+      Button(tr(S.cancel), role: .cancel) {}
+    } message: {
+      Text(tr(S.clear_image_cache_confirmation))
     }
     .formWidth()
     .pageColor()
@@ -220,6 +372,15 @@ struct AdvancedScreen: View {
       } catch {
         message = .failed
       }
+    }
+  }
+
+  private func clearImages() {
+    guard let pictures = tools.pictures else { return }
+    isClearing = true
+    Task {
+      cleared = await pictures.clearNow()
+      isClearing = false
     }
   }
 

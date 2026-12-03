@@ -182,13 +182,19 @@ final class AppCore: Sendable {
       onProblem: { log.error("memories", $0, $1) }
     )
     caches.filled(by: library.pictures)
-    settings = SettingsTools(
+    var settings = SettingsTools(
       connection: DeviceConnectionSettings(stored, certificates, redactor) {
         connection.reconnect()
         other.reconnect()
       },
       log: LogBook(log, stored, about: AppBase.about), app: appSettings, pictures: library.caches
     )
+    settings.notifications = .system
+    settings.sync = .app(
+      db: db, database: database.appendingPathComponent("core.sqlite"), device: library.device, sync: sync, sessions: sessions,
+      share: share, settings: appSettings
+    )
+    self.settings = settings
 
     // Backup (8, 9b): in front, handed to the system's session when the app is left, and in the system's background tasks.
     let uploads = SystemBackgroundUploads(

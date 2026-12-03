@@ -30,6 +30,11 @@ public enum PlayerEvent: Equatable, Sendable {
 public enum ViewerSound: Equatable, Sendable {
   case automatic, on, off
   public var toggled: ViewerSound { self == .off ? .on : .off }
+
+  /// How the next video starts: what the button last chose, else muted if the settings say so (29.1).
+  public static func starting(_ chosen: ViewerSound, _ settings: ViewerSettings) -> ViewerSound {
+    chosen == .automatic && settings.startsMuted ? .off : chosen
+  }
 }
 
 /// The device around a video that plays.

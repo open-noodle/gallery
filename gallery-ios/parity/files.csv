@@ -14,8 +14,8 @@ mobile/test/data/store/passkey_store_test.dart,dffbf6523fc6,service,5,na,Not car
 mobile/test/data/store/person_store_test.dart,08b8dbd7bc63,database,22,todo,,local query: PeopleQueriesTests; not compared case by case
 mobile/test/data/store/util/cache_test.dart,7ebc23611444,pure,6,na,Dart cache of server lists over Riverpod scopes; ServerList (Android 4.2) comes with its first list,
 mobile/test/domain/models/base_asset_test.dart,552f94c21a81,pure,13,todo,,
-mobile/test/domain/models/config/app_config_test.dart,9e1a88d1154f,pure,29,todo,,
-mobile/test/domain/models/feature_message_gallery_test.dart,3e83c98c209d,pure,29,todo,,
+mobile/test/domain/models/config/app_config_test.dart,9e1a88d1154f,pure,29,ported,,swift_test: AppSettingsTests
+mobile/test/domain/models/feature_message_gallery_test.dart,3e83c98c209d,pure,29,ported,,swift_test: WhatsNewTests
 mobile/test/domain/models/memory_model_test.dart,83ea5fc2f969,pure,25,ported,,"swift_test: MemoryRowsTests, MemoryCallsTests"
 mobile/test/domain/models/people_sort_test.dart,80b152315ee2,pure,22,todo,,
 mobile/test/domain/models/timeline_grouping_model_test.dart,b5ad8fb2dd60,pure,14,todo,,
@@ -149,7 +149,7 @@ mobile/test/medium/repositories/partner_repository_test.dart,3a37681516db,databa
 mobile/test/medium/repositories/people_repository_test.dart,33950ecc402c,database,22,todo,,
 mobile/test/medium/repositories/remote_album_repository_test.dart,b49855f83879,database,17,ported,,"swift_test: AlbumQueriesTests, AlbumPatchTests, AlbumListsTests"
 mobile/test/medium/repositories/remote_asset_repository_test.dart,f3723dcf16bf,database,6,todo,,
-mobile/test/medium/repositories/settings_repository_test.dart,3ae53483735f,database,29,todo,,
+mobile/test/medium/repositories/settings_repository_test.dart,3ae53483735f,database,29,ported,,swift_test: AppSettingsTests
 mobile/test/medium/repositories/shared_space_repository_test.dart,a2565d38d978,database,18,todo,,
 mobile/test/medium/repositories/space_album_repository_test.dart,8da09d3aa202,database,19,ported,,swift_test: SpaceAlbumChangesTests
 mobile/test/medium/repositories/sync_stream_folder_test.dart,39015ca2e9ff,database,6,ported,,"swift_test: RemovalTests, SyncFixtureTests, SyncStateTests"
@@ -342,7 +342,7 @@ mobile/test/unit/presentation/memory_bottom_info_test.dart,8136ee9cd1b8,widget,2
 mobile/test/unit/presentation/memory_list_page_test.dart,fcc1fd41af00,widget,25,ported,,"swift_test: MemoryWordsTests, MemoryListTests"
 mobile/test/unit/presentation/memory_title_test.dart,1d5cf2059b10,widget,25,ported,,swift_test: MemoryWordsTests
 mobile/test/unit/presentation/partner_page_test.dart,8949ee78b193,widget,27,todo,,"models in SharingModelTests (candidates, add, remove); the page itself has no scripted screen test yet"
-mobile/test/unit/repositories/settings_repository_test.dart,7edb0bb5d435,pure,29,todo,,
+mobile/test/unit/repositories/settings_repository_test.dart,7edb0bb5d435,pure,29,ported,,swift_test: AppSettingsTests
 mobile/test/unit/services/asset_service_test.dart,16f137e00320,database,13,todo,,
 mobile/test/unit/services/gallery_permission_service_test.dart,3074e906ae5c,service,18,todo,,
 mobile/test/unit/services/hash_service_test.dart,ce446868be23,service,7,ported,,swift_test: HasherTests; per case
