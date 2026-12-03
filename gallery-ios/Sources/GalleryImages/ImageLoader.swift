@@ -1,3 +1,4 @@
+import CoreAPI
 import CoreGraphics
 import CoreHTTP
 import CoreModel
@@ -27,9 +28,15 @@ public struct LoadedImage: @unchecked Sendable {  // CGImage never changes.
 ///
 /// What cannot be decoded is dropped from the cache, so a damaged file heals itself.
 public final class ImageLoader: Sendable {
+  private struct Fetched: Sendable {
+    let data: Data
+    /// There was no room for what nobody asked for.
+    var isFull = false
+  }
+
   private struct Flight {
     let id: Int
-    let task: Task<Data, any Error>
+    let task: Task<Fetched, any Error>
     var waiting = 0
   }
 
@@ -46,17 +53,18 @@ public final class ImageLoader: Sendable {
   private let decoding: DecodeQueue
   private let fetching: Gate
   private let flights = Mutex(Flights())
+  public let demand = Demand()
 
-  /// Of each cache to start with (Android spec 4.12).
-  public static let cacheLimit = 1 << 30
+  /// Counts how often everything was removed.
+  public let cleared = LiveValue(0)
 
   public convenience init(
     folder: URL, server: @escaping ServerPictures, device: any DevicePictures, preferRemote: @escaping @Sendable () -> Bool
   ) {
     self.init(
       server: server, device: device, preferRemote: preferRemote,
-      thumbnails: DiskCache(folder.appendingPathComponent("thumbnails"), limit: Self.cacheLimit),
-      previews: DiskCache(folder.appendingPathComponent("previews"), limit: Self.cacheLimit)
+      thumbnails: DiskCache(folder.appendingPathComponent("thumbnails"), limit: CacheLimit.standard.bytes),
+      previews: DiskCache(folder.appendingPathComponent("previews"), limit: CacheLimit.standard.bytes)
     )
   }
 
@@ -75,25 +83,29 @@ public final class ImageLoader: Sendable {
 
   var prefersRemote: Bool { preferRemote() }
 
-  /// Reads the caches' folders, so that the first write does not.
+  /// Reads the caches' folders, so that the first write does not. Takes a while.
   public func prepare() {
-    Task.detached(priority: .utility) { [thumbnails, previews] in
-      thumbnails.prepare()
-      previews.prepare()
-    }
+    thumbnails.prepare()
+    previews.prepare()
   }
 
+  /// Holds at once. Room is made in the background.
   public func setLimits(thumbnails: Int, previews: Int) {
     self.thumbnails.setLimit(thumbnails)
     self.previews.setLimit(previews)
   }
 
+  /// Reads the folders when nobody has: not on the main thread.
   public var sizes: (thumbnails: Int, previews: Int) { (thumbnails.size, previews.size) }
+
+  public var thumbnailLimit: Int { thumbnails.limit }
 
   /// Throws `ImageError` or `CancellationError`. `progress` only comes from iCloud.
   public func load(
     _ request: ImageRequest, progress: @escaping @Sendable (Double) -> Void = { _ in }
-  ) async throws -> LoadedImage {
+  ) async throws -> LoadedImage { try await demand.whileLoading { try await find(request, progress) } }
+
+  private func find(_ request: ImageRequest, _ progress: @escaping @Sendable (Double) -> Void) async throws -> LoadedImage {
     var failure: ImageError?
     let places = locations(request, preferRemote: preferRemote())
     for place in places {
@@ -118,15 +130,21 @@ public final class ImageLoader: Sendable {
     throw failure ?? .missing
   }
 
-  /// Puts a picture of the server's on the disk, for later. False when it is there already, or has no place there.
-  @discardableResult
-  public func keep(_ request: ImageRequest) async throws -> Bool {
-    guard let picture = locations(request, preferRemote: true).compactMap(\.server).first, let key = picture.cacheKey,
-      let cache = cache(of: picture), !cache.contains(key)
-    else { return false }
-    _ = try await fetched(picture)
-    return true
+  enum Stored { case kept, here, full }
+
+  /// Puts a picture of the server's on the disk, for later, where there is room for it. `used` is when it counts as used.
+  func keep(_ picture: ServerPicture, used: Double) async throws -> Stored {
+    guard let key = picture.cacheKey, let cache = cache(of: picture), !cache.contains(key) else { return .here }
+    return try await fetched(picture, unasked: used).isFull ? .full : .kept
   }
+
+  // MARK: What is kept of the library
+
+  func has(_ name: DiskCache.Name) -> Bool { thumbnails.contains(name) }
+  func follow(_ names: Set<DiskCache.Name>, changed: @escaping @Sendable () -> Void) { thumbnails.follow(names, changed: changed) }
+  /// How many of those that are followed are on the disk.
+  var kept: Int { thumbnails.present }
+  func check() { thumbnails.check() }
 
   /// Everything kept, and everything under way that would be. Returns when nothing more can come.
   public func clear() async {
@@ -138,6 +156,7 @@ public final class ImageLoader: Sendable {
     for task in running { _ = await task.result }
     thumbnails.clear()
     previews.clear()
+    cleared.update { $0 += 1 }
   }
 
   /// What is on the disk, decoded here and now. For a worker thread.
@@ -167,7 +186,10 @@ public final class ImageLoader: Sendable {
           // Damaged, and asked for again.
         }
       }
-      return try await decoded(picture, try await fetched(picture), request)
+      let fetched = try await fetched(picture)
+      // Nobody had asked for it when it was sent for, and now somebody has.
+      if fetched.isFull, let key = picture.cacheKey { cache(of: picture)?.put(key, fetched.data) }
+      return try await decoded(picture, fetched.data, request)
     }
   }
 
@@ -196,8 +218,8 @@ public final class ImageLoader: Sendable {
   private struct Kept: @unchecked Sendable { let image: CGImage }
 
   /// Those who want the same bytes share one request. It ends with the last of them.
-  private func fetched(_ picture: ServerPicture) async throws -> Data {
-    guard let key = picture.cacheKey else { return try await fetch(picture) }
+  private func fetched(_ picture: ServerPicture, unasked used: Double? = nil) async throws -> Fetched {
+    guard let key = picture.cacheKey else { return Fetched(data: try await fetch(picture)) }
     let flight = flights.withLock { flights -> Flight in
       var flight: Flight
       if let running = flights.all[key] {
@@ -205,10 +227,13 @@ public final class ImageLoader: Sendable {
       } else {
         flights.next += 1
         let task = Task { [self] in
-          let data = try await fetch(picture)
+          // What nobody asked for takes no place at the gate, and whoever asks for it meanwhile does not wait there either.
+          let data = used == nil ? try await fetch(picture) : try await ask(picture)
           try Task.checkCancellation()
-          cache(of: picture)?.put(key, data)
-          return data
+          guard let cache = cache(of: picture) else { return Fetched(data: data) }
+          if let used { return Fetched(data: data, isFull: try cache.bring(key, data, used: used) == .full) }
+          cache.put(key, data)
+          return Fetched(data: data)
         }
         flight = Flight(id: flights.next, task: task)
       }
@@ -237,11 +262,13 @@ public final class ImageLoader: Sendable {
   }
 
   private func fetch(_ picture: ServerPicture) async throws -> Data {
-    try await fetching.through {
-      let data = try await server(picture)
-      if data.isEmpty { throw ImageError.unavailable }
-      return data
-    }
+    try await fetching.through { try await ask(picture) }
+  }
+
+  private func ask(_ picture: ServerPicture) async throws -> Data {
+    let data = try await server(picture)
+    if data.isEmpty { throw ImageError.unavailable }
+    return data
   }
 }
 
@@ -276,8 +303,11 @@ final class Gate: Sendable {
 
   func through<T: Sendable>(_ body: () async throws -> T) async throws -> T {
     try await enter()
-    defer { leave() }
-    return try await body()
+    let isOut = Atomic(false)
+    let out: @Sendable () -> Void = { [self] in if !isOut.exchange(true, ordering: .relaxed) { leave() } }
+    defer { out() }
+    // One that was cancelled holds no place, however long it takes to end.
+    return try await withTaskCancellationHandler { try await body() } onCancel: { out() }
   }
 
   private func enter() async throws {

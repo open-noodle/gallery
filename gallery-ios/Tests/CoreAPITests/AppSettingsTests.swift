@@ -27,6 +27,8 @@ struct AppSettingsTests {
       $0.preferRemote = true
       $0.storageIndicator = false
       $0.spaceBadges = false
+      $0.thumbnailLimit = .five
+      $0.previewLimit = .two
     }
     let made = settings.value
     #expect(AppSettingsPort(store).value == made)

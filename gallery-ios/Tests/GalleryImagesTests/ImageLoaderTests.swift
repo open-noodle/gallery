@@ -134,11 +134,11 @@ private final class Fake: DevicePictures {
     return Bitmap.context(side, side)!.makeImage()!
   }
 
-  func loader(thumbnails: Int = 1 << 20) -> ImageLoader {
+  func loader(thumbnails: Int = 1 << 20, fetches: Int = 10) -> ImageLoader {
     ImageLoader(
       server: { [self] in try await fetch($0) }, device: self, preferRemote: { [self] in preferRemote.withLock { $0 } },
       thumbnails: DiskCache(scratch.url.appendingPathComponent("t"), limit: thumbnails),
-      previews: DiskCache(scratch.url.appendingPathComponent("p"), limit: 1 << 20)
+      previews: DiskCache(scratch.url.appendingPathComponent("p"), limit: 1 << 20), fetches: fetches
     )
   }
 
@@ -238,7 +238,7 @@ struct ImageLoaderTests {
     fake.set { $0.standard = Result { try Fake.picture() } }
     let locked = facts(locked: true)
     for purpose in [ImagePurpose.cell, .card, .preview, .original] { _ = try await loader.load(request(locked, purpose)) }
-    #expect(try await !loader.keep(request(locked)))
+    #expect(try await keep(loader, request(locked)) == .here)
     #expect(fake.scratch.files.isEmpty && fake.asked.count == 4)
   }
 
@@ -283,13 +283,38 @@ struct ImageLoaderTests {
     #expect(fake.scratch.files.isEmpty)
   }
 
+  private func keep(_ loader: ImageLoader, _ request: ImageRequest) async throws -> ImageLoader.Stored? {
+    guard case let .server(picture)? = loader.first(request) else { return nil }
+    return try await loader.keep(picture, used: 1)
+  }
+
   @Test func keepingAheadAsksOnlyForWhatIsNotThere() async throws {
     let fake = Fake(), loader = fake.loader()
     fake.set { $0.standard = Result { try Fake.picture() } }
-    #expect(try await loader.keep(request()))
-    #expect(try await !loader.keep(request()))
-    #expect(try await !loader.keep(request(facts(remote: nil, device: "x"))))
+    #expect(try await keep(loader, request()) == .kept)
+    #expect(try await keep(loader, request()) == .here)
+    #expect(try await keep(loader, request(facts(remote: nil, device: "x"))) == nil)
     #expect(fake.asked == ["thumbnail thumbnail"])
+  }
+
+  /// What nobody asked for takes no place of those who did, and is the screen's when the screen asks for it too.
+  @Test(.timeLimit(.minutes(1))) func whatIsBroughtAheadTakesNoPlaceAtTheGate() async throws {
+    let fake = Fake(), loader = fake.loader(fetches: 1)
+    fake.set {
+      $0.standard = Result { try Fake.picture() }
+      $0.holds = true
+    }
+    let ahead = Task { try await keep(loader, request(facts(hash: [9]))) }
+    while fake.asked.isEmpty { try await Task.sleep(for: .milliseconds(1)) }
+    let screen = Task { try await loader.load(request()) }
+    while fake.asked.count < 2 { try await Task.sleep(for: .milliseconds(1)) }
+    let same = Task { try await loader.load(request(facts(hash: [9]))) }
+    try await Task.sleep(for: .milliseconds(20))
+    ahead.cancel()
+    fake.set { $0.holds = false }
+    let (a, b) = (try await screen.value, try await same.value)
+    #expect(a.image.width == 40 && b.image.width == 40)
+    #expect(fake.asked.count == 2)
   }
 
   @Test(.timeLimit(.minutes(1))) func noMoreThanAFewAreAskedAtOnceAndWhoIsCancelledWaitingTakesNoPlace() async throws {
@@ -485,7 +510,7 @@ struct PhotoCatalogTests {
   }
 }
 
-private final class Held<T: Sendable>: Sendable {
+final class Held<T: Sendable>: Sendable {
   private let value: Mutex<T>
   init(_ value: T) { self.value = Mutex(value) }
   func withLock<R: Sendable>(_ body: (inout T) -> R) -> R {
@@ -498,7 +523,7 @@ struct LibraryPicturesTests {
     let fake = Fake()
     let rows = Held<[RowKey: PhotoFacts]>([:])
     let time = Time()
-    let heard = Held<[RowKey?]>([])
+    let heard = Held<[Set<RowKey>?]>([])
     let catalog: PhotoCatalog
     let pictures: LibraryPictures
     let isUp = Held(true)
@@ -631,7 +656,7 @@ struct LibraryPicturesTests {
     rig.heard.withLock { $0 = [] }
     rig.fake.set { $0.holds = false }
     for _ in 0..<2_000 where rig.heard.withLock({ $0.count }) < 4 { try await Task.sleep(for: .milliseconds(1)) }
-    let order = rig.heard.withLock { $0.compactMap { $0?.low } }
+    let order = rig.heard.withLock { $0.compactMap { $0?.first?.low } }
     // The first was under way already; of the others the newest came first.
     #expect(order == [1, 5, 3, 2])
   }
@@ -671,70 +696,5 @@ struct LibraryPicturesTests {
     let card = await rig.pictures.picture(key, short: 40)
     #expect(card?.width == 60 && card?.height == 40)
     #expect(await rig.pictures.picture(RowKey(low: 99), short: 40) == nil)
-  }
-}
-
-struct PrefetchTests {
-  private func snapshot(_ count: Int, _ flags: TileFlags = .onServer) -> IndexSnapshot {
-    let keys = (0..<count).map { Int64($0 + 1) }
-    return IndexSnapshot(
-      version: 1, keysLow: keys, days: keys.map { _ in 0 }, colors: keys.map { _ in 0 }, flags: keys.map { _ in flags.rawValue },
-      sectionStarts: count == 0 ? [] : [0]
-    )
-  }
-
-  private func known(_ keys: [RowKey], device: String? = nil) -> [RowKey: PhotoFacts] {
-    Dictionary(uniqueKeysWithValues: keys.map { ($0, facts(remote: RemoteId(high: 1, low: UInt64($0.low)), device: device, row: $0.low)) })
-  }
-
-  private func prefetch(_ fake: Fake, device: String? = nil, allowed: @escaping @Sendable () async -> Bool = { true }) -> Prefetch {
-    Prefetch(fake.loader(), facts: { keys in self.known(keys, device: device) }, isAllowed: allowed)
-  }
-
-  @Test func theNewestComeAndThoseThatAreThereAreNotAskedForAgain() async throws {
-    let fake = Fake()
-    fake.set { $0.standard = Result { try Fake.picture() } }
-    #expect(await prefetch(fake).run(snapshot(5)) == 5)
-    #expect(await prefetch(fake).run(snapshot(7)) == 2 && fake.asked.count == 7)
-    #expect(await prefetch(fake).run(snapshot(0)) == 0)
-    #expect(await prefetch(fake).run(snapshot(3, .onDevice)) == 0 && fake.asked.count == 7)
-  }
-
-  @Test func whatTheDeviceHasIsNotFetched() async throws {
-    let fake = Fake()
-    fake.set { $0.standard = Result { try Fake.picture() } }
-    #expect(await prefetch(fake, device: "x").run(snapshot(5)) == 0 && fake.asked.isEmpty)
-    fake.preferRemote.withLock { $0 = true }
-    #expect(await prefetch(fake, device: "x").run(snapshot(5)) == 5)
-  }
-
-  @Test func itStopsWhenItIsNotAllowedAnyMore() async throws {
-    let fake = Fake(), left = Mutex(3)
-    fake.set { $0.standard = Result { try Fake.picture() } }
-    let came = await prefetch(fake, allowed: {
-      left.withLock {
-        $0 -= 1
-        return $0 >= 0
-      }
-    }).run(snapshot(50))
-    #expect(came == 6)
-  }
-
-  @Test func itStopsWhenTheServerDoesAndOneThatIsGoneStopsNothing() async throws {
-    let fake = Fake()
-    fake.set { $0.standard = .failure(AppError.gone) }
-    #expect(await prefetch(fake).run(snapshot(6)) == 0 && fake.asked.count == 6)
-    fake.set { $0.standard = .failure(AppError.unreachable) }
-    #expect(await prefetch(fake).run(snapshot(50)) == 0 && fake.asked.count <= 8)
-  }
-
-  @Test func noMoreThanTheNewest() async throws {
-    let asked = Mutex(0)
-    let prefetch = Prefetch(Fake().loader(), facts: { keys in
-      asked.withLock { $0 += keys.count }
-      return [:]
-    }, isAllowed: { true })
-    _ = await prefetch.run(snapshot(Prefetch.most + 500))
-    #expect(asked.withLock { $0 } == Prefetch.most)
   }
 }

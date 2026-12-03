@@ -58,6 +58,9 @@ final class Page {
 
   fileprivate func item(_ k: Int) -> Int { (k * stride) % keys.count }
 
+  /// Of the square a cell asks for, in pixels.
+  var side: Int { Int((cell * scale).rounded(.up)) }
+
   /// One pixel per photo, ready at once, drawn scaled up until the page itself arrives.
   lazy var tiny: CGImage? = {
     var px = [UInt32](repeating: 0, count: cols * rows)
@@ -125,26 +128,34 @@ final class Pages: @unchecked Sendable {
   func hold(_ on: Bool) { locked { held = on } }
   func background(_ rgb: UInt32) { locked { paper = rgb } }
 
-  /// Main thread: what is on screen first, then the margin. `fast` means nobody can read it yet.
+  /// Main thread, with every frame: what is on screen first, then the margin. `fast` means nobody can read it yet.
   func want(_ list: [Page], _ visible: Int, _ fast: Bool) {
     lock.lock()
     // Called every frame: only a change wakes the workers.
-    let same = fast == paused && visible == onScreen && list.count == wanted.count && zip(list, wanted).allSatisfy { $0 === $1 }
-    if !same {
+    let same = visible == onScreen && list.count == wanted.count && zip(list, wanted).allSatisfy { $0 === $1 }
+    if !same || fast != paused {
       wanted = list
       onScreen = visible
       paused = fast
       lock.broadcast()
     }
     lock.unlock()
+    if !same {
+      let pages = list.enumerated().map { ThumbPage(keys: $1.keys, side: $1.side, isOnScreen: $0 < visible) }
+      MainActor.assumeIsolated { thumbs.look(at: pages) }
+    }
   }
 
   func drop(_ p: Page) {
+    var waited: [RowKey] = []
     locked {
       p.dead = true
       p.soft = nil
+      waited = p.waiting.map { p.keys[$0] }
+      p.waiting = []
       wanted.removeAll { $0 === p }
     }
+    for key in waited { source.cancel(key, side: p.side) }
   }
 
   func done(_ p: Page) -> Bool {
@@ -153,14 +164,15 @@ final class Pages: @unchecked Sendable {
     return p.complete
   }
 
-  private func again(_ key: RowKey?) {
+  private func again(_ keys: Set<RowKey>?) {
     locked {
       signals += 1
       for p in wanted {
-        let now = p.waiting.filter { key == nil || p.keys[$0] == key }
+        let now = p.waiting.filter { keys?.contains(p.keys[$0]) ?? true }
         p.waiting.subtract(now)
-        p.retry += now
-        guard key == nil else { continue }
+        // The first of the page is taken from the end.
+        p.retry = (p.retry + now).sorted(by: >)
+        guard keys == nil else { continue }
         if p.publishing { p.isDue = true } else { restart(p) }
       }
     }
@@ -196,14 +208,17 @@ final class Pages: @unchecked Sendable {
       p.soft = Bitmap.context(p.width, p.height)
       return .base(p)
     }
-    // The page furthest behind goes first, so the whole screen advances together; the margin waits for it.
+    return cell(of: wanted.prefix(onScreen)) ?? cell(of: wanted.dropFirst(onScreen))
+  }
+
+  /// The page furthest behind goes first, so the whole screen advances together; the margin waits for it.
+  private func cell(of pages: ArraySlice<Page>) -> Job? {
     var best: Page?
     var least = 2.0
-    for (k, p) in wanted.enumerated() where p.based && !p.dead {
+    for p in pages where p.based && !p.dead {
       if !p.retry.isEmpty { return .cell(p, p.retry.removeLast()) }
-      let n = p.keys.count
-      let done = Double(p.next) / Double(n) + (k < onScreen ? 0 : 1)
-      if p.next < n && done < least {
+      let done = Double(p.next) / Double(p.keys.count)
+      if p.next < p.keys.count && done < least {
         least = done
         best = p
       }
@@ -257,7 +272,7 @@ final class Pages: @unchecked Sendable {
         if known > 0 { p.dirty = true }
       }
     case .cell(let p, let n):
-      let key = p.keys[n], side = Int((p.cell * p.scale).rounded(.up))
+      let key = p.keys[n], side = p.side
       lock.lock()
       let before = signals
       lock.unlock()

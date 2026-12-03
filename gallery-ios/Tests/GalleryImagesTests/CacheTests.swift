@@ -29,17 +29,17 @@ struct DiskCacheTests {
   private func bytes(_ n: Int, _ byte: UInt8 = 7) -> Data { Data(repeating: byte, count: n) }
 
   @Test func whatWasPutIsThereAlsoForTheNextProcess() {
-    let scratch = Scratch(), cache = DiskCache(scratch.url, limit: 1_000)
+    let scratch = Scratch(), cache = DiskCache(scratch.url, limit: 1_000, later: DiskCache.atOnce)
     cache.put("a", bytes(10))
     #expect(cache.get("a") == bytes(10) && cache.contains("a") && cache.size == 10)
-    let next = DiskCache(scratch.url, limit: 1_000)
+    let next = DiskCache(scratch.url, limit: 1_000, later: DiskCache.atOnce)
     #expect(next.get("a") == bytes(10) && next.get("b") == nil && next.contains("a") && !next.contains("b"))
     next.put("a", bytes(20, 8))
     #expect(next.get("a") == bytes(20, 8) && next.size == 20)
   }
 
   @Test func theLeastRecentlyUsedGoesFirst() {
-    let scratch = Scratch(), time = Time(), cache = DiskCache(scratch.url, limit: 100) { time.now }
+    let scratch = Scratch(), time = Time(), cache = DiskCache(scratch.url, limit: 100, now: { time.now }, later: DiskCache.atOnce)
     for name in ["a", "b", "c"] {
       cache.put(name, bytes(30))
       time.advance(10)
@@ -54,24 +54,24 @@ struct DiskCacheTests {
 
   @Test func whatTheLastProcessUsedIsRememberedByItsTime() throws {
     let scratch = Scratch(), time = Time()
-    let first = DiskCache(scratch.url, limit: 100) { time.now }
+    let first = DiskCache(scratch.url, limit: 100, now: { time.now }, later: DiskCache.atOnce)
     for (n, name) in ["a", "b", "c"].enumerated() { first.put(name, bytes(30, UInt8(n))) }
     // The files' own times are of the Mac's clock, so they are set to what the test's says: the first is the oldest.
     for file in scratch.files {
       let n = Double(try Data(contentsOf: file)[0])
       try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_000 + n)], ofItemAtPath: file.path)
     }
-    let second = DiskCache(scratch.url, limit: 100) { time.now }
+    let second = DiskCache(scratch.url, limit: 100, now: { time.now }, later: DiskCache.atOnce)
     second.prepare()
     #expect(second.get("a") != nil)
     time.advance(10)
-    let third = DiskCache(scratch.url, limit: 100) { time.now }
+    let third = DiskCache(scratch.url, limit: 100, now: { time.now }, later: DiskCache.atOnce)
     third.put("d", bytes(30, 9))
     #expect(third.get("a") != nil && third.get("b") == nil && third.get("d") != nil && third.size <= 100)
   }
 
   @Test func whatHasJustArrivedStaysThoughTheClockWasSetBack() {
-    let scratch = Scratch(), time = Time(), cache = DiskCache(scratch.url, limit: 100) { time.now }
+    let scratch = Scratch(), time = Time(), cache = DiskCache(scratch.url, limit: 100, now: { time.now }, later: DiskCache.atOnce)
     for name in ["a", "b", "c"] { cache.put(name, bytes(30)) }
     time.advance(-900_000)
     cache.put("d", bytes(30))
@@ -80,11 +80,11 @@ struct DiskCacheTests {
 
   @Test func aFileOfTheFutureDoesNotOutliveWhatIsUsed() throws {
     let scratch = Scratch(), time = Time()
-    let first = DiskCache(scratch.url, limit: 100) { time.now }
+    let first = DiskCache(scratch.url, limit: 100, now: { time.now }, later: DiskCache.atOnce)
     first.put("a", bytes(60))
     let file = try #require(scratch.files.first)
     try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 9_000_000)], ofItemAtPath: file.path)
-    let next = DiskCache(scratch.url, limit: 100) { time.now }
+    let next = DiskCache(scratch.url, limit: 100, now: { time.now }, later: DiskCache.atOnce)
     next.prepare()
     time.advance(10)
     next.put("b", bytes(30))
@@ -95,20 +95,20 @@ struct DiskCacheTests {
 
   @Test func whatWasReadBeforeTheFolderWasIsNotTheFirstToGo() throws {
     let scratch = Scratch(), time = Time(Date().timeIntervalSince1970)
-    let first = DiskCache(scratch.url, limit: 100) { time.now }
+    let first = DiskCache(scratch.url, limit: 100, now: { time.now }, later: DiskCache.atOnce)
     for (n, name) in ["a", "b", "c"].enumerated() { first.put(name, bytes(30, UInt8(n))) }
     for file in scratch.files {
       let n = Double(try Data(contentsOf: file)[0])
       try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_000 + n)], ofItemAtPath: file.path)
     }
-    let next = DiskCache(scratch.url, limit: 100) { time.now }
+    let next = DiskCache(scratch.url, limit: 100, now: { time.now }, later: DiskCache.atOnce)
     #expect(next.get("a") != nil)
     next.put("d", bytes(30, 9))
     #expect(next.get("a") != nil && next.get("b") == nil)
   }
 
   @Test func nothingGoesWhileNothingArrives() {
-    let scratch = Scratch(), time = Time(), cache = DiskCache(scratch.url, limit: 100) { time.now }
+    let scratch = Scratch(), time = Time(), cache = DiskCache(scratch.url, limit: 100, now: { time.now }, later: DiskCache.atOnce)
     for name in ["a", "b", "c"] { cache.put(name, bytes(30)) }
     for _ in 0..<100 {
       time.advance(10_000)
@@ -117,7 +117,7 @@ struct DiskCacheTests {
   }
 
   @Test func whatTheSystemClearedIsAMissAndNothingElse() throws {
-    let scratch = Scratch(), cache = DiskCache(scratch.url, limit: 1_000)
+    let scratch = Scratch(), cache = DiskCache(scratch.url, limit: 1_000, later: DiskCache.atOnce)
     cache.put("a", bytes(10))
     cache.put("b", bytes(10))
     for file in scratch.files { try FileManager.default.removeItem(at: file) }
@@ -127,7 +127,7 @@ struct DiskCacheTests {
   }
 
   @Test func aFileCutShortIsNotGivenOut() throws {
-    let scratch = Scratch(), cache = DiskCache(scratch.url, limit: 1_000)
+    let scratch = Scratch(), cache = DiskCache(scratch.url, limit: 1_000, later: DiskCache.atOnce)
     cache.put("a", bytes(100))
     let file = try #require(scratch.files.first)
     try bytes(40).write(to: file)
@@ -137,7 +137,7 @@ struct DiskCacheTests {
   @Test func whatIsLeftOfAWriteThatWasCutShortGoes() throws {
     let scratch = Scratch()
     try bytes(40).write(to: scratch.url.appendingPathComponent("x.part"))
-    let cache = DiskCache(scratch.url, limit: 1_000)
+    let cache = DiskCache(scratch.url, limit: 1_000, later: DiskCache.atOnce)
     #expect(cache.size == 0 && scratch.files.isEmpty)
   }
 
@@ -148,20 +148,162 @@ struct DiskCacheTests {
     #expect(cache.get("a") != nil && cache.get("b") == nil)
   }
 
-  @Test func aSmallerLimitHoldsFromTheNextWrite() {
-    let scratch = Scratch(), time = Time(), cache = DiskCache(scratch.url, limit: 1_000) { time.now }
-    for name in ["a", "b", "c", "d"] {
-      cache.put(name, bytes(100))
+  private func filled(_ scratch: Scratch, _ time: Time, limit: Int = 1_000, count: Int = 10) -> DiskCache {
+    let cache = DiskCache(scratch.url, limit: limit, now: { time.now }, later: DiskCache.atOnce)
+    for n in 0..<count {
+      cache.put("\(n)", bytes(100, UInt8(n)))
       time.advance(1)
     }
+    return cache
+  }
+
+  @Test func aSmallerLimitHoldsAtOnceAndWhatWasUsedLastStays() {
+    let scratch = Scratch(), time = Time(), cache = filled(scratch, time)
+    time.advance(4_000)
+    #expect(cache.get("0") != nil)
+    cache.setLimit(500)
+    #expect(cache.size <= 500 && cache.get("0") != nil && cache.get("9") != nil && cache.get("1") == nil)
+    #expect(scratch.files.count == cache.size / 100)
+    cache.setLimit(2_000)
+    #expect(cache.size <= 500, "a larger one brings nothing back by itself")
+  }
+
+  @Test func aSmallerLimitHoldsForTheFolderThatWasNotReadYet() {
+    let scratch = Scratch(), time = Time()
+    _ = filled(scratch, time)
+    let next = DiskCache(scratch.url, limit: 1_000, now: { time.now }, later: DiskCache.atOnce)
+    next.setLimit(300)
+    #expect(scratch.files.count <= 3)
+  }
+
+  /// Reading goes on while room is made, and what is read meanwhile stays.
+  @Test func nobodyWaitsWhileRoomIsMade() {
+    let scratch = Scratch(), time = Time(), due = Held<[@Sendable () -> Void]>([])
+    let cache = DiskCache(scratch.url, limit: 1_000, now: { time.now }, later: { body in due.withLock { $0.append(body) } })
+    for n in 0..<10 { cache.put("\(n)", bytes(90, UInt8(n))) }
+    cache.prepare()
+    cache.setLimit(300)
+    #expect(cache.size == 900 && cache.get("0") != nil)
+    time.advance(4_000)
+    #expect(cache.get("0") != nil)
+    while let next = due.withLock({ $0.isEmpty ? nil : $0.removeFirst() }) { next() }
+    #expect(cache.size <= 300 && cache.get("0") != nil)
+  }
+
+  @Test func whatNobodyAskedForPushesNothingOut() throws {
+    let scratch = Scratch(), time = Time(), cache = filled(scratch, time, count: 8)
+    #expect(try cache.bring("n", bytes(100), used: 5) == .kept && cache.size == 900)
+    #expect(try cache.bring("m", bytes(100), used: 5) == .full && cache.size == 900 && !cache.contains("m"))
+    for n in 0..<8 { #expect(cache.contains("\(n)")) }
+    // Nor is it the last to go.
+    cache.put("x", bytes(100))
+    cache.put("y", bytes(100))
+    #expect(!cache.contains("n") && cache.contains("y"))
+  }
+
+  @Test func theOldestPhotoThatWasBroughtGoesFirst() throws {
+    let scratch = Scratch(), time = Time()
+    var cache = DiskCache(scratch.url, limit: 1_000, now: { time.now }, later: DiskCache.atOnce)
+    for (name, taken) in [("new", 900.0), ("old", 100), ("older than 1970", -5_000), ("future", 1e12)] {
+      #expect(try cache.bring(name, bytes(100), used: taken) == .kept)
+    }
+    // Also in the next process.
+    cache = DiskCache(scratch.url, limit: 1_000, now: { time.now }, later: DiskCache.atOnce)
+    cache.setLimit(330)
+    #expect(!cache.contains("older than 1970") && !cache.contains("old") && cache.contains("new") && cache.contains("future"))
+  }
+
+  @Test func thoseThatAreFollowedAreCountedAsTheyComeAndGo() throws {
+    let scratch = Scratch(), time = Time(), cache = filled(scratch, time, count: 5), told = Held(0)
+    let names = Set((0..<8).map { DiskCache.Name("\($0)") })
+    cache.follow(names) { told.withLock { $0 += 1 } }
+    #expect(cache.present == 5)
+    cache.put("6", bytes(10))
+    cache.put("6", bytes(20))
+    cache.put("another", bytes(10))
+    #expect(cache.present == 6 && told.withLock { $0 } > 0)
+    #expect(try cache.bring("7", bytes(10), used: 1) == .kept && cache.present == 7)
+    cache.remove("6")
+    cache.remove("6")
+    #expect(cache.present == 6)
     cache.setLimit(250)
-    #expect(cache.size == 400)
-    cache.put("e", bytes(100))
-    #expect(cache.size <= 250 && cache.get("e") != nil && cache.get("a") == nil)
+    #expect(cache.present == names.count { cache.contains($0) } && cache.present < 6)
+    cache.clear()
+    #expect(cache.present == 0)
+  }
+
+  @Test func whatTheSystemRemovedIsSeenWhenTheFolderIsReadAgain() throws {
+    let scratch = Scratch(), time = Time(), cache = filled(scratch, time, count: 5)
+    cache.follow(Set((0..<5).map { DiskCache.Name("\($0)") })) {}
+    for file in scratch.files.prefix(2) { try FileManager.default.removeItem(at: file) }
+    #expect(cache.present == 5)
+    cache.check()
+    #expect(cache.present == 3 && cache.size == 300)
+  }
+
+  /// What comes and goes while the folder is listed counts as it is afterwards.
+  @Test func countsStayTrueWhileTheFolderIsReadAgainAndAgain() async {
+    let scratch = Scratch(), cache = DiskCache(scratch.url, limit: 40_000)
+    cache.prepare()
+    cache.follow(Set((0..<60).map { DiskCache.Name("\($0)") })) {}
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { for _ in 0..<40 { cache.check() } }
+      for lane in 0..<4 {
+        group.addTask {
+          for i in 0..<120 {
+            let key = "\((i * 7 + lane * 13) % 60)"
+            if i % 3 == lane % 3 { cache.remove(key) } else { cache.put(key, Data(repeating: 1, count: 500)) }
+          }
+        }
+      }
+    }
+    let here = (0..<60).count { cache.contains("\($0)") }
+    #expect(cache.present == here && cache.size == here * 500 && scratch.files.count == here)
+  }
+
+  /// What happens while the folder is listed, without the lock, counts as it is afterwards.
+  @Test(arguments: ["put", "remove", "clear"]) func whatHappensWhileTheFolderIsReadIsNotUndone(_ what: String) {
+    let scratch = Scratch(), time = Time(), once = Held(true)
+    let first = filled(scratch, time, count: 3)
+    _ = first
+    let box = Held<DiskCache?>(nil)
+    // Nothing waits for later: the folder is being read.
+    let cache = DiskCache(scratch.url, limit: 1_000, now: { time.now }, later: { _ in }) { phase in
+      guard phase == .reading, once.withLock({ let was = $0; $0 = false; return was }), let cache = box.withLock({ $0 }) else { return }
+      switch what {
+      case "put": cache.put("new", Data(repeating: 1, count: 100))
+      case "remove": cache.remove("0")
+      default: cache.clear()
+      }
+    }
+    box.withLock { $0 = cache }
+    cache.prepare()
+    switch what {
+    case "put": #expect(cache.contains("new") && cache.size == 400)
+    case "remove": #expect(!cache.contains("0") && cache.size == 200)
+    default: #expect(!cache.contains("1") && cache.size == 0 && scratch.files.isEmpty)
+    }
+  }
+
+  /// One that is used while room is made stays.
+  @Test func whatIsUsedWhileRoomIsMadeStays() {
+    let scratch = Scratch(), time = Time(), once = Held(true), box = Held<DiskCache?>(nil)
+    let cache = DiskCache(scratch.url, limit: 1_000, now: { time.now }, later: DiskCache.atOnce) { phase in
+      guard phase == .trimming, once.withLock({ let was = $0; $0 = false; return was }), let cache = box.withLock({ $0 }) else { return }
+      time.advance(4_000)
+      _ = cache.get("0")
+    }
+    box.withLock { $0 = cache }
+    for n in 0..<10 {
+      cache.put("\(n)", bytes(100, UInt8(n)))
+      time.advance(1)
+    }
+    cache.setLimit(500)
+    #expect(cache.contains("0") && !cache.contains("1") && cache.size <= 500)
   }
 
   @Test func clearedIsEmptyOnTheDiskToo() {
-    let scratch = Scratch(), cache = DiskCache(scratch.url, limit: 1_000)
+    let scratch = Scratch(), cache = DiskCache(scratch.url, limit: 1_000, later: DiskCache.atOnce)
     cache.put("a", bytes(10))
     cache.clear()
     #expect(cache.get("a") == nil && cache.size == 0 && scratch.files.isEmpty)

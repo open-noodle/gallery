@@ -26,8 +26,8 @@ public final class GridPictures: TimelineDetails {
   public init(_ catalog: PhotoCatalog, _ pictures: LibraryPictures) {
     self.catalog = catalog
     thumbs = Thumbs(pictures)
-    pictures.listen { [weak thumbs] key in
-      if let key { thumbs?.ready(key) } else { DispatchQueue.main.async { MainActor.assumeIsolated { thumbs?.retry() } } }
+    pictures.listen { [weak thumbs] keys in
+      if let keys { thumbs?.ready(keys) } else { DispatchQueue.main.async { MainActor.assumeIsolated { thumbs?.retry() } } }
     }
     catalog.listen(self) { [weak self] news in
       DispatchQueue.main.async { MainActor.assumeIsolated { self?.came(news) } }

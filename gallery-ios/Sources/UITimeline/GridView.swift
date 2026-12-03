@@ -342,6 +342,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
       dropLevels()
       pageStore.close()
       pageStore = Pages(t)
+      lookedAt = (-1, -1)
       pageStore.background(look.surfaceRGB)
       publish()
       listen()
@@ -564,7 +565,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
       let x = levelLayer(settled)
       x.opacity = 1
       x.pinching(false)
-      x.place(0, -offset, 1, h, w, fast: fast)
+      x.place(0, -offset, 1, h, w)
       for (k, l) in levels where k != settled {
         l.clear()
         levels[k] = nil
@@ -572,11 +573,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
       want = x.wantPages
       visible = want.count
       if !fast {
-        if x.paged {
-          for p in x.margin(offset, offset + h) where !want.contains(where: { $0 === p }) { want.append(p) }
-        } else if x.last >= x.first && !scrubber.active {
-          ahead(x)
-        }
+        if x.paged { for p in x.margin(offset, offset + h) where !want.contains(where: { $0 === p }) { want.append(p) } }
       }
       let i = grid.at(rtl ? w - 1 : 0, max(0, offset + head + 20)), k = index.key(i)
       if k != topKey {
@@ -602,7 +599,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
         x.zPosition = 0
         x.opacity = 1
         x.pinching(true)
-        x.place(pb.x, pb.y, pb.scale, h, w, fast: false)
+        x.place(pb.x, pb.y, pb.scale, h, w)
         want += x.wantPages
       }
       let x = levelLayer(a)
@@ -611,12 +608,32 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
       dissolve.step(f, dt, reduced: MotionPolicy.grid.reduced) { incoming in incoming ? levels[b]?.ready ?? true : x.ready }
       x.opacity = Float(dissolve.opacity)
       x.pinching(true)
-      x.place(pa.x, pa.y, pa.scale, h, w, fast: false)
+      x.place(pa.x, pa.y, pa.scale, h, w)
       want += x.wantPages
       visible = want.count
     }
     pageStore.want(want, visible, fast)
     CATransaction.commit()
+    if zooming || !fast {
+      tellScreen()
+      for x in levels.values { x.ask() }
+    }
+    // After what is on screen was asked for.
+    if !zooming, !fast, !scrubber.active, let x = levels[settled], !x.paged, x.last >= x.first { ahead(x) }
+  }
+
+  /// Counts whatever came to a level or left it.
+  var turns = 0
+  private var lookedAt = (0, 0)
+
+  /// Says what is on screen when that is something else. Tiles are asked for in no order of their own.
+  private func tellScreen() {
+    let a = levels[zooming ? Int(zoom.rounded(.down)).clamped(0, last) : settled]
+    let b = zooming ? levels[min(last, Int(zoom.rounded(.down)).clamped(0, last) + 1)] : nil
+    let now = (a?.turn ?? 0, b === a ? 0 : b?.turn ?? 0)
+    if now == lookedAt { return }
+    lookedAt = now
+    thumbs.look(at: (a?.reading ?? []) + (b === a ? [] : b?.reading ?? []))
   }
 
   private var aheadOf = (first: -1, last: -1, tier: ThumbTier.low, version: Int64(-1))

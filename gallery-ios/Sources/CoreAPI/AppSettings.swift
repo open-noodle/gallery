@@ -9,6 +9,14 @@ public enum AppAccent: String, CaseIterable, Codable, Sendable {
   case indigo, deepPurple, pink, red, orange, yellow, lime, green, cyan, slateGray
 }
 
+/// The most a cache of pictures takes of this device, in megabytes.
+public enum CacheLimit: Int, CaseIterable, Codable, Sendable {
+  case half = 500, one = 1_000, two = 2_000, five = 5_000, ten = 10_000
+
+  public static let standard = CacheLimit.one
+  public var bytes: Int { rawValue * 1_000_000 }
+}
+
 /// What the user chose on this device, whoever is signed in. A choice this version cannot read is the default and takes no other
 /// with it.
 public struct AppSettings: Hashable, Sendable {
@@ -28,6 +36,8 @@ public struct AppSettings: Hashable, Sendable {
   public var preferRemote = false
   public var storageIndicator = true
   public var spaceBadges = true
+  public var thumbnailLimit = CacheLimit.standard
+  public var previewLimit = CacheLimit.standard
 
   public init() {}
 }
@@ -35,7 +45,7 @@ public struct AppSettings: Hashable, Sendable {
 extension AppSettings: Codable {
   private enum Keys: String, CodingKey {
     case theme, accent, colorful, haptics, spacesInBar, readOnly, libraryView, dayHeadings, density, preferRemote
-    case storageIndicator, spaceBadges
+    case storageIndicator, spaceBadges, thumbnailLimit, previewLimit
   }
 
   public init(from decoder: any Decoder) throws {
@@ -54,6 +64,8 @@ extension AppSettings: Codable {
     preferRemote = read(.preferRemote, standard.preferRemote)
     storageIndicator = read(.storageIndicator, standard.storageIndicator)
     spaceBadges = read(.spaceBadges, standard.spaceBadges)
+    thumbnailLimit = read(.thumbnailLimit, standard.thumbnailLimit)
+    previewLimit = read(.previewLimit, standard.previewLimit)
   }
 
   public func encode(to encoder: any Encoder) throws {
@@ -70,6 +82,8 @@ extension AppSettings: Codable {
     try box.encode(preferRemote, forKey: .preferRemote)
     try box.encode(storageIndicator, forKey: .storageIndicator)
     try box.encode(spaceBadges, forKey: .spaceBadges)
+    try box.encode(thumbnailLimit, forKey: .thumbnailLimit)
+    try box.encode(previewLimit, forKey: .previewLimit)
   }
 }
 
