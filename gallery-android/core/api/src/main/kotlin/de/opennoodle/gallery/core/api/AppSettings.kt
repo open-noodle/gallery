@@ -92,7 +92,35 @@ data class ViewerSettings(
   val originalVideo: Boolean = false,
   /** The server's smaller copy of a video off unmetered networks, where it has one. */
   val dataSaver: Boolean = true,
+  val slideshow: SlideshowSettings = SlideshowSettings(),
 )
+
+/** A slideshow's (appendix C, Viewer; `slideshow_config.dart`). [seconds] is each photo's time, [SLIDE_SECONDS]. */
+@Serializable
+data class SlideshowSettings(
+  /** After the last it begins again. */
+  val repeat: Boolean = true,
+  val seconds: Int = 5,
+  val look: SlideshowLook = SlideshowLook.Blurred,
+  val order: SlideshowOrder = SlideshowOrder.Forward,
+  /** A video plays to its end; off, videos are left out. Not in Flutter, where they always play. */
+  val playVideos: Boolean = true,
+) {
+  /** What was stored by hand or by an older version is brought within bounds. */
+  val slideSeconds: Int get() = seconds.coerceIn(SLIDE_SECONDS)
+
+  companion object {
+    val SLIDE_SECONDS = 5..30
+  }
+}
+
+/** How a photo fills the screen: whole, filling it, or whole over a soft copy of itself. */
+@Serializable
+enum class SlideshowLook { Contain, Cover, Blurred }
+
+/** Forward and Backward go through the list as it is; Shuffle once through all of it in a random order, each round anew. */
+@Serializable
+enum class SlideshowOrder { Forward, Backward, Shuffle }
 
 /**
  * How the Albums tab lists them. Newest first: the Flutter app's stored default (`mostRecent`, reversed) shows the albums whose
