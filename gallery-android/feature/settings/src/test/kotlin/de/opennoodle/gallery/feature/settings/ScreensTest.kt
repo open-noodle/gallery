@@ -150,6 +150,18 @@ class ScreensTest {
   }
 
   @Test
+  fun `a selection with others' photos goes into no space, unless the viewer lets only their own go`() {
+    hasSpaces = false
+    preferences()
+    assertGone("space-pick")
+    hasSpaces = true
+    node("space-pick").assertIsOff().performClick().assertIsOn()
+    assertEquals(de.opennoodle.gallery.core.api.SpacePick.OwnOnly, settings.spacePick)
+    node("space-pick").performClick()
+    assertEquals(de.opennoodle.gallery.core.api.SpacePick.AllOrNothing, settings.spacePick)
+  }
+
+  @Test
   fun `the other switches`() {
     preferences()
     node("colorful").assertIsOn().performClick()

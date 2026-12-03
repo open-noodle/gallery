@@ -69,7 +69,8 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
       if (target == null) leave()
       else {
         val picker = remember(core, route) { AddPhotosModel(scope, core.collections, core.timelines, target, core.accountKey, core.selections) }
-        AddPhotosPage(picker, core.photoGrid, context, core.appSettings.state.value.spacePick, leave) { text ->
+        val settings by core.appSettings.state.collectAsStateWithLifecycle()
+        AddPhotosPage(picker, core.photoGrid, context, settings.spacePick, leave) { text ->
           Toast.makeText(activity, text, Toast.LENGTH_SHORT).show()
           leave()
         }

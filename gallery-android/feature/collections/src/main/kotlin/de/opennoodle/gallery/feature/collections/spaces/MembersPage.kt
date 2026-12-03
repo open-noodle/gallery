@@ -95,7 +95,7 @@ fun MembersPage(model: SpaceModel, pictures: CollectionPictures, onBack: () -> U
   ) {
     when {
       space == null && !state.isRead -> SkeletonRows(64.dp)
-      space == null -> Note(CollectionIcons.Group, tr(S.spaces_members_load_failed, "error" to ""), null, "members-missing")
+      space == null -> Note(CollectionIcons.Group, tr(S.spaces_space_gone), null, "members-missing")
       else -> LazyColumn(Modifier.fillMaxSize().testTag("members"), contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = bottomRoom())) {
         items(space.members, { it.user.id.toString() }) { member ->
           val actions = state.actionsOn(member)

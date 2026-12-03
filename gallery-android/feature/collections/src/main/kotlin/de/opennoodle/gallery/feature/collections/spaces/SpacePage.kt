@@ -100,7 +100,7 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
   }
   val space = state.space
   if (state.isRead && space == null) {
-    CollectionPage(tr(S.spaces_space), onBack) { Note(CollectionIcons.Group, tr(S.spaces_space_load_failed, "error" to ""), null, "space-gone") }
+    CollectionPage(tr(S.spaces_space), onBack) { Note(CollectionIcons.Group, tr(S.spaces_space_gone), null, "space-gone") }
     return
   }
   fun access(operation: SpaceOperation) = state.access(operation)
