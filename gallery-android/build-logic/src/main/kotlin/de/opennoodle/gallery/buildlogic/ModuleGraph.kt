@@ -5,7 +5,7 @@ package de.opennoodle.gallery.buildlogic
  * listed here, nothing else. A new module needs an entry before it can be built.
  */
 object ModuleGraph {
-  private val ui = setOf(":ui:design", ":ui:motion", ":ui:timeline")
+  private val ui = setOf(":ui:design", ":ui:map", ":ui:motion", ":ui:timeline")
 
   private val allowed: Map<String, Set<String>> = mapOf(
     ":core:model" to emptySet(),
@@ -22,10 +22,12 @@ object ModuleGraph {
     ":ui:motion" to emptySet(),
     ":ui:design" to setOf(":ui:motion"),
     ":ui:timeline" to setOf(":core:api", ":core:image", ":ui:design", ":ui:motion"),
+    // The only module that knows what draws maps.
+    ":ui:map" to setOf(":core:api", ":ui:design", ":ui:motion"),
     ":bench" to setOf(":app"),
     ":bench:probe" to emptySet(),
     // The harness's app contains the screens it measures, and the way to their pictures.
-    ":bench:host" to setOf(":bench:probe", ":core:api", ":core:image", ":feature:shell", ":feature:viewer") + ui,
+    ":bench:host" to setOf(":bench:probe", ":core:api", ":core:image", ":feature:memories", ":feature:shell", ":feature:viewer") + ui,
     ":bench:pure" to emptySet(),
     // Test support. It runs the pilot fixtures against core:model; a later slice adds the module it runs.
     ":testing:fixtures" to emptySet(),

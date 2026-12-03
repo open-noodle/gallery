@@ -7,6 +7,7 @@ import de.opennoodle.gallery.core.api.TileFlags
 import de.opennoodle.gallery.core.api.TimelineCapability
 import de.opennoodle.gallery.core.api.TimelineProvider
 import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.model.GeoBounds
 import de.opennoodle.gallery.core.api.TimelineSource
 import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.core.api.anchorAt
@@ -118,6 +119,7 @@ class DatabaseTimelinesTest {
       TimelineScope.Space(world.id("s")) to copies + space + "stack",
       TimelineScope.Person(world.id("p")) to copies + "asset_face" + "partner",
       TimelineScope.Place("Berlin") to copies + member + "partner" + "remote_exif",
+      TimelineScope.Map(GeoBounds.World) to copies + member + "partner" + "remote_exif",
       TimelineScope.RemoteAssets(emptyList()) to copies,
       TimelineScope.DeviceAlbum("v", "b") to copies + "device_album",
     )
@@ -129,20 +131,21 @@ class DatabaseTimelinesTest {
   @Test
   fun `a list that lost or gained a photo through a joined table shows it`() = scene {
     world.asset("theirs", owner = "peer", favorite = true, type = "video", library = "library")
-    world.city("theirs", "Berlin")
+    world.taken("theirs", 52.5, 13.4, "Berlin")
     world.member("space")
     world.linkAlbum("space", "album")
     world.inAlbum("album", "theirs")
     val favorites = open(TimelineScope.Favorites)
     val videos = open(TimelineScope.Videos)
     val place = open(TimelineScope.Place("Berlin"))
+    val map = open(TimelineScope.Map(GeoBounds.World))
     val space = open(TimelineScope.Space(world.id("space")))
     val album = open(TimelineScope.SpaceAlbum(world.id("space"), world.id("album")))
-    for (source in listOf(favorites, videos, place, space, album)) source.until("theirs")
+    for (source in listOf(favorites, videos, place, map, space, album)) source.until("theirs")
     world.linkAlbum("space", "album", shown = false)
-    for (source in listOf(videos, place, space)) source.until()
+    for (source in listOf(videos, place, map, space)) source.until()
     world.inSpace("space", "theirs")
-    for (source in listOf(videos, place, space)) source.until("theirs")
+    for (source in listOf(videos, place, map, space)) source.until("theirs")
     world.member("space", shown = false)
     for (source in listOf(videos, place)) source.until()
     world.db.write { delete(RemoteTable.SharedSpaceMember, world.id("space"), world.id(world.viewer)) }

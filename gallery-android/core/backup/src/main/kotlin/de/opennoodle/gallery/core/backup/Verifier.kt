@@ -37,6 +37,16 @@ data class VerifyResult(
   val resynced: Boolean,
 )
 
+sealed interface VerifyProgress {
+  /** What the server sent since the last time is fetched first. */
+  data object Syncing : VerifyProgress
+
+  data class Checking(val checked: Int) : VerifyProgress
+
+  /** The server did not agree with what was synced. */
+  data object LoadingAgain : VerifyProgress
+}
+
 sealed interface VerifyOutcome {
   data class Checked(val result: VerifyResult) : VerifyOutcome
 
@@ -54,9 +64,10 @@ internal class Verifier(
   private val log: (String, Throwable?) -> Unit,
   private val serverOf: (Session) -> BackupServer,
 ) {
-  suspend fun verify(onProgress: (Int) -> Unit): VerifyOutcome {
+  suspend fun verify(onProgress: (VerifyProgress) -> Unit): VerifyOutcome {
     val session = (sessions.state.value as? SessionState.Active)?.session ?: return VerifyOutcome.NotPossible(GlobalReason.SignedOut)
     globalReason(gates.now().copy(serverTrouble = false, quotaFull = false), UploadKind.Shared)?.let { return VerifyOutcome.NotPossible(it) }
+    onProgress(VerifyProgress.Syncing)
     return try {
       if (sync.sync()) check(session, onProgress) else VerifyOutcome.NotPossible(GlobalReason.Checking)
     } catch (e: AppException) {
@@ -71,7 +82,7 @@ internal class Verifier(
     }
   }
 
-  private suspend fun check(session: Session, onProgress: (Int) -> Unit): VerifyOutcome {
+  private suspend fun check(session: Session, onProgress: (VerifyProgress) -> Unit): VerifyOutcome {
     if (sync.status.value.holdsBackup) return VerifyOutcome.NotPossible(GlobalReason.CannotReadServer)
     val server = serverOf(session)
     val groups = LinkedHashMap<DeviceKey, VerifyGroup>()
@@ -83,15 +94,17 @@ internal class Verifier(
         groups[file.item.device] = group
         if (group.copy != null && group.copy != file.copy) disagreed += file
       }
-      onProgress(groups.size)
+      onProgress(VerifyProgress.Checking(groups.size))
       if (page.size < PAGE) break
       cursor = page.last().item.let { BackupCursor(it.createdAt, it.row.low) }
     }
     val resynced = disagreed.isNotEmpty() && disagrees(session, server, disagreed, groups)
     if (resynced) {
       log("the server does not agree with what was synced", null)
+      onProgress(VerifyProgress.LoadingAgain)
       sync.resync()
     }
+    if (sessions.state.value == SessionState.Active(session)) journal.verified(session.account, clock())
     val byGroup = groups.entries.groupBy({ it.value }, { it.key })
     return VerifyOutcome.Checked(
       VerifyResult(byGroup.mapValues { it.value.size }, byGroup - VerifyGroup.BackedUp, clock(), resynced),

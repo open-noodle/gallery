@@ -132,7 +132,7 @@ class HostActivity : ComponentActivity() {
       }
     }
     if (intent.getBooleanExtra("bench", false)) {
-      Bench.start(this, stage, GridScenes(view, core, selection, images, load, ShellStage(this, stage, grid), overview, viewer, slow), meter)
+      Bench.start(this, stage, GridScenes(view, core, selection, images, load, ShellStage(this, stage, grid), overview, MemoriesStage(this, stage, grid), viewer, slow), meter)
     }
   }
 
@@ -165,7 +165,7 @@ class HostActivity : ComponentActivity() {
 /** The grid's scenes, then those that run while a sync and the hasher do, then the shell's, then those of Years and Months. */
 private class GridScenes(
   private val view: TimelineView, private val core: FakeCore, private val selection: RowSelection, private val images: Images, private val load: Load,
-  private val shell: ShellStage, private val overview: OverviewStage, private val viewer: ViewerHost, slow: Slow,
+  private val shell: ShellStage, private val overview: OverviewStage, private val memories: MemoriesStage, private val viewer: ViewerHost, slow: Slow,
 ) : SceneProvider {
   override val facts = mapOf("cells" to "200000", "variant" to slow.name.lowercase())
   override val countsDrawing = true
@@ -341,5 +341,6 @@ private class GridScenes(
     scene("tab cycle", Kind.TRANSITION) { repeat(3) { for (tab in 0 until shell.tabs) { tap(shell.tab(tab)); pause(500) } } }
     step { shell.hide() }
     overview.scenes(this)
+    memories.scenes(this)
   }
 }

@@ -10,6 +10,7 @@ import de.opennoodle.gallery.core.rest.connect.FoundServer
 import de.opennoodle.gallery.core.rest.connect.OAuthStart
 import de.opennoodle.gallery.core.rest.connect.PendingAccount
 import de.opennoodle.gallery.core.rest.connect.PendingPassword
+import de.opennoodle.gallery.core.rest.connect.ServerVersion
 import de.opennoodle.gallery.core.rest.connect.SignIn
 import de.opennoodle.gallery.core.rest.connect.SignInResult
 import de.opennoodle.gallery.core.rest.connect.VersionMismatch
@@ -60,6 +61,17 @@ enum class Busy { Find, Password, OAuth, Demo, ChangePassword }
 
 enum class InvalidEmail { LeadingSpace, TrailingSpace, NoEmail }
 
+/** What is worth knowing about a server before signing in to it. */
+enum class ServerKind {
+  Same,
+
+  /** A Gallery that came before this app: it works, without what came later. */
+  Older,
+
+  /** Stock Immich: it works, without what only Gallery has. */
+  Immich,
+}
+
 sealed interface Step {
   data object Address : Step
 
@@ -72,6 +84,8 @@ sealed interface Step {
     val mismatch: VersionMismatch?,
     /** The server did not say how it signs in. */
     val unknown: Boolean,
+    val kind: ServerKind = ServerKind.Same,
+    val version: String? = null,
   ) : Step
 
   data class ChangePassword(val name: String) : Step
@@ -232,6 +246,11 @@ class ConnectModel(
 
   /** False on the first step, where back leaves the app. */
   fun back(): Boolean {
+    // What was asked is no question any more.
+    if (current.value.question is Question.PlainHttp) {
+      dismiss()
+      return true
+    }
     work?.cancel()
     when (current.value.step) {
       Step.Address -> return false
@@ -319,7 +338,20 @@ class ConnectModel(
       message = config?.shownLoginMessage?.ifEmpty { null },
       mismatch = VersionMismatch.of(server.facts, speaks),
       unknown = features == null,
+      kind = kind(server),
+      version = server.facts.version?.toString().takeIf { kind(server) == ServerKind.Older },
     )
+  }
+
+  private fun kind(server: FoundServer): ServerKind {
+    val version = server.facts.version
+    val mine = speaks.of(server.facts)
+    return when {
+      server.facts.features == null || version == null -> ServerKind.Same
+      server.facts.isStockImmich -> ServerKind.Immich
+      version < mine && version.differenceTo(mine) in setOf(ServerVersion.Part.Major, ServerVersion.Part.Minor) -> ServerKind.Older
+      else -> ServerKind.Same
+    }
   }
 
   private fun finish(result: SignInResult, refused: Problem) {

@@ -131,10 +131,13 @@ private class AppViewerPictures(private val core: AppCore) : ViewerPictures {
 
 /**
  * Where a photo's moving pictures are: on this phone, or on the server while it answers, with the session like everything else
- * (as slice 25's `MemoryClips`). [original]: the uploaded file instead of the server's copy for playing.
+ * for the viewer and for memories alike. [original]: the uploaded file instead of the server's copy for playing.
  */
 @OptIn(UnstableApi::class)
 class SessionClips(private val context: Context, private val core: AppCore) {
+  /** A memory plays what the viewer would. */
+  val memories: (AssetDetails) -> MediaSource? = { sourceOf(it, original = false) }
+
   fun sourceOf(photo: AssetDetails, original: Boolean): MediaSource? {
     if (photo.kind == AssetKind.Video) onDevice(photo)?.let { return source(DefaultDataSource.Factory(context), it) }
     val id = (if (photo.kind == AssetKind.Video) photo.ref.remote else photo.motionVideo) ?: return null
