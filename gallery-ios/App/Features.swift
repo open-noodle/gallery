@@ -348,7 +348,8 @@ import UITimeline
     backup = BackupModel(BackupPorts(
       backup: core.backup, background: core.background, catalog: core.library.device, links: connection, sessions: core.sessions,
       device: core.system,
-      albumSync: LinkedAlbums(core.sessions, db, log: log, transport: transport) { sync.request() }
+      albumSync: LinkedAlbums(core.sessions, db, log: log, transport: transport) { sync.request() },
+      closed: core.extensionUploads.state
     ))
     connect()
   }

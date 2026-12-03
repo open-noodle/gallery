@@ -53,6 +53,8 @@ public struct ServerFeatures: Hashable, Codable, Sendable {
   public var searchOptions: Bool?
   public var spatialScene: Bool?
   public var dataSaverVideo: Bool?
+  /// `POST /assets/raw`, which the upload extension needs (9c). Absent on older Gallery servers and stock Immich: 9b uploads.
+  public var rawUpload: Bool?
 
   public init(passwordLogin: Bool? = nil, oauth: Bool? = nil, syncRequestTypes: Set<String>? = nil) {
     self.passwordLogin = passwordLogin
@@ -73,6 +75,7 @@ public struct ServerFeatures: Hashable, Codable, Sendable {
     searchOptions = box.lenient(Bool.self, .searchOptions)
     spatialScene = box.lenient(Bool.self, .spatialScene)
     dataSaverVideo = box.lenient(Bool.self, .dataSaverVideo)
+    rawUpload = box.lenient(Bool.self, .rawUpload)
   }
 }
 

@@ -130,12 +130,29 @@ struct StatusView: View {
         Button(tr(S.backup_check)) { open(.verify) }.accessibilityIdentifier("verify")
         if !model.situation.report.runs.isEmpty { Button(tr(S.backup_runs)) { open(.runs) }.accessibilityIdentifier("runs") }
       }
+      if let line = closedLine {
+        Section {
+          Label(line, systemImage: model.closed == .on ? "arrow.up.circle" : "info.circle")
+            .font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("closed")
+        }
+      }
     }
     .formWidth()
     .navigationTitle(tr(S.backup_controller_page_backup))
     .inlineTitle()
     .animation(policy.fade(Motion.base), value: said.kind)
     .keepsScreenOn()
+  }
+
+  /// What the upload extension does while the app is closed (9c); nothing where it is not offered or backup says why itself.
+  private var closedLine: String? {
+    switch model.closed {
+    case .none: nil
+    case .on: tr(S.backup_closed_on)
+    case .oldSystem: tr(S.backup_closed_old_system)
+    case .oldServer: tr(S.backup_closed_old_server)
+    case .cannotSendHere: tr(S.backup_closed_cannot_send)
+    }
   }
 
   private var albumsLine: String {

@@ -72,7 +72,7 @@ struct GraphTests {
 
   /// Spec 4.1: an extension sees CoreModel, CoreHTTP and one small shared target of its own, which sees no more than they do
   /// (CoreHTTP brings CoreAPI). GalleryStrings, which sees nothing, gives the extensions' texts the nine locales (31).
-  static let extensionTargets: [String: String] = ["Widgets": "HomeWidgets", "Share": "ShareHandOver"]
+  static let extensionTargets: [String: String] = ["Widgets": "HomeWidgets", "Share": "ShareHandOver", "BackgroundUpload": "ShareHandOver"]
   /// The one module of the app that reads what an extension hands over, where the app does not do it itself.
   static let receivers: [String: String] = ["ShareHandOver": "CoreBackup"]
 

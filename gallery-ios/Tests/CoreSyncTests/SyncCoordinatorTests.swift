@@ -30,6 +30,19 @@ struct SyncCoordinatorTests {
     #expect(timings.uploadsQuiet == .seconds(5) && timings.uploadsLongest == .seconds(10))
   }
 
+  /// What the upload extension sent is in the journal before any sync (4.1, 9c): the hook runs before the first sync is whole.
+  @Test func theHookBeforeSyncRunsBeforeEachSync() async throws {
+    try await scene { s in
+      try await s.signIn()
+      s.core.front(true)
+      try await s.until("synced") { s.core.sync.status.value.completedAt != nil }
+      #expect(s.core.beforeSyncs.value.first == false)
+      let before = s.core.beforeSyncs.value.count
+      _ = await s.core.coordinator.sync()
+      #expect(s.core.beforeSyncs.value.count > before)
+    }
+  }
+
   @Test func aConfigEventAndEveryNewConnectionSayThatTheServerMayHaveChanged() async throws {
     try await scene { s in
       try await s.signIn()

@@ -38,7 +38,7 @@ public enum ShareForm {
   }
 
   /// To the second in UTC, as the backup sends dates.
-  static func timestamp(_ date: Date) -> String {
+  public static func timestamp(_ date: Date) -> String {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = .gmt
     let seconds = max(0, min(date.timeIntervalSince1970.rounded(.down), 253_402_300_799))

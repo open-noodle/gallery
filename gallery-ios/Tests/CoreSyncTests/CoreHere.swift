@@ -21,13 +21,18 @@ final class OurCore: CoreUnderTest {
   let coordinator: SyncCoordinator
   let zone = LiveValue(TimeZone.gmt)
   let serverChanges = Shared(0)
+  /// When the hook before each sync ran: whether a sync of the session had completed then.
+  let beforeSyncs = Shared<[Bool]>([])
 
   init(_ folder: URL, _ address: String, _ store: KeptSession, _ timings: SyncTimings) async throws {
     rig = try await Rig(folder, address, user: nil, store: store)
+    let me = Shared<SyncCoordinator?>(nil)
     coordinator = SyncCoordinator(
       rig.sessions, rig.connection, rig.db, rig.cache, foreground: rig.foreground, zone: zone, log: rig.log, timings: timings,
-      onServerChanged: { [serverChanges] in serverChanges.change { $0 += 1 } }
+      onServerChanged: { [serverChanges] in serverChanges.change { $0 += 1 } },
+      beforeSync: { [beforeSyncs] _ in beforeSyncs.change { $0.append(me.value?.status.value.completedAt != nil) } }
     )
+    me.change { $0 = coordinator }
   }
 
   var session: any SessionPort { rig.sessions }

@@ -4137,6 +4137,8 @@ export type ServerFeaturesDto = {
     passwordLogin: boolean;
     /** Whether the people face statistics UI is enabled */
     peopleStatistics: boolean;
+    /** Whether POST /assets/raw exists, which takes the bare file as the request body. Absent on older servers. */
+    rawUpload?: boolean;
     /** Whether real-time transcoding is enabled */
     realtimeTranscoding: boolean;
     /** Whether reverse geocoding is enabled */
@@ -7149,6 +7151,49 @@ export function updateBulkAssetMetadata({ assetMetadataBulkUpsertDto }: {
         method: "PUT",
         body: assetMetadataBulkUpsertDto
     })));
+}
+/**
+ * Upload an asset as the request body
+ */
+export function uploadRawAsset({ duration, fileCreatedAt, fileModifiedAt, filename, isFavorite, key, livePhotoVideoId, metadata, slug, visibility, xImmichChecksum, body }: {
+    duration?: number;
+    fileCreatedAt: string;
+    fileModifiedAt: string;
+    filename: string;
+    isFavorite?: boolean;
+    key?: string;
+    livePhotoVideoId?: string;
+    metadata?: AssetMetadataUpsertItemDto[];
+    slug?: string;
+    visibility?: AssetVisibility;
+    xImmichChecksum?: string;
+    body: Blob;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: AssetMediaResponseDto;
+    } | {
+        status: 201;
+        data: AssetMediaResponseDto;
+    }>(`/assets/raw${QS.query(QS.explode({
+        duration,
+        fileCreatedAt,
+        fileModifiedAt,
+        filename,
+        isFavorite,
+        key,
+        livePhotoVideoId,
+        metadata,
+        slug,
+        visibility
+    }))}`, {
+        ...opts,
+        method: "POST",
+        body,
+        headers: oazapfts.mergeHeaders(opts?.headers, {
+            "x-immich-checksum": xImmichChecksum
+        })
+    }));
 }
 /**
  * Resolve which of the caller's spaces show the given assets

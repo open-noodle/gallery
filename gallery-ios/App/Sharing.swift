@@ -17,6 +17,8 @@ struct SharingParts: Sendable {
   let inbox: ShareInbox
   let grants: ShareGrants
   let opened: OpenedFiles
+  /// The upload extension's rules, jobs and outcomes (9c).
+  let uploadJobs: UploadJobsFolder
 
   init() {
     let group = AppBase.info("AppGroup")
@@ -30,6 +32,7 @@ struct SharingParts: Sendable {
       vault: KeychainVault(service: "\(Bundle.main.bundleIdentifier ?? "gallery").share", group: root == nil ? nil : group)
     )
     opened = OpenedFiles(AppBase.folder.appendingPathComponent("opened"))
+    uploadJobs = UploadJobsFolder(place.appendingPathComponent("Upload"))
   }
 
   /// On sign-out and a 401: the extension's grant and key first, then whatever the account had shared.
@@ -117,12 +120,15 @@ final class SharingWiring {
     let core = core
     let refresh: @Sendable () async -> Void = {
       await core.shareGrants.refresh()
+      // After the grant: the upload extension sends with its key (9c).
+      await core.extensionUploads.refresh()
       await core.shared.run()
     }
     watching = [
       Task { for await _ in core.sessions.state.values() { await refresh() } },
       Task { for await up in core.foreground.values() where up { await refresh() } },
       Task { for await _ in core.connection.link.values() { await core.shared.run() } },
+      Task { for await _ in core.extensionMoves() { await core.extensionUploads.refresh() } },
       Task { [weak self] in for await now in core.shared.uploads.values() { self?.show(now) } },
       Task { [weak self] in for await _ in core.sessions.state.values() { self?.offerOpened() } },
     ]
