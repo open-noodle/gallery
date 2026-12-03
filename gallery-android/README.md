@@ -34,6 +34,8 @@ Needs JDK 21, Node, Python 3.11 and `jq` on the PATH (mise provides the first tw
 | `GNA_PORT_OFFSET=… tools/record_collections.py` | what the three test servers answer about albums and spaces: `contracts/collections`, for the contract tests |
 | `GNA_PORT_OFFSET=… tools/record_sharing.py` | the same about shared links, partners and activity: `contracts/sharing` |
 | `GNA_SET=… GNA_PORT_OFFSET=… tools/record_people.py` | the same of people, whom it makes itself: `contracts/people` |
+| `GNA_SET=… GNA_PORT_OFFSET=… tools/record_locked.py` | the same about PIN, elevation and locked photos: `contracts/locked` |
+| `GNA_SET=… GNA_PORT_OFFSET=… tools/record_folders.py` | the same of folders and their photos: `contracts/folders` |
 | `./gradlew :core:device:test -Psequences=3000` | more random sequences of what can happen to a phone |
 | `./gradlew :core:device:test --tests '*BenchmarkTest*' -Pbenchmark` | a scan of 50,000 |
 | `tools/compare-flutter.sh export.sqlite` | checksums and album choices of the debug app on the connected phone against an exported Flutter database |
@@ -236,6 +238,13 @@ a change invalidated its topic (`CollectionTopics`), or with `eachVisit`. Later 
 
 `ServerList.patch` shows what the server has confirmed before the list is read again.
 
+`feature:collections` has the pages: the Albums and Spaces tabs (`AlbumsTab`, `SpacesTab`, their models kept by `AppCore`), and as
+`Route`s an album, a space, its members, its albums and folders (`SpaceAlbums` opens itself for a folder), an album of a space, and the
+photo picker `AddPhotos`. The app draws them in `CollectionsDestination` and hands them `CollectionHooks`: what opens a photo, a link and
+which pages exist. A page's photos are a `PhotoGrid`: `TimelineGrid` in the app, Years, Months and All of its own, the page's header in
+the grid's lane. `AddToSheet` is the picker of albums and spaces for any selection (`AddToChoices` says what it offers). What each role
+sees on a space's page and its members' page is `SpaceRoleMatrixTest`, against a truth table of its own and a snapshot of the grid.
+
 ## Shared links, partners, activity
 
 `feature:sharing` has the pages; the app draws them in `SharingDestination`. Others lead there by `Route`:
@@ -294,6 +303,37 @@ pictures are `ClipSources`: the app's go through the session's connection (`Memo
 
 The player is drawn by `ShellContent.over`, above the bar and all pages: back reaches it first, and while `OverHost.covers` nothing beneath
 it is drawn. The photo viewer can lie there as well.
+
+## Locked folder
+
+`LockedFolder` in `core:rest` is whether locked photos may be seen. It begins closed in every process, only the PIN (or the one kept under a
+finger, `AndroidBiometrics`) opens it, and leaving, the background, the screen, the server going and a quarter of an hour without a touch
+close it: at once here, and on the server as soon as that can be told, which a mark on the disk remembers over a death (`LockedVault`).
+The server takes any number of wrong PINs, and the app adds no limit of its own.
+
+- **Who shows a locked photo**: `TimelineScope.Locked`, which `DatabaseTimelines` empties itself when the folder closes. `LockedRuleTest` lists
+  every timeline, list query and place that reads photos; a new one fails until somebody has looked at it.
+- **An open folder elevates the whole session**: the server then answers searches, memories and pictures with locked photos too. Who shows
+  what the server lists leaves out `visibility: locked`, and who asks for a picture by an id alone asks `DatabaseLockedPhotos.contains` first.
+- **Caches**: pictures of locked photos are kept nowhere (`ImageSubject.Photo.isLocked`), and those kept before are forgotten (`forgetLocked`).
+  A new cache joins `Images.forget`. Names go through `nameForOthers` where a notification or a list of tasks has them.
+- **Shares** of them go through `LockedShareProvider`, which shows the system's list of apps nothing, and are gone after ten minutes.
+- **The page**: `LockedScreen` is `FLAG_SECURE` until something else has been drawn, and has keys of its own. `LockedGrid` is where the grid
+  comes in. A viewer over it is opened with `ViewerOrigin.Locked` from `PlainLockedGrid`'s `onOpen` and has to be `isInLocked` for `Navigation`.
+- **Locking from elsewhere**: `rememberLockPhotos(mutations, messages).start(eligible)` asks what has to be asked (`Locking`).
+
+## Folders
+
+Where the originals lie on the server (`view/folder/unique-paths`, `view/folder`), which every server has: stock Immich lists the
+viewer's own photos, Gallery also those of their spaces. `FolderLists` (`core:rest`'s `LiveFolderLists`) keeps both answers as
+`ServerList`s, read on every visit and again after a sync while somebody looks; `folderTree` makes the tree, and a folder is its path.
+
+`feature:folders` has the page, one `Route.Folder(path)` per level, so back and a process death need nothing more; a crumb goes back
+to its page (`toFolder`). A folder's photos are the server's ids that are synced here (`TimelineScope.RemoteAssets`, in the user's
+order), in the timeline's grid without a selection; those not here yet are counted. The order is `AppSettings.folderOrder`.
+
+- **Library (20)**: `folderRows()` in `Registry.library`. The row needs nothing else, and is never hidden.
+- **Viewer (15)**: a tap opens `Route.Asset` once `Registry.canOpen` says so; until then it does nothing.
 
 ## Widgets
 

@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -25,6 +26,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.opennoodle.gallery.core.api.Album
+import de.opennoodle.gallery.core.api.AlbumOrder
 import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.api.CollectionUser
 import de.opennoodle.gallery.core.api.DeviceAlbum
@@ -37,6 +40,7 @@ import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.PhotoList
 import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.ui.design.components.LibraryRow
 import de.opennoodle.gallery.ui.design.components.LibraryRows
@@ -267,11 +271,32 @@ class LibraryPageTest {
   @Test
   fun `a tap on the tab reaches the shelves, again scrolls to the top`() {
     everything()
+    val tall = LibraryShelf { scope ->
+      LaunchedEffect(scope) { scope.taps.collect { taps += it } }
+      Text("people", Modifier.testTag("shelf:people").height(1200.dp))
+    }
+    slots = LibrarySlots(people = tall, rows = slots.rows)
     show()
-    scrollTo("quiet")
+    scrollTo("bottom")
+    compose.onNodeWithTag("pinned").assertIsNotDisplayed()
     compose.runOnIdle { host.tap(TabTap(again = true)) }
     compose.waitForIdle()
     compose.onNodeWithTag("pinned").assertIsDisplayed()
     assertTrue(taps.isNotEmpty())
+  }
+
+  @Test
+  fun `the albums shelf shows the albums and opens one, and is not there without any`() {
+    everything()
+    val list = MutableStateFlow<List<Album>>(emptyList())
+    slots = LibrarySlots(albums = albumsShelf(list, pictures), rows = slots.rows)
+    show()
+    compose.onNodeWithTag("albums-shelf").assertDoesNotExist()
+    list.value = listOf(
+      Album(id("trip"), "Trip", "", 0, 0, details(RowKey(0, 9)), false, AlbumOrder.NewestFirst, 12, null, null, null, null, false),
+    )
+    compose.onNodeWithTag("album:${id("trip")}").assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Trip, 12 items")))
+      .performClick()
+    assertEquals(listOf<Route>(Route.Album(id("trip"))), opened)
   }
 }

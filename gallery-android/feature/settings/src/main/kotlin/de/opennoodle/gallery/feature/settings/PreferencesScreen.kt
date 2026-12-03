@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.api.AppSettings
+import de.opennoodle.gallery.core.api.SpacePick
 import de.opennoodle.gallery.core.api.ThemeChoice
 import de.opennoodle.gallery.ui.design.components.FormPage
 import de.opennoodle.gallery.ui.design.components.Icons
@@ -84,6 +85,10 @@ fun PreferencesScreen(
       Heading(tr(S.setting_nav_title))
       Toggle(tr(S.setting_nav_show_spaces), settings.spacesInDock, "spaces-in-dock", tr(S.setting_nav_show_spaces_subtitle)) { on ->
         onChange { it.copy(spacesInDock = on) }
+      }
+      // Off is the Flutter app's way: a selection with others' photos goes into no space.
+      Toggle(tr(S.setting_spaces_own_photos_only), settings.spacePick == SpacePick.OwnOnly, "space-pick", tr(S.setting_spaces_own_photos_only_subtitle)) { on ->
+        onChange { it.copy(spacePick = if (on) SpacePick.OwnOnly else SpacePick.AllOrNothing) }
       }
     }
     Column {

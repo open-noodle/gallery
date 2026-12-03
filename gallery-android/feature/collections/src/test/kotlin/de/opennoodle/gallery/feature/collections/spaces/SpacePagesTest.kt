@@ -1,0 +1,358 @@
+package de.opennoodle.gallery.feature.collections.spaces
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.opennoodle.gallery.core.api.CollectionChange
+import de.opennoodle.gallery.core.api.CollectionResult
+import de.opennoodle.gallery.core.api.SpaceAlbums
+import de.opennoodle.gallery.core.api.SpaceRemoval
+import de.opennoodle.gallery.core.api.SyncStatus
+import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.api.TimelineState
+import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.model.SpaceRole
+import de.opennoodle.gallery.feature.collections.FakeCollections
+import de.opennoodle.gallery.feature.collections.FakeMutations
+import de.opennoodle.gallery.feature.collections.FakeSettings
+import de.opennoodle.gallery.feature.collections.FakeTimelines
+import de.opennoodle.gallery.feature.collections.NoPictures
+import de.opennoodle.gallery.feature.collections.PlainGrid
+import de.opennoodle.gallery.feature.collections.Window
+import de.opennoodle.gallery.feature.collections.albums.CollectionHooks
+import de.opennoodle.gallery.feature.collections.context
+import de.opennoodle.gallery.feature.collections.folder
+import de.opennoodle.gallery.feature.collections.id
+import de.opennoodle.gallery.feature.collections.space
+import de.opennoodle.gallery.feature.collections.spaceAlbum
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/**
+ * A space's page, its members, its albums and folders and an album of it: `space_detail_top_sliver_test.dart`, `space_b6_mutations_test.dart`,
+ * `space_members_page_test.dart`, `space_albums_page_test.dart`, `space_album_detail_page_test.dart`, `space_album_empty_state_test.dart`, and
+ * appendix A rows of slices 18 and 19.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w800dp-h1280dp-mdpi")
+class SpacePagesTest {
+  @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+  private val collections = FakeCollections()
+  private val timelines = FakeTimelines()
+  private val opened = ArrayList<Route>()
+  private var left = 0
+  private var leftSpace = 0
+  private val family = id("Family")
+  private val status = MutableStateFlow(SyncStatus(completedAt = 1))
+
+  private fun hooks() = CollectionHooks({ opened += it })
+
+  private fun page(role: SpaceRole = SpaceRole.Owner, online: Boolean = true, content: @Composable (SpaceModel) -> Unit) {
+    compose.setContent {
+      Window {
+        val scope = rememberCoroutineScope()
+        val model = remember { SpaceModel(scope, collections, timelines, MutableStateFlow(context(online)), status, family) }
+        content(model)
+      }
+    }
+    compose.waitForIdle()
+  }
+
+  private fun spacePage(role: SpaceRole = SpaceRole.Owner, online: Boolean = true) {
+    collections.showSpace(space("Family", role, description = "Our photos"))
+    page(role, online) { SpacePage(it, collections, PlainGrid, NoPictures, hooks()) { left++ } }
+  }
+
+  @Test
+  fun `a space shows its photos below what it is, and marks what is new as seen`() {
+    spacePage()
+    compose.onNodeWithTag("space-header").assertIsDisplayed()
+    compose.onNodeWithText("Our photos").assertIsDisplayed()
+    compose.onAllNodesWithTag("tile:0").assertCountEquals(1)
+    assertEquals(TimelineScope.Space(family), timelines.opened.single())
+    assertEquals(listOf<CollectionChange>(CollectionChange.SpaceViewed(family)), collections.changes)
+  }
+
+  @Test
+  fun `before the first sync is through, an empty space says it is syncing, not that it is empty`() {
+    timelines.states[TimelineScope.Space(family)] = MutableStateFlow(TimelineState.Ready(FakeTimelines.snapshot(0)))
+    status.value = SyncStatus(isRunning = true)
+    spacePage()
+    compose.onNodeWithTag("sync-banner").assertIsDisplayed()
+    compose.onAllNodesWithTag("space-empty").assertCountEquals(0)
+    status.value = SyncStatus(completedAt = 1)
+    compose.onNodeWithTag("space-empty").assertIsDisplayed()
+  }
+
+  @Test
+  fun `a space that is gone says so`() {
+    collections.showSpace(null, family)
+    page { SpacePage(it, collections, PlainGrid, NoPictures, hooks()) { left++ } }
+    compose.onNodeWithTag("space-gone").assertIsDisplayed()
+  }
+
+  @Test
+  fun `removing photos that an album of the space brings says which album keeps them`() {
+    collections.removal = SpaceRemoval(listOf(RemoteId(1, 2)), 1, listOf("Summer"))
+    spacePage(SpaceRole.Editor)
+    compose.onNodeWithTag("tile:0").performTouchInput { longClick() }
+    compose.onNodeWithTag("tile:1").performClick()
+    compose.onNodeWithTag("bar-remove").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf(family to listOf(RemoteId(1, 1), RemoteId(1, 2))), collections.removed)
+    compose.onNodeWithText("This photo is in the album \"Summer\"", substring = true).assertIsDisplayed()
+  }
+
+  @Test
+  fun `a viewer of a space cannot remove photos from it`() {
+    spacePage(SpaceRole.Viewer)
+    compose.onNodeWithTag("tile:0").performTouchInput { longClick() }
+    compose.onNodeWithTag("bar-add-to").assertIsDisplayed()
+    compose.onAllNodesWithTag("bar-remove").assertCountEquals(0)
+  }
+
+  @Test
+  fun `hiding the space from the timeline says so`() {
+    spacePage(SpaceRole.Viewer)
+    compose.onNodeWithTag("space-menu").performClick()
+    compose.onNodeWithTag("menu-timeline").performClick()
+    compose.waitForIdle()
+    assertEquals(CollectionChange.ShowSpaceInTimeline(family, false), collections.changes.last())
+    compose.onNodeWithText("Space removed from timeline").assertIsDisplayed()
+  }
+
+  @Test
+  fun `adding photos opens the picker for this space`() {
+    spacePage(SpaceRole.Editor)
+    compose.onNodeWithTag("space-add").performClick()
+    assertEquals(listOf<Route>(Route.AddPhotos(space = family)), opened)
+  }
+
+  @Test
+  fun `the albums shelf leads to the albums, and a viewer of a space without any sees no shelf`() {
+    collections.spaceAlbumList[family] = MutableStateFlow(SpaceAlbums(listOf(spaceAlbum("Summer", "Family")), emptyList()))
+    spacePage(SpaceRole.Viewer)
+    compose.onNodeWithTag("shelf-album:${id("Summer")}").performClick()
+    assertEquals(listOf<Route>(Route.SpaceAlbum(family, id("Summer"))), opened)
+  }
+
+  @Test
+  fun `without albums a viewer sees no shelf`() {
+    spacePage(SpaceRole.Viewer)
+    compose.onAllNodesWithTag("albums-shelf").assertCountEquals(0)
+  }
+
+  @Test
+  fun `leaving from the members' page asks, leaves, and takes the space's page with it`() {
+    collections.showSpace(space("Family", SpaceRole.Viewer))
+    page(SpaceRole.Viewer) { MembersPage(it, NoPictures, { left++ }) { leftSpace++ } }
+    compose.onNodeWithTag("member:${id("me")}").performClick()
+    compose.onNodeWithTag("confirm").performClick()
+    compose.waitForIdle()
+    assertEquals(CollectionChange.LeaveSpace(family), collections.changes.last())
+    assertEquals(1, leftSpace)
+    assertEquals(0, left)
+  }
+
+  @Test
+  fun `an owner makes a viewer an editor`() {
+    collections.showSpace(space("Family", SpaceRole.Owner, members = listOf(de.opennoodle.gallery.feature.collections.member("me", SpaceRole.Owner), de.opennoodle.gallery.feature.collections.member("cleo", SpaceRole.Viewer))))
+    page { MembersPage(it, NoPictures, { left++ }) { leftSpace++ } }
+    compose.onNodeWithTag("role:${id("cleo")}", useUnmergedTree = true).assertIsDisplayed()
+    compose.onNodeWithTag("member:${id("cleo")}").performClick()
+    compose.onNodeWithTag("make:Editor").performClick()
+    compose.waitForIdle()
+    assertEquals(CollectionChange.SetSpaceRole(family, id("cleo"), SpaceRole.Editor), collections.changes.last())
+    compose.onNodeWithText("Changed Cleo's role to Editor").assertIsDisplayed()
+  }
+
+  @Test
+  fun `members are added from the server's users, and those in it already are not offered`() {
+    collections.showSpace(space("Family", SpaceRole.Owner, members = listOf(de.opennoodle.gallery.feature.collections.member("me", SpaceRole.Owner), de.opennoodle.gallery.feature.collections.member("ben", SpaceRole.Viewer))))
+    page { MembersPage(it, NoPictures, { left++ }) { leftSpace++ } }
+    compose.onNodeWithTag("add-member").performClick()
+    compose.onAllNodesWithTag("user:${id("ben")}").assertCountEquals(0)
+    compose.onNodeWithTag("user:${id("cleo")}").performClick()
+    compose.onNodeWithTag("add-users").performClick()
+    compose.waitForIdle()
+    assertEquals(CollectionChange.AddSpaceMembers(family, listOf(id("cleo"))), collections.changes.last())
+  }
+
+  // Albums and folders (slice 19).
+
+  private fun albums(folder: RemoteId? = null, role: SpaceRole = SpaceRole.Owner) {
+    collections.showSpace(space("Family", role))
+    collections.spaceAlbumList[family] = MutableStateFlow(
+      SpaceAlbums(
+        listOf(spaceAlbum("Summer", "Family", folder = "Trips"), spaceAlbum("Ski", "Family", folder = "Winter"), spaceAlbum("Home", "Family")),
+        listOf(folder("Trips"), folder("Winter", parent = "Trips")),
+      ),
+    )
+    page(role) { SpaceAlbumsPage(it, folder, collections, FakeSettings(), NoPictures, hooks()) { left++ } }
+  }
+
+  @Test
+  fun `a folder opens a page like this one, a level down`() {
+    albums()
+    compose.onNodeWithTag("folder:${id("Trips")}").performClick()
+    assertEquals(listOf<Route>(Route.SpaceAlbums(family, id("Trips"))), opened)
+    compose.onAllNodesWithTag("space-album:${id("Summer")}").assertCountEquals(0)
+    compose.onNodeWithTag("space-album:${id("Home")}").assertIsDisplayed()
+  }
+
+  @Test
+  fun `in a folder, its albums and folders, and its name as the title`() {
+    albums(id("Trips"))
+    compose.onNodeWithTag("title").assertIsDisplayed()
+    compose.onNodeWithText("Trips").assertIsDisplayed()
+    compose.onNodeWithTag("space-album:${id("Summer")}").assertIsDisplayed()
+    compose.onNodeWithTag("folder:${id("Winter")}").assertIsDisplayed()
+  }
+
+  @Test
+  fun `search looks into every folder and says where an album lies`() {
+    albums()
+    compose.onNodeWithTag("space-albums-query").performTextInput("ski")
+    compose.onNodeWithText("Trips › Winter").assertIsDisplayed()
+  }
+
+  @Test
+  fun `a folder name that is taken is said in the server's terms`() {
+    collections.answer = { CollectionResult(AppError.Validation("A folder named \"Trips\" already exists here")) }
+    albums()
+    compose.onNodeWithTag("new-folder").performClick()
+    compose.onNodeWithTag("name").performTextInput("Trips")
+    compose.onNodeWithTag("confirm").performClick()
+    compose.onNodeWithText("A folder with that name already exists here").assertIsDisplayed()
+  }
+
+  @Test
+  fun `a viewer makes no folders and no albums, and links none`() {
+    albums(role = SpaceRole.Viewer)
+    for (tag in listOf("new-folder", "new-album", "link-albums")) compose.onAllNodesWithTag(tag).assertCountEquals(0)
+  }
+
+  @Test
+  fun `an album of a space without photos tells a writer to add some, and a viewer that they will come`() {
+    collections.showSpace(space("Family", SpaceRole.Viewer))
+    collections.spaceAlbumList[family] = MutableStateFlow(SpaceAlbums(listOf(spaceAlbum("Summer", "Family")), emptyList()))
+    timelines.states[TimelineScope.SpaceAlbum(family, id("Summer"))] = MutableStateFlow(TimelineState.Ready(FakeTimelines.snapshot(0)))
+    page(SpaceRole.Viewer) {
+      val scope = rememberCoroutineScope()
+      val photos = remember { spaceAlbumPhotos(scope, timelines, family, id("Summer")) }
+      SpaceAlbumPage(it, id("Summer"), photos, collections, FakeMutations(), PlainGrid, NoPictures, hooks()) { left++ }
+    }
+    compose.onNodeWithText("Photos added to this album will show up here.").assertIsDisplayed()
+    compose.onAllNodesWithTag("empty-add").assertCountEquals(0)
+  }
+
+  @Test
+  fun `an editor changes name, description and color of a space`() {
+    spacePage(SpaceRole.Editor)
+    compose.onNodeWithTag("space-menu").performClick()
+    compose.onNodeWithTag("menu-edit").performClick()
+    compose.onNodeWithTag("name").performTextReplacement("Family 2026")
+    compose.onNodeWithTag("color:green").performClick()
+    compose.onNodeWithTag("confirm").performClick()
+    compose.waitForIdle()
+    assertEquals(CollectionChange.EditSpace(family, "Family 2026", "Our photos", "green"), collections.changes.last())
+    compose.onNodeWithText("Space updated").assertIsDisplayed()
+  }
+
+  @Test
+  fun `a removal the server refuses says so, and the photos stay selected`() {
+    collections.removalError = AppError.Forbidden
+    spacePage(SpaceRole.Editor)
+    compose.onNodeWithTag("tile:0").performTouchInput { longClick() }
+    compose.onNodeWithTag("bar-remove").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithText("Error removing assets from space", substring = true).assertExists()
+    compose.onNodeWithTag("selected").assertIsDisplayed()
+  }
+
+  @Test
+  fun `albums are linked from the viewer's own, those linked already left out`() {
+    collections.albumList.value = listOf(de.opennoodle.gallery.feature.collections.album("Summer"), de.opennoodle.gallery.feature.collections.album("Beach"))
+    albums()
+    compose.onNodeWithTag("link-albums").performClick()
+    compose.onAllNodesWithTag("link:${id("Summer")}").assertCountEquals(0)
+    compose.onNodeWithTag("link:${id("Beach")}").performClick()
+    compose.onNodeWithTag("confirm").performClick()
+    compose.waitForIdle()
+    assertEquals(CollectionChange.LinkAlbums(family, listOf(id("Beach")), null), collections.changes.last())
+  }
+
+  @Test
+  fun `a member hides an album of a space from their own timeline, an editor also unlinks it`() {
+    albums(role = SpaceRole.Viewer)
+    compose.onNodeWithTag("space-album:${id("Home")}").performTouchInput { longClick() }
+    compose.onAllNodesWithTag("album-unlink").assertCountEquals(0)
+    compose.onNodeWithTag("album-my-timeline").performClick()
+    compose.waitForIdle()
+    assertEquals(CollectionChange.HideAlbumFromMyTimeline(family, id("Home"), true), collections.changes.last())
+  }
+
+  @Test
+  fun `an editor unlinks an album after asking`() {
+    albums(role = SpaceRole.Editor)
+    compose.onNodeWithTag("space-album:${id("Home")}").performTouchInput { longClick() }
+    compose.onNodeWithTag("album-unlink").performClick()
+    compose.onNodeWithTag("confirm").performClick()
+    compose.waitForIdle()
+    assertEquals(CollectionChange.UnlinkAlbum(family, id("Home")), collections.changes.last())
+  }
+
+  @Test
+  fun `in an album of a space an editor removes photos from it, a viewer cannot`() {
+    val mutations = FakeMutations()
+    collections.showSpace(space("Family", SpaceRole.Editor))
+    collections.spaceAlbumList[family] = MutableStateFlow(SpaceAlbums(listOf(spaceAlbum("Summer", "Family")), emptyList()))
+    page(SpaceRole.Editor) {
+      val scope = rememberCoroutineScope()
+      val photos = remember { spaceAlbumPhotos(scope, timelines, family, id("Summer")) }
+      SpaceAlbumPage(it, id("Summer"), photos, collections, mutations, PlainGrid, NoPictures, hooks()) { left++ }
+    }
+    compose.onNodeWithTag("tile:0").performTouchInput { longClick() }
+    compose.onNodeWithTag("bar-remove").performClick()
+    compose.waitForIdle()
+    assertEquals(de.opennoodle.gallery.core.api.Mutation.RemoveFromAlbum(id("Summer"), listOf(RemoteId(1, 1))), mutations.asked.single())
+  }
+
+  @Test
+  fun `writers of a space make a link of what they selected, scoped to the space, and viewers do not`() {
+    val linked = ArrayList<Pair<Int, RemoteId?>>()
+    collections.showSpace(space("Family", SpaceRole.Editor))
+    page(SpaceRole.Editor) { SpacePage(it, collections, PlainGrid, NoPictures, CollectionHooks({ opened += it }, linkPhotos = { facts, space -> linked += facts.size to space })) { left++ } }
+    compose.onNodeWithTag("tile:0").performTouchInput { longClick() }
+    compose.onNodeWithTag("bar-link").performClick()
+    assertEquals(listOf(1 to family), linked)
+  }
+
+  @Test
+  fun `a viewer of a space has no link to make`() {
+    collections.showSpace(space("Family", SpaceRole.Viewer))
+    page(SpaceRole.Viewer) { SpacePage(it, collections, PlainGrid, NoPictures, CollectionHooks({ opened += it }, linkPhotos = { _, _ -> })) { left++ } }
+    compose.onNodeWithTag("tile:0").performTouchInput { longClick() }
+    compose.onAllNodesWithTag("bar-link").assertCountEquals(0)
+  }
+}

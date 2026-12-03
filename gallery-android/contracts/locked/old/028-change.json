@@ -1,0 +1,13 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/auth/pin-code",
+    "body": {
+      "pinCode": "123456",
+      "newPinCode": "654321"
+    }
+  },
+  "response": {
+    "status": 204
+  }
+}

@@ -64,6 +64,14 @@ class DeepLinkParserTest {
   }
 
   @Test
+  fun `no link leads into the locked folder`() {
+    for (scheme in listOf("immich", "noodle-gallery")) for (place in listOf("locked", "locked-folder", "lockedFolder", "LockedFolder", "pin", "photos?visibility=locked", "")) {
+      val link = "$scheme://$place"
+      assertEquals(link, DeepLink.Unsupported, DeepLinkParser.parse(link, signedIn = true))
+    }
+  }
+
+  @Test
   fun `a route survives being saved`() {
     for (route in routes.values.filterNotNull() + Route.Connect + Route.Asset(id, id)) {
       assertEquals(route, Json.decodeFromString<Route>(Json.encodeToString<Route>(route)))

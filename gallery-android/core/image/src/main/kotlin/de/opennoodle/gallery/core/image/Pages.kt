@@ -713,6 +713,14 @@ class Squares<B : Any>(
   /** Out of memory; they are still on the disk. */
   fun clear() = cache.clear()
 
+  /** Of [photos], whatever they were kept under: neither in memory nor on the disk, nor written later. Blocking. */
+  fun forget(photos: Collection<ImageSubject.Photo>) {
+    epoch.incrementAndGet()
+    cache.clear()
+    val store = disk ?: return
+    for (photo in photos) SquareId.of(photo.copy(isLocked = false))?.let(store::remove)
+  }
+
   /** The disk too. Blocking. */
   fun wipe() {
     epoch.incrementAndGet()

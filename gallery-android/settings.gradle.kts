@@ -22,6 +22,9 @@ include(":app")
 include(":core:model", ":core:api", ":core:http", ":core:rest", ":core:db", ":core:db-bench", ":core:device", ":core:sync")
 include(":core:backup", ":core:media", ":core:image")
 include(":ui:design", ":ui:map", ":ui:motion", ":ui:timeline")
-include(":feature:backup", ":feature:connect", ":feature:library", ":feature:memories", ":feature:people", ":feature:photos", ":feature:places", ":feature:settings", ":feature:sharing", ":feature:shell", ":feature:widget")
+include(
+  ":feature:backup", ":feature:collections", ":feature:connect", ":feature:folders", ":feature:library", ":feature:locked", ":feature:memories", ":feature:people", ":feature:photos", ":feature:places",
+  ":feature:settings", ":feature:sharing", ":feature:shell", ":feature:widget",
+)
 include(":testing:fixtures", ":testing:conformance")
 include(":bench", ":bench:probe", ":bench:host", ":bench:pure")

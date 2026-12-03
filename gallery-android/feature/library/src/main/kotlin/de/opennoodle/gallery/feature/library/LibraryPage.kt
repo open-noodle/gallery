@@ -108,7 +108,7 @@ fun LibraryPage(host: TabHost, model: LibraryModel, pictures: LibraryPictures, s
       slots.places?.let { places -> item("places") { Column(Modifier.widthIn(max = MOST_WIDE)) { places.Shelf(scope) } } }
       slots.memories?.let { memories -> item("memories") { Column(Modifier.widthIn(max = MOST_WIDE)) { memories.Shelf(scope) } } }
       item("quiet") { QuietGroup(slots.rows, facts.isOnline, host::open) }
-      item("bottom") { Spacer(Modifier.height(host.room.bottom)) }
+      item("bottom") { Spacer(Modifier.height(host.room.bottom).testTag("bottom")) }
     }
   }
 }
