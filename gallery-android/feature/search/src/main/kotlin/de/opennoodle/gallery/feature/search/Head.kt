@@ -44,6 +44,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -81,6 +84,16 @@ import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 
+/** A section in a system trace; nothing outside one. */
+internal inline fun <T> trace(name: String, block: () -> T): T {
+  android.os.Trace.beginSection(name)
+  try {
+    return block()
+  } finally {
+    android.os.Trace.endSection()
+  }
+}
+
 /** Stands before the cursor while a query is set, so that a soft keyboard reports a deletion in a field that looks empty. */
 private const val GUARD = "​"
 
@@ -102,7 +115,7 @@ internal fun Head(
   modifier: Modifier,
 ) {
   Column(modifier.background(MaterialTheme.colorScheme.surface).statusBarsPadding().padding(top = 8.dp)) {
-    Field(model, state, options, capabilities, online, words, wide, paneOpen, onSheet, onPane)
+    Box(Modifier.zIndex(1f)) { Field(model, state, options, capabilities, online, words, wide, paneOpen, onSheet, onPane) }
     Chips(model, state, options, online, words, onSheet)
     CountLine(model, state, answer, total, words)
   }
@@ -131,7 +144,7 @@ private fun Field(
   val matcher = remember(words, capabilities) {
     SuggestionMatcher(words.monthNames, QuickRange.entries.associateWith(words::quick), smartSearch = capabilities.smart(), ocr = capabilities?.ocr == true)
   }
-  val suggestions = remember(typed, options, matcher, state.isQueryMode) { matcher.match(typed, options, state.isQueryMode) }
+  val suggestions = remember(typed, options, matcher, state.isQueryMode) { trace("search:match") { matcher.match(typed, options, state.isQueryMode) } }
   val recent by model.recent.collectAsStateWithLifecycle()
 
   fun setTyped(text: String) {
@@ -206,7 +219,7 @@ private fun Field(
                   field = value
                 }
               },
-              Modifier.fillMaxWidth().testTag("search-field").onFocusChanged { focused = it.isFocused }.semantics {
+              Modifier.fillMaxWidth().graphicsLayer().testTag("search-field").onFocusChanged { focused = it.isFocused }.semantics {
                 contentDescription = words.hint(model.scope, hasToken)
               },
               enabled = online,
@@ -226,7 +239,15 @@ private fun Field(
       }
     }
     if (focused) {
-      Lines(typed, suggestions, recent, words, ::take, onRecent = { text -> setTyped(""); focus.clearFocus(); model.submit(text) }, onForget = model::forget, onType = { setTyped(it) })
+      // Over what lies below, taking no room: the chips, the count and the grid neither move nor lay out anew as lines come and go.
+      Box(
+        Modifier.layout { measurable, constraints ->
+          val placeable = measurable.measure(constraints)
+          layout(placeable.width, 0) { placeable.place(0, 0) }
+        },
+      ) {
+        Lines(typed, suggestions, recent, words, ::take, onRecent = { text -> setTyped(""); focus.clearFocus(); model.submit(text) }, onForget = model::forget, onType = { setTyped(it) })
+      }
     }
 }
 

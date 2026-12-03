@@ -60,3 +60,12 @@ dependencies {
   testImplementation(libs.androidx.junit)
   testImplementation(libs.robolectric)
 }
+
+// `-Pgallery.composeTracing`: composition in system traces, function by function, for looking at a scene with Perfetto. Such a
+// build is for looking only, never for results.
+if (providers.gradleProperty("gallery.composeTracing").isPresent) {
+  dependencies {
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.runtime.tracing)
+  }
+}

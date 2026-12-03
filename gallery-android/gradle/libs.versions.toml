@@ -41,6 +41,7 @@ animal-sniffer = { module = "org.codehaus.mojo:animal-sniffer", version.ref = "a
 android-signatures = { module = "com.toasttab.android:gummy-bears-api-30", version.ref = "androidSignatures" }
 
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
+compose-runtime-tracing = { module = "androidx.compose.runtime:runtime-tracing" }
 compose-ui = { module = "androidx.compose.ui:ui" }
 compose-foundation = { module = "androidx.compose.foundation:foundation" }
 compose-material3 = { module = "androidx.compose.material3:material3" }
