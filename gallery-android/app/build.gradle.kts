@@ -171,7 +171,9 @@ dependencies {
   implementation(project(":feature:collections"))
   implementation(project(":feature:connect"))
   implementation(project(":feature:folders"))
+  implementation(project(":feature:incoming"))
   implementation(project(":feature:locked"))
+  implementation(project(":feature:library"))
   implementation(project(":feature:memories"))
   implementation(project(":feature:people"))
   implementation(project(":feature:photos"))
@@ -180,6 +182,7 @@ dependencies {
   implementation(project(":feature:settings"))
   implementation(project(":feature:sharing"))
   implementation(project(":feature:shell"))
+  implementation(project(":feature:viewer"))
   implementation(project(":feature:widget"))
   implementation(project(":ui:design"))
   implementation(project(":ui:map"))
@@ -212,4 +215,5 @@ dependencies {
   androidTestImplementation(libs.mockwebserver)
   androidTestImplementation(libs.okhttp.tls)
   androidTestImplementation(libs.test.runner)
+  androidTestImplementation(libs.uiautomator)
 }

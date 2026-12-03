@@ -64,6 +64,7 @@ import de.opennoodle.gallery.ui.motion.LocalHaptics
 private enum class Section(val route: Route, val title: StringKey, val subtitle: StringKey?, val tag: String, val icon: ImageVector) {
   Preferences(Route.PreferenceSettings, S.preferences_settings_title, S.preferences_settings_subtitle, "preferences", Icons.Palette),
   PhotoGrid(Route.PhotoGridSettings, S.photo_grid, null, "photo-grid", Icons.Photos),
+  Viewer(Route.ViewerSettings, S.asset_viewer_settings_title, S.asset_viewer_settings_subtitle, "viewer", Icons.Show),
   Backup(Route.BackupOptions, S.backup, S.backup_settings_subtitle, "backup", StatusIcons.CloudUpload),
   Notifications(Route.NotificationSettings, S.notifications, null, "notifications", StatusIcons.Notifications),
   Language(Route.LanguageSettings, S.language, S.setting_languages_subtitle, "language", Icons.Language),

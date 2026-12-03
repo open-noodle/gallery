@@ -7,11 +7,18 @@ import de.opennoodle.gallery.feature.collections.spaces.SpacesTab
 import de.opennoodle.gallery.feature.cleanup.cleanupRows
 import de.opennoodle.gallery.feature.folders.folderRows
 import de.opennoodle.gallery.feature.locked.lockedRows
-import de.opennoodle.gallery.feature.memories.memoryRows
 import de.opennoodle.gallery.feature.photos.PhotosTab
-import de.opennoodle.gallery.feature.places.placesRows
 import de.opennoodle.gallery.feature.sharing.sharingRows
 import de.opennoodle.gallery.feature.shell.SearchPage
+import de.opennoodle.gallery.feature.shell.skeletonPage
+import de.opennoodle.gallery.core.model.PhotoList
+import de.opennoodle.gallery.feature.library.LibraryShelf
+import de.opennoodle.gallery.feature.library.albumsShelf
+import de.opennoodle.gallery.feature.library.spacesShelf
+import de.opennoodle.gallery.feature.library.LibrarySlots
+import de.opennoodle.gallery.feature.library.deviceRow
+import de.opennoodle.gallery.feature.library.libraryTab
+import de.opennoodle.gallery.feature.library.listRows
 import de.opennoodle.gallery.ui.design.components.LibraryRows
 import de.opennoodle.gallery.ui.design.shell.TabPage
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -28,14 +35,32 @@ object Registry {
       Tab.Photos -> TabPage(tab) { PhotosTab(it, core().photos, core().photoPictures, hooks = core().photosHooks) }
       Tab.Albums -> TabPage(tab) { AlbumsTab(it, core().albumsModel, core().collectionPictures) }
       Tab.Spaces -> TabPage(tab) { SpacesTab(it, core().spacesModel, core().collectionPictures) }
-      Tab.Library -> libraryTab { core().libraryRows }
+      Tab.Library -> libraryTab({ core().library }, { core().libraryPictures }) { librarySlots(core()) }
     }
   }
 
-  /** Rows of Library's quiet group, in their order. */
+  /**
+   * Rows of Library's quiet group, in the order of 5.3: archive, locked folder, trash, links and partners, folders, the phone's albums.
+   * Places and memories are shelves. Slice 39 adds cleanup and 33 free up space at the end.
+   */
   fun library(core: AppCore): List<LibraryRows> = listOf(
-    lockedRows(core.facts.state.map { it.capabilities() }.distinctUntilChanged()), placesRows(core.mapServer), memoryRows(core.collections.memories), sharingRows(core.collections.partners, core.sharingPictures),
-    folderRows(), cleanupRows(core.cleanup) { cleanupToday(java.time.ZoneId.systemDefault()) },
+    listRows(core.library, PhotoList.RecentlyTaken, PhotoList.Archive),
+    lockedRows(core.facts.state.map { it.capabilities() }.distinctUntilChanged()),
+    listRows(core.library, PhotoList.Trash),
+    sharingRows(core.collections.partners, core.sharingPictures),
+    folderRows(),
+    deviceRow(core.library),
+    cleanupRows(core.cleanup) { cleanupToday(java.time.ZoneId.systemDefault()) },
+  )
+
+  /** Shelves of Library: the one of Albums and Spaces the dock does not show, people, places, memories. */
+  fun librarySlots(core: AppCore) = LibrarySlots(
+    albums = albumsShelf(core.collections.albums, core.libraryPictures),
+    spaces = spacesShelf(core.collections.spaces, core.libraryPictures),
+    people = LibraryShelf { PeopleOnShelf(core, it) },
+    places = LibraryShelf { PlacesOnShelf(core, it) },
+    memories = LibraryShelf { MemoriesOnShelf(core, it) },
+    rows = core.libraryRows,
   )
 
   /** Slice 21: Photos search from the dock, over whatever tab is shown. */
@@ -43,12 +68,13 @@ object Registry {
 
   /** Whether a link to [route] leads somewhere yet. A slice adds its pages. */
   fun canOpen(route: Route): Boolean = when (route) {
-    Route.Settings, Route.PreferenceSettings, Route.PhotoGridSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.Licenses -> true
+    Route.Settings, Route.PreferenceSettings, Route.PhotoGridSettings, Route.ViewerSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.Licenses -> true
     Route.Backup, Route.BackupAlbums, Route.BackupOptions, Route.BackupVerify, is Route.BackupPhotos, is Route.BackupChecked, Route.NotificationSettings, is Route.DeviceAlbum -> true
     Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew, is Route.Troubleshoot -> true
     is Route.HeaderSettings -> true
     Route.SharedLinks, is Route.SharedLink, is Route.NewLink, Route.Partners, is Route.Partner, is Route.AlbumActivity -> true
     Route.People, is Route.SpacePeople, is Route.Person -> true
+    is Route.Photos, Route.DeviceAlbums -> true
     // Nobody comes here but by the Library.
     Route.LockedFolder -> false
     Route.Places, is Route.Place, is Route.Map -> true
@@ -57,6 +83,9 @@ object Registry {
     is Route.Folder -> true
     Route.Cleanup, is Route.CleanupRewind, is Route.CleanupQueue, is Route.CleanupYear -> true
     is Route.Album, is Route.Space, is Route.SpaceMembers, is Route.SpaceAlbums, is Route.SpaceAlbum, is Route.AddPhotos -> true
-    Route.Connect, is Route.Asset -> false
+    is Route.Asset -> true
+    // Only what another app hands over leads here (MainActivity), never a link.
+    is Route.Incoming, is Route.OpenedFile -> true
+    Route.Connect -> false
   }
 }

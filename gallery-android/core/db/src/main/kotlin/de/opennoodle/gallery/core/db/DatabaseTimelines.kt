@@ -7,6 +7,7 @@ import de.opennoodle.gallery.core.api.SnapshotDiff
 import de.opennoodle.gallery.core.api.TileMarks
 import de.opennoodle.gallery.core.api.TimelineCapability
 import de.opennoodle.gallery.core.api.TimelinePort
+import de.opennoodle.gallery.core.api.LinkedPhoto
 import de.opennoodle.gallery.core.api.TimelineProvider
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.TimelineSource
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -84,6 +86,15 @@ class DatabaseTimelines internal constructor(
     single("SELECT row_key FROM remote_asset WHERE id = ?1 AND visibility <> 'locked'", asset) { RowKey(0, it.long(0)) }
   }
 
+  /** What [TimelineScope.RemoteAssets] shows, or what [TimelineScope.Trash] does. */
+  override suspend fun linked(asset: RemoteId): LinkedPhoto = account.first()?.let { viewer ->
+    db.read {
+      single("SELECT row_key, deleted_at IS NOT NULL FROM remote_asset WHERE id = ?1 AND visibility IN ('timeline', 'archive') AND (deleted_at IS NULL OR owner_id = ?2)", asset, viewer.userId) {
+        if (it.boolean(1)) LinkedPhoto.Trashed(RowKey(0, it.long(0))) else LinkedPhoto.Shown(RowKey(0, it.long(0)))
+      }
+    }
+  } ?: LinkedPhoto.NotHere
+
   override suspend fun inspect(row: RowKey): Inspected? = db.read { inspect(row.low) }
 
   private inner class Handle(private val source: Source) : TimelineSource by source {
@@ -112,7 +123,7 @@ class DatabaseTimelines internal constructor(
     @Volatile private var shownTo: AccountKey? = null
 
     private val bases = when (scope) {
-      TimelineScope.RecentlyAdded -> combine(account, zone, ::Basis)
+      TimelineScope.RecentlyAdded, TimelineScope.Trash -> combine(account, zone, ::Basis)
       TimelineScope.Locked -> combine(account, lockedFolder) { account, isOpen -> Basis(account.takeIf { isOpen }, null) }
       else -> account.map { Basis(it, null) }
     }
@@ -178,6 +189,10 @@ class DatabaseTimelines internal constructor(
       return db.read { assetDetails(rows, shownTo, deviceFirst = scope is TimelineScope.DeviceAlbum) }
     }
 
+    override suspend fun stack(stack: RemoteId): List<AssetDetails> = db.read {
+      assetDetails(query(STACK, stack) { RowKey(0, it.long(0)) }, shownTo)
+    }
+
     // A sync writes often, and a badge can wait.
     override fun marks(rows: List<RowKey>): Flow<List<TileMarks>> = db.observe(MARKS) { tileMarks(rows, shownTo) }.conflate().transform {
       emit(it)
@@ -197,6 +212,9 @@ class DatabaseTimelines internal constructor(
     val RETRY = 5.seconds
     val MARKS_PACE = 500.milliseconds
     const val BATCH = 500
+    const val STACK = "SELECT a.row_key FROM remote_asset a LEFT JOIN stack s ON s.id = a.stack_id " +
+      "WHERE a.stack_id = ?1 AND a.visibility <> 'locked' AND a.deleted_at IS NULL " +
+      "ORDER BY a.id IS s.primary_asset_id DESC, a.created_at, a.row_key"
     val CLOSED = MutableStateFlow(false)
     const val TIMELINE_SPACE = "SELECT EXISTS (SELECT 1 FROM shared_space_member WHERE user_id = ?1 AND show_in_timeline = 1)"
 

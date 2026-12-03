@@ -19,6 +19,10 @@ import de.opennoodle.gallery.core.api.MutationResult
 import de.opennoodle.gallery.core.api.Outcome
 import de.opennoodle.gallery.core.api.Partners
 import de.opennoodle.gallery.core.api.PendingUpload
+import de.opennoodle.gallery.core.api.PhotoInfo
+import de.opennoodle.gallery.core.api.PhotoTags
+import de.opennoodle.gallery.core.api.Tag
+import de.opennoodle.gallery.core.api.TagsCollection
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.MapFilter
 import de.opennoodle.gallery.core.api.MapMarkers
@@ -127,6 +131,23 @@ class Collections(
   override suspend fun rowsOf(album: RemoteId): Set<RowKey> = if (accountNow() == null) emptySet() else read.rowsOfAlbum(album)
 
   override suspend fun albumsWith(asset: RemoteId): List<Album> = accountNow()?.let { read.albumsWith(it, asset) }.orEmpty()
+
+  override fun photoInfo(asset: RemoteId): Flow<PhotoInfo?> = ofAccount(null) { read.photoInfo(it, asset) }
+
+  override val tags: TagsCollection = object : TagsCollection {
+    override suspend fun on(asset: RemoteId): PhotoTags {
+      val session = (sessions.state.value as? SessionState.Active)?.session ?: return PhotoTags.Failed(AppError.Unauthorized)
+      var found = emptyList<Tag>()
+      return Changing(session).ask({ tagsOn(asset) }) { found = it }?.let { PhotoTags.Failed(it) } ?: PhotoTags.Known(found)
+    }
+
+    override suspend fun all(): List<Tag>? {
+      val session = (sessions.state.value as? SessionState.Active)?.session ?: return null
+      var found: List<Tag>? = null
+      Changing(session).ask({ allTags() }) { found = it }?.let { log(LogLevel.Info, "tags: $it", null) }
+      return found
+    }
+  }
 
   /** Until a whole stream has come, the server may know of more than is here. */
   private val isWhole: Flow<Boolean> = sync.status.map { it.completedAt != null }.distinctUntilChanged()
@@ -333,6 +354,9 @@ class Collections(
     }
 
     suspend fun peopleOn(asset: RemoteId, found: (List<Person>) -> Unit): AppError? = attempt({ server.peopleOn(asset) }) { found(it) }
+
+    /** What only the server knows, and nothing is written of. */
+    suspend fun <T> ask(question: suspend CollectionServer.() -> T, found: (T) -> Unit): AppError? = attempt({ server.question() }) { found(it) }
 
     private suspend fun createAlbum(change: CollectionChange.CreateAlbum): CollectionResult {
       var created: RemoteId? = null

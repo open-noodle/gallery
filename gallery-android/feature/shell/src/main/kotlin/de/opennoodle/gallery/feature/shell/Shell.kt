@@ -188,6 +188,7 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
       val row = if (one.grouping == null) 0.dp else RowGap + RowHeight
       one.room = ShellRoom(top, if (window.rail) 40.dp + navigationBar else bottom + TabHeight + row + 24.dp)
       one.policy = state.policy
+      one.tabs = tabs
       one.isShown = key == tab && !hasPages && !navigation.searching
     }
     searchHost.room = ShellRoom(top, if (window.rail) 40.dp + navigationBar else bottom + TabHeight + (if (searchHost.grouping == null) 0.dp else RowGap + RowHeight) + 24.dp)

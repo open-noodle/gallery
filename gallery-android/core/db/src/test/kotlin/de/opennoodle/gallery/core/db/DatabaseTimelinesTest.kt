@@ -5,6 +5,7 @@ import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.RowChange
 import de.opennoodle.gallery.core.api.TileFlags
 import de.opennoodle.gallery.core.api.TimelineCapability
+import de.opennoodle.gallery.core.api.LinkedPhoto
 import de.opennoodle.gallery.core.api.TimelineProvider
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.model.GeoBounds
@@ -85,6 +86,22 @@ class DatabaseTimelinesTest {
     source.until("b", "a")
     world.deleteAsset("a")
     source.until("b")
+  }
+
+  /** `remote_asset_repository_test.dart`, getStackChildren: the cover first, then the others from the oldest. */
+  @Test
+  fun `a stack is its cover and then the others from the oldest, never locked or trashed`() = scene {
+    world.asset("older", at = "2024-01-01T12:00:00Z", stack = "s")
+    world.asset("cover", at = "2024-01-03T12:00:00Z", stack = "s")
+    world.asset("newer", at = "2024-01-02T12:00:00Z", stack = "s")
+    world.asset("locked", at = "2024-01-01T10:00:00Z", stack = "s", visibility = "locked")
+    world.asset("trashed", at = "2024-01-01T11:00:00Z", stack = "s", deleted = true)
+    world.asset("elsewhere", stack = "t")
+    world.stack("s", "cover")
+    val source = open()
+    source.state.filterIsInstance<TimelineState.Ready>().first()
+    assertEquals(listOf("cover", "older", "newer"), source.stack(world.id("s")).map { world.nameOf(it.ref.remote!!) })
+    assertEquals(emptyList<Any>(), source.stack(world.id("nothing")))
   }
 
   @Test
@@ -367,6 +384,21 @@ class DatabaseTimelinesTest {
     assertEquals(1, snapshot.positionOf(timelines.rowOf(world.id("a"))!!))
     assertNull(timelines.rowOf(world.id("locked")))
     assertNull(timelines.rowOf(world.id("not here")))
+  }
+
+  @Test
+  fun `a link to a photo finds it where it is shown, the viewer's own trash as trash, and nothing locked even with the folder open`() = scene {
+    world.asset("shown")
+    world.asset("archived", visibility = "archive")
+    world.asset("theirs", owner = "peer")
+    world.asset("trashed", deleted = true)
+    world.asset("their trash", owner = "peer", deleted = true)
+    world.asset("locked", visibility = "locked")
+    world.asset("motion part", visibility = "hidden")
+    lockedFolder.value = true
+    for (name in listOf("shown", "archived", "theirs")) assertEquals(name, LinkedPhoto.Shown(timelines.rowOf(world.id(name))!!), timelines.linked(world.id(name)))
+    assertEquals(LinkedPhoto.Trashed(timelines.rowOf(world.id("trashed"))!!), timelines.linked(world.id("trashed")))
+    for (name in listOf("their trash", "locked", "motion part", "not here")) assertEquals(name, LinkedPhoto.NotHere, timelines.linked(world.id(name)))
   }
 
   @Test

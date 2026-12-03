@@ -26,11 +26,11 @@ class LinksTest {
 
   @Test
   fun `a link leads to a page only where there is one`() {
-    for (route in Route.sections + Route.Settings + Route.Licenses + Route.SharedLinks + Route.Partners + Route.AlbumActivity(RemoteId(1, 1)) + Route.Search("{}")) assertTrue("$route", Registry.canOpen(route))
+    for (route in Route.sections + Route.Settings + Route.Licenses + Route.SharedLinks + Route.Partners + Route.AlbumActivity(RemoteId(1, 1)) + Route.Asset(RemoteId(1, 1)) + Route.Search("{}")) assertTrue("$route", Registry.canOpen(route))
     val one = RemoteId(1, 1)
     for (route in listOf(Route.Album(one), Route.Space(one), Route.SpaceMembers(one), Route.SpaceAlbums(one, one), Route.SpaceAlbum(one, one), Route.AddPhotos(album = one))) {
       assertTrue("$route", Registry.canOpen(route))
     }
-    for (route in listOf(Route.Asset(one), Route.Connect, Route.LockedFolder)) assertFalse("$route", Registry.canOpen(route))
+    for (route in listOf(Route.Connect, Route.LockedFolder)) assertFalse("$route", Registry.canOpen(route))
   }
 }

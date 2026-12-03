@@ -78,6 +78,9 @@ class ResultsIndex(
     }
   }
 
+  /** The photos read so far, in the answer's order: what the viewer swipes through. */
+  fun shownIds(): List<RemoteId> = snapshot.value?.let { list -> (0 until list.size).mapNotNull { idOf(list.key(it)) } }.orEmpty()
+
   /** The server's id of [row]. */
   fun idOf(row: RowKey): RemoteId? = hits[row]?.let { RemoteId.parse(it.id) }
 

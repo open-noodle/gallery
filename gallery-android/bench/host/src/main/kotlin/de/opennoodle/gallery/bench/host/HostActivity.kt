@@ -2,7 +2,6 @@ package de.opennoodle.gallery.bench.host
 
 import android.content.ComponentCallbacks2
 import android.content.res.Configuration
-import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.os.Bundle
 import android.view.View
@@ -101,22 +100,22 @@ class HostActivity : ComponentActivity() {
         if (slow == Slow.Busy) busy()
       }
     }
-    val opened = OpenPhoto(this, view) { row -> photos.jpeg(row.low).let { BitmapFactory.decodeByteArray(it, 0, it.size) } }
-    view.listener = object : GridListener {
-      override fun onOpen(position: Int) {
-        view.model.snapshot?.let { opened.open(it.key(position)) }
-      }
-    }
-    onBackPressedDispatcher.addCallback(this, opened.back)
-    val grid = FrameLayout(this).apply {
-      addView(view)
-      addView(opened)
-    }
+    val grid = FrameLayout(this).apply { addView(view) }
     val stage = FrameLayout(this).apply {
       setBackgroundColor(Color.WHITE)
       addView(grid)
     }
     setContentView(stage)
+    val viewer = ViewerHost(this, grid, view, core, images, scope)
+    view.listener = object : GridListener {
+      override fun onOpen(position: Int) {
+        view.model.snapshot?.let { viewer.open(it.key(position)) }
+      }
+
+      override fun onPress(position: Int) {
+        view.model.snapshot?.let { viewer.preload(it.key(position)) }
+      }
+    }
     val dp = resources.displayMetrics.density
     ViewCompat.setOnApplyWindowInsetsListener(view) { _, insets ->
       val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -126,9 +125,14 @@ class HostActivity : ComponentActivity() {
     val overview = OverviewStage(this, stage, grid, core, images, made, meter)
     if (intent.getBooleanExtra("overview", false)) return overview.show()
     view.submit(core.first, wave = true)
-    val load = Load(core) { snapshot -> view.post { view.submit(snapshot) } }
+    val load = Load(core) { snapshot ->
+      view.post {
+        view.submit(snapshot)
+        viewer.submit(snapshot)
+      }
+    }
     if (intent.getBooleanExtra("bench", false)) {
-      Bench.start(this, stage, GridScenes(view, core, selection, images, load, ShellStage(this, stage, grid), overview, MemoriesStage(this, stage, grid), SearchStage(this, stage, grid, images), slow), meter)
+      Bench.start(this, stage, GridScenes(view, core, selection, images, load, ShellStage(this, stage, grid, LibraryBench(core, images, scope)), overview, MemoriesStage(this, stage, grid), SearchStage(this, stage, grid, images), viewer, slow), meter)
     }
   }
 
@@ -161,7 +165,7 @@ class HostActivity : ComponentActivity() {
 /** The grid's scenes, then those that run while a sync and the hasher do, then the shell's, then those of Years and Months. */
 private class GridScenes(
   private val view: TimelineView, private val core: FakeCore, private val selection: RowSelection, private val images: Images, private val load: Load,
-  private val shell: ShellStage, private val overview: OverviewStage, private val memories: MemoriesStage, private val search: SearchStage, slow: Slow,
+  private val shell: ShellStage, private val overview: OverviewStage, private val memories: MemoriesStage, private val search: SearchStage, private val viewer: ViewerHost, slow: Slow,
 ) : SceneProvider {
   override val facts = mapOf("cells" to "200000", "variant" to slow.name.lowercase())
   override val countsDrawing = true
@@ -187,6 +191,7 @@ private class GridScenes(
     core.reset()
     view.snapTo(Levels.START)
     view.submit(core.first, afresh = true)
+    viewer.submit(core.first)
   }
 
   override fun scenes() = buildScenes {
@@ -206,6 +211,67 @@ private class GridScenes(
         back(commit = true, ms = 250)
         pause(600)
       }
+    }
+    // Slice 15: the viewer, each scene from the grid and back to it.
+    scene("viewer open", Kind.VIEWER) {
+      repeat(3) {
+        tap(screen.at(.3f, .4f))
+        await(2000) { viewer.isOpen }
+        pause(700)
+        back(commit = true, ms = 250)
+        await(2000) { !viewer.isOpen }
+        pause(500)
+      }
+    }
+    step {
+      tap(screen.at(.5f, .5f))
+      await(2000) { viewer.isOpen }
+      pause(900)
+    }
+    scene("viewer page", Kind.VIEWER) {
+      repeat(4) {
+        drag(screen.at(.8f, .5f), screen.at(.2f, .5f), 140)
+        pause(450)
+      }
+      repeat(2) {
+        drag(screen.at(.2f, .5f), screen.at(.8f, .5f), 140)
+        pause(450)
+      }
+    }
+    scene("viewer zoom", Kind.VIEWER) {
+      repeat(2) {
+        doubleTap(screen.at(.5f, .5f))
+        pause(500)
+        drag(screen.at(.7f, .6f), screen.at(.3f, .4f), 160)
+        pause(500)
+        doubleTap(screen.at(.5f, .5f))
+        pause(500)
+        pinch(screen.width * .2f, screen.width * .6f, 400)
+        pause(500)
+        pinch(screen.width * .6f, screen.width * .2f, 400)
+        pause(600)
+      }
+    }
+    scene("viewer close", Kind.VIEWER) {
+      drag(screen.at(.5f, .45f), screen.at(.5f, .8f), 180)
+      await(2000) { !viewer.isOpen }
+      pause(500)
+      repeat(2) {
+        tap(screen.at(.7f, .55f))
+        await(2000) { viewer.isOpen }
+        pause(700)
+        // Away from the photo, which the close flies back to.
+        drag(screen.at(.8f, .5f), screen.at(.2f, .5f), 140)
+        pause(500)
+        drag(screen.at(.5f, .45f), screen.at(.5f, .85f), 160)
+        await(2000) { !viewer.isOpen }
+        pause(500)
+      }
+    }
+    // Whatever the gestures left, the grid is alone again for what follows.
+    step {
+      viewer.close()
+      pause(500)
     }
     scene("drag select", Kind.GRID) {
       repeat(2) {
@@ -278,6 +344,25 @@ private class GridScenes(
     // Each is composed when it is first shown, which is measured once on its own.
     scene("tab first", Kind.TRANSITION) { for (tab in 1 until shell.tabs) { tap(shell.tab(tab)); pause(700) } }
     scene("tab cycle", Kind.TRANSITION) { repeat(3) { for (tab in 0 until shell.tabs) { tap(shell.tab(tab)); pause(500) } } }
+    // Library made anew and opened: its lists read, its covers loaded and faded in.
+    scene("library open", Kind.TRANSITION) {
+      repeat(3) {
+        tap(shell.tab(0))
+        pause(400)
+        shell.renewLibrary()
+        pause(300)
+        tap(shell.tab(shell.tabs - 1))
+        pause(1500)
+      }
+    }
+    scene("library scroll", Kind.TRANSITION) {
+      repeat(3) {
+        drag(screen.at(.5f, .8f), screen.at(.5f, .25f), 300)
+        pause(500)
+        drag(screen.at(.5f, .25f), screen.at(.5f, .8f), 300)
+        pause(500)
+      }
+    }
     step { shell.hide() }
     overview.scenes(this)
     memories.scenes(this)

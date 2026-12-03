@@ -38,7 +38,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.api.ViewerOrigin
+
+/** The viewer's list of results is a query of the database by id: enough to swipe through, not all of a large answer. */
+private const val MOST_SHOWN = 2_000
 
 /**
  * Slice 21: search over [scope], with what the app knows: the session's server, pictures and faces, the device's settings and
@@ -60,10 +66,17 @@ fun AppSearch(core: AppCore, model: MainViewModel, host: TabHost, scope: SearchS
   saved = Json.encodeToString(state)
   val pictures = remember(core) { SearchPictures.of(core.images) }
   DisposableEffect(pictures) { onDispose { pictures.close() } }
-  val canOpen = Registry.canOpen(Route.Asset(RemoteId(0, 0)))
-  val hooks = remember(model, canOpen, settings.photoGrid) {
+  val hooks = remember(core, model, settings.photoGrid) {
     SearchHooks(
-      open = if (canOpen) ({ id -> model.navigate { it.push(Route.Asset(id)) } }) else null,
+      // In the viewer among the results this phone has, in their order by day; one it has not synced yet goes as a link does.
+      open = { id, shown ->
+        coroutines.launch {
+          val row = core.timelines.rowOf(id)
+          val viewer = core.viewer
+          if (row != null && viewer != null) viewer.open(TimelineScope.RemoteAssets(shown.take(MOST_SHOWN)), row, origin = ViewerOrigin.Other)
+          else model.navigate { it.push(Route.Asset(id)) }
+        }
+      },
       dayHeadings = settings.photoGrid.dayHeadings, tilesPerRow = settings.photoGrid.tilesPerRow,
     )
   }

@@ -45,6 +45,9 @@ data class AppSettings(
   val shareQuality: ShareQuality = ShareQuality.Original,
   /** Library Cleanup's remembered choices (Flutter's `StoreKey.libraryCleanupPrefs`, 90007). */
   val cleanup: CleanupSettings = CleanupSettings(),
+  val viewer: ViewerSettings = ViewerSettings(),
+  /** The pinned row of Library, one page each as its own text. Null: never changed, which has a default. */
+  val libraryPins: List<String>? = null,
 )
 
 /**
@@ -77,6 +80,21 @@ data class CleanupFilterChoice(
   val hideFaces: Boolean = true,
   val type: String = "video",
   val minSize: Long = 104_857_600,
+)
+
+/** How photos and videos are shown one at a time (appendix C, Viewer). */
+@Serializable
+data class ViewerSettings(
+  /** The original whenever a photo is open, not only when it is zoomed beyond its preview. */
+  val loadOriginal: Boolean = false,
+  /** A tap on the outer quarters of a photo goes to the one before or after. */
+  val tapToNavigate: Boolean = false,
+  val autoplay: Boolean = true,
+  val loop: Boolean = true,
+  /** The file as it was uploaded, instead of the server's copy for playing. */
+  val originalVideo: Boolean = false,
+  /** The server's smaller copy of a video off unmetered networks, where it has one. */
+  val dataSaver: Boolean = true,
 )
 
 /**

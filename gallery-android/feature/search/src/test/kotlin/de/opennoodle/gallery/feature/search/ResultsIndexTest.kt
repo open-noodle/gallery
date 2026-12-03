@@ -56,6 +56,7 @@ class ResultsIndexTest {
     assertEquals("asking for a stand-in reads its month", "2024-04-01", asked.last())
     assertEquals(5, index.snapshot.value!!.size)
     assertEquals(june[0].id, index.idOf(shown.key(0)).toString())
+    assertEquals("what the viewer swipes through: the read photos in order", (june + may).map { it.id }, index.shownIds().map { "$it" }.take(5))
     assertEquals(june[0].id, index.details(listOf(shown.key(0))).single().ref.remote.toString())
   }
 

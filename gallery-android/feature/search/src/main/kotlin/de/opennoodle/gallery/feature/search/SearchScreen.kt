@@ -105,8 +105,8 @@ class SearchPictures(val grid: GridPictures, val years: OverviewTiles, val month
 /** What search hands on: a photo to open, where that is possible yet, and the faces of people. */
 @Stable
 class SearchHooks(
-  /** Null: photos do not open yet (slice 15). */
-  val open: ((RemoteId) -> Unit)? = null,
+  /** A photo of the results, among those read so far. Null: photos do not open. */
+  val open: ((RemoteId, List<RemoteId>) -> Unit)? = null,
   val face: suspend (de.opennoodle.gallery.core.image.ImageSubject.Face, Int) -> android.graphics.Bitmap? = { _, _ -> null },
   val dayHeadings: Boolean = false,
   val tilesPerRow: Int = 4,
@@ -222,8 +222,9 @@ private fun Results(
     object : GridListener {
       override fun onOpen(position: Int) {
         val row = currentIndex?.snapshot?.value?.takeIf { position < it.size }?.key(position) ?: return
-        val id = currentIndex?.idOf(row) ?: return
-        currentHooks.open?.invoke(id)
+        val index = currentIndex ?: return
+        val id = index.idOf(row) ?: return
+        currentHooks.open?.invoke(id, index.shownIds())
       }
 
       override fun onScrolled(by: Float, offset: Float, atEnd: Boolean) {
