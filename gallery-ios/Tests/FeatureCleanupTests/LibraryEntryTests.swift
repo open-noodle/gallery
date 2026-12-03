@@ -69,6 +69,7 @@ import Testing
     #expect(!entry.isShown && entry.summary == nil)
     await entry.refresh()
     #expect(entry.isShown && entry.summary == "5 photos from 2 years")
+    #expect(entry.line?.hasSuffix("5 photos from 2 years") == true && entry.line != entry.summary)
   }
 
   @Test func aDayWithoutPhotosSaysSo() async {
@@ -76,6 +77,7 @@ import Testing
     let entry = CleanupLibraryEntry(feature(h, CleanupProbe(h.server) { .gallery }))
     await entry.refresh()
     #expect(entry.isShown && entry.summary == "No photos were taken on this date.")
+    #expect(entry.line == entry.summary, "no \"Today: \" in front of a sentence")
     #expect(!h.server.calls.contains { $0.hasPrefix("years") })
   }
 

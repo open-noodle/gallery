@@ -22,17 +22,17 @@ extension View {
 
 /// The Library's row: "Cleanup", with today's count under it once known (`library_cleanup_button.dart`).
 public struct CleanupEntry: View {
-  private let summary: String?
+  private let line: String?
   @Environment(\.strings) private var tr
 
-  /// `summary` is "5 photos from 2 years", or nil while it loads.
-  public init(summary: String?) { self.summary = summary }
+  /// `line` is the entry's, whole; nil while it loads.
+  public init(line: String?) { self.line = line }
 
   public var body: some View {
     Label {
       VStack(alignment: .leading, spacing: 2) {
         Text(tr(S.cleanup))
-        Text(summary.map { tr(S.cleanup_library_today, ["summary": .text($0)]) } ?? " ")
+        Text(line ?? " ")
           .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
       }
     } icon: {

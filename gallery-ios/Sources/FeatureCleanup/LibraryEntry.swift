@@ -49,6 +49,8 @@ public final class CleanupLibraryEntry {
   public private(set) var isShown = false
   /// "5 photos from 2 years"; nil while it loads.
   public private(set) var summary: String?
+  /// The row's line: "Today: 5 photos from 2 years", or the sentence alone when no photo was taken on this date, as Flutter.
+  public private(set) var line: String?
   @ObservationIgnored private let feature: CleanupFeature
 
   public init(_ feature: CleanupFeature) { self.feature = feature }
@@ -66,12 +68,15 @@ public final class CleanupLibraryEntry {
     let day = monthDay(ports.today())
     guard let photos = calendar.day(day)?.assetCount, photos > 0 else {
       summary = feature.strings(S.cleanup_banner_empty)
+      line = summary
       return
     }
     // A line that cannot be read keeps the one before.
     guard feature.reachable, let years = try? await ports.server.years(day) else { return }
-    summary = feature.strings(
+    let counted = feature.strings(
       S.cleanup_banner_photos_years, ["photos": .number(years.reduce(0) { $0 + $1.count }), "years": .number(years.count)])
+    summary = counted
+    line = feature.strings(S.cleanup_library_today, ["summary": .text(counted)])
   }
 }
 

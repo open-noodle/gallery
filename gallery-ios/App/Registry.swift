@@ -42,7 +42,7 @@ enum Registry {
     let cleanup = entry.isShown ? [
       LibraryRow(
         "cleanup", "sparkles", S.cleanup, .cleanup, open: { main.features.showCleanup() },
-        label: { AnyView(CleanupEntry(summary: entry.summary)) }
+        label: { AnyView(CleanupEntry(line: entry.line)) }
       )
     ] : []
     return [
