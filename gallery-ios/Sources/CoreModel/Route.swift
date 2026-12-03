@@ -36,4 +36,6 @@ public enum Route: Hashable, Codable, Sendable {
   case partners
   case partner(RemoteId)
   case backup
+  /// Its pages have a stack of their own (39).
+  case cleanup
 }
