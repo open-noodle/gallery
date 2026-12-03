@@ -98,7 +98,10 @@ fun Notice(text: String, modifier: Modifier = Modifier, warning: Boolean = true)
   }
 }
 
-/** Asks before doing [confirm]: Cancel at the start, the verb at the end, in red when it removes something ([danger]). */
+/**
+ * Asks before doing [confirm]: Cancel at the start, the verb at the end, in red when it removes something ([danger]). [discard], a third
+ * choice that throws work away (its words and what it does), goes first, in red.
+ */
 @Composable
 fun Confirm(
   title: String,
@@ -109,7 +112,8 @@ fun Confirm(
   other: String = tr(S.cancel),
   onOther: () -> Unit = onDismiss,
   danger: Boolean = false,
-) = ConfirmDialog(title, text, confirm, onConfirm, onDismiss, other, onOther, danger)
+  discard: Pair<String, () -> Unit>? = null,
+) = ConfirmDialog(title, text, confirm, onConfirm, onDismiss, other, onOther, danger, discard)
 
 @Deprecated("A confirmation always has a title.")
 @JvmName("ConfirmUntitled")
@@ -122,13 +126,15 @@ fun Confirm(
   onDismiss: () -> Unit,
   other: String = tr(S.cancel),
   onOther: () -> Unit = onDismiss,
-) = ConfirmDialog(title, text, confirm, onConfirm, onDismiss, other, onOther, danger = false)
+) = ConfirmDialog(title, text, confirm, onConfirm, onDismiss, other, onOther, danger = false, discard = null)
 
 @Composable
 private fun ConfirmDialog(
   title: String?, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, other: String, onOther: () -> Unit, danger: Boolean,
+  discard: Pair<String, () -> Unit>?,
 ) {
-  val verb = if (danger) ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error) else ButtonDefaults.textButtonColors()
+  val red = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+  val verb = if (danger) red else ButtonDefaults.textButtonColors()
   AlertDialog(
     onDismissRequest = onDismiss,
     // A dialog is a window of its own and does not inherit it.
@@ -136,6 +142,11 @@ private fun ConfirmDialog(
     title = title?.let { { Text(it) } },
     text = { Text(text) },
     confirmButton = { TextButton(onConfirm, Modifier.testTag("confirm"), colors = verb) { Text(confirm) } },
-    dismissButton = { TextButton(onOther, Modifier.testTag("other")) { Text(other) } },
+    dismissButton = {
+      Row {
+        if (discard != null) TextButton(discard.second, Modifier.testTag("discard"), colors = red) { Text(discard.first) }
+        TextButton(onOther, Modifier.testTag("other")) { Text(other) }
+      }
+    },
   )
 }
