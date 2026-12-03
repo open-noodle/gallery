@@ -68,7 +68,7 @@ fun MemoryRow(memories: List<Memory>, stage: MemoryStage, modifier: Modifier = M
   val cards = remember(radius) { PlacedCards(radius) { id -> shown.indexOfFirst { it.id == id }.let { if (it >= 0) row.scrollToItem(it) } } }
   val words = rememberWords()
   LazyRow(
-    modifier.fillMaxWidth().testTag("memory-lane"), row, PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 2.dp),
+    modifier.fillMaxWidth().testTag("memory-lane"), row, PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 14.dp),
     horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     itemsIndexed(memories, { _, memory -> "${memory.id}" }, { _, _ -> "memory" }) { k, memory ->
