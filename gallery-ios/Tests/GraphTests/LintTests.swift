@@ -41,6 +41,11 @@ struct LintTests {
     Rule(pattern: #":\s*(any )?PhotoRemover\b.*\{|PhotoRemover\s*\{"#, why: "another deleter", except: [], files: ["PhotoDeleter.swift", "CheckedDeletion.swift"]),
     Rule(pattern: #"PhotoDeleter\("#, why: "the deleter outside of what checks", except: [], files: ["PhotoDeleter.swift"]),
     Rule(pattern: #"try!|as!|fatalError\("#, why: "a crash", except: []),
+    // Apple's recognition is read in one file, so what it may see (never a locked photo) is decided in one place (40).
+    Rule(
+      pattern: #"import VisionKit|\bImageAnalyzer\b|\bImageAnalysisInteraction\b|\bVNRecognizeTextRequest\b"#,
+      why: "text recognition outside LiveTextSystem.swift", except: [], files: ["LiveTextSystem.swift"]
+    ),
   ]
 
   static func violations(module: String, file: String = "", source: String) -> [String] {
@@ -86,6 +91,20 @@ struct LintTests {
         }
       }
     }
+  }
+
+  /// The one file that may read text in photos is the viewer's, and nothing built into the app outside the package reads any.
+  @Test func textRecognitionIsTheViewersAlone() throws {
+    let rule = try #require(Self.rules.first { $0.why.hasPrefix("text recognition") })
+    var found: [String] = []
+    for folder in ["Sources", "App", "Extensions", "Bench"] {
+      let walk = FileManager.default.enumerator(at: GraphTests.root.appendingPathComponent(folder), includingPropertiesForKeys: nil)
+      for case let file as URL in try #require(walk) where file.pathExtension == "swift" {
+        let text = try String(contentsOf: file, encoding: .utf8)
+        if text.range(of: rule.pattern, options: .regularExpression) != nil { found.append(file.path) }
+      }
+    }
+    #expect(found.count == 1 && found[0].hasSuffix("/Sources/FeatureViewer/LiveTextSystem.swift"), "\(found)")
   }
 
   @Test func whatAddsToThePhotoLibraryCanDoNothingElse() throws {
@@ -161,7 +180,8 @@ struct LintTests {
     "JSONSerialization.jsonObject(with: x)", "print(token)", "PHPhotoLibrary.shared().performChanges {}",
     "PHAssetChangeRequest.deleteAssets(x)", "PHAssetCollectionChangeRequest(for: x)", "PHAssetCreationRequest.forAsset()",
     "PHContentEditingOutput(contentEditingInput: x)", "try! x()", "y as! Z", "fatalError()", "UIImageWriteToSavedPhotosAlbum(x, nil, nil, nil)",
-    "struct Mine: PhotoRemover {", "PhotoDeleter().remove(x)", "NSClassFromString(name)",
+    "struct Mine: PhotoRemover {", "PhotoDeleter().remove(x)", "NSClassFromString(name)", "import VisionKit",
+    "let a = ImageAnalyzer()", "VNRecognizeTextRequest()",
   ])
   func eachRuleCanFail(_ code: String) { #expect(!Self.violations(module: "FeatureConnect", source: code).isEmpty) }
 
