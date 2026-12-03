@@ -12,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
@@ -97,9 +98,20 @@ class LockedTest(private val variant: String, private val server: Int) {
 
   private fun assertGone(tag: String) = assertTrue(tag, device.wait(Until.gone(By.res(tag)), TIMEOUT))
 
+  /** Only into a field that has the focus: the keyboard moves it while it comes, and its own key acts on the one that has it. */
   private fun type(tag: String, text: String) {
-    tap(tag)
-    tag(tag).text = text
+    for (attempt in 1..4) {
+      try {
+        tap(tag)
+        if (device.wait(Until.hasObject(By.res(tag).focused(true)), 3_000) != true) continue
+        device.waitForIdle()
+        tag(tag).text = text
+        return
+      } catch (e: StaleObjectException) {
+        if (attempt == 4) throw e
+      }
+    }
+    fail("$tag does not take the focus")
   }
 
   private fun keys(pin: String) = pin.forEach { tag("key:$it").click(); device.waitForIdle() }
@@ -166,7 +178,21 @@ class LockedTest(private val variant: String, private val server: Int) {
     type("email", name)
     type("password", "password")
     device.pressEnter()
+    // Below the fold where the page says more, as for an older server; tapped once it rests where it is seen.
+    for (attempt in 1..8) {
+      val before = device.findObject(By.res("confirm"))?.visibleBounds
+      device.waitForIdle()
+      Thread.sleep(500)
+      val now = device.findObject(By.res("confirm"))?.visibleBounds
+      if (before != null && now == before && now.bottom < device.displayHeight * .9 && now.height() > 0) break
+      device.swipe(device.displayWidth / 2, (device.displayHeight * .7).toInt(), device.displayWidth / 2, (device.displayHeight * .4).toInt(), 20)
+    }
     tap("confirm")
+    // After the first sign-in the app asks for what backup needs. Not what is tested here.
+    val shown = device.wait(Until.findObject(By.res(java.util.regex.Pattern.compile("signed-in|not-now"))), TIMEOUT)
+    if (shown == null) device.dumpWindowHierarchy(java.io.File(instrumentation.context.cacheDir, "signed-in.xml"))
+    assertNotNull("signed in", shown)
+    if (shown.resourceName == "not-now") shown.click()
     tag("signed-in")
   }
 
