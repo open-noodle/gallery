@@ -109,19 +109,20 @@ public struct PhotosTab: View {
     let grid = page.grid, model = page.model
     GeometryReader { geo in
       let top = geo.safeAreaInsets.top
+      let head = Approved.Shell.head - titleLift
       ZStack(alignment: .top) {
         TimelineLayers(
-          grid, head: top + Approved.Shell.head, foot: geo.safeAreaInsets.bottom + Approved.Shell.foot + (width == .regular ? GroupingPill.height : 0),
-          overviewHead: top + Approved.Shell.overviewHead, rtl: direction == .rightToLeft
+          grid, head: top + head, foot: geo.safeAreaInsets.bottom + Approved.Shell.foot + (width == .regular ? GroupingPill.height : 0),
+          overviewHead: top + Approved.Shell.overviewHead - titleLift, rtl: direction == .rightToLeft
         ) { view in
           page.placeLane(view)
           if let rest = page.hooks.rest { view.onRest = { [weak view] in if let view { rest(view.onScreen) } } }
           if let actions = page.hooks.tileActions { view.photoActions = actions }
         }
         switch model.content {
-        case .loading: GridSkeleton(head: top + Approved.Shell.head).transition(.opacity)
+        case .loading: GridSkeleton(head: top + head).transition(.opacity)
         case .photos: EmptyView()
-        case .failed, .empty: EmptyPhotos(page: page).padding(.top, Approved.Shell.head).transition(.opacity)
+        case .failed, .empty: EmptyPhotos(page: page).padding(.top, head).transition(.opacity)
         }
         Scrim(height: top + Approved.Shell.scrim).ignoresSafeArea()
         // While photos fly into the bar nothing is selected any more: the title is back, the bar stays (16).

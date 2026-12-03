@@ -153,9 +153,9 @@ private struct BenchPhotos: View {
     GeometryReader { geo in
       ZStack(alignment: .top) {
         TimelineLayers(
-          s, head: geo.safeAreaInsets.top + Approved.Shell.head,
+          s, head: geo.safeAreaInsets.top + Approved.Shell.head - titleLift,
           foot: geo.safeAreaInsets.bottom + Approved.Shell.foot + (width == .regular ? GroupingPill.height : 0),
-          overviewHead: geo.safeAreaInsets.top + Approved.Shell.overviewHead, rtl: direction == .rightToLeft
+          overviewHead: geo.safeAreaInsets.top + Approved.Shell.overviewHead - titleLift, rtl: direction == .rightToLeft
         ) { remembering?.place($0) }
         if s.index.size == 0 { EmptyMessage("photo.badge.plus", "No Photos", "Take a photo.") }
         UIDesign.Scrim(height: geo.safeAreaInsets.top + Approved.Shell.scrim).ignoresSafeArea()

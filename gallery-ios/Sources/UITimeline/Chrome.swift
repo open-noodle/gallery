@@ -119,6 +119,10 @@ public struct GroupingPill: View {
   }
 }
 
+/// How much higher than the prototype's place a tab's own title stands (and the grid under it starts): there its logo
+/// and picture stood 12 points below those of the tabs with the system's bar, and moved when the tab changed.
+public let titleLift = 12.0
+
 /// The title rolls in the direction you scroll. What stands beside it is the page's.
 public struct RollingTitle<Beside: View>: View {
   private let grid: TimelineModel
@@ -151,8 +155,10 @@ public struct RollingTitle<Beside: View>: View {
     HStack(alignment: .center, spacing: 10) {
       VStack(alignment: .leading, spacing: 0) {
         if showsLogo {
-          // In the middle of the title's height, level with the picture beside it.
-          GalleryLogo().frame(maxHeight: .infinity, alignment: .leading).transition(.opacity).accessibilityLabel(name)
+          // In the middle of the title's height, level with the picture beside it, and 4 points in, where the system puts the
+          // other tabs' bar item: the logo stays put when the tab changes.
+          GalleryLogo().padding(.leading, 4).frame(maxHeight: .infinity, alignment: .leading)
+            .transition(.opacity).accessibilityLabel(name)
         } else if m >= 0, grid.mode == .all, let r = grid.titleRange {
           line(r.main).contentTransition(roll(Double(r.day)))
           if !r.under.isEmpty { under(r.under).contentTransition(roll(Double(r.day))) }
@@ -162,7 +168,7 @@ public struct RollingTitle<Beside: View>: View {
         }
       }
       .frame(height: 64, alignment: .topLeading)
-      .animation(MotionPolicy.grid.reduced ? nil : .easeInOut(duration: 0.25), value: showsLogo)
+      .animation(MotionPolicy.grid.fade(), value: showsLogo)
       .accessibilityElement(children: .combine)
       .accessibilityAddTraits(.isHeader)
       .accessibilityIdentifier("title")
@@ -170,7 +176,7 @@ public struct RollingTitle<Beside: View>: View {
       beside
     }
     .padding(.horizontal, 18)
-    .padding(.top, 2)
+    .padding(.top, 2 - titleLift)
     // A window of its own on a tablet has its controls in the corner.
     .containerCornerOffset(.horizontal, sizeToFit: true)
   }
@@ -244,7 +250,7 @@ public struct SelectionHeader: View {
     }
     .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     .padding(.horizontal, 16)
-    .padding(.top, 4)
+    .padding(.top, 4 - titleLift)
     .containerCornerOffset(.horizontal, sizeToFit: true)
   }
 }
