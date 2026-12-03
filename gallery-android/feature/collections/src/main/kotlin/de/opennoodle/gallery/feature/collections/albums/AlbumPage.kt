@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.AlbumDetails
 import de.opennoodle.gallery.core.api.AssetFacts
 import de.opennoodle.gallery.core.api.linkAccess
@@ -81,6 +82,8 @@ class CollectionHooks(
   val canOpen: (Route) -> Boolean = { true },
   /** A link to the selected photos, of a space where there is one. Null where links cannot be made yet. */
   val linkPhotos: ((List<AssetFacts>, RemoteId?) -> Unit)? = null,
+  /** Plays the photos of a scope one after another. Null where there is no slideshow. */
+  val slideshow: ((TimelineScope) -> Unit)? = null,
 )
 
 /** An album (slice 17): its photos, and what its owner and members may do with it. */
@@ -122,6 +125,10 @@ fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, 
     canSelect = album != null && !state.context.policy.readOnly,
     onOpen = hooks.openPhoto?.let { open -> { id: RemoteId -> open(id, model.album) } },
     actions = {
+      // As Flutter's album bar has it (`remote_album_sliver_app_bar.dart`), also offline: it plays what is here.
+      if (album != null && hooks.slideshow != null) {
+        BarIcon(Icons.Slideshow, tr(S.slideshow), "album-slideshow") { hooks.slideshow.invoke(TimelineScope.Album(album.id)) }
+      }
       if (album != null && state.hasActivity && hooks.canOpen(Route.AlbumActivity(album.id))) {
         BarIcon(CollectionIcons.Chat, tr(S.activity), "album-activity") { hooks.open(Route.AlbumActivity(album.id)) }
       }
@@ -150,6 +157,12 @@ fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, 
     bar = if (album == null) null else SelectionBar { selected, selection ->
         val remote = selected.facts.mapNotNull { it.ref.remote }
         BarButton(CollectionIcons.Add, tr(S.add_to), "bar-add-to") { adding = true }
+        // Of what is chosen alone, in the album's order.
+        if (hooks.slideshow != null && remote.isNotEmpty()) {
+          BarButton(Icons.Slideshow, tr(S.slideshow), "bar-slideshow") {
+            hooks.slideshow.invoke(TimelineScope.RemoteAssets(remote, oldestFirst = album.order == AlbumOrder.OldestFirst))
+          }
+        }
         val link = linkAccess(state.context)
         if (hooks.linkPhotos != null && remote.isNotEmpty() && link != CollectionAccess.Hidden) {
           BarButton(CollectionIcons.Link, tr(S.share_link), "bar-link", link == CollectionAccess.Allowed) { hooks.linkPhotos.invoke(selected.facts, null) }

@@ -639,9 +639,9 @@ mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction >
 mobile/test/unit/presentation/actions/asset_debug_action_test.dart > AssetDebugAction > hidden for multiple assets,c4f3ad37603c,1,16,ported,,kotlin_test: EligibilityTest
 mobile/test/unit/presentation/actions/asset_debug_action_test.dart > AssetDebugAction > hidden when advanced troubleshooting is off,9f03d13d670c,1,16,ported,,kotlin_test: EligibilityTest
 mobile/test/unit/presentation/actions/asset_debug_action_test.dart > AssetDebugAction > visible for a single asset when advanced troubleshooting is on,1e0da9acba68,1,16,ported,,kotlin_test: EligibilityTest
-mobile/test/unit/presentation/actions/cast_action_test.dart > CastAction > offers to cast when nothing is connected,f51ac2069f3a,1,37,todo,,
-mobile/test/unit/presentation/actions/cast_action_test.dart > CastAction > switches back when casting stops,1aa75ce57bf7,1,37,todo,,
-mobile/test/unit/presentation/actions/cast_action_test.dart > CastAction > switches to the connected icon once casting starts,73afa24d3b08,1,37,todo,,
+mobile/test/unit/presentation/actions/cast_action_test.dart > CastAction > offers to cast when nothing is connected,f51ac2069f3a,1,37,ported,,"kotlin_test: ShellTest (the bar), ViewerScreenTest (the menu)"
+mobile/test/unit/presentation/actions/cast_action_test.dart > CastAction > switches back when casting stops,1aa75ce57bf7,1,37,ported,,"kotlin_test: ShellTest (the bar), ViewerScreenTest (the menu)"
+mobile/test/unit/presentation/actions/cast_action_test.dart > CastAction > switches to the connected icon once casting starts,73afa24d3b08,1,37,ported,,"kotlin_test: ShellTest (the bar), ViewerScreenTest (the menu)"
 mobile/test/unit/presentation/actions/delete_action_test.dart > CleanupLocalAction > asks before deleting on Android below API 30,2374da3c4972,1,16,na,Android 11 (API 30) is the oldest version,
 mobile/test/unit/presentation/actions/delete_action_test.dart > CleanupLocalAction > deletes only backed up device copies,4c8736a7146d,1,16,ported,,kotlin_test: EligibilityTest
 mobile/test/unit/presentation/actions/delete_action_test.dart > CleanupLocalAction > is hidden when no backed up assets are selected,1d45460d241e,1,16,ported,,kotlin_test: EligibilityTest

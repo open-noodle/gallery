@@ -442,6 +442,22 @@ private fun ViewerContent(
       )
     }
 
+    // While a television shows photos, it shows the one open here (`asset_viewer.page.dart`, `_handleCasting`).
+    val cast by stage.casting.state.collectAsStateWithLifecycle()
+    var castOpen by remember { mutableStateOf(false) }
+    var told by remember { mutableStateOf<String?>(null) }
+    val strings = de.opennoodle.gallery.ui.design.strings.LocalStrings.current
+    val castPhoto = stackShown[row] ?: current
+    LaunchedEffect(castPhoto?.ref, cast.isConnected) {
+      if (!cast.isConnected || castPhoto == null) return@LaunchedEffect
+      when (val shown = stage.casting.show(castPhoto)) {
+        de.opennoodle.gallery.core.api.CastShown.DeviceOnly -> told = strings.get(de.opennoodle.gallery.ui.design.strings.S.local_asset_cast_failed)
+        is de.opennoodle.gallery.core.api.CastShown.Failed -> told = strings.get(errorText(shown.error))
+        else -> Unit
+      }
+    }
+    if (castOpen) CastDialog(stage.casting, online) { castOpen = false }
+
     val photo = stackShown[row] ?: current
     if (photo != null && current != null) {
       val visible by remember { derivedStateOf { !m.isClosing && m.drag.value == Offset.Zero && m.info.value < .4f && m.open.value > .72f } }
@@ -454,6 +470,10 @@ private fun ViewerContent(
         modifier = Modifier.graphicsLayer {
           alpha = ((m.open.value - .72f) / .28f).coerceIn(0f, 1f) * (1 - m.info.value * 2).coerceIn(0f, 1f)
         },
+        onSlideshow = { stage.play(opened.scope, row) },
+        onCast = { castOpen = true },
+        told = told,
+        onTold = { told = null },
       )
       LaunchedEffect(row, current.stack) { session.needStack(row, current) }
       val showDetails by remember { derivedStateOf { m.info.value > 0f } }
@@ -519,7 +539,7 @@ private fun catchClose(m: ViewerMotion, scope: CoroutineScope) {
 
 /** The system's bars: light while the viewer is open, away while its own are. */
 @Composable
-private fun SystemBars(shown: Boolean) {
+internal fun SystemBars(shown: Boolean) {
   val view = LocalView.current
   val window = LocalContext.current.findActivity()?.window ?: return
   val controller = remember(window) { WindowCompat.getInsetsController(window, view) }

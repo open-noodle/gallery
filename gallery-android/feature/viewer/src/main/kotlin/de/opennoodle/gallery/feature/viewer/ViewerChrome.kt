@@ -61,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.ViewerAction
 import de.opennoodle.gallery.core.api.ViewerButton
@@ -106,6 +107,11 @@ internal fun ViewerChrome(
   onDetails: () -> Unit,
   onMotion: () -> Unit,
   modifier: Modifier = Modifier,
+  onSlideshow: () -> Unit = {},
+  onCast: () -> Unit = {},
+  /** Something to say that did not come from a button here: casting a photo only this phone has. */
+  told: String? = null,
+  onTold: () -> Unit = {},
 ) {
   val scope = rememberCoroutineScope()
   val haptics = LocalHaptics.current
@@ -115,7 +121,20 @@ internal fun ViewerChrome(
   var confirm by remember { mutableStateOf<ViewerAct?>(null) }
   val strings = LocalStrings.current
 
+  LaunchedEffect(told) {
+    if (told != null) {
+      message = Message(told, null)
+      onTold()
+    }
+  }
+
   fun run(act: ViewerAct) {
+    // The slideshow and casting are the viewer's own.
+    when (act) {
+      ViewerAct.Menu(ViewerAction.Slideshow) -> return onSlideshow()
+      ViewerAct.Menu(ViewerAction.Cast) -> return onCast()
+      else -> Unit
+    }
     scope.launch {
       when (val outcome = actions.act(act, photo, origin)) {
         ActOutcome.Done -> Unit
@@ -145,7 +164,9 @@ internal fun ViewerChrome(
         ) {
           // The line keeps its height while it changes, so that nothing below it moves.
           Box(Modifier.heightIn(min = 54.dp).fillMaxWidth(), Alignment.Center) {
+            val cast by stage.casting.state.collectAsStateWithLifecycle()
             when {
+              photo.isVideo() && cast.isConnected && cast.showing == photo.ref.remote -> CastControls(stage.casting, cast)
               photo.isVideo() && player.hasClip -> VideoControls(player)
               !online && photo.ref.device == null && photo.isVideo() -> Note(tr(S.viewer_video_elsewhere))
               !online && photo.ref.device == null && !picture.isExact -> Note(tr(S.viewer_full_size_elsewhere))
@@ -376,12 +397,17 @@ private fun BarButton(icon: ImageVector, label: String, tag: String, enabled: Bo
 @Composable
 private fun whenTaken(photo: AssetDetails): Pair<String, String> {
   val locale = LocalStrings.current.locale.locale
-  return remember(photo.localDateTime, photo.createdAt, locale) {
-    val at = photo.localDateTime?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC) } ?: Instant.ofEpochMilli(photo.createdAt).atZone(ZoneId.systemDefault())
-    DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(at) to
-      DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(at)
-  }
+  return remember(photo.localDateTime, photo.createdAt, locale) { takenAt(photo, locale) }
 }
+
+internal fun takenAt(photo: AssetDetails, locale: java.util.Locale): Pair<String, String> {
+  val at = photo.localDateTime?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC) } ?: Instant.ofEpochMilli(photo.createdAt).atZone(ZoneId.systemDefault())
+  return DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(at) to
+    DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(at)
+}
+
+/** Both, as one sentence for TalkBack. */
+internal fun dayAndTime(photo: AssetDetails, locale: java.util.Locale): String = takenAt(photo, locale).let { (day, time) -> "$day, $time" }
 
 internal fun labelOf(action: ViewerAction): StringKey = when (action) {
   ViewerAction.OpenInfo -> S.info

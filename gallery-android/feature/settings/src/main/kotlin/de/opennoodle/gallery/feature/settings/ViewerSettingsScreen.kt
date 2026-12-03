@@ -17,6 +17,8 @@ fun ViewerSettingsScreen(
   onChange: ((ViewerSettings) -> ViewerSettings) -> Unit,
   onBack: (() -> Unit)?,
   modifier: Modifier = Modifier,
+  /** The slideshow's own, which the viewer draws (slice 37). */
+  slideshow: @Composable () -> Unit = {},
 ) {
   FormPage(modifier, tr(S.asset_viewer_settings_title), onBack) {
     Column {
@@ -41,5 +43,6 @@ fun ViewerSettingsScreen(
         ) { on -> onChange { it.copy(dataSaver = on) } }
       }
     }
+    Column { slideshow() }
   }
 }

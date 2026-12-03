@@ -423,6 +423,22 @@ without the system's network constraint, which asks for the internet. The names 
 `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.opennoodle.gallery.app.WidgetOnDeviceTest`
 binds them as a launcher does, on an emulator where nobody is signed in.
 
+## Slideshow and cast
+
+`ViewerStage.play(scope, from)` plays any `TimelineScope` over everything (`SlideshowOverlay`): from the viewer's menu, an album's bar
+and an album's selection. `SlideClock` is Flutter's controller (a video plays to its end, its time only watches for a stall) with time
+given by the caller; `SlideOrder` is forward, backward or shuffle (each slide once per round, seeded, so process death keeps the order).
+`OpenShow` is what survives process death. Settings: `ViewerSettings.slideshow`, drawn by `SlideshowOptions` in Viewer settings and in
+the slideshow's own sheet.
+
+`Casting` (core:api) is the port; `app/cast` speaks Google Cast's channel itself, as Flutter's `cast` package does: mDNS
+`_googlecast._tcp` (`CastNsd`), TLS to the receiver (`CastTls`, unchecked, as Flutter), the default media receiver `CC1AD845`. No
+Google library, so no licence or Play services: a build for F-Droid keeps it, and `-Pgallery.cast=false` builds `Casting.None`, which
+hides every way in. The receiver fetches each photo itself with `apiKey=` of a key that may only view and download photos
+(`core:rest` `CastKeys`), made when the first photo is cast and deleted when casting ends; one an ended process left is deleted at the
+next start of that account (`ServerCastMedia`). Flutter sends `sessionKey=` of a new 15-minute session instead (`CastKeysEndToEndTest`
+shows what that session can do). Tests: `FakeReceiver` is a television over TLS that can fetch what it is sent.
+
 ## Addresses, and the rest of the settings
 
 `AddressSwitcher` (`core:http`, as `ServerAddresses`) moves the session between the addresses of its server. A Wi-Fi's name only says

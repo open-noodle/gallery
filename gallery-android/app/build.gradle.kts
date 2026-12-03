@@ -32,6 +32,8 @@ android {
     val branding = providers.fileContents(layout.settingsDirectory.file("../branding/config.json")).asText
     buildConfigField("String", "IMMICH_VERSION", "\"${((JsonSlurper().parseText(branding.get()) as Map<*, *>)["upstream"] as Map<*, *>)["version"]}\"")
     buildConfigField("String", "GALLERY_VERSION", "\"${env("GALLERY_VERSION").orElse("5.11.1").get()}\"")
+    // Casting needs no Google library (app/cast); a build may still leave it out, and then shows no way to it.
+    buildConfigField("boolean", "CAST", providers.gradleProperty("gallery.cast").orElse("true").get())
   }
   // Previews have their own key. Without one in the environment the debug key signs, so a build always installs.
   signingConfigs {
@@ -207,6 +209,9 @@ dependencies {
   }
   testImplementation(libs.junit)
   testImplementation(libs.coroutines.test)
+  // A television of the test's own speaks TLS (cast/FakeReceiver) and fetches from a server of the test's own.
+  testImplementation(libs.okhttp.tls)
+  testImplementation(libs.mockwebserver)
   // The plain activity that device tests put a screen in.
   debugImplementation(platform(libs.compose.bom))
   debugImplementation(libs.compose.ui.test.manifest)

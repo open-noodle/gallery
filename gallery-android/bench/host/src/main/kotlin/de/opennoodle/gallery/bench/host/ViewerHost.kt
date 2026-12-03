@@ -71,8 +71,8 @@ class ViewerHost(activity: ComponentActivity, stage: FrameLayout, private val gr
   val viewer = ViewerStage(
     scope, timelines,
     { photo, purpose, side -> images.loader.load(ImageRequest(ImageSubject.Photo.of(photo), purpose, side)).let { ViewerPicture(it.picture, it.isExact) } },
-    ClipSources.None, Owner, MutableStateFlow(true), MutableStateFlow(ViewerSettings()),
-  ) { min(metrics.widthPixels, metrics.heightPixels) }
+    ClipSources.None, Owner, MutableStateFlow(true), MutableStateFlow(ViewerSettings()), screenSide = { min(metrics.widthPixels, metrics.heightPixels) },
+  )
 
   /** Drawn only while a photo is open, so that the grid's scenes measure the grid alone. */
   private val layer: ComposeView
