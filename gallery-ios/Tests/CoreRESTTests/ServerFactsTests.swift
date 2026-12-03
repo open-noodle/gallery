@@ -20,13 +20,27 @@ struct ServerFactsTests {
 
   @Test func eachServerOffersWhatItHas() throws {
     #expect(
-      try can(facts("gallery-5.11.1")) == [.memories, .trash, .map, .declaredSyncTypes, .sharedSpaces, .spaceAlbums, .viewerFavorites, .albumEditors])
+      try can(facts("gallery-5.11.1")) == [
+        .memories, .trash, .map, .declaredSyncTypes, .sharedSpaces, .spaceAlbums, .viewerFavorites, .albumEditors, .spaceAlbumFolders,
+      ])
     #expect(try can(facts("gallery-5.2.0")) == [.memories, .trash, .map, .sharedSpaces, .spaceAlbums, .albumEditors], "by version where nothing is declared")
     #expect(try can(facts("immich-3.4.2")) == [.memories, .trash, .map, .albumEditors], "no fork feature on stock Immich")
     for server in ["gallery-5.11.1", "gallery-5.2.0", "immich-3.4.2"] {
       let facts = try facts(server)
       #expect(facts.isComplete && facts.capabilities.loaded && facts.config?.oauthButtonText == "Sign in with Test IdP", "\(server)")
     }
+  }
+
+  /// 5.1 has albums in spaces and no folders, and takes a link into a folder by putting it at the top: only a declaration says so.
+  @Test func albumFoldersAreThereOnlyWhereDeclared() {
+    func folders(_ version: ServerVersion, _ types: Set<String>?) -> Bool {
+      ServerFacts(version: version, features: ServerFeatures(syncRequestTypes: types)).capabilities.contains(.spaceAlbumFolders)
+    }
+    #expect(folders(ServerVersion(5, 11, 1), ["SharedSpacesV1", "SharedSpaceAlbumsV1", "SharedSpaceAlbumFoldersV1"]))
+    #expect(!folders(ServerVersion(6, 0, 0), nil), "never by version")
+    #expect(!folders(ServerVersion(5, 11, 1), ["SharedSpacesV1", "SharedSpaceAlbumsV1"]))
+    let noAlbums = ServerFacts(version: ServerVersion(5, 11, 1), features: ServerFeatures(syncRequestTypes: ["SharedSpacesV1", "SharedSpaceAlbumFoldersV1"]))
+    #expect(!SpaceContext(noAlbums.capabilities).hasAlbumFolders, "folders without albums in spaces lead nowhere")
   }
 
   @Test func aDeclarationBeatsTheVersionBothWaysAndAnEmptyOneIsOne() {

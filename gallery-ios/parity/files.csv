@@ -151,7 +151,7 @@ mobile/test/medium/repositories/remote_album_repository_test.dart,b49855f83879,d
 mobile/test/medium/repositories/remote_asset_repository_test.dart,f3723dcf16bf,database,6,todo,,
 mobile/test/medium/repositories/settings_repository_test.dart,3ae53483735f,database,29,todo,,
 mobile/test/medium/repositories/shared_space_repository_test.dart,a2565d38d978,database,18,todo,,
-mobile/test/medium/repositories/space_album_repository_test.dart,8da09d3aa202,database,19,todo,,
+mobile/test/medium/repositories/space_album_repository_test.dart,8da09d3aa202,database,19,ported,,swift_test: SpaceAlbumChangesTests
 mobile/test/medium/repositories/sync_stream_folder_test.dart,39015ca2e9ff,database,6,ported,,"swift_test: RemovalTests, SyncFixtureTests, SyncStateTests"
 mobile/test/medium/repositories/timeline_repository_test.dart,e7a443508a5b,database,13,todo,,
 mobile/test/medium/repositories/trashed_local_asset_repository_test.dart,e0aa52a8a780,database,33,na,Device trash mirroring: Android only (spec 7),
@@ -179,7 +179,7 @@ mobile/test/openapi/person_update_dto_test.dart,9a163bc5a257,pure,2,na,Generated
 mobile/test/pages/common/download_panel_test.dart,1fbb67339f11,widget,16,changed,a list with states of its own,swift_test: DownloadsModelTests
 mobile/test/pages/library/spaces/collection_sort_test.dart,d41fd55390ba,pure,19,fixture,,"swift_test: CollectionSortFixtureTests, CollectionSortTests"
 mobile/test/pages/shared_link_edit_consent_test.dart,b83d88fc8196,database,26,ported,,"swift_test: SharingRightsTests, SharingModelTests"
-mobile/test/pages/spaces/space_album_folder_errors_test.dart,3e9f52536a62,pure,19,todo,,
+mobile/test/pages/spaces/space_album_folder_errors_test.dart,3e9f52536a62,pure,19,ported,,swift_test: SpaceAlbumPolicyTests
 mobile/test/pages/spaces/spaces_i18n_keys_test.dart,7a4c31475ab4,pure,18,todo,,
 mobile/test/platform/background_worker_native_files_test.dart,7d7b63b21b1b,pure,2,na,Flutter platform channel and Pigeon files,
 mobile/test/policy/app_title_branding_test.dart,f213b6f8d394,pure,12,todo,,
@@ -202,12 +202,12 @@ mobile/test/presentation/pages/drift_people_collection_test.dart,68950f162b0b,da
 mobile/test/presentation/pages/drift_remote_album_page_test.dart,6ee9700abeeb,database,17,changed,Layout rows are the prototype's; the edit and date rules are tested on the models,"swift_test: AlbumPageModelTests, AlbumFormsTests"
 mobile/test/presentation/pages/library_page_test.dart,34bbb251145c,widget,20,todo,,
 mobile/test/presentation/pages/slideshow_page_test.dart,f712b8ab3bd7,widget,37,todo,,
-mobile/test/presentation/pages/space_album_detail_page_test.dart,e15aa623f4d5,widget,19,todo,,
-mobile/test/presentation/pages/space_albums_link_wiring_test.dart,13a033833770,database,19,todo,,
-mobile/test/presentation/pages/space_albums_page_test.dart,7db017e340fc,database,19,todo,,
+mobile/test/presentation/pages/space_album_detail_page_test.dart,e15aa623f4d5,widget,19,changed,"The bar and its menu are the system's; the gates, add, remove, unlink and closing are tested on the model","swift_test: SpaceAlbumPageModelTests, SpaceAlbumPolicyTests"
+mobile/test/presentation/pages/space_albums_link_wiring_test.dart,13a033833770,database,19,ported,,"swift_test: SpaceAlbumLinkingTests, SpaceAlbumChangesTests, SpaceAlbumsModelTests"
+mobile/test/presentation/pages/space_albums_page_test.dart,7db017e340fc,database,19,changed,"Folder pages are the shell's routes, so the stacked self-pop is CloseWhenGone; levels, search, sort and every change on the model","swift_test: SpaceAlbumsModelTests, SpaceFolderTests, SpaceAlbumChangesTests"
 mobile/test/presentation/pages/space_b6_mutations_test.dart,d6e42a44db86,database,18,todo,,
 mobile/test/presentation/pages/space_detail_top_sliver_test.dart,c42eed2dc8ae,database,18,changed,Which shelf shows is decided in the page view by the policy; what it holds is read from the database,"swift_test: SpaceQueriesTests, SpacePolicyTests"
-mobile/test/presentation/pages/space_link_album_page_test.dart,df69dbf8c284,widget,19,todo,,
+mobile/test/presentation/pages/space_link_album_page_test.dart,df69dbf8c284,widget,19,ported,,"swift_test: SpaceAlbumLinkingTests, SpaceLinkCandidatesTests"
 mobile/test/presentation/pages/space_members_page_test.dart,8a8d909fe582,widget,18,ported,,"swift_test: MembersModelTests, SpacePolicyTests"
 mobile/test/presentation/pages/space_people_page_test.dart,d390e7f03a3e,database,22,todo,,logic: PeopleTests (space list); screen not driven
 mobile/test/presentation/pages/spaces_page_test.dart,f6e7d59a9ddb,database,18,changed,The floating bar and its clearance are the system's on iOS (spec 5); the rest as the model's states,"swift_test: SpacesModelTests, SpaceQueriesTests"
@@ -237,11 +237,11 @@ mobile/test/presentation/widgets/people/person_edit_modals_refresh_test.dart,839
 mobile/test/presentation/widgets/remote_album/album_option_widget_test.dart,a29affb58e66,widget,17,changed,The menu is the system's; what it offers per role is a pure rule,"swift_test: AlbumPolicyTests, AlbumPageModelTests"
 mobile/test/presentation/widgets/search/quick_date_picker_test.dart,02e9f53ed94a,widget,21,todo,,
 mobile/test/presentation/widgets/slideshow/slideshow_controller_test.dart,7dd0fb54891e,widget,37,todo,,
-mobile/test/presentation/widgets/spaces/space_album_bottom_sheet_test.dart,ad0388d4c624,widget,19,todo,,
-mobile/test/presentation/widgets/spaces/space_album_empty_state_test.dart,984a0ecf103a,widget,19,todo,,
-mobile/test/presentation/widgets/spaces/space_album_folder_card_test.dart,19e19b8975ee,widget,19,todo,,
-mobile/test/presentation/widgets/spaces/space_album_kebab_test.dart,bf76fde0732e,widget,19,todo,,
-mobile/test/presentation/widgets/spaces/space_albums_shelf_test.dart,f17cbc30ef68,database,19,todo,,
+mobile/test/presentation/widgets/spaces/space_album_bottom_sheet_test.dart,ad0388d4c624,widget,19,changed,"Removing only; download, share and troubleshoot come with the actions' bar through albumSelectionBar (16)","swift_test: SpaceAlbumPageModelTests, SpaceAlbumCallMatrixTests"
+mobile/test/presentation/widgets/spaces/space_album_empty_state_test.dart,984a0ecf103a,widget,19,changed,"The call to action follows the policy (addPhotos, link), tested on the models","swift_test: SpaceAlbumPageModelTests, SpaceAlbumsModelTests"
+mobile/test/presentation/widgets/spaces/space_album_folder_card_test.dart,19e19b8975ee,widget,19,changed,"Count and covers are the model's summaries; the menu is the system's, gated by the policy","swift_test: SpaceAlbumsModelTests, SpaceAlbumPolicyTests"
+mobile/test/presentation/widgets/spaces/space_album_kebab_test.dart,bf76fde0732e,widget,19,ported,,"swift_test: SpaceAlbumPageModelTests, SpaceAlbumPolicyTests"
+mobile/test/presentation/widgets/spaces/space_albums_shelf_test.dart,f17cbc30ef68,database,19,changed,"Which shelf shows is the page view's, by the policy, as 18's top sliver; what it holds is read from the database","swift_test: SpaceQueriesTests, SpacePolicyTests"
 mobile/test/presentation/widgets/spaces/space_detail_kebab_test.dart,689e582f0ee3,widget,18,ported,,"swift_test: SpacePolicyTests, SpacePageModelTests"
 mobile/test/presentation/widgets/spaces/space_edit_sheet_test.dart,5310fa6bf306,widget,18,changed,Focus and selection of the field are the system's text field's,"swift_test: SpaceFormsTests, SpaceChangesTests"
 mobile/test/presentation/widgets/timeline/asset_scan_test.dart,3d5cede5881c,pure,13,todo,,
@@ -284,7 +284,7 @@ mobile/test/providers/infrastructure/invalidate_server_people_lists_test.dart,06
 mobile/test/providers/infrastructure/memory_provider_test.dart,61c6203996af,database,25,ported,,swift_test: LiveMemoriesTests
 mobile/test/providers/infrastructure/people_provider_stream_test.dart,307e4596a12e,database,22,todo,,
 mobile/test/providers/infrastructure/person_timeline_provider_test.dart,62ddfe18a723,service,22,todo,,
-mobile/test/providers/infrastructure/space_album_actions_test.dart,f76ba88df02f,service,19,todo,,
+mobile/test/providers/infrastructure/space_album_actions_test.dart,f76ba88df02f,service,19,changed,Against recordings of three servers and a call matrix instead of a mocked client; a sync follows every change,"swift_test: SpaceAlbumChangesTests, SpaceAlbumContractTests, SpaceAlbumCallMatrixTests"
 mobile/test/providers/infrastructure/space_editable_provider_test.dart,1d8a39cbc042,service,18,todo,,
 mobile/test/providers/infrastructure/space_people_provider_test.dart,d8625928f4d2,service,22,todo,,
 mobile/test/providers/shared_space_provider_test.dart,26c6a093d19d,service,18,todo,,
@@ -364,7 +364,7 @@ mobile/test/utils/people_sort_test.dart,a3ca3f3f2e55,pure,22,ported,,swift_test:
 mobile/test/utils/selection_targets_test.dart,c883dd157341,pure,16,ported,,swift_test: ActionPlanTests
 mobile/test/utils/space_album_folders_test.dart,ad9a1ac22e63,pure,19,ported,,swift_test: SpaceFolderTests
 mobile/test/utils/space_face_recognition_test.dart,a1d83a4220ec,pure,22,ported,,swift_test: PeopleTests
-mobile/test/utils/space_link_album_candidates_test.dart,23323447ab2a,pure,19,todo,,
+mobile/test/utils/space_link_album_candidates_test.dart,23323447ab2a,pure,19,ported,,swift_test: SpaceLinkCandidatesTests
 mobile/test/utils/space_permissions_test.dart,c70cfa9d06fe,pure,18,ported,,"swift_test: SpacePolicyTests, SpaceQueriesTests"
 mobile/test/utils_legacy/action_button_utils_test.dart,e9aeab601867,pure,16,todo,,see cases
 mobile/test/widgets/common/collection_sort_button_test.dart,f16509a596f2,widget,17,ported,,"swift_test: AlbumListsTests, AlbumsModelTests"

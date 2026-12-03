@@ -30,10 +30,13 @@ public struct SpacesHooks {
   public var addTo: (([AssetRef], _ space: RemoteId, _ done: @escaping @MainActor () -> Void) -> Void)?
   /// Its people (22.4); offered unless face recognition is off for it.
   public var people: ((RemoteId) -> Void)?
-  /// Its albums (19): one of them, all of them, and linking one.
+  /// Its albums (19): one of them, all of them, and linking one. Without these the feature goes by itself, through the routes
+  /// `spaceAlbum` and `spaceAlbums` and its own link sheet, when it has the albums' port.
   public var openAlbum: ((_ space: RemoteId, _ album: RemoteId) -> Void)?
   public var allAlbums: ((RemoteId) -> Void)?
   public var linkAlbum: ((RemoteId) -> Void)?
+  /// What can be done with what is selected in an album of a space (16); without it, removing them.
+  public var albumSelectionBar: ((SpaceAlbumScene) -> AnyView)?
   /// A shared link of the space (26).
   public var shareLink: ((RemoteId) -> Void)?
 
@@ -128,6 +131,20 @@ public final class SpacesFeature {
   public func addSection(_ photos: [AssetRef], except: RemoteId?, query: String, done: @escaping @MainActor (String) -> Void) -> some View {
     SpaceTargetsSection(spaces: self, photos: photos, except: except, query: query, done: done)
   }
+
+  // MARK: Albums of spaces (19)
+
+  /// The server has them and the app was given their port: absent means hidden, never an error.
+  public var hasSpaceAlbums: Bool { ports.spaceAlbums != nil }
+
+  /// The page of `Route.spaceAlbums`.
+  public func albumsScreen(_ space: RemoteId, folder: RemoteId?) -> some View { SpaceAlbumsScreen(self, space: space, folder: folder) }
+
+  /// The page of `Route.spaceAlbum`.
+  public func albumPage(_ space: RemoteId, album: RemoteId) -> some View { SpaceAlbumPage(self, space: space, album: album) }
+
+  /// The sheet behind the albums' "Link to space" (17.6), for `AlbumsHooks.linkToSpace`.
+  public func linkToSpace(_ album: RemoteId) -> some View { LinkToSpaceScreen(self, album: album) }
 }
 
 /// One space's page as it is while it is open: its model, and where its grid stands.
