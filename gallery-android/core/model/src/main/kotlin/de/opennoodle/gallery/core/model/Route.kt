@@ -156,9 +156,9 @@ sealed interface Route {
   @Serializable
   data class Partner(val user: RemoteId) : Route
 
-  /** Search over one screen's photos (slice 21). [scope] is that screen's search scope as it is saved. */
+  /** Search over one screen's photos (slice 21). [scope] is that screen's search scope as it is saved; [state] what it opens with. */
   @Serializable
-  data class Search(val scope: String) : Route
+  data class Search(val scope: String, val state: String = "") : Route
 
   /** A folder of the server's, by its parts joined by `/`; empty is all of them. */
   @Serializable
