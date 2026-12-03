@@ -3,6 +3,20 @@ package de.opennoodle.gallery.app
 import android.app.Application
 import android.content.Intent
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import de.opennoodle.gallery.core.rest.editor.EditServer
+import de.opennoodle.gallery.core.rest.editor.Rotations
+import de.opennoodle.gallery.ui.design.strings.LocalStrings
+import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.strings.tr
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,8 +55,6 @@ import de.opennoodle.gallery.feature.actions.Shared
 import de.opennoodle.gallery.feature.collections.pick.AddToSheet
 import de.opennoodle.gallery.feature.locked.rememberLockPhotos
 import de.opennoodle.gallery.feature.viewer.TagPicker
-import de.opennoodle.gallery.ui.design.strings.LocalStrings
-import de.opennoodle.gallery.ui.design.strings.S
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -54,7 +66,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The bar of a selection on any page: [surface] says what it offers. The actions of other slices that are there join it here:
- * the locked folder (30), locations (24), links (26), albums and spaces (17 to 19), dates and tags (23) and troubleshooting.
+ * the locked folder (30), locations (24), links (26), albums and spaces (17 to 19), dates and tags (23), turns (34) and
+ * troubleshooting.
  */
 @Composable
 fun BoxScope.PhotoActions(
@@ -65,6 +78,7 @@ fun BoxScope.PhotoActions(
   val lock = rememberLockPhotos(core.mutations, messages)
   var placing by remember { mutableStateOf<List<RemoteId>?>(null) }
   var adding by remember { mutableStateOf<List<AssetFacts>?>(null) }
+  var rotating by remember { mutableStateOf<List<RemoteId>?>(null) }
   // Slice 23: kept across process death, as their dialogs are.
   var dating by rememberSaveable { mutableStateOf<List<String>?>(null) }
   var tagging by rememberSaveable { mutableStateOf<List<String>?>(null) }
@@ -75,6 +89,7 @@ fun BoxScope.PhotoActions(
         lock.start(eligible, onBegin = { selected.leaves(it.mutation.assets) }, onEnd = { if (it.isSuccess) selected.clear() else selected.settled(it.done) })
       },
       AssetAction.EditLocation to ActionHandler { eligible, _ -> placing = eligible.targets.mapNotNull { it.ref.remote } },
+      AssetAction.Rotate to ActionHandler { eligible, _ -> rotating = eligible.targets.mapNotNull { it.ref.remote } },
       AssetAction.EditDateTime to ActionHandler { eligible, _ -> dating = eligible.targets.mapNotNull { it.ref.remote?.toString() } },
       AssetAction.Tag to ActionHandler { eligible, _ -> tagging = eligible.targets.mapNotNull { it.ref.remote?.toString() } },
       AssetAction.AddTo to ActionHandler { eligible, _ -> adding = eligible.targets },
@@ -117,6 +132,23 @@ fun BoxScope.PhotoActions(
   placing?.let { assets ->
     EditLocationOf(assets, core, onEdited = { if (it.isSuccess) selection.clear() }) { placing = null }
   }
+  rotating?.let { photos ->
+    val strings = LocalStrings.current
+    RotateChoice(
+      onDismiss = { rotating = null },
+      onChoose = { degrees ->
+        rotating = null
+        scope.launch {
+          val session = core.session ?: return@launch
+          val turned = Rotations(EditServer(core.connection.transport(session))).turn(photos, degrees)
+          if (turned.failed.isEmpty()) selection.clear() else selection.settled(turned.turned)
+          core.sync.request()
+          val failed = turned.failed.size.takeIf { it > 0 }?.let { " · " + strings.get(S.rotated_count_failed, "count" to it) }.orEmpty()
+          messages.showSnackbar(strings.get(S.rotated_count, "count" to turned.turned.size) + failed)
+        }
+      },
+    )
+  }
   adding?.let { photos ->
     val context by core.collectionContext.collectAsStateWithLifecycle(null)
     val settings by core.appSettings.state.collectAsStateWithLifecycle()
@@ -134,6 +166,25 @@ fun BoxScope.PhotoActions(
       )
     }
   }
+}
+
+/** A quarter turn either way or a half turn, for the photos of a selection (web `RotateAction`). */
+@Composable
+private fun RotateChoice(onDismiss: () -> Unit, onChoose: (Int) -> Unit) {
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    modifier = Modifier.semantics { testTagsAsResourceId = true },
+    title = { Text(tr(S.rotate)) },
+    text = {
+      Column {
+        for ((degrees, label) in listOf(90 to S.rotate_right, 270 to S.rotate_left, 180 to S.rotate_180)) {
+          TextButton({ onChoose(degrees) }, Modifier.fillMaxWidth().testTag("rotate-$degrees")) { Text(tr(label), Modifier.fillMaxWidth()) }
+        }
+      }
+    },
+    confirmButton = {},
+    dismissButton = { TextButton(onDismiss) { Text(tr(S.cancel)) } },
+  )
 }
 
 /** The core's transfers, as the bar asks for them; the list of apps is the system's. */

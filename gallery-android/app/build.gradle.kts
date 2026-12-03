@@ -170,6 +170,7 @@ dependencies {
   implementation(project(":feature:cleanup"))
   implementation(project(":feature:collections"))
   implementation(project(":feature:connect"))
+  implementation(project(":feature:editor"))
   implementation(project(":feature:folders"))
   implementation(project(":feature:incoming"))
   implementation(project(":feature:locked"))

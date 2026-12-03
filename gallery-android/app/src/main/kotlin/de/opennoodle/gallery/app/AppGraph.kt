@@ -359,6 +359,9 @@ class AppCore(
 
   /** The open session's viewer, while it is composed. */
   var viewer: ViewerStage? = null
+
+  /** The editor over the viewer (slice 34), while the app is composed. */
+  var editor: de.opennoodle.gallery.feature.editor.EditorStage? = null
   val images: Images = serverPictures(app, scope, imageSettings, connection) { (sessions.state.value as? SessionState.Active)?.session }.also { images ->
     shownImages = images
     app.registerComponentCallbacks(object : ComponentCallbacks2 {

@@ -677,18 +677,18 @@ mobile/test/unit/presentation/actions/download_tag_action_test.dart > TagAction 
 mobile/test/unit/presentation/actions/download_tag_action_test.dart > TagAction > offers tagging for an owned asset,bc91b1bc223d,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/download_tag_action_test.dart > UntagAction > is hidden for assets owned by someone else,157a76483780,1,23,ported,,"kotlin_test: DetailRulesTest, PhotoDetailsTest"
 mobile/test/unit/presentation/actions/download_tag_action_test.dart > UntagAction > removes the tag from the owned assets and reports the count,064a48570321,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
-mobile/test/unit/presentation/actions/edit_action_test.dart > EditAssetAction > is hidden for a non-editable asset,316cbff9c5a0,1,34,todo,,
-mobile/test/unit/presentation/actions/edit_action_test.dart > EditAssetAction > is hidden for an asset owned by someone else,2b49afb99ea6,1,34,todo,,
-mobile/test/unit/presentation/actions/edit_action_test.dart > EditAssetAction > is hidden for more than one asset,e59cb1b6c5d3,1,34,todo,,
-mobile/test/unit/presentation/actions/edit_action_test.dart > EditAssetAction > is hidden when the server predates edit sync,9a58ce2869f0,1,34,todo,,
-mobile/test/unit/presentation/actions/edit_action_test.dart > EditAssetAction > offers to edit a single owned editable asset,a9d2446db85f,1,34,todo,,
-mobile/test/unit/presentation/actions/edit_action_test.dart > EditAssetAction > reads the edits and exif for the asset it is about to open,c5f4d77f2690,1,34,todo,,
-mobile/test/unit/presentation/actions/edit_action_test.dart > EditDateTimeAction > is hidden without any owned remote asset,a4602554c74f,1,34,todo,,
-mobile/test/unit/presentation/actions/edit_action_test.dart > EditDateTimeAction > offers to edit an owned remote asset,478fe2ae1ca7,1,34,todo,,
-mobile/test/unit/presentation/actions/edit_action_test.dart > EditDateTimeAction > saves the date against every owned asset and toasts the count,4026b4cfc195,1,34,todo,,
-mobile/test/unit/presentation/actions/edit_action_test.dart > EditLocationAction > is hidden without any owned remote asset,aa8562040ca9,1,34,todo,,
-mobile/test/unit/presentation/actions/edit_action_test.dart > EditLocationAction > offers to edit an owned remote asset,68a36e833c5a,1,34,todo,,
-mobile/test/unit/presentation/actions/edit_action_test.dart > EditLocationAction > saves the location against every owned asset and toasts the count,c6b6ced2258a,1,34,todo,,
+mobile/test/unit/presentation/actions/edit_action_test.dart > EditAssetAction > is hidden for a non-editable asset,316cbff9c5a0,1,34,changed,A video is trimmed on a Gallery that keeps trims apart (5.11.1); elsewhere it is hidden as in Flutter,kotlin_test: EditorSupportTest
+mobile/test/unit/presentation/actions/edit_action_test.dart > EditAssetAction > is hidden for an asset owned by someone else,2b49afb99ea6,1,34,ported,,kotlin_test: EditorSupportTest
+mobile/test/unit/presentation/actions/edit_action_test.dart > EditAssetAction > is hidden for more than one asset,e59cb1b6c5d3,1,34,changed,"The viewer edits one photo; a selection of several turns them (the web's RotateAction), keeping their other edits",kotlin_test: RotateEligibilityTest
+mobile/test/unit/presentation/actions/edit_action_test.dart > EditAssetAction > is hidden when the server predates edit sync,9a58ce2869f0,1,34,ported,,kotlin_test: EditorSupportTest
+mobile/test/unit/presentation/actions/edit_action_test.dart > EditAssetAction > offers to edit a single owned editable asset,a9d2446db85f,1,34,ported,,kotlin_test: EditorSupportTest
+mobile/test/unit/presentation/actions/edit_action_test.dart > EditAssetAction > reads the edits and exif for the asset it is about to open,c5f4d77f2690,1,34,ported,,kotlin_test: EditContractTest
+mobile/test/unit/presentation/actions/edit_action_test.dart > EditDateTimeAction > is hidden without any owned remote asset,a4602554c74f,1,23,todo,,
+mobile/test/unit/presentation/actions/edit_action_test.dart > EditDateTimeAction > offers to edit an owned remote asset,478fe2ae1ca7,1,23,todo,,
+mobile/test/unit/presentation/actions/edit_action_test.dart > EditDateTimeAction > saves the date against every owned asset and toasts the count,4026b4cfc195,1,23,todo,,
+mobile/test/unit/presentation/actions/edit_action_test.dart > EditLocationAction > is hidden without any owned remote asset,aa8562040ca9,1,24,ported,,kotlin_test: EligibilityTest
+mobile/test/unit/presentation/actions/edit_action_test.dart > EditLocationAction > offers to edit an owned remote asset,68a36e833c5a,1,24,ported,,kotlin_test: EligibilityTest
+mobile/test/unit/presentation/actions/edit_action_test.dart > EditLocationAction > saves the location against every owned asset and toasts the count,c6b6ced2258a,1,24,ported,,kotlin_test: LocationScreensTest
 mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > E32: mixed ownership keeps direction and mutation set coherent,fa2b125aff78,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > batches every eligible asset into a single call,defeaaefa449,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > clears the selection once the update succeeds,7586c7b62156,1,16,ported,,"kotlin_test: SelectionTest, MutationConformanceTest"
