@@ -113,6 +113,9 @@ class ConnectModel(
   scope: CoroutineScope? = null,
 ) : ViewModel() {
   private val scope = scope ?: viewModelScope
+
+  /** The page's intro plays once while the app runs: kept here through rotations, and not saved. */
+  val intro = Intro()
   private var server: FoundServer? =
     saved.get<String>(SERVER)?.let { json.decodeFromString(FoundServer.serializer(), it) }?.takeUnless { it.isIncomplete }
   private var pending: PendingPassword? = null

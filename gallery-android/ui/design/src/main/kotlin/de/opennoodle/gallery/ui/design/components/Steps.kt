@@ -81,14 +81,14 @@ fun <T> StepSlide(step: T, order: (T) -> Int, modifier: Modifier = Modifier, key
   ) { content(it) }
 }
 
-/** One step: a column of readable width, clear of bars and keyboard. [above] is free for a picture. */
+/** One step: a column of readable width, clear of bars and keyboard. [above] is free for a picture; [bottom] keeps it low. */
 @Composable
-fun StepColumn(above: Dp, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun StepColumn(above: Dp, modifier: Modifier = Modifier, bottom: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
   val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom + if (above < 60.dp) WindowInsetsSides.Top else WindowInsetsSides.Bottom)
   Column(
     modifier.fillMaxSize().padding(top = above).imePadding().verticalScroll(rememberScrollState()).windowInsetsPadding(sides)
       .padding(horizontal = 24.dp).padding(top = if (above < 60.dp) 64.dp else 14.dp, bottom = 30.dp),
-    if (above == 0.dp) Arrangement.Center else Arrangement.Top, Alignment.CenterHorizontally,
+    if (bottom) Arrangement.Bottom else if (above == 0.dp) Arrangement.Center else Arrangement.Top, Alignment.CenterHorizontally,
   ) { Column(Modifier.widthIn(max = 440.dp).fillMaxWidth(), content = content) }
 }
 
