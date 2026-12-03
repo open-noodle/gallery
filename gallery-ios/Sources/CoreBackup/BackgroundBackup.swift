@@ -52,6 +52,7 @@ public final class BackgroundBackup: BackgroundBackups {
   private let state = Mutex(State())
   private let ready = Promise<Void>()
   private let turn = AsyncLock()
+  private let alongside = Mutex<(@Sendable (RunKind) async -> Void)?>(nil)
 
   public let report = LiveValue(BackgroundReport())
 
@@ -129,7 +130,9 @@ public final class BackgroundBackup: BackgroundBackups {
       // Whatever it does with the state waits for this.
       let task = Task { [self] in
         _ = try? await ready.value()
+        async let alongside: Void = runAlongside(kind)
         let isDone = await run(kind, execution, id)
+        await alongside
         self.state.withLock { if $0.running[kind]?.id == id { $0.running[kind] = nil } }
         await reconcile()
         execution.finish(isDone)
@@ -139,6 +142,15 @@ public final class BackgroundBackup: BackgroundBackups {
     }
     // It was asked for again, so nobody waits for the other.
     before?.task.cancel()
+  }
+
+  /// The app's other work in its refresh and processing runs, such as the widgets' photos (35). The run ends after it too, and
+  /// an expiry cancels it.
+  public func alsoRun(_ work: @escaping @Sendable (RunKind) async -> Void) { alongside.withLock { $0 = work } }
+
+  private func runAlongside(_ kind: RunKind) async {
+    guard kind == .refresh || kind == .processing, let work = alongside.withLock({ $0 }) else { return }
+    await work(kind)
   }
 
   /// The system ends it, or the user did. What is on its way stops, and the journal knows.

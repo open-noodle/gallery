@@ -11,6 +11,7 @@
     "ShareHandOver": ["CoreModel", "CoreAPI", "CoreHTTP"],
     "GalleryPhotos": ["CoreModel", "CoreAPI", "CoreDevice"],
     "GalleryImages": ["CoreModel", "CoreAPI", "CoreHTTP"],
+    "HomeWidgets": ["CoreModel"],
     "UIMotion": [],
     "GalleryStrings": [],
     "UIDesign": ["GalleryStrings", "UIMotion"],

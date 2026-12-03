@@ -1,0 +1,253 @@
+import CoreAPI
+import CoreDB
+import CoreGraphics
+import CoreHTTP
+import CoreModel
+import FeatureMemories
+import Foundation
+import GalleryImages
+import GalleryStrings
+import HomeWidgets
+import Synchronization
+import WidgetKit
+
+/// The home-screen widgets' shelf (35): the app fetches, decodes and scales what they show, and writes it to the app group, since
+/// the extension has no token. Written per session, gone at its end, and swept whenever a photo on it changes.
+final class HomeScreenWidgets: Sendable {
+  private struct State {
+    var running = false
+    var again = false
+    /// When photos were last written; nil while there were none to write.
+    var preparedAt: Int64?
+    var triedAt: Int64?
+    var strings: Strings
+  }
+
+  private let keeper: ShelfKeeper
+  private let photos: DatabaseWidgetPhotos
+  private let sessions: SessionManager
+  private let memories: any Memories
+  private let loader: ImageLoader
+  private let log: FileLog
+  private let state: Mutex<State>
+  /// New photos at most this often while the library changes; a refresh run brings new ones anyway (35.3).
+  static let fresh: Int64 = 30 * 60_000
+
+  static func folder() -> ShelfFolder? { ShelfFolder.appGroup(AppBase.info("AppGroup")) }
+
+  /// Before whoever signs in next: the shelf, its pictures and which albums widgets asked for (`AccountData.widgetCredentials`).
+  static func hook(_ keeper: ShelfKeeper?) -> SessionEndHook {
+    SessionEndHook { _, reason in
+      guard let keeper, reason.clears.contains(.widgetCredentials) else { return }
+      try await keeper.clear()
+      WidgetCenter.shared.reloadAllTimelines()
+    }
+  }
+
+  init(
+    _ keeper: ShelfKeeper, _ db: CoreDatabase, _ sessions: SessionManager, _ memories: any Memories, _ loader: ImageLoader,
+    strings: Strings, log: FileLog
+  ) {
+    self.keeper = keeper
+    photos = DatabaseWidgetPhotos(db)
+    self.sessions = sessions
+    self.memories = memories
+    self.loader = loader
+    self.log = log
+    state = Mutex(State(strings: strings))
+  }
+
+  private var now: Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
+
+  func start(foreground: LiveValue<Bool>) {
+    Task { [self] in
+      for await session in sessions.state.values() {
+        if case .active = session {
+          await refresh()
+        } else {
+          // The end hook has cleared it; this covers a start after the app was ended halfway through one.
+          state.withLock { state in
+            state.preparedAt = nil
+            state.triedAt = nil
+          }
+          do { try await keeper.clear() } catch { log.error("widgets", "clear", error) }
+          WidgetCenter.shared.reloadAllTimelines()
+        }
+      }
+    }
+    Task { [self] in
+      for await _ in photos.changes() {
+        // A sync writes in bursts.
+        try? await Task.sleep(for: .seconds(2))
+        await sweep()
+        // Without photos yet, the last change of a first sync must not be lost to the wait between tries.
+        let wait = state.withLock { state in
+          state.preparedAt == nil ? state.triedAt.map { max(0, 15_000 - (now - $0)) } : nil
+        }
+        if let wait, wait > 0 { try? await Task.sleep(for: .milliseconds(wait)) }
+        if isStale { await refresh() }
+      }
+    }
+    Task { [self] in
+      var shown: [RemoteId]?
+      for await lane in memories.lane.values() {
+        let now = lane.map { $0.flatMap { $0.photos.compactMap(\.id) } }
+        guard now != nil, now != shown else { continue }
+        shown = now
+        await refresh()
+      }
+    }
+    Task { [self] in
+      for await up in foreground.values() where up {
+        if await isDue() { await refresh() }
+      }
+    }
+  }
+
+  /// The language changed: captions are said again.
+  func speak(_ strings: Strings) {
+    state.withLock { $0.strings = strings }
+    Task { await refresh() }
+  }
+
+  /// In the system's refresh and processing runs (9b): new photos, if the last are not new.
+  func refreshInBackground() async {
+    if await isDue() { await refresh() }
+  }
+
+  /// Its photos are older than `fresh`; without any, 15 seconds after the last try, since a first sync writes all the time.
+  private var isStale: Bool {
+    let now = now
+    return state.withLock { state in
+      if let at = state.preparedAt { return now - at >= Self.fresh }
+      return state.triedAt.map { now - $0 >= 15_000 } ?? true
+    }
+  }
+
+  /// Its photos are old, or a widget was set to an album whose photos are not there yet.
+  private func isDue() async -> Bool {
+    if isStale { return true }
+    return await keeper.isWaiting()
+  }
+
+  /// Takes off what may no longer be shown, at once: a photo that was just locked does not wait for new ones.
+  private func sweep() async {
+    guard case let .active(session) = sessions.state.value else { return }
+    let library = ShelfSource(session, photos, memories, loader, state.withLock { $0.strings })
+    do {
+      _ = try await sessions.run(session, work: { try await self.keeper.sweep(library) }) { changed in
+        if changed { WidgetCenter.shared.reloadAllTimelines() }
+      }
+    } catch {
+      log.error("widgets", "sweep", error)
+    }
+  }
+
+  /// One at a time; asked again meanwhile, it runs once more after.
+  func refresh() async {
+    let isFirst = state.withLock { state in
+      if state.running { state.again = true }
+      defer { state.running = true }
+      return !state.running
+    }
+    guard isFirst else { return }
+    repeat {
+      if case let .active(session) = sessions.state.value { await prepare(session) }
+    } while state.withLock { state in
+      defer { state.again = false }
+      state.running = state.again
+      return state.again
+    }
+  }
+
+  private func prepare(_ session: Session) async {
+    let now = now
+    let strings = state.withLock { state in
+      state.triedAt = now
+      return state.strings
+    }
+    let library = ShelfSource(session, photos, memories, loader, strings)
+    do {
+      let outcome = try await sessions.run(session, work: { try await self.keeper.prepare(library) }) { prepared in
+        try await self.keeper.commit(prepared, language: strings.locale.tag)
+        // Right after a sign-in the database is still empty: the next change brings photos at once, not in half an hour.
+        let isEmpty = prepared.shelf[.all]?.photos.isEmpty ?? true
+        self.state.withLock { $0.preparedAt = isEmpty ? nil : now }
+      }
+      if outcome == .committed { WidgetCenter.shared.reloadAllTimelines() }
+    } catch {
+      log.error("widgets", "prepare", error)
+    }
+  }
+}
+
+/// What the shelf is made of, for one session: the database, today's memories and the pictures the app shows.
+private final class ShelfSource: ShelfLibrary {
+  private let session: Session
+  private let photos: DatabaseWidgetPhotos
+  private let memories: any Memories
+  private let loader: ImageLoader
+  private let words: MemoryWords
+  private let facts = Mutex<[RemoteId: PhotoFacts]>([:])
+
+  init(_ session: Session, _ photos: DatabaseWidgetPhotos, _ memories: any Memories, _ loader: ImageLoader, _ strings: Strings) {
+    self.session = session
+    self.photos = photos
+    self.memories = memories
+    self.loader = loader
+    words = MemoryWords(strings)
+  }
+
+  func albums() async throws -> [ShelfAlbum] { try await photos.albums().map { ShelfAlbum(id: $0.id, name: $0.name) } }
+
+  func random(_ key: ShelfKey, count: Int) async throws -> [ShelfCandidate] {
+    let pick: DatabaseWidgetPhotos.Pick
+    switch key {
+    case .all, .memories: pick = .all
+    case .favorites: pick = .favorites
+    case let .album(id): pick = .album(id)
+    }
+    return candidates(try await photos.random(pick, owner: session.account.userId, count: count))
+  }
+
+  func memories(count: Int) async throws -> [ShelfCandidate]? {
+    guard let lane = memories.lane.value else { return nil }
+    var said: [(photo: RemoteId, caption: String, memory: RemoteId)] = []
+    for memory in lane {
+      for photo in memory.photos where photo.facts.kind == .image && said.count < count {
+        if let id = photo.id, !said.contains(where: { $0.photo == id }) { said.append((id, words.title(memory, photo: photo), memory.id)) }
+      }
+    }
+    // As the database has them now: a memory's photo is the viewer's own and in their timeline, or it is not shown.
+    let now = Dictionary(candidates(try await photos.rows(said.map(\.photo))).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+    return said.compactMap { one in
+      guard var candidate = now[one.photo] else { return nil }
+      candidate.caption = one.caption
+      candidate.memory = one.memory
+      return candidate
+    }
+  }
+
+  func recheck(_ key: ShelfKey, _ ids: [RemoteId]) async throws -> [ShelfCandidate] {
+    var album: RemoteId?
+    if case let .album(id) = key { album = id }
+    return candidates(try await photos.rows(ids, album: album))
+  }
+
+  func picture(_ candidate: ShelfCandidate, side: Int) async throws -> CGImage {
+    guard let facts = facts.withLock({ $0[candidate.id] }) else { throw ImageError.missing }
+    // A card: the device's copy or the server's preview, never a download from iCloud for a widget.
+    return try await loader.load(ImageRequest(facts, .card, side: side)).image
+  }
+
+  private func candidates(_ rows: [WidgetPhotoRow]) -> [ShelfCandidate] {
+    rows.compactMap { row in
+      guard let id = row.facts.ref.remote else { return nil }
+      facts.withLock { $0[id] = row.facts }
+      return ShelfCandidate(
+        id: id, version: row.facts.contentVersion, isImage: row.facts.kind == .image, visibility: .init(rawValue: row.visibility),
+        isTrashed: row.isTrashed, isOwn: row.facts.owner == session.account.userId, isFavorite: row.isFavorite
+      )
+    }
+  }
+}

@@ -167,7 +167,10 @@ private struct ReadyView: View {
     .sheet(isPresented: Binding { sharing.isShowing && !isShowingWhatsNew } set: { if !$0 { sharing.dismissed() } }) {
       SharePage(model: sharing.page, strings: language.strings).modifier(Look(accent: accent, settings: look))
     }
-    .onChange(of: language.locale) { makeMain(again: true) }
+    .onChange(of: language.locale) {
+      makeMain(again: true)
+      core.widgets?.speak(language.strings)
+    }
     .onOpenURL { url in
       // "Open in" hands over a file; everything else is a link.
       if url.isFileURL { sharing.open(url) } else { receive(url.absoluteString) }
@@ -218,7 +221,9 @@ private struct ReadyView: View {
       .syncStatus, .whatsNew:
       settingsPath = [route]
     case let .memory(id): if let main { Task { await main.features.memories.follow(id) } }
-    case let .asset(id, album): main?.features.openLinked(id, album: album)
+    // In an album, the album's page under it (31); alone, it waits for the first sync after a sign-in (35's widgets).
+    case let .asset(id, album):
+      if let album { main?.features.openLinked(id, album: album) } else if let main { Task { await main.openPhoto(id) } }
     // Only where the album has its activity on (e).
     case let .albumActivity(id):
       if let main {
