@@ -419,7 +419,7 @@ import UITimeline
 
   private func connectDetails() {
     let edits = edits, strip = strip, locations = locations
-    let faces = ViewerDetailsSection("people", order: 150) { row, _ in
+    let faces = ViewerDetailsSection("people", order: 150, shown: { strip.show($0.ref.remote, owner: $0.owner) }) { row, _ in
       AnyView(PhotoPeopleStrip(
         strip, asset: row.ref.remote, owner: row.owner, takenOn: dayOf(wallMillis: row.localDateTime ?? row.createdAt), cameFrom: nil,
         back: {}

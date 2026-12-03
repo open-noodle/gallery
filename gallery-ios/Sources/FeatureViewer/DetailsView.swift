@@ -13,10 +13,17 @@ public struct ViewerDetailsSection: Identifiable {
   /// Sections come in this order; the date is 0, place 100, description 200, camera 300, file 400, where it is 500.
   public let order: Int
   public let content: @MainActor (ViewerRow, PhotoDetails?) -> AnyView
+  /// Told of each photo whose details open, before anything of the section is drawn: a section that draws nothing until it
+  /// has read something gets no other chance to read it.
+  public let shown: (@MainActor (ViewerRow) -> Void)?
 
-  public init(_ id: String, order: Int, content: @escaping @MainActor (ViewerRow, PhotoDetails?) -> AnyView) {
+  public init(
+    _ id: String, order: Int, shown: (@MainActor (ViewerRow) -> Void)? = nil,
+    content: @escaping @MainActor (ViewerRow, PhotoDetails?) -> AnyView
+  ) {
     self.id = id
     self.order = order
+    self.shown = shown
     self.content = content
   }
 }
@@ -81,7 +88,11 @@ struct DetailsView: View {
     List {
       if let row = model.row { ForEach(parts(row, model.facts)) { $0.view } }
     }
-    .task(id: model.row?.ref.remote) { if let row = model.row { shown?(row) } }
+    .task(id: model.row?.ref.remote) {
+      guard let row = model.row else { return }
+      shown?(row)
+      for section in more { section.shown?(row) }
+    }
     .scrollContentBackground(.hidden)
     .contentMargins(.top, 22)
     .background(Color(.systemGroupedBackground))
