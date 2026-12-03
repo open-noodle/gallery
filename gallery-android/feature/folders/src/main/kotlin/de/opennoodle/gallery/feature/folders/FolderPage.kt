@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -51,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -179,16 +181,23 @@ private fun Photos(photos: FolderPhotos.Shown, folder: Folder, pictures: FolderP
     }
   }
   val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+  // The lane is a view of its own, which takes its direction from the window and not from the page.
+  val direction = LocalLayoutDirection.current
   val lane: (@Composable () -> Unit)? = if (folder.children.isEmpty() && photos.notHere == 0) null else ({
-    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-      for (child in folder.children) FolderRow(child, actions.openFolder, Modifier.widthIn(max = MOST_WIDTH))
-      if (photos.notHere > 0) NotHere(photos.notHere, Modifier.widthIn(max = MOST_WIDTH))
-    }
+    CompositionLocalProvider(LocalLayoutDirection provides direction) { Lane(folder, photos, actions) }
   })
   Timeline(
     timeline, photos.snapshot, grid, list = state.path to state.order, modifier = Modifier.fillMaxSize().testTag("grid"), room = GridRoom(bottomInset = bottom),
     options = TimelineOptions(isSelectable = false), listener = listener, lane = lane,
   )
+}
+
+@Composable
+private fun Lane(folder: Folder, photos: FolderPhotos.Shown, actions: FolderActions) {
+  Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    for (child in folder.children) FolderRow(child, actions.openFolder, Modifier.widthIn(max = MOST_WIDTH))
+    if (photos.notHere > 0) NotHere(photos.notHere, Modifier.widthIn(max = MOST_WIDTH))
+  }
 }
 
 /** What there is of the photos where there is no grid. */
