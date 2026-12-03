@@ -86,8 +86,9 @@ final class FakeCatalog: DeviceCatalog {
   @Test func excludingWorksForAllButRecents() async throws {
     try await following([recents, Self.album("trip", .user, .selected), Self.album("Favorites", .smart), Self.album("family", .shared)]) { model, catalog in
       for i in 1...3 { model.toggleExcluded(model.shown[i]) }
-      try await until { catalog.stored.value.dropFirst().allSatisfy { $0.selection == .excluded } }
-      #expect(model.excluded.count == 3 && model.message == nil)
+      // Stored first, then told to the model by the catalog's stream.
+      try await until { catalog.stored.value.dropFirst().allSatisfy { $0.selection == .excluded } && model.excluded.count == 3 }
+      #expect(model.message == nil)
       model.toggleExcluded(model.shown[0])
       #expect(model.message == .recentsStay)
       model.message = nil
