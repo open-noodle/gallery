@@ -16,17 +16,22 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.model.GeoPoint
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.LargePage
+import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.largePageTop
 import de.opennoodle.gallery.ui.design.shell.GroupingRow
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -49,15 +54,20 @@ fun PlaceScreen(
   val grouping = rememberOverviewState()
   val photos = state.photos
   val count = (photos as? PhotosState.Shown)?.photos?.snapshot?.size
-  Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-    Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-      Bar(
-        onBack,
-        actions = {
-          if (onSearch != null && state.server.isOnline) BarButton(Icons.Search, tr(S.search), "place-search", onSearch)
-          state.at?.takeIf { !state.server.isOff }?.let { at -> BarButton(PlacesIcons.Map, tr(S.view_in_map), "view-in-map") { onMap(at) } }
-        },
-      ) { BarTitle(state.city, count?.takeIf { it > 0 }?.let { tr(S.items_count, "count" to it) }) }
+  LargePage(
+    state.city, onBack, modifier,
+    actions = {
+      if (onSearch != null && state.server.isOnline) RoundButton(Icons.Search, tr(S.search), "place-search", onClick = onSearch)
+      state.at?.takeIf { !state.server.isOff }?.let { at -> RoundButton(PlacesIcons.Map, tr(S.view_in_map), "view-in-map") { onMap(at) } }
+    },
+  ) {
+    Column(Modifier.padding(top = largePageTop()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+      count?.takeIf { it > 0 }?.let {
+        Text(
+          tr(S.items_count, "count" to it), Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+          style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+      }
       Box(Modifier.weight(1f)) {
         val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
         when (photos) {

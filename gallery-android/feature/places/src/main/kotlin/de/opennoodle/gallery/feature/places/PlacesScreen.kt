@@ -27,12 +27,11 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,6 +55,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.Place
 import de.opennoodle.gallery.core.api.placesLike
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.LargePage
+import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.largePageTop
 import de.opennoodle.gallery.ui.design.components.Press
 import de.opennoodle.gallery.ui.design.components.focusRing
 import de.opennoodle.gallery.ui.design.components.pressed
@@ -77,15 +79,15 @@ fun PlacesScreen(state: PlacesState, engine: MapEngine, pictures: PlacePictures,
   // Null: not searching.
   var search by rememberSaveable { mutableStateOf<String?>(null) }
   OnBack(BackLayer.Search, search != null) { search = null }
-  Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-    Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-      Bar(
-        { if (search != null) search = null else onBack() },
-        actions = {
-          if (search == null) BarButton(Icons.Search, tr(S.filter_places), "places-search") { search = "" }
-          else BarButton(Icons.Close, tr(S.close), "places-search") { search = null }
-        },
-      ) { search?.let { text -> SearchField(text) { search = it } } ?: BarTitle(tr(S.places)) }
+  LargePage(
+    tr(S.places), { if (search != null) search = null else onBack() }, modifier,
+    actions = {
+      if (search == null) RoundButton(Icons.Search, tr(S.filter_places), "places-search") { search = "" }
+      else RoundButton(Icons.Close, tr(S.close), "places-search") { search = null }
+    },
+  ) {
+    Column(Modifier.padding(top = largePageTop()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+      search?.let { text -> SearchField(text) { search = it } }
       List(state, search, engine, pictures, onOpen, onMap)
     }
   }
@@ -116,10 +118,10 @@ private fun Row(place: Place, pictures: PlacePictures, onOpen: () -> Unit) {
   val source = remember { MutableInteractionSource() }
   Row(
     Modifier.fillMaxWidth().testTag("place:${place.city}").clickable(source, null, role = Role.Button, onClick = onOpen).semantics(mergeDescendants = true) { }
-      .focusRing(source, RoundedCornerShape(24.dp)).pressed(source, Press.Card).padding(vertical = 6.dp),
+      .focusRing(source, MaterialTheme.shapes.medium).pressed(source, Press.Card).padding(vertical = 6.dp),
     Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
   ) {
-    Photo(place.cover, 0, pictures, Modifier.size(80.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh))
+    Photo(place.cover, 0, pictures, Modifier.size(80.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh))
     Column(Modifier.weight(1f)) {
       Text(place.city, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
       Text(tr(S.items_count, "count" to place.photos), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
@@ -136,8 +138,8 @@ private fun SearchField(text: String, onChange: (String) -> Unit) {
     if (!wasAsked) focus.requestFocus()
     wasAsked = true
   }
-  TextField(
-    text, onChange, Modifier.fillMaxWidth().focusRequester(focus).testTag("places-query"), singleLine = true, placeholder = { Text(tr(S.filter_places)) },
+  OutlinedTextField(
+    text, onChange, Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp).fillMaxWidth().focusRequester(focus).testTag("places-query"), singleLine = true, placeholder = { Text(tr(S.filter_places)) },
     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
   )
 }
@@ -147,11 +149,11 @@ private fun SearchField(text: String, onChange: (String) -> Unit) {
 private fun Skeleton() {
   Column(Modifier.fillMaxSize().testTag("places-loading").padding(horizontal = 14.dp, vertical = 4.dp), Arrangement.spacedBy(12.dp)) {
     val color = MaterialTheme.colorScheme.surfaceContainerHigh
-    Spacer(Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(28.dp)).background(color))
+    Spacer(Modifier.fillMaxWidth().height(180.dp).clip(MaterialTheme.shapes.large).background(color))
     repeat(5) { i ->
       Row(Modifier.alpha(1 - i * .16f), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-        Box(Modifier.size(80.dp).clip(RoundedCornerShape(20.dp)).background(color))
-        Spacer(Modifier.fillMaxWidth(.5f).height(18.dp).clip(RoundedCornerShape(9.dp)).background(color))
+        Box(Modifier.size(80.dp).clip(MaterialTheme.shapes.medium).background(color))
+        Spacer(Modifier.fillMaxWidth(.5f).height(18.dp).clip(MaterialTheme.shapes.small).background(color))
       }
     }
   }

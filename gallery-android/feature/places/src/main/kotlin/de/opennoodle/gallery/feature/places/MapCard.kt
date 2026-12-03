@@ -16,11 +16,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.model.GeoPoint
 import de.opennoodle.gallery.ui.design.components.Press
+import de.opennoodle.gallery.ui.design.components.QuietButton
 import de.opennoodle.gallery.ui.design.components.focusRing
 import de.opennoodle.gallery.ui.design.components.pressed
 import de.opennoodle.gallery.ui.design.strings.S
@@ -66,8 +65,9 @@ fun MapCard(home: GeoPoint?, server: MapServer, engine: MapEngine, label: String
     value = if (home == null || size == IntSize.Zero) null else engine.picture(look, MapPosition(home, zoom), (size.width / density).toInt(), (size.height / density).toInt(), density) ?: value
   }
   val source = remember { MutableInteractionSource() }
+  val shape = MaterialTheme.shapes.large
   Box(
-    modifier.fillMaxWidth().height(height).testTag("map-card").pressed(source, Press.Card).focusRing(source, SHAPE).clip(SHAPE).background(Color(look.ground))
+    modifier.fillMaxWidth().height(height).testTag("map-card").pressed(source, Press.Card).focusRing(source, shape).clip(shape).background(Color(look.ground))
       .clickable(source, null, role = Role.Button, onClick = onOpen).onSizeChanged { size = it },
   ) {
     picture?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
@@ -98,11 +98,10 @@ fun PlacesShelf(state: PlacesState, engine: MapEngine, onPlaces: () -> Unit, onM
   Column(modifier.fillMaxWidth().testTag("places-shelf"), Arrangement.spacedBy(4.dp)) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
       Text(tr(S.places), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-      if (!state.server.isOff) TextButton(onMap, Modifier.heightIn(min = 48.dp).testTag("places-map")) { Text(tr(S.map)) }
+      if (!state.server.isOff) QuietButton(tr(S.map), "places-map", onClick = onMap)
     }
     MapCard(state.home, state.server, engine, tr(S.places_count, "count" to places.size), onPlaces, Modifier.padding(horizontal = 14.dp))
   }
 }
 
-private val SHAPE = RoundedCornerShape(28.dp)
 private const val CARD_ZOOM = 8.0

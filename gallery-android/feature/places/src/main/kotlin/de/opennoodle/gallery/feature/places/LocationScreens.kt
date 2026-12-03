@@ -10,27 +10,24 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -62,7 +59,13 @@ import de.opennoodle.gallery.core.api.MutationResult
 import de.opennoodle.gallery.core.model.GeoPoint
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.MainButton
+import de.opennoodle.gallery.ui.design.components.Notice
 import de.opennoodle.gallery.ui.design.components.Problem
+import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.components.SecondButton
+import de.opennoodle.gallery.ui.design.components.Sheet
+import de.opennoodle.gallery.ui.design.components.ToastHost
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.map.MapContent
@@ -115,6 +118,7 @@ fun EditLocation(assets: List<RemoteId>, edits: LocationEdits, kit: MapKit, serv
 }
 
 /** [save] says whether it was done. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LocationDialog(start: GeoPoint?, kit: MapKit, server: MapServer, save: suspend (GeoPoint) -> Boolean, onClose: () -> Unit) {
   var draft by rememberSaveable(stateSaver = DraftSaver) { mutableStateOf(LocationDraft.of(start)) }
@@ -138,34 +142,29 @@ fun LocationDialog(start: GeoPoint?, kit: MapKit, server: MapServer, save: suspe
       }
     }
   }
-  AlertDialog(
-    onClose,
-    modifier = Modifier.semantics { testTagsAsResourceId = true },
-    title = { Text(tr(S.edit_location_dialog_title)) },
-    text = {
-      Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
-        if (!server.isOff) TextButton({ onMap = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("choose-on-map"), enabled = !busy) {
-          Icon(PlacesIcons.Map, null, Modifier.padding(end = 8.dp).size(18.dp))
-          Text(tr(S.location_picker_choose_on_map))
-        }
-        Coordinate(
-          draft.latitude, { draft = draft.copy(latitude = it) }, tr(S.latitude), tr(S.location_picker_latitude_hint),
-          tr(S.location_picker_latitude_error).takeIf { asked && draft.latitudeValue == null }, "latitude", !busy, ImeAction.Next,
-        ) { focus.moveFocus(FocusDirection.Down) }
-        Coordinate(
-          draft.longitude, { draft = draft.copy(longitude = it) }, tr(S.longitude), tr(S.location_picker_longitude_hint),
-          tr(S.location_picker_longitude_error).takeIf { asked && draft.longitudeValue == null }, "longitude", !busy, ImeAction.Done,
-        ) { focus.clearFocus() }
-        if (!server.isOnline) Text(tr(S.offline), Modifier.testTag("offline"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (failed) Problem(tr(S.errors_unable_to_update_location))
-      }
-    },
-    confirmButton = { TextButton(done, Modifier.testTag("update"), enabled = !busy && server.isOnline) { Text(tr(S.action_common_update)) } },
-    dismissButton = { TextButton(onClose, Modifier.testTag("cancel")) { Text(tr(S.cancel)) } },
-  )
+  Sheet(tr(S.edit_location_dialog_title), onClose, state = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
+      if (!server.isOff) SecondButton(
+        tr(S.location_picker_choose_on_map), { onMap = true }, Modifier.testTag("choose-on-map"), enabled = !busy, icon = PlacesIcons.Map,
+      )
+      Coordinate(
+        draft.latitude, { draft = draft.copy(latitude = it) }, tr(S.latitude), tr(S.location_picker_latitude_hint),
+        tr(S.location_picker_latitude_error).takeIf { asked && draft.latitudeValue == null }, "latitude", !busy, ImeAction.Next,
+      ) { focus.moveFocus(FocusDirection.Down) }
+      Coordinate(
+        draft.longitude, { draft = draft.copy(longitude = it) }, tr(S.longitude), tr(S.location_picker_longitude_hint),
+        tr(S.location_picker_longitude_error).takeIf { asked && draft.longitudeValue == null }, "longitude", !busy, ImeAction.Done,
+      ) { focus.clearFocus() }
+      if (!server.isOnline) Notice(tr(S.offline), Modifier.testTag("offline"))
+      if (failed) Problem(tr(S.errors_unable_to_update_location))
+      MainButton(tr(S.action_common_update), done, Modifier.padding(top = 4.dp).testTag("update"), enabled = server.isOnline, busy = busy)
+      QuietButton(tr(S.cancel), "cancel", Modifier.fillMaxWidth(), onClick = onClose)
+    }
+  }
   // Kept here: what a dialog keeps by itself is its own window's.
   if (onMap) {
     val pick = rememberPick(draft.point)
+    // design: a map to choose on needs the whole screen
     Dialog({ onMap = false }, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
       LocationPicker(
         pick, kit, server,
@@ -232,7 +231,7 @@ fun LocationPicker(pick: Pick, kit: MapKit, server: MapServer, onChosen: (GeoPoi
   Surface(modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = MaterialTheme.colorScheme.surface) {
     Box {
       Column {
-        Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp))) {
+        Box(Modifier.weight(1f).fillMaxWidth().clip(MaterialTheme.shapes.large.copy(topStart = CornerSize(0.dp), topEnd = CornerSize(0.dp)))) {
           val label = tr(S.map)
           Box(Modifier.fillMaxSize().testTag("picker-map").semantics { contentDescription = label }) {
             kit.engine.Map(map, server.look(isSystemInDarkTheme()), content, listener, Modifier.fillMaxSize(), PaddingValues(), true)
@@ -252,12 +251,12 @@ fun LocationPicker(pick: Pick, kit: MapKit, server: MapServer, onChosen: (GeoPoi
             Text(chosen?.let(LocationDraft::shown) ?: tr(S.map_tap_to_choose), style = MaterialTheme.typography.titleMedium)
           }
           Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button({ chosen?.let(onChosen) }, Modifier.weight(1f, fill = false).heightIn(min = 48.dp).testTag("use-location"), enabled = chosen != null) { Text(tr(S.map_location_picker_page_use_location)) }
+            MainButton(tr(S.map_location_picker_page_use_location), { chosen?.let(onChosen) }, Modifier.weight(1f).testTag("use-location"), enabled = chosen != null)
             FloatingButton(PlacesIcons.Here, tr(S.map_my_location), "picker-here", enabled = !locating.isBusy) { locating.begin() }
           }
         }
       }
-      SnackbarHost(messages, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)))
+      ToastHost(messages, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)))
     }
   }
 }

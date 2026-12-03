@@ -23,14 +23,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -78,6 +76,9 @@ import de.opennoodle.gallery.core.model.GeoBounds
 import de.opennoodle.gallery.core.model.GeoPoint
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.LargePage
+import de.opennoodle.gallery.ui.design.components.ToastHost
+import de.opennoodle.gallery.ui.design.components.largePageTop
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.GroupingRow
 import de.opennoodle.gallery.ui.design.shell.OnBack
@@ -157,7 +158,7 @@ fun MapScreen(
   Surface(modifier.fillMaxSize().testTag("map-page"), color = MaterialTheme.colorScheme.surface) {
     BoxWithConstraints {
       if (maxWidth >= WIDE) Beside(frame, shown, host, (maxWidth * .42f).coerceIn(320.dp, 420.dp)) else Below(frame, shown, host, maxHeight)
-      SnackbarHost(messages, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing))
+      ToastHost(messages, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing))
     }
   }
   if (settings) MapSettingsSheet(state.settings, actions::choose) { settings = false }
@@ -298,7 +299,7 @@ private fun BoxScope.Over(frame: Frame, sheet: Dp) {
         Icon(Icons.CloudOff, tr(S.offline), Modifier.padding(10.dp).size(20.dp))
       }
       if (text != null) Surface(
-        Modifier.testTag("map-note").semantics { liveRegion = LiveRegionMode.Polite }, RoundedCornerShape(20.dp), MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 4.dp,
+        Modifier.testTag("map-note").semantics { liveRegion = LiveRegionMode.Polite }, MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 4.dp,
       ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
           if (map.ground == Ground.Missing && !state.server.isOnline) Icon(Icons.CloudOff, tr(S.offline), Modifier.size(18.dp))
@@ -335,19 +336,14 @@ internal fun Credits(map: MapState, modifier: Modifier = Modifier) {
     }
   }
   Text(
-    text, modifier.testTag("map-credits").clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = .8f)).padding(horizontal = 6.dp, vertical = 2.dp),
+    text, modifier.testTag("map-credits").clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surface.copy(alpha = .8f)).padding(horizontal = 6.dp, vertical = 2.dp),
     color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
   )
 }
 
 @Composable
 private fun TurnedOff(onBack: () -> Unit, modifier: Modifier) {
-  Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-    Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
-      Bar(onBack) { BarTitle(tr(S.map)) }
-      Note(PlacesIcons.Map, tr(S.map_turned_off), "map-off")
-    }
-  }
+  LargePage(tr(S.map), onBack, modifier) { Note(PlacesIcons.Map, tr(S.map_turned_off), "map-off", Modifier.padding(top = largePageTop())) }
 }
 
 /** Their pictures go while the app is not on the screen (4.7). */
