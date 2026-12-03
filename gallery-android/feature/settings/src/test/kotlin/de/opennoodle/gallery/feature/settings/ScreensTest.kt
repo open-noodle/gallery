@@ -112,6 +112,14 @@ class ScreensTest {
   }
 
   @Test
+  fun `what Share sends is chosen here, the original until then`() {
+    preferences()
+    node("share:Original").assertIsSelected()
+    node("share:Preview").performClick().assertIsSelected()
+    assertEquals(de.opennoodle.gallery.core.api.ShareQuality.Preview, settings.shareQuality)
+  }
+
+  @Test
   fun `in the dark it starts from dark`() {
     preferences(dark = true)
     node("theme-system").performClick()

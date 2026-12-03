@@ -10,6 +10,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.opennoodle.gallery.app.background.AndroidHealth
 import de.opennoodle.gallery.app.background.AndroidJobs
 import de.opennoodle.gallery.app.background.BackupNotices
+import de.opennoodle.gallery.app.background.TaskNotices
 import de.opennoodle.gallery.app.background.BackupNotifications
 import de.opennoodle.gallery.app.platform.AndroidBackupConditions
 import de.opennoodle.gallery.app.platform.AndroidBiometrics
@@ -27,6 +28,8 @@ import de.opennoodle.gallery.app.platform.UserPictures
 import de.opennoodle.gallery.app.platform.aboutDevice
 import de.opennoodle.gallery.core.api.AccountData
 import de.opennoodle.gallery.core.api.ActionContext
+import de.opennoodle.gallery.core.api.Surface
+import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.api.AppLog
 import de.opennoodle.gallery.core.api.AppSettingsPort
 import de.opennoodle.gallery.core.api.AssetMutationsPort
@@ -430,8 +433,15 @@ class AppCore(
     combine(sessions.state, facts.state, appSettings.state, connection.link, sync.preferences) { session, facts, settings, link, preferences ->
       ActionContext(
         (session as? SessionState.Active)?.session?.account?.userId, facts.capabilities(), Policy(readOnly = settings.readOnly), preferences, link?.isAvailable == true,
+        troubleshooting = settings.troubleshooting,
       )
     }
+
+  /** Who is signed in, for what is said about others' photos. */
+  fun viewer(): RemoteId? = (sessions.state.value as? SessionState.Active)?.session?.account?.userId
+
+  /** Shares, downloads and uploads that a selection asks for. */
+  val actionTransfers = AppActionTransfers(app, scope, shares, downloads, backup, tasks)
 
   /** Main thread. */
   fun lockedPage(): LockedModel = locked.page(timelines, actionContext, mutations, lockedTransfers)
@@ -456,6 +466,7 @@ class AppCore(
 
   init {
     scope.launch(Dispatchers.IO) { notices.follow(this@AppCore.scope, tasks, background) }
+    TaskNotices(app, strings, tasks).follow(scope)
     val chosen = sessions.state.flatMapLatest { state -> (state as? SessionState.Active)?.let { backup.settings(it.session.account) } ?: flowOf(null) }
     scope.launch(Dispatchers.IO) {
       notifications.channels()
@@ -480,6 +491,7 @@ class AppCore(
   val photoPictures by lazy { PhotosPictures.of(images, photos::details) }
   val photosHooks = PhotosHooks(
     uploads = backup.tiles, lane = { LocalMemoryStage.current?.let { MemoryLane(collections.memories, it) } }, show = shownInTimeline, places = { photoPlaces = it },
+    actions = { selection, host -> PhotoActions(this@AppCore, selection, Surface.Photos(), photos::details, host.room.bottom, host::open) },
   )
 
   val widgets = Widgets(

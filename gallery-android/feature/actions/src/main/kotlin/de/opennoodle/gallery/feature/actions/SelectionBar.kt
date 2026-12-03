@@ -75,12 +75,16 @@ private const val ON_BAR = 4
 
 /**
  * Everything of a selection's actions on a page: the bar in place of the dock, its sheet, its questions and what is said afterwards. A
- * page puts it into a box over its photos. [bottom]: what the dock covers when it comes back, so that messages stay above it.
+ * page puts it into a box over its photos. [bottom]: what the dock covers when it comes back, so that messages stay above it. [messages]
+ * may be shared with what other slices say.
  */
 @Composable
-fun BoxScope.SelectionActionsLayer(actions: SelectionActions, bottom: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+fun BoxScope.SelectionActionsLayer(
+  actions: SelectionActions, bottom: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier,
+  messages: androidx.compose.material3.SnackbarHostState = remember { androidx.compose.material3.SnackbarHostState() },
+) {
   val selected by actions.selection.state.collectAsStateWithLifecycle()
-  val messages = rememberActionMessages(actions)
+  ActionMessages(actions, messages)
   SelectionBar(actions, Modifier.align(Alignment.BottomCenter).then(modifier))
   ActionQuestions(actions)
   androidx.compose.material3.SnackbarHost(
@@ -151,7 +155,7 @@ private fun Count(count: Int, working: Boolean, onClear: () -> Unit) {
   val selected = tr(S.selected_count, "count" to count)
   val close = tr(S.close)
   Row(
-    Modifier.heightIn(min = 48.dp).clip(CircleShape).background(colors.primaryContainer).testTag("stop-selecting")
+    Modifier.heightIn(min = 48.dp).clip(CircleShape).background(colors.primaryContainer).testTag("clear-selection")
       .combinedClickable(role = Role.Button, onClickLabel = close) {
         haptics.play(Haptic.Tick)
         onClear()

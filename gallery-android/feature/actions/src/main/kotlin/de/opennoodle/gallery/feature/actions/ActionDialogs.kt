@@ -135,10 +135,9 @@ private fun Preparing(fraction: Float?, onCancel: () -> Unit) {
   )
 }
 
-/** What is said after an action, in a host of the page's; an undo where it can be. */
+/** What is said after an action, in [host]; an undo where it can be. */
 @Composable
-fun rememberActionMessages(actions: SelectionActions): SnackbarHostState {
-  val host = remember { SnackbarHostState() }
+fun ActionMessages(actions: SelectionActions, host: SnackbarHostState) {
   val strings = LocalStrings.current
   val haptics = LocalHaptics.current
   LaunchedEffect(actions, strings) {
@@ -152,7 +151,6 @@ fun rememberActionMessages(actions: SelectionActions): SnackbarHostState {
       launchSay(host, strings.say(message), undo?.let { strings.get(S.undo) }, failed) { undo?.let(actions::undo) }
     }
   }
-  return host
 }
 
 private fun CoroutineScope.launchSay(host: SnackbarHostState, text: String, action: String?, long: Boolean, onAction: () -> Unit) {

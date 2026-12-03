@@ -64,11 +64,11 @@ class SelectionBarTest {
   @Test
   fun `the bar says how many, names its buttons, and clears`() {
     val stage = show(stage(Photo(), Photo(owner = OTHER), Photo()))
-    node("stop-selecting").assert(hasContentDescription("3 selected"))
+    node("clear-selection").assert(hasContentDescription("3 selected"))
     node("action:${AssetAction.Share}").assert(hasContentDescription("Share"))
     node("action:${AssetAction.Favorite}").assert(hasContentDescription("Favorite"))
     node("action:${AssetAction.Delete}").assert(hasContentDescription("Trash"))
-    node("stop-selecting").performClick()
+    node("clear-selection").performClick()
     assertTrue(stage.selection.state.value.isEmpty)
     compose.onAllNodesWithTag("selection-bar").assertCountEquals(0)
   }
@@ -161,6 +161,6 @@ class SelectionBarTest {
   @Test
   fun `the count says what a tap on it does`() {
     show(stage(Photo()))
-    node("stop-selecting").assert(SemanticsMatcher("closes") { it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsActions.OnClick) { null }?.label == "Close" })
+    node("clear-selection").assert(SemanticsMatcher("closes") { it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsActions.OnClick) { null }?.label == "Close" })
   }
 }

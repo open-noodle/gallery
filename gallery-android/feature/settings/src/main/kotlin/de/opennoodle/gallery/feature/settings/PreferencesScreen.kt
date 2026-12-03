@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.api.AppSettings
+import de.opennoodle.gallery.core.api.ShareQuality
 import de.opennoodle.gallery.core.api.ThemeChoice
 import de.opennoodle.gallery.ui.design.components.FormPage
 import de.opennoodle.gallery.ui.design.components.Icons
@@ -89,6 +90,15 @@ fun PreferencesScreen(
     Column {
       Heading(tr(S.haptic_feedback_title))
       Toggle(tr(S.enabled), settings.haptics, "haptics") { on -> onChange { it.copy(haptics = on) } }
+    }
+    // A long press on Share asks each time (slice 16).
+    Column(Modifier.selectableGroup()) {
+      Heading(tr(S.default_share_quality))
+      for (quality in ShareQuality.entries) {
+        Choice(tr(if (quality == ShareQuality.Original) S.share_original else S.share_preview), settings.shareQuality == quality, "share:$quality") {
+          onChange { it.copy(shareQuality = quality) }
+        }
+      }
     }
   }
 }

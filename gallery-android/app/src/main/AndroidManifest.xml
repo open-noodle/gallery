@@ -116,6 +116,10 @@
         <action android:name="android.intent.action.TIMEZONE_CHANGED" />
       </intent-filter>
     </receiver>
+    <!-- The cancel button of a download's notification. -->
+    <receiver
+      android:name=".background.TaskReceiver"
+      android:exported="false" />
     <!-- WorkManager is made when a widget wants it (GalleryApp), not at every start. -->
     <provider
       android:name="androidx.startup.InitializationProvider"
