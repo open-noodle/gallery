@@ -56,6 +56,7 @@ import de.opennoodle.gallery.core.api.SessionEndHook
 import de.opennoodle.gallery.core.api.SyncStatusPort
 import de.opennoodle.gallery.core.api.TaskProgressStore
 import de.opennoodle.gallery.core.api.TimelinePort
+import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.clears
 import de.opennoodle.gallery.core.backup.BackgroundBackup
 import de.opennoodle.gallery.core.backup.BackupEngine
@@ -147,6 +148,7 @@ import de.opennoodle.gallery.feature.widget.LiveWidgetServer
 import de.opennoodle.gallery.feature.widget.WidgetStore
 import de.opennoodle.gallery.feature.widget.Widgets
 import de.opennoodle.gallery.feature.widget.sessionEnd
+import de.opennoodle.gallery.feature.viewer.ViewerStage
 import de.opennoodle.gallery.ui.design.strings.Strings
 import de.opennoodle.gallery.ui.design.strings.StringsLoader
 import de.opennoodle.gallery.ui.map.MapEngine
@@ -350,6 +352,9 @@ class AppCore(
   val shownInTimeline = MutableSharedFlow<RowKey>(extraBufferCapacity = 1)
   var photoPlaces: () -> PhotoPlaces? = { null }
     private set
+
+  /** The open session's viewer, while it is composed. */
+  var viewer: ViewerStage? = null
   val images: Images = serverPictures(app, scope, imageSettings, connection) { (sessions.state.value as? SessionState.Active)?.session }.also { images ->
     shownImages = images
     app.registerComponentCallbacks(object : ComponentCallbacks2 {
@@ -533,6 +538,8 @@ class AppCore(
   )
   val photoPictures by lazy { PhotosPictures.of(images, photos::details) }
   val photosHooks = PhotosHooks(
+    open = { row, _ -> viewer?.open(TimelineScope.Main(photos.state.value.view), row, { photoPlaces() }) },
+    preload = { row -> viewer?.preload(TimelineScope.Main(photos.state.value.view), row) },
     uploads = backup.tiles, lane = { LocalMemoryStage.current?.let { MemoryLane(collections.memories, it) } }, show = shownInTimeline, places = { photoPlaces = it },
     actions = { selection, host -> PhotoActions(this@AppCore, selection, Surface.Photos(), photos::details, host.room.bottom, host::open) },
   )

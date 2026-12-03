@@ -2111,6 +2111,8 @@
   "view_person": "檢視人物",
   "view_space": "查看 Space",
   "view_tag": "檢視標籤",
+  "viewer_full_size_elsewhere": "此裝置上沒有完整尺寸",
+  "viewer_video_elsewhere": "此裝置上沒有該影片",
   "widget_album_empty_hint": "如果所選內容中沒有相片，小工具會顯示您的任意一張相片。",
   "widget_random_description": "來自您的圖庫、收藏或某個相簿的一張相片。",
   "widget_random_title": "隨機相片",

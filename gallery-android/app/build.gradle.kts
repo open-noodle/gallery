@@ -179,6 +179,7 @@ dependencies {
   implementation(project(":feature:settings"))
   implementation(project(":feature:sharing"))
   implementation(project(":feature:shell"))
+  implementation(project(":feature:viewer"))
   implementation(project(":feature:widget"))
   implementation(project(":ui:design"))
   implementation(project(":ui:map"))

@@ -1,0 +1,363 @@
+package de.opennoodle.gallery.feature.viewer
+
+import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.exponentialDecay
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.core.graphics.withSave
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.ViewerSettings
+import de.opennoodle.gallery.core.image.ImagePurpose
+import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.ui.design.strings.LocalStrings
+import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.motion.Haptic
+import de.opennoodle.gallery.ui.motion.LocalHaptics
+import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
+import de.opennoodle.gallery.ui.motion.Spring
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/** A photo's zoom: its scale and how far its centre is from the screen's. */
+@Stable
+internal class PageZoom {
+  val scale = Animatable(1f)
+  val x = Animatable(0f)
+  val y = Animatable(0f)
+  var fling: Job? = null
+
+  val isZoomed get() = scale.value > 1.01f
+}
+
+/** The pictures of one photo so far, sharpest last. */
+@Stable
+internal class PagePicture(first: Bitmap?) {
+  var bitmap by mutableStateOf(first)
+  var before by mutableStateOf<Bitmap?>(null)
+  val swap = Animatable(1f)
+
+  /** What was asked for came; otherwise another size, kept from before, stands in (offline). */
+  var isExact by mutableStateOf(true)
+  var failed by mutableStateOf(false)
+}
+
+@Composable
+internal fun PhotoPage(
+  stage: ViewerStage,
+  session: ViewerSession,
+  m: ViewerMotion,
+  actions: PageActions,
+  row: RowKey,
+  shownAs: AssetDetails?,
+  color: Int,
+  isCurrent: Boolean,
+  isSettled: Boolean,
+  settings: ViewerSettings,
+  online: Boolean,
+  motionPlaying: Boolean,
+  player: Player,
+  note: PictureNote,
+  w: Float,
+  h: Float,
+  pull: () -> Float,
+) {
+  val scope = rememberCoroutineScope()
+  val policy = LocalMotionPolicy.current
+  val haptics = LocalHaptics.current
+  val photo = shownAs ?: session.details[row]
+  val picture = remember(row, shownAs?.ref) { PagePicture(stage.prepared(row) ?: if (isCurrent) m.first else null) }
+  val zoom = remember(row) { PageZoom() }
+  val fit = remember(row) { RectF() }
+  fun fitNow(): RectF {
+    val b = picture.bitmap
+    if (b != null) fitRect(b.width, b.height, w, h, fit) else fitRect(photo?.shownWidth(), photo?.shownHeight(), w, h, fit)
+    return fit
+  }
+  val box = { fitNow().let { ZoomBox(w, h, it.width(), it.height()) } }
+  val wantsOriginal by remember(row, photo) {
+    derivedStateOf {
+      val f = fitNow()
+      photo != null && ImagePurpose.Original in pictures(photo.isVideo(), min(f.width(), f.height()) * zoom.scale.value, settings.loadOriginal)
+    }
+  }
+
+  // Sharper pictures one after the other; nothing is swapped in while the photo flies.
+  LaunchedEffect(row, photo?.contentVersion, wantsOriginal, online) {
+    val details = photo ?: return@LaunchedEffect
+    if (!isCurrent) delay(NEIGHBOUR_DELAY_MS)
+    val side = stage.screenSide()
+    val wanted = pictures(details.isVideo(), if (wantsOriginal) Float.MAX_VALUE else 0f, false)
+    for (purpose in wanted) {
+      if (purpose == ImagePurpose.Cell && picture.bitmap != null) continue
+      val loaded = try {
+        stage.pictures.load(details, purpose, if (purpose == ImagePurpose.Original) side * ORIGINAL_TIMES else if (purpose == ImagePurpose.Cell) CELL_SIDE else side)
+      } catch (e: CancellationException) {
+        throw e
+      } catch (_: Exception) {
+        if (purpose != ImagePurpose.Cell) picture.failed = true
+        continue
+      }
+      // The tile's own small picture may come during the flight; larger ones wait until it has landed.
+      if (purpose != ImagePurpose.Cell) snapshotFlow { m.landed || !isCurrent }.first { it }
+      if (purpose != ImagePurpose.Cell) picture.isExact = loaded.isExact
+      if (loaded.bitmap === picture.bitmap) continue
+      picture.before = picture.bitmap
+      picture.bitmap = loaded.bitmap
+      picture.swap.snapTo(0f)
+      policy.fading { picture.swap.animateTo(1f, policy.fade(de.opennoodle.gallery.ui.motion.Duration.Quick)) }
+      picture.before = null
+    }
+  }
+  if (isCurrent) LaunchedEffect(picture) { snapshotFlow { picture.isExact && !picture.failed }.collect { note.isExact = it } }
+  LaunchedEffect(isCurrent) {
+    if (!isCurrent) {
+      zoom.fling?.cancel()
+      zoom.scale.snapTo(1f)
+      zoom.x.snapTo(0f)
+      zoom.y.snapTo(0f)
+    }
+  }
+  LaunchedEffect(isCurrent) {
+    if (isCurrent) snapshotFlow { zoom.isZoomed }.collect { actions.onZoomed(it) }
+  }
+
+  val paint = remember { Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG) }
+  val source = remember { Rect() }
+  val dst = remember { RectF() }
+  val moved = remember { RectF() }
+  val clip = remember { Path() }
+  val strings = LocalStrings.current
+  val label = photo?.let { strings.get(if (it.isVideo()) S.video else S.image) } ?: ""
+
+  Box(
+    Modifier.fillMaxSize().testTag("viewer-page").semantics { contentDescription = label }
+      .pointerInput(row, isCurrent) {
+        if (!isCurrent) return@pointerInput
+        detectTapGestures(
+          onTap = { actions.onTap(it.x) },
+          onDoubleTap = { at ->
+            if (photo?.isVideo() == true) return@detectTapGestures
+            val (s, x, y) = box().doubleTap(zoom.scale.value, at.x, at.y)
+            scope.launch { zoom.scale.animateTo(s, policy.movement(Spring.Photo)) }
+            scope.launch { zoom.x.animateTo(x, policy.movement(Spring.Photo)) }
+            scope.launch { zoom.y.animateTo(y, policy.movement(Spring.Photo)) }
+          },
+          onLongPress = {
+            if (photo?.isMotion == true) {
+              haptics.play(Haptic.LongPress)
+              actions.onMotion(true)
+            }
+          },
+          onPress = {
+            tryAwaitRelease()
+            if (motionPlaying) actions.onMotion(false)
+          },
+        )
+      }
+      .pointerInput(row, isCurrent) {
+        if (!isCurrent) return@pointerInput
+        awaitEachGesture {
+          val first = awaitFirstDown(requireUnconsumed = false)
+          val caught = m.isClosing
+          if (caught) actions.onCatch()
+          zoom.fling?.cancel()
+          // 0 undecided, 1 zoom and pan, 2 up or down, 3 the pager's.
+          var mode = if (caught) 2 else 0
+          var total = Offset.Zero
+          val tracker = VelocityTracker()
+          tracker.addPosition(first.uptimeMillis, first.position)
+          while (true) {
+            val event = awaitPointerEvent()
+            val down = event.changes.filter { it.pressed }
+            if (down.isEmpty()) break
+            if (mode == 0 && event.changes.any { it.isConsumed }) mode = 3
+            if (mode == 3) break
+            if (mode != 2 && (down.size > 1 || zoom.isZoomed) && photo?.isVideo() != true) {
+              if (mode == 0) tracker.resetTracking()
+              mode = 1
+            }
+            val delta = event.calculatePan()
+            total += delta
+            if (mode == 0 && total.getDistance() > viewConfiguration.touchSlop) mode = if (abs(total.y) > abs(total.x) * 1.2f) 2 else 3
+            when (mode) {
+              1 -> {
+                val b = box()
+                val factor = event.calculateZoom()
+                val centre = event.calculateCentroid(useCurrent = false).takeIf { it.isFinite() } ?: Offset(w / 2, h / 2)
+                val s0 = zoom.scale.value
+                val s1 = b.pinched(s0, factor)
+                val relX = centre.x - w / 2
+                val relY = centre.y - h / 2
+                val x = (zoom.x.value - relX) * (s1 / s0) + relX
+                val y = (zoom.y.value - relY) * (s1 / s0) + relY
+                tracker.addPosition(event.changes.first().uptimeMillis, centre)
+                scope.launch {
+                  zoom.scale.snapTo(s1)
+                  zoom.x.snapTo(b.rubberX(x, delta.x, s1))
+                  zoom.y.snapTo(b.rubberY(y, delta.y, s1))
+                }
+                event.changes.forEach { if (it.positionChange() != Offset.Zero) it.consume() }
+              }
+              2 -> {
+                tracker.addPosition(down.first().uptimeMillis, down.first().position)
+                actions.onDrag(delta)
+                event.changes.forEach { it.consume() }
+              }
+            }
+          }
+          val speed = tracker.calculateVelocity().let { Offset(it.x, it.y) }.takeIf { it.isFinite() } ?: Offset.Zero
+          when (mode) {
+            2 -> actions.onDragEnd(speed)
+            1 -> settle(zoom, box(), speed, scope, policy)
+          }
+        }
+      },
+  ) {
+    Canvas(Modifier.fillMaxSize()) {
+      val b = picture.bitmap
+      val p = if (isCurrent) m.open.value else 1f
+      val info = if (isCurrent) m.info.value else 0f
+      val drag = if (isCurrent) m.drag.value else Offset.Zero
+      val pl = if (isCurrent) pull() else 0f
+      val f = fitNow()
+      // Details push the photo up and make it smaller with them.
+      val area = h - h * DETAILS_SHARE * info
+      val shrink = min(1f, area / h.coerceAtLeast(1f)).let { 1f - (1f - it) * info.coerceIn(0f, 1f) }
+      val k = zoom.scale.value * (1f - PULL_SHRINK * pl) * shrink
+      val cx = w / 2 + zoom.x.value + drag.x
+      val cy = (if (info > 0f) area / 2 else h / 2) + zoom.y.value + drag.y
+      moved.set(cx - f.width() * k / 2, cy - f.height() * k / 2, cx + f.width() * k / 2, cy + f.height() * k / 2)
+      flightRect(if (isCurrent && (m.cell != null || !stage.fromTile)) m.cell else null, moved, p, dst)
+      val radius = max(mix(m.corner, 0f, p.coerceIn(0f, 1f)), PULL_CORNER * density * pl)
+      drawIntoCanvas { canvas ->
+        val native = canvas.nativeCanvas
+        native.withSave {
+        if (radius > .5f) {
+          clip.rewind()
+          clip.addRoundRect(dst, radius, radius, Path.Direction.CW)
+          native.clipPath(clip)
+        }
+        val alpha = if (isCurrent && m.cell == null && stage.fromTile.not()) p.coerceIn(0f, 1f) else 1f
+        if (b == null) {
+          paint.color = if (color != 0) color else GREY
+          paint.alpha = (255 * alpha).roundToInt()
+          native.drawRect(dst, paint)
+        } else {
+          val o = picture.before
+          if (o != null && picture.swap.value < 1f) put(native, o, dst, source, paint, alpha)
+          put(native, b, dst, source, paint, alpha * if (o != null) picture.swap.value else 1f)
+        }
+        }
+      }
+    }
+    if (isCurrent && photo != null) {
+      VideoLayer(stage, m, photo, isSettled, settings, online, motionPlaying, fitNow(), zoom.isZoomed, player)
+    }
+  }
+}
+
+/** The picture covers the rectangle, cut to its shape: a square cell opens into the whole photo. */
+private fun put(canvas: android.graphics.Canvas, bitmap: Bitmap, dst: RectF, source: Rect, paint: Paint, alpha: Float) {
+  if (bitmap.isRecycled) return
+  val z = max(dst.width() / bitmap.width, dst.height() / bitmap.height)
+  val sw = dst.width() / z
+  val sh = dst.height() / z
+  source.set(((bitmap.width - sw) / 2).roundToInt(), ((bitmap.height - sh) / 2).roundToInt(), ((bitmap.width + sw) / 2).roundToInt(), ((bitmap.height + sh) / 2).roundToInt())
+  paint.color = 0xFF000000.toInt()
+  paint.alpha = (255 * alpha).roundToInt()
+  canvas.drawBitmap(bitmap, source, dst, paint)
+}
+
+/** Let go: back within limits, or gliding on and giving a little at the edge. */
+private fun settle(zoom: PageZoom, box: ZoomBox, speed: Offset, scope: kotlinx.coroutines.CoroutineScope, policy: de.opennoodle.gallery.ui.motion.MotionPolicy) {
+  val scale = zoom.scale.value
+  if (scale < 1.05f) {
+    scope.launch { zoom.scale.animateTo(1f, policy.movement(Spring.Recoil)) }
+    scope.launch { zoom.x.animateTo(0f, policy.movement(Spring.Recoil)) }
+    scope.launch { zoom.y.animateTo(0f, policy.movement(Spring.Recoil)) }
+    return
+  }
+  val to = box.settled(scale)
+  if (to != scale) {
+    val k = to / scale
+    scope.launch { zoom.scale.animateTo(to, policy.movement(Spring.Recoil)) }
+    scope.launch { zoom.x.animateTo(box.boundX(zoom.x.value * k, to), policy.movement(Spring.Recoil)) }
+    scope.launch { zoom.y.animateTo(box.boundY(zoom.y.value * k, to), policy.movement(Spring.Recoil)) }
+    return
+  }
+  zoom.fling = scope.launch {
+    launch { glide(zoom.x, speed.x, box.boundX(Float.MAX_VALUE, to), policy) }
+    launch { glide(zoom.y, speed.y, box.boundY(Float.MAX_VALUE, to), policy) }
+  }
+}
+
+/** On like a list, then the rubber band back to the edge: it gives a little where it stops. */
+private suspend fun glide(value: Animatable<Float, *>, speed: Float, limit: Float, policy: de.opennoodle.gallery.ui.motion.MotionPolicy) {
+  if (value.value !in -limit..limit || policy.reduced) {
+    value.animateTo(value.value.coerceIn(-limit, limit), policy.movement(Spring.Recoil), speed * RUBBER_SPEED)
+    return
+  }
+  value.updateBounds(-limit, limit)
+  val result = try {
+    value.animateDecay(speed, exponentialDecay())
+  } finally {
+    value.updateBounds(null, null)
+  }
+  if (result.endReason == androidx.compose.animation.core.AnimationEndReason.BoundReached) {
+    value.animateTo(value.value, policy.movement(Spring.Recoil), result.endState.velocity * RUBBER_SPEED)
+  }
+}
+
+private fun Offset.isFinite() = x.isFinite() && y.isFinite()
+
+/** As it is shown: a device file turned on its side has its sides the other way. */
+internal fun AssetDetails.shownWidth(): Int? = if (orientation % 180 != 0) height else width
+internal fun AssetDetails.shownHeight(): Int? = if (orientation % 180 != 0) width else height
+
+private const val NEIGHBOUR_DELAY_MS = 90L
+/** An original is decoded at most twice the screen: 25 MB on a phone, where three times took 56. */
+private const val ORIGINAL_TIMES = 2
+private const val DETAILS_SHARE = .56f
+private const val PULL_SHRINK = .3f
+private const val PULL_CORNER = 28f
+private const val RUBBER_SPEED = .3f
+private const val GREY = 0xFF303030.toInt()

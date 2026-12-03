@@ -1,0 +1,185 @@
+package de.opennoodle.gallery.feature.viewer
+
+import android.graphics.Bitmap
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.IndexSnapshot
+import de.opennoodle.gallery.core.api.TimelinePort
+import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.api.TimelineSource
+import de.opennoodle.gallery.core.api.TimelineState
+import de.opennoodle.gallery.core.api.ViewerOrigin
+import de.opennoodle.gallery.core.api.ViewerSettings
+import de.opennoodle.gallery.core.image.ImagePurpose
+import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.ui.timeline.PhotoPlaces
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * The viewer of one session: which photo is open and from where, kept across process death as ids, and what was got ready while a
+ * finger rested on a tile. The app makes one and shows it with [ViewerOverlay] over everything; pages open a photo with [open].
+ */
+@Stable
+class ViewerStage(
+  internal val scope: CoroutineScope,
+  private val timelines: TimelinePort,
+  internal val pictures: ViewerPictures,
+  internal val clips: ClipSources,
+  internal val actions: ViewerActions,
+  internal val isOnline: StateFlow<Boolean>,
+  internal val settings: StateFlow<ViewerSettings>,
+  /** The shorter side of the screen in pixels, for the size of a preview. */
+  internal val screenSide: () -> Int,
+) {
+  /** The open photo; null when the viewer is closed. */
+  var opened by mutableStateOf<OpenPhoto?>(null)
+    private set
+
+  /** Where its photos are on screen, as the page that opened it has them now (also after the window turned). */
+  internal var places: () -> PhotoPlaces? = { null }
+    private set
+
+  /** It opens out of a tile; without one (a link, a widget) it grows from 90%. */
+  internal var fromTile by mutableStateOf(false)
+    private set
+
+  /** Counts openings, so that one photo opened twice is two visits. */
+  internal var visit by mutableStateOf(0)
+    private set
+
+  fun open(scope: TimelineScope, row: RowKey, places: () -> PhotoPlaces? = { null }, origin: ViewerOrigin = originOf(scope)) {
+    this.places = places
+    fromTile = places() != null
+    visit++
+    opened = OpenPhoto(scope, row, origin)
+  }
+
+  /** What [opened] last was, after the process was ended. Its grid, if any, says where it is through [attach]. */
+  fun restore(saved: OpenPhoto?) {
+    if (saved == null || opened != null) return
+    fromTile = false
+    visit++
+    opened = saved
+  }
+
+  /** The page that shows [scope] is there again, after a turn or a restart. */
+  fun attach(scope: TimelineScope, places: () -> PhotoPlaces?) {
+    if (opened?.scope == scope) this.places = places
+  }
+
+  /** At once, without motion: the session ended, or the app shows something else. */
+  fun close() {
+    opened = null
+    places = { null }
+    ready.clear()
+  }
+
+  internal fun closed(visit: Int) {
+    if (visit == this.visit) close()
+  }
+
+  /** The photo now shown, for whoever saves it. */
+  internal fun moved(row: RowKey) {
+    val now = opened ?: return
+    if (now.row != row) opened = now.copy(row = row)
+  }
+
+  // ---- what a finger on a tile prepares
+
+  private val ready = LinkedHashMap<RowKey, Bitmap>()
+  private var preparing: Job? = null
+
+  /** The tile's picture, as large as the screen, ahead of a tap. Only the last few are kept. */
+  fun preload(scope: TimelineScope, row: RowKey) {
+    if (row in ready) return
+    preparing?.cancel()
+    preparing = this.scope.launch {
+      val source = timelines.open(scope) ?: return@launch
+      try {
+        val photo = source.details(listOf(row)).firstOrNull() ?: return@launch
+        if (!mayShow(photo.visibility, originOf(scope))) return@launch
+        val picture = pictures.load(photo, ImagePurpose.Preview, screenSide())
+        synchronized(ready) {
+          ready[row] = picture.bitmap
+          while (ready.size > KEPT) ready.remove(ready.keys.first())
+        }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (_: Exception) {
+      } finally {
+        source.close()
+      }
+    }
+  }
+
+  internal fun prepared(row: RowKey): Bitmap? = synchronized(ready) { ready[row] }
+
+  internal fun openSource(scope: TimelineScope): TimelineSource? = timelines.open(scope)
+
+  private companion object {
+    const val KEPT = 3
+  }
+}
+
+/** One opening of the viewer: the list it pages through and what is known of its photos. Main thread. */
+@Stable
+internal class ViewerSession(val source: TimelineSource, private val scope: CoroutineScope) {
+  var snapshot by mutableStateOf<IndexSnapshot?>(null)
+    private set
+  var failed by mutableStateOf(false)
+    private set
+
+  val details = mutableStateMapOf<RowKey, AssetDetails>()
+  val stacks = mutableStateMapOf<RowKey, List<AssetDetails>>()
+  private val asking = HashSet<RowKey>()
+
+  suspend fun follow() {
+    source.state.collect { state ->
+      when (state) {
+        is TimelineState.Ready -> {
+          val before = snapshot
+          snapshot = state.snapshot
+          failed = false
+          // Flags changed with the list: what is known of the shown photos is read again.
+          if (before != null && before.version != state.snapshot.version) {
+            val shown = details.keys.toList()
+            details.clear()
+            asking.clear()
+            need(shown)
+          }
+        }
+        is TimelineState.Failed -> failed = true
+        TimelineState.Loading -> Unit
+      }
+    }
+  }
+
+  /** Reads what is not known of [rows], in one batch. */
+  fun need(rows: List<RowKey>) {
+    val wanted = rows.filter { it !in details && it !in asking }
+    if (wanted.isEmpty()) return
+    asking += wanted
+    scope.launch {
+      try {
+        for (photo in source.details(wanted)) details[photo.ref.row] = photo
+      } finally {
+        asking -= wanted.toSet()
+      }
+    }
+  }
+
+  fun needStack(row: RowKey, photo: AssetDetails) {
+    val stack = photo.stack ?: return
+    if (row in stacks) return
+    stacks[row] = emptyList()
+    scope.launch { stacks[row] = source.stack(stack) }
+  }
+}

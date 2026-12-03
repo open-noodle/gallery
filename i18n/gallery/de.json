@@ -2100,6 +2100,8 @@
   "view_person": "Person anzeigen",
   "view_space": "Space anzeigen",
   "view_tag": "Tag anzeigen",
+  "viewer_full_size_elsewhere": "Die volle Größe ist nicht auf diesem Gerät",
+  "viewer_video_elsewhere": "Das Video ist nicht auf diesem Gerät",
   "widget_album_empty_hint": "Wenn deine Auswahl keine Fotos enthält, zeigt das Widget irgendeines deiner Fotos.",
   "widget_random_description": "Ein Foto aus deiner Bibliothek, deinen Favoriten oder einem Album.",
   "widget_random_title": "Zufälliges Foto",

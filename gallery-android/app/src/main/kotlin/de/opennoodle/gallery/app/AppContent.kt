@@ -77,6 +77,7 @@ import de.opennoodle.gallery.feature.settings.LicensesScreen
 import de.opennoodle.gallery.feature.settings.PhotoGridScreen
 import de.opennoodle.gallery.feature.settings.PreferencesScreen
 import de.opennoodle.gallery.feature.settings.SettingsScreen
+import de.opennoodle.gallery.feature.settings.ViewerSettingsScreen
 import de.opennoodle.gallery.feature.shell.AccountMark
 import de.opennoodle.gallery.feature.shell.Connection
 import de.opennoodle.gallery.feature.shell.DrawPage
@@ -89,6 +90,7 @@ import de.opennoodle.gallery.feature.shell.account.AccountActions
 import de.opennoodle.gallery.feature.shell.account.AccountLink
 import de.opennoodle.gallery.feature.shell.account.AccountSheet
 import de.opennoodle.gallery.feature.shell.account.AccountState
+import de.opennoodle.gallery.feature.viewer.ViewerOverlay
 import de.opennoodle.gallery.ui.design.components.rememberAvatar
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.OnBack
@@ -155,10 +157,17 @@ private fun SignedIn(
   val capabilities = remember(facts) { facts.capabilities() }
   val notice = VersionNotice.of(facts, APP_VERSIONS, known.user?.isAdmin ?: user?.isAdmin ?: false)
   val stage = rememberMemories(core, session, model, activity)
-  val content = remember(page, stage) {
+  val viewer = rememberViewer(core, model, activity)
+  val covering = remember { Covering() }
+  val content = remember(page, stage, viewer) {
     ShellContent(
       Registry.tabs { core }, Registry.search(),
-      over = { host -> MemoryPlayer(stage, covered = isAccountOpen) { host.covers = it } }, page,
+      over = { host ->
+        MemoryPlayer(stage, covered = isAccountOpen) { host.covers = covering.memory(it) }
+        // Above a memory, whose photos it may show.
+        ViewerOverlay(viewer, { host.covers = covering.viewer(it) })
+      },
+      page,
     )
   }
   val toggleReadOnly = remember(core, model) { { setReadOnly(core, model, !core.appSettings.state.value.readOnly) } }
@@ -213,6 +222,22 @@ private fun Arrival(modifier: Modifier, content: @Composable () -> Unit) {
 private fun setReadOnly(core: AppCore, model: MainViewModel, on: Boolean) {
   core.appSettings.change { it.copy(readOnly = on) }
   if (on && core.sessions.state.value is SessionState.Active) model.navigate { it.readOnly() }
+}
+
+/** Whether the memory player or the viewer hides everything beneath them. */
+private class Covering {
+  private var byMemory = false
+  private var byViewer = false
+
+  fun memory(on: Boolean): Boolean {
+    byMemory = on
+    return byMemory || byViewer
+  }
+
+  fun viewer(on: Boolean): Boolean {
+    byViewer = on
+    return byMemory || byViewer
+  }
 }
 
 /** What the account sheet is doing. Its work outlives it. */
@@ -319,8 +344,8 @@ private fun Destination(
       leave, { to -> model.navigate { it.openSection(to, beside) } }, beside = beside, section = shown.section?.route,
       signedIn = core.sessions.state.collectAsStateWithLifecycle().value is SessionState.Active,
     ) { Section(it, null, graph, core, model, connect, settings, activity) }
-    Route.PreferenceSettings, Route.PhotoGridSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.BackupOptions,
-    Route.NotificationSettings, Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew ->
+    Route.PreferenceSettings, Route.PhotoGridSettings, Route.ViewerSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs,
+    Route.BackupOptions, Route.NotificationSettings, Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew ->
       Section(route, leave, graph, core, model, connect, settings, activity)
     is Route.HeaderSettings -> {
       val headers by core.settings.headers.collectAsStateWithLifecycle()
@@ -359,11 +384,13 @@ private fun Destination(
     Route.Cleanup, is Route.CleanupRewind, is Route.CleanupQueue, is Route.CleanupYear ->
       if (settings.readOnly) LaunchedEffect(id) { leave() } else CleanupDestination(route, core, model, leave)
     is Route.Troubleshoot -> if (settings.readOnly) LaunchedEffect(id) { leave() } else Troubleshoot(core, route.row, leave)
+    // It opens over whatever there is, and is no page of its own.
+    is Route.Asset -> AssetDestination(route, core, leave)
     is Route.Album, is Route.Space, is Route.SpaceMembers, is Route.SpaceAlbums, is Route.SpaceAlbum, is Route.AddPhotos ->
       // Somebody else has the phone: Photos is all there is.
       if (settings.readOnly) LaunchedEffect(id) { leave() } else CollectionsDestination(route, id, core, model, activity, leave)
     // Destinations arrive with their slices.
-    Route.Connect, is Route.Asset ->
+    Route.Connect ->
       LaunchedEffect(id) { leave() }
   }
 }
@@ -405,6 +432,12 @@ private fun Section(
       val facts by core.facts.state.collectAsStateWithLifecycle()
       PhotoGridScreen(
         settings.photoGrid, Capability.SharedSpaces in facts.capabilities(), { edit -> core.appSettings.change { it.copy(photoGrid = edit(it.photoGrid)) } }, onBack,
+      )
+    }
+    Route.ViewerSettings -> {
+      val facts by core.facts.state.collectAsStateWithLifecycle()
+      ViewerSettingsScreen(
+        settings.viewer, Capability.DataSaverVideo in facts.capabilities(), { edit -> core.appSettings.change { it.copy(viewer = edit(it.viewer)) } }, onBack,
       )
     }
     Route.LanguageSettings -> LanguageScreen(graph.strings.shipped, graph.language.current(), { graph.language.choose(it, activity) }, onBack)

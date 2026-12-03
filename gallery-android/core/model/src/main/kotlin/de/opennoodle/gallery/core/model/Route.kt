@@ -20,6 +20,10 @@ sealed interface Route {
   @Serializable
   data object PhotoGridSettings : Route
 
+  /** How photos and videos are shown one at a time. */
+  @Serializable
+  data object ViewerSettings : Route
+
   @Serializable
   data object AdvancedSettings : Route
 
@@ -183,8 +187,8 @@ sealed interface Route {
   companion object {
     /** Pages of the settings, which a wide window shows beside their list. */
     val sections: Set<Route> = setOf(
-      PreferenceSettings, PhotoGridSettings, BackupOptions, NotificationSettings, LanguageSettings, NetworkingSettings, AdvancedSettings, SyncStatus, DeviceIndex,
-      Logs, WhatsNew,
+      PreferenceSettings, PhotoGridSettings, ViewerSettings, BackupOptions, NotificationSettings, LanguageSettings, NetworkingSettings, AdvancedSettings,
+      SyncStatus, DeviceIndex, Logs, WhatsNew,
     )
   }
 }
