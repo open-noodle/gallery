@@ -2,6 +2,7 @@ package de.opennoodle.gallery.bench
 
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
@@ -178,15 +179,12 @@ class LockedTest(private val variant: String, private val server: Int) {
     type("email", name)
     type("password", "password")
     device.pressEnter()
-    // Below the fold where the page says more, as for an older server; tapped once it rests where it is seen.
-    for (attempt in 1..8) {
-      val before = device.findObject(By.res("confirm"))?.visibleBounds
-      device.waitForIdle()
-      Thread.sleep(500)
-      val now = device.findObject(By.res("confirm"))?.visibleBounds
-      if (before != null && now == before && now.bottom < device.displayHeight * .9 && now.height() > 0) break
-      device.swipe(device.displayWidth / 2, (device.displayHeight * .7).toInt(), device.displayWidth / 2, (device.displayHeight * .4).toInt(), 20)
-    }
+    // Below the fold where the page says more, as for an older server. The keyboard goes first: it would take the tap.
+    device.waitForIdle()
+    if ("mInputShown=true" in shell("dumpsys input_method")) device.pressBack()
+    device.wait(Until.findObject(By.res("plain-http")), TIMEOUT)
+    if (!device.hasObject(By.res("confirm"))) device.findObject(By.scrollable(true))?.scrollUntil(Direction.DOWN, Until.findObject(By.res("confirm")))
+    device.waitForIdle()
     tap("confirm")
     // After the first sign-in the app asks for what backup needs. Not what is tested here.
     val shown = device.wait(Until.findObject(By.res(java.util.regex.Pattern.compile("signed-in|not-now"))), TIMEOUT)
