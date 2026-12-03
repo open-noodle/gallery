@@ -1,37 +1,22 @@
 package de.opennoodle.gallery.feature.photos
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.api.EmptyTimeline
 import de.opennoodle.gallery.core.api.LibraryView
+import de.opennoodle.gallery.ui.design.components.EmptyState
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -64,26 +49,14 @@ internal fun EmptyPhotos(content: PhotosContent, view: LibraryView, actions: Emp
 @Composable
 private fun Message(icon: ImageVector, title: String, text: String, tag: String, modifier: Modifier, action: Pair<String, () -> Unit>? = null) {
   val policy = LocalMotionPolicy.current
-  val colors = MaterialTheme.colorScheme
   val shown = remember(tag) { Animatable(0f) }
   LaunchedEffect(tag) { policy.fading { shown.animateTo(1f, policy.fade(Duration.Base)) } }
-  Box(modifier.fillMaxSize().testTag("empty:$tag").verticalScroll(rememberScrollState()).padding(horizontal = 32.dp), Alignment.Center) {
-    Column(
-      Modifier.widthIn(max = 340.dp).padding(vertical = 24.dp).graphicsLayer {
-        alpha = shown.value
-        translationY = if (policy.reduced) 0f else (1 - shown.value) * 8.dp.toPx()
-      },
-      Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally,
-    ) {
-      Box(Modifier.padding(bottom = 16.dp).size(88.dp).background(colors.surfaceContainerHigh, RoundedCornerShape(30.dp)), Alignment.Center) {
-        Icon(icon, null, Modifier.size(38.dp), tint = colors.primary)
-      }
-      Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-      Text(
-        text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = colors.onSurfaceVariant, textAlign = TextAlign.Center,
-        style = MaterialTheme.typography.bodyMedium,
-      )
-      action?.let { (name, act) -> Button(act, Modifier.padding(top = 14.dp).testTag("empty:action")) { Text(name) } }
-    }
-  }
+  EmptyState(
+    icon, title, text,
+    modifier.testTag("empty:$tag").verticalScroll(rememberScrollState()).graphicsLayer {
+      alpha = shown.value
+      translationY = if (policy.reduced) 0f else (1 - shown.value) * 8.dp.toPx()
+    }.semantics { liveRegion = LiveRegionMode.Polite },
+    action = action?.first, actionTag = "empty:action", onAction = action?.second ?: {},
+  )
 }
