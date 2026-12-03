@@ -108,6 +108,10 @@ public protocol BackupFacts: Sendable {
   /// The newest first. Ends with a page shorter than `limit`. Empty while checking.
   func selected(_ session: Session, after: BackupCursor?, limit: Int) async throws -> [SelectedPhoto]
 
+  /// These photos, in the order of `keys`; nil for one that is not selected for backup or not on the device any more. All nil
+  /// while checking.
+  func selected(_ session: Session, keys: [DeviceKey]) async throws -> [SelectedPhoto?]
+
   func hasSelection(_ account: AccountKey) async throws -> Bool
 
   /// The selected albums each photo is in, Recents first.

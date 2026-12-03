@@ -212,6 +212,35 @@ public final class Journal: Sendable {
     }
   }
 
+  // Kept off the server
+
+  /// The user chose that these are never uploaded again. What was tried of them is over.
+  func keepOff(_ account: AccountKey, _ keys: [DeviceKey], now: Int64) async throws {
+    try await write("keep off") { sql in
+      let id = try sql.account(account)
+      for key in keys {
+        try sql.execute("INSERT OR IGNORE INTO kept_off VALUES (?1, ?2, ?3)", id, key.localIdentifier, now)
+        try sql.execute("DELETE FROM attempt WHERE account = ?1 AND device = ?2", id, key.localIdentifier)
+      }
+    }
+  }
+
+  func allowAgain(_ account: AccountKey, _ keys: [DeviceKey]) async throws {
+    try await write("allow again") { sql in
+      let id = try sql.known(account)
+      for key in keys { try sql.execute("DELETE FROM kept_off WHERE account = ?1 AND device = ?2", id, key.localIdentifier) }
+    }
+  }
+
+  /// The last chosen first.
+  func keptOff(_ account: AccountKey) async throws -> [DeviceKey] {
+    try await file.read { sql in
+      try sql.query(
+        "SELECT device FROM kept_off WHERE account = ?1 ORDER BY kept_at DESC, device", sql.known(account)
+      ) { DeviceKey($0.text(0)) }
+    }
+  }
+
   // Accepted
 
   func accepted(_ account: AccountKey) async throws -> [Accepted] {

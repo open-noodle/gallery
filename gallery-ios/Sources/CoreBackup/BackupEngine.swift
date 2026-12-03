@@ -458,6 +458,20 @@ public actor BackupEngine: Backup, RunOwner {
     await refreshStatus()
   }
 
+  public func keepOff(_ photos: [DeviceKey]) async throws {
+    guard let account = active?.account, !photos.isEmpty else { return }
+    try await parts.journal.keepOff(account, photos, now: parts.now())
+    gates.moves.update { $0 += 1 }
+    await refreshStatus()
+  }
+
+  public func allowAgain(_ photos: [DeviceKey]) async throws {
+    guard let account = active?.account, !photos.isEmpty else { return }
+    try await parts.journal.allowAgain(account, photos)
+    gates.moves.update { $0 += 1 }
+    await refreshStatus()
+  }
+
   public func verify(progress: @escaping @Sendable (Int) -> Void) async -> VerifyOutcome {
     guard let session = active else { return .notPossible(.signedOut) }
     return await Verifier(
@@ -530,8 +544,9 @@ public actor BackupEngine: Backup, RunOwner {
   {
     let accepted = try await journal.accepted(session.account)
     let known = Set(accepted.map(\.sha1))
+    let keptOff = try await journal.keptOff(session.account), isKeptOff = Set(keptOff)
     let attempts = try await journal.attempts(session.account).filter {
-      $0.error != nil && !$0.isDue(now) && !($0.sha1.map(known.contains) ?? false)
+      $0.error != nil && !$0.isDue(now) && !($0.sha1.map(known.contains) ?? false) && !isKeptOff.contains($0.device)
     }
     let handed = try await journal.handed(session.account)
     guard
@@ -566,6 +581,26 @@ public actor BackupEngine: Backup, RunOwner {
       if let error = attempt.error { totals.failing[error, default: 0] += 1 }
     }
     totals.handed = byKey.dropFirst(attempts.count).count { $0 }
+    // What the user keeps off the server leaves the trash and what waits.
+    let bySha1Fact = Dictionary(accepted.map { ($0.sha1, $0.fact) }) { first, _ in first }
+    for photo in try await facts.selected(session, keys: keptOff).compactMap(\.self) {
+      let facts = PhotoFacts(
+        copy: photo.copy, lacksVideo: photo.lacksVideo, journal: photo.item.sha1.flatMap { bySha1Fact[$0] } ?? .none,
+        isSupported: photo.isSupported, hash: photo.hash, isKeptOff: true
+      )
+      guard facts.standing == .keptOff else { continue }
+      totals.keptOff += 1
+      if photo.copy == .trashed || facts.journal == .trashedDuplicate {
+        totals.inServerTrash = max(0, totals.inServerTrash - 1)
+        continue
+      }
+      totals.waiting = max(0, totals.waiting - 1)
+      if photo.item.inCloud {
+        totals.inCloud = max(0, totals.inCloud - 1)
+      } else if photo.hash == .pending {
+        totals.hashing = max(0, totals.hashing - 1)
+      }
+    }
     return totals
   }
 
@@ -574,6 +609,7 @@ public actor BackupEngine: Backup, RunOwner {
     let photos = try await parts.facts.selected(session, after: after, limit: limit)
     let accepted = try await parts.journal.accepted(session.account, photos.map { $0.item.sha1 ?? Data() })
     let attempts = try await parts.journal.attempts(session.account, photos.map(\.item.device))
+    let keptOff = Set(try await parts.journal.keptOff(session.account))
     let trashed = photos.filter { $0.copy == .trashed }
     let copies = trashed.isEmpty ? [] : try await parts.facts.copies(session, trashed.map { $0.item.sha1 ?? Data() })
     let trashedIds = Dictionary(zip(trashed.map(\.item.device), copies.map(\.id))) { first, _ in first }
@@ -583,7 +619,7 @@ public actor BackupEngine: Backup, RunOwner {
       let item = photo.item
       let facts = PhotoFacts(
         copy: photo.copy, lacksVideo: photo.lacksVideo, journal: accepted[i]?.fact ?? .none, isSupported: photo.isSupported,
-        hash: photo.hash
+        hash: photo.hash, isKeptOff: keptOff.contains(item.device)
       )
       if facts.standing == .backedUp { continue }
       let attempt = attempts[i].flatMap { $0.version == item.version && !$0.isDue(now) ? $0 : nil }

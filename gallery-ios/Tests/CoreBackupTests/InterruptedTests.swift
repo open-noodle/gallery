@@ -186,6 +186,9 @@ final class LateFacts: BackupFacts {
   func selected(_ session: Session, after: BackupCursor?, limit: Int) async throws -> [SelectedPhoto] {
     try await facts.selected(session, after: after, limit: limit)
   }
+  func selected(_ session: Session, keys: [DeviceKey]) async throws -> [SelectedPhoto?] {
+    try await facts.selected(session, keys: keys)
+  }
   func hasSelection(_ account: AccountKey) async throws -> Bool { try await facts.hasSelection(account) }
   func albums(_ account: AccountKey, of keys: [DeviceKey]) async throws -> [[String]] { try await facts.albums(account, of: keys) }
   func linkedAlbums(_ session: Session, of keys: [DeviceKey]) async throws -> [[RemoteId]]? {

@@ -226,7 +226,7 @@ actor JournalFile {
 }
 
 /// Each brings the one before it up to date. One that was released is never edited.
-let journalSchemas = [schema1, schema2, schema3, schema4]
+let journalSchemas = [schema1, schema2, schema3, schema4, schema5]
 
 private let schema1 = """
   -- What cannot be derived (4.5). Everything but the install's own id belongs to one account. Ids are text, times epoch
@@ -400,4 +400,15 @@ private let schema4 = """
     detail TEXT,
     UNIQUE (account, device, target)
   ) STRICT;
+  """
+
+private let schema5 = """
+  -- Photos deleted on the server that the user chose never to upload again: nothing sends them, also once the server's trash
+  -- is emptied and it has forgotten them, until the user allows them again. device is the photo's local identifier.
+  CREATE TABLE kept_off (
+    account INTEGER NOT NULL REFERENCES account (id) ON DELETE CASCADE,
+    device TEXT NOT NULL,
+    kept_at INTEGER NOT NULL,
+    PRIMARY KEY (account, device)
+  ) STRICT, WITHOUT ROWID;
   """

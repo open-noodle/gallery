@@ -82,7 +82,8 @@ extension Strings {
     case .failed: return count(S.backup_say_failed, said.count)
     case .trashed: return count(S.backup_say_trashed, said.count)
     case .empty: return self(S.backup_say_empty)
-    case .onlyPicked: return count(said.kept > 0 ? S.backup_say_some_picked : S.backup_say_only_picked, said.count)
+    case .onlyPicked:
+      return count(said.kept + said.keptOff > 0 ? S.backup_say_some_picked : S.backup_say_only_picked, said.count)
     case .some: return count(S.backup_say_some, said.count)
     case .kept: return count(S.backup_say_kept, said.count)
     case .done: return count(S.backup_say_done, said.count)
@@ -134,7 +135,10 @@ extension Strings {
     case .empty: return self(S.backup_detail_empty)
     case .onlyPicked: return self(S.backup_detail_only_picked)
     case .kept: return self(S.backup_lead_kept)
-    case .some: return count(S.backup_detail_kept, said.kept)
+    case .some:
+      let kept = said.kept > 0 ? count(S.backup_detail_kept, said.kept) : nil
+      let off = said.keptOff > 0 ? count(S.backup_detail_kept_off, said.keptOff) : nil
+      return [kept, off].compactMap(\.self).joined(separator: " ")
     case .done: return said.since.map { self(S.backup_detail_checked, ["time": .text(moments.past($0, now))]) }
     }
   }
@@ -224,6 +228,7 @@ extension Strings {
     case .confirming: self(S.backup_group_confirming)
     case .kept: self(S.backup_group_kept)
     case .trash: self(S.backup_group_trash)
+    case .keptOff: self(S.backup_group_kept_off)
     case .unsupported: self(S.backup_group_unsupported)
     }
   }
@@ -236,6 +241,7 @@ extension Strings {
     case .confirming: self(S.backup_group_confirming_sub)
     case .kept: self(S.backup_group_kept_sub)
     case .trash: self(S.backup_group_trash_sub)
+    case .keptOff: self(S.backup_group_kept_off_sub)
     case .unsupported: self(S.backup_group_outside)
     }
   }
@@ -248,6 +254,7 @@ extension Strings {
     case .confirming: self(S.backup_detail_confirming)
     case .kept: self(S.backup_lead_kept)
     case .trash: self(S.backup_lead_device_trash)
+    case .keptOff: self(S.backup_lead_kept_off)
     case .unsupported: self(S.backup_lead_unsupported)
     }
   }
@@ -266,6 +273,15 @@ extension Strings {
     case let .restored(count): self(S.assets_restored_count, ["count": .number(count)])
     case .failed(away: true): self(S.backup_verify_offline)
     case .failed(away: false): self(S.errors_something_went_wrong)
+    }
+  }
+
+  /// The toast after keeping photos off the server, or letting them go again.
+  func chosen(_ outcome: ChoiceOutcome) -> String {
+    switch outcome {
+    case let .keptOff(count): self.count(S.backup_kept_off_count, count)
+    case let .allowed(count): self.count(S.backup_allowed_again_count, count)
+    case .failed: self(S.errors_something_went_wrong)
     }
   }
 

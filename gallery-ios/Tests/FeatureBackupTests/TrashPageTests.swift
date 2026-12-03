@@ -53,9 +53,46 @@ struct TrashPageTests {
   func theWordsAreTranslated(_ tag: String) {
     let tr = StringCatalog.shared.strings(AppLocale(tag)), en = StringCatalog.shared.strings(.english)
     for key in [S.backup_restore_from_trash, S.backup_trash_own, S.backup_trash_kept_instead, S.backup_why_video,
-                S.backup_lead_device_trash, S.backup_detail_trashed] {
+                S.backup_lead_device_trash, S.backup_detail_trashed, S.backup_group_kept_off, S.backup_group_kept_off_sub,
+                S.backup_lead_kept_off, S.backup_keep_off, S.backup_allow_again, S.backup_allow_all_again] {
       #expect(tr(key) != en(key), "\(tag) \(key)")
       #expect(!tr(key).isEmpty)
     }
+    for outcome: ChoiceOutcome in [.keptOff(3), .allowed(3)] {
+      #expect(tr.chosen(outcome) != en.chosen(outcome) && tr.chosen(outcome).contains("3"), "\(tag) \(outcome)")
+    }
+    var said = Said(.some)
+    said.keptOff = 2
+    #expect(tr.detail(said, 0, carriesOn: false)?.contains("2") == true, "\(tag)")
+  }
+
+  // Kept off the server
+
+  @Test func whatIsKeptOffHasAGroupOfItsOwnWithItsCount() {
+    #expect(BackupGroup.of(photo("a", .keptOff, nil)) == .keptOff)
+    var totals = BackupTotals()
+    totals.keptOff = 4
+    #expect(count(.keptOff, totals) == 4 && count(.trash, totals) == 0)
+    let tr = StringCatalog.shared.strings(.english)
+    #expect(tr.title(.keptOff) == "Kept off the server")
+    #expect(tr.chosen(.keptOff(1)) == "1 photo is no longer uploaded")
+    #expect(tr.chosen(.allowed(2)) == "2 photos will be backed up again")
+    #expect(tr.chosen(.failed) == tr(S.errors_something_went_wrong))
+  }
+
+  /// Kept off is as the user wanted: nothing to look at, and no claim that all of them are on the server.
+  @Test func whatIsKeptOffIsNeitherAWarningNorBackedUp() {
+    var totals = SayTests.totals(backedUp: 9)
+    totals.keptOff = 1
+    let said = say(SayTests.situation(totals))
+    #expect(said.kind == .some && said.kind.tone == .good)
+    let tr = StringCatalog.shared.strings(.english)
+    #expect(tr.sentence(said, SayTests.now) == "9 photos are backed up")
+    #expect(tr.detail(said, SayTests.now, carriesOn: false) == "One more is kept off the server, as you chose.")
+    #expect(said.progress == 1)
+    totals.keptAsDuplicate = 2
+    totals.backedUp = 7
+    #expect(tr.detail(say(SayTests.situation(totals)), SayTests.now, carriesOn: false)
+      == "2 more are kept as other copies. One more is kept off the server, as you chose.")
   }
 }

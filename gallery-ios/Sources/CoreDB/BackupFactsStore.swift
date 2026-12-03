@@ -93,19 +93,16 @@ public struct DatabaseBackupFacts: BackupFacts {
       guard try sql.isComplete(session) else { return [] }
       return try sql.query(
         selectedStatement, session.account.userId, sql.accountId(session.account), after?.createdAt ?? .max, after?.row ?? .max,
-        limit
-      ) { row in
-        let copy: ServerCopy = switch row.longOrNil(backupItemColumns) {
-        case 3: .untrashed
-        case 2: .locked
-        case 1: .trashed
-        default: .none
-        }
-        return SelectedPhoto(
-          item: backupItem(row), copy: copy, lacksVideo: !row.isNull(2), isSupported: !row.bool(backupItemColumns + 1),
-          hash: PhotoHash(rawValue: row.text(backupItemColumns + 2)) ?? .pending
-        )
-      }
+        limit, row: selectedPhoto
+      )
+    }
+  }
+
+  public func selected(_ session: Session, keys: [DeviceKey]) async throws -> [SelectedPhoto?] {
+    try await db.read { sql in
+      guard try sql.isComplete(session) else { return keys.map { _ in nil } }
+      let user = session.account.userId, account = try sql.accountId(session.account)
+      return try keys.map { try sql.single(selectedByKey, user, account, $0.localIdentifier, row: selectedPhoto) }
     }
   }
 
@@ -194,6 +191,27 @@ let waitingByKey = "SELECT 1 FROM device_asset d WHERE d.id = ?3 AND \(isWorkCon
 
 let findStatement = """
   SELECT \(backupItemOf("NULL")) FROM device_asset d WHERE d.id = ?1 AND d.available = 1
+  """
+
+private func selectedPhoto(_ row: Row) -> SelectedPhoto {
+  let copy: ServerCopy = switch row.longOrNil(backupItemColumns) {
+  case 3: .untrashed
+  case 2: .locked
+  case 1: .trashed
+  default: .none
+  }
+  return SelectedPhoto(
+    item: backupItem(row), copy: copy, lacksVideo: !row.isNull(2), isSupported: !row.bool(backupItemColumns + 1),
+    hash: PhotoHash(rawValue: row.text(backupItemColumns + 2)) ?? .pending
+  )
+}
+
+private let selectedByKey = """
+  SELECT \(backupItemOf(withoutVideo)), (
+    SELECT max(CASE WHEN r.deleted_at IS NOT NULL THEN 1 WHEN r.visibility = 'locked' THEN 2 ELSE 3 END) FROM \(onServer)
+  ), \(unsupported), d.state
+  FROM device_asset d
+  WHERE d.id = ?3 AND d.available = 1 AND \(selectedForBackup)
   """
 
 private let selectedStatement = """

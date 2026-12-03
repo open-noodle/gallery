@@ -98,6 +98,8 @@ public struct Said: Hashable, Sendable {
   public var progress: Double?
   public var remedy: Remedy?
   public var kept = 0
+  /// Kept off the server, as the user chose.
+  public var keptOff = 0
   /// Whether `count` and `safe` are known.
   public var isKnown = false
 
@@ -113,7 +115,7 @@ extension BackupTotals {
 
   /// Of all that is chosen. What is on its way counts as far as it is.
   func progress(_ sent: Double) -> Double? {
-    total == 0 ? nil : min(1, max(0, (Double(backedUp + keptAsDuplicate) + min(sent, Double(waiting))) / Double(total)))
+    total == 0 ? nil : min(1, max(0, (Double(backedUp + keptAsDuplicate + keptOff) + min(sent, Double(waiting))) / Double(total)))
   }
 }
 
@@ -226,15 +228,17 @@ private func settled(_ s: Situation, _ totals: BackupTotals) -> Said {
     said.progress = totals.progress(0)
     said.remedy = remedy
     said.kept = totals.keptAsDuplicate
+    said.keptOff = totals.keptOff
     said.isKnown = true
     return said
   }
   if totals.troubled > 0 { return said(.failed, totals.troubled, .seeFailed) }
   if totals.inServerTrash > 0 { return said(.trashed, totals.inServerTrash, .seeTrash) }
-  if totals.backedUp == 0, totals.keptAsDuplicate == 0 { return said(.empty, 0) }
-  if totals.backedUp == 0 { return said(.kept, totals.keptAsDuplicate) }
+  if totals.backedUp == 0, totals.keptAsDuplicate == 0, totals.keptOff == 0 { return said(.empty, 0) }
+  if totals.backedUp == 0, totals.keptOff == 0 { return said(.kept, totals.keptAsDuplicate) }
   if s.status?.onlyPicked == true { return said(.onlyPicked, totals.backedUp) }
-  return totals.keptAsDuplicate > 0 ? said(.some, totals.backedUp) : said(.done, totals.backedUp)
+  // Not all of them are there, and that is as the user wanted.
+  return totals.keptAsDuplicate + totals.keptOff > 0 ? said(.some, totals.backedUp) : said(.done, totals.backedUp)
 }
 
 /// What the account's picture shows. Never a check mark while anything is pending.

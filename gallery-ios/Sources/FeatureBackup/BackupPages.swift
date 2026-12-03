@@ -321,7 +321,8 @@ struct UploadsScreen: View {
 }
 
 /// The photos of one group, the newest first, with where they are, when, their checksum and why (10.4, 10.6). Those in the
-/// server's trash say which copy is there and can be restored, all at once or one by one.
+/// server's trash say which copy is there and can be restored or kept off the server for good, all at once or one by one; those
+/// kept off can be let go again.
 struct PhotosScreen: View {
   let model: BackupModel
   let group: BackupGroup
@@ -330,7 +331,7 @@ struct PhotosScreen: View {
   @State private var photos: [StandingPhoto]?
   @State private var next: BackupCursor?
   @State private var isEnded = false
-  @State private var isRestoring = false
+  @State private var isActing = false
   @Environment(\.strings) private var tr
   @Environment(\.accent) private var accent
 
@@ -340,11 +341,26 @@ struct PhotosScreen: View {
       if group == .failed, (photos?.count ?? 0) > 0 {
         Section { Button(tr(S.backup_try_all)) { Task { await model.retryFailed() } }.accessibilityIdentifier("try-all") }
       }
-      if group == .trash, let photos, !trashedAssets(photos).isEmpty {
+      if group == .trash, let photos, !photos.isEmpty {
         Section {
-          MainButton(tr(S.backup_restore_from_trash), isBusy: isRestoring) { restore(nil) }
-            .disabled(isRestoring || model.isAway)
-            .accessibilityIdentifier("restore-all")
+          if !trashedAssets(photos).isEmpty {
+            MainButton(tr(S.backup_restore_from_trash), isBusy: isActing) { restore(nil) }
+              .disabled(isActing || model.isAway)
+              .accessibilityIdentifier("restore-all")
+          }
+          Button(tr(S.backup_keep_off)) { choose { await model.keepOff(nil) } }
+            .button(.secondary, wide: true)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            .disabled(isActing)
+            .accessibilityIdentifier("keep-off-all")
+        }
+      }
+      if group == .keptOff, let photos, !photos.isEmpty {
+        Section {
+          MainButton(tr(S.backup_allow_all_again), isBusy: isActing) { choose { await model.allowAgain(nil) } }
+            .disabled(isActing)
+            .accessibilityIdentifier("allow-all")
         }
       }
       Section {
@@ -358,10 +374,27 @@ struct PhotosScreen: View {
                 if photo.trashed != nil {
                   Button(tr(S.restore), systemImage: "arrow.uturn.backward") { restore([photo]) }.tint(accent.color)
                 }
+                if group == .trash {
+                  Button(tr(S.backup_keep_off), systemImage: "icloud.slash") { choose { await model.keepOff([photo]) } }
+                }
+                if group == .keptOff {
+                  Button(tr(S.backup_allow_again), systemImage: "icloud.and.arrow.up") {
+                    choose { await model.allowAgain([photo]) }
+                  }
+                  .tint(accent.color)
+                }
               }
               .contextMenu {
                 if photo.trashed != nil {
                   Button(tr(S.restore), systemImage: "arrow.uturn.backward") { restore([photo]) }
+                }
+                if group == .trash {
+                  Button(tr(S.backup_keep_off), systemImage: "icloud.slash") { choose { await model.keepOff([photo]) } }
+                }
+                if group == .keptOff {
+                  Button(tr(S.backup_allow_again), systemImage: "icloud.and.arrow.up") {
+                    choose { await model.allowAgain([photo]) }
+                  }
                 }
               }
           }
@@ -379,12 +412,22 @@ struct PhotosScreen: View {
 
   /// Nil: all of the group.
   private func restore(_ chosen: [StandingPhoto]?) {
-    guard !isRestoring else { return }
-    isRestoring = true
+    guard !isActing else { return }
+    isActing = true
     Task {
       let outcome = if let chosen { await model.restore(chosen) } else { await model.restoreAll() }
       say(tr.restored(outcome))
-      isRestoring = false
+      isActing = false
+      await reload()
+    }
+  }
+
+  private func choose(_ body: @escaping @MainActor () async -> ChoiceOutcome) {
+    guard !isActing else { return }
+    isActing = true
+    Task {
+      say(tr.chosen(await body()))
+      isActing = false
       await reload()
     }
   }

@@ -498,12 +498,15 @@ actor UploadRun {
     if items.isEmpty { return nil }
     let accepted = try await context.journal.accepted(account, items.map { $0.sha1 ?? Data() })
     let attempts = try await context.journal.attempts(account, items.map(\.device))
+    let keptOff = Set(try await context.journal.keptOff(account))
     let now = context.now(), handed = try await context.journal.handed(account), handsOver = await owner.handsOver(loop)
     let sent = Dictionary(handed.map { ($0.device, $0) }) { first, _ in first }, sentBytes = Set(handed.map(\.sha1))
     let withTheSystem = context.elsewhere(account)
     for (i, item) in items.enumerated() {
       let isRepair = item.task != .upload
       if !isRepair, accepted[i] != nil { continue }
+      // The user chose that it is never uploaded again.
+      if !isRepair, keptOff.contains(item.device) { continue }
       // The upload extension's job has it (9c); its outcome, or a day, brings it back.
       if !isRepair, !withTheSystem.isEmpty, withTheSystem.contains(UploadVersion.id(item.device, item.version)) { continue }
       if let file = sent[item.device] {

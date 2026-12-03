@@ -563,6 +563,16 @@ struct SpaceFormsTests {
       #expect(message.isDone == done, "\(message)")
     }
     #expect(SpaceAddMessage.added(2).text(strings) == "Added 2 assets to space")
+    #expect(SpaceAddMessage.partly(1, of: 3).text(strings) == "Added 1 out of 3 assets to the space", "the space, not the album")
+    #expect(SpaceAddMessage.notUploaded.text(strings) == "Some local assets could not be added to the space")
+    #expect(SpaceAddMessage.failed.text(strings) == strings(S.errors_error_adding_assets_to_space))
+    // Each of the three says something else, in every language the app keeps.
+    for tag in ["en", "de", "fr", "it", "nl", "pl", "es", "ru", "zh-Hans", "zh-Hant"] {
+      let tr = StringCatalog.shared.strings(AppLocale(tag))
+      let said = [SpaceAddMessage.partly(2, of: 5), .notUploaded, .failed].map { $0.text(tr) }
+      #expect(Set(said).count == 3 && said.allSatisfy { !$0.contains("{") && !$0.isEmpty }, "\(tag)")
+      #expect(said[0].contains("2") && said[0].contains("5"), "\(tag)")
+    }
   }
 
   @Test func aRemovalSaysWhyWhatStayedStayed() {

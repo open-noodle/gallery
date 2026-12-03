@@ -43,13 +43,17 @@ private enum SpaceSheet: Identifiable {
 /// The banner and the shelf, under the picture.
 private enum Top {
   static let banner: CGFloat = 52
-  static let shelf: CGFloat = 176
+  /// The shelf's title and its covers; the lines under the covers come on top, as large as the text is (`shelfWords`).
+  static let shelfFixed: CGFloat = 10 + 34 + 104 + 4 + 12
 }
 
 private struct SpacePageContentView: View {
   let spaces: SpacesFeature
   let scene: SpaceScene
   @State private var sheet: SpaceSheet?
+  /// An album's name and count under its cover: a fixed shelf cut the count off.
+  @ScaledMetric(relativeTo: .footnote) private var shelfWords: CGFloat = 36
+  private var shelf: CGFloat { Top.shelfFixed + shelfWords }
   @State private var picking = false
   @State private var deleting: Space?
   @State private var asksUploads = false
@@ -71,7 +75,7 @@ private struct SpacePageContentView: View {
       let hero = model.count > 0 ? min(Approved.Hero.height, geo.size.height * 0.62) : 0
       let top = geo.safeAreaInsets.top
       let base = hero > 0 ? hero : top
-      let extra = (model.isFirstLoad ? Top.banner : 0) + (hasShelf ? Top.shelf : 0)
+      let extra = (model.isFirstLoad ? Top.banner : 0) + (hasShelf ? shelf : 0)
       ZStack(alignment: .top) {
         TimelineLayers(
           grid, head: base + extra + (hero > 0 ? 4 : 10),
@@ -84,7 +88,8 @@ private struct SpacePageContentView: View {
         if extra > 0 {
           under
             .padding(.top, base)
-            .offset(y: -CGFloat(grid.mode == .all ? max(0, grid.scrollY) : 0))
+            // With the grid both ways: pulled past the top, the photos and the cover came down and the shelf stayed, over them.
+            .offset(y: -CGFloat(grid.mode == .all ? grid.scrollY : 0))
             .opacity(grid.mode == .all ? 1 : 0)
             // Measured from the top of the screen, as the grid's head is.
             .ignoresSafeArea(edges: .top)
@@ -169,7 +174,7 @@ private struct SpacePageContentView: View {
         .transition(policy.reduced ? .opacity : .move(edge: .top).combined(with: .opacity))
       }
       if hasShelf {
-        SpaceAlbumsShelf(spaces: spaces, model: model, canLink: canLink) { sheet = .link }.frame(height: Top.shelf)
+        SpaceAlbumsShelf(spaces: spaces, model: model, canLink: canLink) { sheet = .link }.frame(height: shelf)
       }
     }
     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -274,7 +279,7 @@ private struct SpacePageContentView: View {
 
   private func message(_ symbol: String, _ title: String, _ text: String, _ action: (title: String, run: () -> Void)? = nil) -> some View {
     EmptyMessage(symbol, title, text, action: action)
-      .padding(.top, 60 + (model.isFirstLoad ? Top.banner : 0) + (hasShelf ? Top.shelf : 0))
+      .padding(.top, 60 + (model.isFirstLoad ? Top.banner : 0) + (hasShelf ? shelf : 0))
       .accessibilityIdentifier("space-\(model.content)")
   }
 

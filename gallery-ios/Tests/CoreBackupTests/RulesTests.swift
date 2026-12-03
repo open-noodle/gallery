@@ -28,6 +28,13 @@ struct RulesTests {
     #expect(standing(hash: .unreadable) == .unreadable)
     #expect(standing(supported: false) == .notSupported)
     #expect(standing(supported: false, hash: .unreadable) == .notSupported)
+    func off(_ copy: ServerCopy = .none, _ journal: JournalFact = .none, video: Bool = false) -> PhotoStanding {
+      PhotoFacts(copy: copy, lacksVideo: video, journal: journal, isKeptOff: true).standing
+    }
+    #expect(off(.trashed) == .keptOff && off(.none, .trashedDuplicate) == .keptOff, "kept off instead of in the trash")
+    #expect(off() == .keptOff, "deleted for good: not uploaded again")
+    #expect(off(.untrashed) == .backedUp && off(.locked) == .backedUpNotCheckable && off(.untrashed, video: true) == .waiting)
+    #expect(off(.none, .accepted) == .confirming && off(.none, .keptDuplicate) == .keptAsDuplicate)
   }
 
   @Test func inEveryCombinationOnlyWhatTheServerHasIsBackedUpAndOnlyWhatItHasInNoFormIsUploaded() {

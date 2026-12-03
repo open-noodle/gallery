@@ -9,12 +9,22 @@ struct PhotoFacts: Hashable, Sendable {
   var journal = JournalFact.none
   var isSupported = true
   var hash = PhotoHash.hashed
+  /// The user chose that it is never uploaded again.
+  var isKeptOff = false
 
   /// The table of 4.5. The server's own copy comes before anything else that is known, whatever the journal still says of it.
   /// What the server has in any form is not uploaded; what it has in none is, also when it was deleted there for good.
   /// Nothing here waits for the user: a Live Photo without its video gets it by itself, and what the server keeps instead of a
-  /// photo stands for it, in the trash too.
+  /// photo stands for it, in the trash too. Only the user overrides it: what they chose to keep off is never uploaded again.
   var standing: PhotoStanding {
+    let standing = chosen
+    // A choice about what the server deleted: a photo it has as it is, a duplicate it keeps or an upload it took stays so.
+    let isDeleted = copy == .trashed || copy == .none && journal != .accepted && journal != .keptDuplicate
+    if isKeptOff, isDeleted, standing == .inServerTrash || standing == .waiting { return .keptOff }
+    return standing
+  }
+
+  private var chosen: PhotoStanding {
     switch copy {
     case .untrashed, .locked:
       if lacksVideo { return .waiting }

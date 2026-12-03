@@ -140,6 +140,8 @@ public enum PhotoStanding: String, CaseIterable, Sendable {
   case keptAsDuplicate
   /// Also a Live Photo whose video the server lacks: the video is sent and attached by itself.
   case waiting
+  /// In the server's trash, or deleted there for good, and the user chose that it is never uploaded again.
+  case keptOff
   case unreadable
   /// Outside the totals.
   case notSupported
@@ -149,7 +151,7 @@ public enum PhotoStanding: String, CaseIterable, Sendable {
 }
 
 /// Photos of the albums selected for backup. `total` is the sum of `backedUp`, `inServerTrash`, `confirming`, `keptAsDuplicate`,
-/// `waiting` and `unreadable`; `notSupported` are outside it.
+/// `waiting`, `unreadable` and `keptOff`; `notSupported` are outside it.
 public struct BackupTotals: Hashable, Sendable {
   public var total = 0
   public var backedUp = 0
@@ -171,6 +173,8 @@ public struct BackupTotals: Hashable, Sendable {
   public var failing: [UploadError: Int] = [:]
   public var unreadable = 0
   public var notSupported = 0
+  /// Never uploaded again, as the user chose: neither in the server's trash nor waiting any more.
+  public var keptOff = 0
 
   public init() {}
 
@@ -605,6 +609,13 @@ public protocol Backup: Sendable {
   /// Takes assets out of the server's trash, as the trash's own restore does, and returns once what backup believes of them
   /// is up to date, or the sync that tells it could not be had. Fails with `AppError` when the server did not restore them.
   func restore(_ assets: [RemoteId]) async throws
+
+  /// Never uploaded again, also once the server has forgotten them, until `allowAgain`. Only for photos the server has in its
+  /// trash or no more: what it has otherwise stays as it is.
+  func keepOff(_ photos: [DeviceKey]) async throws
+
+  /// They are backed up again as any other photo.
+  func allowAgain(_ photos: [DeviceKey]) async throws
 
   /// Asks the server about every selected photo, whatever is believed of it.
   func verify(progress: @escaping @Sendable (Int) -> Void) async -> VerifyOutcome

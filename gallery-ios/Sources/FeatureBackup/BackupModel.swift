@@ -48,7 +48,7 @@ public struct BackupPorts: Sendable {
 
 /// The groups of photos that are not simply backed up.
 public enum BackupGroup: String, CaseIterable, Hashable, Sendable {
-  case failed, waiting, inCloud, confirming, kept, trash, unsupported
+  case failed, waiting, inCloud, confirming, kept, trash, keptOff, unsupported
 
   static func of(_ photo: StandingPhoto) -> BackupGroup? {
     switch photo.standing {
@@ -56,6 +56,7 @@ public enum BackupGroup: String, CaseIterable, Hashable, Sendable {
     case .confirming: return .confirming
     case .inServerTrash: return .trash
     case .keptAsDuplicate: return .kept
+    case .keptOff: return .keptOff
     case .unreadable: return .failed
     case .notSupported: return .unsupported
     case .waiting:
@@ -77,6 +78,7 @@ func count(_ group: BackupGroup, _ totals: BackupTotals) -> Int {
   case .confirming: totals.confirming
   case .kept: totals.keptAsDuplicate
   case .trash: totals.inServerTrash
+  case .keptOff: totals.keptOff
   case .unsupported: totals.notSupported
   }
 }
@@ -86,6 +88,13 @@ public enum RestoreOutcome: Hashable, Sendable {
   case restored(Int)
   /// `away`: the server could not be reached.
   case failed(away: Bool)
+}
+
+/// How the user's choice to keep photos off the server, or to let them be uploaded again, ended.
+public enum ChoiceOutcome: Hashable, Sendable {
+  case keptOff(Int)
+  case allowed(Int)
+  case failed
 }
 
 /// What restoring these photos brings back from the server's trash: each asset once, as a duplicate kept instead may stand for
@@ -325,17 +334,41 @@ public final class BackupModel {
 
   /// Every photo of the trash group, also those its page has not shown yet.
   public func restoreAll() async -> RestoreOutcome {
-    var all: [StandingPhoto] = [], cursor: BackupCursor?
-    do {
-      repeat {
-        let (page, next) = try await photos(.trash, after: cursor)
-        all += page
-        cursor = next
-      } while cursor != nil
-    } catch {
-      return .failed(away: isAway)
-    }
+    guard let all = try? await all(.trash) else { return .failed(away: isAway) }
     return await restore(all)
+  }
+
+  /// Never uploaded again. Nil: every photo of the trash group.
+  public func keepOff(_ photos: [StandingPhoto]?) async -> ChoiceOutcome {
+    do {
+      let keys = try await (photos == nil ? all(.trash) : photos ?? []).map(\.device)
+      try await ports.backup.keepOff(keys)
+      return .keptOff(keys.count)
+    } catch {
+      return .failed
+    }
+  }
+
+  /// Backed up again as any other photo. Nil: every photo kept off.
+  public func allowAgain(_ photos: [StandingPhoto]?) async -> ChoiceOutcome {
+    do {
+      let keys = try await (photos == nil ? all(.keptOff) : photos ?? []).map(\.device)
+      try await ports.backup.allowAgain(keys)
+      return .allowed(keys.count)
+    } catch {
+      return .failed
+    }
+  }
+
+  /// Also those a page has not shown yet.
+  private func all(_ group: BackupGroup) async throws -> [StandingPhoto] {
+    var all: [StandingPhoto] = [], cursor: BackupCursor?
+    repeat {
+      let (page, next) = try await photos(group, after: cursor)
+      all += page
+      cursor = next
+    } while cursor != nil
+    return all
   }
 
   public func upload(_ photos: [StandingPhoto]) async {
