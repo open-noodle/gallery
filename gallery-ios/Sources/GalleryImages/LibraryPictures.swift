@@ -119,8 +119,6 @@ public final class LibraryPictures: ThumbnailSource {
     tellDemand()
     for task in running { task.cancel() }
     for task in running { await task.value }
-    // What ended meanwhile.
-    state.withLock { $0.arrived = [:] }
     catalog.clear()
     retries.clear()
   }
