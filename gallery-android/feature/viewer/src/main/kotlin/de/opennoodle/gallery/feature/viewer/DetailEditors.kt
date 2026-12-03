@@ -223,7 +223,7 @@ fun TagPicker(load: suspend () -> List<Tag>?, on: Set<RemoteId>, onSave: (Set<Re
             items(made.filter { it != name }, key = { "made $it" }) { Choice(it, true, "tag-made") { made = made - it } }
             items(tags.filter { name.isEmpty() || name.lowercase() in it.value.lowercase() }, key = { "${it.id}" }) { tag ->
               val there = tag.id in on
-              Choice(tag.value, there || "${tag.id}" in picked, "tag-${tag.value}", enabled = !there) {
+              Choice(tag.value, there || "${tag.id}" in picked, "pick-${tag.value}", enabled = !there) {
                 picked = if ("${tag.id}" in picked) picked - "${tag.id}" else picked + "${tag.id}"
               }
             }

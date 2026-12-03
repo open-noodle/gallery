@@ -240,6 +240,8 @@ private fun OfflineNote(text: String) {
 private fun Description(synced: String, edit: EditState?, key: Any?, save: (String, (Boolean) -> Unit) -> Unit) {
   var draft by rememberSaveable(key) { mutableStateOf<String?>(null) }
   var focused by remember { mutableStateOf(false) }
+  // Done and then leaving the field send it once.
+  var sent by remember(key) { mutableStateOf<String?>(null) }
   val focus = LocalFocusManager.current
   val text = draft ?: synced
   fun leave() {
@@ -248,9 +250,16 @@ private fun Description(synced: String, edit: EditState?, key: Any?, save: (Stri
       draft = null
       return
     }
+    if (wrote == sent) return
+    sent = wrote
     draft = wrote
     // Kept until the change shows; a failure puts back what was there.
-    save(wrote) { ok -> if (!ok) draft = null }
+    save(wrote) { ok ->
+      if (!ok) {
+        draft = null
+        sent = null
+      }
+    }
   }
   LaunchedEffect(synced) { if (!focused && draft?.trim() == synced.trim()) draft = null }
   if (edit == null) {
@@ -266,7 +275,10 @@ private fun Description(synced: String, edit: EditState?, key: Any?, save: (Stri
     enabled = edit == EditState.Allowed,
     placeholder = { Text(tr(S.add_a_description)) },
     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-    keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+    keyboardActions = KeyboardActions(onDone = {
+      leave()
+      focus.clearFocus()
+    }),
     colors = TextFieldDefaults.colors(
       focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, disabledContainerColor = Color.Transparent,
       focusedIndicatorColor = MaterialTheme.colorScheme.primary, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
