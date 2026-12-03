@@ -40,7 +40,7 @@ mobile/test/domain/services/user_service_test.dart,381ca4aae251,service,12,porte
 mobile/test/domain/utils/background_sync_test.dart,bcc02db70f84,pure,6,changed,The device scan does not follow the server sync: it starts by itself (spec 4.12),
 mobile/test/drift/main/concurrent_migration_test.dart,91e04cd908da,database,6,na,Drift schema migrations: the native database has its own schema and migrations,
 mobile/test/drift/main/migration_test.dart,e321d0a737b6,database,6,na,Drift schema migrations: the native database has its own schema and migrations,
-mobile/test/gallery/asset_viewer/tag_details_test.dart,6bcd59ea2d49,widget,23,todo,,
+mobile/test/gallery/asset_viewer/tag_details_test.dart,6bcd59ea2d49,widget,23,ported,,"kotlin_test: DetailRulesTest, PhotoDetailsTest"
 mobile/test/gallery/cleanup/cleanup_bursts_e2e_test.dart,d40928ab49bf,widget,39,ported,,"kotlin_test: CleanupScreenTest, CleanupContractTest; not ported: the flights between card and tile, the celebration's confetti and count-up, inline video, the details sheet's map and drag-to-open, iOS back swipe"
 mobile/test/gallery/cleanup/cleanup_core_contract_test.dart,2c124f79c7cf,contract,39,ported,,kotlin_test: CleanupContractTest (all 76 fixtures served across its walks)
 mobile/test/gallery/cleanup/cleanup_day_photos_test.dart,09ed29a3644e,pure,21,todo,,"""Show that day"" opens the search page filtered to a day; offered once search (slice 21) is there"
@@ -338,7 +338,7 @@ mobile/test/unit/presentation/actions/share_link_action_test.dart,cd1a16676628,w
 mobile/test/unit/presentation/actions/similar_photos_action_test.dart,2a8be50b3063,widget,16,fixture,,kotlin_test: ViewerFixtureTest; opening the search 21
 mobile/test/unit/presentation/actions/stack_action_test.dart,082edcb4e21e,widget,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/upload_action_test.dart,5314458ec78a,widget,16,changed,See the cases,see cases
-mobile/test/unit/presentation/asset_owner_details_test.dart,e796c67bf8d8,widget,23,todo,,
+mobile/test/unit/presentation/asset_owner_details_test.dart,e796c67bf8d8,widget,23,ported,,"kotlin_test: DetailRulesTest, PhotoDetailsTest, DatabasePhotoInfoTest"
 mobile/test/unit/presentation/memory_bottom_info_test.dart,8136ee9cd1b8,widget,25,ported,,"MemoryPlayerTest, MemoryWordsTest; the long title in pictures"
 mobile/test/unit/presentation/memory_list_page_test.dart,fcc1fd41af00,widget,25,ported,,"MemoryListTest, MemoryWordsTest"
 mobile/test/unit/presentation/memory_title_test.dart,1d5cf2059b10,widget,25,ported,,MemoryWordsTest
@@ -353,10 +353,10 @@ mobile/test/unit/utils/editor_test.dart,003763f000de,pure,34,todo,,
 mobile/test/unit/utils/isolate_worker_test.dart,0112606ffe8f,pure,6,na,"Dart isolate pool: coroutines, ended with the session (SessionManagerTest)",
 mobile/test/unit/utils/option_test.dart,a7ba8a0f7c54,pure,2,todo,,
 mobile/test/unit/utils/semver_test.dart,a844d599383e,pure,5,ported,,"kotlin_test: ServerFactsTest; difference types are slice 12, in cases.csv"
-mobile/test/unit/utils/timezone_test.dart,844622d537bc,pure,23,todo,,the details panel
+mobile/test/unit/utils/timezone_test.dart,844622d537bc,pure,23,ported,,kotlin_test: TimeZonesTest
 mobile/test/unit/utils/value_codec_test.dart,79fc171c1901,pure,6,na,Dart EnumCodec persistence: Flutter store internals,
 mobile/test/utils/album_permissions_test.dart,0978092ec8fd,pure,17,ported,,kotlin_test: CollectionPolicyTest
-mobile/test/utils/camera_utils_test.dart,7963fef96a87,pure,23,todo,,
+mobile/test/utils/camera_utils_test.dart,7963fef96a87,pure,23,ported,,kotlin_test: DetailRulesTest
 mobile/test/utils/fallback_localizations_test.dart,f46ca9d2cc44,widget,2,todo,,
 mobile/test/utils/image_url_builder_test.dart,7a9c097065ce,database,13,ported,,ImageRequestTest
 mobile/test/utils/memory_card_text_test.dart,ba2313dc48d5,pure,25,ported,,MemoryWordsTest

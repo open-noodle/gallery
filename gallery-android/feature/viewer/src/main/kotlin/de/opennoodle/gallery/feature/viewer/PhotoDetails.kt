@@ -275,10 +275,8 @@ private fun Description(synced: String, edit: EditState?, key: Any?, save: (Stri
     enabled = edit == EditState.Allowed,
     placeholder = { Text(tr(S.add_a_description)) },
     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-    keyboardActions = KeyboardActions(onDone = {
-      leave()
-      focus.clearFocus()
-    }),
+    // Leaving the field saves it.
+    keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
     colors = TextFieldDefaults.colors(
       focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, disabledContainerColor = Color.Transparent,
       focusedIndicatorColor = MaterialTheme.colorScheme.primary, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,

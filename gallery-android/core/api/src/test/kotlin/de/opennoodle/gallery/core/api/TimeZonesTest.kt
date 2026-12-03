@@ -42,6 +42,23 @@ class TimeZonesTest {
   }
 
   @Test
+  fun `as timezone_test of the Flutter app has them`() {
+    fun at(utc: String, zone: String) = takenAt(PhotoExif(takenAt = Instant.parse(utc).toEpochMilli(), timeZone = zone), 0L, berlin)
+    assertEquals(LocalDateTime.parse("2024-06-15T20:00"), at("2024-06-15T12:00:00Z", "Asia/Hong_Kong").toLocalDateTime())
+    assertEquals(ZoneOffset.ofHours(-4), at("2024-06-15T12:00:00Z", "America/New_York").offset)
+    assertEquals(ZoneOffset.ofHours(-5), at("2024-01-15T12:00:00Z", "America/New_York").offset)
+    assertEquals(ZoneOffset.UTC, at("2024-01-15T12:00:00Z", "Europe/London").offset)
+    assertEquals(ZoneOffset.ofHours(1), at("2024-06-15T12:00:00Z", "Europe/London").offset)
+    assertEquals(LocalDateTime.parse("2024-06-15T17:45"), at("2024-06-15T12:00:00Z", "Asia/Kathmandu").toLocalDateTime())
+    assertEquals(LocalDateTime.parse("2024-06-15T07:00"), at("2024-06-15T12:00:00Z", "UTC-05:00").toLocalDateTime())
+    assertEquals(LocalDateTime.parse("2024-06-15T06:30"), at("2024-06-15T12:00:00Z", "UTC-05:30").toLocalDateTime())
+    assertEquals(ZoneOffset.UTC, at("2024-06-15T12:00:00Z", "UTC++08").offset)
+    // Across midnight and the year.
+    assertEquals(LocalDateTime.parse("2025-01-01T07:00"), at("2024-12-31T23:00:00Z", "Asia/Hong_Kong").toLocalDateTime())
+    assertEquals(LocalDateTime.parse("2024-06-14T21:00"), at("2024-06-15T02:00:00Z", "UTC-5").toLocalDateTime())
+  }
+
+  @Test
   fun `a zone counts with this year's rules on the chosen day, as the server drops offsets that are no longer in use`() {
     // Brussels in 1850 was +00:17:30; the server would not take it.
     assertEquals(ZoneOffset.ofHours(1), offsetOn(ZoneId.of("Europe/Brussels"), LocalDateTime.parse("1850-01-10T12:00"), year = 2026))

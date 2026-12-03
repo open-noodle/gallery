@@ -675,7 +675,7 @@ mobile/test/unit/presentation/actions/download_tag_action_test.dart > TagAction 
 mobile/test/unit/presentation/actions/download_tag_action_test.dart > TagAction > does nothing when no tag was chosen or created,8de114160a94,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/download_tag_action_test.dart > TagAction > is hidden without any owned asset,0e7b89c1a987,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/download_tag_action_test.dart > TagAction > offers tagging for an owned asset,bc91b1bc223d,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
-mobile/test/unit/presentation/actions/download_tag_action_test.dart > UntagAction > is hidden for assets owned by someone else,157a76483780,1,23,todo,,the tag chip comes with the details
+mobile/test/unit/presentation/actions/download_tag_action_test.dart > UntagAction > is hidden for assets owned by someone else,157a76483780,1,23,ported,,"kotlin_test: DetailRulesTest, PhotoDetailsTest"
 mobile/test/unit/presentation/actions/download_tag_action_test.dart > UntagAction > removes the tag from the owned assets and reports the count,064a48570321,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/edit_action_test.dart > EditAssetAction > is hidden for a non-editable asset,316cbff9c5a0,1,34,todo,,
 mobile/test/unit/presentation/actions/edit_action_test.dart > EditAssetAction > is hidden for an asset owned by someone else,2b49afb99ea6,1,34,todo,,

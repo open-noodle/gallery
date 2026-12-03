@@ -132,6 +132,13 @@ class DetailRulesTest {
     assertEquals("Canonet QL17", cameraName(null, "Canonet QL17"))
     assertEquals("Canon Canonet QL17", cameraName("Canon", "Canonet QL17"))
     assertNull(cameraName(" ", null))
+    // camera_utils_test.dart
+    assertEquals("Canon EOS R6m2", cameraName("CANON", "Canon EOS R6m2"))
+    assertEquals("NIKON Z 8", cameraName("NIKON CORPORATION", "NIKON Z 8"))
+    assertEquals("SONY ILCE-7M4", cameraName("SONY", "ILCE-7M4"))
+    assertEquals("Canon Canonical X1", cameraName("Canon", "Canonical X1"))
+    assertEquals("Canon EOS R6m2", cameraName(" Canon ", " Canon EOS R6m2 "))
+    assertNull(cameraName("", ""))
   }
 
   @Test
