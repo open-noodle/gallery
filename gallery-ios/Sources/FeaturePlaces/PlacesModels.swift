@@ -70,6 +70,8 @@ enum Loaded<Value> {
   public init(_ services: PlacesServices) { self.services = services }
 
   var shown: [Place] { places.value.map { CoreModel.places($0, matching: search) } ?? [] }
+  /// Known, and there are some: the Library shows its shelf (20.1).
+  public var hasSome: Bool { places.value?.isEmpty == false }
   var strings: Strings { services.strings }
 
   /// Reads while somebody looks, and again after every sync that changes it.

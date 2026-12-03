@@ -2,6 +2,7 @@ import CoreModel
 import Foundation
 import Testing
 import GalleryStrings
+import SwiftUI
 import UIDesign
 @testable import FeatureShell
 
@@ -16,6 +17,25 @@ struct LibraryRowTests {
     #expect(LibraryRow.shown(rows, bar: ShellBar(registered: everything, isWide: true).places).map(\.id) == ["people"])
     // A server without spaces: the bar has Albums, and no row leads to spaces that are not there either (the app leaves it out).
     #expect(LibraryRow.shown(rows, bar: ShellBar(registered: everything, hasSpaces: false).places).map(\.id) == ["spaces", "people"])
+  }
+}
+
+/// `library_collection_order_test.dart`: the shelf of Albums leads where the bar has Spaces, that of Spaces where it has Albums,
+/// neither on a wide screen, whose bar has both (5.3). The app adds no Spaces shelf for a server without spaces.
+@MainActor struct LibraryShelfTests {
+  private let shelves = [
+    LibraryShelf(place: .albums) { AnyView(EmptyView()) }, LibraryShelf(place: .spaces) { AnyView(EmptyView()) },
+    LibraryShelf { AnyView(EmptyView()) },
+  ]
+
+  private func shown(_ bar: ShellBar) -> [ShellPlace?] { LibraryShelf.shown(shelves, bar: bar.places).map(\.place) }
+
+  @Test func theLeadShelfIsTheOneTheBarDoesNotShow() {
+    #expect(shown(ShellBar(registered: everything)) == [.albums, nil])
+    #expect(shown(ShellBar(registered: everything, spacesInBar: false)) == [.spaces, nil])
+    #expect(shown(ShellBar(registered: everything, isWide: true)) == [nil])
+    #expect(LibraryShelf.shown(Array(shelves.prefix(1) + shelves.suffix(1)), bar: ShellBar(registered: everything, hasSpaces: false).places)
+      .map(\.place) == [nil])
   }
 }
 

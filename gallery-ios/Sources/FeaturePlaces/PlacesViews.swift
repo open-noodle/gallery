@@ -135,19 +135,22 @@ public struct PlacePage<Photos: View>: View {
 public struct PlacesShelf: View {
   let model: PlacesModel
   let open: () -> Void
+  /// Without it, under a shelf title of the Library's.
+  let isLabelled: Bool
   @Environment(\.strings) private var strings
   @ScaledMetric(relativeTo: .body) private var side: CGFloat = 64
 
-  public init(_ model: PlacesModel, open: @escaping () -> Void) {
+  public init(_ model: PlacesModel, isLabelled: Bool = true, open: @escaping () -> Void) {
     self.model = model
     self.open = open
+    self.isLabelled = isLabelled
   }
 
   public var body: some View {
     let places = model.places.value ?? []
     Button(action: open) {
       VStack(alignment: .leading, spacing: 8) {
-        Label(strings(S.places), systemImage: "map").font(.headline)
+        if isLabelled { Label(strings(S.places), systemImage: "map").font(.headline) }
         if !places.isEmpty {
           HStack(spacing: 6) {
             ForEach(places.prefix(4)) { PlaceCover(services: model.services, asset: $0.cover, side: side) }

@@ -5,6 +5,7 @@ import FeatureAlbums
 import FeatureBackup
 import FeatureCleanup
 import FeatureFolders
+import FeatureLibrary
 import FeatureLocked
 import FeatureMemories
 import FeaturePeople
@@ -37,41 +38,68 @@ enum Registry {
     ]
   }
 
+  /// The quiet group (20.2, 5.3), in the spec's order. Read in the Library's body, so counts and rows follow what they show.
   fileprivate static func libraryRows(_ main: MainModel) -> [LibraryRow] {
-    let hasSpaces = main.core.facts.state.value.capabilities.contains(.sharedSpaces)
+    let f = main.features!, library = f.libraryModel, capabilities = main.core.facts.state.value.capabilities
+    let hasSpaces = capabilities.contains(.sharedSpaces)
+    func count(_ list: LibraryList) -> @MainActor () -> String? { { library.summary(list).map { $0.count.formatted() } } }
+    func list(_ list: LibraryList, _ id: String) -> LibraryRow {
+      LibraryRow(id, LibraryModel.symbol(list), LibraryModel.title(list), .photoList(list), detail: count(list))
+    }
+    // Each partner's photos, by name (`library.page.dart`).
+    let partners = library.partners.map { partner in
+      LibraryRow(
+        "partner-\(partner.id)", "person.crop.circle", S.partner_list_user_photos, .partner(partner.id),
+        text: main.strings(S.partner_list_user_photos, ["user": .text(partner.user.name)])
+      )
+    }
     // A server without the folder shows no row for it (30).
-    let locked = main.core.facts.state.value.capabilities.contains(.lockedFolder)
-      ? [LibraryRow("locked", "lock", S.locked_folder, .lockedFolder)] : []
-    let entry = main.features.cleanupEntry
+    let locked = capabilities.contains(.lockedFolder) ? [LibraryRow("locked", "lock", S.locked_folder, .lockedFolder)] : []
+    // Only where the server keeps a trash.
+    let trash = library.isOffered(.trash) ? [list(.trash, "trash")] : []
+    let entry = f.cleanupEntry
     // Only where the probe found cleanup on the server (`library_cleanup_button.dart`).
     let cleanup = entry.isShown ? [
       LibraryRow(
-        "cleanup", "sparkles", S.cleanup, .cleanup, open: { main.features.showCleanup() },
-        label: { AnyView(CleanupEntry(line: entry.line)) }
+        "cleanup", "sparkles", S.cleanup, .cleanup, open: { f.showCleanup() }, label: { AnyView(CleanupEntry(line: entry.line)) }
       )
     ] : []
-    return [
-      LibraryRow("albums", "rectangle.stack", S.albums, .albums, place: .albums),
-    ] + (hasSpaces ? [LibraryRow("spaces", "person.2", S.spaces, .spaces, place: .spaces)] : []) + [
-      LibraryRow("people", "person.crop.circle", S.people, .people()),
-      LibraryRow("places", "mappin.and.ellipse", S.places, .places),
-      LibraryRow("map", "map", S.map, .map),
-      LibraryRow("memories", "clock.arrow.circlepath", S.memories, .memories),
-    ] + locked + [
+    // Their shelves stand for Albums and Spaces; while one has none, its row is the way to the page, to make one.
+    let albums = f.albums.list.shown.isEmpty ? [LibraryRow("albums", "rectangle.stack", S.albums, .albums, place: .albums)] : []
+    let spaces = hasSpaces && f.spaces.list.shown.isEmpty
+      ? [LibraryRow("spaces", "person.2", S.spaces, .spaces, place: .spaces)] : []
+    let device = LibraryRow(
+      "device", "iphone", S.on_this_device, .deviceAlbums, detail: { library.deviceAlbums.map { $0.count.formatted() } }
+    )
+    return partners + albums + spaces + [list(.recentlyTaken, "recently-taken"), list(.archive, "archive")] + locked + trash + [
       LibraryRow("shared-links", "link", S.shared_links, .sharedLinks),
       LibraryRow("partners", "person.2.circle", S.partners, .partners),
       // Every server has it, as Flutter's Library always shows it.
       LibraryRow("folders", "folder", S.folders, .folder(FolderTree.top)),
+      device,
+    ] + cleanup + [
       // Backup's screens have a stack of their own.
-      LibraryRow("backup", "icloud.and.arrow.up", S.backup, .backup) { main.features.showBackup() },
-    ] + cleanup
+      LibraryRow("backup", "icloud.and.arrow.up", S.backup, .backup) { f.showBackup() },
+    ]
   }
 
-  fileprivate static func shelves(_ main: MainModel) -> [AnyView] {
-    let f = main.features!, nav = main.nav
+  /// The shelves (20.1, 5.3: A with C's pinned row): pinned, the one of Albums and Spaces the bar does not show, the quick
+  /// tiles, people, places with the map, memories. Free up space (33) is not built, so it has no row.
+  fileprivate static func shelves(_ main: MainModel) -> [LibraryShelf] {
+    let f = main.features!, nav = main.nav, library = f.libraryModel, thumbs = main.pictures.thumbs
+    let hasSpaces = main.core.facts.state.value.capabilities.contains(.sharedSpaces)
     return [
-      AnyView(PeopleShelf(f.peopleShelf) { nav.open(.people()) }),
-      AnyView(PlacesShelf(f.places) { nav.open(.places) }),
+      LibraryShelf { AnyView(PinnedRow(library, thumbs: thumbs) { nav.open($0) }) },
+      LibraryShelf(place: .albums) {
+        AnyView(AlbumsShelf(f.albums, all: { nav.open(.albums) }) { nav.open(.album($0)) })
+      },
+    ] + (hasSpaces ? [
+      LibraryShelf(place: .spaces) { AnyView(SpacesShelf(f.spaces, all: { nav.open(.spaces) }) { nav.open(.space($0)) }) }
+    ] : []) + [
+      LibraryShelf { AnyView(QuickTiles(library, thumbs: thumbs) { nav.open($0) }) },
+      LibraryShelf { AnyView(PeopleShelf(f.peopleShelf) { nav.open(.people()) }.padding(.horizontal, 18).padding(.top, 22)) },
+      LibraryShelf { AnyView(PlacesOnShelf(places: f.places, nav: nav, strings: main.strings)) },
+      LibraryShelf { AnyView(MemoriesShelf(f.memories) { nav.open(.memories) }) },
     ]
   }
 
@@ -91,6 +119,11 @@ enum Registry {
         case let .albumActivity(id): AnyView(AlbumActivity(features: f, album: id))
         case .lockedFolder: AnyView(LockedFolderPage(f.locked))
         case let .folder(path): AnyView(FolderPage(f.folders, path: path))
+        // The Library's lists (20.3) and the photo library's albums (20.4), from the database: they open without the server.
+        case let .photoList(which):
+          AnyView(list(main, .library) { LibraryListTimeline(which, viewer: $0) }.modifier(LibraryListChrome(f.libraryModel, which)))
+        case .deviceAlbums: AnyView(DeviceAlbumsPage(f.libraryModel) { nav.open($0) })
+        case let .deviceAlbum(id): AnyView(deviceAlbum(main, id))
         default: nil
         }
       },
@@ -156,6 +189,21 @@ enum Registry {
     ) { key, rect, _, grid in f.show(key, rect, over: grid) }
   }
 
+  /// An album of the photo library, whatever was chosen for backup.
+  private static func deviceAlbum(_ main: MainModel, _ id: String) -> some View {
+    let f = main.features!, timelines = main.core.library.timelines
+    let name = f.libraryModel.deviceAlbums?.first { $0.id == id }.map { $0.name.isEmpty ? main.strings(S.on_this_device) : $0.name }
+    // Under a line of its own the grid starts below the bar (see `LibraryListChrome`).
+    return VStack(spacing: 0) {
+      Color.clear.frame(height: 1).accessibilityHidden(true)
+      ListPhotosGrid({ timelines.open(.deviceAlbum(id)) }, main.pictures, place: ShellPlace.library.rawValue) { key, rect, _, grid in
+        f.show(key, rect, over: grid)
+      }
+    }
+    .navigationTitle(name ?? main.strings(S.on_this_device))
+    .navigationBarTitleDisplayMode(.inline)
+  }
+
   private static func back(_ nav: ShellModel) {
     if var path = nav.paths[nav.place], !path.isEmpty {
       path.removeLast()
@@ -185,7 +233,7 @@ enum Registry {
       .viewerSettings, .notificationSettings, .syncStatus, .whatsNew:
       true
     case .album, .space, .spaceAlbums, .spaceAlbum, .memories, .memory, .albumActivity, .albums, .spaces, .people, .person, .spacePerson, .places, .place, .map,
-      .sharedLinks, .sharedLink, .partners, .partner, .lockedFolder, .folder:
+      .sharedLinks, .sharedLink, .partners, .partner, .lockedFolder, .folder, .photoList, .deviceAlbums, .deviceAlbum:
       true
     default: false
     }
@@ -204,5 +252,26 @@ private struct LibraryTab: View {
   var body: some View {
     LibraryScreen(main.nav, rows: Registry.libraryRows(main), shelves: Registry.shelves(main))
       .task { await main.features.cleanupEntry.refresh() }
+      .task { await main.features.libraryModel.run() }
+  }
+}
+
+/// Places with the way to the map (20.1), where the viewer has photos with a place.
+private struct PlacesOnShelf: View {
+  let places: PlacesModel
+  let nav: ShellModel
+  let strings: Strings
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      if places.hasSome {
+        ShelfTitle(strings(S.places), action: (strings(S.map), { nav.open(.map) })) { nav.open(.places) }
+        PlacesShelf(places, isLabelled: false) { nav.open(.places) }.padding(.horizontal, 18)
+      } else {
+        // Something to hang the reading on: modifiers of what draws nothing reach no view.
+        Color.clear.frame(height: 0).accessibilityHidden(true)
+      }
+    }
+    .task { places.appear() }
   }
 }

@@ -1,0 +1,261 @@
+import CoreAPI
+import CoreModel
+import Foundation
+import GalleryStrings
+import Observation
+import UIMotion
+
+/// How many photos a list has, and its first for a cover. `cover` is nil for an empty one.
+public struct ListSummary: Hashable, Sendable {
+  public var count: Int
+  public var cover: RowKey?
+  /// 0xRRGGBB of the cover, 0 where it is not known.
+  public var color: UInt32
+
+  public init(count: Int, cover: RowKey?, color: UInt32) {
+    self.count = count
+    self.cover = cover
+    self.color = color
+  }
+
+  public static let empty = ListSummary(count: 0, cover: nil, color: 0)
+
+  /// Of what a timeline says; an index that cannot be read is said as empty, the page says why. Nil while it is read.
+  public init?(_ state: TimelineState) {
+    switch state {
+    case .loading: return nil
+    case .failed: self = .empty
+    case let .ready(snapshot):
+      self = snapshot.count == 0 ? .empty : ListSummary(count: snapshot.count, cover: snapshot.key(0), color: snapshot.colors[0] & 0xFF_FFFF)
+    }
+  }
+}
+
+/// Where a pin or a candidate shows: its name, and its cover or, without one, a symbol.
+public struct PinFace: Hashable, Sendable {
+  public var label: String
+  public var cover: RowKey?
+  public var color: UInt32
+  public var symbol: String
+
+  public init(_ label: String, cover: RowKey? = nil, color: UInt32 = 0, symbol: String) {
+    self.label = label
+    self.cover = cover
+    self.color = color
+    self.symbol = symbol
+  }
+}
+
+/// What the Library reads and changes, from the app.
+@MainActor public struct LibraryServices {
+  /// One of the Library's lists, from the database: they open without the server.
+  public var open: (LibraryList) -> any TimelineSource
+  /// The photo library's albums; nil before anyone signed in.
+  public var deviceAlbums: () -> AsyncThrowingStream<[DeviceAlbum], any Error> = { AsyncThrowingStream { $0.finish() } }
+  /// Who shares their photos with the viewer, as synced.
+  public var partners: () async -> [Partner] = { [] }
+  public var pins: () -> [String]? = { nil }
+  public var setPins: ([String]?) -> Void = { _ in }
+  public var capabilities: () -> Capabilities = { .unknown }
+  /// Days before the trash empties itself; nil while the server has not said.
+  public var trashDays: () -> Int? = { nil }
+  public var isOffline: () -> Bool = { false }
+  public var isReadOnly: () -> Bool = { false }
+  public var trash: (any LibraryTrash)?
+  /// What other features know of pages they own (albums, spaces): their face in the pinned row, and what may be pinned.
+  public var faces: (Route) -> PinFace? = { _ in nil }
+  public var candidates: () -> [(Route, String)] = { [] }
+  /// The trash was emptied or restored: a sync brings the rows.
+  public var changed: () -> Void = {}
+  public var say: (String) -> Void = { _ in }
+  public var feel: (Haptic) -> Void = { _ in }
+  public let strings: Strings
+
+  public init(open: @escaping (LibraryList) -> any TimelineSource, strings: Strings) {
+    self.open = open
+    self.strings = strings
+  }
+}
+
+/// The trash on the server (`TrashController`). Each returns how many photos it changed.
+public protocol LibraryTrash: Sendable {
+  func empty() async throws -> Int
+  func restoreAll() async throws -> Int
+}
+
+/// The Library's own lists, the photo library's albums and the pinned row. Summaries are read while the Library is seen.
+@MainActor @Observable public final class LibraryModel {
+  @ObservationIgnored public let services: LibraryServices
+  public private(set) var summaries: [LibraryList: ListSummary] = [:]
+  /// Those with photos, Recents first, then by name; nil until they are known.
+  public private(set) var deviceAlbums: [DeviceAlbum]?
+  public private(set) var partners: [Partner] = []
+  public private(set) var pins: [Route]
+
+  public init(_ services: LibraryServices) {
+    self.services = services
+    pins = Pins.read(services.pins())
+  }
+
+  /// The lists the Library opens, in the order of its tiles (Android's `quickLists`).
+  public static let quick: [LibraryList] = [.favorites, .videos, .recentlyAdded]
+
+  /// The trash is there where the server keeps one. Unknown is absent.
+  public func isOffered(_ list: LibraryList) -> Bool { list != .trash || services.capabilities().contains(.trash) }
+
+  public func summary(_ list: LibraryList) -> ListSummary? { summaries[list] }
+
+  /// While the Library is seen: every list's count and cover, the device's albums and the partners.
+  public func run() async {
+    pins = Pins.read(services.pins())
+    let partners = await services.partners()
+    self.partners = partners.sorted { $0.user.name.localizedStandardCompare($1.user.name) == .orderedAscending }
+    var readers: [Task<Void, Never>] = LibraryList.allCases.map { list in
+      let source = services.open(list)
+      return Task { [weak self] in
+        for await state in source.states() {
+          guard let summary = ListSummary(state) else { continue }
+          self?.put(summary, list)
+        }
+      }
+    }
+    let albums = services.deviceAlbums()
+    readers.append(Task { [weak self] in
+      do {
+        for try await all in albums { self?.deviceAlbums = Self.shown(all) }
+      } catch {
+        if self?.deviceAlbums == nil { self?.deviceAlbums = [] }
+      }
+    })
+    await withTaskCancellationHandler {
+      for reader in readers { await reader.value }
+    } onCancel: {
+      for reader in readers { reader.cancel() }
+    }
+  }
+
+  private func put(_ summary: ListSummary, _ list: LibraryList) {
+    if summaries[list] != summary { summaries[list] = summary }
+  }
+
+  /// With photos, Recents first, then by name.
+  nonisolated static func shown(_ albums: [DeviceAlbum]) -> [DeviceAlbum] {
+    albums.filter { $0.count > 0 }.sorted {
+      if ($0.kind == .library) != ($1.kind == .library) { return $0.kind == .library }
+      let order = $0.name.localizedStandardCompare($1.name)
+      return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
+    }
+  }
+
+  // MARK: the pinned row
+
+  /// What a pin shows; nil for one whose page is not here (it keeps its place).
+  public func face(_ route: Route) -> PinFace? {
+    let s = services.strings
+    switch route {
+    case let .photoList(list):
+      guard isOffered(list) else { return nil }
+      let summary = summaries[list]
+      return PinFace(s(Self.title(list)), cover: summary?.cover, color: summary?.color ?? 0, symbol: Self.symbol(list))
+    case let .deviceAlbum(id):
+      guard let album = deviceAlbums?.first(where: { $0.id == id }) else { return nil }
+      return PinFace(Self.name(album, s), symbol: "iphone")
+    case let .partner(id):
+      guard let partner = partners.first(where: { $0.id == id }) else { return nil }
+      return PinFace(s(S.partner_list_user_photos, ["user": .text(partner.user.name)]), symbol: "person.2")
+    default: return services.faces(route)
+    }
+  }
+
+  /// The pins that show, in their order.
+  public var shownPins: [(Route, PinFace)] { pins.compactMap { route in face(route).map { (route, $0) } } }
+
+  /// What may be pinned and is not, by name.
+  public var candidates: [(Route, String)] {
+    let s = services.strings
+    let lists = LibraryList.allCases.filter(isOffered).map { (Route.photoList($0), s(Self.title($0))) }
+    let partners = partners.map { (Route.partner($0.id), s(S.partner_list_user_photos, ["user": .text($0.user.name)])) }
+    let device = (deviceAlbums ?? []).map { (Route.deviceAlbum($0.id), Self.name($0, s)) }
+    return (lists + services.candidates() + partners + device).filter { !pins.contains($0.0) }
+  }
+
+  public var canPin: Bool { pins.count < Pins.most && !candidates.isEmpty }
+
+  public func pin(_ route: Route) { edit { Pins.add($0, route) } }
+
+  public func unpin(_ route: Route) { edit { Pins.remove($0, route) } }
+
+  /// One place among those shown, earlier (-1) or later (1).
+  public func step(_ route: Route, _ toward: Int) { edit { Pins.step($0, shown: self.shownPins.map(\.0), route, toward: toward) } }
+
+  private func edit(_ change: ([Route]) -> [Route]) {
+    let next = change(pins)
+    guard next != pins else { return }
+    pins = next
+    services.setPins(Pins.write(next))
+    services.feel(.tick)
+  }
+
+  // MARK: the trash
+
+  public enum TrashAction: Sendable { case empty, restoreAll }
+
+  /// Says how it went. Nothing is shown as done before the server says so; the rows follow with the next sync.
+  @discardableResult public func run(_ action: TrashAction) async -> Bool {
+    guard let trash = services.trash, !services.isOffline(), !services.isReadOnly() else { return false }
+    let s = services.strings
+    do {
+      switch action {
+      case .empty:
+        let count = try await trash.empty()
+        services.say(s(S.assets_permanently_deleted_count, ["count": .number(count)]))
+      case .restoreAll:
+        let count = try await trash.restoreAll()
+        services.say(s(S.assets_restored_count, ["count": .number(count)]))
+      }
+      services.changed()
+      return true
+    } catch {
+      services.feel(.reject)
+      services.say(s(S.scaffold_body_error_occurred))
+      return false
+    }
+  }
+
+  // MARK: words
+
+  public static func title(_ list: LibraryList) -> StringKey {
+    switch list {
+    case .favorites: S.favorites
+    case .videos: S.videos
+    case .recentlyAdded: S.recently_added
+    case .recentlyTaken: S.recently_taken
+    case .archive: S.archive
+    case .trash: S.trash
+    }
+  }
+
+  public static func symbol(_ list: LibraryList) -> String {
+    switch list {
+    case .favorites: "heart.fill"
+    case .videos: "play.fill"
+    case .recentlyAdded: "clock.fill"
+    case .recentlyTaken: "camera"
+    case .archive: "archivebox"
+    case .trash: "trash"
+    }
+  }
+
+  /// What an empty one says.
+  public static func empty(_ list: LibraryList) -> StringKey {
+    switch list {
+    case .favorites: S.no_favorites_message
+    case .archive: S.no_archived_assets_message
+    default: S.nothing_here_yet
+    }
+  }
+
+  static func name(_ album: DeviceAlbum, _ s: Strings) -> String {
+    album.name.isEmpty ? s(S.on_this_device) : album.name
+  }
+}

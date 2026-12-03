@@ -47,4 +47,9 @@ public enum Route: Hashable, Codable, Sendable {
   case lockedFolder
   /// A folder of the server's files by its path, "/" being the top (36).
   case folder(String)
+  /// One of the Library's own lists (20.3).
+  case photoList(LibraryList)
+  /// The albums of the photo library, and one of them by its local identifier (20.4).
+  case deviceAlbums
+  case deviceAlbum(String)
 }

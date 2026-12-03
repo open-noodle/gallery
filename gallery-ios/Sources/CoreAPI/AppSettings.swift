@@ -77,6 +77,8 @@ public struct AppSettings: Hashable, Sendable {
   public var troubleshooting = false
   /// The release of the last What's new shown or skipped (29.3). Nil: none was.
   public var whatsNewSeen: String?
+  /// What the user pinned to the top of the Library (20.5), each page as its own text. Nil: never changed.
+  public var libraryPins: [String]?
 
   public init() {}
 }
@@ -88,7 +90,7 @@ extension AppSettings: Codable {
     case spaceAlbumSort, spaceAlbumSortReverse, cleanupPrefs
     case loadOriginal, tapToNavigate, autoplay, loopVideos, originalVideo, dataSaver, videosStartMuted, liveText
     case slideshowRepeat, slideshowSeconds, slideshowLook, slideshowDirection
-    case troubleshooting, whatsNewSeen
+    case troubleshooting, whatsNewSeen, libraryPins
   }
 
   public init(from decoder: any Decoder) throws {
@@ -132,6 +134,7 @@ extension AppSettings: Codable {
     troubleshooting = read(.troubleshooting, standard.troubleshooting)
     // What's new takes a release it cannot read as none seen.
     whatsNewSeen = read(.whatsNewSeen, standard.whatsNewSeen)
+    libraryPins = read(.libraryPins, standard.libraryPins)
   }
 
   public func encode(to encoder: any Encoder) throws {
@@ -172,6 +175,7 @@ extension AppSettings: Codable {
     try box.encode(slideshowDirection.rawValue, forKey: .slideshowDirection)
     try box.encode(troubleshooting, forKey: .troubleshooting)
     try box.encodeIfPresent(whatsNewSeen, forKey: .whatsNewSeen)
+    try box.encodeIfPresent(libraryPins, forKey: .libraryPins)
   }
 }
 

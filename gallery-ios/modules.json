@@ -36,7 +36,8 @@
     "FeatureLocked": ["CoreModel", "CoreAPI", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
     "FeatureFolders": ["CoreModel", "CoreAPI", "CoreREST", "GalleryStrings", "UIDesign", "UIMotion"],
     "FeatureSpatial": ["CoreModel", "CoreAPI", "GalleryImages", "GalleryStrings", "UIMotion", "UITimeline"],
-    "FeatureMoments": ["CoreModel", "CoreAPI", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion"]
+    "FeatureMoments": ["CoreModel", "CoreAPI", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion"],
+    "FeatureLibrary": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"]
   },
   "c": {
     "CSQLite": {
