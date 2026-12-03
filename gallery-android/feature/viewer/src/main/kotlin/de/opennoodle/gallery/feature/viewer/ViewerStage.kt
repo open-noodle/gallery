@@ -51,6 +51,10 @@ class ViewerStage(
   internal var fromTile by mutableStateOf(false)
     private set
 
+  /** Its parts were composed once already, so that the first opening finds them warm. */
+  var isWarm by mutableStateOf(false)
+    internal set
+
   /** Counts openings, so that one photo opened twice is two visits. */
   internal var visit by mutableStateOf(0)
     private set

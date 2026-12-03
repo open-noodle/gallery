@@ -43,6 +43,9 @@ class TabHost(val tab: Tab, val dock: DockFold, private val onOpen: (Route) -> U
   var isShown by mutableStateOf(false)
   var policy by mutableStateOf(Policy.Denied)
 
+  /** The tabs of the bar now, in its order. */
+  var tabs by mutableStateOf(listOf(Tab.Photos, Tab.Spaces, Tab.Library))
+
   private val tapped = MutableSharedFlow<TabTap>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
   /** Taps on this tab's place in the bar. Not repeated for a page that comes later: it asks by itself when it starts. */

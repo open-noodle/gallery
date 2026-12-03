@@ -71,6 +71,43 @@ class ViewerScreenTest {
   }
 
   @Test
+  fun `a photo whose pictures the server has not made yet opens from a link anyway`() {
+    show(photo(1), fromTile = false, origin = ViewerOrigin.DeepLink) { pictures.missing = true }
+    compose.onNodeWithTag("viewer").assertIsDisplayed()
+  }
+
+  @Test
+  fun `before the first opening its parts are warmed up unseen, and it opens as before`() {
+    compose.setContent {
+      val scope = rememberCoroutineScope()
+      Window {
+        val made = androidx.compose.runtime.remember { Scene(scope).also { scene = it } }
+        ViewerOverlay(made.stage, { made.covers = it })
+      }
+    }
+    compose.mainClock.advanceTimeBy(3_000)
+    compose.waitForIdle()
+    assertTrue(compose.runOnIdle { scene.stage.isWarm })
+    compose.onNodeWithTag("viewer-back").assertDoesNotExist()
+    compose.onNodeWithTag("bar:Share").assertDoesNotExist()
+    compose.runOnIdle {
+      scene.timelines.show(photo(1))
+      scene.stage.open(TimelineScope.Main(), row(1))
+    }
+    compose.waitForIdle()
+    compose.onNodeWithTag("viewer-back").assertIsDisplayed()
+  }
+
+  @Test
+  fun `what the pages decoded is let go when the viewer closes`() {
+    show(photo(1), photo(2), photo(3))
+    val made = compose.runOnIdle { scene.pictures.made.toList() }
+    assertTrue(made.isNotEmpty())
+    back()
+    assertTrue("${made.count { !it.isRecycled }} of ${made.size} kept", made.all { it.isRecycled })
+  }
+
+  @Test
   fun `back flies it home, and the tile is drawn again`() {
     show(photo(1), photo(2))
     back()
