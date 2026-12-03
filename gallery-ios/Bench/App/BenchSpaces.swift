@@ -8,7 +8,8 @@ import SwiftUI
 import UITimeline
 
 /// Spaces over the bundled library, as a server of one's own would have them: `-spacesState empty|offline|arriving|failed|many|first`
-/// shows the other states, `-refuse 1` a server that says no, `-spaceRole viewer|editor|owner` the viewer's role in them all.
+/// shows the other states, `-refuse 1` a server that says no, `-spaceRole viewer|editor|owner` the viewer's role in them all,
+/// `-noFolders 1` a Gallery without album folders, `-noSpaceAlbums 1` one without albums in spaces.
 @MainActor final class BenchSpaces {
   let feature: SpacesFeature
   let library: BenchSpaceLibrary
@@ -23,17 +24,15 @@ import UITimeline
       status: {
         AsyncStream { put in
           put.yield(SpacesStatus(
-            SpaceContext(Capabilities([.sharedSpaces, .spaceAlbums], loaded: true), isOnline: !offline), isSyncing: first, hasSynced: !first
+            SpaceContext(Capabilities(BenchSpaceLibrary.capabilities, loaded: true), isOnline: !offline), isSyncing: first, hasSynced: !first
           ))
         }
       },
-      sync: { try? await Task.sleep(for: .seconds(1)) }
+      sync: { try? await Task.sleep(for: .seconds(1)) },
+      spaceAlbums: BenchSpaceLibrary.capabilities.contains(.spaceAlbums) ? library : nil
     )
     feature = SpacesFeature(ports, BenchSpacePictures(t), strings: t.model.strings)
     feature.hooks.people = { _ in }
-    feature.hooks.openAlbum = { _, _ in }
-    feature.hooks.allAlbums = { _ in }
-    feature.hooks.linkAlbum = { _ in }
   }
 }
 
@@ -51,7 +50,13 @@ private final class BenchSpacePictures: SpacePicturing {
 }
 
 /// Everything the ports need, in memory, after a moment. Every third photo is somebody else's.
-final class BenchSpaceLibrary: SpacesPort, TimelinePort, CollectionUploads, @unchecked Sendable {
+final class BenchSpaceLibrary: SpacesPort, SpaceAlbumsPort, TimelinePort, CollectionUploads, @unchecked Sendable {
+  static var capabilities: Set<Capability> {
+    let defaults = UserDefaults.standard
+    if defaults.bool(forKey: "noSpaceAlbums") { return [.sharedSpaces] }
+    return defaults.bool(forKey: "noFolders") ? [.sharedSpaces, .spaceAlbums] : [.sharedSpaces, .spaceAlbums, .spaceAlbumFolders]
+  }
+
   let state = UserDefaults.standard.string(forKey: "spacesState") ?? ""
   private let refuses = UserDefaults.standard.bool(forKey: "refuse")
   private let role = SpaceRole(rawValue: UserDefaults.standard.string(forKey: "spaceRole") ?? "") ?? .owner
@@ -60,7 +65,11 @@ final class BenchSpaceLibrary: SpacesPort, TimelinePort, CollectionUploads, @unc
   private let lock = NSLock()
   private var all: [Space] = []
   private var photos: [RemoteId: Set<Int64>] = [:]
-  private var shelves: [RemoteId: [SpaceAlbumCard]] = [:]
+  private var linked: [RemoteId: [SpaceAlbum]] = [:]
+  private var folders: [RemoteId: [SpaceAlbumFolder]] = [:]
+  private var albumKeys: [RemoteId: Set<Int64>] = [:]
+  /// The viewer's own albums that are in no space, for the link picker.
+  private var own: [Album] = []
   private var waiting: [PendingUpload] = []
   private var listeners: [Int: @Sendable () -> Void] = [:]
   private var next = 0
@@ -100,7 +109,26 @@ final class BenchSpaceLibrary: SpacesPort, TimelinePort, CollectionUploads, @unc
       space.lastContributor = n == 0 ? "Anna" : nil
       space.management = MemberManagement(canAddMembers: space.role == .owner, canChangeRoles: space.role == .owner)
       all.append(space)
-      shelves[Self.id(n)] = n == 0 ? (0..<3).map { SpaceAlbumCard(id: Self.id(700 + $0), name: ["Summer", "Birthdays", "Hikes"][$0], photos: 10 * ($0 + 1), showsInSpace: $0 != 2) } : []
+      if n == 0 {
+        let trips = SpaceAlbumFolder(id: Self.id(800), name: "Trips"), year = SpaceAlbumFolder(id: Self.id(801), name: "2024", parent: Self.id(800))
+        folders[Self.id(n)] = [trips, year, SpaceAlbumFolder(id: Self.id(802), name: "Empty folder")]
+        linked[Self.id(n)] = (0..<4).map { i in
+          var album = SpaceAlbum(id: Self.id(700 + i), name: ["Summer", "Birthdays", "Hikes", "Alps"][i])
+          album.showsInSpace = i != 2
+          album.folder = [nil, nil, Self.id(800), Self.id(801)][i]
+          album.linkedAt = 1_700_000_000_000 + Int64(i) * 86_400_000
+          album.role = i == 1 ? .owner : nil
+          let keys = (0..<snapshot.count).filter { $0 % (5 + i) == 0 }.prefix(10 * (i + 1)).map { snapshot.key($0).low }
+          albumKeys[album.id] = Set(keys)
+          return album
+        }
+      }
+    }
+    own = (0..<3).map { i in
+      var album = Album(id: Self.id(750 + i), name: ["Dolomites", "Lisbon", "Garden"][i])
+      album.role = i == 2 ? .editor : .owner
+      album.photos = 4 * (i + 1)
+      return album
     }
     for n in all.indices { count(n) }
   }
@@ -135,11 +163,14 @@ final class BenchSpaceLibrary: SpacesPort, TimelinePort, CollectionUploads, @unc
     all[n].photos = mine.count
     all[n].cover = mine.first { i in Fixtures.photos[account.source(whole.key(i))].ratio > 1 }.map { whole.key($0) } ?? mine.first.map { whole.key($0) }
     all[n].coverColor = all[n].cover.map { Fixtures.colors[account.source($0)] } ?? 0
-    for i in (shelves[all[n].id] ?? []).indices where !mine.isEmpty {
-      let pick = mine[min(i * 7, mine.count - 1)]
-      shelves[all[n].id]?[i].cover = whole.key(pick)
-      shelves[all[n].id]?[i].coverColor = Fixtures.colors[account.source(whole.key(pick))]
+    for i in (linked[all[n].id] ?? []).indices {
+      let keys = albumKeys[linked[all[n].id]![i].id] ?? []
+      let rows = (0..<whole.count).filter { keys.contains(whole.key($0).low) }
+      linked[all[n].id]?[i].photos = rows.count
+      linked[all[n].id]?[i].cover = rows.first.map { whole.key($0) }
+      linked[all[n].id]?[i].coverColor = rows.first.map { Fixtures.colors[account.source(whole.key($0))] } ?? 0
     }
+    all[n].albums = linked[all[n].id]?.count ?? 0
   }
 
   func spaces() -> AsyncStream<SpacesState> {
@@ -148,7 +179,15 @@ final class BenchSpaceLibrary: SpacesPort, TimelinePort, CollectionUploads, @unc
   }
 
   func space(_ id: RemoteId) -> AsyncStream<Space?> { follow { [self] in lock.withLock { all.first { $0.id == id } } } }
-  func albums(of space: RemoteId) -> AsyncStream<[SpaceAlbumCard]> { follow { [self] in lock.withLock { shelves[space] ?? [] } } }
+  func albums(of space: RemoteId) -> AsyncStream<[SpaceAlbumCard]> {
+    follow { [self] in
+      lock.withLock {
+        (linked[space] ?? []).sorted { $0.linkedAt > $1.linkedAt }.map {
+          SpaceAlbumCard(id: $0.id, name: $0.name, cover: $0.cover, coverColor: $0.coverColor, photos: $0.photos, showsInSpace: $0.showsInSpace, linkedAt: $0.linkedAt)
+        }
+      }
+    }
+  }
   func rows(of space: RemoteId) async throws -> Set<RowKey> { lock.withLock { Set((photos[space] ?? []).map { RowKey(low: $0) }) } }
   func users() async throws -> [AlbumUser] { Array(people.dropFirst()) }
 
@@ -240,6 +279,96 @@ final class BenchSpaceLibrary: SpacesPort, TimelinePort, CollectionUploads, @unc
     }
   }
 
+  // MARK: Albums of spaces (19)
+
+  func albums(of space: RemoteId) -> AsyncStream<SpaceAlbumsState> {
+    follow { [self] in .ready(lock.withLock { SpaceAlbumsContent(albums: linked[space] ?? [], folders: folders[space] ?? []) }) }
+  }
+
+  func linkable(into _: RemoteId) async throws -> [Album] { lock.withLock { own } }
+  func rows(inAlbum album: RemoteId) async throws -> Set<RowKey> { lock.withLock { Set((albumKeys[album] ?? []).map { RowKey(low: $0) }) } }
+
+  func start(_ change: SpaceAlbumChange) -> Task<SpaceAlbumResult, Never> {
+    Task.detached { [self] in
+      if let error = await answer() { return SpaceAlbumResult(error: error) }
+      var result = SpaceAlbumResult()
+      self.change {
+        let space = change.space
+        func album(_ id: RemoteId, _ body: (inout SpaceAlbum) -> Void) {
+          if let i = linked[space]?.firstIndex(where: { $0.id == id }) { body(&linked[space]![i]) }
+        }
+        func folder(_ id: RemoteId, _ body: (inout SpaceAlbumFolder) -> Void) {
+          if let i = folders[space]?.firstIndex(where: { $0.id == id }) { body(&folders[space]![i]) }
+        }
+        switch change {
+        case let .link(_, ids, at):
+          for id in ids {
+            guard let made = own.first(where: { $0.id == id }) else { continue }
+            var album = SpaceAlbum(id: id, name: made.name)
+            album.folder = at
+            album.linkedAt = 1_800_000_000_000 + Int64(linked[space]?.count ?? 0)
+            album.role = made.role
+            linked[space, default: []].append(album)
+            own.removeAll { $0.id == id }
+            result.linked.append(id)
+          }
+        case let .createAlbum(_, name, at):
+          let id = Self.id(1000 + (linked[space]?.count ?? 0))
+          var album = SpaceAlbum(id: id, name: name)
+          album.folder = at
+          album.role = .owner
+          album.linkedAt = 1_800_000_000_000
+          linked[space, default: []].append(album)
+          result.created = id
+          result.wasMade = true
+        case let .unlink(_, id): linked[space]?.removeAll { $0.id == id }
+        case let .showInSpace(_, id, show): album(id) { $0.showsInSpace = show }
+        case let .createFolder(_, name, parent):
+          if folders[space, default: []].contains(where: { $0.parent == parent && $0.name.lowercased() == name.lowercased() }) {
+            result.error = .validation("A folder with that name already exists here")
+            return
+          }
+          let id = Self.id(1500 + (folders[space]?.count ?? 0))
+          folders[space, default: []].append(SpaceAlbumFolder(id: id, name: name, parent: parent))
+          result.created = id
+        case let .renameFolder(_, id, name): folder(id) { $0.name = name }
+        case let .moveFolder(_, id, parent): folder(id) { $0.parent = parent }
+        case let .deleteFolder(_, id):
+          let parent = folders[space]?.first { $0.id == id }?.parent
+          for i in (folders[space] ?? []).indices where folders[space]![i].parent == id { folders[space]![i].parent = parent }
+          for i in (linked[space] ?? []).indices where linked[space]![i].folder == id { linked[space]![i].folder = parent }
+          folders[space]?.removeAll { $0.id == id }
+        case let .moveAlbum(_, id, at): album(id) { $0.folder = at }
+        }
+        if let n = all.firstIndex(where: { $0.id == space }) { count(n) }
+      }
+      return result
+    }
+  }
+
+  func add(_ refs: [AssetRef], to album: RemoteId, in space: RemoteId) -> Task<AddResult, Never> {
+    Task.detached { [self] in
+      if let error = await answer() { return AddResult(left: refs, error: error) }
+      let remote = refs.compactMap(\.remote)
+      self.change {
+        albumKeys[album, default: []].formUnion(remote.map { Int64($0.low) })
+        if let n = all.firstIndex(where: { $0.id == space }) { count(n) }
+      }
+      return AddResult(added: remote)
+    }
+  }
+
+  func remove(_ assets: [RemoteId], from album: RemoteId) -> Task<RemoveResult, Never> {
+    Task.detached { [self] in
+      if let error = await answer() { return RemoveResult(error: error) }
+      self.change {
+        albumKeys[album, default: []].subtract(assets.map { Int64($0.low) })
+        for n in all.indices { count(n) }
+      }
+      return RemoveResult(removed: assets)
+    }
+  }
+
   // MARK: Uploads
 
   func request(_ files: [DeviceKey], into _: CollectionTarget) async -> Set<DeviceKey> {
@@ -274,9 +403,14 @@ final class BenchSpaceLibrary: SpacesPort, TimelinePort, CollectionUploads, @unc
   fileprivate func states(_ scope: TimelineScope) -> AsyncStream<TimelineState> {
     let version = Counter()
     return follow { [self] in
-      guard case let .space(id) = scope else { return .ready(whole) }
-      if state == "first" { return .ready(IndexSnapshot(version: version.next(), keysLow: [], days: [], colors: [], flags: [])) }
-      let keys = lock.withLock { photos[id] ?? [] }
+      let keys: Set<Int64>
+      switch scope {
+      case let .space(id):
+        if state == "first" { return .ready(IndexSnapshot(version: version.next(), keysLow: [], days: [], colors: [], flags: [])) }
+        keys = lock.withLock { photos[id] ?? [] }
+      case let .spaceAlbum(_, album): keys = lock.withLock { albumKeys[album] ?? [] }
+      default: return .ready(whole)
+      }
       let rows = (0..<whole.count).filter { keys.contains(whole.key($0).low) }
       return .ready(IndexSnapshot(
         version: version.next(), keysLow: rows.map { whole.keysLow[$0] }, days: rows.map { whole.days[$0] }, colors: rows.map { whole.colors[$0] },

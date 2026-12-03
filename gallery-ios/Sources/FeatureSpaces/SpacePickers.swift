@@ -21,7 +21,13 @@ struct SpacePhotoPicker: View {
   @Environment(\.layoutDirection) private var direction
   @Environment(\.strings) private var tr
 
-  init(_ spaces: SpacesFeature, locked: @escaping () async -> Set<RowKey>, chosen: @escaping ([AssetRef]) -> Void) {
+  /// A space takes only the viewer's own photos; an album of it takes others' too, and says of each what it did.
+  private let checksSpaceRules: Bool
+
+  init(
+    _ spaces: SpacesFeature, checksSpaceRules: Bool = true, locked: @escaping () async -> Set<RowKey>, chosen: @escaping ([AssetRef]) -> Void
+  ) {
+    self.checksSpaceRules = checksSpaceRules
     self.spaces = spaces
     lock = locked
     self.chosen = chosen
@@ -81,7 +87,7 @@ struct SpacePhotoPicker: View {
       let index = reader.index
       let ordered = rows.compactMap { key in index.find(key).map { (key, $0) } }.sorted { $0.1 < $1.1 }.map(\.0).filter { !grid.locked.contains($0) }
       let photos = (try? await spaces.ports.spaces.refs(ordered)) ?? []
-      let problem = await pickProblem(photos, spaces.ports)
+      let problem = checksSpaceRules ? await pickProblem(photos, spaces.ports) : nil
       isReading = false
       if let problem {
         Haptics.shared.play(.reject)

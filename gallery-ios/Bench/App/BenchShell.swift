@@ -18,6 +18,8 @@ struct BenchShell: View {
   @State private var remembering: Remembering?
   @State private var albums: BenchAlbums?
   @State private var spaces: BenchSpaces?
+  /// The album whose "Link to space" sheet is open (19.2, from the album).
+  @State private var linking: LinkingAlbum?
   @State private var model = ShellModel(ShellBar(registered: Set(ShellPlace.allCases), spacesInBar: !UserDefaults.standard.bool(forKey: "albums")))
 
   var body: some View {
@@ -29,6 +31,8 @@ struct BenchShell: View {
         made.feature.hooks.spacesSection = { request, query, added in
           AnyView(madeSpaces.feature.addSection(request.photos, except: request.inSpace, query: query, done: added))
         }
+        // "Link to space" on an album's page, as the app wires it.
+        if madeSpaces.feature.hasSpaceAlbums { made.feature.hooks.linkToSpace = { linking = LinkingAlbum(id: $0) } }
         albums = made
         spaces = madeSpaces
       }
@@ -54,8 +58,17 @@ struct BenchShell: View {
           guard case let .space(id) = route else { return nil }
           return AnyView(SpacePage(spaces, id).environment(\.shellPlace, ShellPlace.spaces.rawValue))
         },
+        { route in
+          guard case let .spaceAlbums(id, folder) = route else { return nil }
+          return AnyView(spaces.albumsScreen(id, folder: folder))
+        },
+        { route in
+          guard case let .spaceAlbum(id, album) = route else { return nil }
+          return AnyView(spaces.albumPage(id, album: album).environment(\.shellPlace, ShellPlace.spaces.rawValue))
+        },
       ]
     )
+    .sheet(item: $linking) { spaces.linkToSpace($0.id) }
     .overlay { if let remembering { RememberingOverlay(remembering: remembering) } }
     .environment(shell)
     .environment(stage)
@@ -89,6 +102,10 @@ struct BenchShell: View {
   private func stand(_ place: ShellPlace, _ name: String) -> ShellTab {
     ShellTab(place, root: { AnyView(List(0..<40, id: \.self) { Text("\(name) \($0)") }.navigationTitle(name).shellToolbar()) })
   }
+}
+
+private struct LinkingAlbum: Identifiable {
+  let id: RemoteId
 }
 
 private struct BenchPhotos: View {
