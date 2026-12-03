@@ -129,7 +129,8 @@ struct SharedUploadTests {
   }
 
   @Test func bytesThatChangedOnTheDiskAreNeverSent() async throws {
-    try await app { app, cloud async throws in
+    // Stock Immich does not compare the bytes with the checksum it was told, so the app has to.
+    try await app(isGallery: false) { app, cloud async throws in
       let manifest = try handOver(app, [("a.jpg", "shared a")])
       let url = inbox(app).form(manifest.id, manifest.items[0])
       var form = try Data(contentsOf: url)

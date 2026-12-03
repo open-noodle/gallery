@@ -303,6 +303,11 @@ private final class Sharing {
           // A Live Photo's row shows its photo; its video ends quietly.
           if item.isPairedVideo { return }
           self.model.set(row, Self.state(inbox.outcome(id, item)))
+          // All ended while the page is up: nothing goes on after it closes.
+          if self.model.rows.allSatisfy({ if case .withTheSystem = $0.state { false } else { true } }) {
+            self.model.phase = .over
+            if self.model.notice == .inBackground { self.model.notice = nil }
+          }
         }
       }
     )
