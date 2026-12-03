@@ -221,6 +221,11 @@ public struct CastPorts: Sendable {
   public func show(_ row: ViewerRow?) {
     shown = row
     guard isCasting, let row else { return }
+    // A locked photo's address never leaves the phone (30). What played stops, so the receiver shows no earlier one instead.
+    if row.visibility == .locked {
+      stop()
+      return
+    }
     guard let id = row.ref.remote else {
       stop()
       say(strings(S.local_asset_cast_failed))

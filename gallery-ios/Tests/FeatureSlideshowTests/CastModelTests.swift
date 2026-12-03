@@ -88,9 +88,10 @@ struct CastModelTests {
     for _ in 0..<300 where !what() { try? await Task.sleep(for: .milliseconds(10)) }
   }
 
-  private func row(_ id: RemoteId?, video: Bool = false) -> ViewerRow {
+  private func row(_ id: RemoteId?, video: Bool = false, locked: Bool = false) -> ViewerRow {
     var r = ViewerRow(ref: AssetRef(row: RowKey(low: 1), remote: id, device: id == nil ? DeviceKey("d") : nil)!, createdAt: 0)
     r.isVideo = video
+    if locked { r.visibility = .locked }
     return r
   }
 
@@ -192,6 +193,17 @@ struct CastModelTests {
     model.show(row(Self.photo))
     await until { network.line.loaded().count == 2 }
     #expect(network.line.loaded().count == 2)
+  }
+
+  /// A locked photo's address never leaves the phone (30): what played stops, and nothing is loaded in its place.
+  @Test func aLockedPhotoIsNeverSentAndStopsWhatPlays() async {
+    let (model, network, server, _) = await connected()
+    model.show(row(Self.photo))
+    await until { !network.line.loaded().isEmpty }
+    model.show(row(RemoteId(high: 7, low: 7), locked: true))
+    try? await Task.sleep(for: .milliseconds(50))
+    #expect(network.line.loaded().count == 1 && network.line.types(N.media).last == "STOP")
+    #expect(!server.types.withLock { $0 }.contains(RemoteId(high: 7, low: 7)) && model.current == nil)
   }
 
   @Test func theKeyIsMadeOnceAndAgainOnlyNearItsEnd() async {
