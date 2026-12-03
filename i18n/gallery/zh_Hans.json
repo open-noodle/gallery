@@ -1558,6 +1558,7 @@
   "open_in_app_banner_title": "在 Immich 中打开",
   "open_in_apple_maps": "在 Apple 地图中打开",
   "open_in_google_maps": "在 Google 地图中打开",
+  "organize_into_albums_done": "{count, plural, =0 {没有需要添加的内容} other {已将 # 张照片添加到相册}}",
   "partner_gone": "这些照片不再与您共享",
   "partner_timeline_failed": "无法更改时间轴设置",
   "people_need_server": "服务器响应后会立即显示在此处。",

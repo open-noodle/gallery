@@ -4,6 +4,7 @@ import de.opennoodle.gallery.core.api.BackupCursor
 import de.opennoodle.gallery.core.api.BackupFacts
 import de.opennoodle.gallery.core.api.BackupItem
 import de.opennoodle.gallery.core.api.BackupWork
+import de.opennoodle.gallery.core.api.DeviceAlbumId
 import de.opennoodle.gallery.core.api.DeviceCatalogPort
 import de.opennoodle.gallery.core.api.DeviceFileType
 import de.opennoodle.gallery.core.api.DeviceOriginals
@@ -14,6 +15,7 @@ import de.opennoodle.gallery.core.api.Outcome
 import de.opennoodle.gallery.core.api.ServerCopy
 import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.api.SyncStatusPort
+import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.Session
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +37,8 @@ internal class UploadJob(
   val isFavorite: Boolean,
   val path: String?,
   val kind: UploadKind,
+  /** The device album it is in; null for a shared file. */
+  val album: DeviceAlbumId? = null,
 )
 
 internal sealed interface Next {
@@ -73,6 +77,8 @@ internal class UploadQueue(
   private val factsVersion: () -> Long,
   private val onAnswered: (List<ManualRequest>, Accepted) -> Unit,
   private val onManualFailed: (List<ManualRequest>) -> Unit,
+  /** The server album a device album goes into (slice 32). */
+  private val linkedAlbum: suspend (DeviceAlbumId?) -> RemoteId? = { null },
 ) {
   private val account = session.account
   private val ready = ArrayDeque<UploadJob>()
@@ -216,7 +222,7 @@ internal class UploadQueue(
 
   /** The server has it already, by whatever way. What was to be done after an upload is to be done all the same. */
   private suspend fun had(job: UploadJob, accepted: Accepted) {
-    val answered = journal.accept(account, accepted, listOf(job.source), followups(job, accepted))
+    val answered = journal.accept(account, accepted, listOf(job.source), followups(job, accepted, linkedAlbum(job.album)))
     if (answered.isNotEmpty()) onAnswered(answered, accepted)
   }
 
@@ -319,18 +325,19 @@ internal class UploadQueue(
 
     fun BackupItem.job(kind: UploadKind) = UploadJob(
       Source.Device(device), row, uploadName(name, extension), type, version, Sha1(checkNotNull(sha1)), previousSha1?.let(::Sha1), createdAt,
-      durationMs, isFavorite, null, kind,
+      durationMs, isFavorite, null, kind, album,
     )
 
     /**
      * What is left to do once the server has [accepted] for it. Stacking only where the server has these very bytes: what it keeps
-     * instead of them is no edit of anything.
+     * instead of them is no edit of anything. [album] is the server album of its device album (slice 32).
      */
-    fun followups(job: UploadJob, accepted: Accepted): List<Followup> = buildList {
+    fun followups(job: UploadJob, accepted: Accepted, album: RemoteId? = null): List<Followup> = buildList {
       val key = (job.source as? Source.Device)?.key ?: return@buildList
       if (accepted.relation == Relation.Other) return@buildList
       if (job.previous != null && job.previous != job.sha1) add(Followup.Stack(job.previous))
       add(Followup.Remember(key))
+      if (album != null && !accepted.trashed) add(Followup.Add(Destination.Album(album)))
     }
   }
 }

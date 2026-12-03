@@ -32,7 +32,7 @@ mobile/test/domain/services/people_service_test.dart,8a17095840b8,service,22,por
 mobile/test/domain/services/remote_album_service_test.dart,674e1c00ba9f,service,17,ported,,"kotlin_test: DatabaseCollectionsTest, CollectionContractTest"
 mobile/test/domain/services/space_sync_remote_album_service_test.dart,26c9e2eda907,service,18,changed,"every confirmed change asks for a sync, linked or not","kotlin_test: CollectionsTest, MutationConformance"
 mobile/test/domain/services/store_service_test.dart,a593f4292454,service,6,na,Dart key-value store: Flutter preference store internals,
-mobile/test/domain/services/sync_linked_album_service_test.dart,a3761bb70f95,database,32,todo,,
+mobile/test/domain/services/sync_linked_album_service_test.dart,a3761bb70f95,database,32,ported,,see cases
 mobile/test/domain/services/sync_stream_service_test.dart,fca8ff1bf8b2,database,6,ported,,see cases
 mobile/test/domain/services/timeline_factory_grouping_test.dart,28140cd3e467,service,14,na,No Group by setting (5.1),
 mobile/test/domain/services/timeline_factory_temporal_scope_test.dart,24a6e11dff67,service,13,na,"No timeline is narrowed to a year or month here: Years and Months are densities of the one index (4.3), and a card scrolls",

@@ -125,6 +125,15 @@ of what cannot be derived (schema: `schema/N.sql`, as in `core:db`). The plan is
 does everything at once. A new write or request needs no change there. `Cloud` is the server both run against, `App` all of the app
 but its screens. Before there are screens: `BackupReceiver` and `ControlReceiver` in debug builds.
 
+## Device albums into server albums
+
+`LinkedAlbums` (slice 32, `BackupSettings.syncAlbums`, off): each chosen device album goes into an album of the user's own of the same
+name, made when there is none. The link is in the journal (`album_link`), so a reset of sync keeps it; an upload goes in as its
+follow-up, what the server has from elsewhere when the engine prepares (at most hourly) or on "Organize into albums". Nothing is taken
+out of an album, and what the user took out is not put back (`album_added`). Two devices that make an album at once settle on the
+oldest and delete their own while it is empty. A deleted server album unlinks; it is made again only when the user chooses albums or
+turns this on. The screens start it through `OrganizeRun`. `LinkedAlbumsDeathTest` ends the process at every step.
+
 ## Background backup
 
 `Schedule` says which jobs there are and when (pure, every combination tested); `BackgroundBackup` is what each of them does and what

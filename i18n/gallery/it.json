@@ -1540,6 +1540,7 @@
   "open_in_app_banner_title": "Apri in Immich",
   "open_in_apple_maps": "Apri in Apple Maps",
   "open_in_google_maps": "Apri in Google Maps",
+  "organize_into_albums_done": "{count, plural, =0 {Niente di nuovo da aggiungere} one {# foto aggiunta al suo album} other {# foto aggiunte ai loro album}}",
   "partner_gone": "Queste foto non sono più condivise con te",
   "partner_timeline_failed": "Impossibile modificare l'impostazione della cronologia",
   "people_need_server": "Appariranno qui non appena il server risponde.",

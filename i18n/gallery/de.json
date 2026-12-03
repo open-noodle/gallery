@@ -1543,6 +1543,7 @@
   "open_in_app_banner_title": "In Immich öffnen",
   "open_in_apple_maps": "In Apple Maps öffnen",
   "open_in_google_maps": "In Google Maps öffnen",
+  "organize_into_albums_done": "{count, plural, =0 {Nichts Neues hinzuzufügen} one {# Foto zu seinem Album hinzugefügt} other {# Fotos zu ihren Alben hinzugefügt}}",
   "partner_gone": "Diese Fotos werden nicht mehr mit dir geteilt",
   "partner_timeline_failed": "Die Zeitleisten-Einstellung konnte nicht geändert werden",
   "people_need_server": "Sie erscheinen hier, sobald der Server antwortet.",

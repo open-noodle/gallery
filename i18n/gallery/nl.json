@@ -1540,6 +1540,7 @@
   "open_in_app_banner_title": "Openen in Immich",
   "open_in_apple_maps": "Openen in Apple Maps",
   "open_in_google_maps": "Openen in Google Maps",
+  "organize_into_albums_done": "{count, plural, =0 {Niets nieuws om toe te voegen} one {# foto aan zijn album toegevoegd} other {# foto's aan hun albums toegevoegd}}",
   "partner_gone": "Deze foto's worden niet meer met je gedeeld",
   "partner_timeline_failed": "De tijdlijninstelling kon niet worden gewijzigd",
   "people_need_server": "Ze verschijnen hier zodra de server antwoordt.",

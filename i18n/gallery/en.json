@@ -1544,6 +1544,7 @@
   "open_in_app_banner_title": "Open in Immich",
   "open_in_apple_maps": "Open in Apple Maps",
   "open_in_google_maps": "Open in Google Maps",
+  "organize_into_albums_done": "{count, plural, =0 {Nothing new to add} one {Added # photo to its album} other {Added # photos to their albums}}",
   "partner_gone": "These photos are no longer shared with you",
   "partner_timeline_failed": "The timeline setting could not be changed",
   "people_need_server": "They show here as soon as the server answers.",

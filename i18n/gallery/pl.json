@@ -1542,6 +1542,7 @@
   "open_in_app_banner_title": "Otwórz w Immich",
   "open_in_apple_maps": "Otwórz w Apple Maps",
   "open_in_google_maps": "Otwórz w Mapach Google",
+  "organize_into_albums_done": "{count, plural, =0 {Nic nowego do dodania} one {Dodano # zdjęcie do albumu} few {Dodano # zdjęcia do albumów} many {Dodano # zdjęć do albumów} other {Dodano # zdjęcia do albumów}}",
   "partner_gone": "Te zdjęcia nie są już Ci udostępniane",
   "partner_timeline_failed": "Nie udało się zmienić ustawienia osi czasu",
   "people_need_server": "Pojawią się tutaj, gdy tylko serwer odpowie.",
