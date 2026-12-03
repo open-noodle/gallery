@@ -6,7 +6,13 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -14,9 +20,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.app.background.AndroidHealth
@@ -25,6 +33,7 @@ import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.api.PeopleQuery
 import de.opennoodle.gallery.core.api.PersonRef
+import de.opennoodle.gallery.core.backup.NetworkKind
 import de.opennoodle.gallery.core.backup.NotificationAccess
 import de.opennoodle.gallery.core.media.mediaPermissions
 import de.opennoodle.gallery.core.model.Capability
@@ -32,17 +41,22 @@ import de.opennoodle.gallery.core.model.Navigation
 import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.model.ShownPage
 import de.opennoodle.gallery.core.rest.connect.AppVersions
 import de.opennoodle.gallery.core.rest.connect.ServerVersion
 import de.opennoodle.gallery.core.rest.connect.SignIn
 import de.opennoodle.gallery.core.rest.connect.VersionNotice
+import de.opennoodle.gallery.feature.backup.LocalDevicePictures
 import de.opennoodle.gallery.feature.connect.ConnectActions
 import de.opennoodle.gallery.feature.connect.ConnectFrame
 import de.opennoodle.gallery.feature.connect.ConnectModel
 import de.opennoodle.gallery.feature.connect.ConnectScreen
+import de.opennoodle.gallery.feature.connect.Question
 import de.opennoodle.gallery.feature.connect.Step
+import de.opennoodle.gallery.feature.memories.LocalMemoryStage
+import de.opennoodle.gallery.feature.memories.MemoryPlayer
 import de.opennoodle.gallery.feature.people.PeopleModel
 import de.opennoodle.gallery.feature.people.PeoplePage
 import de.opennoodle.gallery.feature.people.PersonModel
@@ -76,6 +90,8 @@ import de.opennoodle.gallery.feature.shell.account.AccountState
 import de.opennoodle.gallery.ui.design.components.rememberAvatar
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.OnBack
+import de.opennoodle.gallery.ui.motion.Duration
+import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -101,14 +117,15 @@ fun AppContent(
   val session = (main.session as? SessionState.Active)?.session
   val page: DrawPage = { shown, beside -> Destination(shown, beside, graph, core, model, connect, settings, activity) }
   if (session == null) {
-    Pages(main.navigation, model::navigate, page, modifier) { Connect(main, connect, model) }
+    Pages(main.navigation, model::navigate, page, modifier) { Connect(main, connect, model, core) }
   } else {
-    key(session) { SignedIn(graph, core, model, main.navigation, settings, page, activity, modifier) }
+    key(session) { SignedIn(session, graph, core, model, main.navigation, settings, page, activity, modifier) }
   }
 }
 
 @Composable
 private fun SignedIn(
+  session: Session,
   graph: AppGraph,
   core: AppCore,
   model: MainViewModel,
@@ -125,6 +142,9 @@ private fun SignedIn(
   val known by core.account.facts.collectAsStateWithLifecycle()
   val file by core.account.picture.collectAsStateWithLifecycle()
   var account by rememberSaveable { mutableStateOf(false) }
+  val backup = rememberBackupSlot(core) { model.navigate { it.push(Route.Backup) } }
+  val backupRow = rememberBackupRow(core, backup)
+  val isAccountOpen by rememberUpdatedState(account)
   val picture = rememberAvatar(file)
   val user = core.sessions.secret?.user
   val name = known.user?.name?.ifEmpty { null } ?: user?.name.orEmpty()
@@ -132,7 +152,13 @@ private fun SignedIn(
   val policy = Policy(readOnly = settings.readOnly)
   val capabilities = remember(facts) { facts.capabilities() }
   val notice = VersionNotice.of(facts, APP_VERSIONS, known.user?.isAdmin ?: user?.isAdmin ?: false)
-  val content = remember(page) { ShellContent(Registry.tabs { core }, Registry.search(), page) }
+  val stage = rememberMemories(core, session, model, activity)
+  val content = remember(page, stage) {
+    ShellContent(
+      Registry.tabs { core }, Registry.search(),
+      over = { host -> MemoryPlayer(stage, covered = isAccountOpen) { host.covers = it } }, page,
+    )
+  }
   val toggleReadOnly = remember(core, model) { { setReadOnly(core, model, !core.appSettings.state.value.readOnly) } }
   val actions = remember(model) {
     object : ShellActions {
@@ -143,13 +169,18 @@ private fun SignedIn(
       override fun toggleReadOnly() = toggleReadOnly()
     }
   }
-  Shell(
+  val pictures = remember(core) { devicePictures(core) }
+  if (!settings.introduced) {
+    CompositionLocalProvider(LocalDevicePictures provides pictures) { Arrival(modifier) { Introduction(graph, core, model, activity) } }
+    return
+  }
+  CompositionLocalProvider(LocalDevicePictures provides pictures, LocalMemoryStage provides stage) { Arrival(modifier) { Shell(
     ShellState(
       navigation, capabilities, policy, settings.spacesInDock, Connection.of(link), syncing,
-      AccountMark(name, color, picture, backup = null, hasNotice = notice != null),
+      AccountMark(name, color, picture, backup, hasNotice = notice != null),
     ),
-    content, actions, modifier,
-  )
+    content, actions,
+  ) } }
   LaunchedEffect(core) { core.linkPhotos.keepOnly(navigation) }
   (core.sessions.state.collectAsStateWithLifecycle().value as? SessionState.Active)?.let { News(core, it.session, navigation, settings, capabilities) }
   val sheet = remember(core, activity) { AccountSheetModel(graph, core, model, activity, toggleReadOnly) }
@@ -158,13 +189,22 @@ private fun SignedIn(
     AccountSheet(
       AccountState(
         name, known.user?.email?.ifEmpty { null } ?: user?.email.orEmpty(), color, picture, policy, link, known.usage,
-        "${BuildConfig.VERSION_NAME} build.${BuildConfig.VERSION_CODE}", facts.version?.toString(), facts.latest?.toString(), notice,
+        "${BuildConfig.VERSION_NAME} build.${BuildConfig.VERSION_CODE}", facts.version?.toString(), facts.latest?.toString(), notice, rows = listOfNotNull(backupRow),
         pictureBusy = sheet.pictureBusy, pictureFailed = sheet.pictureFailed, approving = sheet.approving,
         signingOut = sheet.signingOut, signOutFailed = sheet.signOutFailed,
       ),
       sheet, onClose = { account = false },
     )
   }
+}
+
+/** The form gives way to what follows: once, after a sign-in, and not when the app starts (6.3). */
+@Composable
+private fun Arrival(modifier: Modifier, content: @Composable () -> Unit) {
+  val policy = LocalMotionPolicy.current
+  val shown = remember { Animatable(0f) }
+  LaunchedEffect(Unit) { policy.fading { shown.animateTo(1f, policy.fade(Duration.Slow)) } }
+  Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).graphicsLayer { alpha = shown.value }) { content() }
 }
 
 private fun setReadOnly(core: AppCore, model: MainViewModel, on: Boolean) {
@@ -231,9 +271,10 @@ internal val APP_VERSIONS =
   AppVersions(checkNotNull(ServerVersion.parse(BuildConfig.GALLERY_VERSION)), checkNotNull(ServerVersion.parse(BuildConfig.IMMICH_VERSION)))
 
 @Composable
-private fun Connect(main: MainState, connect: ConnectModel, model: MainViewModel) {
+private fun Connect(main: MainState, connect: ConnectModel, model: MainViewModel, core: AppCore) {
+  val offline by remember(core) { core.networkKind.map { it == NetworkKind.None } }.collectAsStateWithLifecycle(false)
   val state by connect.state.collectAsStateWithLifecycle()
-  OnBack(BackLayer.Page, state.step != Step.Address) { connect.back() }
+  OnBack(BackLayer.Page, state.step != Step.Address || state.question is Question.PlainHttp) { connect.back() }
   val actions = remember(connect, model) {
     object : ConnectActions {
       override fun setAddress(text: String) = connect.setAddress(text)
@@ -253,7 +294,7 @@ private fun Connect(main: MainState, connect: ConnectModel, model: MainViewModel
     }
   }
   val name = androidx.compose.ui.res.stringResource(R.string.app_name)
-  ConnectScreen(ConnectFrame(name, BuildConfig.VERSION_NAME, main.pending, main.session is SessionState.Expired), state, actions)
+  ConnectScreen(ConnectFrame(name, BuildConfig.VERSION_NAME, main.pending, main.session is SessionState.Expired, offline), state, actions)
 }
 
 /** A page of the stack. Each slice adds its own, here and in [Registry.canOpen]. */
@@ -275,7 +316,8 @@ private fun Destination(
       leave, { to -> model.navigate { it.openSection(to, beside) } }, beside = beside, section = shown.section?.route,
       signedIn = core.sessions.state.collectAsStateWithLifecycle().value is SessionState.Active,
     ) { Section(it, null, graph, core, model, connect, settings, activity) }
-    Route.PreferenceSettings, Route.PhotoGridSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew ->
+    Route.PreferenceSettings, Route.PhotoGridSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.BackupOptions,
+    Route.NotificationSettings, Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew ->
       Section(route, leave, graph, core, model, connect, settings, activity)
     is Route.HeaderSettings -> {
       val headers by core.settings.headers.collectAsStateWithLifecycle()
@@ -287,6 +329,9 @@ private fun Destination(
       }
       LicensesScreen(licenses, activity::view, leave)
     }
+    Route.Backup, Route.BackupAlbums, Route.BackupVerify, is Route.BackupPhotos, is Route.BackupChecked, is Route.DeviceAlbum ->
+      // A notice opens it too, and somebody else may have the phone.
+      if (settings.readOnly) LaunchedEffect(id) { leave() } else BackupDestination(route, leave, graph, core, model, activity)
     Route.SharedLinks, is Route.SharedLink, is Route.NewLink, Route.Partners, is Route.Partner, is Route.AlbumActivity -> SharingDestination(route, core, model, activity, leave)
     Route.People, is Route.SpacePeople -> {
       val open = { person: PersonRef -> model.navigate { it.push(Route.Person(person.id, person.space)) } }
@@ -299,12 +344,15 @@ private fun Destination(
       val person = remember(core, route) { PersonModel(scope, core.collections, core.timelines, core.collectionContext, PersonRef(route.id, route.space)) }
       if (settings.readOnly) LaunchedEffect(id) { leave() } else PersonPage(person, core.faces, remember(core) { PlainGrid(core.images.loader) }, leave)
     }
+    Route.Places, is Route.Place, is Route.Map ->
+      if (settings.readOnly) LaunchedEffect(id) { leave() } else PlacesDestination(id, route, core, model, leave)
+    Route.Memories, is Route.Memory -> MemoryDestination(route, core, leave)
     is Route.Troubleshoot -> if (settings.readOnly) LaunchedEffect(id) { leave() } else Troubleshoot(core, route.row, leave)
     is Route.Album, is Route.Space, is Route.SpaceMembers, is Route.SpaceAlbums, is Route.SpaceAlbum, is Route.AddPhotos ->
       // Somebody else has the phone: Photos is all there is.
       if (settings.readOnly) LaunchedEffect(id) { leave() } else CollectionsDestination(route, id, core, model, activity, leave)
     // Destinations arrive with their slices.
-    Route.Connect, is Route.Asset, is Route.Memory ->
+    Route.Connect, is Route.Asset ->
       LaunchedEffect(id) { leave() }
   }
 }
@@ -352,6 +400,7 @@ private fun Section(
     Route.AdvancedSettings -> Advanced(graph, core, model, connect, settings, activity, onBack)
     Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew, Route.Logs -> SettingsSection(route, onBack, graph, core, model, activity)
     Route.DeviceIndex -> Device(graph, core, activity, onBack)
+    Route.BackupOptions, Route.NotificationSettings -> BackupSettingsSection(route, onBack, graph, core, model, settings, activity)
     else -> Unit
   }
 }

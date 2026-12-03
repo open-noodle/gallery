@@ -5,6 +5,7 @@ import de.opennoodle.gallery.core.api.CollectionChange
 import de.opennoodle.gallery.core.api.CollectionLists
 import de.opennoodle.gallery.core.api.CollectionTarget
 import de.opennoodle.gallery.core.api.CollectionsPort
+import de.opennoodle.gallery.core.api.MapFilter
 import de.opennoodle.gallery.core.api.PeopleFilter
 import de.opennoodle.gallery.core.api.PeopleQuery
 import de.opennoodle.gallery.core.api.PersonRef
@@ -23,6 +24,7 @@ import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AlbumRole
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AssetRef
+import de.opennoodle.gallery.core.model.GeoPoint
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.SpaceRole
@@ -114,6 +116,9 @@ abstract class CollectionConformance {
         "ownerId" to id(owner), "isFavorite" to false, "isEdited" to false, "fileCreatedAt" to at, "fileModifiedAt" to at, "localDateTime" to at, "createdAt" to at,
       ),
     )
+
+    fun taken(photo: String, city: String?, latitude: Double?, longitude: Double?, type: String = "AssetExifV1") =
+      model.put(type, data("assetId" to id(photo), "city" to city, "latitude" to latitude, "longitude" to longitude), "assetId")
 
     fun partner(by: String, with: String, shown: Boolean = false) =
       model.put("PartnerV1", data("sharedById" to id(by), "sharedWithId" to id(with), "inTimeline" to shown), "sharedById", "sharedWithId")
@@ -292,6 +297,35 @@ abstract class CollectionConformance {
     answer = { MockResponse.Builder().code(204).build() }
     duringSync { assertTrue(collections.start(CollectionChange.RemovePartner(ref("eve"))).await().isSuccess) }
     assertEquals(listOf("ben"), collections.partners.first().sharedWith.map { it.user.name })
+  }
+
+  @Test
+  fun `places and markers are there without the server, and markers of partners where they are asked for`() = scene {
+    for (name in listOf("viewer", "ben")) user(name)
+    for (name in listOf("home", "away", "secret", "unknown")) photoOf(name, visibility = if (name == "secret") "locked" else "timeline")
+    photoOf("bens", owner = "ben", type = "PartnerAssetV2")
+    partner("ben", "viewer", shown = true)
+    taken("home", "Berlin", 52.5, 13.4)
+    taken("away", "Suva", -18.1, 178.4)
+    taken("secret", "Geheim", 1.0, 1.0)
+    taken("unknown", null, null, null)
+    taken("bens", "Berlin", 52.6, 13.5, "PartnerAssetExifV1")
+    signIn()
+    assertTrue(core.sync.sync())
+    server.web.close()
+    val places = collections.places.list.until { it.size == 2 }
+    assertEquals(mapOf("Berlin" to 2, "Suva" to 1), places.associate { it.city to it.photos })
+    assertEquals(ref("home"), places.single { it.city == "Berlin" }.cover.ref.remote)
+    assertEquals(GeoPoint(-18.1, 178.4), places.single { it.city == "Suva" }.at)
+    assertEquals(2, collections.places.markers(MapFilter()).until { it.size > 0 }.size)
+    val all = collections.places.markers(MapFilter(partners = true)).until { it.size > 0 }
+    assertEquals(listOf("home", "away", "bens").map(::ref).toSet(), collections.places.details(List(all.size, all::row)).map { it.ref.remote }.toSet())
+    assertEquals(1, (0 until all.size).count { !all.isOwn(it) })
+    assertEquals(GeoPoint(52.5, 13.4), collections.places.locationOf(ref("home")))
+    assertNull(collections.places.locationOf(ref("unknown")))
+    core.session.signOut()
+    collections.places.list.until { it.isEmpty() }
+    collections.places.markers(MapFilter(partners = true)).until { it.size == 0 }
   }
 
   @Test

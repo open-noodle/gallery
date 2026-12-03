@@ -6,6 +6,8 @@ import de.opennoodle.gallery.core.device.Phone
 import de.opennoodle.gallery.testing.conformance.LONG
 import de.opennoodle.gallery.testing.conformance.LONGEST
 import de.opennoodle.gallery.testing.conformance.SyncServerModel
+import java.util.SplittableRandom
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -18,8 +20,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.util.SplittableRandom
-import java.util.concurrent.TimeUnit
 
 /**
  * Anything that can happen, in any order: the process ends, the server fails, answers get lost, files change, the clock jumps, the

@@ -97,6 +97,7 @@ class DeviceStore(private val db: CoreDatabase, private val zone: () -> ZoneId =
       DeviceAlbum(
         DeviceAlbumId(it.text(0), it.text(1)), it.text(2).ifEmpty { null }, it.boolean(3), it.int(4),
         it.longOrNull(8)?.let { id -> DeviceKey(it.text(0), it.text(7), id) }, it.longOrNull(9), albumSelection(it.textOrNull(5)), it.boolean(6),
+        it.long(10), it.textOrNull(11) == "video",
       )
     }
   }
@@ -195,7 +196,8 @@ class DeviceStore(private val db: CoreDatabase, private val zone: () -> ZoneId =
 
     private const val ALBUMS = """
       SELECT a.volume, a.bucket_id, a.name, a.is_camera, count(d.row_key), c.selection,
-        a.volume NOT IN (SELECT volume FROM device_missing_volume), d.store_version, d.media_id, max(d.created_at)
+        a.volume NOT IN (SELECT volume FROM device_missing_volume), d.store_version, d.media_id, max(d.created_at),
+        coalesce(sum(d.size), 0), d.type
       FROM device_album a $CHOICES
       LEFT JOIN device_asset d ON d.album_key = a.album_key AND d.available = 1
       GROUP BY a.album_key

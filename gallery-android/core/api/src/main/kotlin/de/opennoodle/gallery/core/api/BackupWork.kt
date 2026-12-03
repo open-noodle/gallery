@@ -84,11 +84,20 @@ enum class FileHash { Hashed, Pending, Unreadable }
 /** A file of an album selected for backup, whatever the server has. */
 class SelectedFile(val item: BackupItem, val copy: ServerCopy, val isSupported: Boolean, val hash: FileHash)
 
-/** What the journal knows and the core does not, to be counted with the core's own: see [BackupFacts.summary]. */
-class JournalMarks(val sha1s: List<ByteArray> = emptyList(), val files: List<DeviceKey> = emptyList())
+/** Those of the files of the albums selected for backup that a list is about. As [BackupCounts] counts them. */
+enum class SelectedPart { All, Waiting, InServerTrash, Unreadable, Unsupported }
 
-/** For each of [JournalMarks], how many files that count as waiting it is about. */
-class MarkedCounts(val bySha1: List<Int>, val byFile: List<Boolean>)
+/** [version] null: whatever version it has now. */
+class MarkedFile(val key: DeviceKey, val version: FileVersion? = null)
+
+/** What the journal knows and the core does not, to be counted with the core's own: see [BackupFacts.summary]. */
+class JournalMarks(val sha1s: List<ByteArray> = emptyList(), val files: List<MarkedFile> = emptyList())
+
+/** What the core counts a [MarkedFile] as. */
+enum class FileMark { Other, Waiting, Unreadable }
+
+/** For each of [JournalMarks]: how many files that count as waiting have these bytes, and what the file counts as. */
+class MarkedCounts(val bySha1: List<Int>, val byFile: List<FileMark>)
 
 /**
  * What the core knows that decides about uploads. Not for screens: the uploader joins it with its journal. Everything about the
@@ -117,8 +126,14 @@ interface BackupFacts {
   /** In the order of [ids]; null for one that was not synced. */
   suspend fun assets(session: Session, ids: List<RemoteId>): List<SyncedAsset?>
 
-  /** Ends with a page shorter than [limit]. Empty while checking. */
-  suspend fun selected(session: Session, after: BackupCursor?, limit: Int): List<SelectedFile>
+  /** Newest first. Ends with a page shorter than [limit]. Empty while checking. */
+  suspend fun selected(session: Session, after: BackupCursor?, limit: Int, part: SelectedPart = SelectedPart.All): List<SelectedFile>
+
+  /** Files with any of these bytes, newest first. */
+  suspend fun withBytes(session: Session, sha1s: List<ByteArray>): List<SelectedFile>
+
+  /** Of [keys] those that are in the selected albums, newest first. */
+  suspend fun files(session: Session, keys: List<DeviceKey>): List<SelectedFile>
 
   /** The file extensions the server takes, or null for all. */
   suspend fun acceptTypes(account: AccountKey, extensions: Set<String>?)

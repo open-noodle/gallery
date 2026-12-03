@@ -59,6 +59,7 @@ androidx.documentfile:documentfile	1.0.0	The Apache Software License, Version 2.
 androidx.dynamicanimation:dynamicanimation	1.0.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.emoji2:emoji2	1.4.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.exifinterface:exifinterface	1.4.1	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.fragment:fragment	1.8.9	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.glance:glance	1.2.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.glance:glance-appwidget	1.2.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.glance:glance-appwidget-external-protobuf	1.2.0	BSD-3-Clause	https://opensource.org/licenses/BSD-3-Clause
@@ -88,6 +89,14 @@ androidx.lifecycle:lifecycle-viewmodel-savedstate	2.10.0	The Apache Software Lic
 androidx.lifecycle:lifecycle-viewmodel-savedstate-android	2.10.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.loader:loader	1.0.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.localbroadcastmanager:localbroadcastmanager	1.0.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.media3:media3-common	1.10.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.media3:media3-container	1.10.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.media3:media3-database	1.10.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.media3:media3-datasource	1.10.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.media3:media3-datasource-okhttp	1.10.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.media3:media3-decoder	1.10.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.media3:media3-exoplayer	1.10.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.media3:media3-extractor	1.10.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.navigationevent:navigationevent	1.0.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.navigationevent:navigationevent-android	1.0.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.navigationevent:navigationevent-compose	1.0.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
@@ -114,12 +123,17 @@ androidx.tracing:tracing	1.2.0	The Apache Software License, Version 2.0	http://w
 androidx.tracing:tracing-ktx	1.2.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.transition:transition	1.6.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.versionedparcelable:versionedparcelable	1.1.1	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.viewpager:viewpager	1.0.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.window:window	1.5.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.window:window-core	1.5.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.window:window-core-android	1.5.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.work:work-runtime	2.11.2	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.work:work-runtime-ktx	2.11.2	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
-com.google.guava:listenablefuture	1.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+com.google.code.gson:gson	2.10.1	Apache-2.0	https://www.apache.org/licenses/LICENSE-2.0.txt
+com.google.guava:failureaccess	1.0.2	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+com.google.guava:guava	33.3.1-android	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+com.google.guava:listenablefuture	9999.0-empty-to-avoid-conflict-with-guava	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+com.jakewharton.timber:timber	5.0.1	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 com.squareup.okhttp3:okhttp	5.4.0	The Apache Software License, Version 2.0	https://www.apache.org/licenses/LICENSE-2.0.txt
 com.squareup.okhttp3:okhttp-android	5.4.0	The Apache Software License, Version 2.0	https://www.apache.org/licenses/LICENSE-2.0.txt
 com.squareup.okio:okio	3.17.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
@@ -134,3 +148,7 @@ org.jetbrains.kotlinx:kotlinx-serialization-json	1.12.0	Apache-2.0	https://www.a
 org.jetbrains.kotlinx:kotlinx-serialization-json-jvm	1.12.0	Apache-2.0	https://www.apache.org/licenses/LICENSE-2.0.txt
 org.jetbrains:annotations	23.0.0	The Apache Software License, Version 2.0	https://www.apache.org/licenses/LICENSE-2.0.txt
 org.jspecify:jspecify	1.0.0	The Apache License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+org.maplibre.gl:android-sdk-geojson	6.0.1	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+org.maplibre.gl:android-sdk-opengl	13.8.0	BSD	https://opensource.org/licenses/BSD-2-Clause
+org.maplibre.gl:android-sdk-turf	6.0.1	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+org.maplibre.gl:maplibre-android-gestures	0.0.4	BSD	https://opensource.org/licenses/BSD-2-Clause

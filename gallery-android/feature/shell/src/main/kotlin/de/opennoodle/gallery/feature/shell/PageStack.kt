@@ -103,6 +103,7 @@ internal fun PageStack(
   pages: List<ShownPage>,
   onLeave: (Int) -> Unit,
   modifier: Modifier = Modifier,
+  isCovered: () -> Boolean = { false },
   beneath: @Composable (covered: () -> Boolean) -> Unit,
   content: @Composable (ShownPage) -> Unit,
 ) {
@@ -136,14 +137,14 @@ internal fun PageStack(
   }) {
     // Back while the last page still leaves must not leave the app with it.
     OnBack(BackLayer.Tab, entries.any { it.closing }) { }
-    beneath { entries.any { it.covers } }
+    beneath { isCovered() || entries.any { it.covers } }
     entries.forEachIndexed { index, entry ->
       if (index >= entries.size - 2) key(entry.shown.page.id) {
         val page = pages.firstOrNull { it.page.id == entry.shown.page.id } ?: entry.shown
         Box(
           Modifier.fillMaxSize().layout { measurable, constraints ->
             val placeable = measurable.measure(constraints)
-            layout(placeable.width, placeable.height) { if (entries.drop(index + 1).none { it.covers }) placeable.place(0, 0) }
+            layout(placeable.width, placeable.height) { if (!isCovered() && entries.drop(index + 1).none { it.covers }) placeable.place(0, 0) }
           },
         ) {
           Canvas(Modifier.fillMaxSize()) {

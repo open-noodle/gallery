@@ -4,7 +4,9 @@ import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.feature.collections.albums.AlbumsTab
 import de.opennoodle.gallery.feature.collections.spaces.SpacesTab
+import de.opennoodle.gallery.feature.memories.memoryRows
 import de.opennoodle.gallery.feature.photos.PhotosTab
+import de.opennoodle.gallery.feature.places.placesRows
 import de.opennoodle.gallery.feature.sharing.sharingRows
 import de.opennoodle.gallery.feature.shell.SearchPage
 import de.opennoodle.gallery.ui.design.components.LibraryRows
@@ -26,7 +28,7 @@ object Registry {
   }
 
   /** Rows of Library's quiet group, in their order. */
-  fun library(core: AppCore): List<LibraryRows> = listOf(sharingRows(core.collections.partners, core.sharingPictures))
+  fun library(core: AppCore): List<LibraryRows> = listOf(placesRows(core.mapServer), memoryRows(core.collections.memories), sharingRows(core.collections.partners, core.sharingPictures))
 
   /** Slice 21. Null: no search button. */
   fun search(): SearchPage? = null
@@ -34,11 +36,14 @@ object Registry {
   /** Whether a link to [route] leads somewhere yet. A slice adds its pages. */
   fun canOpen(route: Route): Boolean = when (route) {
     Route.Settings, Route.PreferenceSettings, Route.PhotoGridSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.Licenses -> true
+    Route.Backup, Route.BackupAlbums, Route.BackupOptions, Route.BackupVerify, is Route.BackupPhotos, is Route.BackupChecked, Route.NotificationSettings, is Route.DeviceAlbum -> true
     Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew, is Route.Troubleshoot -> true
     is Route.HeaderSettings -> true
     Route.SharedLinks, is Route.SharedLink, is Route.NewLink, Route.Partners, is Route.Partner, is Route.AlbumActivity -> true
     Route.People, is Route.SpacePeople, is Route.Person -> true
+    Route.Places, is Route.Place, is Route.Map -> true
+    Route.Memories, is Route.Memory -> true
     is Route.Album, is Route.Space, is Route.SpaceMembers, is Route.SpaceAlbums, is Route.SpaceAlbum, is Route.AddPhotos -> true
-    Route.Connect, is Route.Asset, is Route.Memory -> false
+    Route.Connect, is Route.Asset -> false
   }
 }

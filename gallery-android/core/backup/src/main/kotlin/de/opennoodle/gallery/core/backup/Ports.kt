@@ -32,7 +32,7 @@ interface BackupNotifier {
 /** [uploading] are the files on their way. */
 data class RunProgress(val uploaded: Int, val uploading: List<UploadingFile>)
 
-data class UploadingFile(val source: Source, val name: String, val sent: Long, val size: Long, val kind: UploadKind)
+data class UploadingFile(val source: Source, val name: String, val sent: Long, val size: Long, val kind: UploadKind, val isVideo: Boolean = false)
 
 /** Why the uploader is asked to run. Only a [Job] heeds the battery: the others are the user's own doing. */
 enum class RunReason { App, Transfer, Job }

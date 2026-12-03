@@ -24,6 +24,8 @@ android {
     minSdk = 30
     targetSdk = 36
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    // No phone of Android 11 or later runs 32-bit x86, and every library would come once more for it.
+    ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     versionCode = env("GALLERY_ANDROID_VERSION_CODE").orElse("1").get().toInt()
     versionName = env("GALLERY_ANDROID_VERSION_NAME").orElse("0.1.0").get()
     // Previews are numbered on their own; these are the Gallery release whose servers they are made for, and the Immich it is based on.
@@ -70,6 +72,8 @@ android {
     checkDependencies = true
     // Versions are pinned on purpose (gradle/libs.versions.toml); the target moves with the spec.
     disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
+    // Timber comes with MapLibre, for its own logging, with rules for whoever uses it. The app logs through LogBook.
+    disable += setOf("LogNotTimber", "StringFormatInTimber", "ThrowableNotAtBeginning", "BinaryOperationInTimber", "TimberArgCount", "TimberArgTypes", "TimberTagLength", "TimberExceptionLogging")
   }
 }
 
@@ -161,21 +165,27 @@ dependencies {
   implementation(project(":core:model"))
   implementation(project(":core:rest"))
   implementation(project(":core:sync"))
+  implementation(project(":feature:backup"))
   implementation(project(":feature:collections"))
   implementation(project(":feature:connect"))
+  implementation(project(":feature:memories"))
   implementation(project(":feature:people"))
   implementation(project(":feature:photos"))
+  implementation(project(":feature:places"))
   implementation(project(":feature:settings"))
   implementation(project(":feature:sharing"))
   implementation(project(":feature:shell"))
   implementation(project(":feature:widget"))
   implementation(project(":ui:design"))
+  implementation(project(":ui:map"))
   implementation(project(":ui:motion"))
   implementation(project(":ui:timeline"))
   implementation(libs.activity.compose)
   implementation(libs.androidx.core)
   implementation(libs.lifecycle.runtime.compose)
   implementation(libs.lifecycle.viewmodel.savedstate)
+  implementation(libs.media3.datasource.okhttp)
+  implementation(libs.media3.exoplayer)
   implementation(libs.profileinstaller)
   implementation(libs.serialization.json)
   implementation(libs.sqlite.bundled)

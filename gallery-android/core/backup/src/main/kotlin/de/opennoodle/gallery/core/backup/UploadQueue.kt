@@ -160,6 +160,7 @@ internal class UploadQueue(
         source in busy || ready.any { it.source == source } || batch.any { it.device == item.device } -> Unit
         // The same bytes once: the others are asked about when the server has them.
         sha1 in busy.values || ready.any { it.sha1 == sha1 } || batch.any { it.sha1.contentEquals(item.sha1) } -> again = true
+        attempt != null && attempt.ignored && attempt.isOf(item.version) -> Unit
         attempt != null && waits(attempt, item.version, now) -> retryAt(attempt.nextAt)
         gate(UploadKind.Automatic, item.type) != null -> Unit
         !hasRoom(item.size) -> noRoom = true

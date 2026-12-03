@@ -72,7 +72,7 @@ private val MARKS = Regex("\\p{Mn}+")
 // What has no mark to lose: diacritic.dart's list, as far as Unicode does not take these apart.
 private val UNMARKED = mapOf('ł' to "l", 'ø' to "o", 'đ' to "d", 'ß' to "ss", 'æ' to "ae", 'œ' to "oe", 'ð' to "d", 'þ' to "th", 'ħ' to "h", 'ı' to "i")
 
-private fun plain(text: String): String {
+internal fun plain(text: String): String {
   val bare = MARKS.replace(java.text.Normalizer.normalize(text.lowercase(), java.text.Normalizer.Form.NFD), "")
   return if (bare.none { it in UNMARKED }) bare else buildString { bare.forEach { append(UNMARKED[it] ?: it) } }
 }
