@@ -3,6 +3,7 @@ package de.opennoodle.gallery.feature.editor
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.createBitmap
 import de.opennoodle.gallery.core.rest.editor.Adjust
 import de.opennoodle.gallery.core.rest.editor.AdjustPixels
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +22,7 @@ class AdjustRenderer(private val source: Bitmap, private val parts: Int = Runtim
   private val height = source.height
   private val pixels = IntArray(width * height).also { source.getPixels(it, 0, width, 0, 0, width, height) }
   private val out = IntArray(pixels.size)
-  private val buffers = Array(2) { Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888) }
+  private val buffers = Array(2) { createBitmap(width, height) }
 
   // Two wrappers, one each: what is shown changes with every render, so Compose draws it.
   private val images = buffers.map { it.asImageBitmap() }

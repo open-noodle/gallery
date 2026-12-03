@@ -48,8 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -332,9 +331,8 @@ private fun ToolTabs(tools: List<EditorTool>, shown: EditorTool, onPick: (Editor
 /** The unedited photo, its colours drawn live, a frame after the other. */
 @Composable
 private fun PhotoPreview(open: OpenEdit, ready: EditorState.Ready, cropping: Boolean, ports: EditorPorts, modifier: Modifier) {
-  val configuration = LocalConfiguration.current
-  val density = LocalDensity.current
-  val longest = with(density) { max(configuration.screenWidthDp, configuration.screenHeightDp).dp.roundToPx() }.coerceIn(720, MAX_PICTURE)
+  val window = LocalWindowInfo.current.containerSize
+  val longest = max(window.width, window.height).coerceIn(720, MAX_PICTURE)
   val source by produceState<Bitmap?>(null, open.photo) {
     value = try {
       ports.picture(open.photo, longest)
