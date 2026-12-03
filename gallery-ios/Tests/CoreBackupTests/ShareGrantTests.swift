@@ -20,7 +20,7 @@ struct ShareGrantTests {
   }
 
   private func rig(
-    canSend: Bool = true, _ body: (App, Cloud, ShareGrantKeeper, ShareGrants, Keys) async throws -> Void
+    canSend: Bool = true, makesKeys: Bool = true, _ body: (App, Cloud, ShareGrantKeeper, ShareGrants, Keys) async throws -> Void
   ) async throws {
     let cloud = try await Cloud(isGallery: true), app = try await App(Install(), cloud), keys = Keys()
     cloud.before.value = { request in
@@ -50,11 +50,23 @@ struct ShareGrantTests {
     let grants = ShareGrants(file: app.install.folder.url.appendingPathComponent("group/share-grant.json"), vault: GrantVault())
     let keeper = ShareGrantKeeper(ShareGrantKeeper.Parts(
       grants: grants, engine: app.engine, secret: { [sessions = app.sessions] in sessions.secret }, canSend: { _ in canSend },
-      headers: { _ in [CustomHeader("x-proxy", "p")] }, language: { "de" }, name: "Gallery share"
+      headers: { _ in [CustomHeader("x-proxy", "p")] }, language: { "de" }, name: "Gallery share", makesKeys: makesKeys
     ))
     try await body(app, cloud, keeper, grants, keys)
     await app.close()
     cloud.stop()
+  }
+
+  /// Until the owner decides, the app makes no key on the server: nothing is asked, and the extension still gets its grant.
+  @Test func theUploadKeyIsOffUntilTheOwnerDecides() async throws {
+    #expect(!ShareUploadKeys.isOn, "turned on: the owner agreed to keys in their list (31); update this test with the decision")
+    try await rig(makesKeys: false) { app, cloud, keeper, grants, keys in
+      try await app.signIn()
+      await keeper.refresh()
+      let grant = try #require(grants.grant())
+      #expect(grants.key(for: grant) == nil && keys.made.withLock { $0.isEmpty })
+      #expect(keys.deleted.withLock { $0.isEmpty } && keys.held.withLock { $0.isEmpty })
+    }
   }
 
   @Test func signedOutThereIsNoGrantAndSignedInOneWithAKeyThatCanOnlyUpload() async throws {

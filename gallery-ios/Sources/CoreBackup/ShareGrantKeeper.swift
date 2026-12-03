@@ -8,6 +8,12 @@ import ShareHandOver
 /// certificate, no proxy cookies, no password in the address) it also gets an API key of this device that may only upload;
 /// the account's token never leaves the app's keychain group. A key of an earlier session of this device is taken back on the
 /// server whenever a new one is made, also one that a sign-out could not take back because the token was already gone.
+/// An upload key shows in the user's list of API keys and outlives a sign-out on the server until this device signs in again:
+/// off until the owner decides (31). Without it the extension hands what was shared over and the app sends it.
+public enum ShareUploadKeys {
+  public static let isOn = false
+}
+
 public actor ShareGrantKeeper {
   public struct Parts: Sendable {
     let grants: ShareGrants
@@ -19,12 +25,15 @@ public actor ShareGrantKeeper {
     let language: @Sendable () -> String?
     /// The key's name on the server, without this install's part.
     let name: String
+    /// Whether an upload key is made on the server at all (`ShareUploadKeys.isOn`).
+    let makesKeys: Bool
 
     public init(
       grants: ShareGrants, engine: BackupEngine, secret: @escaping @Sendable () -> SessionSecret?,
       canSend: @escaping @Sendable (Session) -> Bool, headers: @escaping @Sendable (ServerURL) -> [CustomHeader],
-      language: @escaping @Sendable () -> String?, name: String
+      language: @escaping @Sendable () -> String?, name: String, makesKeys: Bool = ShareUploadKeys.isOn
     ) {
+      self.makesKeys = makesKeys
       self.grants = grants
       self.engine = engine
       self.secret = secret
@@ -59,7 +68,7 @@ public actor ShareGrantKeeper {
       user: secret.user.email.isEmpty ? secret.user.name : secret.user.email, deviceId: device, language: parts.language()
     )
     let headers = parts.headers(endpoint)
-    guard parts.canSend(session), ShareSender.canSend(secret.endpoint) else {
+    guard parts.makesKeys, parts.canSend(session), ShareSender.canSend(secret.endpoint) else {
       if parts.grants.grant() != grant || parts.grants.key(for: grant) != nil { try parts.grants.write(grant, key: nil) }
       return
     }
