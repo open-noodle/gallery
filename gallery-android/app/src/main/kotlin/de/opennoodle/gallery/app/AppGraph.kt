@@ -89,6 +89,7 @@ import de.opennoodle.gallery.core.media.AndroidMediaEvents
 import de.opennoodle.gallery.core.media.AndroidMediaSource
 import de.opennoodle.gallery.core.media.AndroidOriginals
 import de.opennoodle.gallery.core.model.AccountKey
+import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.Policy
@@ -114,6 +115,11 @@ import de.opennoodle.gallery.core.sync.AssetMutations
 import de.opennoodle.gallery.core.sync.Collections
 import de.opennoodle.gallery.core.sync.SyncCoordinator
 import de.opennoodle.gallery.core.sync.clearSyncedData
+import de.opennoodle.gallery.feature.collections.CollectionPictures
+import de.opennoodle.gallery.feature.collections.PhotoGrid
+import de.opennoodle.gallery.feature.collections.TimelineGrid
+import de.opennoodle.gallery.feature.collections.albums.AlbumsModel
+import de.opennoodle.gallery.feature.collections.spaces.SpacesModel
 import de.opennoodle.gallery.feature.locked.LockedModel
 import de.opennoodle.gallery.feature.memories.LoadedMemoryPictures
 import de.opennoodle.gallery.feature.memories.LocalMemoryStage
@@ -486,6 +492,16 @@ class AppCore(
   val photosHooks = PhotosHooks(
     uploads = backup.tiles, lane = { LocalMemoryStage.current?.let { MemoryLane(collections.memories, it) } }, show = shownInTimeline, places = { photoPlaces = it },
   )
+
+  /** Slices 17 to 19. The tabs' models are kept while the app runs; pages make their own. */
+  val albumsModel = AlbumsModel(scope, collections, appSettings, collectionContext, sync.status) { sync.sync() }
+  val spacesModel = SpacesModel(scope, collections, appSettings, collectionContext, sync.status) { sync.sync() }
+  val collectionPictures: CollectionPictures = object : CollectionPictures {
+    override suspend fun photo(asset: RemoteId, side: Int) = sharingPictures.photo(asset, side)
+    override suspend fun avatar(user: RemoteId, version: Long) = sharingPictures.avatar(user, version)
+  }
+  val photoGrid: PhotoGrid by lazy { TimelineGrid(images, photos.grid) }
+  val accountKey: () -> AccountKey? = { (sessions.state.value as? SessionState.Active)?.session?.account }
 
   val widgets = Widgets(
     app, scope, sessions, timelines, collections, sync, connection.link, images, LiveWidgetServer { ApiCaller(connection.transport(it)) }, shownInWidgets, strings,

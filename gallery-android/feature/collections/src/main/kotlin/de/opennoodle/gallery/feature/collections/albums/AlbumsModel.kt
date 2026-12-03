@@ -1,0 +1,92 @@
+package de.opennoodle.gallery.feature.collections.albums
+
+import androidx.compose.runtime.Immutable
+import de.opennoodle.gallery.core.api.Album
+import de.opennoodle.gallery.core.api.AlbumFilter
+import de.opennoodle.gallery.core.api.AlbumListSettings
+import de.opennoodle.gallery.core.api.AlbumOperation
+import de.opennoodle.gallery.core.api.AlbumSortMode
+import de.opennoodle.gallery.core.api.AppSettingsPort
+import de.opennoodle.gallery.core.api.CollectionAccess
+import de.opennoodle.gallery.core.api.CollectionChange
+import de.opennoodle.gallery.core.api.CollectionContext
+import de.opennoodle.gallery.core.api.CollectionResult
+import de.opennoodle.gallery.core.api.CollectionsPort
+import de.opennoodle.gallery.core.api.SyncStatus
+import de.opennoodle.gallery.core.api.albumAccess
+import de.opennoodle.gallery.core.api.filterAlbums
+import de.opennoodle.gallery.core.api.sortAlbums
+import de.opennoodle.gallery.core.model.Capability
+import de.opennoodle.gallery.core.model.RemoteId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
+
+@Immutable
+class AlbumsState(
+  /** Null while nothing is read. */
+  val albums: List<Album>? = null,
+  val list: AlbumListSettings = AlbumListSettings(),
+  val context: CollectionContext = CollectionContext(null),
+  /** The first sync has not finished: no album may only mean none has arrived. */
+  val isFirstSync: Boolean = false,
+) {
+  fun shown(query: String, filter: AlbumFilter): List<Album> =
+    sortAlbums(filterAlbums(albums.orEmpty(), query, filter, context.viewer), list.sort, list.reverse)
+
+  fun access(operation: AlbumOperation, album: Album): CollectionAccess = albumAccess(operation, album.role, context)
+
+  /** Making one needs the server, and a viewer of somebody else's phone may not. */
+  val create: CollectionAccess
+    get() = when {
+      context.policy.readOnly || context.viewer == null -> CollectionAccess.Hidden
+      !context.isOnline -> CollectionAccess.Disabled(de.opennoodle.gallery.core.api.DisabledReason.Offline)
+      else -> CollectionAccess.Allowed
+    }
+
+  val hasSpaces: Boolean get() = Capability.SharedSpaces in context.capabilities
+}
+
+/** Tapping the sort that is chosen turns it round; another one starts the right way round (`album_selector.widget.dart`). */
+fun AlbumListSettings.choose(mode: AlbumSortMode): AlbumListSettings = if (mode == sort) copy(reverse = !reverse) else copy(sort = mode, reverse = false)
+
+/** The Albums tab: what was synced, and the user's way of looking at it. */
+class AlbumsModel(
+  scope: CoroutineScope,
+  private val collections: CollectionsPort,
+  private val settings: AppSettingsPort,
+  context: Flow<CollectionContext>,
+  status: Flow<SyncStatus>,
+  private val sync: suspend () -> Unit,
+) {
+  val state: StateFlow<AlbumsState> = combine(
+    collections.albums.map<List<Album>, List<Album>?> { it }.onStart { emit(null) },
+    settings.state.map { it.albums }.distinctUntilChanged(),
+    context,
+    status.map { it.completedAt == null && (it.isRunning || it.error == null) }.distinctUntilChanged(),
+  ) { albums, list, context, first -> AlbumsState(albums, list, context, first) }
+    .stateIn(scope, SharingStarted.WhileSubscribed(KEPT_MS), AlbumsState())
+
+  fun sort(mode: AlbumSortMode) = settings.change { it.copy(albums = it.albums.choose(mode)) }
+
+  fun toggleView() = settings.change { it.copy(albums = it.albums.copy(grid = !it.albums.grid)) }
+
+  /** Pulled down: what the server has now. */
+  suspend fun refresh() = sync()
+
+  fun create(name: String, description: String): Deferred<CollectionResult> =
+    collections.start(CollectionChange.CreateAlbum(name.trim(), description.trim()))
+
+  fun delete(album: RemoteId): Deferred<CollectionResult> = collections.start(CollectionChange.DeleteAlbum(album))
+
+  private companion object {
+    const val KEPT_MS = 5_000L
+  }
+}

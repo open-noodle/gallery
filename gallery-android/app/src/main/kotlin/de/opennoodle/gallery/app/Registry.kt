@@ -2,6 +2,8 @@ package de.opennoodle.gallery.app
 
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.feature.collections.albums.AlbumsTab
+import de.opennoodle.gallery.feature.collections.spaces.SpacesTab
 import de.opennoodle.gallery.feature.folders.folderRows
 import de.opennoodle.gallery.feature.locked.lockedRows
 import de.opennoodle.gallery.feature.memories.memoryRows
@@ -9,7 +11,6 @@ import de.opennoodle.gallery.feature.photos.PhotosTab
 import de.opennoodle.gallery.feature.places.placesRows
 import de.opennoodle.gallery.feature.sharing.sharingRows
 import de.opennoodle.gallery.feature.shell.SearchPage
-import de.opennoodle.gallery.feature.shell.skeletonPage
 import de.opennoodle.gallery.ui.design.components.LibraryRows
 import de.opennoodle.gallery.ui.design.shell.TabPage
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -24,8 +25,9 @@ object Registry {
   fun tabs(core: () -> AppCore): List<TabPage> = Tab.entries.map { tab ->
     when (tab) {
       Tab.Photos -> TabPage(tab) { PhotosTab(it, core().photos, core().photoPictures, hooks = core().photosHooks) }
+      Tab.Albums -> TabPage(tab) { AlbumsTab(it, core().albumsModel, core().collectionPictures) }
+      Tab.Spaces -> TabPage(tab) { SpacesTab(it, core().spacesModel, core().collectionPictures) }
       Tab.Library -> libraryTab { core().libraryRows }
-      else -> skeletonPage(tab)
     }
   }
 
@@ -51,6 +53,7 @@ object Registry {
     Route.Places, is Route.Place, is Route.Map -> true
     Route.Memories, is Route.Memory -> true
     is Route.Folder -> true
-    Route.Connect, is Route.Asset, is Route.Album, is Route.Space -> false
+    is Route.Album, is Route.Space, is Route.SpaceMembers, is Route.SpaceAlbums, is Route.SpaceAlbum, is Route.AddPhotos -> true
+    Route.Connect, is Route.Asset -> false
   }
 }

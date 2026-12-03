@@ -357,8 +357,11 @@ private fun Destination(
     // Somebody else has the phone.
     is Route.Folder -> if (settings.readOnly) LaunchedEffect(id) { leave() } else FolderDestination(route, core, model, leave)
     is Route.Troubleshoot -> if (settings.readOnly) LaunchedEffect(id) { leave() } else Troubleshoot(core, route.row, leave)
+    is Route.Album, is Route.Space, is Route.SpaceMembers, is Route.SpaceAlbums, is Route.SpaceAlbum, is Route.AddPhotos ->
+      // Somebody else has the phone: Photos is all there is.
+      if (settings.readOnly) LaunchedEffect(id) { leave() } else CollectionsDestination(route, id, core, model, activity, leave)
     // Destinations arrive with their slices.
-    Route.Connect, is Route.Asset, is Route.Album, is Route.Space ->
+    Route.Connect, is Route.Asset ->
       LaunchedEffect(id) { leave() }
   }
 }

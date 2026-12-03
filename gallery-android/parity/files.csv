@@ -85,7 +85,7 @@ mobile/test/gallery/native_fixtures/sync/sync_mutation_test.dart,2fa37b2a0d7e,pu
 mobile/test/gallery/networking/external_endpoints_test.dart,17c754d97b66,pure,29,changed,"A host without a scheme is taken as https, as at sign-in; an address without a host is refused",kotlin_test: AddressSwitcherTest
 mobile/test/gallery/networking/external_network_preference_test.dart,97f4d5e29f17,database,29,changed,"An address is edited in a dialog and its state is the port's, not the row's; headers belong to their address and are not resent","kotlin_test: AddressSwitcherTest, NetworkingTest"
 mobile/test/gallery/passkeys_test.dart,63b560cf005a,pure,5,na,Not carried: passkeys,
-mobile/test/gallery/remove_from_spaces_action_test.dart,37675504ff36,widget,18,todo,,
+mobile/test/gallery/remove_from_spaces_action_test.dart,37675504ff36,widget,18,todo,,the Photos bar of slice 16 offers it; removableSpaces and SpaceRemoval are there
 mobile/test/gallery/search/filters_sheet_e2e_test.dart,812d0c3df9ff,widget,21,todo,,
 mobile/test/gallery/search/filters_sheet_test.dart,56d046e3c97b,widget,21,todo,,
 mobile/test/gallery/search/old_picker_routes_test.dart,0ff25f8a41e4,database,21,todo,,
@@ -108,8 +108,8 @@ mobile/test/gallery/search/switch_over_e2e_test.dart,955f2d921742,widget,21,todo
 mobile/test/gallery/search/switch_over_test.dart,d9b4ba345b45,widget,21,todo,,
 mobile/test/gallery/server_update_notification_test.dart,6ccf405c5e89,widget,12,ported,,"kotlin_test: AccountSheetTest, LinksTest, VersionNoticeTest"
 mobile/test/gallery/shared_space_timeline_drift_test.dart,b8a25c51bc40,database,13,ported,,see cases
-mobile/test/gallery/space_badge_test.dart,81f662e0850b,database,18,todo,,
-mobile/test/gallery/space_badge_tile_test.dart,d204f0c90d70,database,18,todo,,
+mobile/test/gallery/space_badge_test.dart,81f662e0850b,database,18,todo,,"badges on tiles, slice 13c"
+mobile/test/gallery/space_badge_tile_test.dart,d204f0c90d70,database,18,todo,,"badges on tiles, slice 13c"
 mobile/test/gallery/space_removal_test.dart,ee7f2fa9a85e,service,18,ported,,"kotlin_test: CollectionsTest, CollectionPolicyTest, CollectionContractTest"
 mobile/test/gallery/space_remove_provider_test.dart,5c0d78f6e97b,database,18,ported,,kotlin_test: DatabaseCollectionsTest
 mobile/test/gallery/spaces/space_member_permissions_test.dart,4c3145603ed6,service,18,ported,,"kotlin_test: CollectionPolicyTest, CollectionContractTest"
@@ -181,7 +181,7 @@ mobile/test/pages/common/download_panel_test.dart,1fbb67339f11,widget,16,todo,,
 mobile/test/pages/library/spaces/collection_sort_test.dart,d41fd55390ba,pure,19,fixture,,Dart exporter in native_fixtures; kotlin_test: CollectionSortFixtureTest; rules in core:model collections
 mobile/test/pages/shared_link_edit_consent_test.dart,b83d88fc8196,database,26,ported,,"kotlin_test: LinksTest, TimesTest"
 mobile/test/pages/spaces/space_album_folder_errors_test.dart,3e9f52536a62,pure,19,ported,,"kotlin_test: AlbumListsTest, CollectionContractTest"
-mobile/test/pages/spaces/spaces_i18n_keys_test.dart,7a4c31475ab4,pure,18,todo,,
+mobile/test/pages/spaces/spaces_i18n_keys_test.dart,7a4c31475ab4,pure,18,changed,"the string catalog is generated from the merged translations, so a key that is missing does not compile",kotlin_test: SpacesScreenTest
 mobile/test/platform/background_worker_native_files_test.dart,7d7b63b21b1b,pure,2,na,Flutter platform channel and Pigeon files,
 mobile/test/policy/app_title_branding_test.dart,f213b6f8d394,pure,12,na,Reads Dart sources for MaterialApp titles; the native name is one string resource,
 mobile/test/policy/favorite_overlay_policy_test.dart,7a01dda7d303,pure,16,ported,,kotlin_test: MutationConformanceTest
@@ -196,22 +196,22 @@ mobile/test/presentation/pages/dev/main_timeline_orientation_test.dart,39ec0c867
 mobile/test/presentation/pages/dev/main_timeline_page_test.dart,0f186746e351,database,13,ported,,PhotosTabTest
 mobile/test/presentation/pages/dev/main_timeline_zoom_test.dart,a43146d67c9d,database,14,ported,,kotlin_test: TimelineLayersTest
 mobile/test/presentation/pages/dev/timeline_filter_grouping_integration_test.dart,4be7225e3335,widget,14,changed,"No Group by setting (5.1). Years and Months derive from any snapshot, a search among them","kotlin_test: OverviewIndexTest, TimelineLayersTest"
-mobile/test/presentation/pages/drift_album_options_page_test.dart,015ccc4312c1,database,17,todo,,
-mobile/test/presentation/pages/drift_asset_selection_timeline_page_test.dart,6a578ed85e13,database,17,todo,,the photo picker of albums
+mobile/test/presentation/pages/drift_album_options_page_test.dart,015ccc4312c1,database,17,ported,,kotlin_test: AlbumPageTest
+mobile/test/presentation/pages/drift_asset_selection_timeline_page_test.dart,6a578ed85e13,database,17,ported,,kotlin_test: AddPhotosPageTest
 mobile/test/presentation/pages/drift_favorite_page_test.dart,05c1e3d10a60,database,20,todo,,
 mobile/test/presentation/pages/drift_people_collection_test.dart,68950f162b0b,database,22,ported,,"kotlin_test: PeopleScreenTest, PeopleModelTest"
-mobile/test/presentation/pages/drift_remote_album_page_test.dart,6ee9700abeeb,database,17,todo,,
+mobile/test/presentation/pages/drift_remote_album_page_test.dart,6ee9700abeeb,database,17,ported,,kotlin_test: AlbumPageTest
 mobile/test/presentation/pages/library_page_test.dart,34bbb251145c,widget,20,todo,,
 mobile/test/presentation/pages/slideshow_page_test.dart,f712b8ab3bd7,widget,37,todo,,
-mobile/test/presentation/pages/space_album_detail_page_test.dart,e15aa623f4d5,widget,19,todo,,
-mobile/test/presentation/pages/space_albums_link_wiring_test.dart,13a033833770,database,19,todo,,
-mobile/test/presentation/pages/space_albums_page_test.dart,7db017e340fc,database,19,todo,,
-mobile/test/presentation/pages/space_b6_mutations_test.dart,d6e42a44db86,database,18,todo,,
-mobile/test/presentation/pages/space_detail_top_sliver_test.dart,c42eed2dc8ae,database,18,todo,,
-mobile/test/presentation/pages/space_link_album_page_test.dart,df69dbf8c284,widget,19,todo,,
-mobile/test/presentation/pages/space_members_page_test.dart,8a8d909fe582,widget,18,todo,,
+mobile/test/presentation/pages/space_album_detail_page_test.dart,e15aa623f4d5,widget,19,ported,,kotlin_test: SpacePagesTest
+mobile/test/presentation/pages/space_albums_link_wiring_test.dart,13a033833770,database,19,ported,,kotlin_test: SpacePagesTest
+mobile/test/presentation/pages/space_albums_page_test.dart,7db017e340fc,database,19,ported,,kotlin_test: SpacePagesTest
+mobile/test/presentation/pages/space_b6_mutations_test.dart,d6e42a44db86,database,18,ported,,"kotlin_test: SpacePagesTest, SpaceRoleMatrixTest"
+mobile/test/presentation/pages/space_detail_top_sliver_test.dart,c42eed2dc8ae,database,18,ported,,kotlin_test: SpacePagesTest
+mobile/test/presentation/pages/space_link_album_page_test.dart,df69dbf8c284,widget,19,ported,,kotlin_test: SpacePagesTest
+mobile/test/presentation/pages/space_members_page_test.dart,8a8d909fe582,widget,18,ported,,"kotlin_test: SpacePagesTest, SpaceRoleMatrixTest"
 mobile/test/presentation/pages/space_people_page_test.dart,d390e7f03a3e,database,22,ported,,"kotlin_test: PeopleScreenTest, PeopleModelTest, PeopleContractTest"
-mobile/test/presentation/pages/spaces_page_test.dart,f6e7d59a9ddb,database,18,todo,,
+mobile/test/presentation/pages/spaces_page_test.dart,f6e7d59a9ddb,database,18,ported,,"kotlin_test: SpacesScreenTest, SpacesModelTest"
 mobile/test/presentation/pages/timeline_route_adoption_test.dart,c513c9eb85e4,database,20,todo,,Photos has them (PhotosTabTest); the other pages come with 17 to 20
 mobile/test/presentation/widgets/asset_viewer/asset_page_controls_test.dart,a5b7d0cf5376,widget,15,todo,,
 mobile/test/presentation/widgets/asset_viewer/asset_page_zoom_reset_test.dart,bf4860bcd9de,widget,15,todo,,
@@ -221,9 +221,9 @@ mobile/test/presentation/widgets/asset_viewer/people_details_widget_test.dart,a6
 mobile/test/presentation/widgets/asset_viewer/video_viewer_test.dart,5682098632c8,widget,15,todo,,
 mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart,dd6d5c8f5341,widget,16,fixture,,kotlin_test: ActionFixtureTest; the picker itself 18
 mobile/test/presentation/widgets/bottom_sheet/map_bottom_sheet_timeline_test.dart,44722f95f135,widget,24,ported,,"kotlin_test: MapScreenTest, ModelsTest"
-mobile/test/presentation/widgets/bottom_sheet/space_bottom_sheet_share_link_test.dart,7f006a7970b3,database,18,todo,,
-mobile/test/presentation/widgets/collection/collection_picker_test.dart,a71f1801b89c,widget,17,todo,,
-mobile/test/presentation/widgets/collection/space_collection_section_test.dart,26ee9399410b,widget,18,todo,,
+mobile/test/presentation/widgets/bottom_sheet/space_bottom_sheet_share_link_test.dart,7f006a7970b3,database,18,ported,,"kotlin_test: SpacePagesTest, SpaceRoleMatrixTest"
+mobile/test/presentation/widgets/collection/collection_picker_test.dart,a71f1801b89c,widget,17,ported,,kotlin_test: AddToChoicesTest
+mobile/test/presentation/widgets/collection/space_collection_section_test.dart,26ee9399410b,widget,18,ported,,kotlin_test: AddToChoicesTest
 mobile/test/presentation/widgets/gallery_nav/gallery_bottom_nav_test.dart,be9be44d0718,widget,12,changed,The rail has grouping and display options; search is over any tab at once and is a place of a tablet's bar; the bar of a tablet stays at the bottom,"kotlin_test: ShellTest, ShellMotionTest"
 mobile/test/presentation/widgets/images/cache_aware_listener_tracker_mixin_test.dart,9a5ead8edd0b,widget,15,todo,,
 mobile/test/presentation/widgets/images/image_provider_test.dart,f984c707134a,widget,15,todo,,
@@ -235,16 +235,16 @@ mobile/test/presentation/widgets/people/people_grid_test.dart,111d8df02235,datab
 mobile/test/presentation/widgets/people/people_sort_button_test.dart,a8479975defd,database,22,ported,,"kotlin_test: PeopleScreenTest, PeopleModelTest"
 mobile/test/presentation/widgets/people/person_edit_birthday_modal_test.dart,d17cb6f1a951,pure,22,na,"The order of day, month and year of a wheel: the platform's calendar has none",
 mobile/test/presentation/widgets/people/person_edit_modals_refresh_test.dart,8395a7244d99,widget,22,ported,,"kotlin_test: PeopleTest, PeopleScreenTest, PersonScreenTest"
-mobile/test/presentation/widgets/remote_album/album_option_widget_test.dart,a29affb58e66,widget,17,todo,,
+mobile/test/presentation/widgets/remote_album/album_option_widget_test.dart,a29affb58e66,widget,17,ported,,kotlin_test: AlbumPageTest
 mobile/test/presentation/widgets/search/quick_date_picker_test.dart,02e9f53ed94a,widget,21,todo,,
 mobile/test/presentation/widgets/slideshow/slideshow_controller_test.dart,7dd0fb54891e,widget,37,todo,,
-mobile/test/presentation/widgets/spaces/space_album_bottom_sheet_test.dart,ad0388d4c624,widget,19,todo,,
-mobile/test/presentation/widgets/spaces/space_album_empty_state_test.dart,984a0ecf103a,widget,19,todo,,
-mobile/test/presentation/widgets/spaces/space_album_folder_card_test.dart,19e19b8975ee,widget,19,todo,,
-mobile/test/presentation/widgets/spaces/space_album_kebab_test.dart,bf76fde0732e,widget,19,todo,,
-mobile/test/presentation/widgets/spaces/space_albums_shelf_test.dart,f17cbc30ef68,database,19,todo,,
-mobile/test/presentation/widgets/spaces/space_detail_kebab_test.dart,689e582f0ee3,widget,18,todo,,
-mobile/test/presentation/widgets/spaces/space_edit_sheet_test.dart,5310fa6bf306,widget,18,todo,,
+mobile/test/presentation/widgets/spaces/space_album_bottom_sheet_test.dart,ad0388d4c624,widget,19,ported,,kotlin_test: SpacePagesTest
+mobile/test/presentation/widgets/spaces/space_album_empty_state_test.dart,984a0ecf103a,widget,19,ported,,kotlin_test: SpacePagesTest
+mobile/test/presentation/widgets/spaces/space_album_folder_card_test.dart,19e19b8975ee,widget,19,ported,,kotlin_test: SpacePagesTest
+mobile/test/presentation/widgets/spaces/space_album_kebab_test.dart,bf76fde0732e,widget,19,ported,,kotlin_test: SpacePagesTest
+mobile/test/presentation/widgets/spaces/space_albums_shelf_test.dart,f17cbc30ef68,database,19,ported,,kotlin_test: SpacePagesTest
+mobile/test/presentation/widgets/spaces/space_detail_kebab_test.dart,689e582f0ee3,widget,18,ported,,kotlin_test: SpaceRoleMatrixTest
+mobile/test/presentation/widgets/spaces/space_edit_sheet_test.dart,5310fa6bf306,widget,18,ported,,kotlin_test: SpacePagesTest
 mobile/test/presentation/widgets/timeline/asset_scan_test.dart,3d5cede5881c,pure,13,changed,"A photo is found through its row, not by reading the timeline in chunks",DatabaseTimelinesTest: a photo named by its id is found; TimelinePositionTest
 mobile/test/presentation/widgets/timeline/fixed_segment_builder_test.dart,9d96219739b7,pure,13,changed,"no Group by: the grid is filled, day headings are a choice, years have gaps (owner, spec 5.1)",GridLayoutTest
 mobile/test/presentation/widgets/timeline/fixed_segment_row_test.dart,35532b5bf635,widget,13,ported,,TimelineViewTest (nothing is asked for in a fling)
@@ -260,7 +260,7 @@ mobile/test/presentation/widgets/timeline/timeline_grouping_bottom_pill_test.dar
 mobile/test/presentation/widgets/timeline/timeline_grouping_selector_test.dart,387031739269,database,14,ported,,"kotlin_test: GroupingRowTest, ShellTest, TimelineLayersTest (begins in All)"
 mobile/test/presentation/widgets/timeline/timeline_header_test.dart,98b81b2aa3ba,widget,13,changed,"years have gaps instead of headings; a day heading selects its day when it is held or while selecting (owner, spec 5.1)",TimelineViewTest
 mobile/test/presentation/widgets/timeline/timeline_route_scope_test.dart,a50816d8ef53,database,14,changed,Nothing is provided for a subtree: an OverviewState belongs to its page,"kotlin_test: TimelineLayersTest (each page its own, begins in All), PhotosTabTest"
-mobile/test/presentation/widgets/timeline/timeline_scroll_drain_scope_test.dart,6e8de9174171,widget,18,todo,,view in timeline
+mobile/test/presentation/widgets/timeline/timeline_scroll_drain_scope_test.dart,6e8de9174171,widget,18,todo,,view in timeline: needs the viewer (15)
 mobile/test/presentation/widgets/timeline/timeline_scroll_target_test.dart,082ecccb81b6,pure,13,changed,"A place is a photo and, when it is gone, its day in the snapshot (positionOfDay); no rows are computed beside the layout","kotlin_test: TimelinePositionTest, GridLayoutTest, TimelineTest (Years and Months ask where it is)"
 mobile/test/presentation/widgets/timeline/timeline_scroll_to_top_test.dart,8afbcc6a707e,widget,13,na,a tap on the status bar is iOS,
 mobile/test/presentation/widgets/timeline/timeline_scrubber_offset_test.dart,eea47b4e55f8,pure,14,changed,The track lies between the header and the dock and moves with nothing,kotlin_test: ScrubberTest
@@ -290,7 +290,7 @@ mobile/test/providers/infrastructure/space_editable_provider_test.dart,1d8a39cbc
 mobile/test/providers/infrastructure/space_people_provider_test.dart,d8625928f4d2,service,22,ported,,"kotlin_test: PeopleTest, PeopleModelTest, LiveCollectionListsTest"
 mobile/test/providers/shared_space_provider_test.dart,26c6a093d19d,service,18,ported,,kotlin_test: ServerListTest
 mobile/test/providers/sync_status_provider_test.dart,b026d08dd621,pure,6,changed,No content counter: the database says what changed (CoreDatabase.observe),kotlin_test: ChangesTest
-mobile/test/providers/timeline/highlighted_asset_test.dart,79cc78a59601,pure,18,todo,,view in timeline
+mobile/test/providers/timeline/highlighted_asset_test.dart,79cc78a59601,pure,18,todo,,view in timeline: needs the viewer (15)
 mobile/test/providers/timeline/overview_drilldown_provider_test.dart,a0bef803bba6,database,14,ported,,kotlin_test: TimelineLayersTest
 mobile/test/providers/timeline/overview_representative_cache_provider_test.dart,e29f0a692de7,pure,14,changed,Covers are chosen once per snapshot off the main thread,"kotlin_test: OverviewIndexTest, CardsViewTest"
 mobile/test/providers/timeline/photos_overview_zoom_provider_test.dart,f18513b7b1a0,database,14,ported,,kotlin_test: TimelineLayersTest
@@ -331,7 +331,7 @@ mobile/test/unit/presentation/actions/favorite_action_test.dart,d2c2c9824825,wid
 mobile/test/unit/presentation/actions/lock_action_test.dart,2c4e9a508571,widget,30,ported,,see cases
 mobile/test/unit/presentation/actions/open_in_browser_action_test.dart,c546b59638ae,widget,16,ported,,kotlin_test: EligibilityTest
 mobile/test/unit/presentation/actions/partner_action_test.dart,666ed713a497,widget,27,ported,,see cases
-mobile/test/unit/presentation/actions/remove_from_space_action_test.dart,7f77abe4a895,widget,18,todo,,
+mobile/test/unit/presentation/actions/remove_from_space_action_test.dart,7f77abe4a895,widget,18,ported,,kotlin_test: SpacePagesTest
 mobile/test/unit/presentation/actions/restore_action_test.dart,d87dc48749b2,widget,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/share_action_test.dart,a4879f8c04fe,widget,16,todo,,
 mobile/test/unit/presentation/actions/share_link_action_test.dart,cd1a16676628,widget,16,ported,,kotlin_test: TransferTest
@@ -345,7 +345,7 @@ mobile/test/unit/presentation/memory_title_test.dart,1d5cf2059b10,widget,25,port
 mobile/test/unit/presentation/partner_page_test.dart,8949ee78b193,widget,27,ported,,kotlin_test: PartnersTest
 mobile/test/unit/repositories/settings_repository_test.dart,7edb0bb5d435,pure,29,changed,No codec per key: the whole of the settings is serialized,kotlin_test: SettingsFileTest
 mobile/test/unit/services/asset_service_test.dart,16f137e00320,database,16,todo,,"date and time are 23, stacking an edited upload is 8"
-mobile/test/unit/services/gallery_permission_service_test.dart,3074e906ae5c,service,18,todo,,
+mobile/test/unit/services/gallery_permission_service_test.dart,3074e906ae5c,service,18,todo,,"media permissions, not of spaces: slice 7 or 10"
 mobile/test/unit/services/hash_service_test.dart,ce446868be23,service,7,ported,,kotlin_test: HasherTest
 mobile/test/unit/services/remote_album_service_test.dart,0278a51fff4d,service,17,ported,,kotlin_test: MutationConformance
 mobile/test/unit/utils/asset_filter_test.dart,035768c28397,pure,16,ported,,kotlin_test: EligibilityTest
@@ -368,7 +368,7 @@ mobile/test/utils/space_face_recognition_test.dart,a1d83a4220ec,pure,22,ported,,
 mobile/test/utils/space_link_album_candidates_test.dart,23323447ab2a,pure,19,ported,,kotlin_test: CollectionPolicyTest
 mobile/test/utils/space_permissions_test.dart,c70cfa9d06fe,pure,18,ported,,"kotlin_test: CollectionPolicyTest, DatabaseCollectionsTest"
 mobile/test/utils_legacy/action_button_utils_test.dart,e9aeab601867,pure,16,fixture,,kotlin_test: ViewerFixtureTest
-mobile/test/widgets/common/collection_sort_button_test.dart,f16509a596f2,widget,17,todo,,
+mobile/test/widgets/common/collection_sort_button_test.dart,f16509a596f2,widget,17,ported,,"kotlin_test: AlbumsScreenTest, SpacesScreenTest, AlbumsModelTest, SpacesModelTest"
 mobile/test/widgets/common/immich_sliver_app_bar_logo_test.dart,46fcd3a7bd70,database,12,changed,The header names its page and has no logo; the sync line takes no room,kotlin_test: ShellTest
 mobile/test/widgets/common/location_picker_test.dart,ba2fa78a2c3b,widget,24,ported,,"kotlin_test: LocationScreensTest, CoordinatesTest"
 mobile/test/widgets/map_utils_location_permission_test.dart,d58bd23bd45e,widget,24,ported,,kotlin_test: LocatingTest
@@ -377,4 +377,4 @@ mobile/test/widgets/settings/asset_list_group_settings_test.dart,9a3dd5d0b301,da
 mobile/test/widgets/settings/beta_sync_settings/sync_status_and_actions_test.dart,88cd1b74546f,database,6,changed,"The reset of everything is offered where a start fails, and clears the app; counts per table are not shown",kotlin_test: StartupTest
 mobile/test/widgets/settings/nav_setting_test.dart,599f1241f15d,database,12,ported,,"kotlin_test: ScreensTest, SettingsFileTest"
 mobile/test/widgets/settings/networking_settings_test.dart,e376735a73d6,database,29,changed,"Asked when switching is turned on or from the notice that says it is inactive, not at every visit",kotlin_test: NetworkingTest
-mobile/test/widgets/spaces/space_card_test.dart,0ec83efd3f75,widget,18,todo,,
+mobile/test/widgets/spaces/space_card_test.dart,0ec83efd3f75,widget,18,ported,,kotlin_test: SpacesScreenTest
