@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -42,6 +43,8 @@ fun galleryHttpClient(
     .followRedirects(false)
     .followSslRedirects(false)
     .apply { if (tls != null) sslSocketFactory(tls.socketFactory, tls.trustManager) }
+    // A screen of thumbnails opens as many as `Fetches` allows; without HTTP/2 the next one would open most of them again.
+    .connectionPool(ConnectionPool(32, 1, TimeUnit.MINUTES))
     .dispatcher(Dispatcher().apply { maxRequestsPerHost = 64 })
     .connectTimeout(Duration.ofSeconds(10))
     .build()

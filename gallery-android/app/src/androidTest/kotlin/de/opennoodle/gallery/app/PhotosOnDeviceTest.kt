@@ -45,6 +45,7 @@ import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.feature.photos.PhotosModel
+import de.opennoodle.gallery.feature.photos.PhotosPictures
 import de.opennoodle.gallery.feature.photos.PhotosTab
 import de.opennoodle.gallery.ui.design.shell.DockFold
 import de.opennoodle.gallery.ui.design.shell.ShellRoom
@@ -52,7 +53,6 @@ import de.opennoodle.gallery.ui.design.shell.TabHost
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
 import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
 import de.opennoodle.gallery.ui.design.theme.GalleryTheme
-import de.opennoodle.gallery.ui.timeline.GridPictures
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -120,7 +120,7 @@ class PhotosOnDeviceTest {
     scenario = ActivityScenario.launch(ComponentActivity::class.java).onActivity { activity ->
       val images = Images(activity.applicationContext, scope, Pictures, ServerImages { throw AppException(AppError.Offline) }, link)
       val model = PhotosModel(scope, timelines, settings, status, link)
-      val pictures = GridPictures(images, model::details)
+      val pictures = PhotosPictures.of(images, model::details)
       val host = TabHost(Tab.Photos, DockFold(activity.resources.displayMetrics.density)).apply {
         room = ShellRoom(100.dp, 100.dp)
         isShown = true
@@ -280,7 +280,7 @@ class PhotosOnDeviceTest {
     val model = PhotosModel(scope, timelines, settings, status, link)
     scenario = ActivityScenario.launch(ComponentActivity::class.java).onActivity { activity ->
       val images = Images(activity.applicationContext, scope, Pictures, ServerImages { throw AppException(AppError.Offline) }, link)
-      val pictures = GridPictures(images, model::details)
+      val pictures = PhotosPictures.of(images, model::details)
       val host = TabHost(Tab.Photos, DockFold(activity.resources.displayMetrics.density)).apply { isShown = true }
       activity.setContent { ProvideStrings(rememberStringsLoader()) { GalleryTheme { PhotosTab(host, model, pictures) } } }
     }
