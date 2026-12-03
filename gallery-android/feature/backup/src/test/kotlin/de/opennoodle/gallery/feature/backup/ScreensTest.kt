@@ -324,6 +324,8 @@ class ScreensTest {
     override fun setDelay(seconds: Int) { done += "delay $seconds" }
     override fun setStaleNotice(on: Boolean) { done += "stale $on" }
     override fun openAlbums() { done += "albums" }
+    override fun setSyncAlbums(on: Boolean) { done += "sync albums $on" }
+    override fun organizeNow() { done += "organize" }
     override fun allowNotifications() { done += "allow" }
     override fun openChannel(channel: NoticeChannel) { done += "$channel" }
     override fun back() { done += "back" }
@@ -355,6 +357,30 @@ class ScreensTest {
     node("stale-notice").assertIsNotEnabled()
     node("allow-notifications").performScrollTo().performClick()
     assertEquals(listOf("allow"), done)
+  }
+
+  @Test
+  fun `albums go into server albums only when chosen, and organizing says how far it came`() {
+    var shown by mutableStateOf(options)
+    compose.setContent { Window { OptionsScreen(shown, optionActions) } }
+    node("sync-albums").performScrollTo().assertIsOff()
+    gone("organize")
+    node("sync-albums").performClick()
+    shown = options.copy(syncAlbums = true)
+    compose.waitForIdle()
+    node("organize").performScrollTo().performClick()
+    assertEquals(listOf("sync albums true", "organize"), done)
+    shown = shown.copy(organizing = Organizing.Running)
+    compose.waitForIdle()
+    node("organize").assertIsNotEnabled()
+    compose.onNodeWithTag("organizing", useUnmergedTree = true).assertExists()
+    shown = shown.copy(organizing = Organizing.Done(3))
+    compose.waitForIdle()
+    compose.onNodeWithText("Added 3 photos to their albums").assertExists()
+    node("organize").assertIsEnabled()
+    shown = shown.copy(organizing = Organizing.Failed(away = true))
+    compose.waitForIdle()
+    compose.onNodeWithText("Offline. This needs your server.").assertExists()
   }
 
   // Lists

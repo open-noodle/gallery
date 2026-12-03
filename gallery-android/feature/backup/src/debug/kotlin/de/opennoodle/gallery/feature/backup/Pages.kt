@@ -58,6 +58,8 @@ internal object Pages {
     override fun setDelay(seconds: Int) = Unit
     override fun setStaleNotice(on: Boolean) = Unit
     override fun openAlbums() = Unit
+    override fun setSyncAlbums(on: Boolean) = Unit
+    override fun organizeNow() = Unit
     override fun allowNotifications() = Unit
     override fun openChannel(channel: NoticeChannel) = Unit
     override fun start() = Unit
@@ -132,6 +134,10 @@ internal object Pages {
     put("verify-all", verify(VerifyState.Done(VerifyResult(mapOf(VerifyGroup.BackedUp to 1_248), emptyMap(), NOW, false))))
     put("verify-refused", verify(VerifyState.Refused(GlobalReason.Offline)))
     put("options") { OptionsScreen(options, nothing) }
+    put("options-albums") { OptionsScreen(options.copy(syncAlbums = true), nothing) }
+    put("options-organizing") { OptionsScreen(options.copy(syncAlbums = true, organizing = Organizing.Running), nothing) }
+    put("options-organized") { OptionsScreen(options.copy(syncAlbums = true, organizing = Organizing.Done(12)), nothing) }
+    put("options-organize-offline") { OptionsScreen(options.copy(syncAlbums = true, organizing = Organizing.Failed(away = true)), nothing) }
     put("options-off") { OptionsScreen(options.copy(enabled = false), nothing) }
     put("options-silent") { OptionsScreen(options.copy(notifications = false, background = null), nothing) }
     put("notifications") { NotificationsScreen(staleNotice = true, notifications = true, nothing) }

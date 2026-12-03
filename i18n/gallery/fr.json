@@ -1539,6 +1539,7 @@
   "open_in_app_banner_title": "Ouvrir dans Immich",
   "open_in_apple_maps": "Ouvrir dans Apple Plans",
   "open_in_google_maps": "Ouvrir dans Google Maps",
+  "organize_into_albums_done": "{count, plural, =0 {Rien de nouveau à ajouter} one {# photo ajoutée à son album} other {# photos ajoutées à leurs albums}}",
   "partner_gone": "Ces photos ne sont plus partagées avec vous",
   "partner_timeline_failed": "Le réglage de la vue chronologique n'a pas pu être modifié",
   "people_need_server": "Le contenu apparaîtra ici dès que le serveur répondra.",
