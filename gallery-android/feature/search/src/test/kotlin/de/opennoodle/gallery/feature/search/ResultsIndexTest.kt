@@ -61,6 +61,21 @@ class ResultsIndexTest {
   }
 
   @Test
+  fun `a month is read only where the grid asks for it, so reading one does not read the rest one after another`() = runTest {
+    val asked = mutableListOf<String>()
+    val many = browse.copy(buckets = (1..9).map { SearchBucket("2024-0$it-01", 3) }.reversed())
+    val index = ResultsIndex(many, CoroutineScope(StandardTestDispatcher(testScheduler))) { month -> asked += month; emptyList() }
+    advanceUntilIdle()
+    val first = asked.toList()
+    val shown = index.snapshot.value!!
+    // A stand-in of the fifth month.
+    val fifth = (0 until shown.size).first { shown.key(it).high == ResultsIndex.STAND_IN && (shown.key(it).low ushr 32).toInt() == 4 }
+    index.details(listOf(shown.key(fifth)))
+    advanceUntilIdle()
+    assertEquals(first + "2024-05-01", asked)
+  }
+
+  @Test
   fun `a ranked answer has no days, and pages of it only add`() = runTest {
     val first = Results(source = ResultsSource.Smart, hits = june, nextPage = 2, order = SearchOrder.Relevance, forState = SearchState().submit("x"), round = 4)
     val index = ResultsIndex(first, CoroutineScope(StandardTestDispatcher(testScheduler))) { error("no months") }

@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -36,6 +34,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -115,7 +115,8 @@ internal fun Head(
   modifier: Modifier,
 ) {
   Column(modifier.background(MaterialTheme.colorScheme.surface).statusBarsPadding().padding(top = 8.dp)) {
-    Box(Modifier.zIndex(1f)) { Field(model, state, options, capabilities, online, words, wide, paneOpen, onSheet, onPane) }
+    // Above the chips, which the lines lie over.
+    Column(Modifier.zIndex(1f)) { Field(model, state, options, capabilities, online, words, wide, paneOpen, onSheet, onPane) }
     Chips(model, state, options, online, words, onSheet)
     CountLine(model, state, answer, total, words)
   }
@@ -271,41 +272,45 @@ private fun Lines(
   onForget: (String) -> Unit,
   onType: (String) -> Unit,
 ) {
-  Surface(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth(), RoundedCornerShape(28.dp), MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 3.dp) {
-    LazyColumn(Modifier.heightIn(max = 360.dp).testTag("search-lines")) {
+  // A plain column: a few lines, which keep their places as the text changes, so a key press composes and measures only what
+  // changed. A lazy list composed them all anew each time, inside its measuring.
+  Surface(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth(), RoundedCornerShape(28.dp), MaterialTheme.colorScheme.surfaceContainer) {
+    Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()).testTag("search-lines")) {
       if (typed.isBlank()) {
-        if (recent.isNotEmpty()) item { Text(tr(S.recent_searches), Modifier.padding(16.dp, 12.dp).semantics { heading() }, style = MaterialTheme.typography.labelLarge) }
-        items(recent, key = { "recent:$it" }) { text ->
+        if (recent.isNotEmpty()) Text(tr(S.recent_searches), Modifier.padding(16.dp, 12.dp).semantics { heading() }, style = MaterialTheme.typography.labelLarge)
+        for (text in recent) key("recent:$text") {
           Row(Modifier.fillMaxWidth().clickable { onRecent(text) }.heightIn(min = 48.dp).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Clock, null, Modifier.size(20.dp))
             Text(text, Modifier.weight(1f).padding(horizontal = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             IconButton({ onForget(text) }) { Icon(Icons.Close, tr(S.search_mode_forget_recent, "text" to text)) }
           }
         }
-        item { Line("@", words.people, null) { onType("@") } }
-        item { Line("#", words.tags, null) { onType("#") } }
-        return@LazyColumn
+        Line(null, "@", words.people, null) { onType("@") }
+        Line(null, "#", words.tags, null) { onType("#") }
+        return@Column
       }
-      items(suggestions.all, key = { it.toString() }) { s ->
+      for ((i, s) in suggestions.all.withIndex()) key(i) {
         when (s) {
-          is Suggestion.Smart -> Line("✦", tr(S.search_mode_smart_search, "query" to s.text), tr(S.search_mode_smart_search_subtitle)) { take(s) }
-          is Suggestion.Person -> Line("@", s.person.name, s.person.count?.let { "$it" }) { take(s) }
-          is Suggestion.Tag -> Line("#", s.tag.value, s.tag.count?.let { "$it" }) { take(s) }
-          is Suggestion.Place -> Line("⌖", s.city ?: s.country, listOfNotNull(if (s.city != null) s.country else null, s.count?.toString()).joinToString(" · ").ifEmpty { null }) { take(s) }
-          is Suggestion.Date -> Line("◷", words.date(s.date), s.count?.toString()) { take(s) }
-          is Suggestion.Words -> Line("T", "“${s.text}”", words.where(s.where)) { take(s) }
+          is Suggestion.Smart -> Line(Icons.Search, "", tr(S.search_mode_smart_search, "query" to s.text), tr(S.search_mode_smart_search_subtitle)) { take(s) }
+          is Suggestion.Person -> Line(null, "@", s.person.name, s.person.count?.let { "$it" }) { take(s) }
+          is Suggestion.Tag -> Line(null, "#", s.tag.value, s.tag.count?.let { "$it" }) { take(s) }
+          is Suggestion.Place -> Line(Icons.Photos, "", s.city ?: s.country, listOfNotNull(if (s.city != null) s.country else null, s.count?.toString()).joinToString(" · ").ifEmpty { null }) { take(s) }
+          is Suggestion.Date -> Line(Icons.Clock, "", words.date(s.date), s.count?.toString()) { take(s) }
+          is Suggestion.Words -> Line(null, "T", "\"${s.text}\"", words.where(s.where)) { take(s) }
         }
       }
-      if (suggestions.isEmpty && !suggestions.loading) item { Line("", tr(S.search_mode_nothing_matches), null) {} }
-      if (suggestions.failed) item { Line("!", tr(S.search_mode_options_failed), null) {} }
+      if (suggestions.isEmpty && !suggestions.loading) Line(null, "", tr(S.search_mode_nothing_matches), null) {}
+      if (suggestions.failed) Line(null, "!", tr(S.search_mode_options_failed), null) {}
     }
   }
 }
 
 @Composable
-private fun Line(sign: String, text: String, second: String?, onClick: () -> Unit) {
+private fun Line(icon: androidx.compose.ui.graphics.vector.ImageVector?, sign: String, text: String, second: String?, onClick: () -> Unit) {
   Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-    Text(sign, Modifier.width(28.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
+    // Plain letters or an icon: signs outside the font cost a search through the fallback fonts.
+    if (icon != null) Icon(icon, null, Modifier.width(28.dp).size(20.dp), tint = MaterialTheme.colorScheme.primary)
+    else Text(sign, Modifier.width(28.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
     Column(Modifier.weight(1f)) {
       Text(text, maxLines = 2, overflow = TextOverflow.Ellipsis)
       if (second != null) Text(second, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
