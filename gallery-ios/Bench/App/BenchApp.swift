@@ -22,6 +22,7 @@ struct Root: View {
   @State private var bench: Bench?
   @State private var viewing: Viewing?
   @State private var acting: Acting?
+  @State private var peopling: Peopling?
   @State private var page: String?
   @Environment(\.horizontalSizeClass) private var width
 
@@ -37,7 +38,9 @@ struct Root: View {
           Tab("Albums", systemImage: "rectangle.stack", value: 4) { Color.clear }
         }
         Tab("Spaces", systemImage: "person.2", value: 1) { Color.clear }
-        Tab("Library", systemImage: "books.vertical", value: 2) { Color.clear }
+        Tab("Library", systemImage: "books.vertical", value: 2) {
+          if let peopling { PeopleStandIn(book: peopling.book) } else { Color.clear }
+        }
         Tab(value: 3, role: .search) { Color.clear }
       }
       .tabBarMinimizeBehavior(width == .regular ? .never : .onScrollDown)
@@ -75,6 +78,8 @@ struct Root: View {
       a.openDownloads = { page = "downloads" }
       a.actions.hooks.openDownloads = { page = "downloads" }
       acting = a
+      peopling = Peopling(v, a, o)
+      if o.page == "people" { tab = 2 }
     }
     try? await Task.sleep(for: .seconds(0.6))
     acting?.attach()

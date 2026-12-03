@@ -1,0 +1,235 @@
+import CoreAPI
+import CoreHTTP
+import CoreModel
+import Foundation
+
+/// Every server call of people (22), in the server's words. Lists are decoded by hand: stock Immich and older Gallery servers
+/// leave out fields the generated types require (spec 4.6), and a list must not fail for them.
+public struct PeopleCalls: PeopleServer {
+  /// What one page asks for, and how many pages are read at most: a server that never says the last page was is not followed
+  /// for ever (`person.dart`).
+  static let pageSize = 1000
+  static let mostPages = 100
+  static let spacePage = 100
+  private let caller: ApiCaller
+
+  public init(_ caller: ApiCaller) { self.caller = caller }
+
+  public func everybody(_ filter: PeopleFilter) async throws -> [Person] {
+    var people: [Person] = []
+    for page in 1...Self.mostPages {
+      var query: [(String, [String])] = [
+        ("withSharedSpaces", ["true"]), ("withHidden", ["false"]), ("page", [String(page)]), ("size", [String(Self.pageSize)]),
+      ]
+      if let type = filter.wire { query.append(("type", [type])) }
+      let answer: WirePeople = try await caller.fetch(ApiRequest(method: "GET", path: ["people"], query: query))
+      people += answer.people.filter { $0.isHidden != true }.compactMap { $0.person() }
+      if answer.hasNextPage != true || answer.people.isEmpty { break }
+    }
+    return people
+  }
+
+  /// A bare array: a short page is the only end (`shared_space_api.repository.dart`).
+  public func people(of space: RemoteId, _ filter: PeopleFilter) async throws -> [Person] {
+    var people: [Person] = []
+    for page in 0..<Self.mostPages {
+      var query: [(String, [String])] = [
+        ("limit", [String(Self.spacePage)]), ("offset", [String(page * Self.spacePage)]), ("withHidden", ["false"]),
+      ]
+      if let type = filter.wire { query.append(("type", [type])) }
+      let batch: [Tolerant<WireSpacePerson>] = try await caller.fetch(
+        ApiRequest(method: "GET", path: ["shared-spaces", space.description, "people"], query: query))
+      people += batch.compactMap(\.value).filter { $0.isHidden != true }.compactMap { $0.person(in: space) }
+      if batch.count < Self.spacePage { break }
+    }
+    return people
+  }
+
+  public func person(_ ref: PersonRef) async throws -> Person {
+    switch ref.write {
+    case let .own(id):
+      let p: WirePerson = try await caller.fetch(ApiRequest(method: "GET", path: ["people", id.description]))
+      guard let person = p.person() else { throw AppError.gone }
+      return person
+    case let .space(space, id):
+      let p: WireSpacePerson = try await caller.fetch(
+        ApiRequest(method: "GET", path: ["shared-spaces", space.description, "people", id.description]))
+      guard let person = p.person(in: space) else { throw AppError.gone }
+      return person
+    }
+  }
+
+  /// A space's person comes with the id of its profile and the space the photo was reached through; both are needed, or it is
+  /// the owner's own (`person_api_repository.dart` `_toAssetPerson`). On another's photo nobody here owns the own ones.
+  public func people(on asset: RemoteId, ownedByViewer: Bool) async throws -> [Person] {
+    let answer: WireAssetPeople = try await caller.fetch(ApiRequest(method: "GET", path: ["assets", asset.description]))
+    let space = answer.resolvedSpaceId.flatMap(RemoteId.init)
+    return (answer.people ?? []).filter { $0.isHidden != true }.compactMap { p in
+      if let space, let profile = p.spacePersonId.flatMap(RemoteId.init) {
+        return p.person(as: PersonRef(profile, space: space))
+      }
+      return p.person().map { var o = $0; o.isOthers = !ownedByViewer; return o }
+    }
+  }
+
+  public func rename(_ ref: PersonRef, to name: String) async throws -> Person? {
+    try await update(ref, ["name": .string(name)])
+  }
+
+  public func setBirthday(_ ref: PersonRef, to day: BirthDay) async throws -> Person? {
+    try await update(ref, ["birthDate": .string(day.wire)])
+  }
+
+  /// The one place a change of a person is sent: where `ref.write` says, and nowhere else.
+  private func update(_ ref: PersonRef, _ fields: [String: JSONValue]) async throws -> Person? {
+    let body = try caller.encode(JSONValue.object(fields))
+    switch ref.write {
+    case let .own(id):
+      let p: WirePerson = try await caller.fetch(ApiRequest(method: "PUT", path: ["people", id.description], body: body))
+      return p.person()
+    case let .space(space, id):
+      let p: WireSpacePerson = try await caller.fetch(
+        ApiRequest(method: "PUT", path: ["shared-spaces", space.description, "people", id.description], body: body))
+      return p.person(in: space)
+    }
+  }
+}
+
+/// The picture of a face, from the endpoint its profile names (`person_thumbnail_url.dart`).
+public struct ServerFacePictures: FacePictures {
+  private let connection: ServerConnection
+  private let session: Session
+
+  public init(_ connection: ServerConnection, _ session: Session) {
+    self.connection = connection
+    self.session = session
+  }
+
+  public func picture(of ref: PersonRef, version: String?) async -> Data? {
+    // The version changes the address, so a new face is not taken for the old one by any cache on the way.
+    let query: [(String, [String])] = version.map { [("c", [$0])] } ?? []
+    guard let answer = try? await connection.media(session, ref.thumbnailPath, query: query, headers: [("Accept", "image/*")]),
+      answer.code == 200
+    else { return nil }
+    return answer.body
+  }
+}
+
+// MARK: what the server says, as far as it is needed
+
+struct WirePeople: Decodable {
+  var people: [WirePerson] = []
+  var hasNextPage: Bool?
+
+  enum CodingKeys: CodingKey { case people, hasNextPage }
+  init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    people = (try c.decodeIfPresent([Tolerant<WirePerson>].self, forKey: .people))?.compactMap(\.value) ?? []
+    hasNextPage = try? c.decodeIfPresent(Bool.self, forKey: .hasNextPage)
+  }
+}
+
+struct WireProfile: Decodable {
+  var id: String?
+  var spaceId: String?
+  var type: String?
+}
+
+struct WirePerson: Decodable {
+  var id: String
+  var name: String?
+  var birthDate: String?
+  var updatedAt: String?
+  var numberOfAssets: Int?
+  var isFavorite: Bool?
+  var isHidden: Bool?
+  var type: String?
+  var spacePersonId: String?
+  var primaryProfile: WireProfile?
+
+  enum CodingKeys: CodingKey {
+    case id, name, birthDate, updatedAt, numberOfAssets, isFavorite, isHidden, type, spacePersonId, primaryProfile
+  }
+
+  /// Only the id must be there; whatever else is wrong is left out.
+  init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    name = try? c.decodeIfPresent(String.self, forKey: .name)
+    birthDate = try? c.decodeIfPresent(String.self, forKey: .birthDate)
+    updatedAt = try? c.decodeIfPresent(String.self, forKey: .updatedAt)
+    numberOfAssets = try? c.decodeIfPresent(Int.self, forKey: .numberOfAssets)
+    isFavorite = try? c.decodeIfPresent(Bool.self, forKey: .isFavorite)
+    isHidden = try? c.decodeIfPresent(Bool.self, forKey: .isHidden)
+    type = try? c.decodeIfPresent(String.self, forKey: .type)
+    spacePersonId = try? c.decodeIfPresent(String.self, forKey: .spacePersonId)
+    primaryProfile = try? c.decodeIfPresent(WireProfile.self, forKey: .primaryProfile)
+  }
+
+  /// A space's profile where the server names one, so that edits and the picture go to the space (`_toPerson`).
+  func person() -> Person? {
+    if let profile = primaryProfile, profile.type == "space-person", let space = profile.spaceId.flatMap(RemoteId.init),
+      let id = RemoteId(self.id)
+    {
+      return person(as: PersonRef(id, space: space))
+    }
+    return RemoteId(id).flatMap { person(as: PersonRef($0)) }
+  }
+
+  func person(as ref: PersonRef) -> Person? {
+    Person(
+      ref, name: name ?? "", birthDate: birthDate.flatMap(BirthDay.init(wire:)), updatedAt: updatedAt, photos: numberOfAssets,
+      isFavorite: isFavorite ?? false, isPet: type == "pet")
+  }
+}
+
+struct WireSpacePerson: Decodable {
+  var id: String
+  var name: String?
+  var birthDate: String?
+  var updatedAt: String?
+  var assetCount: Int?
+  var isFavorite: Bool?
+  var isHidden: Bool?
+  var type: String?
+
+  enum CodingKeys: CodingKey { case id, name, birthDate, updatedAt, assetCount, isFavorite, isHidden, type }
+
+  init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    name = try? c.decodeIfPresent(String.self, forKey: .name)
+    birthDate = try? c.decodeIfPresent(String.self, forKey: .birthDate)
+    updatedAt = try? c.decodeIfPresent(String.self, forKey: .updatedAt)
+    assetCount = try? c.decodeIfPresent(Int.self, forKey: .assetCount)
+    isFavorite = try? c.decodeIfPresent(Bool.self, forKey: .isFavorite)
+    isHidden = try? c.decodeIfPresent(Bool.self, forKey: .isHidden)
+    type = try? c.decodeIfPresent(String.self, forKey: .type)
+  }
+
+  func person(in space: RemoteId) -> Person? {
+    guard let id = RemoteId(id) else { return nil }
+    return Person(
+      PersonRef(id, space: space), name: name ?? "", birthDate: birthDate.flatMap(BirthDay.init(wire:)), updatedAt: updatedAt,
+      photos: assetCount, isFavorite: isFavorite ?? false, isPet: type == "pet")
+  }
+}
+
+struct WireAssetPeople: Decodable {
+  var people: [WirePerson]?
+  var resolvedSpaceId: String?
+
+  enum CodingKeys: CodingKey { case people, resolvedSpaceId }
+
+  init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    people = try? c.decodeIfPresent([Tolerant<WirePerson>].self, forKey: .people)?.compactMap(\.value)
+    resolvedSpaceId = try? c.decodeIfPresent(String.self, forKey: .resolvedSpaceId)
+  }
+}
+
+/// One element of a list that may be what it should, or not; a broken one is dropped, not the list.
+struct Tolerant<T: Decodable>: Decodable {
+  let value: T?
+  init(from decoder: any Decoder) throws { value = try? T(from: decoder) }
+}

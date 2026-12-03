@@ -1,0 +1,481 @@
+#if canImport(UIKit)
+import CoreAPI
+import CoreModel
+import GalleryImages
+import GalleryStrings
+import SwiftUI
+import UIDesign
+import UIMotion
+
+// MARK: faces
+
+/// A face in a circle; a plain symbol until its picture came, or where there is none. Its words are the cell's.
+struct FaceView: View {
+  let book: PeopleBook
+  let person: Person
+  let side: CGFloat
+  @State private var picture: CGImage?
+  @Environment(\.displayScale) private var scale
+
+  var body: some View {
+    ZStack {
+      Circle().fill(.quaternary)
+      if let picture {
+        Image(decorative: picture, scale: 1).resizable().scaledToFill()
+      } else {
+        Image(systemName: person.isPet ? "pawprint.fill" : "person.fill").font(.system(size: side * 0.4)).foregroundStyle(.secondary)
+      }
+    }
+    .frame(width: side, height: side)
+    .clipShape(Circle())
+    .accessibilityHidden(true)
+    .task(id: "\(person.ref.id)\(person.ref.space?.description ?? "")\(person.updatedAt ?? "")") {
+      let px = Int(side * scale)
+      guard let data = await book.pictures.data(person.ref, person.updatedAt) else { return }
+      let decoded = await Task.detached(priority: .userInitiated) { PictureFile(data).decode(long: px) }.value
+      if !Task.isCancelled { picture = decoded }
+    }
+  }
+}
+
+// MARK: the page of people
+
+/// Everybody, or one space's people (22.1, 22.4). The host gives it a navigation stack.
+public struct PeoplePage: View {
+  @Bindable var model: PeopleModel
+  @Environment(\.strings) private var strings
+  @ScaledMetric(relativeTo: .body) private var face: CGFloat = 88
+  @State private var naming: Person?
+
+  public init(_ model: PeopleModel) { self.model = model }
+
+  private var text: PeopleText { PeopleText(strings: strings) }
+
+  public var body: some View {
+    content
+      .navigationTitle(strings(S.people))
+      .searchable(text: $model.search, prompt: strings(S.filter_people))
+      .toolbar { ToolbarItem(placement: .topBarTrailing) { choices } }
+      .refreshable { model.retry() }
+      .task { model.appear() }
+      .sheet(item: $naming) { person in
+        NameSheet(person: person, book: model.book) { naming = nil }
+      }
+  }
+
+  @ViewBuilder private var content: some View {
+    let list = model.list, shown = model.shown
+    if list.isMissing {
+      ContentUnavailableView {
+        Label(strings(S.spaces_error_loading_people), systemImage: "person.crop.circle.badge.exclamationmark")
+      } description: {
+        if PeopleText.isAway(list.error) { Text(strings(S.people_need_server)) }
+      } actions: {
+        Button(strings(S.retry)) { model.retry() }
+      }
+    } else if list.people.isEmpty && list.origin == .nowhere {
+      ProgressView().accessibilityLabel(strings(S.loading))
+    } else if list.people.isEmpty {
+      empty
+    } else if shown.isEmpty {
+      ContentUnavailableView(strings(S.search_no_people_named, ["name": .text(model.search.trimmingCharacters(in: .whitespaces))]),
+        systemImage: "magnifyingglass")
+    } else {
+      ScrollView {
+        if let stale = text.stale(list, filter: model.asked.filter) {
+          Label(stale, systemImage: "icloud.slash").font(.footnote).foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal)
+        }
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: face + 16), spacing: 12)], spacing: 16) {
+          ForEach(shown) { person in cell(person) }
+        }
+        .padding(.horizontal)
+      }
+    }
+  }
+
+  @ViewBuilder private var empty: some View {
+    if model.space != nil && model.asked.filter != .pets {
+      ContentUnavailableView(strings(S.spaces_no_people), systemImage: "person.2", description: Text(strings(S.spaces_no_people_description)))
+    } else if model.asked.filter == .pets {
+      ContentUnavailableView(strings(S.search_no_pets), systemImage: "pawprint")
+    } else {
+      ContentUnavailableView(strings(S.search_no_people), systemImage: "person")
+    }
+  }
+
+  private func cell(_ person: Person) -> some View {
+    let naming = model.access(.personName, person)
+    return Button { model.book.hooks.open?(person.ref) } label: {
+      VStack(spacing: 6) {
+        FaceView(book: model.book, person: person, side: face)
+        Text(person.hasName ? person.name : " ").font(.subheadline.weight(.medium)).lineLimit(2).multilineTextAlignment(.center)
+          .foregroundStyle(.primary)
+      }
+      .frame(maxWidth: .infinity)
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(text.label(person))
+    .accessibilityHint(strings(S.view_person))
+    .contextMenu {
+      if naming.isOffered {
+        Button(strings(person.hasName ? S.edit_name : S.add_a_name), systemImage: "pencil") { self.naming = person }
+          .disabled(naming != .allowed)
+      }
+    }
+  }
+
+  private var choices: some View {
+    Menu {
+      Picker(strings(S.sort_people_by), selection: Binding(get: { model.asked.sort }, set: { model.sort($0) })) {
+        Text(strings(S.sort_people_most_photos)).tag(PeopleSort.photoCount)
+        Text(strings(S.name)).tag(PeopleSort.name)
+      }
+      if model.canFilter {
+        Picker(strings(S.filter_people_by), selection: Binding(get: { model.asked.filter }, set: { model.filter($0) })) {
+          Text(strings(S.all)).tag(PeopleFilter.all)
+          Text(strings(S.people)).tag(PeopleFilter.people)
+          Text(strings(S.pets)).tag(PeopleFilter.pets)
+        }
+      }
+    } label: {
+      Label(strings(S.sort_people_by), systemImage: "line.3.horizontal.decrease.circle")
+    }
+  }
+}
+
+// MARK: one person
+
+/// Somebody's page (22.2): the photos come from the host, which knows timelines.
+public struct PersonPage<Photos: View>: View {
+  let model: PersonModel
+  let photos: Photos
+  @Environment(\.strings) private var strings
+  @ScaledMetric(relativeTo: .title) private var face: CGFloat = 72
+  @State private var open: Open?
+
+  enum Open: String, Identifiable {
+    case name, birthday
+    var id: String { rawValue }
+  }
+
+  public init(_ model: PersonModel, @ViewBuilder photos: () -> Photos) {
+    self.model = model
+    self.photos = photos()
+  }
+
+  private var text: PeopleText { PeopleText(strings: strings) }
+
+  public var body: some View {
+    Group {
+      if let person = model.person {
+        VStack(spacing: 0) {
+          header(person)
+          photos.frame(maxHeight: .infinity)
+        }
+      } else if model.isGone {
+        ContentUnavailableView(
+          strings(S.person_unavailable_title), systemImage: "person.slash", description: Text(strings(S.person_unavailable_description)))
+      } else if model.error != nil {
+        ContentUnavailableView {
+          Label(strings(S.spaces_error_loading_people), systemImage: "person.crop.circle.badge.exclamationmark")
+        } description: {
+          Text(strings(S.people_need_server))
+        } actions: {
+          Button(strings(S.retry)) { model.appear() }
+        }
+      } else {
+        ProgressView().accessibilityLabel(strings(S.loading))
+      }
+    }
+    .navigationTitle(model.person.map { $0.hasName ? $0.name : "" } ?? "")
+    .navigationBarTitleDisplayMode(.inline)
+    .toolbar { ToolbarItemGroup(placement: .topBarTrailing) { tools } }
+    .task { model.appear() }
+    .sheet(item: $open) { which in
+      if let person = model.person {
+        switch which {
+        case .name: NameSheet(person: person, book: model.book) { open = nil }
+        case .birthday: BirthdaySheet(person: person, book: model.book) { open = nil }
+        }
+      }
+    }
+  }
+
+  @ViewBuilder private var tools: some View {
+    if let person = model.person {
+      if let search = model.book.hooks.search {
+        Button(strings(S.search), systemImage: "magnifyingglass") { search(person) }
+      }
+      let name = model.access(.personName), birthday = model.access(.personBirthday)
+      if name.isOffered || birthday.isOffered {
+        Menu {
+          if name.isOffered { option(strings(S.edit_name), "pencil", name) { open = .name } }
+          if birthday.isOffered {
+            option(strings(person.birthDate == nil ? S.add_birthday : S.edit_birthday), "birthday.cake", birthday) { open = .birthday }
+          }
+        } label: {
+          Label(strings(S.show_person_options), systemImage: "ellipsis.circle")
+        }
+      }
+    }
+  }
+
+  /// Disabled offline, and saying so.
+  private func option(_ title: String, _ symbol: String, _ access: EditAccess, _ action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Label(title, systemImage: symbol)
+      if access != .allowed { Text(strings(S.offline)) }
+    }
+    .disabled(access != .allowed)
+  }
+
+  private func header(_ person: Person) -> some View {
+    let name = model.access(.personName), birthday = model.access(.personBirthday)
+    let now = today(model.book.services.now())
+    return HStack(alignment: .center, spacing: 16) {
+      FaceView(book: model.book, person: person, side: face)
+      VStack(alignment: .leading, spacing: 4) {
+        if person.hasName {
+          Text(person.name).font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
+        } else if name == .allowed {
+          Button(strings(S.add_a_name)) { open = .name }.font(.title3.weight(.semibold))
+        }
+        if let day = person.birthDate {
+          Text(text.birthday(day, today: now)).font(.subheadline).foregroundStyle(.secondary)
+        } else if birthday == .allowed {
+          Button(strings(S.add_birthday)) { open = .birthday }.font(.subheadline)
+        }
+        if let count = person.photos {
+          Text(strings(S.items_count, ["count": .number(count)])).font(.subheadline).foregroundStyle(.secondary)
+        }
+      }
+      Spacer(minLength: 0)
+    }
+    .padding(.horizontal)
+    .padding(.vertical, 12)
+    .accessibilityElement(children: .contain)
+  }
+}
+
+// MARK: forms
+
+/// An empty name takes it away. Stays open, with the reason, when the server refuses; closes when it agreed.
+struct NameSheet: View {
+  let person: Person
+  let book: PeopleBook
+  let close: () -> Void
+  @State private var name = ""
+  @State private var busy = false
+  @State private var failure: String?
+  @Environment(\.strings) private var strings
+
+  var body: some View {
+    NavigationStack {
+      Form {
+        TextField(strings(S.name), text: $name).textContentType(.name).textInputAutocapitalization(.words)
+          .submitLabel(.done).onSubmit(save).disabled(busy)
+        if let failure { Notice(failure, .problem) }
+      }
+      .navigationTitle(strings(person.hasName ? S.edit_name : S.add_a_name))
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) { Button(strings(S.cancel), action: close) }
+        ToolbarItem(placement: .confirmationAction) {
+          if busy { ProgressView() } else { Button(strings(S.save), action: save) }
+        }
+      }
+    }
+    .presentationDetents([.medium, .large])
+    .onAppear { name = person.name }
+  }
+
+  private func save() {
+    let wanted = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    if wanted == person.name.trimmingCharacters(in: .whitespacesAndNewlines) { return close() }
+    busy = true
+    failure = nil
+    Task {
+      let error = await book.rename(person, wanted)
+      busy = false
+      if let error { failure = PeopleText(strings: strings).failure(error, S.errors_unable_to_save_name) } else { close() }
+    }
+  }
+}
+
+/// A day that has been. Without one, thirty years ago, as in Flutter.
+struct BirthdaySheet: View {
+  let person: Person
+  let book: PeopleBook
+  let close: () -> Void
+  @State private var day = Date()
+  @State private var busy = false
+  @State private var failure: String?
+  @Environment(\.strings) private var strings
+
+  private var calendar: Calendar {
+    var c = Calendar(identifier: .gregorian)
+    c.timeZone = .gmt
+    return c
+  }
+
+  var body: some View {
+    NavigationStack {
+      Form {
+        DatePicker(strings(S.edit_birthday), selection: $day, in: ...Date(), displayedComponents: .date)
+          .datePickerStyle(.graphical).environment(\.timeZone, .gmt).labelsHidden().disabled(busy)
+        if let failure { Notice(failure, .problem) }
+      }
+      .navigationTitle(strings(person.birthDate == nil ? S.add_birthday : S.edit_birthday))
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) { Button(strings(S.cancel), action: close) }
+        ToolbarItem(placement: .confirmationAction) {
+          if busy { ProgressView() } else { Button(strings(S.save), action: save) }
+        }
+      }
+    }
+    .onAppear {
+      let now = today(book.services.now())
+      let start = person.birthDate ?? BirthDay(year: now.year - 30, month: 1, day: 1)
+      day = calendar.date(from: DateComponents(year: start.year, month: start.month, day: start.day)) ?? Date()
+    }
+  }
+
+  private func save() {
+    let c = calendar.dateComponents([.year, .month, .day], from: day)
+    let chosen = BirthDay(year: c.year ?? 1970, month: c.month ?? 1, day: c.day ?? 1)
+    busy = true
+    failure = nil
+    Task {
+      let error = await book.setBirthday(person, chosen)
+      busy = false
+      if let error { failure = PeopleText(strings: strings).failure(error, S.errors_unable_to_save_date_of_birth) } else { close() }
+    }
+  }
+}
+
+// MARK: elsewhere
+
+/// A row of people for the Library (22.4), with space people. `all` opens the page.
+public struct PeopleShelf: View {
+  let model: PeopleModel
+  let all: () -> Void
+  @Environment(\.strings) private var strings
+  @ScaledMetric(relativeTo: .body) private var face: CGFloat = 64
+
+  public init(_ model: PeopleModel, all: @escaping () -> Void) {
+    self.model = model
+    self.all = all
+  }
+
+  public var body: some View {
+    let people = Array(model.list.people.prefix(12))
+    VStack(alignment: .leading, spacing: 8) {
+      Button(action: all) {
+        HStack {
+          Text(strings(S.people)).font(.title3.weight(.bold))
+          Image(systemName: "chevron.forward").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+            .flipsForRightToLeftLayoutDirection(true)
+        }
+      }
+      .buttonStyle(.plain)
+      .accessibilityAddTraits(.isHeader)
+      if !people.isEmpty {
+        ScrollView(.horizontal, showsIndicators: false) {
+          LazyHStack(alignment: .top, spacing: 14) {
+            ForEach(people) { person in
+              Button { model.book.hooks.open?(person.ref) } label: {
+                VStack(spacing: 4) {
+                  FaceView(book: model.book, person: person, side: face)
+                  Text(person.hasName ? person.name : " ").font(.caption).lineLimit(1).frame(width: face + 8)
+                }
+              }
+              .buttonStyle(.plain)
+              .accessibilityLabel(PeopleText(strings: strings).label(person))
+            }
+          }
+        }
+      }
+    }
+    .task { model.appear() }
+  }
+}
+
+/// Who is on a photo, in its details (23.3). Read-only on somebody else's photo. Tapping the person the viewer was opened
+/// from goes back instead of opening them again.
+public struct PhotoPeopleStrip: View {
+  let model: PhotoPeopleModel
+  let asset: RemoteId?
+  let owner: RemoteId?
+  /// The day it was taken, on its own clock, for ages.
+  let takenOn: BirthDay?
+  let cameFrom: PersonRef?
+  let back: () -> Void
+  @Environment(\.strings) private var strings
+  @ScaledMetric(relativeTo: .body) private var face: CGFloat = 72
+  @State private var naming: Person?
+
+  public init(
+    _ model: PhotoPeopleModel, asset: RemoteId?, owner: RemoteId?, takenOn: BirthDay?, cameFrom: PersonRef?,
+    back: @escaping () -> Void
+  ) {
+    self.model = model
+    self.asset = asset
+    self.owner = owner
+    self.takenOn = takenOn
+    self.cameFrom = cameFrom
+    self.back = back
+  }
+
+  public var body: some View {
+    let text = PeopleText(strings: strings)
+    Group {
+      if !model.people.isEmpty {
+        Section(strings(S.people)) {
+          ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: 14) {
+              ForEach(model.people.map(model.shown)) { person in avatar(person, text) }
+            }
+            .padding(.vertical, 4)
+          }
+        }
+      } else if model.failed {
+        Section { Text(strings(S.errors_failed_to_load_people)).foregroundStyle(.secondary) }
+      }
+    }
+    .onAppear { model.show(asset, owner: owner) }
+    .onChange(of: asset) { model.show(asset, owner: owner) }
+    .sheet(item: $naming) { person in NameSheet(person: person, book: model.book) { naming = nil } }
+  }
+
+  private func avatar(_ person: Person, _ text: PeopleText) -> some View {
+    let naming = model.access(person)
+    let age = takenOn.flatMap { day in person.birthDate.flatMap { ageAt($0, on: day) } }.map(text.age)
+    return VStack(spacing: 4) {
+      Button {
+        if person.ref == cameFrom { back() } else { model.book.hooks.open?(person.ref) }
+      } label: {
+        FaceView(book: model.book, person: person, side: face)
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel([text.label(person), age].compactMap(\.self).joined(separator: ", "))
+      .accessibilityHint(strings(S.view_person))
+      if person.hasName {
+        Text(person.name).font(.caption.weight(.medium)).lineLimit(1)
+        if let age { Text(age).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7) }
+      } else if naming.isOffered {
+        Button(strings(S.add_a_name)) { self.naming = person }.font(.caption).lineLimit(2).multilineTextAlignment(.center)
+          .disabled(naming != .allowed)
+      }
+    }
+    .frame(width: face + 16)
+    .contextMenu {
+      if person.hasName && naming == .allowed {
+        Button(strings(S.edit_name), systemImage: "pencil") { self.naming = person }
+      }
+    }
+  }
+}
+#endif

@@ -100,6 +100,7 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
   private func take(_ new: ViewerRow) {
     let old = row
     row = new
+    dress()
     if chosen == nil, old?.ratio != new.ratio { shape() }
     describe()
     // Another version of it, or it came to be somewhere else.
@@ -113,6 +114,20 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
     onRow()
   }
 
+  /// What another slice lays over the photo (23.4), in the stage, so that it zooms with it.
+  private var overlay: (id: RemoteId, view: UIView)?
+
+  private func dress() {
+    let id = shown?.ref.remote
+    guard overlay?.id != id else { return }
+    overlay?.view.removeFromSuperview()
+    overlay = nil
+    guard let row = shown, let id, let view = services.overlay?(row) else { return }
+    view.frame = stage.bounds
+    stage.addSubview(view)
+    overlay = (id, view)
+  }
+
   /// Another photo of the stack, or nil for the one the stack stands for.
   func choose(_ member: ViewerRow?) {
     let to = member.flatMap { $0.ref.row == key ? nil : $0 }
@@ -120,6 +135,7 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
     reset()
     stopMoving()
     chosen = to
+    dress()
     loaded = nil
     shape()
     describe()

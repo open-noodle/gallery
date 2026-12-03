@@ -101,7 +101,8 @@ import UITimeline
     row.height = fx.height
     row.durationMs = fx.ms > 0 ? Int64(fx.ms) : nil
     row.name = fx.file
-    row.owner = RemoteId(high: 1, low: 1)
+    // -theirs 1: somebody else's photos, whose facts are read-only (23).
+    row.owner = UserDefaults.standard.bool(forKey: "theirs") ? RemoteId(high: 4, low: 4) : RemoteId(high: 1, low: 1)
     row.isFavorite = state.withLock { $0.favorites[key] } ?? (flags & Account.Bits.favorite != 0)
     row.isTrashed = isTrash
     row.visibility = isArchive ? .archive : .timeline
