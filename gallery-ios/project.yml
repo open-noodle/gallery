@@ -45,6 +45,7 @@ targets:
       - { package: GalleryKit, product: FeatureBackup }
       - { package: GalleryKit, product: FeatureEditor }
       - { package: GalleryKit, product: FeatureCleanup }
+      - { package: GalleryKit, product: FeatureLocked }
       - { package: GalleryKit, product: CoreBackup }
       - { package: GalleryKit, product: GalleryStrings }
       - { package: GalleryKit, product: UIDesign }
@@ -67,6 +68,8 @@ targets:
         KeychainGroup: $(AppIdentifierPrefix)$(APP_ID)
         NSLocalNetworkUsageDescription: Connects to your photo server when it is in your home network.
         NSPhotoLibraryUsageDescription: Shows the photos on this device and backs up the albums you choose.
+        # Face ID opens the locked folder with the PIN it keeps (30.2).
+        NSFaceIDUsageDescription: Opens your locked folder without typing its PIN.
         # The app offers the picker itself, under limited access (7.1).
         PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
         # The app's locales, or the system lays nothing out from right to left and offers no language for the app in Settings.

@@ -8,6 +8,7 @@ import CoreSync
 import CoreDevice
 import FeatureBackup
 import FeatureCleanup
+import FeatureLocked
 import FeatureSettings
 import Foundation
 import GalleryPhotos
@@ -93,6 +94,8 @@ final class AppCore: Sendable {
   let backup: BackupEngine
   let system: SystemBackground
   let background: BackgroundBackup
+  /// The locked folder (30): closed at every start, in the background and with the session.
+  let locked: LiveLockedFolder
   private let foregroundBackup: ForegroundBackup
   private let costs = NetworkCosts()
 
@@ -133,6 +136,7 @@ final class AppCore: Sendable {
       SessionEndHook { try await downloading.value?.hook.onEnd($0, $1) }, endBackup(journal),
       SessionEndHook { account, end in if let uploads = handing.value { try await endHandedOver(journal, uploads).onEnd(account, end) } },
       clearCleanupMarks(AppBase.cleanupFolder),
+      SessionEndHook { account, end in if end.clears.contains(.pin) { Self.pinKeeper { "\(account.local)" }.forget() } },
     ]
     do {
       sessions = try await SessionManager.restore(store, hooks: hooks) { log.error("session", "end hook", $0) }
@@ -218,6 +222,15 @@ final class AppCore: Sendable {
     self.background = background
     system = base.system
     foregroundBackup = ForegroundBackup(backup, sessions, foreground: base.foreground.isUp) { await background.tookOver() }
+
+    // The locked folder (30), with the vault's keychain service so that a fresh install and a reset wipe the kept PIN too.
+    let locked = LiveLockedFolder(
+      sessions, link: connection.link, mark: FileOpenMark(file: AppBase.folder.appendingPathComponent("locked-open")),
+      transport: { connection.transport($0) }, log: { what, error in log.warning("locked", "\(what) failed", error) }
+    )
+    self.locked = locked
+    // Re-locked in the background (30), as Flutter's page does when the app is paused.
+    Task { for await up in base.foreground.isUp.values() where !up { locked.close() } }
     library.start(connection.link, appSettings)
     await backup.start()
     background.start()
@@ -225,6 +238,16 @@ final class AppCore: Sendable {
     base.system.attach(background)
     AppDelegate.connect(uploads)
     if case let .active(session) = sessions.state.value { Task { [downloads] in await downloads.begin(session) } }
+  }
+}
+
+extension AppCore {
+  /// The account's PIN for Face ID (30.2), in the vault's keychain service and group, so that a fresh install and a reset wipe
+  /// it too. `reason` is what the system's question says.
+  static func pinKeeper(
+    reason: @escaping @Sendable () -> String = { "" }, account: @escaping @Sendable () -> String?
+  ) -> KeychainPinKeeper {
+    KeychainPinKeeper(service: Bundle.main.bundleIdentifier ?? "gallery", group: AppBase.info("KeychainGroup"), account: account, reason: reason)
   }
 }
 

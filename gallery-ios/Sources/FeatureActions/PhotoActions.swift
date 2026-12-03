@@ -138,7 +138,9 @@ public enum ShareOutcome: Sendable { case shared([SharedFile]), cancelled, faile
     case .addTo: hooks.addTo != nil
     case let .action(action):
       switch action {
-      case .share, .download, .delete, .favorite, .archive, .lock, .stack, .restore: true
+      case .share, .download, .delete, .favorite, .archive, .stack, .restore: true
+      // A server without the folder has no PIN to open it with (30).
+      case .lock: ports.capabilities().contains(.lockedFolder)
       case .removeDeviceCopy: DeviceDeletionSwitch.isOn
       case .upload: hooks.upload != nil
       case .troubleshoot, .shareLink, .removeFromSpaces, .tag, .editDateTime, .editLocation, .removeFromAlbum, .setAlbumCover,
