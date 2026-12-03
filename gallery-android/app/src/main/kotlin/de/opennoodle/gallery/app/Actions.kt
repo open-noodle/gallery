@@ -88,10 +88,11 @@ fun BoxScope.PhotoActions(
   }
   adding?.let { photos ->
     val context by core.collectionContext.collectAsStateWithLifecycle(null)
+    val settings by core.appSettings.state.collectAsStateWithLifecycle()
     // Slices 17 to 19: the picker of albums and spaces.
     context?.let {
       AddToSheet(
-        photos, core.collections, it, core.appSettings.state.value.spacePick, core.collectionPictures,
+        photos, core.collections, it, settings.spacePick, core.collectionPictures,
         onAdded = { added ->
           adding = null
           if (added.clear) selection.clear() else selection.settled(added.done)
