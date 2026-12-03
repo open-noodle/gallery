@@ -21,13 +21,14 @@ struct BenchShell: View {
   @State private var spaces: BenchSpaces?
   /// The album whose "Link to space" sheet is open (19.2, from the album).
   @State private var linking: LinkingAlbum?
-  /// `-bar photos,people,library,search` arranges the bar, as the settings would; `-barSettings 1` opens their page over it.
+  /// `-bar photos,people,library,search` arranges the bar, as the settings would (`-barWide` a wide window's); `-barSettings 1`
+  /// opens their page over it.
   @State private var settings = AppSettingsPort(BenchSettings())
   @State private var model = ShellModel(ShellBar(
     registered: Set(ShellPlace.allCases), spacesInBar: !UserDefaults.standard.bool(forKey: "albums"), hasCleanup: true,
-    chosen: BenchSettings.bar
+    chosen: BenchSettings.bar, chosenWide: BenchSettings.barWide
   ))
-  @State private var isArranging = UserDefaults.standard.bool(forKey: "barSettings")
+  @State private var isArranging = false
 
   var body: some View {
     ZStack { if let albums, let spaces { content(albums.feature, spaces.feature) } }
@@ -55,7 +56,8 @@ struct BenchShell: View {
         ShellTab(.albums, root: { AnyView(AlbumsScreen(albums) { model.open(.album($0)) }.shellToolbar()) }),
         ShellTab(.spaces, root: { AnyView(SpacesScreen(spaces) { model.open(.space($0)) }.shellToolbar()) }), library,
         stand(.people, "People"), stand(.places, "Places"), stand(.map, "Map"), stand(.memories, "Memories"),
-        stand(.favorites, "Favorites"), stand(.folders, "Folders"), stand(.cleanup, "Cleanup"), stand(.search, "Search"),
+        stand(.favorites, "Favorites"), stand(.folders, "Folders"), stand(.cleanup, "Cleanup"), stand(.archive, "Archive"),
+        stand(.trash, "Trash"), stand(.sharedLinks, "Shared links"), stand(.partners, "Partners"), stand(.search, "Search"),
       ],
       destinations: [
         { route in
@@ -81,9 +83,15 @@ struct BenchShell: View {
       NavigationStack { BarScreen(settings, bar: model.bar) }.environment(\.strings, t.model.strings)
     }
     .task {
+      // Once the bar knows its width: the page arranges the bar of the window it is in.
+      try? await Task.sleep(for: .seconds(0.8))
+      isArranging = UserDefaults.standard.bool(forKey: "barSettings")
+    }
+    .task {
       for await now in settings.state.values() {
         var bar = model.bar
         bar.chosen = now.bar.map { $0.compactMap(ShellPlace.init(rawValue:)) }
+        bar.chosenWide = now.barWide.map { $0.compactMap(ShellPlace.init(rawValue:)) }
         model.set(bar)
       }
     }
@@ -125,12 +133,16 @@ struct BenchShell: View {
 
 /// The settings of a bench run: in memory, the bar as `-bar` names it.
 private final class BenchSettings: SettingsStore, @unchecked Sendable {
-  static let bar = UserDefaults.standard.string(forKey: "bar").map { $0.split(separator: ",").compactMap { ShellPlace(rawValue: String($0)) } }
+  static let bar = places("bar"), barWide = places("barWide")
+  private static func places(_ key: String) -> [ShellPlace]? {
+    UserDefaults.standard.string(forKey: key).map { $0.split(separator: ",").compactMap { ShellPlace(rawValue: String($0)) } }
+  }
   private var text: String?
 
   init() {
     var settings = AppSettings()
     settings.bar = Self.bar?.map(\.rawValue)
+    settings.barWide = Self.barWide?.map(\.rawValue)
     text = (try? JSONEncoder().encode(settings)).map { String(decoding: $0, as: UTF8.self) }
   }
 

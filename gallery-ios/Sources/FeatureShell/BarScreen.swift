@@ -43,8 +43,9 @@ public struct BarScreen: View {
     .navigationTitle(tr(S.setting_nav_bar))
     .inlineTitle()
     .onChange(of: arrangement) { _, now in
-      let names = now.chosen.map(\.rawValue)
-      settings.change { $0.bar = names }
+      let names = now.chosen.map(\.rawValue), isWide = now.isWide
+      // A wide window's bar is arranged apart: the one being looked at is the one changed.
+      settings.change { if isWide { $0.barWide = names } else { $0.bar = names } }
       if !now.isFull { refused = false }
     }
   }
@@ -86,7 +87,7 @@ public struct BarScreen: View {
       } header: {
         Text(tr(S.setting_nav_bar_more))
       } footer: {
-        Text(tr(S.setting_nav_bar_full, ["count": .number(ShellBar.most)]))
+        Text(tr(S.setting_nav_bar_full, ["count": .number(arrangement.limit)]))
           .foregroundStyle(refused ? Color.red : Color.secondary)
           .accessibilityIdentifier("bar-full")
       }

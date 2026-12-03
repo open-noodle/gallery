@@ -9,15 +9,21 @@ public struct BarArrangement: Equatable, Sendable {
   private let kept: [ShellPlace]
   /// What may be put in the bar.
   public let offered: [ShellPlace]
+  /// The bar of a wide window (a tablet's), arranged apart from a narrow one's.
+  public let isWide: Bool
+  /// The most places it has, Search with them.
+  public let limit: Int
 
   public init(_ bar: ShellBar) {
     let all = bar.arrangement
-    places = ShellBar.fitted(all.filter(bar.offers))
+    isWide = bar.isWide
+    limit = bar.limit
+    places = ShellBar.fitted(all.filter(bar.offers), bar.limit)
     kept = all.filter { !bar.offers($0) && !$0.isFixed }
     offered = ShellPlace.allCases.filter { !$0.isFixed && bar.offers($0) }
   }
 
-  public var isFull: Bool { places.count >= ShellBar.most }
+  public var isFull: Bool { places.count >= limit }
 
   /// Offered, and not in the bar.
   public var others: [ShellPlace] { offered.filter { !places.contains($0) } }
@@ -33,7 +39,7 @@ public struct BarArrangement: Equatable, Sendable {
     return true
   }
 
-  /// Out of the bar. False for one that is fixed.
+  /// Out of the bar. False for Photos and Search.
   @discardableResult
   public mutating func remove(_ place: ShellPlace) -> Bool {
     guard !place.isFixed, let at = places.firstIndex(of: place) else { return false }

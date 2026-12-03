@@ -30,6 +30,8 @@ public struct AppSettings: Hashable, Sendable {
   /// The places of the bar as the user arranged them, each by its name, in their order. Nil: never arranged. A name this version
   /// does not know is left out of the bar and kept here.
   public var bar: [String]?
+  /// The same for a wide window (a tablet's), arranged apart. Nil: never arranged.
+  public var barWide: [String]?
   public var readOnly = false
 
   public var libraryView = LibraryView.both
@@ -88,7 +90,7 @@ public struct AppSettings: Hashable, Sendable {
 
 extension AppSettings: Codable {
   private enum Keys: String, CodingKey {
-    case theme, accent, colorful, haptics, spacesInBar, bar, readOnly, libraryView, dayHeadings, density, preferRemote
+    case theme, accent, colorful, haptics, spacesInBar, bar, barWide, readOnly, libraryView, dayHeadings, density, preferRemote
     case storageIndicator, spaceBadges, thumbnailLimit, previewLimit, albumSort, albumSortReverse, albumGrid, spaceSort, spaceSortReverse
     case spaceAlbumSort, spaceAlbumSortReverse, cleanupPrefs
     case loadOriginal, tapToNavigate, autoplay, loopVideos, originalVideo, dataSaver, videosStartMuted, liveText
@@ -106,6 +108,7 @@ extension AppSettings: Codable {
     haptics = read(.haptics, standard.haptics)
     spacesInBar = read(.spacesInBar, standard.spacesInBar)
     bar = read(.bar, standard.bar)
+    barWide = read(.barWide, standard.barWide)
     readOnly = read(.readOnly, standard.readOnly)
     libraryView = LibraryView(rawValue: read(.libraryView, "")) ?? standard.libraryView
     dayHeadings = read(.dayHeadings, standard.dayHeadings)
@@ -149,6 +152,7 @@ extension AppSettings: Codable {
     try box.encode(haptics, forKey: .haptics)
     try box.encode(spacesInBar, forKey: .spacesInBar)
     try box.encodeIfPresent(bar, forKey: .bar)
+    try box.encodeIfPresent(barWide, forKey: .barWide)
     try box.encode(readOnly, forKey: .readOnly)
     try box.encode(libraryView.rawValue, forKey: .libraryView)
     try box.encode(dayHeadings, forKey: .dayHeadings)

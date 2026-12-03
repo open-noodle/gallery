@@ -54,7 +54,9 @@ final class MainModel {
     let settings = core.appSettings.value
     let bar = ShellBar(
       registered: [.photos], isWide: isWide, spacesInBar: settings.spacesInBar,
-      hasSpaces: core.facts.state.value.capabilities.contains(.sharedSpaces), readOnly: settings.readOnly, chosen: Self.chosen(settings)
+      hasSpaces: core.facts.state.value.capabilities.contains(.sharedSpaces),
+      hasTrash: core.facts.state.value.capabilities.contains(.trash), readOnly: settings.readOnly,
+      chosen: Self.chosen(settings.bar), chosenWide: Self.chosen(settings.barWide)
     )
     nav = ShellModel(bar, saved: isMine ? saved.nav : ShellModel.Saved())
     account = AccountModel(AccountPorts(
@@ -161,12 +163,13 @@ final class MainModel {
     Haptics.shared.isOn = settings.haptics
     var bar = nav.bar
     bar.spacesInBar = settings.spacesInBar
-    bar.chosen = Self.chosen(settings)
+    bar.chosen = Self.chosen(settings.bar)
+    bar.chosenWide = Self.chosen(settings.barWide)
     nav.set(bar)
   }
 
   /// The places the user put in the bar; one this version does not know is left out.
-  private static func chosen(_ settings: AppSettings) -> [ShellPlace]? { settings.bar.map { $0.compactMap(ShellPlace.init(rawValue:)) } }
+  private static func chosen(_ names: [String]?) -> [ShellPlace]? { names.map { $0.compactMap(ShellPlace.init(rawValue:)) } }
 
   /// Once the probe found cleanup, it may have a place in the bar.
   func set(hasCleanup: Bool) {
@@ -180,6 +183,7 @@ final class MainModel {
   private func set(_ capabilities: Capabilities) {
     var bar = nav.bar
     bar.hasSpaces = capabilities.contains(.sharedSpaces)
+    bar.hasTrash = capabilities.contains(.trash)
     nav.set(bar)
   }
 }

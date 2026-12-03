@@ -38,11 +38,13 @@ enum Registry {
       ShellTab(.places, root: { page(main, .places) }),
       ShellTab(.map, root: { page(main, .map) }),
       ShellTab(.memories, root: { page(main, .memories) }, tapped: { f.memories.refresh() }),
-      ShellTab(.favorites, root: {
-        AnyView(list(main, .favorites) { LibraryListTimeline(.favorites, viewer: $0) }
-          .modifier(LibraryListChrome(f.libraryModel, .favorites)).shellToolbar())
-      }),
+      ShellTab(.favorites, root: { listPage(main, .favorites) }),
       ShellTab(.folders, root: { page(main, .folder(FolderTree.top)) }),
+      ShellTab(.archive, root: { listPage(main, .archive) }),
+      // Offered only where the server keeps a trash, as the Library's row (`ShellBar.hasTrash`).
+      ShellTab(.trash, root: { listPage(main, .trash) }),
+      ShellTab(.sharedLinks, root: { page(main, .sharedLinks) }),
+      ShellTab(.partners, root: { page(main, .partners) }),
       // Its pages are of its own kind, so it brings its own stack, as when it opens over the Library.
       ShellTab(.cleanup, hasOwnStack: true, root: {
         AnyView(NavigationStack { OverviewScreen(f.cleanup).cleanupDestinations(f.cleanup).galleryLogoBar().shellToolbar() })
@@ -50,6 +52,13 @@ enum Registry {
       // Search (21) waits for its design.
       ShellTab(.search, root: { AnyView(EmptyMessage("magnifyingglass", main.strings(S.search), main.strings(S.nothing_here_yet))) }),
     ]
+  }
+
+  /// One of the Library's lists as the first page of a place of the bar, its grid registered under that place.
+  private static func listPage(_ main: MainModel, _ which: LibraryList) -> AnyView {
+    let place = ShellPlace(rawValue: which.rawValue) ?? .library
+    return AnyView(list(main, place) { LibraryListTimeline(which, viewer: $0) }
+      .modifier(LibraryListChrome(main.features.libraryModel, which)).shellToolbar())
   }
 
   /// A destination as the first page of a place of the bar.
@@ -134,6 +143,8 @@ enum Registry {
         case let .spaceAlbum(id, album):
           AnyView(f.spaces.albumPage(id, album: album).environment(\.shellPlace, ShellPlace.spaces.rawValue))
         case .albums: AnyView(AlbumsScreen(f.albums) { nav.open(.album($0)) })
+        // From the account sheet, while the bar has no Library: over the page that is open.
+        case .library: AnyView(LibraryTab(main: main))
         case .spaces: AnyView(SpacesScreen(f.spaces) { nav.open(.space($0)) })
         case .memories: AnyView(MemoryListScreen(f.memories))
         case let .albumActivity(id): AnyView(AlbumActivity(features: f, album: id))
@@ -244,9 +255,16 @@ enum Registry {
       // After the account sheet has gone: one sheet at a time.
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { main.features.showBackup() }
     }
+    // The way to the Library's pages when the user took it out of the bar: pushed in the tab that is open, as its pages are.
+    let library = main.nav.bar.places.contains(.library) ? [] : [
+      AccountRow("library", ShellPlace.library.symbol, S.library, text: { nil }) {
+        main.shell.isAccountOpen = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { main.nav.open(.library) }
+      }
+    ]
     // Only while something is under way or waits.
-    guard let loading = main.loading, loading.isWorthSaying else { return [backup] }
-    return [backup,
+    guard let loading = main.loading, loading.isWorthSaying else { return library + [backup] }
+    return library + [backup,
       AccountRow("picture-cache", "photo.stack", S.picture_cache_title, text: { [strings = main.strings] in loading.line(strings) }) {
         DispatchQueue.main.async { main.openSettings([.advancedSettings, .pictureCacheSettings]) }
       }
@@ -259,7 +277,7 @@ enum Registry {
     case .settings, .logs, .preferenceSettings, .gridSettings, .languageSettings, .advancedSettings, .pictureCacheSettings,
       .viewerSettings, .notificationSettings, .syncStatus, .whatsNew:
       true
-    case .album, .space, .spaceAlbums, .spaceAlbum, .memories, .memory, .albumActivity, .albums, .spaces, .people, .person, .spacePerson, .places, .place, .map,
+    case .library, .album, .space, .spaceAlbums, .spaceAlbum, .memories, .memory, .albumActivity, .albums, .spaces, .people, .person, .spacePerson, .places, .place, .map,
       .sharedLinks, .sharedLink, .partners, .partner, .lockedFolder, .folder, .photoList, .deviceAlbums, .deviceAlbum:
       true
     default: false

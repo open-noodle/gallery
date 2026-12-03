@@ -30,6 +30,8 @@ public enum Route: Hashable, Codable, Sendable {
   // Pages of the Library and what they lead to. A path saved with one of them by a later version is dropped by an earlier one.
   case albums
   case spaces
+  /// The Library's first page, opened from the account sheet when the bar does not have it.
+  case library
   /// Everybody; with a space, its people.
   case people(space: RemoteId? = nil)
   case spacePerson(RemoteId, space: RemoteId)

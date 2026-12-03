@@ -21,6 +21,7 @@ struct AppSettingsTests {
       $0.haptics = false
       $0.spacesInBar = false
       $0.bar = ["photos", "people", "library", "search"]
+      $0.barWide = ["photos", "albums", "spaces", "people", "places", "library", "search"]
       $0.readOnly = true
       $0.libraryView = .spaces
       $0.dayHeadings = true

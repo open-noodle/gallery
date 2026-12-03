@@ -8,6 +8,7 @@ import SwiftUI
 public enum ShellPlace: String, CaseIterable, Codable, Sendable, Identifiable {
   case photos, albums, spaces, library, search
   case people, places, map, memories, favorites, folders, cleanup
+  case archive, trash, sharedLinks, partners
   public var id: String { rawValue }
 
   public var title: StringKey {
@@ -24,6 +25,10 @@ public enum ShellPlace: String, CaseIterable, Codable, Sendable, Identifiable {
     case .favorites: S.favorites
     case .folders: S.folders
     case .cleanup: S.cleanup
+    case .archive: S.archive
+    case .trash: S.trash
+    case .sharedLinks: S.shared_links
+    case .partners: S.partners
     }
   }
 
@@ -42,6 +47,10 @@ public enum ShellPlace: String, CaseIterable, Codable, Sendable, Identifiable {
     case .favorites: "heart"
     case .folders: "folder"
     case .cleanup: "sparkles"
+    case .archive: "archivebox"
+    case .trash: "trash"
+    case .sharedLinks: "link"
+    case .partners: "person.2.circle"
     }
   }
 
@@ -54,8 +63,8 @@ public enum ShellPlace: String, CaseIterable, Codable, Sendable, Identifiable {
   /// Its stack holds the app's routes; cleanup's holds its own pages.
   public var hasRoutes: Bool { self != .cleanup }
 
-  /// Always in the bar. Photos opens it and Search closes it; the Library holds every page the bar does not, so it stays too.
-  public var isFixed: Bool { self == .photos || self == .search || self == .library }
+  /// Always in the bar: Photos opens it and Search closes it. Without the Library in the bar, the account sheet leads to it.
+  public var isFixed: Bool { self == .photos || self == .search }
 }
 
 /// Which places the bar has.
@@ -63,6 +72,14 @@ public struct ShellBar: Equatable, Sendable {
   /// The most places a bar has, Search with them: the system's bar on a phone shows five, and with a sixth puts the last ones,
   /// Search and the Library among them, behind a "More" tab (seen on the simulator, 2026-12-03).
   public static let most = 5
+  /// On a tablet's wide window, as many as its bar shows without "More" in portrait: five as well. The shell keeps the bar at the
+  /// bottom with a phone's size class (`ShellView`), and the system's bar then shows five on an iPad too, in portrait and in
+  /// landscape. With the iPad's own size class the bar moves to the top and shows four and Search in portrait, six in landscape,
+  /// the rest behind an arrow (iPad Air 11-inch, iOS 27.2 simulator, 2026-12-03).
+  public static let mostWide = 5
+
+  /// The most this bar has, by its width.
+  public var limit: Int { isWide ? Self.mostWide : Self.most }
 
   /// What has a page. A place appears when its slice does.
   public var registered: Set<ShellPlace>
@@ -73,24 +90,33 @@ public struct ShellBar: Equatable, Sendable {
   public var hasSpaces: Bool
   /// The server has cleanup; false until that is known.
   public var hasCleanup: Bool
+  /// The server keeps a trash.
+  public var hasTrash: Bool
   /// View only: nothing but the photos.
   public var readOnly: Bool
-  /// The places the user arranged, in their order. Nil: never arranged, so the bar is as it came (Albums or Spaces on a phone
-  /// as `spacesInBar` says, both on a tablet), whatever it had before it could be arranged.
+  /// The places the user arranged for a narrow window (a phone's), in their order. Nil: never arranged, so the bar is as it
+  /// came (Albums or Spaces as `spacesInBar` says), whatever it had before it could be arranged.
   public var chosen: [ShellPlace]?
+  /// The same for a wide window (a tablet's), arranged apart. Nil: as it came, with both Albums and Spaces.
+  public var chosenWide: [ShellPlace]?
 
   public init(
     registered: Set<ShellPlace>, isWide: Bool = false, spacesInBar: Bool = true, hasSpaces: Bool = true, hasCleanup: Bool = false,
-    readOnly: Bool = false, chosen: [ShellPlace]? = nil
+    hasTrash: Bool = true, readOnly: Bool = false, chosen: [ShellPlace]? = nil, chosenWide: [ShellPlace]? = nil
   ) {
     self.registered = registered
     self.isWide = isWide
     self.spacesInBar = spacesInBar
     self.hasSpaces = hasSpaces
     self.hasCleanup = hasCleanup
+    self.hasTrash = hasTrash
     self.readOnly = readOnly
     self.chosen = chosen
+    self.chosenWide = chosenWide
   }
+
+  /// What the user arranged for this width.
+  public var current: [ShellPlace]? { isWide ? chosenWide : chosen }
 
   /// It has a page, and the server has what the page shows. A chosen place that is not is left out of the bar, never an empty tab.
   public func offers(_ place: ShellPlace) -> Bool {
@@ -98,17 +124,18 @@ public struct ShellBar: Equatable, Sendable {
     switch place {
     case .spaces: return hasSpaces
     case .cleanup: return hasCleanup
+    case .trash: return hasTrash
     default: return true
     }
   }
 
   public var places: [ShellPlace] {
-    guard let chosen else { return standard }
-    return Self.fitted(Self.arranged(chosen).filter(offers))
+    guard let current else { return standard }
+    return Self.fitted(Self.arranged(current).filter(offers), limit)
   }
 
   /// What the bar shows now, as the place to start arranging from.
-  public var arrangement: [ShellPlace] { chosen.map(Self.arranged) ?? standard }
+  public var arrangement: [ShellPlace] { current.map(Self.arranged) ?? standard }
 
   /// As it came: Albums or Spaces on a phone, both on a tablet.
   private var standard: [ShellPlace] {
@@ -121,18 +148,17 @@ public struct ShellBar: Equatable, Sendable {
     }
   }
 
-  /// Each place once, Photos first, Search last, the Library somewhere between.
+  /// Each place once, Photos first, Search last.
   static func arranged(_ list: [ShellPlace]) -> [ShellPlace] {
     var middle: [ShellPlace] = []
-    for place in list where place != .photos && place != .search && !middle.contains(place) { middle.append(place) }
-    if !middle.contains(.library) { middle.append(.library) }
+    for place in list where !place.isFixed && !middle.contains(place) { middle.append(place) }
     return [.photos] + middle + [.search]
   }
 
-  /// No more than `most`: the last of the others go, never one that is fixed.
-  static func fitted(_ list: [ShellPlace]) -> [ShellPlace] {
+  /// No more than `limit`: the last of the others go, never one that is fixed.
+  static func fitted(_ list: [ShellPlace], _ limit: Int) -> [ShellPlace] {
     var list = list
-    while list.count > most, let last = list.lastIndex(where: { !$0.isFixed }) { list.remove(at: last) }
+    while list.count > limit, let last = list.lastIndex(where: { !$0.isFixed }) { list.remove(at: last) }
     return list
   }
 
