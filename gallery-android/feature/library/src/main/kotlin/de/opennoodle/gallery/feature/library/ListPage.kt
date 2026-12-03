@@ -1,38 +1,29 @@
 package de.opennoodle.gallery.feature.library
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -50,12 +41,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.AssetDetails
@@ -65,6 +53,12 @@ import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.image.Images
 import de.opennoodle.gallery.core.model.PhotoList
 import de.opennoodle.gallery.core.model.RowKey
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MenuDefaults
+import de.opennoodle.gallery.ui.design.components.EmptyState
+import de.opennoodle.gallery.ui.design.components.LargePage
+import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.ToastHost
 import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.shell.BackLayer
@@ -172,7 +166,20 @@ fun ListPage(
   val selected by remember(chosen) { chosen?.state ?: nothingSelected }.collectAsStateWithLifecycle()
   val selecting = selected.size > 0
   OnBack(BackLayer.Selection, selecting) { chosen?.clear() }
-  Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).testTag("list-page")) {
+  val pageTitle = if (selecting) tr(S.selected_count, "count" to selected.size) else title
+  LargePage(
+    pageTitle, if (selecting) null else onBack, modifier.testTag("list-page"),
+    actions = {
+      if (selecting) {
+        RoundButton(Icons.Close, tr(S.close), "stop-selecting") { chosen?.clear() }
+      } else {
+        if (snapshot != null) {
+          Text(tr(S.items_count, "count" to snapshot.size), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+        if (isTrash && context.trash != null) TrashMenu(context.trash, context.isOnline, snapshot != null, messages)
+      }
+    },
+  ) {
     TimelineLayers(
       overview, index, made.years, made.months, model.scope, Modifier.fillMaxSize(), OverviewRoom(top, bottom, HEADER, GROUPING), allPhotos = timeline,
     ) { isCovered ->
@@ -184,16 +191,9 @@ fun ListPage(
       )
     }
     when (content) {
-      ListContent.Empty -> Note(Icons.PhotosOutline, if (isTrash && context.trashDays != null) tr(S.trash_page_info, "days" to context.trashDays) else empty, "empty")
-      ListContent.Failed -> Note(Icons.Warning, tr(S.failed_to_load_assets), "failed") { TextButton(model::retry, Modifier.testTag("retry")) { Text(tr(S.retry)) } }
+      ListContent.Empty -> Note(Icons.PhotosOutline, if (isTrash && context.trashDays != null) tr(S.trash_page_info, "days" to context.trashDays) else empty, null)
+      ListContent.Failed -> Note(Icons.Warning, tr(S.failed_to_load_assets), "failed", tr(S.retry), model::retry)
       else -> Unit
-    }
-    if (selecting) {
-      Header(tr(S.selected_count, "count" to selected.size), null, { chosen?.clear() }, close = true) { }
-    } else {
-      Header(title, snapshot?.size, onBack) {
-        if (isTrash && context.trash != null) TrashMenu(context.trash, context.isOnline, snapshot != null, messages)
-      }
     }
     if (snapshot != null && !selecting) {
       Surface(
@@ -202,37 +202,14 @@ fun ListPage(
       ) { GroupingRow(overview, Modifier.fillMaxSize()) }
     }
     if (chosen != null) context.actions?.invoke(this, chosen)
-    SnackbarHost(messages, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(bottom = GROUPING))
+    ToastHost(messages, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(bottom = GROUPING))
   }
 }
 
-private val HEADER = 64.dp
+/** Room for the large title, as [largePageTop] leaves it. */
+private val HEADER = 84.dp
 private val nothingSelected = kotlinx.coroutines.flow.MutableStateFlow(SelectionState.Empty)
 private val GROUPING = 76.dp
-
-@Composable
-private fun Header(title: String, count: Int?, onBack: () -> Unit, close: Boolean = false, actions: @Composable () -> Unit) {
-  Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = .94f)) {
-    Row(
-      Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
-        .padding(start = 6.dp, end = 10.dp, top = 4.dp, bottom = 4.dp).heightIn(min = HEADER - 8.dp),
-      Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
-    ) {
-      if (close) IconButton(onBack, Modifier.size(48.dp).testTag("stop-selecting")) { Icon(Icons.Close, tr(S.close)) }
-      else IconButton(onBack, Modifier.size(48.dp).testTag("back")) { Icon(Icons.Back, tr(S.back)) }
-      Column(Modifier.weight(1f).padding(start = 4.dp)) {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (count != null) {
-          Text(
-            tr(S.items_count, "count" to count),
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-          )
-        }
-      }
-      actions()
-    }
-  }
-}
 
 /** Above the photos of the trash: how long they stay (`trash.page.dart`). */
 @Composable
@@ -253,16 +230,19 @@ private fun TrashMenu(actions: TrashActions, isOnline: Boolean, hasPhotos: Boole
   val strings = LocalStrings.current
   val enabled = isOnline && hasPhotos
   Box {
-    IconButton({ open = true }, Modifier.size(48.dp).testTag("trash-menu"), enabled = hasPhotos) { Icon(LibraryIcons.More, tr(S.more)) }
+    RoundButton(LibraryIcons.More, tr(S.more), "trash-menu", enabled = hasPhotos) { open = true }
     // A popup is a window of its own and does not inherit it.
     DropdownMenu(open, { open = false }, Modifier.semantics { testTagsAsResourceId = true }) {
       @Composable
-      fun item(text: String, icon: ImageVector, tag: String) = DropdownMenuItem(
+      fun item(text: String, icon: ImageVector, tag: String, danger: Boolean = false) = DropdownMenuItem(
         { Text(text) }, { open = false; asking = tag }, Modifier.testTag(tag), leadingIcon = { Icon(icon, null) }, enabled = enabled,
         trailingIcon = if (isOnline) null else ({ Text(tr(S.offline), style = MaterialTheme.typography.labelMedium) }),
+        colors = if (danger) MaterialTheme.colorScheme.error.let { MenuDefaults.itemColors(textColor = it, leadingIconColor = it) } else MenuDefaults.itemColors(),
       )
-      item(tr(S.empty_trash), LibraryIcons.DeleteForever, "empty-trash")
       item(tr(S.restore_all), LibraryIcons.Restore, "restore-all")
+      // What removes comes last, after a divider, in red.
+      HorizontalDivider()
+      item(tr(S.empty_trash), LibraryIcons.DeleteForever, "empty-trash", danger = true)
     }
   }
   val emptying = asking == "empty-trash"
@@ -284,29 +264,26 @@ private fun TrashMenu(actions: TrashActions, isOnline: Boolean, hasPhotos: Boole
         }
       },
       onDismiss = { asking = null },
+      danger = emptying,
     )
   }
 }
 
-/** Instead of photos: none, or none to be read. Comes up once, 8 dp and a fade (6.3). */
+/** Instead of photos: none, or none to be read. Comes up once, 8 dp and a fade (6.3). [tag] null keeps the empty state's own. */
 @Composable
-private fun Note(icon: ImageVector, text: String, tag: String, action: (@Composable () -> Unit)? = null) {
+private fun Note(icon: ImageVector, text: String, tag: String?, action: String? = null, onAction: () -> Unit = {}) {
   val policy = LocalMotionPolicy.current
   val rise = remember { Animatable(0f) }
   LaunchedEffect(Unit) { policy.fading { rise.animateTo(1f, policy.fade(Duration.Base)) } }
-  Box(Modifier.fillMaxSize().padding(horizontal = 32.dp), Alignment.Center) {
-    Column(
-      Modifier.widthIn(max = 420.dp).testTag(tag).graphicsLayer {
-        alpha = rise.value
-        translationY = (1 - rise.value) * 8.dp.toPx() * if (policy.reduced) 0 else 1
-      }.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-      Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally,
-    ) {
-      Icon(icon, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-      Text(text, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-      action?.invoke()
-    }
-  }
+  val title = tr(S.nothing_here_yet)
+  EmptyState(
+    icon, if (action == null) title else text, text.takeIf { action == null && it != title },
+    Modifier.then(if (tag != null) Modifier.testTag(tag) else Modifier).graphicsLayer {
+      alpha = rise.value
+      translationY = (1 - rise.value) * 8.dp.toPx() * if (policy.reduced) 0 else 1
+    }.semantics { liveRegion = LiveRegionMode.Polite },
+    action = action, actionTag = "retry", onAction = onAction,
+  )
 }
 
 /** The title and the empty text of a list. */

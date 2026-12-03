@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -49,6 +48,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.model.PhotoList
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.ui.design.components.Group
+import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.design.components.LibraryRowItem
 import de.opennoodle.gallery.ui.design.components.LibraryRows
 import de.opennoodle.gallery.ui.design.components.Press
@@ -126,7 +128,7 @@ private val MOST_WIDE = 1100.dp
 fun ShelfTitle(title: String, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}) {
   Row(modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 18.dp, bottom = 4.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
     Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-    if (action != null) androidx.compose.material3.TextButton(onAction, Modifier.heightIn(min = 48.dp)) { Text(action, fontWeight = FontWeight.SemiBold) }
+    if (action != null) QuietButton(action, "shelf-action:$title", onClick = onAction)
   }
 }
 
@@ -143,7 +145,7 @@ private fun QuickTiles(model: LibraryModel, pictures: LibraryPictures, open: (Ro
   fun tiles(each: Modifier) {
     for ((list, summary) in summaries) {
       when {
-        summary == null -> Placeholder(each.height(height).clip(RoundedCornerShape(22.dp)))
+        summary == null -> Placeholder(each.height(height).clip(MaterialTheme.shapes.medium))
         summary.isEmpty -> Unit
         else -> QuickTile(list, summary, pictures, each.height(height)) { open(Route.Photos(list)) }
       }
@@ -160,17 +162,17 @@ private fun QuickTile(list: PhotoList, summary: ListSummary, pictures: LibraryPi
   val label = tr(list.title)
   val said = "$label, ${tr(S.items_count, "count" to summary.count)}"
   Box(
-    modifier.testTag("quick:${list.name}").pressed(source, Press.Card).focusRing(source, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp))
+    modifier.testTag("quick:${list.name}").pressed(source, Press.Card).focusRing(source, MaterialTheme.shapes.medium).clip(MaterialTheme.shapes.medium)
       .clickable(source, null, role = Role.Button, onClick = onOpen).clearAndSetSemantics {
         contentDescription = said
         role = Role.Button
       },
   ) {
     Cover(summary.cover, pictures, Modifier.fillMaxSize())
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.2f to Color.Transparent, 1f to Color.Black.copy(alpha = .62f))))
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.2f to Color.Transparent, 1f to OnPhoto.scrim)))
     Row(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-      Icon(list.icon, null, Modifier.padding(end = 6.dp).size(18.dp), tint = Color.White)
-      Text(label, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      Icon(list.icon, null, Modifier.padding(end = 6.dp).size(18.dp), tint = OnPhoto.content)
+      Text(label, color = OnPhoto.content, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
   }
 }
@@ -180,8 +182,7 @@ private fun QuickTile(list: PhotoList, summary: ListSummary, pictures: LibraryPi
 private fun QuietGroup(all: List<LibraryRows>, isOnline: Boolean, open: (Route) -> Unit) {
   val rows = all.flatMap { it.rows() }
   if (rows.isEmpty()) return
-  Column(
-    Modifier.padding(start = 14.dp, end = 14.dp, top = 30.dp, bottom = 8.dp).widthIn(max = 720.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp))
-      .background(MaterialTheme.colorScheme.surfaceContainerHigh).testTag("quiet"),
-  ) { for (row in rows) LibraryRowItem(row, open, isOnline = isOnline) }
+  Group(Modifier.padding(start = 14.dp, end = 14.dp, top = 30.dp, bottom = 8.dp).widthIn(max = 720.dp).testTag("quiet")) {
+    for (row in rows) LibraryRowItem(row, open, isOnline = isOnline)
+  }
 }
