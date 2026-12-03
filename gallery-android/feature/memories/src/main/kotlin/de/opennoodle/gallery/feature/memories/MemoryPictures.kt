@@ -37,6 +37,9 @@ interface MemoryPictures {
 
   /** What the photo looks like from far away. Opaque, and never a fetch. */
   fun color(photo: AssetDetails): Int
+
+  /** The player closed: what is as large as the screen goes, and the lane's cards stay. */
+  fun playerClosed() = Unit
 }
 
 /**
@@ -90,6 +93,8 @@ class LoadedMemoryPictures(
   override fun color(photo: AssetDetails): Int = key(photo).let { key ->
     colors[key] ?: (photo.thumbHash?.let { averageOf(it) } ?: GREY).also { colors.put(key, it) }
   }
+
+  override fun playerClosed() = fulls.evictAll()
 
   fun clear() {
     cards.evictAll()
