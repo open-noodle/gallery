@@ -39,6 +39,7 @@ enum class Answer {
  * One opening of search on one screen. It holds the engine and the grid's index of the newest answer, and remembers what was
  * searched for. Everything the screen shows comes from here; nothing outlives [close].
  */
+@androidx.compose.runtime.Stable
 class SearchModel(
   val scope: SearchScope,
   server: SearchServer,

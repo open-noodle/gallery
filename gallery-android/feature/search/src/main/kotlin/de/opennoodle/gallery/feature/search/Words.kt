@@ -17,6 +17,7 @@ import java.time.format.FormatStyle
 import java.time.format.TextStyle
 
 /** The words search shows, from the shared translations: the same keys as the Flutter app's search wherever there is one. */
+@androidx.compose.runtime.Stable
 internal class Words(private val s: Strings) {
   private val locale = s.locale.locale
   private val day = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
