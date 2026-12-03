@@ -18,6 +18,9 @@ enum class Capability {
   /** A link made from a space covers what other members brought. */
   SpaceLinks,
 
+  /** A smaller copy of each video, for mobile data. */
+  DataSaverVideo,
+
   /** Photos that only a PIN shows. */
   LockedFolder,
 }

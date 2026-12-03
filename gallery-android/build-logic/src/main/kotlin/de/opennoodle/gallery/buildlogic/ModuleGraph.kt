@@ -27,7 +27,7 @@ object ModuleGraph {
     ":bench" to setOf(":app"),
     ":bench:probe" to emptySet(),
     // The harness's app contains the screens it measures, and the way to their pictures.
-    ":bench:host" to setOf(":bench:probe", ":core:api", ":core:image", ":feature:library", ":feature:memories", ":feature:shell") + ui,
+    ":bench:host" to setOf(":bench:probe", ":core:api", ":core:image", ":feature:library", ":feature:memories", ":feature:shell", ":feature:viewer") + ui,
     ":bench:pure" to emptySet(),
     // Test support. It runs the pilot fixtures against core:model; a later slice adds the module it runs.
     ":testing:fixtures" to emptySet(),

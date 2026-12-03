@@ -1,5 +1,12 @@
 package de.opennoodle.gallery.app
 
+import de.opennoodle.gallery.core.rest.cleanup.CleanupActions
+import de.opennoodle.gallery.core.rest.cleanup.CleanupHub
+import de.opennoodle.gallery.core.rest.cleanup.LiveCleanupServer
+import de.opennoodle.gallery.core.rest.cleanup.MarksStore
+import de.opennoodle.gallery.core.rest.cleanup.ServerKind
+import de.opennoodle.gallery.feature.cleanup.CleanupPictures
+import de.opennoodle.gallery.core.model.Capability
 import android.app.Application
 import android.content.ComponentCallbacks2
 import android.content.Intent
@@ -10,6 +17,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.opennoodle.gallery.app.background.AndroidHealth
 import de.opennoodle.gallery.app.background.AndroidJobs
 import de.opennoodle.gallery.app.background.BackupNotices
+import de.opennoodle.gallery.app.background.TaskNotices
 import de.opennoodle.gallery.app.background.BackupNotifications
 import de.opennoodle.gallery.app.platform.AndroidBackupConditions
 import de.opennoodle.gallery.app.platform.AndroidBiometrics
@@ -27,6 +35,7 @@ import de.opennoodle.gallery.app.platform.UserPictures
 import de.opennoodle.gallery.app.platform.aboutDevice
 import de.opennoodle.gallery.core.api.AccountData
 import de.opennoodle.gallery.core.api.ActionContext
+import de.opennoodle.gallery.core.api.Surface
 import de.opennoodle.gallery.core.api.AppLog
 import de.opennoodle.gallery.core.api.AppSettingsPort
 import de.opennoodle.gallery.core.api.AssetMutationsPort
@@ -47,6 +56,7 @@ import de.opennoodle.gallery.core.api.SessionEndHook
 import de.opennoodle.gallery.core.api.SyncStatusPort
 import de.opennoodle.gallery.core.api.TaskProgressStore
 import de.opennoodle.gallery.core.api.TimelinePort
+import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.clears
 import de.opennoodle.gallery.core.backup.BackgroundBackup
 import de.opennoodle.gallery.core.backup.BackupEngine
@@ -142,6 +152,7 @@ import de.opennoodle.gallery.feature.widget.LiveWidgetServer
 import de.opennoodle.gallery.feature.widget.WidgetStore
 import de.opennoodle.gallery.feature.widget.Widgets
 import de.opennoodle.gallery.feature.widget.sessionEnd
+import de.opennoodle.gallery.feature.viewer.ViewerStage
 import de.opennoodle.gallery.ui.design.strings.Strings
 import de.opennoodle.gallery.ui.design.strings.StringsLoader
 import de.opennoodle.gallery.ui.map.MapEngine
@@ -209,6 +220,9 @@ class AppGraph(val app: Application) {
   fun coreNow(): AppCore? = if (core.isCompleted && !core.isCancelled) core.getCompleted() else null
 }
 
+/** What cleanup's probe answered last, per account. */
+private const val CLEANUP_SUPPORTED = "cleanup.supported"
+
 /** What needs the disk or the Keystore to come up. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppCore(
@@ -252,6 +266,9 @@ class AppCore(
   }.also { journal -> ifItFails { journal.close() } }
   private val clearCookies = SessionEndHook { _, _ -> cookies.clear() }
   private val pictures = app.noBackupFilesDir.resolve("pictures")
+  private val cleanupFolder = app.noBackupFilesDir.resolve("cleanup")
+  // Marks not applied belong to the synced library of the account that made them.
+  private val clearCleanup = SessionEndHook { account, reason -> if (AccountData.RemoteTables in reason.clears) cleanupFolder.resolve(account.local).deleteRecursively() }
   private val clearPicture = SessionEndHook { account, reason -> if (AccountData.Caches in reason.clears) picture(account).clear() }
 
   private fun picture(account: AccountKey) = PictureFile(pictures.resolve(account.local))
@@ -286,7 +303,7 @@ class AppCore(
   }
 
   val sessions: SessionManager = runBlocking {
-    SessionManager.restore(scope, store, listOf(clearCookies, clearAddresses(stored), clearSyncedData(database, serverCache), clearPicture, clearImages, clearMap, clearPin, clearWidgets, endBackup(journal))) { log.write(LogLevel.Error, "session", "end hook", it) }
+    SessionManager.restore(scope, store, listOf(clearCookies, clearAddresses(stored), clearSyncedData(database, serverCache), clearPicture, clearCleanup, clearImages, clearMap, clearPin, clearWidgets, endBackup(journal))) { log.write(LogLevel.Error, "session", "end hook", it) }
   }
 
   /** Who was signed in when the process started. */
@@ -339,6 +356,9 @@ class AppCore(
   val shownInTimeline = MutableSharedFlow<RowKey>(extraBufferCapacity = 1)
   var photoPlaces: () -> PhotoPlaces? = { null }
     private set
+
+  /** The open session's viewer, while it is composed. */
+  var viewer: ViewerStage? = null
   val images: Images = serverPictures(app, scope, imageSettings, connection) { (sessions.state.value as? SessionState.Active)?.session }.also { images ->
     shownImages = images
     app.registerComponentCallbacks(object : ComponentCallbacks2 {
@@ -429,6 +449,26 @@ class AppCore(
   )
   val libraryPictures = LibraryPictures.of(images.loader)
   val trash = TrashActions(mutations)
+
+  // Slice 39: Library Cleanup, one hub per signed-in session, on the main thread as its sessions are.
+  val cleanupActions: CleanupActions = MutationCleanupActions(mutations) { sync.request() }
+  val cleanupPictures: CleanupPictures = AppCleanupPictures(images.loader, lockedPhotos::contains)
+  private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+  val cleanup: StateFlow<CleanupHub?> = sessions.state.map { (it as? SessionState.Active)?.session }.distinctUntilChanged().map { session ->
+    session?.let { s ->
+      CleanupHub(
+        cleanupScope, LiveCleanupServer({ connection.transport(s) }) { zone.state.value.id }, MarksStore({ cleanupFolder.resolve(s.account.local) }), s.account.userId,
+        { cleanupKind(facts.state.value) }, { Capability.Trash in facts.state.value.capabilities() },
+        remembered = { serverCache.read(s.account, CLEANUP_SUPPORTED)?.toBooleanStrictOrNull() },
+        remember = { serverCache.write(s.account, CLEANUP_SUPPORTED, "$it") },
+      )
+    }
+  }.stateIn(cleanupScope, SharingStarted.Eagerly, null)
+
+  init {
+    // A server whose kind was not known when Library asked is asked once it is.
+    cleanupScope.launch { facts.state.map(::cleanupKind).distinctUntilChanged().collect { kind -> if (kind != ServerKind.Unknown) cleanup.value?.probe() } }
+  }
   val mapServer: Flow<MapServer> = combine(facts.state, connection.link, ::mapServer).distinctUntilChanged()
   val placePictures = PlacePictures.of(images.loader)
   val mapKit = MapKit(
@@ -455,8 +495,15 @@ class AppCore(
     combine(sessions.state, facts.state, appSettings.state, connection.link, sync.preferences) { session, facts, settings, link, preferences ->
       ActionContext(
         (session as? SessionState.Active)?.session?.account?.userId, facts.capabilities(), Policy(readOnly = settings.readOnly), preferences, link?.isAvailable == true,
+        troubleshooting = settings.troubleshooting,
       )
     }
+
+  /** Who is signed in, for what is said about others' photos. */
+  fun viewer(): RemoteId? = (sessions.state.value as? SessionState.Active)?.session?.account?.userId
+
+  /** Shares, downloads and uploads that a selection asks for. */
+  val actionTransfers = AppActionTransfers(app, scope, shares, downloads, backup, tasks)
 
   /** Main thread. */
   fun lockedPage(): LockedModel = locked.page(timelines, actionContext, mutations, lockedTransfers)
@@ -481,6 +528,7 @@ class AppCore(
 
   init {
     scope.launch(Dispatchers.IO) { notices.follow(this@AppCore.scope, tasks, background) }
+    TaskNotices(app, strings, tasks).follow(scope)
     val chosen = sessions.state.flatMapLatest { state -> (state as? SessionState.Active)?.let { backup.settings(it.session.account) } ?: flowOf(null) }
     scope.launch(Dispatchers.IO) {
       notifications.channels()
@@ -504,7 +552,10 @@ class AppCore(
   )
   val photoPictures by lazy { PhotosPictures.of(images, photos::details) }
   val photosHooks = PhotosHooks(
+    open = { row, _ -> viewer?.open(TimelineScope.Main(photos.state.value.view), row, { photoPlaces() }) },
+    preload = { row -> viewer?.preload(TimelineScope.Main(photos.state.value.view), row) },
     uploads = backup.tiles, lane = { LocalMemoryStage.current?.let { MemoryLane(collections.memories, it) } }, show = shownInTimeline, places = { photoPlaces = it },
+    actions = { selection, host -> PhotoActions(this@AppCore, selection, Surface.Photos(), photos::details, host.room.bottom, host::open) },
   )
 
   /** Slices 17 to 19. The tabs' models are kept while the app runs; pages make their own. */

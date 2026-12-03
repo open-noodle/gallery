@@ -23,8 +23,9 @@ include(":core:model", ":core:api", ":core:http", ":core:rest", ":core:db", ":co
 include(":core:backup", ":core:media", ":core:image")
 include(":ui:design", ":ui:map", ":ui:motion", ":ui:timeline")
 include(
-  ":feature:backup", ":feature:collections", ":feature:connect", ":feature:folders", ":feature:library", ":feature:locked", ":feature:memories", ":feature:people", ":feature:photos", ":feature:places",
-  ":feature:settings", ":feature:sharing", ":feature:shell", ":feature:widget",
+  ":feature:actions", ":feature:backup", ":feature:cleanup", ":feature:collections", ":feature:connect", ":feature:folders", ":feature:library", ":feature:locked",
+  ":feature:memories", ":feature:people", ":feature:photos", ":feature:places", ":feature:settings", ":feature:sharing", ":feature:shell", ":feature:viewer",
+  ":feature:widget",
 )
 include(":testing:fixtures", ":testing:conformance")
 include(":bench", ":bench:probe", ":bench:host", ":bench:pure")

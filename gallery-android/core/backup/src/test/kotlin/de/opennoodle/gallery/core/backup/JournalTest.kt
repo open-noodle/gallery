@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.core.backup
 
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import de.opennoodle.gallery.core.api.DeviceAlbumId
 import de.opennoodle.gallery.core.api.DeviceFileType
 import de.opennoodle.gallery.core.api.FileVersion
 import de.opennoodle.gallery.core.model.AccountKey
@@ -49,11 +50,11 @@ class JournalTest {
     close()
     val connection = driver.open(file.path)
     val sql = connection.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").use { buildList { while (it.step()) add(it.getText(0)) } }
-    assertEquals(listOf("accepted", "account", "attempt", "followup", "install", "manual", "run", "watch"), sql)
-    assertEquals(3L, connection.prepare("PRAGMA user_version").use { it.step(); it.getLong(0) })
+    assertEquals(listOf("accepted", "account", "album_added", "album_link", "attempt", "followup", "install", "manual", "run", "watch"), sql)
+    assertEquals(4L, connection.prepare("PRAGMA user_version").use { it.step(); it.getLong(0) })
     connection.close()
     // Editing a script that has shipped leaves installations behind: add another one.
-    for ((i, shipped) in listOf(SCHEMA_1, SCHEMA_2, SCHEMA_3).withIndex()) {
+    for ((i, shipped) in listOf(SCHEMA_1, SCHEMA_2, SCHEMA_3, SCHEMA_4).withIndex()) {
       val digest = Sha1(Sha1.digest().digest(JournalDatabase.script(i + 1).encodeToByteArray())).hex
       assertEquals("schema/${i + 1}.sql was changed", shipped, digest)
     }
@@ -336,6 +337,41 @@ class JournalTest {
   }
 
   @Test
+  fun `syncing albums is off unless chosen`() = journal {
+    assertFalse(settingsNow(me).syncAlbums)
+    choose(me, BackupSettings(syncAlbums = true))
+    assertTrue(settingsNow(me).syncAlbums)
+    assertFalse(settingsNow(you).syncAlbums)
+  }
+
+  @Test
+  fun `a link is kept, lost with its album, and made again only when the user chooses`() = journal {
+    val trips = DeviceAlbumId("external", "7")
+    val album = RemoteId(3, 3)
+    link(me, AlbumLink(trips, album, "Trips"))
+    added(me, album, listOf(remote))
+    assertEquals(listOf(AlbumLink(trips, album, "Trips")), links(me))
+    assertEquals(emptyList<AlbumLink>(), links(you))
+    assertEquals(setOf(remote), addedTo(me, album))
+    unlink(me, listOf(album))
+    assertEquals(listOf(AlbumLink(trips, null, "Trips")), links(me))
+    assertEquals(emptySet<RemoteId>(), addedTo(me, album))
+    relink(me)
+    assertEquals(emptyList<AlbumLink>(), links(me))
+  }
+
+  @Test
+  fun `an album follow-up that was done is remembered as added, one given up is not`() = journal {
+    val album = RemoteId(3, 3)
+    accept(me, accepted(), emptyList(), listOf(Followup.Add(Destination.Album(album))))
+    followupDone(followups(me).single().row, added = true)
+    assertEquals(setOf(remote), addedTo(me, album))
+    accept(me, accepted(other).copy(id = RemoteId(8, 8)), emptyList(), listOf(Followup.Add(Destination.Album(album))))
+    followupDone(followups(me).single().row)
+    assertEquals(setOf(remote), addedTo(me, album))
+  }
+
+  @Test
   fun `what cannot be written says so, and leaves what was there`() = journal {
     sending(me, photo, ofFile, sha1, "r")
     fill()
@@ -360,5 +396,6 @@ class JournalTest {
     const val SCHEMA_1 = "e2c82eb367d406d0411601e5640b1c3a25cdf103"
     const val SCHEMA_2 = "ff0088dde1d11b5964490c00cf1d48d15c90484f"
     const val SCHEMA_3 = "865a26de785c3135d76a98db3184acde62f9654e"
+    const val SCHEMA_4 = "4f739b302291ed45b62ed8184ccd98159dde4fdf"
   }
 }

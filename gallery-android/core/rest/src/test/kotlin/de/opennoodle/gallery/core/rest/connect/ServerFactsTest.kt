@@ -85,6 +85,14 @@ class ServerFactsTest {
   }
 
   @Test
+  fun `a smaller copy of videos is there where the server says so, and absent is no`() {
+    fun has(value: Boolean?) = Capability.DataSaverVideo in ServerFacts(ServerVersion(5, 11, 1), ServerFeatures(dataSaverVideo = value)).capabilities()
+    assertTrue(has(true))
+    assertFalse(has(false))
+    assertFalse(has(null))
+  }
+
+  @Test
   fun `links of a space are by the release that brought them, and only where there are spaces`() {
     fun has(major: Int, minor: Int, patch: Int, types: Set<String>? = null) =
       Capability.SpaceLinks in ServerFacts(ServerVersion(major, minor, patch), ServerFeatures(syncRequestTypes = types)).capabilities()

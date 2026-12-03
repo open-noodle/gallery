@@ -3,6 +3,7 @@ package de.opennoodle.gallery.core.backup
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.SQLiteStatement
 import de.opennoodle.gallery.core.api.AccountData
+import de.opennoodle.gallery.core.api.DeviceAlbumId
 import de.opennoodle.gallery.core.api.DeviceFileType
 import de.opennoodle.gallery.core.api.FileVersion
 import de.opennoodle.gallery.core.api.SessionEndHook
@@ -20,11 +21,12 @@ import kotlin.coroutines.CoroutineContext
 
 /**
  * What the user chose about backup, for one account. [chargingOnly] and [delaySeconds] are about what runs without a screen:
- * [delaySeconds] is how long to wait for more photos after a new one. [pausedUntil] ends by itself.
+ * [delaySeconds] is how long to wait for more photos after a new one. [pausedUntil] ends by itself. [syncAlbums]: each chosen
+ * device album goes into a server album of its name ([LinkedAlbums]).
  */
 data class BackupSettings(
   val enabled: Boolean = false, val rules: NetworkRules = NetworkRules(), val chargingOnly: Boolean = false, val delaySeconds: Int = DELAYS[1],
-  val pausedUntil: Long? = null,
+  val pausedUntil: Long? = null, val syncAlbums: Boolean = false,
 ) {
   companion object {
     val DELAYS = listOf(5, 30, 120, 600)
@@ -62,6 +64,9 @@ sealed interface Followup {
 
   data class Add(val to: Destination) : Followup
 }
+
+/** A device album and the server album it goes into. Null [remote]: that one was deleted. */
+data class AlbumLink(val album: DeviceAlbumId, val remote: RemoteId?, val name: String)
 
 data class PendingFollowup(
   val row: Long, val sha1: Sha1, val remote: RemoteId, val what: Followup, val tries: Int, val failedAt: Long, val nextAt: Long,
@@ -107,18 +112,19 @@ class Journal private constructor(private val db: JournalDatabase, private val s
 
   suspend fun settingsNow(account: AccountKey): BackupSettings = db.read {
     single(
-      "SELECT enabled, mobile_photos, mobile_videos, charging_only, delay_seconds, paused_until FROM account WHERE user_id = ?1 AND local = ?2",
+      "SELECT enabled, mobile_photos, mobile_videos, charging_only, delay_seconds, paused_until, sync_albums FROM account WHERE user_id = ?1 AND local = ?2",
       account.userId, account.local,
     ) {
-      BackupSettings(it.boolean(0), NetworkRules(it.boolean(1), it.boolean(2)), it.boolean(3), it.int(4), it.longOrNull(5))
+      BackupSettings(it.boolean(0), NetworkRules(it.boolean(1), it.boolean(2)), it.boolean(3), it.int(4), it.longOrNull(5), it.boolean(6))
     } ?: BackupSettings()
   }
 
   suspend fun choose(account: AccountKey, settings: BackupSettings) = write("choose") {
     execute(
-      "UPDATE account SET enabled = ?2, mobile_photos = ?3, mobile_videos = ?4, charging_only = ?5, delay_seconds = ?6, paused_until = ?7 WHERE id = ?1",
+      "UPDATE account SET enabled = ?2, mobile_photos = ?3, mobile_videos = ?4, charging_only = ?5, delay_seconds = ?6, paused_until = ?7, " +
+        "sync_albums = ?8 WHERE id = ?1",
       account(account), settings.enabled, settings.rules.photosOnMobileData, settings.rules.videosOnMobileData, settings.chargingOnly,
-      settings.delaySeconds, settings.pausedUntil,
+      settings.delaySeconds, settings.pausedUntil, settings.syncAlbums,
     )
   }
 
@@ -391,7 +397,47 @@ class Journal private constructor(private val db: JournalDatabase, private val s
     }
   }
 
-  suspend fun followupDone(row: Long) = write("follow-up done") { execute("DELETE FROM followup WHERE id = ?1", row) }
+  /** [added]: its asset is in the album it was to go into, and is not put there again once somebody took it out. */
+  suspend fun followupDone(row: Long, added: Boolean = false) = write("follow-up done") {
+    if (added) execute("INSERT INTO album_added SELECT account, target, remote_id FROM followup WHERE id = ?1 AND kind = 'album' ON CONFLICT DO NOTHING", row)
+    execute("DELETE FROM followup WHERE id = ?1", row)
+  }
+
+  // Device albums into server albums
+
+  suspend fun links(account: AccountKey): List<AlbumLink> = db.read {
+    query("SELECT volume, bucket_id, remote_id, name FROM album_link WHERE account = ?1", known(account)) {
+      AlbumLink(DeviceAlbumId(it.getText(0), it.getText(1)), if (it.isNull(2)) null else it.id(2), it.getText(3))
+    }
+  }
+
+  suspend fun link(account: AccountKey, link: AlbumLink) = write("link") {
+    execute(
+      "INSERT INTO album_link VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (account, volume, bucket_id) DO UPDATE SET remote_id = ?4, name = ?5",
+      account(account), link.album.volume, link.album.bucketId, link.remote, link.name,
+    )
+  }
+
+  /** Their server albums are gone, and so is what is known of what was put there. */
+  suspend fun unlink(account: AccountKey, remotes: Collection<RemoteId>) = write("unlink") {
+    val id = known(account)
+    for (remote in remotes) {
+      execute("UPDATE album_link SET remote_id = NULL WHERE account = ?1 AND remote_id = ?2", id, remote)
+      execute("DELETE FROM album_added WHERE account = ?1 AND album = ?2", id, remote)
+    }
+  }
+
+  /** The user chose again: what was unlinked is linked anew. */
+  suspend fun relink(account: AccountKey) = write("relink") { execute("DELETE FROM album_link WHERE account = ?1 AND remote_id IS NULL", known(account)) }
+
+  suspend fun addedTo(account: AccountKey, album: RemoteId): Set<RemoteId> = db.read {
+    query("SELECT asset FROM album_added WHERE account = ?1 AND album = ?2", known(account), album) { it.id(0) }.toHashSet()
+  }
+
+  suspend fun added(account: AccountKey, album: RemoteId, assets: Collection<RemoteId>) = write("added") {
+    val id = account(account)
+    for (asset in assets) execute("INSERT INTO album_added VALUES (?1, ?2, ?3) ON CONFLICT DO NOTHING", id, album, asset)
+  }
 
   suspend fun followupFailed(row: Long, now: Long, nextAt: Long) =
     write("follow-up failed") { execute("UPDATE followup SET tries = tries + 1, failed_at = ?2, next_at = ?3 WHERE id = ?1", row, now, nextAt) }

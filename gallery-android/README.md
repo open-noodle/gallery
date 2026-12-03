@@ -125,6 +125,15 @@ of what cannot be derived (schema: `schema/N.sql`, as in `core:db`). The plan is
 does everything at once. A new write or request needs no change there. `Cloud` is the server both run against, `App` all of the app
 but its screens. Before there are screens: `BackupReceiver` and `ControlReceiver` in debug builds.
 
+## Device albums into server albums
+
+`LinkedAlbums` (slice 32, `BackupSettings.syncAlbums`, off): each chosen device album goes into an album of the user's own of the same
+name, made when there is none. The link is in the journal (`album_link`), so a reset of sync keeps it; an upload goes in as its
+follow-up, what the server has from elsewhere when the engine prepares (at most hourly) or on "Organize into albums". Nothing is taken
+out of an album, and what the user took out is not put back (`album_added`). Two devices that make an album at once settle on the
+oldest and delete their own while it is empty. A deleted server album unlinks; it is made again only when the user chooses albums or
+turns this on. The screens start it through `OrganizeRun`. `LinkedAlbumsDeathTest` ends the process at every step.
+
 ## Background backup
 
 `Schedule` says which jobs there are and when (pure, every combination tested); `BackgroundBackup` is what each of them does and what
@@ -223,6 +232,15 @@ where a new field that sync also writes needs its case: a stream that began befo
 every field against every order). Mutations live in `Mutation`, what any core has to do with one in `MutationConformance`.
 
 No device file is deleted: `DeviceDeletion.Off` is the only implementation there is.
+
+`feature:actions` is the bar of a selection on any page: `SelectionActions(scope, selection, surface, context, ports, handlers)` holds what is
+offered, the question before an action (`Question`: each says what stays on this phone), the work and what is said after (`ActionMessage`,
+with an undo where the spec allows one). `SelectionActionsLayer` draws the bar, its sheet, its questions and its messages over a page.
+It does share, download, upload, favorite, archive, trash, delete for good, restore and stack itself; another slice's action is an
+`ActionHandler` handed in, and is offered only then (`BarFixtureTest` holds the bar to appendix B with all of them). The app's
+`PhotoActions` joins the locked folder, locations, links, albums and spaces, and troubleshooting; a page passes its `Surface`.
+`AppActionTransfers` is what the core's shares, downloads and uploader are to it; `TaskNotices` tells of downloads (one notification each,
+with a cancel button) and of changes that take longer than two seconds, and says at the next start which ones a dead process left.
 
 ## Albums and spaces
 
@@ -334,6 +352,21 @@ order), in the timeline's grid without a selection; those not here yet are count
 
 - **Library (20)**: `folderRows()` in `Registry.library`. The row needs nothing else, and is never hidden.
 - **Viewer (15)**: a tap opens `Route.Asset` once `Registry.canOpen` says so; until then it does nothing.
+
+## Library Cleanup
+
+`core:rest`'s `cleanup` package holds all of it but the pages: `LiveCleanupServer` sends exactly what the web and the Flutter app send
+(`mobile/test/fixtures/cleanup_contract`), `CleanupHub` is one signed-in session's (the probe, the calendar, the day years the Library row and
+the overview share), `PhotoSession` the rewind and the photo queues, `SeriesSession` Bursts and Duplicates. Marks are local until Apply and
+kept per user and day or queue in `MarksStore`, written in the order they change. `CleanupContractTest` walks the Flutter flows through the
+real sessions against the strict contract server and serves all 76 fixtures.
+
+- **Who is asked**: `ServerKind` (declared sync types, else a fork version). Stock Immich and an unknown server get nothing; a 404 or 403 is
+  "no" for good; a network failure "no for now", unless the account had it before (`ServerCache`), when it says it needs the server.
+- **Trash** goes through `POST /cleanup/commit`; its undo and a burst's stack through slice 16a's `Mutation.Restore` and `Mutation.Stack`
+  (`MutationCleanupActions`). No file of this phone is touched, and the confirmation and the finish screen say so.
+- `feature:cleanup` has the pages (`OverviewPage`, `SessionPage`, `SeriesPage`, `YearPage`) and `cleanupRows` for Library; the app draws
+  them in `CleanupDestination`. Choices are `AppSettings.cleanup`. A photo opens `Route.Asset` once `Registry.canOpen` allows it.
 
 ## Widgets
 

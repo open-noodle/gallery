@@ -23,7 +23,7 @@ fun listRows(model: LibraryModel, vararg lists: PhotoList): LibraryRows = Librar
   lists.filter { it.isOffered(facts.capabilities) }.map { list ->
     key(list) {
       val summary by model.summary(list).collectAsStateWithLifecycle()
-      LibraryRow("library:${list.name}", Route.Photos(list), tr(list.title), summary?.count?.let { count(it) }) { RowIcon(list) }
+      LibraryRow("library:${list.name}", Route.Photos(list), tr(list.title), detail = summary?.count?.let { count(it) }) { RowIcon(list) }
     }
   }
 }
@@ -32,7 +32,7 @@ fun listRows(model: LibraryModel, vararg lists: PhotoList): LibraryRows = Librar
 fun deviceRow(model: LibraryModel): LibraryRows = LibraryRows {
   val albums by model.deviceAlbums.collectAsStateWithLifecycle()
   listOf(
-    LibraryRow("library:device", Route.DeviceAlbums, tr(S.on_this_device), albums?.size?.let { count(it) }) {
+    LibraryRow("library:device", Route.DeviceAlbums, tr(S.on_this_device), detail = albums?.size?.let { count(it) }) {
       Icon(LibraryIcons.Phone, null, tint = MaterialTheme.colorScheme.primary)
     },
   )

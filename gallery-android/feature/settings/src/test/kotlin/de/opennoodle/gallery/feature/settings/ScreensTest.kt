@@ -112,6 +112,14 @@ class ScreensTest {
   }
 
   @Test
+  fun `what Share sends is chosen here, the original until then`() {
+    preferences()
+    node("share:Original").assertIsSelected()
+    node("share:Preview").performClick().assertIsSelected()
+    assertEquals(de.opennoodle.gallery.core.api.ShareQuality.Preview, settings.shareQuality)
+  }
+
+  @Test
   fun `in the dark it starts from dark`() {
     preferences(dark = true)
     node("theme-system").performClick()
@@ -199,7 +207,7 @@ class ScreensTest {
   @Test
   fun `in one pane an entry opens its page`() {
     list()
-    for (tag in listOf("preferences", "photo-grid", "backup", "notifications", "language", "networking", "advanced", "sync-status", "device-index", "logs", "whats-new")) node(tag).performClick()
+    for (tag in listOf("preferences", "photo-grid", "viewer", "backup", "notifications", "language", "networking", "advanced", "sync-status", "device-index", "logs", "whats-new")) node(tag).performClick()
     assertGone("detail")
     assertEquals("every page has an entry", Route.sections, opened.toSet())
   }

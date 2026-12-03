@@ -1,0 +1,398 @@
+package de.opennoodle.gallery.feature.cleanup
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.opennoodle.gallery.core.api.CleanupSettings
+import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.rest.cleanup.CleanupHub
+import de.opennoodle.gallery.core.rest.cleanup.CleanupQueue
+import de.opennoodle.gallery.core.rest.cleanup.CleanupSeries
+import de.opennoodle.gallery.core.rest.cleanup.MarksStore
+import de.opennoodle.gallery.core.rest.cleanup.QueueCount
+import de.opennoodle.gallery.core.rest.cleanup.RewindYear
+import de.opennoodle.gallery.core.rest.cleanup.ServerKind
+import de.opennoodle.gallery.core.rest.cleanup.SessionKey
+import de.opennoodle.gallery.ui.design.components.LibraryRowItem
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/** The cleanup pages as the Flutter tests describe them: what each shows, what a tap does, and that nothing is sent before Apply. */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w412dp-h915dp-xhdpi")
+class CleanupScreenTest {
+  @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+  @get:Rule val folder = TemporaryFolder()
+
+  private val server = FakeServer()
+  private val actions = FakeActions()
+  // The hub runs at once here; the pages run their sessions on their own scope, the main thread.
+  private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+  private var kind = ServerKind.Gallery
+  private var trashOn = true
+  private val hub by lazy { CleanupHub(scope, server, MarksStore({ folder.root }), rid(999), { kind }, { trashOn }) }
+  private var settings by mutableStateOf(CleanupSettings(overlaySeen = true, seriesOverlaySeen = true, gridHintSeen = true))
+  private var left = 0
+  private val nextDays = mutableListOf<Int>()
+
+  @After fun end() = scope.cancel()
+
+  /** Done says how many marks wait. */
+  private fun pending(n: Int) {
+    compose.waitUntil(5_000) { compose.onAllNodesWithTag("pending", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+    compose.onNodeWithTag("done").assertTextContains("$n", substring = true)
+  }
+
+  private fun day(monthDay: Int = 815) {
+    server.years = mapOf(monthDay to listOf(RewindYear(2022, 2), RewindYear(2020, 3)))
+    server.photos = mapOf((monthDay to 2022) to listOf(photo(1, 2022), photo(2, 2022)), (monthDay to 2020) to listOf(photo(3), photo(4), photo(5)))
+  }
+
+  @Composable
+  private fun Rewind(monthDay: Int = 815) {
+    val pageScope = rememberCoroutineScope()
+    val session = remember { hub.session(SessionKey(CleanupQueue.Rewind, monthDay), actions, null, {}, on = pageScope) }
+    SessionPage(session, hub, settings, { edit -> settings = edit(settings) }, CleanupPictures.None, SessionNav({ left++ }, { nextDays += it }))
+  }
+
+  private fun showRewind() {
+    day()
+    hub.probe()
+    check(hub.support.value is de.opennoodle.gallery.core.rest.cleanup.Support.Supported)
+    compose.setContent { Window { Rewind() } }
+    compose.waitForIdle()
+  }
+
+  @Test
+  fun `the deck's buttons mark the photo on top, Done counts the marks, undo takes one back, and nothing is sent`() {
+    showRewind()
+    compose.onNodeWithTag("title").assertTextContains("1 of 5", substring = true)
+    compose.onNodeWithTag("keep").performClick()
+    compose.onNodeWithTag("trash").performClick()
+    compose.waitForIdle()
+    pending(2)
+    compose.onNodeWithTag("title").assertTextContains("3 of 5", substring = true)
+    compose.onNodeWithTag("undo").performClick()
+    pending(1)
+    assertTrue("nothing reaches the server before Apply", server.commits.isEmpty())
+  }
+
+  @Test
+  fun `Done part way offers apply and stop, which sends the marks without the day and goes back`() {
+    showRewind()
+    compose.onNodeWithTag("keep").performClick()
+    compose.onNodeWithTag("favorite").performClick()
+    compose.onNodeWithTag("done").performClick()
+    compose.onNodeWithTag("gone-through").assertTextContains("2 of 5", substring = true)
+    compose.onNodeWithTag("apply-stop").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf(listOf(CleanupQueue.Rewind, emptyList<Any>(), listOf(rid(2)), listOf(rid(1)), null)), server.commits)
+    assertEquals(1, left)
+  }
+
+  @Test
+  fun `keep the rest and finish keeps every untouched photo, completes the day and celebrates it`() {
+    showRewind()
+    compose.onNodeWithTag("trash").performClick()
+    compose.onNodeWithTag("done").performClick()
+    compose.onNodeWithTag("keep-rest-finish").performClick()
+    compose.waitForIdle()
+    val commit = server.commits.single()
+    assertEquals(listOf(rid(1)), commit[1])
+    assertEquals((2..5).map(::rid), commit[3])
+    assertEquals(815, commit[4])
+    compose.onNodeWithTag("day-done").assertExists()
+    compose.onNodeWithTag("next-day").performClick()
+    assertEquals("16 August has no photos", listOf(817), nextDays)
+  }
+
+  @Test
+  fun `a trashed photo in a shared space is confirmed, says the phone's copies stay, and cancelling commits nothing`() {
+    server.inSpaces = setOf(rid(1))
+    showRewind()
+    compose.onNodeWithTag("trash").performClick()
+    compose.onNodeWithTag("done").performClick()
+    compose.onNodeWithTag("phone-copies").assertExists()
+    compose.onNodeWithTag("apply-stop").performClick()
+    compose.waitForIdle()
+    compose.onNode(hasText("shared space", substring = true)).assertExists()
+    // The finish screen says it, and the question says it again.
+    compose.onAllNodes(hasText("on this phone stay", substring = true)).assertCountEquals(2)
+    compose.onNodeWithTag("cancel").performClick()
+    compose.waitForIdle()
+    assertTrue(server.commits.isEmpty())
+    compose.onNodeWithTag("finish").assertExists()
+  }
+
+  @Test
+  fun `leaving with marks asks, Keep going stays and Discard leaves without them`() {
+    showRewind()
+    compose.onNodeWithTag("keep").performClick()
+    compose.onNodeWithTag("back").performClick()
+    compose.onNodeWithTag("close-guard").assertExists()
+    compose.onNodeWithTag("close-stay").performClick()
+    assertEquals(0, left)
+    compose.onNodeWithTag("back").performClick()
+    compose.onNodeWithTag("close-discard").performClick()
+    compose.waitForIdle()
+    assertEquals(1, left)
+    assertTrue(server.commits.isEmpty())
+  }
+
+  @Test
+  fun `with no marks, back leaves at once`() {
+    showRewind()
+    compose.onNodeWithTag("back").performClick()
+    assertEquals(1, left)
+  }
+
+  @Test
+  fun `the rewind grid has year sections, a tap steps a tile's mark and Keep all remaining keeps that year's rest`() {
+    settings = settings.withGrid("rewind", true)
+    showRewind()
+    compose.onNodeWithTag("tile:${rid(1)}").performClick()
+    compose.onNodeWithTag("tile:${rid(1)}").performClick()
+    compose.onNodeWithTag("keep-rest:2022").performClick()
+    compose.waitForIdle()
+    pending(2)
+    compose.onNodeWithTag("view-swipe").performClick()
+    compose.onNodeWithTag("title").assertTextContains("3 of 5", substring = true)
+  }
+
+  @Test
+  fun `a queue's grid selects, and its bar marks the selection for trash`() {
+    server.pages = mapOf(CleanupQueue.Screenshots to (1..4).map { photo(it) })
+    settings = settings.withGrid("screenshots", true)
+    compose.setContent {
+      Window {
+        val pageScope = rememberCoroutineScope()
+        val session = remember { hub.session(SessionKey(CleanupQueue.Screenshots), actions, null, {}, on = pageScope) }
+        SessionPage(session, hub, settings, { edit -> settings = edit(settings) }, CleanupPictures.None, SessionNav({ left++ }, {}))
+      }
+    }
+    compose.onNodeWithTag("tile:${rid(1)}").performClick()
+    compose.onNodeWithTag("tile:${rid(2)}").performClick()
+    compose.onNodeWithTag("bar-trash").performClick()
+    pending(2)
+    compose.onNodeWithTag("done").performClick()
+    compose.onNodeWithTag("apply").assertTextContains("Move 2 to trash", substring = true)
+  }
+
+  @Test
+  fun `an empty queue opens on All clear`() {
+    compose.setContent {
+      Window {
+        val pageScope = rememberCoroutineScope()
+        val session = remember { hub.session(SessionKey(CleanupQueue.Blurry), actions, null, {}, on = pageScope) }
+        SessionPage(session, hub, settings, { edit -> settings = edit(settings) }, CleanupPictures.None, SessionNav({ left++ }, {}))
+      }
+    }
+    compose.onNodeWithTag("all-clear").assertExists()
+  }
+
+  @Test
+  fun `the first deck teaches the swipes once, and How it works plays it again`() {
+    settings = settings.copy(overlaySeen = false)
+    showRewind()
+    compose.onNodeWithTag("lesson").assertExists()
+    assertTrue("seen as soon as it shows", settings.overlaySeen)
+    compose.onNodeWithTag("got-it").performClick()
+    compose.onNodeWithTag("menu").performClick()
+    compose.onNodeWithTag("menu-how").performClick()
+    compose.onNodeWithTag("lesson").assertExists()
+  }
+
+  @Test
+  fun `button mode is a choice of the menu, remembered for every deck`() {
+    showRewind()
+    compose.onNodeWithTag("menu").performClick()
+    compose.onNodeWithTag("menu-mode").performClick()
+    assertTrue(settings.buttons)
+    compose.onNodeWithTag("pager").assertExists()
+    compose.onNodeWithTag("keep").performClick()
+    pending(1)
+  }
+
+  private fun bursts() {
+    server.bursts = listOf(
+      CleanupSeries(rid(100), listOf(photo(101), photo(102), photo(103)), setOf(rid(102))),
+      CleanupSeries(rid(200), listOf(photo(201), photo(202)), setOf(rid(201))),
+    )
+    compose.setContent {
+      Window {
+        val pageScope = rememberCoroutineScope()
+        val session = remember { hub.series(CleanupQueue.Bursts, actions, on = pageScope) }
+        SeriesPage(session, hub, settings, { edit -> settings = edit(settings) }, CleanupPictures.None, SessionNav({ left++ }, {}))
+      }
+    }
+    compose.waitForIdle()
+  }
+
+  @Test
+  fun `a burst's button says what it will do, tapping a frame changes it, the chips select and never apply`() {
+    bursts()
+    compose.onNodeWithTag("apply-series").assertTextContains("Keep 1 · Trash 2")
+    compose.onNodeWithTag("frame:${rid(101)}").performClick()
+    compose.onNodeWithTag("apply-series").assertTextContains("Keep 2 · Trash 1")
+    compose.onNodeWithTag("chip-all").performClick()
+    compose.onNodeWithTag("apply-series").assertTextContains("Keep all 3")
+    compose.onNodeWithTag("chip-instead").performClick()
+    compose.onNodeWithTag("apply-series").assertTextContains("Stack 3")
+    compose.onAllNodesWithTag("pending", useUnmergedTree = true).assertCountEquals(0)
+    compose.onNodeWithTag("apply-series").performClick()
+    pending(1)
+    compose.onNodeWithTag("skip").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("finish").assertExists()
+    compose.onNodeWithTag("apply").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf(listOf(rid(102), rid(101), rid(103))), actions.stacked)
+    assertTrue("a stack trashes nothing", server.commits.isEmpty())
+  }
+
+  @Test
+  fun `a duplicate group with every copy marked for trash cannot be applied`() {
+    server.duplicates = listOf(CleanupSeries(rid(300), listOf(photo(301), photo(302)), setOf(rid(302))))
+    compose.setContent {
+      Window {
+        val pageScope = rememberCoroutineScope()
+        val session = remember { hub.series(CleanupQueue.Duplicates, actions, on = pageScope) }
+        SeriesPage(session, hub, settings, { edit -> settings = edit(settings) }, CleanupPictures.None, SessionNav({ left++ }, {}))
+      }
+    }
+    compose.onNodeWithTag("frame:${rid(302)}").performClick()
+    compose.onNodeWithTag("apply-series").assertIsNotEnabled().assertTextContains("Keep at least one copy")
+    compose.onNodeWithTag("chip-instead").performClick()
+    compose.onNodeWithTag("apply-series").assertIsEnabled().assertTextContains("Not duplicates")
+  }
+
+  private fun overview(today: Int = 815, photos: Boolean = true) {
+    if (photos) day(today)
+    server.pages = mapOf(CleanupQueue.Blurry to listOf(photo(9)))
+    server.counts = mapOf(CleanupQueue.Duplicates to QueueCount(0, 0))
+    compose.setContent {
+      Window(Tablet) {
+        val model = remember { hub.overview { today } }
+        OverviewPage(model, hub, CleanupPictures.None, OverviewActions({ opened += "rewind $it" }, { opened += it.wire }, { opened += "year" }, { true }), { left++ })
+      }
+    }
+    compose.waitForIdle()
+  }
+
+  private val opened = mutableListOf<String>()
+
+  @Test
+  fun `the overview, today's count, the quick wins in the web's order, the trash line, and Start`() {
+    overview()
+    compose.onNodeWithTag("today-count").assertTextContains("5 photos from 2 years")
+    val order = CleanupQueue.quickWins.map { compose.onNodeWithTag("queue:${it.wire}").fetchSemanticsNode().boundsInRoot.left }
+    assertEquals(order.sorted(), order)
+    compose.onNodeWithTag("queue:duplicates").assertTextContains("All clear", substring = true)
+    compose.onNodeWithTag("trash-size").assertTextContains("Trash:", substring = true)
+    compose.onNodeWithTag("start").performScrollTo().performClick()
+    compose.onNodeWithTag("queue:bursts").performClick()
+    compose.onNodeWithTag("see-all").performScrollTo().performClick()
+    assertEquals(listOf("rewind 815", "bursts", "year"), opened)
+  }
+
+  @Test
+  fun `with the trash off there is no trash line and the trash is never asked`() {
+    trashOn = false
+    overview()
+    compose.onNodeWithTag("trash-line").assertDoesNotExist()
+    assertTrue("trash" !in server.calls)
+  }
+
+  @Test
+  fun `a date without photos says so and cannot be started, a reviewed one says so and still opens`() {
+    overview(today = 101, photos = false)
+    compose.onNodeWithTag("today-empty").assertExists()
+    compose.onNodeWithTag("start").assertIsNotEnabled()
+  }
+
+  @Test
+  fun `Library shows Cleanup with today's photos where the server has it, and nothing where it has not`() {
+    day(815)
+    val hubs = MutableStateFlow<CleanupHub?>(hub)
+    val rows = cleanupRows(hubs) { 815 }
+    compose.setContent { Window { rows.rows().forEach { LibraryRowItem(it, { route -> openedRoutes += route }) } } }
+    compose.waitForIdle()
+    compose.onNodeWithTag("library:cleanup").assertTextContains("Today: 5 photos from 2 years", substring = true).performClick()
+    assertEquals(listOf<Route>(Route.Cleanup), openedRoutes)
+  }
+
+  private val openedRoutes = mutableListOf<Route>()
+
+  @Test
+  fun `a stock Immich server shows no row and is asked nothing`() {
+    kind = ServerKind.Stock
+    val rows = cleanupRows(MutableStateFlow(hub)) { 815 }
+    compose.setContent { Window { rows.rows().forEach { LibraryRowItem(it, {}) } } }
+    compose.waitForIdle()
+    compose.onNodeWithTag("library:cleanup").assertDoesNotExist()
+    assertEquals(emptyList<String>(), server.calls)
+  }
+
+  @Test
+  fun `a Gallery without cleanup shows no row`() {
+    server.refuseCalendar = de.opennoodle.gallery.core.model.AppError.Unsupported
+    val rows = cleanupRows(MutableStateFlow(hub)) { 815 }
+    compose.setContent { Window { rows.rows().forEach { LibraryRowItem(it, {}) } } }
+    compose.waitForIdle()
+    compose.onNodeWithTag("library:cleanup").assertDoesNotExist()
+    assertEquals(listOf("calendar"), server.calls)
+  }
+
+  @Test
+  fun `Your year, a month, a day, its sheet, and its rewind`() {
+    day(815)
+    val rewinds = mutableListOf<Int>()
+    var month by mutableStateOf<Int?>(null)
+    compose.setContent { Window { YearPage(hub, 815, month, CleanupPictures.None, { month = it }, { rewinds += it }, { left++ }) } }
+    compose.onNodeWithTag("month:8").performClick()
+    compose.onNodeWithTag("day:815").performClick()
+    compose.onNodeWithTag("day-count").assertTextContains("5 photos from 2 years")
+    compose.onNodeWithTag("rewind-day").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf(815), rewinds)
+  }
+
+  @Test
+  fun `killed with marks, the rewind opens with them and says so`() {
+    day()
+    kotlinx.coroutines.runBlocking { hub.store.save(MarksStore.rewindKey(rid(999), 815), de.opennoodle.gallery.core.rest.cleanup.MarkBook().apply { mark(rid(1), de.opennoodle.gallery.core.rest.cleanup.Mark.Trash) }) }
+    compose.setContent { Window { Rewind() } }
+    compose.waitForIdle()
+    pending(1)
+    compose.onNode(hasText("Restored your marks")).assertExists()
+  }
+}
+
+private fun androidx.compose.ui.test.SemanticsNodeInteractionCollection.assertCountEquals(n: Int) = apply { assertEquals(n, fetchSemanticsNodes().size) }

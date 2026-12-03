@@ -3,6 +3,7 @@ package de.opennoodle.gallery.core.api
 import de.opennoodle.gallery.core.model.DeviceKey
 import java.io.File
 import java.io.OutputStream
+import kotlinx.serialization.Serializable
 
 /** Adds files to the photos of this phone. Nothing is overwritten: a taken name gets a number. */
 interface DeviceLibrary {
@@ -20,7 +21,8 @@ interface NewDeviceFile {
   suspend fun discard()
 }
 
-/** What is shared with another app. */
+/** What is shared with another app. A setting (appendix C, Preferences), so the names stay. */
+@Serializable
 enum class ShareQuality {
   Original,
 

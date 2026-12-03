@@ -2,6 +2,7 @@ package de.opennoodle.gallery.feature.photos
 
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +35,7 @@ import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.LibraryView
 import de.opennoodle.gallery.core.api.PhotoGridSettings
 import de.opennoodle.gallery.core.api.SavedSelection
+import de.opennoodle.gallery.core.api.Selection
 import de.opennoodle.gallery.core.api.SelectionState
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.backup.TileUpload
@@ -99,6 +101,8 @@ class PhotosHooks(
   val show: Flow<RowKey> = emptyFlow(),
   /** Asked while the grid is there, where photos are. */
   val places: (() -> PhotoPlaces?) -> Unit = {},
+  /** What is done with a selection (slice 16): its bar, drawn over the photos in place of the dock. */
+  val actions: (@Composable BoxScope.(Selection, TabHost) -> Unit)? = null,
 )
 
 /** Those of the grid, and those on the cards of Years and Months. They outlive the page and belong to whoever made them. */
@@ -173,7 +177,8 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: PhotosPictures, modif
   }
   val stopSelecting = tr(S.close)
   LaunchedEffect(host, count > 0, chosen) {
-    host.actions = if (count == 0) null else ({ IconButton({ chosen?.clear() }, Modifier.testTag("stop-selecting")) { Icon(Icons.Close, stopSelecting) } })
+    // The bar of the actions has its own.
+    host.actions = if (count == 0 || hooks.actions != null) null else ({ IconButton({ chosen?.clear() }, Modifier.testTag("stop-selecting")) { Icon(Icons.Close, stopSelecting) } })
   }
   DisposableEffect(host) {
     onDispose {
@@ -263,6 +268,7 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: PhotosPictures, modif
         lane = hooks.lane.takeIf { snapshot != null && count == 0 },
       )
     }
+    chosen?.let { selected -> hooks.actions?.invoke(this, selected, host) }
     if (snapshot == null) {
       EmptyPhotos(
         content, state.view, EmptyActions({ model.choose(LibraryView.Both) }, model::retry, hooks.setUpBackup),

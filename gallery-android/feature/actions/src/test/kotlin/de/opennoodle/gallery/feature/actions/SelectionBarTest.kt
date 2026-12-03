@@ -1,0 +1,180 @@
+package de.opennoodle.gallery.feature.actions
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.opennoodle.gallery.core.api.AssetAction
+import de.opennoodle.gallery.core.api.Mutation
+import de.opennoodle.gallery.core.api.ShareQuality
+import de.opennoodle.gallery.core.api.Surface
+import de.opennoodle.gallery.core.model.AppError
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w412dp-h900dp-mdpi")
+class SelectionBarTest {
+  @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+  private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+
+  @After
+  fun end() = scope.cancel()
+
+  private fun show(stage: Stage): Stage {
+    compose.setContent { Themed { Box(Modifier.fillMaxSize().testTag("page")) { SelectionActionsLayer(stage.actions, bottom = androidx.compose.ui.unit.Dp(80f)) } } }
+    return stage
+  }
+
+  private fun stage(vararg photos: Photo, surface: Surface = Surface.Photos(), online: Boolean = true) =
+    Stage(scope, photos.toList(), surface, context(online = online))
+
+  private fun node(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true)
+  private fun text(text: String) = compose.onNodeWithText(text, substring = true, useUnmergedTree = true)
+
+  @Test
+  fun `the bar says how many, names its buttons, and clears`() {
+    val stage = show(stage(Photo(), Photo(owner = OTHER), Photo()))
+    node("clear-selection").assert(hasContentDescription("3 selected"))
+    node("action:${AssetAction.Share}").assert(hasContentDescription("Share"))
+    node("action:${AssetAction.Favorite}").assert(hasContentDescription("Favorite"))
+    node("action:${AssetAction.Delete}").assert(hasContentDescription("Trash"))
+    node("clear-selection").performClick()
+    assertTrue(stage.selection.state.value.isEmpty)
+    compose.onAllNodesWithTag("selection-bar").assertCountEquals(0)
+  }
+
+  @Test
+  fun `the sheet has every action by its name`() {
+    show(stage(Photo(), Photo()))
+    node("action:more").performClick()
+    for (name in listOf("Download", "Stack", "Archive")) text(name).assertIsDisplayed()
+  }
+
+  @Test
+  fun `archive says what it did and takes it back`() {
+    val stage = show(stage(Photo(), Photo()))
+    node("action:more").performClick()
+    node("sheet:${AssetAction.Archive}").performClick()
+    text("2 added to Archive").assertIsDisplayed()
+    text("Undo").performClick()
+    assertEquals(Mutation.Unarchive(listOf(remoteOf(0), remoteOf(1))), stage.mutations.started.last())
+  }
+
+  @Test
+  fun `the trash says that the copy on this phone stays, before and after`() {
+    val stage = show(stage(Photo(device = true), Photo()))
+    node("action:${AssetAction.Delete}").performClick()
+    text("2 photos go to the trash on your server. The copy on this phone stays.").assertIsDisplayed()
+    node("confirm").performClick()
+    assertTrue((stage.mutations.started.single() as Mutation.Trash).deviceCopies.isEmpty())
+    text("The copy on this phone stays.").assertIsDisplayed()
+  }
+
+  @Test
+  fun `deleting for good never says the phone's copy goes`() {
+    show(stage(Photo(trashed = true, device = true), surface = Surface.Trash))
+    node("action:${AssetAction.Delete}").performClick()
+    text("1 photo is deleted from your server for good. This cannot be undone. The copy on this phone stays.").assertIsDisplayed()
+    compose.onAllNodesWithTag("confirm").assertCountEquals(1)
+    compose.onNodeWithText("from your device", substring = true).assertDoesNotExist()
+  }
+
+  @Test
+  fun `a failure is said with its reason`() {
+    val stage = stage(Photo(), Photo())
+    stage.mutations.fails = mapOf(remoteOf(1) to AppError.Forbidden)
+    show(stage)
+    node("action:${AssetAction.Favorite}").performClick()
+    text("1 added to Favorites. 1 photo could not be changed. Your server did not allow it.").assertIsDisplayed()
+  }
+
+  @Test
+  @Config(qualifiers = "w320dp-h640dp-mdpi")
+  fun `a long reason is said whole on a narrow phone`() {
+    val why = "This photo is in the album \"A rather long album name from the summer trip\", which is linked to this space. Remove it from the album instead."
+    val stage = stage(Photo())
+    stage.mutations.fails = mapOf(remoteOf(0) to AppError.Validation(why))
+    show(stage)
+    node("action:${AssetAction.Favorite}").performClick()
+    val layout = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+    text(why).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(layout)
+    assertFalse(layout.single().hasVisualOverflow)
+    assertTrue(layout.single().lineCount > 2)
+  }
+
+  @Test
+  fun `offline, what needs the server is dimmed and says why`() {
+    show(stage(Photo(), online = false))
+    node("offline-note").assertIsDisplayed()
+    node("action:${AssetAction.Favorite}").assertIsNotEnabled().assert(hasStateDescription("Offline"))
+  }
+
+  @Test
+  fun `a long press on share asks which copy`() {
+    val stage = show(stage(Photo()))
+    node("action:${AssetAction.Share}").performTouchInput { longClick() }
+    node("quality:${ShareQuality.Preview}").performClick()
+    assertEquals(ShareQuality.Preview, stage.transfers.shared.single().second)
+  }
+
+  @Test
+  fun `preparing a share can be cancelled`() {
+    val stage = stage(Photo())
+    stage.transfers.shareHangs = true
+    show(stage)
+    node("action:${AssetAction.Share}").performClick()
+    text("50%").assertIsDisplayed()
+    node("cancel").performClick()
+    compose.onAllNodesWithTag("preparing").assertCountEquals(0)
+    assertFalse(stage.selection.state.value.isEmpty)
+  }
+
+  @Test
+  fun `a question open when the process ended is asked again`() {
+    val restoration = StateRestorationTester(compose)
+    var stage = stage(Photo(device = true))
+    restoration.setContent { Themed { Box(Modifier.fillMaxSize()) { SelectionActionsLayer(stage.actions, androidx.compose.ui.unit.Dp(80f)) } } }
+    node("action:${AssetAction.Delete}").performClick()
+    stage = stage(Photo(device = true))
+    restoration.emulateSavedInstanceStateRestore()
+    compose.waitForIdle()
+    node("confirm").assertIsEnabled()
+    assertTrue(stage.actions.asked.value is Question.Trash)
+  }
+
+  @Test
+  fun `the count says what a tap on it does`() {
+    show(stage(Photo()))
+    node("clear-selection").assert(SemanticsMatcher("closes") { it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsActions.OnClick) { null }?.label == "Close" })
+  }
+}

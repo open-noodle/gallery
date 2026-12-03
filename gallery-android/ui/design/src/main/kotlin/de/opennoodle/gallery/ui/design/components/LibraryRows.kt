@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -25,13 +26,14 @@ import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.model.Route
 
 /**
- * One row of Library's quiet group (5.3). [leading] is 40 dp at most. [detail] is a count or a name, after the label. [needsServer]:
- * offline it is shown faded and opens nothing.
+ * One row of Library's quiet group (5.3). [leading] is 40 dp at most; [line] says more under the label, where a slice has more to say.
+ * [detail] is a count or a name, after the label. [needsServer]: offline it is shown faded and opens nothing.
  */
 class LibraryRow(
   val tag: String,
   val route: Route,
   val label: String,
+  val line: String? = null,
   val detail: String? = null,
   val needsServer: Boolean = false,
   val leading: @Composable () -> Unit,
@@ -58,7 +60,10 @@ fun LibraryRowItem(row: LibraryRow, onOpen: (Route) -> Unit, modifier: Modifier 
     Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
   ) {
     Box(Modifier.size(40.dp), Alignment.Center) { row.leading() }
-    Text(row.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Column(Modifier.weight(1f)) {
+      Text(row.label, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      row.line?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    }
     if (row.detail != null) {
       Text(row.detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }

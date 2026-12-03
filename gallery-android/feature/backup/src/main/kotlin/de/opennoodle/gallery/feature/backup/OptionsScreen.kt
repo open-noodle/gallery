@@ -13,11 +13,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,7 +28,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -57,7 +61,22 @@ data class BackupOptions(
   /** Tell when backup has stopped. */
   val staleNotice: Boolean,
   val notifications: Boolean,
+  /** Each chosen device album into a server album of its name (slice 32). */
+  val syncAlbums: Boolean = false,
+  val organizing: Organizing = Organizing.Idle,
 )
+
+/** "Organize into albums", as far as it came. */
+sealed interface Organizing {
+  data object Idle : Organizing
+
+  data object Running : Organizing
+
+  data class Done(val added: Int) : Organizing
+
+  /** [away]: the server could not be reached. */
+  data class Failed(val away: Boolean) : Organizing
+}
 
 interface OptionsActions {
   fun setEnabled(on: Boolean)
@@ -67,6 +86,8 @@ interface OptionsActions {
   fun setDelay(seconds: Int)
   fun setStaleNotice(on: Boolean)
   fun openAlbums()
+  fun setSyncAlbums(on: Boolean)
+  fun organizeNow()
 
   /** Asks where Android lets us, else its settings. */
   fun allowNotifications()
@@ -96,7 +117,11 @@ fun OptionsScreen(state: BackupOptions?, actions: OptionsActions, modifier: Modi
         }
       }
       GroupHeading(tr(S.albums))
-      Group { ActionRow(StatusIcons.PhotoAlbum, tr(S.backup_what), "albums", sub = state.albums, onClick = actions::openAlbums) }
+      Group {
+        ActionRow(StatusIcons.PhotoAlbum, tr(S.backup_what), "albums", sub = state.albums, onClick = actions::openAlbums)
+        SwitchRow(StatusIcons.Sync, tr(S.sync_albums), tr(S.sync_upload_album_setting_subtitle), state.syncAlbums, "sync-albums", onChange = actions::setSyncAlbums)
+        if (state.syncAlbums) Organize(state.organizing, actions::organizeNow)
+      }
       GroupHeading(tr(S.notifications))
       Notices(state.staleNotice, state.notifications, state.enabled, actions)
     }
@@ -123,6 +148,25 @@ private fun Notices(staleNotice: Boolean, notifications: Boolean, enabled: Boole
       ActionRow(StatusIcons.Notifications, tr(channel.title), "channel:$channel", sub = tr(S.backup_channel_sub), enabled = notifications) { actions.openChannel(channel) }
     }
   }
+}
+
+@Composable
+private fun Organize(organizing: Organizing, onClick: () -> Unit) {
+  val sub = when (organizing) {
+    Organizing.Idle, Organizing.Running -> tr(S.organize_into_albums_description)
+    is Organizing.Done -> tr(S.organize_into_albums_done, "count" to organizing.added)
+    is Organizing.Failed -> tr(if (organizing.away) S.backup_verify_offline else S.errors_something_went_wrong)
+  }
+  ActionRow(
+    StatusIcons.PhotoAlbum, tr(S.organize_into_albums), "organize", Modifier.padding(start = 24.dp).semantics { liveRegion = LiveRegionMode.Polite }, sub = sub,
+    enabled = organizing != Organizing.Running,
+    trailing = if (organizing == Organizing.Running) {
+      { CircularProgressIndicator(Modifier.size(24.dp).testTag("organizing"), strokeWidth = 2.5.dp) }
+    } else {
+      null
+    },
+    onClick = onClick,
+  )
 }
 
 @Composable

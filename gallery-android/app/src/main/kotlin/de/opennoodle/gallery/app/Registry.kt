@@ -4,6 +4,7 @@ import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.feature.collections.albums.AlbumsTab
 import de.opennoodle.gallery.feature.collections.spaces.SpacesTab
+import de.opennoodle.gallery.feature.cleanup.cleanupRows
 import de.opennoodle.gallery.feature.folders.folderRows
 import de.opennoodle.gallery.feature.locked.lockedRows
 import de.opennoodle.gallery.feature.photos.PhotosTab
@@ -49,6 +50,7 @@ object Registry {
     sharingRows(core.collections.partners, core.sharingPictures),
     folderRows(),
     deviceRow(core.library),
+    cleanupRows(core.cleanup) { cleanupToday(java.time.ZoneId.systemDefault()) },
   )
 
   /** Shelves of Library: the one of Albums and Spaces the dock does not show, people, places, memories. */
@@ -66,19 +68,21 @@ object Registry {
 
   /** Whether a link to [route] leads somewhere yet. A slice adds its pages. */
   fun canOpen(route: Route): Boolean = when (route) {
-    Route.Settings, Route.PreferenceSettings, Route.PhotoGridSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.Licenses -> true
-    Route.Backup, Route.BackupAlbums, Route.BackupOptions, Route.BackupVerify, is Route.BackupPhotos, is Route.BackupChecked, Route.NotificationSettings -> true
+    Route.Settings, Route.PreferenceSettings, Route.PhotoGridSettings, Route.ViewerSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.Licenses -> true
+    Route.Backup, Route.BackupAlbums, Route.BackupOptions, Route.BackupVerify, is Route.BackupPhotos, is Route.BackupChecked, Route.NotificationSettings, is Route.DeviceAlbum -> true
     Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew, is Route.Troubleshoot -> true
     is Route.HeaderSettings -> true
     Route.SharedLinks, is Route.SharedLink, is Route.NewLink, Route.Partners, is Route.Partner, is Route.AlbumActivity -> true
     Route.People, is Route.SpacePeople, is Route.Person -> true
-    is Route.Photos, Route.DeviceAlbums, is Route.DeviceAlbum -> true
+    is Route.Photos, Route.DeviceAlbums -> true
     // Nobody comes here but by the Library.
     Route.LockedFolder -> false
     Route.Places, is Route.Place, is Route.Map -> true
     Route.Memories, is Route.Memory -> true
     is Route.Folder -> true
+    Route.Cleanup, is Route.CleanupRewind, is Route.CleanupQueue, is Route.CleanupYear -> true
     is Route.Album, is Route.Space, is Route.SpaceMembers, is Route.SpaceAlbums, is Route.SpaceAlbum, is Route.AddPhotos -> true
-    Route.Connect, is Route.Asset -> false
+    is Route.Asset -> true
+    Route.Connect -> false
   }
 }

@@ -78,7 +78,7 @@ class PicturesTest {
   }
   private val quiet = LibraryRows {
     listOf(
-      LibraryRow("library:links", Route.SharedLinks, "Shared links", "4") { },
+      LibraryRow("library:links", Route.SharedLinks, "Shared links", detail = "4") { },
       LibraryRow("library:folders", Route.SharedLinks, "Folders", needsServer = true) { },
     )
   }
