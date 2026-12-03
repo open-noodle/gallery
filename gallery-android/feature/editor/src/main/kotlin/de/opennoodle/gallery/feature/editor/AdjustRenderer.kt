@@ -46,9 +46,23 @@ class AdjustRenderer(private val source: Bitmap, private val parts: Int = Runtim
       }
       val target = next
       next = 1 - next
-      buffers[target].setPixels(out, 0, width, 0, 0, width, height)
+      synchronized(buffers) {
+        if (released) return@withContext original
+        buffers[target].setPixels(out, 0, width, 0, 0, width, height)
+      }
       lastMillis = (System.nanoTime() - started) / 1e6
       images[target]
     }
+  }
+
+  private var released = false
+
+  /**
+   * Gives the two buffers back at once. Their pixels are outside the Java heap, so nothing else would collect them soon, and
+   * until then the textures the GPU made of them stay too. The source is the caller's.
+   */
+  fun release() = synchronized(buffers) {
+    released = true
+    buffers.forEach { it.recycle() }
   }
 }
