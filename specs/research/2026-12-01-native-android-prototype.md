@@ -22,7 +22,7 @@ The prototype was scoped as look and feel only: read-only against a server, no b
 
 ## 2. Owner decisions
 
-Made by Pierre while using it on a phone and a tablet. Treat these as requirements.
+Made by the owner while using it on a phone and a tablet. Treat these as requirements.
 
 | Decision | Detail |
 | --- | --- |
@@ -36,12 +36,12 @@ Made by Pierre while using it on a phone and a tablet. Treat these as requiremen
 
 Open questions:
 
-1. **Pinch direction in Months and Years.** Pierre described zooming *in* as showing several cards per row. The prototype
+1. **Pinch direction in Months and Years.** The owner described zooming *in* as showing several cards per row. The prototype
    does the opposite, to match All: pinch together for more. Not confirmed.
 2. **Headings at the dense levels of All** change from day to month to year. Proposed, not confirmed.
 3. **Back** after Years, Months, All leaves the app. Proposed: step back up one view. Not confirmed.
 4. **Years in tablet landscape** shows three columns. Two were mentioned as fine. Not confirmed.
-5. **The days panel** that replaced the blur (section 4.5) has not been reviewed by Pierre yet.
+5. **The days panel** that replaced the blur (section 4.5) has not been reviewed by the owner yet.
 
 ## 3. Code map
 
@@ -108,7 +108,7 @@ run, so **consider pages, or explicit recycling, for every level**. That is unte
 - A card's twelve month bars were about 24 layout nodes. One `Canvas` replaced them. Custom accessibility actions keep the
   months reachable.
 
-### 4.4 Loading states (reviewed on screen; "feels seamless" is for Pierre to judge)
+### 4.4 Loading states (reviewed on screen; "feels seamless" is for the owner to judge)
 
 - The placeholder must have the same geometry as the result, gaps included. Ours is one pixel per photo drawn with filtering
   off, plus gap lines (`drawGaps`).
@@ -234,6 +234,32 @@ under 1% of frames over 33 ms, no stall samples. The final grid run meets these 
 - Do not copy: failed page loads are never retried, network calls are not cancelled, the demo token lives only in memory,
   `Periods.highlights` runs on the main thread, the library is loaded in full at start, and `recycle()` timing relies on
   native reference counting.
+
+## 7a. Part 1a regressions, and what they were
+
+A52, 200k, one change per run, raw in `bench/8-*`. "Control" is the `6-months-density` source rebuilt and run on the same phone
+the same day. Only the named scenes were run, so compare these rows with each other, not with section 5. Share of frames over
+33 ms, the two passes.
+
+| Scene | Control | Part 1a | After the fix alone | Cause |
+| --- | --- | --- | --- | --- |
+| Pinch Months | 2.9, 4.3% | 3.8, 3.4% | none | Same share of late frames. The longest gap stayed above the control (33 to 42 ms): 50 and 33 here, 92 and 83 in the full run. Not explained |
+| Album open | none | 5.2, 2.2%, gap 92, 67 | 2.7, 1.3%, gap 33, 25 | Every grid made its own six blurred tile glyphs on the GPU: 38 of the 43 ms its first frame took. Now shared. Before that, its list was made on the main thread |
+| Switching | 2.0 to 3.7% | 6 to 10% | 3 to 7% | Partly composing Months or Years in the frame the switch starts (25 ms; kept composed now, 9 ms). The rest is the frame itself: both layers, header and dock take 6 ms of RenderThread and 8.5 ms of GPU at 120 Hz, so one late frame is never caught up |
+
+The whole run (`9-part-1b-phone`, against `7-part-1a-phone`; memories, backup marks and the new sign-in came on top): album
+101 to 103 fps, gap 67, 4.2 and 3.0% became 107 to 108 fps, gap 33, 2.8 and 2.0%. Switching 7.7 and 9.7% became 7.4 and 7.0%.
+Pinch Months 6.1 and 6.6% became 7.1 and 4.5%. Fling Years varies most between runs: 5.1 and 3.5% in `6`, 0.0 and 3.2% in `7`,
+6.1 and 8.2% now. Grid scenes stay at 118 to 120 fps. The budget of section 6 is met by the grid, not by Years, Months, switching
+and album. Not measured on the tablet.
+
+Tried for switching, no effect within the spread of about 2 points: no dock, no header, other tabs not composed, no badges, no
+dock shadow, no window background, no list jump, home layer without its scale. Covers not drawn saves about 2 points.
+Fading the layers without an offscreen buffer (`ModulateAlpha`) made it three times worse. One texture per tile at levels 0 to 2
+was not the cause of any of the three.
+
+For the real app: a control build from the same day belongs in every comparison; a custom `View` must not create GPU resources
+in its constructor; overview layers are made while idle.
 
 ## 8. Questions the spec has to settle
 
