@@ -1,9 +1,15 @@
 import CoreAPI
+import CoreDB
 import CoreModel
 import CoreREST
+import FeatureActions
+import FeatureAlbums
+import FeatureBackup
+import FeatureMemories
 import FeaturePhotos
 import FeatureSettings
 import FeatureShell
+import FeatureSpaces
 import GalleryImages
 import GalleryStrings
 import SwiftUI
@@ -26,11 +32,16 @@ final class MainModel {
   @ObservationIgnored let core: AppCore
   @ObservationIgnored let session: Session
   @ObservationIgnored let pictures: GridPictures
+  /// Made last: it hooks into all of the above.
+  @ObservationIgnored private(set) var features: Features!
 
   /// What is kept for a process that ends in the background.
   struct Saved: Codable {
     var nav = ShellModel.Saved()
     var photos: TimelineModel.Saved?
+    var albums: AlbumsFeature.Saved?
+    var spaces: SpacesFeature.Saved?
+    var memories: MemoriesModel.Saved?
     /// Whose it is: rows of one account mean nothing to another.
     var account = ""
   }
@@ -65,12 +76,55 @@ final class MainModel {
       core.appSettings.change { $0.readOnly = on }
       shell?.say(strings(on ? S.readonly_mode_enabled : S.readonly_mode_disabled))
     }
+    features = Features(core, session, self)
+    if isMine {
+      if let albums = saved.albums { features.albums.restore(albums) }
+      if let spaces = saved.spaces { features.spaces.restore(spaces) }
+      if let memories = saved.memories { features.memories.restore(memories) }
+    }
     var known = nav.bar
     known.registered = Set(Registry.tabs(self).map(\.place))
     nav.set(known)
+    Task { [downloads = core.downloads] in await downloads.begin(session) }
   }
 
-  func saved(_ session: Session) -> Saved { Saved(nav: nav.saved, photos: photos.saved, account: "\(session.account.local)") }
+  /// Where a photo stands: in the Photos tab, or in the one space the viewer has it through (`view_in_timeline_action.dart`).
+  func showInTimeline(_ row: ViewerRow) async {
+    if let asset = row.ref.remote, row.owner != session.account.userId,
+      let space = try? await DatabaseViewerLibrary(core.db).space(with: asset, for: session.account.userId)
+    {
+      return openSpace(space, at: row.ref.row)
+    }
+    showInPhotos(row.ref.row)
+  }
+
+  func openSpace(_ space: RemoteId, at key: RowKey) {
+    features.spaces.aim(space, at: key)
+    nav.open(.space(space), in: nav.bar.places.contains(.spaces) ? .spaces : .library)
+  }
+
+  /// All of them, at this photo.
+  func showInPhotos(_ key: RowKey) {
+    if nav.place != .photos { nav.select(.photos) }
+    nav.paths[.photos] = []
+    // Personal or Spaces alone may leave it out.
+    if photos.model.view != .both { photos.model.choose(.both) }
+    photos.grid.go(.all)
+    Task { [grid = photos.grid] in
+      // The list of both may still be read.
+      for _ in 0..<20 {
+        if let i = grid.index.find(key) { return grid.view?.jump(i) }
+        try? await Task.sleep(for: .milliseconds(100))
+      }
+    }
+  }
+
+  func saved(_ session: Session) -> Saved {
+    Saved(
+      nav: nav.saved, photos: photos.saved, albums: features.albums.saved, spaces: features.spaces.saved,
+      memories: features.memories.saved, account: "\(session.account.local)"
+    )
+  }
 
   /// Until it is cancelled.
   func run() async {
@@ -79,6 +133,7 @@ final class MainModel {
       group.addTask { for await now in self.core.appSettings.state.values() { await self.set(now) } }
       group.addTask { for await now in self.core.facts.state.values() { await self.set(now.capabilities) } }
       group.addTask { for await now in self.core.library.keeper.status.values() { await self.set(now) } }
+      group.addTask { await self.features.backup.follow() }
     }
   }
 
@@ -108,22 +163,31 @@ struct MainView: View {
   @Environment(\.scenePhase) private var phase
 
   var body: some View {
-    @Bindable var shell = main.shell
     ShellView(main.nav, tabs: Registry.tabs(main), destinations: Registry.destinations(main))
-      .sheet(isPresented: $shell.isAccountOpen) {
+      .sheet(isPresented: Binding { main.shell.isAccountOpen } set: { main.shell.isAccountOpen = $0 }) {
         AccountSheet(main.account, rows: Registry.accountRows(main), links: Registry.links) { path in
           // One sheet at a time: the one that is open goes first.
           DispatchQueue.main.async { openSettings(path) }
         }
         .environment(main.shell)
       }
+      .overlay { FlightOverlay(main.features.flights).ignoresSafeArea().allowsHitTesting(false) }
+      .overlay { MemoryOverlay(main.features.memories) }
+      .task { await main.features.memories.run() }
       .environment(main.shell)
       .environment(main.stage)
       .task { await main.run() }
-      .onAppear { main.openSettings = openSettings }
+      .onAppear {
+        main.openSettings = openSettings
+        main.features.attach(Sheets.keyWindow()?.windowScene)
+      }
       .onChange(of: main.account.person, initial: true) { _, now in main.shell.person = now }
       .onChange(of: main.account.isOffline, initial: true) { _, now in main.shell.isOffline = now }
       .onChange(of: main.account.isSyncing, initial: true) { _, now in main.shell.isSyncing = now }
-      .onChange(of: phase) { if phase != .active { keep(main.saved(session)) } }
+      .onChange(of: mark(main.features.backup.said)?.shown, initial: true) { _, now in main.shell.backup = now ?? .unknown }
+      .onChange(of: phase) {
+        if phase != .active { keep(main.saved(session)) }
+        if phase == .active { main.features.memories.refresh() }
+      }
   }
 }

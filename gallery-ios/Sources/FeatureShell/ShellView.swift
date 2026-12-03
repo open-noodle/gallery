@@ -91,6 +91,8 @@ public struct ShellView: View {
         }
     }
     .environment(\.horizontalSizeClass, width)
+    // Pages register their grids under the place they stand in, for the grouping row of the bar.
+    .environment(\.shellPlace, tab.place.rawValue)
   }
 
   private func connect() {

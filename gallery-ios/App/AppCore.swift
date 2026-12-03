@@ -1,11 +1,17 @@
 import CoreAPI
+import CoreBackup
 import CoreDB
 import CoreHTTP
 import CoreModel
 import CoreREST
 import CoreSync
+import CoreDevice
+import FeatureBackup
 import FeatureSettings
 import Foundation
+import GalleryPhotos
+import GalleryStrings
+import Synchronization
 import UIKit
 
 /// What there is before anything is read: the log, and whether a screen is up.
@@ -15,8 +21,11 @@ struct AppBase: Sendable {
   let network = SystemNetwork()
   let foreground = Foreground()
   let vault: KeychainVault
+  /// The system's half of background backup: its tasks are registered before the app has finished launching (9b).
+  let system: SystemBackground
 
-  init() {
+  init(strings: Strings) {
+    system = SystemBackground(strings: strings)
     log = FileLog(folder: Self.folder.appendingPathComponent("log"), redactor: redactor)
     vault = KeychainVault(service: Bundle.main.bundleIdentifier ?? "gallery", group: Self.info("KeychainGroup"))
   }
@@ -69,6 +78,20 @@ final class AppCore: Sendable {
   let appSettings: AppSettingsPort
   let account: any Account
   let library: Library
+  let log: FileLog
+  let network: SystemNetwork
+  /// The server's answers that outlive a request, such as its memories.
+  let cache: DatabaseServerCache
+  /// Favorites, archive, trash and the rest, asked of the server and written here (16).
+  let mutations: SyncedMutations
+  let share: ShareFolder
+  let downloads: PhotoDownloads
+  let memories: LiveMemories
+  let backup: BackupEngine
+  let system: SystemBackground
+  let background: BackgroundBackup
+  private let foregroundBackup: ForegroundBackup
+  private let costs = NetworkCosts()
 
   init(_ base: AppBase) async throws {
     let log = base.log, vault = base.vault, redactor = base.redactor
@@ -89,12 +112,29 @@ final class AppCore: Sendable {
     try CoreDatabase.prepareFolder(database)
     let db = try await CoreDatabase.open(path: database.appendingPathComponent("core.sqlite").path)
     self.db = db
+    let journal: Journal
+    do {
+      journal = try await Journal.open(path: database.appendingPathComponent("backup.sqlite").path)
+    } catch {
+      await db.close()
+      throw error
+    }
     let cache = DatabaseServerCache(db), caches = PictureCache()
-    let hooks = [clearSyncedData(db, cache), caches.hook, SessionEndHook { _, _ in try cookies.clear() }]
+    self.cache = cache
+    self.log = log
+    network = base.network
+    // Made once the connection is: its hook is the session manager's from the start.
+    let downloading = Slot<PhotoDownloads>(), handing = Slot<SystemBackgroundUploads>()
+    let hooks = [
+      clearSyncedData(db, cache), caches.hook, SessionEndHook { _, _ in try cookies.clear() },
+      SessionEndHook { try await downloading.value?.hook.onEnd($0, $1) }, endBackup(journal),
+      SessionEndHook { account, end in if let uploads = handing.value { try await endHandedOver(journal, uploads).onEnd(account, end) } },
+    ]
     do {
       sessions = try await SessionManager.restore(store, hooks: hooks) { log.error("session", "end hook", $0) }
     } catch {
       // The next attempt, perhaps after everything was removed, opens it anew.
+      await journal.close()
       await db.close()
       throw error
     }
@@ -123,6 +163,24 @@ final class AppCore: Sendable {
       download: { try await connection.picture($0, $1, query: $2, .thumbnail) }
     )
     library = Library(db, sessions, connection, appSettings, base)
+    let sessions = sessions, sync = sync
+    mutations = SyncedMutations(
+      sessions, connection, db, log: log, capabilities: { facts.state.value.capabilities }, onChanged: { sync.request() }
+    )
+    let files: @Sendable () -> (any FileSource)? = {
+      if case let .active(session) = sessions.state.value { ServerFiles(connection, session) } else { nil }
+    }
+    share = ShareFolder(URL.temporaryDirectory.appendingPathComponent("share"), device: PhotoExport(SystemPhotoReader()), log: log, source: files)
+    share.sweep()
+    let saved = SavedPhotos(library.device, SystemPhotoLibrary(), SystemPhotoReader())
+    downloads = PhotoDownloads(
+      AppBase.folder.appendingPathComponent("downloads"), saver: PhotoAdder(), log: log, onSaved: { _ = await saved.take($0) }
+    ) { ServerFiles(connection, $0) }
+    downloading.set(downloads)
+    memories = LiveMemories(
+      sessions, link: connection.link, sync: sync, local: DatabaseMemories(db), cache: cache, transport: { connection.transport($0) },
+      onProblem: { log.error("memories", $0, $1) }
+    )
     caches.filled(by: library.pictures)
     settings = SettingsTools(
       connection: DeviceConnectionSettings(stored, certificates, redactor) {
@@ -131,6 +189,38 @@ final class AppCore: Sendable {
       },
       log: LogBook(log, stored, about: AppBase.about), app: appSettings, pictures: library.caches
     )
+
+    // Backup (8, 9b): in front, handed to the system's session when the app is left, and in the system's background tasks.
+    let uploads = SystemBackgroundUploads(
+      (Bundle.main.bundleIdentifier ?? "gallery") + ".backup", connection, sessions, certificates, log: log
+    )
+    handing.set(uploads)
+    var parts = BackupParts(
+      sessions: sessions, connection: connection, facts: DatabaseBackupFacts(db), device: library.device,
+      originals: DeviceOriginals(SystemPhotoLibrary(), SystemPhotoReader()), sync: sync, journal: journal,
+      staging: Staging(AppBase.folder.appendingPathComponent("staging"), freeSpace: freeSpace), network: costs.cost
+    )
+    parts.handOver = HandOverParts(uploads, folder: AppBase.folder.appendingPathComponent("handed"), freeSpace: freeSpace)
+    parts.log = { text, error in log.error("backup", text, error) }
+    let backup = BackupEngine(parts)
+    self.backup = backup
+    let background = BackgroundBackup(backup, sessions, library.device, sync, base.system, foreground: base.foreground.isUp)
+    self.background = background
+    system = base.system
+    foregroundBackup = ForegroundBackup(backup, sessions, foreground: base.foreground.isUp) { await background.tookOver() }
     library.start(connection.link, appSettings)
+    await backup.start()
+    background.start()
+    foregroundBackup.start()
+    base.system.attach(background)
+    AppDelegate.connect(uploads)
+    if case let .active(session) = sessions.state.value { Task { [downloads] in await downloads.begin(session) } }
   }
+}
+
+/// Something made after the hooks that need it, which the session manager takes at its start.
+final class Slot<Value: Sendable>: Sendable {
+  private let held = Mutex<Value?>(nil)
+  var value: Value? { held.withLock { $0 } }
+  func set(_ value: Value) { held.withLock { $0 = value } }
 }

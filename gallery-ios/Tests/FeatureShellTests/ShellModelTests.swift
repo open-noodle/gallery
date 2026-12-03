@@ -1,7 +1,40 @@
 import CoreModel
 import Foundation
 import Testing
+import GalleryStrings
+import UIDesign
 @testable import FeatureShell
+
+struct LibraryRowTests {
+  @Test func theLibraryHoldsTheOneOfAlbumsAndSpacesThatTheBarHasNoPlaceFor() {
+    let rows = [
+      LibraryRow("albums", "", S.albums, .albums, place: .albums), LibraryRow("spaces", "", S.albums, .spaces, place: .spaces),
+      LibraryRow("people", "", S.albums, .people()),
+    ]
+    #expect(LibraryRow.shown(rows, bar: ShellBar(registered: everything).places).map(\.id) == ["albums", "people"])
+    #expect(LibraryRow.shown(rows, bar: ShellBar(registered: everything, spacesInBar: false).places).map(\.id) == ["spaces", "people"])
+    #expect(LibraryRow.shown(rows, bar: ShellBar(registered: everything, isWide: true).places).map(\.id) == ["people"])
+    // A server without spaces: the bar has Albums, and no row leads to spaces that are not there either (the app leaves it out).
+    #expect(LibraryRow.shown(rows, bar: ShellBar(registered: everything, hasSpaces: false).places).map(\.id) == ["spaces", "people"])
+  }
+}
+
+@MainActor
+struct ShellToastTests {
+  /// The shell's own toast and the actions' (16) would stand on each other: once the actions' are there, the shell speaks there.
+  @Test func theShellSpeaksThroughTheActionsToastsOnceThereAreAny() {
+    let shell = ShellContext()
+    shell.say("one")
+    #expect(shell.toast?.text == "one")
+    let toasts = Toasts()
+    shell.toasts = toasts
+    var undone = false
+    shell.say("two") { undone = true }
+    #expect(toasts.current?.text == "two" && shell.toast?.text == "one")
+    toasts.current?.undo?()
+    #expect(undone)
+  }
+}
 
 private let everything = Set(ShellPlace.allCases)
 private let album = Route.album(RemoteId(high: 1, low: 2)), space = Route.space(RemoteId(high: 1, low: 3))

@@ -1,0 +1,454 @@
+import CoreAPI
+import CoreDB
+import CoreHTTP
+import CoreModel
+import CoreREST
+import CoreSync
+import FeatureActions
+import FeatureAlbums
+import FeatureBackup
+import FeatureDetails
+import FeatureMemories
+import FeaturePeople
+import FeaturePhotos
+import FeaturePlaces
+import FeatureSharing
+import FeatureShell
+import FeatureSpaces
+import FeatureViewer
+import GalleryImages
+import GalleryStrings
+import SwiftUI
+import UIDesign
+import UIKit
+import UIMotion
+import UITimeline
+
+/// What the features do for one account. Made at its sign-in and dropped with `MainModel`, so the next account starts with none
+/// of it.
+@MainActor final class Features {
+  let toasts = Toasts()
+  let flights = Flights()
+  let viewer: ViewerServices
+  let readiness: ViewerReadiness
+  let actions: PhotoActions
+  let selection: SelectionModel
+  let screen: WindowScreen
+  let people: PeopleBook
+  let strip: PhotoPeopleModel
+  let edits: PhotoEdits
+  let places: PlacesModel
+  let map: MapModel
+  let locations: LocationEdits
+  let whereabouts = SystemWhereabouts()
+  let sheets: Sheets
+  /// Slice 16's bar for grids of pages that have none of their own.
+  private let bars = SelectionBars()
+  let albums: AlbumsFeature
+  let spaces: SpacesFeature
+  let addTo: AddToPresenter
+  let memories: MemoriesModel
+  let sharing: SharingBook
+  let backup: BackupModel
+  /// The Library's shelf; its page has a model of its own.
+  let peopleShelf: PeopleModel
+  private let albumsPort: SyncedAlbums
+  /// The photos the map has in sight, which its photos open among.
+  var mapPhotos: ListPhotos?
+  /// The viewer that is open, if one is.
+  private(set) weak var open: ViewerController?
+  /// Told once when the open viewer closes: the map lies under it (24.2).
+  private var onClose: (() -> Void)?
+  private let toastWindow: ToastWindow
+  private let core: AppCore
+  private let session: Session
+  private unowned let main: MainModel
+
+  private var user: RemoteId { session.account.userId }
+  private var isOffline: Bool { core.connection.link.value?.isAvailable != true }
+  private var isReadOnly: Bool { core.appSettings.value.readOnly }
+  private var capabilities: Capabilities { core.facts.state.value.capabilities }
+
+  init(_ core: AppCore, _ session: Session, _ main: MainModel) {
+    self.core = core
+    self.session = session
+    self.main = main
+    let strings = main.strings, photos = main.photos, db = core.db, connection = core.connection
+    let caller = ApiCaller(connection.transport(session))
+    let window: () -> UIWindow? = { [weak photos] in photos?.grid.view?.window ?? Sheets.keyWindow() }
+    let look = core.appSettings
+    sheets = Sheets(window: window) { view in
+      let accent = Accent.named(look.value.accent.rawValue)
+      return AnyView(
+        view.environment(\.strings, strings).environment(\.locale, strings.locale.locale).environment(\.accent, accent).tint(accent.color)
+      )
+    }
+    toastWindow = ToastWindow(toasts, strings: strings)
+
+    // The viewer (15).
+    let settings = core.appSettings, network = core.network, link = connection.link, facts = core.facts.state
+    let viewerSettings: @Sendable () -> ViewerSettings = {
+      var now = ViewerSettings()
+      now.preferRemote = settings.value.preferRemote
+      return now
+    }
+    let offline: @Sendable () -> Bool = { link.value?.isAvailable != true }
+    let library = DatabaseViewerLibrary(db)
+    viewer = ViewerServices(
+      library: library,
+      pictures: PictureLoader(ViewerPlaces(server: ViewerServerPictures(connection, session)), settings: viewerSettings, offline: offline),
+      videos: VideoLoader(
+        device: ViewerDeviceVideos(), streams: ServerVideos(connection, session), settings: viewerSettings,
+        // Not known to this app yet: no server is asked for a route it may lack.
+        offered: { false }, cost: { network.isConnected && network.use.costsNothing ? .unmetered : .metered }, offline: offline
+      ),
+      strings: strings, words: DateText(locale: strings.locale.locale)
+    )
+    viewer.settings = viewerSettings
+    readiness = ViewerReadiness(TimelineSurface(photos.grid), viewer.rows)
+
+    // Actions (16).
+    var ports = ActionPorts(library: library, mutations: core.mutations, share: core.share, downloads: core.downloads)
+    let user = session.account.userId, sync = core.sync, sessions = core.sessions
+    ports.user = { user }
+    ports.capabilities = { facts.value.capabilities }
+    ports.tagsEnabled = { sync.preferences.value?.tags ?? false }
+    ports.isOffline = offline
+    ports.isReadOnly = { settings.value.readOnly }
+    ports.webAddress = { sessions.secret.map { Self.web($0.endpoint) } }
+    actions = PhotoActions(ports, toasts: toasts, strings: strings)
+    actions.feel = { Haptics.shared.play($0) }
+    screen = WindowScreen(strings: strings, window: window)
+    screen.actions = actions
+    actions.screen = screen
+    selection = SelectionModel(photos.grid, actions, flights, place: ActionPlace(.photos))
+
+    // Albums (17) and spaces (18).
+    let log = core.log, timelines = core.library.timelines
+    let transport: @Sendable (Session) -> any HTTPTransport = { connection.transport($0) }
+    let portrait: @Sendable (AlbumUser) async -> CGImage? = { person in
+      guard person.hasPicture else { return nil }
+      return await Self.picture(connection, session, ["users", person.id.description, "profile-image"], side: 128)
+    }
+    let albumsPort = SyncedAlbums(core.sessions, db, log: log, transport: transport) { sync.request() }
+    self.albumsPort = albumsPort
+    let spacesPort = SyncedSpaces(core.sessions, db, log: log, transport: transport) { sync.request() }
+    let spaceAlbums = SyncedSpaceAlbums(spacesPort, albums: albumsPort)
+    albums = AlbumsFeature(
+      AlbumsPorts(
+        albums: albumsPort, timelines: timelines, settings: settings, link: link, facts: facts, sync: sync, portrait: portrait
+      ),
+      main.pictures, strings: strings
+    )
+    spaces = SpacesFeature(
+      SpacesPorts(
+        spaces: spacesPort, timelines: timelines, settings: settings, session: core.sessions.state, link: link, facts: facts, sync: sync,
+        portrait: portrait, spaceAlbums: spaceAlbums
+      ),
+      main.pictures, strings: strings
+    )
+    let toasts = toasts
+    addTo = AddToPresenter(albums, window: window, accent: { Accent.named(look.value.accent.rawValue) }) { toasts.say($0) }
+
+    // Memories (25): their videos play as the viewer's do.
+    var remembering = MemoryPorts(core.memories, MemoryPictures(core.library.loader), strings: strings)
+    let videos = viewer.videos
+    remembering.video = { photo in
+      var row = ViewerRow(ref: photo.facts.ref, createdAt: photo.facts.createdAt)
+      row.isVideo = true
+      return await videos.video(row).map { MemoryVideo($0.asset, keeping: $0) }
+    }
+    remembering.say = { toasts.say($0) }
+    remembering.showInTimeline = { [weak main] to in
+      switch to {
+      case let .photos(key): main?.showInPhotos(key)
+      case let .space(space, key): main?.openSpace(space, at: key)
+      }
+    }
+    memories = MemoriesModel(remembering)
+
+    // People (22), the details' edits (23) and places (24).
+    var p = PeopleServices(server: PeopleCalls(caller), own: DatabasePeople(db), faces: ServerFacePictures(connection, session), strings: strings)
+    p.user = { user }
+    p.minimumFaces = { sync.preferences.value?.minimumFaces ?? 3 }
+    p.capabilities = { facts.value.capabilities }
+    p.isOffline = offline
+    p.isReadOnly = { settings.value.readOnly }
+    p.feel = { Haptics.shared.play($0) }
+    p.role = { space in
+      for await now in spacesPort.space(space) { return now?.role }
+      return nil
+    }
+    people = PeopleBook(p)
+    strip = PhotoPeopleModel(people)
+    peopleShelf = PeopleModel(people)
+    var d = DetailsServices(server: PhotoFactsCalls(caller), texts: DatabasePeople(db), troubleshoot: DatabasePeople(db), strings: strings, toasts: toasts)
+    d.user = { user }
+    d.preferences = { sync.preferences.value ?? UserPreferences() }
+    d.capabilities = { facts.value.capabilities }
+    d.isOffline = offline
+    d.isReadOnly = { settings.value.readOnly }
+    d.feel = { Haptics.shared.play($0) }
+    edits = PhotoEdits(d)
+    var s = PlacesServices(library: DatabasePlaces(db), server: LocationCalls(caller), strings: strings, toasts: toasts)
+    s.user = { user }
+    s.styles = {
+      let config = facts.value.config
+      return MapStyles(light: config?.mapLightStyleUrl, dark: config?.mapDarkStyleUrl, isOff: !facts.value.capabilities.contains(.map))
+    }
+    s.isOffline = offline
+    s.isReadOnly = { settings.value.readOnly }
+    s.picture = { id, side in await Self.picture(connection, session, ["assets", id.description, "thumbnail"], side: side) }
+    // For as long as the account is signed in: the map's options are no setting of the app yet.
+    let options = Slot<MapOptions>()
+    s.options = { options.value ?? MapOptions() }
+    s.setOptions = { options.set($0) }
+    s.feel = { Haptics.shared.play($0) }
+    places = PlacesModel(s)
+    map = MapModel(s)
+    locations = LocationEdits(s)
+    locations.whereabouts = whereabouts
+
+    // Links, partners and activity (26 to 28).
+    var shared = SharingServices(
+      // Space links came with spaces; no fact of the server says more yet.
+      links: SharedLinkCalls(caller) { facts.value.capabilities.contains(.sharedSpaces) }, partners: PartnerCalls(caller),
+      synced: DatabasePartners(db), activities: ActivityCalls(caller), strings: strings
+    )
+    shared.user = { user }
+    shared.isOffline = offline
+    shared.isReadOnly = { settings.value.readOnly }
+    shared.knowsSpaceLinks = { facts.value.capabilities.contains(.sharedSpaces) }
+    shared.serverAddress = { sessions.secret.map { Self.web($0.endpoint) } }
+    shared.externalDomain = { facts.value.config?.externalDomain }
+    shared.refreshFacts = { [facts = core.facts] in await facts.refresh() }
+    shared.copy = { UIPasteboard.general.string = $0 }
+    shared.feel = { Haptics.shared.play($0) }
+    shared.photo = { id, side in await Self.picture(connection, session, ["assets", id.description, "thumbnail"], side: side) }
+    shared.avatar = { person, side in await Self.picture(connection, session, ["users", person.id.description, "profile-image"], side: side) }
+    sharing = SharingBook(shared)
+
+    // Backup's screens (10).
+    backup = BackupModel(BackupPorts(
+      backup: core.backup, background: core.background, catalog: core.library.device, links: connection, sessions: core.sessions,
+      device: core.system
+    ))
+    connect()
+  }
+
+  /// The server's web page, without `/api`.
+  nonisolated static func web(_ endpoint: String) -> String { endpoint.hasSuffix("/api") ? String(endpoint.dropLast(4)) : endpoint }
+
+  /// A small picture of the server's, `side` pixels on its longer side.
+  nonisolated static func picture(_ connection: ServerConnection, _ session: Session, _ path: [String], side: Int) async -> CGImage? {
+    guard let data = try? await connection.picture(session, path, query: [], .thumbnail) else { return nil }
+    return PictureFile(data).decode(long: side)
+  }
+
+  // MARK: Hooks
+
+  private func connect() {
+    let photos = main.photos, selection = selection, readiness = readiness
+    photos.hooks.open = { [weak self, weak photos] key, rect, _ in
+      if let photos { self?.show(key, rect, over: photos.grid) }
+    }
+    photos.hooks.vanished = { selection.vanished($0) }
+    photos.hooks.selectionBar = { _ in AnyView(SelectionBar(selection)) }
+    photos.hooks.rest = { readiness.prepare($0) }
+    photos.hooks.tileActions = { [weak selection] in selection?.tileActions($0) ?? [] }
+    connectActions()
+    connectDetails()
+    connectCollections()
+    connectMemories()
+    connectSharing()
+    let engine = core.backup
+    actions.hooks.upload = { _ = try await engine.upload($0) }
+    main.photos.hooks.setUpBackup = { [weak self] in self?.showBackup() }
+    // Last: the actions offer in the viewer only what has a hook by now (Add to, upload, link).
+    let place = ActionPlace(.photos)
+    viewer.items = ActionItems.make(actions) { place } + viewer.items
+    main.shell.toasts = toasts
+  }
+
+  private func connectActions() {
+    actions.hooks.openURL = { UIApplication.shared.open($0) }
+    actions.hooks.openDownloads = { [weak self] in
+      guard let self else { return }
+      sheets.present(AnyView(NavigationStack { DownloadsScreen(DownloadsModel(core.downloads)) }))
+    }
+    viewer.items = [
+      ViewerItem(.action(.viewInTimeline), S.view_in_timeline, symbol: "photo.on.rectangle.angled", needsServer: false) {
+        [weak self] subject, stage in
+        stage.close()
+        if let row = subject.shown ?? subject.row { Task { await self?.main.showInTimeline(row) } }
+      }
+    ]
+    viewer.isOffline = { [weak self] in self?.isOffline ?? true }
+    viewer.isReadOnly = { [weak self] in self?.isReadOnly ?? true }
+    let user = user
+    viewer.context = { row, tile in
+      var context = ViewerServices.plain(row, tile)
+      context.isOwner = row?.owner == user
+      return context
+    }
+  }
+
+  private func connectDetails() {
+    let edits = edits, strip = strip, locations = locations
+    let faces = ViewerDetailsSection("people", order: 150) { row, _ in
+      AnyView(PhotoPeopleStrip(
+        strip, asset: row.ref.remote, owner: row.owner, takenOn: dayOf(wallMillis: row.localDateTime ?? row.createdAt), cameFrom: nil,
+        back: {}
+      ))
+    }
+    let place = ViewerDetailsSection("place", order: 100) { row, facts in locations.section(row, facts) }
+    viewer.details = [faces, place] + edits.parts().map { ViewerDetailsSection($0.id, order: $0.order, content: $0.view) }
+    viewer.editDate = { row, facts in
+      edits.dateOffer(row, facts).map { ViewerDetailsButton(isEnabled: $0.isEnabled, note: $0.note, perform: $0.perform) }
+    }
+    viewer.detailsShown = { edits.load($0) }
+    viewer.overlay = { row in row.ref.remote.map { TextLayer(edits, asset: $0) } }
+    viewer.items.append(
+      ViewerItem(.action(.advancedInfo), S.troubleshoot, symbol: "stethoscope", needsServer: false) { subject, _ in
+        if let row = subject.shown { edits.troubleshoot(row) }
+      })
+    let sheets = sheets
+    edits.hooks.present = { sheets.present($0) }
+    edits.hooks.dismiss = { sheets.dismiss() }
+    edits.hooks.editLocation = { locations.edit($0) }
+    edits.hooks.openAlbum = { [weak self] album in
+      self?.closeViewer()
+      self?.main.nav.open(.album(album.id))
+    }
+    locations.hooks.present = { sheets.present($0) }
+    locations.hooks.dismiss = { sheets.dismiss() }
+    locations.hooks.openMap = { [weak self] at in
+      self?.closeViewer()
+      self?.main.nav.open(.map, in: .library)
+      _ = at
+    }
+    actions.hooks.others[.editDateTime] = { rows, _, done in edits.editDate(rows, done: done) }
+    actions.hooks.others[.tag] = { rows, _, done in edits.addTags(rows, done: done) }
+    actions.hooks.others[.troubleshoot] = { rows, _, done in
+      if let row = rows.first { edits.troubleshoot(row) }
+      done()
+    }
+    actions.hooks.others[.editLocation] = { rows, _, done in locations.edit(rows, done: done) }
+    people.hooks.open = { [weak self] ref in
+      self?.closeViewer()
+      self?.main.nav.open(ref.space.map { .spacePerson(ref.id, space: $0) } ?? .person(ref.id))
+    }
+    map.hooks.openPhoto = { [weak self] key, _ in
+      guard let self, let list = mapPhotos else { return }
+      map.cover(true)
+      onClose = { [weak self] in self?.map.cover(false) }
+      show(key, nil, over: LooseSurface(list.index, main.photos.grid.thumbs))
+    }
+  }
+
+  private func connectCollections() {
+    let addTo = addTo, spaces = spaces, nav = main.nav
+    actions.hooks.addTo = { rows, picker, _, done in addTo.present(AddToRequest(rows.map(\.ref), picker: picker, done: done)) }
+    albums.hooks.open = { [weak self] key, rect, places, _ in self?.show(key, rect, over: places) }
+    albums.hooks.spacesSection = { request, query, added in
+      AnyView(spaces.addSection(request.photos, except: request.inSpace, query: query, done: added))
+    }
+    spaces.hooks.open = { [weak self] key, rect, places, _ in self?.show(key, rect, over: places) }
+    spaces.hooks.addTo = { photos, space, done in addTo.present(AddToRequest(photos, picker: .albumsOnly, inSpace: space, done: done)) }
+    spaces.hooks.people = { nav.open(.people(space: $0)) }
+    // A space's albums and folders (19) find their own way; only the bar and linking from an album are the app's.
+    spaces.hooks.albumSelectionBar = { [weak self] scene in
+      guard let self else { return AnyView(EmptyView()) }
+      return AnyView(SelectionBar(bars.model(scene.grid, actions, flights, place: ActionPlace(.spaceAlbum))))
+    }
+    if spaces.hasSpaceAlbums {
+      let sheets = sheets
+      albums.hooks.linkToSpace = { album in sheets.present(AnyView(spaces.linkToSpace(album))) }
+    }
+  }
+
+  private func connectMemories() {
+    let memories = memories, photos = main.photos
+    memories.onLane = { [weak photos] _ in photos?.laneChanged() }
+    photos.hooks.lane = (view: { MemoryLaneView(memories) }, height: MemoryLaneView.height)
+    photos.hooks.laneShows = { !memories.lane.isEmpty }
+  }
+
+  private func connectSharing() {
+    let book = sharing, nav = main.nav, toasts = toasts, sync = core.sync
+    book.hooks.say = { toasts.say($0) }
+    book.hooks.partnersChanged = { sync.request() }
+    book.hooks.openPartner = { nav.open(.partner($0.id)) }
+    book.hooks.openPhoto = { _, album in nav.open(.album(album)) }
+    viewer.items += SharingEntries.viewerItems(book, place: { _ in nil }) { [weak self] in self?.present($0) }
+    actions.hooks.others[.shareLink] = { [weak self] rows, _, done in
+      if let model = SharingEntries.link(book, rows: rows) { self?.present(model) }
+      done()
+    }
+    albums.hooks.shareLink = { [weak self] album in
+      guard let self else { return }
+      Task {
+        let role = await self.album(album)?.album.role
+        if let model = SharingEntries.link(book, album: album, member: role.flatMap { AlbumRelation(rawValue: $0.rawValue) }) {
+          self.present(model)
+        }
+      }
+    }
+    albums.hooks.activity = { nav.open(.albumActivity($0)) }
+    places.hooks.openPlace = { nav.open(.place($0)) }
+    places.hooks.openMap = { _ in nav.open(.map) }
+  }
+
+  /// Backup's screens bring their own navigation stack, so they come as a sheet.
+  func showBackup() {
+    let core = core, shell = main.shell, sheets = sheets
+    sheets.present(AnyView(BackupScreen(backup, links: BackupLinks(
+      // The device's albums and photos have no page of their own yet.
+      openAlbum: { _ in }, openPhoto: { _ in },
+      signIn: { Task { await core.signIn.signOut() } },
+      approveNetwork: {
+        sheets.dismiss()
+        shell.isAccountOpen = true
+      }
+    ))))
+  }
+
+  /// An album as synced, once.
+  func album(_ id: RemoteId) async -> AlbumDetails? {
+    for await now in albumsPort.album(id) { return now }
+    return nil
+  }
+
+  private func present(_ model: NewLinkModel) {
+    let sheets = sheets
+    sheets.present(AnyView(NavigationStack { NewLinkPage(model) { sheets.dismiss() } }))
+  }
+
+  /// Once the window is there.
+  func attach(_ scene: UIWindowScene?) {
+    toastWindow.attach(to: scene)
+  }
+
+  // MARK: The viewer
+
+  func show(_ key: RowKey, _ rect: CGRect?, over grid: TimelineModel) { show(key, rect, over: TimelineSurface(grid)) }
+
+  /// A grid of a page that hands on only where its photos stand.
+  func show(_ key: RowKey, _ rect: CGRect?, over places: any PhotoPlaces) {
+    if let grid = (places as? GridView)?.timeline { show(key, rect, over: grid) }
+  }
+
+  func show(_ key: RowKey, _ rect: CGRect?, over surface: any ViewerSurface) {
+    guard open == nil, let window = main.photos.grid.view?.window ?? Sheets.keyWindow() else { return }
+    let controller = ViewerController(viewer, over: surface, at: key, from: rect)
+    controller.onClosed = { [weak self] _ in
+      self?.open = nil
+      self?.onClose?()
+      self?.onClose = nil
+    }
+    open = controller
+    ViewerPresenter.present(controller, in: window)
+  }
+
+  func closeViewer() { open?.close() }
+}

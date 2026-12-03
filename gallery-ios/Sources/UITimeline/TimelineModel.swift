@@ -175,6 +175,7 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
 
   func attach(_ v: GridView) {
     view = v
+    v.timeline = self
     v.details = details
     v.onTop = { [weak self] k, i in self?.reached(k, i) }
     v.onSelection = { [weak self] n in
