@@ -119,13 +119,14 @@ public struct PartnersPage: View {
           }
         }
       }
+      .pageColor()
     } else if said.isMissing {
       ContentUnavailableView {
         Label(strings(S.partners), systemImage: "person.2.slash")
       } description: {
         if let why = text.needs(said.error) { Text(why) }
       } actions: {
-        Button(strings(S.retry)) { model.appear() }
+        Button(strings(S.retry)) { model.appear() }.button(.secondary)
       }
     } else {
       ProgressView().accessibilityLabel(strings(S.loading))
@@ -159,7 +160,7 @@ struct PartnerPicker: View {
         } description: {
           if let why = SharingText(strings: strings).needs(error) { Text(why) }
         } actions: {
-          Button(strings(S.retry)) { Task { await model.loadCandidates() } }
+          Button(strings(S.retry)) { Task { await model.loadCandidates() } }.button(.secondary)
         }
       case let .success(users)?:
         if users.isEmpty {
@@ -182,12 +183,13 @@ struct PartnerPicker: View {
             }
             .disabled(model.busy.contains(user.id) || model.access != .allowed)
           }
+          .pageColor()
         }
       }
     }
     .navigationTitle(strings(S.partner_page_select_partner))
-    .navigationBarTitleDisplayMode(.inline)
-    .toolbar { ToolbarItem(placement: .cancellationAction) { Button(strings(S.cancel), action: done) } }
+    .inlineTitle()
+    .toolbar { CancelButton(action: done) }
     .task { await model.loadCandidates() }
   }
 }
@@ -239,7 +241,7 @@ public struct PartnerSwitch: View {
         if let failure = model.failure { Notice(failure, .problem) }
       }
       .padding()
-      .background(.background.secondary, in: RoundedRectangle(cornerRadius: 20))
+      .background(.background.secondary, in: RoundedRectangle(cornerRadius: Corner.large))
       .padding(.horizontal)
     }
   }

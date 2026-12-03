@@ -10,6 +10,7 @@ public struct CastSheet: View {
   private let model: CastModel
   private let done: () -> Void
   @Environment(\.strings) private var tr
+  @Environment(\.accent) private var accent
   @State private var scrubbing: Double?
 
   public init(_ model: CastModel, done: @escaping () -> Void) {
@@ -36,10 +37,11 @@ public struct CastSheet: View {
         }
       }
     }
+    .pageColor()
     .navigationTitle(tr(S.cast))
     .inlineTitle()
     .toolbar {
-      ToolbarItem(placement: .cancellationAction) { Button(tr(S.close), action: done) }
+      ToolbarItem(placement: .cancellationAction) { Button(tr(S.close), systemImage: "xmark", role: .cancel, action: done) }
       if model.receiver != nil {
         ToolbarItem(placement: .destructiveAction) {
           Button(tr(S.stop_casting), role: .destructive) { model.disconnect() }.accessibilityIdentifier("stop-casting")
@@ -58,10 +60,10 @@ public struct CastSheet: View {
     } label: {
       HStack {
         Label(device.name, systemImage: CastModel.symbol(isCasting: isCurrent && model.isCasting))
-          .foregroundStyle(isCurrent ? Color.accentColor : Color.primary)
+          .foregroundStyle(isCurrent ? accent.color : Color.primary)
         Spacer()
         if isCurrent, model.isCasting {
-          Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
+          Image(systemName: "checkmark").foregroundStyle(.tint)
         } else if isCurrent {
           ProgressView()
         }

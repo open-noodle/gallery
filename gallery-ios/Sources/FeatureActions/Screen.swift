@@ -193,7 +193,7 @@ struct PreparingView: View {
       }
       .accessibilityIdentifier("share-progress")
       Button(tr(S.cancel), role: .cancel) { preparing.cancel() }
-        .buttonStyle(.bordered).keyboardShortcut(.cancelAction).accessibilityIdentifier("share-cancel")
+        .button(.secondary).keyboardShortcut(.cancelAction).accessibilityIdentifier("share-cancel")
     }
     .padding(24)
     .frame(maxWidth: 460)

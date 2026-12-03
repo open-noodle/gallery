@@ -62,13 +62,14 @@ public struct SharedLinksPage: View {
           LinkRow(book: book, link: link, now: now, edit: { edit(link.id) }, delete: access == .allowed ? { asking = link } : nil)
         }
       }
+      .pageColor()
     } else if said.isMissing {
       ContentUnavailableView {
         Label(strings(S.shared_links_load_failed), systemImage: "link.badge.plus")
       } description: {
         if let why = text.needs(said.error) { Text(why) }
       } actions: {
-        Button(strings(S.retry)) { book.refreshLinks() }
+        Button(strings(S.retry)) { book.refreshLinks() }.button(.secondary)
       }
     } else {
       ProgressView().accessibilityLabel(strings(S.loading))
@@ -150,7 +151,7 @@ struct Thumb: View {
 
   var body: some View {
     ZStack {
-      RoundedRectangle(cornerRadius: 10).fill(.quaternary)
+      RoundedRectangle(cornerRadius: Corner.small).fill(.quaternary)
       if let picture {
         Image(decorative: picture, scale: 1).resizable().scaledToFill()
       } else {
@@ -158,7 +159,7 @@ struct Thumb: View {
       }
     }
     .frame(width: side, height: side)
-    .clipShape(RoundedRectangle(cornerRadius: 10))
+    .clipShape(RoundedRectangle(cornerRadius: Corner.small))
     .accessibilityHidden(true)
     .task(id: asset) {
       guard let asset else { return }
@@ -268,8 +269,8 @@ struct AddressCard: View {
     VStack(alignment: .leading, spacing: 12) {
       Text(address).font(.body.monospaced()).textSelection(.enabled).environment(\.layoutDirection, .leftToRight)
       HStack {
-        Button(strings(S.copy_link), systemImage: "doc.on.doc", action: copy).buttonStyle(.bordered)
-        ShareLink(item: address) { Label(strings(S.share), systemImage: "square.and.arrow.up") }.buttonStyle(.bordered)
+        Button(strings(S.copy_link), systemImage: "doc.on.doc", action: copy).button(.secondary)
+        ShareLink(item: address) { Label(strings(S.share), systemImage: "square.and.arrow.up") }.button(.secondary)
       }
     }
     .accessibilityElement(children: .contain)
@@ -306,9 +307,10 @@ public struct NewLinkPage: View {
       }
     }
     .formWidth()
+    .pageColor()
     .navigationTitle(strings(S.create_link_to_share))
-    .navigationBarTitleDisplayMode(.inline)
-    .toolbar { ToolbarItem(placement: .cancellationAction) { Button(strings(S.close), action: done) } }
+    .inlineTitle()
+    .toolbar { ToolbarItem(placement: .cancellationAction) { Button(strings(S.close), systemImage: "xmark", role: .cancel, action: done) } }
     .onChange(of: model.access == .hidden, initial: true) { _, hidden in if hidden { done() } }
   }
 
@@ -353,7 +355,7 @@ public struct EditLinkPage: View {
   public var body: some View {
     content
       .navigationTitle(strings(S.edit_link))
-      .navigationBarTitleDisplayMode(.inline)
+      .inlineTitle()
       .task { model.appear() }
       .onChange(of: model.isDone) { _, isDone in if isDone { done() } }
       .onChange(of: model.access == .hidden, initial: true) { _, hidden in if hidden { done() } }
@@ -404,13 +406,14 @@ public struct EditLinkPage: View {
         }
       }
       .formWidth()
+      .pageColor()
     } else if model.isGone {
       ContentUnavailableView(strings(S.shared_link_gone), systemImage: "link")
     } else if model.book.links.isMissing {
       ContentUnavailableView {
         Label(strings(S.shared_links_load_failed), systemImage: "link")
       } actions: {
-        Button(strings(S.retry)) { model.book.refreshLinks() }
+        Button(strings(S.retry)) { model.book.refreshLinks() }.button(.secondary)
       }
     } else {
       ProgressView().accessibilityLabel(strings(S.loading))

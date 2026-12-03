@@ -77,11 +77,12 @@ struct DetailsSheet: View {
       }
       .navigationTitle(tr(S.cleanup_photo_details))
       .inlineTitle()
+      .pageColor()
       .safeAreaInset(edge: .bottom) {
         HStack {
           ForEach(marks, id: \.self) { kind in
             Button(kind.name(tr), systemImage: kind.symbol) { mark(kind) }
-              .buttonStyle(.borderedProminent).tint(kind.color).frame(maxWidth: .infinity)
+              .button(.main, wide: true).tint(kind.color)
           }
         }
         .padding()
@@ -136,14 +137,13 @@ struct FiltersSheet: View {
       }
       .navigationTitle(tr(S.filters))
       .inlineTitle()
+      .pageColor()
       .toolbar {
-        ToolbarItem(placement: .confirmationAction) {
-          Button(tr(S.done)) {
-            done(filters)
-            dismiss()
-          }
+        ConfirmButton {
+          done(filters)
+          dismiss()
         }
-        ToolbarItem(placement: .cancellationAction) { Button(tr(S.cancel)) { dismiss() } }
+        CancelButton { dismiss() }
       }
     }
     .presentationDetents([.medium])

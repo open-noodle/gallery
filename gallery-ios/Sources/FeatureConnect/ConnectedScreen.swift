@@ -74,6 +74,7 @@ public struct ConnectedScreen: View {
         }
       }
       .formWidth()
+      .pageColor()
       .navigationTitle(state.appName)
       .accessibilityIdentifier("signed-in")
       .alert(tr(S.app_bar_signout_dialog_title), isPresented: $isAsking) {
@@ -210,7 +211,8 @@ public struct StartupFailureScreen: View {
       }
     }
     .formWidth()
-    .alert(tr(S.reset_sqlite_clear_app_data), isPresented: $isConfirming) {
+    .pageColor()
+    .confirmationDialog(tr(S.reset_sqlite_clear_app_data), isPresented: $isConfirming, titleVisibility: .visible) {
       Button(tr(S.confirm), role: .destructive, action: clear)
       Button(tr(S.cancel), role: .cancel) {}
     } message: {

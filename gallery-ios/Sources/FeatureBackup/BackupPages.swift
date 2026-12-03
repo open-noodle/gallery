@@ -14,7 +14,7 @@ struct FirstRunView: View {
     List {
       Section {
         VStack(spacing: 10) {
-          Image(systemName: "icloud.and.arrow.up").font(.system(size: 44, weight: .semibold)).foregroundStyle(Color.accentColor)
+          Image(systemName: "icloud.and.arrow.up").font(.system(size: 44, weight: .semibold)).foregroundStyle(.tint)
             .accessibilityHidden(true)
           Text(tr(S.backup_first_title)).font(.title2.weight(.bold)).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
           Text(tr(S.backup_first_device_text)).foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -46,6 +46,7 @@ struct FirstRunView: View {
     .formWidth()
     .navigationTitle(tr(S.backup_controller_page_backup))
     .inlineTitle()
+    .pageColor()
   }
 
   private func point(_ symbol: String, _ title: StringKey, _ text: StringKey) -> some View {
@@ -55,7 +56,7 @@ struct FirstRunView: View {
         Text(tr(text)).font(.subheadline).foregroundStyle(.secondary)
       }
     } icon: {
-      Image(systemName: symbol).foregroundStyle(Color.accentColor)
+      Image(systemName: symbol).foregroundStyle(.tint)
     }
     .accessibilityElement(children: .combine)
   }
@@ -95,6 +96,7 @@ struct OptionsScreen: View {
     .formWidth()
     .navigationTitle(tr(S.backup_options))
     .inlineTitle()
+    .pageColor()
   }
 
   private func rule(_ path: WritableKeyPath<NetworkRules, Bool>, _ settings: BackupSettings) -> Binding<Bool> {
@@ -200,6 +202,7 @@ struct VerifyScreen: View {
     .formWidth()
     .navigationTitle(tr(S.backup_check))
     .inlineTitle()
+    .pageColor()
   }
 
   @ViewBuilder private var before: some View {
@@ -284,6 +287,7 @@ struct RunsScreen: View {
     .formWidth()
     .navigationTitle(tr(S.backup_runs))
     .inlineTitle()
+    .pageColor()
   }
 }
 
@@ -311,6 +315,7 @@ struct UploadsScreen: View {
     .formWidth()
     .navigationTitle(tr(S.upload_details))
     .inlineTitle()
+    .pageColor()
     .keepsScreenOn()
   }
 }
@@ -347,6 +352,7 @@ struct PhotosScreen: View {
     .formWidth()
     .navigationTitle(tr.title(group))
     .inlineTitle()
+    .pageColor()
     .task(id: model.situation.status?.totals) { await reload() }
   }
 

@@ -52,7 +52,7 @@ struct SpacePhotoPicker: View {
           if reader.isLoading { GridSkeleton(head: geo.safeAreaInsets.top + 8) }
           if let problem {
             Notice(problem.text(tr), .problem)
-              .padding(12).background(.regularMaterial, in: .rect(cornerRadius: 14)).padding(.horizontal, 16).padding(.top, geo.safeAreaInsets.top + 8)
+              .padding(12).background(.regularMaterial, in: .rect(cornerRadius: Corner.medium)).padding(.horizontal, 16).padding(.top, geo.safeAreaInsets.top + 8)
               .accessibilityIdentifier("pick-problem")
           }
         }
@@ -61,10 +61,11 @@ struct SpacePhotoPicker: View {
       .inlineTitle()
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button(tr(S.cancel), systemImage: "xmark") { dismiss() }.keyboardShortcut(.cancelAction).accessibilityIdentifier("cancel-picking")
+          Button(tr(S.cancel), systemImage: "xmark", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+            .accessibilityIdentifier("cancel-picking")
         }
         ToolbarItem(placement: .confirmationAction) {
-          Button(tr(S.add), action: add).disabled(grid.selected == 0 || isReading).accessibilityIdentifier("add-photos")
+          Button(tr(S.add), role: .confirm, action: add).disabled(grid.selected == 0 || isReading).accessibilityIdentifier("add-photos")
         }
       }
     }
@@ -158,7 +159,7 @@ struct SpaceTargetsSection: View {
       HStack(spacing: 14) {
         SpaceBackdrop(thumbs: spaces.pictures.thumbs, space: space)
           .frame(width: 48, height: 48)
-          .clipShape(.rect(cornerRadius: 12, style: .continuous))
+          .clipShape(.rect(cornerRadius: Corner.medium, style: .continuous))
         VStack(alignment: .leading, spacing: 2) {
           Text(space.name).font(.body.weight(.medium)).lineLimit(2)
           Text(tr(S.spaces_member_count, ["count": .number(space.members.count)])).font(.footnote).foregroundStyle(.secondary)

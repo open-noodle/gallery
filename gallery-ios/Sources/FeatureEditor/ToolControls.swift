@@ -10,6 +10,7 @@ struct CropControls: View {
   @Bindable var model: EditorModel
   @Environment(\.strings) private var tr
   @Environment(\.motionPolicy) private var policy
+  @Environment(\.accent) private var accent
 
   var body: some View {
     let on = model.tools[.transform] == .available
@@ -40,9 +41,9 @@ struct CropControls: View {
       withAnimation(policy.move(Motion.photo)) { act() }
       model.services.feel(.tick)
     } label: {
-      Label(tr(title), systemImage: symbol).labelStyle(.iconOnly).font(.title3).frame(minWidth: 44, minHeight: 44)
+      Label(tr(title), systemImage: symbol).labelStyle(.iconOnly).font(.title3)
     }
-    .buttonStyle(.borderless)
+    .photoButton()
     .accessibilityIdentifier("editor-\(id)")
   }
 
@@ -53,7 +54,7 @@ struct CropControls: View {
       model.services.feel(.tick)
     } label: {
       Text(name(ratio)).font(.subheadline.weight(chosen ? .semibold : .regular)).padding(.horizontal, 12).padding(.vertical, 6)
-        .background(chosen ? Color.accentColor.opacity(0.3) : Color.white.opacity(0.08), in: .capsule)
+        .background(chosen ? accent.color.opacity(0.3) : Color.white.opacity(0.08), in: .capsule)
     }
     .buttonStyle(.plain)
     .accessibilityAddTraits(chosen ? .isSelected : [])

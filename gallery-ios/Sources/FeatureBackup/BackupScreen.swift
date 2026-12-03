@@ -140,6 +140,7 @@ struct StatusView: View {
     .formWidth()
     .navigationTitle(tr(S.backup_controller_page_backup))
     .inlineTitle()
+    .pageColor()
     .animation(policy.fade(Motion.base), value: said.kind)
     .keepsScreenOn()
   }
@@ -163,10 +164,10 @@ struct StatusView: View {
 }
 
 extension Tone {
-  var color: Color {
+  func color(_ accent: Color) -> Color {
     switch self {
     case .good: .green
-    case .busy: .accentColor
+    case .busy: accent
     case .quiet: .secondary
     case .warn: .orange
     case .bad: .red
@@ -205,13 +206,14 @@ private struct Hero: View {
   let open: (BackupRoute) -> Void
   @State private var isBusy = false
   @Environment(\.strings) private var tr
+  @Environment(\.accent) private var accent
 
   var body: some View {
     let now = model.situation.now
     VStack(spacing: 12) {
       Image(systemName: said.symbol)
         .font(.system(size: 44, weight: .semibold))
-        .foregroundStyle(said.kind.tone.color)
+        .foregroundStyle(said.kind.tone.color(accent.color))
         .accessibilityHidden(true)
       Text(tr.sentence(said, now))
         .font(.title3.weight(.semibold))
@@ -232,9 +234,9 @@ private struct Hero: View {
             isBusy = false
           }
         } label: {
-          Text(tr.label(remedy)).frame(maxWidth: .infinity, minHeight: 32)
+          Text(tr.label(remedy))
         }
-        .buttonStyle(.borderedProminent)
+        .button(.main, wide: true)
         .disabled(isBusy)
         .accessibilityIdentifier("remedy-\(remedy.rawValue)")
       }

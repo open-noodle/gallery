@@ -85,14 +85,14 @@ private struct SpaceAlbumContentView: View {
       }
     }
     .navigationTitle(title)
-    .navigationBarTitleDisplayMode(.inline)
+    .inlineTitle()
     .navigationBarBackButtonHidden(grid.selecting)
     .toolbar { items }
     .toolbarVisibility(grid.selecting ? .hidden : .automatic, for: .tabBar)
     .fullScreenCover(isPresented: $picking) {
       SpacePhotoPicker(spaces, checksSpaceRules: false, locked: { await model.lockedRows() }) { photos in add(photos) }
     }
-    .alert(tr(S.space_album_unlink_from_space), isPresented: $unlinking) {
+    .confirmationDialog(tr(S.space_album_unlink_from_space), isPresented: $unlinking, titleVisibility: .visible) {
       Button(tr(S.space_album_unlink_action), role: .destructive) { unlink() }
       Button(tr(S.cancel), role: .cancel) {}
     } message: {
@@ -278,7 +278,10 @@ private struct AlbumSelectionBar: View {
       .frame(maxWidth: 560)
     }
     .transition(policy.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
-    .alert(tr(S.remove_from_album), isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, presenting: removing) { rows in
+    .confirmationDialog(
+      tr(S.remove_from_album), isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, titleVisibility: .visible,
+      presenting: removing
+    ) { rows in
       Button(tr(S.remove), role: .destructive) { remove(rows) }
       Button(tr(S.cancel), role: .cancel) {}
     } message: { rows in

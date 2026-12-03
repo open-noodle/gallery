@@ -15,8 +15,19 @@ public final class ListPhotos {
   /// A list to show. `isOther`: it is not the same list with other photos.
   @ObservationIgnored public var onIndex: (TimelineIndex, _ isOther: Bool) -> Void = { _, _ in }
   @ObservationIgnored private let source: any TimelineSource
+  /// Shows what `replacing` showed until its own photos are read.
+  @ObservationIgnored private var isReplacing = false
 
   public init(_ source: any TimelineSource) { self.source = source }
+
+  /// The same grid with other photos, as the map's when it moves: those of the last list stay until these are read, so the grid
+  /// is never empty between the two.
+  public init(_ source: any TimelineSource, replacing last: ListPhotos) {
+    self.source = source
+    state = last.state
+    index = last.index
+    isReplacing = true
+  }
 
   public var isEmpty: Bool { state == .ready && index.size == 0 }
 
@@ -27,17 +38,21 @@ public final class ListPhotos {
     for await now in source.states() {
       switch now {
       case .loading:
+        if isReplacing { continue }
         state = .loading
         // Somebody else's photos, if it was another account's.
         if index.size > 0 { show(.empty, isOther: true) }
-      case .failed: state = .failed
+      case .failed:
+        isReplacing = false
+        state = .failed
       case let .ready(snapshot):
         if state == .ready, snapshot === index.snapshot { continue }
-        let old = index
+        let other = isReplacing, old = other ? TimelineIndex.empty : index
         let next = await Task.detached(priority: .userInitiated) { TimelineIndex(snapshot, after: old) }.value
         if Task.isCancelled { return }
+        isReplacing = false
         state = .ready
-        show(next, isOther: old.size == 0)
+        show(next, isOther: other || old.size == 0)
       }
     }
   }
@@ -61,6 +76,7 @@ public struct ListPhotosGrid: View {
   private let place: String
   private let made: (ListPhotos) -> Void
   private let open: (RowKey, CGRect, any PhotoPlaces, TimelineModel) -> Void
+  private let key: AnyHashable?
   /// Made once, whatever the page around it does.
   @State private var photos: ListPhotos?
   @State private var grid: TimelineModel?
@@ -69,12 +85,14 @@ public struct ListPhotosGrid: View {
   @Environment(\.strings) private var tr
   @Environment(\.scenePhase) private var phase
 
-  /// `place` is the shell's place the page stands in, for the grouping row. `made` is told the list once it is read.
+  /// `place` is the shell's place the page stands in, for the grouping row. `made` is told the list once it is read. Another
+  /// `key` reads another list into the same grid (the map's, as it moves), the last photos shown until the new ones are read.
   public init(
-    _ source: @escaping () -> any TimelineSource, _ pictures: GridPictures, place: String, made: @escaping (ListPhotos) -> Void = { _ in },
-    open: @escaping (RowKey, CGRect, any PhotoPlaces, TimelineModel) -> Void
+    _ source: @escaping () -> any TimelineSource, _ pictures: GridPictures, place: String, key: AnyHashable? = nil,
+    made: @escaping (ListPhotos) -> Void = { _ in }, open: @escaping (RowKey, CGRect, any PhotoPlaces, TimelineModel) -> Void
   ) {
     self.source = source
+    self.key = key
     self.pictures = pictures
     self.place = place
     self.made = made
@@ -104,7 +122,23 @@ public struct ListPhotosGrid: View {
       stage.appear(grid, in: place)
     }
     .onDisappear { if let grid { stage.disappear(grid, in: place) } }
-    .task(id: phase == .background || photos == nil) { if phase != .background { await photos?.run() } }
+    .onChange(of: key) { replace() }
+    .task(id: Running(background: phase == .background, photos: photos.map(ObjectIdentifier.init))) {
+      if phase != .background { await photos?.run() }
+    }
+  }
+
+  private struct Running: Hashable {
+    let background: Bool
+    let photos: ObjectIdentifier?
+  }
+
+  private func replace() {
+    guard let grid, let last = photos else { return }
+    let next = ListPhotos(source(), replacing: last)
+    next.onIndex = { [weak grid] index, isOther in grid?.update(index, fresh: isOther) }
+    photos = next
+    made(next)
   }
 
   private func make(_ photos: ListPhotos) -> TimelineModel {

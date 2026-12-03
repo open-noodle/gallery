@@ -34,7 +34,7 @@ struct DeckCard<Content: View>: View {
             .font(.title2.weight(.heavy))
             .foregroundStyle(color(way))
             .padding(.horizontal, 12).padding(.vertical, 6)
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(color(way), lineWidth: 3))
+            .overlay(RoundedRectangle(cornerRadius: Corner.small).strokeBorder(color(way), lineWidth: 3))
             .rotationEffect(.degrees(way == .forward ? -12 : way == .back ? 12 : 0))
             .opacity(amount)
             .padding(.top, 40)
@@ -214,9 +214,7 @@ struct DeckButtons: View {
       // Five must fit the narrowest phone: the row never makes the page wider than the screen.
       Image(systemName: symbol).font(.title3.weight(.semibold)).frame(maxWidth: 52, minHeight: 44)
     }
-    .buttonStyle(.glass)
-    .buttonBorderShape(.circle)
-    .tint(tint)
+    .photoButton(tint: tint)
     .accessibilityLabel(title)
   }
 }
@@ -252,7 +250,7 @@ struct PhotoCard: View {
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing).padding(12)
       }
     }
-    .clipShape(.rect(cornerRadius: 22))
+    .clipShape(.rect(cornerRadius: Corner.large))
     .contentShape(.rect)
     .onTapGesture { details(asset) }
   }
@@ -317,7 +315,7 @@ struct InfoStrip: View {
     if asset.bytes > 0 { chip(model.words.size(asset.bytes)) }
     if asset.inAlbum { chip(tr(S.cleanup_chip_in_album)) }
     Button(action: details) { Label(tr(S.details), systemImage: "info.circle").font(.caption.bold()) }
-      .buttonStyle(.bordered).tint(.white).controlSize(.small)
+      .button(.secondary, small: true)
       .accessibilityIdentifier("cleanup-details")
   }
 
@@ -387,11 +385,11 @@ struct Lesson: View {
         }
       }
       Text(line).font(.subheadline)
-      Button(tr(S.cleanup_overlay_got_it), action: close).buttonStyle(.borderedProminent)
+      Button(tr(S.cleanup_overlay_got_it), action: close).button(.main)
         .accessibilityIdentifier("cleanup-lesson-close")
     }
     .padding(24)
-    .glassEffect(.regular, in: .rect(cornerRadius: 24))
+    .glassEffect(.regular, in: .rect(cornerRadius: Corner.large))
     .padding(24)
     .accessibilityElement(children: .contain)
     .accessibilityAddTraits(.isModal)

@@ -7,11 +7,11 @@ import UIMotion
 
 /// The colours of the web's calendar: green reviewed, quartile shades for photos to review, neutral for none.
 enum CalendarColors {
-  static func color(_ cell: YearModel.Cell) -> Color {
+  static func color(_ cell: YearModel.Cell, accent: Color) -> Color {
     switch cell {
     case .none: Color.secondary.opacity(0.15)
     case .reviewed: .green
-    case let .toReview(level): Color.accentColor.opacity([0.35, 0.35, 0.55, 0.75, 1.0][max(0, min(4, level))])
+    case let .toReview(level): accent.opacity([0.35, 0.35, 0.55, 0.75, 1.0][max(0, min(4, level))])
     }
   }
 
@@ -27,13 +27,15 @@ struct MonthStrip: View {
   let calendar: CleanupCalendar
   let month: Int
   let today: Int
+  @Environment(\.accent) private var accent
 
   var body: some View {
     let shades = CleanupShades(calendar.days.map(\.assetCount))
     let days = (1...CalendarDay.lastDay(year: 2000, month: month).day).map { month * 100 + $0 }
     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 16), spacing: 3) {
       ForEach(days, id: \.self) { day in
-        RoundedRectangle(cornerRadius: 3).fill(CalendarColors.color(CalendarColors.cell(calendar, shades, day)))
+        RoundedRectangle(cornerRadius: 3)
+          .fill(CalendarColors.color(CalendarColors.cell(calendar, shades, day), accent: accent.color))
           .aspectRatio(1, contentMode: .fit)
           .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(.primary, lineWidth: day == today ? 1.5 : 0))
       }
@@ -47,6 +49,7 @@ public struct YearScreen: View {
   @State private var model: YearModel
   @Environment(\.strings) private var tr
   @Environment(\.motionPolicy) private var policy
+  @Environment(\.accent) private var accent
 
   public init(_ feature: CleanupFeature) { _model = State(initialValue: feature.year()) }
 
@@ -85,15 +88,16 @@ public struct YearScreen: View {
       }
       LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 7), spacing: 2) {
         ForEach(model.days(month), id: \.self) { day in
-          RoundedRectangle(cornerRadius: 2).fill(CalendarColors.color(model.cell(day))).aspectRatio(1, contentMode: .fit)
+          RoundedRectangle(cornerRadius: 2).fill(CalendarColors.color(model.cell(day), accent: accent.color))
+            .aspectRatio(1, contentMode: .fit)
             .overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(.primary, lineWidth: model.isToday(day) ? 1 : 0))
         }
       }
     }
     .padding(8)
-    .background(.background.secondary, in: .rect(cornerRadius: 12))
-    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(
-      glows ? Color.green : Color.accentColor, lineWidth: glows || month == model.today.month ? 2 : 0))
+    .background(.background.secondary, in: .rect(cornerRadius: Corner.medium))
+    .overlay(RoundedRectangle(cornerRadius: Corner.medium).strokeBorder(
+      glows ? Color.green : accent.color, lineWidth: glows || month == model.today.month ? 2 : 0))
     .shadow(color: glows && !policy.reduced ? .green.opacity(0.6) : .clear, radius: glows ? 8 : 0)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("\(model.words.month(month)), \(progress.map { "\($0.reviewed)/\($0.days)" } ?? "")")
@@ -103,6 +107,7 @@ public struct YearScreen: View {
 
 struct Legend: View {
   @Environment(\.strings) private var tr
+  @Environment(\.accent) private var accent
 
   var body: some View {
     ViewThatFits(in: .horizontal) {
@@ -114,9 +119,9 @@ struct Legend: View {
   }
 
   @ViewBuilder private var items: some View {
-    item(CalendarColors.color(.reviewed), tr(S.cleanup_legend_reviewed))
-    item(CalendarColors.color(.toReview(level: 3)), tr(S.cleanup_legend_to_review))
-    item(CalendarColors.color(.none), tr(S.cleanup_legend_no_photos))
+    item(CalendarColors.color(.reviewed, accent: accent.color), tr(S.cleanup_legend_reviewed))
+    item(CalendarColors.color(.toReview(level: 3), accent: accent.color), tr(S.cleanup_legend_to_review))
+    item(CalendarColors.color(.none, accent: accent.color), tr(S.cleanup_legend_no_photos))
     HStack(spacing: 4) {
       RoundedRectangle(cornerRadius: 2).strokeBorder(.primary, lineWidth: 1).frame(width: 12, height: 12)
       Text(tr(S.cleanup_legend_today))
@@ -140,6 +145,7 @@ public struct MonthScreen: View {
   @Environment(\.strings) private var tr
   @Environment(\.motionPolicy) private var policy
   @Environment(\.layoutDirection) private var layout
+  @Environment(\.accent) private var accent
 
   public init(_ feature: CleanupFeature, month: Int) {
     self.feature = feature
@@ -201,8 +207,8 @@ public struct MonthScreen: View {
         .font(.body.monospacedDigit().weight(.semibold))
         .frame(maxWidth: .infinity, minHeight: 40)
         .aspectRatio(1, contentMode: .fit)
-        .background(CalendarColors.color(cell), in: .rect(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.primary, lineWidth: model.isToday(day) ? 2 : 0))
+        .background(CalendarColors.color(cell, accent: accent.color), in: .rect(cornerRadius: Corner.small))
+        .overlay(RoundedRectangle(cornerRadius: Corner.small).strokeBorder(.primary, lineWidth: model.isToday(day) ? 2 : 0))
         .scaleEffect(pops && !policy.reduced ? 1.08 : 1)
     }
     .buttonStyle(.plain)
@@ -235,18 +241,17 @@ struct DaySheetView: View {
               HStack(spacing: 3) {
                 ForEach(photos.preview, id: \.id) { CleanupTile(asset: $0, pictures: model.pictures, mark: nil) }
               }
-              .clipShape(.rect(cornerRadius: 12))
+              .clipShape(.rect(cornerRadius: Corner.medium))
               Button { start(sheet.monthDay) } label: {
                 Text(photos.resume.map {
                   tr(S.cleanup_resume_position, ["decided": .text($0.decided.text(tr)), "total": .text($0.total.text(tr))])
                 } ?? tr(S.cleanup_rewind_this_day))
-                .frame(maxWidth: .infinity, minHeight: 32)
               }
-              .buttonStyle(.borderedProminent)
+              .button(.main, wide: true)
               .accessibilityIdentifier("cleanup-rewind-day")
             }
           } else {
-            Skeleton(cornerRadius: 12).frame(height: 120)
+            Skeleton(cornerRadius: Corner.medium).frame(height: 120)
           }
         }
         Spacer(minLength: 0)

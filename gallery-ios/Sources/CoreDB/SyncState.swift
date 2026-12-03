@@ -48,6 +48,7 @@ extension Transaction {
   /// Empties every remote table and the acks: sign-out, a 401, another account. Device rows, hashes and choices stay.
   public func wipeRemote() throws {
     for table in RemoteTable.allCases { try execute("DELETE FROM \(table.table)") }
+    try execute("DELETE FROM space_summary")
     try execute("DELETE FROM sync_ack")
     try execute("DELETE FROM sync_held")
     try execute("DELETE FROM patch")

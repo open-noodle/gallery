@@ -70,11 +70,14 @@ public struct SlideshowSettingsForm: View {
       }
     }
     .formWidth()
+    .pageColor()
     .navigationTitle(tr(S.slideshow_settings))
     .inlineTitle()
     .toolbar {
       if let done {
-        ToolbarItem(placement: .confirmationAction) { Button(tr(S.done), action: done).accessibilityIdentifier("slideshow-settings-done") }
+        ToolbarItem(placement: .confirmationAction) {
+          Button(tr(S.done), systemImage: "checkmark", role: .confirm, action: done).accessibilityIdentifier("slideshow-settings-done")
+        }
       }
     }
     .task { await model.run() }

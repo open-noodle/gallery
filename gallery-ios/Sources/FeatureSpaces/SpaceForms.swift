@@ -34,13 +34,16 @@ struct CreateSpaceScreen: View {
         }
       }
       .formWidth()
+      .pageColor()
       .navigationTitle(tr(S.spaces_create))
       .inlineTitle()
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button(tr(S.cancel), systemImage: "xmark") { dismiss() }.disabled(model.isCreating) }
+        ToolbarItem(placement: .cancellationAction) {
+          Button(tr(S.cancel), systemImage: "xmark", role: .cancel) { dismiss() }.disabled(model.isCreating)
+        }
         ToolbarItem(placement: .confirmationAction) {
           if model.isCreating { ProgressView() } else {
-            Button(tr(S.create), action: create).disabled(!model.canCreate).accessibilityIdentifier("create")
+            Button(tr(S.create), role: .confirm, action: create).disabled(!model.canCreate).accessibilityIdentifier("create")
           }
         }
       }
@@ -91,13 +94,16 @@ struct EditSpaceScreen: View {
         Section(tr(S.color)) { colors }
       }
       .formWidth()
+      .pageColor()
       .navigationTitle(tr(S.spaces_edit))
       .inlineTitle()
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button(tr(S.cancel), systemImage: "xmark") { dismiss() }.disabled(model.isSaving) }
+        ToolbarItem(placement: .cancellationAction) {
+          Button(tr(S.cancel), systemImage: "xmark", role: .cancel) { dismiss() }.disabled(model.isSaving)
+        }
         ToolbarItem(placement: .confirmationAction) {
           if model.isSaving { ProgressView() } else {
-            Button(tr(S.save), action: save).disabled(!model.canSave).accessibilityIdentifier("save")
+            Button(tr(S.save), role: .confirm, action: save).disabled(!model.canSave).accessibilityIdentifier("save")
           }
         }
       }

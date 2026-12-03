@@ -81,7 +81,7 @@ public struct ActivityPage: View {
       } description: {
         if let why = text.needs(said.error) { Text(why) }
       } actions: {
-        Button(strings(S.retry)) { model.appear() }
+        Button(strings(S.retry)) { model.appear() }.button(.secondary)
       }
       .frame(maxHeight: .infinity)
     } else {
@@ -199,6 +199,7 @@ struct Bubble: View {
   let ofAlbum: Bool
   let isOwn: Bool
   @Environment(\.strings) private var strings
+  @Environment(\.accent) private var accent
   @ScaledMetric(relativeTo: .body) private var side: CGFloat = 32
   @ScaledMetric(relativeTo: .body) private var photo: CGFloat = 120
 
@@ -224,7 +225,7 @@ struct Bubble: View {
         if !one.text.isEmpty {
           Text(one.text)
             .padding(.horizontal, 14).padding(.vertical, 10)
-            .background(isOwn ? Color.accentColor.opacity(0.2) : Color.secondary.opacity(0.15), in: RoundedRectangle(cornerRadius: 20))
+            .background(isOwn ? accent.color.opacity(0.2) : Color.secondary.opacity(0.15), in: RoundedRectangle(cornerRadius: Corner.large))
         }
         Text("\(one.user?.name ?? "") · \(text.ago(one.createdAt, now: now))").font(.caption).foregroundStyle(.secondary)
       }

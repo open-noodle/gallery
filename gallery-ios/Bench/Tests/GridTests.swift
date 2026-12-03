@@ -588,6 +588,29 @@ final class MovingTests: GridCase {
 }
 
 final class ModelTests: GridCase {
+  /// The system folds the tab bar on the way down and opens it only at the top; a way back up by hand opens it too, a tremble
+  /// or a jump does not.
+  func testScrollingBackUpByHandOpensTheBar() {
+    let m = TimelineModel(Thumbs(GridCase.source), details: details, strings: grid.strings)
+    m.scrolled(to: 100, byHand: true)
+    m.scrolled(to: 900, byHand: true)
+    XCTAssertFalse(m.scrollsBack)
+    m.scrolled(to: 890, byHand: true)
+    XCTAssertFalse(m.scrollsBack, "a tremble")
+    m.scrolled(to: 860, byHand: true)
+    XCTAssertTrue(m.scrollsBack, "back up by more than a turn")
+    m.scrolled(to: 700, byHand: true)
+    XCTAssertTrue(m.scrollsBack)
+    m.scrolled(to: 710, byHand: true)
+    XCTAssertTrue(m.scrollsBack, "a tremble the other way")
+    m.scrolled(to: 740, byHand: true)
+    XCTAssertFalse(m.scrollsBack, "down again: the system folds it")
+    m.scrolled(to: 200, byHand: false)
+    XCTAssertFalse(m.scrollsBack, "a jump up is nobody's way back")
+    m.scrolled(to: 0, byHand: true)
+    XCTAssertFalse(m.scrollsBack, "at the top the system opens it")
+  }
+
   /// Years, Months and All share a place: a photo, which stays it when the list changes.
   func testThePlaceIsAPhoto() async {
     let m = TimelineModel(Thumbs(GridCase.source), details: details, strings: grid.strings)

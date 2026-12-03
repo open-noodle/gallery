@@ -63,7 +63,7 @@ public struct QuickTiles: View {
           if let summary {
             if summary.count > 0 { tile(list, summary) }
           } else {
-            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.quaternary).frame(height: 104).frame(maxWidth: .infinity)
+            RoundedRectangle(cornerRadius: Corner.large, style: .continuous).fill(.quaternary).frame(height: 104).frame(maxWidth: .infinity)
           }
         }
       }
@@ -79,8 +79,8 @@ public struct QuickTiles: View {
         thumbs: thumbs, cover: summary.cover, color: summary.color, title: title, sub: summary.count.formatted()
       )
       .frame(height: 104).frame(maxWidth: .infinity)
-      .clipShape(.rect(cornerRadius: 22, style: .continuous))
-      .contentShape(.rect(cornerRadius: 22))
+      .clipShape(.rect(cornerRadius: Corner.large, style: .continuous))
+      .contentShape(.rect(cornerRadius: Corner.large))
     }
     .buttonStyle(PressStyle())
     .accessibilityElement(children: .ignore)
@@ -135,8 +135,8 @@ public struct PinnedRow: View {
         PhotoCover(thumbs, face.cover, color: face.color)
           .overlay { if face.cover == nil { Image(systemName: face.symbol).font(.title2).foregroundStyle(.secondary) } }
           .frame(width: side, height: side)
-          .clipShape(.rect(cornerRadius: 24, style: .continuous))
-          .contentShape(.rect(cornerRadius: 24))
+          .clipShape(.rect(cornerRadius: Corner.large, style: .continuous))
+          .contentShape(.rect(cornerRadius: Corner.large))
       }
       .buttonStyle(PressStyle())
       .contextMenu {
@@ -165,11 +165,11 @@ public struct PinnedRow: View {
 
   private var add: some View {
     Button { adding = true } label: {
-      RoundedRectangle(cornerRadius: 24, style: .continuous)
+      RoundedRectangle(cornerRadius: Corner.large, style: .continuous)
         .strokeBorder(.secondary.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [5, 5]))
         .frame(width: side, height: side)
         .overlay { Image(systemName: "plus").font(.title2.weight(.medium)).foregroundStyle(.secondary) }
-        .contentShape(.rect(cornerRadius: 24))
+        .contentShape(.rect(cornerRadius: Corner.large))
     }
     .buttonStyle(PressStyle())
     .accessibilityLabel(tr(S.library_pin_something))
@@ -194,9 +194,10 @@ struct PinSheet: View {
         }
         .accessibilityIdentifier("candidate-\(PinsText.id(route))")
       }
+      .pageColor()
       .navigationTitle(tr(S.library_pin_something))
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr(S.cancel), action: done) } }
+      .inlineTitle()
+      .toolbar { CancelButton(action: done) }
     }
     .presentationDetents([.medium, .large])
   }
@@ -235,7 +236,7 @@ public struct LibraryListChrome: ViewModifier {
       content
     }
     .navigationTitle(tr(LibraryModel.title(list)))
-    .navigationBarTitleDisplayMode(.inline)
+    .inlineTitle()
     .toolbar {
       if list == .trash, model.services.trash != nil, model.isOffered(.trash), !model.services.isReadOnly() {
         ToolbarItem(placement: .topBarTrailing) { menu }
@@ -304,6 +305,7 @@ public struct DeviceAlbumsPage: View {
             .foregroundStyle(.primary)
             .accessibilityIdentifier("device-album-\(album.id)")
           }
+          .pageColor()
         }
       } else {
         ProgressView()

@@ -52,14 +52,18 @@ public struct MapPage: View {
             let peek = max(space.size.height * 0.25, 148), tall = space.size.height * 0.75
             let height = expanded ? tall : peek
             ZStack(alignment: .bottom) {
-              surface(bottom: height)
-              panel.frame(height: height).background(.background, in: .rect(cornerRadius: 16)).shadow(radius: 3)
+              // The map keeps the room of the panel as it peeks: pulled up, it lies over the map, which stays where it was, and
+              // so do the photos listed.
+              surface(bottom: peek)
+              panel.frame(height: height).background(.background, in: .rect(cornerRadius: Corner.medium)).shadow(radius: 3)
             }
           }
         }
       }
     }
     .navigationTitle(strings(S.map))
+    // A large title folds as the photos scroll, which makes the page taller, the panel's peek with it, and moves the map.
+    .inlineTitle()
     .toolbar {
       ToolbarItemGroup(placement: .topBarTrailing) {
         if !model.styles.isOff {
@@ -147,12 +151,12 @@ public struct MapPage: View {
 
   private func round(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
-      Image(systemName: symbol).font(.body.weight(.semibold)).padding(12).frame(minWidth: 44, minHeight: 44)
+      Image(systemName: symbol).font(.body.weight(.semibold))
     }
-    .buttonStyle(.plain)
+    .photoButton()
+    .controlSize(.large)
     // Large enough to read, small enough to leave the map in sight; the list and the actions carry the rest.
     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-    .background(.regularMaterial, in: .circle)
     .accessibilityLabel(label)
     .hoverEffect()
   }
@@ -185,25 +189,29 @@ public struct MapPage: View {
 
   private var panel: some View {
     VStack(spacing: 0) {
-      if width != .regular {
-        Capsule().fill(.secondary.opacity(0.5)).frame(width: 36, height: 5).padding(.top, 8)
-          .accessibilityHidden(true)
+      // Pulled by its handle and its title only: a drag on the photos scrolls them.
+      VStack(spacing: 0) {
+        if width != .regular {
+          Capsule().fill(.secondary.opacity(0.5)).frame(width: 36, height: 5).padding(.top, 8)
+            .accessibilityHidden(true)
+        }
+        Text(model.areaCount.map { strings(S.map_assets_in_bounds, ["count": .number($0)]) } ?? " ")
+          .font(.title3.weight(.semibold)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.horizontal, 20).padding(.vertical, 10)
+          .accessibilityAddTraits(.isHeader)
       }
-      Text(model.areaCount.map { strings(S.map_assets_in_bounds, ["count": .number($0)]) } ?? " ")
-        .font(.title3.weight(.semibold)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 20).padding(.vertical, 10)
-        .accessibilityAddTraits(.isHeader)
-      if let area = model.area, model.areaCount ?? 0 > 0 {
+      .contentShape(.rect)
+      .gesture(width == .regular ? nil : DragGesture(minimumDistance: 12).onEnded { drag in
+        let up = drag.translation.height < -24, down = drag.translation.height > 24
+        if up != down { withAnimation(motion.move(Motion.gentle)) { expanded = up } }
+      })
+      // Kept while the map moves, even over nothing: taken away and back, the grid is made again, and flashes.
+      if let area = model.area {
         photos(area).frame(maxWidth: .infinity, maxHeight: .infinity)
       } else {
         Spacer(minLength: 0)
       }
     }
-    .contentShape(.rect)
-    .gesture(width == .regular ? nil : DragGesture(minimumDistance: 12).onEnded { drag in
-      let up = drag.translation.height < -24, down = drag.translation.height > 24
-      if up != down { withAnimation(motion.move(Motion.gentle)) { expanded = up } }
-    })
     .accessibilityAction(named: expanded ? strings(S.map) : strings(S.list)) {
       withAnimation(motion.move(Motion.gentle)) { expanded.toggle() }
     }
@@ -273,9 +281,10 @@ struct MapSettingsSheet: View {
         }
         Section(strings(S.date_range)) { range }
       }
+      .pageColor()
       .navigationTitle(strings(S.map_settings))
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar { ToolbarItem(placement: .confirmationAction) { Button(strings(S.done)) { dismiss() } } }
+      .inlineTitle()
+      .toolbar { ConfirmButton { dismiss() } }
     }
     .presentationDetents([.medium, .large])
   }

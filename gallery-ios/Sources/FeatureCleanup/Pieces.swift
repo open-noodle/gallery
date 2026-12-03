@@ -75,6 +75,7 @@ struct MarkLayer: View {
   var isSelected = false
   @Environment(\.strings) private var tr
   @Environment(\.motionPolicy) private var policy
+  @Environment(\.accent) private var accent
 
   var body: some View {
     ZStack(alignment: .topTrailing) {
@@ -93,8 +94,8 @@ struct MarkLayer: View {
         }
       }
       if isSelected {
-        RoundedRectangle(cornerRadius: 2).strokeBorder(Color.accentColor, lineWidth: 4)
-        Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(.white, Color.accentColor).padding(4)
+        RoundedRectangle(cornerRadius: 2).strokeBorder(accent.color, lineWidth: 4)
+        Image(systemName: "checkmark.circle.fill").font(.title3).foregroundStyle(.white, accent.color).padding(4)
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       }
     }
@@ -143,7 +144,7 @@ struct DoneButton: View {
         Text(tr(S.done)).fontWeight(.semibold)
         if pending > 0 {
           Text(pending.text(tr)).font(.caption.bold().monospacedDigit()).foregroundStyle(.white)
-            .padding(.horizontal, 6).padding(.vertical, 2).background(Color.accentColor, in: .capsule)
+            .padding(.horizontal, 6).padding(.vertical, 2).background(.tint, in: .capsule)
             .contentTransition(.numericText(value: Double(pending)))
             .transition(policy.reduced ? .opacity : .scale.combined(with: .opacity))
         }
@@ -159,7 +160,7 @@ struct DoneButton: View {
 
 /// The skeleton a page shows while it loads, in the real layout: never a spinner on an empty screen.
 struct Skeleton: View {
-  var cornerRadius: CGFloat = 20
+  var cornerRadius: CGFloat = Corner.large
 
   var body: some View {
     RoundedRectangle(cornerRadius: cornerRadius).fill(.quaternary)
@@ -176,7 +177,7 @@ struct InlineError: View {
   var body: some View {
     VStack(spacing: 12) {
       Notice(text, .problem)
-      Button(tr(S.retry), action: retry).buttonStyle(.bordered).accessibilityIdentifier("cleanup-retry")
+      Button(tr(S.retry), action: retry).button(.secondary).accessibilityIdentifier("cleanup-retry")
     }
     .padding()
     .frame(maxWidth: .infinity)
@@ -200,15 +201,16 @@ struct ApplyingBar: View {
   }
 }
 
-/// The question before a trash, as an alert. Declining sends nothing.
+/// The question before a trash, as a dialog. Declining sends nothing.
 struct TrashQuestionAlert: ViewModifier {
   let question: TrashQuestion?
   let answer: (Bool) -> Void
   @Environment(\.strings) private var tr
 
   func body(content: Content) -> some View {
-    content.alert(
-      question?.title ?? "", isPresented: Binding { question != nil } set: { if !$0 { answer(false) } }, presenting: question
+    content.confirmationDialog(
+      question?.title ?? "", isPresented: Binding { question != nil } set: { if !$0 { answer(false) } },
+      titleVisibility: .visible, presenting: question
     ) { question in
       Button(question.button, role: .destructive) { answer(true) }.accessibilityIdentifier("cleanup-confirm-trash")
       Button(tr(S.cancel), role: .cancel) { answer(false) }

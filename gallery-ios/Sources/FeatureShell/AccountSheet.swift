@@ -115,7 +115,7 @@ public struct AccountSheet: View {
       .pageColor()
       .navigationTitle(tr(S.account))
       .inlineTitle()
-      .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr(S.done)) { dismiss() } } }
+      .toolbar { ConfirmButton { dismiss() } }
       .alert(tr(S.app_bar_signout_dialog_title), isPresented: $isAsking) {
         Button(tr(S.sign_out), role: .destructive) { Task { await model.signOut() } }
         Button(tr(S.cancel), role: .cancel) {}

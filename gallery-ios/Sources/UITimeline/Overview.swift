@@ -434,8 +434,8 @@ private struct YearCard: View {
         .padding(.horizontal, small ? 16 : 22)
         .padding(.bottom, 14)
       }
-      .clipShape(.rect(cornerRadius: small ? 24 : 32, style: .continuous))
-      .contentShape(.rect(cornerRadius: 32))
+      .clipShape(.rect(cornerRadius: Corner.large, style: .continuous))
+      .contentShape(.rect(cornerRadius: Corner.large))
       .modifier(
         PressTap { p in
           s.top = y.start
@@ -654,7 +654,7 @@ private struct MonthCard: View {
       .frame(maxWidth: lead, maxHeight: .infinity, alignment: .bottomLeading)
     }
     .frame(width: width, height: h)
-    .clipShape(.rect(cornerRadius: small ? 24 : 28, style: .continuous))
+    .clipShape(.rect(cornerRadius: Corner.large, style: .continuous))
     .modifier(
       PressTap { p in
         s.top = m.start

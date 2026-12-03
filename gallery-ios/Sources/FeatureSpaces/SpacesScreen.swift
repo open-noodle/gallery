@@ -137,7 +137,10 @@ private struct ConfirmDeleting: ViewModifier {
   @Environment(\.strings) private var tr
 
   func body(content: Content) -> some View {
-    content.alert(tr(S.spaces_delete), isPresented: Binding { space != nil } set: { if !$0 { space = nil } }, presenting: space) { space in
+    content.confirmationDialog(
+      tr(S.spaces_delete), isPresented: Binding { space != nil } set: { if !$0 { space = nil } }, titleVisibility: .visible,
+      presenting: space
+    ) { space in
       Button(tr(S.delete), role: .destructive) { delete(space) }
       Button(tr(S.cancel), role: .cancel) {}
     } message: { space in
@@ -232,9 +235,9 @@ struct SpaceCard: View {
       SpaceBackdrop(thumbs: spaces.pictures.thumbs, space: space)
         .overlay(alignment: .bottom) { words }
         .frame(minHeight: 208)
-        .clipShape(.rect(cornerRadius: 28, style: .continuous))
-        .zoomSource(space.id, in: zoom, radius: 28)
-        .contentShape(.rect(cornerRadius: 28))
+        .clipShape(.rect(cornerRadius: Corner.large, style: .continuous))
+        .zoomSource(space.id, in: zoom, radius: Corner.large)
+        .contentShape(.rect(cornerRadius: Corner.large))
     }
     .buttonStyle(PressStyle())
     .accessibilityElement(children: .ignore)

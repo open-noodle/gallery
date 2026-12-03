@@ -82,7 +82,7 @@ private struct AlbumPageContentView: View {
       }
     }
     .navigationTitle(title)
-    .navigationBarTitleDisplayMode(.inline)
+    .inlineTitle()
     .navigationBarBackButtonHidden(grid.selecting)
     .toolbar { items }
     .toolbarVisibility(grid.selecting ? .hidden : .automatic, for: .tabBar)
@@ -91,7 +91,7 @@ private struct AlbumPageContentView: View {
       PhotoPickerScreen(albums, locked: { await model.lockedRows() }) { photos in add(photos) }
     }
     .confirmsDeleting($deleting) { _ in finish(S.album_deleted, S.album_viewer_appbar_share_err_delete) { await model.delete() } }
-    .alert(tr(S.leave_album), isPresented: $leaving) {
+    .confirmationDialog(tr(S.leave_album), isPresented: $leaving, titleVisibility: .visible) {
       Button(tr(S.leave_album), role: .destructive) { finish(nil, S.shared_album_section_people_action_error) { await model.leave() } }
       Button(tr(S.cancel), role: .cancel) {}
     } message: {
@@ -171,13 +171,14 @@ private struct AlbumPageContentView: View {
       if let open = albums.hooks.activity, let album = model.album, album.isActivityEnabled, album.isShared {
         ToolbarItem(placement: .topBarTrailing) { Button(tr(S.activity), systemImage: "bubble") { open(album.id) } }
       }
-      if model.content == .photos, !shell.readOnly {
+      // Adding photos is the one action on the bar, as on a space; everything else is in the menu.
+      let add = model.access(.addPhotos)
+      if add != .hidden, !shell.readOnly {
         ToolbarItem(placement: .topBarTrailing) {
-          Button(tr(S.select)) {
-            let index = model.index
-            if index.size > 0 { grid.view?.select(index.key(min(max(grid.view?.topPosition ?? 0, 0), index.size - 1))) }
-          }
-          .accessibilityIdentifier("select")
+          Button(tr(S.add_photos), systemImage: "photo.badge.plus") { picking = true }
+            .disabled(add == .offline || model.isBusy)
+            .accessibilityHint(add == .offline ? tr(S.album_needs_server) : "")
+            .accessibilityIdentifier("add-photos")
         }
       }
       if model.album != nil, !shell.readOnly { ToolbarItem(placement: .topBarTrailing) { menu } }
@@ -189,7 +190,6 @@ private struct AlbumPageContentView: View {
   private var menu: some View {
     Menu {
       button(.edit, S.edit_album, "pencil") { if let album = model.album { sheet = .edit(album) } }
-      button(.addPhotos, S.add_photos, "photo.badge.plus") { picking = true }
       button(.addUsers, S.album_viewer_page_share_add_users, "person.badge.plus") { sheet = .invite }
       button(.changeOrder, S.change_display_order, "arrow.up.arrow.down") { turnAround() }
       if let share = albums.hooks.shareLink { button(.shareLink, S.create_shared_link, "link") { share(model.id) } }

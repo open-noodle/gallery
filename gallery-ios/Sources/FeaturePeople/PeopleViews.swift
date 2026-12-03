@@ -71,7 +71,7 @@ public struct PeoplePage: View {
       } description: {
         if PeopleText.isAway(list.error) { Text(strings(S.people_need_server)) }
       } actions: {
-        Button(strings(S.retry)) { model.retry() }
+        Button(strings(S.retry)) { model.retry() }.button(.secondary)
       }
     } else if list.people.isEmpty && list.origin == .nowhere {
       ProgressView().accessibilityLabel(strings(S.loading))
@@ -183,14 +183,14 @@ public struct PersonPage<Photos: View>: View {
         } description: {
           Text(strings(S.people_need_server))
         } actions: {
-          Button(strings(S.retry)) { model.appear() }
+          Button(strings(S.retry)) { model.appear() }.button(.secondary)
         }
       } else {
         ProgressView().accessibilityLabel(strings(S.loading))
       }
     }
     .navigationTitle(model.person.map { $0.hasName ? $0.name : "" } ?? "")
-    .navigationBarTitleDisplayMode(.inline)
+    .inlineTitle()
     .toolbar { ToolbarItemGroup(placement: .topBarTrailing) { tools } }
     .task { model.appear() }
     .sheet(item: $open) { which in
@@ -278,13 +278,12 @@ struct NameSheet: View {
           .submitLabel(.done).onSubmit(save).disabled(busy)
         if let failure { Notice(failure, .problem) }
       }
+      .pageColor()
       .navigationTitle(strings(person.hasName ? S.edit_name : S.add_a_name))
-      .navigationBarTitleDisplayMode(.inline)
+      .inlineTitle()
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button(strings(S.cancel), action: close) }
-        ToolbarItem(placement: .confirmationAction) {
-          if busy { ProgressView() } else { Button(strings(S.save), action: save) }
-        }
+        CancelButton(action: close)
+        ConfirmButton(strings(S.save), isBusy: busy, action: save)
       }
     }
     .presentationDetents([.medium, .large])
@@ -327,13 +326,12 @@ struct BirthdaySheet: View {
           .datePickerStyle(.graphical).environment(\.timeZone, .gmt).labelsHidden().disabled(busy)
         if let failure { Notice(failure, .problem) }
       }
+      .pageColor()
       .navigationTitle(strings(person.birthDate == nil ? S.add_birthday : S.edit_birthday))
-      .navigationBarTitleDisplayMode(.inline)
+      .inlineTitle()
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button(strings(S.cancel), action: close) }
-        ToolbarItem(placement: .confirmationAction) {
-          if busy { ProgressView() } else { Button(strings(S.save), action: save) }
-        }
+        CancelButton(action: close)
+        ConfirmButton(strings(S.save), isBusy: busy, action: save)
       }
     }
     .onAppear {

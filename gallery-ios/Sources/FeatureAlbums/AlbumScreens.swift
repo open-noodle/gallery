@@ -49,18 +49,19 @@ struct CreateAlbumScreen: View {
         }
       }
       .formWidth()
+      .pageColor()
       .navigationTitle(tr(S.create_album))
       .inlineTitle()
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button(tr(S.cancel), systemImage: "xmark") { if isBegun { asksToClose = true } else { dismiss() } }
+          Button(tr(S.cancel), systemImage: "xmark", role: .cancel) { if isBegun { asksToClose = true } else { dismiss() } }
             .confirmationDialog(tr(S.workflow_navigation_prompt), isPresented: $asksToClose, titleVisibility: .visible) {
               Button(tr(S.editor_discard_edits_confirm), role: .destructive) { dismiss() }
             }
         }
         ToolbarItem(placement: .confirmationAction) {
           if model.isCreating { ProgressView() } else {
-            Button(tr(S.create), action: create).disabled(!model.canCreate).accessibilityIdentifier("create")
+            Button(tr(S.create), role: .confirm, action: create).disabled(!model.canCreate).accessibilityIdentifier("create")
           }
         }
       }
@@ -91,7 +92,7 @@ struct CreateAlbumScreen: View {
         .accessibilityLabel(tr(S.remove))
       }
     }
-    .clipShape(.rect(cornerRadius: 12, style: .continuous))
+    .clipShape(.rect(cornerRadius: Corner.medium, style: .continuous))
     .listRowInsets(EdgeInsets())
   }
 
@@ -141,13 +142,16 @@ struct EditAlbumScreen: View {
         Section { DatePicker(tr(S.date_created), selection: $model.date).accessibilityIdentifier("album-date") }
       }
       .formWidth()
+      .pageColor()
       .navigationTitle(tr(S.edit_album))
       .inlineTitle()
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button(tr(S.cancel), systemImage: "xmark") { dismiss() }.disabled(model.isSaving) }
+        ToolbarItem(placement: .cancellationAction) {
+          Button(tr(S.cancel), systemImage: "xmark", role: .cancel) { dismiss() }.disabled(model.isSaving)
+        }
         ToolbarItem(placement: .confirmationAction) {
           if model.isSaving { ProgressView() } else {
-            Button(tr(S.save), action: save).disabled(!model.isNamed).accessibilityIdentifier("save")
+            Button(tr(S.save), role: .confirm, action: save).disabled(!model.isNamed).accessibilityIdentifier("save")
           }
         }
       }
@@ -205,31 +209,33 @@ struct AlbumOptionsScreen: View {
         spaces
       }
       .formWidth()
+      .pageColor()
       .navigationTitle(tr(S.options))
       .inlineTitle()
-      .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr(S.done)) { dismiss() } } }
+      .toolbar { ConfirmButton { dismiss() } }
       .navigationDestination(isPresented: $inviting) {
         InviteScreen(albums, InviteModel(model.id, albums.ports), isPushed: true) { shell.say(tr(S.users_added_to_album_count, ["count": .number($0)])) }
       }
     }
     .task { await model.run() }
-    .alert(tr(S.leave_album), isPresented: $leaving) {
+    .confirmationDialog(tr(S.leave_album), isPresented: $leaving, titleVisibility: .visible) {
       Button(tr(S.leave_album), role: .destructive) { run(S.shared_album_section_people_action_error, then: left) { await model.leave() } }
       Button(tr(S.cancel), role: .cancel) {}
     } message: {
       Text(tr(S.album_leave_confirmation, ["album": .text(model.details?.album.name ?? "")]))
     }
-    .alert(
-      tr(S.album_remove_user), isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, presenting: removing
+    .confirmationDialog(
+      tr(S.album_remove_user), isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, titleVisibility: .visible,
+      presenting: removing
     ) { user in
       Button(tr(S.remove_user), role: .destructive) { run(S.shared_album_section_people_action_error) { await model.remove(user) } }
       Button(tr(S.cancel), role: .cancel) {}
     } message: { user in
       Text(tr(S.album_remove_user_confirmation, ["user": .text(user.name)]))
     }
-    .alert(
+    .confirmationDialog(
       unlinking.map { tr(S.unlink_album_from_space, ["space": .text($0.name)]) } ?? "",
-      isPresented: Binding { unlinking != nil } set: { if !$0 { unlinking = nil } }, presenting: unlinking
+      isPresented: Binding { unlinking != nil } set: { if !$0 { unlinking = nil } }, titleVisibility: .visible, presenting: unlinking
     ) { link in
       Button(tr(S.spaces_linked_albums_unlink), role: .destructive) { run(S.spaces_linked_albums_error_unlink) { await model.unlink(link) } }
       Button(tr(S.cancel), role: .cancel) {}
@@ -376,15 +382,16 @@ struct InviteScreen: View {
       }
     }
     .formWidth()
+    .pageColor()
     .navigationTitle(tr(S.invite_to_album))
     .inlineTitle()
     .searchable(text: $model.query)
     .interactiveDismissDisabled(model.isSending || !model.chosen.isEmpty)
     .toolbar {
-      if !isPushed { ToolbarItem(placement: .cancellationAction) { Button(tr(S.cancel), systemImage: "xmark") { dismiss() } } }
+      if !isPushed { CancelButton { dismiss() } }
       ToolbarItem(placement: .confirmationAction) {
         if model.isSending { ProgressView() } else {
-          Button(tr(S.add), action: send).disabled(model.chosen.isEmpty).accessibilityIdentifier("add-users")
+          Button(tr(S.add), role: .confirm, action: send).disabled(model.chosen.isEmpty).accessibilityIdentifier("add-users")
         }
       }
     }
@@ -483,10 +490,11 @@ struct PendingUploadsScreen: View {
           .accessibilityIdentifier("clear-failed")
         }
       }
+      .pageColor()
       .navigationTitle("\(tr(S.uploading)) (\(model.pending.count))")
       .inlineTitle()
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button(tr(S.close), systemImage: "xmark") { dismiss() } }
+        ToolbarItem(placement: .cancellationAction) { Button(tr(S.close), systemImage: "xmark", role: .cancel) { dismiss() } }
         if summary?.canCancel == true {
           ToolbarItem(placement: .destructiveAction) {
             Button(tr(S.cancel), systemImage: "stop.circle") { Task { await model.cancelUploads() } }.labelStyle(.titleOnly)

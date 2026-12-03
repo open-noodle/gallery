@@ -54,7 +54,7 @@ struct FinishView: View {
             .disabled(busy || offline || model.pending == 0)
             .accessibilityIdentifier("cleanup-apply")
           Button(tr(S.cleanup_finish_keep_rest)) { apply(.keepTheRestAndFinish) }
-            .buttonStyle(.bordered).frame(maxWidth: .infinity)
+            .button(.secondary, wide: true)
             .disabled(busy || offline)
             .accessibilityIdentifier("cleanup-keep-rest")
         }
@@ -65,7 +65,7 @@ struct FinishView: View {
       }
       if s.trash > 0 {
         Button(tr(S.cleanup_finish_review_first, ["count": .text(s.trash.text(tr))])) { model.phase = .review }
-          .buttonStyle(.bordered).frame(maxWidth: .infinity).disabled(busy)
+          .button(.secondary, wide: true).disabled(busy)
           .accessibilityIdentifier("cleanup-review")
       }
       Button(tr(S.cleanup_finish_keep_going)) { model.phase = .cards }
@@ -125,7 +125,7 @@ struct DayDoneView: View {
             MainButton(tr(S.cleanup_day_done_next, ["date": .text(words.monthDay(day, long: true))])) { next(day) }
               .accessibilityIdentifier("cleanup-next-day")
           }
-          Button(tr(S.cleanup_day_done_hub), action: back).buttonStyle(.bordered).frame(maxWidth: .infinity)
+          Button(tr(S.cleanup_day_done_hub), action: back).button(.secondary, wide: true)
             .accessibilityIdentifier("cleanup-back-to-hub")
         }
         .opacity(filled ? 1 : 0)
@@ -163,7 +163,7 @@ struct AllClearView: View {
         .scaleEffect(shown || policy.reduced ? 1 : 0.5).accessibilityHidden(true)
       Text(tr(S.cleanup_all_clear)).font(.title2.bold()).accessibilityIdentifier("cleanup-all-clear")
       Text(tr(S.cleanup_queue_empty)).foregroundStyle(.secondary)
-      Button(tr(S.cleanup_day_done_hub), action: back).buttonStyle(.bordered).accessibilityIdentifier("cleanup-queue-back")
+      Button(tr(S.cleanup_day_done_hub), action: back).button(.secondary).accessibilityIdentifier("cleanup-queue-back")
     }
     .padding(24)
     .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -18,7 +18,7 @@ public struct EditorScreen: View {
     NavigationStack {
       content
         .navigationTitle(tr(S.edit))
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
         .toolbar { bar }
         .toolbarBackground(.visible, for: .navigationBar)
     }
@@ -37,7 +37,7 @@ public struct EditorScreen: View {
 
   @ToolbarContentBuilder private var bar: some ToolbarContent {
     ToolbarItem(placement: .cancellationAction) {
-      Button(tr(S.cancel)) { model.close() }
+      Button(tr(S.cancel), systemImage: "xmark", role: .cancel) { model.close() }
         .disabled(model.isSaving)
         .keyboardShortcut(.cancelAction)
         .accessibilityIdentifier("editor-cancel")
@@ -49,7 +49,7 @@ public struct EditorScreen: View {
         // Nothing is queued (4.12): it says why it cannot save.
         Text(tr(S.offline)).foregroundStyle(.secondary).accessibilityIdentifier("editor-offline")
       } else {
-        Button(tr(S.save)) { Task { await model.save() } }
+        Button(tr(S.save), role: .confirm) { Task { await model.save() } }
           .disabled(!model.canSave)
           .keyboardShortcut(.defaultAction)
           .accessibilityIdentifier("editor-save")
@@ -65,7 +65,7 @@ public struct EditorScreen: View {
       ContentUnavailableView {
         Label(tr(S.errors_failed_to_load_asset), systemImage: "exclamationmark.triangle")
       } actions: {
-        Button(tr(S.retry)) { Task { await model.load() } }.accessibilityIdentifier("editor-retry")
+        Button(tr(S.retry)) { Task { await model.load() } }.button(.secondary).accessibilityIdentifier("editor-retry")
       }
       .background(Color.black)
     case let .unsupported(why):
@@ -103,6 +103,7 @@ public struct EditorScreen: View {
             Button(model.tool == .trim ? tr(S.editor_trim_reset_to_full_duration) : tr(S.editor_reset_all_changes)) {
               model.reset()
             }
+            .button(.secondary)
             .disabled(!model.canReset || model.isSaving)
             .accessibilityIdentifier("editor-reset")
           }

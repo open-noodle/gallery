@@ -79,11 +79,11 @@ struct TrimControls: View {
           .clipped()
         }
       }
-      .clipShape(.rect(cornerRadius: 6))
+      .clipShape(.rect(cornerRadius: Corner.small))
       // What is cut away is dimmed.
       Color.black.opacity(0.6).frame(width: max(x0, 0)).allowsHitTesting(false)
       Color.black.opacity(0.6).frame(width: max(width - x1, 0)).offset(x: x1).allowsHitTesting(false)
-      RoundedRectangle(cornerRadius: 6).strokeBorder(Color.yellow, lineWidth: 3).frame(width: max(x1 - x0, 0)).offset(x: x0)
+      RoundedRectangle(cornerRadius: Corner.small).strokeBorder(Color.yellow, lineWidth: 3).frame(width: max(x1 - x0, 0)).offset(x: x0)
         .allowsHitTesting(false)
       handle(start: true, trim, at: x0, width: width)
       handle(start: false, trim, at: x1, width: width)

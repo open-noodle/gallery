@@ -35,7 +35,7 @@ public struct LockedPage<Content: View>: View {
       // The system's questions and the app switcher see nothing of it (30.4); a window of the app's covers the viewer too.
       if phase != .active { Color(.systemBackground).ignoresSafeArea().accessibilityHidden(true) }
     }
-    .navigationBarTitleDisplayMode(.inline)
+    .inlineTitle()
     // The open folder hides it itself while selecting.
     .navigationBarBackButtonHidden(model.view != .open && model.canGoBack)
     .toolbar {
@@ -247,12 +247,13 @@ private struct PinPad: View {
   @ViewBuilder private var others: some View {
     if model.biometrics != .none {
       Button(tr(S.use_biometric), systemImage: "faceid") { model.useBiometrics() }
+        .button(.secondary)
         .disabled(busy)
         .accessibilityIdentifier("locked-biometrics")
     }
     // Without a password only an administrator resets it.
     if model.facts?.hasPassword == true {
-      Button(tr(S.forgot_pin_code_question)) { model.resetPin() }.disabled(busy).accessibilityIdentifier("locked-forgot")
+      Button(tr(S.forgot_pin_code_question)) { model.resetPin() }.button(.secondary).disabled(busy).accessibilityIdentifier("locked-forgot")
     } else {
       Text(tr(S.reset_pin_code_description)).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
         .padding(.horizontal, 32)
@@ -298,6 +299,7 @@ private struct ResetForm: View {
         .accessibilityIdentifier("locked-do-reset")
       }
     }
+    .pageColor()
     .onDisappear { password = "" }
   }
 }

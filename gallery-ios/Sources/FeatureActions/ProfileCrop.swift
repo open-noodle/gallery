@@ -135,16 +135,14 @@ struct ProfileCropScreen: View {
       }
       .background(Color.black)
       .navigationTitle(tr(S.set_profile_picture))
-      .navigationBarTitleDisplayMode(.inline)
+      .inlineTitle()
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button(tr(S.cancel), systemImage: "xmark") { model.close() }.keyboardShortcut(.cancelAction)
-        }
+        CancelButton { model.close() }
         ToolbarItem(placement: .confirmationAction) {
           if model.state == .sending {
             ProgressView()
           } else {
-            Button(tr(S.done), systemImage: "checkmark") { Task { await model.done() } }
+            Button(tr(S.done), systemImage: "checkmark", role: .confirm) { Task { await model.done() } }
               .disabled(model.state != .ready).keyboardShortcut(.defaultAction).accessibilityIdentifier("crop-done")
           }
         }
@@ -210,7 +208,7 @@ private struct EmptyCrop: View {
     ContentUnavailableView {
       Label(title, systemImage: "photo.badge.exclamationmark")
     } actions: {
-      Button(retry, action: action).buttonStyle(.borderedProminent)
+      Button(retry, action: action).button(.main)
     }
   }
 }

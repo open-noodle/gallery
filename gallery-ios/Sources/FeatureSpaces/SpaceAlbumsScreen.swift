@@ -41,7 +41,7 @@ public struct SpaceAlbumsScreen: View {
   public var body: some View {
     content
       .navigationTitle(model.title ?? tr(S.space_albums_page_title))
-      .navigationBarTitleDisplayMode(.inline)
+      .inlineTitle()
       .searchable(text: $model.query, prompt: tr(S.space_albums_search_hint))
       .toolbar { items }
       .sheet(item: $moving) { moving in FolderPicker(model: model, moving: moving) { done($0) } }
@@ -49,13 +49,19 @@ public struct SpaceAlbumsScreen: View {
       .alert(naming.map(title) ?? "", isPresented: Binding { naming != nil } set: { if !$0 { naming = nil } }, presenting: naming) { what in
         NameField(what: what) { name($0, what) }
       }
-      .alert(tr(S.space_album_folder_delete), isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, presenting: deleting) { folder in
+      .confirmationDialog(
+        tr(S.space_album_folder_delete), isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible,
+        presenting: deleting
+      ) { folder in
         Button(tr(S.delete), role: .destructive) { act(.deleteFolder) { await model.deleteFolder(folder) } }
         Button(tr(S.cancel), role: .cancel) {}
       } message: { folder in
         Text(tr(S.space_album_folder_delete_confirm, ["name": .text(folder.name)]))
       }
-      .alert(tr(S.space_album_unlink_from_space), isPresented: Binding { unlinking != nil } set: { if !$0 { unlinking = nil } }, presenting: unlinking) { album in
+      .confirmationDialog(
+        tr(S.space_album_unlink_from_space), isPresented: Binding { unlinking != nil } set: { if !$0 { unlinking = nil } },
+        titleVisibility: .visible, presenting: unlinking
+      ) { album in
         Button(tr(S.space_album_unlink_action), role: .destructive) { act(.unlink) { SpaceAlbumResult(error: await model.unlink(album)) } }
         Button(tr(S.cancel), role: .cancel) {}
       } message: { _ in
@@ -135,7 +141,7 @@ public struct SpaceAlbumsScreen: View {
       VStack(alignment: .leading, spacing: 3) {
         PhotoCover(spaces.pictures.thumbs, album.cover, color: album.coverColor)
           .aspectRatio(1, contentMode: .fit)
-          .clipShape(.rect(cornerRadius: 16, style: .continuous))
+          .clipShape(.rect(cornerRadius: Corner.medium, style: .continuous))
           .opacity(shown ? 1 : 0.6)
           .overlay { if !shown { Image(systemName: "eye.slash").font(.title3.weight(.semibold)).foregroundStyle(.white) } }
         Text(album.name).font(.subheadline.weight(.semibold)).lineLimit(2)
@@ -244,7 +250,7 @@ private struct Mosaic: View {
         }
       }
       .background(.fill.tertiary)
-      .clipShape(.rect(cornerRadius: 16, style: .continuous))
+      .clipShape(.rect(cornerRadius: Corner.medium, style: .continuous))
       .accessibilityHidden(true)
   }
 
@@ -328,9 +334,10 @@ private struct FolderPicker: View {
           .accessibilityAddTraits(place.folder?.id == current ? .isSelected : [])
         }
       }
+      .pageColor()
       .navigationTitle(tr(S.space_album_folder_move))
       .inlineTitle()
-      .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr(S.cancel)) { dismiss() } } }
+      .toolbar { CancelButton { dismiss() } }
     }
   }
 
@@ -369,16 +376,18 @@ struct LinkAlbumsScreen: View {
         } else if model.shown.isEmpty {
           EmptyMessage("rectangle.stack", tr(S.spaces_linked_albums_no_albums), "").accessibilityIdentifier("link-album-empty")
         } else {
-          List(model.shown) { album in row(album) }
+          List(model.shown) { album in row(album) }.pageColor()
         }
       }
       .searchable(text: $model.query, prompt: tr(S.search_albums))
       .navigationTitle(tr(S.space_link_album_page_title))
       .inlineTitle()
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button(tr(S.cancel), systemImage: "xmark") { dismiss() } }
+        CancelButton { dismiss() }
         ToolbarItem(placement: .confirmationAction) {
-          Button(model.chosen.isEmpty ? tr(S.link) : tr(S.space_link_album_confirm_count, ["count": .number(model.chosen.count)])) {
+          Button(
+            model.chosen.isEmpty ? tr(S.link) : tr(S.space_link_album_confirm_count, ["count": .number(model.chosen.count)]), role: .confirm
+          ) {
             done(model.chosen)
             dismiss()
           }
@@ -396,7 +405,7 @@ struct LinkAlbumsScreen: View {
       model.toggle(album.id)
     } label: {
       HStack(spacing: 12) {
-        PhotoCover(spaces.pictures.thumbs, album.cover, color: album.coverColor).frame(width: 52, height: 52).clipShape(.rect(cornerRadius: 8))
+        PhotoCover(spaces.pictures.thumbs, album.cover, color: album.coverColor).frame(width: 52, height: 52).clipShape(.rect(cornerRadius: Corner.small))
         VStack(alignment: .leading) {
           Text(album.name).font(.body.weight(.medium)).lineLimit(1)
           Text(tr(S.space_album_photo_count, ["count": .number(album.photos)])).font(.caption).foregroundStyle(.secondary)
@@ -438,12 +447,13 @@ public struct LinkToSpaceScreen: View {
                 .disabled(model.isBusy || !model.status.context.isOnline)
                 .accessibilityHint(model.status.context.isOnline ? "" : tr(S.sharing_changes_need_server))
             }
+            .pageColor()
           }
         }
       }
       .navigationTitle(tr(S.link_album_to_space))
       .inlineTitle()
-      .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr(S.cancel), systemImage: "xmark") { dismiss() } } }
+      .toolbar { CancelButton { dismiss() } }
     }
     .task { await model.run() }
   }

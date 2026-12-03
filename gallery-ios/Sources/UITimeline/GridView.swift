@@ -1010,9 +1010,25 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   }
 
   public func gestureRecognizer(_ a: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith b: UIGestureRecognizer) -> Bool {
+    // Never with a page's pinch to close: the grid's goes first (below).
+    if a === pincher && Self.isPageClose(b) || b === pincher && Self.isPageClose(a) { return false }
     // A pinch may start after one finger already began to scroll, hold or sweep; it then takes over.
     if a === pincher || b === pincher { return true }
     return a === presser || b === presser
+  }
+
+  /// A page opened with the zoom transition closes on a pinch, which would take the grid's pinch for its own: over the photos it
+  /// waits for the grid's to fail, so a pinch zooms the photos as on the timeline. The edges still go back.
+  public func gestureRecognizer(_ a: UIGestureRecognizer, shouldBeRequiredToFailBy b: UIGestureRecognizer) -> Bool {
+    a === pincher && Self.isPageClose(b)
+  }
+
+  /// Another view's pinch, or the system's zoom transition's own recognizer.
+  private static func isPageClose(_ r: UIGestureRecognizer) -> Bool {
+    if r is UIScreenEdgePanGestureRecognizer { return false }
+    if r is UIPinchGestureRecognizer { return true }
+    let name = NSStringFromClass(type(of: r))
+    return name.contains("Zoom") || name.contains("Pinch")
   }
 
   public override func gestureRecognizerShouldBegin(_ r: UIGestureRecognizer) -> Bool {

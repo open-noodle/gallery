@@ -125,8 +125,9 @@ private struct ConfirmDeleting: ViewModifier {
   @Environment(\.strings) private var tr
 
   func body(content: Content) -> some View {
-    content.alert(
-      tr(S.delete_album), isPresented: Binding { album != nil } set: { if !$0 { album = nil } }, presenting: album
+    content.confirmationDialog(
+      tr(S.delete_album), isPresented: Binding { album != nil } set: { if !$0 { album = nil } }, titleVisibility: .visible,
+      presenting: album
     ) { album in
       Button(tr(S.delete_album), role: .destructive) { delete(album) }
       Button(tr(S.cancel), role: .cancel) {}
@@ -250,13 +251,13 @@ struct AlbumCard: View {
       VStack(alignment: .leading, spacing: 1) {
         PhotoCover(albums.pictures.thumbs, album.cover, color: album.coverColor)
           .aspectRatio(1, contentMode: .fit)
-          .clipShape(.rect(cornerRadius: 26, style: .continuous))
-          .zoomSource(album.id, in: space, radius: 26)
+          .clipShape(.rect(cornerRadius: Corner.large, style: .continuous))
+          .zoomSource(album.id, in: space, radius: Corner.large)
         Text(album.name).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading).padding(.top, 6)
         Text(albums.line(album)).font(.footnote).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
-      .contentShape(.rect(cornerRadius: 26))
+      .contentShape(.rect(cornerRadius: Corner.large))
     }
     .buttonStyle(PressStyle())
     .accessibilityElement(children: .combine)
@@ -278,8 +279,8 @@ struct AlbumRow: View {
       HStack(spacing: 14) {
         PhotoCover(albums.pictures.thumbs, album.cover, color: album.coverColor)
           .frame(width: 56, height: 56)
-          .clipShape(.rect(cornerRadius: 14, style: .continuous))
-          .zoomSource(album.id, in: space, radius: 14)
+          .clipShape(.rect(cornerRadius: Corner.medium, style: .continuous))
+          .zoomSource(album.id, in: space, radius: Corner.medium)
         VStack(alignment: .leading, spacing: 2) {
           Text(album.name).font(.body.weight(.medium)).lineLimit(type.isAccessibilitySize ? 3 : 2)
           Text(albums.line(album)).font(.footnote).foregroundStyle(.secondary).lineLimit(type.isAccessibilitySize ? 3 : 1)

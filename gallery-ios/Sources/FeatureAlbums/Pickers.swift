@@ -60,10 +60,11 @@ struct PhotoPickerScreen: View {
       .inlineTitle()
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button(tr(S.cancel), systemImage: "xmark") { dismiss() }.keyboardShortcut(.cancelAction).accessibilityIdentifier("cancel-picking")
+          Button(tr(S.cancel), systemImage: "xmark", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+            .accessibilityIdentifier("cancel-picking")
         }
         ToolbarItem(placement: .confirmationAction) {
-          Button(tr(S.add), action: add).disabled(grid.selected == 0 || isReading).accessibilityIdentifier("add-photos")
+          Button(tr(S.add), role: .confirm, action: add).disabled(grid.selected == 0 || isReading).accessibilityIdentifier("add-photos")
         }
       }
     }
@@ -129,12 +130,13 @@ public struct AddToSheet: View {
         }
       }
       .formWidth()
+      .pageColor()
       .searchable(text: $model.query, prompt: tr(hasSpaces ? S.search_albums_and_spaces : S.search_albums))
       .navigationTitle(tr(hasSpaces ? S.add_to_album_or_space : S.add_to_album))
       .inlineTitle()
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button(tr(S.cancel), systemImage: "xmark") { dismiss() }.accessibilityIdentifier("cancel-add-to")
+          Button(tr(S.cancel), systemImage: "xmark", role: .cancel) { dismiss() }.accessibilityIdentifier("cancel-add-to")
         }
       }
     }
@@ -192,13 +194,14 @@ private struct NewAlbumSheet: View {
         if let failure { Notice(failure, .problem) }
         TextField(tr(S.album_name), text: $model.name).focused($isNaming).accessibilityIdentifier("album-name")
       }
+      .pageColor()
       .navigationTitle(tr(S.new_album))
       .inlineTitle()
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button(tr(S.cancel), systemImage: "xmark") { dismiss() } }
+        CancelButton { dismiss() }
         ToolbarItem(placement: .confirmationAction) {
           if model.isCreating { ProgressView() } else {
-            Button(tr(S.create), action: create).disabled(!model.canCreate).accessibilityIdentifier("create")
+            Button(tr(S.create), role: .confirm, action: create).disabled(!model.canCreate).accessibilityIdentifier("create")
           }
         }
       }

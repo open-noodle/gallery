@@ -28,6 +28,7 @@ public struct FolderPage: View {
         photoSection(photos)
       }
     }
+    .pageColor()
     .overlay { message }
     .refreshable { await model.reload() }
     .navigationTitle(model.name ?? tr(S.folders))
@@ -50,7 +51,7 @@ public struct FolderPage: View {
         VStack(alignment: .leading, spacing: 8) {
           Text(tr(S.failed_to_load_assets)).font(.headline)
           if isAway { Text(tr(S.sharing_needs_server)).foregroundStyle(.secondary) }
-          Button(tr(S.retry)) { model.retry() }.accessibilityIdentifier("folder-photos-retry")
+          Button(tr(S.retry)) { model.retry() }.button(.secondary).accessibilityIdentifier("folder-photos-retry")
         }
       }
     case let .ready(list):
@@ -81,6 +82,7 @@ public struct FolderPage: View {
 struct FolderCrumbs: View {
   let model: FolderPageModel
   @Environment(\.strings) private var tr
+  @Environment(\.accent) private var accent
 
   init(_ model: FolderPageModel) { self.model = model }
 
@@ -111,7 +113,7 @@ struct FolderCrumbs: View {
               .fontWeight(isLast ? .semibold : .regular)
           }
           .buttonStyle(.borderless)
-          .foregroundStyle(isLast ? Color.primary : Color.accentColor)
+          .foregroundStyle(isLast ? Color.primary : accent.color)
           .disabled(isLast)
           .layoutPriority(isLast ? 1 : 0)
           .accessibilityAddTraits(isLast ? .isHeader : [])
@@ -184,7 +186,7 @@ private struct PhotoRow: View {
 
   private var thumbnail: some View {
     ZStack {
-      RoundedRectangle(cornerRadius: 12).fill(Color.secondary.opacity(0.15))
+      RoundedRectangle(cornerRadius: Corner.medium).fill(Color.secondary.opacity(0.15))
       if let image {
         Image(decorative: image, scale: scale).resizable().scaledToFill()
       }
@@ -194,7 +196,7 @@ private struct PhotoRow: View {
       }
     }
     .frame(width: Self.side, height: Self.side)
-    .clipShape(RoundedRectangle(cornerRadius: 12))
+    .clipShape(RoundedRectangle(cornerRadius: Corner.medium))
     .accessibilityHidden(true)
   }
 

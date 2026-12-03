@@ -12,6 +12,7 @@ public struct AlbumSelectionScreen: View {
   @State private var isExplaining = false
   @Environment(\.strings) private var tr
   @Environment(\.dynamicTypeSize) private var size
+  @Environment(\.accent) private var accent
 
   public init(_ catalog: any DeviceCatalog, _ model: AlbumSelectionModel, openAlbum: @escaping (DeviceAlbum) -> Void) {
     self.catalog = catalog
@@ -27,6 +28,7 @@ public struct AlbumSelectionScreen: View {
     .formWidth()
     .navigationTitle(tr(S.backup_album_selection_page_select_albums))
     .inlineTitle()
+    .pageColor()
     .searchable(text: $model.query, prompt: tr(S.search_albums))
     .toolbar {
       ToolbarItem {
@@ -76,13 +78,13 @@ public struct AlbumSelectionScreen: View {
     Button(tr(S.select_all), systemImage: "checkmark.circle.fill", action: model.selectAll)
       // Two in one row: without it the row is one button that does both.
       .buttonStyle(.borderless)
-      .foregroundStyle(model.canSelectAll ? Color.accentColor : .secondary)
+      .foregroundStyle(model.canSelectAll ? accent.color : .secondary)
       .disabled(!model.canSelectAll)
       .accessibilityIdentifier("select-all")
     if !size.isAccessibilitySize { Spacer(minLength: 0) }
     Button(tr(S.deselect_all), systemImage: "circle", action: model.deselectAll)
       .buttonStyle(.borderless)
-      .foregroundStyle(model.canDeselectAll ? Color.accentColor : .secondary)
+      .foregroundStyle(model.canDeselectAll ? accent.color : .secondary)
       .disabled(!model.canDeselectAll)
       .accessibilityIdentifier("deselect-all")
   }
@@ -101,6 +103,7 @@ private struct Chip: View {
   let isExcluded: Bool
   let remove: (DeviceAlbum) -> Void
   @Environment(\.strings) private var tr
+  @Environment(\.accent) private var accent
 
   var body: some View {
     Button { remove(album) } label: {
@@ -112,7 +115,7 @@ private struct Chip: View {
       .padding(.horizontal, 10)
       .padding(.vertical, 7)
       .foregroundStyle(.white)
-      .background(isExcluded ? Color.red : Color.accentColor, in: .capsule)
+      .background(isExcluded ? Color.red : accent.color, in: .capsule)
     }
     .buttonStyle(.plain)
     .accessibilityLabel(album.name)
@@ -126,6 +129,7 @@ private struct AlbumRow: View {
   let model: AlbumSelectionModel
   let openAlbum: (DeviceAlbum) -> Void
   @Environment(\.strings) private var tr
+  @Environment(\.accent) private var accent
 
   var body: some View {
     HStack(spacing: 12) {
@@ -185,7 +189,7 @@ private struct AlbumRow: View {
 
   private var icon: some View {
     switch album.selection {
-    case .selected: Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor)
+    case .selected: Image(systemName: "checkmark.circle.fill").foregroundStyle(accent.color)
     case .excluded: Image(systemName: "minus.circle.fill").foregroundStyle(Color.red)
     case .none: Image(systemName: "circle").foregroundStyle(Color.secondary)
     }

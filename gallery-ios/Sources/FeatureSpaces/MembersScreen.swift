@@ -47,10 +47,11 @@ struct MembersScreen: View {
           if !model.status.context.isOnline { Text(tr(S.sharing_changes_need_server)) }
         }
       }
+      .pageColor()
       .navigationTitle(tr(S.members))
       .inlineTitle()
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button(tr(S.close), systemImage: "xmark") { dismiss() } }
+        ToolbarItem(placement: .cancellationAction) { Button(tr(S.close), systemImage: "xmark", role: .cancel) { dismiss() } }
         if model.access(.addMembers) == .allowed {
           ToolbarItem(placement: .primaryAction) {
             Button(tr(S.spaces_add_members), systemImage: "person.badge.plus") { inviting = true }.accessibilityIdentifier("add-members")
@@ -227,11 +228,14 @@ private struct InviteScreen: View {
         }
       }
     }
+    .pageColor()
     .navigationTitle(tr(S.spaces_add_members))
     .inlineTitle()
     .toolbar {
       ToolbarItem(placement: .confirmationAction) {
-        if model.isAdding { ProgressView() } else { Button(tr(S.add), action: add).disabled(!model.canAdd).accessibilityIdentifier("add") }
+        if model.isAdding { ProgressView() } else {
+          Button(tr(S.add), role: .confirm, action: add).disabled(!model.canAdd).accessibilityIdentifier("add")
+        }
       }
     }
     .task { await model.load() }

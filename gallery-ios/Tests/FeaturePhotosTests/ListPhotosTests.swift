@@ -56,4 +56,33 @@ struct ListPhotosTests {
     #expect(source.refreshed.withLock { $0 } == 1)
     task.cancel()
   }
+
+  /// The map moved: the photos of the last area stay until those of the new one are read, never an empty grid between.
+  @Test func anotherListKeepsTheLastPhotosUntilItsOwnAreRead() async {
+    let first = Source(), photos = ListPhotos(first)
+    let task = Task { await photos.run() }
+    await until { first.put.withLock { $0 } != nil }
+    first.send(.ready(snapshot(1, 2, 3)))
+    await until { photos.state == .ready }
+    task.cancel()
+
+    let second = Source(), next = ListPhotos(second, replacing: photos)
+    var shown: [(Int, Bool)] = []
+    next.onIndex = { index, isOther in shown.append((index.size, isOther)) }
+    #expect(next.state == .ready && next.index.size == 3, "it starts as the last one ended")
+    let running = Task { await next.run() }
+    await until { second.put.withLock { $0 } != nil }
+    second.send(.loading)
+    try? await Task.sleep(for: .milliseconds(20))
+    #expect(next.index.size == 3 && next.state == .ready && shown.isEmpty, "loading takes nothing away")
+    second.send(.ready(snapshot(7, 8)))
+    await until { next.index.size == 2 }
+    #expect(shown.map(\.0) == [2] && shown[0].1, "another list, from the top")
+    // From then on it is a list like any other: another account empties it.
+    second.send(.loading)
+    await until { next.state == .loading }
+    #expect(next.index.size == 0)
+    running.cancel()
+  }
+
 }

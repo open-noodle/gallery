@@ -19,6 +19,7 @@ public struct PhotoAccessScreen: View {
       .formWidth()
       .navigationTitle(tr(S.photos))
       .inlineTitle()
+      .pageColor()
       .task { for await status in catalog.index.values() { access = status.access } }
   }
 }

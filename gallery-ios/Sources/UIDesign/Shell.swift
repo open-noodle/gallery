@@ -299,7 +299,7 @@ public struct EmptyMessage: View {
     } description: {
       Text(text)
     } actions: {
-      if let action { Button(action.title, action: action.run).buttonStyle(.borderedProminent).accessibilityIdentifier("empty-action") }
+      if let action { Button(action.title, action: action.run).button(.main).accessibilityIdentifier("empty-action") }
     }
     .opacity(isShown ? 1 : 0)
     .onAppear { withAnimation(policy.fade(Motion.base)) { isShown = true } }

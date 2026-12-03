@@ -75,20 +75,6 @@ extension View {
   }
 }
 
-/// Gives under the finger.
-public struct PressStyle: ButtonStyle {
-  private let scale: CGFloat
-  @Environment(\.motionPolicy) private var policy
-  public init(scale: CGFloat = 0.96) { self.scale = scale }
-
-  public func makeBody(configuration c: Configuration) -> some View {
-    c.label
-      .scaleEffect(c.isPressed && !policy.reduced ? scale : 1)
-      .opacity(c.isPressed && policy.reduced ? 0.7 : 1)
-      .animation(policy.move(c.isPressed ? Motion.snappy : Motion.bouncy), value: c.isPressed)
-  }
-}
-
 /// People in a row, overlapping, at most `most` of them.
 public struct MemberCircles: View {
   private let people: [ShellPerson]

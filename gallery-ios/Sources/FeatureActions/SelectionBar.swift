@@ -49,7 +49,7 @@ public struct SelectionBar: View {
 
   private func button(_ item: SelectionItem) -> some View {
     Button { model.perform(item) } label: { label(item) }
-      .buttonStyle(BarPress())
+      .buttonStyle(PressStyle(scale: Approved.Selection.press))
       .keyboardShortcut(item == .action(.delete) ? KeyboardShortcut(.delete, modifiers: []) : nil)
       .modifier(BarItem(model: model, item: item, title: tr(offer.title(item))))
   }
@@ -63,7 +63,7 @@ public struct SelectionBar: View {
     } primaryAction: {
       model.perform(item)
     }
-    .buttonStyle(BarPress())
+    .buttonStyle(PressStyle(scale: Approved.Selection.press))
     .menuIndicator(.hidden)
     .tint(.primary)
     .modifier(BarItem(model: model, item: item, title: tr(offer.title(item))))
@@ -94,7 +94,7 @@ public struct SelectionBar: View {
     } label: {
       BarLabel(title: tr(S.more), symbol: "ellipsis", isOff: false, tint: .primary)
     }
-    .buttonStyle(BarPress())
+    .buttonStyle(PressStyle(scale: Approved.Selection.press))
     .menuIndicator(.hidden)
     .tint(.primary)
     .accessibilityLabel(tr(S.more))
@@ -133,15 +133,6 @@ private struct BarLabel: View {
     .contentShape(Rectangle())
     .opacity(isOff ? 0.4 : 1)
     .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }
-  }
-}
-
-/// The prototype's press.
-private struct BarPress: ButtonStyle {
-  @Environment(\.motionPolicy) private var policy
-  func makeBody(configuration c: Configuration) -> some View {
-    c.label.scaleEffect(c.isPressed && !policy.reduced ? Approved.Selection.press : 1)
-      .animation(policy.move(Motion.bouncy), value: c.isPressed)
   }
 }
 

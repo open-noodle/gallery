@@ -127,9 +127,8 @@ public struct MainButton: View {
         Text(title).opacity(isBusy ? 0 : 1)
         if isBusy { ProgressView() }
       }
-      .frame(maxWidth: .infinity, minHeight: 32)
     }
-    .buttonStyle(.borderedProminent)
+    .button(.main, wide: true)
     .listRowInsets(EdgeInsets())
     .listRowBackground(Color.clear)
     .accessibilityLabel(title)

@@ -105,6 +105,7 @@ private struct AddressPage: View {
       }
     }
     .formWidth()
+    .pageColor()
     .navigationTitle(frame.appName)
   }
 }
@@ -128,6 +129,7 @@ private struct LoginPage: View {
       }
     }
     .formWidth()
+    .pageColor()
     .navigationTitle(tr(S.login))
     .inlineTitle()
   }
@@ -229,6 +231,7 @@ private struct ChangePasswordPage: View {
       }
     }
     .formWidth()
+    .pageColor()
     .navigationTitle(tr(S.change_password))
     .inlineTitle()
   }

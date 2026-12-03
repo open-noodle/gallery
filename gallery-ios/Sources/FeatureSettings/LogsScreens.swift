@@ -111,6 +111,7 @@ struct LogDetailScreen: View {
       if !entry.details.isEmpty { Section(tr(S.stacktrace)) { text(entry.details) } }
     }
     .formWidth()
+    .pageColor()
     .navigationTitle(tr(S.log_detail_title))
     .inlineTitle()
     .overlay(alignment: .bottom) {

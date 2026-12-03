@@ -191,7 +191,9 @@ public struct SettingsScreen: View {
   }
 
   private var doneButton: some ToolbarContent {
-    ToolbarItem(placement: .confirmationAction) { Button(tr(S.done), action: done).accessibilityIdentifier("settings-done") }
+    ToolbarItem(placement: .confirmationAction) {
+      Button(tr(S.done), systemImage: "checkmark", role: .confirm, action: done).accessibilityIdentifier("settings-done")
+    }
   }
 
   @ViewBuilder private func page(_ route: Route) -> some View {
@@ -478,13 +480,14 @@ struct HeadersScreen: View {
       }
     }
     .formWidth()
+    .pageColor()
     // The values are secrets, and the system keeps a picture of what is on the screen when the app leaves it.
     .opacity(phase == .active ? 1 : 0)
     .navigationTitle(tr(S.headers_settings_tile_title))
     .inlineTitle()
     .toolbar {
       ToolbarItem(placement: .confirmationAction) {
-        Button(tr(S.save), action: save)
+        Button(tr(S.save), role: .confirm, action: save)
           .disabled(rows.contains { HeaderProblem($0.header) != nil })
           .accessibilityIdentifier("save")
       }

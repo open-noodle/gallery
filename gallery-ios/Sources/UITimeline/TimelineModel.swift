@@ -38,6 +38,10 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
   public private(set) var titleRange: TimeRange?
   public private(set) var selected = 0
   public private(set) var scrollY = 0.0
+  /// The user scrolls back up, by hand: the tab bar, folded on the way down, opens again.
+  public private(set) var scrollsBack = false
+  /// Where the scrolling last turned, to tell a way from a tremble.
+  @ObservationIgnored private var turnY = 0.0
   var yearColumns = 0
   var monthColumns = 1
   /// Bumped when a card view that already exists must move to the place.
@@ -186,9 +190,12 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
         selected = n
       }
     }
-    v.onScroll = { [weak self] y in
-      self?.roller?.update(force: false)
-      self?.scrollY = y
+    v.onScroll = { [weak self, weak v] y in
+      guard let self else { return }
+      roller?.update(force: false)
+      scrollY = y
+      let byHand = v.map { $0.scroll.isTracking || $0.scroll.isDecelerating } ?? false
+      scrolled(to: y, byHand: byHand)
     }
     v.onOpen = { [weak self] k, r in self?.onOpen(k, r) }
     v.onVanished = { [weak self] in self?.onVanished($0) }
@@ -384,6 +391,29 @@ struct TimelineHost: UIViewRepresentable {
   func updateUIView(_ v: GridView, context: Context) {
     update(v)
     configure(v)
+  }
+}
+
+extension TimelineModel {
+  /// A turn counts once it went this far; a finger's tremble does not open or fold the bar.
+  static let turn = 24.0
+
+  func scrolled(to y: Double, byHand: Bool) {
+    if y <= 0 {
+      turnY = y
+      if scrollsBack { scrollsBack = false }
+      return
+    }
+    // A jump (the scrubber, a month chosen, the place kept) is nobody's way back.
+    guard byHand else {
+      turnY = y
+      return
+    }
+    if scrollsBack {
+      if y < turnY { turnY = y } else if y - turnY > Self.turn { scrollsBack = false; turnY = y }
+    } else {
+      if y > turnY { turnY = y } else if turnY - y > Self.turn { scrollsBack = true; turnY = y }
+    }
   }
 }
 #endif

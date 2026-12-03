@@ -72,7 +72,7 @@ public struct MemoryListScreen: View {
       .padding(16)
       if list.isLoadingMore { ProgressView().padding() }
       if list.moreFailed {
-        Button(tr(S.retry)) { Task { await list.more() } }.buttonStyle(.bordered).padding().accessibilityIdentifier("memories-more")
+        Button(tr(S.retry)) { Task { await list.more() } }.button(.secondary).padding().accessibilityIdentifier("memories-more")
       }
     }
     .scrollPosition($scroll)
@@ -146,7 +146,7 @@ private struct MemoryCardView: View {
         .clipShape(.rect(cornerRadius: MemoryShape.cardCorner, style: .continuous))
         .contentShape(.rect(cornerRadius: MemoryShape.cardCorner, style: .continuous))
     }
-    .buttonStyle(MemoryPress())
+    .buttonStyle(PressStyle(scale: MemoryShape.press))
     .opacity(cards.hidden.memory == memory.id ? 0 : 1)
     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { cards.rects[memory.id] = $0 }
     .onDisappear { cards.rects[memory.id] = nil }
@@ -158,15 +158,6 @@ private struct MemoryCardView: View {
       guard let found = await model.ports.pictures.get(memory.cover, .card, side: side), !Task.isCancelled, found !== image else { return }
       withAnimation(MotionPolicy.system.fade()) { image = found }
     }
-  }
-}
-
-private struct MemoryPress: ButtonStyle {
-  @Environment(\.motionPolicy) private var policy
-
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label.scaleEffect(configuration.isPressed ? MemoryShape.press : 1)
-      .animation(policy.move(configuration.isPressed ? Motion.snappy : Motion.bouncy), value: configuration.isPressed)
   }
 }
 

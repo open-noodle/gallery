@@ -40,13 +40,12 @@ struct DateSheet: View {
         .onChange(of: zone) { _, id in offset = ZoneChoice.offset(id, at: wall) ?? offset }
         if edits.services.isOffline() { Notice(strings(S.offline), .note) }
       }
+      .pageColor()
       .navigationTitle(strings(S.edit_date_and_time))
-      .navigationBarTitleDisplayMode(.inline)
+      .inlineTitle()
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button(strings(S.cancel)) { edits.dismiss() } }
-        ToolbarItem(placement: .confirmationAction) {
-          if busy { ProgressView() } else { Button(strings(S.save), action: save).disabled(edits.services.isOffline()) }
-        }
+        CancelButton { edits.dismiss() }
+        ConfirmButton(strings(S.save), isEnabled: !edits.services.isOffline(), isBusy: busy, action: save)
       }
     }
     .onAppear {
@@ -150,17 +149,12 @@ struct TagPicker: View {
         }
       }
       .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: strings(S.search_tags))
+      .pageColor()
       .navigationTitle(strings(S.add_tag))
-      .navigationBarTitleDisplayMode(.inline)
+      .inlineTitle()
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button(strings(S.cancel)) { edits.dismiss() } }
-        ToolbarItem(placement: .confirmationAction) {
-          if busy {
-            ProgressView()
-          } else {
-            Button(strings(S.done), action: apply).disabled(chosen.isEmpty && new.isEmpty)
-          }
-        }
+        CancelButton { edits.dismiss() }
+        ConfirmButton(isEnabled: !(chosen.isEmpty && new.isEmpty), isBusy: busy, action: apply)
       }
     }
     .task { await edits.readTags() }
@@ -209,9 +203,10 @@ struct TroubleshootPage: View {
           ProgressView().frame(maxWidth: .infinity)
         }
       }
+      .pageColor()
       .navigationTitle(strings(S.asset_troubleshoot))
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar { ToolbarItem(placement: .confirmationAction) { Button(strings(S.done), action: close) } }
+      .inlineTitle()
+      .toolbar { ConfirmButton(action: close) }
     }
     .task { facts = (try? await source.facts(ref)) ?? TroubleshootFacts() }
   }

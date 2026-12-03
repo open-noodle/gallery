@@ -61,7 +61,7 @@ enum Registry {
     // Only where the probe found cleanup on the server (`library_cleanup_button.dart`).
     let cleanup = entry.isShown ? [
       LibraryRow(
-        "cleanup", "sparkles", S.cleanup, .cleanup, open: { f.showCleanup() }, label: { AnyView(CleanupEntry(line: entry.line)) }
+        "cleanup", "sparkles", S.cleanup, .cleanup, open: { f.showCleanup() }
       )
     ] : []
     // Their shelves stand for Albums and Spaces; while one has none, its row is the way to the page, to make one.
@@ -141,10 +141,10 @@ enum Registry {
           AnyView(MapPage(f.map, whereabouts: f.whereabouts) { bounds in
             let options = f.map.options
             return AnyView(
-              list(main, .library, made: { f.mapPhotos = $0 }) { viewer in
+              // One grid while the map moves: each rest reads the photos in sight into it, never a new grid (and a flash).
+              list(main, .library, key: bounds, made: { f.mapPhotos = $0 }) { viewer in
                 MapTimeline(viewer: viewer, options: options, bounds: bounds, now: Int64(Date().timeIntervalSince1970 * 1000))
               }
-              .id(bounds)
             )
           })
         default: nil
@@ -180,12 +180,12 @@ enum Registry {
 
   /// A list with no page of its own, as a grid whose photos open in the viewer.
   private static func list(
-    _ main: MainModel, _ place: ShellPlace, made: @escaping (ListPhotos) -> Void = { _ in },
+    _ main: MainModel, _ place: ShellPlace, key: AnyHashable? = nil, made: @escaping (ListPhotos) -> Void = { _ in },
     _ query: @escaping @Sendable (RemoteId) -> any DatabaseTimeline
   ) -> some View {
     let f = main.features!, timelines = main.core.library.timelines
     return ListPhotosGrid(
-      { timelines.open(.main(.both), query) }, main.pictures, place: place.rawValue, made: made
+      { timelines.open(.main(.both), query) }, main.pictures, place: place.rawValue, key: key, made: made
     ) { key, rect, _, grid in f.show(key, rect, over: grid) }
   }
 
@@ -201,7 +201,7 @@ enum Registry {
       }
     }
     .navigationTitle(name ?? main.strings(S.on_this_device))
-    .navigationBarTitleDisplayMode(.inline)
+    .inlineTitle()
   }
 
   private static func back(_ nav: ShellModel) {

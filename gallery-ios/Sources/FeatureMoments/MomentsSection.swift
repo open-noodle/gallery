@@ -12,6 +12,7 @@ public struct MomentsSection: View {
   let model: VideoMoments
   let video: RemoteId?
   @Environment(\.strings) private var strings
+  @Environment(\.accent) private var accent
   @ScaledMetric(relativeTo: .body) private var face: CGFloat = 28
   @ScaledMetric(relativeTo: .body) private var tile: CGFloat = 72
 
@@ -46,9 +47,8 @@ public struct MomentsSection: View {
       }
       .padding(.vertical, 2)
     }
-    .buttonStyle(.bordered)
-    .buttonBorderShape(.capsule)
-    .tint(isOpen ? .accentColor : .secondary)
+    .button(.secondary)
+    .tint(isOpen ? accent.color : .secondary)
     .accessibilityLabel(name)
     .accessibilityHint(strings(S.video_person_sightings_show))
     .accessibilityAddTraits(isOpen ? .isSelected : [])
@@ -119,10 +119,10 @@ private struct Moment: View {
     } label: {
       VStack(spacing: 4) {
         ZStack(alignment: .topTrailing) {
-          RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.quaternary)
+          RoundedRectangle(cornerRadius: Corner.small, style: .continuous).fill(.quaternary)
           if let picture {
             Image(decorative: picture, scale: 1).resizable().scaledToFill()
-              .frame(width: side, height: side).clipShape(.rect(cornerRadius: 10, style: .continuous))
+              .frame(width: side, height: side).clipShape(.rect(cornerRadius: Corner.small, style: .continuous))
           }
           if starred {
             Image(systemName: "star.fill").font(.caption2).foregroundStyle(.yellow).padding(4)

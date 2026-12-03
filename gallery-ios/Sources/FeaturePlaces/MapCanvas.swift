@@ -100,6 +100,9 @@ private struct MapLibreCanvas: UIViewRepresentable {
     c.reduced = reduced
     if map.styleURL != canvas.style { map.styleURL = canvas.style }
     if map.contentInset.bottom != canvas.bottomInset {
+      // Moves the camera, but the user moved nothing: the photos listed stay those of where they looked.
+      c.isInsetting = true
+      defer { c.isInsetting = false }
       map.setContentInset(UIEdgeInsets(top: 0, left: 0, bottom: canvas.bottomInset, right: 0), animated: false, completionHandler: nil)
     }
     c.show(canvas.clusters, on: map)
@@ -115,6 +118,8 @@ private struct MapLibreCanvas: UIViewRepresentable {
     var canvas: MapCanvas?
     var strings: Strings
     var reduced = false
+    /// The map is given room for what lies over it; what it shows is not another place.
+    var isInsetting = false
     private var shown: [String: ClusterMark] = [:]
     private var pinMark: MLNPointAnnotation?
     /// Pictures of markers while the map is up; they go with it (4.7).
@@ -194,6 +199,7 @@ private struct MapLibreCanvas: UIViewRepresentable {
     // MARK: delegate
 
     func mapView(_ map: MLNMapView, regionDidChangeAnimated animated: Bool) {
+      if isInsetting { return }
       let b = map.visibleCoordinateBounds
       let bounds = MapBounds(south: b.sw.latitude, west: b.sw.longitude, north: b.ne.latitude, east: b.ne.longitude)
       canvas?.onRest(wrapped(bounds), map.zoomLevel)
@@ -291,7 +297,7 @@ final class ClusterView: MLNAnnotationView {
     picture.frame = bounds
     picture.contentMode = .scaleAspectFill
     picture.clipsToBounds = true
-    picture.layer.cornerRadius = 10
+    picture.layer.cornerRadius = Corner.small
     picture.layer.borderWidth = 2
     picture.layer.borderColor = UIColor.white.cgColor
     picture.backgroundColor = .secondarySystemFill

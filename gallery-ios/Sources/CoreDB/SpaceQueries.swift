@@ -1,6 +1,7 @@
 import CoreAPI
 import CoreModel
 import Foundation
+import Synchronization
 
 /// Spaces as they were synced, with what the server said of them last. Every read is one snapshot, done again when something it
 /// reads changed, the server's words included.
@@ -10,6 +11,8 @@ public final class DatabaseSpaces: Sendable {
   private let onFailure: @Sendable (any Error) -> Void
   /// A sync commits often, and a space counts every photo of its three ways in.
   private let pause: Duration
+  /// The last list read, for the next reader of the same account: the page opens with it while the count runs again.
+  private let last = Mutex<(AccountKey, SpacesState)?>(nil)
 
   /// `onFailure` is for the log.
   public init(
@@ -22,8 +25,22 @@ public final class DatabaseSpaces: Sendable {
     self.onFailure = onFailure
   }
 
+  /// Opens with what was read last, in this run or the one before (`space_summary`), never with nothing to show; another account
+  /// starts empty.
   public func spaces() -> AsyncStream<SpacesState> {
-    follow(first: .loading, signedOut: .loading, failed: .failed, spaceStatements) { account, sql in .ready(try sql.spaces(account)) }
+    follow(
+      first: .loading, signedOut: .loading, failed: .failed, spaceStatements,
+      early: { [self] account in
+        if let (kept, state) = last.withLock({ $0 }), kept == account { return state }
+        return try? await db.read { try $0.summarizedSpaces(account) }.map { .ready($0) }
+      },
+      read: { [self] account, state in
+        last.withLock { $0 = (account, state) }
+        guard case let .ready(spaces) = state else { return }
+        // Kept even if the page closes as it shows them: the next launch opens with these.
+        Task.detached { [db] in try? await db.write { try $0.keepSummaries(spaces) } }
+      }
+    ) { account, sql in .ready(try sql.spaces(account)) }
   }
 
   public func space(_ id: RemoteId) -> AsyncStream<Space?> {
@@ -49,7 +66,9 @@ public final class DatabaseSpaces: Sendable {
 
   /// `first` goes ahead of an account's first answer, so that what another one had is not taken for it.
   func follow<T: Sendable & Equatable>(
-    first: T?, signedOut: T, failed: T?, _ statements: [String], _ query: @escaping @Sendable (AccountKey, Sql) throws -> T
+    first: T?, signedOut: T, failed: T?, _ statements: [String],
+    early: (@Sendable (AccountKey) async -> T?)? = nil, read: (@Sendable (AccountKey, T) async -> Void)? = nil,
+    _ query: @escaping @Sendable (AccountKey, Sql) throws -> T
   ) -> AsyncStream<T> {
     let (stream, put) = AsyncStream.makeStream(of: T.self, bufferingPolicy: .bufferingNewest(1))
     let task = Task { [db, session, pause, onFailure] in
@@ -58,12 +77,18 @@ public final class DatabaseSpaces: Sendable {
           put.yield(signedOut)
           return
         }
-        if let first { put.yield(first) }
+        var shown = first
+        if let early, let now = await early(account) { shown = now }
+        if let shown { put.yield(shown) }
         while !Task.isCancelled {
           do {
             var last: T?
             for try await now in db.observe(statements, { try query(account, $0) }) {
-              if now != last { put.yield(now) }
+              if now != last {
+                if now != shown { put.yield(now) }
+                shown = nil
+                await read?(account, now)
+              }
               last = now
               try await Task.sleep(for: pause)
             }
@@ -84,8 +109,22 @@ public final class DatabaseSpaces: Sendable {
 }
 
 extension Sql {
+  /// The spaces as the last read left their counts and covers, at once; nil when no count was ever kept for one of them.
+  func summarizedSpaces(_ account: AccountKey) throws -> [Space]? {
+    var kept: [RemoteId: (Int, RowKey?, UInt32)] = [:]
+    for row in try query(summaryStatement, row: { ($0.id(0), $0.int(1), $0.longOrNil(2), $0.long(3)) }) {
+      kept[row.0] = (row.1, row.2.map { RowKey(low: $0) }, UInt32(truncatingIfNeeded: row.3) & 0xFF_FFFF)
+    }
+    let spaces = try spaces(account, summaries: kept)
+    // A space never counted would show none: the live list comes instead.
+    return spaces.allSatisfy({ kept[$0.id] != nil || !$0.isSynced }) && !kept.isEmpty ? spaces : nil
+  }
+
   /// The viewer's spaces, the server's words on top. Until a whole stream has come, what only the server knows is there too.
-  func spaces(_ account: AccountKey, only: RemoteId? = nil) throws -> [Space] {
+  /// `summaries`: the counts and covers to take instead of counting.
+  func spaces(
+    _ account: AccountKey, only: RemoteId? = nil, summaries: [RemoteId: (Int, RowKey?, UInt32)]? = nil
+  ) throws -> [Space] {
     guard try holds(account) else { return [] }
     let viewer = account.userId
     let news = SpaceNews.decode(try single(newsStatement, account.userId, account.local) { $0.text(0) })
@@ -103,10 +142,14 @@ extension Sql {
     }
     for i in synced.indices {
       let id = synced[i].id
-      synced[i].photos = Int(try long(spacePhotoCountStatement, id))
-      let cover = try single(spaceCoverStatement, id) { ($0.long(0), $0.long(1)) }
-      synced[i].cover = cover.map { RowKey(low: $0.0) }
-      synced[i].coverColor = UInt32(truncatingIfNeeded: cover?.1 ?? 0) & 0xFF_FFFF
+      if let kept = summaries?[id] {
+        (synced[i].photos, synced[i].cover, synced[i].coverColor) = kept
+      } else {
+        let shown = try single(spaceShownStatement, id) { ($0.int(0), $0.longOrNil(1), $0.long(2)) }
+        synced[i].photos = shown?.0 ?? 0
+        synced[i].cover = shown?.1.map { RowKey(low: $0) }
+        synced[i].coverColor = UInt32(truncatingIfNeeded: shown?.2 ?? 0) & 0xFF_FFFF
+      }
       synced[i].members = orderedMembers(try query(spaceMembersStatement, id) { row in
         let user = AlbumUser(
           id: row.id(0), name: row.textOrNil(1) ?? "", email: row.textOrNil(2) ?? "", color: row.textOrNil(3) ?? "primary",
@@ -124,6 +167,25 @@ extension Sql {
     return synced + more.filter { $0.role != nil }
   }
 }
+
+extension Transaction {
+  /// The counts and covers just read, for the next launch to open with.
+  func keepSummaries(_ spaces: [Space]) throws {
+    try run("DELETE FROM space_summary WHERE space_id NOT IN (SELECT id FROM shared_space)")
+    for space in spaces where space.isSynced {
+      try run(
+        """
+        INSERT INTO space_summary (space_id, photos, cover, cover_color) SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM shared_space WHERE id = ?1)
+        ON CONFLICT (space_id) DO UPDATE SET photos = excluded.photos, cover = excluded.cover, cover_color = excluded.cover_color
+        WHERE photos IS NOT excluded.photos OR cover IS NOT excluded.cover OR cover_color IS NOT excluded.cover_color
+        """,
+        space.id, Int64(space.photos), space.cover.map { $0.low }, Int64(space.coverColor)
+      )
+    }
+  }
+}
+
+private let summaryStatement = "SELECT space_id, photos, cover, cover_color FROM space_summary"
 
 /// As a space's page shows them: archived photos belong to it, locked ones are never displayed.
 private let shown = "r.deleted_at IS NULL AND r.visibility IN ('timeline', 'archive')"
@@ -155,15 +217,16 @@ private let spacesStatement = """
   ORDER BY s.id
   """
 
-private let spacePhotoCountStatement = "\(reached) SELECT count(*) \(spacePhotos)"
-
-/// The chosen one where it may be shown, or else the newest.
-private let spaceCoverStatement = """
-  SELECT * FROM (
-    SELECT r.row_key, r.color FROM shared_space c CROSS JOIN remote_asset r ON r.id = c.thumbnail_asset_id WHERE c.id = ?1 AND \(shown)
-    UNION ALL
-    SELECT * FROM (\(reached) SELECT r.row_key, r.color \(spacePhotos) ORDER BY r.group_day DESC, r.created_at DESC, r.row_key DESC LIMIT 1)
-  ) LIMIT 1
+/// How many photos, and the cover: the chosen one where it may be shown, or else the newest. One pass over the three ways in.
+private let spaceShownStatement = """
+  \(reached), shown_rows AS MATERIALIZED (SELECT r.row_key, r.color, r.group_day, r.created_at \(spacePhotos))
+  SELECT (SELECT count(*) FROM shown_rows), k.row_key, coalesce(k.color, 0) FROM (SELECT 1) LEFT JOIN (
+    SELECT * FROM (
+      SELECT r.row_key, r.color FROM shared_space c CROSS JOIN remote_asset r ON r.id = c.thumbnail_asset_id WHERE c.id = ?1 AND \(shown)
+      UNION ALL
+      SELECT * FROM (SELECT row_key, color FROM shown_rows ORDER BY group_day DESC, created_at DESC, row_key DESC LIMIT 1)
+    ) LIMIT 1
+  ) k ON 1
   """
 
 private let spaceRowsStatement = "\(reached) SELECT r.row_key \(spacePhotos)"
@@ -200,5 +263,5 @@ private let shelfStatement = """
   """
 
 private let spaceStatements = [
-  spacesStatement, spacePhotoCountStatement, spaceCoverStatement, spaceMembersStatement, newsStatement, wholeStatement, holdsStatement,
+  spacesStatement, spaceShownStatement, spaceMembersStatement, newsStatement, wholeStatement, holdsStatement,
 ]

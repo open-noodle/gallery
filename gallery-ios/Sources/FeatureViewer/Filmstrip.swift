@@ -2,6 +2,7 @@
 import CoreModel
 import GalleryImages
 import GalleryStrings
+import UIDesign
 import UIKit
 import UIMotion
 import UITimeline
@@ -249,7 +250,7 @@ final class StackStrip: UIView {
       buttons = new.enumerated().map { n, k in
         let b = UIButton(type: .custom)
         b.clipsToBounds = true
-        b.layer.cornerRadius = 9
+        b.layer.cornerRadius = Corner.small
         b.layer.cornerCurve = .continuous
         b.layer.borderColor = UIColor.white.cgColor
         b.imageView?.contentMode = .scaleAspectFill

@@ -24,7 +24,7 @@ struct PlaceCover: View {
       }
     }
     .frame(width: side, height: side)
-    .clipShape(.rect(cornerRadius: 8))
+    .clipShape(.rect(cornerRadius: Corner.small))
     .accessibilityHidden(true)
     .task(id: asset) { picture = await services.picture(asset, Int(side * scale)) }
   }
@@ -54,7 +54,7 @@ public struct PlacesPage: View {
       ContentUnavailableView {
         Label(strings(S.failed_to_load_assets), systemImage: "exclamationmark.triangle")
       } actions: {
-        Button(strings(S.retry)) { model.retry() }
+        Button(strings(S.retry)) { model.retry() }.button(.secondary)
       }
     case let .ready(all):
       if all.isEmpty {

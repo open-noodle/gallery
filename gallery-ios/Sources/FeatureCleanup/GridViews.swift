@@ -59,7 +59,7 @@ struct RewindGrid: View {
       }
       Spacer()
       if model.untouched(year: year.year) > 0 {
-        Button(tr(S.cleanup_keep_all_remaining)) { model.keepTheRest(year: year.year) }.buttonStyle(.bordered)
+        Button(tr(S.cleanup_keep_all_remaining)) { model.keepTheRest(year: year.year) }.button(.secondary)
       }
     }
     .padding(.vertical, 6)
@@ -119,18 +119,18 @@ struct QueueGrid: View {
       }
     }
     .padding(12)
-    .glassEffect(.regular, in: .rect(cornerRadius: 22))
+    .glassEffect(.regular, in: .rect(cornerRadius: Corner.large))
     .padding(.horizontal, 16)
     .padding(.bottom, 8)
   }
 
   @ViewBuilder private var buttons: some View {
-    Button(tr(S.keep), systemImage: "checkmark") { model.markSelection(.keep) }.buttonStyle(.bordered).tint(.green)
-    Button(tr(S.favorite), systemImage: "heart.fill") { model.markSelection(.favorite) }.buttonStyle(.bordered).tint(.pink)
+    Button(tr(S.keep), systemImage: "checkmark") { model.markSelection(.keep) }.button(.secondary).tint(.green)
+    Button(tr(S.favorite), systemImage: "heart.fill") { model.markSelection(.favorite) }.button(.secondary).tint(.pink)
     Button(tr(S.cleanup_trash_selected, ["count": .text(model.selection.count.text(tr))]), systemImage: "trash") {
       model.markSelection(.trash)
     }
-    .buttonStyle(.borderedProminent).tint(.red)
+    .button(.destructive)
   }
 }
 

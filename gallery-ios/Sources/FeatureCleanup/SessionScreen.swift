@@ -138,7 +138,7 @@ public struct SessionScreen: View {
       }
       .accessibilityIdentifier("cleanup-menu")
     }
-    ToolbarItem(placement: .topBarTrailing) {
+    ToolbarItem(placement: .confirmationAction) {
       DoneButton(pending: model.pending, isEnabled: model.canFinish && model.phase == .cards) { model.phase = .finish }
     }
   }

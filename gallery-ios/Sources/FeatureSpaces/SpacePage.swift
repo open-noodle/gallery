@@ -98,7 +98,7 @@ private struct SpacePageContentView: View {
       }
     }
     .navigationTitle(title)
-    .navigationBarTitleDisplayMode(.inline)
+    .inlineTitle()
     .navigationBarBackButtonHidden(grid.selecting)
     .toolbar { items }
     .toolbarVisibility(grid.selecting ? .hidden : .automatic, for: .tabBar)
@@ -162,7 +162,7 @@ private struct SpacePageContentView: View {
         }
         .padding(.horizontal, 16)
         .frame(height: Top.banner)
-        .background(.fill.tertiary, in: .rect(cornerRadius: 14))
+        .background(.fill.tertiary, in: .rect(cornerRadius: Corner.medium))
         .padding(.horizontal, 12)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("first-load")
@@ -218,15 +218,6 @@ private struct SpacePageContentView: View {
             .disabled(model.access(.addPhotos) == .offline || model.isBusy)
             .accessibilityHint(model.access(.addPhotos) == .offline ? tr(S.sharing_changes_need_server) : "")
             .accessibilityIdentifier("add-photos")
-        }
-      }
-      if model.content == .photos, !shell.readOnly {
-        ToolbarItem(placement: .topBarTrailing) {
-          Button(tr(S.select)) {
-            let index = model.index
-            if index.size > 0 { grid.view?.select(index.key(min(max(grid.view?.topPosition ?? 0, 0), index.size - 1))) }
-          }
-          .accessibilityIdentifier("select")
         }
       }
       if model.space != nil, !shell.readOnly { ToolbarItem(placement: .topBarTrailing) { menu } }
@@ -443,7 +434,7 @@ private struct SpaceAlbumsShelf: View {
     VStack(alignment: .leading, spacing: 2) {
       PhotoCover(spaces.pictures.thumbs, album.cover, color: album.coverColor)
         .frame(width: 104, height: 104)
-        .clipShape(.rect(cornerRadius: 18, style: .continuous))
+        .clipShape(.rect(cornerRadius: Corner.medium, style: .continuous))
         .overlay(alignment: .topTrailing) {
           if !album.showsInSpace { Image(systemName: "eye.slash").font(.caption.weight(.bold)).foregroundStyle(.white).padding(6) }
         }
@@ -463,7 +454,7 @@ private struct SpaceAlbumsShelf: View {
       }
       .foregroundStyle(.tint)
       .frame(width: 104, height: 104)
-      .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.tint, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])) }
+      .overlay { RoundedRectangle(cornerRadius: Corner.medium, style: .continuous).strokeBorder(.tint, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])) }
     }
     .buttonStyle(PressStyle())
     .accessibilityIdentifier("link-album")
@@ -507,8 +498,9 @@ private struct SpaceSelectionBar: View {
       .frame(maxWidth: 560)
     }
     .transition(policy.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
-    .alert(
-      tr(S.remove_from_space), isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, presenting: removing
+    .confirmationDialog(
+      tr(S.remove_from_space), isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, titleVisibility: .visible,
+      presenting: removing
     ) { rows in
       Button(tr(S.remove), role: .destructive) { remove(rows) }
       Button(tr(S.cancel), role: .cancel) {}

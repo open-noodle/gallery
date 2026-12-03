@@ -108,15 +108,16 @@ struct LocationSheet: View {
           }
         }
       }
+      .pageColor()
       .navigationTitle(strings(S.edit_location_dialog_title))
-      .navigationBarTitleDisplayMode(.inline)
+      .inlineTitle()
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button(strings(S.cancel), action: close) }
+        CancelButton(action: close)
         ToolbarItem(placement: .confirmationAction) {
           if busy {
             ProgressView().accessibilityLabel(strings(S.loading))
           } else {
-            Button(strings(S.action_common_update), action: save).disabled(edits.services.isOffline())
+            Button(strings(S.action_common_update), role: .confirm, action: save).disabled(edits.services.isOffline())
           }
         }
       }
@@ -219,12 +220,12 @@ struct MapLocationPicker: View {
       }
       .padding()
       Button { chosen(pin) } label: {
-        Text(strings(S.map_location_picker_page_use_location)).frame(maxWidth: .infinity)
+        Text(strings(S.map_location_picker_page_use_location))
       }
-      .buttonStyle(.borderedProminent).controlSize(.large).padding([.horizontal, .bottom])
+      .button(.main, wide: true).padding([.horizontal, .bottom])
     }
     .navigationTitle(strings(S.location))
-    .navigationBarTitleDisplayMode(.inline)
+    .inlineTitle()
   }
 
   /// Without asking anything first: the map page explains a refusal, here the button just does nothing more.

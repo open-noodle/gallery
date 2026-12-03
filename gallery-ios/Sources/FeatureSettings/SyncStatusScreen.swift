@@ -130,6 +130,8 @@ struct SyncStatusScreen: View {
   private enum Ask: Identifiable {
     case clearFiles, reset
     var id: Self { self }
+    var title: StringKey { self == .clearFiles ? S.clear_file_cache : S.reset_sqlite }
+    var message: StringKey { self == .clearFiles ? S.clear_file_cache_confirmation : S.reset_sqlite_confirmation }
   }
 
   init(_ tools: SyncTools, onReset: @escaping () -> Void) {
@@ -184,23 +186,19 @@ struct SyncStatusScreen: View {
     .inlineTitle()
     .task { await model.load() }
     .refreshable { await model.load() }
-    .alert(item: $asks) { ask in
-      switch ask {
-      case .clearFiles:
-        Alert(
-          title: Text(tr(S.clear_file_cache)), message: Text(tr(S.clear_file_cache_confirmation)),
-          primaryButton: .destructive(Text(tr(S.confirm))) { Task { await model.clearFiles() } },
-          secondaryButton: .cancel(Text(tr(S.cancel)))
-        )
-      case .reset:
-        Alert(
-          title: Text(tr(S.reset_sqlite)), message: Text(tr(S.reset_sqlite_confirmation)),
-          primaryButton: .destructive(Text(tr(S.confirm))) {
-            Task { if await model.reset() { onReset() } }
-          },
-          secondaryButton: .cancel(Text(tr(S.cancel)))
-        )
+    .confirmationDialog(
+      asks.map { tr($0.title) } ?? "", isPresented: Binding { asks != nil } set: { if !$0 { asks = nil } },
+      titleVisibility: .visible, presenting: asks
+    ) { ask in
+      Button(tr(S.confirm), role: .destructive) {
+        switch ask {
+        case .clearFiles: Task { await model.clearFiles() }
+        case .reset: Task { if await model.reset() { onReset() } }
+        }
       }
+      Button(tr(S.cancel), role: .cancel) {}
+    } message: { ask in
+      Text(tr(ask.message))
     }
   }
 

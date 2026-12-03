@@ -4,6 +4,7 @@ import CoreModel
 import GalleryStrings
 import Observation
 import SwiftUI
+import UIDesign
 import UIKit
 import UITimeline
 
@@ -95,11 +96,13 @@ struct DetailsView: View {
     }
     .scrollContentBackground(.hidden)
     .contentMargins(.top, 22)
+    // The user's page colour over the opaque page, so the photo does not show through.
+    .pageColor()
     .background(Color(.systemGroupedBackground))
     .overlay(alignment: .top) {
       if !side { Capsule().fill(.tertiary).frame(width: 36, height: 5).padding(.top, 7).accessibilityHidden(true) }
     }
-    .clipShape(.rect(topLeadingRadius: 32, topTrailingRadius: side ? 0 : 32, style: .continuous))
+    .clipShape(.rect(topLeadingRadius: Corner.large, topTrailingRadius: side ? 0 : Corner.large, style: .continuous))
     .ignoresSafeArea()
     .accessibilityAction(.escape, close)
   }

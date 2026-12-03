@@ -59,7 +59,7 @@ public struct SeriesScreen: View {
           Label(tr(S.more), systemImage: "ellipsis")
         }
       }
-      ToolbarItem(placement: .topBarTrailing) {
+      ToolbarItem(placement: .confirmationAction) {
         DoneButton(pending: model.pending, isEnabled: model.state.load.isReady && model.phase == .cards) { model.phase = .finish }
       }
     }
@@ -156,15 +156,14 @@ struct SeriesDeck: View {
       if let refusal = model.refusal { Notice(refusal) }
       HStack(spacing: 10) {
         Button(tr(S.undo), systemImage: "arrow.uturn.backward") { model.undo() }
-          .labelStyle(.iconOnly).buttonStyle(.bordered).disabled(!model.canUndo)
+          .labelStyle(.iconOnly).button(.secondary).disabled(!model.canUndo)
         Button { model.decide(top, .forward) } label: {
-          Text(model.label(top)).frame(maxWidth: .infinity, minHeight: 32).lineLimit(2)
+          Text(model.label(top)).lineLimit(2)
         }
-        .buttonStyle(.borderedProminent)
-        .tint(model.outcome(top).kind == .trashAll ? .red : .accentColor)
+        .button(model.outcome(top).kind == .trashAll ? .destructive : .main, wide: true)
         .disabled(!model.canApply(top))
         .accessibilityIdentifier("cleanup-series-apply")
-        Button(tr(S.skip)) { model.decide(top, .back) }.buttonStyle(.bordered)
+        Button(tr(S.skip)) { model.decide(top, .back) }.button(.secondary)
       }
     }
     .padding(.horizontal, 16)
@@ -207,10 +206,10 @@ struct SeriesCard: View {
           Button(tr(S.info), systemImage: "info.circle") { open((series, shown)) }
           Button(tr(S.cleanup_view_larger), systemImage: "arrow.up.left.and.arrow.down.right") { compare(series) }
         }
-        .labelStyle(.iconOnly).buttonStyle(.bordered).tint(.white)
+        .labelStyle(.iconOnly).photoButton()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).padding(8)
       }
-      .clipShape(.rect(cornerRadius: 18))
+      .clipShape(.rect(cornerRadius: Corner.medium))
       .contentShape(.rect)
       .onTapGesture { model.flip(series, shown.id) }
       .animation(policy.fade(), value: shown.id)
@@ -226,7 +225,7 @@ struct SeriesCard: View {
       Chips(model: model, series: series)
     }
     .padding(12)
-    .background(.background.secondary, in: .rect(cornerRadius: 24))
+    .background(.background.secondary, in: .rect(cornerRadius: Corner.large))
   }
 
   /// "6 photos in 3 s · 29 Oct 2019 · Lisbon", "3 copies · …".
@@ -251,6 +250,7 @@ struct Filmstrip: View {
   let series: CleanupSeries
   let index: Int
   @Environment(\.strings) private var tr
+  @Environment(\.accent) private var accent
 
   var body: some View {
     let largest = series.assets.map(\.bytes).max()
@@ -261,7 +261,7 @@ struct Filmstrip: View {
           VStack(spacing: 2) {
             CleanupTile(asset: asset, pictures: model.pictures, mark: model.state.showsKept(series, asset.id) ? .keep : .trash)
               .frame(width: 64, height: 64)
-              .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.accentColor, lineWidth: at == index ? 3 : 0))
+              .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(accent.color, lineWidth: at == index ? 3 : 0))
             if model.isDuplicates {
               Text(model.words.size(asset.bytes)).font(.caption2).fontWeight(asset.bytes == largest ? .bold : .regular)
               if let w = asset.width, let h = asset.height {
@@ -288,6 +288,7 @@ struct Chips: View {
   let model: SeriesModel
   let series: CleanupSeries
   @Environment(\.strings) private var tr
+  @Environment(\.accent) private var accent
 
   var body: some View {
     let on = model.chip(series)
@@ -302,8 +303,8 @@ struct Chips: View {
 
   private func chip(_ title: String, _ pick: CleanupPick, _ on: CleanupPick?) -> some View {
     Button(title) { model.pick(series, pick) }
-      .buttonStyle(.bordered)
-      .tint(on.map { $0 == pick } ?? false ? .accentColor : .secondary)
+      .button(.secondary)
+      .tint(on.map { $0 == pick } ?? false ? accent.color : .secondary)
       .accessibilityAddTraits(on.map { $0 == pick } ?? false ? .isSelected : [])
   }
 }
@@ -314,20 +315,20 @@ struct SeriesList: View {
   let open: ((series: CleanupSeries, asset: CleanupAsset)) -> Void
   let compare: (CleanupSeries) -> Void
   @Environment(\.strings) private var tr
+  @Environment(\.accent) private var accent
 
   var body: some View {
     ScrollView {
       LazyVStack(spacing: 14) {
-        Button(tr(S.cleanup_series_keep_suggestion_all)) { model.keepSuggestedForAll() }.buttonStyle(.bordered)
+        Button(tr(S.cleanup_series_keep_suggestion_all)) { model.keepSuggestedForAll() }.button(.secondary)
         ForEach(model.state.series, id: \.id) { series in
           VStack(spacing: 8) {
             SeriesCard(model: model, series: series, open: open, compare: compare)
             Button { model.decideInGrid(series) } label: {
               Label(model.label(series), systemImage: model.isPending(series) ? "checkmark.circle.fill" : "circle")
-                .frame(maxWidth: .infinity, minHeight: 32)
             }
-            .buttonStyle(.bordered)
-            .tint(model.isPending(series) ? .green : .accentColor)
+            .button(.secondary, wide: true)
+            .tint(model.isPending(series) ? .green : accent.color)
             .disabled(!model.canApply(series))
           }
           .onAppear { if series.id == model.state.series.last?.id { Task { await model.loadMore() } } }
@@ -395,11 +396,9 @@ struct CompareView: View {
       .navigationTitle(tr(S.cleanup_frame_position, ["index": .number(index + 1), "total": .number(series.assets.count)]))
       .inlineTitle()
       .toolbar {
-        ToolbarItem(placement: .confirmationAction) {
-          Button(tr(S.done)) {
-            model.show(series, frame: index)
-            dismiss()
-          }
+        ConfirmButton {
+          model.show(series, frame: index)
+          dismiss()
         }
       }
     }

@@ -81,6 +81,7 @@ public struct DownloadsScreen: View {
       }
     }
     .overlay { if model.all.isEmpty { ContentUnavailableView(tr(S.downloads_empty), systemImage: "arrow.down.circle") } }
+    .pageColor()
     .navigationTitle(tr(S.download))
     .toolbar {
       if !model.all.isEmpty { ToolbarItem(placement: .topBarTrailing) { Button(tr(S.clear_all)) { model.clear() } } }

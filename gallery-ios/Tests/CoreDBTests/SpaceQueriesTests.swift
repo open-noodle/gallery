@@ -175,6 +175,50 @@ struct SpaceQueriesTests {
     }
   }
 
+  /// The list never opens on nothing it read before: a second reader starts with the last list, and after a launch the counts
+  /// and covers kept in `space_summary` stand in until they are counted again. Another account's data goes with it.
+  @Test func theListOpensWithWhatWasReadLast() async throws {
+    try await world { w in
+      try await w.asset("a")
+      try await w.asset("b")
+      try await space(w, "family", ["viewer": "viewer"])
+      try await w.inSpace("family", "a", "b")
+      let session = LiveValue(SessionState.active(w.session))
+      func first(_ read: DatabaseSpaces) async -> SpacesState? {
+        for await now in read.spaces() { return now }
+        return nil
+      }
+      func ready(_ read: DatabaseSpaces, _ photos: Int) async -> Bool {
+        for await now in read.spaces() { if case let .ready(list) = now, list.map(\.photos) == [photos] { return true } }
+        return false
+      }
+      let read = DatabaseSpaces(w.db, session: session, pause: .zero)
+      #expect(await first(read) == .loading, "nothing was ever read")
+      #expect(await ready(read, 2))
+      guard case let .ready(again)? = await first(read) else { Issue.record("a second reader waited"); return }
+      #expect(again.map(\.photos) == [2])
+
+      // A launch: nothing in memory, the kept counts at once, even while a photo more is not counted yet.
+      try await w.asset("c")
+      try await w.inSpace("family", "c")
+      let launched = DatabaseSpaces(w.db, session: session, pause: .zero)
+      guard case let .ready(kept)? = await first(launched) else { Issue.record("a launch waited"); return }
+      #expect(kept.map(\.photos) == [2] && kept.first?.cover != nil)
+      #expect(await ready(launched, 3), "then counted again")
+      // Kept for the next launch, just after it was shown.
+      var kept3 = false
+      for _ in 0..<500 where !kept3 {
+        kept3 = try await w.db.read { try $0.long("SELECT photos FROM space_summary") } == 3
+        if !kept3 { try await Task.sleep(for: .milliseconds(2)) }
+      }
+      #expect(kept3, "kept for the next launch")
+
+      // The account's data goes: so do its counts.
+      try await w.db.write { try $0.wipeRemote() }
+      #expect(try await w.db.read { try $0.long("SELECT count(*) FROM space_summary") } == 0)
+    }
+  }
+
   // MARK: What the user changed
 
   @Test func whatTheServerConfirmedIsWrittenAtOnce() async throws {

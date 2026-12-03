@@ -53,7 +53,7 @@ private struct HighlightCard: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      RoundedRectangle(cornerRadius: 18, style: .continuous)
+      RoundedRectangle(cornerRadius: Corner.medium, style: .continuous)
         .fill(.quaternary)
         .frame(height: 160)
         .overlay { Image(systemName: highlight.symbol).font(.system(size: 56)).foregroundStyle(accent.color) }
@@ -109,10 +109,10 @@ public struct WhatsNewSheet: View {
       }
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          if !isLast { Button(tr(S.skip)) { dismiss() }.accessibilityIdentifier("whats-new-skip") }
+          if !isLast { Button(tr(S.skip), systemImage: "xmark", role: .cancel) { dismiss() }.accessibilityIdentifier("whats-new-skip") }
         }
         ToolbarItem(placement: .confirmationAction) {
-          Button(tr(isLast ? S.ok : S.next)) { if isLast { dismiss() } else { page += 1 } }
+          Button(tr(isLast ? S.ok : S.next), role: .confirm) { if isLast { dismiss() } else { page += 1 } }
             .accessibilityIdentifier("whats-new-next")
         }
       }

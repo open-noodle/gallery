@@ -20,28 +20,6 @@ extension View {
   }
 }
 
-/// The Library's row: "Cleanup", with today's count under it once known (`library_cleanup_button.dart`).
-public struct CleanupEntry: View {
-  private let line: String?
-  @Environment(\.strings) private var tr
-
-  /// `line` is the entry's, whole; nil while it loads.
-  public init(line: String?) { self.line = line }
-
-  public var body: some View {
-    Label {
-      VStack(alignment: .leading, spacing: 2) {
-        Text(tr(S.cleanup))
-        Text(line ?? " ")
-          .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
-      }
-    } icon: {
-      Image(systemName: "sparkles")
-    }
-    .accessibilityIdentifier("cleanup-entry")
-  }
-}
-
 /// The overview (39.1): the streak, "could still free", today's rewind, quick wins, the trash and the year teaser.
 public struct OverviewScreen: View {
   private let feature: CleanupFeature
@@ -66,7 +44,7 @@ public struct OverviewScreen: View {
           ContentUnavailableView(tr(S.cleanup), systemImage: "sparkles", description: Text(tr(S.cleanup_overview_load_failed)))
         case .offline:
           Notice(tr(S.sharing_changes_need_server)).padding(.vertical)
-          Button(tr(S.retry)) { Task { await model.load() } }.buttonStyle(.bordered)
+          Button(tr(S.retry)) { Task { await model.load() } }.button(.secondary)
         case .failed: InlineError(text: tr(S.cleanup_overview_load_failed)) { Task { await model.load() } }
         case .ready:
           arrive(0) { TodayCard(model: model) }
@@ -168,7 +146,7 @@ struct TodayCard: View {
         }
       }
       .frame(maxHeight: 160)
-      .clipShape(.rect(cornerRadius: 16))
+      .clipShape(.rect(cornerRadius: Corner.medium))
       Text(tr(S.cleanup_banner_today, ["date": .text(model.words.monthDay(model.monthDay, long: true))]).uppercased())
         .font(.caption.weight(.bold)).foregroundStyle(.secondary)
       if model.dayFailed {
@@ -186,17 +164,16 @@ struct TodayCard: View {
           Text(model.day?.resume.map { tr(S.cleanup_resume_position, ["decided": .text($0.decided.text(tr)),
                                                                        "total": .text($0.total.text(tr))]) }
             ?? tr(S.cleanup_start_todays_rewind))
-            .frame(maxWidth: .infinity, minHeight: 32)
         }
-        .buttonStyle(.borderedProminent)
+        .button(.main, wide: true)
         .disabled(years.isEmpty)
         .accessibilityIdentifier("cleanup-start-rewind")
       } else {
-        Skeleton(cornerRadius: 8).frame(height: 60)
+        Skeleton(cornerRadius: Corner.small).frame(height: 60)
       }
     }
     .padding(14)
-    .background(.background.secondary, in: .rect(cornerRadius: 22))
+    .background(.background.secondary, in: .rect(cornerRadius: Corner.large))
   }
 }
 
@@ -235,7 +212,7 @@ struct QuickWinCard: View {
       .padding(10)
     }
     .frame(width: 150, height: 190)
-    .clipShape(.rect(cornerRadius: 18))
+    .clipShape(.rect(cornerRadius: Corner.medium))
     .opacity(isClear ? 0.7 : 1)
     .accessibilityElement(children: .combine)
   }
