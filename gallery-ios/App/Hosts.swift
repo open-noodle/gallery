@@ -1,8 +1,10 @@
 import AVFoundation
 import CoreAPI
+import CoreHTTP
 import CoreModel
 import FeatureActions
 import FeatureAlbums
+import FeatureEditor
 import FeatureSharing
 import FeaturePhotos
 import FeatureSpaces
@@ -43,6 +45,37 @@ struct ViewerPlaces: PicturePlaces {
   }
 }
 
+/// The editor's picture: the server's preview of the photo without its edits.
+struct EditorServerPictures: EditorPictures {
+  let connection: ServerConnection
+  let session: Session
+
+  func original(_ id: RemoteId, longest: Int) async throws -> CGImage {
+    let data = try await connection.picture(
+      session, ["assets", id.description, "thumbnail"], query: [("size", ["preview"]), ("edited", ["false"])], .preview
+    )
+    guard let image = PictureFile(data).decode(long: longest) else { throw ImageError.undecodable }
+    return image
+  }
+}
+
+/// The editor waits for the sync's word that a photo's edited files are there.
+struct SyncEditReadiness: EditReadiness {
+  let sync: any SyncStatusPort
+  func edited() -> AsyncStream<RemoteId> { sync.edited() }
+}
+
+/// Frames of the untrimmed original, through the viewer's loader with the original's route, so its rules hold.
+func originalVideo(_ videos: VideoLoader) -> AssetVideoFrames {
+  AssetVideoFrames { id in
+    guard let ref = AssetRef(row: RowKey(low: 0), remote: id) else { throw AppError.gone }
+    var row = ViewerRow(ref: ref, createdAt: 0)
+    row.isVideo = true
+    guard let video = await videos.video(row) else { throw AppError.gone }
+    return video.asset
+  }
+}
+
 struct ViewerDeviceVideos: DeviceVideos {
   let media = ViewerMedia()
 
@@ -69,13 +102,17 @@ extension GridPictures: @retroactive GridPicturing, @retroactive SpacePicturing 
     self.wrap = wrap
   }
 
-  func present(_ view: AnyView) {
-    guard let window = window() else { return }
+  /// Over whatever is on top, the viewer included. `fullScreen` covers everything, as the editor does.
+  @discardableResult
+  func present(_ view: AnyView, fullScreen: Bool = false) -> UIViewController? {
+    guard let window = window() else { return nil }
     var top = window.rootViewController
     while let next = top?.presentedViewController, !next.isBeingDismissed { top = next }
     let host = UIHostingController(rootView: wrap(view))
+    if fullScreen { host.modalPresentationStyle = .fullScreen }
     shown = host
     top?.present(host, animated: true)
+    return host
   }
 
   func dismiss() { shown?.dismiss(animated: true) }

@@ -134,6 +134,7 @@ final class MainModel {
       group.addTask { for await now in self.core.facts.state.values() { await self.set(now.capabilities) } }
       group.addTask { for await now in self.core.library.keeper.status.values() { await self.set(now) } }
       group.addTask { await self.features.backup.follow() }
+      group.addTask { await self.features.cleanup.follow() }
     }
   }
 

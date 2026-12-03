@@ -43,6 +43,8 @@ targets:
       - { package: GalleryKit, product: FeatureSpaces }
       - { package: GalleryKit, product: FeatureSharing }
       - { package: GalleryKit, product: FeatureBackup }
+      - { package: GalleryKit, product: FeatureEditor }
+      - { package: GalleryKit, product: FeatureCleanup }
       - { package: GalleryKit, product: CoreBackup }
       - { package: GalleryKit, product: GalleryStrings }
       - { package: GalleryKit, product: UIDesign }

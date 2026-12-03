@@ -3,6 +3,7 @@ import CoreDB
 import CoreModel
 import FeatureAlbums
 import FeatureBackup
+import FeatureCleanup
 import FeatureMemories
 import FeaturePeople
 import FeaturePhotos
@@ -28,14 +29,22 @@ enum Registry {
       ),
       ShellTab(.albums, root: { AnyView(AlbumsScreen(f.albums) { nav.open(.album($0)) }.shellToolbar()) }, tapped: { sync.request() }),
       ShellTab(.spaces, root: { AnyView(SpacesScreen(f.spaces) { nav.open(.space($0)) }.shellToolbar()) }, tapped: { sync.request() }),
-      ShellTab(.library, root: { AnyView(LibraryScreen(nav, rows: libraryRows(main), shelves: shelves(main))) }),
+      ShellTab(.library, root: { AnyView(LibraryTab(main: main)) }),
       // Search (21) waits for its design.
       ShellTab(.search, root: { AnyView(EmptyMessage("magnifyingglass", main.strings(S.search), main.strings(S.nothing_here_yet))) }),
     ]
   }
 
-  private static func libraryRows(_ main: MainModel) -> [LibraryRow] {
+  fileprivate static func libraryRows(_ main: MainModel) -> [LibraryRow] {
     let hasSpaces = main.core.facts.state.value.capabilities.contains(.sharedSpaces)
+    let entry = main.features.cleanupEntry
+    // Only where the probe found cleanup on the server (`library_cleanup_button.dart`).
+    let cleanup = entry.isShown ? [
+      LibraryRow(
+        "cleanup", "sparkles", S.cleanup, .cleanup, open: { main.features.showCleanup() },
+        label: { AnyView(CleanupEntry(summary: entry.summary)) }
+      )
+    ] : []
     return [
       LibraryRow("albums", "rectangle.stack", S.albums, .albums, place: .albums),
     ] + (hasSpaces ? [LibraryRow("spaces", "person.2", S.spaces, .spaces, place: .spaces)] : []) + [
@@ -47,10 +56,10 @@ enum Registry {
       LibraryRow("partners", "person.2.circle", S.partners, .partners),
       // Backup's screens have a stack of their own.
       LibraryRow("backup", "icloud.and.arrow.up", S.backup, .backup) { main.features.showBackup() },
-    ]
+    ] + cleanup
   }
 
-  private static func shelves(_ main: MainModel) -> [AnyView] {
+  fileprivate static func shelves(_ main: MainModel) -> [AnyView] {
     let f = main.features!, nav = main.nav
     return [
       AnyView(PeopleShelf(f.peopleShelf) { nav.open(.people()) }),
@@ -174,4 +183,14 @@ enum Registry {
     documentation: "https://docs.opennoodle.de", source: "https://github.com/open-noodle/gallery",
     releases: "https://github.com/open-noodle/gallery/releases"
   )
+}
+
+/// The Library's first page. Its rows are read in its own body, so the cleanup row comes once the probe found cleanup.
+private struct LibraryTab: View {
+  let main: MainModel
+
+  var body: some View {
+    LibraryScreen(main.nav, rows: Registry.libraryRows(main), shelves: Registry.shelves(main))
+      .task { await main.features.cleanupEntry.refresh() }
+  }
 }
