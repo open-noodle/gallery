@@ -419,6 +419,7 @@ import UITimeline
       context.isOwner = row?.owner == user
       context.troubleshooting = look.value.troubleshooting
       context.isCasting = self?.cast.isCasting ?? false
+      context.album = self?.albums.viewerAlbum.map { .init(isShared: $0.isShared, isActivityEnabled: $0.isActivityEnabled) }
       return context
     }
   }
@@ -488,6 +489,8 @@ import UITimeline
       AnyView(spaces.addSection(request.photos, except: request.inSpace, query: query, done: added))
     }
     spaces.hooks.open = { [weak self] key, rect, places, _ in self?.show(key, rect, over: places) }
+    let toasts = toasts
+    viewer.items += [albums.coverItem { toasts.say($0) }, spaces.coverItem { toasts.say($0) }]
     spaces.hooks.addTo = { photos, space, done in addTo.present(AddToRequest(photos, picker: .albumsOnly, inSpace: space, done: done)) }
     spaces.hooks.people = { nav.open(.people(space: $0)) }
     // A space's albums and folders (19) find their own way; only the bar and linking from an album are the app's.
@@ -681,6 +684,8 @@ import UITimeline
     viewerPlace = place
     controller.onClosed = { [weak self] _ in
       self?.viewerPlace = ActionPlace(.photos)
+      self?.albums.viewerClosed()
+      self?.spaces.viewerClosed()
       self?.open = nil
       // The cast and Spatial Scene follow the photo in front (37.2, 38.1).
       self?.viewer.shown?(nil)

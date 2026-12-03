@@ -102,11 +102,14 @@ public struct SpaceEdit: Hashable, Sendable {
   public var name: String?
   public var description: String?
   public var color: SpaceColor?
+  /// The photo of the space that stands for it. The server puts the crop back to the middle with it, as it does for the web.
+  public var cover: RemoteId?
 
-  public init(name: String? = nil, description: String? = nil, color: SpaceColor? = nil) {
+  public init(name: String? = nil, description: String? = nil, color: SpaceColor? = nil, cover: RemoteId? = nil) {
     self.name = name
     self.description = description
     self.color = color
+    self.cover = cover
   }
 }
 

@@ -38,10 +38,21 @@ extension Transaction {
     try upsert(.sharedSpaceMember, space.id, owner, "owner", joinedAt, true)
   }
 
-  /// Nil leaves a thing as it is.
-  public func patchSpace(_ space: RemoteId, name: String? = nil, description: String? = nil, color: String? = nil) throws {
+  /// Nil leaves a thing as it is. A new cover is shown from the middle, as the server then has it, and the card the list opens
+  /// with (`space_summary`) shows it too where this device has the photo; elsewhere the next count does.
+  public func patchSpace(
+    _ space: RemoteId, name: String? = nil, description: String? = nil, color: String? = nil, cover: RemoteId? = nil
+  ) throws {
     let fields: [(String, (any Bindable)?)] = [("name", name), ("description", description), ("color", color)]
     for case let (field, value?) in fields { try execute("UPDATE shared_space SET \(field) = ?2 WHERE id = ?1", space, value) }
+    guard let cover else { return }
+    try execute("UPDATE shared_space SET thumbnail_asset_id = ?2, thumbnail_crop_y = NULL WHERE id = ?1", space, cover)
+    try execute(
+      """
+      UPDATE space_summary SET (cover, cover_color) = (SELECT r.row_key, r.color & 0xFFFFFF FROM \(shownCover))
+      WHERE space_id = ?1 AND EXISTS (SELECT 1 FROM \(shownCover))
+      """, space, cover
+    )
   }
 
   /// Deleted, or left: either way it is not the viewer's any more. Its photos stay until nothing else reaches them.
@@ -72,3 +83,6 @@ extension Transaction {
     for asset in assets { try delete(.sharedSpaceAsset, space, asset) }
   }
 }
+
+/// The photo `?2` where a space's page may show it: archived photos belong to it, locked ones are never displayed.
+private let shownCover = "remote_asset r WHERE r.id = ?2 AND r.deleted_at IS NULL AND r.visibility IN ('timeline', 'archive')"

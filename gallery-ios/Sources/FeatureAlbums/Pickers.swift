@@ -8,10 +8,11 @@ import UIKit
 import UIMotion
 import UITimeline
 
-/// Photos of the timeline, to be chosen from. What is there already carries a gray check.
+/// Photos of the timeline, to be chosen from. What is there already carries a gray check. For a cover, one photo of the album.
 struct PhotoPickerScreen: View {
   private let albums: AlbumsFeature
   private let chosen: ([AssetRef]) -> Void
+  private let isCover: Bool
   @State private var model: PhotoPickerModel
   @State private var grid: TimelineModel
   @State private var isReading = false
@@ -22,9 +23,27 @@ struct PhotoPickerScreen: View {
   init(_ albums: AlbumsFeature, locked: @escaping () async -> Set<RowKey>, chosen: @escaping ([AssetRef]) -> Void) {
     self.albums = albums
     self.chosen = chosen
+    isCover = false
     _model = State(initialValue: PhotoPickerModel(albums.ports, locked: locked))
     _grid = State(initialValue: Self.grid(albums))
   }
+
+  /// The album's own photos, one of which becomes its cover.
+  init(_ albums: AlbumsFeature, coverOf album: RemoteId, chosen: @escaping (AssetRef) -> Void) {
+    self.albums = albums
+    self.chosen = { if let one = $0.first { chosen(one) } }
+    isCover = true
+    _model = State(initialValue: PhotoPickerModel(albums.ports, scope: .album(album)) { [] })
+    _grid = State(initialValue: Self.grid(albums))
+  }
+
+  private var title: String {
+    if isCover { return tr(S.select_album_cover) }
+    return grid.selected > 0 ? tr(S.selected_count, ["count": .number(grid.selected)]) : tr(S.select_photos)
+  }
+
+  /// A cover is one photo.
+  private var canFinish: Bool { isCover ? grid.selected == 1 : grid.selected > 0 }
 
   private static func grid(_ albums: AlbumsFeature) -> TimelineModel {
     let words = DateText(locale: albums.strings.locale.locale)
@@ -56,7 +75,7 @@ struct PhotoPickerScreen: View {
           }
         }
       }
-      .navigationTitle(grid.selected > 0 ? tr(S.selected_count, ["count": .number(grid.selected)]) : tr(S.select_photos))
+      .navigationTitle(title)
       .inlineTitle()
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
@@ -64,7 +83,8 @@ struct PhotoPickerScreen: View {
             .accessibilityIdentifier("cancel-picking")
         }
         ToolbarItem(placement: .confirmationAction) {
-          Button(tr(S.add), role: .confirm, action: add).disabled(grid.selected == 0 || isReading).accessibilityIdentifier("add-photos")
+          Button(tr(isCover ? S.set_cover_photo : S.add), role: .confirm, action: add).disabled(!canFinish || isReading)
+            .accessibilityIdentifier(isCover ? "set-cover" : "add-photos")
         }
       }
     }

@@ -172,9 +172,12 @@ public final class SyncedSpaces: SpacesPort {
         sent.name = edit.name?.trimmed
         sent.description = edit.description?.trimmed
         let final = sent
-        return SpaceResult(error: await attempt { try await server.edit(space, final) } patch: { tx, _ in
-          try tx.patchSpace(space, name: final.name, description: final.description, color: final.color.map { "\($0)" })
-        })
+        let error = await attempt { try await server.edit(space, final) } patch: { tx, _ in
+          try tx.patchSpace(space, name: final.name, description: final.description, color: final.color.map { "\($0)" }, cover: final.cover)
+        }
+        // The list read last showed the old cover: the next one opens with the cards just written.
+        if error == nil, final.cover != nil { owner.read.forgetLast() }
+        return SpaceResult(error: error)
       case let .delete(space): return SpaceResult(error: await gone(space) { try await server.delete(space) })
       case let .leave(space): return SpaceResult(error: await gone(space) { try await server.removeMember(space, viewer) })
       case let .showInTimeline(space, show):

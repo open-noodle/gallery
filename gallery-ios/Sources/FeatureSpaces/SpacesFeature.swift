@@ -57,6 +57,8 @@ public final class SpacesFeature {
   @ObservationIgnored private var targets: [RemoteId: RowKey] = [:]
   private var portraits: [RemoteId: ShellPerson] = [:]
   @ObservationIgnored private var asked: [RemoteId: Int64] = [:]
+  /// The page the open viewer was opened from, until `viewerClosed`. A space's albums leave it unset: their photos are an album's.
+  @ObservationIgnored weak var viewed: SpacePageModel?
 
   public init(_ ports: SpacesPorts, _ pictures: any SpacePicturing, strings: Strings) {
     self.ports = ports
@@ -145,6 +147,28 @@ public final class SpacesFeature {
 
   /// The sheet behind the albums' "Link to space" (17.6), for `AlbumsHooks.linkToSpace`.
   public func linkToSpace(_ album: RemoteId) -> some View { LinkToSpaceScreen(self, album: album) }
+
+  // MARK: The viewer over a space's page
+
+  /// The viewer closed: what it was opened from is forgotten.
+  public func viewerClosed() { viewed = nil }
+
+  /// "Set as space cover" in the viewer opened from a space's page, for its owners and editors, as the web offers it. Without the
+  /// server it is disabled. `say` tells how it went.
+  public func coverItem(say: @escaping @MainActor (String) -> Void) -> ViewerItem {
+    ViewerItem(
+      .spaceCover, S.set_as_space_cover, symbol: "photo.badge.checkmark",
+      shows: { [weak self] s in (self?.viewed?.coverOffer(s.shown) ?? .hidden) != .hidden }
+    ) { [weak self] s, _ in
+      guard let self, let model = viewed, let asset = s.shown?.ref.remote else { return }
+      let strings = strings
+      Task {
+        let error = await model.setCover(asset: asset)
+        if error != nil { Haptics.shared.play(.reject) }
+        say(strings(error == nil ? S.space_cover_updated : S.errors_unable_to_update_space_cover))
+      }
+    }
+  }
 }
 
 /// One space's page as it is while it is open: its model, and where its grid stands.

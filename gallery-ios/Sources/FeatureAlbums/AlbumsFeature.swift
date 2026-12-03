@@ -51,6 +51,8 @@ public final class AlbumsFeature {
   @ObservationIgnored private var places: [(album: RemoteId, saved: TimelineModel.Saved)] = []
   private var portraits: [RemoteId: ShellPerson] = [:]
   @ObservationIgnored private var asked: [RemoteId: Int64] = [:]
+  /// The page the open viewer was opened from, until `viewerClosed`.
+  @ObservationIgnored weak var viewed: AlbumPageModel?
 
   public init(_ ports: AlbumsPorts, _ pictures: any GridPicturing, strings: Strings) {
     self.ports = ports
@@ -115,6 +117,33 @@ public final class AlbumsFeature {
       return a.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, calendar: calendar, timeZone: .gmt))
     }
     return (a..<b).formatted(Date.IntervalFormatStyle(date: .abbreviated, time: .omitted, locale: locale, calendar: calendar, timeZone: .gmt))
+  }
+}
+
+// MARK: The viewer over an album's page
+
+extension AlbumsFeature {
+  /// The album whose page the open viewer was opened from; nil elsewhere.
+  public var viewerAlbum: Album? { viewed?.album }
+
+  /// The viewer closed: what it was opened from is forgotten.
+  public func viewerClosed() { viewed = nil }
+
+  /// "Set as album cover" in the viewer opened from an album's page, for whoever may choose its cover (`album_action_test.dart`).
+  /// Without the server it is disabled. `say` tells how it went.
+  public func coverItem(say: @escaping @MainActor (String) -> Void) -> ViewerItem {
+    ViewerItem(
+      .action(.setAlbumCover), S.set_as_album_cover, symbol: "photo.badge.checkmark",
+      shows: { [weak self] s in (self?.viewed?.coverOffer(s.shown) ?? .hidden) != .hidden }
+    ) { [weak self] s, _ in
+      guard let self, let model = viewed, let asset = s.shown?.ref.remote else { return }
+      let strings = strings
+      Task {
+        let error = await model.setCover(asset: asset)
+        if error != nil { Haptics.shared.play(.reject) }
+        say(strings(error == nil ? S.album_cover_updated : S.errors_unable_to_update_album_cover))
+      }
+    }
   }
 }
 

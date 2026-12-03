@@ -168,7 +168,16 @@ public final class AlbumPageModel: Identifiable {
 
   public func setCover(_ row: RowKey) async -> AppError? {
     guard let asset = (try? await ports.albums.refs([row]))?.first?.remote else { return .gone }
-    return await start(.edit(id, AlbumEdit(cover: asset)))
+    return await setCover(asset: asset)
+  }
+
+  public func setCover(asset: RemoteId) async -> AppError? { await start(.edit(id, AlbumEdit(cover: asset))) }
+
+  /// "Set as album cover" in the viewer over this page: for a photo the server has and that is not locked, to whoever may choose
+  /// the cover (`album_action_test.dart`).
+  public func coverOffer(_ photo: ViewerRow?) -> AlbumAccess {
+    guard let photo, photo.ref.remote != nil, photo.visibility != .locked else { return .hidden }
+    return access(.setCover)
   }
 
   public func cancelUploads() async { await ports.uploads.cancel(into: .album(id)) }

@@ -9,6 +9,8 @@ public enum ViewerItemID: Hashable, Sendable {
   case edit, favorite, addTo
   /// Shows the photo with its depth, or the photo again (38.1).
   case spatialScene
+  /// The photo becomes the cover of the space whose page the viewer was opened from; Flutter has no such action, the web does.
+  case spaceCover
   case action(ViewerAction)
 }
 

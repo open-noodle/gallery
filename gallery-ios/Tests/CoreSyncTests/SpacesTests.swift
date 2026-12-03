@@ -83,12 +83,13 @@ private func json(_ value: Any) -> Data { (try? JSONSerialization.data(withJSONO
 /// A refusal writes nothing: the screen goes back to what it showed, with a message.
 struct SpaceCallMatrixTests {
   private enum Call: CaseIterable {
-    case edit, permit, delete, leave, showInTimeline, viewed, addMembers, removeMember, setRole, addPhotos, removePhotos
+    case edit, setCover, permit, delete, leave, showInTimeline, viewed, addMembers, removeMember, setRole, addPhotos, removePhotos
 
     /// The control that leads to it. Viewed has none: opening the page does it.
     var control: SpaceOperation? {
       switch self {
       case .edit: .edit
+      case .setCover: .setCover
       case .permit: .setMemberPermissions
       case .delete: .delete
       case .leave: .leave
@@ -106,6 +107,7 @@ struct SpaceCallMatrixTests {
   /// Owner, editor, viewer, not a member: `a` the server does it, `-` it refuses. Editors' member settings off, then on.
   private static let server: [Call: (off: String, on: String)] = [
     .edit: ("aa--", "aa--"),
+    .setCover: ("aa--", "aa--"),
     .permit: ("a---", "a---"),
     .delete: ("a---", "a---"),
     .leave: ("-aa-", "-aa-"),
@@ -171,6 +173,7 @@ struct SpaceCallMatrixTests {
           let before = try await p.everything()
           let error: AppError? = switch call {
           case .edit: await p.spaces.start(.edit(space, SpaceEdit(name: "Renamed"))).value.error
+          case .setCover: await p.spaces.start(.edit(space, SpaceEdit(cover: there))).value.error
           case .permit: await p.spaces.start(.permit(space, .editorsAddMembers, true)).value.error
           case .delete: await p.spaces.start(.delete(space)).value.error
           case .leave: await p.spaces.start(.leave(space)).value.error
@@ -209,6 +212,39 @@ struct SpaceChangesTests {
     _ = await p.spaces.start(.permit(space, .editorsChangeRoles, nil)).value
     let bodies = p.server.requests.filter { $0.method == "PATCH" }.map { String(decoding: $0.body ?? Data(), as: UTF8.self) }
     #expect(bodies == [#"{"name":"Trip"}"#, #"{"color":"amber","description":""}"#, #"{"editorsCanChangeRoles":null}"#])
+    await p.db.close()
+  }
+
+  /// The web's request (`updateSpace({ thumbnailAssetId })`): the crop is the server's to put back. Written here at once when the
+  /// server took it, and not at all when it did not.
+  @Test func aCoverIsTheOnlyFieldSentAndIsWrittenOnlyWhenTheServerTookIt() async throws {
+    let refuse = Shared(false), cover = remoteId("cover")
+    let p = try await SpacePlace(viewer: viewer) { [refuse] _ in
+      if refuse.value { throw AppError.validation("Thumbnail asset must belong to the space") }
+      return Data()
+    }
+    try await p.db.write { [space] tx in
+      try tx.upsert(.sharedSpace, space, "Space", nil, "green", remoteId("viewer"), remoteId("before"), 30, true, true, nil, 0, 0)
+    }
+    func chosen() async throws -> String {
+      try await p.db.read { sql in
+        try sql.single("SELECT thumbnail_asset_id, thumbnail_crop_y FROM shared_space") { row in
+          "\(row.isNull(0) ? "-" : "\(row.id(0))") \(row.longOrNil(1).map(String.init) ?? "-")"
+        } ?? ""
+      }
+    }
+    refuse.change { $0 = true }
+    if case let .validation(text) = await p.spaces.start(.edit(space, SpaceEdit(cover: cover))).value.error {
+      #expect(text == "Thumbnail asset must belong to the space")
+    } else {
+      Issue.record("the server's words")
+    }
+    #expect(try await chosen() == "\(remoteId("before")) 30", "a refusal leaves it as it was")
+    refuse.change { $0 = false }
+    #expect(await p.spaces.start(.edit(space, SpaceEdit(cover: cover))).value.error == nil)
+    #expect(try await chosen() == "\(cover) -", "at once, from the middle")
+    let requests = p.server.requests.map { "\($0.method) \($0.path.joined(separator: "/")) \(String(decoding: $0.body ?? Data(), as: UTF8.self))" }
+    #expect(requests == Array(repeating: #"PATCH shared-spaces/\#(space) {"thumbnailAssetId":"\#(cover)"}"#, count: 2))
     await p.db.close()
   }
 

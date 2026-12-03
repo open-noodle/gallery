@@ -6,6 +6,8 @@ public enum SpaceOperation: CaseIterable, Sendable {
   case viewMembers, viewPeople, viewAlbums
   case showInTimeline, leave
   case edit, addPhotos, removePhotos, linkAlbum
+  /// Choosing the photo that stands for it: what the server lets editors do with its name.
+  case setCover
   /// Members cannot be changed without the server, so these are hidden then rather than disabled.
   case addMembers, changeRoles, setMemberPermissions, removeMembers
   case delete
@@ -89,7 +91,7 @@ public func spaceAccess(
   case .viewAlbums: looking(context.hasSpaceAlbums)
   case .showInTimeline: doing(true)
   case .leave: doing(!isOwner)
-  case .edit, .addPhotos, .removePhotos: doing(isEditor)
+  case .edit, .setCover, .addPhotos, .removePhotos: doing(isEditor)
   case .linkAlbum: doing(isEditor && context.hasSpaceAlbums)
   // What the server says is for the role it was said to; a viewer is never given it, whatever was kept.
   case .addMembers: managing(isOwner || role == .editor && management?.canAddMembers == true)

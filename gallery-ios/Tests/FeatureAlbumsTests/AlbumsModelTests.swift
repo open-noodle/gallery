@@ -406,6 +406,33 @@ struct AlbumPageModelTests {
     }
   }
 
+  /// "Set as album cover" in the viewer over the page and "Change cover" in its menu: to the owner alone, disabled without the
+  /// server, hidden in read-only mode, never for a locked photo or one only on this device (`album_action_test.dart`).
+  @Test func theCoverIsOfferedToTheOwnerForAPhotoTheServerHas() async throws {
+    let desk = Desk()
+    let caps = Capabilities([.albumEditors, .spaceAlbums], loaded: true)
+    let server = ViewerRow(ref: photo(7), createdAt: 0)
+    var locked = server
+    locked.visibility = .locked
+    let device = ViewerRow(ref: photo(1007, device: true), createdAt: 0)
+    try await page(desk) { model in
+      #expect(model.coverOffer(server) == .hidden, "while the role is not known")
+      for (role, want) in [(AlbumRole.viewer, AlbumAccess.hidden), (.editor, .hidden), (.owner, .allowed)] {
+        desk.one.set(AlbumDetails(makeAlbum(1, "a", role: role)))
+        try await eventually("\(role)") { model.album?.role == role }
+        #expect(model.coverOffer(server) == want, "\(role)")
+        #expect(model.access(.setCover) == want, "the menu: \(role)")
+      }
+      #expect(model.coverOffer(locked) == .hidden && model.coverOffer(device) == .hidden && model.coverOffer(nil) == .hidden)
+      desk.status.set(AlbumsStatus(AlbumContext(caps, isOnline: false), hasSynced: true))
+      try await eventually("offline") { model.coverOffer(server) == .offline }
+      desk.status.set(AlbumsStatus(AlbumContext(caps, readOnly: true), hasSynced: true))
+      try await eventually("read-only") { model.coverOffer(server) == .hidden }
+      #expect(await model.setCover(asset: id(7)) == nil)
+      #expect(desk.s.withLock { $0.asked } == [.edit(id(1), AlbumEdit(cover: id(7)))])
+    }
+  }
+
   @Test func uploadsIntoItAreShownCancelledAndCleared() async throws {
     let desk = Desk()
     try await page(desk) { model in

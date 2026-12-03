@@ -251,4 +251,39 @@ struct SpaceQueriesTests {
       #expect(try await w.count(.sharedSpaceAsset) == 0)
     }
   }
+
+  /// A cover chosen here shows at once, on the page and on the card the list opens with, with the crop back in the middle as
+  /// the server has it. One this device does not have leaves the kept card to the next count.
+  @Test func aNewCoverShowsAtOnceAlsoOnTheCardKeptForTheNextLaunch() async throws {
+    try await world { w in
+      try await w.asset("old", at: "2024-01-01T12:00:00Z", thumbHash: Data([1, 2, 3, 4, 5, 6]))
+      try await w.asset("new", at: "2025-01-01T12:00:00Z")
+      try await w.asset("locked", visibility: "locked")
+      try await space(w, "family", ["viewer": "viewer"])
+      try await w.inSpace("family", "old", "new", "locked")
+      let family = w.id("family"), old = try await w.rowKey("old"), new = try await w.rowKey("new"), account = w.session.account
+      try await w.db.write { try $0.execute("UPDATE shared_space SET thumbnail_crop_y = 30 WHERE id = ?1", family) }
+      #expect(try await space(w, "family").cover?.low == new, "the newest while none is chosen")
+      let list = try await w.db.read { try $0.spaces(account) }
+      try await w.db.write { try $0.keepSummaries(list) }
+      func kept() async throws -> Int64? { try await w.db.read { try $0.single("SELECT cover FROM space_summary") { $0.longOrNil(0) } } ?? nil }
+      #expect(try await kept() == new)
+
+      try await w.db.write { try $0.patchSpace(family, cover: w.id("old")) }
+      #expect(try await space(w, "family").cover?.low == old)
+      #expect(try await kept() == old, "the card the next launch opens with")
+      let color = try await w.db.read { try $0.long("SELECT cover_color FROM space_summary") }
+      #expect(UInt32(color) == thumbhashColor(Data([1, 2, 3, 4, 5, 6])) & 0xFF_FFFF)
+      let crop = try await w.db.read { try $0.single("SELECT thumbnail_crop_y FROM shared_space") { $0.longOrNil(0) } }
+      #expect(crop == .some(nil), "back to the middle")
+
+      try await w.db.write { try $0.patchSpace(family, cover: w.id("locked")) }
+      #expect(try await kept() == old, "a locked photo is never a card")
+      try await w.db.write { try $0.patchSpace(family, cover: w.id("not here")) }
+      #expect(try await kept() == old, "nor one this device does not have: the next count says")
+      try await w.db.write { try $0.patchSpace(family, name: "Family") }
+      let chosen = try await w.db.read { try $0.single("SELECT thumbnail_asset_id FROM shared_space") { $0.id(0) } }
+      #expect(chosen == w.id("not here"), "a change without a cover keeps the cover")
+    }
+  }
 }

@@ -55,6 +55,7 @@ private struct SpacePageContentView: View {
   @ScaledMetric(relativeTo: .footnote) private var shelfWords: CGFloat = 36
   private var shelf: CGFloat { Top.shelfFixed + shelfWords }
   @State private var picking = false
+  @State private var choosingCover = false
   @State private var deleting: Space?
   @State private var asksUploads = false
   @Environment(ShellContext.self) private var shell
@@ -111,6 +112,7 @@ private struct SpacePageContentView: View {
     .fullScreenCover(isPresented: $picking) {
       SpacePhotoPicker(spaces, locked: { await model.lockedRows() }) { photos in add(photos) }
     }
+    .fullScreenCover(isPresented: $choosingCover) { SpacePhotoPicker(spaces, coverOf: model.id) { setCover($0) } }
     .confirmsDeleting($deleting) { _ in finish(S.spaces_deleted, S.spaces_delete_failed) { await model.delete() } }
     .confirmationDialog(tr(S.uploading), isPresented: $asksUploads, titleVisibility: .visible) {
       if model.pending.contains(where: { !$0.isFailed }) { Button(tr(S.cancel), role: .destructive) { Task { await model.cancelUploads() } } }
@@ -239,6 +241,7 @@ private struct SpacePageContentView: View {
       button(.viewMembers, S.members, "person.2") { sheet = .members }
       if let share = spaces.hooks.shareLink { button(.edit, S.create_shared_link, "link") { share(model.id) } }
       button(.edit, S.spaces_edit, "pencil") { if let space = model.space { sheet = .edit(space) } }
+      if model.content == .photos { button(.setCover, S.change_cover_photo, "photo.badge.checkmark") { choosingCover = true } }
       Section { button(.delete, S.spaces_delete, "trash", .destructive) { deleting = model.space } }
     } label: {
       Label(tr(S.options), systemImage: "ellipsis")
@@ -323,7 +326,12 @@ private struct SpacePageContentView: View {
   // MARK: What is done
 
   private func prepare() {
-    grid.onOpen = { [spaces, scene] key, rect in if let view = scene.grid.view { spaces.hooks.open(key, rect, view, scene.model.id) } }
+    grid.onOpen = { [spaces, scene] key, rect in
+      guard let view = scene.grid.view else { return }
+      // What the viewer offers for this space, until it closes.
+      spaces.viewed = scene.model
+      spaces.hooks.open(key, rect, view, scene.model.id)
+    }
     grid.onVanished = { [spaces] gone in spaces.hooks.vanished(gone) }
     grid.menu = { [grid] in
       AnyView(
@@ -331,6 +339,15 @@ private struct SpacePageContentView: View {
           grid.strings(S.timeline_day_headings), systemImage: "list.bullet.below.rectangle",
           isOn: Binding { grid.headings } set: { grid.headings = $0 }
         ))
+    }
+  }
+
+  private func setCover(_ photo: AssetRef) {
+    guard let asset = photo.remote else { return }
+    Task {
+      let error = await model.setCover(asset: asset)
+      if error != nil { Haptics.shared.play(.reject) }
+      shell.say(tr(error == nil ? S.space_cover_updated : S.errors_unable_to_update_space_cover))
     }
   }
 
@@ -382,6 +399,7 @@ private struct SpacePageContentView: View {
     if !model.isLeft { shell.say(tr(S.cmdk_toast_space_unavailable)) }
     sheet = nil
     picking = false
+    choosingCover = false
     dismiss()
   }
 }
@@ -495,6 +513,7 @@ private struct SpaceSelectionBar: View {
       HStack(spacing: 0) {
         if spaces.hooks.addTo != nil { item(S.add_to_bottom_bar, "plus.rectangle.on.rectangle", model.status.context.isOnline ? .allowed : .offline) { add() } }
         item(S.remove_from_space, "rectangle.stack.badge.minus", model.access(.removePhotos)) { removing = Array(scene.chosen) }
+        if scene.grid.selected == 1 { item(S.set_as_space_cover, "photo.badge.checkmark", model.access(.setCover)) { setCover() } }
       }
       .padding(.horizontal, 8)
       .frame(minHeight: 62)
@@ -538,6 +557,15 @@ private struct SpaceSelectionBar: View {
     Task {
       guard let photos = try? await spaces.ports.spaces.refs(rows), !photos.isEmpty else { return }
       spaces.hooks.addTo?(photos, scene.model.id) { scene.clearSelection() }
+    }
+  }
+
+  private func setCover() {
+    guard let row = scene.chosen.first else { return }
+    Task {
+      let error = await scene.model.setCover(row)
+      if error == nil { scene.clearSelection() } else { Haptics.shared.play(.reject) }
+      shell.say(tr(error == nil ? S.space_cover_updated : S.errors_unable_to_update_space_cover))
     }
   }
 

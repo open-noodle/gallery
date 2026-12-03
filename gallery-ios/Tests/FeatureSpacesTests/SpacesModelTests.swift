@@ -378,6 +378,39 @@ struct SpacePageModelTests {
     }
   }
 
+  /// "Set as space cover" in the viewer over the page, "Change cover" in its menu and one selected photo: to owners and editors,
+  /// as the server and the web let them, disabled without the server, never for a locked photo or one only on this device. The
+  /// request is the web's: the cover alone.
+  @Test func theCoverIsOfferedToOwnersAndEditorsForAPhotoTheServerHas() async throws {
+    let desk = Desk()
+    let caps = Capabilities([.sharedSpaces, .spaceAlbums], loaded: true)
+    let server = ViewerRow(ref: photo(7), createdAt: 0)
+    var locked = server
+    locked.visibility = .locked
+    let device = ViewerRow(ref: photo(1007, device: true), createdAt: 0)
+    try await page(desk) { model in
+      #expect(model.coverOffer(server) == .hidden, "while the role is not known")
+      for (role, want) in [(SpaceRole.viewer, AlbumAccess.hidden), (.editor, .allowed), (.owner, .allowed)] {
+        desk.one.set(makeSpace(1, "Family", role: role))
+        try await eventually { model.space?.role == role }
+        #expect(model.coverOffer(server) == want, "\(role)")
+        #expect(model.access(.setCover) == want, "the menu: \(role)")
+      }
+      #expect(model.coverOffer(locked) == .hidden && model.coverOffer(device) == .hidden && model.coverOffer(nil) == .hidden)
+      desk.status.set(SpacesStatus(SpaceContext(caps, isOnline: false), hasSynced: true))
+      try await eventually { model.coverOffer(server) == .offline }
+      desk.status.set(SpacesStatus(SpaceContext(caps, readOnly: true), hasSynced: true))
+      try await eventually { model.coverOffer(server) == .hidden }
+      #expect(await model.setCover(asset: id(7)) == nil)
+      #expect(await model.setCover(RowKey(low: 8)) == nil)
+      #expect(await model.setCover(RowKey(low: 1008)) != nil, "only on this device: nothing is asked")
+      #expect(desk.s.withLock { $0.asked } == [.edit(id(1), SpaceEdit(cover: id(7))), .edit(id(1), SpaceEdit(cover: id(8)))])
+      desk.set { $0.error = .validation("Thumbnail asset must belong to the space") }
+      #expect(await model.setCover(asset: id(9)) != nil)
+      #expect(!model.isBusy)
+    }
+  }
+
   @Test func photosOfOthersOrLockedOnesAreNotAddedAndSaySo() async throws {
     let desk = Desk()
     let mine = PhotoFacts(ref: photo(1), owner: me, kind: .image, name: "a", createdAt: 0)

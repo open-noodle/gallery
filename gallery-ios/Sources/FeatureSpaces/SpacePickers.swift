@@ -23,11 +23,20 @@ struct SpacePhotoPicker: View {
 
   /// A space takes only the viewer's own photos; an album of it takes others' too, and says of each what it did.
   private let checksSpaceRules: Bool
+  /// One photo of the space, to be its cover.
+  private let isCover: Bool
+
+  /// The space's own photos, one of which becomes its cover.
+  init(_ spaces: SpacesFeature, coverOf space: RemoteId, chosen: @escaping (AssetRef) -> Void) {
+    self.init(spaces, checksSpaceRules: false, scope: .space(space), isCover: true, locked: { [] }) { if let one = $0.first { chosen(one) } }
+  }
 
   init(
-    _ spaces: SpacesFeature, checksSpaceRules: Bool = true, locked: @escaping () async -> Set<RowKey>, chosen: @escaping ([AssetRef]) -> Void
+    _ spaces: SpacesFeature, checksSpaceRules: Bool = true, scope: TimelineScope = .main(.both), isCover: Bool = false,
+    locked: @escaping () async -> Set<RowKey>, chosen: @escaping ([AssetRef]) -> Void
   ) {
     self.checksSpaceRules = checksSpaceRules
+    self.isCover = isCover
     self.spaces = spaces
     lock = locked
     self.chosen = chosen
@@ -41,7 +50,7 @@ struct SpacePhotoPicker: View {
     grid.badgeRules = BadgeRules(notBackedUp: true, spaces: settings.spaceBadges)
     if let density = settings.density { grid.restore(.init(place: nil, density: density, mode: .all)) }
     _grid = State(initialValue: grid)
-    _reader = State(initialValue: PickerReader(TimelineReader(spaces.ports.timelines.open(.main(.both)))))
+    _reader = State(initialValue: PickerReader(TimelineReader(spaces.ports.timelines.open(scope))))
   }
 
   var body: some View {
@@ -57,7 +66,7 @@ struct SpacePhotoPicker: View {
           }
         }
       }
-      .navigationTitle(grid.selected > 0 ? tr(S.selected_count, ["count": .number(grid.selected)]) : tr(S.select_photos))
+      .navigationTitle(title)
       .inlineTitle()
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
@@ -65,7 +74,10 @@ struct SpacePhotoPicker: View {
             .accessibilityIdentifier("cancel-picking")
         }
         ToolbarItem(placement: .confirmationAction) {
-          Button(tr(S.add), role: .confirm, action: add).disabled(grid.selected == 0 || isReading).accessibilityIdentifier("add-photos")
+          // A cover is one photo.
+          Button(tr(isCover ? S.set_cover_photo : S.add), role: .confirm, action: add)
+            .disabled((isCover ? grid.selected != 1 : grid.selected == 0) || isReading)
+            .accessibilityIdentifier(isCover ? "set-cover" : "add-photos")
         }
       }
     }
@@ -79,6 +91,11 @@ struct SpacePhotoPicker: View {
       grid.locked = await lock()
       await reader.run()
     }
+  }
+
+  private var title: String {
+    if isCover { return tr(S.spaces_set_cover) }
+    return grid.selected > 0 ? tr(S.selected_count, ["count": .number(grid.selected)]) : tr(S.select_photos)
   }
 
   private func add() {

@@ -76,6 +76,8 @@ struct SpaceServer: Sendable {
     body["name"] = edit.name
     body["description"] = edit.description
     body["color"] = edit.color.map { "\($0)" }
+    // The crop is left out: the server puts it back to the middle for a new cover, as it does for the web's.
+    body["thumbnailAssetId"] = edit.cover?.description
     try await call("PATCH", ["shared-spaces", "\(space)"], body)
   }
 

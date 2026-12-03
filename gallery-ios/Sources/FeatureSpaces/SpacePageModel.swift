@@ -187,6 +187,21 @@ public final class SpacePageModel: Identifiable {
     return await ports.spaces.start(change).value.error
   }
 
+  /// What the server has of the row, as its cover.
+  public func setCover(_ row: RowKey) async -> AppError? {
+    guard let asset = (try? await ports.spaces.refs([row]))?.first?.remote else { return .gone }
+    return await setCover(asset: asset)
+  }
+
+  public func setCover(asset: RemoteId) async -> AppError? { await start(.edit(id, SpaceEdit(cover: asset))) }
+
+  /// "Set as space cover" in the viewer over this page: for a photo the server has and that is not locked, to its owners and
+  /// editors (`shared-space.service.ts` `update`).
+  public func coverOffer(_ photo: ViewerRow?) -> AlbumAccess {
+    guard let photo, photo.ref.remote != nil, photo.visibility != .locked else { return .hidden }
+    return access(.setCover)
+  }
+
   public func lockedRows() async -> Set<RowKey> { (try? await ports.spaces.rows(of: id)) ?? [] }
 
   public func add(_ photos: [AssetRef]) async -> AddResult { await ports.spaces.add(photos, to: id).value }

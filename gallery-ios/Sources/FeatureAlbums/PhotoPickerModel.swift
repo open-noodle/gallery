@@ -19,10 +19,11 @@ public final class PhotoPickerModel {
   @ObservationIgnored private let reader: TimelineReader
   @ObservationIgnored private let lock: () async -> Set<RowKey>
 
-  public init(_ ports: AlbumsPorts, locked: @escaping () async -> Set<RowKey>) {
+  /// `scope`: the photos to choose from, the whole timeline unless it is one album's (its cover).
+  public init(_ ports: AlbumsPorts, scope: TimelineScope = .main(.both), locked: @escaping () async -> Set<RowKey>) {
     self.ports = ports
     lock = locked
-    reader = TimelineReader(ports.timelines.open(.main(.both)))
+    reader = TimelineReader(ports.timelines.open(scope))
   }
 
   /// Until it is cancelled. The photos wait for what is locked: a tap must not take in what is there already.

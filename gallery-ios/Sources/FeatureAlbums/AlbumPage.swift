@@ -45,6 +45,7 @@ private struct AlbumPageContentView: View {
   let scene: AlbumScene
   @State private var sheet: AlbumSheet?
   @State private var picking = false
+  @State private var choosingCover = false
   @State private var deleting: Album?
   @State private var leaving = false
   @Environment(ShellContext.self) private var shell
@@ -90,6 +91,7 @@ private struct AlbumPageContentView: View {
     .fullScreenCover(isPresented: $picking) {
       PhotoPickerScreen(albums, locked: { await model.lockedRows() }) { photos in add(photos) }
     }
+    .fullScreenCover(isPresented: $choosingCover) { PhotoPickerScreen(albums, coverOf: model.id) { setCover($0) } }
     .confirmsDeleting($deleting) { _ in finish(S.album_deleted, S.album_viewer_appbar_share_err_delete) { await model.delete() } }
     .confirmationDialog(tr(S.leave_album), isPresented: $leaving, titleVisibility: .visible) {
       Button(tr(S.leave_album), role: .destructive) { finish(nil, S.shared_album_section_people_action_error) { await model.leave() } }
@@ -192,6 +194,7 @@ private struct AlbumPageContentView: View {
       button(.edit, S.edit_album, "pencil") { if let album = model.album { sheet = .edit(album) } }
       button(.addUsers, S.album_viewer_page_share_add_users, "person.badge.plus") { sheet = .invite }
       button(.changeOrder, S.change_display_order, "arrow.up.arrow.down") { turnAround() }
+      if model.content == .photos { button(.setCover, S.change_cover_photo, "photo.badge.checkmark") { choosingCover = true } }
       if let share = albums.hooks.shareLink { button(.shareLink, S.create_shared_link, "link") { share(model.id) } }
       if let link = albums.hooks.linkToSpace { button(.linkToSpace, S.link_album_to_space, "person.2.badge.plus") { link(model.id) } }
       if let slideshow = albums.hooks.slideshow, model.content == .photos {
@@ -266,7 +269,12 @@ private struct AlbumPageContentView: View {
   // MARK: What is done
 
   private func prepare() {
-    grid.onOpen = { [albums, scene] key, rect in if let view = scene.grid.view { albums.hooks.open(key, rect, view, scene.model.id) } }
+    grid.onOpen = { [albums, scene] key, rect in
+      guard let view = scene.grid.view else { return }
+      // What the viewer offers for this album, until it closes.
+      albums.viewed = scene.model
+      albums.hooks.open(key, rect, view, scene.model.id)
+    }
     grid.onVanished = { [albums] gone in albums.hooks.vanished(gone) }
     grid.menu = { [grid] in
       AnyView(
@@ -274,6 +282,15 @@ private struct AlbumPageContentView: View {
           grid.strings(S.timeline_day_headings), systemImage: "list.bullet.below.rectangle",
           isOn: Binding { grid.headings } set: { grid.headings = $0 }
         ))
+    }
+  }
+
+  private func setCover(_ photo: AssetRef) {
+    guard let asset = photo.remote else { return }
+    Task {
+      let error = await model.setCover(asset: asset)
+      if error != nil { Haptics.shared.play(.reject) }
+      shell.say(tr(error == nil ? S.album_cover_updated : S.errors_unable_to_update_album_cover))
     }
   }
 
@@ -309,6 +326,7 @@ private struct AlbumPageContentView: View {
     if !model.isBusy { shell.say(tr(S.cmdk_toast_album_unavailable)) }
     sheet = nil
     picking = false
+    choosingCover = false
     dismiss()
   }
 }

@@ -25,6 +25,7 @@ struct SpacePolicyTests {
     .showInTimeline: ("aaa-", .act),
     .leave: ("-aa-", .act),
     .edit: ("aa--", .act),
+    .setCover: ("aa--", .act),
     .addPhotos: ("aa--", .act),
     .removePhotos: ("aa--", .act),
     .linkAlbum: ("aa--", .act),

@@ -43,6 +43,9 @@ public final class DatabaseSpaces: Sendable {
     ) { account, sql in .ready(try sql.spaces(account)) }
   }
 
+  /// What was read last is out of date: the next reader opens with the cards kept in the database.
+  public func forgetLast() { last.withLock { $0 = nil } }
+
   public func space(_ id: RemoteId) -> AsyncStream<Space?> {
     // What cannot be read is not gone: the last that could stays.
     follow(first: nil, signedOut: nil, failed: nil, spaceStatements) { account, sql in try sql.spaces(account, only: id).first }
