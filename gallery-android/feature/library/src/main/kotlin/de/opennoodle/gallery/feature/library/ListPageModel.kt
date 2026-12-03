@@ -11,6 +11,11 @@ import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.TimelineSource
 import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.core.api.SavedSelection
+import de.opennoodle.gallery.core.api.Selection
+import de.opennoodle.gallery.core.api.SelectionFiles
+import de.opennoodle.gallery.core.model.AccountKey
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,9 +41,21 @@ sealed interface ListContent {
  * The photos of one list of Library, from the database: all of it is there without the server (4.12). Opens its timeline while
  * the page is there and closes it with [close].
  */
-class ListPageModel(private val timelines: TimelinePort, val scope: TimelineScope) : AutoCloseable {
+class ListPageModel(
+  private val timelines: TimelinePort,
+  val scope: TimelineScope,
+  /** Where a selection does its work; none, and nothing can be selected. */
+  work: CoroutineScope? = null,
+  account: AccountKey? = null,
+  files: SelectionFiles? = null,
+  /** What was selected before the process ended. */
+  restored: SavedSelection? = null,
+) : AutoCloseable {
   private val source: TimelineSource? = timelines.open(scope)
   private val opened = MutableStateFlow(source)
+
+  /** What is selected of these photos. Null where nothing can be. */
+  val selection: Selection? = if (work == null || source == null) null else Selection(work, source, account, files, restored = restored?.takeIf { it.scope == scope })
 
   /** Null source: nothing shows this list in this build, which is empty. */
   val state: StateFlow<TimelineState> = source?.state ?: MutableStateFlow(TimelineState.Ready(noPhotos)).asStateFlow()

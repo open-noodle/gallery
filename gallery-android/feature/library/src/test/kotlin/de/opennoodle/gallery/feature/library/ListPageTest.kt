@@ -13,6 +13,8 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import de.opennoodle.gallery.core.model.RowKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.AssetMutationsPort
 import de.opennoodle.gallery.core.api.Mutation
@@ -50,9 +52,15 @@ class ListPageTest {
   private var context by mutableStateOf(ListPageContext(isOnline = true, trashDays = 30, trash = TrashActions(mutations)))
   private var left = 0
 
-  private fun show(list: PhotoList, photos: Int?) {
+  private val work = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Job() + kotlinx.coroutines.Dispatchers.Unconfined)
+  private val opened = ArrayList<RowKey>()
+  private var barFor: de.opennoodle.gallery.core.api.Selection? = null
+
+  private fun show(list: PhotoList, photos: Int?, selectable: Boolean = false) {
     if (photos != null) timelines.lists[list.scope] = TimelineState.Ready(snapshot(photos))
-    val model = ListPageModel(timelines, list.scope)
+    if (selectable) context = ListPageContext(context.isOnline, context.trashDays, context.trash, open = { opened += it }, actions = { barFor = it })
+    else context = ListPageContext(context.isOnline, context.trashDays, context.trash, open = { opened += it })
+    val model = ListPageModel(timelines, list.scope, work)
     compose.setContent { Window { ListPage(list, model, pictures, context, { left++ }) } }
     compose.waitForIdle()
   }
@@ -163,4 +171,40 @@ class ListPageTest {
     compose.onNodeWithTag("trash-menu").assertDoesNotExist()
   }
 
+
+  // ---- photos and selecting
+
+  private fun hold() {
+    compose.onNodeWithTag("grid").performTouchInput { down(androidx.compose.ui.geometry.Offset(50f, 250f)) }
+    org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(700, java.util.concurrent.TimeUnit.MILLISECONDS)
+    compose.onNodeWithTag("grid").performTouchInput { up() }
+    compose.waitForIdle()
+  }
+
+  @Test
+  fun `a tap opens the photo`() {
+    show(PhotoList.Favorites, 30)
+    compose.onNodeWithTag("grid").performTouchInput { down(androidx.compose.ui.geometry.Offset(50f, 250f)); up() }
+    compose.waitForIdle()
+    assertEquals(1, opened.size)
+  }
+
+  @Test
+  fun `holding selects, the header says how many, the bar comes and back ends it`() {
+    show(PhotoList.Trash, 30, selectable = true)
+    hold()
+    compose.onNodeWithText("1 selected").assertExists()
+    compose.onNodeWithTag("grouping").assertDoesNotExist()
+    assertEquals(1, barFor?.state?.value?.size)
+    compose.onNodeWithTag("stop-selecting").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithText("1 selected").assertDoesNotExist()
+  }
+
+  @Test
+  fun `without a bar, as in read-only mode, nothing is selected`() {
+    show(PhotoList.Favorites, 30)
+    hold()
+    compose.onNodeWithText("1 selected").assertDoesNotExist()
+  }
 }
