@@ -112,7 +112,14 @@ class CollectionsTest(private val variant: String, private val server: Int) {
     type("email", "alice@test.local")
     type("password", "password")
     device.pressEnter()
-    tap("confirm")
+    // Whatever comes between: a warning to confirm, and after the first sign-in what backup needs, which is not tested here.
+    val deadline = System.currentTimeMillis() + TIMEOUT * 3
+    while (System.currentTimeMillis() < deadline) {
+      val shown = device.wait(Until.findObject(By.res(java.util.regex.Pattern.compile("signed-in|not-now|confirm"))), TIMEOUT) ?: continue
+      if (shown.resourceName == "signed-in") return
+      runCatching { shown.click() }
+      device.waitForIdle()
+    }
     tag("signed-in")
   }
 
@@ -126,7 +133,7 @@ class CollectionsTest(private val variant: String, private val server: Int) {
   private fun albumName(): String? = http("GET", "/albums/$album", alice, fails = true).let { runCatching { JSONObject(it).getString("albumName") }.getOrNull() }
 
   @Test
-  fun album() {
+  fun albumPage() {
     link("album?id=$album")
     tag("album-header", TIMEOUT * 2)
     tag("album-empty")
@@ -183,7 +190,7 @@ class CollectionsTest(private val variant: String, private val server: Int) {
   private fun spaces(): List<JSONObject> = JSONArray(http("GET", "/shared-spaces", alice)).let { all -> (0 until all.length()).map(all::getJSONObject) }
 
   @Test
-  fun space() {
+  fun spacePage() {
     assumeTrue("a server with spaces", variant != "immich")
     tap("tab:Spaces")
     tap("create-space")
