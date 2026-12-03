@@ -368,33 +368,26 @@ private fun DrawScope.drawName(intro: Intro, layout: TextLayoutResult, letters: 
 
 private val BLUR = listOf(-.5f to 0f, .5f to 0f, 0f to -.5f, 0f to .5f)
 
-/** A fine film grain over everything: one small tile of noise, moved six times a second. Still with reduced motion. */
+/**
+ * A fine film grain over the light: one tile of noise, one texel to a pixel of the screen, drawn once. It stands still, so it
+ * costs nothing after the first frame and never shimmers; it also breaks up the banding of the dark gradients.
+ */
 @Composable
-internal fun Grain(intro: Intro, modifier: Modifier = Modifier) {
+internal fun Grain(modifier: Modifier = Modifier) {
   val tile = remember { noise() }
-  val step by remember(intro) { derivedStateOf { (intro.ambient / (1000f / 6)).toInt() % GRAIN_STEPS.size } }
   Canvas(modifier.fillMaxSize().graphicsLayer().clearAndSetSemantics { }.drawWithCache {
     val brush = ShaderBrush(ImageShader(tile, TileMode.Repeated, TileMode.Repeated))
-    val k = (density / 2).coerceAtLeast(1f)
-    onDrawBehind {
-      val (fx, fy) = GRAIN_STEPS[step]
-      scale(k, Offset.Zero) {
-        translate(fx * size.width * 2 / k, fy * size.height * 2 / k) {
-          drawRect(brush, Offset(-size.width / k, -size.height / k), Size(size.width * 3 / k, size.height * 3 / k), alpha = Brand.GRAIN)
-        }
-      }
-    }
+    onDrawBehind { drawRect(brush, alpha = Brand.GRAIN) }
   }) {}
 }
 
-private val GRAIN_STEPS = listOf(0f to 0f, -.03f to .02f, .02f to -.03f, -.02f to -.01f, .03f to .03f, 0f to 0f)
-
 /** The same every time, so pictures of the page are too. */
 private fun noise(): ImageBitmap {
-  val size = 96
+  val size = 256
   val random = Random(7)
+  // Around mid grey, so it lightens and darkens alike instead of greying the page.
   val pixels = IntArray(size * size) {
-    val v = random.nextInt(256)
+    val v = (128 + (random.nextFloat() + random.nextFloat() - 1f) * 96).toInt().coerceIn(0, 255)
     (0xFF shl 24) or (v shl 16) or (v shl 8) or v
   }
   return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888).asImageBitmap()

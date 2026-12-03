@@ -194,6 +194,8 @@ fun ConnectScreen(frame: ConnectFrame, state: ConnectState, actions: ConnectActi
     val nameAlpha = remember(side) { derivedStateOf { if (side) 1f else 1f - toCorner.value } }
     val start = Offset(middle, h / 2)
     BloomLight(intro, start, if (side) start else Offset(w / 2, h * .3f))
+    // Over the light only: the logo, the name and the form stay clean.
+    Grain()
     BloomMark(intro, start, place)
     BloomName(intro, frame.appName, again, pane - 48.dp(), place, nameAlpha)
     if (side) {
@@ -220,7 +222,6 @@ fun ConnectScreen(frame: ConnectFrame, state: ConnectState, actions: ConnectActi
     if (state.step == Step.Address && !typing) Box(edge.align(Alignment.TopEnd).graphicsLayer { alpha = intro.form(0) }) {
       RoundButton(Icons.Settings, tr(S.settings), "settings", backdrop, onClick = actions::openSettings)
     }
-    Grain(intro)
   } }
   Questions(state, actions)
   } }

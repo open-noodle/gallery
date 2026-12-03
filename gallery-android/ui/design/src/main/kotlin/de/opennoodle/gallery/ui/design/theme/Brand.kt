@@ -36,7 +36,7 @@ object Brand {
   val fieldShape = RoundedCornerShape(18.dp)
 
   /** The film grain's opacity. */
-  const val GRAIN = .07f
+  const val GRAIN = .05f
 
   /** The logo's five petals, in the order of [de.opennoodle.gallery.ui.design.components.Logo]. */
   val petals = listOf(Color(0xFF4E82F3), Color(0xFF6FC154), Color(0xFFECB32A), Color(0xFFD72D26), Color(0xFFB17DFF))
