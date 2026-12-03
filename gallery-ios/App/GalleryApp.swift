@@ -1,4 +1,5 @@
 import CoreAPI
+import CoreBackup
 import CoreHTTP
 import CoreModel
 import CoreREST
@@ -12,13 +13,18 @@ import UIMotion
 /// Wires everything; the only place that sees implementations (spec 4.1).
 @main
 struct GalleryApp: App {
+  @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
   @State private var base: AppBase
   @State private var startup: Startup<AppCore>
-  @State private var language = AppLanguage()
+  @State private var language: AppLanguage
   @Environment(\.scenePhase) private var phase
 
   init() {
-    let base = AppBase()
+    let language = AppLanguage()
+    _language = State(initialValue: language)
+    let base = AppBase(strings: language.strings)
+    // Before launching ends, or the system never hands the app its tasks.
+    base.system.register()
     _base = State(initialValue: base)
     _startup = State(initialValue: Startup(
       saysLocked: { $0 as? VaultError == .locked }, isUnlocked: { UIApplication.shared.isProtectedDataAvailable },
@@ -36,6 +42,8 @@ struct GalleryApp: App {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in startup.unlocked() }
     }
     .onChange(of: phase, initial: true) {
+      // Some seconds to hand over what is on its way, asked before the backup in front stops.
+      if phase == .background { base.system.left() }
       // A system sheet in front leaves the screen up.
       base.foreground.set(phase != .background)
       if phase == .active { startup.unlocked() }
@@ -83,6 +91,8 @@ private struct ReadyView: View {
   @State private var look: AppSettings
   @State private var connect: ConnectModel?
   @State private var main: MainModel?
+  /// What `main` is made by: one per session, gone at its end.
+  @State private var mains = PerSession<MainModel>()
   @State private var pending = PendingLink()
   @State private var settingsPath: [Route]?
   @SceneStorage("connect") private var savedConnect = ""
@@ -159,11 +169,16 @@ private struct ReadyView: View {
       // Whoever signs in next does not find the last one's place.
       if main != nil, !isExpired { savedMain = "" }
       main = nil
+      mains.end()
       return
     }
     if main != nil, main?.session == active, !again { return }
     let kept = again ? main?.saved(active) : try? JSONDecoder().decode(MainModel.Saved.self, from: Data(savedMain.utf8))
-    main = MainModel(core, active, strings: language.strings, isWide: width == .regular, saved: kept ?? .init())
+    // The last account's models go before the next one's are made.
+    main = nil
+    main = mains.update(active, again: again) { session in
+      MainModel(core, session, strings: language.strings, isWide: width == .regular, saved: kept ?? .init())
+    }
     if let route = pending.signedIn() { follow(route) }
     savedLink = ""
   }
@@ -192,5 +207,25 @@ private struct Look: ViewModifier {
     content
       .tint(accent.color)
       .preferredColorScheme(settings.theme == .system ? nil : settings.theme == .dark ? .dark : .light)
+  }
+}
+
+/// What the system tells the app outside its scene: a background session's uploads ended while it was not running.
+final class AppDelegate: NSObject, UIApplicationDelegate {
+  private nonisolated static let uploads = Slot<SystemBackgroundUploads>()
+  private nonisolated static let waiting = Slot<@Sendable () -> Void>()
+
+  func application(
+    _ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void
+  ) {
+    nonisolated(unsafe) let handler = completionHandler
+    let done: @Sendable () -> Void = { DispatchQueue.main.async { handler() } }
+    if let uploads = Self.uploads.value { uploads.woken(done) } else { Self.waiting.set(done) }
+  }
+
+  /// Once the core is up. What woke the app before is answered by the uploads now.
+  nonisolated static func connect(_ uploads: SystemBackgroundUploads) {
+    Self.uploads.set(uploads)
+    if let done = waiting.value { uploads.woken(done) }
   }
 }

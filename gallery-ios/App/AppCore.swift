@@ -1,13 +1,16 @@
 import CoreAPI
+import CoreBackup
 import CoreDB
 import CoreHTTP
 import CoreModel
 import CoreREST
 import CoreSync
 import CoreDevice
+import FeatureBackup
 import FeatureSettings
 import Foundation
 import GalleryPhotos
+import GalleryStrings
 import Synchronization
 import UIKit
 
@@ -18,8 +21,11 @@ struct AppBase: Sendable {
   let network = SystemNetwork()
   let foreground = Foreground()
   let vault: KeychainVault
+  /// The system's half of background backup: its tasks are registered before the app has finished launching (9b).
+  let system: SystemBackground
 
-  init() {
+  init(strings: Strings) {
+    system = SystemBackground(strings: strings)
     log = FileLog(folder: Self.folder.appendingPathComponent("log"), redactor: redactor)
     vault = KeychainVault(service: Bundle.main.bundleIdentifier ?? "gallery", group: Self.info("KeychainGroup"))
   }
@@ -81,6 +87,11 @@ final class AppCore: Sendable {
   let share: ShareFolder
   let downloads: PhotoDownloads
   let memories: LiveMemories
+  let backup: BackupEngine
+  let system: SystemBackground
+  let background: BackgroundBackup
+  private let foregroundBackup: ForegroundBackup
+  private let costs = NetworkCosts()
 
   init(_ base: AppBase) async throws {
     let log = base.log, vault = base.vault, redactor = base.redactor
@@ -101,20 +112,29 @@ final class AppCore: Sendable {
     try CoreDatabase.prepareFolder(database)
     let db = try await CoreDatabase.open(path: database.appendingPathComponent("core.sqlite").path)
     self.db = db
+    let journal: Journal
+    do {
+      journal = try await Journal.open(path: database.appendingPathComponent("backup.sqlite").path)
+    } catch {
+      await db.close()
+      throw error
+    }
     let cache = DatabaseServerCache(db), caches = PictureCache()
     self.cache = cache
     self.log = log
     network = base.network
     // Made once the connection is: its hook is the session manager's from the start.
-    let downloading = Slot<PhotoDownloads>()
+    let downloading = Slot<PhotoDownloads>(), handing = Slot<SystemBackgroundUploads>()
     let hooks = [
       clearSyncedData(db, cache), caches.hook, SessionEndHook { _, _ in try cookies.clear() },
-      SessionEndHook { try await downloading.value?.hook.onEnd($0, $1) },
+      SessionEndHook { try await downloading.value?.hook.onEnd($0, $1) }, endBackup(journal),
+      SessionEndHook { account, end in if let uploads = handing.value { try await endHandedOver(journal, uploads).onEnd(account, end) } },
     ]
     do {
       sessions = try await SessionManager.restore(store, hooks: hooks) { log.error("session", "end hook", $0) }
     } catch {
       // The next attempt, perhaps after everything was removed, opens it anew.
+      await journal.close()
       await db.close()
       throw error
     }
@@ -169,7 +189,31 @@ final class AppCore: Sendable {
       },
       log: LogBook(log, stored, about: AppBase.about), app: appSettings, pictures: library.caches
     )
+
+    // Backup (8, 9b): in front, handed to the system's session when the app is left, and in the system's background tasks.
+    let uploads = SystemBackgroundUploads(
+      (Bundle.main.bundleIdentifier ?? "gallery") + ".backup", connection, sessions, certificates, log: log
+    )
+    handing.set(uploads)
+    var parts = BackupParts(
+      sessions: sessions, connection: connection, facts: DatabaseBackupFacts(db), device: library.device,
+      originals: DeviceOriginals(SystemPhotoLibrary(), SystemPhotoReader()), sync: sync, journal: journal,
+      staging: Staging(AppBase.folder.appendingPathComponent("staging"), freeSpace: freeSpace), network: costs.cost
+    )
+    parts.handOver = HandOverParts(uploads, folder: AppBase.folder.appendingPathComponent("handed"), freeSpace: freeSpace)
+    parts.log = { text, error in log.error("backup", text, error) }
+    let backup = BackupEngine(parts)
+    self.backup = backup
+    let background = BackgroundBackup(backup, sessions, library.device, sync, base.system, foreground: base.foreground.isUp)
+    self.background = background
+    system = base.system
+    foregroundBackup = ForegroundBackup(backup, sessions, foreground: base.foreground.isUp) { await background.tookOver() }
     library.start(connection.link, appSettings)
+    await backup.start()
+    background.start()
+    foregroundBackup.start()
+    base.system.attach(background)
+    AppDelegate.connect(uploads)
     if case let .active(session) = sessions.state.value { Task { [downloads] in await downloads.begin(session) } }
   }
 }

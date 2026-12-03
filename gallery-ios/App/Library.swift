@@ -21,10 +21,12 @@ final class Library: Sendable {
   let pictures: LibraryPictures
   let keeper: LibraryKeeper
   private let network: any NetworkState
+  private let foreground: LiveValue<Bool>
 
   init(_ db: CoreDatabase, _ sessions: SessionManager, _ connection: ServerConnection, _ settings: AppSettingsPort, _ base: AppBase) {
     let log = base.log, photos = SystemPhotoLibrary()
     network = base.network
+    foreground = base.foreground.isUp
     device = DeviceIndex(
       photos, SystemPhotoReader(), DeviceStore(db), session: sessions.state, foreground: base.foreground.isUp,
       conditions: hashRules.conditions, freeSpace: freeSpace, onProblem: { log.error("device", $0, $1) }
@@ -90,6 +92,8 @@ final class Library: Sendable {
   /// Whatever needs neither a screen nor a session.
   func start(_ link: LiveValue<ServerLink?>, _ settings: AppSettingsPort) {
     device.start()
+    // Fewer photos are read at once behind the screen (`HashConditions.parallel`); iCloud downloads stay the engine's own.
+    Task { [hashRules, foreground] in for await up in foreground.values() { hashRules.set(HashConditions(isInFront: up)) } }
     let limits = { [loader] (now: AppSettings) in
       loader.setLimits(thumbnails: now.thumbnailLimit.bytes, previews: now.previewLimit.bytes)
     }

@@ -4,6 +4,7 @@ import CoreModel
 import CoreREST
 import FeatureActions
 import FeatureAlbums
+import FeatureBackup
 import FeatureMemories
 import FeaturePhotos
 import FeatureSettings
@@ -132,6 +133,7 @@ final class MainModel {
       group.addTask { for await now in self.core.appSettings.state.values() { await self.set(now) } }
       group.addTask { for await now in self.core.facts.state.values() { await self.set(now.capabilities) } }
       group.addTask { for await now in self.core.library.keeper.status.values() { await self.set(now) } }
+      group.addTask { await self.features.backup.follow() }
     }
   }
 
@@ -182,6 +184,7 @@ struct MainView: View {
       .onChange(of: main.account.person, initial: true) { _, now in main.shell.person = now }
       .onChange(of: main.account.isOffline, initial: true) { _, now in main.shell.isOffline = now }
       .onChange(of: main.account.isSyncing, initial: true) { _, now in main.shell.isSyncing = now }
+      .onChange(of: mark(main.features.backup.said)?.shown, initial: true) { _, now in main.shell.backup = now ?? .unknown }
       .onChange(of: phase) {
         if phase != .active { keep(main.saved(session)) }
         if phase == .active { main.features.memories.refresh() }

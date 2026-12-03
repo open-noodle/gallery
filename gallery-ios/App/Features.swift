@@ -6,6 +6,7 @@ import CoreREST
 import CoreSync
 import FeatureActions
 import FeatureAlbums
+import FeatureBackup
 import FeatureDetails
 import FeatureMemories
 import FeaturePeople
@@ -46,6 +47,7 @@ import UITimeline
   let addTo: AddToPresenter
   let memories: MemoriesModel
   let sharing: SharingBook
+  let backup: BackupModel
   /// The Library's shelf; its page has a model of its own.
   let peopleShelf: PeopleModel
   private let albumsPort: SyncedAlbums
@@ -222,6 +224,12 @@ import UITimeline
     shared.photo = { id, side in await Self.picture(connection, session, ["assets", id.description, "thumbnail"], side: side) }
     shared.avatar = { person, side in await Self.picture(connection, session, ["users", person.id.description, "profile-image"], side: side) }
     sharing = SharingBook(shared)
+
+    // Backup's screens (10).
+    backup = BackupModel(BackupPorts(
+      backup: core.backup, background: core.background, catalog: core.library.device, links: connection, sessions: core.sessions,
+      device: core.system
+    ))
     connect()
   }
 
@@ -238,7 +246,9 @@ import UITimeline
 
   private func connect() {
     let photos = main.photos, selection = selection, readiness = readiness
-    photos.hooks.open = { [weak self] key, rect, _ in self?.show(key, rect, over: photos.grid) }
+    photos.hooks.open = { [weak self, weak photos] key, rect, _ in
+      if let photos { self?.show(key, rect, over: photos.grid) }
+    }
     photos.hooks.vanished = { selection.vanished($0) }
     photos.hooks.selectionBar = { _ in AnyView(SelectionBar(selection)) }
     photos.hooks.rest = { readiness.prepare($0) }
@@ -248,6 +258,9 @@ import UITimeline
     connectCollections()
     connectMemories()
     connectSharing()
+    let engine = core.backup, nav = main.nav
+    actions.hooks.upload = { _ = try await engine.upload($0) }
+    main.photos.hooks.setUpBackup = { nav.open(.backup, in: .library) }
     main.shell.toasts = toasts
   }
 
