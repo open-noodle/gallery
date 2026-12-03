@@ -74,6 +74,8 @@ import UITimeline
   let locked: LockedFeature
   /// The folder view (36).
   let folders: FolderBrowser
+  /// The Library (20): its lists, pins and the photo library's albums.
+  lazy var libraryModel = makeLibrary()
   /// What the viewer is over, for its actions: the locked folder's photos are acted on as such.
   private var viewerPlace = ActionPlace(.photos)
   /// Photos of the locked folder whose details were read, forgotten when it closes.
@@ -420,7 +422,7 @@ import UITimeline
 
   private func connectDetails() {
     let edits = edits, strip = strip, locations = locations
-    let faces = ViewerDetailsSection("people", order: 150) { row, _ in
+    let faces = ViewerDetailsSection("people", order: 150, shown: { strip.show($0.ref.remote, owner: $0.owner) }) { row, _ in
       AnyView(PhotoPeopleStrip(
         strip, asset: row.ref.remote, owner: row.owner, takenOn: dayOf(wallMillis: row.localDateTime ?? row.createdAt), cameFrom: nil,
         back: {}

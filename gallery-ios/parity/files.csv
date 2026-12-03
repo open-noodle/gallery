@@ -124,7 +124,7 @@ mobile/test/gallery/video/data_saver_video_test.dart,8927cee1eec6,database,15,po
 mobile/test/gallery/video/data_saver_video_viewer_test.dart,87acc56b85e6,widget,15,ported,,swift_test: VideoLoaderTests
 mobile/test/gallery/video_faces/video_moments_test.dart,9821e742cf81,database,38,changed,"a film chip per person in a details section of its own instead of a badge on the people strip, which another module draws","swift_test: MomentRulesTests, VideoMomentsTests, SceneCallsTests, ViewerMomentsTests"
 mobile/test/gallery/widgets/demo_login_button_test.dart,c32f2eadc2bd,widget,5,todo,,
-mobile/test/gallery/widgets/library_collection_order_test.dart,c751cabff7f7,pure,20,todo,,
+mobile/test/gallery/widgets/library_collection_order_test.dart,c751cabff7f7,pure,20,ported,,swift_test: LibraryShelfTests
 mobile/test/infrastructure/db_watchers_test.dart,6a3bdca14c0e,pure,6,na,Drift watcher internals,
 mobile/test/infrastructure/loaders/remote_image_request_test.dart,dc51d62d2609,pure,15,ported,,"swift_test: PictureFileTests, PictureLoaderTests; tiles of other sizes are 13.8"
 mobile/test/infrastructure/repositories/local_album_repository_test.dart,91e7cb760eea,database,10,todo,,"device albums: backup selection, not 17"
@@ -197,10 +197,10 @@ mobile/test/presentation/pages/dev/main_timeline_zoom_test.dart,a43146d67c9d,dat
 mobile/test/presentation/pages/dev/timeline_filter_grouping_integration_test.dart,4be7225e3335,widget,14,todo,,
 mobile/test/presentation/pages/drift_album_options_page_test.dart,015ccc4312c1,database,17,ported,,swift_test: AlbumFormsTests
 mobile/test/presentation/pages/drift_asset_selection_timeline_page_test.dart,6a578ed85e13,database,13,todo,,
-mobile/test/presentation/pages/drift_favorite_page_test.dart,05c1e3d10a60,database,20,todo,,
+mobile/test/presentation/pages/drift_favorite_page_test.dart,05c1e3d10a60,database,20,changed,The list pages are the shared grid page with its grouping row (seen on a simulator); what each lists is tested in the database,swift_test: LibraryListsTests
 mobile/test/presentation/pages/drift_people_collection_test.dart,68950f162b0b,database,22,todo,,"logic: PeopleModelTests, PeopleTests; screen not driven"
 mobile/test/presentation/pages/drift_remote_album_page_test.dart,6ee9700abeeb,database,17,changed,Layout rows are the prototype's; the edit and date rules are tested on the models,"swift_test: AlbumPageModelTests, AlbumFormsTests"
-mobile/test/presentation/pages/library_page_test.dart,34bbb251145c,widget,20,todo,,
+mobile/test/presentation/pages/library_page_test.dart,34bbb251145c,widget,20,changed,"Albums is a shelf whose title opens the list, and a row while it has none, where the bar shows Spaces; the rule is tested, the push seen on a simulator","swift_test: LibraryShelfTests, LibraryRowTests"
 mobile/test/presentation/pages/slideshow_page_test.dart,f712b8ab3bd7,widget,37,changed,"Its clock, zoom, progress and order are ported; shuffle never draws the photo on screen again, and reduced motion keeps a short fade (spec 5). The bar, the fade and the spinner are UIKit with no unit harness in the package and were seen on a simulator","swift_test: SlideshowClockTests, SlideshowOrderTests"
 mobile/test/presentation/pages/space_album_detail_page_test.dart,e15aa623f4d5,widget,19,changed,"The bar and its menu are the system's; the gates, add, remove, unlink and closing are tested on the model","swift_test: SpaceAlbumPageModelTests, SpaceAlbumPolicyTests"
 mobile/test/presentation/pages/space_albums_link_wiring_test.dart,13a033833770,database,19,ported,,"swift_test: SpaceAlbumLinkingTests, SpaceAlbumChangesTests, SpaceAlbumsModelTests"

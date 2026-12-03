@@ -1,0 +1,45 @@
+import CoreAPI
+import CoreDB
+import CoreModel
+import CoreREST
+import FeatureLibrary
+import Foundation
+import UIMotion
+
+/// The Library's own model (20): its lists from the database, the photo library's albums, partners, pins in the app's settings,
+/// and the faces of albums and spaces for the pinned row.
+extension Features {
+  func makeLibrary() -> LibraryModel {
+    let core = core, session = session, user = session.account.userId, db = core.db
+    let timelines = core.library.timelines, settings = core.appSettings, facts = core.facts.state, link = core.connection.link
+    var s = LibraryServices(
+      open: { list in timelines.open(.main(.both)) { LibraryListTimeline(list, viewer: $0) } }, strings: main.strings
+    )
+    s.deviceAlbums = { core.library.device.albums(session.account) }
+    s.partners = { (try? await DatabasePartners(db).partners(of: user).sharedBy) ?? [] }
+    s.pins = { settings.value.libraryPins }
+    s.setPins = { pins in settings.change { $0.libraryPins = pins } }
+    s.capabilities = { facts.value.capabilities }
+    s.trashDays = { facts.value.config?.trashDays }
+    s.isOffline = { link.value?.isAvailable != true }
+    s.isReadOnly = { settings.value.readOnly }
+    s.trash = LibraryTrashCalls(ApiCaller(core.connection.transport(session)))
+    let albums = albums, spaces = spaces, toasts = toasts, sync = core.sync
+    s.faces = { route in
+      switch route {
+      case let .album(id):
+        albums.list.all.first { $0.id == id }.map { PinFace($0.name, cover: $0.cover, color: $0.coverColor, symbol: "rectangle.stack") }
+      case let .space(id):
+        spaces.list.all.first { $0.id == id }.map { PinFace($0.name, cover: $0.cover, color: $0.coverColor, symbol: "person.2") }
+      default: nil
+      }
+    }
+    s.candidates = {
+      albums.list.all.map { (Route.album($0.id), $0.name) } + spaces.list.all.map { (Route.space($0.id), $0.name) }
+    }
+    s.changed = { sync.request() }
+    s.say = { toasts.say($0) }
+    s.feel = { Haptics.shared.play($0) }
+    return LibraryModel(s)
+  }
+}

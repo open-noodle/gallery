@@ -431,6 +431,8 @@ public struct PhotoPeopleStrip: View {
 
   public var body: some View {
     let text = PeopleText(strings: strings)
+    // Nothing here asks for the people: a strip with none draws no view, and modifiers of an empty group reach nothing, so it
+    // never asked (22). Whoever shows it calls `model.show` for each photo, as the details do through their section's `shown`.
     Group {
       if !model.people.isEmpty {
         Section(strings(S.people)) {
@@ -445,8 +447,6 @@ public struct PhotoPeopleStrip: View {
         Section { Text(strings(S.errors_failed_to_load_people)).foregroundStyle(.secondary) }
       }
     }
-    .onAppear { model.show(asset, owner: owner) }
-    .onChange(of: asset) { model.show(asset, owner: owner) }
     .sheet(item: $naming) { person in NameSheet(person: person, book: model.book) { naming = nil } }
   }
 

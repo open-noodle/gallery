@@ -66,7 +66,7 @@ import UITimeline
   /// What the app would do: the viewer's details and menu, the selection's actions.
   private func register(_ viewing: Viewing, _ acting: Acting?) {
     let s = viewing.services!, edits = edits, strip = strip
-    let people = ViewerDetailsSection("people", order: 150) { row, _ in
+    let people = ViewerDetailsSection("people", order: 150, shown: { strip.show($0.ref.remote, owner: $0.owner) }) { row, _ in
       AnyView(
         PhotoPeopleStrip(
           strip, asset: row.ref.remote, owner: row.owner, takenOn: dayOf(wallMillis: row.localDateTime ?? row.createdAt),

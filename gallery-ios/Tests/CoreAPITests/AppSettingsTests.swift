@@ -51,6 +51,7 @@ struct AppSettingsTests {
       $0.slideshowDirection = .shuffle
       $0.troubleshooting = true
       $0.whatsNewSeen = "5.6.0"
+      $0.libraryPins = [#"{"album":{"_0":"x"}}"#, ""]
     }
     let made = settings.value
     #expect(AppSettingsPort(store).value == made)
