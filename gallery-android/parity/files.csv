@@ -297,8 +297,8 @@ mobile/test/providers/timeline/photos_overview_zoom_provider_test.dart,f18513b7b
 mobile/test/providers/timeline/temporal_scope_provider_test.dart,aeac0b748e85,pure,13,na,"No timeline is narrowed to a year or month here: Years and Months are densities of the one index (4.3), and a card scrolls",
 mobile/test/providers/timeline/timeline_grouping_spec_test.dart,92f961b703bb,database,14,changed,No Group by setting (5.1),kotlin_test: TimelineLayersTest (begins in All)
 mobile/test/providers/timeline/zoom_anchor_provider_test.dart,0e418833a565,pure,14,changed,The place is a photo and not a date (4.3),kotlin_test: TimelineLayersTest
-mobile/test/providers/view_intent/view_intent_handler_android_test.dart,95715aeb97d9,widget,31,todo,,
-mobile/test/providers/view_intent/view_intent_pending_provider_test.dart,9e4994326a32,pure,31,todo,,
+mobile/test/providers/view_intent/view_intent_handler_android_test.dart,95715aeb97d9,widget,31,changed,an opened file waits for a sign-in as a pending route and its copy is kept until then or a day; IncomingModelTest and IncomingOnDeviceTest,
+mobile/test/providers/view_intent/view_intent_pending_provider_test.dart,9e4994326a32,pure,31,changed,no ten-minute limit: the pending route waits for the sign-in and BatchStore.sweep takes copies after a day; BatchStoreTest,
 mobile/test/repositories/album_api_repository_test.dart,b2f6b2e5c2c6,service,17,changed,an empty description is sent as one: older servers refuse a null (measured on 5.2.0),"kotlin_test: CollectionContractTest, CollectionsTest, LiveCollectionListsTest"
 mobile/test/repositories/api_repository_lazy_resolution_test.dart,5f76f9cd717e,service,5,changed,A call is made for one session and finds its current address when it is sent; after another sign-in it is refused instead of going to the new server,"kotlin_test: SignInTest, ServerConnectionTest, SecretsStayTest; one transport for all generated calls, so one test stands for the ten repositories"
 mobile/test/repositories/asset_api_repository_test.dart,2eea785914dc,service,16,ported,,kotlin_test: MutationConformanceTest
@@ -312,14 +312,14 @@ mobile/test/services/action.service_test.dart,37b5e9b95054,database,16,ported,,k
 mobile/test/services/auth.service_test.dart,945ea2e9c639,database,5,ported,,"kotlin_test: SignInTest, DiscoveryTest; endpoint switching is slice 29, in cases.csv"
 mobile/test/services/background_upload.service_test.dart,0a56154d5b5c,database,8,ported,,see cases
 mobile/test/services/cleanup.service_test.dart,15184fdebdf0,service,33,todo,,"upstream Free up space, not Library Cleanup"
-mobile/test/services/deep_link_service_test.dart,855c73c50472,service,31,todo,,
+mobile/test/services/deep_link_service_test.dart,855c73c50472,service,31,ported,DeepLinkParserTest and MainViewModelTest; a space link opens its page which says when it is not there; an album that does not hold the photo is dropped (AssetDestination),
 mobile/test/services/foreground_upload.service_test.dart,a0209bc36368,database,8,ported,,see cases
 mobile/test/services/immich_logger.service_test.dart,25ce67f18001,widget,6,changed,"The startup failure and the log of an earlier process are shared as in Flutter, but server addresses are redacted in this log too",kotlin_test: StartupTest
 mobile/test/services/local_files_manager.service_test.dart,62fd608b12dc,pure,33,na,Not carried: the unused LocalFilesManagerPlugin,
 mobile/test/services/oauth_service_test.dart,46d1ff9ac671,pure,5,ported,,kotlin_test: SignInTest
 mobile/test/services/shared_link.service_test.dart,e08d0b06695d,service,26,ported,,kotlin_test: SharedLinksTest
-mobile/test/services/view_intent_asset_resolver_test.dart,fb1e1aa20287,database,31,todo,,
-mobile/test/services/view_intent_service_test.dart,d1b7e135b514,service,31,todo,,
+mobile/test/services/view_intent_asset_resolver_test.dart,fb1e1aa20287,database,31,changed,an opened file is always shown from its copy and never taken for a photo of the phone: Flutter guesses one by a trailing number or name and size and can pick another,
+mobile/test/services/view_intent_service_test.dart,d1b7e135b514,service,31,ported,BatchStoreTest and IncomingReader (copies of this app only and swept at a start),
 mobile/test/unit/presentation/actions/album_action_test.dart,890e542d9539,widget,17,ported,,see cases
 mobile/test/unit/presentation/actions/archive_action_test.dart,c559ea4fce1e,widget,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/asset_debug_action_test.dart,504b205412d5,widget,16,ported,,kotlin_test: EligibilityTest
