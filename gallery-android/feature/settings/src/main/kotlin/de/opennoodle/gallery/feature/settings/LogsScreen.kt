@@ -115,7 +115,7 @@ fun LogsScreen(
     if (detail != null) Detail(detail, zone, onCopy) { opened = null }
     else Column(Modifier.safeDrawingPadding()) {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        PageBar(tr(S.logs), onBack, Modifier.weight(1f))
+        @Suppress("DEPRECATION") PageBar(tr(S.logs), onBack, Modifier.weight(1f))
         IconButton({ confirming = true }, Modifier.testTag("clear-logs"), enabled = !lines.isNullOrEmpty()) { Icon(SettingsIcons.Delete, tr(S.clear)) }
         IconButton(onShare, Modifier.padding(end = 4.dp).testTag("share-logs")) { Icon(SettingsIcons.Share, tr(S.share_logs)) }
       }
@@ -138,7 +138,7 @@ fun LogsScreen(
     }
   }
   if (confirming) {
-    Confirm(
+    @Suppress("DEPRECATION") Confirm(
       null, tr(S.settings_logs_clear_confirmation), tr(S.clear),
       onConfirm = {
         confirming = false
@@ -184,7 +184,7 @@ private fun Entry(entry: LogEntry, zone: ZoneId, onOpen: () -> Unit) {
 @Composable
 private fun Detail(entry: LogEntry, zone: ZoneId, onCopy: (String) -> Unit, onBack: () -> Unit) {
   Column(Modifier.safeDrawingPadding()) {
-    PageBar(tr(S.log_detail_title), onBack)
+    @Suppress("DEPRECATION") PageBar(tr(S.log_detail_title), onBack)
     LazyColumn(Modifier.fillMaxSize().testTag("log-detail"), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 8.dp)) {
       item {
         Text(

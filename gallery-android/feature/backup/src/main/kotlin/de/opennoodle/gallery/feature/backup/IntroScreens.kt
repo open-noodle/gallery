@@ -43,10 +43,11 @@ import de.opennoodle.gallery.core.api.DeviceAlbumId
 import de.opennoodle.gallery.core.api.MediaAccess
 import de.opennoodle.gallery.ui.design.components.AnswerCard
 import de.opennoodle.gallery.ui.design.components.Appearing
-import de.opennoodle.gallery.ui.design.components.BigButton
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.QuietButton
 import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.SecondButton
 import de.opennoodle.gallery.ui.design.components.StatusIcons
 import de.opennoodle.gallery.ui.design.components.StepArt
 import de.opennoodle.gallery.ui.design.components.StepColumn
@@ -170,7 +171,7 @@ private fun Arriving(arriving: Boolean, modifier: Modifier) {
 private fun Ask(icon: ImageVector, title: String, text: String, button: String, onAsk: () -> Unit, onLater: () -> Unit) {
   StepArt(icon)
   StepTitle(title, text)
-  BigButton(button, onAsk, Modifier.testTag("allow"))
+  MainButton(button, onAsk, Modifier.testTag("allow"))
   QuietButton(tr(S.backup_not_now), "not-now", Modifier.padding(top = 6.dp).fillMaxWidth(), onClick = onLater)
 }
 
@@ -187,10 +188,10 @@ private fun Photos(state: IntroState, actions: IntroActions, onGoOn: () -> Unit)
   Appearing(if (none) tr(S.backup_intro_none) to tr(S.backup_intro_none_text) else null) { (title, text) ->
     AnswerCard(Icons.Hide, color(Tone.Warn), title, text, Modifier.padding(bottom = 12.dp).testTag("none"))
   }
-  BigButton(tr(if (some) S.backup_allow_all_photos else if (none) S.backup_ask_again else S.backup_intro_choose_access), actions::askPhotos, Modifier.testTag("allow"))
+  MainButton(tr(if (some) S.backup_allow_all_photos else if (none) S.backup_ask_again else S.backup_intro_choose_access), actions::askPhotos, Modifier.testTag("allow"))
   if (some || none) {
     Spacer(Modifier.height(10.dp))
-    BigButton(tr(if (some) S.backup_intro_go_on else S.backup_intro_go_without), onGoOn, Modifier.testTag("go-on"), tonal = true)
+    SecondButton(tr(if (some) S.backup_intro_go_on else S.backup_intro_go_without), onGoOn, Modifier.testTag("go-on"))
   } else {
     QuietButton(tr(S.backup_not_now), "not-now", Modifier.padding(top = 6.dp).fillMaxWidth(), onClick = onGoOn)
   }

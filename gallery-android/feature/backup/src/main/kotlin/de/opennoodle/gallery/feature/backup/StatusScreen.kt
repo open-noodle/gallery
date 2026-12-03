@@ -90,10 +90,10 @@ import de.opennoodle.gallery.core.backup.UploadingFile
 import de.opennoodle.gallery.core.backup.VerifyGroup
 import de.opennoodle.gallery.ui.design.components.ActionRow
 import de.opennoodle.gallery.ui.design.components.AnswerCard
-import de.opennoodle.gallery.ui.design.components.BigButton
 import de.opennoodle.gallery.ui.design.components.Group
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.LargePage
+import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.QuietButton
 import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.components.StatusIcons
@@ -580,7 +580,7 @@ private fun FirstWords() {
 @Composable
 private fun FirstButtons(actions: StatusActions) {
   val haptics = LocalHaptics.current
-  BigButton(
+  MainButton(
     tr(S.backup_choose),
     {
       haptics.play(Haptic.Tick)

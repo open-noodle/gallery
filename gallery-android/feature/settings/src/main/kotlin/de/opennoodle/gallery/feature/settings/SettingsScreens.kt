@@ -173,7 +173,7 @@ fun LanguageScreen(shipped: List<AppLocale>, current: AppLocale?, onChoose: (App
   LaunchedEffect(query) { list.scrollToItem(0) }
   Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
     Column(Modifier.safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-      PageBar(tr(S.language), onBack)
+      @Suppress("DEPRECATION") PageBar(tr(S.language), onBack)
       OutlinedTextField(
         query, { query = it },
         Modifier.widthIn(max = 528.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp).testTag("language-search"),

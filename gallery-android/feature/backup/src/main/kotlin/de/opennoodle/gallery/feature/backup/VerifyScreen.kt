@@ -45,10 +45,10 @@ import de.opennoodle.gallery.core.backup.VerifyResult
 import de.opennoodle.gallery.core.model.DeviceKey
 import de.opennoodle.gallery.ui.design.components.ActionRow
 import de.opennoodle.gallery.ui.design.components.AnswerCard
-import de.opennoodle.gallery.ui.design.components.BigButton
 import de.opennoodle.gallery.ui.design.components.Group
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.LargePage
+import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.QuietButton
 import de.opennoodle.gallery.ui.design.components.StatusIcons
 import de.opennoodle.gallery.ui.design.strings.S
@@ -172,7 +172,7 @@ private fun Before(page: VerifyPage, actions: VerifyActions) {
   Lead(tr(S.backup_verify_lead))
   page.lastAt?.let { Lead(tr(S.backup_check_last, "time" to rememberMoments().past(it, page.now))) }
   if (page.away) Text(tr(S.backup_verify_offline), Modifier.padding(start = 6.dp, bottom = 10.dp).testTag("offline"), style = MaterialTheme.typography.bodyMedium)
-  BigButton(
+  MainButton(
     tr(S.backup_verify_start),
     {
       haptics.play(Haptic.Tick)

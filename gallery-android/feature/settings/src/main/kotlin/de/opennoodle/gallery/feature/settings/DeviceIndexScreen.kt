@@ -111,7 +111,7 @@ fun DeviceIndexScreen(
   val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onRefresh() }
   Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
     Column(Modifier.safeDrawingPadding()) {
-      PageBar(tr(S.on_this_device), onBack)
+      @Suppress("DEPRECATION") PageBar(tr(S.on_this_device), onBack)
       FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         TextButton({ ask.launch(permissions.toTypedArray()) }, Modifier.heightIn(min = 48.dp).testTag("grant")) { Text(tr(S.grant_permission)) }
         TextButton(onRefresh, Modifier.heightIn(min = 48.dp).testTag("refresh")) { Text(tr(S.refresh)) }

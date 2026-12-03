@@ -74,7 +74,7 @@ internal fun ConfigureScreen(
 ) {
   Surface(modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = MaterialTheme.colorScheme.surface) {
     Column(Modifier.safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-      PageBar(tr(S.widget_random_title), onBack)
+      @Suppress("DEPRECATION") PageBar(tr(S.widget_random_title), onBack)
       when (state) {
         ConfigureState.Loading -> {
           val loading = tr(S.loading)

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -32,15 +31,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,7 +47,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -123,37 +115,6 @@ fun StepArt(icon: ImageVector) {
     }.size(104.dp).background(colors.primaryContainer, RoundedCornerShape(36.dp)),
     Alignment.Center,
   ) { Icon(icon, null, Modifier.size(50.dp), tint = colors.onPrimaryContainer) }
-}
-
-/** The button turns into its own progress, without changing size. */
-@Composable
-fun BigButton(
-  text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false, tonal: Boolean = false, icon: ImageVector? = null,
-) {
-  val policy = LocalMotionPolicy.current
-  val press = { if (!busy) onClick() }
-  val label: @Composable () -> Unit = {
-    AnimatedContent(
-      busy, transitionSpec = { fadeIn(policy.fade()) togetherWith fadeOut(policy.fade(Duration.Instant)) }, contentAlignment = Alignment.Center, label = "busy",
-    ) { waits ->
-      if (waits) {
-        CircularProgressIndicator(Modifier.size(24.dp), LocalContentColor.current, 2.5.dp)
-      } else {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          if (icon != null) Icon(icon, null, Modifier.padding(end = 10.dp).size(20.dp))
-          Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        }
-      }
-    }
-  }
-  val shape = modifier.fillMaxWidth().heightIn(min = 56.dp)
-  if (tonal) FilledTonalButton(press, shape, enabled || busy, contentPadding = ButtonDefaults.ContentPadding) { label() }
-  else Button(press, shape, enabled || busy, contentPadding = ButtonDefaults.ContentPadding) { label() }
-}
-
-@Composable
-fun QuietButton(text: String, tag: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-  TextButton(onClick, modifier.heightIn(min = 48.dp).testTag(tag), enabled) { Text(text, fontWeight = FontWeight.SemiBold) }
 }
 
 /** An answer to what was just done, in the place where it was done. [tint] says how it went. */

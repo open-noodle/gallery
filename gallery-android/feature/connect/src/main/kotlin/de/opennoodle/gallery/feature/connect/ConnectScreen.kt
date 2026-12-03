@@ -84,11 +84,12 @@ import de.opennoodle.gallery.core.rest.connect.FindResult
 import de.opennoodle.gallery.core.rest.connect.VersionMismatch
 import de.opennoodle.gallery.ui.design.components.AnswerCard
 import de.opennoodle.gallery.ui.design.components.Appearing
-import de.opennoodle.gallery.ui.design.components.BigButton
 import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.QuietButton
 import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.SecondButton
 import de.opennoodle.gallery.ui.design.components.StatusIcons
 import de.opennoodle.gallery.ui.design.components.StepColumn
 import de.opennoodle.gallery.ui.design.components.StepSlide
@@ -102,8 +103,8 @@ import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
-import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /**
  * [pending] is where a link wanted to go before there was a session; [expired] when the server ended the last one. [offline]: this
@@ -250,7 +251,7 @@ private fun Address(frame: ConnectFrame, state: ConnectState, actions: ConnectAc
     actions.find()
   }
   Problem(state, actions)
-  if (state.question !is Question.PlainHttp) BigButton(tr(S.next), find, Modifier.testTag("next"), state.busy == null, state.busy == Busy.Find)
+  if (state.question !is Question.PlainHttp) MainButton(tr(S.next), find, Modifier.testTag("next"), state.busy == null, state.busy == Busy.Find)
   FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.SpaceBetween) {
     QuietButton(tr(S.connect_more), "more-options", onClick = actions::openSettings)
     QuietButton(tr(S.login_form_try_demo), "demo", enabled = state.busy == null && !frame.offline, onClick = actions::demo)
@@ -315,7 +316,7 @@ private fun Login(frame: ConnectFrame, state: ConnectState, step: Step.Login, ac
     QuietButton(tr(S.retry), "retry", enabled = state.busy == null, onClick = actions::retryOptions)
   }
   // Its own wording, and before the password: whoever has it will want it.
-  step.oauth?.let { BigButton(it, actions::oauth, Modifier.testTag("oauth"), state.busy == null, state.busy == Busy.OAuth, icon = StatusIcons.Key) }
+  step.oauth?.let { MainButton(it, actions::oauth, Modifier.testTag("oauth"), state.busy == null, state.busy == Busy.OAuth, icon = StatusIcons.Key) }
   if (step.password && step.oauth != null) Row(Modifier.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
     HorizontalDivider(Modifier.weight(1f))
     Text(tr(S.connect_or_password), Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
@@ -351,7 +352,10 @@ private fun PasswordForm(state: ConnectState, step: Step.Login, actions: Connect
   Password(password, { password = it }, tr(S.password), "password", ContentType.Password, ImeAction.Go, submit)
   PlainHttp(state, actions, tr(S.cancel), actions::dismiss)
   Problem(state, actions)
-  if (state.question !is Question.PlainHttp) BigButton(tr(S.login), submit, Modifier.testTag("login"), state.busy == null && problem == null, state.busy == Busy.Password, tonal = step.oauth != null)
+  if (state.question !is Question.PlainHttp) {
+    if (step.oauth != null) SecondButton(tr(S.login), submit, Modifier.testTag("login"), state.busy == null && problem == null, state.busy == Busy.Password)
+    else MainButton(tr(S.login), submit, Modifier.testTag("login"), state.busy == null && problem == null, state.busy == Busy.Password)
+  }
 }
 
 /** Which server, and whether what is said to it is private. Leads back to its address. */
@@ -386,7 +390,7 @@ private fun ChangePassword(state: ConnectState, step: Step.ChangePassword, actio
   val submit = { if (ready) actions.changePassword(current, new) }
   Password(again, { again = it }, tr(S.change_password_form_confirm_password), "again", ContentType.NewPassword, ImeAction.Go, submit, mismatch)
   Problem(state, actions)
-  BigButton(tr(S.change_password), submit, Modifier.testTag("change"), ready, state.busy == Busy.ChangePassword)
+  MainButton(tr(S.change_password), submit, Modifier.testTag("change"), ready, state.busy == Busy.ChangePassword)
 }
 
 /** What went wrong, in the place where it did. */
