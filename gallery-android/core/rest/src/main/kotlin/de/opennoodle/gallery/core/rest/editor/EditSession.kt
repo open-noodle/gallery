@@ -58,7 +58,7 @@ sealed interface EditorState {
 class EditSession(
   val photo: RemoteId,
   private val tools: EditTools,
-  private val server: EditServer,
+  private val server: EditCalls,
   private val edited: Flow<RemoteId>,
   private val scope: CoroutineScope,
   /** What was shown before the process ended. */

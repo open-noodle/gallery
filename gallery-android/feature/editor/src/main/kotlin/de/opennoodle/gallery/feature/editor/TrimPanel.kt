@@ -67,11 +67,15 @@ internal fun clock(ms: Long): String {
   return "$minutes:${seconds.toString().padStart(2, '0')}.${tenths % 10}"
 }
 
-/** The video as it plays, from the original; it plays within the kept part and starts over at its start. */
+/**
+ * The video as it plays, from the original; it plays within the kept part and stops at its end, back at its start. Its place is
+ * read once a frame while it plays, and not at all while it rests.
+ */
 @Composable
-internal fun TrimPreview(clip: EditorClip?, trim: Trim, position: (Long) -> Unit, modifier: Modifier = Modifier) {
+internal fun TrimPreview(clip: EditorClip?, trim: Trim, playing: Boolean, position: (Long) -> Unit, stopped: () -> Unit, modifier: Modifier = Modifier) {
   val kept by rememberUpdatedState(trim)
   val tell by rememberUpdatedState(position)
+  val stop by rememberUpdatedState(stopped)
   Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
     if (clip == null) return@Box
     AndroidView(
@@ -79,13 +83,16 @@ internal fun TrimPreview(clip: EditorClip?, trim: Trim, position: (Long) -> Unit
       modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).testTag("trim-video"),
     )
     DisposableEffect(clip) { onDispose { clip.release() } }
-    LaunchedEffect(clip) {
-      while (true) {
+    LaunchedEffect(clip, playing) {
+      while (playing) {
         withFrameMillis { }
         val at = clip.position
-        if (clip.isPlaying && (at >= kept.endMs || at < kept.startMs - 250)) {
+        if (!clip.isPlaying || at >= kept.endMs || at < kept.startMs - 250) {
           clip.play(false)
           clip.seek(kept.startMs)
+          tell(kept.startMs)
+          stop()
+          break
         }
         tell(at)
       }

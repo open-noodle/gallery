@@ -229,11 +229,20 @@ private fun DrawScope.drawPhoto(picture: ImageBitmap, rect: Rect, orientation: O
 
 private val Shade = Color.Black.copy(alpha = .6f)
 
+/** Four bands around what is kept, on whole pixels, so that no seam between two of them shows lighter. */
 private fun DrawScope.dim(all: Rect, kept: Rect) {
-  drawRect(Shade, all.topLeft, Size(all.width, (kept.top - all.top).coerceAtLeast(0f)))
-  drawRect(Shade, Offset(all.left, kept.bottom), Size(all.width, (all.bottom - kept.bottom).coerceAtLeast(0f)))
-  drawRect(Shade, Offset(all.left, kept.top), Size((kept.left - all.left).coerceAtLeast(0f), kept.height))
-  drawRect(Shade, Offset(kept.right, kept.top), Size((all.right - kept.right).coerceAtLeast(0f), kept.height))
+  val l = kept.left.roundToInt().toFloat()
+  val t = kept.top.roundToInt().toFloat()
+  val r = kept.right.roundToInt().toFloat()
+  val b = kept.bottom.roundToInt().toFloat()
+  val al = all.left.roundToInt().toFloat()
+  val at = all.top.roundToInt().toFloat()
+  val ar = all.right.roundToInt().toFloat()
+  val ab = all.bottom.roundToInt().toFloat()
+  drawRect(Shade, Offset(al, at), Size(ar - al, (t - at).coerceAtLeast(0f)))
+  drawRect(Shade, Offset(al, b), Size(ar - al, (ab - b).coerceAtLeast(0f)))
+  drawRect(Shade, Offset(al, t), Size((l - al).coerceAtLeast(0f), b - t))
+  drawRect(Shade, Offset(r, t), Size((ar - r).coerceAtLeast(0f), b - t))
 }
 
 private fun DrawScope.frameLines(rect: Rect, thirds: Boolean, density: Float) {

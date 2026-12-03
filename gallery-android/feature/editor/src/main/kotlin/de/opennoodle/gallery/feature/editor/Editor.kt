@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -56,6 +57,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.ServerText
@@ -174,7 +176,10 @@ internal fun EditorScreen(open: OpenEdit, stage: EditorStage, modifier: Modifier
 private fun TopBar(ready: EditorState.Ready?, online: Boolean, onClose: () -> Unit, onUndo: () -> Unit, onRedo: () -> Unit, onSave: () -> Unit) {
   Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
     IconButton(onClose, Modifier.testTag("editor-close")) { Icon(Icons.Close, tr(S.close)) }
-    Text(tr(S.edit), Modifier.weight(1f).padding(start = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+    Text(
+      tr(S.edit), Modifier.weight(1f).padding(start = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge, maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
     val idle = ready != null && !ready.saving
     IconButton(onUndo, Modifier.testTag("undo"), enabled = idle && ready.history.canUndo) { Icon(EditorIcons.Undo, tr(S.undo)) }
     IconButton(onRedo, Modifier.testTag("redo"), enabled = idle && ready.history.canRedo) { Icon(EditorIcons.Redo, tr(S.redo)) }
@@ -224,7 +229,7 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
 
   val preview: @Composable (Modifier) -> Unit = { modifier ->
     if (tool == EditorTool.Trim) {
-      TrimPreview(clip, ready.draft.trim!!, { position = it; playing = clip?.isPlaying == true }, modifier)
+      TrimPreview(clip, ready.draft.trim!!, playing, { position = it }, { playing = false }, modifier)
     } else {
       PhotoPreview(open, ready, tool == EditorTool.Crop && !ready.transformsLocked && enabled, ports, modifier)
     }
@@ -270,7 +275,8 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
           onWhole = { session.change(draft.copy(trim = trim.whole())) },
         ) }
       }
-      ResetRow(enabled && ready.canReset, session::reset)
+      // A video's own reset is "Reset to full duration".
+      if (tool != EditorTool.Trim) ResetRow(enabled && ready.canReset, session::reset)
     }
   }
 
@@ -289,32 +295,35 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
 
 @Composable
 private fun ToolTabs(tools: List<EditorTool>, shown: EditorTool, onPick: (EditorTool) -> Unit) {
-  Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).selectableGroup(), horizontalArrangement = Arrangement.Center) {
-    for (tool in tools) {
-      val selected = tool == shown
-      val color = if (selected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = .7f)
-      Row(
-        Modifier.heightIn(min = 48.dp).selectable(selected, role = Role.Tab) { onPick(tool) }.padding(horizontal = 16.dp).testTag("tool-${tool.name}"),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Icon(
-          when (tool) {
-            EditorTool.Crop -> EditorIcons.Crop
-            EditorTool.Adjust -> EditorIcons.Adjust
-            EditorTool.Trim -> EditorIcons.Trim
-          },
-          null, tint = color,
-        )
-        Text(
-          tr(
+  // At a large font the tools scroll rather than break their names; otherwise they sit in the middle.
+  Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp).selectableGroup()) {
+      for (tool in tools) {
+        val selected = tool == shown
+        val color = if (selected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = .7f)
+        Row(
+          Modifier.heightIn(min = 48.dp).selectable(selected, role = Role.Tab) { onPick(tool) }.padding(horizontal = 16.dp).testTag("tool-${tool.name}"),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Icon(
             when (tool) {
-              EditorTool.Crop -> S.crop
-              EditorTool.Adjust -> S.editor_adjust
-              EditorTool.Trim -> S.editor_trim
+              EditorTool.Crop -> EditorIcons.Crop
+              EditorTool.Adjust -> EditorIcons.Adjust
+              EditorTool.Trim -> EditorIcons.Trim
             },
-          ),
-          Modifier.padding(start = 8.dp), color = color, style = MaterialTheme.typography.labelLarge,
-        )
+            null, tint = color,
+          )
+          Text(
+            tr(
+              when (tool) {
+                EditorTool.Crop -> S.crop
+                EditorTool.Adjust -> S.editor_adjust
+                EditorTool.Trim -> S.editor_trim
+              },
+            ),
+            Modifier.padding(start = 8.dp), color = color, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false,
+          )
+        }
       }
     }
   }

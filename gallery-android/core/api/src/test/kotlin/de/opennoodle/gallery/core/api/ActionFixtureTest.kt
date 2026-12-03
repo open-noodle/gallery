@@ -90,7 +90,8 @@ class ActionFixtureTest {
 
   @Test
   fun `the fixture's letters and names are the ones known here`() {
-    val known = AssetAction.entries.map(::wire).toSet() - "addTo"
+    // A turn of a selection is the web's (slice 34): the Flutter app has none, and its fixture never offers one.
+    val known = AssetAction.entries.map(::wire).toSet() - "addTo" - "rotate"
     val named = root.getValue("rows").jsonArray.flatMap { row -> (row.jsonObject.getValue("offers") as JsonArray).map { it.jsonPrimitive.content } }.toSet()
     assertEquals(known, named)
   }
