@@ -210,6 +210,17 @@ class JournalTest {
   }
 
   @Test
+  fun `a try of which nobody knows whether the server has it is not forgotten, though it has no time`() = journal {
+    sending(me, photo, ofFile, sha1, "r")
+    withdrawn(me, photo)
+    prune(me, 5_000)
+    assertEquals(listOf(AttemptPhase.Checking), attempts(me).map { it.phase })
+    failed(me, photo, ofFile, sha1, AttemptPhase.Checking, AttemptError.Failed, null, 10, same(1_000))
+    prune(me, 5_000)
+    assertEquals(1, attempts(me).size)
+  }
+
+  @Test
   fun `accepting ends the try and writes down what is left to do, or none of it`() = journal {
     sending(me, photo, ofFile, sha1, "r1")
     accept(me, accepted(), listOf(photo), listOf(Followup.Stack(other), Followup.Remember(photo.key)))
