@@ -1,0 +1,166 @@
+#if canImport(UIKit)
+import CoreAPI
+import CoreModel
+import GalleryStrings
+import SwiftUI
+import UIDesign
+import UIMotion
+
+/// A photo's small picture, square; a plain square until it came. Its words are its row's.
+struct PlaceCover: View {
+  let services: PlacesServices
+  let asset: RemoteId
+  let side: CGFloat
+  @State private var picture: CGImage?
+  @Environment(\.displayScale) private var scale
+
+  var body: some View {
+    ZStack {
+      Rectangle().fill(.quaternary)
+      if let picture {
+        Image(decorative: picture, scale: 1).resizable().scaledToFill()
+      } else {
+        Image(systemName: "mappin.and.ellipse").foregroundStyle(.secondary)
+      }
+    }
+    .frame(width: side, height: side)
+    .clipShape(.rect(cornerRadius: 8))
+    .accessibilityHidden(true)
+    .task(id: asset) { picture = await services.picture(asset, Int(side * scale)) }
+  }
+}
+
+/// The viewer's cities, with a search and the way to the map (24.1). The host gives it a navigation stack.
+public struct PlacesPage: View {
+  @Bindable var model: PlacesModel
+  @Environment(\.strings) private var strings
+  @ScaledMetric(relativeTo: .body) private var side: CGFloat = 56
+
+  public init(_ model: PlacesModel) { self.model = model }
+
+  public var body: some View {
+    content
+      .navigationTitle(strings(S.places))
+      .searchable(text: $model.search, prompt: strings(S.filter_places))
+      .task { model.appear() }
+      .onDisappear { model.disappear() }
+  }
+
+  @ViewBuilder private var content: some View {
+    switch model.places {
+    case .loading:
+      ProgressView().accessibilityLabel(strings(S.loading))
+    case .failed:
+      ContentUnavailableView {
+        Label(strings(S.failed_to_load_assets), systemImage: "exclamationmark.triangle")
+      } actions: {
+        Button(strings(S.retry)) { model.retry() }
+      }
+    case let .ready(all):
+      if all.isEmpty {
+        List {
+          mapRow
+          ContentUnavailableView(strings(S.no_places), systemImage: "mappin.slash", description: Text(strings(S.places_empty_description)))
+            .listRowSeparator(.hidden)
+        }
+      } else {
+        List {
+          if model.search.isEmpty { mapRow }
+          let shown = model.shown
+          if shown.isEmpty {
+            ContentUnavailableView(strings(S.no_places), systemImage: "magnifyingglass").listRowSeparator(.hidden)
+          }
+          ForEach(shown) { place in
+            Button { model.hooks.openPlace?(place.city) } label: {
+              HStack(spacing: 14) {
+                PlaceCover(services: model.services, asset: place.cover, side: side)
+                Text(place.city).font(.body).foregroundStyle(.primary).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+              }
+              .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(.isButton)
+          }
+        }
+        .listStyle(.plain)
+      }
+    }
+  }
+
+  /// The map is a page of its own: tiles are only fetched when somebody opens it.
+  @ViewBuilder private var mapRow: some View {
+    if let open = model.hooks.openMap, !model.services.styles().isOff {
+      Button { open(nil) } label: {
+        Label(strings(S.map), systemImage: "map").font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.vertical, 8)
+      }
+    }
+  }
+}
+
+/// One city's photos (24.1): the host's timeline of `PlaceTimeline`, under the city's name.
+public struct PlacePage<Photos: View>: View {
+  let model: PlacesModel
+  let city: String
+  let photos: Photos
+  @State private var at: Coordinate?
+  @Environment(\.strings) private var strings
+
+  public init(_ model: PlacesModel, city: String, @ViewBuilder photos: () -> Photos) {
+    self.model = model
+    self.city = city
+    self.photos = photos()
+  }
+
+  public var body: some View {
+    photos
+      .navigationTitle(city)
+      .toolbar {
+        if let open = model.hooks.openMap, !model.services.styles().isOff {
+          ToolbarItem(placement: .topBarTrailing) {
+            Button(strings(S.view_in_map), systemImage: "map") { open(at) }
+          }
+        }
+      }
+      .task(id: city) {
+        // The newest photo of the city is where the map opens.
+        guard let cover = model.places.value?.first(where: { $0.city == city })?.cover else { return }
+        at = try? await model.services.library.location(of: cover)
+      }
+  }
+}
+
+/// The Library's way to places (20.1): a few covers and how many places there are.
+public struct PlacesShelf: View {
+  let model: PlacesModel
+  let open: () -> Void
+  @Environment(\.strings) private var strings
+  @ScaledMetric(relativeTo: .body) private var side: CGFloat = 64
+
+  public init(_ model: PlacesModel, open: @escaping () -> Void) {
+    self.model = model
+    self.open = open
+  }
+
+  public var body: some View {
+    let places = model.places.value ?? []
+    Button(action: open) {
+      VStack(alignment: .leading, spacing: 8) {
+        Label(strings(S.places), systemImage: "map").font(.headline)
+        if !places.isEmpty {
+          HStack(spacing: 6) {
+            ForEach(places.prefix(4)) { PlaceCover(services: model.services, asset: $0.cover, side: side) }
+          }
+          Text(strings(S.places_count, ["count": .number(places.count)])).font(.subheadline).foregroundStyle(.secondary)
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .accessibilityElement(children: .combine)
+    .task { model.appear() }
+  }
+}
+#endif

@@ -1,0 +1,208 @@
+import CoreAPI
+import CoreModel
+import Foundation
+import GalleryStrings
+import Synchronization
+import Testing
+import UIDesign
+import UIMotion
+@testable import FeaturePlaces
+
+/// The places pages, the map's state and moving photos (24), over a library and a server that record what they were asked.
+@MainActor struct PlacesModelTests {
+  static let me = RemoteId(high: 1, low: 1)
+  static let them = RemoteId(high: 1, low: 2)
+
+  final class Library: PlacesLibrary {
+    let asked = Mutex<[MapOptions]>([])
+    let markers: [MapMarker]
+    let places: [Place]
+    let located: Coordinate?
+
+    init(markers: [MapMarker] = [], places: [Place] = [], located: Coordinate? = nil) {
+      self.markers = markers
+      self.places = places
+      self.located = located
+    }
+
+    func places(of viewer: RemoteId) -> AsyncThrowingStream<[Place], any Error> {
+      let list = places
+      return AsyncThrowingStream { $0.yield(list) }
+    }
+
+    func markers(of viewer: RemoteId, _ options: MapOptions, now: @escaping @Sendable () -> Int64)
+      -> AsyncThrowingStream<[MapMarker], any Error>
+    {
+      asked.withLock { $0.append(options) }
+      let list = markers
+      return AsyncThrowingStream { $0.yield(list) }
+    }
+
+    func location(of asset: RemoteId) async throws -> Coordinate? { located }
+  }
+
+  final class Server: LocationServer {
+    let sent = Mutex<[([RemoteId], Coordinate)]>([])
+    let refuses: Bool
+    init(refuses: Bool = false) { self.refuses = refuses }
+
+    func setLocation(_ assets: [RemoteId], _ at: Coordinate) async throws {
+      sent.withLock { $0.append((assets, at)) }
+      if refuses { throw AppError.forbidden }
+    }
+  }
+
+  private func services(
+    _ library: Library = Library(), _ server: Server = Server(), toasts: Toasts = Toasts(), offline: Bool = false, readOnly: Bool = false
+  ) -> PlacesServices {
+    var s = PlacesServices(library: library, server: server, strings: StringCatalog.shared.strings(.english), toasts: toasts)
+    s.user = { Self.me }
+    s.isOffline = { offline }
+    s.isReadOnly = { readOnly }
+    return s
+  }
+
+  private func row(_ n: UInt64, owner: RemoteId?, remote: Bool = true) -> ViewerRow {
+    let ref = AssetRef(row: RowKey(low: Int64(n)), remote: remote ? RemoteId(high: 5, low: n) : nil, device: remote ? nil : DeviceKey("d\(n)"))!
+    var r = ViewerRow(ref: ref, createdAt: 0)
+    r.owner = owner
+    return r
+  }
+
+  private func settle() async { for _ in 0..<20 { await Task.yield() }; try? await Task.sleep(for: .milliseconds(30)) }
+
+  // MARK: moving photos (`edit_action_test.dart` EditLocationAction)
+
+  /// Offered for the viewer's own photos on the server; never another's, a device photo, or while read-only.
+  @Test func onlyTheViewersOwnPhotosMove() {
+    let edits = LocationEdits(services())
+    let rows = [row(1, owner: Self.me), row(2, owner: Self.them), row(3, owner: nil, remote: false), row(4, owner: Self.me)]
+    #expect(edits.movable(rows) == [RemoteId(high: 5, low: 1), RemoteId(high: 5, low: 4)])
+    #expect(LocationEdits(services(readOnly: true)).movable(rows).isEmpty)
+  }
+
+  /// Saved for every photo at once, with the count said; the picker starts where one photo was.
+  @Test func savingMovesEveryPhotoAndSaysHowMany() async {
+    let server = Server(), toasts = Toasts()
+    let edits = LocationEdits(services(Library(located: Coordinate(latitude: 1, longitude: 2)), server, toasts: toasts))
+    let ids = [RemoteId(high: 5, low: 1), RemoteId(high: 5, low: 2)]
+    #expect(await edits.start([ids[0]]) == Coordinate(latitude: 1, longitude: 2))
+    #expect(await edits.start(ids) == nil, "of several nothing is known")
+    #expect(await edits.save(ids, Coordinate(latitude: 45.4642, longitude: 9.19)))
+    #expect(server.sent.withLock { $0.map(\.0) } == [ids])
+    #expect(toasts.current?.text == "2 location edited")
+  }
+
+  /// Offline nothing is sent, nothing waits to be, and the toast says why (4.12).
+  @Test func offlineNothingIsSentOrKept() async {
+    let server = Server()
+    let edits = LocationEdits(services(Library(), server, offline: true))
+    #expect(!(await edits.save([RemoteId(high: 5, low: 1)], Coordinate(latitude: 1, longitude: 1))))
+    #expect(server.sent.withLock { $0.isEmpty })
+  }
+
+  @Test func aRefusalIsSaid() async {
+    let toasts = Toasts()
+    #expect(!(await LocationEdits(services(Library(), Server(refuses: true), toasts: toasts)).save([RemoteId(high: 5, low: 1)], Coordinate(latitude: 1, longitude: 1))))
+    #expect(toasts.current?.text == "Unable to update location")
+  }
+
+  // MARK: the map (`map.widget.dart`, `map_bottom_sheet_timeline_test.dart`)
+
+  /// While a viewer lies over the map nothing it shows changes, and it reads again when it is uncovered (appendix A).
+  @Test func underAnOpenViewerTheMapStaysAsItWas() async {
+    let library = Library(markers: [
+      MapMarker(row: RowKey(low: 1), asset: RemoteId(high: 5, low: 1), latitude: 38.7, longitude: -9.1),
+    ])
+    let map = MapModel(services(library))
+    map.appear()
+    await settle()
+    map.show(MapBounds(south: 30, west: -20, north: 60, east: 10), zoom: 5)
+    try? await Task.sleep(for: MapModel.rest + .milliseconds(100))
+    let area = map.area
+    #expect(area != nil && map.areaCount == 1 && map.clusters.count == 1)
+    map.cover(true)
+    map.show(MapBounds(south: -10, west: -10, north: 10, east: 10), zoom: 5)
+    try? await Task.sleep(for: MapModel.rest + .milliseconds(100))
+    #expect(map.area == area && map.clusters.count == 1, "the list the viewer was opened from stays")
+    let asked = library.asked.withLock { $0.count }
+    map.cover(false)
+    await settle()
+    #expect(library.asked.withLock { $0.count } == asked + 1, "read again once uncovered")
+  }
+
+  /// A move of the map changes what is listed without reading the markers again; an option reads them again and is kept.
+  @Test func aMoveIsNotAReadButAnOptionIs() async {
+    let library = Library()
+    var kept: [MapOptions] = []
+    var s = services(library)
+    s.setOptions = { kept.append($0) }
+    let map = MapModel(s)
+    map.appear()
+    await settle()
+    map.show(MapBounds(south: 0, west: 0, north: 1, east: 1), zoom: 3)
+    map.show(MapBounds(south: 1, west: 1, north: 2, east: 2), zoom: 3)
+    await settle()
+    #expect(library.asked.withLock { $0.count } == 1)
+    map.choose { $0.withPartners = true }
+    await settle()
+    #expect(library.asked.withLock { $0.map(\.withPartners) } == [false, true])
+    #expect(kept.map(\.withPartners) == [true])
+    map.choose { $0.theme = .dark }
+    await settle()
+    #expect(library.asked.withLock { $0.count } == 2, "a theme draws the map anew and reads nothing")
+  }
+
+  /// A photo alone opens among those in sight; several are shown closer.
+  @Test func aTapOpensOneOrShowsSeveral() async {
+    let library = Library(markers: [
+      MapMarker(row: RowKey(low: 1), asset: RemoteId(high: 5, low: 1), latitude: 38.7, longitude: -9.1),
+      MapMarker(row: RowKey(low: 2), asset: RemoteId(high: 5, low: 2), latitude: 38.7001, longitude: -9.1),
+      MapMarker(row: RowKey(low: 3), asset: RemoteId(high: 5, low: 3), latitude: 48.85, longitude: 2.35),
+    ])
+    let map = MapModel(services(library))
+    var opened: [RowKey] = []
+    map.hooks.openPhoto = { row, _ in opened.append(row) }
+    map.appear()
+    await settle()
+    map.show(.world, zoom: 3)
+    let lisbon = map.clusters.first { $0.count == 2 }, paris = map.clusters.first { $0.count == 1 }
+    #expect(lisbon.flatMap { map.tapped($0) } != nil && opened.isEmpty)
+    #expect(paris.flatMap { map.tapped($0) } == nil && opened == [RowKey(low: 3)])
+  }
+
+  /// What the page says over the map: nothing to show, or no map to show it on.
+  @Test func theMapSaysWhatIsMissing() async {
+    var s = services(Library())
+    s.styles = { MapStyles(light: "https://tiles.example/l.json", dark: "https://tiles.example/d.json", isOff: false) }
+    let empty = MapModel(s)
+    empty.appear()
+    await settle()
+    #expect(empty.note == "No photos with a location")
+    let some = MapModel({
+      var t = services(Library(markers: [MapMarker(row: RowKey(low: 1), asset: RemoteId(high: 5, low: 1), latitude: 1, longitude: 1)]))
+      t.styles = s.styles
+      return t
+    }())
+    some.appear()
+    await settle()
+    #expect(some.note == nil)
+    some.styleLoaded(false)
+    #expect(some.note?.hasPrefix("The map cannot be loaded") == true)
+    let unstyled = MapModel(services(Library(markers: [MapMarker(row: RowKey(low: 1), asset: RemoteId(high: 5, low: 1), latitude: 1, longitude: 1)])))
+    unstyled.appear()
+    await settle()
+    #expect(unstyled.note?.hasPrefix("The map cannot be loaded") == true, "no style from the server is no map")
+  }
+
+  // MARK: places (`place.page.dart`)
+
+  @Test func placesAreFilteredAsTyped() async {
+    let model = PlacesModel(services(Library(places: ["Paris", "Porto", "Évora"].map { Place(city: $0, cover: RemoteId(high: 5, low: 1)) })))
+    model.appear()
+    await settle()
+    #expect(model.shown.map(\.city) == ["Paris", "Porto", "Évora"])
+    model.search = "evo"
+    #expect(model.shown.map(\.city) == ["Évora"])
+  }
+}

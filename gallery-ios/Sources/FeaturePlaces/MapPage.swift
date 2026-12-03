@@ -1,0 +1,354 @@
+#if canImport(UIKit)
+import CoreAPI
+import CoreModel
+import GalleryStrings
+import SwiftUI
+import UIDesign
+import UIMotion
+
+/// Every photo where it was taken (24.2), with those in sight listed below the map, or beside it where there is room. The
+/// host gives it a navigation stack and the list of photos (`MapTimeline` in a timeline of its own).
+public struct MapPage: View {
+  @Bindable var model: MapModel
+  let whereabouts: (any Whereabouts)?
+  let at: Coordinate?
+  let photos: (MapBounds) -> AnyView
+  @State private var control = MapControl()
+  @State private var settings = false
+  @State private var expanded = false
+  @State private var asking: LocateStep?
+  @State private var busy = false
+  @State private var placed = false
+  @Environment(\.strings) private var strings
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.horizontalSizeClass) private var width
+  @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+  @Environment(\.motionPolicy) private var motion
+  @Environment(\.openURL) private var openURL
+
+  /// `at`: open there, street close (`MapUtils.mapZoomToAssetLevel`); else where most of the viewer's photos are.
+  public init(_ model: MapModel, whereabouts: (any Whereabouts)?, at: Coordinate? = nil, photos: @escaping (MapBounds) -> AnyView) {
+    self.model = model
+    self.whereabouts = whereabouts
+    self.at = at
+    self.photos = photos
+  }
+
+  static let atZoom = 12.0
+
+  public var body: some View {
+    Group {
+      if model.styles.isOff {
+        ContentUnavailableView(strings(S.map_turned_off), systemImage: "map")
+      } else {
+        GeometryReader { space in
+          if width == .regular && space.size.width >= 700 {
+            HStack(spacing: 0) {
+              surface(bottom: 0)
+              Divider()
+              panel.frame(width: min(max(space.size.width * 0.42, 320), 420))
+            }
+          } else {
+            let peek = max(space.size.height * 0.25, 148), tall = space.size.height * 0.75
+            let height = expanded ? tall : peek
+            ZStack(alignment: .bottom) {
+              surface(bottom: height)
+              panel.frame(height: height).background(.background, in: .rect(cornerRadius: 16)).shadow(radius: 3)
+            }
+          }
+        }
+      }
+    }
+    .navigationTitle(strings(S.map))
+    .toolbar {
+      ToolbarItemGroup(placement: .topBarTrailing) {
+        if !model.styles.isOff {
+          Button(model.showsList ? strings(S.map) : strings(S.list), systemImage: model.showsList ? "map" : "list.bullet") {
+            model.showsList.toggle()
+          }
+          Button(strings(S.map_settings), systemImage: "slider.horizontal.3") { settings = true }
+        }
+      }
+    }
+    .sheet(isPresented: $settings) {
+      MapSettingsSheet(model: model).environment(\.strings, strings)
+    }
+    .alert(alertTitle, isPresented: Binding { asking != nil && asking != .ask } set: { if !$0 { asking = nil } }) {
+      Button(strings(S.cancel), role: .cancel) { asking = nil }
+      Button(strings(S.yes)) {
+        asking = nil
+        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+      }
+    } message: {
+      Text(asking == .turnOn ? strings(S.map_location_service_disabled_content) : strings(S.map_no_location_permission_content))
+    }
+    .onAppear {
+      if voiceOver { model.showsList = true }
+      model.appear()
+      model.cover(false)
+    }
+    .onDisappear { model.cover(true) }
+  }
+
+  private var alertTitle: String {
+    asking == .turnOn ? strings(S.map_location_service_disabled_title) : strings(S.map_no_location_permission_title)
+  }
+
+  // MARK: the map
+
+  @ViewBuilder private func surface(bottom: CGFloat) -> some View {
+    ZStack {
+      if let style = model.styles.style(dark: model.options.theme.isDark(systemIsDark: scheme == .dark)) {
+        MapCanvas(
+          style: style, clusters: model.clusters, marker: { model.marker($0) }, picture: model.services.picture, control: control,
+          start: nil, startAt: at.map { ($0, Self.atZoom) }, bottomInset: bottom,
+          onRest: { model.show($0, zoom: $1) },
+          onTap: { cluster in if let bounds = model.tapped(cluster) { control.show(bounds, animated: !motion.reduced) } },
+          onStyle: { model.styleLoaded($0) }
+        )
+        .ignoresSafeArea(edges: width == .regular ? [.bottom] : [.bottom, .horizontal])
+        .accessibilityHidden(model.showsList)
+        .opacity(model.showsList ? 0 : 1)
+        .accessibilityAction(named: strings(S.map_zoom_in)) { control.zoom(by: 1) }
+        .accessibilityAction(named: strings(S.map_zoom_out)) { control.zoom(by: -1) }
+      } else {
+        Color(uiColor: .secondarySystemBackground).ignoresSafeArea()
+      }
+      if model.showsList { PlacesInSight(model: model, control: control).padding(.bottom, bottom) }
+      VStack {
+        if let note = model.note {
+          Text(note).font(.callout).multilineTextAlignment(.center).padding(.horizontal, 14).padding(.vertical, 8)
+            .background(.regularMaterial, in: .capsule).padding(.top, 8).padding(.horizontal)
+            .accessibilityAddTraits(.updatesFrequently)
+        }
+        Spacer()
+        if !model.showsList { buttons.padding(.bottom, bottom + 12) }
+      }
+    }
+    .onChange(of: model.index?.markers.count) { _, _ in placeOnce() }
+  }
+
+  /// Where it starts, once: then where it is stays the user's.
+  private func placeOnce() {
+    guard !placed, at == nil, control.isReady else { return }
+    placed = true
+    if let home = model.home { control.move(to: home, zoom: 6, animated: false) }
+  }
+
+  private var buttons: some View {
+    VStack(spacing: 10) {
+      round("plus", strings(S.map_zoom_in)) { control.zoom(by: 1, animated: !motion.reduced) }
+      round("minus", strings(S.map_zoom_out)) { control.zoom(by: -1, animated: !motion.reduced) }
+      if whereabouts != nil { round("location", strings(S.map_my_location)) { locate() }.disabled(busy) }
+    }
+    .frame(maxWidth: .infinity, alignment: .trailing)
+    .padding(.horizontal, 14)
+  }
+
+  private func round(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Image(systemName: symbol).font(.body.weight(.semibold)).padding(12).frame(minWidth: 44, minHeight: 44)
+    }
+    .buttonStyle(.plain)
+    // Large enough to read, small enough to leave the map in sight; the list and the actions carry the rest.
+    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    .background(.regularMaterial, in: .circle)
+    .accessibilityLabel(label)
+    .hoverEffect()
+  }
+
+  /// Nothing is asked before the tap; the phone's place only moves the map.
+  private func locate() {
+    guard let whereabouts, !busy else { return }
+    busy = true
+    Task {
+      defer { busy = false }
+      let step = locateStep(servicesOn: await whereabouts.servicesOn, access: whereabouts.access)
+      switch step {
+      case .turnOn, .explainAndOpenSettings:
+        asking = step
+        return
+      case .ask:
+        guard await whereabouts.ask() else { return }
+      case .locate: break
+      }
+      guard let here = await whereabouts.now() else {
+        model.services.toasts.say(strings(S.map_cannot_get_user_location))
+        return
+      }
+      control.showUser(true)
+      control.move(to: here, zoom: Self.atZoom, animated: !motion.reduced)
+    }
+  }
+
+  // MARK: the photos in sight
+
+  private var panel: some View {
+    VStack(spacing: 0) {
+      if width != .regular {
+        Capsule().fill(.secondary.opacity(0.5)).frame(width: 36, height: 5).padding(.top, 8)
+          .accessibilityHidden(true)
+      }
+      Text(model.areaCount.map { strings(S.map_assets_in_bounds, ["count": .number($0)]) } ?? " ")
+        .font(.title3.weight(.semibold)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 20).padding(.vertical, 10)
+        .accessibilityAddTraits(.isHeader)
+      if let area = model.area, model.areaCount ?? 0 > 0 {
+        photos(area).frame(maxWidth: .infinity, maxHeight: .infinity)
+      } else {
+        Spacer(minLength: 0)
+      }
+    }
+    .contentShape(.rect)
+    .gesture(width == .regular ? nil : DragGesture(minimumDistance: 12).onEnded { drag in
+      let up = drag.translation.height < -24, down = drag.translation.height > 24
+      if up != down { withAnimation(motion.move(Motion.gentle)) { expanded = up } }
+    })
+    .accessibilityAction(named: expanded ? strings(S.map) : strings(S.list)) {
+      withAnimation(motion.move(Motion.gentle)) { expanded.toggle() }
+    }
+  }
+}
+
+/// The places in sight as a list: what VoiceOver users get instead of a map, and anyone who asks. A row shows its photos.
+struct PlacesInSight: View {
+  let model: MapModel
+  let control: MapControl
+  @Environment(\.strings) private var strings
+  @Environment(\.motionPolicy) private var motion
+
+  var body: some View {
+    let groups = model.groups
+    if groups.isEmpty {
+      ContentUnavailableView(strings(S.map_no_photos), systemImage: "mappin.slash")
+        .background(Color(uiColor: .systemBackground))
+    } else {
+      List(groups) { group in
+        Button {
+          control.show(group.bounds, animated: !motion.reduced)
+        } label: {
+          LabeledContent {
+            Text(group.count.formatted())
+          } label: {
+            Text(name(group))
+          }
+        }
+        .accessibilityLabel(name(group) + ", " + strings(S.items_count, ["count": .number(group.count)]))
+      }
+      .listStyle(.plain)
+    }
+  }
+
+  private func name(_ g: PlaceGroup) -> String {
+    switch (g.city, g.country) {
+    case let (city?, country?): city + ", " + country
+    case let (city?, nil): city
+    case let (nil, country?): country
+    default: strings(S.map_marker_with_image)
+    }
+  }
+}
+
+/// Options (24.3), in Flutter's order: theme, favorites, archived, partners, then a time within or a range.
+struct MapSettingsSheet: View {
+  @Bindable var model: MapModel
+  @Environment(\.strings) private var strings
+  @Environment(\.dismiss) private var dismiss
+
+  var body: some View {
+    NavigationStack {
+      Form {
+        Section(strings(S.map_settings_theme_settings)) {
+          Toggle(strings(S.theme_setting_system_theme_switch), isOn: binding({ $0.theme == .system }) { o, on in
+            o.theme = on ? .system : .light
+          })
+          if model.options.theme != .system {
+            Toggle(strings(S.map_settings_dark_mode), isOn: binding({ $0.theme == .dark }) { o, on in o.theme = on ? .dark : .light })
+          }
+        }
+        Section {
+          Toggle(strings(S.map_settings_only_show_favorites), isOn: binding(\.onlyFavorites) { $0.onlyFavorites = $1 })
+          Toggle(strings(S.map_settings_include_show_archived), isOn: binding(\.includeArchived) { $0.includeArchived = $1 })
+          Toggle(strings(S.map_settings_include_show_partners), isOn: binding(\.withPartners) { $0.withPartners = $1 })
+        }
+        Section(strings(S.date_range)) { range }
+      }
+      .navigationTitle(strings(S.map_settings))
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar { ToolbarItem(placement: .confirmationAction) { Button(strings(S.done)) { dismiss() } } }
+    }
+    .presentationDetents([.medium, .large])
+  }
+
+  @State private var custom: Bool?
+
+  @ViewBuilder private var range: some View {
+    let isCustom = custom ?? model.options.hasCustomRange
+    if isCustom {
+      day(S.date_after, \.from, end: false)
+      day(S.date_before, \.to, end: true)
+      Button(strings(S.remove_custom_date_range)) { switchRange(false) }
+    } else {
+      Picker(strings(S.date_range), selection: binding(\.relativeDays) { $0.relativeDays = $1 }) {
+        ForEach(MapOptions.relativeChoices(now: Date()), id: \.days) { Text(label($0)).tag($0.days) }
+      }
+      Button(strings(S.use_custom_date_range)) { switchRange(true) }
+    }
+  }
+
+  /// Switching either way clears both, as Flutter does.
+  private func switchRange(_ on: Bool) {
+    custom = on
+    model.choose { o in
+      o.relativeDays = 0
+      o.from = nil
+      o.to = nil
+    }
+  }
+
+  private func label(_ c: RelativeChoice) -> String {
+    switch c.kind {
+    case .all: strings(S.all)
+    case .day: strings(S.map_settings_date_range_option_day)
+    case .days: strings(S.map_settings_date_range_option_days, ["days": .number(c.days)])
+    case .year: strings(S.map_settings_date_range_option_year)
+    case let .years(n): strings(S.map_settings_date_range_option_years, ["years": .number(n)])
+    }
+  }
+
+  /// A day of the device's calendar; "before" takes all of it. Not before 1970 and not after today.
+  @ViewBuilder private func day(_ title: StringKey, _ path: WritableKeyPath<MapOptions, Int64?>, end: Bool) -> some View {
+    let value = model.options[keyPath: path]
+    LabeledContent(strings(title)) {
+      HStack {
+        if let value {
+          DatePicker(
+            strings(title), selection: Binding { Date(timeIntervalSince1970: Double(value) / 1000) } set: { set(path, $0, end: end) },
+            in: Date(timeIntervalSince1970: 0)...Date(), displayedComponents: .date
+          )
+          .labelsHidden()
+          Button(strings(S.clear_value), systemImage: "xmark.circle.fill") { model.choose { $0[keyPath: path] = nil } }
+            .labelStyle(.iconOnly).foregroundStyle(.secondary).buttonStyle(.plain)
+        } else {
+          Button(strings(S.not_set)) { set(path, Date(), end: end) }
+        }
+      }
+    }
+  }
+
+  private func set(_ path: WritableKeyPath<MapOptions, Int64?>, _ date: Date, end: Bool) {
+    let calendar = Calendar.current
+    let start = calendar.startOfDay(for: date)
+    let edge = end ? (calendar.date(byAdding: .day, value: 1, to: start) ?? start).addingTimeInterval(-0.001) : start
+    model.choose { $0[keyPath: path] = Int64(edge.timeIntervalSince1970 * 1000) }
+  }
+
+  private func binding<T>(_ get: KeyPath<MapOptions, T>, _ set: @escaping (inout MapOptions, T) -> Void) -> Binding<T> {
+    Binding { model.options[keyPath: get] } set: { value in model.choose { set(&$0, value) } }
+  }
+
+  private func binding(_ test: @escaping (MapOptions) -> Bool, _ set: @escaping (inout MapOptions, Bool) -> Void) -> Binding<Bool> {
+    Binding { test(model.options) } set: { value in model.choose { set(&$0, value) } }
+  }
+}
+#endif

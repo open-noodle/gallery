@@ -18,6 +18,7 @@
     "FeatureActions": ["CoreModel", "CoreAPI", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
     "FeaturePeople": ["CoreModel", "CoreAPI", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion"],
     "FeatureDetails": ["CoreModel", "CoreAPI", "GalleryStrings", "UIDesign", "UIMotion"],
+    "FeaturePlaces": ["CoreModel", "CoreAPI", "GalleryStrings", "UIDesign", "UIMotion"],
     "FeatureConnect": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion"],
     "FeatureBackup": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion"],
     "FeatureSettings": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion"]
@@ -33,6 +34,14 @@
       "SQLITE_OMIT_LOAD_EXTENSION": "1",
       "SQLITE_OMIT_SHARED_CACHE": "1",
       "SQLITE_THREADSAFE": "2"
+    }
+  },
+  "external": {
+    "MapLibre": {
+      "url": "https://github.com/maplibre/maplibre-gl-native-distribution",
+      "exact": "7.0.0",
+      "platforms": ["iOS"],
+      "for": ["FeaturePlaces"]
     }
   },
   "tests": {

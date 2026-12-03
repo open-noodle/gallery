@@ -16,7 +16,11 @@ struct LintTests {
     Rule(pattern: #"\.(spring|bouncy|snappy|smooth|interpolatingSpring|interactiveSpring)\("#, why: "a spring outside UIMotion", except: ["UIMotion"]),
     Rule(pattern: #"\.(easeInOut|easeIn|easeOut|linear|timingCurve)(\(duration|\b(?=\s*[,)]))"#, why: "a duration outside UIMotion", except: ["UIMotion"]),
     Rule(pattern: #"UI(Impact|Selection|Notification)FeedbackGenerator|\.sensoryFeedback\(|CHHaptic"#, why: "a haptic outside UIMotion", except: ["UIMotion"]),
-    Rule(pattern: #"URLSession\b|URLSessionConfiguration"#, why: "a URLSession outside CoreHTTP and CoreBackup", except: ["CoreHTTP", "CoreBackup"]),
+    // MapLibre makes its own session for the style's tile hosts; one file hands it a configuration without cookies (24).
+    Rule(
+      pattern: #"URLSession\b|URLSessionConfiguration"#, why: "a URLSession outside CoreHTTP and CoreBackup", except: ["CoreHTTP", "CoreBackup"],
+      files: ["MapNetwork.swift"]
+    ),
     Rule(pattern: #"JSONSerialization\.jsonObject"#, why: "JSON whose depth nobody checked (parsedJSON)", except: []),
     Rule(pattern: #"HTTPCookieStorage"#, why: "a cookie store", except: []),
     Rule(pattern: #"\bprint\(|\bNSLog\("#, why: "a log that is not redacted", except: []),
@@ -128,6 +132,27 @@ struct LintTests {
     let checked = try Self.source("Sources/CoreDevice/CheckedDeletion.swift")
     #expect(Self.count("public convenience init", in: checked) == 1 && Self.count("public init", in: checked) == 0)
     #expect(checked.contains("allowed: DeviceDeletionSwitch.isOn)"))
+  }
+
+  /// The map's one exception makes no session, sends nothing of the account's and keeps no cookie (24, 4.6). Anything else
+  /// that reaches the network for the map would be a second way places leave the phone.
+  @Test func theMapsNetworkIsTheStylesAlone() throws {
+    let network = try Self.source("Sources/FeaturePlaces/MapNetwork.swift")
+    for word in ["URLSession(", "URLSession.shared", ".dataTask", ".data(for", "ServerConnection"] {
+      #expect(Self.count(word, in: network) == 0, "\(word)")
+    }
+    for setting in ["httpCookieStorage = nil", "httpShouldSetCookies = false", "urlCredentialStorage = nil", "\"Authorization\"", "\"Cookie\""] {
+      #expect(Self.count(setting, in: network) == 1, "\(setting)")
+    }
+    // Nothing else of the module reaches the network: places are read from the database, written through the port.
+    let walk = FileManager.default.enumerator(
+      at: GraphTests.root.appendingPathComponent("Sources/FeaturePlaces"), includingPropertiesForKeys: nil)
+    for case let file as URL in try #require(walk) where file.pathExtension == "swift" && file.lastPathComponent != "MapNetwork.swift" {
+      let text = try String(contentsOf: file, encoding: .utf8)
+      for word in ["URLSession", "URLRequest", "Data(contentsOf", "MLNNetworkConfiguration", "MLNOfflineStorage"] {
+        #expect(!text.contains(word), "\(file.lastPathComponent): \(word)")
+      }
+    }
   }
 
   @Test(arguments: [
