@@ -201,7 +201,21 @@ private class BackupWork(private val graph: AppGraph, private val core: AppCore,
   }
 
   fun choose(choices: Map<DeviceAlbumId, AlbumSelection>) {
-    graph.scope.launch { core.account()?.let { core.device.choose(it, choices) } }
+    graph.scope.launch {
+      val account = core.account() ?: return@launch
+      core.device.choose(account, choices)
+      // A chosen album gets its server album now, as Flutter does on leaving the list.
+      if (core.screens.settings.value?.syncAlbums == true) core.screens.organize.start(relink = true)
+    }
+  }
+
+  fun syncAlbums(on: Boolean) {
+    graph.scope.launch {
+      val account = core.account() ?: return@launch
+      val now = core.screens.settings.value ?: return@launch
+      core.backup.choose(account, now.copy(syncAlbums = on))
+      if (on) core.screens.organize.start(relink = true)
+    }
   }
 
   fun tryNow() {
@@ -457,6 +471,8 @@ fun BackupSettingsSection(route: Route, onBack: (() -> Unit)?, graph: AppGraph, 
       override fun setDelay(seconds: Int) = work.settings { it.copy(delaySeconds = seconds) }
       override fun setStaleNotice(on: Boolean) = core.appSettings.change { it.copy(staleNotice = on) }
       override fun openAlbums() = work.open(Route.BackupAlbums)
+      override fun setSyncAlbums(on: Boolean) = work.syncAlbums(on)
+      override fun organizeNow() = core.screens.organize.start()
       override fun allowNotifications() = permissions.notifications { }
       override fun openChannel(channel: NoticeChannel) = activity.openSettings(SettingsLinks.channel(activity.packageName, channel))
       override fun back() {
@@ -469,11 +485,12 @@ fun BackupSettingsSection(route: Route, onBack: (() -> Unit)?, graph: AppGraph, 
     return
   }
   val situation by core.screens.situation.collectAsStateWithLifecycle()
+  val organizing by core.screens.organize.state.collectAsStateWithLifecycle()
   OptionsScreen(
     chosen?.let {
       BackupOptions(
         it.enabled, it.rules.photosOnMobileData, it.rules.videosOnMobileData, BackgroundRules(it.chargingOnly, it.delaySeconds, BackupSettings.DELAYS), albumsLine(situation),
-        settings.staleNotice, notifications,
+        settings.staleNotice, notifications, it.syncAlbums, organizing,
       )
     },
     actions, hasBack = onBack != null,

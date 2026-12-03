@@ -130,11 +130,13 @@ internal class BackupServer(connection: ServerConnection, private val session: S
     if (result.boolean("success") == false && result.text("error") != "duplicate") throw AppException(AppError.Validation(ServerText.lines(result.text("error"))))
   }
 
-  /** The albums [owner] owns. Every server since 1.x lists them the same way. */
+  /** The albums [owner] owns, of those the user sees. Servers of 3.x name the owner only among `albumUsers`, earlier ones in `ownerId`. */
   suspend fun albums(owner: RemoteId): List<ServerAlbum> {
     val list = call("GET", listOf("albums")).json() as? JsonArray ?: undecodable()
     return list.filterIsInstance<JsonObject>().mapNotNull { album ->
-      val ownerId = album.text("ownerId") ?: (album["owner"] as? JsonObject)?.text("id")
+      val users = (album["albumUsers"] as? JsonArray)?.filterIsInstance<JsonObject>().orEmpty()
+      val ownerId = users.firstOrNull { it.text("role") == "owner" }?.let { (it["user"] as? JsonObject)?.text("id") }
+        ?: album.text("ownerId") ?: (album["owner"] as? JsonObject)?.text("id")
       if (ownerId?.let(RemoteId::parse) != owner) return@mapNotNull null
       ServerAlbum(album.text("id")?.let(RemoteId::parse) ?: return@mapNotNull null, album.text("albumName") ?: return@mapNotNull null, album.text("createdAt").orEmpty(), album.long("assetCount")?.toInt() ?: 0)
     }

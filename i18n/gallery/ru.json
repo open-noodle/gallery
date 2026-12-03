@@ -1524,6 +1524,7 @@
   "open_in_app_banner_title": "Открыть в Immich",
   "open_in_apple_maps": "Открыть в Apple Maps",
   "open_in_google_maps": "Открыть в Google Картах",
+  "organize_into_albums_done": "{count, plural, =0 {Добавлять нечего} one {# фото добавлено в альбом} few {# фото добавлено в альбомы} many {# фото добавлено в альбомы} other {# фото добавлено в альбомы}}",
   "partner_gone": "Этими фотографиями с вами больше не делятся",
   "partner_timeline_failed": "Не удалось изменить настройку временной шкалы",
   "people_need_server": "Они появятся здесь, как только сервер ответит.",

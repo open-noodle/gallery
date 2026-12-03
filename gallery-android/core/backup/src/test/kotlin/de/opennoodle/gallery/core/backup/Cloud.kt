@@ -203,7 +203,11 @@ class Cloud(private val isGallery: Boolean = true) : Dispatcher(), AutoCloseable
       path == "/albums" && request.method == "GET" -> json(
         JsonArray(
           listed.map { (id, info) ->
-            data("id" to id, "albumName" to info.name, "ownerId" to info.owner, "createdAt" to info.createdAt, "assetCount" to albums.getValue(id).size)
+            // As servers of 3.x answer: the owner only among the album's users.
+            data(
+              "id" to id, "albumName" to info.name, "createdAt" to info.createdAt, "assetCount" to albums.getValue(id).size,
+              "albumUsers" to JsonArray(listOf(data("user" to data("id" to info.owner), "role" to "owner"))),
+            )
           },
         ),
       )
@@ -212,7 +216,7 @@ class Cloud(private val isGallery: Boolean = true) : Dispatcher(), AutoCloseable
         val id = SyncServerModel.id("album ${made}")
         listed[id] = AlbumInfo(user.id, name, "2024-01-01T12:00:00.${"%03d".format(made++)}Z")
         albums[id] = ArrayList()
-        json(data("id" to id, "albumName" to name, "ownerId" to user.id, "createdAt" to listed.getValue(id).createdAt, "assetCount" to 0), 201)
+        json(data("id" to id, "albumName" to name, "createdAt" to listed.getValue(id).createdAt, "assetCount" to 0), 201)
       }
       parts.size == 2 && parts[0] == "albums" && request.method == "DELETE" -> {
         if (listed[parts[1]]?.owner != user.id) return error(400, "Not found or no album.delete access")
