@@ -166,9 +166,24 @@ class SeriesSession(
     _state.update {
       it.copy(marks = SeriesMarks(isDuplicates, book.decided, book.frameMarks, book.insteadOn), canUndo = book.canUndo, restored = restored ?: it.restored)
     }
-    val snapshot = SeriesBook.fromJson(book.toJson())
-    scope.launch { store.saveSeries(storeKey, snapshot) }
+    persist()
     if (wantsMore() && !state.value.loadingMore) loadMore()
+  }
+
+  private var unsaved: SeriesBook? = null
+  private var saving: Job? = null
+
+  /** Kept on the phone in the order the marks changed. */
+  private fun persist(): Job {
+    unsaved = SeriesBook.fromJson(book.toJson())
+    saving?.takeIf { it.isActive }?.let { return it }
+    return scope.launch {
+      while (true) {
+        val next = unsaved ?: break
+        unsaved = null
+        store.saveSeries(storeKey, next)
+      }
+    }.also { saving = it }
   }
 
   private fun find(id: RemoteId) = state.value.series.firstOrNull { it.id == id }

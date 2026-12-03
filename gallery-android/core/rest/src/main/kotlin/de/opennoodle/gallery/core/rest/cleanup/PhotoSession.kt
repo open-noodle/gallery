@@ -164,7 +164,7 @@ class PhotoSession(
     saved.retainWhere { it in present }
     book = saved
     if (saved.isEmpty) {
-      store.save(storeKey, book)
+      persist().join()
       return false
     }
     return true
@@ -193,7 +193,7 @@ class PhotoSession(
       val loaded = state.value.photos.mapTo(HashSet()) { it.id }
       saved.retainWhere { it in loaded }
       book = saved
-      store.save(storeKey, book)
+      persist()
     }
     _state.update { it.copy(load = Load.Ready, marks = book.all, canUndo = book.canUndo, restored = !book.isEmpty) }
     maybeLoadMore()
@@ -253,9 +253,24 @@ class PhotoSession(
 
   private fun changed(restored: Boolean? = null) {
     _state.update { it.copy(marks = book.all, canUndo = book.canUndo, restored = restored ?: it.restored) }
-    val snapshot = MarkBook.fromJson(book.toJson())
-    scope.launch { store.save(storeKey, snapshot) }
+    persist()
     maybeLoadMore()
+  }
+
+  private var unsaved: MarkBook? = null
+  private var saving: Job? = null
+
+  /** Kept on the phone in the order the marks changed: the newest copy is written last, whatever was being written before. */
+  private fun persist(): Job {
+    unsaved = MarkBook.fromJson(book.toJson())
+    saving?.takeIf { it.isActive }?.let { return it }
+    return scope.launch {
+      while (true) {
+        val next = unsaved ?: break
+        unsaved = null
+        store.save(storeKey, next)
+      }
+    }.also { saving = it }
   }
 
   fun mark(id: RemoteId, mark: Mark) {
@@ -384,7 +399,7 @@ class PhotoSession(
     } catch (e: Exception) {
       failure = errorOf(e)
     }
-    store.save(storeKey, MarkBook.fromJson(book.toJson()))
+    persist().join()
     return ApplyResult(
       if (failure == null) ApplyStatus.Applied else ApplyStatus.Failed, trashed, favorited, kept, skipped, applied, done, calls, failure,
       undoable = trashEnabled() && trashed.isNotEmpty(), dayCompleted = dayCompleted,
