@@ -15,7 +15,10 @@ import androidx.compose.ui.test.LayoutDirection
 import androidx.compose.ui.test.Locales
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasAnyChild
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -230,6 +233,45 @@ class SearchHeadTest {
     compose.onNodeWithText("Show 2 more").assertExists()
     compose.onNodeWithText("Favorites only").performClick()
     compose.waitUntil(5_000) { model.state.value.filters.favoritesOnly }
+  }
+
+  /** The keyboard's side of the field, as a soft keyboard sees it: what it composes, and what it commits. */
+  private fun keyboard(): android.view.inputmethod.InputConnection {
+    val view = compose.activity.window.decorView.findViewWithTag<android.view.View>(null) ?: compose.activity.window.decorView
+    fun find(v: android.view.View): android.view.View? = if (v.onCheckIsTextEditor()) v else (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it)) } }
+    val editor = requireNotNull(compose.runOnIdle { find(view) }) { "no text editor" }
+    return requireNotNull(compose.runOnIdle { editor.onCreateInputConnection(android.view.inputmethod.EditorInfo()) })
+  }
+
+  private fun takenLeavesNothing(typed: String, take: () -> Unit) {
+    val model = model(Server())
+    compose.setContent { Window { Head(model) } }
+    settled(model)
+    compose.onNodeWithTag("search-field").performClick()
+    val ime = keyboard()
+    compose.runOnIdle { ime.setComposingText(typed, 1) }
+    compose.waitForIdle()
+    take()
+    // What SwiftKey does then: it commits its composing text once more.
+    compose.runOnIdle {
+      ime.commitText(typed, 1)
+      ime.finishComposingText()
+    }
+    compose.waitForIdle()
+    compose.onNodeWithTag("search-field").assert(hasText("", substring = false))
+  }
+
+  @Test
+  fun `a keyboard that commits its composing text again after a line was taken by Enter does not bring the text back`() =
+    takenLeavesNothing("#bea") { compose.onNodeWithTag("search-field").performImeAction() }
+
+  @Test
+  fun `the same after a tap on the line`() = takenLeavesNothing("@an") { compose.onNodeWithText("Anna").performClick() }
+
+  @Test
+  fun `what stands where the photos would lies on a surface of its own, readable on any photo`() {
+    compose.setContent { Window(dark = true) { Message(Answer.Offline, false, Words(de.opennoodle.gallery.ui.design.strings.LocalStrings.current), {}, Modifier) } }
+    compose.onNodeWithTag("search-message").assert(hasAnyChild(hasText("Search needs the server")))
   }
 
   @Test

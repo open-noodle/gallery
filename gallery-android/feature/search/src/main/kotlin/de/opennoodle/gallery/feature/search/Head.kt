@@ -141,6 +141,7 @@ private fun Field(
   val hasToken = state.query != Query.None
   var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(if (hasToken) GUARD else "", TextRange(if (hasToken) 1 else 0))) }
   var focused by remember { mutableStateOf(false) }
+  var taken by remember { mutableStateOf(false) }
   val typed = field.text.removePrefix(GUARD)
   val matcher = remember(words, capabilities) {
     SuggestionMatcher(words.monthNames, QuickRange.entries.associateWith(words::quick), smartSearch = capabilities.smart(), ocr = capabilities?.ocr == true)
@@ -154,6 +155,9 @@ private fun Field(
   }
 
   fun done() {
+    // A keyboard commits its composing text once more as the field loses its focus (SwiftKey): until the field has the focus
+    // again, what comes from the keyboard is that, and is not taken.
+    taken = true
     setTyped("")
     focus.clearFocus()
   }
@@ -212,6 +216,7 @@ private fun Field(
             BasicTextField(
               field,
               { value ->
+                if (taken) return@BasicTextField
                 // The guard went: a deletion in what looks empty takes the query away.
                 if (hasToken && !value.text.startsWith(GUARD)) {
                   model.update { it.clearQuery() }
@@ -220,7 +225,10 @@ private fun Field(
                   field = value
                 }
               },
-              Modifier.fillMaxWidth().graphicsLayer().testTag("search-field").onFocusChanged { focused = it.isFocused }.semantics {
+              Modifier.fillMaxWidth().graphicsLayer().testTag("search-field").onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) taken = false
+              }.semantics {
                 contentDescription = words.hint(model.scope, hasToken)
               },
               enabled = online,
