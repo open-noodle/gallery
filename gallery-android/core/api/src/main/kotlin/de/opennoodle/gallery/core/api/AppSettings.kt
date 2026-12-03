@@ -40,6 +40,8 @@ data class AppSettings(
   val spacePick: SpacePick = SpacePick.Default,
   /** Of the folders view; Flutter starts there each time and does not keep it. */
   val folderOrder: FolderOrder = FolderOrder.Ascending,
+  /** What a tap on Share sends; a long press asks. */
+  val shareQuality: ShareQuality = ShareQuality.Original,
   /** Library Cleanup's remembered choices (Flutter's `StoreKey.libraryCleanupPrefs`, 90007). */
   val cleanup: CleanupSettings = CleanupSettings(),
 )

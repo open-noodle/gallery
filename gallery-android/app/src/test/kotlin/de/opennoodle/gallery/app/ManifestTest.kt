@@ -133,7 +133,11 @@ class ManifestTest {
     }
     val job = application.getElementsByTagName("service").elements().single { "JobService" in it.getAttribute("android:name") }
     assertEquals("android.permission.BIND_JOB_SERVICE", job.getAttribute("android:permission"))
-    val receiver = application.getElementsByTagName("receiver").elements().single()
+    val receivers = application.getElementsByTagName("receiver").elements()
+    assertEquals(setOf(".background.BackupReceiver", ".background.TaskReceiver"), receivers.map { it.getAttribute("android:name") }.toSet())
+    // A download's cancel button reaches it by name, and nothing else does.
+    assertEquals(0, receivers.single { "TaskReceiver" in it.getAttribute("android:name") }.getElementsByTagName("intent-filter").length)
+    val receiver = receivers.single { "BackupReceiver" in it.getAttribute("android:name") }
     assertEquals(
       setOf("BOOT_COMPLETED", "MY_PACKAGE_REPLACED", "TIME_SET", "TIMEZONE_CHANGED"),
       receiver.getElementsByTagName("action").elements().map { it.getAttribute("android:name").substringAfterLast('.') }.toSet(),

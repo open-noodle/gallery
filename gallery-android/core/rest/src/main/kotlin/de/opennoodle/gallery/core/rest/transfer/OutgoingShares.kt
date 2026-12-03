@@ -5,6 +5,7 @@ import de.opennoodle.gallery.core.api.AssetKind
 import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.api.ShareQuality
 import de.opennoodle.gallery.core.api.SharedFile
+import de.opennoodle.gallery.core.api.TaskId
 import de.opennoodle.gallery.core.api.TaskKind
 import de.opennoodle.gallery.core.api.TaskProgressStore
 import de.opennoodle.gallery.core.api.TaskRun
@@ -58,8 +59,9 @@ class OutgoingShares(
     folder.listFiles().orEmpty().forEach { if (it.name !in own) it.deleteRecursively() }
   }
 
-  fun prepare(photos: List<AssetDetails>, quality: ShareQuality): Deferred<PreparedShare> =
-    TaskRun.start(scope, tasks, TaskKind.Share, photos.size, photos.singleOrNull()?.nameForOthers.orEmpty(), ::errorOf) { task ->
+  /** [onTask] is told which of [TaskProgressStore.tasks] it is. */
+  fun prepare(photos: List<AssetDetails>, quality: ShareQuality, onTask: (TaskId) -> Unit = {}): Deferred<PreparedShare> =
+    TaskRun.start(scope, tasks, TaskKind.Share, photos.size, photos.singleOrNull()?.nameForOthers.orEmpty(), ::errorOf, onTask) { task ->
       withContext(Dispatchers.IO) { prepare(photos, quality, task) }
     }
 

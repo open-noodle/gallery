@@ -125,11 +125,11 @@ class PhotosTest {
   fun aSelectionIsMadeAndLeft() {
     val some = photos()
     some[0].longClick()
-    tag("stop-selecting")
+    tag("clear-selection")
     photos()[1].click()
     find(By.descContains("2 selected"))
     device.pressBack()
-    assertTrue(device.wait(Until.gone(By.res("stop-selecting")), TIMEOUT))
+    assertTrue(device.wait(Until.gone(By.res("clear-selection")), TIMEOUT))
     tag("dock")
   }
 
