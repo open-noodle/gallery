@@ -46,7 +46,7 @@ public struct ViewerRow: Hashable, Sendable {
 }
 
 /// What the details of a photo say beyond its row. As the server read them from the file.
-public struct PhotoFacts: Hashable, Sendable {
+public struct PhotoDetails: Hashable, Sendable {
   public var takenAt: Int64?
   public var timeZone: String?
   public var description = ""
@@ -75,7 +75,7 @@ public protocol ViewerLibrary: Sendable {
   func row(_ key: RowKey) async throws -> ViewerRow?
   /// At once and after every change. Nil while there is none: a viewer keeps what it had.
   func rows(_ key: RowKey) -> AsyncThrowingStream<ViewerRow?, any Error>
-  func facts(_ key: RowKey) async throws -> PhotoFacts?
+  func facts(_ key: RowKey) async throws -> PhotoDetails?
   /// The photos of a stack, its cover first. Empty for what is in none.
   func stack(_ id: RemoteId) async throws -> [ViewerRow]
   /// A space the viewer is in that holds the photo.

@@ -106,12 +106,12 @@ import UIMotion
     }
   }
 
-  public func description(_ row: ViewerRow, _ facts: PhotoFacts?) -> String {
+  public func description(_ row: ViewerRow, _ facts: PhotoDetails?) -> String {
     guard let id = row.ref.remote else { return facts?.description ?? "" }
     return confirmed[id]?.description ?? facts?.description ?? server[id]?.description ?? ""
   }
 
-  public func rating(_ row: ViewerRow, _ facts: PhotoFacts?) -> Int? {
+  public func rating(_ row: ViewerRow, _ facts: PhotoDetails?) -> Int? {
     guard let id = row.ref.remote else { return nil }
     if let said = confirmed[id]?.rating { return said }
     return facts?.rating ?? server[id]?.rating

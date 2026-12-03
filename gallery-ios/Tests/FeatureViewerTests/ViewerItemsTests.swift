@@ -108,8 +108,8 @@ struct DetailsTextTests {
     return r
   }
 
-  private func facts(_ f: (inout PhotoFacts) -> Void) -> PhotoFacts {
-    var p = PhotoFacts()
+  private func facts(_ f: (inout PhotoDetails) -> Void) -> PhotoDetails {
+    var p = PhotoDetails()
     f(&p)
     return p
   }
@@ -160,7 +160,7 @@ struct DetailsTextTests {
   @Test func exposureLensAndFile() {
     let f = facts { $0.exposureTime = "1/100"; $0.iso = 64; $0.fNumber = 1.78; $0.focalLength = 6.86; $0.fileSize = 2_954_441 }
     #expect(text.exposure(f) == "1/100 s  ·  ISO 64" && text.lens(f) == "ƒ/1.8  ·  6.9 mm")
-    #expect(text.exposure(PhotoFacts()) == "" && text.lens(PhotoFacts()) == "")
+    #expect(text.exposure(PhotoDetails()) == "" && text.lens(PhotoDetails()) == "")
     var r = row(0)
     r.width = 4000
     r.height = 3000
@@ -170,7 +170,7 @@ struct DetailsTextTests {
 
   @Test func places() {
     #expect(DetailsText.place(facts { $0.city = "Corvara"; $0.state = ""; $0.country = "Italy" }) == "Corvara, Italy")
-    #expect(DetailsText.place(PhotoFacts()) == nil)
+    #expect(DetailsText.place(PhotoDetails()) == nil)
     #expect(text.coordinates(facts { $0.latitude = 46.495971; $0.longitude = -11.8 }) == "46.4960, -11.8000")
     #expect(text.coordinates(facts { $0.latitude = 46 }) == nil)
   }
@@ -192,7 +192,7 @@ struct DetailsTextTests {
     var found: Result<RemoteId?, AppError> = .success(nil)
     func row(_ key: RowKey) async throws -> ViewerRow? { nil }
     func rows(_ key: RowKey) -> AsyncThrowingStream<ViewerRow?, any Error> { AsyncThrowingStream { $0.finish() } }
-    func facts(_ key: RowKey) async throws -> PhotoFacts? { nil }
+    func facts(_ key: RowKey) async throws -> PhotoDetails? { nil }
     func stack(_ id: RemoteId) async throws -> [ViewerRow] { [] }
     func space(with asset: RemoteId, for user: RemoteId) async throws -> RemoteId? { try found.get() }
   }

@@ -32,7 +32,7 @@ struct DetailsText: Sendable {
 
   /// When a photo was taken, there. The file's own time in the zone it names, else the instant in the zone of the viewer
   /// (`timezone.dart`).
-  static func moment(_ row: ViewerRow, _ facts: PhotoFacts?, here: TimeZone = .current) -> Moment {
+  static func moment(_ row: ViewerRow, _ facts: PhotoDetails?, here: TimeZone = .current) -> Moment {
     func at(_ millis: Int64, _ offset: (Date) -> Int) -> Moment {
       let instant = Date(timeIntervalSince1970: Double(millis) / 1000), seconds = offset(instant)
       return Moment(wall: instant.addingTimeInterval(Double(seconds)), offset: seconds)
@@ -75,12 +75,12 @@ struct DetailsText: Sendable {
 
   // MARK: where
 
-  static func place(_ f: PhotoFacts) -> String? {
+  static func place(_ f: PhotoDetails) -> String? {
     let parts = [f.city, f.state, f.country].compactMap { $0?.isEmpty == false ? $0 : nil }
     return parts.isEmpty ? nil : parts.joined(separator: ", ")
   }
 
-  func coordinates(_ f: PhotoFacts) -> String? {
+  func coordinates(_ f: PhotoDetails) -> String? {
     guard let a = f.latitude, let b = f.longitude else { return nil }
     let s = FloatingPointFormatStyle<Double>.number.precision(.fractionLength(4)).locale(Locale(identifier: "en_US_POSIX"))
     return a.formatted(s) + ", " + b.formatted(s)
@@ -106,17 +106,17 @@ struct DetailsText: Sendable {
     v.formatted(.number.precision(.fractionLength(0...digits)).grouping(.never).locale(locale))
   }
 
-  func exposure(_ f: PhotoFacts) -> String {
+  func exposure(_ f: PhotoDetails) -> String {
     let time = f.exposureTime.flatMap { $0.isEmpty ? nil : "\($0) s" }
     return [time, f.iso.map { "ISO \($0)" }].compactMap(\.self).joined(separator: Self.separator)
   }
 
-  func lens(_ f: PhotoFacts) -> String {
+  func lens(_ f: PhotoDetails) -> String {
     [f.fNumber.map { "ƒ/" + number($0, 1) }, f.focalLength.map { number($0, 1) + " mm" }].compactMap(\.self)
       .joined(separator: Self.separator)
   }
 
-  func file(_ row: ViewerRow, _ f: PhotoFacts?) -> String {
+  func file(_ row: ViewerRow, _ f: PhotoDetails?) -> String {
     let size = f?.fileSize.map { $0.formatted(.byteCount(style: .file).locale(locale)) }
     let pixels = row.width.flatMap { w in row.height.map { "\(w) × \($0)" } }
     return [pixels, size].compactMap(\.self).joined(separator: Self.separator)

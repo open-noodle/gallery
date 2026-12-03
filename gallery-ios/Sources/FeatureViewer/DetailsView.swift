@@ -12,9 +12,9 @@ public struct ViewerDetailsSection: Identifiable {
   public let id: String
   /// Sections come in this order; the date is 0, place 100, description 200, camera 300, file 400, where it is 500.
   public let order: Int
-  public let content: @MainActor (ViewerRow, PhotoFacts?) -> AnyView
+  public let content: @MainActor (ViewerRow, PhotoDetails?) -> AnyView
 
-  public init(_ id: String, order: Int, content: @escaping @MainActor (ViewerRow, PhotoFacts?) -> AnyView) {
+  public init(_ id: String, order: Int, content: @escaping @MainActor (ViewerRow, PhotoDetails?) -> AnyView) {
     self.id = id
     self.order = order
     self.content = content
@@ -37,7 +37,7 @@ public struct ViewerDetailsButton {
 /// What the details are of.
 @MainActor @Observable final class DetailsModel {
   private(set) var row: ViewerRow?
-  private(set) var facts: PhotoFacts?
+  private(set) var facts: PhotoDetails?
   @ObservationIgnored private let library: any ViewerLibrary
   @ObservationIgnored private var task: Task<Void, Never>?
   /// Told when the facts of the photo in front came.
@@ -66,7 +66,7 @@ struct DetailsView: View {
   let model: DetailsModel
   let text: DetailsText
   let more: [ViewerDetailsSection]
-  var editDate: (@MainActor (ViewerRow, PhotoFacts?) -> ViewerDetailsButton?)?
+  var editDate: (@MainActor (ViewerRow, PhotoDetails?) -> ViewerDetailsButton?)?
   var shown: (@MainActor (ViewerRow) -> Void)?
   let side: Bool
   let close: () -> Void
@@ -93,7 +93,7 @@ struct DetailsView: View {
     .accessibilityAction(.escape, close)
   }
 
-  private func parts(_ row: ViewerRow, _ f: PhotoFacts?) -> [Part] {
+  private func parts(_ row: ViewerRow, _ f: PhotoDetails?) -> [Part] {
     let s = text.strings, moment = DetailsText.moment(row, f)
     var all: [Part] = more.map { section in Part(id: section.id, order: section.order, view: section.content(row, f)) }
     // A section of another slice with the id of one of these takes its place.

@@ -98,14 +98,14 @@ struct ViewerLibraryTests {
         .remoteExif, w.id("theirs"), "Berlin", "BE", "Germany", 77, "words", 3000, 4000, "1/100", 2.8, 4_000_000, 35.5, 52.5, 13.4, 100,
         "Make", "Model", "Lens", "1", "Europe/Berlin", nil, nil)
       let facts = try #require(try await library(w).facts(try await key(w, "theirs")))
-      var want = PhotoFacts()
+      var want = PhotoDetails()
       (want.takenAt, want.timeZone, want.description, want.city, want.state, want.country) = (77, "Europe/Berlin", "words", "Berlin", "BE", "Germany")
       (want.latitude, want.longitude, want.make, want.model, want.lens) = (52.5, 13.4, "Make", "Model", "Lens")
       (want.exposureTime, want.fNumber, want.focalLength, want.iso, want.fileSize, want.ownerName) = ("1/100", 2.8, 35.5, 100, 4_000_000, "Bob")
       #expect(facts == want)
-      #expect(try await library(w).facts(try await key(w, "mine")) == PhotoFacts(), "no file was read yet, and it is the viewer's own")
+      #expect(try await library(w).facts(try await key(w, "mine")) == PhotoDetails(), "no file was read yet, and it is the viewer's own")
       let photo = try await w.photo("p")
-      #expect(try await library(w).facts(RowKey(low: photo)) == PhotoFacts())
+      #expect(try await library(w).facts(RowKey(low: photo)) == PhotoDetails())
       #expect(try await library(w).facts(RowKey(low: 999)) == nil)
     }
   }

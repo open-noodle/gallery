@@ -193,12 +193,12 @@ struct PictureLoaderTests {
   }
 
   @Test func aPreviewIsKeptUnderWhatItLooksLike() {
-    let a = ServerPictures.name(id, Data([1, 2])), b = ServerPictures.name(id, Data([1, 3]))
-    #expect(a != b && a != ServerPictures.name(RemoteId(high: 1, low: 3), Data([1, 2])))
-    #expect(!ServerPictures.name(id, Data([0xFF, 0xFF, 0xFF])).contains("/"), "it is a file's name")
-    let query = ServerPictures.query("preview", Data([1, 2]))
+    let a = ViewerServerPictures.name(id, Data([1, 2])), b = ViewerServerPictures.name(id, Data([1, 3]))
+    #expect(a != b && a != ViewerServerPictures.name(RemoteId(high: 1, low: 3), Data([1, 2])))
+    #expect(!ViewerServerPictures.name(id, Data([0xFF, 0xFF, 0xFF])).contains("/"), "it is a file's name")
+    let query = ViewerServerPictures.query("preview", Data([1, 2]))
     #expect(query.map { "\($0.0)=\($0.1[0])" } == ["size=preview", "edited=true", "c=AQI="])
-    #expect(ServerPictures.query(nil, nil).map(\.0) == ["edited"])
+    #expect(ViewerServerPictures.query(nil, nil).map(\.0) == ["edited"])
   }
 }
 

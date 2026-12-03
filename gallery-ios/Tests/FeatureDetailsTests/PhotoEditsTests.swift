@@ -88,7 +88,7 @@ import UIDesign
     let server = Server()
     let (edits, toasts) = edits(server)
     let row = Self.row(1)
-    var facts = PhotoFacts()
+    var facts = PhotoDetails()
     facts.rating = 2
     server.state.withLock { $0.refuse = .unreachable }
     #expect(await edits.setRating(row, 5) == false)

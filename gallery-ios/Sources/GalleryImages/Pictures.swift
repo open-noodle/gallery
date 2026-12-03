@@ -62,7 +62,7 @@ public enum PictureBytes: @unchecked Sendable {
   case image(CGImage)
 }
 
-/// The places. The server's are `ServerPictures`; a device's photos are PhotoKit's, which this module does not see.
+/// The places. The server's are `ViewerServerPictures`; a device's photos are PhotoKit's, which this module does not see.
 public protocol PicturePlaces: Sendable {
   func device(_ row: ViewerRow, network: Bool, progress: @escaping @Sendable (Double) -> Void) async throws -> PictureBytes
   func preview(_ row: ViewerRow) async throws -> PictureFile
@@ -166,7 +166,7 @@ public protocol PictureStore: Sendable {
 }
 
 /// The server's pictures. The address is known to nobody here: the connection has it, and its rules hold.
-public struct ServerPictures: Sendable {
+public struct ViewerServerPictures: Sendable {
   private let connection: ServerConnection
   private let session: Session
   private let store: (any PictureStore)?

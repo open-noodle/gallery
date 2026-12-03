@@ -11,7 +11,7 @@ import UIKit
 public struct DetailsPart {
   public let id: String
   public let order: Int
-  public let view: @MainActor (ViewerRow, PhotoFacts?) -> AnyView
+  public let view: @MainActor (ViewerRow, PhotoDetails?) -> AnyView
 }
 
 /// A button the viewer puts beside what it shows, such as the date (23.1).
@@ -35,7 +35,7 @@ extension PhotoEdits {
   }
 
   /// The pencil beside the date, for the photo's owner.
-  public func dateOffer(_ row: ViewerRow, _ facts: PhotoFacts?) -> DetailsOffer? {
+  public func dateOffer(_ row: ViewerRow, _ facts: PhotoDetails?) -> DetailsOffer? {
     let access = access(.dateTime, row)
     guard access.isOffered else { return nil }
     return DetailsOffer(isEnabled: access == .allowed, note: access == .allowed ? nil : strings(S.offline)) { [weak self] in
@@ -86,7 +86,7 @@ extension PhotoEdits {
 struct DescriptionPart: View {
   let edits: PhotoEdits
   let row: ViewerRow
-  let facts: PhotoFacts?
+  let facts: PhotoDetails?
   @State private var text = ""
   @FocusState private var focused: Bool
   @Environment(\.strings) private var strings
@@ -127,7 +127,7 @@ struct DescriptionPart: View {
 struct RatingPart: View {
   let edits: PhotoEdits
   let row: ViewerRow
-  let facts: PhotoFacts?
+  let facts: PhotoDetails?
   /// As asked, until the server answers; then what it took.
   @State private var asked: Int??
   @Environment(\.strings) private var strings

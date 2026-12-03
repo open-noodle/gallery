@@ -14,7 +14,7 @@ public struct DatabaseViewerLibrary: ViewerLibrary {
     db.observe([remoteRow + "1", deviceRow]) { try $0.viewerRow(key) }
   }
 
-  public func facts(_ key: RowKey) async throws -> PhotoFacts? { try await db.read { try $0.photoFacts(key) } }
+  public func facts(_ key: RowKey) async throws -> PhotoDetails? { try await db.read { try $0.photoFacts(key) } }
 
   public func stack(_ id: RemoteId) async throws -> [ViewerRow] {
     try await db.read { try $0.query(stackRows, id, row: ViewerRow.init(remote:)).compactMap { $0 } }
@@ -52,11 +52,11 @@ extension Sql {
     return try single(deviceRow, key.low, row: ViewerRow.init(device:)) ?? nil
   }
 
-  fileprivate func photoFacts(_ key: RowKey) throws -> PhotoFacts? {
+  fileprivate func photoFacts(_ key: RowKey) throws -> PhotoDetails? {
     guard key.high == 0 else { return nil }
-    if let facts = try single(remoteFacts, key.low, row: PhotoFacts.init(remote:)) { return facts }
+    if let facts = try single(remoteFacts, key.low, row: PhotoDetails.init(remote:)) { return facts }
     return try single(deviceFacts, key.low) {
-      var facts = PhotoFacts()
+      var facts = PhotoDetails()
       facts.latitude = $0.realOrNil(0)
       facts.longitude = $0.realOrNil(1)
       return facts
@@ -165,7 +165,7 @@ extension ViewerRow {
   }
 }
 
-extension PhotoFacts {
+extension PhotoDetails {
   fileprivate init(remote row: Row) {
     self.init()
     takenAt = row.longOrNil(0)

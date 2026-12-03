@@ -85,10 +85,10 @@ struct PlacesStandIn: View {
       .navigationDestination(for: Stop.self) { stop in
         switch stop {
         case .places: PlacesPage(placing.places)
-        case let .place(city): PlacePage(placing.places, city: city) { BenchPhotos(markers: BenchPlaces.markers.filter { $0.city == city }) }
+        case let .place(city): PlacePage(placing.places, city: city) { BenchPlacePhotos(markers: BenchPlaces.markers.filter { $0.city == city }) }
         case let .map(at):
           MapPage(placing.map, whereabouts: placing.whereabouts, at: at) { bounds in
-            AnyView(BenchPhotos(markers: BenchPlaces.markers.filter { bounds.contains(latitude: $0.latitude, longitude: $0.longitude) }) {
+            AnyView(BenchPlacePhotos(markers: BenchPlaces.markers.filter { bounds.contains(latitude: $0.latitude, longitude: $0.longitude) }) {
               placing.map.hooks.openPhoto?($0, bounds)
             })
           }
@@ -110,7 +110,7 @@ struct PlacesStandIn: View {
 }
 
 /// What the host's timeline would show: the photos, newest first.
-struct BenchPhotos: View {
+struct BenchPlacePhotos: View {
   let markers: [MapMarker]
   var open: ((RowKey) -> Void)?
 

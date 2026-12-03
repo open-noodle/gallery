@@ -124,9 +124,9 @@ import UITimeline
     return AsyncThrowingStream { $0.yield(row) }
   }
 
-  nonisolated func facts(_ key: RowKey) async throws -> PhotoFacts? {
+  nonisolated func facts(_ key: RowKey) async throws -> PhotoDetails? {
     let fx = Fixtures.photos[state.withLock { $0.account }.source(key)]
-    var f = PhotoFacts()
+    var f = PhotoDetails()
     f.description = fx.desc
     f.city = fx.city
     f.country = fx.country

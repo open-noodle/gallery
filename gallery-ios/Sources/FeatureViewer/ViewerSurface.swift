@@ -143,7 +143,7 @@ import UITimeline
   /// More sections of the details (23). One with the id of the viewer's own ("description") takes its place.
   public var details: [ViewerDetailsSection] = []
   /// The pencil beside the date (23.1); nil where nothing is offered.
-  public var editDate: (@MainActor (ViewerRow, PhotoFacts?) -> ViewerDetailsButton?)?
+  public var editDate: (@MainActor (ViewerRow, PhotoDetails?) -> ViewerDetailsButton?)?
   /// Told when the details show a photo, so that what only the server knows is read then.
   public var detailsShown: (@MainActor (ViewerRow) -> Void)?
   /// Laid over a photo and zoomed with it, such as the text the server read in it (23.4).

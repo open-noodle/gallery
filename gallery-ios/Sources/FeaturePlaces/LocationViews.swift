@@ -29,7 +29,7 @@ extension LocationEdits {
   /// The viewer's place section (`location_details.widget.dart`): where the photo was taken, the way to the map and to Apple
   /// Maps, and for its owner the pencil, or "Add a location" where it has none. The host registers it as the viewer's section
   /// `place`, order 100. No map is drawn here, so opening a photo's details fetches no tiles.
-  public func section(_ row: ViewerRow, _ facts: PhotoFacts?) -> AnyView {
+  public func section(_ row: ViewerRow, _ facts: PhotoDetails?) -> AnyView {
     AnyView(LocationSection(edits: self, row: row, facts: facts).environment(\.strings, services.strings))
   }
 }
@@ -37,7 +37,7 @@ extension LocationEdits {
 struct LocationSection: View {
   let edits: LocationEdits
   let row: ViewerRow
-  let facts: PhotoFacts?
+  let facts: PhotoDetails?
   @Environment(\.strings) private var strings
   @Environment(\.openURL) private var openURL
 
