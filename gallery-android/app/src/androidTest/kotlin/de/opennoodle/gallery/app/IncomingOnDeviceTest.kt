@@ -217,6 +217,14 @@ class IncomingOnDeviceTest {
     assertTrue("it waits for a sign-in", device.wait(Until.hasObject(By.res(java.util.regex.Pattern.compile("pending:.*Album.*"))), WAIT))
   }
 
+  /** For tools/device-incoming.sh, which then shares, ends the process as Android would, and opens the app again. */
+  @Test
+  fun signedInForTheShell() = runBlocking<Unit> {
+    assumeTrue("needs -e phase sign-in", arguments.getString("phase") == "sign-in" && arguments.getString("server") != null)
+    signIn()
+    File(context.noBackupFilesDir, "incoming-test-user").writeText(checkNotNull(token))
+  }
+
   private fun store(core: AppCore) = core.incoming.store
 
   private companion object {
