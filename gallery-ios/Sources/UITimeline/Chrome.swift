@@ -125,11 +125,14 @@ public struct RollingTitle<Beside: View>: View {
   /// Where nothing says what is on screen.
   private let name: String
   private let beside: Beside
+  /// The app's own timeline: its top is the logo's.
+  private let logo: Bool
   @Environment(\.strings) private var tr
 
-  public init(_ grid: TimelineModel, name: String, @ViewBuilder beside: () -> Beside) {
+  public init(_ grid: TimelineModel, name: String, logo: Bool = false, @ViewBuilder beside: () -> Beside) {
     self.grid = grid
     self.name = name
+    self.logo = logo
     self.beside = beside()
   }
 
@@ -141,9 +144,16 @@ public struct RollingTitle<Beside: View>: View {
 
   public var body: some View {
     let m = grid.titleMonth
+    // At the very top the logo stands for the dates: pulled past the top, the stretched grid showed fewer photos, and the
+    // dates changed with nothing on screen having moved. Scrolling down fades them in.
+    // From the first moment, while the photos load too: "Photos" first and the logo after was a jump of its own.
+    let showsLogo = logo && grid.mode == .all && grid.scrollY <= 0
     HStack(alignment: .center, spacing: 10) {
       VStack(alignment: .leading, spacing: 0) {
-        if m >= 0, grid.mode == .all, let r = grid.titleRange {
+        if showsLogo {
+          // In the middle of the title's height, level with the picture beside it.
+          GalleryLogo().frame(maxHeight: .infinity, alignment: .leading).transition(.opacity).accessibilityLabel(name)
+        } else if m >= 0, grid.mode == .all, let r = grid.titleRange {
           line(r.main).contentTransition(roll(Double(r.day)))
           if !r.under.isEmpty { under(r.under).contentTransition(roll(Double(r.day))) }
         } else {
@@ -152,6 +162,7 @@ public struct RollingTitle<Beside: View>: View {
         }
       }
       .frame(height: 64, alignment: .topLeading)
+      .animation(MotionPolicy.grid.reduced ? nil : .easeInOut(duration: 0.25), value: showsLogo)
       .accessibilityElement(children: .combine)
       .accessibilityAddTraits(.isHeader)
       .accessibilityIdentifier("title")

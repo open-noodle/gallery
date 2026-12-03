@@ -95,7 +95,7 @@ public struct LibraryScreen: View {
     }
     .background(Color(.systemGroupedBackground))
     .navigationTitle(tr(S.library))
-    .shellToolbar()
+    .shellToolbar(avatar: true)
   }
 
   @ViewBuilder private func item(_ row: LibraryRow, last: Bool) -> some View {

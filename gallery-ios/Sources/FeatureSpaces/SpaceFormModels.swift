@@ -9,19 +9,33 @@ public final class CreateSpaceModel {
   public var name = ""
   public var description = ""
   public var color = SpaceColor.primary
+  /// Put in it as soon as it is made, as the create-album sheet does.
+  public private(set) var photos: [AssetRef] = []
   public private(set) var isCreating = false
+  /// What adding the photos came to, when there were any.
+  public private(set) var added: AddResult?
   @ObservationIgnored let ports: SpacesPorts
 
   public init(_ ports: SpacesPorts) { self.ports = ports }
 
   public var canCreate: Bool { !name.trimmed.isEmpty && !isCreating }
 
-  /// Nil while it is being made already.
+  /// Those chosen before stay, once each.
+  public func add(_ more: [AssetRef]) {
+    let had = Set(photos.map(\.row))
+    photos += more.filter { !had.contains($0.row) }
+  }
+
+  public func remove(_ photo: AssetRef) { photos.removeAll { $0.row == photo.row } }
+
+  /// Nil while it is being made already. The space is made first; its photos go in after, and what became of them is `added`.
   public func create() async -> SpaceResult? {
     guard canCreate else { return nil }
     isCreating = true
     defer { isCreating = false }
-    return await ports.spaces.start(.create(name: name, description: description, color: color)).value
+    let made = await ports.spaces.start(.create(name: name, description: description, color: color)).value
+    if made.error == nil, let id = made.created, !photos.isEmpty { added = await ports.spaces.add(photos, to: id).value }
+    return made
   }
 }
 

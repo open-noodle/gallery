@@ -1,3 +1,4 @@
+import GalleryStrings
 import UIDesign
 
 extension FeatureBackup.BackupMark {
@@ -10,5 +11,14 @@ extension FeatureBackup.BackupMark {
     case .attention, .failing: .attention
     case .done: .done
     }
+  }
+}
+
+extension Strings {
+  /// While the picture has its "!": the one sentence and what to press, for the account sheet to say first. Without them the
+  /// mark was a worry with nothing behind it.
+  public func backupTrouble(_ said: Said, now: Int64) -> BackupTrouble? {
+    guard mark(said)?.shown == .attention else { return nil }
+    return BackupTrouble(text: sentence(said, now), action: said.remedy.map(label) ?? self(S.backup_look))
   }
 }

@@ -40,6 +40,7 @@ private final class Desk: SpacesPort, TimelinePort, CollectionUploads {
     var refreshed: [RemoteId?] = []
     var error: AppError?
     var done: [RemoteId] = []
+    var created: RemoteId?
     var add = AddResult()
     var removal = SpaceRemoval()
     var users: [AlbumUser] = []
@@ -103,7 +104,7 @@ private final class Desk: SpacesPort, TimelinePort, CollectionUploads {
     Task {
       s.withLock { $0.asked.append(change) }
       await answer()
-      return s.withLock { SpaceResult(error: $0.error, done: $0.done) }
+      return s.withLock { SpaceResult(error: $0.error, created: $0.created, done: $0.done) }
     }
   }
 
@@ -524,6 +525,32 @@ struct SpaceFormsTests {
     desk.release()
     _ = await first.value
     #expect(desk.s.withLock { $0.asked } == [.create(name: " Trip ", description: "June", color: .green)])
+  }
+
+  /// As a new album has: the photos chosen on the create sheet go into the space once it is made, each once.
+  @Test func aNewSpaceGetsThePhotosChosenForIt() async throws {
+    let desk = Desk()
+    let model = CreateSpaceModel(desk.ports)
+    model.name = "Trip"
+    model.add([photo(1), photo(2)])
+    model.add([photo(2), photo(3)])
+    model.remove(photo(1))
+    #expect(model.photos.map(\.row) == [photo(2).row, photo(3).row])
+    desk.set { $0.created = id(7); $0.add = AddResult(added: [id(2), id(3)]) }
+    _ = await model.create()
+    let added = desk.s.withLock { $0.added }
+    #expect(added.count == 1 && added.first?.0 == id(7) && added.first?.1.map(\.row) == [photo(2).row, photo(3).row])
+    #expect(model.added.map { SpaceAddMessage($0) } == .added(2))
+  }
+
+  @Test func aSpaceThatCouldNotBeMadeGetsNoPhotos() async throws {
+    let desk = Desk()
+    let model = CreateSpaceModel(desk.ports)
+    model.name = "Trip"
+    model.add([photo(1)])
+    desk.set { $0.error = .unreachable }
+    _ = await model.create()
+    #expect(desk.s.withLock { $0.added }.isEmpty && model.added == nil)
   }
 
   @Test func whatIsSaidAfterAddingIsWhatHappened() {

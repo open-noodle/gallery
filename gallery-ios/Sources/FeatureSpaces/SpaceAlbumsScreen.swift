@@ -301,7 +301,7 @@ private struct SortMenu: View {
         .accessibilityAddTraits(mode == sort.mode ? .isSelected : [])
       }
     } label: {
-      Label(tr(S.sort_by_label, ["label": .text(tr(sort.mode.title))]), systemImage: "arrow.up.arrow.down")
+      Label(tr(S.sort_by_label, ["label": .text(tr(sort.mode.title))]), systemImage: "line.3.horizontal.decrease")
     }
     .accessibilityIdentifier("space-albums-sort")
   }

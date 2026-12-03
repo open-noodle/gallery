@@ -207,6 +207,7 @@ struct PinSheet: View {
       .toolbar { CancelButton(action: done) }
     }
     .presentationDetents([.medium, .large])
+    .task { await model.services.readCandidates() }
   }
 
   /// Its cover where its page has one, else its symbol; the pin says what a tap does.

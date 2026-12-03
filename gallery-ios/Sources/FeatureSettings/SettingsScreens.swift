@@ -121,7 +121,7 @@ public struct SettingsScreen: View {
   private let server: String
   private let language: AppLanguage
   private let hasSpaces: Bool
-  private let hasBarChoice: Bool
+  private let bar: (@MainActor () -> AnyView)?
   private let isSignedIn: Bool
   private let done: () -> Void
   @State private var path: [Route]
@@ -131,16 +131,17 @@ public struct SettingsScreen: View {
   @Environment(\.strings) private var tr
   @Environment(\.horizontalSizeClass) private var width
 
-  /// `hasSpaces`: the server has them, so there is something to choose about them. `hasBarChoice`: the bar may show them or albums.
+  /// `hasSpaces`: the server has them, so there is something to choose about them. `bar`: the page that arranges the bar, while
+  /// somebody is signed in.
   public init(
-    _ tools: SettingsTools, server: String, language: AppLanguage, hasSpaces: Bool = false, hasBarChoice: Bool = false,
+    _ tools: SettingsTools, server: String, language: AppLanguage, hasSpaces: Bool = false, bar: (@MainActor () -> AnyView)? = nil,
     isSignedIn: Bool = false, path: [Route] = [], done: @escaping () -> Void
   ) {
     self.tools = tools
     self.server = server
     self.language = language
     self.hasSpaces = hasSpaces
-    self.hasBarChoice = hasBarChoice
+    self.bar = bar
     self.isSignedIn = isSignedIn
     self.done = done
     _path = State(initialValue: path)
@@ -198,7 +199,7 @@ public struct SettingsScreen: View {
 
   @ViewBuilder private func page(_ route: Route) -> some View {
     switch route {
-    case .preferenceSettings: PreferencesScreen(tools.app, hasBarChoice: hasBarChoice)
+    case .preferenceSettings: PreferencesScreen(tools.app, bar: bar)
     case .gridSettings: GridScreen(tools.app, hasSpaces: hasSpaces)
     case .viewerSettings: ViewerScreen(tools.app, offersDataSaver: tools.offersDataSaver)
     case .languageSettings: LanguageScreen(language: language)

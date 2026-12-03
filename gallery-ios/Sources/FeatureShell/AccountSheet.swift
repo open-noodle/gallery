@@ -66,6 +66,13 @@ public struct AccountSheet: View {
   public var body: some View {
     NavigationStack {
       List {
+        // First, while the picture has its "!": what is wrong and the way out, not a page of information to search.
+        if let trouble = shell.backupTrouble {
+          Section {
+            Notice(trouble.text, .problem)
+            MainButton(trouble.action) { leave(shell.openBackup) }.accessibilityIdentifier("backup-trouble")
+          }
+        }
         person
         if shell.readOnly { Section { Notice(tr(S.profile_drawer_readonly_mode), .note) } }
         trouble

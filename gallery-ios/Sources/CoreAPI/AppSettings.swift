@@ -25,8 +25,11 @@ public struct AppSettings: Hashable, Sendable {
   /// Pages behind lists and forms take a little of the accent color.
   public var colorful = false
   public var haptics = true
-  /// In the bar of a phone; Albums otherwise.
+  /// In the bar of a phone; Albums otherwise. Read while the bar was never arranged (`bar`).
   public var spacesInBar = true
+  /// The places of the bar as the user arranged them, each by its name, in their order. Nil: never arranged. A name this version
+  /// does not know is left out of the bar and kept here.
+  public var bar: [String]?
   public var readOnly = false
 
   public var libraryView = LibraryView.both
@@ -85,7 +88,7 @@ public struct AppSettings: Hashable, Sendable {
 
 extension AppSettings: Codable {
   private enum Keys: String, CodingKey {
-    case theme, accent, colorful, haptics, spacesInBar, readOnly, libraryView, dayHeadings, density, preferRemote
+    case theme, accent, colorful, haptics, spacesInBar, bar, readOnly, libraryView, dayHeadings, density, preferRemote
     case storageIndicator, spaceBadges, thumbnailLimit, previewLimit, albumSort, albumSortReverse, albumGrid, spaceSort, spaceSortReverse
     case spaceAlbumSort, spaceAlbumSortReverse, cleanupPrefs
     case loadOriginal, tapToNavigate, autoplay, loopVideos, originalVideo, dataSaver, videosStartMuted, liveText
@@ -102,6 +105,7 @@ extension AppSettings: Codable {
     colorful = read(.colorful, standard.colorful)
     haptics = read(.haptics, standard.haptics)
     spacesInBar = read(.spacesInBar, standard.spacesInBar)
+    bar = read(.bar, standard.bar)
     readOnly = read(.readOnly, standard.readOnly)
     libraryView = LibraryView(rawValue: read(.libraryView, "")) ?? standard.libraryView
     dayHeadings = read(.dayHeadings, standard.dayHeadings)
@@ -144,6 +148,7 @@ extension AppSettings: Codable {
     try box.encode(colorful, forKey: .colorful)
     try box.encode(haptics, forKey: .haptics)
     try box.encode(spacesInBar, forKey: .spacesInBar)
+    try box.encodeIfPresent(bar, forKey: .bar)
     try box.encode(readOnly, forKey: .readOnly)
     try box.encode(libraryView.rawValue, forKey: .libraryView)
     try box.encode(dayHeadings, forKey: .dayHeadings)

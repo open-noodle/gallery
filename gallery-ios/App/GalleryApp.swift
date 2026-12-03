@@ -118,6 +118,13 @@ private struct ReadyView: View {
   private static func isActive(_ state: SessionState) -> Bool { if case .active = state { true } else { false } }
   private var isExpired: Bool { if case .expired = session { true } else { false } }
 
+  /// The settings' page of the bar, while somebody is signed in.
+  private var barPage: (@MainActor () -> AnyView)? {
+    guard active != nil, let main else { return nil }
+    let settings = core.appSettings
+    return { AnyView(BarScreen(settings, bar: main.nav.bar)) }
+  }
+
   var body: some View {
     let accent = Accent.named(look.accent.rawValue)
     Group {
@@ -139,7 +146,7 @@ private struct ReadyView: View {
     .sheet(isPresented: Binding { settingsPath != nil } set: { if !$0 { settingsPath = nil } }) {
       SettingsScreen(
         core.settings, server: link?.address ?? connect?.address ?? "", language: language, hasSpaces: active != nil && hasSpaces,
-        hasBarChoice: active != nil && hasSpaces && main?.nav.bar.registered.isSuperset(of: [.albums, .spaces]) == true,
+        bar: barPage,
         isSignedIn: active != nil, path: settingsPath ?? []
       ) { settingsPath = nil }
       .modifier(Look(accent: accent, settings: look))

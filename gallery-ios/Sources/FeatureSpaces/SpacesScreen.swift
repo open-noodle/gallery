@@ -188,7 +188,7 @@ private struct SortMenu: View {
         .accessibilityAddTraits(mode == model.sort ? .isSelected : [])
       }
     } label: {
-      Label(tr(S.sort_by_label, ["label": .text(tr(model.sort.title))]), systemImage: "arrow.up.arrow.down")
+      Label(tr(S.sort_by_label, ["label": .text(tr(model.sort.title))]), systemImage: "line.3.horizontal.decrease")
     }
     .accessibilityIdentifier("space-sort")
   }

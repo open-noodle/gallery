@@ -5,17 +5,24 @@ import GalleryStrings
 import SwiftUI
 import UIDesign
 import UIMotion
+import UITimeline
 
-/// A new space: its name and a description (18b). It opens once the server has made it.
+/// A new space: its name, a description, its color and, as a new album has, its first photos (18b). It opens once the
+/// server has made it.
 struct CreateSpaceScreen: View {
+  private let spaces: SpacesFeature
   private let made: (RemoteId) -> Void
   @State private var model: CreateSpaceModel
   @State private var failure: String?
+  @State private var picking = false
   @FocusState private var isNaming: Bool
   @Environment(\.dismiss) private var dismiss
   @Environment(\.strings) private var tr
+  @Environment(\.motionPolicy) private var policy
+  @Environment(ShellContext.self) private var shell
 
   init(_ spaces: SpacesFeature, made: @escaping (RemoteId) -> Void) {
+    self.spaces = spaces
     self.made = made
     _model = State(initialValue: CreateSpaceModel(spaces.ports))
   }
@@ -33,6 +40,16 @@ struct CreateSpaceScreen: View {
           Text(tr(S.spaces_create_description))
         }
         Section(tr(S.color)) { SpaceColorPicker(selection: $model.color) }
+        Section {
+          if !model.photos.isEmpty { chosen }
+          Button(tr(model.photos.isEmpty ? S.create_shared_album_page_share_select_photos : S.add_photos), systemImage: "photo.badge.plus") {
+            isNaming = false
+            picking = true
+          }
+          .accessibilityIdentifier("choose-photos")
+        } header: {
+          if !model.photos.isEmpty { Text(tr(S.memory_assets_count, ["count": .number(model.photos.count)])).textCase(nil) }
+        }
       }
       .formWidth()
       .pageColor()
@@ -50,8 +67,31 @@ struct CreateSpaceScreen: View {
       }
     }
     .presentationDetents([.medium, .large])
-    .interactiveDismissDisabled(model.isCreating || !model.name.trimmed.isEmpty)
+    .interactiveDismissDisabled(model.isCreating || !model.name.trimmed.isEmpty || !model.photos.isEmpty)
     .onAppear { isNaming = true }
+    .fullScreenCover(isPresented: $picking) {
+      // What was chosen before stays chosen, and is not asked for twice.
+      SpacePhotoPicker(spaces, locked: { [photos = model.photos] in Set(photos.map(\.row)) }) { model.add($0) }
+    }
+  }
+
+  private var chosen: some View {
+    LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 2)], spacing: 2) {
+      ForEach(model.photos, id: \.row) { photo in
+        Button {
+          withAnimation(policy.move(Motion.snappy)) { model.remove(photo) }
+        } label: {
+          PhotoCover(spaces.pictures.thumbs, photo.row, color: 0).aspectRatio(1, contentMode: .fill)
+            .overlay(alignment: .topTrailing) {
+              Image(systemName: "xmark.circle.fill").symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.5)).padding(4)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tr(S.remove))
+      }
+    }
+    .clipShape(.rect(cornerRadius: Corner.medium, style: .continuous))
+    .listRowInsets(EdgeInsets())
   }
 
   private func create() {
@@ -65,6 +105,11 @@ struct CreateSpaceScreen: View {
         return
       }
       Haptics.shared.play(.confirm)
+      // The space is there whatever became of its photos; what did not go in is said, as on its page.
+      if let added = model.added {
+        let message = SpaceAddMessage(added)
+        if !message.isDone { shell.say(message.text(tr)) }
+      }
       made(id)
       dismiss()
     }

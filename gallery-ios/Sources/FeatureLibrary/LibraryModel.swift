@@ -65,6 +65,9 @@ public struct PinFace: Hashable, Sendable {
   /// What other features know of pages they own (albums, spaces): their face in the pinned row, and what may be pinned.
   public var faces: (Route) -> PinFace? = { _ in nil }
   public var candidates: () -> [(Route, String)] = { [] }
+  /// Reads what `candidates` lists, while the pin sheet is open: with Spaces in the bar, the Library has no spaces shelf to
+  /// read them, and the sheet offered none.
+  public var readCandidates: @MainActor () async -> Void = {}
   /// The trash was emptied or restored: a sync brings the rows.
   public var changed: () -> Void = {}
   public var say: (String) -> Void = { _ in }

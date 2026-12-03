@@ -33,6 +33,17 @@ public enum BackupMark: Hashable, Sendable {
   }
 }
 
+/// What is wrong with the backup when the picture says so, and what to do about it: the account sheet says it first.
+public struct BackupTrouble: Equatable, Sendable {
+  public let text: String
+  public let action: String
+
+  public init(text: String, action: String) {
+    self.text = text
+    self.action = action
+  }
+}
+
 public struct Toast: Identifiable {
   public let id = UUID()
   public let text: String
@@ -47,6 +58,9 @@ public final class ShellContext {
   public var readOnly = false
   public var person = ShellPerson()
   public var backup = BackupMark.unknown
+  /// Set while the picture has its "!": the sheet behind it says why and offers the way out.
+  public var backupTrouble: BackupTrouble?
+  @ObservationIgnored public var openBackup: () -> Void = {}
   public var isAccountOpen = false
   /// A receiver shows the photos (37.2): every main bar has its mark.
   public var isCasting = false

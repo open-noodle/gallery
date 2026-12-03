@@ -54,7 +54,7 @@ final class MainModel {
     let settings = core.appSettings.value
     let bar = ShellBar(
       registered: [.photos], isWide: isWide, spacesInBar: settings.spacesInBar,
-      hasSpaces: core.facts.state.value.capabilities.contains(.sharedSpaces), readOnly: settings.readOnly
+      hasSpaces: core.facts.state.value.capabilities.contains(.sharedSpaces), readOnly: settings.readOnly, chosen: Self.chosen(settings)
     )
     nav = ShellModel(bar, saved: isMine ? saved.nav : ShellModel.Saved())
     account = AccountModel(AccountPorts(
@@ -161,6 +161,17 @@ final class MainModel {
     Haptics.shared.isOn = settings.haptics
     var bar = nav.bar
     bar.spacesInBar = settings.spacesInBar
+    bar.chosen = Self.chosen(settings)
+    nav.set(bar)
+  }
+
+  /// The places the user put in the bar; one this version does not know is left out.
+  private static func chosen(_ settings: AppSettings) -> [ShellPlace]? { settings.bar.map { $0.compactMap(ShellPlace.init(rawValue:)) } }
+
+  /// Once the probe found cleanup, it may have a place in the bar.
+  func set(hasCleanup: Bool) {
+    var bar = nav.bar
+    bar.hasCleanup = hasCleanup
     nav.set(bar)
   }
 
@@ -199,11 +210,21 @@ struct MainView: View {
       .onAppear {
         main.openSettings = openSettings
         main.features.attach(Sheets.keyWindow()?.windowScene)
+        // As the account sheet's backup row opens it: after the sheet has gone, one sheet at a time.
+        main.shell.openBackup = { [weak main] in
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { main?.features.showBackup() }
+        }
+      }
+      .onChange(of: main.features.backup.said, initial: true) { _, said in
+        main.shell.backupTrouble = main.strings.backupTrouble(said, now: main.features.backup.situation.now)
       }
       .onChange(of: main.account.person, initial: true) { _, now in main.shell.person = now }
       .onChange(of: main.account.isOffline, initial: true) { _, now in main.shell.isOffline = now }
       .onChange(of: main.account.isSyncing, initial: true) { _, now in main.shell.isSyncing = now }
       .onChange(of: main.features.cast.isCasting, initial: true) { _, now in main.shell.isCasting = now }
+      // Cleanup may have a place in the bar, so its probe runs at the start, not only when the Library opens.
+      .task { await main.features.cleanupEntry.refresh() }
+      .onChange(of: main.features.cleanupEntry.isShown, initial: true) { _, now in main.set(hasCleanup: now) }
       .onChange(of: mark(main.features.backup.said)?.shown, initial: true) { _, now in main.shell.backup = now ?? .unknown }
       .onChange(of: phase) {
         if phase != .active { keep(main.saved(session)) }

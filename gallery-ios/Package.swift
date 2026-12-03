@@ -29,7 +29,7 @@ let graph = try! JSONDecoder().decode(Graph.self, from: Data(contentsOf: root.ap
 
 /// Drawing code keeps the prototype's language mode until it is ported (spec 4.1).
 let swift5: Set<String> = ["UITimeline"]
-let resources: [String: [Resource]] = ["GalleryStrings": [.copy("Generated/strings")]]
+let resources: [String: [Resource]] = ["GalleryStrings": [.copy("Generated/strings")], "UIDesign": [.copy("Logo")]]
 
 let testFolders = try! FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("Tests").path)
   .filter { $0.hasSuffix("Tests") }.sorted()

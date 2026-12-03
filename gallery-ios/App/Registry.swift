@@ -33,9 +33,29 @@ enum Registry {
       ShellTab(.albums, root: { AnyView(AlbumsScreen(f.albums) { nav.open(.album($0)) }.shellToolbar()) }, tapped: { sync.request() }),
       ShellTab(.spaces, root: { AnyView(SpacesScreen(f.spaces) { nav.open(.space($0)) }.shellToolbar()) }, tapped: { sync.request() }),
       ShellTab(.library, root: { AnyView(LibraryTab(main: main)) }),
+      // Pages of the Library the user may put in the bar (`BarScreen`), each the first page of its own stack.
+      ShellTab(.people, root: { page(main, .people()) }),
+      ShellTab(.places, root: { page(main, .places) }),
+      ShellTab(.map, root: { page(main, .map) }),
+      ShellTab(.memories, root: { page(main, .memories) }, tapped: { f.memories.refresh() }),
+      ShellTab(.favorites, root: {
+        AnyView(list(main, .favorites) { LibraryListTimeline(.favorites, viewer: $0) }
+          .modifier(LibraryListChrome(f.libraryModel, .favorites)).shellToolbar())
+      }),
+      ShellTab(.folders, root: { page(main, .folder(FolderTree.top)) }),
+      // Its pages are of its own kind, so it brings its own stack, as when it opens over the Library.
+      ShellTab(.cleanup, hasOwnStack: true, root: {
+        AnyView(NavigationStack { OverviewScreen(f.cleanup).cleanupDestinations(f.cleanup).galleryLogoBar().shellToolbar() })
+      }),
       // Search (21) waits for its design.
       ShellTab(.search, root: { AnyView(EmptyMessage("magnifyingglass", main.strings(S.search), main.strings(S.nothing_here_yet))) }),
     ]
+  }
+
+  /// A destination as the first page of a place of the bar.
+  private static func page(_ main: MainModel, _ route: Route) -> AnyView {
+    let view = destinations(main).lazy.compactMap { $0(route) }.first ?? AnyView(EmptyView())
+    return AnyView(view.shellToolbar())
   }
 
   /// The quiet group (20.2, 5.3), in the spec's order. Read in the Library's body, so counts and rows follow what they show.

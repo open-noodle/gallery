@@ -37,6 +37,12 @@ extension Features {
     s.candidates = {
       albums.list.all.map { (Route.album($0.id), $0.name) } + spaces.list.all.map { (Route.space($0.id), $0.name) }
     }
+    // Their lists are read by their pages and shelves only; the pin sheet reads them itself while it is open.
+    s.readCandidates = {
+      async let albumList: Void = albums.list.run()
+      async let spaceList: Void = spaces.list.run()
+      _ = await (albumList, spaceList)
+    }
     s.changed = { sync.request() }
     s.say = { toasts.say($0) }
     s.feel = { Haptics.shared.play($0) }

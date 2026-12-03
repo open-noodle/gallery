@@ -12,6 +12,8 @@ public struct ShellTab {
   public let place: ShellPlace
   /// Its own page draws its title, and no navigation bar.
   public let hasOwnHeader: Bool
+  /// Its page brings its own navigation stack, for pages that are not routes (cleanup's): the shell's holds routes alone.
+  public let hasOwnStack: Bool
   public let root: () -> AnyView
   /// Tapped while its first page shows.
   public let again: () -> Void
@@ -19,11 +21,12 @@ public struct ShellTab {
   public let tapped: () -> Void
 
   public init(
-    _ place: ShellPlace, hasOwnHeader: Bool = false, root: @escaping () -> AnyView, again: @escaping () -> Void = {},
-    tapped: @escaping () -> Void = {}
+    _ place: ShellPlace, hasOwnHeader: Bool = false, hasOwnStack: Bool = false, root: @escaping () -> AnyView,
+    again: @escaping () -> Void = {}, tapped: @escaping () -> Void = {}
   ) {
     self.place = place
     self.hasOwnHeader = hasOwnHeader
+    self.hasOwnStack = hasOwnStack
     self.root = root
     self.again = again
     self.tapped = tapped
@@ -84,13 +87,20 @@ public struct ShellView: View {
   }
 
   private func page(_ tab: ShellTab) -> some View {
-    NavigationStack(path: Binding { model.paths[tab.place] ?? [] } set: { model.paths[tab.place] = $0 }) {
-      tab.root()
-        .toolbarVisibility(tab.hasOwnHeader ? .hidden : .automatic, for: .navigationBar)
-        .modifier(BackToPhotos(isOn: tab.place != .photos) { model.select(.photos) })
-        .navigationDestination(for: Route.self) { route in
-          destinations.lazy.compactMap { $0(route) }.first ?? AnyView(EmptyMessage("questionmark", tr(S.nothing_here_yet), ""))
+    Group {
+      if tab.hasOwnStack {
+        tab.root()
+      } else {
+        NavigationStack(path: Binding { model.paths[tab.place] ?? [] } set: { model.paths[tab.place] = $0 }) {
+          tab.root()
+            .toolbarVisibility(tab.hasOwnHeader ? .hidden : .automatic, for: .navigationBar)
+            .galleryLogoBar(!tab.hasOwnHeader)
+            .modifier(BackToPhotos(isOn: tab.place != .photos) { model.select(.photos) })
+            .navigationDestination(for: Route.self) { route in
+              destinations.lazy.compactMap { $0(route) }.first ?? AnyView(EmptyMessage("questionmark", tr(S.nothing_here_yet), ""))
+            }
         }
+      }
     }
     .environment(\.horizontalSizeClass, width)
     // Pages register their grids under the place they stand in, for the grouping row of the bar.
@@ -149,6 +159,7 @@ private struct BackToPhotos: ViewModifier {
 }
 
 private struct ShellToolbar: ViewModifier {
+  let avatar: Bool
   @Environment(ShellContext.self) private var shell
 
   func body(content: Content) -> some View {
@@ -156,13 +167,14 @@ private struct ShellToolbar: ViewModifier {
       // An item without anything in it would be an empty piece of glass.
       if shell.isOffline { ToolbarItem(placement: .topBarTrailing) { OfflineMark(isShort: true) } }
       if shell.isCasting, !shell.readOnly { ToolbarItem(placement: .topBarTrailing) { CastBarButton() } }
-      ToolbarItem(placement: .topBarTrailing) { AvatarButton(size: 30) }
+      if avatar { ToolbarItem(placement: .topBarTrailing) { AvatarButton(size: 30) } }
     }
   }
 }
 
 extension View {
-  /// The header's items on a page with the system's own bar.
-  public func shellToolbar() -> some View { modifier(ShellToolbar()) }
+  /// The header's items on a page with the system's own bar. The account's picture only where the account is at home: the
+  /// Photos tab draws its own, and the Library asks for it; Spaces, Albums and the others have their own buttons there.
+  public func shellToolbar(avatar: Bool = false) -> some View { modifier(ShellToolbar(avatar: avatar)) }
 }
 #endif

@@ -179,7 +179,7 @@ public struct PeoplePage: View {
         }
       }
     } label: {
-      Label(strings(S.sort_people_by), systemImage: "line.3.horizontal.decrease.circle")
+      Label(strings(S.sort_people_by), systemImage: "line.3.horizontal.decrease")
     }
   }
 }

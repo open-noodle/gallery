@@ -1,0 +1,166 @@
+import CoreModel
+import Foundation
+import Testing
+@testable import FeatureShell
+
+private let everything = Set(ShellPlace.allCases)
+
+/// The bar as the user arranges it: never arranged, it is as it came; arranged, Photos first, Search last, the Library always.
+struct ChosenBarTests {
+  @Test func neverArrangedTheBarIsAsItCameWhateverWasChosenBefore() {
+    // Today's users: the switch between Albums and Spaces, and a tablet's both, look as they did.
+    #expect(ShellBar(registered: everything).places == [.photos, .spaces, .library, .search])
+    #expect(ShellBar(registered: everything, spacesInBar: false).places == [.photos, .albums, .library, .search])
+    #expect(ShellBar(registered: everything, isWide: true).places == [.photos, .albums, .spaces, .library, .search])
+    // The pages that may be added are not in it until they are chosen, even with a page and the server's cleanup.
+    #expect(ShellBar(registered: everything, hasCleanup: true).places == [.photos, .spaces, .library, .search])
+  }
+
+  @Test func arrangingStartsFromWhatTheBarShows() {
+    #expect(ShellBar(registered: everything, spacesInBar: false).arrangement == [.photos, .albums, .library, .search])
+    #expect(BarArrangement(ShellBar(registered: everything)).places == [.photos, .spaces, .library, .search])
+    #expect(BarArrangement(ShellBar(registered: everything, isWide: true)).places == [.photos, .albums, .spaces, .library, .search])
+  }
+
+  @Test func anArrangedBarIsThatOnPhonesAndTabletsAlike() {
+    let chosen: [ShellPlace] = [.photos, .people, .library, .albums, .search]
+    for wide in [true, false] {
+      for inBar in [true, false] {
+        #expect(ShellBar(registered: everything, isWide: wide, spacesInBar: inBar, chosen: chosen).places == chosen)
+      }
+    }
+  }
+
+  @Test func photosOpensTheBarSearchClosesItAndTheLibraryIsAlwaysThere() {
+    #expect(ShellBar(registered: everything, chosen: [.search, .people, .photos]).places == [.photos, .people, .library, .search])
+    #expect(ShellBar(registered: everything, chosen: []).places == [.photos, .library, .search])
+    #expect(ShellBar(registered: everything, chosen: [.people, .people, .library, .map]).places == [.photos, .people, .library, .map, .search])
+  }
+
+  @Test func noMoreThanTheMostAndNeverWithoutAFixedOne() {
+    let many: [ShellPlace] = [.photos, .people, .places, .map, .memories, .albums, .library, .search]
+    let shown = ShellBar(registered: everything, chosen: many).places
+    #expect(shown.count == ShellBar.most)
+    #expect(shown.first == .photos && shown.last == .search && shown.contains(.library))
+    #expect(shown == Array([.photos, .people, .places, .map, .memories, .albums].prefix(ShellBar.most - 2)) + [.library, .search])
+  }
+
+  @Test func aPlaceTheServerDoesNotHaveIsLeftOutNeverAnEmptyTab() {
+    let chosen: [ShellPlace] = [.photos, .cleanup, .spaces, .library, .search]
+    #expect(ShellBar(registered: everything, hasSpaces: false, chosen: chosen).places == [.photos, .library, .search])
+    #expect(ShellBar(registered: everything, hasSpaces: true, hasCleanup: true, chosen: chosen).places == chosen)
+    // Nor one without a page yet.
+    #expect(ShellBar(registered: [.photos, .library, .search], chosen: [.photos, .people, .library, .search]).places == [.photos, .library, .search])
+  }
+}
+
+@MainActor
+struct ChosenBarModelTests {
+  @Test func whoWasInAPlaceThatLeftTheBarGoesToPhotos() {
+    let model = ShellModel(ShellBar(registered: everything, chosen: [.photos, .people, .library, .search]))
+    model.select(.people)
+    #expect(model.place == .people)
+    var bar = model.bar
+    bar.chosen = [.photos, .library, .search]
+    model.set(bar)
+    #expect(model.place == .photos)
+  }
+
+  @Test func whatOpensFromCleanupsOwnStackGoesOverTheLibrary() {
+    let model = ShellModel(ShellBar(registered: everything, hasCleanup: true, chosen: [.photos, .cleanup, .library, .search]))
+    model.select(.cleanup)
+    model.open(.memories)
+    #expect(model.place == .library && model.paths[.library] == [.memories] && model.paths[.cleanup] == nil)
+  }
+}
+
+struct BarArrangementTests {
+  private func arrangement(_ chosen: [ShellPlace]? = nil, hasSpaces: Bool = true, hasCleanup: Bool = false) -> BarArrangement {
+    BarArrangement(ShellBar(registered: everything, hasSpaces: hasSpaces, hasCleanup: hasCleanup, chosen: chosen))
+  }
+
+  @Test func onlyWhatTheServerHasIsOffered() {
+    #expect(arrangement(hasSpaces: false).offered == [.albums, .people, .places, .map, .memories, .favorites, .folders])
+    #expect(arrangement(hasCleanup: true).offered.contains(.cleanup))
+    #expect(arrangement().others == [.albums, .people, .places, .map, .memories, .favorites, .folders])
+  }
+
+  @Test func addingGoesBeforeSearchOrWhereItWasDroppedAndStopsWhenFull() {
+    var bar = arrangement()
+    let r1 = bar.add(.people)
+    #expect(r1)
+    #expect(bar.places == [.photos, .spaces, .library, .people, .search])
+    #expect(bar.isFull == (ShellBar.most == 5))
+    if ShellBar.most == 5 {
+      let more = bar.add(.map)
+      #expect(!more, "full")
+      #expect(bar.places.count == 5)
+    }
+    var dropped = arrangement()
+    let r2 = dropped.add(.map, at: 0)
+    #expect(r2)
+    #expect(dropped.places == [.photos, .map, .spaces, .library, .search], "never before Photos")
+    var late = arrangement()
+    let r3 = late.add(.map, at: 99)
+    #expect(r3)
+    #expect(late.places == [.photos, .spaces, .library, .map, .search], "never after Search")
+    var notOffered = arrangement(hasSpaces: false)
+    let r4 = notOffered.add(.spaces)
+    #expect(!r4)
+    let r5 = notOffered.add(.photos)
+    let r6 = notOffered.add(.library)
+    #expect(!r5 && !r6)
+  }
+
+  @Test func fixedPlacesCannotBeRemovedAndPhotosAndSearchCannotMove() {
+    var bar = arrangement()
+    let r7 = bar.remove(.photos)
+    let r8 = bar.remove(.search)
+    let r9 = bar.remove(.library)
+    #expect(!r7 && !r8 && !r9)
+    let r10 = bar.remove(.spaces)
+    #expect(r10)
+    #expect(bar.places == [.photos, .library, .search])
+    var moving = arrangement([.photos, .albums, .library, .search])
+    let r11 = moving.move(.photos, to: 2)
+    let r12 = moving.move(.search, to: 1)
+    #expect(!r11 && !r12)
+    let r13 = moving.move(.library, to: 1)
+    #expect(r13)
+    #expect(moving.places == [.photos, .library, .albums, .search])
+    let last = moving.move(.albums, to: 3)
+    #expect(!last, "Search stays last")
+    let r14 = moving.move(.albums, to: 0)
+    #expect(r14)
+    #expect(moving.places == [.photos, .albums, .library, .search], "Photos stays first")
+  }
+
+  @Test func earlierAndLaterStopAtTheFixedEnds() {
+    var bar = arrangement([.photos, .albums, .library, .search])
+    let r15 = bar.shift(.albums, by: -1)
+    #expect(!r15)
+    let r16 = bar.shift(.albums, by: 1)
+    #expect(r16)
+    #expect(bar.places == [.photos, .library, .albums, .search])
+    let r17 = bar.shift(.albums, by: 1)
+    #expect(!r17)
+    let r18 = bar.shift(.photos, by: 1)
+    let r19 = bar.shift(.search, by: -1)
+    #expect(!r18 && !r19)
+  }
+
+  @Test func aListsMoveIsAmongTheMiddleOnes() {
+    var bar = arrangement([.photos, .albums, .people, .library, .search])
+    bar.move(fromOffsets: IndexSet(integer: 2), toOffset: 0)
+    #expect(bar.places == [.photos, .library, .albums, .people, .search])
+  }
+
+  @Test func whatTheServerDoesNotHaveNowIsKeptWhenTheRestIsSaved() {
+    var bar = arrangement([.photos, .cleanup, .people, .library, .search])
+    #expect(bar.places == [.photos, .people, .library, .search])
+    #expect(!bar.offered.contains(.cleanup))
+    bar.remove(.people)
+    #expect(bar.chosen == [.photos, .library, .cleanup, .search])
+    #expect(ShellBar(registered: everything, hasCleanup: true, chosen: bar.chosen).places == [.photos, .library, .cleanup, .search])
+  }
+}

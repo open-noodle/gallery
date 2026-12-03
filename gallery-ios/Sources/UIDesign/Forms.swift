@@ -114,6 +114,7 @@ public struct MainButton: View {
   private let title: String
   private let isBusy: Bool
   private let action: () -> Void
+  @Environment(\.accent) private var accent
 
   public init(_ title: String, isBusy: Bool = false, action: @escaping () -> Void) {
     self.title = title
@@ -129,6 +130,8 @@ public struct MainButton: View {
       }
     }
     .button(.main, wide: true)
+    // The accent, whatever tint the list around it has: under the account sheet's `.primary` it was white on white.
+    .tint(accent.color)
     .listRowInsets(EdgeInsets())
     .listRowBackground(Color.clear)
     .accessibilityLabel(title)

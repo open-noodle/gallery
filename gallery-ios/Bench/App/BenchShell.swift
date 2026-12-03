@@ -1,3 +1,4 @@
+import CoreAPI
 import CoreModel
 import FeatureAlbums
 import FeatureMemories
@@ -20,7 +21,13 @@ struct BenchShell: View {
   @State private var spaces: BenchSpaces?
   /// The album whose "Link to space" sheet is open (19.2, from the album).
   @State private var linking: LinkingAlbum?
-  @State private var model = ShellModel(ShellBar(registered: Set(ShellPlace.allCases), spacesInBar: !UserDefaults.standard.bool(forKey: "albums")))
+  /// `-bar photos,people,library,search` arranges the bar, as the settings would; `-barSettings 1` opens their page over it.
+  @State private var settings = AppSettingsPort(BenchSettings())
+  @State private var model = ShellModel(ShellBar(
+    registered: Set(ShellPlace.allCases), spacesInBar: !UserDefaults.standard.bool(forKey: "albums"), hasCleanup: true,
+    chosen: BenchSettings.bar
+  ))
+  @State private var isArranging = UserDefaults.standard.bool(forKey: "barSettings")
 
   var body: some View {
     ZStack { if let albums, let spaces { content(albums.feature, spaces.feature) } }
@@ -47,7 +54,8 @@ struct BenchShell: View {
           again: { if t.model.mode == .all { t.model.view?.toTop() } else { t.model.go(.all) } }),
         ShellTab(.albums, root: { AnyView(AlbumsScreen(albums) { model.open(.album($0)) }.shellToolbar()) }),
         ShellTab(.spaces, root: { AnyView(SpacesScreen(spaces) { model.open(.space($0)) }.shellToolbar()) }), library,
-        stand(.search, "Search"),
+        stand(.people, "People"), stand(.places, "Places"), stand(.map, "Map"), stand(.memories, "Memories"),
+        stand(.favorites, "Favorites"), stand(.folders, "Folders"), stand(.cleanup, "Cleanup"), stand(.search, "Search"),
       ],
       destinations: [
         { route in
@@ -69,6 +77,17 @@ struct BenchShell: View {
       ]
     )
     .sheet(item: $linking) { spaces.linkToSpace($0.id) }
+    .sheet(isPresented: $isArranging) {
+      NavigationStack { BarScreen(settings, bar: model.bar) }.environment(\.strings, t.model.strings)
+    }
+    .task {
+      for await now in settings.state.values() {
+        var bar = model.bar
+        bar.chosen = now.bar.map { $0.compactMap(ShellPlace.init(rawValue:)) }
+        model.set(bar)
+      }
+    }
+    .environment(\.strings, t.model.strings)
     .overlay { if let remembering { RememberingOverlay(remembering: remembering) } }
     .environment(shell)
     .environment(stage)
@@ -104,6 +123,21 @@ struct BenchShell: View {
   }
 }
 
+/// The settings of a bench run: in memory, the bar as `-bar` names it.
+private final class BenchSettings: SettingsStore, @unchecked Sendable {
+  static let bar = UserDefaults.standard.string(forKey: "bar").map { $0.split(separator: ",").compactMap { ShellPlace(rawValue: String($0)) } }
+  private var text: String?
+
+  init() {
+    var settings = AppSettings()
+    settings.bar = Self.bar?.map(\.rawValue)
+    text = (try? JSONEncoder().encode(settings)).map { String(decoding: $0, as: UTF8.self) }
+  }
+
+  func read() -> String? { text }
+  func write(_ text: String) { self.text = text }
+}
+
 private struct LinkingAlbum: Identifiable {
   let id: RemoteId
 }
@@ -128,7 +162,7 @@ private struct BenchPhotos: View {
         if s.selecting {
           UITimeline.SelectionHeader(s).transition(.opacity)
         } else {
-          RollingTitle(s, name: "Photos") {
+          RollingTitle(s, name: "Photos", logo: true) {
             OfflineMark()
             AvatarButton()
           }

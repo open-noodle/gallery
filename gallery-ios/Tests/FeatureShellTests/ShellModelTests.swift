@@ -165,7 +165,7 @@ struct ShellModelTests {
     m.set(bar)
     #expect(m.place == .photos)
     for place in ShellPlace.allCases where place != .photos { m.select(place) }
-    #expect(m.place == .photos && refused == 4)
+    #expect(m.place == .photos && refused == ShellPlace.allCases.count - 1)
     m.open(album, in: .library)
     #expect(m.place == .photos)
     var again = 0
