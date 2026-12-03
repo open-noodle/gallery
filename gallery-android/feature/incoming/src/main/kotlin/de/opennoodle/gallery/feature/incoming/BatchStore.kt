@@ -2,6 +2,10 @@ package de.opennoodle.gallery.feature.incoming
 
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import java.io.File
 import java.io.IOException
 import java.security.SecureRandom
@@ -12,6 +16,21 @@ import java.security.SecureRandom
  */
 class BatchStore(private val root: File, private val now: () -> Long = System::currentTimeMillis) {
   private val random = SecureRandom()
+  private val watched = HashMap<String, MutableStateFlow<Batch?>>()
+  private val changed = MutableStateFlow(0L)
+
+  /** Counts every change, for whoever keeps all of them. */
+  val changes: StateFlow<Long> = changed.asStateFlow()
+
+  /** One batch as it changes in this process; null once it is gone. */
+  fun watch(id: String): StateFlow<Batch?> = synchronized(watched) { watched.getOrPut(id) { MutableStateFlow(read(id)) } }
+
+  fun batches(): List<Batch> = root.listFiles().orEmpty().mapNotNull { read(it.name) }
+
+  private fun tell(id: String, batch: Batch?) {
+    synchronized(watched) { watched[id] }?.value = batch
+    changed.update { it + 1 }
+  }
 
   fun create(purpose: Purpose): Batch {
     val id = ByteArray(8).also(random::nextBytes).joinToString("") { "%02x".format(it) }
@@ -25,6 +44,7 @@ class BatchStore(private val root: File, private val now: () -> Long = System::c
     val next = folder.resolve("$MANIFEST.new")
     next.writeText(Json.encodeToString(batch))
     if (!next.renameTo(folder.resolve(MANIFEST))) throw IOException("could not keep ${batch.id}")
+    tell(batch.id, batch)
   }
 
   fun read(id: String): Batch? {
@@ -49,7 +69,9 @@ class BatchStore(private val root: File, private val now: () -> Long = System::c
   }
 
   fun delete(id: String) {
-    folderOf(id)?.deleteRecursively()
+    val folder = folderOf(id) ?: return
+    folder.deleteRecursively()
+    tell(id, null)
   }
 
   /** At a start: what is older than [IncomingRules.KEPT_MILLIS], and what is no batch. */

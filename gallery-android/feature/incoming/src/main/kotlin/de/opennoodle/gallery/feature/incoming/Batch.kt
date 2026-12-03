@@ -22,6 +22,10 @@ data class IncomingFile(
   val size: Long?,
   val problem: Problem? = null,
   val task: String? = null,
+  /** When the sender's file last changed, where its provider says. */
+  val modifiedAt: Long? = null,
+  /** Seen to end well; its copy is gone then. */
+  val uploaded: Boolean = false,
 ) {
   val isVideo: Boolean get() = type.startsWith("video/")
 }
@@ -44,4 +48,6 @@ data class Batch(
   val target: Target? = null,
   /** More than this app takes at once were handed over; the rest were left. */
   val leftOut: Int = 0,
+  /** Its page was left: it goes once nothing of it is on its way. */
+  val closed: Boolean = false,
 )
