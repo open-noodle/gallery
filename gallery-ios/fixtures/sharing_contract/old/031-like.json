@@ -1,0 +1,28 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/activities",
+    "body": {
+      "albumId": "00000000-0000-4000-8000-000000000009",
+      "type": "like"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "00000000-0000-4000-8000-00000000001a",
+      "assetId": null,
+      "createdAt": "2026-12-01T19:28:56.024Z",
+      "comment": null,
+      "type": "like",
+      "user": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "email": "me@test.local",
+        "name": "Me",
+        "profileImagePath": "",
+        "avatarColor": "pink",
+        "profileChangedAt": "2026-12-01T19:28:47.365001+00:00"
+      }
+    }
+  }
+}

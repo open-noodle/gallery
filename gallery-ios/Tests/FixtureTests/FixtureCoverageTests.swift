@@ -135,7 +135,9 @@ struct FixtureCoverageTests {
   }
 
   @Test func iOSFixturesAreRunToo() {
-    #expect(Fixtures.files(in: Fixtures.iosRoot) == ["README.md", "actions.json"])
+    // Recordings of real servers are replayed by the suites that name them (SharingContractTests).
+    #expect(Fixtures.files(in: Fixtures.iosRoot).filter { !$0.hasPrefix("sharing_contract/") } == ["README.md", "actions.json"])
+    #expect(Fixtures.files(in: Fixtures.iosRoot).filter { $0.hasPrefix("sharing_contract/") }.count == 3 * 42)
   }
 
   @Test func tagsAreFoundWhereverTheyAre() {
