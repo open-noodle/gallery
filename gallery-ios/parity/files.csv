@@ -273,7 +273,7 @@ mobile/test/providers/asset_viewer/scroll_to_asset_notifier_test.dart,d4b88163b3
 mobile/test/providers/asset_viewer/view_in_timeline_action_test.dart,216cc797414d,pure,15,ported,,swift_test: ViewInTimelineTests
 mobile/test/providers/auth_provider_test.dart,bc658b2e7194,database,5,todo,,
 mobile/test/providers/backup/backup_provider_test.dart,97a8db5610cc,service,10,changed,"counts are read from one moment of the core, never moved by events","swift_test: SayTests, BackupEndToEndTests, HandOverTests"
-mobile/test/providers/folder_provider_test.dart,d8837dd1e0a6,service,36,todo,,
+mobile/test/providers/folder_provider_test.dart,d8837dd1e0a6,service,36,ported,,swift_test: FolderModelTests
 mobile/test/providers/gallery_nav/bottom_nav_height_provider_test.dart,2159eeab4a47,pure,12,na,The bar is the system's and pages get its height from the safe area (spec 4.8),
 mobile/test/providers/gallery_nav/gallery_nav_destination_test.dart,243c1bb01517,pure,12,ported,,swift_test: ShellBarTests
 mobile/test/providers/gallery_nav/gallery_search_action_test.dart,64036764cf4a,pure,12,todo,,

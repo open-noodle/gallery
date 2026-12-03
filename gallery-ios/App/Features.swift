@@ -10,6 +10,7 @@ import FeatureBackup
 import FeatureCleanup
 import FeatureDetails
 import FeatureEditor
+import FeatureFolders
 import FeatureLocked
 import FeatureMemories
 import FeaturePeople
@@ -71,6 +72,8 @@ import UITimeline
   weak var openSurface: (any ViewerSurface)?
   /// The locked folder (30): its question, and its photos from an opening to the next closing.
   let locked: LockedFeature
+  /// The folder view (36).
+  let folders: FolderBrowser
   /// What the viewer is over, for its actions: the locked folder's photos are acted on as such.
   private var viewerPlace = ActionPlace(.photos)
   /// Photos of the locked folder whose details were read, forgotten when it closes.
@@ -339,6 +342,8 @@ import UITimeline
       return LockedPhotos(lockedPhotos.source(), OpeningPictures(catalog, loader), strings: strings, words: words)
     }
 
+    folders = FolderBrowser(.live(caller, connection, session, timelines: core.library.timelines), strings: strings)
+
     // Backup's screens (10).
     backup = BackupModel(BackupPorts(
       backup: core.backup, background: core.background, catalog: core.library.device, links: connection, sessions: core.sessions,
@@ -376,6 +381,7 @@ import UITimeline
     connectCleanup()
     connectSlideshow()
     connectLocked()
+    connectFolders()
     let engine = core.backup
     actions.hooks.upload = { _ = try await engine.upload($0) }
     main.photos.hooks.setUpBackup = { [weak self] in self?.showBackup() }
@@ -578,6 +584,19 @@ import UITimeline
       edits.forget(lockedSeen)
       lockedSeen = []
     }
+  }
+
+  /// A folder's photos open over its list; a breadcrumb goes back along the stack (36).
+  private func connectFolders() {
+    let list = FolderViewerList(db: core.db), nav = main.nav, thumbs = main.photos.grid.thumbs
+    folders.hooks.open = { [weak self] ids, at in
+      Task { [weak self] in
+        let (index, keys) = await list.index(ids)
+        guard let self, let key = keys[at] else { return }
+        show(key, nil, over: LooseSurface(index, thumbs))
+      }
+    }
+    folders.hooks.goTo = { nav.goToFolder($0) }
   }
 
   /// Cleanup's pages come as a sheet with a stack of their own, as backup's do: the shell's stack holds routes alone.

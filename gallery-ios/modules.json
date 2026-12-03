@@ -33,7 +33,8 @@
     "FeatureSharing": ["CoreModel", "CoreAPI", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
     "FeatureCleanup": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion"],
     "FeatureSlideshow": ["CoreModel", "CoreAPI", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
-    "FeatureLocked": ["CoreModel", "CoreAPI", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"]
+    "FeatureLocked": ["CoreModel", "CoreAPI", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
+    "FeatureFolders": ["CoreModel", "CoreAPI", "CoreREST", "GalleryStrings", "UIDesign", "UIMotion"]
   },
   "c": {
     "CSQLite": {

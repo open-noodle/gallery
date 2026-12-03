@@ -1252,6 +1252,7 @@
   "filter_sort_oldest_first": "Сортировка: сначала старые",
   "filter_text": "Текст",
   "filter_to": "По",
+  "folder_subfolders_count": "{count, plural, one {# папка} few {# папки} many {# папок} other {# папки}}",
   "global_search": "Глобальный поиск",
   "group_linked_by": "Группировать по тому, кто привязал",
   "group_member_count": "{count, plural, one {# участник} few {# участника} many {# участников} other {# участника}}",

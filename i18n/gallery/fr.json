@@ -1252,6 +1252,7 @@
   "filter_sort_oldest_first": "Trier : du plus ancien au plus récent",
   "filter_text": "Texte",
   "filter_to": "Au",
+  "folder_subfolders_count": "{count, plural, one {# dossier} other {# dossiers}}",
   "global_search": "Recherche globale",
   "group_linked_by": "Grouper par auteur du lien",
   "group_member_count": "{count, plural, one {# membre} other {# membres}}",

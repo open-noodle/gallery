@@ -48,6 +48,7 @@ targets:
       - { package: GalleryKit, product: FeatureCleanup }
       - { package: GalleryKit, product: FeatureSlideshow }
       - { package: GalleryKit, product: FeatureLocked }
+      - { package: GalleryKit, product: FeatureFolders }
       - { package: GalleryKit, product: CoreBackup }
       - { package: GalleryKit, product: GalleryStrings }
       - { package: GalleryKit, product: UIDesign }

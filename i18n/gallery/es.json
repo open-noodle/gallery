@@ -1252,6 +1252,7 @@
   "filter_sort_oldest_first": "Orden: más antiguas primero",
   "filter_text": "Texto",
   "filter_to": "Hasta",
+  "folder_subfolders_count": "{count, plural, one {# carpeta} other {# carpetas}}",
   "global_search": "Búsqueda global",
   "group_linked_by": "Agrupar por quién vinculó",
   "group_member_count": "{count, plural, one {# miembro} other {# miembros}}",

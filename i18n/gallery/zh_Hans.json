@@ -1267,6 +1267,7 @@
   "filter_sort_oldest_first": "排序：最旧优先",
   "filter_text": "文字",
   "filter_to": "到",
+  "folder_subfolders_count": "{count, plural, one {# 个文件夹} other {# 个文件夹}}",
   "global_search": "全局搜索",
   "group_linked_by": "按关联者分组",
   "group_member_count": "{count, plural, one {# 位成员} other {# 位成员}}",

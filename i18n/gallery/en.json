@@ -1252,6 +1252,7 @@
   "filter_sort_oldest_first": "Sort: oldest first",
   "filter_text": "Text",
   "filter_to": "To",
+  "folder_subfolders_count": "{count, plural, one {# folder} other {# folders}}",
   "global_search": "Global search",
   "group_linked_by": "Group by who linked",
   "group_member_count": "{count, plural, one {# member} other {# members}}",
