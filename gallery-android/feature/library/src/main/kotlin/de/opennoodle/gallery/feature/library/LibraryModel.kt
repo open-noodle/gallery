@@ -83,7 +83,7 @@ class LibraryModel(
 
   /** Those with photos, the camera first, then by name. */
   val deviceAlbums: StateFlow<List<DeviceAlbum>?> = deviceAlbums.map { albums ->
-    albums?.filter { it.count > 0 }?.sortedWith(compareBy<DeviceAlbum>({ !it.isCamera }, { it.name?.lowercase() ?: "￿" }, { it.id.bucketId }))
+    albums?.filter { it.count > 0 }?.sortedWith(compareBy<DeviceAlbum>({ !it.isCamera }, { it.name?.lowercase() ?: "\uffff" }, { it.id.bucketId }))
   }.distinctUntilChanged().stateIn(scope, SharingStarted.WhileSubscribed(KEPT_MS), null)
 
   val partners: StateFlow<Partners?> = partners.stateIn(scope, SharingStarted.WhileSubscribed(KEPT_MS), null)
