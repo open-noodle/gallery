@@ -96,6 +96,8 @@ class EditsTest {
     val size = PhotoSize(4032, 3024)
     assertEquals(EditAction.Crop(0, 0, 4032, 3024), cropOf(CropBox.Whole, size))
     assertEquals(EditAction.Crop(4031, 3023, 1, 1), cropOf(CropBox(1.0, 1.0, 1.0, 1.0), size))
+    // Less than a pixel in the middle is still one: the server takes no crop of nothing.
+    assertEquals(EditAction.Crop(2016, 1512, 1, 1), cropOf(CropBox(0.5, 0.5, 0.5001, 0.5001), size))
     assertEquals(EditAction.Crop(0, 0, 4032, 3024), cropOf(CropBox(-0.1, -0.1, 1.2, 1.1), size))
     for (box in listOf(CropBox(0.1, 0.2, 0.3, 0.4), CropBox(0.333, 0.0, 0.667, 1.0), CropBox(0.5, 0.5, 1.0, 1.0))) {
       val crop = cropOf(box, size)
