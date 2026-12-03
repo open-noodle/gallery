@@ -39,7 +39,10 @@ The prototype is in `prototypes/native-ios` (simulators `gni_phone`, `gni_pad`; 
 | App wiring | Merged 2026-12-03 (`feat/native-ios-wire`): everything above is reachable in GalleryPreview; checked on a simulator against a local test server (sign-in, lane, viewer, favorite and undo, add to album, album and space pages, map, backup screen, a second account sees nothing of the first). Not checked: space albums in the app, a real backup, background tasks, videos, sharing and people pages, iPad |
 | 34 editor, 39 cleanup, 29 settings | Merged and wired 2026-12-03. Editor: a save on the test server rotated and was reset; trim, adjust and someone else's photo not tried. Cleanup: overview and a session against the test server; no decision committed. Free up space (33) not built |
 | 40 Live Text (40.1 to 40.3) | Merged 2026-12-03; works on the simulator against the test server (button, marks, data detectors, selection). Where Live Text finds text it owns the photo and the server's OCR boxes hide. Switch on by default (owner to confirm). At the merge the photo's VoiceOver actions were set by both the viewer and Live Text, each replacing the other's; now `viewerActions` + Live Text's. **No test of a photo with both yet** (needs the simulator suite with a fake reader). Device only: Visual Look Up, translate, timing, memory |
-| 37 slideshow and cast, 30 locked folder | With agents, on `feat/native-ios-s37`, `-s30` |
+| 37 slideshow and cast | Merged 2026-12-03: slideshow seen against the test server; Google Cast through our own client (spec 7, no AirPlay), never against a receiver. Cast accepts any receiver certificate, as Flutter (only in `NetworkCast.swift`). A locked photo is never cast (fixed at merge, `aLockedPhotoIsNeverSentAndStopsWhatPlays`) |
+| 30 locked folder | Merged 2026-12-03: PIN, Face ID (simulated), re-lock on background, leaving, idle and server timeout, app switcher covered, nothing of a locked photo on disk. The PIN is kept only with Face ID: keychain, `.biometryCurrentSet`, passcode set, this device, not synced; the keychain test names it as the second writer. Device only: a newly enrolled face invalidating it, the switcher picture |
+| 31 share extension, links | Merged 2026-12-03: shared photos and a video reached the test server through the extension's own background session. **Upload keys are off** (`ShareUploadKeys.isOn = false`, owner to decide): the extension hands over and the app sends. Links of the signed-in server open photos, albums, spaces, people, memories; never a locked photo |
+| 35 widgets | With an agent, on `feat/native-ios-s35` |
 
 ## Working in parallel
 
@@ -79,6 +82,9 @@ The owner allows subagents for slices that need no input. Rules: own worktree an
 | Background upload only over https | A plain-http server or one with a client certificate backs up only while the app runs |
 | Photo actions | The sixth button "More"; the trash toast saying the device copy stays; the photo library permission text |
 | Memories | Video sound (muted now), swipe past the last photo, controls beside the island, a dark band while closing |
+| Share upload key (31) | With it the extension sends by itself: an API key per device that may only upload, listed in the user's API keys, left on the server after sign-out until the next sign-in there (after an uninstall until deleted), sent as `x-api-key` which the system follows across redirects. Off for now |
+| AirPlay | Spec 7 says Cast and no AirPlay button; still so? |
+| Live Text default | On, as Apple's Photos |
 | Endpoint switching (29.4) | Must fit "only addresses the user confirmed"; needs location and Wi-Fi information |
 | Reset | Also clear headers and client certificate, as Flutter? |
 | Space albums | Viewing them in read-only mode (hidden now); the web's per-member "hide from my timeline" |
