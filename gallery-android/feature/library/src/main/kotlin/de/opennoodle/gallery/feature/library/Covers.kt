@@ -5,12 +5,13 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -18,7 +19,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.image.ImageError
 import de.opennoodle.gallery.core.image.ImageLoader
@@ -54,12 +55,13 @@ fun interface LibraryPictures {
  */
 @Composable
 internal fun Cover(photo: AssetDetails?, pictures: LibraryPictures, modifier: Modifier = Modifier) {
-  BoxWithConstraints(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-    if (photo == null) return@BoxWithConstraints
-    val side = with(LocalDensity.current) { maxOf(maxWidth, maxHeight).roundToPx() }.coerceAtLeast(1)
+  // Its size from layout, not from a subcomposition: a page of covers is composed in one pass.
+  var side by remember { mutableIntStateOf(0) }
+  Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest).onSizeChanged { side = maxOf(it.width, it.height) }) {
+    if (photo == null || side == 0) return@Box
     val picture by produceState<ImageBitmap?>(null, photo.ref, photo.contentVersion, side) { value = pictures.load(photo, side) }
     val policy = LocalMotionPolicy.current
-    val shown = picture ?: return@BoxWithConstraints
+    val shown = picture ?: return@Box
     val alpha = remember(photo.ref) { Animatable(0f) }
     LaunchedEffect(shown) { policy.fading { alpha.animateTo(1f, policy.fade(Duration.Quick)) } }
     Image(shown, null, Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha.value }, contentScale = ContentScale.Crop)
