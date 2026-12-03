@@ -99,6 +99,7 @@ import de.opennoodle.gallery.feature.shell.account.AccountActions
 import de.opennoodle.gallery.feature.shell.account.AccountLink
 import de.opennoodle.gallery.feature.shell.account.AccountSheet
 import de.opennoodle.gallery.feature.shell.account.AccountState
+import de.opennoodle.gallery.feature.viewer.PhotoDetails
 import de.opennoodle.gallery.feature.viewer.ViewerOverlay
 import de.opennoodle.gallery.ui.design.components.rememberAvatar
 import de.opennoodle.gallery.ui.design.shell.BackLayer
@@ -193,14 +194,15 @@ private fun SignedIn(
   val notice = VersionNotice.of(facts, APP_VERSIONS, known.user?.isAdmin ?: user?.isAdmin ?: false)
   val stage = rememberMemories(core, session, model, activity)
   val viewer = rememberViewer(core, model, activity)
+  val details = rememberDetails(core, model, activity)
   val covering = remember { Covering() }
-  val content = remember(page, stage, viewer) {
+  val content = remember(page, stage, viewer, details) {
     ShellContent(
       Registry.tabs { core }, Registry.search(),
       over = { host ->
         MemoryPlayer(stage, covered = isAccountOpen) { host.covers = covering.memory(it) }
         // Above a memory, whose photos it may show.
-        ViewerOverlay(viewer, { host.covers = covering.viewer(it) })
+        ViewerOverlay(viewer, { host.covers = covering.viewer(it) }, details = { PhotoDetails(it, details) })
       },
       page,
     )

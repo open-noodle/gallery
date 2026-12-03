@@ -124,6 +124,8 @@ class LockedRuleTest {
         "rowsOfAlbum",
         // Names, for a photo that is shown already.
         "albumsWith", "removableSpaces", "spaceOf", "spacesOf", "peopleOn",
+        // The details of a photo that is shown already: the locked folder shows its own (slice 23).
+        "photoInfo",
         // People: no photo, and only faces of the timeline count (DatabasePeopleTest).
         "people", "person", "peopleChangedSince",
         "partners",
@@ -176,7 +178,9 @@ class LockedRuleTest {
       "Patches.trashOf", "RemoteAssets.DEVICE_ROW", "RemoteAssets.IS_MOTION_PART", "RemoteAssets.REPLACED_ROW", "RemoteAssets.STORED", "RemoteAssets.row",
       "RemoteAssets.shown", "Removal.bytes", "Removal.deleteLibrary", "Removal.deleteUser", "Removal.ids",
     ),
-    Reads.About to setOf("DatabaseCollections.ALBUM_ROWS", "DatabaseCollections.REMOVABLE", "DatabaseCollections.SPACE_OF"),
+    Reads.About to setOf(
+      "DatabaseCollections.ALBUM_ROWS", "DatabaseCollections.REMOVABLE", "DatabaseCollections.SPACE_OF", "DatabaseCollections.PHOTO", "DatabaseCollections.SPACES_WITH",
+    ),
   )
 
   /** `FROM remote_asset` and `JOIN remote_asset` of the sources, by file and what they are in. */

@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -357,6 +358,15 @@ private fun ViewerContent(
   SystemBars(!immersive || chromeShown && !zoomed)
 
   val infoOpen by remember { derivedStateOf { m.info.value > .5f } }
+  // Open details come back after the process was ended, as does what is typed into them.
+  var detailsWereOpen by rememberSaveable { mutableStateOf(false) }
+  LaunchedEffect(Unit) {
+    if (detailsWereOpen) {
+      snapshotFlow { m.landed }.first { it }
+      m.info.snapTo(1f)
+    }
+    snapshotFlow { infoOpen }.collect { detailsWereOpen = it }
+  }
   OnBack(BackLayer.Zoom, zoomed) { zoomed = false }
   OnBack(BackLayer.Details, infoOpen && !m.isClosing) { scope.launch { m.info.animateTo(0f, policy.movement(Spring.Photo)) } }
   OnBackGesture(BackLayer.Viewer, !m.isClosing) { gesture ->
@@ -476,7 +486,7 @@ private fun ViewerContent(
       )
       LaunchedEffect(row, current.stack) { session.needStack(row, current) }
       val showDetails by remember { derivedStateOf { m.info.value > 0f } }
-      if (showDetails) DetailsPanel(m, h, photo, detailsSlot)
+      if (showDetails) DetailsPanel(m, w, h, photo, detailsSlot)
     }
   }
 }

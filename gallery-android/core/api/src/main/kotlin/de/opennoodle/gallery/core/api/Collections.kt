@@ -329,6 +329,11 @@ interface CollectionsPort {
   /** The viewer's albums that hold [asset]. */
   suspend fun albumsWith(asset: RemoteId): List<Album>
 
+  /** What the details of [asset] show without the server, and anew when it changes; null where it is not here. */
+  fun photoInfo(asset: RemoteId): Flow<PhotoInfo?> = NoPhotoInfo
+
+  val tags: TagsCollection get() = TagsCollection.None
+
   /** Every space the viewer is a member of. */
   val spaces: Flow<List<Space>>
 

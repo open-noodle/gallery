@@ -18,7 +18,6 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.rest.cleanup.CleanupHub
 import de.opennoodle.gallery.core.rest.cleanup.CleanupQueue
 import de.opennoodle.gallery.core.rest.cleanup.CleanupSeries
-import de.opennoodle.gallery.core.rest.cleanup.MarksStore
 import de.opennoodle.gallery.core.rest.cleanup.RewindYear
 import de.opennoodle.gallery.core.rest.cleanup.ServerKind
 import de.opennoodle.gallery.core.rest.cleanup.SessionKey
@@ -50,7 +49,7 @@ class PicturesTest {
   }
   private val settings = CleanupSettings(overlaySeen = true, seriesOverlaySeen = true, gridHintSeen = true)
   private val hub by lazy {
-    CleanupHub(CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), server, MarksStore({ folder.root }), rid(999), { ServerKind.Gallery }, { true }).also { it.probe() }
+    CleanupHub(CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), server, marks(folder.root), rid(999), { ServerKind.Gallery }, { true }).also { it.probe() }
   }
 
   @OptIn(ExperimentalRoborazziApi::class)
@@ -99,7 +98,7 @@ class PicturesTest {
         override suspend fun rewindYears(monthDay: Int): List<RewindYear> = throw de.opennoodle.gallery.core.model.AppException(AppError.Offline)
       }
     }
-    val h = remember { CleanupHub(CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), failing, MarksStore({ folder.root }), rid(999), { ServerKind.Gallery }, { true }) }
+    val h = remember { CleanupHub(CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), failing, marks(folder.root), rid(999), { ServerKind.Gallery }, { true }) }
     OverviewPage(remember { h.overview { 815 } }, h, CleanupPictures.None, OverviewActions({}, {}, {}, null), {})
   }
   @Test fun deck() = picture("deck") { Rewind() }

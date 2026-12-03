@@ -30,6 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -110,6 +112,7 @@ internal fun PhotoPage(
   val scope = rememberCoroutineScope()
   val policy = LocalMotionPolicy.current
   val haptics = LocalHaptics.current
+  val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
   val photo = shownAs ?: session.details[row]
   val picture = remember(row, shownAs?.ref) { PagePicture(stage.prepared(row) ?: if (isCurrent) m.first else null) }
   val zoom = remember(row) { PageZoom() }
@@ -288,11 +291,13 @@ internal fun PhotoPage(
       val drag = if (isCurrent) m.drag.value else Offset.Zero
       val pl = if (isCurrent) pull() else 0f
       val f = fitNow()
-      // Details push the photo up and make it smaller with them.
-      val area = h - h * DETAILS_SHARE * info
-      val shrink = min(1f, area / h.coerceAtLeast(1f)).let { 1f - (1f - it) * info.coerceIn(0f, 1f) }
+      // Details push the photo up and make it smaller with them; on a wide window they push it aside.
+      val side = isSide(w, h)
+      val beside = if (side) sideWidth(w, density) * info else 0f
+      val area = if (side) h else h - h * DETAILS_SHARE * info
+      val shrink = min(1f, min(area / h.coerceAtLeast(1f), (w - beside) / w.coerceAtLeast(1f))).let { 1f - (1f - it) * info.coerceIn(0f, 1f) }
       val k = zoom.scale.value * (1f - PULL_SHRINK * pl) * shrink
-      val cx = w / 2 + zoom.x.value + drag.x
+      val cx = (if (rtl) beside + (w - beside) / 2 else (w - beside) / 2) + zoom.x.value + drag.x
       val cy = (if (info > 0f) area / 2 else h / 2) + zoom.y.value + drag.y
       moved.set(cx - f.width() * k / 2, cy - f.height() * k / 2, cx + f.width() * k / 2, cy + f.height() * k / 2)
       flightRect(if (isCurrent && (m.cell != null || !stage.fromTile)) m.cell else null, moved, p, dst)
