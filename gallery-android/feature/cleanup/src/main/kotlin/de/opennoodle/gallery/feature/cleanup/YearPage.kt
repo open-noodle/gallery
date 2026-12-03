@@ -49,7 +49,6 @@ import de.opennoodle.gallery.core.rest.cleanup.busiestYear
 import de.opennoodle.gallery.core.rest.cleanup.daysIn
 import de.opennoodle.gallery.core.rest.cleanup.rewindMinutes
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.runtime.remember
 import androidx.compose.material3.ExperimentalMaterial3Api
 import de.opennoodle.gallery.ui.design.components.LoadingSpinner
 import de.opennoodle.gallery.ui.design.components.MainButton
