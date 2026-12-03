@@ -93,8 +93,8 @@ class Server(me: RemoteId) : AutoCloseable {
   }
 }
 
-class Recorded(val server: String) {
-  private val folder = File(System.getProperty("gallery.contracts"), "sharing/$server")
+class Recorded(val server: String, set: String = "sharing") {
+  private val folder = File(System.getProperty("gallery.contracts"), "$set/$server")
   private val world = Json.parseToJsonElement(File(folder, "world.json").readText()).jsonObject.mapValues { it.value.jsonPrimitive.content }
   fun text(name: String) = world.getValue(name)
   fun id(name: String) = RemoteId.parse(text(name))!!

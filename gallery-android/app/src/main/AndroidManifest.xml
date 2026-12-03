@@ -19,6 +19,8 @@
   <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
   <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
 
+  <!-- Opens the locked folder. -->
+  <uses-permission android:name="android.permission.USE_BIOMETRIC" />
   <!--
     The name of the Wi-Fi, for automatic URL switching, also without a screen: Android counts it as the precise location. Asked only
     by whoever turns that on, after the app has said what it is for (NetworkingScreen).
@@ -114,6 +116,10 @@
         <action android:name="android.intent.action.TIMEZONE_CHANGED" />
       </intent-filter>
     </receiver>
+    <!-- The cancel button of a download's notification. -->
+    <receiver
+      android:name=".background.TaskReceiver"
+      android:exported="false" />
     <!-- WorkManager is made when a widget wants it (GalleryApp), not at every start. -->
     <provider
       android:name="androidx.startup.InitializationProvider"
@@ -134,6 +140,17 @@
       <meta-data
         android:name="android.support.FILE_PROVIDER_PATHS"
         android:resource="@xml/shared_files" />
+    </provider>
+
+    <!-- Locked photos, for the app they are shared with and not for the system's list of apps. -->
+    <provider
+      android:name=".platform.LockedShareProvider"
+      android:authorities="${applicationId}.locked"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/locked_files" />
     </provider>
   </application>
 </manifest>

@@ -104,6 +104,20 @@ class SquareStore(private val folder: File, private val bytes: Int, private val 
     }
   }
 
+  /** Gone from the disk, not only from the list: the slot's owner is wiped. */
+  fun remove(id: SquareId) = synchronized(lock) {
+    opened()
+    val slot = known.remove(id) ?: return@synchronized
+    owners[slot] = null
+    try {
+      index?.write(ByteBuffer.allocate(ENTRY), slot.toLong() * ENTRY)
+      data?.write(ByteBuffer.allocate(bytes), slot.toLong() * bytes)
+    } catch (_: IOException) {
+      close()
+    }
+    Unit
+  }
+
   fun clear() = synchronized(lock) {
     close()
     File(folder, DATA).delete()

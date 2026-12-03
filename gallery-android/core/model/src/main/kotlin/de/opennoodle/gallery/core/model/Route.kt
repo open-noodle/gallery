@@ -95,6 +95,22 @@ sealed interface Route {
   @Serializable
   data class Space(val id: RemoteId) : Route
 
+  /** Who is in it, and what each may do. */
+  @Serializable
+  data class SpaceMembers(val space: RemoteId) : Route
+
+  /** Its albums and folders, at the top or in [folder]: a folder opens a page like this one. */
+  @Serializable
+  data class SpaceAlbums(val space: RemoteId, val folder: RemoteId? = null) : Route
+
+  /** An album as the space shows it, which may be no album of the viewer's. */
+  @Serializable
+  data class SpaceAlbum(val space: RemoteId, val album: RemoteId) : Route
+
+  /** The viewer's photos, to put into an [album] or a [space]; one of the two. */
+  @Serializable
+  data class AddPhotos(val album: RemoteId? = null, val space: RemoteId? = null) : Route
+
   /** Everybody: the viewer's own people and those of the spaces in their timeline. */
   @Serializable
   data object People : Route
@@ -143,6 +159,14 @@ sealed interface Route {
   /** The photos of somebody who shares theirs with the viewer. */
   @Serializable
   data class Partner(val user: RemoteId) : Route
+
+  /** A folder of the server's, by its parts joined by `/`; empty is all of them. */
+  @Serializable
+  data class Folder(val path: String = "") : Route
+
+  /** Photos behind the PIN, or the question for it. No link leads here, and nobody is taken back to what was open. */
+  @Serializable
+  data object LockedFolder : Route
 
   companion object {
     /** Pages of the settings, which a wide window shows beside their list. */

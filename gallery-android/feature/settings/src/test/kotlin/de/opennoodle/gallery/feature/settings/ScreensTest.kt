@@ -112,6 +112,14 @@ class ScreensTest {
   }
 
   @Test
+  fun `what Share sends is chosen here, the original until then`() {
+    preferences()
+    node("share:Original").assertIsSelected()
+    node("share:Preview").performClick().assertIsSelected()
+    assertEquals(de.opennoodle.gallery.core.api.ShareQuality.Preview, settings.shareQuality)
+  }
+
+  @Test
   fun `in the dark it starts from dark`() {
     preferences(dark = true)
     node("theme-system").performClick()
@@ -147,6 +155,18 @@ class ScreensTest {
     hasSpaces = true
     node("spaces-in-dock").assertIsOn().performClick().assertIsOff()
     assertFalse(settings.spacesInDock)
+  }
+
+  @Test
+  fun `a selection with others' photos goes into no space, unless the viewer lets only their own go`() {
+    hasSpaces = false
+    preferences()
+    assertGone("space-pick")
+    hasSpaces = true
+    node("space-pick").assertIsOff().performClick().assertIsOn()
+    assertEquals(de.opennoodle.gallery.core.api.SpacePick.OwnOnly, settings.spacePick)
+    node("space-pick").performClick()
+    assertEquals(de.opennoodle.gallery.core.api.SpacePick.AllOrNothing, settings.spacePick)
   }
 
   @Test

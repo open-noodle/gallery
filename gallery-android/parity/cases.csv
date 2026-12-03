@@ -8,11 +8,11 @@ mobile/integration_test/failed_sync_resume_test.dart > a cancelled sync task doe
 mobile/test/domain/models/config/app_config_test.dart > AppConfig nav prefs > an upgrading store with rows for other keys but none for nav still reads true,09d11d532c59,1,29,ported,,kotlin_test: SettingsFileTest
 mobile/test/domain/models/config/app_config_test.dart > AppConfig nav prefs > navShowSpaces defaults to true,73f5797245f9,1,29,ported,,kotlin_test: SettingsFileTest
 mobile/test/domain/models/config/app_config_test.dart > AppConfig nav prefs > navShowSpaces round-trips both ways,82de3ff35e98,1,29,ported,,kotlin_test: SettingsFileTest
-mobile/test/domain/models/config/app_config_test.dart > AppConfig spaces & space-albums sort prefs > every space-album sort mode round-trips,eb36ed58829e,1,19,todo,,
-mobile/test/domain/models/config/app_config_test.dart > AppConfig spaces & space-albums sort prefs > space-album + spaces sort prefs round-trip and default correctly,265a765b5388,1,19,todo,,
-mobile/test/domain/models/config/app_config_test.dart > AppConfig spaces & space-albums sort prefs > space-album sort still defaults to recentlyLinked,f9ecfd765c2c,1,19,todo,,
-mobile/test/domain/models/config/app_config_test.dart > AppConfig spaces & space-albums sort prefs > spaces isReverse defaults to false and round-trips,a3fdd8e8ce84,1,18,todo,,
-mobile/test/domain/models/config/app_config_test.dart > AppConfig spaces & space-albums sort prefs > the persisted identifiers of the pre-existing modes are unchanged,0bbba0e7d0ab,1,19,todo,,
+mobile/test/domain/models/config/app_config_test.dart > AppConfig spaces & space-albums sort prefs > every space-album sort mode round-trips,eb36ed58829e,1,19,ported,,kotlin_test: SpacesModelTest
+mobile/test/domain/models/config/app_config_test.dart > AppConfig spaces & space-albums sort prefs > space-album + spaces sort prefs round-trip and default correctly,265a765b5388,1,19,ported,,kotlin_test: SpacesModelTest
+mobile/test/domain/models/config/app_config_test.dart > AppConfig spaces & space-albums sort prefs > space-album sort still defaults to recentlyLinked,f9ecfd765c2c,1,19,ported,,kotlin_test: SpacesModelTest
+mobile/test/domain/models/config/app_config_test.dart > AppConfig spaces & space-albums sort prefs > spaces isReverse defaults to false and round-trips,a3fdd8e8ce84,1,18,ported,,kotlin_test: SpacesModelTest
+mobile/test/domain/models/config/app_config_test.dart > AppConfig spaces & space-albums sort prefs > the persisted identifiers of the pre-existing modes are unchanged,0bbba0e7d0ab,1,19,ported,,kotlin_test: SpacesModelTest
 mobile/test/domain/repositories/sync_stream_repository_test.dart > SyncStreamRepository - AssetFavorites (#763) > deleteAssetFavoritesV1 flips isFavorite back to false for a known asset,e533865e07e8,1,6,ported,,"kotlin_test: SyncConformance, SyncFixtureTest"
 mobile/test/domain/repositories/sync_stream_repository_test.dart > SyncStreamRepository - AssetFavorites (#763) > deleteAssetFavoritesV1 for an unknown assetId is a silent no-op (self-heals),f4bf441c624b,1,6,ported,,"kotlin_test: ChangesTest, SyncDeathTest"
 mobile/test/domain/repositories/sync_stream_repository_test.dart > SyncStreamRepository - AssetFavorites (#763) > updateAssetFavoritesV1 flips isFavorite to true for a known asset,078864da0dd9,1,6,ported,,"kotlin_test: SyncConformance, SyncFixtureTest"
@@ -198,14 +198,14 @@ mobile/test/domain/services/sync_stream_service_test.dart > SyncStreamService - 
 mobile/test/domain/services/sync_stream_service_test.dart > SyncStreamService - sync capability detection > passes the server-declared sync request types through to streamChanges,8033680bdfbd,1,6,ported,,"kotlin_test: SyncRequestsTest, SyncFixtureTest"
 mobile/test/domain/services/sync_stream_service_test.dart > SyncStreamService - sync capability detection > the post-reset re-stream carries the same declared types,aed9a7b1bf98,1,6,ported,,"kotlin_test: SyncRequestsTest, SyncFixtureTest"
 mobile/test/domain/utils/background_sync_test.dart > syncRemoteThenLocal defers full local sync until remote sync has completed,9e6058e39163,1,6,changed,The device scan does not follow the server sync: it starts by itself (spec 4.12). Slice 7 runs it,kotlin_test: SyncCoordinatorTest
-"mobile/test/gallery/remove_from_spaces_action_test.dart > acts only on photos still selected, even with an answer from the previous selection",1c41006fbd22,1,18,todo,,
-"mobile/test/gallery/remove_from_spaces_action_test.dart > asks which space when there are several, then removes from that one",9e2423a7dd2d,1,18,todo,,
-mobile/test/gallery/remove_from_spaces_action_test.dart > clears the selection once the photos are removed,645d810c6b87,1,18,todo,,
-"mobile/test/gallery/remove_from_spaces_action_test.dart > is hidden outside the Photos timeline, in the viewer, and with no space to remove from",645805ae212a,1,18,todo,,
-mobile/test/gallery/remove_from_spaces_action_test.dart > is hidden while the spaces of the selection are not known yet,bc29924acd12,1,18,todo,,
-mobile/test/gallery/remove_from_spaces_action_test.dart > names the one space and removes its photos without asking,ec73b95ee592,1,18,todo,,
-mobile/test/gallery/remove_from_spaces_action_test.dart > removes nothing when the picker is dismissed,6098d1e127de,1,18,todo,,
-mobile/test/gallery/remove_from_spaces_action_test.dart > shows the error and keeps the selection when the server refuses,c14397df72c4,1,18,todo,,
+"mobile/test/gallery/remove_from_spaces_action_test.dart > acts only on photos still selected, even with an answer from the previous selection",1c41006fbd22,1,18,todo,,the Photos bar of slice 16 offers it; removableSpaces and SpaceRemoval are there
+"mobile/test/gallery/remove_from_spaces_action_test.dart > asks which space when there are several, then removes from that one",9e2423a7dd2d,1,18,todo,,the Photos bar of slice 16 offers it; removableSpaces and SpaceRemoval are there
+mobile/test/gallery/remove_from_spaces_action_test.dart > clears the selection once the photos are removed,645d810c6b87,1,18,todo,,the Photos bar of slice 16 offers it; removableSpaces and SpaceRemoval are there
+"mobile/test/gallery/remove_from_spaces_action_test.dart > is hidden outside the Photos timeline, in the viewer, and with no space to remove from",645805ae212a,1,18,todo,,the Photos bar of slice 16 offers it; removableSpaces and SpaceRemoval are there
+mobile/test/gallery/remove_from_spaces_action_test.dart > is hidden while the spaces of the selection are not known yet,bc29924acd12,1,18,todo,,the Photos bar of slice 16 offers it; removableSpaces and SpaceRemoval are there
+mobile/test/gallery/remove_from_spaces_action_test.dart > names the one space and removes its photos without asking,ec73b95ee592,1,18,todo,,the Photos bar of slice 16 offers it; removableSpaces and SpaceRemoval are there
+mobile/test/gallery/remove_from_spaces_action_test.dart > removes nothing when the picker is dismissed,6098d1e127de,1,18,todo,,the Photos bar of slice 16 offers it; removableSpaces and SpaceRemoval are there
+mobile/test/gallery/remove_from_spaces_action_test.dart > shows the error and keeps the selection when the server refuses,c14397df72c4,1,18,todo,,the Photos bar of slice 16 offers it; removableSpaces and SpaceRemoval are there
 mobile/test/gallery/shared_space_timeline_drift_test.dart > #1041: owned assets are subtracted from the personal timeline via hidden spaces/albums > E10: a PARTNER asset in an album I hid still shows (the partner trap),283dbd5804b2,1,13,ported,,"SpaceTimelineTest (6a), OracleTest"
 "mobile/test/gallery/shared_space_timeline_drift_test.dart > #1041: owned assets are subtracted from the personal timeline via hidden spaces/albums > E10b: a PARTNER asset in a SPACE I hid still shows (same trap, member-flag leg)",006de2417070,1,13,ported,,"SpaceTimelineTest (6a), OracleTest"
 mobile/test/gallery/shared_space_timeline_drift_test.dart > #1041: owned assets are subtracted from the personal timeline via hidden spaces/albums > E10c: a PARTNER asset in a LIBRARY linked to a space I hid still shows,02b6836d8835,1,13,ported,,"SpaceTimelineTest (6a), OracleTest"
@@ -542,23 +542,23 @@ mobile/test/modules/spaces/shared_space_api_repository_test.dart > updateSpacePe
 mobile/test/modules/spaces/shared_space_api_repository_test.dart > updateSpacePerson > sends the birthday as a UTC date,3204bc200687,1,22,ported,,"kotlin_test: PeopleTest, PeopleContractTest"
 mobile/test/modules/spaces/shared_space_api_repository_test.dart > updateSpacePerson > throws when the API returns null,d59300a34e54,1,22,na,No generated client: an answer is not read,
 mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > S1: the space album sheet offers the collection picker,7b1cb351ceb3,1,16,fixture,,kotlin_test: ActionFixtureTest
-mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > S2: the space album sheet does not exclude its own space,d63ba7e0012d,1,18,todo,,the picker itself
+mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > S2: the space album sheet does not exclude its own space,d63ba7e0012d,1,18,ported,,kotlin_test: AddToChoicesTest
 mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > S3: an album the user does not own still offers the picker,0736ba17f267,1,16,fixture,,kotlin_test: ActionFixtureTest
 mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > S5: an album the user owns still offers the picker,5699fa824f64,1,16,fixture,,kotlin_test: ActionFixtureTest
 mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > a selection in an on-device album offers spaces,bb4191425c61,1,16,fixture,,kotlin_test: ActionFixtureTest
 mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > a selection in favorites offers spaces,7c3db02cb168,1,16,fixture,,kotlin_test: ActionFixtureTest
 mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > a selection in the archive offers spaces,7d061c3530de,1,16,fixture,,kotlin_test: ActionFixtureTest
 mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > a selection inside an owned album offers spaces,56642933f36e,1,16,fixture,,kotlin_test: ActionFixtureTest
-"mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > the asset viewer + button offers spaces, judged against the viewed asset",a3ce7d5ac95e,1,18,todo,,the picker itself
+"mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > the asset viewer + button offers spaces, judged against the viewed asset",a3ce7d5ac95e,1,18,ported,,kotlin_test: AddToChoicesTest
 mobile/test/presentation/widgets/bottom_sheet/map_bottom_sheet_timeline_test.dart > a map move reaches the options stream without rebuilding the service,9ded30011238,1,24,changed,"each area is a scope of its own; the list stays until the next is there, and an open viewer keeps the one it was opened from",kotlin_test: ModelsTest
 mobile/test/presentation/widgets/bottom_sheet/map_bottom_sheet_timeline_test.dart > opens at All grouping with the grouping pill and no forced groupBy,e6237b4c25d2,1,24,ported,,kotlin_test: MapScreenTest
 mobile/test/presentation/widgets/bottom_sheet/map_bottom_sheet_timeline_test.dart > tapping Months regroups the map timeline without persisting the setting,6c350c30f7c8,1,24,ported,,kotlin_test: MapScreenTest
 mobile/test/presentation/widgets/bottom_sheet/map_bottom_sheet_timeline_test.dart > withPartners includes partner ids in the map service users,ece68cb66f33,1,24,ported,,"kotlin_test: ScopeTimelineTest, ModelsTest"
-mobile/test/presentation/widgets/bottom_sheet/space_bottom_sheet_share_link_test.dart > does not offer a share link to a space viewer,9aba40940d67,1,18,todo,,
-mobile/test/presentation/widgets/bottom_sheet/space_bottom_sheet_share_link_test.dart > offers a share link to a space editor,03f2ca158489,1,18,todo,,
-mobile/test/presentation/widgets/bottom_sheet/space_bottom_sheet_share_link_test.dart > offers a share link to a space owner,199b39d21d97,1,18,todo,,
-"mobile/test/presentation/widgets/bottom_sheet/space_bottom_sheet_share_link_test.dart > renders Share and Download as column buttons, not menu rows",3a476bdd2a05,1,18,todo,,
-mobile/test/presentation/widgets/bottom_sheet/space_bottom_sheet_share_link_test.dart > scopes the link to the space it was opened from,bf6f3978a66c,1,18,todo,,
+mobile/test/presentation/widgets/bottom_sheet/space_bottom_sheet_share_link_test.dart > does not offer a share link to a space viewer,9aba40940d67,1,18,ported,,"kotlin_test: SpacePagesTest, SpaceRoleMatrixTest"
+mobile/test/presentation/widgets/bottom_sheet/space_bottom_sheet_share_link_test.dart > offers a share link to a space editor,03f2ca158489,1,18,ported,,"kotlin_test: SpacePagesTest, SpaceRoleMatrixTest"
+mobile/test/presentation/widgets/bottom_sheet/space_bottom_sheet_share_link_test.dart > offers a share link to a space owner,199b39d21d97,1,18,ported,,"kotlin_test: SpacePagesTest, SpaceRoleMatrixTest"
+"mobile/test/presentation/widgets/bottom_sheet/space_bottom_sheet_share_link_test.dart > renders Share and Download as column buttons, not menu rows",3a476bdd2a05,1,18,ported,,"kotlin_test: SpacePagesTest, SpaceRoleMatrixTest"
+mobile/test/presentation/widgets/bottom_sheet/space_bottom_sheet_share_link_test.dart > scopes the link to the space it was opened from,bf6f3978a66c,1,18,ported,,"kotlin_test: SpacePagesTest, SpaceRoleMatrixTest"
 mobile/test/providers/backup/backup_provider_test.dart > foreground backup counts > a drifted counter state heals at run start,7b841cf391eb,1,10,changed,There is no counter to drift: every number is counted anew from the two databases,"kotlin_test: ListsTest, SayTest"
 mobile/test/providers/backup/backup_provider_test.dart > foreground backup counts > a duplicate success after pause and resume cannot go below zero,8a375b6e11e9,1,10,ported,,"kotlin_test: ListsTest, UploadTest"
 mobile/test/providers/backup/backup_provider_test.dart > foreground backup counts > a late success after dispose does not throw,93dc0b26de11,1,10,na,No state outlives its screen: what is on its way is the engine's and is followed as a flow,
@@ -646,22 +646,22 @@ mobile/test/unit/presentation/actions/delete_action_test.dart > CleanupLocalActi
 mobile/test/unit/presentation/actions/delete_action_test.dart > CleanupLocalAction > deletes only backed up device copies,4c8736a7146d,1,16,ported,,kotlin_test: EligibilityTest
 mobile/test/unit/presentation/actions/delete_action_test.dart > CleanupLocalAction > is hidden when no backed up assets are selected,1d45460d241e,1,16,ported,,kotlin_test: EligibilityTest
 mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > is hidden when nothing can be deleted,c44b2e22665b,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > local only > is labelled trash,047331d06225,1,16,todo,,16d: deletes device files
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > local only > removes the device copy with no remote call,6fcf4008900e,1,16,todo,,16d: deletes device files
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > permanent > does nothing when the confirmation is cancelled,0d449740f5e6,1,16,todo,,the dialog comes with the bar
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > local only > is labelled trash,047331d06225,1,16d,todo,,"16d: deletes device files, gated until slice 11"
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > local only > removes the device copy with no remote call,6fcf4008900e,1,16d,todo,,"16d: deletes device files, gated until slice 11"
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > permanent > does nothing when the confirmation is cancelled,0d449740f5e6,1,16,ported,,kotlin_test: SelectionActionsTest
 mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > permanent > offers no undo for a permanent delete,671526c9550c,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > permanent > permanently deletes a merged asset and removes its device copy,c7fdd65086d4,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > permanent > permanently deletes already trashed assets even with trash enabled,f5d36d130cc8,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > permanent > permanently deletes locked folder assets even with trash enabled,bd189c1cf99d,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > permanent > permanently deletes when the trash feature is disabled,1815bc143750,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 "mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > prompt handling > backed up device copy below API 30 shows the delete prompt, not the backup warning",41682cec9609,1,16,na,Android 11 (API 30) is the oldest version,
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > prompt handling > local only delete on Android 30 shows no Flutter prompt,8d7cf681c9a0,1,16,todo,,16d: deletes device files
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > prompt handling > local only delete on Android with MANAGE_MEDIA deletes nothing when cancelled,7e4685b59d30,1,16,todo,,16d: deletes device files
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > prompt handling > local only delete on Android with MANAGE_MEDIA shows the prompt,3dbeab0cd0c3,1,16,todo,,16d: deletes device files
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > prompt handling > local only delete on Android 30 shows no Flutter prompt,8d7cf681c9a0,1,16d,todo,,"16d: deletes device files, gated until slice 11"
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > prompt handling > local only delete on Android with MANAGE_MEDIA deletes nothing when cancelled,7e4685b59d30,1,16d,todo,,"16d: deletes device files, gated until slice 11"
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > prompt handling > local only delete on Android with MANAGE_MEDIA shows the prompt,3dbeab0cd0c3,1,16d,todo,,"16d: deletes device files, gated until slice 11"
 mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > prompt handling > mixed selection below API 30 warns about the local only asset,408221000844,1,16,na,Android 11 (API 30) is the oldest version,
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > prompt handling > permanent delete shows a single app dialog,619d1aab6213,1,16,todo,,16d: deletes device files
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > prompt handling > permanent delete shows a single app dialog,619d1aab6213,1,16,changed,"No device prompt follows while device deletion is off: one dialog, which says the copy on this phone stays",kotlin_test: SelectionBarTest
 mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > trash > does not trash a merged asset when the Android system prompt is cancelled,697e1f2435b5,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > trash > does not trash a merged asset when the MANAGE_MEDIA prompt is cancelled,b646dd8ef02b,1,16,todo,,16d: deletes device files
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > trash > does not trash a merged asset when the MANAGE_MEDIA prompt is cancelled,b646dd8ef02b,1,16d,todo,,"16d: deletes device files, gated until slice 11"
 mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > trash > finishes trashing when the action context is disposed during local cleanup,4e4ee53edd5c,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > trash > ignores assets owned by someone else,1398afbc2e2a,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > trash > offers an undo that restores the trashed assets,1b094fe1ec19,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
@@ -696,39 +696,39 @@ mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction
 mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > includes assets owned by someone else (un-gated),81b2698af833,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > is actionable for a non-owned-only selection,92e35f731855,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > is visible when none of the selected assets are owned,ba803de50a3f,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
-mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > shows a confirmation snackbar on success,a6ba2bd88588,1,16,todo,,the message comes with the bar
+mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > shows a confirmation snackbar on success,a6ba2bd88588,1,16,ported,,"kotlin_test: SelectionBarTest, SelectionActionsTest"
 mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > skips assets already in the target state,33ee7d0ec57b,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > unfavorite the eligible assets,e973ac491539,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > clears the selection once the update succeeds,53d8c0552e73,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > does nothing when the warning is cancelled,cf78ef1d3c0c,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > ignores assets owned by someone else,51e3c0172441,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > is hidden when none of the selected assets are owned,0644a831584b,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > leaves the local copies alone when unlocking,87ab48af5dc5,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > locks only the owned assets not already locked,c540012991ab,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > locks remote-only assets without a warning,9b56c0b2a664,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > locks the eligible owned assets,e9f2529f0353,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > offers an undo that locks the unlocked assets again,d51aff136fb6,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > offers no undo for locking,ac82db66d04a,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > prioritizes lock when mixed state,82a94a0d41d3,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > removes the local copies of the assets it locks,bdc08df50161,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > unlocks the eligible owned assets,2dfa6a51f586,1,30,todo,,
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > clears the selection once the update succeeds,53d8c0552e73,1,30,ported,,kotlin_test: LockedModelTest
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > does nothing when the warning is cancelled,cf78ef1d3c0c,1,30,ported,,kotlin_test: LockedScreenTest
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > ignores assets owned by someone else,51e3c0172441,1,30,ported,,kotlin_test: LockingTest
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > is hidden when none of the selected assets are owned,0644a831584b,1,30,ported,,"kotlin_test: LockingTest, EligibilityTest"
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > leaves the local copies alone when unlocking,87ab48af5dc5,1,30,ported,,kotlin_test: LockingTest
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > locks only the owned assets not already locked,c540012991ab,1,30,ported,,kotlin_test: LockingTest
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > locks remote-only assets without a warning,9b56c0b2a664,1,30,ported,,"kotlin_test: LockingTest, LockedScreenTest"
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > locks the eligible owned assets,e9f2529f0353,1,30,ported,,kotlin_test: LockingTest
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > offers an undo that locks the unlocked assets again,d51aff136fb6,1,30,ported,,"kotlin_test: LockedScreenTest, LockedModelTest"
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > offers no undo for locking,ac82db66d04a,1,30,ported,,kotlin_test: LockedScreenTest
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > prioritizes lock when mixed state,82a94a0d41d3,1,30,ported,,kotlin_test: LockingTest
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > removes the local copies of the assets it locks,bdc08df50161,1,30,changed,no device file is deleted before slice 11: the question says that the copy stays,"kotlin_test: LockingTest, LockedScreenTest"
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > unlocks the eligible owned assets,2dfa6a51f586,1,30,ported,,kotlin_test: LockingTest
 "mobile/test/unit/presentation/actions/open_in_browser_action_test.dart > OpenInBrowserAction > always renders, since the kebab menu decides whether to offer it",5dcd7b9b0178,1,16,ported,,"kotlin_test: EligibilityTest, ViewerFixtureTest"
 mobile/test/unit/presentation/actions/open_in_browser_action_test.dart > webPathFor > opens ${origin.name} on ${expected.isEmpty ? 'the main timeline' : expected},32c7f209f68a,1,16,ported,,"kotlin_test: EligibilityTest, ViewerFixtureTest"
 mobile/test/unit/presentation/actions/partner_action_test.dart > PartnerAddAction > creates a partner for the selected candidate,8a938f5a2faf,1,27,ported,,kotlin_test: PartnersTest
 mobile/test/unit/presentation/actions/partner_action_test.dart > PartnerAddAction > creates nothing when the selection dialog is dismissed,1a41cd1e9a4c,1,27,ported,,kotlin_test: PartnersTest
 mobile/test/unit/presentation/actions/partner_action_test.dart > PartnerRemoveAction > deletes nothing when the confirmation is cancelled,3cdba275f93b,1,27,ported,,kotlin_test: PartnersTest
 mobile/test/unit/presentation/actions/partner_action_test.dart > PartnerRemoveAction > deletes the partner after confirmation,f40efe28cc3f,1,27,ported,,kotlin_test: PartnersTest
-mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > completes the success path when onComplete is null,0870f3a9fa93,1,18,todo,,
+mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > completes the success path when onComplete is null,0870f3a9fa93,1,18,ported,,kotlin_test: SpacePagesTest
 mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > explains photos it could not remove because a library brings them,a39c13ff1620,1,18,ported,,"kotlin_test: CollectionPolicyTest, CollectionsTest"
 "mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > falls back to the general explanation when the album lookup fails, as web does",1d0470baae3a,1,18,ported,,"kotlin_test: CollectionPolicyTest, CollectionsTest"
-mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > fires onComplete once,2929c36645a5,1,18,todo,,
+mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > fires onComplete once,2929c36645a5,1,18,ported,,kotlin_test: SpacePagesTest
 mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > is hidden when the selection has no remote assets,0504d9b632f7,1,18,ported,,"kotlin_test: EligibilityTest, ActionFixtureTest"
 mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > is hidden when the selection is empty,068b9d1ea308,1,18,ported,,"kotlin_test: EligibilityTest, ActionFixtureTest"
 mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > names the linked album of a photo it could not remove,c347e1c4b628,1,18,ported,,"kotlin_test: CollectionPolicyTest, CollectionsTest"
 "mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > removes assets owned by other members, not just my own",be11d9bce954,1,18,ported,,"kotlin_test: EligibilityTest, ActionFixtureTest"
 mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > says how many photos the server removed,3c8a894ba7bb,1,18,ported,,"kotlin_test: CollectionPolicyTest, CollectionsTest"
 mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > stays visible when every selected asset belongs to another member,4e0a9ef18ef9,1,18,ported,,"kotlin_test: EligibilityTest, ActionFixtureTest"
-"mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > surfaces a translated error toast on failure, without throwing",be602edcdfc3,1,18,todo,,
+"mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > surfaces a translated error toast on failure, without throwing",be602edcdfc3,1,18,ported,,kotlin_test: SpacePagesTest
 "mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > threads the action's own spaceId through to the service, not a different one",e75173a6e80d,1,18,ported,,kotlin_test: CollectionContractTest
 mobile/test/unit/presentation/actions/restore_action_test.dart > RestoreAction > clears the selection once the restore succeeds,3ca5ca1544bb,1,16,ported,,"kotlin_test: SelectionTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/restore_action_test.dart > RestoreAction > ignores assets owned by someone else,44bbd3aa9fce,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
@@ -738,9 +738,9 @@ mobile/test/unit/presentation/actions/restore_action_test.dart > RestoreAction >
 mobile/test/unit/presentation/actions/restore_action_test.dart > RestoreAction > skips owned assets that are not trashed,e576e00a3e7b,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/share_action_test.dart > ShareAction > is hidden when nothing is selected,5e866c327b75,1,16,ported,,kotlin_test: EligibilityTest
 "mobile/test/unit/presentation/actions/share_action_test.dart > ShareAction > offers no preview option for a video, which has none to share",0717fca7ff0b,1,16,ported,,kotlin_test: TransferTest
-mobile/test/unit/presentation/actions/share_action_test.dart > ShareAction > quality picked there is a one-time choice and does not change the default,1c798dec6d67,1,16,todo,,the choice comes with the bar; preparing is TransferTest
-mobile/test/unit/presentation/actions/share_action_test.dart > ShareAction > single press shares with the configured default quality,8a6bff783c35,1,16,todo,,the choice comes with the bar; preparing is TransferTest
-mobile/test/unit/presentation/actions/share_action_test.dart > ShareAction > the secondary action shares with the quality picked in the dialog,a94da3c48303,1,16,todo,,the choice comes with the bar; preparing is TransferTest
+mobile/test/unit/presentation/actions/share_action_test.dart > ShareAction > quality picked there is a one-time choice and does not change the default,1c798dec6d67,1,16,ported,,kotlin_test: SelectionActionsTest
+mobile/test/unit/presentation/actions/share_action_test.dart > ShareAction > single press shares with the configured default quality,8a6bff783c35,1,16,ported,,kotlin_test: SelectionActionsTest
+mobile/test/unit/presentation/actions/share_action_test.dart > ShareAction > the secondary action shares with the quality picked in the dialog,a94da3c48303,1,16,ported,,"kotlin_test: SelectionActionsTest, SelectionBarTest"
 mobile/test/unit/presentation/actions/share_action_test.dart > ShareLinkAction > is hidden for a local-only asset,27b523104c44,1,16,ported,,kotlin_test: EligibilityTest
 mobile/test/unit/presentation/actions/share_action_test.dart > ShareLinkAction > offers a link for a remote asset,7ed8ab8287d4,1,16,ported,,kotlin_test: EligibilityTest
 "mobile/test/unit/presentation/actions/share_link_action_test.dart > ShareLinkAction contributedCount > counts none off a space surface, where the link is narrowed to the caller anyway",ec9d9c334643,1,16,ported,,kotlin_test: TransferTest
@@ -760,13 +760,13 @@ mobile/test/unit/presentation/actions/stack_action_test.dart > StackAction > uns
 mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > ignores assets that are already backed up,55f5b1dc6511,1,16,ported,,kotlin_test: EligibilityTest
 "mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > is hidden for a remote asset, which has nothing to upload",4ea3ea6a5b0d,1,16,ported,,kotlin_test: EligibilityTest
 mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > is hidden when every local asset is already backed up,3dbd4bcc3445,1,16,ported,,kotlin_test: EligibilityTest
-mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > reports an error when an asset fails to upload,7266154b22e8,1,16,todo,,the bar hands them to the uploader (slice 8)
-mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > shows no dialog when not asked to,578a99d221b8,1,16,todo,,the bar hands them to the uploader (slice 8)
-mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > shows the progress dialog while uploading and closes it after,f18e95acd78d,1,16,todo,,the bar hands them to the uploader (slice 8)
-"mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > treats a cancelled upload as deliberate, not a failure",cb8b08d05e12,1,16,todo,,the bar hands them to the uploader (slice 8)
-mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > uploads the selected local assets,867f798bd884,1,16,todo,,the bar hands them to the uploader (slice 8)
-mobile/test/unit/presentation/actions/upload_action_test.dart > uploadAssets > clears the tracked progress once the upload settles,3d1a5434fb6a,1,16,todo,,the bar hands them to the uploader (slice 8)
-"mobile/test/unit/services/asset_service_test.dart > AssetService.deleteLocal > permanently deletes local copies without trashing, even when Android trash handling is on",261bce6da945,1,16,todo,,16d: deletes device files
+mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > reports an error when an asset fails to upload,7266154b22e8,1,16,changed,"The bar hands them to the one uploader, ahead of backup; its failures are said where backup says them (slice 10)",
+mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > shows no dialog when not asked to,578a99d221b8,1,16,changed,"No dialog: progress is on the tiles and in the upload notification (slices 8, 10)",
+mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > shows the progress dialog while uploading and closes it after,f18e95acd78d,1,16,changed,"No dialog: progress is on the tiles and in the upload notification (slices 8, 10)",
+"mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > treats a cancelled upload as deliberate, not a failure",cb8b08d05e12,1,16,changed,"Cancelling a manual upload is the uploader's (BackupEngine.cancel, slice 8)",
+mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > uploads the selected local assets,867f798bd884,1,16,ported,,kotlin_test: SelectionActionsTest
+mobile/test/unit/presentation/actions/upload_action_test.dart > uploadAssets > clears the tracked progress once the upload settles,3d1a5434fb6a,1,16,changed,Progress is the uploader's TaskProgressStore (slice 8),
+"mobile/test/unit/services/asset_service_test.dart > AssetService.deleteLocal > permanently deletes local copies without trashing, even when Android trash handling is on",261bce6da945,1,16d,todo,,"16d: deletes device files, gated until slice 11"
 mobile/test/unit/services/asset_service_test.dart > AssetService.stackEditedUpload > asks the server for the checksum when the upload did not know it,8b3f45d6f770,1,8,changed,The checksum of what was sent is always known: it is taken while sending,kotlin_test: UploadBodyTest
 mobile/test/unit/services/asset_service_test.dart > AssetService.stackEditedUpload > does not stack an upload onto itself,f6c772d379d2,1,8,ported,,kotlin_test: AnswersTest
 mobile/test/unit/services/asset_service_test.dart > AssetService.stackEditedUpload > records the uploaded checksum even when the stack call fails,ba653334f76e,1,8,ported,,kotlin_test: AnswersTest
@@ -776,17 +776,17 @@ mobile/test/unit/services/asset_service_test.dart > AssetService.updateDateTime 
 mobile/test/unit/services/asset_service_test.dart > AssetService.updateDateTime > is a no-op when there are no asset ids,8110281e0dd3,1,16,ported,,kotlin_test: MutationConformanceTest
 mobile/test/unit/services/asset_service_test.dart > AssetService.updateDateTime > sends the picked value to the api with its offset intact,c3ddbfdd0137,1,16,ported,,kotlin_test: MutationConformanceTest
 mobile/test/unit/services/asset_service_test.dart > AssetService.updateDateTime > writes no timezone when the value has no offset,2d877d2f1847,1,16,na,A date here always has an offset,
-mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > checks media location on the legacy storage path,b1bfbddab4e5,1,18,todo,,
-mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > checks media location when access is only partial,c28169b5171c,1,18,todo,,
-mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > ignores media location below SDK 29,0533d07a06ce,1,18,todo,,
-mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > ignores media location on iOS,1914bdd076bb,1,18,todo,,
-mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > is denied when media location is missing but photos and videos are granted,f4c7f969f0b9,1,18,todo,,
-mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > is denied when only one of photos and videos is denied,60a39911300a,1,18,todo,,
-mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > is granted when media location is granted,c0bc21e2b5c7,1,18,todo,,
-mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > is limited when only one of photos and videos is limited,864bda8a83d5,1,18,todo,,
-mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > is permanently denied when only one of photos and videos is permanently denied,35b19de9799d,1,18,todo,,
-"mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > stays limited when media location is granted, but photos or video is limited",5f5cabd5d8e3,1,18,todo,,
-mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > does not ask for videos when photos was refused,fff6c37ab42a,1,18,todo,,
+mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > checks media location on the legacy storage path,b1bfbddab4e5,1,18,todo,,"media permissions, not of spaces: slice 7 or 10"
+mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > checks media location when access is only partial,c28169b5171c,1,18,todo,,"media permissions, not of spaces: slice 7 or 10"
+mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > ignores media location below SDK 29,0533d07a06ce,1,18,todo,,"media permissions, not of spaces: slice 7 or 10"
+mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > ignores media location on iOS,1914bdd076bb,1,18,todo,,"media permissions, not of spaces: slice 7 or 10"
+mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > is denied when media location is missing but photos and videos are granted,f4c7f969f0b9,1,18,todo,,"media permissions, not of spaces: slice 7 or 10"
+mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > is denied when only one of photos and videos is denied,60a39911300a,1,18,todo,,"media permissions, not of spaces: slice 7 or 10"
+mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > is granted when media location is granted,c0bc21e2b5c7,1,18,todo,,"media permissions, not of spaces: slice 7 or 10"
+mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > is limited when only one of photos and videos is limited,864bda8a83d5,1,18,todo,,"media permissions, not of spaces: slice 7 or 10"
+mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > is permanently denied when only one of photos and videos is permanently denied,35b19de9799d,1,18,todo,,"media permissions, not of spaces: slice 7 or 10"
+"mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > stays limited when media location is granted, but photos or video is limited",5f5cabd5d8e3,1,18,todo,,"media permissions, not of spaces: slice 7 or 10"
+mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > does not ask for videos when photos was refused,fff6c37ab42a,1,18,todo,,"media permissions, not of spaces: slice 7 or 10"
 mobile/test/unit/services/hash_service_test.dart > HashService > hashAssets > batches by size limit,dc1033280cbf,1,7,ported,,"kotlin_test: HasherTest; what was hashed is stored in batches, and little is lost when the process dies"
 mobile/test/unit/services/hash_service_test.dart > HashService > hashAssets > handles failed hashes,083964a8da11,1,7,ported,,kotlin_test: HasherTest; one that cannot be read does not stop the others
 mobile/test/unit/services/hash_service_test.dart > HashService > hashAssets > handles mixed success and failure in batch,7fdab423d75a,1,7,ported,,kotlin_test: HasherTest; one that cannot be read does not stop the others

@@ -3,17 +3,23 @@ package de.opennoodle.gallery.core.rest.transfer
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetKind
 import de.opennoodle.gallery.core.api.SessionPort
-import de.opennoodle.gallery.core.api.SharedFile
 import de.opennoodle.gallery.core.api.ShareQuality
+import de.opennoodle.gallery.core.api.SharedFile
+import de.opennoodle.gallery.core.api.TaskId
 import de.opennoodle.gallery.core.api.TaskKind
 import de.opennoodle.gallery.core.api.TaskProgressStore
 import de.opennoodle.gallery.core.api.TaskRun
+import de.opennoodle.gallery.core.api.nameForOthers
 import de.opennoodle.gallery.core.http.MediaHead
 import de.opennoodle.gallery.core.http.ServerConnection
 import de.opennoodle.gallery.core.http.downloadMedia
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.SessionState
+import java.io.File
+import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -21,10 +27,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 
 /** [files] in the order of the photos, under names of which no two are the same. */
 class PreparedShare(val files: List<SharedFile>, val failed: Int, val error: AppError?, private val folder: File?) {
@@ -57,8 +59,9 @@ class OutgoingShares(
     folder.listFiles().orEmpty().forEach { if (it.name !in own) it.deleteRecursively() }
   }
 
-  fun prepare(photos: List<AssetDetails>, quality: ShareQuality): Deferred<PreparedShare> =
-    TaskRun.start(scope, tasks, TaskKind.Share, photos.size, photos.singleOrNull()?.name.orEmpty(), ::errorOf) { task ->
+  /** [onTask] is told which of [TaskProgressStore.tasks] it is. */
+  fun prepare(photos: List<AssetDetails>, quality: ShareQuality, onTask: (TaskId) -> Unit = {}): Deferred<PreparedShare> =
+    TaskRun.start(scope, tasks, TaskKind.Share, photos.size, photos.singleOrNull()?.nameForOthers.orEmpty(), ::errorOf, onTask) { task ->
       withContext(Dispatchers.IO) { prepare(photos, quality, task) }
     }
 

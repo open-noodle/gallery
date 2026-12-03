@@ -30,6 +30,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.api.AppSettings
+import de.opennoodle.gallery.core.api.ShareQuality
+import de.opennoodle.gallery.core.api.SpacePick
 import de.opennoodle.gallery.core.api.ThemeChoice
 import de.opennoodle.gallery.ui.design.components.FormPage
 import de.opennoodle.gallery.ui.design.components.Icons
@@ -85,10 +87,23 @@ fun PreferencesScreen(
       Toggle(tr(S.setting_nav_show_spaces), settings.spacesInDock, "spaces-in-dock", tr(S.setting_nav_show_spaces_subtitle)) { on ->
         onChange { it.copy(spacesInDock = on) }
       }
+      // Off is the Flutter app's way: a selection with others' photos goes into no space.
+      Toggle(tr(S.setting_spaces_own_photos_only), settings.spacePick == SpacePick.OwnOnly, "space-pick", tr(S.setting_spaces_own_photos_only_subtitle)) { on ->
+        onChange { it.copy(spacePick = if (on) SpacePick.OwnOnly else SpacePick.AllOrNothing) }
+      }
     }
     Column {
       Heading(tr(S.haptic_feedback_title))
       Toggle(tr(S.enabled), settings.haptics, "haptics") { on -> onChange { it.copy(haptics = on) } }
+    }
+    // A long press on Share asks each time (slice 16).
+    Column(Modifier.selectableGroup()) {
+      Heading(tr(S.default_share_quality))
+      for (quality in ShareQuality.entries) {
+        Choice(tr(if (quality == ShareQuality.Original) S.share_original else S.share_preview), settings.shareQuality == quality, "share:$quality") {
+          onChange { it.copy(shareQuality = quality) }
+        }
+      }
     }
   }
 }

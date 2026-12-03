@@ -55,6 +55,8 @@ import de.opennoodle.gallery.feature.connect.ConnectModel
 import de.opennoodle.gallery.feature.connect.ConnectScreen
 import de.opennoodle.gallery.feature.connect.Question
 import de.opennoodle.gallery.feature.connect.Step
+import de.opennoodle.gallery.feature.locked.LockedScreen
+import de.opennoodle.gallery.feature.locked.PlainLockedGrid
 import de.opennoodle.gallery.feature.memories.LocalMemoryStage
 import de.opennoodle.gallery.feature.memories.MemoryPlayer
 import de.opennoodle.gallery.feature.people.PeopleModel
@@ -191,6 +193,7 @@ private fun SignedIn(
     content, actions,
   ) } }
   LaunchedEffect(core) { core.linkPhotos.keepOnly(navigation) }
+  LaunchedEffect(core, navigation.isInLocked) { if (!navigation.isInLocked) core.locked.left() }
   (core.sessions.state.collectAsStateWithLifecycle().value as? SessionState.Active)?.let { News(core, it.session, navigation, settings, capabilities) }
   val sheet = remember(core, activity) { AccountSheetModel(graph, core, model, activity, toggleReadOnly) }
   if (account) {
@@ -369,14 +372,23 @@ private fun Destination(
       val person = remember(core, route) { PersonModel(scope, core.collections, core.timelines, core.collectionContext, PersonRef(route.id, route.space)) }
       if (settings.readOnly) LaunchedEffect(id) { leave() } else PersonPage(person, core.faces, remember(core) { PlainGrid(core.images.loader) }, leave)
     }
+    Route.LockedFolder -> {
+      val locked = remember(core) { core.lockedPage() }
+      if (settings.readOnly) LaunchedEffect(id) { leave() } else LockedScreen(locked, remember(core) { PlainLockedGrid(core.lockedPictures, locked::check) }, leave)
+    }
     Route.Places, is Route.Place, is Route.Map ->
       if (settings.readOnly) LaunchedEffect(id) { leave() } else PlacesDestination(id, route, core, model, leave)
     Route.Memories, is Route.Memory -> MemoryDestination(route, core, leave)
+    // Somebody else has the phone.
+    is Route.Folder -> if (settings.readOnly) LaunchedEffect(id) { leave() } else FolderDestination(route, core, model, leave)
     is Route.Troubleshoot -> if (settings.readOnly) LaunchedEffect(id) { leave() } else Troubleshoot(core, route.row, leave)
     // It opens over whatever there is, and is no page of its own.
     is Route.Asset -> AssetDestination(route, core, leave)
+    is Route.Album, is Route.Space, is Route.SpaceMembers, is Route.SpaceAlbums, is Route.SpaceAlbum, is Route.AddPhotos ->
+      // Somebody else has the phone: Photos is all there is.
+      if (settings.readOnly) LaunchedEffect(id) { leave() } else CollectionsDestination(route, id, core, model, activity, leave)
     // Destinations arrive with their slices.
-    Route.Connect, is Route.Album, is Route.Space ->
+    Route.Connect ->
       LaunchedEffect(id) { leave() }
   }
 }

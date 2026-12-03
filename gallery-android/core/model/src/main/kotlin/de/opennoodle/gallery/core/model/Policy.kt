@@ -20,6 +20,9 @@ enum class Capability {
 
   /** A smaller copy of each video, for mobile data. */
   DataSaverVideo,
+
+  /** Photos that only a PIN shows. */
+  LockedFolder,
 }
 
 /**

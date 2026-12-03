@@ -1,5 +1,7 @@
 package de.opennoodle.gallery.core.api
 
+import de.opennoodle.gallery.core.model.collections.SpaceAlbumSortMode
+import de.opennoodle.gallery.core.model.collections.SpaceSortMode
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 
@@ -28,6 +30,18 @@ data class AppSettings(
   val map: MapSettings = MapSettings(),
   /** Android says whether it may ask for the location, but not whether it was ever asked. */
   val askedForLocation: Boolean = false,
+  val albums: AlbumListSettings = AlbumListSettings(),
+  /** How spaces, and the albums of a space, are ordered. */
+  val spaceSort: SpaceSortMode = SpaceSortMode.RecentActivity,
+  val spaceSortReverse: Boolean = false,
+  val spaceAlbumSort: SpaceAlbumSortMode = SpaceAlbumSortMode.RecentlyLinked,
+  val spaceAlbumSortReverse: Boolean = false,
+  /** What the picker does with others' photos in a selection that goes into a space. */
+  val spacePick: SpacePick = SpacePick.Default,
+  /** Of the folders view; Flutter starts there each time and does not keep it. */
+  val folderOrder: FolderOrder = FolderOrder.Ascending,
+  /** What a tap on Share sends; a long press asks. */
+  val shareQuality: ShareQuality = ShareQuality.Original,
   val viewer: ViewerSettings = ViewerSettings(),
 )
 
@@ -45,6 +59,13 @@ data class ViewerSettings(
   /** The server's smaller copy of a video off unmetered networks, where it has one. */
   val dataSaver: Boolean = true,
 )
+
+/**
+ * How the Albums tab lists them. Newest first: the Flutter app's stored default (`mostRecent`, reversed) shows the albums whose
+ * last photo is oldest first, which is taken for a mistake there.
+ */
+@Serializable
+data class AlbumListSettings(val sort: AlbumSortMode = AlbumSortMode.MostRecent, val reverse: Boolean = false, val grid: Boolean = false)
 
 /** How photos are laid out and marked. */
 @Serializable

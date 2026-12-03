@@ -37,6 +37,15 @@ class ManifestTest {
   }
 
   @Test
+  fun `locked photos are handed out by a provider of their own, from a folder of their own`() {
+    val provider = application.getElementsByTagName("provider").elements().single { it.getAttribute("android:name") == ".platform.LockedShareProvider" }
+    assertEquals("false", provider.getAttribute("android:exported"))
+    fun paths(file: String) = xml("res/xml/$file").childNodes.elements().map { it.tagName to it.getAttribute("path") }
+    assertEquals(listOf("cache-path" to "outgoing-locked/"), paths("locked_files.xml"))
+    assertTrue("the other one, which any preview may ask, has nothing of them", paths("shared_files.xml").none { "outgoing-locked/".startsWith(it.second) })
+  }
+
+  @Test
   fun `plain http and user certificates are allowed`() {
     assertEquals("@xml/network_security_config", application.getAttribute("android:networkSecurityConfig"))
     val config = xml("res/xml/network_security_config.xml")
@@ -88,7 +97,7 @@ class ManifestTest {
   fun `other apps get only what is handed to them`() {
     val providers = application.getElementsByTagName("provider").elements()
     assertEquals(
-      listOf("androidx.startup.InitializationProvider", "androidx.core.content.FileProvider"), providers.map { it.getAttribute("android:name") },
+      listOf("androidx.startup.InitializationProvider", "androidx.core.content.FileProvider", ".platform.LockedShareProvider"), providers.map { it.getAttribute("android:name") },
     )
     for (provider in providers) assertEquals("false", provider.getAttribute("android:exported"))
     val paths = xml("res/xml/shared_files.xml").childNodes.elements()
@@ -124,7 +133,11 @@ class ManifestTest {
     }
     val job = application.getElementsByTagName("service").elements().single { "JobService" in it.getAttribute("android:name") }
     assertEquals("android.permission.BIND_JOB_SERVICE", job.getAttribute("android:permission"))
-    val receiver = application.getElementsByTagName("receiver").elements().single()
+    val receivers = application.getElementsByTagName("receiver").elements()
+    assertEquals(setOf(".background.BackupReceiver", ".background.TaskReceiver"), receivers.map { it.getAttribute("android:name") }.toSet())
+    // A download's cancel button reaches it by name, and nothing else does.
+    assertEquals(0, receivers.single { "TaskReceiver" in it.getAttribute("android:name") }.getElementsByTagName("intent-filter").length)
+    val receiver = receivers.single { "BackupReceiver" in it.getAttribute("android:name") }
     assertEquals(
       setOf("BOOT_COMPLETED", "MY_PACKAGE_REPLACED", "TIME_SET", "TIMEZONE_CHANGED"),
       receiver.getElementsByTagName("action").elements().map { it.getAttribute("android:name").substringAfterLast('.') }.toSet(),

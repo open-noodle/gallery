@@ -9,6 +9,7 @@ import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.api.TaskKind
 import de.opennoodle.gallery.core.api.TaskProgressStore
 import de.opennoodle.gallery.core.api.TaskRun
+import de.opennoodle.gallery.core.api.nameForOthers
 import de.opennoodle.gallery.core.http.ServerConnection
 import de.opennoodle.gallery.core.http.downloadMedia
 import de.opennoodle.gallery.core.model.AppError
@@ -17,6 +18,9 @@ import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.ServerText
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
+import java.io.IOException
+import java.security.DigestOutputStream
+import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -26,9 +30,6 @@ import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import java.io.IOException
-import java.security.DigestOutputStream
-import java.security.MessageDigest
 
 class DownloadResult(
   val done: List<RemoteId>,
@@ -72,7 +73,7 @@ class Downloads(
   }
 
   private fun begin(session: Session?, photo: AssetDetails): Deferred<Unit> =
-    TaskRun.start(scope, tasks, TaskKind.Download, 1, photo.name, ::errorOf) { task ->
+    TaskRun.start(scope, tasks, TaskKind.Download, 1, photo.nameForOthers, ::errorOf) { task ->
       if (session == null) throw AppException(AppError.Unauthorized)
       slots.withPermit { fetch(session, photo, task) }
       task.done()
