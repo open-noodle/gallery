@@ -12,6 +12,14 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, '../..');
 const out = join(here, '../Sources/GalleryStrings/Generated');
 const bundle = join(here, '../App/Generated');
+const widgets = join(here, '../Extensions/Widgets/Generated');
+
+/** What the widget extension says itself (35): the system reads its names and options from its own bundle, never the app's. */
+export const WIDGET_KEYS = [
+  'album', 'all_photos', 'favorites', 'memories', 'no_assets_to_show', 'select_album', 'widget_album_empty', 'widget_album_missing',
+  'widget_album_waiting', 'widget_full_color', 'widget_memories_description', 'widget_random_description', 'widget_random_title',
+  'widget_show_album_name', 'widget_signed_out', 'widget_unreachable',
+];
 
 /** (file name, BCP-47 tag) of the locales the Flutter app offers, from its own list so the two stay equal. */
 export function locales(dart) {
@@ -36,6 +44,12 @@ export function flatten(json) {
 
 /** What the system says when it asks for a permission. A locale without one gets the English of project.yml. */
 const PERMISSIONS = { NSPhotoLibraryUsageDescription: 'ios_photos_permission', NSLocalNetworkUsageDescription: 'ios_local_network_permission' };
+
+/** Every key, in English where the locale has none: a table that lacks a key shows the key, it does not ask English. */
+export function widgetStrings(values, english) {
+  const quote = (text) => `"${text.replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\n')}"`;
+  return WIDGET_KEYS.map((key) => `${quote(key)} = ${quote(values[key] ?? english[key])};\n`).join('');
+}
 
 export function infoPlist(values) {
   const quote = (text) => `"${text.replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\n')}"`;
@@ -76,6 +90,9 @@ function main() {
     rmSync(out, { recursive: true, force: true });
     mkdirSync(join(out, 'strings'), { recursive: true });
     rmSync(bundle, { recursive: true, force: true });
+    rmSync(widgets, { recursive: true, force: true });
+    const missing = WIDGET_KEYS.filter((key) => !english[key]);
+    if (missing.length) throw new Error(`widget keys not in en.json: ${missing}`);
     const rules = {};
     for (const [file, tag] of list) {
       const values = read(file);
@@ -85,6 +102,8 @@ function main() {
         mkdirSync(join(bundle, `${tag}.lproj`), { recursive: true });
         writeFileSync(join(bundle, `${tag}.lproj`, 'InfoPlist.strings'), permissions);
       }
+      mkdirSync(join(widgets, `${tag}.lproj`), { recursive: true });
+      writeFileSync(join(widgets, `${tag}.lproj`, 'Localizable.strings'), widgetStrings(values, english));
       rules[tag] = [plurals(tag, 'cardinal'), plurals(tag, 'ordinal')];
     }
     writeFileSync(join(out, 'strings', 'plurals.json'), JSON.stringify(rules));
