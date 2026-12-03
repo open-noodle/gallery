@@ -61,7 +61,8 @@ class UploadsIntoCollectionsTest : BackupTest() {
     index()
     syncs()
     uploads.request(listOf(keyOf("a.jpg"), keyOf("bad.jpg")), album)
-    onUploads { if ("bad" in it.body!!.utf8()) Cloud.error(400, "no") else null }
+    // By its name: "bad" is hexadecimal, and the boundaries and the device id of a form are random hexadecimal too.
+    onUploads { if (Cloud.Form.parse(it).fileName == "bad.jpg") Cloud.error(400, "no") else null }
     cloud.albums[SyncServerModel.id("album")] = mutableListOf()
     run()
     val failed = uploads.pending(album).first().single()
