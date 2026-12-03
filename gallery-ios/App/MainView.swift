@@ -4,6 +4,7 @@ import CoreREST
 import FeaturePhotos
 import FeatureSettings
 import FeatureShell
+import GalleryImages
 import GalleryStrings
 import SwiftUI
 import UIDesign
@@ -18,6 +19,10 @@ final class MainModel {
   let nav: ShellModel
   let account: AccountModel
   let photos: PhotosPage
+  /// The library's thumbnails on this device.
+  private(set) var loading: LibraryLoading?
+  @ObservationIgnored let strings: Strings
+  @ObservationIgnored var openSettings: ([Route]) -> Void = { _ in }
   @ObservationIgnored let core: AppCore
   @ObservationIgnored let session: Session
   @ObservationIgnored let pictures: GridPictures
@@ -33,6 +38,7 @@ final class MainModel {
   init(_ core: AppCore, _ session: Session, strings: Strings, isWide: Bool, saved: Saved) {
     self.core = core
     self.session = session
+    self.strings = strings
     let isMine = saved.account == "\(session.account.local)"
     let settings = core.appSettings.value
     let bar = ShellBar(
@@ -72,6 +78,7 @@ final class MainModel {
       group.addTask { await self.account.run() }
       group.addTask { for await now in self.core.appSettings.state.values() { await self.set(now) } }
       group.addTask { for await now in self.core.facts.state.values() { await self.set(now.capabilities) } }
+      group.addTask { for await now in self.core.library.keeper.status.values() { await self.set(now) } }
     }
   }
 
@@ -82,6 +89,8 @@ final class MainModel {
     bar.spacesInBar = settings.spacesInBar
     nav.set(bar)
   }
+
+  private func set(_ loading: LibraryLoading?) { if self.loading != loading { self.loading = loading } }
 
   private func set(_ capabilities: Capabilities) {
     var bar = nav.bar
@@ -111,6 +120,7 @@ struct MainView: View {
       .environment(main.shell)
       .environment(main.stage)
       .task { await main.run() }
+      .onAppear { main.openSettings = openSettings }
       .onChange(of: main.account.person, initial: true) { _, now in main.shell.person = now }
       .onChange(of: main.account.isOffline, initial: true) { _, now in main.shell.isOffline = now }
       .onChange(of: main.account.isSyncing, initial: true) { _, now in main.shell.isSyncing = now }

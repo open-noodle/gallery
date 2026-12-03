@@ -125,7 +125,7 @@ final class AppCore: Sendable {
         connection.reconnect()
         other.reconnect()
       },
-      log: LogBook(log, stored, about: AppBase.about), app: appSettings
+      log: LogBook(log, stored, about: AppBase.about), app: appSettings, pictures: library.caches
     )
     library.start(connection.link, appSettings)
   }

@@ -4,6 +4,7 @@ import CoreDevice
 import CoreGraphics
 import CoreHTTP
 import CoreModel
+import FeatureSettings
 import Foundation
 import GalleryImages
 import GalleryPhotos
@@ -18,6 +19,7 @@ final class Library: Sendable {
   let catalog: PhotoCatalog
   let loader: ImageLoader
   let pictures: LibraryPictures
+  let keeper: LibraryKeeper
   private let network: any NetworkState
 
   init(_ db: CoreDatabase, _ sessions: SessionManager, _ connection: ServerConnection, _ settings: AppSettingsPort, _ base: AppBase) {
@@ -49,15 +51,55 @@ final class Library: Sendable {
     pictures = LibraryPictures(catalog, loader, folder: PictureCache.folder.appendingPathComponent("squares")) {
       connection.link.value.map { $0.isAvailable } ?? false
     }
+    let network = base.network, foreground = base.foreground.isUp, link = connection.link
+    keeper = LibraryKeeper(
+      loader, snapshot: { await Self.first(timelines.open(.main(.both))) }, facts: { try await timelines.facts($0) },
+      rest: {
+        guard case .active = sessions.state.value, foreground.value else { return .away }
+        if ProcessInfo.processInfo.isLowPowerModeEnabled { return .lowPower }
+        if network.isConnected, !network.use.costsNothing { return .network }
+        guard let now = link.value, now.state == .reachable, now.isAvailable else { return .server }
+        return nil
+      }
+    )
+  }
+
+  /// What the settings show of the pictures on this device.
+  var caches: PictureCaches {
+    PictureCaches(
+      status: keeper.status, sizes: { [loader] in await Task.detached(priority: .utility) { loader.sizes }.value },
+      free: {
+        let values = try? PictureCache.folder.deletingLastPathComponent().resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        return values?.volumeAvailableCapacityForImportantUsage.map { Int($0) }
+      }
+    )
+  }
+
+  /// The timeline as it is now.
+  private static func first(_ source: any TimelineSource) async -> IndexSnapshot? {
+    for await state in source.states() {
+      switch state {
+      case let .ready(snapshot): return snapshot
+      case .failed: return nil
+      case .loading: continue
+      }
+    }
+    return nil
   }
 
   /// Whatever needs neither a screen nor a session.
   func start(_ link: LiveValue<ServerLink?>, _ settings: AppSettingsPort) {
     device.start()
-    loader.prepare()
-    Task { [timelines, catalog] in
+    let limits = { [loader] (now: AppSettings) in
+      loader.setLimits(thumbnails: now.thumbnailLimit.bytes, previews: now.previewLimit.bytes)
+    }
+    limits(settings.value)
+    Task.detached(priority: .utility) { [loader] in loader.prepare() }
+    Task(priority: .utility) { [keeper] in await keeper.run() }
+    Task { [timelines, catalog, keeper] in
       for await _ in timelines.factChanges() {
         catalog.refresh()
+        keeper.changed()
         // A sync writes often, and a mark can wait.
         try? await Task.sleep(for: .milliseconds(500))
       }
@@ -70,40 +112,17 @@ final class Library: Sendable {
         was = isUp
       }
     }
-    Task { [loader, timelines, network] in
-      // Once a process is enough: after that what is new is looked at, or comes with the next start.
-      let prefetch = Prefetch(loader, facts: { try await timelines.facts($0) }, isAllowed: {
-        guard link.value?.isAvailable == true, link.value?.state == .reachable else { return false }
-        guard network.use.costsNothing else { return false }
-        return await MainActor.run { UIApplication.shared.applicationState == .active && Self.isCharging }
-      })
-      while !Task.isCancelled {
-        // Not while everything else starts.
-        try? await Task.sleep(for: .seconds(30))
-        guard link.value?.state == .reachable, await MainActor.run(body: { Self.isCharging }) else { continue }
-        for await state in timelines.open(.main(.both)).states() {
-          if case let .ready(snapshot) = state, snapshot.count > 0 {
-            _ = await prefetch.run(snapshot)
-            break
-          }
-        }
-        return
-      }
-    }
-    Task { [pictures] in
+    Task { [pictures, keeper] in
       var was = settings.value.preferRemote
-      for await now in settings.state.values() where now.preferRemote != was {
+      for await now in settings.state.values() {
+        limits(now)
+        guard now.preferRemote != was else { continue }
         was = now.preferRemote
         pictures.recovered()
+        // Another photo's picture may be the device's now.
+        keeper.changed()
       }
     }
-  }
-}
-
-extension Library {
-  @MainActor static var isCharging: Bool {
-    UIDevice.current.isBatteryMonitoringEnabled = true
-    return UIDevice.current.batteryState == .charging || UIDevice.current.batteryState == .full
   }
 }
 

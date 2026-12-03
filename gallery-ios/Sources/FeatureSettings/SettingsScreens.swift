@@ -10,10 +10,12 @@ public struct SettingsTools: Sendable {
   public let connection: any ConnectionSettings
   public let log: any LogSettings
   public let app: AppSettingsPort
-  public init(connection: any ConnectionSettings, log: any LogSettings, app: AppSettingsPort) {
+  public let pictures: PictureCaches?
+  public init(connection: any ConnectionSettings, log: any LogSettings, app: AppSettingsPort, pictures: PictureCaches? = nil) {
     self.connection = connection
     self.log = log
     self.app = app
+    self.pictures = pictures
   }
 }
 
@@ -62,6 +64,7 @@ public struct SettingsScreen: View {
         case .gridSettings: GridScreen(tools.app, hasSpaces: hasSpaces)
         case .languageSettings: LanguageScreen(language: language)
         case .advancedSettings: AdvancedScreen(tools: tools, server: server)
+        case .pictureCacheSettings: if let pictures = tools.pictures { PictureCacheScreen(tools.app, caches: pictures) }
         case let .headerSettings(origin): HeadersScreen(connection: tools.connection, origin: origin)
         case .logs: LogsScreen(log: tools.log)
         default: EmptyView()
@@ -138,6 +141,17 @@ struct AdvancedScreen: View {
       }
       certificateSection
       AdvancedSwitches(tools.app)
+      if tools.pictures != nil {
+        Section {
+          NavigationLink(value: Route.pictureCacheSettings) {
+            VStack(alignment: .leading) {
+              Text(tr(S.picture_cache_title))
+              Text(tr(S.picture_cache_subtitle)).font(.footnote).foregroundStyle(.secondary)
+            }
+          }
+          .accessibilityIdentifier("picture-cache")
+        }
+      }
     }
     .formWidth()
     .pageColor()
