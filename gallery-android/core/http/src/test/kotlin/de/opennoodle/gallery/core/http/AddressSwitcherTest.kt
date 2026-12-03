@@ -377,7 +377,10 @@ class AddressSwitcherTest {
     lan.requests.clear()
     assertTrue(choose())
     assertEquals(first.endpoint, endpoint)
-    assertEquals(emptyList<String>(), lan.paths)
+    // A check under way when the network changed may still ask whether anything answers there, with nothing of the account
+    // (ServerConnectionTest): that is all it may get.
+    assertEquals(emptyList<String>(), lan.secrets.map { it.url.encodedPath })
+    assertEquals(lan.requests.joinToString("\n") { "${it.url} ${it.headers.names()}" }, emptyList<String>(), lan.paths.filter { it != "/api/server/ping" })
     assertEquals(AddressCheck.NewNetwork, check(id))
     // Back home, and where the user checks it.
     network.place = "home"
