@@ -61,10 +61,21 @@ The owner allows subagents for slices that need no input. Rules: own worktree an
 - Fixed 2026-12-03: three details sections never showed (People, text in the photo, albums it is in). Each drew nothing until it had read something and read only when drawn; the details now tell them of each photo (`ViewerDetailsSection.shown`), tested on a simulator by `PeopleStripTests` and `DetailsPartsTests`. No other view of the app has that shape.
 - Nothing implements `PictureStore`: the viewer keeps no previews on the device.
 - `SharedLinkCalls` wants `knowsSpaceLinks`, which `ServerFacts` lacks; the app uses "has spaces".
-- Person pages have no photos (needs a person timeline, with 21); uploads into albums and spaces (`CollectionUploads`) not built; view in timeline jumps by index; map options last a session.
+- A space's people come from the server (person sync is the owner's only; server streams for them are later work): the last list per account, space and filter is kept in `server_cache` and faces on disk (`KeptPeopleLists`, `KeptFaces`). View in timeline jumps by index; map options last a session; tile upload marks not wired (two `TileUpload` types).
 - Public names in two modules (qualify where both are imported): BackupMark, InviteModel, Problem, Said, TileUpload. `CoreAPI.TileUpload` and FeaturePhotos' are different types, so tile marks are not wired.
 - The bench needs `prototypes/native-ios/fx` although `project.yml` says optional.
 - **Load-only test failures, open:** now and then a request to a local fake server gets no answer for the system's full 60 s (`aQuestionOfAnOAuthAttemptIsOverOnceSomeoneElseSignedIn`, earlier a fake-proxy and an upload test); `OrderTests.whatIsNotAheadAnyMoreIsNotFetched` explained 2026-12-03: a worker takes a photo from the ahead list just before it is replaced and asks for it after the rest was let go, so one photo per worker may still be fetched; the test allows that one. The fake-server stalls remain unexplained (2026-12-03: `aQuestionOfAnOAuthAttemptIsOverOnceSomeoneElseSignedIn` again in a full run, five of five alone in 0.03 s).
+
+## Decided by the owner, 2026-12-03
+
+- One design language, Liquid Glass (`UIDesign/Style.swift`): buttons by kind, three corners, one press, sheet bars; the accent everywhere (`Color.accentColor` draws system blue here).
+- Navigation bar arranged by the user (Settings > Preferences > Navigation): Photos and Search fixed, Library removable (then in the account sheet), phone and iPad each their own; at most five tabs with the system's bar (beyond, iOS shows More); a bar of our own was declined.
+- The Gallery mark (not the wordmark) at the top left of every tab's first page, at the same place on each.
+- The account picture only on Photos and Library; photos in the server's trash give it no "!".
+- No "Needs attention" page; Don't upload again for photos in the server's trash (Kept off the server undoes it).
+- Photos deleted on the server: offered for deletion from the device in Backup, through iOS's confirmation; held back from upload until answered. `DeviceDeletionSwitch` stays off.
+- Sign-in opens with Bloom, as Android. Search waits: the Android design is too plain; the owner prototypes it later.
+- A personal test clone flips the personal bucket read-only (uploads 500 with AccessDenied) until `clone-personal.sh --down`.
 
 ## Needs the owner, so skipped
 
