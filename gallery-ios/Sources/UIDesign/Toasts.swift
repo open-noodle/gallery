@@ -102,7 +102,7 @@ import UIKit
 
 /// A window above everything the app presents, such as the viewer, for what is said. It takes no touch beside the toast's own.
 @MainActor public final class ToastWindow {
-  private var window: UIWindow?
+  private(set) var window: UIWindow?
   private let toasts: Toasts
   private let strings: Strings
 
@@ -118,12 +118,75 @@ import UIKit
     window.windowLevel = .normal + 1
     window.backgroundColor = .clear
     window.toasts = toasts
-    let host = UIHostingController(rootView: Shown(toasts: toasts, strings: strings))
+    let host = Host(rootView: Shown(toasts: toasts, strings: strings))
+    host.home = window
     host.view.backgroundColor = .clear
     window.rootViewController = host
-    // Never the key window: the keyboard and the status bar are the app's.
-    window.isHidden = false
+    // Never the key window: the keyboard is the app's.
     self.window = window
+    follow()
+  }
+
+  /// There only while something is said. A window over the whole screen above the app's decides the status bar, and
+  /// UIKit does not ask it again when the app's own window changes its mind: an open memory, or the viewer without its
+  /// controls, could not hide the status bar while this one was up.
+  private func follow() {
+    guard let window else { return }
+    let shown = withObservationTracking { toasts.current != nil } onChange: { [weak self] in
+      DispatchQueue.main.async { MainActor.assumeIsolated { self?.follow() } }
+    }
+    if shown {
+      hiding = nil
+      if window.isHidden {
+        window.isHidden = false
+        window.rootViewController?.setNeedsStatusBarAppearanceUpdate()
+      }
+      return
+    }
+    guard !window.isHidden, hiding == nil else { return }
+    // After its way out.
+    let wait = Motion.snappy.layer("opacity", from: 0).duration
+    let id = UUID()
+    hiding = id
+    DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+      MainActor.assumeIsolated {
+        guard let self, self.hiding == id, self.toasts.current == nil else { return }
+        self.hiding = nil
+        self.window?.isHidden = true
+      }
+    }
+  }
+
+  private var hiding: UUID?
+
+  /// While it is up it decides the status bar: it says what the app's own window says.
+  private final class Host: UIHostingController<Shown> {
+    weak var home: UIWindow?
+    override var prefersStatusBarHidden: Bool {
+      ToastWindow.statusBarOwner(besides: home, \.childForStatusBarHidden)?.prefersStatusBarHidden ?? false
+    }
+    override var preferredStatusBarStyle: UIStatusBarStyle {
+      ToastWindow.statusBarOwner(besides: home, \.childForStatusBarStyle)?.preferredStatusBarStyle ?? .default
+    }
+    override var preferredStatusBarUpdateAnimation: UIStatusBarAnimation {
+      ToastWindow.statusBarOwner(besides: home, \.childForStatusBarHidden)?.preferredStatusBarUpdateAnimation ?? .fade
+    }
+  }
+
+  /// What decides the status bar in the app's own window, as UIKit picks it: what is presented over the full screen or
+  /// takes the status bar with it, then the children it names.
+  static func statusBarOwner(
+    besides mine: UIWindow?, _ child: KeyPath<UIViewController, UIViewController?>
+  ) -> UIViewController? {
+    let windows = mine?.windowScene?.windows.filter { $0 !== mine && !$0.isHidden && $0.windowLevel == .normal } ?? []
+    var owner = windows.last?.rootViewController
+    while let next = owner?.presentedViewController, !next.isBeingDismissed,
+      next.modalPresentationCapturesStatusBarAppearance || [.fullScreen, .overFullScreen].contains(next.modalPresentationStyle)
+    {
+      owner = next
+    }
+    while let next = owner?[keyPath: child] { owner = next }
+    return owner
   }
 
   private struct Shown: View {

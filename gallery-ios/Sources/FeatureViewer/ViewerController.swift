@@ -106,6 +106,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
       p.onZoom = { [weak self, weak p] z in self?.zoomed(p, z) }
       p.onShape = { [weak self, weak p] in self?.shaped(p) }
       p.onRow = { [weak self, weak p] in self?.read(p) }
+      self?.speak(p)
       return p
     }
     pager.onTurn = { [weak self] p in self?.turned(p) }
@@ -235,6 +236,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     }
     if !opened {
       opened = true
+      hideBehind(true)
       open()
     } else {
       session?.release(.hidden)
@@ -409,10 +411,35 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     }
   }
 
+  /// What it was presented over, kept out of VoiceOver, Voice Control and Switch Control while it is up.
+  private var behind: [(view: UIView, was: Bool)] = []
+
+  /// Over the full screen the list stays in the window, beside the viewer's container rather than inside it, so the
+  /// modal flag of the viewer's view does not reach it: without this its tiles, bar and scrubber come after the controls.
+  /// A sheet it was opened from is hidden, and so is everything under that sheet.
+  private func hideBehind(_ on: Bool) {
+    if on {
+      guard behind.isEmpty else { return }
+      var under = presentingViewController
+      while let c = under {
+        if let v = c.viewIfLoaded {
+          behind.append((v, v.accessibilityElementsHidden))
+          v.accessibilityElementsHidden = true
+        }
+        under = c.presentingViewController
+      }
+    } else {
+      for (v, was) in behind { v.accessibilityElementsHidden = was }
+      behind = []
+    }
+    UIAccessibility.post(notification: .layoutChanged, argument: nil)
+  }
+
   private var isOver = false
   private func end() {
     guard !isOver else { return }
     isOver = true
+    hideBehind(false)
     link?.invalidate()
     link = nil
     timers.values.forEach { $0() }
@@ -739,6 +766,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
 
   private func zoomed(_ p: PhotoPage?, _ z: Bool) {
     guard let p, p === page, landed else { return }
+    speak(p)
     controls.zoomed = z
     pager.scroll.isScrollEnabled = !z && info.value < 0.01
     showChrome()
@@ -1089,22 +1117,29 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     return true
   }
 
-  public override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
-    get {
-      let s = services.strings, zoomed = page?.zoomed == true
-      return [
-        UIAccessibilityCustomAction(name: s(zoomed ? S.viewer_zoom_out : S.viewer_zoom_in)) { [weak self] _ in
-          guard let self, let p = page, landed else { return false }
-          p.toggleZoom(CGPoint(x: p.bounds.midX, y: p.bounds.midY), policy)
-          return true
-        },
-        UIAccessibilityCustomAction(name: s(S.details)) { [weak self] _ in
-          self?.showDetails()
-          return true
-        }
-      ]
+  /// The actions of the photo itself: VoiceOver offers those of the element in focus, not of the controller around it.
+  func speak(_ p: PhotoPage) {
+    let s = services.strings
+    func action(_ key: StringKey, _ act: @escaping (ViewerController) -> Bool) -> UIAccessibilityCustomAction {
+      UIAccessibilityCustomAction(name: s(key)) { [weak self] _ in self.map(act) ?? false }
     }
-    set {}
+    p.image.accessibilityCustomActions = [
+      action(S.memories_next_photo) { $0.accessibilityScroll(.next) },
+      action(S.memories_previous_photo) { $0.accessibilityScroll(.previous) },
+      action(p.zoomed ? S.viewer_zoom_out : S.viewer_zoom_in) { [weak p] v in
+        guard let p, p === v.page, v.landed else { return false }
+        p.toggleZoom(CGPoint(x: p.bounds.midX, y: p.bounds.midY), v.policy)
+        return true
+      },
+      action(S.details) { v in
+        v.showDetails()
+        return v.info.target > 0.5
+      },
+      action(S.close) { v in
+        v.close()
+        return true
+      },
+    ]
   }
 
   public override var keyCommands: [UIKeyCommand]? {
