@@ -167,18 +167,16 @@ internal fun roleLabel(role: SpaceRole?): String? = when (role) {
 private fun MemberRow(
   member: SpaceMember, role: SpaceRole?, isSelf: Boolean, pictures: CollectionPictures, actions: Set<MemberAction>, onAction: (MemberAction) -> Unit,
 ) {
-  // One tap, one thing: roles first, as the Flutter app has them; removing and leaving otherwise.
+  // A tap changes the role, or leaves; removing somebody is a button of its own, so neither hides the other.
   val first = when {
     MemberAction.MakeEditor in actions -> MemberAction.MakeEditor
-    MemberAction.Remove in actions -> MemberAction.Remove
     MemberAction.Leave in actions -> MemberAction.Leave
     else -> null
   }
   val label = when (first) {
     MemberAction.MakeEditor, MemberAction.MakeViewer -> tr(S.role)
-    MemberAction.Remove -> tr(S.remove_from_space)
     MemberAction.Leave -> tr(S.spaces_leave)
-    null -> null
+    else -> null
   }
   Row(
     Modifier.fillMaxWidth().heightIn(min = 68.dp).clip(RoundedCornerShape(18.dp)).testTag("member:${member.user.id}")
@@ -197,7 +195,7 @@ private fun MemberRow(
       }
     }
   }
-  if (MemberAction.Remove in actions && first != MemberAction.Remove) {
+  if (MemberAction.Remove in actions) {
     Row(
       Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).testTag("remove:${member.user.id}")
         .clickable(role = Role.Button) { onAction(MemberAction.Remove) }.padding(start = 64.dp),

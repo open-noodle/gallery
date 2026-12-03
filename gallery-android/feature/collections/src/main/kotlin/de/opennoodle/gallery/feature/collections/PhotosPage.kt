@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -101,9 +99,10 @@ internal fun PhotosPage(
           header()
           SkeletonRows(96.dp, Modifier.testTag("photos-loading"), rows = 4)
         }
-        PagePhotos.Empty -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = top, bottom = bottom)) {
+        PagePhotos.Empty -> Column(Modifier.fillMaxSize().padding(top = top, bottom = bottom)) {
           header()
-          Box(Modifier.fillMaxWidth().heightIn(min = 320.dp), Alignment.Center) { empty() }
+          // The note scrolls by itself where it does not fit.
+          Box(Modifier.fillMaxWidth().weight(1f), Alignment.Center) { empty() }
         }
         PagePhotos.Failed -> Box(Modifier.padding(top = top)) { MissingNote(de.opennoodle.gallery.core.model.AppError.Bug(null), tr(S.scaffold_body_error_occurred), photos::retry) }
         is PagePhotos.Shown -> grid.Photos(

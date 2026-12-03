@@ -313,13 +313,16 @@ private fun SpaceCard(space: Space, state: SpacesState, pictures: CollectionPict
     Modifier.fillMaxWidth().aspectRatio(1.6f).testTag("space:${space.id}").clip(shape)
       .combinedClickable(
         source, null, role = Role.Button, onClick = onOpen,
-        onLongClick = if (menu.isEmpty()) null else ({
-          haptics.play(Haptic.LongPress)
-          isOpen = true
-        }),
+        // A viewer's card has no menu, and a long press does not open the space either (`space_card_test.dart`).
+        onLongClick = {
+          if (menu.isNotEmpty()) {
+            haptics.play(Haptic.LongPress)
+            isOpen = true
+          }
+        },
       )
       .semantics(mergeDescendants = true) {
-        customActions = menu.map { operation ->
+        if (menu.isNotEmpty()) customActions = menu.map { operation ->
           when (operation) {
             SpaceOperation.Delete -> CustomAccessibilityAction(deleteLabel) { onDelete(); true }
             else -> CustomAccessibilityAction(editLabel) { onEdit(); true }
