@@ -14,3 +14,10 @@ dependencies {
   implementation(libs.lifecycle.runtime.compose)
   testImplementation(libs.coroutines.test)
 }
+
+// The app's pinned release for device tests (-Pgallery.control) carries its debug pages, and so this module's gallery of them.
+android {
+  if (providers.gradleProperty("gallery.control").isPresent) {
+    sourceSets.getByName("release") { kotlin.directories += "src/debug/kotlin" }
+  }
+}
