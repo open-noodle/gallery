@@ -29,11 +29,30 @@ The prototype is in `prototypes/native-ios` (simulators `gni_phone`, `gni_pad`; 
 | 7 device index, hashing | Code complete, merged 2026-12-01 (90 + 28 tests on the Mac and simulators). **Not wired into the app:** `DeviceIndex(SystemPhotoLibrary(), SystemPhotoReader(), DeviceStore(db), session:, foreground:, conditions: HashRules().conditions, freeSpace:)`, then `start()`; 9 drives `HashRules` |
 | 3 benchmark, 13 grid | Merged 2026-12-01. The grid on moving snapshots equals the prototype at rest (0.1 to 0.4% of pixels; images in `/Users/pierre/dev/native-ios-side-by-side`, kept outside the repo). **Open:** `testScrubberHeld` fails (a fling counts as stopped when the scrubber is taken while the list changes; cause unknown), ten noise runs and the slowed build never run, two-finger guard only checkable on a device, Months needs more memory than the prototype (296 against 233 MB) |
 | 15 viewer | Code complete, merged 2026-12-01, opening and closing compared with the prototype curve by curve (`/Users/pierre/s15-viewer`). **Not wired into `App/`:** `ViewerServices` (`DatabaseViewerLibrary`, `PictureLoader` over `PicturePlaces` and `ViewerServerPictures` with slice 12's `PictureStore`, `VideoLoader` with `ServerVideos`, `ViewerMedia`), `GridView.onRest` to `ViewerReadiness.prepare(view.onScreen)`. Open: tiled decoding, a video that dies in the background, settings rows (29), edge swipe undriven |
-| 8, 12 to 14 | With agents, on `feat/native-ios-s8`, `-s12` |
+| 8 uploads | Merged 2026-12-02: 226 tests, 7 against Gallery 5.11.1 and Immich 3.4.2, deaths at every step. Files are read to staging first (8 MB in memory, 256 MB free kept, 2 GB for iCloud) |
+| 9b background, 10 backup screens | Merged 2026-12-03. Fixed: pruning dropped a try still `checking` (no times), so an edited photo was never stacked (`InterruptedTests`; Android had it too). Handing files to the system only over https without client certificate or proxy cookies (the system follows redirects unasked). Never run: BGTaskScheduler, continued task, background session, notifications (device checks). Not built: per-tile marks (needs UITimeline), progress notifications, restore from trash |
+| 12 to 14 shell, Photos on real data | Merged 2026-12-03. Thumbnails in view first in reading order, then ahead, then the whole library in the background (Wi-Fi, not Low Power Mode, app in front, 4 at a time, to 90% of the limit); cache limits in Advanced with a line of what is on the device (13.8, 13.12, owner's request 2026-12-01). Not run against a real server; counting 70,000 not measured |
+| 16 actions | Merged 2026-12-02. `DeviceDeletionSwitch.isOn = false`; only `PhotoDeleter.swift` may delete, lint holds it. Keyboard Escape and Delete did nothing in the drive run; notifications never seen |
+| 17 albums, 18 spaces, 19 space albums | Merged 2026-12-03, against Android's recordings of three servers, every role against every control and call |
+| 22, 23 people, details; 24 places, map | Merged 2026-12-03. MapLibre 7.0.0 (exact, official package), only the server's style, no cookies or credentials on its requests |
+| 25 memories; 26 to 28 links, partners, activity | Merged 2026-12-03 |
+| App wiring | Merged 2026-12-03 (`feat/native-ios-wire`): everything above is reachable in GalleryPreview; checked on a simulator against a local test server (sign-in, lane, viewer, favorite and undo, add to album, album and space pages, map, backup screen, a second account sees nothing of the first). Not checked: space albums in the app, a real backup, background tasks, videos, sharing and people pages, iPad |
+| 34 editor, 39 cleanup screens | With agents, on `feat/native-ios-s34`, `-s39` |
 
 ## Working in parallel
 
 The owner allows subagents for slices that need no input. Rules: own worktree and branch from `feat/native-ios`; own module folders (`Sources/<Module>`, `Tests/<Module>Tests`, found by themselves); add files to `CoreAPI` rather than editing `CoreAPI.swift`; never edit `HANDOVER.md`, the spec or another module, report instead; `swift test` green, each new rule broken once; commit on the branch, the main session merges. First wave (2026-12-01): 5 sign-in, 6a database, 3 and the grid on moving snapshots (4.3), 4 ledger and action matrix.
+
+## Open after the wiring
+
+- The viewer's controls and its sheets are not in the accessibility tree (XCUITest drives them by coordinates): VoiceOver likely cannot reach them.
+- The memory's close button sits over the status bar clock.
+- Nothing implements `PictureStore`: the viewer keeps no previews on the device.
+- `SharedLinkCalls` wants `knowsSpaceLinks`, which `ServerFacts` lacks; the app uses "has spaces".
+- Person pages have no photos (needs a person timeline, with 21); uploads into albums and spaces (`CollectionUploads`) not built; view in timeline jumps by index; map options last a session.
+- Public names in two modules (qualify where both are imported): BackupMark, InviteModel, Problem, Said, TileUpload. `CoreAPI.TileUpload` and FeaturePhotos' are different types, so tile marks are not wired.
+- The bench needs `prototypes/native-ios/fx` although `project.yml` says optional.
+- **Load-only test failures, open:** now and then a request to a local fake server gets no answer for the system's full 60 s (`aQuestionOfAnOAuthAttemptIsOverOnceSomeoneElseSignedIn`, earlier a fake-proxy and an upload test); `OrderTests.whatIsNotAheadAnyMoreIsNotFetched` once found 55...62 not asked within 10 s (its message now prints the order). Both pass alone every time. Not explained.
 
 ## Needs the owner, so skipped
 
@@ -52,6 +71,12 @@ The owner allows subagents for slices that need no input. Rules: own worktree an
 | Wording of the local network and photo permissions | English only so far |
 | 7.8 | Needs the owner's device and one small Flutter change that shows its database export |
 | Pushing, merging | Never without asking |
+| Background thumbnails | Width 4 (about 45 min for 70,000) or 6 to 8; the 1 GB default holds about 51,000 of the owner's 70,000 |
+| Space editors and others' photos | Server and web let them edit description, date, rating, tags and use the editor; Flutter only the owner. Details follow Flutter, the editor follows the server |
+| Background upload only over https | A plain-http server or one with a client certificate backs up only while the app runs |
+| Photo actions | The sixth button "More"; the trash toast saying the device copy stays; the photo library permission text |
+| Memories | Video sound (muted now), swipe past the last photo, controls beside the island, a dark band while closing |
+| Space albums | Viewing them in read-only mode (hidden now); the web's per-member "hide from my timeline" |
 
 ## Surprises
 
@@ -101,4 +126,8 @@ The owner allows subagents for slices that need no input. Rules: own worktree an
 - `#require` cannot be nested.
 - Android found that held-back sync types still completed a sync, **and that during a reset the sweep could delete rows of types that were not sent again**. 6 must not sweep a type it held back.
 - The worktree guard refuses long shell commands; write a script to a file and run it.
+- Slices built in parallel declared the same type names (`PhotoFacts`, `ServerPictures`, `AlbumMember`): renamed at merge to `PhotoDetails`, `ViewerServerPictures`, `AlbumRelation`. Run a duplicate check after each merge.
+- Agents stop processes only by their own PID, never by name: a `pkill -f mutate.py` once hit other sessions' runs. A killed mutation run leaves its broken line (the original is only in memory); every rule list was checked against the merged code on 2026-12-03.
+- Test servers of `gallery-android/tools/testserver.sh`: name the set `ios-…` and run `down` after use, or two sessions share one server.
+- Tests that pass alone and fail under load were mostly the tests' timing: wait for what is checked, not for what comes before it.
 - The upload spike's receiver (port 8899) may still run on the Mac, and the Upload Spike app on the owner's iPad sends every new photo to it until it is deleted.

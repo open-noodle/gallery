@@ -200,7 +200,7 @@ private func jobs(_ list: some Sequence<Int>, _ side: Int = 320) -> [ThumbJob] {
     await rig.until { rig.server.open.count == 8 }
     rig.thumbs.prefetch((55...80).map(key), .middle)
     await rig.until { rig.server.open.count == 16 }
-    #expect(began(rig.server.asked.suffix(8)) == Array(55...62))
+    #expect(began(rig.server.asked.suffix(8)) == Array(55...62), "\(began(rig.server.asked))")
     for n in 21...28 { rig.server.answer(n) }
     await rig.serve(Array(55...80), before: 8)
     #expect(began(rig.server.asked) == Array(21...28) + rig.server.asked.dropFirst(8))
