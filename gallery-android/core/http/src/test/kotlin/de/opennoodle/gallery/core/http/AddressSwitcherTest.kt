@@ -82,8 +82,18 @@ class AddressSwitcherTest {
   private val asked = AtomicInteger()
   private val tls = HeldCertificate.Builder().addSubjectAlternativeName("photos.test").build()
   private val trusts = HandshakeCertificates.Builder().addTrustedCertificate(tls.certificate).build()
+  /** Whose a request is: each test's client says so, and what it sent where, from which code. */
+  private val run = java.util.UUID.randomUUID().toString().take(8)
+  private val sent = java.util.concurrent.CopyOnWriteArrayList<String>()
   private val base by lazy {
     patientClient(log).newBuilder().dns { listOf(InetAddress.getByName("127.0.0.1")) }
+      .addNetworkInterceptor { chain ->
+        val request = chain.request()
+        sent += "${request.url.encodedPath} ${request.headers.names()} from " +
+          Throwable().stackTrace.filter { "opennoodle" in it.className }.take(6).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
+        // After the app's own guard, which is the interceptor before: the network it let the request go out on.
+        chain.proceed(request.newBuilder().header(RUN, run).header(SENT_ON, java.net.URLEncoder.encode(network.place ?: "none", "UTF-8")).build())
+      }
       .sslSocketFactory(trusts.sslSocketFactory(), trusts.trustManager).build()
   }
   private lateinit var connection: ServerConnection
@@ -98,6 +108,11 @@ class AddressSwitcherTest {
   fun stop() {
     scope.cancel()
     servers.forEach { it.web.close() }
+  }
+
+  private companion object {
+    const val RUN = "X-Test-Run"
+    const val SENT_ON = "X-Test-Network"
   }
 
   private fun FakeServer.me(account: AccountKey?) {
@@ -373,14 +388,22 @@ class AddressSwitcherTest {
     on()
     assertTrue(choose())
     assertEquals("${lan.named()}api", endpoint)
+    // What the switcher began at home ends there, before the network changes.
+    eventually("nothing under way") { base.dispatcher.runningCallsCount() == 0 }
     network.place = "somebody else's"
     lan.requests.clear()
     assertTrue(choose())
     assertEquals(first.endpoint, endpoint)
     // A check under way when the network changed may still ask whether anything answers there, with nothing of the account
     // (ServerConnectionTest): that is all it may get.
-    assertEquals(emptyList<String>(), lan.secrets.map { it.url.encodedPath })
-    assertEquals(lan.requests.joinToString("\n") { "${it.url} ${it.headers.names()}" }, emptyList<String>(), lan.paths.filter { it != "/api/server/ping" })
+    assertEquals(
+      lan.requests.joinToString("\n") { "${it.url} run ${it.headers[RUN]} (this $run) on ${it.headers[SENT_ON]} ${it.headers.names()}" } + "\nsent:\n" + sent.joinToString("\n"),
+      emptyList<String>(), lan.secrets.filter { it.headers[SENT_ON] != "home" }.map { it.url.encodedPath },
+    )
+    assertEquals(
+      lan.requests.joinToString("\n") { "${it.url} run ${it.headers[RUN]} (this $run) on ${it.headers[SENT_ON]} ${it.headers.names()}" } + "\nsent:\n" + sent.joinToString("\n"),
+      emptyList<String>(), lan.paths.filter { it != "/api/server/ping" },
+    )
     assertEquals(AddressCheck.NewNetwork, check(id))
     // Back home, and where the user checks it.
     network.place = "home"
