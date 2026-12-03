@@ -236,6 +236,13 @@ a change invalidated its topic (`CollectionTopics`), or with `eachVisit`. Later 
 
 `ServerList.patch` shows what the server has confirmed before the list is read again.
 
+`feature:collections` has the pages: the Albums and Spaces tabs (`AlbumsTab`, `SpacesTab`, their models kept by `AppCore`), and as
+`Route`s an album, a space, its members, its albums and folders (`SpaceAlbums` opens itself for a folder), an album of a space, and the
+photo picker `AddPhotos`. The app draws them in `CollectionsDestination` and hands them `CollectionHooks`: what opens a photo, a link and
+which pages exist. A page's photos are a `PhotoGrid`: `TimelineGrid` in the app, Years, Months and All of its own, the page's header in
+the grid's lane. `AddToSheet` is the picker of albums and spaces for any selection (`AddToChoices` says what it offers). What each role
+sees on a space's page and its members' page is `SpaceRoleMatrixTest`, against a truth table of its own and a snapshot of the grid.
+
 ## Shared links, partners, activity
 
 `feature:sharing` has the pages; the app draws them in `SharingDestination`. Others lead there by `Route`:
