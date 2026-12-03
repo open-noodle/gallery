@@ -49,7 +49,7 @@ class SmokeTest {
   @Test
   fun launchesRotatesAndSurvivesBeingKilled() {
     shell("am start -W -n $activity")
-    assertShown("Gallery Preview")
+    assertShown("Noodle Gallery")
     assertTrue("no link yet", device.findObjects(By.res(pending)).isEmpty())
 
     shell("am start -W -n $activity -a android.intent.action.VIEW -d immich://asset?id=$id")
@@ -78,7 +78,7 @@ class SmokeTest {
   @Test
   fun aLinkNothingHandlesOpensTheApp() {
     shell("am start -W -n $activity -a android.intent.action.VIEW -d immich://asset?id=not-an-id")
-    assertShown("Gallery Preview")
+    assertShown("Noodle Gallery")
     assertTrue(device.findObjects(By.res(java.util.regex.Pattern.compile("pending:.*"))).isEmpty())
   }
 
@@ -87,8 +87,8 @@ class SmokeTest {
     if (android.os.Build.VERSION.SDK_INT < 33) return
     shell("cmd locale set-app-locales $APP --locales ar")
     shell("am start -W -n $activity")
-    assertShown("Gallery Preview")
-    val title = device.findObject(By.pkg(APP).text("Gallery Preview")).visibleBounds
+    assertShown("Noodle Gallery")
+    val title = device.findObject(By.pkg(APP).text("Noodle Gallery")).visibleBounds
     assertTrue("$title is on the right", title.centerX() > device.displayWidth / 2)
     assertTrue("no English", device.findObjects(By.pkg(APP).text("App Version")).isEmpty())
   }
