@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -119,10 +120,7 @@ class IncomingModel(
   }
 
   /** The page is left. What failed is asked for no more; what is on its way goes on, and the keeper takes the rest. */
-  fun close() = change { now ->
-    uploads.cancel(now.rows.filter { it.upload is UploadState.Failed }.mapNotNull { it.file.task })
-    if (now.rows.any { it.upload?.isOnItsWay == true }) store.save(now.batch.copy(closed = true)) else store.delete(id)
-  }
+  fun close() = change { now -> leave(store, uploads, now.batch, states.value) }
 
   private suspend fun ask(batch: Batch, files: List<IncomingFile>) {
     val there = files.filter { store.fileOf(id, it.index)?.isFile == true }
@@ -144,11 +142,23 @@ class IncomingModel(
   }
 }
 
+/** The page of [batch] was left, however: what failed is asked for no more, and what is on its way goes on alone. */
+internal suspend fun leave(store: BatchStore, uploads: IncomingUploads, batch: Batch, states: Map<String, UploadState>) {
+  val rows = rowsOf(batch, states)
+  uploads.cancel(rows.filter { it.upload is UploadState.Failed }.mapNotNull { it.file.task })
+  if (rows.any { it.upload?.isOnItsWay == true }) store.save(batch.copy(closed = true)) else store.delete(batch.id)
+}
+
 /**
  * For as long as the process lives, whatever page is open: an uploaded copy is not kept, and a batch whose page was left goes once
  * nothing of it is on its way. What is left after a death goes with [BatchStore.sweep].
  */
 class IncomingKeeper(private val scope: CoroutineScope, private val store: BatchStore, private val uploads: IncomingUploads) {
+  /** A page of a batch that was shown is not any more: left by back, by another page, or by the end of the session. */
+  fun left(id: String) {
+    scope.launch { store.read(id)?.let { leave(store, uploads, it, uploads.states.first()) } }
+  }
+
   fun start() {
     scope.launch {
       combine(store.changes, uploads.states) { _, states -> states }.collect { states ->

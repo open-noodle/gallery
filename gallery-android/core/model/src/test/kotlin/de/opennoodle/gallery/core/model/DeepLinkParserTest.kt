@@ -149,15 +149,16 @@ class DeepLinkParserTest {
   }
 
   @Test
-  fun `no link signs out, signs in, or leads to the sign-in`() {
-    for (link in listOf("immich://connect", "immich://logout", "immich://login?server=https://evil.com", "https://my.immich.app/auth/login", "app.immich:///oauth-callback?code=1")) {
+  fun `no link signs out, signs in, leads to the sign-in, or to what another app handed over`() {
+    for (link in listOf(
+      "immich://incoming?batch=0123456789abcdef", "immich://openedfile?batch=0123456789abcdef", "https://my.immich.app/incoming/0123456789abcdef","immich://connect", "immich://logout", "immich://login?server=https://evil.com", "https://my.immich.app/auth/login", "app.immich:///oauth-callback?code=1")) {
       assertEquals(link, DeepLink.Unsupported, DeepLinkParser.parse(link, signedIn = false))
     }
   }
 
   @Test
   fun `a route survives being saved`() {
-    for (route in routes.values.filterNotNull() + Route.Connect + Route.Asset(id, id)) {
+    for (route in routes.values.filterNotNull() + Route.Connect + Route.Asset(id, id) + Route.Incoming("0123456789abcdef") + Route.OpenedFile("0123456789abcdef")) {
       assertEquals(route, Json.decodeFromString<Route>(Json.encodeToString<Route>(route)))
     }
   }
