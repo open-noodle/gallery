@@ -100,7 +100,29 @@ class DetailsTest(private val variant: String, private val server: Int) {
 
   /** Into view in the sheet first. */
   private fun inSheet(tag: String): UiObject2 {
-    if (!has(tag)) device.findObject(By.res("viewer-details"))?.findObject(By.scrollable(true))?.scrollUntil(Direction.DOWN, Until.findObject(By.res(tag)))
+    // The sheet is drawn anew while the server answers: what was found of it goes stale.
+    repeat(4) {
+      // Up past the top would take the sheet away, as a finger does.
+      for (way in listOf(Direction.DOWN)) {
+        if (has(tag)) return tag(tag)
+        try {
+          device.findObject(By.res("viewer-details"))?.findObject(By.scrollable(true))?.scrollUntil(way, Until.findObject(By.res(tag)))
+        } catch (_: StaleObjectException) {
+        }
+      }
+    }
+    return tag(tag)
+  }
+
+  /** At the top of a sheet that opens anew. */
+  private fun atTop(tag: String): UiObject2 {
+    if (!has(tag)) {
+      device.pressBack()
+      assertTrue(device.wait(Until.gone(By.res("photo-details")), TIMEOUT))
+      if (!has("viewer-menu")) tap("viewer-pages")
+      tap("viewer-menu")
+      tap("menu:OpenInfo")
+    }
     return tag(tag)
   }
 
@@ -242,7 +264,7 @@ class DetailsTest(private val variant: String, private val server: Int) {
     inSheet("tag-lake/evening")
 
     // Another zone, with its offset on that day
-    tap("details-edit-date")
+    atTop("details-edit-date").click()
     tap("zone-field")
     type("zone-search", "Kolkata")
     device.wait(Until.findObject(By.text("Asia/Kolkata")), TIMEOUT).click()
@@ -257,8 +279,9 @@ class DetailsTest(private val variant: String, private val server: Int) {
 
     // Without the server it is said, and nothing is offered that cannot be done.
     forwarder.mode = Forwarder.Mode.Refuse
+    atTop("details-date")
     tag("details-offline", 60_000)
-    assertFalse("the date stays as it is", tag("details-edit-date").isEnabled)
+    assertFalse("the date stays as it is", atTop("details-edit-date").isEnabled)
     forwarder.mode = Forwarder.Mode.Forward
     assertTrue("back with the server", device.wait(Until.gone(By.res("details-offline")), 70_000))
   }
