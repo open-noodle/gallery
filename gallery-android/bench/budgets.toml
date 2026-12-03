@@ -43,6 +43,11 @@ scenes = ["fling years", "scrub years", "pinch years", "years end", "fling month
 paths = ["feature/memories/src/main/**"]
 scenes = ["memory lane", "memory open", "memory play", "memory drag", "memory back"]
 
+# Slice 34: the editor, its live preview of colours drawn off the main thread.
+[[ci.covered]]
+paths = ["feature/editor/src/main/**", "core/rest/src/main/kotlin/de/opennoodle/gallery/core/rest/editor/**"]
+scenes = ["editor colors", "editor crop", "editor turn"]
+
 [kinds.grid]
 gap = 50
 over33 = 1.0

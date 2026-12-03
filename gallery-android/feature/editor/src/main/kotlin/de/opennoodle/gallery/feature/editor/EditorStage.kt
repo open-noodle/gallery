@@ -106,6 +106,11 @@ class EditorStage(private val scope: CoroutineScope, internal val ports: EditorP
       return
     }
     val photo = RemoteId.parse(saved.photo) ?: return
-    open(photo, EditTools(saved.transforms, saved.adjust, saved.trim), saved.kept?.let(EditSession::restore), saved.tool)
+    // Nobody is signed in any more: there is nothing to edit.
+    try {
+      open(photo, EditTools(saved.transforms, saved.adjust, saved.trim), saved.kept?.let(EditSession::restore), saved.tool)
+    } catch (_: de.opennoodle.gallery.core.model.AppException) {
+      close()
+    }
   }
 }
