@@ -237,6 +237,7 @@ export class AssetJobRepository {
       .selectFrom('asset')
       .select(['asset.id', 'asset.visibility'])
       .$call(withExifInner)
+      .select(withEdits)
       .select((eb) =>
         // Local variant of withFaces(eb, true, true) that also computes `isPet`. handleDetectFaces
         // needs it to keep pet faces out of the stale-face sweep and the IoU match (F4); withFaces

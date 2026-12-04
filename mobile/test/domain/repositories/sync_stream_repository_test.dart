@@ -1302,12 +1302,13 @@ void main() {
         ]);
         // A personal (classic) album that also contains the asset. remote_album_asset
         // has FKs to remote_album AND remote_asset, so both must exist first.
-        await sut.updateAlbumsV2([
-          SyncAlbumV2(
+        await sut.updateAlbumsV3([
+          SyncAlbumV3(
             id: 'classic-album-1',
             name: 'Classic',
             description: '',
             isActivityEnabled: true,
+            isPinned: false,
             order: AssetOrder.asc,
             thumbnailAssetId: null,
             createdAt: DateTime(2026, 6, 1),
@@ -1646,12 +1647,13 @@ void main() {
 
     test('keeps an asset reachable via remote_album_asset (classic album)', () async {
       await sut.updateAssetsV1([foreignAsset(id: 'classic', checksum: 'c1')]);
-      await sut.updateAlbumsV2([
-        SyncAlbumV2(
+      await sut.updateAlbumsV3([
+        SyncAlbumV3(
           id: 'classic-album',
           name: 'Classic',
           description: '',
           isActivityEnabled: true,
+          isPinned: false,
           order: AssetOrder.asc,
           thumbnailAssetId: null,
           createdAt: DateTime(2026, 6, 1),

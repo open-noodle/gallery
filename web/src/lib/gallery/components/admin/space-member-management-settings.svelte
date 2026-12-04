@@ -5,22 +5,21 @@
 
   interface Props {
     server: AdminConfigServerDto;
-    disabled: boolean;
   }
 
-  let { server = $bindable(), disabled }: Props = $props();
+  let { server = $bindable() }: Props = $props();
 </script>
 
 <SettingSwitch
+  key="server.spaceEditorsCanAddMembers"
   title={$t('admin.server_space_editors_can_add_members')}
   subtitle={$t('admin.server_space_editors_can_add_members_description')}
-  {disabled}
   bind:checked={server.spaceEditorsCanAddMembers}
 />
 
 <SettingSwitch
+  key="server.spaceEditorsCanChangeRoles"
   title={$t('admin.server_space_editors_can_change_roles')}
   subtitle={$t('admin.server_space_editors_can_change_roles_description')}
-  {disabled}
   bind:checked={server.spaceEditorsCanChangeRoles}
 />

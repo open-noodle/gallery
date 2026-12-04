@@ -13,7 +13,9 @@ class RemoteAlbumOption extends StatelessWidget {
     this.onCreateSharedLink,
     this.onToggleAlbumOrder,
     this.onEditAlbum,
+    this.onTogglePinned,
     this.onShowOptions,
+    this.isPinned = false,
     this.onLinkToSpace,
     this.iconColor,
     this.iconShadows,
@@ -26,7 +28,9 @@ class RemoteAlbumOption extends StatelessWidget {
   final VoidCallback? onCreateSharedLink;
   final VoidCallback? onToggleAlbumOrder;
   final VoidCallback? onEditAlbum;
+  final VoidCallback? onTogglePinned;
   final VoidCallback? onShowOptions;
+  final bool isPinned;
 
   /// L15 — "Link to space": opens the space picker and links this album to
   /// the selected space. Null hides the menu item (gated to owned albums by
@@ -96,6 +100,17 @@ class RemoteAlbumOption extends StatelessWidget {
           label: context.t.create_shared_link,
           iconData: Icons.link,
           onPressed: onCreateSharedLink,
+          menuItem: true,
+        ),
+      );
+    }
+
+    if (onTogglePinned != null) {
+      menuChildren.add(
+        BaseActionButton(
+          label: isPinned ? context.t.unpin_album : context.t.pin_album,
+          iconData: isPinned ? Icons.push_pin : Icons.push_pin_outlined,
+          onPressed: onTogglePinned,
           menuItem: true,
         ),
       );

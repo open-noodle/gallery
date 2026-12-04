@@ -638,6 +638,7 @@ class FakeSearchRepository implements GallerySearchRepository {
     return api.SearchResponseDto(
       albums: api.SearchAlbumResponseDto(count: 0, facets: const [], items: const [], total: 0),
       assets: api.SearchAssetResponseDto(
+        nextCursor: null,
         count: assets.length,
         facets: const [],
         items: [for (final a in assets) _assetDto(a)],

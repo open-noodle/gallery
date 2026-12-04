@@ -141,6 +141,7 @@ const dimensionNames = ['total', 'time', 'people', 'tags', 'places', 'cameras', 
 SearchResponseDto searchPage(List<String> ids, {String? nextPage}) => SearchResponseDto(
   albums: SearchAlbumResponseDto(count: 0, facets: const [], items: const [], total: 0),
   assets: SearchAssetResponseDto(
+    nextCursor: null,
     count: ids.length,
     facets: const [],
     items: const [],

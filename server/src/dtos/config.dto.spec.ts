@@ -26,7 +26,9 @@ const PUBLIC_PROPERTIES = [
 
 describe('configFields', () => {
   it('should list every property with a default', () => {
-    expect(configFields.map(({ key }) => key).sort()).toEqual(getKeysDeep(defaults).sort());
+    expect(configFields.map(({ key }) => key).sort()).toEqual(
+      getKeysDeep(defaults, [], { emptyObjectsAsLeaves: true }).sort(),
+    );
   });
 
   it('should list every secret property as a secret', () => {

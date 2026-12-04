@@ -419,6 +419,7 @@ void main() {
     );
 
     RemoteAlbum personalAlbum() => RemoteAlbum(
+      isPinned: false,
       id: 'pa1',
       name: 'Personal',
       ownerId: 'user-1',

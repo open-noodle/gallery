@@ -68,6 +68,7 @@ void main() {
   );
 
   RemoteAlbum plainAlbum() => RemoteAlbum(
+    isPinned: false,
     id: 'album-1',
     name: 'Ski trip',
     ownerId: 'user-1',
