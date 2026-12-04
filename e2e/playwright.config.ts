@@ -15,6 +15,8 @@ export const playwrightDisableWebserver = process.env.PLAYWRIGHT_DISABLE_WEBSERV
 const config: PlaywrightTestConfig = {
   testDir: './src/specs/server',
   testMatch: /.*\.e2e-spec\.ts/,
+  // Gallery: start every server process with machine learning off (src/gallery-ml-default.setup.ts).
+  globalSetup: './src/gallery-ml-default.setup.ts',
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   timeout: process.env.CI ? 60_000 : 30_000,
