@@ -97,6 +97,9 @@ class SpaceModel(
   fun edit(name: String, description: String, color: String?): Deferred<CollectionResult> =
     collections.start(CollectionChange.EditSpace(space, name.trim(), description.trim(), color))
 
+  /** One of its photos becomes its cover. */
+  fun cover(asset: RemoteId): Deferred<CollectionResult> = collections.start(CollectionChange.EditSpace(space, cover = asset))
+
   fun delete() = collections.start(CollectionChange.DeleteSpace(space))
 
   fun leave() = collections.start(CollectionChange.LeaveSpace(space))

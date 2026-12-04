@@ -25,7 +25,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,6 +36,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,7 +54,10 @@ import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.components.focusRing
 import de.opennoodle.gallery.ui.design.components.largePageTop
 import de.opennoodle.gallery.ui.design.shell.BackLayer
+import de.opennoodle.gallery.ui.design.shell.Grouping
 import de.opennoodle.gallery.ui.design.shell.GroupingRow
+import de.opennoodle.gallery.ui.motion.Duration
+import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -66,7 +74,8 @@ fun interface SelectionBar {
 
 /**
  * A page of an album or a space: its bar, Years, Months and All of its photos under [header], and what is said where there are none.
- * [canSelect] where the viewer may act on some; [onOpen] null where photos do not open yet.
+ * [canSelect] where the viewer may act on some; [onOpen] null where photos do not open yet. With [cover] its photos open on it, under
+ * the bar, which stays empty until the cover has scrolled by; [header] is then for while there are no photos.
  */
 @Composable
 internal fun PhotosPage(
@@ -84,6 +93,7 @@ internal fun PhotosPage(
   actions: @Composable RowScope.() -> Unit = {},
   bar: SelectionBar? = null,
   empty: @Composable () -> Unit = {},
+  cover: PageCover? = null,
   header: @Composable () -> Unit,
 ) {
   KeepSelection(photos)
@@ -98,12 +108,30 @@ internal fun PhotosPage(
   val system = WindowInsets.safeDrawing.asPaddingValues()
   val hasGrouping = shown is PagePhotos.Shown && count == 0
   val head = largePageTop()
-  val top: Dp = head + if (hasGrouping) GROUPING else 0.dp
+  // On its cover: as tall as iOS's, less of a short window. Years and Months keep it at the top; All scrolls it away.
+  val hero: Dp? = if (cover != null && shown is PagePhotos.Shown) minOf(COVER, (LocalConfiguration.current.screenHeightDp * .62f).dp) else null
+  val scroll = remember { PageScroll() }
+  val scrolled = { if (overview.current == Grouping.All) scroll.y else 0f }
+  val density = LocalDensity.current
+  val heroPx = with(density) { hero?.toPx() }
+  val headPx = with(density) { head.toPx() }
+  val underBar by remember(heroPx, headPx) { derivedStateOf { heroPx != null && heroPx - scrolled() > headPx } }
+  val over by animateFloatAsState(if (underBar) 1f else 0f, LocalMotionPolicy.current.fade(Duration.Base), label = "over")
+  LightStatusIcons(underBar)
+  val top: Dp = (hero ?: head) + if (hasGrouping) GROUPING else 0.dp
   val bottom: Dp = system.calculateBottomPadding() + if (count > 0) BAR else 0.dp
-  // While some are chosen the header says how many, and its button lets go of them.
+  // While some are chosen the header says how many, and its button lets go of them. Over the cover it says nothing; past it, the
+  // name and the time on screen.
+  val named = when {
+    count > 0 -> tr(S.selected_count, "count" to count)
+    underBar -> ""
+    else -> title
+  }
+  val dates = scroll.time.takeIf { hero != null && count == 0 && !underBar && overview.current == Grouping.All }
   LargePage(
-    if (count > 0) tr(S.selected_count, "count" to count) else title, onBack.takeIf { count == 0 }, modifier.testTag("photos-page"),
+    named, onBack.takeIf { count == 0 }, modifier.testTag("photos-page"),
     actions = { if (count > 0) RoundButton(Icons.Close, tr(S.close), "stop-selecting") { chosen?.clear() } else actions() },
+    subtitle = dates, overCover = over,
   ) {
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
       when (val now = shown) {
@@ -126,14 +154,18 @@ internal fun PhotosPage(
                 if (position >= 0) chosen.toggle(now.snapshot, position)
               } else open?.let { to -> scope.launch { now.source.details(listOf(row)).firstOrNull()?.ref?.remote?.let(to) } }
             },
-            top = top, bottom = bottom,
+            top = top, bottom = bottom, scroll = scroll.takeIf { hero != null },
           ),
-          header,
+          if (hero != null) cover!!.lane else header,
         )
       }
-      // Under the header, over the photos, which scroll under both.
+      // Under the header, over the photos, which scroll under both; under the cover, with it.
       if (hasGrouping) {
-        Box(Modifier.padding(top = head).fillMaxWidth().height(GROUPING).background(MaterialTheme.colorScheme.surface), Alignment.TopCenter) {
+        Box(
+          Modifier.then(if (hero == null) Modifier.padding(top = head) else Modifier.graphicsLayer { translationY = heroPx!! - scrolled() })
+            .fillMaxWidth().height(GROUPING).background(MaterialTheme.colorScheme.surface),
+          Alignment.TopCenter,
+        ) {
           GroupingRow(overview, Modifier.padding(horizontal = 14.dp).widthIn(max = 420.dp).fillMaxWidth().height(GROUPING - 8.dp).testTag("grouping"))
         }
       }
@@ -147,6 +179,8 @@ internal fun PhotosPage(
       }
       Messages(messages, Modifier.align(Alignment.BottomCenter).padding(bottom = if (count > 0) BAR else 0.dp))
     }
+    // Edge to edge, over the photos and under the bar.
+    if (hero != null) CoverHeader(cover!!, hero, scrolled)
   }
 }
 

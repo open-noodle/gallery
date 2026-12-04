@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,7 +55,15 @@ import de.opennoodle.gallery.feature.collections.CollectionPictures
 import de.opennoodle.gallery.feature.collections.DangerEntry
 import de.opennoodle.gallery.feature.collections.MenuEntry
 import de.opennoodle.gallery.feature.collections.Note
+import de.opennoodle.gallery.feature.collections.CoverFaces
+import de.opennoodle.gallery.feature.collections.CoverLine
+import de.opennoodle.gallery.feature.collections.CoverName
+import de.opennoodle.gallery.feature.collections.CoverPicker
+import de.opennoodle.gallery.feature.collections.PageCover
+import de.opennoodle.gallery.feature.collections.PagePhotos
 import de.opennoodle.gallery.feature.collections.PhotoGrid
+import de.opennoodle.gallery.feature.collections.coverRing
+import de.opennoodle.gallery.feature.collections.coverShade
 import de.opennoodle.gallery.feature.collections.PhotosPage
 import de.opennoodle.gallery.feature.collections.PickRow
 import de.opennoodle.gallery.feature.collections.ResourceIds
@@ -91,6 +100,8 @@ class CollectionHooks(
   val search: ((album: RemoteId?, space: RemoteId?, name: String?) -> Unit)? = null,
   /** Plays the photos of a scope one after another. Null where there is no slideshow. */
   val slideshow: ((TimelineScope) -> Unit)? = null,
+  /** A photo of a space's page, among the space's photos. Null where they open alone, through [openPhoto]. */
+  val openSpacePhoto: ((RemoteId, space: RemoteId) -> Unit)? = null,
 )
 
 /** An album (slice 17): its photos, and what its owner and members may do with it. */
@@ -104,6 +115,7 @@ fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, 
   var dialog by rememberSaveable { mutableStateOf<AlbumDialog?>(null) }
   var options by rememberSaveable { mutableStateOf(false) }
   var adding by rememberSaveable { mutableStateOf(false) }
+  var choosingCover by rememberSaveable { mutableStateOf(false) }
   val details = state.details
   val album = details?.album
   fun say(text: String) {
@@ -127,6 +139,14 @@ fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, 
     return
   }
   val isOwner = state.isOwner
+  val photos by model.photos.state.collectAsStateWithLifecycle()
+  if (choosingCover && album != null) {
+    CoverPicker(model.photos, grid, { choosingCover = false }) { asset ->
+      choosingCover = false
+      scope.launch { say(strings.get(if (model.cover(asset).await().isSuccess) S.album_cover_updated else S.errors_unable_to_update_album_cover)) }
+    }
+    return
+  }
   PhotosPage(
     album?.name.orEmpty(), model.photos, grid, onBack, messages,
     canSelect = album != null && !state.context.policy.readOnly,
@@ -147,6 +167,7 @@ fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, 
           MenuEntry(tr(S.edit_album), CollectionIcons.Edit, "menu-edit", state.access(AlbumOperation.Edit), pick { dialog = AlbumDialog.Edit })
           MenuEntry(tr(S.add_photos), CollectionIcons.AddPhoto, "menu-add-photos", state.access(AlbumOperation.AddPhotos), pick { hooks.open(Route.AddPhotos(album = album.id)) })
           MenuEntry(tr(S.album_viewer_page_share_add_users), CollectionIcons.PersonAdd, "menu-add-users", state.access(AlbumOperation.AddUsers), pick { dialog = AlbumDialog.Invite })
+          if (photos is PagePhotos.Shown) MenuEntry(tr(S.change_cover_photo), CollectionIcons.Cover, "menu-cover", state.access(AlbumOperation.SetCover), pick { choosingCover = true })
           MenuEntry(tr(S.change_display_order), CollectionIcons.Order, "menu-order", state.access(AlbumOperation.ChangeOrder), pick {
             val next = if (album.order == AlbumOrder.NewestFirst) AlbumOrder.OldestFirst else AlbumOrder.NewestFirst
             after(model.order(next), strings.get(if (next == AlbumOrder.NewestFirst) S.newest_first else S.oldest_first), strings.get(S.errors_unable_to_update_album_info))
@@ -214,6 +235,11 @@ fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, 
         )
       }
     },
+    cover = details?.let { shown ->
+      PageCover(shown.album.cover?.ref?.remote, coverShade(shown.album.cover), MaterialTheme.colorScheme.primaryContainer, pictures) {
+        Words(shown, pictures) { options = true }
+      }
+    },
   ) { if (details != null) Header(details, pictures) { options = true } }
 
   if (album != null) when (dialog) {
@@ -267,6 +293,31 @@ fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, 
 }
 
 enum class AlbumDialog { Edit, Delete, Leave, Invite, LinkSpace }
+
+/** What the album is, in white on its cover (`AlbumPage.swift` `words`). */
+@Composable
+private fun Words(details: AlbumDetails, pictures: CollectionPictures, onPeople: () -> Unit) {
+  val album = details.album
+  val locale = LocalStrings.current.locale.locale
+  val range = remember(album.firstAt, album.lastAt, locale) { dateRange(album.firstAt, album.lastAt, locale) }
+  Column(Modifier.testTag("album-header"), Arrangement.spacedBy(3.dp)) {
+    CoverName(album.name)
+    CoverLine(listOfNotNull(tr(S.items_count, "count" to album.photos), range).joinToString(" · "))
+    if (album.description.isNotBlank()) CoverLine(album.description, Modifier.testTag("album-description"), strength = .75f, lines = 2)
+    if (details.members.size > 1) {
+      CoverFaces(
+        {
+          for (member in details.members.take(MEMBERS)) {
+            UserAvatar(member.user.id, member.user.name, member.user.avatarColor, member.user.hasPicture, member.user.pictureChangedAt, pictures, 30.dp, Modifier.clip(CircleShape).coverRing())
+          }
+          if (details.members.size > MEMBERS) Text("+${details.members.size - MEMBERS}", Modifier.padding(start = 14.dp), style = MaterialTheme.typography.labelLarge)
+        },
+        Modifier.padding(top = 8.dp).clip(CircleShape).heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = tr(S.options), onClick = onPeople)
+          .semantics(mergeDescendants = true) { contentDescription = details.members.joinToString { it.user.name } }.testTag("album-people"),
+      )
+    }
+  }
+}
 
 /** Under the bar, above the photos: what the album is and who is in it. */
 @Composable

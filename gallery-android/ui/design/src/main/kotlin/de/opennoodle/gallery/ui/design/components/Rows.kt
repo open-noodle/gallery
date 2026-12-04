@@ -33,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +41,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -54,6 +57,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
@@ -144,26 +148,57 @@ fun largePageTop(): Dp = WindowInsets.safeDrawing.asPaddingValues().calculateTop
 @Composable
 fun largePageBottom(): Dp = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding() + 24.dp
 
-/** A page with a large title that its content scrolls beneath. [content] leaves [largePageTop] free. */
+/**
+ * A page with a large title that its content scrolls beneath. [content] leaves [largePageTop] free. [overCover], 0 to 1: how much
+ * the bar stands over a photo at the top of the content, where it has no band and its words and buttons are [OnPhoto]'s. With
+ * [subtitle] the title is smaller, over it.
+ */
 @Composable
-fun LargePage(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}, content: @Composable BoxScope.() -> Unit) {
+fun LargePage(
+  title: String,
+  onBack: (() -> Unit)?,
+  modifier: Modifier = Modifier,
+  actions: @Composable RowScope.() -> Unit = {},
+  subtitle: String? = null,
+  overCover: Float = 0f,
+  content: @Composable BoxScope.() -> Unit,
+) {
   val surface = MaterialTheme.colorScheme.surface
   Surface(modifier.fillMaxSize(), color = surface) { Box(Modifier.fillMaxSize()) {
     content()
-    Box(Modifier.fillMaxWidth().height(largePageTop() + 10.dp).background(Brush.verticalGradient(0f to surface, .8f to surface, 1f to surface.copy(alpha = 0f))))
-    Row(
-      Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-        .padding(start = 6.dp, end = 10.dp, top = 8.dp).fillMaxWidth().heightIn(min = 56.dp),
-      Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
-    ) {
-      if (onBack != null) RoundButton(Icons.Back, tr(S.back), "back", onClick = onBack) else Spacer(Modifier.size(12.dp))
-      // The bar has one height at every font size.
-      val size = with(LocalDensity.current) { minOf(28.sp.toPx(), 31.dp.toPx()).toSp() }
-      Text(
-        title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.headlineMedium.copy(fontSize = size, fontWeight = FontWeight.Bold, letterSpacing = (-.4).sp),
-        maxLines = 1, overflow = TextOverflow.Ellipsis,
+    if (overCover < 1f) {
+      Box(
+        Modifier.fillMaxWidth().height(largePageTop() + 10.dp).graphicsLayer { alpha = 1f - overCover }
+          .background(Brush.verticalGradient(0f to surface, .8f to surface, 1f to surface.copy(alpha = 0f))),
       )
-      actions()
+    }
+    CompositionLocalProvider(LocalContentColor provides lerp(MaterialTheme.colorScheme.onSurface, OnPhoto.content, overCover)) {
+      Row(
+        Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+          .padding(start = 6.dp, end = 10.dp, top = 8.dp).fillMaxWidth().heightIn(min = 56.dp).testTag("page-bar"),
+        Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+      ) {
+        if (onBack != null) RoundButton(Icons.Back, tr(S.back), "back", onClick = onBack) else Spacer(Modifier.size(12.dp))
+        // The bar has one height at every font size.
+        val density = LocalDensity.current
+        if (subtitle == null) {
+          val size = with(density) { minOf(28.sp.toPx(), 31.dp.toPx()).toSp() }
+          Text(
+            title, Modifier.weight(1f).semantics { heading() }.testTag("page-title"),
+            style = MaterialTheme.typography.headlineMedium.copy(fontSize = size, fontWeight = FontWeight.Bold, letterSpacing = (-.4).sp),
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+          )
+        } else Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
+          val big = with(density) { minOf(18.sp.toPx(), 21.dp.toPx()).toSp() }
+          val small = with(density) { minOf(13.sp.toPx(), 15.dp.toPx()).toSp() }
+          Text(title, Modifier.testTag("page-title"), style = MaterialTheme.typography.titleMedium.copy(fontSize = big, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+          Text(
+            subtitle, Modifier.alpha(.78f).testTag("page-subtitle"), style = MaterialTheme.typography.labelMedium.copy(fontSize = small, fontWeight = FontWeight.SemiBold),
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+          )
+        }
+        actions()
+      }
     }
   } }
 }

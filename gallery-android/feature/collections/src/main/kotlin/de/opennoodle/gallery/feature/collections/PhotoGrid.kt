@@ -8,12 +8,20 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
@@ -43,6 +51,7 @@ import de.opennoodle.gallery.ui.timeline.overview.OverviewState
 import de.opennoodle.gallery.ui.timeline.overview.OverviewTiles
 import de.opennoodle.gallery.ui.timeline.overview.TimelineLayers
 import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewIndex
+import de.opennoodle.gallery.ui.timeline.rememberTimeOnScreen
 import de.opennoodle.gallery.ui.timeline.rememberTimelineState
 import kotlinx.coroutines.flow.StateFlow
 
@@ -59,7 +68,16 @@ class GridPage(
   val onOpen: (RowKey) -> Unit,
   val top: Dp,
   val bottom: Dp,
+  /** Where the grid says how far it has scrolled, for a page that opens on its cover. */
+  val scroll: PageScroll? = null,
 )
+
+/** How far the photos of a page have scrolled from their top, in pixels, and the time on screen. Snapshot state. */
+@Stable
+class PageScroll {
+  var y by mutableFloatStateOf(0f)
+  var time by mutableStateOf<String?>(null)
+}
 
 /** Draws [GridPage]: the timeline's grid in the app, something plainer in tests. [header] scrolls with the photos, above them. */
 @Stable
@@ -111,6 +129,17 @@ class TimelineGrid(private val images: Images, private val settings: StateFlow<P
     val systemTop = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
     val systemBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val room = GridRoom(systemTop, systemBottom, (page.top - systemTop).coerceAtLeast(0.dp), (page.bottom - systemBottom).coerceAtLeast(0.dp))
+    // How far it has scrolled: what was above the photos ended at the top of the grid plus the lane, and ends at the edge now.
+    var lane by remember { mutableIntStateOf(-1) }
+    val told = page.scroll?.let { rememberTimeOnScreen(timeline, page.snapshot, grid.dayHeadings) }
+    page.scroll?.let { scroll ->
+      val start = with(LocalDensity.current) { page.top.toPx() }
+      LaunchedEffect(scroll, timeline, start) {
+        // Nothing is known before the lane is measured and the grid has said where it ends.
+        snapshotFlow { if (lane < 0 || timeline.edge == 0f) 0f else (start + lane - timeline.edge).coerceAtLeast(0f) }.collect { scroll.y = it }
+      }
+      LaunchedEffect(scroll, told) { scroll.time = told?.let { if (it.under.isEmpty()) it.line else "${it.line} ${it.under}" } }
+    }
     Box(Modifier.fillMaxSize()) {
       TimelineLayers(
         page.overview, index, pictures.second, pictures.third, source.scope, Modifier.fillMaxSize(),
@@ -130,7 +159,7 @@ class TimelineGrid(private val images: Images, private val settings: StateFlow<P
           selectionVersion = version,
           listener = listener,
           hold = isCovered,
-          lane = header,
+          lane = if (page.scroll == null) header else ({ Box(Modifier.onSizeChanged { lane = it.height }) { header() } }),
         )
       }
     }

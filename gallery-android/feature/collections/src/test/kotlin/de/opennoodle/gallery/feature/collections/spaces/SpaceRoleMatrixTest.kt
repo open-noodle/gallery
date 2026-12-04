@@ -49,7 +49,7 @@ class SpaceRoleMatrixTest {
   enum class Setting(val editors: Boolean?) { NoSetting(null), EditorsMay(true), EditorsMayNot(false) }
 
   private val controls = listOf(
-    "space-add", "menu-timeline", "menu-members", "menu-albums", "menu-edit", "menu-leave", "menu-delete",
+    "space-add", "menu-timeline", "menu-members", "menu-albums", "menu-edit", "menu-cover", "menu-leave", "menu-delete",
     "add-member", "change-role", "remove-member", "permissions",
   )
 
@@ -70,7 +70,7 @@ class SpaceRoleMatrixTest {
     }
     fun managed(offered: Boolean) = if (offered && online) "on" else "-"
     return when (control) {
-      "space-add", "menu-edit" -> needsServer(writer)
+      "space-add", "menu-edit", "menu-cover" -> needsServer(writer)
       "menu-timeline" -> needsServer(member)
       "menu-members", "menu-albums" -> if (member) "on" else "-"
       "menu-leave" -> needsServer(member && !owner)
@@ -117,7 +117,7 @@ class SpaceRoleMatrixTest {
       compose.onNodeWithTag("space-menu").performClick()
       compose.waitForIdle()
     }
-    for (tag in listOf("menu-timeline", "menu-members", "menu-albums", "menu-edit", "menu-leave", "menu-delete")) seen[tag] = stateOf(tag)
+    for (tag in listOf("menu-timeline", "menu-members", "menu-albums", "menu-edit", "menu-cover", "menu-leave", "menu-delete")) seen[tag] = stateOf(tag)
     // Whatever is off does nothing when tapped.
     for (tag in seen.filterValues { it == "off" }.keys) if (tag.startsWith("menu-")) compose.onNodeWithTag(tag).performClick()
     compose.waitForIdle()

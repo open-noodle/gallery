@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -59,7 +60,17 @@ import de.opennoodle.gallery.feature.collections.CollectionPictures
 import de.opennoodle.gallery.feature.collections.DangerEntry
 import de.opennoodle.gallery.feature.collections.MenuEntry
 import de.opennoodle.gallery.feature.collections.Note
+import de.opennoodle.gallery.feature.collections.CoverFaces
+import de.opennoodle.gallery.feature.collections.CoverLine
+import de.opennoodle.gallery.feature.collections.CoverName
+import de.opennoodle.gallery.feature.collections.CoverPicker
+import de.opennoodle.gallery.feature.collections.PageCover
+import de.opennoodle.gallery.feature.collections.PagePhotos
 import de.opennoodle.gallery.feature.collections.PhotoGrid
+import de.opennoodle.gallery.feature.collections.coverRing
+import de.opennoodle.gallery.feature.collections.coverShade
+import de.opennoodle.gallery.feature.collections.shadeOf
+import de.opennoodle.gallery.ui.design.components.avatarColor
 import de.opennoodle.gallery.feature.collections.PhotosPage
 import de.opennoodle.gallery.feature.collections.ResourceIds
 import de.opennoodle.gallery.feature.collections.SelectionBar
@@ -96,6 +107,7 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
   var menu by rememberSaveable { mutableStateOf(false) }
   var dialog by rememberSaveable { mutableStateOf<SpaceDialog?>(null) }
   var adding by rememberSaveable { mutableStateOf(false) }
+  var choosingCover by rememberSaveable { mutableStateOf(false) }
   LaunchedEffect(model) { model.visit() }
   fun say(text: String) {
     scope.launch { messages.showSnackbar(text) }
@@ -106,10 +118,18 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
     return
   }
   fun access(operation: SpaceOperation) = state.access(operation)
+  val photos by model.photos.state.collectAsStateWithLifecycle()
+  if (choosingCover && space != null) {
+    CoverPicker(model.photos, grid, { choosingCover = false }) { asset ->
+      choosingCover = false
+      scope.launch { say(strings.get(if (model.cover(asset).await().isSuccess) S.space_cover_updated else S.errors_unable_to_update_space_cover)) }
+    }
+    return
+  }
   PhotosPage(
     space?.name.orEmpty(), model.photos, grid, onBack, messages,
     canSelect = space != null && !state.context.policy.readOnly,
-    onOpen = hooks.openPhoto?.let { open -> { id: RemoteId -> open(id, null) } },
+    onOpen = space?.let { shown -> hooks.openSpacePhoto?.let { open -> { id: RemoteId -> open(id, shown.id) } } } ?: hooks.openPhoto?.let { open -> { id: RemoteId -> open(id, null) } },
     actions = {
       if (space == null) return@PhotosPage
       if (state.context.isOnline) hooks.search?.let { search -> BarIcon(Icons.Search, tr(S.search), "space-search") { search(null, space.id, space.name) } }
@@ -138,6 +158,8 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
           }
           MenuEntry(tr(S.space_albums_page_title), CollectionIcons.Folder, "menu-albums", access(SpaceOperation.ViewAlbums), pick { hooks.open(Route.SpaceAlbums(space.id)) })
           MenuEntry(tr(S.spaces_edit), CollectionIcons.Edit, "menu-edit", access(SpaceOperation.Edit), pick { dialog = SpaceDialog.Edit })
+          // One of its photos: there are some to choose from.
+          if (photos is PagePhotos.Shown) MenuEntry(tr(S.change_cover_photo), CollectionIcons.Cover, "menu-cover", access(SpaceOperation.SetCover), pick { choosingCover = true })
           // What removes comes last, in red.
           if (access(SpaceOperation.Leave) != CollectionAccess.Hidden || access(SpaceOperation.Delete) != CollectionAccess.Hidden) HorizontalDivider()
           DangerEntry(tr(S.spaces_leave), CollectionIcons.Leave, "menu-leave", access(SpaceOperation.Leave), pick { dialog = SpaceDialog.Leave })
@@ -192,6 +214,13 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
         }
       }
     },
+    cover = space?.let { shown ->
+      val ground = shown.color?.let(::avatarColor) ?: MaterialTheme.colorScheme.primaryContainer
+      PageCover(
+        shown.cover?.ref?.remote, if (shown.cover != null) coverShade(shown.cover) else shadeOf(ground), ground, pictures,
+        lane = { Under(shown, state, pictures, hooks) },
+      ) { Words(shown, state, pictures, hooks) }
+    },
   ) {
     if (space != null) Header(space, state, pictures, hooks)
   }
@@ -231,6 +260,38 @@ internal fun SyncBanner() {
   ) {
     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
     Text(tr(S.space_sync_banner_first_load), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+  }
+}
+
+/** What the space is, in white on its cover (`SpacePage.swift` `words`). */
+@Composable
+private fun Words(space: Space, state: SpaceState, pictures: CollectionPictures, hooks: CollectionHooks) {
+  Column(Modifier.testTag("space-header"), Arrangement.spacedBy(3.dp)) {
+    CoverName(space.name)
+    CoverLine(tr(S.space_album_photo_count, "count" to space.photos) + " · " + tr(S.group_member_count, "count" to space.members.size))
+    space.description?.takeIf { it.isNotBlank() }?.let { CoverLine(it, Modifier.testTag("space-description"), strength = .75f, lines = 2) }
+    if (!space.showsInTimeline) CoverLine(tr(S.space_albums_hidden_from_timeline), strength = .8f)
+    val members = state.access(SpaceOperation.ViewMembers) != CollectionAccess.Hidden
+    CoverFaces(
+      {
+        for (member in space.members.take(6)) {
+          UserAvatar(member.user.id, member.user.name, member.user.avatarColor, member.user.hasPicture, member.user.pictureChangedAt, pictures, 30.dp, Modifier.clip(CircleShape).coverRing())
+        }
+        if (space.members.size > 6) Text("+${space.members.size - 6}", Modifier.padding(start = 14.dp), style = MaterialTheme.typography.labelLarge)
+      },
+      Modifier.padding(top = 8.dp).clip(CircleShape).heightIn(min = 48.dp).testTag("space-people")
+        .then(if (members) Modifier.clickable(role = Role.Button, onClickLabel = tr(S.members)) { hooks.open(Route.SpaceMembers(space.id)) } else Modifier)
+        .semantics(mergeDescendants = true) { contentDescription = space.members.joinToString { it.user.name } },
+    )
+  }
+}
+
+/** Under the cover, above the photos: the first sync, and the albums. */
+@Composable
+private fun Under(space: Space, state: SpaceState, pictures: CollectionPictures, hooks: CollectionHooks) {
+  Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp), Arrangement.spacedBy(6.dp)) {
+    if (state.isFirstSync) SyncBanner()
+    if (state.access(SpaceOperation.ViewAlbums) != CollectionAccess.Hidden) AlbumsShelf(space, state, pictures, hooks)
   }
 }
 
