@@ -73,6 +73,9 @@ interface GridListener {
   /** Where what is above the photos ends, in pixels of the view. */
   fun onEdge(edge: Float) = Unit
 
+  /** [isAtTop]: scrolled to the very top. [isUnder]: photos are scrolled under the page's title. */
+  fun onTop(isAtTop: Boolean, isUnder: Boolean) = Unit
+
   /** The first screen of photos is there, as sharp as it gets. Once per list that is shown for the first time. */
   fun onShown() = Unit
 
@@ -189,6 +192,19 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     }
 
   var isSelectable = true
+
+  /** Scrolled, the photos show blurred and darkened under the title (spec 2026-12-04, section 3). */
+  var seeThroughTop = false
+    set(value) {
+      if (field == value) return
+      field = value
+      invalidate()
+    }
+  private val seeThrough = SeeThroughTop(dp)
+  private val paintGrid: (Canvas) -> Unit = { painter.paint(it, frameAt) }
+
+  /** For tests: as a finger would. */
+  internal fun moveBy(by: Double) = moveTo(model.scroll + by, byUser = true)
 
   var isSmoothScrubbing: Boolean
     get() = scrubbed.isSmooth
@@ -614,7 +630,8 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
       painter.isScrubbing = mode == Mode.Scrub
       painter.plan(now)
       val seconds = ((now - lastFrame).coerceIn(0, 64)) / 1000f
-      val more = scrubber.plan(now, seconds, model.isZooming || selection.size > 0, painter.policy.reduced)
+      val seeing = seeThrough.step(seconds, seeThroughTop && model.scroll > SeeThroughTop.UNDER)
+      val more = scrubber.plan(now, seconds, model.isZooming || selection.size > 0, painter.policy.reduced) || seeing
       lastFrame = now
       if (wasZooming && !model.isZooming) zoomEnded()
       wasZooming = model.isZooming
@@ -632,7 +649,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
 
   private fun paint() {
     val canvas = canvas ?: return
-    painter.paint(canvas, frameAt)
+    if (seeThrough.shown > 0f) seeThrough.paint(canvas, width, height, topInset, paintGrid) else painter.paint(canvas, frameAt)
     scrubber.paint(canvas)
   }
 
@@ -643,7 +660,14 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
   private val excluded = Rect()
   private val ranges: Runnable = Runnable { if (rangeFirst in 0 until model.size) listener.onRange(rangeFirst, min(rangeLast, model.size - 1)) }
 
+  private var reportedTop = -1
+
   private fun reportEdge() {
+    val top = (if (model.scroll <= 0.0) 1 else 0) + (if (model.scroll > SeeThroughTop.UNDER) 2 else 0)
+    if (top != reportedTop) {
+      reportedTop = top
+      listener.onTop(top and 1 != 0, top and 2 != 0)
+    }
     val edge = if (model.isZooming) model.edge else model.headEnd
     if (edge == reportedEdge) return
     reportedEdge = edge

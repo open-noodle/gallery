@@ -88,6 +88,12 @@ class PicturesTest {
     }
   }
 
+  /** Scrolled, the photos under the title darken towards the top; on the JVM without the blur, as on Android 11. */
+  @Test fun seeThroughTop() {
+    stage.seeThroughTop = true
+    show("see-through-top", 2, dark = true) { view.jumpTo(300) }
+  }
+
   @Test fun scrubbingEnd() = scrubbing("scrub-end", 0)
   @Test fun scrubbingEndInsets() = scrubbing("scrub-end-insets-48", 48)
   @Test fun scrubbingStartDarkLarge() = scrubbing("scrub-start-dark-font-130", 48, dark = true, fontScale = 1.3f, to = 0f)

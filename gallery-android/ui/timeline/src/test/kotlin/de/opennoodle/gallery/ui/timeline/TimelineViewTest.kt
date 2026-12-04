@@ -3,6 +3,7 @@ package de.opennoodle.gallery.ui.timeline
 import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.Looper
@@ -288,6 +289,50 @@ class TimelineViewTest {
     hold()
     assertEquals(layout.markEnd(chip.mark) - layout.marks[chip.mark], selection.size)
     touch(MotionEvent.ACTION_UP, 0f, 0f)
+  }
+
+  private fun pixel(y: Float): Int {
+    val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+    view.draw(Canvas(bitmap))
+    return bitmap.getPixel(WIDTH / 2 + 7, y.toInt())
+  }
+
+  private fun darkened(color: Int, by: Float) =
+    android.graphics.Color.rgb((Color.red(color) * (1 - by)).toInt(), (Color.green(color) * (1 - by)).toInt(), (Color.blue(color) * (1 - by)).toInt())
+
+  private fun near(expected: Int, actual: Int, what: String) =
+    assertTrue("$what: ${Integer.toHexString(expected)} / ${Integer.toHexString(actual)}", listOf(Color::red, Color::green, Color::blue).all { abs(it(expected) - it(actual)) <= 6 })
+
+  @Test fun `scrolled, the photos under the title darken, fading in over 240 ms and out again at the top`() {
+    show()
+    view.model.scrollTo(900.0)
+    frames(40)
+    // Under the system's bar, at the edge of full strength (80 + 22 dp) and below the band (80 + 62 dp).
+    val ys = listOf(2f, 80 + 22 * dp - 2, 80 + 62 * dp + 4)
+    val plain = ys.map(::pixel)
+    view.seeThroughTop = true
+    frames(1)
+    assertTrue("fades in", Color.red(pixel(2f)) > Color.red(darkened(plain[0], .36f)) + 10 || Color.green(pixel(2f)) > Color.green(darkened(plain[0], .36f)) + 10)
+    frames(20)
+    near(darkened(plain[0], .36f), pixel(ys[0]), "top")
+    near(darkened(plain[1], .22f), pixel(ys[1]), "full strength ends")
+    assertEquals("nothing below the band", plain[2], pixel(ys[2]))
+    view.model.scrollTo(0.0)
+    frames(1)
+    val atTop = pixel(2f)
+    frames(20)
+    view.seeThroughTop = false
+    assertEquals("gone at the top", pixel(2f), run { view.seeThroughTop = true; pixel(2f) })
+    assertTrue(atTop != 0)
+  }
+
+  @Test fun `without being asked the top stays as it is`() {
+    show()
+    view.model.scrollTo(900.0)
+    frames(40)
+    val plain = pixel(2f)
+    frames(20)
+    assertEquals(plain, pixel(2f))
   }
 
   @Test fun `holding a heading selects its day, and again takes it back`() {

@@ -77,6 +77,32 @@ class TimelineTest {
   private val tapped = ArrayList<Int>()
   private val sideways = ScrollState(0)
 
+  @Test fun `the header can read whether photos are under its title, whether the grid is at its very top and whether dates are on the photos`() {
+    stage.snapshot = photos(20_000)
+    stage.options = TimelineOptions(level = 2)
+    compose.setContent { stage.Show() }
+    compose.waitForIdle()
+    frames(3)
+    assertTrue(stage.state.isAtTop)
+    assertFalse(stage.state.photosUnderTitle)
+    assertFalse(stage.state.datesOnPhotos)
+    // One pixel is not yet under it.
+    compose.runOnUiThread { view.moveBy(1.0) }
+    frames(2)
+    assertFalse(stage.state.isAtTop)
+    assertFalse(stage.state.photosUnderTitle)
+    compose.runOnUiThread { view.moveBy(400.0) }
+    frames(2)
+    assertTrue(stage.state.photosUnderTitle)
+    compose.runOnIdle { stage.state.snapTo(Levels.PAGED) }
+    frames(2)
+    assertTrue(stage.state.datesOnPhotos)
+    compose.runOnIdle { stage.state.scrollToTop() }
+    frames(80)
+    assertTrue(stage.state.isAtTop)
+    assertFalse(stage.state.photosUnderTitle)
+  }
+
   @Test fun `it starts at the density it is told, until somebody chose one`() {
     stage.snapshot = photos(2000)
     stage.options = TimelineOptions(level = 1)

@@ -65,6 +65,17 @@ class TimelineState internal constructor(level: Int?, private var anchor: Timeli
   var edge by mutableFloatStateOf(0f)
     internal set
 
+  /** For the header. The grid is scrolled to its very top (scroll <= 0), or nothing is there yet. */
+  var isAtTop by mutableStateOf(true)
+    internal set
+
+  /** For the header. Photos are scrolled under its title (more than a pixel): it stands on them, see-through where asked. */
+  var photosUnderTitle by mutableStateOf(false)
+    internal set
+
+  /** For the header. The density at rest has dates on the photos, month or year chips (`settled >= PAGED`): the title says none. */
+  val datesOnPhotos: Boolean get() = (level ?: Levels.START) >= Levels.PAGED
+
   /** Where photos are, for what flies out of them. */
   val places: PhotoPlaces? get() = view
 
@@ -177,6 +188,8 @@ fun Timeline(
   listener: GridListener = NoListener,
   hold: Boolean = false,
   frameHook: FrameHook? = null,
+  /** Scrolled, the photos show blurred and darkened under the title, which then stands in white on them. */
+  seeThroughTop: Boolean = false,
   lane: (@Composable () -> Unit)? = null,
 ) {
   val colors = MaterialTheme.colorScheme
@@ -230,6 +243,7 @@ fun Timeline(
         grid.isSmoothScrubbing = options.smoothScrubbing
         grid.hasScrubber = options.hasScrubber
         grid.hold = hold
+        grid.seeThroughTop = seeThroughTop
         with(density) { grid.setRoom(room.topInset.toPx(), room.bottomInset.toPx(), room.head.toPx(), room.foot.toPx(), laneHeight.toFloat()) }
         grid.setStyle(options.style)
         made.setLane(parent, lane)
@@ -271,6 +285,12 @@ private class Relay(private val to: GridListener, private val state: TimelineSta
   override fun onEdge(edge: Float) {
     host.moveEdge(edge)
     to.onEdge(edge)
+  }
+
+  override fun onTop(isAtTop: Boolean, isUnder: Boolean) {
+    state.isAtTop = isAtTop
+    state.photosUnderTitle = isUnder
+    to.onTop(isAtTop, isUnder)
   }
 }
 

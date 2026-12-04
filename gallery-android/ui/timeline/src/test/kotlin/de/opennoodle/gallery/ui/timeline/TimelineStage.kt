@@ -53,6 +53,7 @@ internal class TimelineStage {
   /** The header and the bar the room is left for, drawn over the grid as a page would. */
   var bars by mutableStateOf(false)
   var dynamic by mutableStateOf(false)
+  var seeThroughTop by mutableStateOf(false)
   lateinit var state: TimelineState
 
   @Composable
@@ -71,7 +72,7 @@ internal class TimelineStage {
         Box(Modifier.requiredSize(size).background(MaterialTheme.colorScheme.surface).testTag("window")) {
           state = rememberTimelineState()
           if (isShown) Timeline(
-            state, snapshot, fake.pictures, list, Modifier.fillMaxSize().testTag("grid"), room, options, facts, selection, selected, uploads, null, listener, lane = lane,
+            state, snapshot, fake.pictures, list, Modifier.fillMaxSize().testTag("grid"), room, options, facts, selection, selected, uploads, null, listener, lane = lane, seeThroughTop = seeThroughTop,
           )
           if (bars) {
             val bar = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = .92f)
