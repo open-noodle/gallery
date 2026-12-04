@@ -559,14 +559,6 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     if zooming && !fingersOn {
       more = zoomSpring.step(dt, reduced: MotionPolicy.grid.reduced)
       zoom = zoomSpring.value.clamped(0, Double(last))
-      // The pinched photo eases into its column alongside, and the zoom ends only once it stands there.
-      if var a = aligning {
-        a += dt / GridTimes.align
-        aligning = min(1, a)
-        let e = min(1, a)
-        pinch?.released = e * e * (3 - 2 * e)
-        if a < 1 { more = true }
-      }
       tick()
       if !more { finishZoom(Int(zoom.rounded())) }
     }
@@ -878,8 +870,6 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   private var fingersOn = false
   private var cellWant = 0.0
   private var zoomSpring = SpringMotion(Motion.density, at: Double(Density.initial))
-  /// After letting go: how far the pinched photo has eased from under the fingers into its column, 0 to 1.
-  private var aligning: Double?
 
   private func tick() {
     let r = Int(zoom.rounded())
@@ -909,13 +899,6 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     scroll.isScrollEnabled = false
     toTopping = false
     thumbs.prepare([])
-    if zooming, var held = pinch, !fingersOn {
-      // Caught while it settled: from where it stands, not from where its column would have it.
-      let a = Int(zoom.rounded(.down)).clamped(0, last)
-      held.hold(at: zoom, layout(a), layout(min(last, a + 1)), Pinch.pitch(zoom, pitches))
-      pinch = held
-    }
-    aligning = nil
     if !zooming || pinch == nil {
       let i = grid.at(p.x, offset + p.y)
       var n = Pinch(
@@ -974,8 +957,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   }
 
   func settle(_ t: Int, _ v: Double) {
-    if MotionPolicy.grid.reduced { return finishZoom(t) }
-    aligning = 0
+    if abs(zoom - Double(t)) < 0.002 || MotionPolicy.grid.reduced { return finishZoom(t) }
     zoomSpring.hold(at: zoom, speed: v)
     zoomSpring.target = Double(t)
     fingersOn = false

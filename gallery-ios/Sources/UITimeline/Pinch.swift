@@ -3,10 +3,10 @@ import Foundation
 import UIMotion
 
 /// Two densities under the fingers: both scaled so the pinched photo has the same size and place in each, the nearer one
-/// fading out over the other. While the fingers are on, the point under them stays under them, across as well as down: the
-/// grid grows and shrinks around it, as in the system's Photos, and does not slide from one column to the next between
-/// levels. Let go, the pinched photo eases into its column of the level it settles in (`released`). Before a pinch every
-/// unbroken density is made to start where it must for the pinched photo to keep its cells.
+/// fading out over the other. The pinched photo goes from its column in one level to its column in the next as the fingers
+/// go, so the grid zooms into the part of it the fingers are on and both edges line up when they let go: nothing has to
+/// move after. Every level has an odd number of columns, so the middle stays the middle and nothing zigzags. Before a pinch
+/// every unbroken density is made to start where it must for the pinched photo to keep its cells.
 struct Pinch {
   /// The photo under the fingers, by key, and where it is in the snapshot shown now.
   private(set) var anchor: RowKey
@@ -16,10 +16,6 @@ struct Pinch {
   let topShowing: Bool
   /// The cell under the fingers at each density, counted from the left.
   private(set) var columns: [Int] = []
-  /// How far the pinched photo's center stands from the fingers, across, in pitches: it keeps that as the grid grows.
-  private(set) var phase = 0.0
-  /// 0 while the fingers hold the photo where they are; 1 once it stands in its column. In between after letting go.
-  var released = 0.0
 
   init(anchor: RowKey, position: Int, y: Double, fingerX: Double, topShowing: Bool) {
     self.anchor = anchor
@@ -32,8 +28,8 @@ struct Pinch {
   /// Where each density has to start. The settled one stays as it is.
   mutating func align(_ settled: Int, _ layout: (Int) -> GridLayout) -> [Int] {
     let g = layout(settled), v = g.visual(g.column(position))
-    let held = (fingerX / g.pitch - Double(v)).clamped(0, 1)
-    phase = (Double(v) * g.pitch + g.cell / 2 - fingerX) / g.pitch
+    // Where across the grid the fingers are, 0 to 1: which block of columns the next level is.
+    let across = (fingerX / (Double(g.cols) * g.pitch)).clamped(0, 1)
     columns = []
     var leads: [Int] = []
     for l in 0...Density.last {
@@ -43,7 +39,12 @@ struct Pinch {
         leads.append(o.lead)
         continue
       }
-      let n = Int((fingerX / o.pitch - held).rounded()).clamped(0, o.cols - 1)
+      // Columns are odd at every level, so a nearer level is a block of this one's columns: the left, middle or right
+      // three of five, as the fingers are on the left, the middle or the right. A further level has this one as such a
+      // block. The pinched photo keeps its place in the block, so both edges meet the screen's when the fingers lift.
+      let fewer = o.cols <= g.cols
+      let start = Int((across * Double(abs(g.cols - o.cols))).rounded())
+      let n = (fewer ? v - start : v + start).clamped(0, o.cols - 1)
       columns.append(n)
       // With the top of the list on screen, a first row that starts half-way would be seen.
       leads.append(topShowing || !o.flow ? 0 : Pinch.lead(o, o.visual(n) - position))
@@ -95,19 +96,11 @@ struct Pinch {
     return v.isFinite ? v.clamped(-12, 12) : 0
   }
 
-  /// Fingers back on while it was easing into its column: they hold it from where it stands now.
-  mutating func hold(at zoom: Double, _ la: GridLayout, _ lb: GridLayout, _ pitch: Double) {
-    let cx = center(zoom, la, lb, pitch)
-    if pitch > 0 { phase = (cx - fingerX) / pitch }
-    released = 0
-  }
-
   /// Where the pinched photo's center stands across the screen at this zoom.
   private func center(_ zoom: Double, _ la: GridLayout, _ lb: GridLayout, _ pitch: Double) -> Double {
     let a = Int(zoom.rounded(.down)).clamped(0, Density.last), f = zoom - Double(a)
     let ca = Double(columns[a]) * la.pitch + la.cell / 2, cb = Double(columns[min(Density.last, a + 1)]) * lb.pitch + lb.cell / 2
-    let inColumns = ca + (cb - ca) * f, held = fingerX + phase * pitch
-    return held + (inColumns - held) * released.clamped(0, 1)
+    return ca + (cb - ca) * f
   }
 
   struct Placed: Equatable { var x, y, scale, shift: Double }
