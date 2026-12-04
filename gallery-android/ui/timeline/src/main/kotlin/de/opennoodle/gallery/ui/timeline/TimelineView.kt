@@ -852,6 +852,9 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
   private var pressedAt = -1
   private var pressedHead = -1
   private var pressedChip = -1
+
+  /** The finger came down on a grid at rest: a tap there may zoom in. */
+  private var tapMayZoom = false
   private var downX = 0f
   private var downY = 0f
   private var lastX = 0f
@@ -914,12 +917,13 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     } else {
       mode = Mode.Press
       val stop = wasMoving || model.isZooming
+      tapMayZoom = !stop
       pressedChip = if (stop) -1 else chipAt(e.x, e.y)
       val position = if (stop) -1 else model.layout().at(e.x, model.scroll + e.y, true)
       pressed(position)
       if (!stop && pressedChip < 0) pressedChip = chipAt(e.x, e.y)
       pressedHead = if (stop || position >= 0) -1 else headingAt(e.y)
-      if (position >= 0 && selection.size == 0) postDelayed(preload, PRELOAD_MS)
+      if (position >= 0 && selection.size == 0 && Levels.tapZooms(model.settled) == null) postDelayed(preload, PRELOAD_MS)
       val isSecondary = e.isFromSource(InputDevice.SOURCE_MOUSE) && e.buttonState and MotionEvent.BUTTON_SECONDARY != 0
       if (position >= 0 || pressedHead >= 0) if (isSecondary) longPress.run() else postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
     }
@@ -951,7 +955,12 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     val isUp = e.actionMasked == MotionEvent.ACTION_UP
     val position = pressedAt
     val heading = pressedHead
-    if (mode == Mode.Press && isUp) {
+    val zoomsTo = Levels.tapZooms(model.settled)
+    if (mode == Mode.Press && isUp && zoomsTo != null && tapMayZoom && selection.size == 0) {
+      // Photos this small do not open, as on iOS and in the system's Photos: a tap zooms in where it lands.
+      play(Haptic.Tick)
+      zoomTo(zoomsTo, e.x, e.y)
+    } else if (mode == Mode.Press && isUp) {
       if (position >= 0) tapped(position)
       else if (heading >= 0 && selection.size > 0) selectSection(heading)
     }

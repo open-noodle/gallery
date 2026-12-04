@@ -41,6 +41,16 @@ object Levels {
   /** Up to this width a window is a phone and has the phone's columns. */
   private const val PHONE_WIDTH_DP = 430f
 
+  /**
+   * Where a tap zooms to from a level whose photos are too small to open (iOS `GridView.tapZooms`): the densest goes one level in,
+   * to fifteen a row on a phone, and that one to three a row. Null where a tap opens the photo.
+   */
+  fun tapZooms(level: Int): Int? = when (level) {
+    last -> last - 1
+    last - 1 -> 1
+    else -> null
+  }
+
   fun gap(level: Int, dp: Float): Float = if (level >= 4) dp else 2.5f * dp
 
   fun period(level: Int): Period = periods[level]
