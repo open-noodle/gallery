@@ -2,6 +2,13 @@ import { Kysely } from 'kysely';
 import { SharedSpaceRole } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
 import { SyncTestContext } from 'test/medium.factory.js';
+import { factory } from 'test/small.factory.js';
+
+/** A sync session for an existing user. */
+export const syncAuthFor = async (ctx: SyncTestContext, user: { id: string; name: string; email: string }) => {
+  const { session } = await ctx.newSession({ userId: user.id });
+  return factory.auth({ session, user: { id: user.id, name: user.name, email: user.email } });
+};
 
 // Rows for the space people sync tests (specs/2026-12-04-space-people-sync-design.md). Space persons and their face
 // links have no factory helper, so they are inserted directly.

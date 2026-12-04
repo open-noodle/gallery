@@ -3,6 +3,7 @@ import { type Expression, type ExpressionBuilder, type Kysely, type SqlBool } fr
 import { InjectKysely } from 'nestjs-kysely';
 import { columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
+import { SharedSpacePersonSync } from 'src/gallery/repositories/space-people-sync.repository.js';
 import {
   BaseSync,
   type SyncBackfillOptions,
@@ -65,6 +66,7 @@ export class GallerySyncRepository {
   sharedSpaceAlbumToAsset: SharedSpaceAlbumToAssetSync;
   sharedSpaceAlbumAsset: SharedSpaceAlbumAssetSync;
   sharedSpaceAlbumAssetExif: SharedSpaceAlbumAssetExifSync;
+  sharedSpacePerson: SharedSpacePersonSync;
 
   constructor(@InjectKysely() private db: Kysely<DB>) {
     this.assetFavorite = new AssetFavoriteSync(this.db);
@@ -85,6 +87,7 @@ export class GallerySyncRepository {
     this.sharedSpaceAlbumToAsset = new SharedSpaceAlbumToAssetSync(this.db);
     this.sharedSpaceAlbumAsset = new SharedSpaceAlbumAssetSync(this.db);
     this.sharedSpaceAlbumAssetExif = new SharedSpaceAlbumAssetExifSync(this.db);
+    this.sharedSpacePerson = new SharedSpacePersonSync(this.db);
   }
 }
 

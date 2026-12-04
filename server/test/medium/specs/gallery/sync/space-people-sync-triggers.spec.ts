@@ -202,10 +202,8 @@ describe('space people sync triggers', () => {
 
   it('unlinking a face when its person is deleted does not double-audit', async () => {
     const { space, person, face } = await setup();
-    await newSpacePersonFace(db, {
-      personId: (await newSpacePerson(db, { spaceId: space.id })).person.id,
-      assetFaceId: face.id,
-    });
+    const { person: other } = await newSpacePerson(db, { spaceId: space.id });
+    await newSpacePersonFace(db, { personId: other.id, assetFaceId: face.id });
 
     await db.deleteFrom('shared_space_person').where('id', '=', person.id).execute();
 

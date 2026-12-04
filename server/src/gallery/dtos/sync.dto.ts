@@ -236,7 +236,42 @@ export class SyncSharedSpaceAlbumFolderV1 extends createZodDto(SyncSharedSpaceAl
 
 @ExtraModel()
 export class SyncSharedSpaceAlbumFolderDeleteV1 extends createZodDto(SyncSharedSpaceAlbumFolderDeleteV1Schema) {}
+// --- gallery-fork: space people for the native apps (specs/2026-12-04-space-people-sync-design.md) ---
+
+const SyncSharedSpacePersonV1Schema = z
+  .object({
+    id: z.string().describe('Space person ID'),
+    spaceId: z.string().describe('Shared space ID'),
+    name: z.string().describe('Name shared with the space (empty when unnamed)'),
+    birthDate: z.string().nullable().describe('Birth date (YYYY-MM-DD)').meta({ format: 'date' }),
+    isHidden: z.boolean().describe('Hidden in the space'),
+    type: z.string().describe('person or pet'),
+    identityId: z.string().nullable().describe('Face identity ID, for the viewer favorite rule'),
+    representativeFaceId: z.string().nullable().describe('Cover face ID'),
+    faceCount: z.int().describe('Stored face count'),
+    assetCount: z.int().describe('Stored photo count: the server list uses it for minFaces and the order'),
+    createdAt: isoDatetimeToDate.describe('Created at'),
+    updatedAt: isoDatetimeToDate.describe('Updated at'),
+  })
+  .meta({ id: 'SyncSharedSpacePersonV1' });
+
+const SyncSharedSpacePersonDeleteV1Schema = z
+  .object({
+    personId: z.string().describe('Space person ID'),
+    spaceId: z.string().describe('Shared space ID'),
+  })
+  .meta({ id: 'SyncSharedSpacePersonDeleteV1' });
+
+@ExtraModel()
+export class SyncSharedSpacePersonV1 extends createZodDto(SyncSharedSpacePersonV1Schema) {}
+
+@ExtraModel()
+export class SyncSharedSpacePersonDeleteV1 extends createZodDto(SyncSharedSpacePersonDeleteV1Schema) {}
+
 export type GallerySyncItem = {
+  [SyncEntityType.SharedSpacePersonV1]: SyncSharedSpacePersonV1;
+  [SyncEntityType.SharedSpacePersonBackfillV1]: SyncSharedSpacePersonV1;
+  [SyncEntityType.SharedSpacePersonDeleteV1]: SyncSharedSpacePersonDeleteV1;
   [SyncEntityType.AssetFavoriteV1]: SyncAssetFavoriteV1;
   [SyncEntityType.AssetFavoriteDeleteV1]: SyncAssetFavoriteDeleteV1;
   // gallery-fork shared-space sync types
