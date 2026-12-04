@@ -87,11 +87,14 @@ class TimelineTest {
     assertTrue(stage.state.isAtTop)
     assertFalse(stage.state.photosUnderTitle)
     assertFalse(stage.state.datesOnPhotos)
-    // One pixel is not yet under it.
+    // One pixel is not yet under it, and nearly at the top is at the top (iOS: within 24 points).
     compose.runOnUiThread { view.moveBy(1.0) }
     frames(2)
-    assertFalse(stage.state.isAtTop)
+    assertTrue(stage.state.isAtTop)
     assertFalse(stage.state.photosUnderTitle)
+    compose.runOnUiThread { view.moveBy(23.0) }
+    frames(2)
+    assertFalse(stage.state.isAtTop)
     compose.runOnUiThread { view.moveBy(400.0) }
     frames(2)
     assertTrue(stage.state.photosUnderTitle)

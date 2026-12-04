@@ -65,7 +65,7 @@ class TimelineState internal constructor(level: Int?, private var anchor: Timeli
   var edge by mutableFloatStateOf(0f)
     internal set
 
-  /** For the header. The grid is scrolled to its very top (scroll <= 0), or nothing is there yet. */
+  /** For the header. The grid is scrolled to within 24 dp of its top, as on iOS, or nothing is there yet. */
   var isAtTop by mutableStateOf(true)
     internal set
 

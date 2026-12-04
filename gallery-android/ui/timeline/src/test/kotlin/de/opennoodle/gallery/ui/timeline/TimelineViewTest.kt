@@ -164,6 +164,50 @@ class TimelineViewTest {
     assertEquals(0, selection.size)
   }
 
+  @Test fun `at the densest level a tap zooms to fifteen a row where it lands, and there to three a row`() {
+    show(level = Levels.last)
+    tap(view.model.layout().at(300f, view.model.scroll + 1200, false))
+    frames(60)
+    assertEquals(Levels.last - 1, view.model.settled)
+    tap(view.model.layout().at(300f, view.model.scroll + 1200, false))
+    frames(80)
+    assertEquals(1, view.model.settled)
+    assertTrue("photos that small do not open", opened.isEmpty())
+    assertEquals(listOf(Levels.last - 1, 1), levels)
+    // One for each tap, and one for each level on the way.
+    assertEquals(2 + 5, haptics.count { it == Haptic.Tick })
+  }
+
+  @Test fun `the tap zooms in around where it lands`() {
+    show(level = Levels.last - 1)
+    val layout = view.model.layout()
+    val photo = layout.at(50f, view.model.scroll + 1200, false)
+    tap(photo)
+    frames(80)
+    assertEquals(1, view.model.settled)
+    assertEquals("the left three of fifteen", 0, view.model.layout().visual(photo))
+  }
+
+  @Test fun `while selecting a tap at the densest level still selects, and further in a tap opens`() {
+    show(level = Levels.last)
+    val (x, y) = middle(40)
+    touch(MotionEvent.ACTION_DOWN, x, y)
+    hold()
+    touch(MotionEvent.ACTION_UP, x, y)
+    // Held this far out, a hold takes the photos around it too.
+    val held = selection.size
+    assertTrue(held > 0)
+    tap(80)
+    frames(60)
+    assertEquals(1, abs(selection.size - held))
+    assertEquals(Levels.last, view.model.settled)
+    assertTrue(opened.isEmpty())
+    selection.clear()
+    show(level = Levels.last - 2)
+    tap(9)
+    assertEquals(listOf(9), opened)
+  }
+
   @Test fun `a drag scrolls from the slop crossing without a jump and follows the finger`() {
     show()
     drag(1500f, 900f, 12)

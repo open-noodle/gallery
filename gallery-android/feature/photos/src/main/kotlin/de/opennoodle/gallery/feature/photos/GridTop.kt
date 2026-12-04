@@ -29,7 +29,7 @@ internal class GridTop(private val timeline: TimelineState) {
   /** Scrolled by more than a pixel: photos are under the title. */
   val underTitle: Boolean get() = timeline.photosUnderTitle
 
-  /** At the very top, or pulled past it, also before there are photos. */
+  /** Within 24 dp of the top, or pulled past it, also before there are photos. */
   val atTop: Boolean get() = timeline.isAtTop
 
   /** The photos carry month or year chips: the title shows no date. */

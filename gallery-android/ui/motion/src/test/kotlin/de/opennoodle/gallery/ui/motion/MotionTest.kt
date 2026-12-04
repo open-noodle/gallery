@@ -59,9 +59,9 @@ class MotionTest {
   }
 
   @Test
-  fun `back at the top the mark comes at once, in 600 ms fast at the start, and with less motion the same fade`() {
+  fun `back at the top the mark comes at once, in 650 ms as on iOS, fast at the start, and with less motion the same fade`() {
     val back = MotionPolicy.Full.swirlHome<Float>() as TweenSpec<Float>
-    assertEquals(600, back.durationMillis)
+    assertEquals(650, back.durationMillis)
     // The mark plays from 0.4 of the way: within the first sixth, not after half a second.
     assertTrue("fast at the start", back.easing.transform(1f / 6) > .4f)
     assertTrue("settles at the end", back.easing.transform(.9f) > .99f)

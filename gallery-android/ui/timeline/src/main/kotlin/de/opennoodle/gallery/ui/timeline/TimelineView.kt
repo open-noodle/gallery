@@ -73,7 +73,7 @@ interface GridListener {
   /** Where what is above the photos ends, in pixels of the view. */
   fun onEdge(edge: Float) = Unit
 
-  /** [isAtTop]: scrolled to the very top. [isUnder]: photos are scrolled under the page's title. */
+  /** [isAtTop]: scrolled to within 24 dp of the very top. [isUnder]: photos are scrolled under the page's title. */
   fun onTop(isAtTop: Boolean, isUnder: Boolean) = Unit
 
   /** The first screen of photos is there, as sharp as it gets. Once per list that is shown for the first time. */
@@ -678,7 +678,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
   private var reportedTop = -1
 
   private fun reportEdge() {
-    val top = (if (model.scroll <= 0.0) 1 else 0) + (if (model.scroll > SeeThroughTop.UNDER) 2 else 0)
+    val top = (if (model.scroll < AT_TOP_DP * model.metrics.dp) 1 else 0) + (if (model.scroll > SeeThroughTop.UNDER) 2 else 0)
     if (top != reportedTop) {
       reportedTop = top
       listener.onTop(top and 1 != 0, top and 2 != 0)
@@ -852,6 +852,9 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
   private var pressedAt = -1
   private var pressedHead = -1
   private var pressedChip = -1
+
+  /** The finger came down on a grid at rest: a tap there may zoom in. */
+  private var tapMayZoom = false
   private var downX = 0f
   private var downY = 0f
   private var lastX = 0f
@@ -914,12 +917,13 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     } else {
       mode = Mode.Press
       val stop = wasMoving || model.isZooming
+      tapMayZoom = !stop
       pressedChip = if (stop) -1 else chipAt(e.x, e.y)
       val position = if (stop) -1 else model.layout().at(e.x, model.scroll + e.y, true)
       pressed(position)
       if (!stop && pressedChip < 0) pressedChip = chipAt(e.x, e.y)
       pressedHead = if (stop || position >= 0) -1 else headingAt(e.y)
-      if (position >= 0 && selection.size == 0) postDelayed(preload, PRELOAD_MS)
+      if (position >= 0 && selection.size == 0 && Levels.tapZooms(model.settled) == null) postDelayed(preload, PRELOAD_MS)
       val isSecondary = e.isFromSource(InputDevice.SOURCE_MOUSE) && e.buttonState and MotionEvent.BUTTON_SECONDARY != 0
       if (position >= 0 || pressedHead >= 0) if (isSecondary) longPress.run() else postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
     }
@@ -951,7 +955,12 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     val isUp = e.actionMasked == MotionEvent.ACTION_UP
     val position = pressedAt
     val heading = pressedHead
-    if (mode == Mode.Press && isUp) {
+    val zoomsTo = Levels.tapZooms(model.settled)
+    if (mode == Mode.Press && isUp && zoomsTo != null && tapMayZoom && selection.size == 0) {
+      // Photos this small do not open, as on iOS and in the system's Photos: a tap zooms in where it lands.
+      play(Haptic.Tick)
+      zoomTo(zoomsTo, e.x, e.y)
+    } else if (mode == Mode.Press && isUp) {
       if (position >= 0) tapped(position)
       else if (heading >= 0 && selection.size > 0) selectSection(heading)
     }
@@ -1239,5 +1248,8 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     const val REST_AGAIN_MS = 200L
     const val REST_TRIES = 60
     const val PRELOAD_MS = 40L
+
+    /** Nearly at the top is at the top (iOS `RollingTitle`, 24 points): waiting for the very top, the mark came as the scroll all but stopped. */
+    const val AT_TOP_DP = 24f
   }
 }
