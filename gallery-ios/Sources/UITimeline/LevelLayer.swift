@@ -219,7 +219,34 @@ final class LevelLayer: Still {
     }
     let a = Int((-ox / s / g.pitch).rounded(.down)), b = Int(((width - ox - 0.5) / s / g.pitch).rounded(.down))
     fill(view, lo, hi, a, max(a, b))
+    stick((view.head + LevelLayer.stickGap - oy) / s)
   }
+
+  /// How far under the title the chip of the year (or month) on screen stays.
+  static let stickGap = 8.0
+
+  /// The chip of what is at the top stays under the title until the next one meets it and pushes it up, as in the
+  /// system's Photos. `line` is the content y it stays at.
+  private func stick(_ line: Double) {
+    guard !labels.isEmpty else { return }
+    let ks = labels.keys.sorted()
+    for (n, k) in ks.enumerated() {
+      guard let l = labels[k] else { continue }
+      let h = Double(l.bounds.height), own = natural(k, h)
+      var y = max(own, line)
+      if n + 1 < ks.count, let next = labels[ks[n + 1]] {
+        y = min(y, natural(ks[n + 1], Double(next.bounds.height)) - h - 6)
+      }
+      y = max(own, y)
+      if l.position.y != y - base { l.position.y = y - base }
+      // Pushed up past its place, it fades out under the title instead of standing over it.
+      let shown = Float(min(1, max(0, 1 - (line - y) / h)))
+      if l.opacity != shown { l.opacity = shown }
+    }
+  }
+
+  /// Where a chip stands in its own row, in content space.
+  private func natural(_ k: Int, _ h: Double) -> Double { g.top(g.marks[k]) + (g.cell - h) / 2 }
 
   private func rebase(_ to: Double) {
     let d = base - to
@@ -375,7 +402,7 @@ final class LevelLayer: Still {
           let l = labelPool.popLast() ?? LabelLayer()
           l.set(g, k, view.look, view.words)
           let w = Double(l.bounds.width)
-          l.position = CGPoint(x: g.rtl ? g.width - w - 14 : 14, y: g.top(i) + (g.cell - Double(l.bounds.height)) / 2 - base)
+          l.position = CGPoint(x: g.rtl ? g.width - w - 14 : 14, y: natural(k, Double(l.bounds.height)) - base)
           over.addSublayer(l)
           labels[k] = l
         }
