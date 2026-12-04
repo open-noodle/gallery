@@ -11,6 +11,8 @@ if (!skipDockerSetup) {
     globalSetup.push('src/docker-compose.ts');
   }
 }
+// Gallery: start every server process with machine learning off (src/gallery-ml-default.setup.ts).
+globalSetup.push('src/gallery-ml-default.setup.ts');
 
 export default defineConfig({
   test: {

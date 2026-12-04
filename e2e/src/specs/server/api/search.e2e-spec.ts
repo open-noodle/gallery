@@ -19,13 +19,21 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 const today = DateTime.now();
 
-// Shared helper used by multiple withSharedSpaces and pagination describe blocks.
-// Flips the runtime machineLearning config so the e2e stack (which starts with
-// IMMICH_MACHINE_LEARNING_ENABLED=false) lets searchSmart through.
+// Shared helpers used by multiple withSharedSpaces and pagination describe blocks.
+// The e2e stack starts with machine learning off (src/gallery-ml-default.setup.ts); this
+// switches it on so searchSmart is let through.
 const enableSmartSearch = async (adminToken: string) => {
   const config = await utils.getSystemConfig(adminToken);
   config.machineLearning.enabled = true;
   config.machineLearning.clip.enabled = true;
+  await updateConfig({ adminConfigDto: config }, { headers: asBearerAuth(adminToken) });
+};
+
+// `utils.resetAdminConfig` keeps the current machine learning switch, so it is switched off here.
+const resetConfigWithSmartSearchOff = async (adminToken: string) => {
+  await utils.resetAdminConfig(adminToken);
+  const config = await utils.getSystemConfig(adminToken);
+  config.machineLearning.enabled = false;
   await updateConfig({ adminConfigDto: config }, { headers: asBearerAuth(adminToken) });
 };
 
@@ -1271,7 +1279,7 @@ describe('/search', () => {
       await seedEmbedding(memberAsset.id);
       await seedEmbedding(outsiderAsset.id);
 
-      // Enable smart search via runtime config (overrides IMMICH_MACHINE_LEARNING_ENABLED=false)
+      // Enable smart search via runtime config
       await enableSmartSearch(admin.accessToken);
     }, 60_000);
 
@@ -1280,7 +1288,7 @@ describe('/search', () => {
       utils.disconnectWebsocket(memberWebsocket);
       utils.disconnectWebsocket(outsiderWebsocket);
       // Reset admin config so ML is disabled again for downstream tests
-      await utils.resetAdminConfig(admin.accessToken);
+      await resetConfigWithSmartSearchOff(admin.accessToken);
     });
 
     it('should return timeline-pinned shared space content for a member', async () => {
@@ -1469,7 +1477,7 @@ describe('/search', () => {
 
     afterAll(async () => {
       utils.disconnectWebsocket(paginationWebsocket);
-      await utils.resetAdminConfig(admin.accessToken);
+      await resetConfigWithSmartSearchOff(admin.accessToken);
     });
 
     it('should not return duplicate assets across pages when multiple assets have identical embeddings', async () => {

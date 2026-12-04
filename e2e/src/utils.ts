@@ -233,7 +233,12 @@ export const utils = {
     }
 
     if (tables.includes('system_metadata')) {
-      sql.push(`DELETE FROM "system_metadata" where "key" NOT IN ('reverse-geocoding-state', 'system-flags');`);
+      sql.push(
+        `DELETE FROM "system_metadata" where "key" NOT IN ('reverse-geocoding-state', 'system-flags');`,
+        // Gallery: machine learning is off after a reset, as the env default made it before immich-33636 turned that
+        // variable into a lock (docker-compose.yml).
+        `INSERT INTO "system_metadata" ("key", "value") VALUES ('system-config', '{"machineLearning":{"enabled":false}}');`,
+      );
     }
 
     const query = sql.join('\n');

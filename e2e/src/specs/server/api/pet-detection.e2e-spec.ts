@@ -328,7 +328,6 @@ describe('/pet-detection', () => {
     it('should accept start command on petDetection queue', async () => {
       const config = await getSystemConfig(admin.accessToken);
       config.machineLearning.petDetection.enabled = true;
-      config.machineLearning.enabled = true;
       await updateConfig({ adminConfigDto: config }, { headers: asBearerAuth(admin.accessToken) });
 
       const { status } = await request(app)
@@ -370,7 +369,6 @@ describe('/pet-detection', () => {
     it('should accept force reprocessing flag', async () => {
       const config = await getSystemConfig(admin.accessToken);
       config.machineLearning.petDetection.enabled = true;
-      config.machineLearning.enabled = true;
       await updateConfig({ adminConfigDto: config }, { headers: asBearerAuth(admin.accessToken) });
 
       const { status } = await request(app)
@@ -396,7 +394,6 @@ describe('/pet-detection', () => {
     it('should accept start command on petRecognition queue', async () => {
       const config = await getSystemConfig(admin.accessToken);
       config.machineLearning.petRecognition.enabled = true;
-      config.machineLearning.enabled = true;
       await updateConfig({ adminConfigDto: config }, { headers: asBearerAuth(admin.accessToken) });
 
       const { status } = await request(app)
@@ -837,10 +834,9 @@ describe('/pet-detection', () => {
       const asset = await utils.createAsset(admin.accessToken);
       const { personGroupId } = await utils.createPetWithEmbedding(admin.userId, 'dog', asset.id, 'Rex');
 
-      // Recognition is enabled here so this exercises the ordinary path; the purge itself runs
-      // ahead of the recognition-enabled gate either way (see R9.10 below).
+      // Recognition's own switch is on here; the purge runs ahead of the recognition-enabled gate
+      // either way (see R9.10 below), so machine learning itself can stay off.
       const config = await getSystemConfig(admin.accessToken);
-      config.machineLearning.enabled = true;
       config.machineLearning.petRecognition.enabled = true;
       await updateConfig({ adminConfigDto: config }, { headers: asBearerAuth(admin.accessToken) });
 
