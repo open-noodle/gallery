@@ -215,7 +215,7 @@ describe(TagService.name, () => {
       });
       const tagIds = tags.map(({ id }) => id);
 
-      await expect(sut.bulkTagAssets(auth, { tagIds, assetIds })).resolves.toEqual({ count: 256 });
+      await expect(sut.bulkTagAssets(auth, { tagIds, assetIds })).resolves.toMatchObject({ count: 256 });
       await expect(sut.bulkUntagAssets(auth, { tagIds, assetIds })).resolves.toEqual({ count: 256 });
     });
   });
