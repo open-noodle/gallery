@@ -194,6 +194,10 @@ release image exists.
   machine learning off, and `e2e/src/gallery-ml-default.setup.ts` (vitest and Playwright global setup) saves that config once
   so both server processes start with it. The pet specs no longer switch machine learning on: the queues are not gated on it.
   The contract fixtures take upstream's `isPinned`, `AlbumsV3` and `backups` feature changes.
+  The specs that switch smart search on pin `ViT-B-32__openai`: since immich-33842 the default is SigLIP2, and switching it on
+  resizes `smart_search` to 768 for the rest of the run, under the 512-d embeddings the specs seed.
+- **CI mise env**: `.miserc.toml` defaults mise to the dev env, whose `native/mise.dev.toml` needs conda's libvips (immich-33808);
+  the four Gallery workflows that use mise set `MISE_ENV: ci`, as upstream's do. `prepare-release.yml` is upstream's, unchanged.
 - **CI tooling**: Gallery's workflows pin upstream's `use-mise` v3.2.5, which reads the format-5 lockfile. ShellCheck 0.12 (SC2337) flags
   `grep -q` at the end of a pipe; the branding scripts use here-strings and process substitution instead.
 - **Known, upstream's own**: `svelte-check` reports one non-spec error in `album.service.ts`, identical to upstream.
