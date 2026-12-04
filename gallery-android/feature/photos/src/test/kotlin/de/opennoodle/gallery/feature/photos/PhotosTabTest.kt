@@ -62,7 +62,9 @@ import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.BackOrder
+import de.opennoodle.gallery.ui.design.shell.DisplayOptionsButton
 import de.opennoodle.gallery.ui.design.shell.DockFold
+import de.opennoodle.gallery.ui.design.shell.Grouping
 import de.opennoodle.gallery.ui.design.shell.LocalBackOrder
 import de.opennoodle.gallery.ui.design.shell.ShellRoom
 import de.opennoodle.gallery.ui.design.shell.TabHost
@@ -73,19 +75,19 @@ import de.opennoodle.gallery.ui.design.theme.GalleryTheme
 import de.opennoodle.gallery.ui.motion.Haptics
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.timeline.GridPictures
-import de.opennoodle.gallery.ui.design.shell.DisplayOptionsButton
-import de.opennoodle.gallery.ui.timeline.overview.OverviewTiles
-import de.opennoodle.gallery.ui.design.shell.Grouping
+import de.opennoodle.gallery.ui.timeline.Levels
+import de.opennoodle.gallery.ui.timeline.PhotoPlaces
 import de.opennoodle.gallery.ui.timeline.TimelineView
+import de.opennoodle.gallery.ui.timeline.overview.OverviewTiles
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.flow.MutableSharedFlow
-import de.opennoodle.gallery.ui.timeline.PhotoPlaces
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -96,7 +98,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.util.concurrent.TimeUnit
 
 /** The Photos tab in the place the shell gives it. */
 @RunWith(AndroidJUnit4::class)
@@ -343,7 +344,7 @@ class PhotosTabTest {
   }
 
   @Test fun `at the last level there is nothing smaller`() {
-    settings.state.value = AppSettings(photoGrid = PhotoGridSettings(density = 5))
+    settings.state.value = AppSettings(photoGrid = PhotoGridSettings(density = Levels.last))
     show()
     options()
     compose.onNodeWithTag("display:Smaller photos").assertIsNotEnabled()
