@@ -208,8 +208,7 @@ public struct SyncLine: View {
   public var body: some View {
     ZStack {
       if shell.isSyncing && isLate {
-        ProgressView().progressViewStyle(LinearProgressViewStyle()).frame(height: 2).transition(.opacity)
-          .accessibilityIdentifier("sync-line")
+        Sweep(isStill: policy.reduced).frame(height: 2).transition(.opacity).accessibilityIdentifier("sync-line")
       }
     }
     .frame(maxWidth: .infinity)
@@ -219,6 +218,33 @@ public struct SyncLine: View {
       withAnimation(policy.fade(Motion.base)) { isLate = false }
       guard on, (try? await Task.sleep(for: .seconds(Approved.Shell.syncPatience))) != nil else { return }
       withAnimation(policy.fade(Motion.base)) { isLate = true }
+    }
+  }
+}
+
+/// A stretch of the accent running along a faint track, again and again, as Android's indeterminate bar: the system's
+/// linear progress view stands still on iOS 26. Still under Reduce Motion.
+private struct Sweep: View {
+  let isStill: Bool
+  @Environment(\.accent) private var accent
+
+  var body: some View {
+    GeometryReader { geo in
+      let w = geo.size.width
+      ZStack(alignment: .leading) {
+        Capsule().fill(accent.color.opacity(0.2))
+        if isStill {
+          Capsule().fill(accent.color.opacity(0.6))
+        } else {
+          TimelineView(.animation) { time in
+            let t = time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Motion.sweep) / Motion.sweep
+            // Eased in and out, from just before the leading edge to just past the trailing one.
+            let e = t * t * (3 - 2 * t), part = 0.35
+            Capsule().fill(accent.color).frame(width: w * part).offset(x: w * (e * (1 + part) - part))
+          }
+        }
+      }
+      .clipShape(.capsule)
     }
   }
 }

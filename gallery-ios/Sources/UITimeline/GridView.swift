@@ -940,6 +940,8 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     }
     applySize()
     setOffset(grid.top(p.position) + grid.cell / 2 - p.y)
+    // What follows the grid (a space's cover and shelf) follows it to where the pinch left it.
+    onScroll(offset)
     scroll.isScrollEnabled = true
     tick()
     scrubber.reset()
@@ -1042,12 +1044,13 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     a === pincher && Self.isPageClose(b)
   }
 
-  /// Another view's pinch, or the system's zoom transition's own recognizer.
+  /// Another view's pinch, or the system's zoom transition's own recognizer: on the page it opened, a
+  /// `_UITransformGestureRecognizer` (iOS 26.5 and 27), which the names below once missed.
   private static func isPageClose(_ r: UIGestureRecognizer) -> Bool {
     if r is UIScreenEdgePanGestureRecognizer { return false }
     if r is UIPinchGestureRecognizer { return true }
     let name = NSStringFromClass(type(of: r))
-    return name.contains("Zoom") || name.contains("Pinch")
+    return ["Zoom", "Pinch", "Transform"].contains { name.contains($0) }
   }
 
   public override func gestureRecognizerShouldBegin(_ r: UIGestureRecognizer) -> Bool {

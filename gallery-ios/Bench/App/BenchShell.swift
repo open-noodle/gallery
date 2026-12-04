@@ -180,7 +180,7 @@ private struct BenchPhotos: View {
           }
           .transition(.opacity)
         }
-        SyncLine().padding(.top, 2)
+        SyncLine().padding(.top, Approved.Shell.head - titleLift - 3)
         GroupingPill(s)
       }
     }

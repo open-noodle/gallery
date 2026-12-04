@@ -27,6 +27,8 @@ public enum Motion {
   public static let snappy = SpringToken(damping: 0.69, stiffness: 600)
   public static let bouncy = SpringToken(damping: 0.41, stiffness: 380)
   public static let bloom = SpringToken(damping: 0.6, stiffness: 140)
+  /// The folded tab bar opening into two bars again: Android's dock (stiffness 240, damping 21), a small overshoot.
+  public static let dock = SpringToken(damping: 0.678, stiffness: 240)
   /// The scrubber's drop: out of the lens and back, behind the finger, the ribbon settling.
   public static let scrubPull = SpringToken(damping: 0.58, stiffness: 260)
   public static let scrubDrag = SpringToken(damping: 0.62, stiffness: 420)
@@ -40,6 +42,8 @@ public enum Motion {
   public static let wave = 0.52
   public static let send = 0.56
   public static let stagger = 0.028
+  /// One run of the sync line along the top of the photos.
+  public static let sweep = 1.4
 }
 
 /// Decides what moves. Reduced: movement ends at once, short fades stay. Tracking a finger is not an animation and stays.
@@ -119,6 +123,16 @@ public enum Haptic: CaseIterable, Sendable {
 
 #if canImport(UIKit)
 import UIKit
+
+extension SpringToken {
+  /// For UIKit views that nothing can catch.
+  @MainActor
+  public func animator() -> UIViewPropertyAnimator {
+    let t = UISpringTimingParameters(
+      mass: 1, stiffness: stiffness, damping: 2 * damping * stiffness.squareRoot(), initialVelocity: .zero)
+    return UIViewPropertyAnimator(duration: 0, timingParameters: t)
+  }
+}
 
 @MainActor
 public final class Haptics {

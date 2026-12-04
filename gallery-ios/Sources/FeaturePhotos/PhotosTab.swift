@@ -131,7 +131,8 @@ public struct PhotosTab: View {
         } else {
           header(grid).transition(.opacity)
         }
-        SyncLine().padding(.top, 2)
+        // Under the title, the date and the account picture, where the photos begin: not through them.
+        SyncLine().padding(.top, head - 3)
         GroupingPill(grid)
         if grid.selecting, let bar = page.hooks.selectionBar { bar(grid) }
       }
