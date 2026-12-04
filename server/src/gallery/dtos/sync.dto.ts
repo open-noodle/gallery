@@ -269,6 +269,27 @@ export class SyncSharedSpacePersonV1 extends createZodDto(SyncSharedSpacePersonV
 @ExtraModel()
 export class SyncSharedSpacePersonDeleteV1 extends createZodDto(SyncSharedSpacePersonDeleteV1Schema) {}
 
+const SyncSharedSpacePersonFaceV1Schema = z
+  .object({
+    spaceId: z.string().describe('Shared space ID'),
+    personId: z.string().describe('Space person ID'),
+    assetFaceId: z.string().describe('Asset face ID'),
+  })
+  .meta({ id: 'SyncSharedSpacePersonFaceV1' });
+
+const SyncSharedSpacePersonFaceDeleteV1Schema = z
+  .object({
+    personId: z.string().describe('Space person ID'),
+    assetFaceId: z.string().describe('Asset face ID'),
+  })
+  .meta({ id: 'SyncSharedSpacePersonFaceDeleteV1' });
+
+@ExtraModel()
+export class SyncSharedSpacePersonFaceV1 extends createZodDto(SyncSharedSpacePersonFaceV1Schema) {}
+
+@ExtraModel()
+export class SyncSharedSpacePersonFaceDeleteV1 extends createZodDto(SyncSharedSpacePersonFaceDeleteV1Schema) {}
+
 export type GallerySyncItem = {
   [SyncEntityType.SharedSpacePersonV1]: SyncSharedSpacePersonV1;
   [SyncEntityType.SharedSpacePersonBackfillV1]: SyncSharedSpacePersonV1;
@@ -276,6 +297,9 @@ export type GallerySyncItem = {
   [SyncEntityType.SharedSpaceAssetFaceCreateV1]: SyncAssetFaceV3;
   [SyncEntityType.SharedSpaceAssetFaceUpdateV1]: SyncAssetFaceV3;
   [SyncEntityType.SharedSpaceAssetFaceBackfillV1]: SyncAssetFaceV3;
+  [SyncEntityType.SharedSpacePersonFaceV1]: SyncSharedSpacePersonFaceV1;
+  [SyncEntityType.SharedSpacePersonFaceBackfillV1]: SyncSharedSpacePersonFaceV1;
+  [SyncEntityType.SharedSpacePersonFaceDeleteV1]: SyncSharedSpacePersonFaceDeleteV1;
   [SyncEntityType.AssetFavoriteV1]: SyncAssetFavoriteV1;
   [SyncEntityType.AssetFavoriteDeleteV1]: SyncAssetFavoriteDeleteV1;
   // gallery-fork shared-space sync types

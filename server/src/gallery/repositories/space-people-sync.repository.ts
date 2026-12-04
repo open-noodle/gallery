@@ -137,3 +137,46 @@ export class SharedSpaceAssetFaceSync extends BaseSync {
       .stream();
   }
 }
+
+/** Which face belongs to which space person, scoped to the viewer's spaces. Modeled on SharedSpaceToAssetSync. */
+export class SharedSpacePersonFaceSync extends BaseSync {
+  @GenerateSql({ params: [dummyBackfillOptions, DummyValue.UUID], stream: true })
+  getBackfill(options: SyncBackfillOptions, spaceId: string) {
+    return this.backfillQuery('shared_space_person_face', options)
+      .innerJoin('shared_space_person', 'shared_space_person.id', 'shared_space_person_face.personId')
+      .select([
+        'shared_space_person.spaceId',
+        'shared_space_person_face.personId',
+        'shared_space_person_face.assetFaceId',
+        'shared_space_person_face.updateId',
+      ])
+      .where('shared_space_person.spaceId', '=', spaceId)
+      .stream();
+  }
+
+  @GenerateSql({ params: [dummyQueryOptions], stream: true })
+  getDeletes(options: SyncQueryOptions) {
+    return this.auditQuery('shared_space_person_face_audit', options)
+      .select(['id', 'personId', 'assetFaceId'])
+      .where('spaceId', 'in', (eb) => accessibleSpaces(eb, options.userId))
+      .stream();
+  }
+
+  cleanupAuditTable(daysAgo: number) {
+    return this.auditCleanup('shared_space_person_face_audit', daysAgo);
+  }
+
+  @GenerateSql({ params: [dummyQueryOptions], stream: true })
+  getUpserts(options: SyncQueryOptions) {
+    return this.upsertQuery('shared_space_person_face', options)
+      .innerJoin('shared_space_person', 'shared_space_person.id', 'shared_space_person_face.personId')
+      .select([
+        'shared_space_person.spaceId',
+        'shared_space_person_face.personId',
+        'shared_space_person_face.assetFaceId',
+        'shared_space_person_face.updateId',
+      ])
+      .where('shared_space_person.spaceId', 'in', (eb) => accessibleSpaces(eb, options.userId))
+      .stream();
+  }
+}
