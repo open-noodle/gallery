@@ -85,10 +85,10 @@ branded_at() { # <lang> <dotpath> <description>  — present, carries $NAME, no 
   if [[ -z "$got" ]]; then
     echo "  FAIL: $3 — ${1}.json[$2] is ABSENT (expected branded value)"
     fails=$((fails + 1))
-  elif echo "$got" | grep -q "$UPSTREAM_NAME"; then
+  elif grep -q "$UPSTREAM_NAME" <<<"$got"; then
     echo "  FAIL: $3 — ${1}.json[$2] still contains '$UPSTREAM_NAME': '$got'"
     fails=$((fails + 1))
-  elif ! echo "$got" | grep -qF "$NAME"; then
+  elif ! grep -qF "$NAME" <<<"$got"; then
     echo "  FAIL: $3 — ${1}.json[$2] is not branded with '$NAME': '$got'"
     fails=$((fails + 1))
   else
@@ -126,13 +126,13 @@ d844=$(val_at de delete_dialog_alert_local_non_backed_up)
 if [[ -z "$d844" ]]; then
   echo "  FAIL: de delete_dialog_alert_local_non_backed_up is ABSENT (regressed to en fallback)"
   fails=$((fails + 1))
-elif echo "$d844" | grep -q "$UPSTREAM_NAME"; then
+elif grep -q "$UPSTREAM_NAME" <<<"$d844"; then
   echo "  FAIL: de delete_dialog_alert_local_non_backed_up still names '$UPSTREAM_NAME': '$d844'"
   fails=$((fails + 1))
-elif ! echo "$d844" | grep -qF "$NAME"; then
+elif ! grep -qF "$NAME" <<<"$d844"; then
   echo "  FAIL: de delete_dialog_alert_local_non_backed_up is not branded '$NAME': '$d844'"
   fails=$((fails + 1))
-elif ! echo "$d844" | grep -q "gesichert"; then
+elif ! grep -q "gesichert" <<<"$d844"; then
   echo "  FAIL: de delete_dialog_alert_local_non_backed_up is no longer German: '$d844'"
   fails=$((fails + 1))
 else
@@ -169,10 +169,10 @@ branded_at fr admin.maintenance_settings_description 'fr keeps admin.maintenance
 echo "asset_offline_description branded at BOTH nesting levels (issue #743):"
 branded_at en admin.asset_offline_description 'en admin.asset_offline_description branded under .admin'
 top_offline=$(val_at en asset_offline_description)
-if echo "$top_offline" | grep -q "$UPSTREAM_NAME"; then
+if grep -q "$UPSTREAM_NAME" <<<"$top_offline"; then
   echo "  FAIL: en top-level asset_offline_description still contains '$UPSTREAM_NAME': '$top_offline'"
   fails=$((fails + 1))
-elif ! echo "$top_offline" | grep -q "administrator"; then
+elif ! grep -q "administrator" <<<"$top_offline"; then
   echo "  FAIL: en top-level asset_offline_description lost its user-facing text (got the admin text?): '$top_offline'"
   fails=$((fails + 1))
 else
@@ -254,7 +254,7 @@ for locale_file in "$TMP"/i18n/*.json; do
   sign=$(val_at "$lang" version_announcement_closing)
   [[ -z "$sign" ]] && continue
   signoff_seen=$((signoff_seen + 1))
-  if ! printf '%s' "$sign" | grep -qF "$AUTHOR_NAME"; then
+  if ! grep -qF "$AUTHOR_NAME" <<<"$sign"; then
     echo "  FAIL: ${lang} sign-off does not name '$AUTHOR_NAME': '$sign' — add its spelling to .upstream.author_names"
     signoff_gaps=$((signoff_gaps + 1))
   fi
@@ -369,7 +369,7 @@ derived=$(jq -n --slurpfile s "$SRC/en.json" --slurpfile o "$REPO/branding/i18n/
 missing_from_list=0
 while IFS= read -r d; do
   [[ -z "$d" ]] && continue
-  if ! printf '%s\n' "${FORK_VOICE_KEYS[@]}" | grep -qxF "$d"; then
+  if ! grep -qxF "$d" < <(printf '%s\n' "${FORK_VOICE_KEYS[@]}"); then
     echo "  FAIL: '$d' changes meaning vs i18n/en.json but is not in FORK_VOICE_KEYS — add it, and translate it in ${SHIPPED_LOCALES[*]}"
     missing_from_list=$((missing_from_list + 1))
   fi
@@ -402,7 +402,7 @@ echo "The reported strings, in every shipped locale:"
 for lang in "${SHIPPED_LOCALES[@]}"; do
   cta=$(val_at "$lang" "$KEY")
   sign=$(val_at "$lang" version_announcement_closing)
-  if echo "$sign" | grep -qiE 'alex|aleks'; then
+  if grep -qiE 'alex|aleks' <<<"$sign"; then
     echo "  FAIL: ${lang} release sign-off still names upstream's author: '$sign'"
     fails=$((fails + 1))
   elif [[ "$cta" == "$(jq -r --arg k "$KEY" '.[$k] // ""' "$REPO/branding/i18n/overrides-${lang}.json")" && -n "$cta" ]]; then
