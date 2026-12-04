@@ -29,6 +29,36 @@ class MainTimelineTest {
     assertEquals(listOf(0), snapshot().sectionStarts.toList())
   }
 
+  /** The nearest level shows each photo at its own shape: height over width, as stored (already turned), from the index alone. */
+  @Test
+  fun `each photo comes with its shape, from the server and the device`() = world {
+    asset("wide", at = "2026-04-26T12:00:00Z")
+    asset("tall", at = "2026-04-26T11:00:00Z")
+    asset("broken", at = "2026-04-26T08:00:00Z")
+    asset("panorama", at = "2026-04-26T07:00:00Z")
+    album("camera", camera = true)
+    file("turned", "camera", at = "2026-04-26T10:00:00Z")
+    file("unknown", "camera", at = "2026-04-26T09:00:00Z")
+    db.write {
+      execute("UPDATE remote_asset SET width = 4000, height = 3000 WHERE name = 'wide.jpg'")
+      execute("UPDATE remote_asset SET width = 2000, height = 3000 WHERE name = 'tall.jpg'")
+      execute("UPDATE remote_asset SET width = 0, height = 3000 WHERE name = 'broken.jpg'")
+      execute("UPDATE remote_asset SET width = 12000, height = 1000 WHERE name = 'panorama.jpg'")
+      execute("UPDATE device_asset SET width = 3000, height = 4000 WHERE name = 'turned'")
+      execute("UPDATE device_asset SET width = NULL, height = 4000 WHERE name = 'unknown'")
+    }
+    val snapshot = snapshot()
+    assertEquals(listOf("wide", "tall", "turned", "unknown", "broken", "panorama"), timeline())
+    // Height over width times 4096: a panorama wider than four to one is kept at a quarter.
+    assertEquals(listOf<Short>(3072, 6144, 5461, 0, 0, 1024), snapshot.shapes?.toList())
+    assertEquals(listOf(0.75f, 1.5f, 0f, 0.25f), listOf(0, 1, 3, 5).map(snapshot::shape))
+    db.write {
+      execute("UPDATE remote_asset SET width = NULL, height = NULL")
+      execute("UPDATE device_asset SET width = NULL, height = NULL")
+    }
+    assertNull("none known: no list of them at all", snapshot().shapes)
+  }
+
   @Test
   fun `assets of one day are ordered by instant, as on the web`() = world {
     asset("shot late, taken early", at = "2026-07-24T01:00:00Z", local = "2026-07-24T22:00:00Z")
@@ -284,6 +314,21 @@ class MainTimelineTest {
     assertEquals(listOf(TileFlags.ON_SERVER, TileFlags.ON_SERVER), before.flags.toList())
     assertEquals(2, after.version)
     assertEquals(snapshot().flags.toList(), after.flags.toList())
+  }
+
+  @Test
+  fun `a photo turned on the server patches its shape, as a read anew has it`() = world {
+    asset("a")
+    asset("b")
+    val before = snapshot()
+    val version = db.version.value
+    asset("a", width = 3000, height = 4000)
+    val rows = db.changesSince(version).retiled!!
+    assertEquals(setOf(before.keyLow(1)), rows)
+    val after = db.read { MainTimeline(session.account).retiled(this, before, rows, 2) }!!
+    assertEquals(listOf<Short>(3072, 5461), after.shapes?.toList())
+    assertEquals(snapshot().shapes?.toList(), after.shapes?.toList())
+    assertEquals("the snapshot before stays as it was", listOf<Short>(3072, 3072), before.shapes?.toList())
   }
 
   @Test

@@ -12,11 +12,17 @@ import de.opennoodle.gallery.core.image.Pages
 import de.opennoodle.gallery.core.image.TileTier
 import de.opennoodle.gallery.core.image.Tiles
 import de.opennoodle.gallery.core.model.RowKey
-import kotlin.math.min
 
 /** The pictures of one grid. Outlives the view, which comes and goes with the window; whoever made it closes it. Main thread. */
-class GridPictures(makePages: (onReady: () -> Unit) -> Pages<Bitmap>, makeTiles: (onReady: () -> Unit) -> Tiles<Bitmap>, internal val budgets: ImageBudgets) : AutoCloseable {
-  constructor(images: Images, details: suspend (List<RowKey>) -> List<AssetDetails>) : this({ images.pages(details, it) }, { images.tiles(details, it) }, images.budgets)
+class GridPictures(
+  makePages: (onReady: () -> Unit) -> Pages<Bitmap>,
+  makeTiles: (onReady: () -> Unit) -> Tiles<Bitmap>,
+  internal val budgets: ImageBudgets,
+  /** Photos whole, at their own shape, for one photo a row. Without them the cells' squares stand in. */
+  private val makeWholes: ((onReady: () -> Unit) -> Tiles<Bitmap>)? = null,
+) : AutoCloseable {
+  constructor(images: Images, details: suspend (List<RowKey>) -> List<AssetDetails>) :
+    this({ images.pages(details, it) }, { images.tiles(details, it) }, images.budgets, { images.wholes(details, it) })
 
   /** Any thread. */
   @Volatile internal var onReady: () -> Unit = {}
@@ -24,19 +30,31 @@ class GridPictures(makePages: (onReady: () -> Unit) -> Pages<Bitmap>, makeTiles:
   internal val pages: Pages<Bitmap> = makePages { onReady() }
   internal val tiles: Tiles<Bitmap> = makeTiles { onReady() }
 
+  private var made: Tiles<Bitmap>? = null
+
+  /** Made when a grid first shows photos whole: a list that knows no shapes never needs them. */
+  internal val wholes: Tiles<Bitmap> get() = made ?: (makeWholes?.invoke { onReady() } ?: tiles).also { made = it }
+
+  /** The whole pictures, if they were ever asked for. */
+  internal val wholesMade: Tiles<Bitmap>? get() = made?.takeIf { it !== tiles }
+
   override fun close() {
     pages.close()
     tiles.close()
+    wholesMade?.close()
   }
 }
 
-/** How a tile is drawn: its picture as a paint, so that corners need no clip. */
+/**
+ * How a tile is drawn: its picture as a paint, so that corners need no clip. The picture's middle is at the paint's origin: drawn
+ * into any frame it fills it and keeps its middle, a square cell its middle square.
+ */
 internal class TilePaint(bitmap: Bitmap) {
-  val side = min(bitmap.width, bitmap.height).toFloat()
+  val width = bitmap.width.toFloat()
+  val height = bitmap.height.toFloat()
   val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
     shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-      // The middle of what is not square.
-      if (bitmap.width != bitmap.height) setLocalMatrix(Matrix().apply { setTranslate(-(bitmap.width - side) / 2, -(bitmap.height - side) / 2) })
+      setLocalMatrix(Matrix().apply { setTranslate(-width / 2, -height / 2) })
     }
   }
 }

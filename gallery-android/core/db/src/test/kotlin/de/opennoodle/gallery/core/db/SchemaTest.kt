@@ -80,6 +80,29 @@ class SchemaTest {
     sql.close()
   }
 
+  @Test
+  fun `version 6 gives the photos already here their shapes, and the timeline reads them from its indexes`() = file { path ->
+    val sql = sql(path)
+    Migrations.Core.run(sql, upTo = 5)
+    sql.execute("INSERT INTO account VALUES (1, x'00', 'here')")
+    sql.execute("INSERT INTO device_album VALUES (1, 'external_primary', 'b', 'Camera', 1, 5)")
+    sql.execute(
+      "INSERT INTO device_asset (row_key, volume, store_version, media_id, album_key, name, extension, type, playback_style, size, " +
+        "modified_at, generation, created_at, width, height, orientation, is_favorite, state, checksum, group_day, color) " +
+        "VALUES (7, 'external_primary', 'v', 1, 1, 'a.jpg', '.jpg', 'image', 'image', 10, 5, 1, 9, 3000, 4000, 90, 0, 'pending', NULL, 2, 0)",
+    )
+    for ((row, size) in listOf(8L to "4000, 3000", 9L to "NULL, 3000")) sql.execute(
+      "INSERT INTO remote_asset (row_key, id, owner_id, checksum, name, type, visibility, created_at, updated_at, is_favorite, " +
+        "is_edited, width, height, group_day, color, mark) VALUES ($row, x'0$row', x'00', x'0$row', 'n', 'image', 'timeline', $row, 0, 0, 0, $size, 1, 0, 1)",
+    )
+    Migrations.Core.run(sql)
+    assertEquals(listOf(5461L, 3072L, 0L), sql.query("SELECT shape FROM (SELECT row_key, shape FROM device_asset UNION ALL SELECT row_key, shape FROM remote_asset) ORDER BY row_key") { it.long(0) })
+    val snapshot = MainTimeline(null).snapshot(sql, 1)
+    assertEquals(listOf(7L), List(snapshot.size) { snapshot.keyLow(it) })
+    assertEquals(listOf<Short>(5461), snapshot.shapes?.toList())
+    sql.close()
+  }
+
   /** Builds version N from its frozen copy, not from the scripts, then migrates and compares. */
   private fun harness(migrations: Migrations, snapshot: (Int) -> String?) {
     val fresh = file { path -> sql(path).let { sql -> migrations.run(sql); sql.schema().also { sql.close() } } }

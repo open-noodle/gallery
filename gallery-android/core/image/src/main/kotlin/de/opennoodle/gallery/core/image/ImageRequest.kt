@@ -63,6 +63,9 @@ enum class ImagePurpose {
   /** A cell among many. */
   Cell,
 
+  /** A cell at the photo's own shape: as large as [Cell] asks for, from the same bytes, but the whole picture. */
+  Whole,
+
   /** As large as the screen. */
   Preview,
 
@@ -134,7 +137,7 @@ internal const val THUMBNAIL_REACHES = 375
 internal fun coverPurpose(side: Int) = if (side <= THUMBNAIL_REACHES) ImagePurpose.Cell else ImagePurpose.Preview
 
 private fun sizeFor(request: ImageRequest) = when (request.purpose) {
-  ImagePurpose.Cell -> if (request.side <= THUMBNAIL_REACHES) ServerSize.Thumbnail else ServerSize.Preview
+  ImagePurpose.Cell, ImagePurpose.Whole -> if (request.side <= THUMBNAIL_REACHES) ServerSize.Thumbnail else ServerSize.Preview
   ImagePurpose.Preview -> ServerSize.Preview
   // The original of a video is no picture.
   ImagePurpose.Original -> if ((request.subject as? ImageSubject.Photo)?.isVideo == true) ServerSize.Preview else ServerSize.Original

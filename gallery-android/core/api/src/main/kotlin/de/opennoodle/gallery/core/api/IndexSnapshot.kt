@@ -69,7 +69,30 @@ class IndexSnapshot(
   val sectionStarts: IntArray,
   val order: TimelineOrder = TimelineOrder.NewestFirst,
   val successors: RowSuccessors = RowSuccessors.None,
+  /**
+   * Each photo's height over its width times [Shape.UNIT], 0 where it is not known; null when none is known, when every photo
+   * is taken for a square. Only the main timeline reads them: the nearest level shows each photo whole, at its own shape.
+   */
+  val shapes: ShortArray? = null,
 ) {
+  init {
+    require(shapes == null || shapes.size == size)
+  }
+
+  /** A photo's height over its width as [shapes] keeps it: between a quarter and four, wider and taller ones as those. */
+  object Shape {
+    const val UNIT = 4096
+    const val LEAST = UNIT / 4
+    const val MOST = UNIT * 4
+
+    /** 0 where either side is not known. The database works it out the same way, as a generated column. */
+    fun encode(width: Long, height: Long): Short =
+      if (width <= 0 || height <= 0) 0 else (height * UNIT / width).coerceIn(LEAST.toLong(), MOST.toLong()).toInt().toShort()
+  }
+
+  /** Height over width; 0 where it is not known. */
+  fun shape(position: Int): Float = if (shapes == null) 0f else shapes[position] / Shape.UNIT.toFloat()
+
   /** All of [keyHigh] are 0: a row is [keyLow] alone. */
   val hasSmallKeys: Boolean get() = keysHigh == null
 
@@ -77,15 +100,16 @@ class IndexSnapshot(
   fun keyLow(position: Int): Long = keysLow[position]
   fun key(position: Int) = RowKey(keyHigh(position), keyLow(position))
 
-  /** The same photos in the same places with other tiles. The unchanged arrays are shared. */
-  fun with(version: Long, colors: IntArray, flags: IntArray): IndexSnapshot {
+  /** The same photos in the same places with other tiles, and [shapes]. The unchanged arrays are shared. */
+  fun with(version: Long, colors: IntArray, flags: IntArray, shapes: ShortArray? = this.shapes): IndexSnapshot {
     require(colors.size == size && flags.size == size)
-    return IndexSnapshot(version, size, keysHigh, keysLow, days, colors, flags, sectionStarts, order, successors)
+    return IndexSnapshot(version, size, keysHigh, keysLow, days, colors, flags, sectionStarts, order, successors, shapes)
   }
 
   /** The same photos in the same places, whatever their tiles show. */
   fun hasSamePlaces(other: IndexSnapshot): Boolean = this === other || size == other.size && order == other.order &&
     (keysLow === other.keysLow || keysLow.contentEquals(other.keysLow)) && (days === other.days || days.contentEquals(other.days)) &&
+    hasSameShapes(other) &&
     (keysHigh === other.keysHigh || keysHigh contentEquals other.keysHigh || (0 until size).all { keyHigh(it) == other.keyHigh(it) })
 
   /** The same without [rows], which are low halves of keys that have no high one. */
@@ -94,7 +118,7 @@ class IndexSnapshot(
     val kept = IntArray(size)
     var count = 0
     for (i in 0 until size) if (keyHigh(i) != 0L || !gone.contains(0, keysLow[i])) kept[count++] = i
-    if (count == size) return IndexSnapshot(version, size, keysHigh, keysLow, days, colors, flags, sectionStarts, order, successors)
+    if (count == size) return IndexSnapshot(version, size, keysHigh, keysLow, days, colors, flags, sectionStarts, order, successors, shapes)
     fun of(values: IntArray) = IntArray(count) { values[kept[it]] }
     val days = of(days)
     val sections = IntArray(sectionStarts.size)
@@ -102,14 +126,23 @@ class IndexSnapshot(
     for (i in 0 until count) if (i == 0 || days[i] != days[i - 1]) sections[sectionCount++] = i
     return IndexSnapshot(
       version, count, keysHigh?.let { high -> LongArray(count) { high[kept[it]] } }, LongArray(count) { keysLow[kept[it]] }, days, of(colors),
-      of(flags), sections.copyOf(sectionCount), order, successors,
+      of(flags), sections.copyOf(sectionCount), order, successors, shapes?.let { all -> ShortArray(count) { all[kept[it]] } },
     )
   }
 
   /** The same photos in the same places with the same tiles: nothing to show anew. [version] and [successors] may differ. */
   fun shows(other: IndexSnapshot): Boolean = size == other.size && order == other.order && keysLow.contentEquals(other.keysLow) &&
     days.contentEquals(other.days) && colors.contentEquals(other.colors) && flags.contentEquals(other.flags) &&
+    hasSameShapes(other) &&
     (keysHigh contentEquals other.keysHigh || (0 until size).all { keyHigh(it) == other.keyHigh(it) })
+
+  /** No list is as good as one where none is known. */
+  private fun hasSameShapes(other: IndexSnapshot): Boolean {
+    val mine = shapes
+    val theirs = other.shapes
+    return mine === theirs || mine contentEquals theirs || mine == null && theirs!!.all { it == 0.toShort() } ||
+      theirs == null && mine!!.all { it == 0.toShort() }
+  }
 
   /** -1 when [key] is not here. A scan: for one anchor or the open photo, not for a selection. */
   fun positionOf(key: RowKey): Int {

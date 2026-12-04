@@ -19,6 +19,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.RowSuccessors
 import de.opennoodle.gallery.core.api.TileFlags
+import de.opennoodle.gallery.core.image.TileTier
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.MotionPolicy
@@ -134,7 +135,7 @@ class TimelineViewTest {
 
   private fun middle(position: Int): Pair<Float, Float> {
     val layout = view.model.layout()
-    return layout.left(position) + layout.cell / 2 to (layout.top(position) - view.model.scroll).toFloat() + layout.cell / 2
+    return layout.left(position) + layout.cell / 2 to (layout.top(position) - view.model.scroll).toFloat() + layout.cellHeight(position) / 2
   }
 
   private fun tap(position: Int) {
@@ -1038,10 +1039,78 @@ class TimelineViewTest {
 
   // ---- it never falls over
 
+  // ---- one a row at each photo's own shape
+
+  /** The first photo from [from] on that is half again as tall as it is wide. */
+  private fun tallFrom(from: Int): Int = view.model.layout(0).let { layout -> (from until from + 12).first { layout.cellHeight(it) == layout.cell * 1.5f } }
+
+  @Test fun `at one a row each photo is found where it stands at its shape, by a finger, the keys and a screen reader`() {
+    val list = photos(2000).shaped()
+    show(list, 0)
+    val layout = view.model.layout()
+    assertTrue(layout.isShaped)
+    val tall = tallFrom(600)
+    view.jumpTo(tall)
+    frames(2)
+    // Near its foot, where a square would have ended long before.
+    val y = (layout.top(tall) - view.model.scroll + layout.cellHeight(tall) * .9).toFloat()
+    touch(MotionEvent.ACTION_DOWN, WIDTH / 2f, y)
+    frames(2)
+    touch(MotionEvent.ACTION_UP, WIDTH / 2f, y)
+    frames()
+    assertEquals(listOf(tall), opened)
+    assertEquals(layout.cellHeight(tall), view.rectOf(list.key(tall))!!.height(), .5f)
+    assertEquals(layout.cellHeight(tall), boundsOf(idAt(tall)).height().toFloat(), 1f)
+    assertTrue(boundsOf(idAt(tall)).contains(WIDTH / 2, y.toInt()))
+    // Down goes to the next photo and up to the one before, however tall each is: from one twice as tall as wide, past a panorama.
+    val twice = (tall until tall + 12).first { layout.cellHeight(it) == layout.cell * 2 && layout.cellHeight(it - 1) == layout.cell / 4 }
+    view.jumpTo(twice)
+    frames(2)
+    assertTrue(key(KeyEvent.KEYCODE_DPAD_DOWN))
+    assertEquals(twice, view.painter.cursor)
+    assertTrue(key(KeyEvent.KEYCODE_DPAD_DOWN))
+    assertEquals(twice + 1, view.painter.cursor)
+    assertTrue(key(KeyEvent.KEYCODE_DPAD_UP))
+    assertTrue(key(KeyEvent.KEYCODE_DPAD_UP))
+    assertEquals(twice - 1, view.painter.cursor)
+  }
+
+  @Test fun `at one a row the scrubber goes month by month to the oldest, each under the header`() {
+    val list = photos(20_000).shaped()
+    show(list, 0)
+    val layout = view.model.layout()
+    val oldest = periodStarts(list, Period.Month).last()
+    scrubTo(1f)
+    touch(MotionEvent.ACTION_UP, WIDTH - 10f, 1000f)
+    frames(10)
+    val under = layout.top(oldest) - layout.header - view.model.metrics.readFrom
+    assertEquals(under.coerceAtMost(view.model.maxScroll()), view.model.scroll, 1.0)
+    assertTrue(oldest in view.model.topPosition()..view.model.bottomPosition())
+  }
+
+  @Test fun `whole pictures are asked for at one and three a row only, and are let go further out`() {
+    fake.shapeOf = { 1.5f }
+    show(photos(2000).shaped(), 2)
+    assertNull("five a row never makes them", fake.pictures.wholesMade)
+    view.snapTo(1)
+    frames(6)
+    assertTrue("three a row asks for those around the middle", fake.wholes.size in 10..25)
+    view.snapTo(0)
+    frames(6)
+    val shown = view.model.topPosition()
+    assertTrue("one a row shows them, as sharp as it wants them", view.model.snapshot!!.keyLow(shown) to TileTier.Large.side in fake.wholeSides)
+    assertTrue(fake.pictures.wholesMade!!.bytes > 0)
+    view.zoomTo(2)
+    frames(60)
+    assertEquals(2, view.model.settled)
+    assertEquals("held no longer", 0L, fake.pictures.wholesMade!!.bytes)
+  }
+
   @Test fun `every level, style, size and direction with every list`() {
-    for (size in listOf(0, 1, 3, 400, 200_000)) for (rtl in listOf(false, true)) for (headings in listOf(false, true)) {
+    for (size in listOf(0, 1, 3, 400, 200_000)) for (rtl in listOf(false, true)) for (headings in listOf(false, true)) for (shaped in listOf(false, true)) {
       view.isRtl = rtl
       view.setStyle(GridStyle(dayHeadings = headings))
+      val photos = { n: Int -> photos(n).let { if (shaped) it.shaped() else it } }
       view.submit(photos(size), afresh = true)
       for (level in 0..Levels.last) {
         view.zoomTo(level)
@@ -1056,6 +1125,16 @@ class TimelineViewTest {
         view.submit(photos((size - 1).coerceAtLeast(0)))
         view.submit(photos(size))
         frames(2)
+        // Two fingers half-way to the next level, and let go.
+        two(MotionEvent.ACTION_DOWN, 500f to 900f, 500f to 900f)
+        two(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 500f to 700f, 500f to 1700f)
+        for (k in 1..6) {
+          frames()
+          two(MotionEvent.ACTION_MOVE, 500f to 700f + k * 25, 500f to 1700f - k * 25)
+        }
+        two(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 500f to 850f, 500f to 1550f)
+        touch(MotionEvent.ACTION_UP, 500f, 850f)
+        frames(3)
       }
     }
     assertTrue(abs(view.model.scroll) >= 0)

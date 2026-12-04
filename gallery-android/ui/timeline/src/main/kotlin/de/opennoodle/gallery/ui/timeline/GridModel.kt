@@ -31,7 +31,20 @@ class DrawnGrid {
   /** It is what the grid shows, and not something that fades out over it. */
   var isMain = true
 
-  fun set(layout: GridLayout, level: Int, scale: Float, x: Float, y: Double, alpha: Float, covers: Boolean, isMain: Boolean) {
+  /** Down the screen, where it is stretched: three a row on its way to one photo a row at each photo's shape. */
+  var scaleY = 1f
+
+  /** The pinched photo, drawn whole however far the others have faded ([around]); -1 when there is none. */
+  var anchor = -1
+  var around = 1f
+
+  /** Photos are shown whole, at their own shape, and not as the middle square. */
+  var whole = false
+
+  fun set(
+    layout: GridLayout, level: Int, scale: Float, x: Float, y: Double, alpha: Float, covers: Boolean, isMain: Boolean, scaleY: Float = scale,
+    anchor: Int = -1, around: Float = 1f,
+  ) {
     this.layout = layout
     this.level = level
     this.scale = scale
@@ -40,6 +53,10 @@ class DrawnGrid {
     this.alpha = alpha
     this.covers = covers
     this.isMain = isMain
+    this.scaleY = scaleY
+    this.anchor = anchor
+    this.around = around
+    whole = layout.isShaped || anchor >= 0
   }
 }
 
@@ -56,6 +73,11 @@ class DrawnGrid {
  * fingers zoom on into the photo, up to [BEYOND_MOST] times, and let go it springs back. A flow is made to start part-way along
  * its first row, so that the photo under the fingers has the same neighbors in the same cells in every level: its row never
  * changes, and the other rows change in place.
+ *
+ * Where the list knows each photo's shape, one a row shows each photo whole at its shape ([GridLayout.isShaped]). Between three
+ * a row and that, the three-a-row grid alone grows and every row stretches by the same amount, the side columns as much as the
+ * middle, until the pinched photo stands at its shape; only in the last [HAND_OVER] of the way does one a row lie under it,
+ * the others giving way to it (iOS `MorphLayer`).
  */
 class GridModel(
   private val reduced: () -> Boolean = { false },
@@ -104,7 +126,7 @@ class GridModel(
     }
     return GridLayout(
       size, metrics.width, Levels.columns(level, metrics.width, metrics.dp), Levels.gap(level, metrics.dp), period, arrangement, header,
-      metrics.topInset + metrics.head, metrics.bottomInset + metrics.foot, metrics.rtl, periods(period),
+      metrics.topInset + metrics.head, metrics.bottomInset + metrics.foot, metrics.rtl, periods(period), shapes = snapshot?.shapes,
     )
   }
 
@@ -307,7 +329,7 @@ class GridModel(
     val layout = layout()
     val y = layout.top(position) - scroll
     val bottom = metrics.height - metrics.bottomInset - min(metrics.foot, 110 * metrics.dp)
-    if (!always && y >= metrics.readFrom && y + layout.cell <= bottom) return false
+    if (!always && y >= metrics.readFrom && y + layout.cellHeight(position) <= bottom) return false
     leaving.clear()
     val before = scroll
     scroll = (layout.top(position) - metrics.height * share).coerceIn(0.0, maxScroll())
@@ -321,7 +343,7 @@ class GridModel(
     val top = layout.top(position) - scroll
     val bottom = metrics.height - metrics.bottomInset - min(metrics.foot, 110 * metrics.dp)
     val by = if (top < metrics.readFrom + 8 * metrics.dp) top - metrics.readFrom - 8 * metrics.dp
-    else if (top + layout.cell > bottom) top + layout.cell - bottom else 0.0
+    else if (top + layout.cellHeight(position) > bottom) top + layout.cellHeight(position) - bottom else 0.0
     return by != 0.0 && scrollTo(scroll + by) != 0.0
   }
 
@@ -646,7 +668,7 @@ class GridModel(
     offset = if (holdsTop) headEnd - y else 0f
     val g = layout()
     anchor = g.at(x, scroll + y, false)
-    anchorV = share(g, (scroll + y - g.top(anchor)).toFloat())
+    anchorV = share(g, (scroll + y - g.top(anchor)).toFloat(), g.cellHeight(anchor))
     fingerX0 = x
     panX = 0f
     beyond = 1f
@@ -665,17 +687,20 @@ class GridModel(
     for (one in leaving) one.hold(heldX, fingerY, scroll)
   }
 
-  /** A place in a cell, 0 to 1, or in the gap after it, 1 to 2, or further, in whole pitches: the same place in every level. */
-  private fun share(layout: GridLayout, at: Float) = when {
-    at <= layout.cell -> at / layout.cell
-    at <= layout.pitch -> 1 + (at - layout.cell) / layout.gap
-    else -> 2 + (at - layout.pitch) / layout.pitch
+  /**
+   * A place in a cell [cell] tall, 0 to 1, or in the gap after it, 1 to 2, or further, in whole pitches: the same place in every
+   * level, also where the photo is as tall as its shape makes it.
+   */
+  private fun share(layout: GridLayout, at: Float, cell: Float) = when {
+    at <= cell -> at / cell
+    at <= cell + layout.gap -> 1 + (at - cell) / layout.gap
+    else -> 2 + (at - cell - layout.gap) / layout.pitch
   }
 
-  private fun place(layout: GridLayout, share: Float) = when {
-    share <= 1f -> share * layout.cell
-    share <= 2f -> layout.cell + (share - 1) * layout.gap
-    else -> layout.pitch + (share - 2) * layout.pitch
+  private fun place(layout: GridLayout, share: Float, cell: Float) = when {
+    share <= 1f -> share * cell
+    share <= 2f -> cell + (share - 1) * layout.gap
+    else -> cell + layout.gap + (share - 2) * layout.pitch
   }
 
   /**
@@ -691,7 +716,7 @@ class GridModel(
       layout = layout.shifted(if (holdsTop || topShows(layout(settled))) 0 else layout.leadFor(anchor, column))
       layouts[level] = layout
     }
-    holdY[level] = if (holdsTop) layout.first else layout.top(anchor) + place(layout, anchorV)
+    holdY[level] = if (holdsTop) layout.first else layout.top(anchor) + place(layout, anchorV, layout.cellHeight(anchor))
   }
 
   private fun beginZoom(x: Float, y: Float) {
@@ -749,6 +774,7 @@ class GridModel(
   }
 
   private fun stopZoom() {
+    isMorphing = false
     isZooming = false
     isSettling = false
     beyond = 1f
@@ -763,8 +789,10 @@ class GridModel(
 
   private fun finishZoom(level: Int) {
     if (!isZooming) return
-    // What is still to be seen of the other level goes on fading, over this one.
-    if (pair < 0) {
+    // What is still to be seen of the other level goes on fading, over this one. A stretch ends as the level itself.
+    if (isMorphing) {
+      // Nothing fades.
+    } else if (pair < 0) {
       if (settled != level) leave(settled, 1f)
     } else if (level == pair) leave(pair + 1, blend) else if (level == pair + 1) leave(pair, 1 - blend)
     else leave(if (blend < .5f) pair else pair + 1, 1f)
@@ -795,6 +823,7 @@ class GridModel(
       leaving.add(0, old)
     }
     pair = -1
+    isMorphing = false
     isZooming = false
     isSettling = false
     jumpedTo = -1
@@ -811,8 +840,11 @@ class GridModel(
     private set
   private var moves = false
 
-  private fun draw(layout: GridLayout, level: Int, scale: Float, x: Float, y: Double, alpha: Float, covers: Boolean, isMain: Boolean) {
-    if (alpha >= .004f && drawnCount < pool.size) pool[drawnCount++].set(layout, level, scale, x, y, alpha, covers, isMain)
+  private fun draw(
+    layout: GridLayout, level: Int, scale: Float, x: Float, y: Double, alpha: Float, covers: Boolean, isMain: Boolean, scaleY: Float = scale,
+    anchor: Int = -1, around: Float = 1f,
+  ) {
+    if (alpha >= .004f && drawnCount < pool.size) pool[drawnCount++].set(layout, level, scale, x, y, alpha, covers, isMain, scaleY, anchor, around)
   }
 
   /** Moves on by [seconds] and says what to draw. True while there is more to come without anybody doing anything. */
@@ -864,6 +896,8 @@ class GridModel(
     val lower = layout(b)
     val scaleA = pitch / upper.pitch
     val scaleB = pitch / lower.pitch
+    if (a == 0 && upper.isShaped) return morph(upper, lower, scaleA, scaleB)
+    isMorphing = false
     blend(a, (zoom - a).coerceIn(0f, 1f), seconds)
     val q = smooth(blend)
     val yA = originY(a, scaleA)
@@ -887,6 +921,45 @@ class GridModel(
       val y = beyondY(one.layout, scale, pinned(one.layout, scale, fingerY - one.holdY * scale), one.holdY)
       draw(one.layout, one.level, scale * beyond, beyondX(heldX - one.holdX * scale), y, smooth(one.value), covers = true, isMain = false)
     }
+  }
+
+  /** Between three a row and one a row at each photo's own shape: no fade, the one grid stretches (see the class). */
+  private var isMorphing = false
+
+  private fun morph(near: GridLayout, far: GridLayout, scaleA: Float, scaleB: Float) {
+    isMorphing = true
+    leaving.clear()
+    pair = 0
+    val f = zoom.coerceIn(0f, 1f)
+    val xA = originX(0, scaleA)
+    val yA = originY(0, scaleA)
+    val edgeA = yA + near.first * scaleA * beyond
+    if (f <= .001f) {
+      blend = 0f
+      edge = edgeA.toFloat()
+      draw(near, 0, scaleA * beyond, xA, yA, 1f, covers = false, isMain = true)
+      return
+    }
+    // Seen through to the end it is three a row, so a pinch on to five takes it from there without a fade.
+    blend = 1f
+    val xB = originX(1, scaleB)
+    val yB = originY(1, scaleB)
+    // The pinched photo as each level has it here, the one at its shape and the other a square, both held under the fingers:
+    // it goes from the one to the other, and the rest of the three-a-row grid hangs from it, stretched alike.
+    val e = smooth(1 - f)
+    val farW = far.cell * scaleB
+    val w = farW + (near.cell * scaleA - farW) * e
+    val h = farW + (near.cellHeight(anchor) * scaleA - farW) * e
+    val farX = xB + far.left(anchor) * scaleB
+    val x = farX + (xA + near.left(anchor) * scaleA - farX) * e
+    val farY = yB + far.top(anchor) * scaleB
+    val y = farY + (yA + near.top(anchor) * scaleA - farY) * e
+    val scaleX = w / far.cell
+    val scaleY = h / far.cell
+    val edgeB = yB + far.first * scaleB
+    edge = (edgeB + (edgeA - edgeB) * e).toFloat()
+    if (f < HAND_OVER) draw(near, 0, scaleA, xA, yA, 1f, covers = false, isMain = true)
+    draw(far, 1, scaleX, x - far.left(anchor) * scaleX, y - far.top(anchor) * scaleY, 1f, covers = false, isMain = true, scaleY, anchor, min(1f, f / HAND_OVER))
   }
 
   /** A level on its way out stays until the one under it has its pictures, for a moment. */
@@ -927,6 +1000,9 @@ class GridModel(
     /** The part of the way between two levels in which one becomes the other. */
     private const val SWAP_FROM = .18f
     private const val SWAP_OVER = .64f
+
+    /** The share of the way from one a row to three in which one a row lies under the stretching grid (iOS `MorphLayer.handOver`). */
+    const val HAND_OVER = .3f
 
     /** The longest one level waits for the pictures of the next, in seconds. */
     private const val WAIT = .5f

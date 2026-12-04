@@ -216,6 +216,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     }
     pictures.pages.want(wanted, onScreen, isFast, pictures.budgets.pages(model.metrics.width, model.metrics.height, inUse = model.isZooming || isPreparing || model.settled >= Levels.PAGED))
     if (pictures.tiles.endFrame(TAKEN_PER_FRAME)) isAnimating = true
+    pictures.wholesMade?.let { if (it.endFrame(TAKEN_PER_FRAME)) isAnimating = true }
     shed(pictures)
     planGhosts(now)
     if (waveAt != 0L || toUpload.isNotEmpty()) isAnimating = true
@@ -239,14 +240,14 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
   private inline fun visit(grid: DrawnGrid, body: (section: Int, firstRow: Int, lastRow: Int) -> Unit) {
     val layout = grid.layout
     val room = if (from.size > 0) model.metrics.height * .6 else 0.0
-    val low = (-grid.originY - room) / grid.scale
-    val high = (model.metrics.height - grid.originY + room) / grid.scale
+    val low = (-grid.originY - room) / grid.scaleY
+    val high = (model.metrics.height - grid.originY + room) / grid.scaleY
     val more = if (grid.level >= Levels.PAGED && isWide(grid)) 2 else 0
     var section = layout.sectionAt(low)
     while (section < layout.sections && layout.tops[section] < high) {
       val top = layout.tops[section] + layout.header
-      val r0 = max(0, ((low - top) / layout.pitch).toInt() - more)
-      val r1 = min(layout.rows(section) - 1, ((high - top) / layout.pitch).toInt() + more)
+      val r0 = max(0, layout.rowAt(section, low) - more)
+      val r1 = min(layout.rows(section) - 1, layout.rowAt(section, high) + more)
       if (high > top && r1 >= r0) body(section, r0, r1)
       section++
     }
@@ -266,6 +267,8 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
   private fun positionAt(grid: DrawnGrid, section: Int, row: Int, column: Int): Int {
     val layout = grid.layout
     val at = if (layout.rtl) layout.cols - 1 - column else column
+    // One photo a row at its own shape: nothing beside it, its neighbours are not of its height.
+    if (layout.isShaped && at != 0) return -1
     val start = layout.starts[section]
     val end = layout.end(section)
     val position = start - layout.lead + row * layout.cols + at
@@ -276,8 +279,8 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
   }
 
   private fun planCells(pictures: GridPictures, snapshot: IndexSnapshot, grid: DrawnGrid, section: Int, r0: Int, r1: Int, now: Long) {
-    val tier = tierOf(grid.layout.cell)
-    val tiles = pictures.tiles
+    val tier = tierOf(grid)
+    val tiles = if (grid.whole) pictures.wholes else pictures.tiles
     for (row in r0..r1) for (column in firstColumn(grid)..lastColumn(grid)) {
       val position = positionAt(grid, section, row, column)
       if (position < 0) continue
@@ -287,11 +290,14 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       }
       val exact = tiles.tile(snapshot, position, tier)
       val best = tiles.best(snapshot, position)
+      // Until the whole picture comes, the square there is stands in for it.
+      val square = if (grid.whole) pictures.tiles.best(snapshot, position) else null
       exact?.let(::prepare)
       best?.let(::prepare)
+      square?.let(::prepare)
       if (!isFast && !hold) {
         tiles.request(snapshot, position, tier)
-        if (best == null) tiles.request(snapshot, position, TileTier.Blur)
+        if (best == null && square == null) tiles.request(snapshot, position, TileTier.Blur)
       }
       if ((best == null || now - best.born < millis(Duration.Quick)) && canSeed(now)) planSeed(pictures.pages, snapshot, position)
       if (best != null && now - best.born < millis(Duration.Quick)) isAnimating = true
@@ -368,6 +374,8 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
   var isShedding = false
 
   private fun shed(pictures: GridPictures) {
+    // Whole pictures are for one a row, and three a row on its way there: further out none are held.
+    pictures.wholesMade?.let { if (!model.isZooming && model.settled > 1 && it.bytes > 0) it.trim(0) }
     if (!isShedding) return
     if (model.isZooming || model.settled < Levels.PAGED || pictures.tiles.bytes <= pictures.budgets.idleTiles) {
       isShedding = false
@@ -410,9 +418,10 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     val high = max((model.metrics.height - grid.originY) / grid.scale, rest + model.metrics.height)
     if (level < Levels.PAGED) {
       val tier = tierOf(layout.cell)
+      val tiles = if (layout.isShaped) pictures.wholes else pictures.tiles
       val a = layout.at(if (layout.rtl) model.metrics.width.toFloat() else 0f, low, false)
       val b = layout.at(if (layout.rtl) 0f else model.metrics.width.toFloat(), high, false)
-      for (i in a..min(b, a + 400)) pictures.tiles.request(snapshot, i, tier, isAhead = true)
+      for (i in a..min(b, a + 400)) tiles.request(snapshot, i, tier, isAhead = true)
       return
     }
     val geometry = geometry(level)
@@ -443,8 +452,15 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     if (isScrubbing || firstSeen > lastSeen) return
     val n = min(300, lastSeen - firstSeen + 1)
     val tier = tierOf(layout.cell)
-    for (i in lastSeen + 1..min(snapshot.size - 1, lastSeen + n)) pictures.tiles.request(snapshot, i, tier, isAhead = true)
-    for (i in max(0, firstSeen - n / 2) until firstSeen) pictures.tiles.request(snapshot, i, tier, isAhead = true)
+    val tiles = if (layout.isShaped) pictures.wholes else pictures.tiles
+    for (i in lastSeen + 1..min(snapshot.size - 1, lastSeen + n)) tiles.request(snapshot, i, tier, isAhead = true)
+    for (i in max(0, firstSeen - n / 2) until firstSeen) tiles.request(snapshot, i, tier, isAhead = true)
+    // Three a row: a pinch in stretches the photos around the middle into their whole pictures, so those come first (iOS asks
+    // for twelve each way). Smaller than one a row will want them: enough while they stretch, and little to hold.
+    if (model.settled == 1 && model.layout(0).isShaped) {
+      val middle = layout.at(model.metrics.width / 2f, model.scroll + model.metrics.height * .45, false)
+      for (i in max(0, middle - AHEAD)..min(snapshot.size - 1, middle + AHEAD)) pictures.wholes.request(snapshot, i, TileTier.Medium, isAhead = true)
+    }
   }
 
   private fun prefetchPage(pictures: GridPictures, snapshot: IndexSnapshot, layout: GridLayout, y: Double) {
@@ -468,7 +484,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       val a = layout.at(if (layout.rtl) model.metrics.width.toFloat() else 0f, max(0.0, low), false)
       val b = layout.at(if (layout.rtl) 0f else model.metrics.width.toFloat(), max(0.0, high), false)
       var n = 0
-      for (i in a..b) if (pictures.tiles.best(snapshot, i) != null || onPage(pictures.pages, i)) n++
+      for (i in a..b) if (pictures.tiles.best(snapshot, i) != null || (grid.whole && pictures.wholes.best(snapshot, i) != null) || onPage(pictures.pages, i)) n++
       return n * 10 >= (b - a + 1) * 8
     }
     val geometry = geometry(grid.level)
@@ -494,8 +510,10 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       for (i in restPages.indices) if (!restPages[i].isComplete) return false
       return true
     }
-    val tier = tierOf(model.layout().cell)
-    for (i in firstSeen..min(lastSeen, snapshot.size - 1)) if (pictures.tiles.tile(snapshot, i, tier) == null) return false
+    val layout = model.layout()
+    val tier = tierOf(layout.cell)
+    val tiles = if (layout.isShaped) pictures.wholes else pictures.tiles
+    for (i in firstSeen..min(lastSeen, snapshot.size - 1)) if (tiles.tile(snapshot, i, tier) == null) return false
     return true
   }
 
@@ -568,6 +586,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     pictures?.let {
       it.pages.indexChanged()
       it.tiles.indexChanged()
+      it.wholesMade?.indexChanged()
     }
     titles.clear()
     chips.clear()
@@ -588,6 +607,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     pictures?.let {
       it.pages.indexChanged()
       it.tiles.indexChanged()
+      it.wholesMade?.indexChanged()
     }
   }
 
@@ -759,6 +779,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
   private fun drawGrid(c: Canvas, pictures: GridPictures, snapshot: IndexSnapshot, grid: DrawnGrid, now: Long) {
     val layout = grid.layout
     val scale = grid.scale
+    val scaleY = grid.scaleY
     val step = layout.pitch * scale
     val size = layout.cell * scale
     val a = firstColumn(grid)
@@ -766,28 +787,31 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     val isRest = grid.isMain && grid.level == model.settled
     // Corners are round only while nothing is being zoomed, or each would be a hole to what is under it.
     val r = if (grid.covers) 0f else radius(size) * GridModel.smooth(dateAlpha)
-    val tier = tierOf(layout.cell)
-    val low = -grid.originY / scale
-    val high = (model.metrics.height - grid.originY) / scale
+    val tier = tierOf(grid)
+    val low = -grid.originY / scaleY
+    val high = (model.metrics.height - grid.originY) / scaleY
     if (grid.covers && grid.alpha < 1f) coverBands(c, grid, low, high)
     visit(grid) { section, r0, r1 ->
       val top = layout.tops[section] + layout.header
-      val y0 = grid.originY + top * scale
+      val y0 = grid.originY + top * scaleY
       if (grid.level >= Levels.PAGED) {
         drawPages(c, pictures.pages, snapshot, grid, section, r0, r1, y0, now)
       } else {
         if (grid.covers && grid.alpha < 1f) coverGaps(c, grid.originX, y0, r0, r1, a, b, step, size, grid.alpha)
         for (row in r0..r1) {
-          val y = (y0 + row * step.toDouble()).toFloat()
+          // At one a row each row is as tall as its photo; stretching, every row is as tall as the others.
+          val y = (grid.originY + layout.rowTop(section, row) * scaleY).toFloat()
+          val tall = layout.rowHeight(section, row) * scaleY
           for (column in a..b) {
             val x = grid.originX + column * step
             val position = positionAt(grid, section, row, column)
             if (position >= 0) {
-              drawMovingCell(c, pictures, snapshot, position, x, y, size, r, tier, grid.alpha, now)
+              val alpha = if (grid.anchor >= 0 && position != grid.anchor) grid.alpha * grid.around else grid.alpha
+              drawMovingCell(c, pictures, snapshot, position, x, y, size, tall, r, tier, alpha, grid.whole, now)
             } else if (grid.covers && grid.alpha < 1f) {
               fill.color = colors.surface
               fill.alpha = (255 * grid.alpha).toInt()
-              c.drawRect(x - .7f, y - .7f, x + size + .7f, y + size + .7f, fill)
+              c.drawRect(x - .7f, y - .7f, x + size + .7f, y + tall + .7f, fill)
             }
           }
         }
@@ -847,38 +871,45 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
   }
 
   private fun drawMovingCell(
-    c: Canvas, pictures: GridPictures, snapshot: IndexSnapshot, position: Int, x: Float, y: Float, size: Float, r: Float, tier: TileTier, alpha: Float, now: Long,
+    c: Canvas, pictures: GridPictures, snapshot: IndexSnapshot, position: Int, x: Float, y: Float, size: Float, tall: Float, r: Float, tier: TileTier,
+    alpha: Float, whole: Boolean, now: Long,
   ) {
-    if (from.size == 0) return drawCell(c, pictures, snapshot, position, x, y, size, r, tier, alpha, now)
+    if (from.size == 0) return drawCell(c, pictures, snapshot, position, x, y, size, tall, r, tier, alpha, whole, now)
     val p = reflow.value
     val at = from.find(snapshot.keyHigh(position), snapshot.keyLow(position))
-    if (at < 0) return drawCell(c, pictures, snapshot, position, x, y, size, r, tier, alpha * p.coerceIn(0f, 1f), now)
+    if (at < 0) return drawCell(c, pictures, snapshot, position, x, y, size, tall, r, tier, alpha * p.coerceIn(0f, 1f), whole, now)
     val fromX = from.x(at)
     val fromY = from.y(at)
     // A photo that changes rows fades across instead of flying the width of the screen.
     if (abs(fromY - y) > .5f && abs(fromX - x) > size * 1.6f) {
-      return drawCell(c, pictures, snapshot, position, x, y, size, r, tier, alpha * ((p - .5f) * 2).coerceIn(0f, 1f), now)
+      return drawCell(c, pictures, snapshot, position, x, y, size, tall, r, tier, alpha * ((p - .5f) * 2).coerceIn(0f, 1f), whole, now)
     }
-    drawCell(c, pictures, snapshot, position, fromX + (x - fromX) * p, fromY + (y - fromY) * p, size, r, tier, alpha, now)
+    drawCell(c, pictures, snapshot, position, fromX + (x - fromX) * p, fromY + (y - fromY) * p, size, tall, r, tier, alpha, whole, now)
   }
 
+  /** Whole pictures are asked for as one a row wants them, also while three a row stretches to it. */
+  private fun tierOf(grid: DrawnGrid): TileTier = tierOf(if (grid.whole) model.layout(0).cell else grid.layout.cell)
+
+  /** A photo in a cell [size] wide and [tall] high; [whole]: its whole picture, at its own shape, fills it. */
   private fun drawCell(
-    c: Canvas, pictures: GridPictures, snapshot: IndexSnapshot, position: Int, x0: Float, y0: Float, size0: Float, r0: Float, tier: TileTier, alpha: Float, now: Long,
+    c: Canvas, pictures: GridPictures, snapshot: IndexSnapshot, position: Int, x0: Float, y0: Float, size0: Float, tall0: Float, r0: Float, tier: TileTier,
+    alpha: Float, whole: Boolean, now: Long,
   ) {
-    if (alpha < .004f || y0 > model.metrics.height || y0 + size0 < 0) return
+    if (alpha < .004f || y0 > model.metrics.height || y0 + tall0 < 0) return
     val high = snapshot.keyHigh(position)
     val low = snapshot.keyLow(position)
     if (isHidden(high, low)) return
     var x = x0
     var y = y0
     var size = size0
+    var tall = tall0
     var r = r0
     val select = selected(snapshot, position, now)
     val solid = select.coerceIn(0f, 1f)
     if (solid > 0f) {
       fill.color = colors.accent
       fill.alpha = (60 * alpha * solid).toInt()
-      c.drawRect(x, y, x + size, y + size, fill)
+      c.drawRect(x, y, x + size, y + tall, fill)
     }
     var shrink = select * .16f
     if (position == pressDrawn) shrink += press.value * .05f
@@ -887,18 +918,25 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       x += d
       y += d
       size -= d * 2
+      tall -= d * 2
       r += solid * min(14 * dp, size * .16f)
     }
-    val tiles = pictures.tiles
-    val top = tiles.tile(snapshot, position, tier) ?: tiles.best(snapshot, position)
+    val tiles = if (whole) pictures.wholes else pictures.tiles
+    val square = if (whole) pictures.tiles.best(snapshot, position) else null
+    val top = tiles.tile(snapshot, position, tier) ?: tiles.best(snapshot, position) ?: square
     val fade = if (top == null) 0f else ((now - top.born) / millis(Duration.Quick).toFloat()).coerceIn(0f, 1f)
-    if (fade < 1f && !drawSeed(c, pictures.pages, position, x, y, size, r, alpha, now)) {
+    if (fade < 1f) {
       val blur = tiles.tile(snapshot, position, TileTier.Blur)
-      if (blur?.drawer != null && blur !== top) drawTile(c, blur.drawer as TilePaint, x, y, size, r, alpha) else drawColor(c, snapshot.colors[position], x, y, size, r, alpha)
+      when {
+        square?.drawer != null && square !== top -> drawTile(c, square.drawer as TilePaint, x, y, size, tall, r, alpha)
+        size == tall && drawSeed(c, pictures.pages, position, x, y, size, r, alpha, now) -> Unit
+        blur?.drawer != null && blur !== top -> drawTile(c, blur.drawer as TilePaint, x, y, size, tall, r, alpha)
+        else -> drawColor(c, snapshot.colors[position], x, y, size, tall, r, alpha)
+      }
     }
     val drawer = top?.drawer as TilePaint?
-    if (drawer != null) drawTile(c, drawer, x, y, size, r, alpha * fade)
-    if (size0 > MARKS_FROM * dp && alpha > .05f) drawMarks(c, snapshot.flags[position], high, low, x, y, size, alpha, now)
+    if (drawer != null) drawTile(c, drawer, x, y, size, tall, r, alpha * fade)
+    if (size0 > MARKS_FROM * dp && alpha > .05f) drawMarks(c, snapshot.flags[position], high, low, x, y, size, tall, alpha, now)
     if (solid > 0f && size > 30 * dp) drawCheck(c, if (model.metrics.rtl) x + size - 11 * dp else x + 11 * dp, y + 11 * dp, 11 * dp * select, alpha * solid)
   }
 
@@ -907,18 +945,21 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     return row.low == low && row.high == high
   }
 
-  private fun drawColor(c: Canvas, color: Int, x: Float, y: Float, size: Float, r: Float, alpha: Float) {
+  private fun drawColor(c: Canvas, color: Int, x: Float, y: Float, size: Float, tall: Float, r: Float, alpha: Float) {
     fill.color = if (color == 0) colors.placeholder else color
     fill.alpha = (255 * alpha).toInt()
-    if (r > .5f) c.drawRoundRect(x, y, x + size, y + size, r, r, fill) else c.drawRect(x, y, x + size, y + size, fill)
+    if (r > .5f) c.drawRoundRect(x, y, x + size, y + tall, r, r, fill) else c.drawRect(x, y, x + size, y + tall, fill)
   }
 
-  private fun drawTile(c: Canvas, tile: TilePaint, x: Float, y: Float, size: Float, r: Float, alpha: Float) {
-    val k = size / tile.side
+  /** The picture filling a frame [size] wide and [tall] high, around its middle: of a square cell its middle square. */
+  private fun drawTile(c: Canvas, tile: TilePaint, x: Float, y: Float, size: Float, tall: Float, r: Float, alpha: Float) {
+    val k = max(size / tile.width, tall / tile.height)
+    val w = size / 2 / k
+    val h = tall / 2 / k
     tile.paint.alpha = (255 * alpha).toInt()
-    c.withTranslation(x, y) {
+    c.withTranslation(x + size / 2, y + tall / 2) {
       scale(k, k)
-      if (r > .5f) drawRoundRect(0f, 0f, tile.side, tile.side, r / k, r / k, tile.paint) else drawRect(0f, 0f, tile.side, tile.side, tile.paint)
+      if (r > .5f) drawRoundRect(-w, -h, w, h, r / k, r / k, tile.paint) else drawRect(-w, -h, w, h, tile.paint)
     }
   }
 
@@ -975,7 +1016,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
   /** The end a mark of [width] is put at, [used] already taken. Mirrored with the page. */
   private fun end(x: Float, size: Float, used: Float, width: Float) = if (model.metrics.rtl) x + used else x + size - used - width
 
-  private fun drawMarks(c: Canvas, flags: Int, high: Long, low: Long, x: Float, y: Float, size: Float, alpha: Float, now: Long) {
+  private fun drawMarks(c: Canvas, flags: Int, high: Long, low: Long, x: Float, y: Float, size: Float, tall: Float, alpha: Float, now: Long) {
     val facts = facts?.get(high, low)
     val kind = Marks.kind(flags, facts?.isAnimated == true, rules)
     val upload = uploads.state(high, low)
@@ -987,7 +1028,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     val side = glyphs.size
     val margin = 6 * dp
     val upper = y + margin
-    val lower = y + size - margin - side
+    val lower = y + tall - margin - side
     if (kind != KindMark.None) {
       val bitmap = when (kind) {
         KindMark.Video -> glyphs.play
@@ -1531,6 +1572,8 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     private const val TEXTS = 256
     private const val TAKEN_PER_FRAME = 4
     private const val PAGES_PER_FRAME = 2
+    /** Whole pictures asked for ahead at three a row, each way from the middle (iOS: twelve). */
+    private const val AHEAD = 12
     private const val PRESS_DELAY = 70
     const val SELECT_MS = 420L
     private const val DONE_MS = 1400f

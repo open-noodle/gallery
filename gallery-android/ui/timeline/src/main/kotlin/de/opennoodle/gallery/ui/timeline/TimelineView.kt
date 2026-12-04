@@ -341,6 +341,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
       pictures?.let {
         it.pages.indexChanged()
         it.tiles.indexChanged()
+        it.wholesMade?.indexChanged()
       }
       nodes.contentChanged()
     } else {
@@ -416,9 +417,10 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     val layout = model.layout()
     val x = layout.left(position)
     val y = (layout.top(position) - model.scroll).toFloat()
-    if (y + layout.cell < 0 || y > height) return null
+    val tall = layout.cellHeight(position)
+    if (y + tall < 0 || y > height) return null
     getLocationInWindow(windowAt)
-    return RectF(x + windowAt[0], y + windowAt[1], x + layout.cell + windowAt[0], y + layout.cell + windowAt[1])
+    return RectF(x + windowAt[0], y + windowAt[1], x + layout.cell + windowAt[0], y + tall + windowAt[1])
   }
 
   override fun rectOf(row: RowKey): RectF? = model.snapshot?.positionOf(row)?.let(::rectOf)
@@ -1189,7 +1191,8 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
   private fun moveCursor(dx: Int, dy: Int, extend: Boolean): Boolean {
     val layout = model.layout()
     val from = painter.cursor
-    val to = if (from !in 0 until model.size) model.topPosition() else if (dx != 0) (from + dx).coerceIn(0, model.size - 1) else {
+    // One photo a row: up and down are the photos before and after, however tall each is.
+    val to = if (from !in 0 until model.size) model.topPosition() else if (dx != 0 || layout.isShaped) (from + dx + dy).coerceIn(0, model.size - 1) else {
       val y = layout.top(from)
       val x = layout.left(from) + layout.cell / 2
       if (dy < 0) (if (y <= layout.first + layout.header) from else layout.at(x, y - layout.pitch / 2 - if (layout.slot(from) < layout.cols + layout.lead) layout.header else 0f, false))
