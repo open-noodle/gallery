@@ -16,6 +16,10 @@ public protocol NetworkState: Sendable {
 
   /// What the network in use is.
   var use: NetworkUse { get }
+
+  /// This device has a Tailscale address on a VPN's interface: Tailscale's own addresses then go through its tunnel, which is
+  /// encrypted and knows which machine is at the other end, whatever network lies below.
+  var isOnTailnet: Bool { get }
 }
 
 /// What the system can keep a request away from. `isExpensive` is also somebody's hotspot, `isConstrained` one with low data
@@ -37,6 +41,7 @@ public struct NetworkUse: Hashable, Sendable {
 
 extension NetworkState {
   public var use: NetworkUse { .unknown }
+  public var isOnTailnet: Bool { false }
 }
 
 /// What tells one network from another without the location permission.
@@ -147,6 +152,10 @@ public final class SystemNetwork: NetworkState {
       let isCellular = path.usesInterfaceType(.other) ? !isFixed : path.usesInterfaceType(.cellular)
       return NetworkUse(isCellular: isCellular, isExpensive: path.isExpensive, isConstrained: path.isConstrained)
     }
+  }
+
+  public var isOnTailnet: Bool {
+    Self.interfaces().contains { name, nets in name.hasPrefix("utun") && nets.contains { $0.address.isTailscale } }
   }
 
   private func update(_ change: (inout Seen) -> Void) {

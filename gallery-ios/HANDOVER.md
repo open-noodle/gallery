@@ -76,6 +76,11 @@ The owner allows subagents for slices that need no input. Rules: own worktree an
 - Photos deleted on the server: offered for deletion from the device in Backup, through iOS's confirmation; held back from upload until answered. `DeviceDeletionSwitch` stays off.
 - Sign-in opens with Bloom, as Android. Search waits: the Android design is too plain; the owner prototypes it later.
 - A personal test clone flips the personal bucket read-only (uploads 500 with AccessDenied) until `clone-personal.sh --down`.
+- 2026-12-04: no "new network" question for a Tailscale address (100.64/10, fd7a:115c:a1e0::/48) while the device has one on a
+  `utun` interface: the tunnel proves who answers, as https does (`Places.tunneled`). Chosen over an opt-in setting, which
+  would have left everybody without the question. Account keys stay as before. A LAN address reached through a Tailscale
+  subnet router is still asked for: nothing on the device tells that route apart from the café's network.
+- The folded tab bar unfolds on our own spring (`BarUnfold`): the system snaps it open and has no call to animate that.
 
 ## Needs the owner, so skipped
 

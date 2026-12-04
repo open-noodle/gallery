@@ -239,6 +239,12 @@ public struct IPAddress: Hashable, Sendable {
     if Array(bytes[0..<6]) == [0, 0x64, 0xFF, 0x9B, 0, 1] { return true }
     return bytes[0] & 0xFE == 0xFC || (bytes[0] == 0xFE && bytes[1] & 0xC0 == 0xC0) || bytes.allSatisfy { $0 == 0 }
   }
+
+  /// One of the addresses Tailscale gives its machines: 100.64.0.0/10 and fd7a:115c:a1e0::/48. The first is also a phone
+  /// network's own (carrier-grade NAT), so it says something only together with `NetworkState.isOnTailnet`.
+  var isTailscale: Bool {
+    isIPv4 ? bytes[0] == 100 && (64...127).contains(bytes[1]) : Array(bytes[0..<6]) == [0xFD, 0x7A, 0x11, 0x5C, 0xA1, 0xE0]
+  }
 }
 
 private let privateSuffixes = [".local", ".localdomain", ".lan", ".home", ".internal", ".home.arpa", ".localhost", ".fritz.box"]

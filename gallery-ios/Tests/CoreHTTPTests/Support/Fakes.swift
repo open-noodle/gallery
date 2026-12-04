@@ -75,7 +75,13 @@ final class FakeNetwork: NetworkState {
   private let state: Mutex<(place: String?, observers: [@Sendable () -> Void])>
   private let kind = Mutex(NetworkUse.unknown)
   private let asked = Mutex<(@Sendable () -> Void)?>(nil)
+  private let tailnet = Mutex(false)
   init(_ place: String? = "home") { state = Mutex((place, [])) }
+
+  var isOnTailnet: Bool {
+    get { tailnet.withLock { $0 } }
+    set { tailnet.withLock { $0 = newValue } }
+  }
 
   var use: NetworkUse {
     get { kind.withLock { $0 } }

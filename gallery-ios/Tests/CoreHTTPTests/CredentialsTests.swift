@@ -307,4 +307,50 @@ struct CredentialsTests {
     let both = Places(network: network) { _ in [IPAddress("8.8.8.8")!, IPAddress("10.0.0.1")!] }
     #expect(await kind { try await both.pin(open) } == "unverifiedNetwork", "one private address among them is enough")
   }
+
+  // MARK: Tailscale
+
+  private let tailnetIP = ServerURL("http://100.101.2.3:2283/api")!
+  private let magicName = ServerURL("http://photos.tail1234.ts.net:2283/api")!
+
+  /// A Tailscale address reached through Tailscale is used on any network, as https is; off the tailnet the same address is a
+  /// phone network's own (carrier-grade NAT) and private as before (owner, 2026-12-04).
+  @Test func aTailscaleAddressThroughTheTunnelIsNotAskedFor() async throws {
+    let tunnel = Places(network: network) { _ in [IPAddress("100.101.2.3")!] }
+    network.isOnTailnet = true
+    #expect(try await tunnel.isPrivate(tailnetIP) == false)
+    #expect(try await tunnel.isPrivate(magicName) == false, "by what its name resolves to")
+    #expect(try await tunnel.pin(magicName) == IPAddress("100.101.2.3"))
+    network.place = "cafe"
+    let guardian = tunnel.guardian("home", allowPrivate: false)
+    #expect(kind(guardian.objection(magicName, IPAddress("100.101.2.3"))) == nil, "whatever network lies below")
+    #expect(kind(guardian.objection(magicName, nil)) == "unreachable", "not unless it goes to the address looked at")
+    #expect(kind(guardian.objection(lan, IPAddress("192.168.1.5"))) == "unreachable")
+
+    network.isOnTailnet = false
+    #expect(try await tunnel.isPrivate(tailnetIP) == true)
+    #expect(try await tunnel.isPrivate(magicName) == true)
+    #expect(await kind { try await tunnel.pin(magicName) } == "unverifiedNetwork")
+    #expect(kind(guardian.objection(magicName, IPAddress("100.101.2.3"))) == "unreachable", "the tunnel went down")
+  }
+
+  @Test func onlyWhatIsAllTailscaleGoesThroughTheTunnel() async throws {
+    network.isOnTailnet = true
+    let mixed = Places(network: network) { _ in [IPAddress("100.101.2.3")!, IPAddress("192.168.1.5")!] }
+    #expect(try await mixed.isPrivate(magicName) == true)
+    let ipv6 = Places(network: network) { _ in [IPAddress("fd7a:115c:a1e0::1")!] }
+    #expect(try await ipv6.isPrivate(magicName) == false)
+    let otherLocal = Places(network: network) { _ in [IPAddress("fd00::1")!] }
+    #expect(try await otherLocal.isPrivate(magicName) == true)
+    #expect(try await places.isPrivate(lan) == true, "a name of one network is never Tailscale's")
+    #expect(try await places.isPrivate(ServerURL("http://192.168.1.5/api")!) == true)
+  }
+
+  @Test func aTailscaleServerKeepsTheKeyItsAccountsWereSavedUnder() async throws {
+    let tunnel = Places(network: network) { _ in [IPAddress("100.101.2.3")!] }
+    let before = try await tunnel.accountKey(tailnetIP, "home")
+    network.isOnTailnet = true
+    #expect(try await tunnel.accountKey(tailnetIP, "home") == before)
+    #expect(before == "http://100.101.2.3:2283 home")
+  }
 }

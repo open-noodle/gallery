@@ -110,6 +110,22 @@ struct SecretsStayTests {
     #expect(rig.server.paths == ["/api/server/ping"] && rig.secrets(at: rig.server).isEmpty)
   }
 
+  /// On a tailnet a new network asks nothing: the server is identified through the tunnel and the token follows (owner,
+  /// 2026-12-04). Off it, the same address on a new network gets nothing, as any private one.
+  @Test func aTailscaleServerNeedsNoQuestionOnANewNetwork() async throws {
+    let rig = try await rig(resolve: { _ in [IPAddress("100.101.2.3")!] })
+    let session = try await rig.signIn(nil, rig.server.at("photos.tail1234.ts.net"))
+    #expect(await rig.get(of: session) == nil)
+    rig.network.isOnTailnet = true
+    rig.network.moveTo("cellular")
+    #expect(await rig.get(of: session) == nil)
+    rig.network.isOnTailnet = false
+    rig.network.moveTo("cafe")
+    rig.server.forget()
+    #expect(await rig.get(of: session) == "unverifiedNetwork")
+    #expect(rig.secrets(at: rig.server).isEmpty)
+  }
+
   @Test func aNameIsPrivateWhenItResolvesToSomethingPrivate() async throws {
     let rig = try await rig()
     try await rig.signIn(nil, rig.server.at("photos.example.org"), on: nil)

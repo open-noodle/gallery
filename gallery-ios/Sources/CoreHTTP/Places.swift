@@ -29,12 +29,39 @@ package struct Places: Sendable {
 
   package func isSafe(_ url: ServerURL) -> Bool { url.isHTTPS || url.isLoopback }
 
-  /// By its name or by what it resolves to. Asks a name server.
+  /// By its name or by what it resolves to. Asks a name server. A Tailscale address reached through Tailscale is not: its
+  /// tunnel proves who answers, as https does, so it is used on any network without a question (owner, 2026-12-04).
   package func isPrivate(_ url: ServerURL) async throws -> Bool {
+    if isSafe(url) { return false }
+    if try await tunneled(url) != nil { return false }
+    return try await isPrivateAddress(url)
+  }
+
+  /// As the address alone says, whatever carries it.
+  private func isPrivateAddress(_ url: ServerURL) async throws -> Bool {
     if isSafe(url) { return false }
     if isPrivateHost(url.host) { return true }
     return try await addresses(url).contains(where: \.isPrivate)
   }
+
+  /// Where a plain http request goes through Tailscale's tunnel: the address, when the device is on a tailnet and every
+  /// address of the server is a Tailscale one. A name that means something on one network only is never one.
+  private func tunneled(_ url: ServerURL) async throws -> IPAddress? {
+    guard network.isOnTailnet else { return nil }
+    let found: [IPAddress]
+    if let literal = IPAddress(url.host) {
+      found = [literal]
+    } else if isPrivateHost(url.host) {
+      return nil
+    } else {
+      found = try await addresses(url)
+    }
+    guard let first = found.first, found.allSatisfy(\.isTailscale) else { return nil }
+    return first
+  }
+
+  /// Through Tailscale's tunnel, now.
+  func isTunneled(_ address: IPAddress) -> Bool { address.isTailscale && network.isOnTailnet }
 
   private func addresses(_ url: ServerURL) async throws -> [IPAddress] {
     do {
@@ -50,6 +77,7 @@ package struct Places: Sendable {
   /// request goes to this one. Nil where that proves nothing more: over https, or on this device.
   func pin(_ url: ServerURL) async throws -> IPAddress? {
     if isSafe(url) { return nil }
+    if let through = try await tunneled(url) { return through }
     let found = isPrivateHost(url.host) ? [] : try await addresses(url)
     guard let first = found.first, !found.contains(where: \.isPrivate) else {
       throw ServerUnavailable(error: .unverifiedNetwork, why: "a new network")
@@ -62,8 +90,9 @@ package struct Places: Sendable {
 
   /// By what a server is known for the accounts on it: a private address only together with its network. Nil where that is not
   /// known, and the address says nothing.
+  /// The address alone, through a tunnel or not: the keys accounts were saved under stay theirs.
   package func accountKey(_ url: ServerURL, _ place: String?) async throws -> String? {
-    try await isPrivate(url) ? place.map { "\(url.origin) \($0)" } : url.origin
+    try await isPrivateAddress(url) ? place.map { "\(url.origin) \($0)" } : url.origin
   }
 
   /// The keys of the same address before it had https.
@@ -94,6 +123,8 @@ package struct Places: Sendable {
     Guardian { url, pinned in
       if !stillValid() { return ServerUnavailable(error: .unauthorized, why: "the session is over") }
       if isSafe(url) { return nil }
+      // Through the tunnel the network below says nothing about who answers.
+      if let pinned, isTunneled(pinned) { return nil }
       if place == nil || self.place() != place { return unavailable("the network changed") }
       if allowPrivate { return nil }
       if let pinned, !pinned.isPrivate, !isPrivateHost(url.host) { return nil }
