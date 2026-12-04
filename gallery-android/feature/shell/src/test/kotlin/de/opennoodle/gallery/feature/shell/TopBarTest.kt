@@ -123,7 +123,7 @@ class TopBarTest {
   fun `the picture is on Library and Collections only`() {
     stage.spacesInDock = false
     show(Tablet)
-    for (tab in Tab.entries) {
+    for (tab in Standard) {
       go(tab)
       if (tab == Tab.Photos || tab == Tab.Library) compose.onNodeWithTag("account").assertIsDisplayed() else assertGone("account")
     }

@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +67,7 @@ import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.Press
 import de.opennoodle.gallery.ui.design.components.focusRing
 import de.opennoodle.gallery.ui.design.components.pressed
+import de.opennoodle.gallery.ui.design.shell.LocalTabRoot
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.Haptic
@@ -108,6 +110,14 @@ fun SelectionBar(actions: SelectionActions, modifier: Modifier = Modifier) {
   var sheet by rememberSaveable { mutableStateOf(false) }
   val kept = remember { arrayOf<Pair<SelectionState, List<Pair<AssetAction, Eligibility>>>?>(null) }
   if (!selected.isEmpty) kept[0] = selected to (offered ?: kept[0]?.second.orEmpty())
+  // A page that is a tab of the bar (spec 6): the dock gives way to this bar, as it does to the Library's.
+  LocalTabRoot.current?.let { root ->
+    val selecting = !selected.isEmpty
+    DisposableEffect(root, selecting) {
+      root.selecting = selecting
+      onDispose { root.selecting = false }
+    }
+  }
   AnimatedVisibility(
     !selected.isEmpty, modifier,
     enter = slideInVertically(policy.movement(Spring.ChromeIn)) { it } + fadeIn(policy.fade()),

@@ -311,6 +311,22 @@ class LibraryPageTest {
     assertEquals(listOf<Route>(Route.Photos(PhotoList.Archive)), opened)
   }
 
+  // Given the trash and the archive in the bar (spec 6), when Collections is shown, then their rows are not; out of it, they are.
+  @Test
+  fun `a page that is a place of the bar has no row`() {
+    everything()
+    host.tabs = listOf(Tab.Photos, Tab.Trash, Tab.Archive, Tab.Library)
+    show()
+    scrollTo("quiet")
+    compose.onNodeWithTag("library:device").assertExists()
+    compose.onNodeWithTag("library:Trash").assertDoesNotExist()
+    compose.onNodeWithTag("library:Archive").assertDoesNotExist()
+    compose.runOnIdle { host.tabs = listOf(Tab.Photos, Tab.Library) }
+    compose.waitForIdle()
+    compose.onNodeWithTag("library:Trash").assertExists()
+    compose.onNodeWithTag("library:Archive").assertExists()
+  }
+
   @Test
   fun `offline, what needs the server is faded and opens nothing, the rest opens`() {
     everything()

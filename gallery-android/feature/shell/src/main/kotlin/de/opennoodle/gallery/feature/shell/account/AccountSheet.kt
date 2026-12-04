@@ -98,6 +98,8 @@ data class AccountState(
   val signingOut: Boolean = false,
   /** The token could not be removed from this device. */
   val signOutFailed: Boolean = false,
+  /** Collections is not in the bar (spec 6): the sheet is the way to it, as iOS's is to its Library. */
+  val collections: Boolean = false,
 )
 
 /** A row another slice adds. [sub] may change while it shows. */
@@ -146,7 +148,10 @@ fun AccountContent(state: AccountState, actions: AccountActions, onClose: () -> 
     state.link?.let { Trouble(it, state.approving, actions::approveNetwork) }
     state.notice?.let { VersionCard(it) { actions.view(AccountLink.Releases) } }
     state.usage?.let { Storage(it) }
-    val rows = listOfNotNull(state.backup?.let { AccountRow(it.icon, tr(S.backup), "backup", it.sentence, it.onOpen) }) + state.rows
+    val rows = listOfNotNull(
+      if (state.collections) AccountRow(Icons.CollectionsBookmarkOutline, tr(S.collections), "collections") { actions.open(Route.Collections) } else null,
+      state.backup?.let { AccountRow(it.icon, tr(S.backup), "backup", it.sentence, it.onOpen) },
+    ) + state.rows
     if (rows.isNotEmpty()) Group { for (row in rows) ActionRow(row.icon, row.label, row.tag, sub = row.sub) { leaving(row.onOpen) } }
     Server(state)
     Group {

@@ -34,6 +34,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import de.opennoodle.gallery.ui.design.shell.LocalTabRoot
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -144,12 +148,13 @@ fun RoundButton(
   ) { Icon(icon, null, Modifier.size(24.dp), tint = if (tint == Color.Unspecified) LocalContentColor.current else tint) }
 }
 
-/** Above the status bar's end, and below the bar of a [LargePage]. */
+/** Above the status bar's end, and below the bar of a [LargePage]. As a tab's first page, below the shell's header. */
 @Composable
-fun largePageTop(): Dp = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 84.dp
+fun largePageTop(): Dp = LocalTabRoot.current?.room?.top ?: (WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 84.dp)
 
+/** As a tab's first page, above the dock. */
 @Composable
-fun largePageBottom(): Dp = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding() + 24.dp
+fun largePageBottom(): Dp = LocalTabRoot.current?.room?.bottom ?: (WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding() + 24.dp)
 
 /**
  * A page with a large title that its content scrolls beneath. [content] leaves [largePageTop] free. [overCover], 0 to 1: how much
@@ -167,6 +172,17 @@ fun LargePage(
   content: @Composable BoxScope.() -> Unit,
 ) {
   val surface = MaterialTheme.colorScheme.surface
+  val root = LocalTabRoot.current
+  if (root != null) {
+    // The first page of a tab: the shell's header has the mark, the tab's name and these actions; back leads to the Library.
+    val current by rememberUpdatedState(actions)
+    DisposableEffect(root) {
+      root.actions = { current() }
+      onDispose { root.actions = null }
+    }
+    Surface(modifier.fillMaxSize(), color = surface) { Box(Modifier.fillMaxSize()) { content() } }
+    return
+  }
   Surface(modifier.fillMaxSize(), color = surface) { Box(Modifier.fillMaxSize()) {
     content()
     if (overCover < 1f) {

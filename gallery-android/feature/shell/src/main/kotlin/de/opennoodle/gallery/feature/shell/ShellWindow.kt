@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.feature.shell
 
 import androidx.compose.ui.unit.Dp
+import de.opennoodle.gallery.core.model.Bar
 import androidx.compose.ui.unit.dp
 
 /** How the shell is laid out, by the window and not by the device (4.8): split screen, desktop windows and folds too. */
@@ -12,7 +13,7 @@ internal data class ShellWindow(
 ) {
   companion object {
     fun of(width: Dp, height: Dp): ShellWindow {
-      val both = minOf(width, height) >= 600.dp
+      val both = Bar.isWide(width.value, height.value)
       return ShellWindow(both, rail = !both && width > height && width >= 480.dp)
     }
   }

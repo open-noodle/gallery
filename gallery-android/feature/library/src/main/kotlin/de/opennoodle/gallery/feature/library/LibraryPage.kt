@@ -59,7 +59,15 @@ import de.opennoodle.gallery.ui.design.components.LibraryRows
 import de.opennoodle.gallery.ui.design.components.Press
 import de.opennoodle.gallery.ui.design.components.focusRing
 import de.opennoodle.gallery.ui.design.components.pressed
+import de.opennoodle.gallery.ui.design.components.LargePage
+import de.opennoodle.gallery.ui.design.components.largePageBottom
+import de.opennoodle.gallery.ui.design.components.largePageTop
+import de.opennoodle.gallery.ui.design.shell.DockFold
+import de.opennoodle.gallery.ui.design.shell.LocalPolicy
+import de.opennoodle.gallery.ui.design.shell.ShellRoom
 import de.opennoodle.gallery.ui.design.shell.TabHost
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.rememberUpdatedState
 import de.opennoodle.gallery.ui.design.shell.TabPage
 import de.opennoodle.gallery.ui.design.shell.TabTap
 import de.opennoodle.gallery.ui.design.shell.foldsDock
@@ -116,7 +124,8 @@ fun LibraryPage(host: TabHost, model: LibraryModel, pictures: LibraryPictures, s
       slots.people?.let { people -> item("people") { Column(Modifier.widthIn(max = MOST_WIDE).padding(top = 18.dp)) { people.Shelf(scope) } } }
       slots.places?.let { places -> item("places") { Column(Modifier.widthIn(max = MOST_WIDE)) { places.Shelf(scope) } } }
       slots.memories?.let { memories -> item("memories") { Column(Modifier.widthIn(max = MOST_WIDE)) { memories.Shelf(scope) } } }
-      item("quiet") { QuietGroup(slots.rows, facts.isOnline, host::open) }
+      // A page that is a place of the bar is not repeated here (spec 6, iOS `LibraryRow.shown`).
+      item("quiet") { QuietGroup(slots.rows, facts.isOnline, host.tabs.mapNotNullTo(HashSet()) { it.route }, host::open) }
       item("bottom") { Spacer(Modifier.height(host.room.bottom).testTag("bottom")) }
     }
   }
@@ -124,6 +133,30 @@ fun LibraryPage(host: TabHost, model: LibraryModel, pictures: LibraryPictures, s
 
 /** As the iOS app's tiles: room for a name over two lines and the count under it. */
 private val QUICK_HEIGHT = 104.dp
+
+/**
+ * Collections as a page of the stack, where the user took it out of the bar (spec 6): the account sheet leads here. [tabs]: the
+ * bar's, whose places it does not repeat.
+ */
+@Composable
+fun CollectionsPage(
+  model: LibraryModel, pictures: LibraryPictures, slots: LibrarySlots, tabs: List<Tab>, onOpen: (Route) -> Unit, onBack: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val density = LocalDensity.current.density
+  val open by rememberUpdatedState(onOpen)
+  val host = remember { TabHost(Tab.Library, DockFold(density)) { open(it) } }
+  val top = largePageTop()
+  val bottom = largePageBottom()
+  val policy = LocalPolicy.current
+  SideEffect {
+    host.room = ShellRoom(top, bottom)
+    host.isShown = true
+    host.tabs = tabs
+    host.policy = policy
+  }
+  LargePage(tr(S.collections), onBack, modifier.testTag("collections-page")) { LibraryPage(host, model, pictures, slots) }
+}
 
 /** Where a window is wide enough for larger cards. */
 private val WIDE = 600.dp
@@ -190,8 +223,8 @@ private fun QuickTile(list: PhotoList, summary: ListSummary, pictures: LibraryPi
 
 /** Archive, the trash, links, partners, the phone's albums and what later slices add: one quiet group (5.3). */
 @Composable
-private fun QuietGroup(all: List<LibraryRows>, isOnline: Boolean, open: (Route) -> Unit) {
-  val rows = all.flatMap { it.rows() }
+private fun QuietGroup(all: List<LibraryRows>, isOnline: Boolean, inBar: Set<Route>, open: (Route) -> Unit) {
+  val rows = all.flatMap { it.rows() }.filter { it.route !in inBar }
   if (rows.isEmpty()) return
   Group(Modifier.padding(start = 14.dp, end = 14.dp, top = 30.dp, bottom = 8.dp).widthIn(max = 720.dp).testTag("quiet")) {
     for (row in rows) LibraryRowItem(row, open, isOnline = isOnline)
