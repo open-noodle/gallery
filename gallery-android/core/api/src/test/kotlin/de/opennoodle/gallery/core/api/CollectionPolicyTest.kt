@@ -66,6 +66,7 @@ class CollectionPolicyTest {
     SpaceOperation.AddPhotos to "aa-- s",
     SpaceOperation.RemovePhotos to "aa-- s",
     SpaceOperation.ShareLink to "aa-- s",
+    SpaceOperation.SetCover to "aa-- s",
     SpaceOperation.EditPeople to "aa-- s",
     SpaceOperation.CreateAlbum to "aa-- s",
     SpaceOperation.LinkAlbum to "aa-- s",

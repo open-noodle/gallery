@@ -100,9 +100,10 @@ internal class CollectionServer(private val transport: HttpTransport) {
     )
   }
 
-  /** The server refuses a null for any of these, so what stays as it is is left out. */
-  suspend fun editSpace(space: RemoteId, name: String?, description: String?, color: String?) = call(
+  /** The server refuses a null for any of these, so what stays as it is is left out. A new [cover] is shown uncropped. */
+  suspend fun editSpace(space: RemoteId, name: String?, description: String?, color: String?, cover: RemoteId? = null) = call(
     "PATCH", SPACES + "$space", "name" to name?.let(::JsonPrimitive), "description" to description?.let(::JsonPrimitive), "color" to color?.let(::JsonPrimitive),
+    "thumbnailAssetId" to cover?.let { JsonPrimitive("$it") },
   )
 
   /** Null is sent as one: it is the server's default. */

@@ -81,9 +81,9 @@ sealed interface Route {
   @Serializable
   data class DeviceAlbum(val volume: String, val bucketId: String) : Route
 
-  /** [album] carries the likes and comments of an album link. */
+  /** [album] carries the likes and comments of an album link; [space]: opened from that space's page, among its photos. */
   @Serializable
-  data class Asset(val id: RemoteId, val album: RemoteId? = null) : Route
+  data class Asset(val id: RemoteId, val album: RemoteId? = null, val space: RemoteId? = null) : Route
 
   @Serializable
   data class Album(val id: RemoteId) : Route

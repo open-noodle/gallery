@@ -311,4 +311,23 @@ class EligibilityTest {
       listOf(ViewerAction.OpenInfo, ViewerAction.Cast, ViewerAction.Slideshow), viewerMenu(ViewerContext(mine, ME, readOnly = true)).map { it.first },
     )
   }
+
+  @Test
+  fun `a cover is offered where the photo is seen in a space or an album whose cover the viewer may change`() {
+    fun covers(context: ViewerContext) = viewerMenu(context).filter { it.first == ViewerAction.SetSpaceCover || it.first == ViewerAction.SetAlbumCover }
+    // Given a photo seen in a space whose owners and editors may change its cover, when the menu is read, then it offers it.
+    assertEquals(listOf(ViewerAction.SetSpaceCover to null), covers(ViewerContext(theirs, ME, ViewerOrigin.Other, space = ViewedSpace(mayCover = true))))
+    // Given a viewer of the space, or no space, then it does not.
+    assertEquals(emptyList<Any>(), covers(ViewerContext(theirs, ME, ViewerOrigin.Other, space = ViewedSpace(mayCover = false))))
+    assertEquals(emptyList<Any>(), covers(ViewerContext(theirs, ME, ViewerOrigin.Other)))
+    // Given several photos chosen behind the viewer, a photo only this phone has, or one somebody else is looking at, then neither.
+    assertEquals(emptyList<Any>(), covers(ViewerContext(theirs, ME, ViewerOrigin.Other, space = ViewedSpace(true), isOfSelection = true)))
+    assertEquals(emptyList<Any>(), covers(ViewerContext(local, ME, ViewerOrigin.Other, space = ViewedSpace(true))))
+    assertEquals(emptyList<Any>(), covers(ViewerContext(theirs, ME, ViewerOrigin.Other, space = ViewedSpace(true), readOnly = true)))
+    // Without the server it is there, and does nothing.
+    assertEquals(listOf(ViewerAction.SetSpaceCover to DisabledReason.Offline), covers(ViewerContext(theirs, ME, ViewerOrigin.Other, space = ViewedSpace(true), isOnline = false)))
+    // An album's cover is its owner's.
+    assertEquals(listOf(ViewerAction.SetAlbumCover to null), covers(ViewerContext(mine, ME, ViewerOrigin.Other, album = ViewedAlbum(false, false))))
+    assertEquals(emptyList<Any>(), covers(ViewerContext(mine, ME, ViewerOrigin.Other, album = ViewedAlbum(false, true, isOwner = false))))
+  }
 }

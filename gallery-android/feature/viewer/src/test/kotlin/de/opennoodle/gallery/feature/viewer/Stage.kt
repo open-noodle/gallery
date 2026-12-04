@@ -136,9 +136,20 @@ class FakePictures(var inexact: Boolean = false, var missing: Boolean = false) :
 /** Appendix B as the app has it, recording what is asked. */
 class FakeActions(var online: Boolean = true, var readOnly: Boolean = false) : ViewerActions {
   val acts = ArrayList<Pair<ViewerAct, AssetDetails>>()
+  /** What was asked, with the scope of the photos it was asked among. */
+  val scoped = ArrayList<Pair<ViewerAct, de.opennoodle.gallery.core.api.TimelineScope?>>()
   var outcome: ActOutcome = ActOutcome.Done
-  override fun context(photo: AssetDetails, origin: ViewerOrigin) =
-    ViewerContext(AssetFacts(photo.ref, photo.owner, photo.kind, photo.visibility, photo.deletedAt != null, photo.isFavorite, photo.stack), me, origin, isOnline = online, readOnly = readOnly)
+  val places = HashMap<de.opennoodle.gallery.core.api.TimelineScope, ViewerPlace>()
+  var deviceDeletion = false
+  override fun context(photo: AssetDetails, origin: ViewerOrigin) = ViewerContext(
+    AssetFacts(photo.ref, photo.owner, photo.kind, photo.visibility, photo.deletedAt != null, photo.isFavorite, photo.stack), me, origin, isOnline = online, readOnly = readOnly,
+    deviceDeletion = deviceDeletion,
+  )
+  override fun placeOf(scope: de.opennoodle.gallery.core.api.TimelineScope) = kotlinx.coroutines.flow.flowOf(places[scope])
+  override suspend fun act(act: ViewerAct, photo: AssetDetails, origin: ViewerOrigin, scope: de.opennoodle.gallery.core.api.TimelineScope?): ActOutcome {
+    scoped += act to scope
+    return act(act, photo, origin)
+  }
   /** Slideshow and Cast, which a slice adds, are handled once listed here. */
   var also = emptySet<ViewerAction>()
   override fun handles(action: ViewerAction) = action != ViewerAction.Slideshow && action != ViewerAction.Cast || action in also

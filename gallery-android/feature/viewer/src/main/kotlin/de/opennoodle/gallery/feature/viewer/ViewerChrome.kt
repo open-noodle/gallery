@@ -29,6 +29,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -122,7 +124,10 @@ internal fun ViewerChrome(
   val scope = rememberCoroutineScope()
   val haptics = LocalHaptics.current
   val actions = stage.actions
-  val context = actions.context(photo, origin)
+  // The album or space the photos are of, for what its cover may be.
+  val within = stage.opened?.scope
+  val place by remember(actions, within) { within?.let(actions::placeOf) ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsStateWithLifecycle(null)
+  val context = actions.context(photo, origin, place)
   var message by remember { mutableStateOf<Message?>(null) }
   val toasts = remember { SnackbarHostState() }
   val undoLabel = tr(S.undo)
@@ -151,7 +156,7 @@ internal fun ViewerChrome(
       else -> Unit
     }
     scope.launch {
-      when (val outcome = actions.act(act, photo, origin)) {
+      when (val outcome = actions.act(act, photo, origin, within)) {
         ActOutcome.Done -> Unit
         is ActOutcome.Told -> message = Message(outcome.text, outcome.undo)
         is ActOutcome.Failed -> {
@@ -265,7 +270,7 @@ private fun TopBar(
 internal class ChromeExtras(val row: RowKey, val spatial: SpatialState, val moments: MomentsState)
 
 /** An entry of the menu that is no action of appendix B's. */
-internal class MenuExtra(val label: StringKey, val tag: String, val enabled: Boolean, val onClick: () -> Unit)
+internal class MenuExtra(val label: StringKey, val icon: ImageVector, val tag: String, val enabled: Boolean, val onClick: () -> Unit)
 
 @Composable
 private fun ExtraButtons(stage: ViewerStage, photo: AssetDetails, online: Boolean, extras: ChromeExtras) {
@@ -297,10 +302,10 @@ private fun extraEntries(photo: AssetDetails, online: Boolean, extras: ChromeExt
   val facts = spatial.facts[row]?.takeIf { spatial.isAvailable && photo.ref.row == row && it.mayChange } ?: return emptyList()
   val enabled = online && !spatial.isBusy
   return buildList {
-    add(MenuExtra(S.spatial_scene_refresh_depth_map, "menu:RefreshDepth", enabled) { spatial.act(row, photo, null, refresh = true) })
-    if (facts.isOffered) add(MenuExtra(S.spatial_scene_stop_offering_photo, "menu:StopOffering", enabled) { spatial.act(row, photo, false, refresh = false) })
-    else add(MenuExtra(S.spatial_scene_offer_photo, "menu:Offer", enabled) { spatial.act(row, photo, true, refresh = false) })
-    if (facts.choice != null) add(MenuExtra(S.spatial_scene_use_automatic, "menu:Automatic", enabled) { spatial.act(row, photo, null, refresh = false) })
+    add(MenuExtra(S.spatial_scene_refresh_depth_map, ViewerIcons.Refresh, "menu:RefreshDepth", enabled) { spatial.act(row, photo, null, refresh = true) })
+    if (facts.isOffered) add(MenuExtra(S.spatial_scene_stop_offering_photo, de.opennoodle.gallery.ui.design.components.Icons.Hide, "menu:StopOffering", enabled) { spatial.act(row, photo, false, refresh = false) })
+    else add(MenuExtra(S.spatial_scene_offer_photo, ViewerIcons.Scene, "menu:Offer", enabled) { spatial.act(row, photo, true, refresh = false) })
+    if (facts.choice != null) add(MenuExtra(S.spatial_scene_use_automatic, ViewerIcons.Automatic, "menu:Automatic", enabled) { spatial.act(row, photo, null, refresh = false) })
   }
 }
 
@@ -312,30 +317,66 @@ private fun Menu(stage: ViewerStage, context: de.opennoodle.gallery.core.api.Vie
   Box {
     RoundButton(ViewerIcons.More, tr(S.more), "viewer-menu", tint = OnPhoto.content) { open = true }
     DropdownMenu(open, { open = false }, Modifier.testTag("viewer-menu-list").semantics { testTagsAsResourceId = true }) {
-      for ((action, disabled) in entries) {
-        DropdownMenuItem(
-          text = { Text(tr(labelOf(action))) },
-          enabled = disabled == null,
-          onClick = {
-            open = false
-            if (action == ViewerAction.OpenInfo) onDetails() else act(ViewerAct.Menu(action))
-          },
-          modifier = Modifier.testTag("menu:${action.name}"),
-        )
+      // What removes comes last, in red, after a line (the design language).
+      val (danger, safe) = entries.partition { (action, _) -> action in DANGER }
+      @Composable
+      fun entry(action: ViewerAction, disabled: de.opennoodle.gallery.core.api.DisabledReason?) = MenuRow(tr(labelOf(action)), iconOf(action), "menu:${action.name}", disabled == null, action in DANGER) {
+        open = false
+        if (action == ViewerAction.OpenInfo) onDetails() else act(ViewerAct.Menu(action))
       }
-      for (entry in extra) {
-        DropdownMenuItem(
-          text = { Text(tr(entry.label)) },
-          enabled = entry.enabled,
-          onClick = {
-            open = false
-            entry.onClick()
-          },
-          modifier = Modifier.testTag(entry.tag),
-        )
+      for ((action, disabled) in safe) entry(action, disabled)
+      for (more in extra) MenuRow(tr(more.label), more.icon, more.tag, more.enabled, false) {
+        open = false
+        more.onClick()
+      }
+      if (danger.isNotEmpty()) {
+        HorizontalDivider(Modifier.testTag("viewer-menu-line"))
+        for ((action, disabled) in danger) entry(action, disabled)
       }
     }
   }
+}
+
+@Composable
+private fun MenuRow(text: String, icon: ImageVector, tag: String, enabled: Boolean, danger: Boolean, onClick: () -> Unit) {
+  val red = MaterialTheme.colorScheme.error
+  DropdownMenuItem(
+    text = { Text(text) },
+    onClick = onClick,
+    modifier = Modifier.testTag(tag).semantics { if (danger) this[Danger] = true },
+    leadingIcon = { Icon(icon, null, Modifier.testTag("menu-icon")) },
+    enabled = enabled,
+    colors = if (danger) MenuDefaults.itemColors(textColor = red, leadingIconColor = red) else MenuDefaults.itemColors(),
+  )
+}
+
+/** Entries that remove the photo from somewhere. */
+private val DANGER = setOf(ViewerAction.RemoveFromAlbum, ViewerAction.RemoveDeviceCopy, ViewerAction.Delete)
+
+internal fun iconOf(action: ViewerAction): ImageVector = when (action) {
+  ViewerAction.OpenInfo -> ViewerIcons.Info
+  ViewerAction.LikeActivity -> ViewerIcons.Chat
+  ViewerAction.Share -> ViewerIcons.Share
+  ViewerAction.ShareLink -> ViewerIcons.Link
+  ViewerAction.Cast -> ViewerIcons.Cast
+  ViewerAction.SetAlbumCover, ViewerAction.SetSpaceCover -> ViewerIcons.Image
+  ViewerAction.SimilarPhotos -> ViewerIcons.ImageSearch
+  ViewerAction.SetProfilePicture -> ViewerIcons.Account
+  ViewerAction.ViewInTimeline -> ViewerIcons.Calendar
+  ViewerAction.Slideshow -> de.opennoodle.gallery.ui.design.components.Icons.Slideshow
+  ViewerAction.Download -> ViewerIcons.Download
+  ViewerAction.Upload -> ViewerIcons.Upload
+  ViewerAction.OpenInBrowser -> ViewerIcons.OpenInNew
+  ViewerAction.Unstack -> ViewerIcons.Unstack
+  ViewerAction.Archive -> ViewerIcons.Archive
+  ViewerAction.Unarchive -> ViewerIcons.Unarchive
+  ViewerAction.MoveToLockedFolder -> ViewerIcons.Lock
+  ViewerAction.RemoveFromLockedFolder -> ViewerIcons.LockOpen
+  ViewerAction.RemoveFromAlbum -> ViewerIcons.RemoveCircle
+  ViewerAction.RestoreFromTrash -> ViewerIcons.Restore
+  ViewerAction.RemoveDeviceCopy -> ViewerIcons.PhoneErase
+  ViewerAction.Delete -> ViewerIcons.Delete
+  ViewerAction.Troubleshoot -> ViewerIcons.Bug
 }
 
 @Composable
@@ -459,6 +500,7 @@ internal fun labelOf(action: ViewerAction): StringKey = when (action) {
   ViewerAction.ShareLink -> S.share_link
   ViewerAction.Cast -> S.cast
   ViewerAction.SetAlbumCover -> S.set_as_album_cover
+  ViewerAction.SetSpaceCover -> S.set_as_space_cover
   ViewerAction.SimilarPhotos -> S.search_mode_similar_to
   ViewerAction.SetProfilePicture -> S.set_as_profile_picture
   ViewerAction.ViewInTimeline -> S.view_in_timeline
@@ -502,3 +544,6 @@ internal fun errorText(error: AppError): StringKey = when (error) {
 }
 
 private const val STRIP_SIDE = 132
+
+/** A menu entry that removes something, drawn in red. */
+internal val Danger = androidx.compose.ui.semantics.SemanticsPropertyKey<Boolean>("Danger")

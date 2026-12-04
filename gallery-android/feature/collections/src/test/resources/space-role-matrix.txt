@@ -1,25 +1,25 @@
-actor     setting       server  space-add menu-timeline menu-members menu-albums menu-edit menu-leave menu-delete add-member change-role remove-member permissions
-Owner     NoSetting     online  on  on  on  on  on  -   on  on  on  on  -  
-Owner     NoSetting     offline off off on  on  off -   off -   -   -   -  
-Owner     EditorsMay    online  on  on  on  on  on  -   on  on  on  on  on 
-Owner     EditorsMay    offline off off on  on  off -   off -   -   -   -  
-Owner     EditorsMayNot online  on  on  on  on  on  -   on  on  on  on  on 
-Owner     EditorsMayNot offline off off on  on  off -   off -   -   -   -  
-Editor    NoSetting     online  on  on  on  on  on  on  -   -   -   -   -  
-Editor    NoSetting     offline off off on  on  off off -   -   -   -   -  
-Editor    EditorsMay    online  on  on  on  on  on  on  -   on  on  -   -  
-Editor    EditorsMay    offline off off on  on  off off -   -   -   -   -  
-Editor    EditorsMayNot online  on  on  on  on  on  on  -   -   -   -   -  
-Editor    EditorsMayNot offline off off on  on  off off -   -   -   -   -  
-Viewer    NoSetting     online  -   on  on  on  -   on  -   -   -   -   -  
-Viewer    NoSetting     offline -   off on  on  -   off -   -   -   -   -  
-Viewer    EditorsMay    online  -   on  on  on  -   on  -   -   -   -   -  
-Viewer    EditorsMay    offline -   off on  on  -   off -   -   -   -   -  
-Viewer    EditorsMayNot online  -   on  on  on  -   on  -   -   -   -   -  
-Viewer    EditorsMayNot offline -   off on  on  -   off -   -   -   -   -  
-NotMember NoSetting     online  -   -   -   -   -   -   -   -   -   -   -  
-NotMember NoSetting     offline -   -   -   -   -   -   -   -   -   -   -  
-NotMember EditorsMay    online  -   -   -   -   -   -   -   -   -   -   -  
-NotMember EditorsMay    offline -   -   -   -   -   -   -   -   -   -   -  
-NotMember EditorsMayNot online  -   -   -   -   -   -   -   -   -   -   -  
-NotMember EditorsMayNot offline -   -   -   -   -   -   -   -   -   -   -  
+actor     setting       server  space-add menu-timeline menu-members menu-albums menu-edit menu-cover menu-leave menu-delete add-member change-role remove-member permissions
+Owner     NoSetting     online  on  on  on  on  on  on  -   on  on  on  on  -  
+Owner     NoSetting     offline off off on  on  off off -   off -   -   -   -  
+Owner     EditorsMay    online  on  on  on  on  on  on  -   on  on  on  on  on 
+Owner     EditorsMay    offline off off on  on  off off -   off -   -   -   -  
+Owner     EditorsMayNot online  on  on  on  on  on  on  -   on  on  on  on  on 
+Owner     EditorsMayNot offline off off on  on  off off -   off -   -   -   -  
+Editor    NoSetting     online  on  on  on  on  on  on  on  -   -   -   -   -  
+Editor    NoSetting     offline off off on  on  off off off -   -   -   -   -  
+Editor    EditorsMay    online  on  on  on  on  on  on  on  -   on  on  -   -  
+Editor    EditorsMay    offline off off on  on  off off off -   -   -   -   -  
+Editor    EditorsMayNot online  on  on  on  on  on  on  on  -   -   -   -   -  
+Editor    EditorsMayNot offline off off on  on  off off off -   -   -   -   -  
+Viewer    NoSetting     online  -   on  on  on  -   -   on  -   -   -   -   -  
+Viewer    NoSetting     offline -   off on  on  -   -   off -   -   -   -   -  
+Viewer    EditorsMay    online  -   on  on  on  -   -   on  -   -   -   -   -  
+Viewer    EditorsMay    offline -   off on  on  -   -   off -   -   -   -   -  
+Viewer    EditorsMayNot online  -   on  on  on  -   -   on  -   -   -   -   -  
+Viewer    EditorsMayNot offline -   off on  on  -   -   off -   -   -   -   -  
+NotMember NoSetting     online  -   -   -   -   -   -   -   -   -   -   -   -  
+NotMember NoSetting     offline -   -   -   -   -   -   -   -   -   -   -   -  
+NotMember EditorsMay    online  -   -   -   -   -   -   -   -   -   -   -   -  
+NotMember EditorsMay    offline -   -   -   -   -   -   -   -   -   -   -   -  
+NotMember EditorsMayNot online  -   -   -   -   -   -   -   -   -   -   -   -  
+NotMember EditorsMayNot offline -   -   -   -   -   -   -   -   -   -   -   -  

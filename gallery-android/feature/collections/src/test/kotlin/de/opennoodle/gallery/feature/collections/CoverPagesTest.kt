@@ -1,0 +1,211 @@
+package de.opennoodle.gallery.feature.collections
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.opennoodle.gallery.core.api.Album
+import de.opennoodle.gallery.core.api.AlbumOrder
+import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.CollectionChange
+import de.opennoodle.gallery.core.api.Mutation
+import de.opennoodle.gallery.core.api.Space
+import de.opennoodle.gallery.core.model.AlbumRole
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.core.model.SpaceRole
+import de.opennoodle.gallery.feature.collections.albums.AlbumModel
+import de.opennoodle.gallery.feature.collections.albums.AlbumPage
+import de.opennoodle.gallery.feature.collections.albums.CollectionHooks
+import de.opennoodle.gallery.feature.collections.spaces.SpaceModel
+import de.opennoodle.gallery.feature.collections.spaces.SpacePage
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import kotlin.math.abs
+
+/**
+ * Space and album pages open on their cover (spec 2026-12-04 section 8, `HeroHeader`, `SpacePage.swift`, `AlbumPage.swift`), and
+ * their covers are changed from their menus.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w412dp-h915dp-mdpi")
+class CoverPagesTest {
+  @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+  private val collections = FakeCollections()
+  private val mutations = FakeMutations()
+  private val timelines = FakeTimelines()
+  private val family = id("Family")
+  private val alps = id("Alps")
+  private val photo: AssetDetails = FakeTimelines.details(RowKey(0, 7), id("me"))
+
+  /** Where the grid says how far it scrolled; the test moves it. */
+  private var scroll: PageScroll? = null
+  private val grid = object : PhotoGrid {
+    @Composable
+    override fun Photos(page: GridPage, header: @Composable () -> Unit) {
+      scroll = page.scroll
+      PlainGrid.Photos(page, header)
+    }
+  }
+
+  private fun covered(space: Space, cover: AssetDetails?) = Space(
+    space.id, space.name, space.description, space.color, space.createdBy, cover, space.coverCropY, space.hasPeople, space.hasPets, space.lastActivityAt,
+    space.createdAt, space.updatedAt, space.members, space.photos, space.albums, space.recent, space.role, space.showsInTimeline, space.newPhotos,
+    space.lastContributor, space.management,
+  )
+
+  private fun spacePage(role: SpaceRole = SpaceRole.Owner, cover: AssetDetails? = photo) {
+    collections.showSpace(covered(space("Family", role, description = "Our photos"), cover))
+    compose.setContent {
+      Window {
+        val scope = rememberCoroutineScope()
+        val model = remember { SpaceModel(scope, collections, timelines, MutableStateFlow(context()), syncDone(), family) }
+        SpacePage(model, collections, grid, NoPictures, CollectionHooks({})) { }
+      }
+    }
+    compose.waitForIdle()
+  }
+
+  private fun albumPage(role: AlbumRole = AlbumRole.Owner) {
+    val owner = if (role == AlbumRole.Owner) "me" else "ann"
+    val made = album("Alps", owner = owner, role = role, shared = true)
+    val shown = Album(
+      made.id, made.name, made.description, made.createdAt, made.updatedAt, photo, made.isActivityEnabled, AlbumOrder.NewestFirst, made.photos, made.firstAt,
+      made.lastAt, made.owner, made.role, made.isShared,
+    )
+    collections.showAlbum(details(shown, owner to AlbumRole.Owner, "me" to role))
+    compose.setContent {
+      Window {
+        val scope = rememberCoroutineScope()
+        val model = remember { AlbumModel(scope, collections, mutations, timelines, MutableStateFlow(context()), alps) }
+        AlbumPage(model, collections, grid, NoPictures, CollectionHooks({})) { }
+      }
+    }
+    compose.waitForIdle()
+  }
+
+  private fun title() = compose.onNodeWithTag("page-title", useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
+
+  private fun scrollTo(y: Float, time: String? = null) {
+    compose.runOnIdle {
+      scroll!!.y = y
+      scroll!!.time = time
+    }
+    compose.waitForIdle()
+  }
+
+  @Test
+  fun `a space opens on its cover, its words over it, and the bar says nothing until the cover has scrolled by`() {
+    // Given a space with a cover, when its page opens.
+    spacePage()
+    // Then the photo is at the top, edge to edge, the name and the rest on it, and the bar keeps only its buttons.
+    compose.onNodeWithTag("cover").assertIsDisplayed()
+    compose.onNodeWithTag("cover-photo").assertExists()
+    compose.onNodeWithTag("space-header").assertIsDisplayed()
+    compose.onNodeWithText("Our photos").assertIsDisplayed()
+    val cover = compose.onNodeWithTag("cover").fetchSemanticsNode()
+    assertEquals(0f, cover.positionInRoot.y, .5f)
+    assertEquals(compose.onNodeWithTag("window").fetchSemanticsNode().size.width, cover.size.width)
+    assertEquals("", title())
+    compose.onNodeWithTag("back").assertIsDisplayed()
+    compose.onNodeWithTag("space-menu").assertIsDisplayed()
+    // When the photos scroll a little, the cover goes up with them and its photo less (parallax).
+    scrollTo(100f)
+    val moved = compose.onNodeWithTag("cover").fetchSemanticsNode().positionInRoot.y
+    val photoAt = compose.onNodeWithTag("cover-photo", useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
+    assertEquals(-100f, moved, .5f)
+    assertEquals(100f * PARALLAX, photoAt - moved, .5f)
+    assertEquals("", title())
+    // When it has scrolled by, the bar says the name and the time on screen.
+    scrollTo(5000f, "May 2024")
+    assertEquals("Family", title())
+    compose.onNodeWithTag("page-subtitle", useUnmergedTree = true).assertTextEquals("May 2024")
+    // And back at the top it is empty again.
+    scrollTo(0f, "May 2024")
+    assertEquals("", title())
+    compose.onAllNodesWithTag("page-subtitle", useUnmergedTree = true).assertCountEquals(0)
+  }
+
+  @Test
+  fun `a space without a cover shows its colour`() {
+    spacePage(cover = null)
+    compose.onNodeWithTag("cover-ground").assertExists()
+    compose.onAllNodesWithTag("cover-photo").assertCountEquals(0)
+  }
+
+  @Test
+  fun `its owners and editors choose a cover among its photos from the menu`() {
+    // Given an editor.
+    spacePage(SpaceRole.Editor)
+    // When they choose Change cover and tap a photo.
+    compose.onNodeWithTag("space-menu").performClick()
+    compose.onNodeWithTag("menu-cover").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("cover-picker").assertIsDisplayed()
+    compose.onNodeWithTag("tile:1").performClick()
+    compose.waitForIdle()
+    // Then that photo is asked to be the cover, the page is back, and it says so.
+    assertEquals(CollectionChange.EditSpace(family, cover = RemoteId(1, 2)), collections.changes.last())
+    compose.onAllNodesWithTag("cover-picker").assertCountEquals(0)
+    compose.onNodeWithText("Space cover updated").assertIsDisplayed()
+  }
+
+  @Test
+  fun `back leaves the cover as it was`() {
+    spacePage()
+    compose.onNodeWithTag("space-menu").performClick()
+    compose.onNodeWithTag("menu-cover").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("back").performClick()
+    compose.waitForIdle()
+    compose.onAllNodesWithTag("cover-picker").assertCountEquals(0)
+    assertTrue(collections.changes.none { it is CollectionChange.EditSpace })
+  }
+
+  @Test
+  fun `an album opens on its cover, and its owner changes it from the menu`() {
+    albumPage()
+    compose.onNodeWithTag("cover").assertIsDisplayed()
+    compose.onNodeWithTag("album-header").assertIsDisplayed()
+    assertEquals("", title())
+    compose.onNodeWithTag("album-menu").performClick()
+    compose.onNodeWithTag("menu-cover").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("tile:0").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf<Mutation>(Mutation.SetAlbumCover(alps, RemoteId(1, 1))), mutations.asked)
+    compose.onNodeWithText("Album cover updated").assertIsDisplayed()
+  }
+
+  @Test
+  fun `a member of an album who does not own it is not offered its cover`() {
+    albumPage(AlbumRole.Editor)
+    compose.onNodeWithTag("album-menu").performClick()
+    compose.waitForIdle()
+    compose.onAllNodesWithTag("menu-cover").assertCountEquals(0)
+  }
+
+  @Test
+  fun `the shade under the words is the cover's own colour, dark enough for white`() {
+    val red = shadeOf(androidx.compose.ui.graphics.Color(.9f, .1f, .1f))
+    assertTrue(red.red > red.green && abs(red.red - .2f) < .01f)
+    assertEquals(androidx.compose.ui.graphics.Color(.1f, .1f, .1f), shadeOf(androidx.compose.ui.graphics.Color(.1f, .1f, .1f)))
+    assertEquals(shadeOf(null), coverShade(null))
+  }
+}

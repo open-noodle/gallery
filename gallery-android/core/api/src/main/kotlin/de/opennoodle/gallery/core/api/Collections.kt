@@ -221,8 +221,10 @@ sealed interface CollectionChange {
 
   data class CreateSpace(val name: String, val description: String? = null) : CollectionChange
 
-  /** Null leaves a thing as it is; an empty [description] clears it. */
-  data class EditSpace(val space: RemoteId, val name: String? = null, val description: String? = null, val color: String? = null) : CollectionChange
+  /** Null leaves a thing as it is; an empty [description] clears it. A [cover] must be one of the space's photos. */
+  data class EditSpace(
+    val space: RemoteId, val name: String? = null, val description: String? = null, val color: String? = null, val cover: RemoteId? = null,
+  ) : CollectionChange
   data class DeleteSpace(val space: RemoteId) : CollectionChange
   data class LeaveSpace(val space: RemoteId) : CollectionChange
 

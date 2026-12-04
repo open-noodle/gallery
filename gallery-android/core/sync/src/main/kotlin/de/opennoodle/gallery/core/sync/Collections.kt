@@ -269,8 +269,8 @@ class Collections(
         }
         CollectionResult(error, created)
       }
-      is CollectionChange.EditSpace -> done({ server.editSpace(change.space, change.name?.trim(), change.description, change.color) }) {
-        patchSpace(change.space, change.name?.trim(), change.description, change.color, now())
+      is CollectionChange.EditSpace -> done({ server.editSpace(change.space, change.name?.trim(), change.description, change.color, change.cover) }) {
+        patchSpace(change.space, change.name?.trim(), change.description, change.color, now(), change.cover)
       }
       is CollectionChange.DeleteSpace -> gone({ server.deleteSpace(change.space) }) { patchSpaceGone(change.space, viewer, now()) }
       is CollectionChange.LeaveSpace -> gone({ server.removeMember(change.space, viewer) }) { patchSpaceGone(change.space, viewer, now()) }
