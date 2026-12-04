@@ -176,6 +176,26 @@ object Icons {
       " -1.5v-5a1.5 1.5 0 0 1 1.5 -1.5zM15 15v4h4v-4z",
   )
 
+  /** The Library tab, every photo (Material `PhotoLibrary`). */
+  val PhotoLibrary = icon(
+    "M22 16V4c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2zm-11-4l2.03 2.71L16 11l4 5H8l3-4zM2 6v14c0" +
+      " 1.1.9 2 2 2h14v-2H4V6H2z",
+  )
+  val PhotoLibraryOutline = icon(
+    "M20 4v12H8V4h12m0-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8.5 9.67l1.69 2.26 2.48-3.1L19" +
+      " 15H9zM2 6v14c0 1.1.9 2 2 2h14v-2H4V6H2z",
+  )
+
+  /** The Collections tab (Material `CollectionsBookmark`). */
+  val CollectionsBookmark = icon(
+    "M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 10l-2.5-1.5L15" +
+      " 12V4h5v8z",
+  )
+  val CollectionsBookmarkOutline = icon(
+    "M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6z M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h4v8l2.5" +
+      "-1.5L17 12V4h3v12z",
+  )
+
   private fun icon(path: String, mirrored: Boolean = false): ImageVector =
     ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f, autoMirror = mirrored)
       .addPath(addPathNodes(path), fill = SolidColor(Color.Black))
