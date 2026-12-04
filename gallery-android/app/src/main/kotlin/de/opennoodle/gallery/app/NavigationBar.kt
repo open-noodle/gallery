@@ -2,7 +2,8 @@ package de.opennoodle.gallery.app
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.model.Bar
@@ -14,8 +15,9 @@ import de.opennoodle.gallery.core.rest.cleanup.Support
 /** The window has room both ways, as the shell decides it: the wide bar is the one shown, and arranged. */
 @Composable
 internal fun isWideWindow(): Boolean {
-  val configuration = LocalConfiguration.current
-  return Bar.isWide(configuration.screenWidthDp.toFloat(), configuration.screenHeightDp.toFloat())
+  val size = LocalWindowInfo.current.containerSize
+  val density = LocalDensity.current.density
+  return Bar.isWide(size.width / density, size.height / density)
 }
 
 /** Cleanup's probe found it on the server; false until it has. */
