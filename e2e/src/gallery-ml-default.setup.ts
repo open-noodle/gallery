@@ -1,4 +1,5 @@
 import { getConfig, updateConfig } from '@immich/sdk';
+import { setTimeout } from 'node:timers/promises';
 import { asBearerAuth, utils } from 'src/utils.js';
 
 /**
@@ -7,7 +8,22 @@ on. Upstream locks it with `IMMICH_CONFIG_MACHINE_LEARNING_ENABLED` since immich
 set the default. `utils.resetDatabase` seeds the off default into the database after every reset, but each server
 process (API and microservices) built its config at boot, from an empty database. Saving the seeded config once
 through the API sends the config update that rebuilds both, before any spec runs.
+
+Booting with machine learning on also sized `smart_search` for the default CLIP model, SigLIP2 (768) since
+immich-33842, while the specs seed 512-d embeddings. Switching smart search on once with `ViT-B-32__openai` sizes the
+column back to 512; it only changes again when smart search is switched on with another model.
 */
+const CLIP_MODEL = 'ViT-B-32__openai';
+const CLIP_DIMENSIONS = 512;
+
+const embeddingDimensions = async () => {
+  const db = await utils.connectDatabase();
+  const { rows } = await db.query<{ dimensions: number }>(
+    `SELECT atttypmod AS dimensions FROM pg_attribute WHERE attrelid = 'smart_search'::regclass AND attname = 'embedding'`,
+  );
+  return rows[0]?.dimensions;
+};
+
 export default async function startWithMachineLearningOff() {
   utils.initSdk();
   await utils.resetDatabase();
@@ -17,6 +33,19 @@ export default async function startWithMachineLearningOff() {
   if (config.machineLearning.enabled) {
     throw new Error('machine learning should be off after utils.resetDatabase');
   }
+
+  const clip = { ...config.machineLearning.clip, enabled: true, modelName: CLIP_MODEL };
+  await updateConfig(
+    { adminConfigDto: { ...config, machineLearning: { ...config.machineLearning, enabled: true, clip } } },
+    { headers },
+  );
+  for (let attempt = 0; (await embeddingDimensions()) !== CLIP_DIMENSIONS; attempt++) {
+    if (attempt >= 50) {
+      throw new Error(`smart_search.embedding is ${await embeddingDimensions()}-d, expected ${CLIP_DIMENSIONS}`);
+    }
+    await setTimeout(200);
+  }
+
   await updateConfig({ adminConfigDto: config }, { headers });
   await utils.resetDatabase();
   await utils.disconnectDatabase();
