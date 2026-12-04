@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -79,7 +80,6 @@ import de.opennoodle.gallery.ui.timeline.overview.libraryViewGroup
 import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewInTab
 import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewIndex
 import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewState
-import de.opennoodle.gallery.ui.timeline.rememberTimeOnScreen
 import de.opennoodle.gallery.ui.timeline.rememberTimelineState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -160,18 +160,29 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: PhotosPictures, modif
   }
 
   // ---- the shell's header and dock
-  val told = rememberTimeOnScreen(timeline, snapshot, settings.dayHeadings)
+  val top = remember(timeline) { GridTop(timeline) }
+  // Read as they change, not with every pixel scrolled.
+  val atTop by remember(top) { derivedStateOf { top.atTop } }
+  val underTitle by remember(top) { derivedStateOf { top.underTitle } }
+  val told = rememberTitleDates(timeline, snapshot, settings.dayHeadings)
   val selectedText = if (count > 0) tr(S.selected_count, "count" to count) else null
-  val options = displayOptions(state, settings, timeline, overview, model)
+  val options = displayOptions(state, settings, timeline, overview, model, hasLane = hooks.lane != null)
   val overviewTitle = rememberOverviewInTab(host, overview, index)
+  val all = overview.current == Grouping.All
+  val stands = count == 0 && all && atTop
+  val overPhotos = all && snapshot != null && snapshot.size > 0 && underTitle
   SideEffect {
     host.display = options
     host.title = when {
       selectedText != null -> TabTitle(selectedText, order = count.toLong(), kind = KIND_SELECTED)
       overviewTitle != null -> overviewTitle
-      told != null && snapshot != null -> TabTitle(told.line, told.under.ifEmpty { null }, told.order, KIND_TIME)
+      // Where the photos carry the dates the title is empty, and fades to it.
+      told != null && snapshot != null -> TabTitle(told.line, told.under.ifEmpty { null }, told.order, if (told.line.isEmpty()) KIND_NO_DATE else KIND_TIME)
       else -> null
     }
+    // At the very top of All, from the first moment and while the photos load too, the mark and the tab's name stand there.
+    host.markStands = stands
+    host.overPhotos = overPhotos
     host.selecting = count > 0
   }
   val stopSelecting = tr(S.close)
@@ -182,12 +193,20 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: PhotosPictures, modif
   DisposableEffect(host) {
     onDispose {
       host.title = null
+      host.markStands = false
+      host.overPhotos = false
       host.display = null
       host.actions = null
       host.selecting = false
     }
   }
-  LaunchedEffect(host, timeline, overview) { host.taps.collect { if (it.again && overview.current == Grouping.All) timeline.scrollToTop() } }
+  // Tapped again, or its mark tapped: All, and then its top (iOS `PhotosPage.again`).
+  LaunchedEffect(host, timeline, overview) {
+    host.taps.collect {
+      if (!it.again) return@collect
+      if (overview.current == Grouping.All) timeline.scrollToTop() else overview.choose(Grouping.All)
+    }
+  }
 
   // Chosen in the settings, it starts there again.
   LaunchedEffect(settings.density, settings.tilesPerRow) { if (settings.density == null) timeline.snapTo(Levels.of(settings.tilesPerRow)) }
@@ -229,7 +248,10 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: PhotosPictures, modif
         shown = true
       }
 
-      override fun onScrolled(by: Float, offset: Float, atEnd: Boolean) = host.dock.scrolled(by, offset, atEnd)
+      override fun onScrolled(by: Float, offset: Float, atEnd: Boolean) {
+        top.scrolled(offset)
+        host.dock.scrolled(by, offset, atEnd)
+      }
 
       override fun onLevel(level: Int) = model.change { it.copy(density = level) }
     }
@@ -264,9 +286,11 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: PhotosPictures, modif
         uploads = uploads,
         listener = listener,
         hold = !host.isShown || isCovered,
-        lane = hooks.lane.takeIf { snapshot != null && count == 0 },
+        lane = hooks.lane.takeIf { snapshot != null && count == 0 && settings.memoryLane },
+        // SEE-THROUGH: once ui/timeline's Timeline takes it, pass `seeThroughTop = true` here and remove TitleScrim below.
       )
     }
+    TitleScrim(host.overPhotos)
     chosen?.let { selected -> hooks.actions?.invoke(this, selected, host) }
     if (snapshot == null) {
       EmptyPhotos(
@@ -286,7 +310,7 @@ private fun gridRoom(host: TabHost): GridRoom {
 }
 
 @Composable
-private fun displayOptions(state: PhotosState, settings: PhotoGridSettings, timeline: TimelineState, overview: OverviewState, model: PhotosModel): DisplayOptions {
+private fun displayOptions(state: PhotosState, settings: PhotoGridSettings, timeline: TimelineState, overview: OverviewState, model: PhotosModel, hasLane: Boolean): DisplayOptions {
   val strings = LocalStrings.current
   val canZoomIn = timeline.canZoomIn
   val canZoomOut = timeline.canZoomOut
@@ -294,8 +318,11 @@ private fun displayOptions(state: PhotosState, settings: PhotoGridSettings, time
     if (state.canChooseView) libraryViewGroup(strings, state.view, model::choose) else null,
     if (overview.current != Grouping.All) cardSizeGroup(strings, overview) else DisplayGroup(
       null,
-      listOf(
+      listOfNotNull(
         dayHeadingsOption(strings, settings.dayHeadings) { model.change { it.copy(dayHeadings = !it.dayHeadings) } },
+        if (!hasLane) null else DisplayOption(strings.get(S.timeline_show_memories), Icons.Clock, settings.memoryLane, exclusive = false) {
+          model.change { it.copy(memoryLane = !it.memoryLane) }
+        },
         DisplayOption(strings.get(S.timeline_zoom_in), Icons.ZoomIn, on = false, exclusive = false, isAction = true, enabled = canZoomIn) { timeline.zoomIn() },
         DisplayOption(strings.get(S.timeline_zoom_out), Icons.ZoomOut, on = false, exclusive = false, isAction = true, enabled = canZoomOut) { timeline.zoomOut() },
       ),
@@ -313,6 +340,7 @@ private val noPhotos = IndexSnapshot(0, 0, null, LongArray(0), IntArray(0), IntA
 
 private const val KIND_TIME = 3
 private const val KIND_SELECTED = 4
+private const val KIND_NO_DATE = 5
 
 private val NothingSelected = MutableStateFlow(SelectionState.Empty)
 

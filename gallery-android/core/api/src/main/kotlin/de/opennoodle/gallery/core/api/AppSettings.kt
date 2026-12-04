@@ -177,6 +177,8 @@ data class PhotoGridSettings(
   val smoothScrubbing: Boolean = false,
   /** Remembered also while it means nothing, because no space is on the timeline. */
   val libraryView: LibraryView = LibraryView.Both,
+  /** The memories above the Library's photos. Per device, as on iOS. */
+  val memoryLane: Boolean = true,
 ) {
   /** Where the grid starts from now on. */
   fun withTilesPerRow(count: Int) = copy(tilesPerRow = count.coerceIn(TILES), density = null)

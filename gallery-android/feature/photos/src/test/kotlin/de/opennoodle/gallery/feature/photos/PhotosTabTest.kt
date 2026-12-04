@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -29,6 +30,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -364,6 +367,77 @@ class PhotosTabTest {
     compose.runOnIdle { settings.change { it.copy(photoGrid = it.photoGrid.withTilesPerRow(2)) } }
     compose.waitForIdle()
     compose.onNodeWithTag("display:Larger photos").assertIsNotEnabled()
+  }
+
+  // ---- the top (spec 2026-12-04, sections 3 and 4)
+
+  @Test fun `at the very top the mark stands for the dates, and scrolled the dates come with photos under them`() {
+    show()
+    frames(5)
+    compose.waitUntil(5_000) { host.title != null }
+    assertTrue("the mark at the top", host.markStands)
+    assertFalse(host.overPhotos)
+    compose.onAllNodesWithTag("title-scrim").assertCountEquals(0)
+    compose.onNodeWithTag("grid").performTouchInput { swipe(Offset(200f, 700f), Offset(200f, 200f), 300) }
+    compose.waitForIdle()
+    assertFalse("the dates once scrolled", host.markStands)
+    assertTrue("photos under the title", host.overPhotos)
+    compose.onNodeWithTag("title-scrim").assertExists()
+    // Back at the top, as the tab tapped again brings it.
+    compose.runOnIdle { host.tap(TabTap(again = true)) }
+    compose.waitForIdle()
+    frames()
+    assertTrue(host.markStands)
+    assertFalse(host.overPhotos)
+  }
+
+  @Test fun `Years and a selection have their own title, and no photos under it`() {
+    show()
+    frames(5)
+    compose.runOnIdle { host.grouping!!.choose(Grouping.Years) }
+    compose.waitForIdle()
+    assertFalse(host.markStands)
+    assertFalse(host.overPhotos)
+    compose.runOnIdle { host.grouping!!.choose(Grouping.All) }
+    compose.waitForIdle()
+    hold()
+    assertFalse("selected", host.markStands)
+  }
+
+  @Test fun `tapped again away from All it goes to All`() {
+    show()
+    compose.runOnIdle { host.grouping!!.choose(Grouping.Months) }
+    compose.waitForIdle()
+    compose.runOnIdle { host.tap(TabTap(again = true)) }
+    compose.waitForIdle()
+    assertEquals(Grouping.All, host.grouping!!.current)
+  }
+
+  @Test fun `far out the title says no date, nearer it does`() {
+    settings.state.value = AppSettings(photoGrid = PhotoGridSettings(density = 4))
+    show()
+    frames(5)
+    compose.waitUntil(5_000) { host.title != null }
+    assertEquals("", host.title!!.text)
+    assertNull(host.title!!.line)
+  }
+
+  @Test fun `memories can be hidden from the display options, and are shown by default`() {
+    var lane = false
+    hooks = PhotosHooks(lane = {
+      DisposableEffect(Unit) {
+        lane = true
+        onDispose { lane = false }
+      }
+    })
+    show()
+    frames(5)
+    assertTrue("shown by default", lane)
+    options()
+    compose.onNodeWithTag("display:Show memories").performClick()
+    compose.waitForIdle()
+    assertFalse(settings.state.value.photoGrid.memoryLane)
+    assertFalse("hidden", lane)
   }
 
   // ---- no photos
