@@ -106,6 +106,52 @@ class GridLayoutTest {
     }
   }
 
+  // ---- one photo a row, each at its own shape (iOS, 2026-12-04)
+
+  /** Wide, tall, unknown (a square), a panorama, and so on. */
+  private val shapes = ShortArray(list.size) { shortArrayOf(3072, 6144, 0, 1024)[it % 4] }
+
+  private fun shaped(arrangement: Arrangement, cols: Int = 1, header: Float = 50f, lead: Int = 0) =
+    GridLayout(list.size, 300, cols, 2f, Period.Day, arrangement, header, 100f, 40f, false, periodStarts(list, Period.Day), lead, shapes)
+
+  @Test fun `at one a row each photo is as tall as its shape makes it, a square where it is not known`() {
+    for (arrangement in listOf(Arrangement.Headings, Arrangement.Flow)) {
+      val layout = shaped(arrangement, header = if (arrangement == Arrangement.Flow) 0f else 50f)
+      assertTrue(layout.isShaped)
+      assertEquals(listOf(225f, 450f, 300f, 75f, 225f), (0..4).map(layout::cellHeight))
+      var below = Double.NEGATIVE_INFINITY
+      for (i in 0 until list.size) {
+        val top = layout.top(i)
+        assertTrue("$arrangement: $i in order, never over the one before", top >= below + 2 - 1e-9)
+        assertEquals("$arrangement: the middle of $i finds it", i, layout.at(150f, top + layout.cellHeight(i) / 2, true))
+        assertEquals("$arrangement: the gap under $i is no photo", -1, layout.at(150f, top + layout.cellHeight(i) + 1, true))
+        val section = layout.sectionOf(i)
+        val row = i - layout.starts[section]
+        assertEquals(top, layout.rowTop(section, row), 0.0)
+        assertEquals(layout.cellHeight(i), layout.rowHeight(section, row))
+        assertEquals("$arrangement: a point in $i is in its row", row, layout.rowAt(section, top + 3))
+        below = top + layout.cellHeight(i)
+      }
+      assertEquals("$arrangement: the list ends below its last photo", below + 2 + 40, layout.height, 1e-9)
+      if (arrangement == Arrangement.Headings) assertEquals("a section starts where its first photo's heading does", layout.top(2) - layout.header, layout.tops[1], 1e-9)
+    }
+    assertEquals("a heading is no photo", -1, shaped(Arrangement.Headings).let { it.at(150f, it.tops[1] + 10, true) })
+  }
+
+  @Test fun `shapes are kept only at one a row, and such a grid never starts part-way along a row`() {
+    assertTrue(!shaped(Arrangement.Flow, cols = 3).isShaped)
+    assertTrue(!layout(Arrangement.Flow, Period.Day, cols = 1).isShaped)
+    val layout = shaped(Arrangement.Flow, header = 0f)
+    assertTrue(layout.shifted(2) === layout)
+    assertEquals(0, shaped(Arrangement.Flow, header = 0f, lead = 3).lead)
+    // Without shapes rows go by the pitch, as they always did.
+    val square = layout(Arrangement.Headings, Period.Day)
+    assertEquals(square.top(2), square.rowTop(1, 0), 0.0)
+    assertEquals(square.cell, square.rowHeight(1, 0))
+    assertEquals(1, square.rowAt(0, square.tops[0] + square.header + square.pitch + 1))
+    assertEquals(square.cell, square.cellHeight(3))
+  }
+
   @Test fun `tiles per row means a density`() = assertEquals(listOf(0, 1, 2, 2, 3), (2..6).map(Levels::of))
 
   @Test fun `a phone has an odd number of columns at every level, so the middle one stays in the middle`() {

@@ -189,7 +189,7 @@ internal class GridNodes(private val view: TimelineView) : ExploreByTouchHelper(
     node.contentDescription = tileLabel(snapshot.flags[position], date, view.facts?.get(high, low), view.uploads.state(high, low), view.rules, words)
     val x = layout.left(position)
     val y = (layout.top(position) - model.scroll).toFloat()
-    node.setBoundsInParent(Rect(x.roundToInt(), y.roundToInt(), (x + layout.cell).roundToInt(), (y + layout.cell).roundToInt()))
+    node.setBoundsInParent(Rect(x.roundToInt(), y.roundToInt(), (x + layout.cell).roundToInt(), (y + layout.cellHeight(position)).roundToInt()))
     node.setCollectionItemInfo(CollectionItemInfoCompat.obtain(layout.rowOf(position), 1, layout.slot(position) % layout.cols, 1, false, isSelected))
     node.isSelected = isSelected
     node.isCheckable = view.selection.size > 0
@@ -227,12 +227,12 @@ internal class GridNodes(private val view: TimelineView) : ExploreByTouchHelper(
         bounds.set(left.roundToInt(), (middle - half).roundToInt(), (left + chips[k].width).roundToInt(), (middle + half).roundToInt())
         found = true
       }
-      if (!found) bounds.set(0, rowTop(layout, span.first), view.width, rowTop(layout, span.until - 1) + layout.cell.roundToInt())
+      if (!found) bounds.set(0, rowTop(layout, span.first), view.width, rowTop(layout, span.until - 1) + layout.cellHeight(span.until - 1).roundToInt())
     } else if (layout.arrangement == Arrangement.Headings) {
       val top = (layout.tops[layout.sectionOf(span.first)] - model.scroll).roundToInt()
       bounds.set(0, top, view.width, top + layout.header.roundToInt())
     } else {
-      bounds.set(0, rowTop(layout, span.first), view.width, rowTop(layout, span.until - 1) + layout.cell.roundToInt())
+      bounds.set(0, rowTop(layout, span.first), view.width, rowTop(layout, span.until - 1) + layout.cellHeight(span.until - 1).roundToInt())
     }
     // What is off the screen cannot be touched, and what is taller than it is all of it.
     bounds.top = max(bounds.top, 0)

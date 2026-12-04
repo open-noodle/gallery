@@ -9,7 +9,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.hypot
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -94,23 +96,23 @@ class GridModelTest {
   private var v = 0f
 
   // A place in the cell, 0 to 1, or in the gap after it, 1 to 2, as the model holds it: fingers between two photos are in a gap,
-  // which is as wide in two levels as the cells are not.
-  private fun share(layout: GridLayout, at: Float) = if (at <= layout.cell) at / layout.cell else 1 + (at - layout.cell) / layout.gap
+  // which is as wide in two levels as the cells are not. Down the screen a cell is as tall as its photo's shape makes it.
+  private fun share(layout: GridLayout, at: Float, cell: Float = layout.cell) = if (at <= cell) at / cell else 1 + (at - cell) / layout.gap
 
-  private fun place(layout: GridLayout, share: Float) = if (share <= 1f) share * layout.cell else layout.cell + (share - 1) * layout.gap
+  private fun place(layout: GridLayout, share: Float, cell: Float = layout.cell) = if (share <= 1f) share * cell else cell + (share - 1) * layout.gap
 
   private fun grasp(x: Float, y: Float) {
     val grid = shown()
     val cx = (x - grid.originX) / grid.scale
-    val cy = (y - grid.originY) / grid.scale
+    val cy = (y - grid.originY) / grid.scaleY
     item = grid.layout.at(cx, cy, false)
     u = share(grid.layout, cx - grid.layout.left(item))
-    v = share(grid.layout, (cy - grid.layout.top(item)).toFloat())
+    v = share(grid.layout, (cy - grid.layout.top(item)).toFloat(), grid.layout.cellHeight(item))
   }
 
   private fun point(grid: DrawnGrid) =
     grid.originX + (grid.layout.left(item) + place(grid.layout, u)) * grid.scale to
-      (grid.originY + (grid.layout.top(item) + place(grid.layout, v)) * grid.scale).toFloat()
+      (grid.originY + (grid.layout.top(item) + place(grid.layout, v, grid.layout.cellHeight(item))) * grid.scaleY).toFloat()
 
   private fun look(seen: Seen, x: Float, y: Float) {
     val grid = shown()
@@ -339,6 +341,140 @@ class GridModelTest {
         assertEquals(to, model.settled)
       }
     }
+  }
+
+  // ---- the nearest level at each photo's own shape (iOS, 2026-12-04)
+
+  private fun startShaped(level: Int, place: Float, metrics: GridMetrics = PHONE, size: Int = 6_000) {
+    model.resize(metrics)
+    model.restyle(GridStyle())
+    model.show(photos(size).shaped())
+    model.snapTo(level)
+    if (place > 0f) model.jumpTo(((size - 1) * place).toInt())
+    model.frame(FRAME)
+  }
+
+  private fun grids() = (0 until model.drawnCount).map { model.drawn[it] }
+
+  @Test fun `at one a row each photo stands whole at its shape, and jumping, reading and nudging go by those heights`() {
+    startShaped(0, .5f)
+    val layout = model.layout()
+    assertTrue(layout.isShaped)
+    assertTrue("whole pictures", shown().whole)
+    assertEquals(layout.cell * 1.5f, layout.cellHeight(3001))
+    for (p in listOf(2999, 3000, 3001, 3004)) {
+      model.jumpTo(p)
+      assertEquals(p, model.topPosition())
+    }
+    // A tall photo below the bar is brought up until its foot is above it, not only its top square.
+    model.jumpTo(2995)
+    val bottom = PHONE.height - PHONE.bottomInset - min(PHONE.foot, 110 * PHONE.dp)
+    val tall = (2996..3020).first { layout.cellHeight(it) == layout.cell * 1.5f && layout.top(it) - model.scroll > bottom - layout.cell }
+    assertTrue(model.nudge(tall))
+    assertEquals(bottom.toDouble(), layout.top(tall) + layout.cellHeight(tall) - model.scroll, .5)
+    // A list that knows no shapes keeps squares there; other levels always do.
+    assertFalse(model.layout(1).isShaped)
+    start(0, .5f)
+    assertFalse(model.layout().isShaped)
+  }
+
+  /** The span that has the grid pinched from three a row [f] of the way to one a row (0 there, 1 at three). */
+  private fun spanAt(f: Float, from: Float = 600f): Float {
+    val near = model.layout(0).pitch
+    val far = model.layout(1).pitch
+    return from * exp(ln(near) + (ln(far) - ln(near)) * f) / far
+  }
+
+  @Test fun `from three a row the grid alone grows and every row stretches alike, until the pinched photo stands at its shape`() {
+    for (metrics in listOf(PHONE, PHONE.copy(rtl = true))) for (column in 0..2) for (place in listOf(.1f, .5f)) {
+      startShaped(1, place, metrics)
+      val far = model.layout()
+      val x = column * far.pitch + far.cell / 2
+      val y = metrics.height * .5f
+      val photo = far.at(x, model.scroll + y, false)
+      val shape = model.layout(0).let { it.cellHeight(photo) / it.cell }
+      model.pinchBegin(x, y, 600f)
+      model.frame(FRAME)
+      grasp(x, y)
+      val name = "column $column at $place${if (metrics.rtl) " rtl" else ""}"
+      for ((k, f) in listOf(.99f, .8f, .5f, .31f, .29f, .1f, .01f).withIndex()) {
+        model.pinchTrack(x, y, spanAt(f), (k + 1) * 16L)
+        model.frame(FRAME)
+        assertEquals(f, model.zoom, .001f)
+        val morph = grids().single { it.level == 1 }
+        // One stretch for every row and column: the pinched photo's, from a square to its shape.
+        assertEquals("$name at $f: stretched", 1 + (shape - 1) * GridModel.smooth(1 - f), morph.scaleY / morph.scale, .02f * shape)
+        assertEquals(photo, morph.anchor)
+        assertTrue("$name at $f: whole pictures", morph.whole)
+        assertEquals("$name at $f: the others", min(1f, f / .3f), morph.around, .001f)
+        assertEquals("$name at $f: one a row lies under it in the last 30 %", f < .3f, grids().any { it.level == 0 })
+        assertEquals("$name at $f: it is on top", 1, grids().last().level)
+        val (px, py) = point(morph)
+        assertEquals("$name at $f: down", y, py, .1f)
+        assertEquals("$name at $f: across", x, px, morph.layout.cell * morph.scale)
+      }
+      // Near the end it is where one a row has the photo, and as large.
+      val near = grids().first { it.level == 0 }
+      val morph = grids().single { it.level == 1 }
+      assertEquals("$name: top", near.originY + near.layout.top(photo) * near.scaleY, morph.originY + far.top(photo) * morph.scaleY, 3.0)
+      assertEquals("$name: height", near.layout.cellHeight(photo) * near.scaleY, far.cell * morph.scaleY, 3f)
+      assertEquals("$name: left", near.originX + near.layout.left(photo) * near.scale, morph.originX + far.left(photo) * morph.scale, 3f)
+      model.pinchTrack(x, y, spanAt(0f), 200)
+      model.frame(FRAME)
+      assertEquals("$name: at one a row nothing but it", listOf(0), grids().map { it.level })
+      val (_, after) = settle()
+      assertEquals(0, model.settled)
+      assertTrue("$name: $after px after the lift", after < .5f)
+    }
+  }
+
+  @Test fun `in to one a row and back out, the photo stays under the fingers and goes into the block of columns they are on`() {
+    for ((across, column) in listOf(.15f to 0, .5f to 1, .85f to 2)) {
+      startShaped(1, .5f)
+      val x = PHONE.width * across
+      val y = PHONE.height * .5f
+      val photo = model.layout().at(x, model.scroll + y, false)
+      val ratio = model.layout(0).pitch / model.layout().pitch
+      val inward = pinch(600, 200) { f -> Pose(x, y, 600f * (1 + (ratio - 1) * f)) }
+      assertTrue("in at $across: ${inward.errorY}", inward.errorY < .1f)
+      settle()
+      assertEquals(0, model.settled)
+      assertEquals(photo, model.layout().at(x, model.scroll + y, false))
+      val outward = pinch(600, 200) { f -> Pose(x, y, 600f * (1 + (1 / ratio - 1) * f)) }
+      assertTrue("out at $across: ${outward.errorY}", outward.errorY < .1f)
+      val (_, after) = settle()
+      assertEquals(1, model.settled)
+      assertEquals("out at $across", column, model.layout().visual(photo))
+      assertTrue("out at $across: $after px after the lift", after < .5f)
+    }
+  }
+
+  @Test fun `stretching at the very top, the edge above the photos stays where it is`() {
+    startShaped(1, 0f)
+    val top = model.headEnd
+    val x = PHONE.width * .5f
+    val y = top + model.layout().pitch * 1.4f
+    model.pinchBegin(x, y, 600f)
+    for (k in 1..40) {
+      model.pinchTrack(x, y, spanAt(1 - k / 40f), k * 16L)
+      model.frame(FRAME)
+      assertTrue("${model.zoom}: the edge came away by ${model.edge - top}", model.edge <= top + .01f)
+    }
+    settle0()
+    assertEquals(0, model.settled)
+  }
+
+  @Test fun `stretching with reduced motion, letting go ends it at once`() {
+    reduced = true
+    startShaped(1, .5f)
+    model.pinchBegin(500f, 1200f, 600f)
+    model.pinchTrack(500f, 1200f, spanAt(.4f), 16)
+    model.frame(FRAME)
+    assertTrue(grids().any { it.scaleY != it.scale })
+    model.pinchEnd(400, false)
+    assertFalse(model.isZooming)
+    model.frame(FRAME)
+    assertEquals(listOf(1f), grids().map { it.scaleY / it.scale })
   }
 
   // ---- past one a row

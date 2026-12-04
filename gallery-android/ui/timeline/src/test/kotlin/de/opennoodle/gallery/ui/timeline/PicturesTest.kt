@@ -31,6 +31,8 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.util.concurrent.TimeUnit
+import kotlin.math.exp
+import kotlin.math.ln
 
 /** The grid as it looks. */
 @RunWith(AndroidJUnit4::class)
@@ -184,6 +186,52 @@ class PicturesTest {
   @Test fun lane() {
     stage.lane = { Box(Modifier.fillMaxWidth().height(160.dp).padding(14.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(26.dp))) }
     show("lane")
+  }
+
+  // ---- one a row at each photo's own shape
+
+  /** Photos of every shape in turn, as the database says, and pictures of those shapes. */
+  private fun shaped() {
+    val list = photos(9_000).shaped()
+    stage.snapshot = list
+    stage.fake.shapeOf = { low -> list.shape(list.size - low.toInt()).let { if (it == 0f) 1f else it } }
+  }
+
+  /** From three a row [f] of the way to one a row (0 there), around the middle photo half-way down. */
+  private fun stretched(f: Float) {
+    val model = view.model
+    val x = model.metrics.width / 2f
+    val y = model.metrics.height * .5f
+    val near = model.layout(0).pitch
+    val far = model.layout(1).pitch
+    model.pinchBegin(x, y, 600f)
+    model.pinchTrack(x, y, 600f * exp(ln(near) + (ln(far) - ln(near)) * f) / far, 16)
+  }
+
+  @Test fun shapes() {
+    shaped()
+    show("level-0-shapes", 0) { view.jumpTo(4_000) }
+  }
+
+  @Test fun shapesRightToLeftDark() {
+    shaped()
+    show("level-0-shapes-rtl-dark", 0, dark = true, language = "ar") { view.jumpTo(4_000) }
+  }
+
+  @Test fun stretchingFromThree() {
+    shaped()
+    show("stretch-70", 1) {
+      view.jumpTo(4_000)
+      stretched(.7f)
+    }
+  }
+
+  @Test fun stretchingNearlyThere() {
+    shaped()
+    show("stretch-20", 1) {
+      view.jumpTo(4_000)
+      stretched(.2f)
+    }
   }
 
   @Test fun withoutPictures() {

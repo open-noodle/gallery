@@ -12,6 +12,13 @@ fun snapshotOf(keys: LongArray, flags: IntArray? = null, version: Long = 1, succ
   return IndexSnapshot(version, keys.size, null, keys, days, IntArray(keys.size) { 0xff000000.toInt() or ((keys[it] * 2_654_435_761L).toInt() and 0xffffff or 0x303030) }, flags ?: IntArray(keys.size) { 32 }, starts, successors = successors)
 }
 
+/** The same photos, each of a shape out of [shapes] in turn (height over width times 4096, 0 unknown). */
+fun IndexSnapshot.shaped(shapes: ShortArray = SHAPES): IndexSnapshot =
+  IndexSnapshot(version, size, null, LongArray(size, ::keyLow), days, colors, flags, sectionStarts, order, successors, ShortArray(size) { shapes[it % shapes.size] })
+
+/** Wide, tall, unknown, square, a panorama and twice as tall as wide. */
+val SHAPES = shortArrayOf(3072, 6144, 0, 4096, 1024, 8192)
+
 /** [size] photos over years, a few to a few hundred a day. */
 fun photos(size: Int, seed: Int = 3): IndexSnapshot {
   val random = Random(seed)

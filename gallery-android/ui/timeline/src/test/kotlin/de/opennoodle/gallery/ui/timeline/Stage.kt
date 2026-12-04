@@ -48,9 +48,36 @@ internal fun photo(low: Long, side: Int): Bitmap {
   return bitmap
 }
 
+/**
+ * The whole of a photo [shape] times as tall as wide, [side] on its shorter side: its color, a frame round its edge that a square
+ * cut away, and its bright corner where the square has it.
+ */
+internal fun wholePhoto(low: Long, side: Int, shape: Float): Bitmap {
+  val width = if (shape >= 1f) side else (side / shape).toInt()
+  val height = if (shape >= 1f) (side * shape).toInt() else side
+  val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+  val canvas = Canvas(bitmap)
+  canvas.drawColor(Color.HSVToColor(floatArrayOf((low * 47 % 360).toFloat(), .45f, .75f)))
+  val edge = Paint().apply {
+    color = Color.HSVToColor(floatArrayOf((low * 47 % 360).toFloat(), .6f, .35f))
+    style = Paint.Style.STROKE
+    strokeWidth = side * .06f
+  }
+  canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), edge)
+  val x = (width - side) / 2f
+  val y = (height - side) / 2f
+  canvas.drawRect(x + side * .1f, y + side * .6f, x + side * .4f, y + side * .9f, Paint().apply { color = Color.HSVToColor(floatArrayOf((low * 91 % 360).toFloat(), .7f, .95f)) })
+  return bitmap
+}
+
 internal class FakePictures(var loads: Boolean = true, var now: () -> Long = { 0 }) {
   private val scope = CoroutineScope(Job())
   val requested = ArrayList<Long>()
+
+  /** Whole pictures asked for, with the shorter side each was asked at, and each photo's height over its width. */
+  val wholes = ArrayList<Long>()
+  val wholeSides = ArrayList<Pair<Long, Int>>()
+  var shapeOf: (Long) -> Float = { 1f }
 
   /** Photos that come. The others never do. */
   var arrives: (Long) -> Boolean = { true }
@@ -65,6 +92,15 @@ internal class FakePictures(var loads: Boolean = true, var now: () -> Long = { 0
     { Pages(scope, SoftwareGraphics, photos, { photo, side, _ -> load(photo, side) }, squares, Dispatchers.Unconfined, { now() }, 1, reach = 1, onReady = it) },
     { Tiles(scope, SoftwareGraphics, photos, { photo, side, _ -> load(photo, side) }, { photo(0, 8) }, squares, Dispatchers.Unconfined, { now() }, 1, reach = 1, onReady = it) },
     ImageBudgets.of(8L shl 30, false),
+    {
+      Tiles(scope, SoftwareGraphics, photos, { photo, side, _ ->
+        val low = photo.ref.row.low
+        wholes += low
+        wholeSides += low to side
+        if (!loads || !arrives(low)) kotlinx.coroutines.awaitCancellation()
+        Loaded(wholePhoto(low, side, shapeOf(low)), true)
+      }, { photo(0, 8) }, squares, Dispatchers.Unconfined, { now() }, 1, reach = 1, onReady = it)
+    },
   )
 }
 
