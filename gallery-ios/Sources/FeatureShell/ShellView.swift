@@ -172,7 +172,11 @@ private struct ShellToolbar: ViewModifier {
       if shell.isOffline { ToolbarItem(placement: .topBarTrailing) { OfflineMark(isShort: true) } }
       if shell.isCasting, !shell.readOnly { ToolbarItem(placement: .topBarTrailing) { CastBarButton() } }
       // As on the Photos tab: the picture alone, at its size, on no glass of its own.
-      if avatar { ToolbarItem(placement: .topBarTrailing) { AvatarButton() }.sharedBackgroundVisibility(.hidden) }
+      // The bar scales its symbols up and stands its items 2 points further out than the Photos tab's title does.
+      if avatar {
+        ToolbarItem(placement: .topBarTrailing) { AvatarButton().imageScale(.medium).padding(.trailing, 2) }
+          .sharedBackgroundVisibility(.hidden)
+      }
     }
   }
 }
