@@ -40,6 +40,14 @@ sealed interface Route {
   @Serializable
   data object WhatsNew : Route
 
+  /** The places of the bar and their order (spec 6). */
+  @Serializable
+  data object BarSettings : Route
+
+  /** Collections as a page, where it is not in the bar: the account sheet leads here (spec 6). */
+  @Serializable
+  data object Collections : Route
+
   /** What is stored of a photo, for whoever looks into a problem. */
   @Serializable
   data class Troubleshoot(val row: RowKey) : Route
