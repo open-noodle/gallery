@@ -32,6 +32,7 @@ class ImageLoaderTest {
   private inner class Scene(val test: TestScope) {
     val asked = mutableListOf<String>()
     val squares = mutableListOf<Boolean>()
+    val deviceSquares = mutableListOf<Boolean>()
     var serverHas: suspend (ImageLocation.Server) -> ByteArray = { "${it.size} of the server".toByteArray() }
     var deviceHas: suspend (ImageLocation.Device) -> String = { "device" }
     var decode: (String, Int) -> String = { text, side -> "$text at $side" }
@@ -42,7 +43,7 @@ class ImageLoaderTest {
     val loader = ImageLoader(
       test.backgroundScope,
       { location -> asked += location.size.name; serverHas(location) },
-      { location, _, _ -> asked += "device"; deviceHas(location) },
+      { location, _, isSquare -> asked += "device"; deviceSquares += isSquare; deviceHas(location) },
       { bytes, side, isSquare ->
         squares += isSquare
         decode(bytes.decodeToString(), side)
@@ -73,6 +74,17 @@ class ImageLoaderTest {
     load(ImageRequest(photo(), ImagePurpose.Preview, 1_000))
     assertEquals("a cell is cut to its middle, a preview is not", listOf(true, true, true, false), squares)
     assertEquals("each size has a cache of its own", listOf(true, true), listOf(thumbnails.size > 0, previews.size > 0))
+  }
+
+  @Test
+  fun `a whole picture is the cell's bytes, not cut to its middle`() = scene {
+    load(cell(side = 300))
+    assertEquals("the thumbnail on the disk serves it", "Thumbnail of the server at 300", load(ImageRequest(photo(), ImagePurpose.Whole, 300)).picture)
+    assertEquals("Preview of the server at 720", load(ImageRequest(photo(), ImagePurpose.Whole, 720)).picture)
+    assertEquals(listOf("Thumbnail", "Preview"), asked)
+    assertEquals(listOf(true, false, false), squares)
+    load(ImageRequest(photo(device = deviceKey), ImagePurpose.Whole, 720))
+    assertEquals("the phone's copy is not cut either", listOf(false), deviceSquares)
   }
 
   @Test

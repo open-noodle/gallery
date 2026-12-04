@@ -62,6 +62,8 @@ class ImageRequestTest {
   fun `the size follows what is drawn`() {
     assertEquals(listOf("Thumbnail"), kinds(cell(side = 375)))
     assertEquals(listOf("Preview"), kinds(cell(side = 376)))
+    assertEquals("a whole picture as large as a cell", listOf("Thumbnail"), kinds(ImageRequest(photo(), ImagePurpose.Whole, 375)))
+    assertEquals(listOf("Preview"), kinds(ImageRequest(photo(), ImagePurpose.Whole, 376)))
     assertEquals(listOf("Preview"), kinds(ImageRequest(photo(), ImagePurpose.Preview, 100)))
     assertEquals(listOf("Original"), kinds(ImageRequest(photo(), ImagePurpose.Original, 100)))
     assertEquals("no picture is the original of a video", listOf("Preview"), kinds(ImageRequest(photo(video = true), ImagePurpose.Original, 100)))

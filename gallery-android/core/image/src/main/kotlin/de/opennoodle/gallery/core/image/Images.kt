@@ -124,6 +124,22 @@ class Images(
     return tiles
   }
 
+  /**
+   * Photos at their own shape, where the nearest level of a timeline shows each one whole: [tiles] of cells are cut to a square.
+   * Only those asked for are held, at most [ImageBudgets.tiles] of them, and the grid lets them go at its other levels. Main thread;
+   * [onReady] may come on any.
+   */
+  fun wholes(details: suspend (List<RowKey>) -> List<AssetDetails>, onReady: () -> Unit): Tiles<Bitmap> {
+    val tiles = Tiles(scope, BitmapGraphics, photosOf(details), ::whole, { BitmapGraphics.toScreen(BitmapGraphics.hash(it)) }, squares, threads, SystemClock::uptimeMillis, WORKERS / 2, near = ::nearWhole, onReady = onReady)
+    tiles.budget = budgets.tiles
+    register(object : Open {
+      override fun recovered() = tiles.recovered()
+      override fun release() = tiles.clear()
+      override fun trim() = tiles.trim(tiles.bytes / 2)
+    }, tiles::onClose)
+    return tiles
+  }
+
   /** Main thread. Out of sight nothing is held; under pressure in front the squares go. */
   fun onTrimMemory(level: Int) {
     if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
@@ -166,6 +182,10 @@ class Images(
   private suspend fun cell(photo: ImageSubject.Photo, side: Int, isLater: () -> Boolean) = loader.load(ImageRequest(photo, ImagePurpose.Cell, side), isLater)
 
   private suspend fun nearCell(photo: ImageSubject.Photo, side: Int) = loader.near(ImageRequest(photo, ImagePurpose.Cell, side))
+
+  private suspend fun whole(photo: ImageSubject.Photo, side: Int, isLater: () -> Boolean) = loader.load(ImageRequest(photo, ImagePurpose.Whole, side), isLater)
+
+  private suspend fun nearWhole(photo: ImageSubject.Photo, side: Int) = loader.near(ImageRequest(photo, ImagePurpose.Whole, side))
 
   private suspend fun cover(photo: ImageSubject.Photo, side: Int, isLater: () -> Boolean) = loader.load(ImageRequest(photo, coverPurpose(side), side), isLater)
 
