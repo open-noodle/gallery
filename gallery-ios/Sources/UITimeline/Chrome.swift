@@ -241,19 +241,21 @@ struct LogoOrDates<Dates: View>: View, Animatable {
     set { shown = newValue }
   }
 
-  /// The logo plays over the upper part of the way, the dates over the lower; the short gap between keeps them apart.
-  static var logoFrom: Double { 0.42 }
-  static var datesTo: Double { 0.34 }
+  /// The logo plays over the upper part of the way, the dates over the lower. The last petals are too small and faint to
+  /// see before the logo's part ends, so the dates start just inside it: they come in as the petals go, not after a pause.
+  static var logoFrom: Double { 0.4 }
+  static var datesTo: Double { 0.66 }
 
   var body: some View {
     let p = min(1, max(0, shown))
     let mark = min(1, max(0, (p - Self.logoFrom) / (1 - Self.logoFrom)))
-    let d = min(1, max(0, (Self.datesTo - p) / Self.datesTo)), eased = d * d * (3 - 2 * d)
+    // Eased out: visible at once, settling slowly.
+    let d = min(1, max(0, (Self.datesTo - p) / Self.datesTo)), eased = 1 - (1 - d) * (1 - d)
     ZStack(alignment: .topLeading) {
       dates()
         .opacity(eased)
         .scaleEffect(reduced ? 1 : 0.94 + 0.06 * eased, anchor: .leading)
-        .blur(radius: reduced ? 0 : (1 - eased) * 6)
+        .blur(radius: reduced ? 0 : (1 - eased) * 4)
         .accessibilityHidden(d == 0)
       if mark > 0 {
         // In the middle of the title's height, level with the picture beside it, and 4 points in, where the system puts the
