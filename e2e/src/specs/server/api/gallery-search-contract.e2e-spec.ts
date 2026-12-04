@@ -403,7 +403,8 @@ const withSmartSearch = async <T>(run: () => Promise<T>): Promise<T> => {
         machineLearning: {
           ...config.machineLearning,
           enabled: true,
-          clip: { ...config.machineLearning.clip, enabled: true, maxDistance: 0.5 },
+          // The seeded embeddings are 512-d; the default model (SigLIP2 since v4.0) would resize the column to 768.
+          clip: { ...config.machineLearning.clip, enabled: true, maxDistance: 0.5, modelName: 'ViT-B-32__openai' },
         },
       },
     },
