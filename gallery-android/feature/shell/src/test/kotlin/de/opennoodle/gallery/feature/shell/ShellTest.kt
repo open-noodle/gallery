@@ -425,7 +425,7 @@ class ShellTest {
   @Test
   fun `a tablet has both, at the bottom, 480 wide, and it does not fold`() {
     show(Tablet)
-    for (tab in Tab.entries) tab(tab).assertIsDisplayed()
+    for (tab in Standard) tab(tab).assertIsDisplayed()
     assertTrue(bounds("tab:Albums").left < bounds("tab:Spaces").left)
     val bar = bounds("dock-tabs")
     assertNear(480f, bar.width)

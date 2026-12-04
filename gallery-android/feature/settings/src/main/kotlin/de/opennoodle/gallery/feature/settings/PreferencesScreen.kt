@@ -33,6 +33,7 @@ import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.ShareQuality
 import de.opennoodle.gallery.core.api.SpacePick
 import de.opennoodle.gallery.core.api.ThemeChoice
+import de.opennoodle.gallery.ui.design.components.ActionRow
 import de.opennoodle.gallery.ui.design.components.FormPage
 import de.opennoodle.gallery.ui.design.components.SwitchRow
 import de.opennoodle.gallery.ui.design.components.Group
@@ -59,7 +60,7 @@ val AppSettings.themeSettings: ThemeSettings
     ColorPreset.entries.firstOrNull { it.name == primaryColor } ?: ColorPreset.Indigo, dynamicColor, colorfulInterface,
   )
 
-/** [hasSpaces]: the server is known to have spaces. Without them there is nothing to put into the bar. */
+/** [hasSpaces]: the server is known to have spaces. [onBar]: to the bar's page; null while nobody is signed in. */
 @Composable
 fun PreferencesScreen(
   settings: AppSettings,
@@ -68,6 +69,7 @@ fun PreferencesScreen(
   onBack: (() -> Unit)?,
   modifier: Modifier = Modifier,
   dynamicColors: Boolean = hasDynamicColor,
+  onBar: (() -> Unit)? = null,
 ) {
   FormPage(modifier, tr(S.preferences_settings_title), onBack) {
     Column {
@@ -87,14 +89,14 @@ fun PreferencesScreen(
         }
       }
     }
-    if (hasSpaces) Column {
+    if (hasSpaces || onBar != null) Column {
       GroupHeading(tr(S.setting_nav_title))
       Group {
-        SwitchRow(null, tr(S.setting_nav_show_spaces), tr(S.setting_nav_show_spaces_subtitle), settings.spacesInDock, "spaces-in-dock") { on ->
-          onChange { it.copy(spacesInDock = on) }
-        }
+        // Only while somebody is signed in: the bar is theirs. It replaces "Show Spaces", which still says how a bar never
+        // arranged looks (spec 6).
+        if (onBar != null) ActionRow(SettingsIcons.Bar, tr(S.setting_nav_bar), "bar-settings", sub = tr(S.setting_nav_bar_subtitle), onClick = onBar)
         // Off is the Flutter app's way: a selection with others' photos goes into no space.
-        SwitchRow(null, tr(S.setting_spaces_own_photos_only), tr(S.setting_spaces_own_photos_only_subtitle), settings.spacePick == SpacePick.OwnOnly, "space-pick") { on ->
+        if (hasSpaces) SwitchRow(null, tr(S.setting_spaces_own_photos_only), tr(S.setting_spaces_own_photos_only_subtitle), settings.spacePick == SpacePick.OwnOnly, "space-pick") { on ->
           onChange { it.copy(spacePick = if (on) SpacePick.OwnOnly else SpacePick.AllOrNothing) }
         }
       }

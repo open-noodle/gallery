@@ -21,7 +21,7 @@ class LinksTest {
 
   @Test
   fun `every tab has a page`() {
-    assertEquals(Tab.entries, Registry.tabs { error("nothing is shown") }.map { it.tab })
+    assertEquals(Tab.entries, Registry.tabs({ error("nothing is shown") }) { _, _ -> }.map { it.tab })
   }
 
   @Test

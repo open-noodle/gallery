@@ -14,6 +14,7 @@ data class AppSettings(
   val primaryColor: String = "Indigo",
   val dynamicColor: Boolean = false,
   val colorfulInterface: Boolean = true,
+  /** Spaces in a phone's bar, Albums otherwise. Read while the bar was never arranged ([bar]). */
   val spacesInDock: Boolean = true,
   val haptics: Boolean = true,
   val readOnly: Boolean = false,
@@ -51,6 +52,13 @@ data class AppSettings(
   val libraryPins: List<String>? = null,
   /** The size of the cards of each list, as it was last pinched or chosen. */
   val cards: CardSizes = CardSizes(),
+  /**
+   * The places of a phone's bar as the user arranged them, each by its name (`Tab`), in their order, without the Library and
+   * Search, which are always there. Null: never arranged. A name this version does not know is dropped where it is read.
+   */
+  val bar: List<String>? = null,
+  /** The same for a wide window (a tablet's), arranged apart. */
+  val barWide: List<String>? = null,
 )
 
 /** Per page, as the iOS app has them: Spaces one to a row on a phone, Albums and People in between. */

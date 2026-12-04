@@ -53,6 +53,7 @@ import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.core.model.ShownPage
 import de.opennoodle.gallery.core.rest.connect.AppVersions
 import de.opennoodle.gallery.core.rest.connect.ServerVersion
@@ -85,7 +86,11 @@ import de.opennoodle.gallery.feature.settings.LanguageScreen
 import de.opennoodle.gallery.feature.settings.License
 import de.opennoodle.gallery.feature.settings.LicensesScreen
 import de.opennoodle.gallery.feature.settings.PhotoGridScreen
+import de.opennoodle.gallery.feature.settings.BarScreen
 import de.opennoodle.gallery.feature.settings.PreferencesScreen
+import de.opennoodle.gallery.feature.library.CollectionsPage
+import de.opennoodle.gallery.core.model.Bar
+import de.opennoodle.gallery.core.model.BarOffers
 import de.opennoodle.gallery.feature.settings.SettingsScreen
 import de.opennoodle.gallery.feature.settings.ViewerSettingsScreen
 import de.opennoodle.gallery.feature.shell.AccountMark
@@ -206,7 +211,7 @@ private fun SignedIn(
   val covering = remember { Covering() }
   val content = remember(page, stage, viewer, details, editor) {
     ShellContent(
-      Registry.tabs { core }, Registry.search({ core }, model),
+      Registry.tabs({ core }, page), Registry.search({ core }, model),
       over = { host ->
         MemoryPlayer(stage, covered = isAccountOpen) { host.covers = covering.memory(it) }
         // Above a memory, whose photos it may show.
@@ -233,6 +238,8 @@ private fun SignedIn(
     }
   }
   val pictures = remember(core) { devicePictures(core) }
+  val wide = isWideWindow()
+  val hasCleanup = rememberHasCleanup(core)
   if (!settings.introduced) {
     CompositionLocalProvider(LocalDevicePictures provides pictures) { Arrival(modifier) { Introduction(graph, core, model, activity) } }
     return
@@ -243,6 +250,7 @@ private fun SignedIn(
       AccountMark(name, color, picture, backup, hasNotice = notice != null),
       // Flutter's bars show it only while casting, and not to somebody else holding the phone.
       castingTo = cast.receiver?.name?.takeIf { cast.isConnected && !settings.readOnly },
+      bar = Bar.parse(settings.bar), barWide = Bar.parse(settings.barWide), hasCleanup = hasCleanup,
     ),
     content, actions,
   ) } }
@@ -260,6 +268,8 @@ private fun SignedIn(
         "${BuildConfig.VERSION_NAME} build.${BuildConfig.VERSION_CODE}", facts.version?.toString(), facts.latest?.toString(), notice, rows = listOfNotNull(backupRow),
         pictureBusy = sheet.pictureBusy, pictureFailed = sheet.pictureFailed, approving = sheet.approving,
         signingOut = sheet.signingOut, signOutFailed = sheet.signOutFailed,
+        // Somebody else has the phone: Photos is all there is.
+        collections = !policy.readOnly && Tab.Library !in barTabs(settings, capabilities, hasCleanup, wide),
       ),
       sheet, onClose = { account = false },
     )
@@ -414,7 +424,7 @@ private fun Destination(
       leave, { to -> model.navigate { it.openSection(to, beside) } }, beside = beside, section = shown.section?.route,
       signedIn = core.sessions.state.collectAsStateWithLifecycle().value is SessionState.Active,
     ) { Section(it, null, graph, core, model, connect, settings, activity) }
-    Route.PreferenceSettings, Route.PhotoGridSettings, Route.ViewerSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs,
+    Route.PreferenceSettings, Route.BarSettings, Route.PhotoGridSettings, Route.ViewerSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs,
     Route.BackupOptions, Route.NotificationSettings, Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew ->
       Section(route, leave, graph, core, model, connect, settings, activity)
     is Route.HeaderSettings -> {
@@ -458,6 +468,12 @@ private fun Destination(
     Route.LockedFolder -> {
       val locked = remember(core) { core.lockedPage() }
       if (settings.readOnly) LaunchedEffect(id) { leave() } else LockedScreen(locked, remember(core) { PlainLockedGrid(core.lockedPictures, locked::check) }, leave)
+    }
+    Route.Collections -> if (settings.readOnly) LaunchedEffect(id) { leave() } else {
+      val facts by core.facts.state.collectAsStateWithLifecycle()
+      val slots = remember(core) { Registry.librarySlots(core) }
+      val tabs = barTabs(settings, facts.capabilities(), rememberHasCleanup(core), isWideWindow())
+      CollectionsPage(core.library, core.libraryPictures, slots, tabs, { to -> model.navigate { it.push(to) } }, leave)
     }
     Route.Places, is Route.Place, is Route.Map ->
       if (settings.readOnly) LaunchedEffect(id) { leave() } else PlacesDestination(id, route, core, model, leave)
@@ -510,7 +526,15 @@ private fun Section(
   when (route) {
     Route.PreferenceSettings -> {
       val facts by core.facts.state.collectAsStateWithLifecycle()
-      PreferencesScreen(settings, Capability.SharedSpaces in facts.capabilities(), core.appSettings::change, onBack)
+      val signedIn = core.sessions.state.collectAsStateWithLifecycle().value is SessionState.Active
+      PreferencesScreen(
+        settings, Capability.SharedSpaces in facts.capabilities(), core.appSettings::change, onBack,
+        onBar = if (signedIn) ({ model.navigate { it.push(Route.BarSettings) } }) else null,
+      )
+    }
+    Route.BarSettings -> {
+      val facts by core.facts.state.collectAsStateWithLifecycle()
+      BarScreen(settings, BarOffers.of(facts.capabilities(), rememberHasCleanup(core)), isWideWindow(), core.appSettings::change, onBack)
     }
     Route.PhotoGridSettings -> {
       val facts by core.facts.state.collectAsStateWithLifecycle()

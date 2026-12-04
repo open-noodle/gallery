@@ -26,6 +26,7 @@ import de.opennoodle.gallery.feature.places.PlacePage
 import de.opennoodle.gallery.feature.places.PlacesModel
 import de.opennoodle.gallery.feature.places.PlacesPage
 import de.opennoodle.gallery.feature.places.PlainPhotos
+import de.opennoodle.gallery.ui.design.shell.LocalTabRoot
 
 /** What the server says of maps. Of one whose features are not read yet nothing is said to be off. */
 internal fun mapServer(facts: ServerFacts, link: ServerLink?): MapServer {
@@ -66,7 +67,10 @@ fun PlacesDestination(page: Int, route: Route, core: AppCore, model: MainViewMod
     is Route.Map -> {
       val map = remember(core) { MapModel(scope, core.collections, core.timelines, core.appSettings, core.mapServer) }
       val main by model.state.collectAsStateWithLifecycle()
-      MapPage(map, route.at, core.mapKit, pictures, host, onOpen, main?.navigation?.pages?.lastOrNull()?.id == page, leave)
+      // As a tab of the bar (spec 6): on top while its tab is shown and no page lies over it.
+      val tab = LocalTabRoot.current
+      val onTop = if (tab != null) tab.isShown else main?.navigation?.pages?.lastOrNull()?.id == page
+      MapPage(map, route.at, core.mapKit, pictures, host, onOpen, onTop, leave)
     }
     else -> LaunchedEffect(page) { leave() }
   }

@@ -81,5 +81,11 @@ class TabHost(val tab: Tab, val dock: DockFold, private val onOpen: (Route) -> U
   fun open(route: Route) = onOpen(route)
 }
 
+/**
+ * Set where a page of the stack is the first page of a tab (spec 6: a place of the bar such as People): the shell's header is its
+ * bar, with the mark and the tab's name and the page's actions, and the tab's room is its room. Null on a page of the stack.
+ */
+val LocalTabRoot = compositionLocalOf<TabHost?> { null }
+
 /** What may be done here. Denied until somebody says otherwise. */
 val LocalPolicy = compositionLocalOf { Policy.Denied }

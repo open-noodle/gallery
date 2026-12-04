@@ -147,14 +147,22 @@ class ScreensTest {
     node("color:Pink").assertIsSelected()
   }
 
+  // Spec 6: the navigation bar's page takes the place of "Show Spaces", for whoever is signed in, whatever the server.
   @Test
-  fun `Spaces in the dock only with a server that has spaces`() {
+  fun `the navigation bar has a page of its own, while somebody is signed in`() {
+    var opened = 0
     hasSpaces = false
-    preferences()
+    compose.setContent { Host { PreferencesScreen(settings, hasSpaces, { settings = it(settings) }, {}, onBar = { opened++ }) } }
     assertGone("spaces-in-dock")
-    hasSpaces = true
-    node("spaces-in-dock").assertIsOn().performClick().assertIsOff()
-    assertFalse(settings.spacesInDock)
+    node("bar-settings").performClick()
+    assertEquals(1, opened)
+  }
+
+  @Test
+  fun `signed out, there is no bar to arrange`() {
+    preferences()
+    assertGone("bar-settings")
+    assertGone("spaces-in-dock")
   }
 
   @Test

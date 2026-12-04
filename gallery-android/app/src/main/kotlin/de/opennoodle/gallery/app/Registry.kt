@@ -9,7 +9,9 @@ import de.opennoodle.gallery.feature.folders.folderRows
 import de.opennoodle.gallery.feature.locked.lockedRows
 import de.opennoodle.gallery.feature.photos.PhotosTab
 import de.opennoodle.gallery.feature.sharing.sharingRows
+import de.opennoodle.gallery.feature.shell.DrawPage
 import de.opennoodle.gallery.feature.shell.SearchPage
+import de.opennoodle.gallery.feature.shell.placeTabs
 import de.opennoodle.gallery.feature.shell.skeletonPage
 import de.opennoodle.gallery.core.model.PhotoList
 import de.opennoodle.gallery.feature.library.LibraryShelf
@@ -29,13 +31,20 @@ import kotlinx.coroutines.flow.map
  * A page of the stack is a [Route], drawn in `Destination`.
  */
 object Registry {
-  /** Slice 13: Photos. 17: Albums. 18: Spaces. 20: Library. Built once per session. */
-  fun tabs(core: () -> AppCore): List<TabPage> = Tab.entries.map { tab ->
-    when (tab) {
-      Tab.Photos -> TabPage(tab) { PhotosTab(it, core().photos, core().photoPictures, hooks = core().photosHooks) }
-      Tab.Albums -> TabPage(tab) { AlbumsTab(it, core().albumsModel, core().collectionPictures) }
-      Tab.Spaces -> TabPage(tab) { SpacesTab(it, core().spacesModel, core().collectionPictures) }
-      Tab.Library -> libraryTab({ core().library }, { core().libraryPictures }) { librarySlots(core()) }
+  /**
+   * Slice 13: Photos. 17: Albums. 18: Spaces. 20: Library. The other places of the bar (spec 6) are their pages, which [page] draws
+   * as the stack does. Built once per session.
+   */
+  fun tabs(core: () -> AppCore, page: DrawPage): List<TabPage> {
+    val places = placeTabs(page).associateBy { it.tab }
+    return Tab.entries.map { tab ->
+      when (tab) {
+        Tab.Photos -> TabPage(tab) { PhotosTab(it, core().photos, core().photoPictures, hooks = core().photosHooks) }
+        Tab.Albums -> TabPage(tab) { AlbumsTab(it, core().albumsModel, core().collectionPictures) }
+        Tab.Spaces -> TabPage(tab) { SpacesTab(it, core().spacesModel, core().collectionPictures) }
+        Tab.Library -> libraryTab({ core().library }, { core().libraryPictures }) { librarySlots(core()) }
+        else -> places.getValue(tab)
+      }
     }
   }
 
@@ -68,7 +77,7 @@ object Registry {
 
   /** Whether a link to [route] leads somewhere yet. A slice adds its pages. */
   fun canOpen(route: Route): Boolean = when (route) {
-    Route.Settings, Route.PreferenceSettings, Route.PhotoGridSettings, Route.ViewerSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.Licenses -> true
+    Route.Settings, Route.PreferenceSettings, Route.BarSettings, Route.Collections, Route.PhotoGridSettings, Route.ViewerSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.Licenses -> true
     Route.Backup, Route.BackupAlbums, Route.BackupOptions, Route.BackupVerify, is Route.BackupPhotos, is Route.BackupChecked, Route.NotificationSettings, is Route.DeviceAlbum -> true
     Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew, is Route.Troubleshoot -> true
     is Route.HeaderSettings -> true

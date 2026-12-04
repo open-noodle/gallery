@@ -170,6 +170,23 @@ class AccountSheetTest {
     )
   }
 
+  // Given Collections out of the bar (spec 6), when the sheet is shown, then it has a Collections row that opens it; with
+  // Collections in the bar, it has none.
+  @Test
+  fun `without Collections in the bar, the sheet leads to it`() {
+    state = state.copy(collections = true)
+    show()
+    tap("collections")
+    assertEquals(listOf("close", "open ${Route.Collections}"), done)
+  }
+
+  @Test
+  fun `with Collections in the bar, the sheet has no row for it`() {
+    show()
+    compose.onNodeWithTag("settings").performScrollTo()
+    assertGone("collections")
+  }
+
   @Test
   fun `signing out asks first`() {
     show()

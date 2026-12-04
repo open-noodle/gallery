@@ -38,7 +38,10 @@ import de.opennoodle.gallery.core.model.Capabilities
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.Navigation
 import de.opennoodle.gallery.core.model.Policy
+import de.opennoodle.gallery.core.model.ShownPage
 import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.ui.design.components.LargePage
+import de.opennoodle.gallery.ui.design.components.largePageTop
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.shell.BackLayer
@@ -70,6 +73,9 @@ val Tablet = DpSize(800.dp, 1280.dp)
 
 val Gallery = Capabilities(setOf(Capability.SharedSpaces), loaded = true)
 val Stock = Capabilities(emptySet(), loaded = true)
+
+/** The bar as it came, before it could be arranged. */
+val Standard = listOf(Tab.Photos, Tab.Albums, Tab.Spaces, Tab.Library)
 
 /** A window, as a person may have set it up. */
 @Composable
@@ -113,6 +119,11 @@ class ShellStage {
   var capabilities by mutableStateOf(Gallery)
   var readOnly by mutableStateOf(false)
   var spacesInDock by mutableStateOf(true)
+  var bar by mutableStateOf<List<Tab>?>(null)
+  var barWide by mutableStateOf<List<Tab>?>(null)
+  var hasCleanup by mutableStateOf(false)
+  /** How often a place's page (People and the others) was begun. */
+  val placeStarts = mutableMapOf<Tab, Int>()
   var connection by mutableStateOf(Connection.Fine)
   var syncing by mutableStateOf(false)
   var backup by mutableStateOf<BackupSlot?>(null)
@@ -156,7 +167,21 @@ class ShellStage {
     }
   }
 
-  private val pages = Tab.entries.map { tab -> TabPage(tab) { Page(it) } }
+  private val pages = Tab.entries.filter { it.route == null }.map { tab -> TabPage(tab) { Page(it) } } + placeTabs { shown, _ -> PlacePage(shown) }
+
+  /** A page of the stack, as People's: a large page with an action, its list below its top. */
+  @Composable
+  private fun PlacePage(shown: ShownPage) {
+    val tab = Tab.entries.first { it.route == shown.page.route }
+    LaunchedEffect(Unit) { placeStarts[tab] = (placeStarts[tab] ?: 0) + 1 }
+    LargePage("$tab page", onBack = { navigation = navigation.leave(shown.page.id) }, actions = { RoundButton(Icons.Tune, "Sort", "action:$tab") { } }) {
+      val list = rememberLazyListState()
+      LazyColumn(Modifier.fillMaxSize().testTag("list:$tab"), list) {
+        item { Spacer(Modifier.height(largePageTop()).testTag("top:$tab")) }
+        items(60) { Box(Modifier.fillMaxWidth().height(80.dp)) { Text("$tab $it") } }
+      }
+    }
+  }
 
   @Composable
   private fun Page(host: TabHost) {
@@ -184,7 +209,10 @@ class ShellStage {
 
   @Composable
   fun Show() = Shell(
-    ShellState(navigation, capabilities, Policy(readOnly = readOnly), spacesInDock, connection, syncing, AccountMark("Anna", "pink", null, backup, hasNotice), castingTo),
+    ShellState(
+      navigation, capabilities, Policy(readOnly = readOnly), spacesInDock, connection, syncing, AccountMark("Anna", "pink", null, backup, hasNotice), castingTo,
+      bar, barWide, hasCleanup,
+    ),
     ShellContent(
       pages,
       if (hasSearch) SearchPage { host ->

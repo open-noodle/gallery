@@ -32,6 +32,16 @@ class SettingsFileTest {
   }
 
   @Test
+  fun `an arranged bar is there after a restart, a phone's and a wide window's apart`() {
+    open().change { it.copy(bar = listOf("People", "Map")) }
+    open().change { it.copy(barWide = listOf("Albums", "Spaces", "Library", "Favorites")) }
+    val again = open().state.value
+    assertEquals(listOf("People", "Map"), again.bar)
+    assertEquals(listOf("Albums", "Spaces", "Library", "Favorites"), again.barWide)
+    assertEquals("never arranged", null, AppSettings().bar)
+  }
+
+  @Test
   fun `a choice takes effect before it is stored, and the last one is stored`() {
     val settings = SettingsFile(file, { waiting += it }, { problems += it })
     settings.change { it.copy(haptics = false) }

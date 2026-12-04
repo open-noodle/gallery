@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.shape.RoundedCornerShape
+import de.opennoodle.gallery.core.model.Bar
+import de.opennoodle.gallery.core.model.BarOffers
 import de.opennoodle.gallery.core.model.Capabilities
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.Navigation
@@ -70,6 +72,7 @@ import de.opennoodle.gallery.ui.design.shell.ShellRoom
 import de.opennoodle.gallery.ui.design.shell.TabHost
 import de.opennoodle.gallery.ui.design.shell.TabPage
 import de.opennoodle.gallery.ui.design.shell.TabTap
+import de.opennoodle.gallery.ui.design.shell.label
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.Duration
 import de.opennoodle.gallery.ui.motion.Haptic
@@ -90,7 +93,15 @@ class ShellState(
   val account: AccountMark,
   /** The name of the television photos are cast to; null while nothing is cast. */
   val castingTo: String? = null,
-)
+  /** The places a phone's bar and a wide window's were arranged with (spec 6). Null: never arranged, as [spacesInDock] says. */
+  val bar: List<Tab>? = null,
+  val barWide: List<Tab>? = null,
+  /** The server has cleanup; false until its probe has said so. */
+  val hasCleanup: Boolean = false,
+) {
+  /** The tabs of the bar, without search, on a window with room both ways or not. */
+  fun tabs(wide: Boolean): List<Tab> = Bar.tabs(if (wide) barWide else bar, wide, spacesInDock, BarOffers.of(capabilities, hasCleanup))
+}
 
 interface ShellActions {
   fun navigate(change: (Navigation) -> Navigation)
@@ -181,7 +192,7 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
   val fold = remember(density.density) { DockFold(density.density) }
   val hosts = remember(fold) { Tab.entries.associateWith { tab -> TabHost(tab, fold) { route -> actions.navigate { it.push(route) } } } }
   val searchHost = remember(fold) { TabHost(Tab.Photos, fold) { route -> actions.navigate { it.push(route) } } }
-  val tabs = Tab.shown(window.both, state.spacesInDock, state.capabilities)
+  val tabs = state.tabs(window.both)
   val tab = navigation.tab.among(tabs)
   val host = hosts.getValue(tab)
   LaunchedEffect(tab) { fold.unfold() }

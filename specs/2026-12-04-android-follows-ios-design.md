@@ -99,6 +99,16 @@ Collections row, and Collections hides rows for places already in the bar. The p
 drag handles (reorder), add/remove buttons, locked fixed rows and a "full" footer; TalkBack actions move earlier/later/remove.
 Stored as `bar` / `barWide` lists of names in `AppSettings`, unknown names dropped. Reference: `ShellModel.swift:67-178`,
 `BarArrangement.swift`, `BarScreen.swift`.
+As built: the places are `Tab` entries (People to Partners after the first four), each with its route; the rules are
+`core/model` `Bar` and `BarArrangement`. The stored lists hold the places between the Library and Search, by `Tab` name; Search
+is not stored. Each such place is a tab whose first page is its route's page drawn as the stack draws it, inside
+`LocalTabRoot`: `LargePage` then leaves its bar to the shell's `Header` (mark, the place's name, the page's actions) and takes
+the tab's room, a selection bar hides the dock, a second tap starts the page anew. Without Collections in the bar, the account
+sheet's row opens Collections as a page of the stack (`Route.Collections`), as iOS pushes it. Collections hides the quiet rows
+of places in the bar (and, as before, the Albums or Spaces shelf). The settings page adds and removes with buttons and
+reorders the bar's rows by their drag handles; it does not take drags from the list into the preview as iOS's does. The
+"full" footer turns red and is announced (an error, polite live region) when an add is refused. The footer under the bar's rows
+says Library and Search stay and Collections opens from the account picture (iOS's wording names Photos and Library).
 
 ## 7. Account picture and backup
 
