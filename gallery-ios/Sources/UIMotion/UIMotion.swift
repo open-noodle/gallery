@@ -44,6 +44,8 @@ public enum Motion {
   public static let stagger = 0.028
   /// One run of the sync line along the top of the photos.
   public static let sweep = 1.4
+  /// The logo swirling into its centre at the top of the timeline and the dates coming in after it, or back.
+  public static let swirl = 1.1
 }
 
 /// Decides what moves. Reduced: movement ends at once, short fades stay. Tracking a finger is not an animation and stays.

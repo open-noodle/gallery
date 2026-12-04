@@ -144,6 +144,8 @@ public struct RollingTitle<Beside: View>: View {
 
   /// With the largest type a title still leaves the photos room.
   private let most = DynamicTypeSize.accessibility1
+  /// 1 the logo, 0 the dates; below 0 before the first look.
+  @State private var reveal = -1.0
   private var roll: (Double) -> ContentTransition {
     { MotionPolicy.grid.reduced ? .opacity : .numericText(value: $0) }
   }
@@ -155,25 +157,34 @@ public struct RollingTitle<Beside: View>: View {
     // From the first moment, while the photos load too: "Photos" first and the logo after was a jump of its own.
     let showsLogo = logo && grid.mode == .all && grid.scrollY <= 0
     HStack(alignment: .center, spacing: 10) {
-      VStack(alignment: .leading, spacing: 0) {
-        if showsLogo {
-          // In the middle of the title's height, level with the picture beside it, and 4 points in, where the system puts the
-          // other tabs' bar item: the logo stays put when the tab changes.
-          GalleryLogo().padding(.leading, 4).frame(maxHeight: .infinity, alignment: .leading)
-            .transition(.opacity).accessibilityLabel(name)
-        } else if m >= 0, grid.mode == .all, let r = grid.titleRange {
-          line(r.main).contentTransition(roll(Double(r.day)))
-          if !r.under.isEmpty { under(r.under).contentTransition(roll(Double(r.day))) }
-        } else {
-          line(title(m)).contentTransition(roll(Double(m)))
-          if m >= 0 { under(text(m)).contentTransition(roll(Double(m))) }
+      // One value from logo (1) to dates (0): either way, and turned round halfway, from where it stands.
+      LogoOrDates(shown: logo ? max(0, reveal) : 0, reduced: MotionPolicy.grid.reduced) {
+        VStack(alignment: .leading, spacing: 0) {
+          if m >= 0, grid.mode == .all, let r = grid.titleRange {
+            line(r.main).contentTransition(roll(Double(r.day)))
+            if !r.under.isEmpty { under(r.under).contentTransition(roll(Double(r.day))) }
+          } else {
+            line(title(m)).contentTransition(roll(Double(m)))
+            if m >= 0 { under(text(m)).contentTransition(roll(Double(m))) }
+          }
         }
+        .frame(maxHeight: .infinity, alignment: .topLeading)
       }
       .frame(height: 64, alignment: .topLeading)
-      .animation(MotionPolicy.grid.fade(), value: showsLogo)
       .accessibilityElement(children: .combine)
+      .modifier(NamedWhenLogo(name: showsLogo ? name : nil))
       .accessibilityAddTraits(.isHeader)
       .accessibilityIdentifier("title")
+      .onChange(of: showsLogo, initial: true) { _, now in
+        // The first look: where it is, without playing.
+        if reveal < 0 {
+          reveal = now ? 1 : 0
+          return
+        }
+        withAnimation(MotionPolicy.grid.fade(Motion.swirl)) {
+          reveal = now ? 1 : 0
+        }
+      }
       Spacer(minLength: 0)
       beside
     }
@@ -209,6 +220,56 @@ public struct RollingTitle<Beside: View>: View {
     case .months: return tr(S.timeline_grouping_months)
     case .all: return String(m / 12)
     }
+  }
+}
+
+/// The logo swirls into its centre and is gone just before the dates come in, and the other way round; `shown` 1 is the
+/// logo, 0 the dates. One value drives both, so they never stand together and a turn halfway goes back smoothly.
+struct LogoOrDates<Dates: View>: View, Animatable {
+  var shown: Double
+  let reduced: Bool
+  let dates: () -> Dates
+
+  init(shown: Double, reduced: Bool, @ViewBuilder dates: @escaping () -> Dates) {
+    self.shown = shown
+    self.reduced = reduced
+    self.dates = dates
+  }
+
+  nonisolated var animatableData: Double {
+    get { shown }
+    set { shown = newValue }
+  }
+
+  /// The logo plays over the upper part of the way, the dates over the lower; the short gap between keeps them apart.
+  static var logoFrom: Double { 0.42 }
+  static var datesTo: Double { 0.34 }
+
+  var body: some View {
+    let p = min(1, max(0, shown))
+    let mark = min(1, max(0, (p - Self.logoFrom) / (1 - Self.logoFrom)))
+    let d = min(1, max(0, (Self.datesTo - p) / Self.datesTo)), eased = d * d * (3 - 2 * d)
+    ZStack(alignment: .topLeading) {
+      dates()
+        .opacity(eased)
+        .scaleEffect(reduced ? 1 : 0.94 + 0.06 * eased, anchor: .leading)
+        .blur(radius: reduced ? 0 : (1 - eased) * 6)
+        .accessibilityHidden(d == 0)
+      if mark > 0 {
+        // In the middle of the title's height, level with the picture beside it, and 4 points in, where the system puts the
+        // other tabs' bar item: the logo stays put when the tab changes.
+        SwirlingMark(shown: mark, turns: !reduced).frame(width: GalleryLogo.side, height: GalleryLogo.side).padding(.leading, 4)
+          .frame(maxHeight: .infinity, alignment: .leading)
+      }
+    }
+  }
+}
+
+/// At the very top the title is the app's name; under it, what the dates say.
+private struct NamedWhenLogo: ViewModifier {
+  let name: String?
+  func body(content: Content) -> some View {
+    if let name { content.accessibilityLabel(name) } else { content }
   }
 }
 

@@ -97,3 +97,39 @@ public struct GalleryMark: View {
     .accessibilityHidden(true)
   }
 }
+
+/// The mark drawn into its centre like into a black hole, petal after petal, turning as it goes: at 1 it is whole, at 0
+/// gone. Animating `shown` plays it either way, and turning round halfway goes back from where it stands.
+public struct SwirlingMark: View, Animatable {
+  public var shown: Double
+  private let turns: Bool
+
+  /// `turns` false (less motion): the petals only fade.
+  public init(shown: Double, turns: Bool = true) {
+    self.shown = shown
+    self.turns = turns
+  }
+
+  nonisolated public var animatableData: Double {
+    get { shown }
+    set { shown = newValue }
+  }
+
+  public var body: some View {
+    let p = min(1, max(0, shown))
+    ZStack {
+      ForEach(0..<GalleryMarkPetal.count, id: \.self) { i in
+        // Each petal goes a little after the one before it, and all are gone at 0.
+        let lag = Double(i) * 0.08, q = min(1, max(0, (p - lag * (1 - p)) / (1 - lag * (1 - p))))
+        let eased = q * q * (3 - 2 * q)
+        GalleryMarkPetal(i).fill(GalleryMarkPetal.colors[i])
+          .scaleEffect(turns ? 0.05 + 0.95 * eased : 1)
+          .rotationEffect(.degrees(turns ? (1 - eased) * (140 + Double(i) * 25) : 0))
+          .opacity(turns ? min(1, eased * 2.2) : eased)
+      }
+    }
+    .rotationEffect(.degrees(turns ? (1 - p) * 120 : 0))
+    .aspectRatio(1, contentMode: .fit)
+    .accessibilityHidden(true)
+  }
+}
