@@ -73,7 +73,7 @@ interface GridListener {
   /** Where what is above the photos ends, in pixels of the view. */
   fun onEdge(edge: Float) = Unit
 
-  /** [isAtTop]: scrolled to the very top. [isUnder]: photos are scrolled under the page's title. */
+  /** [isAtTop]: scrolled to within 24 dp of the very top. [isUnder]: photos are scrolled under the page's title. */
   fun onTop(isAtTop: Boolean, isUnder: Boolean) = Unit
 
   /** The first screen of photos is there, as sharp as it gets. Once per list that is shown for the first time. */
@@ -678,7 +678,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
   private var reportedTop = -1
 
   private fun reportEdge() {
-    val top = (if (model.scroll <= 0.0) 1 else 0) + (if (model.scroll > SeeThroughTop.UNDER) 2 else 0)
+    val top = (if (model.scroll < AT_TOP_DP * model.metrics.dp) 1 else 0) + (if (model.scroll > SeeThroughTop.UNDER) 2 else 0)
     if (top != reportedTop) {
       reportedTop = top
       listener.onTop(top and 1 != 0, top and 2 != 0)
@@ -1248,5 +1248,8 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     const val REST_AGAIN_MS = 200L
     const val REST_TRIES = 60
     const val PRELOAD_MS = 40L
+
+    /** Nearly at the top is at the top (iOS `RollingTitle`, 24 points): waiting for the very top, the mark came as the scroll all but stopped. */
+    const val AT_TOP_DP = 24f
   }
 }
