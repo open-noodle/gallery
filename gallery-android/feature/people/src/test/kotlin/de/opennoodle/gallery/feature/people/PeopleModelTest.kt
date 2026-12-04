@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import de.opennoodle.gallery.core.model.collections.CardDensity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -65,6 +66,15 @@ class PeopleModelTest {
     contexts.value = context()
     assertEquals(PeopleFilter.Pets, model.state.value.query.filter)
     assertTrue(model.state.value.canFilter)
+  }
+
+  @Test
+  fun `faces are of the middle size until pinched or chosen, and stay as they were left`() = test {
+    val model = model()
+    assertEquals(CardDensity.Medium, model.state.value.density)
+    model.density(CardDensity.Small)
+    assertEquals(CardDensity.Small, settings.state.value.cards.people)
+    assertEquals(CardDensity.Small, model.state.value.density)
   }
 
   @Test
