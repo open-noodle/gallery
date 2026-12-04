@@ -37,8 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -109,7 +109,7 @@ internal fun PhotosPage(
   val hasGrouping = shown is PagePhotos.Shown && count == 0
   val head = largePageTop()
   // On its cover: as tall as iOS's, less of a short window. Years and Months keep it at the top; All scrolls it away.
-  val hero: Dp? = if (cover != null && shown is PagePhotos.Shown) minOf(COVER, (LocalConfiguration.current.screenHeightDp * .62f).dp) else null
+  val hero: Dp? = if (cover != null && shown is PagePhotos.Shown) minOf(COVER, with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * .62f) else null
   val scroll = remember { PageScroll() }
   val scrolled = { if (overview.current == Grouping.All) scroll.y else 0f }
   val density = LocalDensity.current
