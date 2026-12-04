@@ -189,6 +189,24 @@ struct AlbumsModelTests {
     try await running { await model.run() } _: { try await body(model) }
   }
 
+  /// Switching tabs ends the read and starts another, which opens with `.loading`: the albums stay until it answers. A
+  /// `.loading` later in a read (signed out) still empties the page.
+  @Test func comingBackKeepsTheAlbumsUntilTheNewReadAnswers() async throws {
+    let desk = Desk()
+    let model = AlbumsModel(desk.ports)
+    desk.list.set(.ready([makeAlbum(1, "Alps", photos: 3, last: 10)]))
+    try await running { await model.run() } _: { try await eventually { model.content == .albums } }
+    desk.list.set(.loading)
+    try await running { await model.run() } _: {
+      try await Task.sleep(for: .milliseconds(50))
+      #expect(model.content == .albums && model.shown.map(\.name) == ["Alps"], "no blank page while it reads again")
+      desk.list.set(.ready([makeAlbum(1, "Alps", photos: 3, last: 10), makeAlbum(2, "Sea", photos: 1, last: 30)]))
+      try await eventually { model.shown.count == 2 }
+      desk.list.set(.loading)
+      try await eventually("signed out, it empties") { model.content == .loading && model.shown.isEmpty }
+    }
+  }
+
   @Test func whatIsShownIsFilteredSortedAndRemembered() async throws {
     let desk = Desk()
     desk.list.set(.ready([

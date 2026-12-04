@@ -47,13 +47,23 @@ public final class SpacesModel {
   /// Until it is cancelled.
   public func run() async {
     await withTaskGroup(of: Void.self) { group in
-      group.addTask { for await now in self.ports.spaces.spaces() { await self.set(now) } }
+      group.addTask {
+        var opening = true
+        for await now in self.ports.spaces.spaces() {
+          await self.set(now, opening: opening)
+          opening = false
+        }
+      }
       group.addTask { for await now in self.ports.status() { await self.set(now) } }
       group.addTask { for await now in self.ports.settings.state.values() { await self.set(now) } }
     }
   }
 
-  private func set(_ state: SpacesState) {
+  /// A read starts with `.loading` ahead of its first answer. Coming back to the page starts a new read: what was shown
+  /// stays until that answer, rather than the page going blank each time. This model is the one account's, so it is
+  /// never another's that stays; a `.loading` later in the read (signed out) still empties it.
+  private func set(_ state: SpacesState, opening: Bool) {
+    if opening, state == .loading, case .ready = self.state { return }
     self.state = state
     if case let .ready(spaces) = state { all = spaces }
     // Of another account, or not known to be there.
