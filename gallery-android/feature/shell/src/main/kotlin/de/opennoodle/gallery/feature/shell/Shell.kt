@@ -245,9 +245,16 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
     Box(Modifier.fillMaxSize().padding(start = start)) {
       Tabs(tab, pull, hosts, content.tabs, tabs)
       if (navigation.searching) content.search?.let { page -> Box(Modifier.fillMaxSize().zIndex(1f)) { page.content(searchHost) } }
-      if (!navigation.searching) Header(host, tr(tab.label), state.connection, state.account, actions::openAccount, actions::toggleReadOnly, Modifier.zIndex(2f), state.castingTo, actions::openCast)
+      if (!navigation.searching) {
+        Header(
+          host, tr(tab.label), state.connection, state.account, actions::openAccount, actions::toggleReadOnly, Modifier.zIndex(2f), state.castingTo, actions::openCast,
+          onHome = { tapped(Tab.Photos) }, readOnly = state.policy.readOnly,
+        )
+      }
       ReadOnlyBanner(state.policy.readOnly, Modifier.align(Alignment.TopCenter).padding(top = topInset() + headerHeight() + 6.dp).zIndex(3f))
-      SyncLine(state.syncing, Modifier.align(Alignment.TopCenter).padding(top = topInset()).zIndex(4f))
+      // On the Library, under the title and the picture, where the photos begin: not through them (iOS `PhotosTab`).
+      val syncAt = if (tab == Tab.Photos && !navigation.searching) top - SYNC_ABOVE_PHOTOS else topInset()
+      SyncLine(state.syncing, Modifier.align(Alignment.TopCenter).padding(top = syncAt).zIndex(4f))
     }
     if (window.rail) {
       val shown = if (navigation.searching) searchHost else host
@@ -365,6 +372,9 @@ private fun rememberKeyboardUp(): androidx.compose.runtime.State<Boolean> {
   val ime = WindowInsets.ime
   return remember(ime, density) { derivedStateOf { ime.getBottom(density) > with(density) { KEYBOARD.toPx() } } }
 }
+
+/** The sync line's distance above where the Library's photos begin. */
+private val SYNC_ABOVE_PHOTOS = 3.dp
 
 /** Anything lower is a bar of the system's. */
 private val KEYBOARD = 80.dp

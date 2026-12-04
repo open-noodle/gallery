@@ -787,7 +787,7 @@ class ShellTest {
   }
 
   @Test
-  fun `the sync line comes late, at the top, and moves nothing`() {
+  fun `the sync line comes late, where the photos begin, and moves nothing`() {
     show()
     val before = listOf("title", "account", "list:Photos", "dock-tabs").map(::bounds)
     compose.mainClock.autoAdvance = false
@@ -800,7 +800,7 @@ class ShellTest {
     assertGone("sync-line")
     pass(400)
     compose.onNodeWithTag("sync-line").assertIsDisplayed()
-    assertNear(0f, bounds("sync-line").top)
+    assertNear(8f + 60f + 24f - 3f, bounds("sync-line").top)
     assertNear(2f, bounds("sync-line").height)
     assertEquals(before, listOf("title", "account", "list:Photos", "dock-tabs").map(::bounds))
     sync(false)
