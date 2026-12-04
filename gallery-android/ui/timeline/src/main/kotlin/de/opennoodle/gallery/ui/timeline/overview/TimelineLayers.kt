@@ -241,7 +241,7 @@ private fun CardsLayer(
         made.covers = tiles
         made.flags = flags
         made.colors = CardColors(colors.onSurface.toArgb(), colors.onSurfaceVariant.toArgb(), colors.surface.toArgb(), colors.surfaceContainerHigh.toArgb())
-        made.scrubColors = ScrubColors(colors.onSurface.toArgb(), colors.surface.toArgb(), colors.primary.toArgb(), colors.onPrimary.toArgb(), colors.surfaceContainerHigh.toArgb())
+        made.scrubColors = ScrubColors(colors.onSurface.toArgb(), colors.surface.toArgb(), colors.surfaceContainerHigh.toArgb(), colors.onSurfaceVariant.toArgb())
         with(density) {
           val top = room.topInset.toPx()
           val bottom = room.bottomInset.toPx()

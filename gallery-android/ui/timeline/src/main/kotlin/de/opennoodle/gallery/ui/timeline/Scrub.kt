@@ -52,10 +52,14 @@ class ScrubTrack(private val layout: GridLayout, private val snapshot: IndexSnap
     return out
   }
 
-  /** The strongest color of each of [count] parts. */
+  /**
+   * The strongest color of each of [count] parts. The parts are of the scroll range, as the places of the [years] are: the photos
+   * at a place of the track are those read when the handle is there. The last part runs to the end.
+   */
   fun ribbon(count: Int, strength: (Int) -> Float): IntArray = IntArray(count) { k ->
-    val from = layout.at(0f, layout.height * k / count, false)
-    val to = layout.at(layout.width.toFloat(), layout.height * (k + 1) / count, false)
+    val range = max(1.0, maxScroll)
+    val from = layout.at(0f, layout.first + range * k / count, false)
+    val to = layout.at(layout.width.toFloat(), if (k == count - 1) layout.height else layout.first + range * (k + 1) / count, false)
     var best = 0
     var score = -1f
     for (i in from..max(from, to) step max(1, (to - from) / 24)) {
@@ -114,7 +118,8 @@ internal class GridScrubbed(private val model: GridModel, private val words: () 
       val day = snapshot.days[model.topPosition().coerceIn(0, snapshot.size - 1)]
       val month = periodOf(day, Period.Month)
       said?.let { if (it.key == month) return it }
-      return ScrubMark(month, Math.floorDiv(month, 12), words.monthAndYear(LocalDate.ofEpochDay(day.toLong()))).also { said = it }
+      val date = LocalDate.ofEpochDay(day.toLong())
+      return ScrubMark(month, Math.floorDiv(month, 12), words.month(date), words.year(date)).also { said = it }
     }
 
   override fun scrubTo(fraction: Float) {

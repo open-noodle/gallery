@@ -377,6 +377,19 @@ From `i18n/` plus the overlay, branded by `branding/i18n/`, formatted at runtime
 - A grid filled with photos, no day headings. Day headings are a choice in the display-options menu. This replaces the Group by setting; tiles per row seeds the starting density.
 - The title is the time on screen: a day, a range of days, months or years. It rolls, at most a few times a second.
 - The two middle dense levels are one unbroken flow. Months are light chips down the leading edge at the row where each starts; a long press selects the month. The furthest level is one filled grid too, with the years as light chips down the leading edge, as on iOS (owner, 2026-12-03); with day headings on, years are blocks with a gap between them.
+- Seven levels, as on iOS (owner, 2026-12-04; `specs/2026-12-04-android-follows-ios-design.md` section 4). The furthest has tiles half the size of the one before. Saved densities keep their meaning: only level 6 is new.
+
+  | Level | Cell (dp) | Period | Without day headings | With day headings |
+  | --- | --- | --- | --- | --- |
+  | 0 | 190 | Day | Flow | Headings |
+  | 1 | 132 | Day | Flow | Headings |
+  | 2 | 100 | Day | Flow | Headings |
+  | 3 | 60 | Month | Flow, month chips | Flow, month chips |
+  | 4 | 36 | Month | Flow, month chips | Flow, month chips |
+  | 5 | 22 | Year | Flow, year chips | Flow, year chips |
+  | 6 | 11 | Year | Flow, year chips | Year blocks with a gap |
+
+  From level 3 on (`PAGED`) blocks of rows are one picture. A chip stays 8 dp below where the photos begin while its month or year scrolls by; the next one pushes it up (6 dp apart), and it fades as it goes.
 - Dates fade out when a pinch starts and return when it settles.
 - Photos do not slide sideways. Every other unbroken density starts part-way along its first row, so the pinched photo and its neighbours sit in the same cells at both. That row never changes; the others fade in place. The first row straightens once the top of the list rests on screen. Steps to or from day headings and year gaps cannot do this.
 - The incoming grid waits for its pictures (at most 0.5 s) and fades over at least 240 ms above an opaque background. Both ends of the list stay pinned.

@@ -3,6 +3,7 @@ package de.opennoodle.gallery.ui.timeline
 import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Rect
 import android.os.Bundle
 import android.os.Looper
@@ -229,11 +230,109 @@ class TimelineViewTest {
   @Test fun `holding the chip of a month selects the month, whatever is on screen of it`() {
     show(level = 3)
     val chip = view.painter.chips(view.model.layout(), view.model.snapshot!!).first { view.painter.chipMiddle(view.model.layout(), it) > 400 }
+    view.model.scrollTo(view.model.scroll + view.painter.chipMiddle(view.model.layout(), chip) - 1000)
+    frames()
     touch(MotionEvent.ACTION_DOWN, view.painter.chipLeft(chip) + 20, view.painter.chipMiddle(view.model.layout(), chip))
     hold()
     val layout = view.model.layout()
     assertEquals(layout.markEnd(chip.mark) - layout.marks[chip.mark], selection.size)
     touch(MotionEvent.ACTION_UP, 0f, 0f)
+  }
+
+  private val dp get() = view.resources.displayMetrics.density
+
+  /** 8 dp below where the photos begin: 80 of the system's bar and 220 of the header. */
+  private val chipLine get() = 300f + 8 * dp
+
+  /** At [level], a month (or year) with room after it: its chip stands well above the line, the next one far below. */
+  private fun underTheLine(level: Int): Int {
+    show(level = level)
+    val layout = view.model.layout()
+    val chips = view.painter.chips(layout, view.model.snapshot!!)
+    val k = (chips.size / 3 until chips.size - 1).first { chips[it + 1].row - chips[it].row >= 12 }
+    val top = view.painter.chipMiddle(layout, chips[k]) - view.painter.chipHeight / 2
+    view.model.scrollTo(view.model.scroll + top - chipLine + 2 * layout.pitch)
+    frames()
+    return k
+  }
+
+  @Test fun `the chip of what goes by stays under the header until the next one pushes it up and it fades`() {
+    for (level in listOf(3, 5)) {
+      val k = underTheLine(level)
+      val layout = view.model.layout()
+      val chips = view.painter.chips(layout, view.model.snapshot!!)
+      val high = view.painter.chipHeight
+      fun natural(i: Int) = view.painter.chipMiddle(layout, chips[i]) - high / 2
+      fun top(i: Int) = view.painter.chipMiddle(layout, chips, i) - high / 2
+      assertTrue("its own place is above", natural(k) < chipLine - layout.pitch)
+      assertEquals(chipLine, top(k), .5f)
+      assertEquals(1f, view.painter.chipAlpha(layout, chips, k), 0f)
+      assertEquals("the one before has gone", 0f, view.painter.chipAlpha(layout, chips, k - 1), 0f)
+      assertEquals("the next one is where it is", natural(k + 1), top(k + 1), 0f)
+      // The next one comes half a chip into it.
+      view.model.scrollTo(view.model.scroll + natural(k + 1) - (chipLine + high + 6 * dp) + high / 2)
+      frames()
+      assertEquals(natural(k + 1) - high - 6 * dp, top(k), .5f)
+      assertEquals(.5f, view.painter.chipAlpha(layout, chips, k), .02f)
+      // And back.
+      view.model.scrollTo(0.0)
+      frames()
+      assertEquals(natural(k), top(k), 0f)
+    }
+  }
+
+  @Test fun `holding a chip where it stands under the header selects its month`() {
+    val k = underTheLine(3)
+    val layout = view.model.layout()
+    val chip = view.painter.chips(layout, view.model.snapshot!!)[k]
+    touch(MotionEvent.ACTION_DOWN, view.painter.chipLeft(chip) + 20, chipLine + view.painter.chipHeight / 2)
+    hold()
+    assertEquals(layout.markEnd(chip.mark) - layout.marks[chip.mark], selection.size)
+    touch(MotionEvent.ACTION_UP, 0f, 0f)
+  }
+
+  private fun pixel(y: Float): Int {
+    val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+    view.draw(Canvas(bitmap))
+    return bitmap.getPixel(WIDTH / 2 + 7, y.toInt())
+  }
+
+  private fun darkened(color: Int, by: Float) =
+    android.graphics.Color.rgb((Color.red(color) * (1 - by)).toInt(), (Color.green(color) * (1 - by)).toInt(), (Color.blue(color) * (1 - by)).toInt())
+
+  private fun near(expected: Int, actual: Int, what: String) =
+    assertTrue("$what: ${Integer.toHexString(expected)} / ${Integer.toHexString(actual)}", listOf(Color::red, Color::green, Color::blue).all { abs(it(expected) - it(actual)) <= 6 })
+
+  @Test fun `scrolled, the photos under the title darken, fading in over 240 ms and out again at the top`() {
+    show()
+    view.model.scrollTo(900.0)
+    frames(40)
+    // Under the system's bar, at the edge of full strength (80 + 22 dp) and below the band (80 + 62 dp).
+    val ys = listOf(2f, 80 + 22 * dp - 2, 80 + 62 * dp + 4)
+    val plain = ys.map(::pixel)
+    view.seeThroughTop = true
+    frames(1)
+    assertTrue("fades in", Color.red(pixel(2f)) > Color.red(darkened(plain[0], .36f)) + 10 || Color.green(pixel(2f)) > Color.green(darkened(plain[0], .36f)) + 10)
+    frames(20)
+    near(darkened(plain[0], .36f), pixel(ys[0]), "top")
+    near(darkened(plain[1], .22f), pixel(ys[1]), "full strength ends")
+    assertEquals("nothing below the band", plain[2], pixel(ys[2]))
+    view.model.scrollTo(0.0)
+    frames(1)
+    val atTop = pixel(2f)
+    frames(20)
+    view.seeThroughTop = false
+    assertEquals("gone at the top", pixel(2f), run { view.seeThroughTop = true; pixel(2f) })
+    assertTrue(atTop != 0)
+  }
+
+  @Test fun `without being asked the top stays as it is`() {
+    show()
+    view.model.scrollTo(900.0)
+    frames(40)
+    val plain = pixel(2f)
+    frames(20)
+    assertEquals(plain, pixel(2f))
   }
 
   @Test fun `holding a heading selects its day, and again takes it back`() {
@@ -487,7 +586,7 @@ class TimelineViewTest {
     fake.arrives = { it % 7 == 0L }
     view.isSmoothScrubbing = true
     show()
-    for (level in 0..5) {
+    for (level in 0..Levels.last) {
       view.snapTo(level)
       frames(30)
       assertEquals("level $level at rest", 0, blank())
@@ -513,7 +612,7 @@ class TimelineViewTest {
       val list = photos(20_000)
       view.submit(list.with(2, IntArray(list.size), list.flags), afresh = true)
       frames(3)
-      for (level in 0..5) {
+      for (level in 0..Levels.last) {
         view.snapTo(level)
         frames(30)
         assertEquals("level $level", 0, blank())
@@ -538,6 +637,17 @@ class TimelineViewTest {
     for (k in 1..10) {
       frames()
       touch(MotionEvent.ACTION_MOVE, x, view.scrubTop + (view.scrubBottom - view.scrubTop) * fraction * k / 10)
+    }
+  }
+
+  @Test fun `the scrubber runs from below the header to above the bar the page leaves room for, lane or not`() {
+    show()
+    for (lane in listOf(0f, 200f)) {
+      view.setRoom(80f, 60f, 220f, 400f, lane)
+      // Where the photos begin and end: the header and the bar, without what rides on the photos.
+      assertTrue("top ${view.scrubTop}", view.scrubTop - 24 * dp >= 300f)
+      assertTrue("bottom ${view.scrubBottom}", view.scrubBottom + 24 * dp <= HEIGHT - 460f)
+      assertTrue("not much more", view.scrubTop - 300f < 40 * dp && HEIGHT - 460f - view.scrubBottom < 40 * dp)
     }
   }
 
@@ -780,7 +890,7 @@ class TimelineViewTest {
     assertEquals(3, view.model.settled)
     view.snapTo(0)
     assertFalse("Larger photos" in offered())
-    view.snapTo(5)
+    view.snapTo(Levels.last)
     assertFalse("Smaller photos" in offered())
   }
 
@@ -887,7 +997,7 @@ class TimelineViewTest {
       view.isRtl = rtl
       view.setStyle(GridStyle(dayHeadings = headings))
       view.submit(photos(size), afresh = true)
-      for (level in 0..5) {
+      for (level in 0..Levels.last) {
         view.zoomTo(level)
         frames(4)
         view.snapTo(level)

@@ -74,6 +74,31 @@ class PicturesTest {
   @Test fun months() = show("level-3", 3)
   @Test fun dense() = show("level-4", 4)
   @Test fun years() = show("level-5", 5) { view.jumpTo(700) }
+  @Test fun furthest() = show("level-6", 6) { view.jumpTo(700) }
+
+  /** Held at the oldest end, on a phone with the dock: the handle, the bubble and the track stay between the header and the dock. */
+  private fun scrubbing(name: String, insets: Int, dark: Boolean = false, dynamic: Boolean = false, fontScale: Float = 1f, to: Float = 1f) {
+    stage.snapshot = photos(40_000)
+    stage.room = GridRoom(insets.dp, insets.dp, 72.dp, 146.dp)
+    stage.bars = true
+    stage.dynamic = dynamic
+    show(name, 4, dark = dark, fontScale = fontScale) {
+      view.scrubber.start(view.scrubber.handleY)
+      view.scrubber.move(view.scrubTop + (view.scrubBottom - view.scrubTop) * to + (if (to >= 1f) 999 else 0).toFloat())
+    }
+  }
+
+  /** Scrolled, the photos under the title darken towards the top; on the JVM without the blur, as on Android 11. */
+  @Test fun seeThroughTop() {
+    stage.seeThroughTop = true
+    show("see-through-top", 2, dark = true) { view.jumpTo(300) }
+  }
+
+  @Test fun scrubbingEnd() = scrubbing("scrub-end", 0)
+  @Test fun scrubbingEndInsets() = scrubbing("scrub-end-insets-48", 48)
+  @Test fun scrubbingStartDarkLarge() = scrubbing("scrub-start-dark-font-130", 48, dark = true, fontScale = 1.3f, to = 0f)
+  @Test fun scrubbingDynamic() = scrubbing("scrub-dynamic", 0, dynamic = true, to = .5f)
+  @Test fun scrubbingDynamicDarkLarge() = scrubbing("scrub-dynamic-dark-font-130", 48, dark = true, dynamic = true, fontScale = 1.3f, to = 1f)
   @Test fun darkMonths() = show("level-3-dark", 3, dark = true)
   @Test fun monthsRightToLeft() = show("level-3-rtl", 3, language = "ar")
   @Test fun tablet() = show("tablet", size = DpSize(800.dp, 1200.dp))
