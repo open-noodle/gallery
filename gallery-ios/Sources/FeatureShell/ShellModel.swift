@@ -13,10 +13,11 @@ public enum ShellPlace: String, CaseIterable, Codable, Sendable, Identifiable {
 
   public var title: StringKey {
     switch self {
-    case .photos: S.photos
+    // Not only photos: everything there is, the library itself. Its collections are the next place.
+    case .photos: S.library
     case .albums: S.albums
     case .spaces: S.spaces
-    case .library: S.library
+    case .library: S.collections
     case .search: S.search
     case .people: S.people
     case .places: S.places

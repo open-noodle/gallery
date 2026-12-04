@@ -94,7 +94,7 @@ public struct LibraryScreen: View {
       .frame(maxWidth: .infinity)
     }
     .background { ZStack { Color(.systemGroupedBackground); PageTint() }.ignoresSafeArea() }
-    .navigationTitle(tr(S.library))
+    .navigationTitle(tr(S.collections))
     .shellToolbar(avatar: true)
   }
 

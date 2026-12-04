@@ -1108,6 +1108,7 @@
   "cmdk_typed_search_choices_heading": "選擇篩選值",
   "cmdk_typed_search_issues_heading": "搜尋篩選條件",
   "cmdk_unnamed_person": "未命名人物",
+  "collections": "精選集",
   "confirm_delete_unassigned_face": "您確定要從該項目中刪除這張未指派的臉孔嗎？",
   "confirm_keep_this_delete_others_in_album": "堆疊中的其他 {count} 個項目將從您的媒體庫中刪除，而不只是從此相簿中移除。您確定要繼續嗎？",
   "connect_app_too_old": "此應用程式對於該伺服器來說版本過舊。請更新應用程式。",

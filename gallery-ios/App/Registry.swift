@@ -257,7 +257,7 @@ enum Registry {
     }
     // The way to the Library's pages when the user took it out of the bar: pushed in the tab that is open, as its pages are.
     let library = main.nav.bar.places.contains(.library) ? [] : [
-      AccountRow("library", ShellPlace.library.symbol, S.library, text: { nil }) {
+      AccountRow("library", ShellPlace.library.symbol, S.collections, text: { nil }) {
         main.shell.isAccountOpen = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { main.nav.open(.library) }
       }

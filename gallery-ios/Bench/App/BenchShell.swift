@@ -180,7 +180,7 @@ private struct BenchPhotos: View {
           if s.selecting {
             UITimeline.SelectionHeader(s).transition(.opacity)
           } else {
-            RollingTitle(s, name: "Photos", logo: true) {
+            RollingTitle(s, name: "Library", logo: true) {
               OfflineMark()
               AvatarButton()
             }

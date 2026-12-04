@@ -283,7 +283,7 @@ public enum PinGroup: Int, CaseIterable, Hashable, Sendable {
 
   public var title: StringKey {
     switch self {
-    case .pages: S.library
+    case .pages: S.collections
     case .albums: S.albums
     case .spaces: S.spaces
     case .people: S.people

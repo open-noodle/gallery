@@ -167,7 +167,7 @@ public struct PhotosTab: View {
   }
 
   private func header(_ grid: TimelineModel) -> some View {
-    RollingTitle(grid, name: tr(S.photos), logo: true) {
+    RollingTitle(grid, name: tr(S.library), logo: true) {
       OfflineMark()
       CastBarButton()
       AvatarButton()
