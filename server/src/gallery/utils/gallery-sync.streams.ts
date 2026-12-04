@@ -58,6 +58,7 @@ const GALLERY_SYNC_ORDER = [
   SyncRequestType.SharedSpaceAssetFacesV1,
   SyncRequestType.SharedSpacePersonFacesV1,
   SyncRequestType.SharedSpacePersonAliasesV1,
+  SyncRequestType.SpacePersonFavoritesV1,
   // #763: favorites reference assets a viewer does not own, so this overlay stream sits after
   // EVERY asset-delivering stream (own, partner, album, library, shared-space, space-album) —
   // same delivering-stream-first pattern as PartnerAssetExifsV1. It stays BEFORE the memory types
@@ -184,6 +185,43 @@ class GallerySyncHandlers {
     });
     for await (const { updateId, ...data } of upserts) {
       await send(response, { type: upsertType, ids: [updateId], data });
+    }
+  }
+
+  // The viewer's favorites on space people (specs/2026-12-04-space-people-sync-design.md): the two tables behind
+  // identityFavorite, each as deletes then upserts like syncAssetFavoritesV1.
+  async syncSpacePersonFavoritesV1(options: SyncQueryOptions, response: Writable, checkpointMap: CheckpointMap) {
+    const favoriteDeleteType = SyncEntityType.FaceIdentityFavoriteDeleteV1;
+    const favoriteDeletes = this.syncRepository.faceIdentityFavorite.getDeletes({
+      ...options,
+      ack: checkpointMap[favoriteDeleteType],
+    });
+    for await (const { id, ...data } of favoriteDeletes) {
+      await send(response, { type: favoriteDeleteType, ids: [id], data });
+    }
+
+    const favoriteType = SyncEntityType.FaceIdentityFavoriteV1;
+    const favorites = this.syncRepository.faceIdentityFavorite.getUpserts({
+      ...options,
+      ack: checkpointMap[favoriteType],
+    });
+    for await (const { updateId, ...data } of favorites) {
+      await send(response, { type: favoriteType, ids: [updateId], data });
+    }
+
+    const linkDeleteType = SyncEntityType.PersonIdentityDeleteV1;
+    const linkDeletes = this.syncRepository.personIdentity.getDeletes({
+      ...options,
+      ack: checkpointMap[linkDeleteType],
+    });
+    for await (const { id, ...data } of linkDeletes) {
+      await send(response, { type: linkDeleteType, ids: [id], data });
+    }
+
+    const linkType = SyncEntityType.PersonIdentityV1;
+    const links = this.syncRepository.personIdentity.getUpserts({ ...options, ack: checkpointMap[linkType] });
+    for await (const { updateId, ...data } of links) {
+      await send(response, { type: linkType, ids: [updateId], data });
     }
   }
 
@@ -1416,6 +1454,7 @@ const handlers = ({
       h.syncSharedSpacePersonFacesV1(options, response, checkpointMap, sessionId),
     [SyncRequestType.SharedSpacePersonAliasesV1]: () =>
       h.syncSharedSpacePersonAliasesV1(options, response, checkpointMap),
+    [SyncRequestType.SpacePersonFavoritesV1]: () => h.syncSpacePersonFavoritesV1(options, response, checkpointMap),
     // Library sync handlers.
     [SyncRequestType.LibrariesV1]: () => h.syncLibrariesV1(options, response, checkpointMap),
     [SyncRequestType.LibraryAssetsV1]: () => h.syncLibraryAssetsV1(options, response, checkpointMap, sessionId),
@@ -1455,6 +1494,8 @@ const cleanupAuditTables = async (repository: GallerySyncRepository, daysAgo: nu
   await repository.sharedSpacePerson.cleanupAuditTable(daysAgo);
   await repository.sharedSpacePersonFace.cleanupAuditTable(daysAgo);
   await repository.sharedSpacePersonAlias.cleanupAuditTable(daysAgo);
+  await repository.faceIdentityFavorite.cleanupAuditTable(daysAgo);
+  await repository.personIdentity.cleanupAuditTable(daysAgo);
 };
 
 /** Gallery's sync streams, hooked into SyncService at one spread, one order call and one cleanup call. */

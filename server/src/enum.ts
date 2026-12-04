@@ -1256,6 +1256,7 @@ export enum SyncRequestType {
   SharedSpaceAssetFacesV1 = 'SharedSpaceAssetFacesV1',
   SharedSpacePersonFacesV1 = 'SharedSpacePersonFacesV1',
   SharedSpacePersonAliasesV1 = 'SharedSpacePersonAliasesV1',
+  SpacePersonFavoritesV1 = 'SpacePersonFavoritesV1',
 }
 
 export const SyncRequestTypeSchema = z
@@ -1445,6 +1446,10 @@ export enum SyncEntityType {
   SharedSpacePersonFaceDeleteV1 = 'SharedSpacePersonFaceDeleteV1',
   SharedSpacePersonAliasV1 = 'SharedSpacePersonAliasV1',
   SharedSpacePersonAliasDeleteV1 = 'SharedSpacePersonAliasDeleteV1',
+  FaceIdentityFavoriteV1 = 'FaceIdentityFavoriteV1',
+  FaceIdentityFavoriteDeleteV1 = 'FaceIdentityFavoriteDeleteV1',
+  PersonIdentityV1 = 'PersonIdentityV1',
+  PersonIdentityDeleteV1 = 'PersonIdentityDeleteV1',
 
   SyncAckV1 = 'SyncAckV1',
   SyncResetV1 = 'SyncResetV1',

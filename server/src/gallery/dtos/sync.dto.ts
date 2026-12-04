@@ -310,6 +310,27 @@ export class SyncSharedSpacePersonAliasV1 extends createZodDto(SyncSharedSpacePe
 @ExtraModel()
 export class SyncSharedSpacePersonAliasDeleteV1 extends createZodDto(SyncSharedSpacePersonAliasDeleteV1Schema) {}
 
+// The two homes of a user's favorite on a face identity (src/gallery/utils/identity-favorite.ts): the app reads the
+// owned person's isFavorite (PersonV1) through PersonIdentityV1, else a FaceIdentityFavoriteV1 row.
+const SyncFaceIdentityFavoriteV1Schema = z
+  .object({
+    identityId: z.string().describe('Face identity ID the syncing user favorited'),
+  })
+  .meta({ id: 'SyncFaceIdentityFavoriteV1' });
+
+const SyncPersonIdentityV1Schema = z
+  .object({
+    personId: z.string().describe('The PersonV1 ID of a person the syncing user owns'),
+    identityId: z.string().describe('Face identity ID the person is linked to'),
+  })
+  .meta({ id: 'SyncPersonIdentityV1' });
+
+@ExtraModel()
+export class SyncFaceIdentityFavoriteV1 extends createZodDto(SyncFaceIdentityFavoriteV1Schema) {}
+
+@ExtraModel()
+export class SyncPersonIdentityV1 extends createZodDto(SyncPersonIdentityV1Schema) {}
+
 export type GallerySyncItem = {
   [SyncEntityType.SharedSpacePersonV1]: SyncSharedSpacePersonV1;
   [SyncEntityType.SharedSpacePersonBackfillV1]: SyncSharedSpacePersonV1;
@@ -322,6 +343,10 @@ export type GallerySyncItem = {
   [SyncEntityType.SharedSpacePersonFaceDeleteV1]: SyncSharedSpacePersonFaceDeleteV1;
   [SyncEntityType.SharedSpacePersonAliasV1]: SyncSharedSpacePersonAliasV1;
   [SyncEntityType.SharedSpacePersonAliasDeleteV1]: SyncSharedSpacePersonAliasDeleteV1;
+  [SyncEntityType.FaceIdentityFavoriteV1]: SyncFaceIdentityFavoriteV1;
+  [SyncEntityType.FaceIdentityFavoriteDeleteV1]: SyncFaceIdentityFavoriteV1;
+  [SyncEntityType.PersonIdentityV1]: SyncPersonIdentityV1;
+  [SyncEntityType.PersonIdentityDeleteV1]: SyncPersonIdentityV1;
   [SyncEntityType.AssetFavoriteV1]: SyncAssetFavoriteV1;
   [SyncEntityType.AssetFavoriteDeleteV1]: SyncAssetFavoriteDeleteV1;
   // gallery-fork shared-space sync types

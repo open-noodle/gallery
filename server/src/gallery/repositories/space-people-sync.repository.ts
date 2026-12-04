@@ -208,3 +208,49 @@ export class SharedSpacePersonAliasSync extends BaseSync {
       .stream();
   }
 }
+
+/** The viewer's fallback favorites on face identities. Modeled on AssetFavoriteSync. */
+export class FaceIdentityFavoriteSync extends BaseSync {
+  @GenerateSql({ params: [dummyQueryOptions], stream: true })
+  getDeletes(options: SyncQueryOptions) {
+    return this.auditQuery('face_identity_favorite_audit', options)
+      .select(['id', 'identityId'])
+      .where('userId', '=', options.userId)
+      .stream();
+  }
+
+  cleanupAuditTable(daysAgo: number) {
+    return this.auditCleanup('face_identity_favorite_audit', daysAgo);
+  }
+
+  @GenerateSql({ params: [dummyQueryOptions], stream: true })
+  getUpserts(options: SyncQueryOptions) {
+    return this.upsertQuery('face_identity_favorite', options)
+      .select(['face_identity_favorite.identityId', 'face_identity_favorite.updateId'])
+      .where('face_identity_favorite.userId', '=', options.userId)
+      .stream();
+  }
+}
+
+/** Which of the viewer's own people is linked to which face identity. Modeled on AssetFavoriteSync. */
+export class PersonIdentitySync extends BaseSync {
+  @GenerateSql({ params: [dummyQueryOptions], stream: true })
+  getDeletes(options: SyncQueryOptions) {
+    return this.auditQuery('person_identity_audit', options)
+      .select(['id', 'personGroupId as personId', 'identityId'])
+      .where('ownerId', '=', options.userId)
+      .stream();
+  }
+
+  cleanupAuditTable(daysAgo: number) {
+    return this.auditCleanup('person_identity_audit', daysAgo);
+  }
+
+  @GenerateSql({ params: [dummyQueryOptions], stream: true })
+  getUpserts(options: SyncQueryOptions) {
+    return this.upsertQuery('person_identity', options)
+      .select(['person_identity.personGroupId as personId', 'person_identity.identityId', 'person_identity.updateId'])
+      .where('person_identity.ownerId', '=', options.userId)
+      .stream();
+  }
+}
