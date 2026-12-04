@@ -140,8 +140,14 @@ enum class Connection {
   }
 }
 
-/** What backup shows on the account's picture, and in a row of the account sheet. Slice 10 provides it. */
-class BackupSlot(val badge: BackupBadge, val sentence: String, val onOpen: () -> Unit)
+/**
+ * What backup shows on the account's picture, and in a row of the account sheet. Slice 10 provides it. [trouble]: while the
+ * picture has its "!", what the sheet says first, with a button that leads to backup.
+ */
+class BackupSlot(val badge: BackupBadge, val sentence: String, val trouble: BackupTrouble? = null, val onOpen: () -> Unit)
+
+/** What is wrong with backup, and what the button that leads to it says (iOS `BackupTrouble`). */
+class BackupTrouble(val text: String, val action: String)
 
 sealed interface BackupBadge {
   data object Off : BackupBadge

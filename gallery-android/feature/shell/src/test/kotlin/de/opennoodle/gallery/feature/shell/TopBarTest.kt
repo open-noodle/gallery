@@ -209,6 +209,24 @@ class TopBarTest {
     assertTrue(compose.runOnIdle { bars.isAppearanceLightStatusBars })
   }
 
+  /** Given backup's state, the picture's sign: done a check, attention and failing alike, view-only an eye over it all. */
+  @Test
+  fun `the picture's sign follows backup, and view-only mode over it`() {
+    show()
+    for ((badge, sign) in listOf(
+      BackupBadge.Off to "Off", BackupBadge.Waiting to "Waiting", BackupBadge.Attention to "attention", BackupBadge.Failing to "attention",
+      BackupBadge.Done to "Done",
+    )) {
+      compose.runOnIdle { stage.backup = BackupSlot(badge, "") { } }
+      compose.onNodeWithTag("account-sign:$sign", useUnmergedTree = true).assertExists()
+    }
+    compose.runOnIdle { stage.backup = BackupSlot(BackupBadge.Working(.5f), "") { } }
+    compose.waitForIdle()
+    for (sign in listOf("Off", "Waiting", "attention", "Done")) assertGone("account-sign:$sign")
+    compose.runOnIdle { stage.readOnly = true }
+    compose.onNodeWithTag("account-sign:read-only", useUnmergedTree = true).assertExists()
+  }
+
   @Test
   fun `the sync line lies where the Library's photos begin, and at the top elsewhere`() {
     stage.syncing = true
