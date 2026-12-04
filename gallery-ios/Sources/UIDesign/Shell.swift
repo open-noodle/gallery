@@ -253,19 +253,23 @@ private struct Sweep: View {
 /// system's Photos app. At the very top nothing covers the first row.
 public struct Scrim: View {
   private let height: CGFloat
+  private let solid: CGFloat
   private let isOn: Bool
-  public init(height: CGFloat, isOn: Bool) {
+  /// Full strength for `solid` points from the top (down to just under the title), fading out over the rest of `height`.
+  public init(height: CGFloat, solid: CGFloat, isOn: Bool) {
     self.height = height
+    self.solid = min(solid, height)
     self.isOn = isOn
   }
 
   public var body: some View {
+    let edge = height > 0 ? solid / height : 0
     ZStack {
       // A light blur, not a grey band: the photos show to the very top.
       Rectangle().fill(.ultraThinMaterial).opacity(0.55)
-        .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
+        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: edge), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
       LinearGradient(
-        stops: [.init(color: .black.opacity(0.36), location: 0), .init(color: .black.opacity(0.22), location: 0.6), .init(color: .clear, location: 1)],
+        stops: [.init(color: .black.opacity(0.36), location: 0), .init(color: .black.opacity(0.22), location: edge), .init(color: .clear, location: 1)],
         startPoint: .top, endPoint: .bottom
       )
     }
