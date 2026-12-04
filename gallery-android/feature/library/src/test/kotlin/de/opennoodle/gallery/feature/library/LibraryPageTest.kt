@@ -1,6 +1,10 @@
 package de.opennoodle.gallery.feature.library
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
@@ -140,6 +144,27 @@ class LibraryPageTest {
     compose.waitForIdle()
     assertEquals(listOf(Route.Photos(PhotoList.Favorites), Route.Photos(PhotoList.Trash)), Pins.read(settings.state.value.libraryPins))
     compose.onNodeWithTag("pin:${Route.Photos(PhotoList.Trash)}").assertIsDisplayed()
+  }
+
+  private fun inSheet(text: String) =
+    compose.onAllNodes(androidx.compose.ui.test.hasAnyAncestor(hasTestTag("add-pin-sheet")) and androidx.compose.ui.test.hasText(text), useUnmergedTree = true)
+
+  @Test
+  fun `the add sheet searches by name, in sections by kind, each with its cover`() {
+    everything()
+    show()
+    compose.onNodeWithTag("add-pin").performClick()
+    inSheet("Collections").assertCountEquals(1)
+    inSheet("Partners").assertCountEquals(1)
+    inSheet("On this device").assertCountEquals(1)
+    compose.onNodeWithTag("candidate-cover:${Route.Photos(PhotoList.Trash)}", useUnmergedTree = true).assertExists()
+    compose.onNodeWithTag("candidate-cover:${Route.DeviceAlbum("external_primary", "cam")}", useUnmergedTree = true).assertExists()
+    compose.onNodeWithTag("pin-query").performTextInput("cam")
+    compose.onNodeWithTag("candidate:${Route.DeviceAlbum("external_primary", "cam")}").assertExists()
+    compose.onNodeWithTag("candidate:${Route.Photos(PhotoList.Trash)}").assertDoesNotExist()
+    inSheet("Collections").assertCountEquals(0)
+    compose.onNodeWithTag("pin-query").performTextReplacement("zzz")
+    compose.onNodeWithTag("pin-none").assertExists()
   }
 
   @Test
