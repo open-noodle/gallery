@@ -21,7 +21,7 @@ struct PinnedTests {
     Pin(file: "TimelineView", code: "if abs(lo - base) > #", value: 12000),
     Pin(file: "TimelineView", code: "private(set) var settled = #", value: Double(Density.initial)),
     Pin(file: "TimelineView", code: "private let last = #", value: Double(Density.last)),
-    Pin(file: "TimelineView", code: "gap: l >= 5 ? # :", value: 1),
+    Pin(file: "TimelineView", code: "gap: l >= 4 ? # :", value: 1),
     Pin(file: "TimelineView", code: "gaps(l) ? # : group == .day", value: 68),
     Pin(file: "TimelineView", code: "group == .day ? # : group == .month", value: 54),
     Pin(
@@ -105,10 +105,10 @@ struct PinnedTests {
   }
 
   @Test func constantsThatTheGridUses() throws {
-    #expect(Density.cells == [400, 190, 132, 100, 60, 36, 22, 11])
-    #expect(try Self.source("TimelineView").contains("private let cells: [Double] = [400, 190, 132, 100, 60, 36, 22, 11]"))
-    #expect(Density.groups == [.day, .day, .day, .day, .month, .month, .year, .year])
-    #expect(try Self.source("TimelineView").contains("[.day, .day, .day, .day, .month, .month, .year, .year]"))
+    #expect(Density.cells == [400, 132, 80, 60, 36, 22, 11])
+    #expect(try Self.source("TimelineView").contains("private let cells: [Double] = [400, 132, 80, 60, 36, 22, 11]"))
+    #expect(Density.groups == [.day, .day, .day, .month, .month, .year, .year])
+    #expect(try Self.source("TimelineView").contains("[.day, .day, .day, .month, .month, .year, .year]"))
     #expect(ThumbTier.allCases.map(\.side) == [120, 320, 720])
     #expect(try Self.source("Thumbs").contains("sides: [CGFloat] = [120, 320, 720]"))
     #expect(Thumbs.budget >> 20 == 192 && GridLayout.rowsPerPage(62) == 2 && GridLayout.rowsPerPage(23) == 7)
@@ -116,14 +116,15 @@ struct PinnedTests {
     #expect(Density.radius(48) == 0 && Density.radius(108) == 8 && Density.radius(300) == 8)
     let d = Density(), h = Density(headings: true)
     #expect(
-      (0...7).map { d.flows($0) } == [true, true, true, true, true, true, true, true]
-        && (0...7).map { d.chips($0) } == [false, false, false, false, true, true, true, true])
+      (0...6).map { d.flows($0) } == [true, true, true, true, true, true, true]
+        && (0...6).map { d.chips($0) } == [false, false, false, true, true, true, true])
     #expect(
-      (0...7).map { h.flows($0) } == [false, false, false, false, true, true, true, false]
-        && (0...7).map { h.gaps($0) } == [false, false, false, false, false, false, false, true])
-    #expect((0...7).map { h.chips($0) } == [false, false, false, false, true, true, true, false])
-    // One photo to a row at the nearest level on a phone, two on a tablet; never fewer than two further out.
-    #expect(Density.columns(0, width: 402) == 1 && Density.columns(0, width: 820) == 2 && Density.columns(1, width: 300) == 2)
+      (0...6).map { h.flows($0) } == [false, false, false, true, true, true, false]
+        && (0...6).map { h.gaps($0) } == [false, false, false, false, false, false, true])
+    #expect((0...6).map { h.chips($0) } == [false, false, false, true, true, true, false])
+    // On a phone one photo to a row, then three, then five: an odd number, so a pinch on the middle has a middle to go to.
+    #expect([402.0, 440].map { w in (0...2).map { Density.columns($0, width: w) } } == [[1, 3, 5], [1, 3, 6]])
+    #expect(Density.columns(0, width: 820) == 2 && Density.columns(1, width: 200) == 2)
   }
 
   @Test func theReaderCanFail() throws {

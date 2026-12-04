@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// From this level on, whole blocks of rows are one surface.
-private let PAGED = 4
+private let PAGED = 3
 
 /// One density of the grid: the layers for what is visible, in content space, moved as a whole.
 final class LevelLayer: Still {
@@ -441,16 +441,16 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
   // MARK: levels
 
-  private let cells: [Double] = [400, 190, 132, 100, 60, 36, 22, 11]
-  private let mixed: [Group] = [.day, .day, .day, .day, .month, .month, .year, .year]
-  private var layouts: [GridLayout?] = Array(repeating: nil, count: 8)
-  private var leads = [Int](repeating: 0, count: 8)
-  private var cellCol = [Double](repeating: 0, count: 8)
+  private let cells: [Double] = [400, 132, 80, 60, 36, 22, 11]
+  private let mixed: [Group] = [.day, .day, .day, .month, .month, .year, .year]
+  private var layouts: [GridLayout?] = Array(repeating: nil, count: 7)
+  private var leads = [Int](repeating: 0, count: 7)
+  private var cellCol = [Double](repeating: 0, count: 7)
   private var levels: [Int: LevelLayer] = [:]
-  private let last = 7
-  private(set) var settled = 3
-  private var zoom = 3.0
-  private var lastTick = 3
+  private let last = 6
+  private(set) var settled = 2
+  private var zoom = 2.0
+  private var lastTick = 2
   private var zooming = false
   private var slip = 0.0
   private var offset: Double { Double(scroll.contentOffset.y) }
@@ -459,7 +459,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     if let g = layouts[l] { return g }
     let group: Group = gaps(l) ? .year : always ? .day : mixed[l]
     let g = GridLayout(
-      lib!, width: bounds.width, cols: max(l == 0 ? 1 : 2, Int((bounds.width / cells[l]).rounded())), gap: l >= 5 ? 1 : 2, group: group,
+      lib!, width: bounds.width, cols: max(l == 0 ? 1 : 2, Int((bounds.width / cells[l]).rounded())), gap: l >= 4 ? 1 : 2, group: group,
       header: flows(l) ? 0 : gaps(l) ? 68 : group == .day ? 54 : group == .month ? 62 : 88, top: padTop, bottom: foot, rtl: rtl, flow: flows(l), gaps: gaps(l), lead: leads[l]
     )
     layouts[l] = g
@@ -479,9 +479,9 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
   func relayout() {
     guard let lib, bounds.width > 0 else { return }
-    leads = [Int](repeating: 0, count: 8)
+    leads = [Int](repeating: 0, count: 7)
     let keep = lib.size > 0 && offset > 30 && layouts[settled] != nil ? layout(settled).at(0, offset + bounds.height / 3) : -1
-    layouts = Array(repeating: nil, count: 8)
+    layouts = Array(repeating: nil, count: 7)
     for l in levels.values { l.clear() }
     levels = [:]
     zooming = false
@@ -567,7 +567,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
       }
     }
     lib = l
-    layouts = Array(repeating: nil, count: 8)
+    layouts = Array(repeating: nil, count: 7)
     for (k, x) in levels where k != settled { x.clear() }
     levels = [:]
     applySize()

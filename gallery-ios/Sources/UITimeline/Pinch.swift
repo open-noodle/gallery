@@ -16,7 +16,7 @@ struct Pinch {
   let topShowing: Bool
   /// The cell under the fingers at each density, counted from the left.
   private(set) var columns: [Int] = []
-  /// Where across its cell the fingers hold the pinched photo, 0 at its leading edge and 1 at the other.
+  /// How far the pinched photo's center stands from the fingers, across, in pitches: it keeps that as the grid grows.
   private(set) var phase = 0.0
   /// 0 while the fingers hold the photo where they are; 1 once it stands in its column. In between after letting go.
   var released = 0.0
@@ -32,7 +32,8 @@ struct Pinch {
   /// Where each density has to start. The settled one stays as it is.
   mutating func align(_ settled: Int, _ layout: (Int) -> GridLayout) -> [Int] {
     let g = layout(settled), v = g.visual(g.column(position))
-    phase = (fingerX / g.pitch - Double(v)).clamped(0, 1)
+    let held = (fingerX / g.pitch - Double(v)).clamped(0, 1)
+    phase = (Double(v) * g.pitch + g.cell / 2 - fingerX) / g.pitch
     columns = []
     var leads: [Int] = []
     for l in 0...Density.last {
@@ -42,7 +43,7 @@ struct Pinch {
         leads.append(o.lead)
         continue
       }
-      let n = Int((fingerX / o.pitch - phase).rounded()).clamped(0, o.cols - 1)
+      let n = Int((fingerX / o.pitch - held).rounded()).clamped(0, o.cols - 1)
       columns.append(n)
       // With the top of the list on screen, a first row that starts half-way would be seen.
       leads.append(topShowing || !o.flow ? 0 : Pinch.lead(o, o.visual(n) - position))
@@ -96,12 +97,17 @@ struct Pinch {
 
   /// Fingers back on while it was easing into its column: they hold it from where it stands now.
   mutating func hold(at zoom: Double, _ la: GridLayout, _ lb: GridLayout, _ pitch: Double) {
-    let a = Int(zoom.rounded(.down)).clamped(0, Density.last), f = zoom - Double(a)
-    let ca = Double(columns[a]), cb = Double(columns[min(Density.last, a + 1)])
-    let inColumns = ca * la.pitch + (cb * lb.pitch - ca * la.pitch) * f, held = fingerX - phase * pitch
-    let px = held + (inColumns - held) * released.clamped(0, 1)
-    if pitch > 0 { phase = (fingerX - px) / pitch }
+    let cx = center(zoom, la, lb, pitch)
+    if pitch > 0 { phase = (cx - fingerX) / pitch }
     released = 0
+  }
+
+  /// Where the pinched photo's center stands across the screen at this zoom.
+  private func center(_ zoom: Double, _ la: GridLayout, _ lb: GridLayout, _ pitch: Double) -> Double {
+    let a = Int(zoom.rounded(.down)).clamped(0, Density.last), f = zoom - Double(a)
+    let ca = Double(columns[a]) * la.pitch + la.cell / 2, cb = Double(columns[min(Density.last, a + 1)]) * lb.pitch + lb.cell / 2
+    let inColumns = ca + (cb - ca) * f, held = fingerX + phase * pitch
+    return held + (inColumns - held) * released.clamped(0, 1)
   }
 
   struct Placed: Equatable { var x, y, scale, shift: Double }
@@ -112,16 +118,15 @@ struct Pinch {
     foot: Double
   ) -> Placed {
     let a = Int(zoom.rounded(.down)).clamped(0, Density.last), f = zoom - Double(a)
-    let ca = Double(columns[a]), cb = Double(columns[min(Density.last, a + 1)])
-    // In its columns: where each level has it, from one to the next. Under the fingers: where they hold it.
-    let inColumns = ca * la.pitch + (cb * lb.pitch - ca * la.pitch) * f, held = fingerX - phase * pitch
-    let px = held + (inColumns - held) * released.clamped(0, 1)
+    // Where the pinched photo's center goes. In its columns: where each level has it, from one to the next. Under the
+    // fingers: where they hold it. Centers, not edges: the gaps are not the same share of a cell at each level.
+    let cx = center(zoom, la, lb, pitch)
     let s = pitch / g.pitch
     // Neither end of the list comes away from the edge of the screen, so nothing has to snap back afterwards.
     let oy = y - (g.top(position) + g.cell / 2) * s
     let top = g.first * (1 - s)
     let shift = oy.clamped(min(top, height - foot * (1 - s) - g.height * s), top) - oy
-    return Placed(x: px - Double(columns[level]) * pitch, y: oy + shift, scale: s, shift: shift)
+    return Placed(x: cx - (Double(columns[level]) * g.pitch + g.cell / 2) * s, y: oy + shift, scale: s, shift: shift)
   }
 }
 
