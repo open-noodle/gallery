@@ -104,6 +104,10 @@ public struct ShellView: View {
               destinations.lazy.compactMap { $0(route) }.first ?? AnyView(EmptyMessage("questionmark", tr(S.nothing_here_yet), ""))
             }
         }
+        // On the first page only: deeper pages have their own bar.
+        .overlayPreferenceValue(HeaderItemsKey.self, alignment: .top) { wanted in
+          if wanted && (model.paths[tab.place] ?? []).isEmpty { HeaderItems().transition(.opacity) }
+        }
       }
     }
     .environment(\.horizontalSizeClass, width)
@@ -167,17 +171,39 @@ private struct ShellToolbar: ViewModifier {
   @Environment(ShellContext.self) private var shell
 
   func body(content: Content) -> some View {
-    content.toolbar {
-      // An item without anything in it would be an empty piece of glass.
-      if shell.isOffline { ToolbarItem(placement: .topBarTrailing) { OfflineMark(isShort: true) } }
-      if shell.isCasting, !shell.readOnly { ToolbarItem(placement: .topBarTrailing) { CastBarButton() } }
-      // As on the Photos tab: the picture alone, at its size, on no glass of its own.
-      // The bar scales its symbols up and stands its items 2 points further out than the Photos tab's title does.
-      if avatar {
-        ToolbarItem(placement: .topBarTrailing) { AvatarButton().imageScale(.medium).padding(.trailing, 2) }
-          .sharedBackgroundVisibility(.hidden)
+    if avatar {
+      // The shell draws these over the page, where the Photos tab's title has them: the bar puts its items elsewhere on
+      // each phone, and scales their symbols.
+      content.preference(key: HeaderItemsKey.self, value: true)
+    } else {
+      content.toolbar {
+        // An item without anything in it would be an empty piece of glass.
+        if shell.isOffline { ToolbarItem(placement: .topBarTrailing) { OfflineMark(isShort: true) } }
+        if shell.isCasting, !shell.readOnly { ToolbarItem(placement: .topBarTrailing) { CastBarButton() } }
       }
     }
+  }
+}
+
+/// A page's first page asks for the account's picture and its marks where the Photos tab has them.
+struct HeaderItemsKey: PreferenceKey {
+  static let defaultValue = false
+  static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+/// The marks and the picture at the top trailing corner, laid out as the Photos tab's title lays out what stands beside it.
+private struct HeaderItems: View {
+  var body: some View {
+    HStack(alignment: .center, spacing: 10) {
+      Spacer(minLength: 0)
+      OfflineMark()
+      CastBarButton()
+      AvatarButton()
+    }
+    .frame(height: 64)
+    .padding(.horizontal, 18)
+    .padding(.top, 2 - titleLift)
+    .containerCornerOffset(.horizontal, sizeToFit: true)
   }
 }
 
