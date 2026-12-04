@@ -175,6 +175,10 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
   private var captionHost: UIHostingController<MemoryCaption>?
   private var closeHost: UIHostingController<MemoryButton>?
   private var timelineHost: UIHostingController<MemoryButton>?
+  private var shareHost: UIHostingController<MemoryButton>?
+  private var heartHost: UIHostingController<MemoryButton>?
+  /// The heart of the photo on screen: nil while unknown or not to be had, and then no heart is shown.
+  private var heart: (photo: MemoryPhoto, isOn: Bool?)?
   private let finger = MemoryFinger()
   private var link: CADisplayLink?
   private var lastFrame = 0.0
@@ -243,6 +247,16 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     let text = host(MemoryCaption(text: caption))
     text.view.isUserInteractionEnabled = false
     captionHost = text
+    if model.ports.share != nil {
+      shareHost = host(
+        MemoryButton(symbol: "square.and.arrow.up", size: 48, label: strings(S.share), identifier: "memory-share") {
+          [weak self] in self?.share()
+        })
+    }
+    if model.ports.isFavorite != nil, model.ports.setFavorite != nil {
+      heartHost = host(heartButton(false))
+      heartHost?.view.isHidden = true
+    }
     if model.ports.showInTimeline != nil {
       timelineHost = host(
         MemoryButton(symbol: "photo.on.rectangle.angled", size: 48, label: strings(S.view_in_timeline), identifier: "memory-timeline") {
@@ -287,7 +301,7 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
   public func gestureRecognizer(_: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
     guard let hit = touch.view else { return true }
     if hit is UIControl { return false }
-    return [closeHost?.view, timelineHost?.view].allSatisfy { host in host.map { !hit.isDescendant(of: $0) } ?? true }
+    return [closeHost?.view, timelineHost?.view, shareHost?.view, heartHost?.view].allSatisfy { host in host.map { !hit.isDescendant(of: $0) } ?? true }
   }
 
   public override var prefersStatusBarHidden: Bool { true }
@@ -340,8 +354,12 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     pauseMark.frame = mirrored(CGRect(x: size.width - (isRightToLeft ? left : right) - 24, y: line, width: 24, height: 44))
     let bottom = size.height - max(safe.bottom, 16) - 4, edge = 20.0
     let start = (isRightToLeft ? safe.right : safe.left) + edge, end = (isRightToLeft ? safe.left : safe.right) + edge
-    let button = timelineHost == nil ? 0.0 : 48 + 12
-    timelineHost?.view.frame = mirrored(CGRect(x: size.width - end - 48, y: bottom - 48, width: 48, height: 48))
+    // From the trailing edge: in the timeline, the heart, share; the caption takes what is left.
+    let buttons = [timelineHost, heartHost, shareHost].compactMap { $0?.view }
+    for (k, button) in buttons.enumerated() {
+      button.frame = mirrored(CGRect(x: size.width - end - 48 - Double(k) * 60, y: bottom - 48, width: 48, height: 48))
+    }
+    let button = Double(buttons.count) * 60
     let height = min(220, size.height * 0.4)
     captionHost?.view.frame = mirrored(CGRect(x: start, y: bottom - height, width: size.width - start - end - button, height: height))
   }
@@ -410,6 +428,52 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     model.closed()
     after()
     after = {}
+  }
+
+  private func share() {
+    guard !isLeaving, let photo = play.shown else { return }
+    model.ports.share?(photo)
+  }
+
+  private func heartButton(_ isOn: Bool) -> MemoryButton {
+    MemoryButton(
+      symbol: isOn ? "heart.fill" : "heart", size: 48, label: strings(isOn ? S.unfavorite : S.to_favorite), identifier: "memory-favorite"
+    ) { [weak self] in self?.toggleHeart() }
+  }
+
+  /// The photo on screen changed, or what is known of it: its heart, once known, and none for one that cannot have one.
+  private func updateHeart(_ photo: MemoryPhoto) {
+    guard let heartHost, let isFavorite = model.ports.isFavorite else { return }
+    if heart?.photo == photo {
+      heartHost.view.isHidden = play.hasEnded || heart?.isOn == nil
+      return
+    }
+    heart = (photo, nil)
+    heartHost.view.isHidden = true
+    Task { [weak self] in
+      let isOn = await isFavorite(photo)
+      guard let self, heart?.photo == photo else { return }
+      showHeart(photo, isOn)
+    }
+  }
+
+  private func showHeart(_ photo: MemoryPhoto, _ isOn: Bool?) {
+    heart = (photo, isOn)
+    heartHost?.rootView = heartButton(isOn ?? false)
+    heartHost?.view.isHidden = play.hasEnded || isOn == nil
+    updateElements()
+  }
+
+  /// At once on screen, and back if it did not happen.
+  private func toggleHeart() {
+    guard !isLeaving, let heart, let was = heart.isOn, let set = model.ports.setFavorite else { return }
+    let photo = heart.photo
+    showHeart(photo, !was)
+    Task { [weak self] in
+      let done = await set(photo, !was)
+      guard let self, !done, self.heart?.photo == photo else { return }
+      showHeart(photo, was)
+    }
   }
 
   private func showInTimeline() {
@@ -608,7 +672,12 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
   private func updateCaption(animated: Bool) {
     captionHost?.view.isHidden = play.hasEnded
     timelineHost?.view.isHidden = play.hasEnded
-    guard let memory = play.current, let photo = play.shown else { return updateElements() }
+    shareHost?.view.isHidden = play.hasEnded
+    guard let memory = play.current, let photo = play.shown else {
+      heartHost?.view.isHidden = true
+      return updateElements()
+    }
+    updateHeart(photo)
     let change = {
       self.caption.title = self.words.title(memory, photo: photo)
       self.caption.date = self.words.date(photo)
@@ -660,7 +729,7 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
         action(S.next_memory) { [weak self] in if let self { turn(to: play.memory + 1) } },
         action(S.previous_memory) { [weak self] in if let self { turn(to: play.memory - 1) } },
       ]
-      let elements: [NSObject?] = [closeHost?.view, element, timelineHost?.view]
+      let elements: [NSObject?] = [closeHost?.view, element, shareHost?.view, heartHost?.view, timelineHost?.view]
       view.accessibilityElements = elements.compactMap(\.self)
     } else {
       view.accessibilityElements = [closeHost?.view, pages[play.memory]].compactMap(\.self)

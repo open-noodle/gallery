@@ -39,6 +39,12 @@ public struct MemoryPorts {
   public var showInTimeline: ((MemoryDestination) -> Void)?
   /// A word above the bar.
   public var say: (String) -> Void = { _ in }
+  /// Shares the photo on screen, as the viewer's button does. Nil: no button.
+  public var share: ((MemoryPhoto) -> Void)?
+  /// Whether the photo is a favourite; nil for one that cannot be made one here (none of the viewer's own). Nil: no button.
+  public var isFavorite: (@MainActor (MemoryPhoto) async -> Bool?)?
+  /// Makes it a favourite or not, as the viewer's heart does; false when that did not happen.
+  public var setFavorite: (@MainActor (MemoryPhoto, Bool) async -> Bool)?
 
   public init(_ memories: any Memories, _ pictures: MemoryPictures, strings: Strings) {
     self.memories = memories

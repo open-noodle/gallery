@@ -197,6 +197,28 @@ import UITimeline
       return await videos.video(row).map { MemoryVideo($0.asset, keeping: $0) }
     }
     remembering.say = { toasts.say($0) }
+    // Share and the heart, as the viewer has them, on the photo's own row.
+    let actions = actions
+    @Sendable func row(_ photo: MemoryPhoto) async -> ViewerRow? {
+      photo.isHere ? (try? await library.row(photo.facts.ref.row)) ?? nil : nil
+    }
+    remembering.share = { photo in
+      Task {
+        var made = ViewerRow(ref: photo.facts.ref, createdAt: photo.facts.createdAt)
+        made.isVideo = photo.facts.kind == .video
+        await actions.share([await row(photo) ?? made], asks: false)
+      }
+    }
+    remembering.isFavorite = { photo in
+      guard let found = await row(photo), actions.plan(.favorite, [found], in: ActionPlace(.photos)) != nil else { return nil }
+      return found.isFavorite
+    }
+    remembering.setFavorite = { photo, on in
+      guard var found = await row(photo) else { return false }
+      found.isFavorite = !on
+      guard let plan = actions.plan(.favorite, [found], in: ActionPlace(.photos)) else { return false }
+      return await actions.perform(plan, .action(.favorite), on: nil)
+    }
     remembering.showInTimeline = { [weak main] to in
       switch to {
       case let .photos(key): main?.showInPhotos(key)

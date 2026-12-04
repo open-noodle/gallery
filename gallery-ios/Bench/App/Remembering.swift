@@ -45,6 +45,14 @@ import UITimeline
     }
     var show: (MemoryDestination) -> Void = { _ in }
     ports.showInTimeline = { show($0) }
+    // Share does nothing here; the heart remembers what it was set to.
+    ports.share = { _ in }
+    var hearts: Set<MemoryPhoto> = []
+    ports.isFavorite = { hearts.contains($0) }
+    ports.setFavorite = { photo, on in
+      if on { hearts.insert(photo) } else { hearts.remove(photo) }
+      return true
+    }
     if o.reduced { MemoryViewController.motion = MotionPolicy(reduced: true) }
     model = MemoriesModel(ports)
     show = { [weak self, weak t] to in
