@@ -1443,10 +1443,12 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     val chips = chips[layout] ?: return
     val alpha = GridModel.smooth(dateAlpha) * (if (reflow.isMoving) reflow.value.coerceIn(0f, 1f) else 1f)
     val high = chipHeight
-    for (k in firstChip(layout, chips) until chips.size) {
+    for (k in firstShownChip(layout, chips) until chips.size) {
       val chip = chips[k]
-      val mid = chipMiddle(layout, chip)
-      if (mid > model.metrics.height + high) break
+      if (chipMiddle(layout, chip) > model.metrics.height + high) break
+      val mid = chipMiddle(layout, chips, k)
+      val alpha = alpha * chipAlpha(layout, chips, k)
+      if (alpha <= 0f) continue
       val x = chipLeft(chip)
       rect.set(x, mid - high / 2, x + chip.width, mid + high / 2)
       fill.color = colors.chip
@@ -1481,7 +1483,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
 
   private fun prepareChips(layout: GridLayout, snapshot: IndexSnapshot) {
     val chips = chips(layout, snapshot)
-    for (k in firstChip(layout, chips) until chips.size) {
+    for (k in firstShownChip(layout, chips) until chips.size) {
       val chip = chips[k]
       if (chipMiddle(layout, chip) > model.metrics.height + chipHeight) break
       chip.text.prepare(colors.ink)
@@ -1491,7 +1493,33 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
 
   fun chipMiddle(layout: GridLayout, chip: Chip): Float = (layout.first + chip.row * layout.pitch.toDouble() + layout.cell / 2 - model.scroll).toFloat()
 
+  /** Where chips stand while what they are for goes by under the header: their tops, in the view. */
+  private val chipLine: Float get() = model.metrics.photosFrom + STICK_GAP * dp
+
+  /**
+   * The middle of a chip where it is drawn. The chip of what goes by stays under the header until the next one meets it and pushes
+   * it up, as in the system's Photos (iOS `LevelLayer.stick`).
+   */
+  fun chipMiddle(layout: GridLayout, chips: List<Chip>, k: Int): Float {
+    val high = chipHeight
+    val own = chipMiddle(layout, chips[k]) - high / 2
+    var top = max(own, chipLine)
+    if (k + 1 < chips.size) top = min(top, chipMiddle(layout, chips[k + 1]) - high / 2 - high - PUSH_GAP * dp)
+    return max(own, top) + high / 2
+  }
+
+  /** Pushed up past its place, it fades out under the header instead of standing over it. */
+  fun chipAlpha(layout: GridLayout, chips: List<Chip>, k: Int): Float =
+    (1 - (chipLine - (chipMiddle(layout, chips, k) - chipHeight / 2)) / chipHeight).coerceIn(0f, 1f)
+
+  /** The first chip that may be seen: the one held under the header is the one before the first in its own place. */
+  fun firstShownChip(layout: GridLayout, chips: List<Chip>): Int = max(0, firstChip(layout, chips) - 1)
+
   companion object {
+    /** How far below where the photos begin a chip is held, and how far apart two chips stay, in dp (iOS `stickGap`). */
+    const val STICK_GAP = 8f
+    const val PUSH_GAP = 6f
+
     /** Screens per second. */
     private const val FAST = 5f
 

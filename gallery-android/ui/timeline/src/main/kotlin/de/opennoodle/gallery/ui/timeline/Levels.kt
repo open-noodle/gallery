@@ -57,7 +57,10 @@ data class GridStyle(
   val sparse: Boolean = false,
 )
 
-/** The size of the view and what lies over it, in pixels. [head] is room for a header and what belongs above the first photo. */
+/**
+ * The size of the view and what lies over it, in pixels. [head] is room for a header and what belongs above the first photo: of
+ * it [lane] rides on the photos, the rest is the header's.
+ */
 data class GridMetrics(
   val width: Int,
   val height: Int,
@@ -69,7 +72,14 @@ data class GridMetrics(
   val rtl: Boolean = false,
   /** Headings have room for text this much larger. */
   val textScale: Float = 1f,
+  val lane: Float = 0f,
 ) {
+  /** Where the header ends, and the photos begin once they are scrolled under it. */
+  val photosFrom: Float get() = topInset + head - lane
+
+  /** Where the bar begins. */
+  val photosTo: Float get() = height - bottomInset - foot
+
   /** Photos are read from below the header, not from behind it. */
   val readFrom: Float get() = topInset + minOf(head, 84 * dp)
 }

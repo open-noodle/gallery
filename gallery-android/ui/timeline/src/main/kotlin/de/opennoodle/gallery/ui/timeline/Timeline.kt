@@ -230,7 +230,7 @@ fun Timeline(
         grid.isSmoothScrubbing = options.smoothScrubbing
         grid.hasScrubber = options.hasScrubber
         grid.hold = hold
-        with(density) { grid.setRoom(room.topInset.toPx(), room.bottomInset.toPx(), room.head.toPx() + laneHeight, room.foot.toPx()) }
+        with(density) { grid.setRoom(room.topInset.toPx(), room.bottomInset.toPx(), room.head.toPx(), room.foot.toPx(), laneHeight.toFloat()) }
         grid.setStyle(options.style)
         made.setLane(parent, lane)
         if (shown.list != list || shown.snapshot !== snapshot) {

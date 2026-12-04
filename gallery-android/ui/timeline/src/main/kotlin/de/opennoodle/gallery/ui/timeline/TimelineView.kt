@@ -223,14 +223,19 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
   private var bottomInset = 0f
   private var head = 0f
   private var foot = 0f
+  private var lane = 0f
 
-  /** What lies over it, in pixels: bars of the system, a header with what is above the photos, a bar below them. */
-  fun setRoom(topInset: Float, bottomInset: Float, head: Float, foot: Float) {
-    if (this.topInset == topInset && this.bottomInset == bottomInset && this.head == head && this.foot == foot) return
+  /**
+   * What lies over it, in pixels: bars of the system, a header, a bar below the photos. [lane] is what is pinned above the first
+   * photo and rides on them, below the header.
+   */
+  fun setRoom(topInset: Float, bottomInset: Float, head: Float, foot: Float, lane: Float = 0f) {
+    if (this.topInset == topInset && this.bottomInset == bottomInset && this.head == head && this.foot == foot && this.lane == lane) return
     this.topInset = topInset
     this.bottomInset = bottomInset
     this.head = head
     this.foot = foot
+    this.lane = lane
     remeasure()
   }
 
@@ -249,7 +254,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     }
 
   private fun remeasure() {
-    model.resize(GridMetrics(width, height, dp, topInset, bottomInset, head, foot, isRtl, GridPainter.textScale(fontScale)))
+    model.resize(GridMetrics(width, height, dp, topInset, bottomInset, head + lane, foot, isRtl, GridPainter.textScale(fontScale), lane))
     scrubArea.set(width, height, topInset + 96 * dp, height - bottomInset - 104 * dp, isRtl)
     waiting?.let { (snapshot, anchor) -> if (model.isLaidOut) place(snapshot, anchor) }
     layoutChanged()
@@ -1078,9 +1083,11 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     if (!layout.isFlow || layout.period == Period.Day) return -1
     val high = painter.chipHeight / 2 + 4 * dp
     val chips = painter.chips(layout, snapshot)
-    for (k in chips.indices) {
-      val middle = painter.chipMiddle(layout, chips[k])
-      if (y in middle - high..middle + high && x in painter.chipLeft(chips[k]) - 4 * dp..painter.chipLeft(chips[k]) + chips[k].width + 4 * dp) return chips[k].mark
+    for (k in painter.firstShownChip(layout, chips) until chips.size) {
+      // Where it is drawn, and only while it is.
+      val middle = painter.chipMiddle(layout, chips, k)
+      if (middle > height + high) break
+      if (painter.chipAlpha(layout, chips, k) > .5f && y in middle - high..middle + high && x in painter.chipLeft(chips[k]) - 4 * dp..painter.chipLeft(chips[k]) + chips[k].width + 4 * dp) return chips[k].mark
     }
     return -1
   }

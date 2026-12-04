@@ -229,9 +229,63 @@ class TimelineViewTest {
   @Test fun `holding the chip of a month selects the month, whatever is on screen of it`() {
     show(level = 3)
     val chip = view.painter.chips(view.model.layout(), view.model.snapshot!!).first { view.painter.chipMiddle(view.model.layout(), it) > 400 }
+    view.model.scrollTo(view.model.scroll + view.painter.chipMiddle(view.model.layout(), chip) - 1000)
+    frames()
     touch(MotionEvent.ACTION_DOWN, view.painter.chipLeft(chip) + 20, view.painter.chipMiddle(view.model.layout(), chip))
     hold()
     val layout = view.model.layout()
+    assertEquals(layout.markEnd(chip.mark) - layout.marks[chip.mark], selection.size)
+    touch(MotionEvent.ACTION_UP, 0f, 0f)
+  }
+
+  private val dp get() = view.resources.displayMetrics.density
+
+  /** 8 dp below where the photos begin: 80 of the system's bar and 220 of the header. */
+  private val chipLine get() = 300f + 8 * dp
+
+  /** At [level], a month (or year) with room after it: its chip stands well above the line, the next one far below. */
+  private fun underTheLine(level: Int): Int {
+    show(level = level)
+    val layout = view.model.layout()
+    val chips = view.painter.chips(layout, view.model.snapshot!!)
+    val k = (chips.size / 3 until chips.size - 1).first { chips[it + 1].row - chips[it].row >= 12 }
+    val top = view.painter.chipMiddle(layout, chips[k]) - view.painter.chipHeight / 2
+    view.model.scrollTo(view.model.scroll + top - chipLine + 2 * layout.pitch)
+    frames()
+    return k
+  }
+
+  @Test fun `the chip of what goes by stays under the header until the next one pushes it up and it fades`() {
+    for (level in listOf(3, 5)) {
+      val k = underTheLine(level)
+      val layout = view.model.layout()
+      val chips = view.painter.chips(layout, view.model.snapshot!!)
+      val high = view.painter.chipHeight
+      fun natural(i: Int) = view.painter.chipMiddle(layout, chips[i]) - high / 2
+      fun top(i: Int) = view.painter.chipMiddle(layout, chips, i) - high / 2
+      assertTrue("its own place is above", natural(k) < chipLine - layout.pitch)
+      assertEquals(chipLine, top(k), .5f)
+      assertEquals(1f, view.painter.chipAlpha(layout, chips, k), 0f)
+      assertEquals("the one before has gone", 0f, view.painter.chipAlpha(layout, chips, k - 1), 0f)
+      assertEquals("the next one is where it is", natural(k + 1), top(k + 1), 0f)
+      // The next one comes half a chip into it.
+      view.model.scrollTo(view.model.scroll + natural(k + 1) - (chipLine + high + 6 * dp) + high / 2)
+      frames()
+      assertEquals(natural(k + 1) - high - 6 * dp, top(k), .5f)
+      assertEquals(.5f, view.painter.chipAlpha(layout, chips, k), .02f)
+      // And back.
+      view.model.scrollTo(0.0)
+      frames()
+      assertEquals(natural(k), top(k), 0f)
+    }
+  }
+
+  @Test fun `holding a chip where it stands under the header selects its month`() {
+    val k = underTheLine(3)
+    val layout = view.model.layout()
+    val chip = view.painter.chips(layout, view.model.snapshot!!)[k]
+    touch(MotionEvent.ACTION_DOWN, view.painter.chipLeft(chip) + 20, chipLine + view.painter.chipHeight / 2)
+    hold()
     assertEquals(layout.markEnd(chip.mark) - layout.marks[chip.mark], selection.size)
     touch(MotionEvent.ACTION_UP, 0f, 0f)
   }

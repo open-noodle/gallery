@@ -103,9 +103,12 @@ internal class GridNodes(private val view: TimelineView) : ExploreByTouchHelper(
   }
 
   private fun addChips(layout: GridLayout, snapshot: IndexSnapshot, out: MutableList<Int>) {
-    for (chip in view.painter.chips(layout, snapshot)) {
-      val middle = view.painter.chipMiddle(layout, chip)
-      if (middle in view.painter.chipHeight..view.height - view.painter.chipHeight) out += periodId(layout, snapshot.days[layout.marks[chip.mark]])
+    val chips = view.painter.chips(layout, snapshot)
+    for (k in chips.indices) {
+      val middle = view.painter.chipMiddle(layout, chips, k)
+      if (view.painter.chipAlpha(layout, chips, k) > .5f && middle in view.painter.chipHeight..view.height - view.painter.chipHeight) {
+        out += periodId(layout, snapshot.days[layout.marks[chips[k].mark]])
+      }
     }
   }
 
@@ -114,8 +117,11 @@ internal class GridNodes(private val view: TimelineView) : ExploreByTouchHelper(
     if (!model.hasPhotos || model.isZooming) return INVALID_ID
     if (view.scrubber.isUseful && scrubberBounds().contains(x.roundToInt(), y.roundToInt())) return SCRUBBER
     val layout = model.layout()
-    for (chip in view.painter.chips(layout, snapshot)) {
-      val middle = view.painter.chipMiddle(layout, chip)
+    val chips = view.painter.chips(layout, snapshot)
+    for (k in chips.indices) {
+      val chip = chips[k]
+      if (view.painter.chipAlpha(layout, chips, k) <= .5f) continue
+      val middle = view.painter.chipMiddle(layout, chips, k)
       val half = max(view.painter.chipHeight, TOUCH * model.metrics.dp) / 2
       if (y !in middle - half..middle + half) continue
       val left = view.painter.chipLeft(chip)
@@ -216,7 +222,7 @@ internal class GridNodes(private val view: TimelineView) : ExploreByTouchHelper(
       var found = false
       for (k in chips.indices) if (layout.marks[chips[k].mark] == span.first) {
         val left = painter.chipLeft(chips[k])
-        val middle = painter.chipMiddle(layout, chips[k])
+        val middle = painter.chipMiddle(layout, chips, k)
         val half = max(painter.chipHeight, TOUCH * model.metrics.dp) / 2
         bounds.set(left.roundToInt(), (middle - half).roundToInt(), (left + chips[k].width).roundToInt(), (middle + half).roundToInt())
         found = true
