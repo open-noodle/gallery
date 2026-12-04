@@ -2001,6 +2001,7 @@
   "timeline_overview_show_all_photos": "顯示自此處起的所有相片",
   "timeline_overview_show_days": "依日顯示",
   "timeline_overview_show_months": "依月顯示",
+  "timeline_show_memories": "顯示回憶",
   "timeline_since_year": "自 {year} 年以來共 {count, plural, other {# 張相片}}",
   "timeline_tile_animated": "動態圖片",
   "timeline_tile_in_spaces": "{count, plural, other {在 # 個 Space 中}}",

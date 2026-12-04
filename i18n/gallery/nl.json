@@ -1987,6 +1987,7 @@
   "timeline_overview_show_all_photos": "alle foto's vanaf dit punt tonen",
   "timeline_overview_show_days": "dagen tonen",
   "timeline_overview_show_months": "maanden tonen",
+  "timeline_show_memories": "Herinneringen tonen",
   "timeline_since_year": "{count, plural, one {# foto} other {# foto's}} sinds {year}",
   "timeline_tile_animated": "Geanimeerde afbeelding",
   "timeline_tile_in_spaces": "{count, plural, one {In een Space} other {In # Spaces}}",

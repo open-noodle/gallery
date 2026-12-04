@@ -254,7 +254,9 @@ struct PhotosModelTests {
     m.choose(.personal)
     m.showHeadings(true)
     m.keep(density: 4)
+    m.showMemories(false)
     #expect(settings.value.libraryView == .personal && settings.value.dayHeadings && settings.value.density == 4)
+    #expect(!settings.value.memoryLane)
   }
 }
 

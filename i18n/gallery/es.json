@@ -1988,6 +1988,7 @@
   "timeline_overview_show_all_photos": "mostrar todas las fotos desde este punto",
   "timeline_overview_show_days": "mostrar días",
   "timeline_overview_show_months": "mostrar meses",
+  "timeline_show_memories": "Mostrar recuerdos",
   "timeline_since_year": "{count, plural, one {# foto} other {# fotos}} desde {year}",
   "timeline_tile_animated": "Imagen animada",
   "timeline_tile_in_spaces": "{count, plural, one {En un Space} other {En # Spaces}}",

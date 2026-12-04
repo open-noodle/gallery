@@ -25,6 +25,7 @@ struct AppSettingsTests {
       $0.readOnly = true
       $0.libraryView = .spaces
       $0.dayHeadings = true
+      $0.memoryLane = false
       $0.density = 4
       $0.preferRemote = true
       $0.storageIndicator = false
@@ -71,6 +72,12 @@ struct AppSettingsTests {
     #expect(kept.theme == .system && kept.accent == .pink && kept.haptics && kept.libraryView == .both && kept.density == 2)
     #expect(AppSettingsPort(Store("{")).value == AppSettings())
     #expect(AppSettingsPort(Store()).value == AppSettings())
+  }
+
+  /// Settings saved before there was a choice show memories on the timeline, as a new install does.
+  @Test func memoriesShowOnTheTimelineUntilHidden() {
+    #expect(AppSettings().memoryLane)
+    #expect(AppSettingsPort(Store(#"{"dayHeadings":true}"#)).value.memoryLane)
   }
 
   /// Flutter's defaults for 29's settings, and each damaged one falls back alone.

@@ -2005,6 +2005,7 @@
   "timeline_overview_show_all_photos": "显示自此处起的所有照片",
   "timeline_overview_show_days": "按天显示",
   "timeline_overview_show_months": "按月显示",
+  "timeline_show_memories": "显示那年今日",
   "timeline_since_year": "自 {year} 年以来共 {count, plural, other {# 张照片}}",
   "timeline_tile_animated": "动图",
   "timeline_tile_in_spaces": "{count, plural, other {在 # 个 Space 中}}",

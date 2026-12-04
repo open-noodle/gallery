@@ -1991,6 +1991,7 @@
   "timeline_overview_show_all_photos": "pokaż wszystkie zdjęcia od tego momentu",
   "timeline_overview_show_days": "pokaż dni",
   "timeline_overview_show_months": "pokaż miesiące",
+  "timeline_show_memories": "Pokaż wspomnienia",
   "timeline_since_year": "{count, plural, one {# zdjęcie} few {# zdjęcia} many {# zdjęć} other {# zdjęcia}} od {year}",
   "timeline_tile_animated": "Animowany obraz",
   "timeline_tile_in_spaces": "{count, plural, one {W Space} other {W Spaces: #}}",

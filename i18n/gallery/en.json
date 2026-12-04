@@ -1990,6 +1990,7 @@
   "timeline_overview_show_all_photos": "show all photos from this point",
   "timeline_overview_show_days": "show days",
   "timeline_overview_show_months": "show months",
+  "timeline_show_memories": "Show memories",
   "timeline_since_year": "{count, plural, one {# photo} other {# photos}} since {year}",
   "timeline_tile_animated": "Animated image",
   "timeline_tile_in_spaces": "{count, plural, one {In a space} other {In # spaces}}",

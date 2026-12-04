@@ -1988,6 +1988,7 @@
   "timeline_overview_show_all_photos": "показать все фото с этого момента",
   "timeline_overview_show_days": "показать дни",
   "timeline_overview_show_months": "показать месяцы",
+  "timeline_show_memories": "Показывать воспоминания",
   "timeline_since_year": "{count, plural, one {# фотография} few {# фотографии} many {# фотографий} other {# фотографии}} с {year} года",
   "timeline_tile_animated": "Анимированное изображение",
   "timeline_tile_in_spaces": "{count, plural, one {В Space} other {В Spaces: #}}",

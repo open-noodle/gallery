@@ -149,6 +149,7 @@ struct GridScreen: View {
           .accessibilityIdentifier("space-badges")
         }
         Toggle(tr(S.timeline_day_headings), isOn: form.binding(\.dayHeadings)).accessibilityIdentifier("day-headings")
+        Toggle(tr(S.timeline_show_memories), isOn: form.binding(\.memoryLane)).accessibilityIdentifier("memory-lane")
       }
     }
     .formWidth()

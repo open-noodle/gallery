@@ -1989,6 +1989,7 @@
   "timeline_overview_show_all_photos": "afficher toutes les photos à partir d'ici",
   "timeline_overview_show_days": "afficher les jours",
   "timeline_overview_show_months": "afficher les mois",
+  "timeline_show_memories": "Afficher les souvenirs",
   "timeline_since_year": "{count, plural, one {# photo} other {# photos}} depuis {year}",
   "timeline_tile_animated": "Image animée",
   "timeline_tile_in_spaces": "{count, plural, one {Dans un espace} other {Dans # espaces}}",

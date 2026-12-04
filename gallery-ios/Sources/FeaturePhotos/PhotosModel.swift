@@ -89,6 +89,8 @@ public final class PhotosModel {
 
   public func showHeadings(_ on: Bool) { ports.settings.change { $0.dayHeadings = on } }
 
+  public func showMemories(_ on: Bool) { ports.settings.change { $0.memoryLane = on } }
+
   public func keep(density: Int) { ports.settings.change { $0.density = density } }
 
   /// Reads what could not be read.

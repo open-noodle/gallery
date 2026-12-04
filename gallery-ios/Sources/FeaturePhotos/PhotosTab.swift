@@ -74,10 +74,10 @@ public final class PhotosPage {
   /// The lane came or went: nothing else redraws it.
   public func laneChanged() { if let view = grid.view { placeLane(view) } }
 
-  /// Memories sit above the first day, unless the list is narrowed or they have nothing to show.
+  /// Memories sit above the first day, unless the user hid them, the list is narrowed or they have nothing to show.
   func placeLane(_ view: GridView) {
     guard let lane = hooks.lane else { return }
-    if model.view != .both || grid.index.size == 0 || !hooks.laneShows() { return view.banner = nil }
+    if !model.settings.memoryLane || model.view != .both || grid.index.size == 0 || !hooks.laneShows() { return view.banner = nil }
     if self.lane == nil { self.lane = lane.view() }
     view.bannerHeight = lane.height
     view.banner = self.lane
@@ -145,6 +145,7 @@ public struct PhotosTab: View {
     .onDisappear { stage.disappear(grid, in: tab) }
     .onChange(of: rules, initial: true) { grid.badgeRules = rules }
     .onChange(of: model.settings.dayHeadings, initial: true) { _, on in grid.headings = on }
+    .onChange(of: model.settings.memoryLane) { page.laneChanged() }
     .onChange(of: model.view, initial: true) { grid.isNarrowed = model.view != .both }
     .onChange(of: shell.readOnly, initial: true) { _, on in
       grid.selectable = !on
@@ -198,6 +199,12 @@ private struct DisplayMenu: View {
         page.grid.strings(S.timeline_day_headings), systemImage: "list.bullet.below.rectangle",
         isOn: Binding { model.settings.dayHeadings } set: { model.showHeadings($0) }
       )
+      if page.hooks.lane != nil {
+        Toggle(
+          page.grid.strings(S.timeline_show_memories), systemImage: "clock.arrow.circlepath",
+          isOn: Binding { model.settings.memoryLane } set: { model.showMemories($0) }
+        )
+      }
     }
   }
 }

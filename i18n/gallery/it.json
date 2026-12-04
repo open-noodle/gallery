@@ -1987,6 +1987,7 @@
   "timeline_overview_show_all_photos": "mostra tutte le foto da questo punto",
   "timeline_overview_show_days": "mostra i giorni",
   "timeline_overview_show_months": "mostra i mesi",
+  "timeline_show_memories": "Mostra ricordi",
   "timeline_since_year": "{count, plural, one {# foto} other {# foto}} dal {year}",
   "timeline_tile_animated": "Immagine animata",
   "timeline_tile_in_spaces": "{count, plural, one {In uno Space} other {In # Space}}",
