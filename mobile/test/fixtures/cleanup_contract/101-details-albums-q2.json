@@ -40,6 +40,7 @@
         "hasSharedLink": false,
         "id": "ddd5587e-0d4b-4eab-8df8-cf612f0b52d6",
         "isActivityEnabled": true,
+        "isPinned": false,
         "lastModifiedAssetTimestamp": "2000-01-01T00:00:00.000Z",
         "order": "desc",
         "shared": false,

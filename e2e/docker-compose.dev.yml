@@ -24,7 +24,8 @@ services:
       DB_USERNAME: postgres
       DB_PASSWORD: postgres
       DB_DATABASE_NAME: immich
-      IMMICH_CONFIG_MACHINE_LEARNING_ENABLED: 'false'
+      # Gallery: machine learning starts off without being locked, so specs can switch smart search on; the
+      # off default is seeded by `utils.resetDatabase` and src/gallery-ml-default.setup.ts.
       IMMICH_TELEMETRY_INCLUDE: all
       IMMICH_ENV: testing
       IMMICH_PORT: '2285'
