@@ -30,6 +30,37 @@ struct LayoutTests {
     }
   }
 
+  /// One photo a row at its own shape when the list knows shapes, as the system's Photos has its nearest level; a pinch
+  /// stretches it there from squares, and every point finds the photo drawn there, at every stretch.
+  @Test(arguments: [false, true])
+  func theNearestLevelShowsEachPhotoAtItsShape(_ headings: Bool) {
+    let made = Make.days([3, 1, 4])
+    let s = made.snapshot
+    // Wide, tall, unknown (a square), and so on.
+    let shapes: [UInt16] = (0..<s.count).map { [3072, 6144, 0, 4096][$0 % 4] }
+    let index = TimelineIndex(IndexSnapshot(
+      version: 1, keysLow: s.keysLow, days: s.days, colors: s.colors, flags: s.flags, sectionStarts: s.sectionStarts, shapes: shapes))
+    let phone = Screen(name: "phone", width: 402, height: 874, head: 120, foot: 100)
+    let g = layout(index, 0, phone, headings: headings)
+    #expect(g.shaped && g.cols == 1 && g.stretch == 1)
+    #expect((0..<4).map { g.cellHeight($0) } == [402 * 0.75, 402 * 1.5, g.cell, g.cell])
+    for t in [0.0, 0.3, 1] {
+      g.stretch(to: t)
+      var below = -1e9
+      for i in 0..<index.size {
+        let top = g.top(i), tall = g.cellHeight(i)
+        #expect(top >= below, "in order, never over the one before")
+        #expect(g.at(g.cell / 2, top + tall / 2, exact: true) == i)
+        below = top + tall
+      }
+      #expect(abs(g.height - phone.foot - (below + g.gap)) < 0.001, "the list ends below its last photo")
+    }
+    g.stretch(to: 0)
+    #expect((0..<index.size).allSatisfy { g.cellHeight($0) == g.cell }, "squares at the start of the stretch")
+    // Without shapes, or with more than one a row, nothing changes.
+    #expect(!layout(made, 0, phone).shaped && !layout(index, 1, phone).shaped && !layout(index, 0, Screen.all.last!).shaped)
+  }
+
   @Test func noTwoPhotosShareACell() {
     let index = Make.days([30, 4, 61])
     for l in 0...Density.last {

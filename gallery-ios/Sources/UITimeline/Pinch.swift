@@ -123,7 +123,7 @@ struct Pinch {
     let cx = center(zoom, la, lb, pitch)
     let s = pitch / g.pitch
     // Neither end of the list comes away from the edge of the screen, so nothing has to snap back afterwards.
-    let oy = y - (g.top(position) + g.cell / 2) * s
+    let oy = y - (g.top(position) + g.cellHeight(position) / 2) * s
     let top = g.first * (1 - s)
     let shift = oy.clamped(min(top, height - foot * (1 - s) - g.height * s), top) - oy
     return Placed(x: cx - (Double(columns[level]) * g.pitch + g.cell / 2) * s, y: oy + shift, scale: s, shift: shift)

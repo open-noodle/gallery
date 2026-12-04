@@ -267,9 +267,8 @@ final class LevelLayer: Still {
     guard g.index.size > 0 else { return }
     var w = Window(a: g.sectionAt(lo), colA: colA, colB: colB)
     w.z = max(w.a, g.sectionAt(hi))
-    func row(_ s: Int, _ y: Double) -> Int { Int(((y - g.tops[s] - g.header) / g.pitch).rounded(.down)) }
-    w.rowA = row(w.a, lo)
-    w.rowZ = row(w.z, hi)
+    w.rowA = g.row(w.a, at: lo)
+    w.rowZ = g.row(w.z, at: hi)
     if stale || w != window {
       stale = false
       window = w
@@ -297,8 +296,8 @@ final class LevelLayer: Still {
         keepH.insert(s)
         if heads[s] == nil { addHead(view, s) }
       }
-      let r0 = max(g.hidden, Int(((lo - top) / g.pitch).rounded(.down)) + g.hidden)
-      let r1 = min(g.rows(s) - 1, Int(((hi - top) / g.pitch).rounded(.down)) + g.hidden)
+      let r0 = max(g.hidden, g.row(s, at: max(lo, top)))
+      let r1 = min(g.rows(s) - 1, g.row(s, at: hi))
       if hi > top && r1 >= r0 {
         if paged {
           for b in (r0 / g.rowsPerPage)...(r1 / g.rowsPerPage) {
@@ -313,7 +312,8 @@ final class LevelLayer: Still {
         } else {
           for row in r0...r1 {
             let begins = reading.count
-            for col in colA...colB {
+            // One photo a row at its own shape: nothing beside it, its neighbours are not of its height.
+            for col in g.shaped ? 0...0 : colA...colB {
               // Past the edges the row simply continues, so a pinch never uncovers blank margins.
               let i = start + row * g.cols + g.visual(col) - g.lead
               if i < start || i >= end { continue }
@@ -375,14 +375,36 @@ final class LevelLayer: Still {
 
   @MainActor private func addTile(_ view: GridView, _ key: Int, _ i: Int, _ col: Int, _ top: Double) {
     let t = pool.popLast() ?? Tile()
-    t.begin(i, g.index, g.cell, radius, tier)
-    t.position = CGPoint(x: Double(col) * g.pitch + g.cell / 2, y: top + g.cell / 2 - base)
+    let tall = g.cellHeight(i)
+    t.begin(i, g.index, g.cell, radius, tier, height: tall, whole: g.shaped)
+    t.position = CGPoint(x: Double(col) * g.pitch + g.cell / 2, y: g.top(i) + tall / 2 - base)
     t.isHidden = view.veiled(t.key)
     t.show(view.thumbs, instant: true)
     if view.chosen.contains(t.key) || view.locked.contains(t.key) { view.tick(t, animated: false) }
     if view.badges { t.badge(g.index.tile(i), view.details?.detail(t.key), view.badgeRules, view.look.scale) }
     addSublayer(t)
     tiles[key] = t
+    // At its own shape the middle square is only a start: the whole picture takes over when it comes.
+    if g.shaped {
+      let k = t.key, covers = view.thumbs.covers
+      if let whole = covers.peek(k, .large) {
+        t.showWhole(whole, k)
+      } else {
+        Task { @MainActor [weak t] in if let whole = await covers.load(k, .large) { t?.showWhole(whole, k) } }
+      }
+    }
+  }
+
+  /// The layout was stretched towards shapes or back: every tile on screen takes its new place and height.
+  @MainActor func restretch() {
+    guard g.shaped else { return }
+    for t in tiles.values where t.index >= 0 && t.index < g.index.size {
+      let tall = g.cellHeight(t.index)
+      t.position.y = g.top(t.index) + tall / 2 - base
+      t.stretch(to: tall)
+    }
+    for (s, h) in heads { h.position.y = g.tops[s] - base }
+    stale = true
   }
 
   @MainActor private func label(_ view: GridView, _ lo: Double, _ hi: Double) {
@@ -432,7 +454,7 @@ final class LevelLayer: Still {
     var out: [Page] = []
     for y in [hi + 80, lo - 80] where y > 0 && y < g.height {
       let s = g.sectionAt(y)
-      let row = Int(max(0, y - g.tops[s] - g.header) / g.pitch) + g.hidden
+      let row = g.row(s, at: max(y, g.tops[s] + g.header))
       if row >= g.rows(s) { continue }
       let span = g.page(section: s, row / g.rowsPerPage)
       if span.until > span.first, let p = page(view, span).page { out.append(p) }
@@ -507,7 +529,8 @@ final class LevelLayer: Still {
       }
       let was = t.animation(forKey: "flow") == nil ? t.position : t.presentation()?.position ?? t.position
       t.index = i
-      t.position = CGPoint(x: new.left(i) + new.cell / 2, y: new.top(i) + new.cell / 2 - base)
+      t.position = CGPoint(x: new.left(i) + new.cell / 2, y: new.top(i) + new.cellHeight(i) / 2 - base)
+      t.stretch(to: new.cellHeight(i))
       t.color(index.color(i))
       tiles[i * 4] = t
       if hypot(was.x - t.position.x, was.y - t.position.y) > 0.01 { flow.moved.append((t, was)) }

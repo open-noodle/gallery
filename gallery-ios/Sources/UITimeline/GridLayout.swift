@@ -9,7 +9,16 @@ public final class GridLayout {
   /// snapshot. The whole rows among them take no room: they only keep the pages cut where they were.
   let lead: Int
   var hidden: Int { lead / cols }
-  let starts: [Int], tops: [Double], height: Double
+  let starts: [Int]
+  /// Where each section starts, and where the list ends. With shapes they follow `stretch`.
+  private(set) var tops: [Double], height: Double
+  /// One photo a row, each at its own shape, as the system's Photos has its nearest level: when the list knows shapes.
+  let shaped: Bool
+  /// With shapes: each photo's top when every photo is a square, and when each has its shape; the sections' tops, both ways.
+  private let squareTops: [Double], shapeTops: [Double], squareSections: [Double], shapeSections: [Double]
+  private let squareHeight: Double, shapeHeight: Double
+  /// From squares (0) to each photo's own shape (1): a pinch towards this level stretches the photos as it goes.
+  private(set) var stretch = 1.0
   /// Where each day, month or year starts, when they are labels and not sections.
   let marks: [Int]
   /// Headings only between sections: the first one starts straight at the top.
@@ -37,7 +46,8 @@ public final class GridLayout {
     let s = index.starts(group)
     marks = flow ? s : []
     starts = flow ? (index.size > 0 ? [0] : []) : s
-    let n = flow ? GridLayout.wrap(lead, cols * rowsPerPage) : 0
+    shaped = cols == 1 && index.snapshot.shapes != nil
+    let n = flow && !shaped ? GridLayout.wrap(lead, cols * rowsPerPage) : 0
     self.lead = n
     var t: [Double] = []
     t.reserveCapacity(starts.count)
@@ -47,8 +57,45 @@ public final class GridLayout {
       let count = (k + 1 < starts.count ? starts[k + 1] : index.size) - starts[k]
       y += header + Double((count + n % cols + cols - 1) / cols) * pitch
     }
-    tops = t
-    height = y + bottom
+    let squareEnd = y
+    if shaped {
+      // The same walk twice, a square and a shape a photo; positions in between are mixed as `stretch` says.
+      var sq = [Double](repeating: 0, count: index.size), sh = [Double](repeating: 0, count: index.size)
+      var sections: [Double] = []
+      var y = gaps ? top - header : top
+      for k in starts.indices {
+        sections.append(y)
+        y += header
+        for i in starts[k]..<(k + 1 < starts.count ? starts[k + 1] : index.size) {
+          sh[i] = y
+          y += width * (index.snapshot.shape(i) ?? 1) + gap
+        }
+      }
+      for k in starts.indices {
+        var y = t[k] + header
+        for i in starts[k]..<(k + 1 < starts.count ? starts[k + 1] : index.size) {
+          sq[i] = y
+          y += pitch
+        }
+      }
+      squareTops = sq
+      shapeTops = sh
+      squareSections = t
+      shapeSections = sections
+      squareHeight = squareEnd + bottom
+      shapeHeight = y + bottom
+      tops = sections
+      height = y + bottom
+    } else {
+      squareTops = []
+      shapeTops = []
+      squareSections = []
+      shapeSections = []
+      squareHeight = squareEnd + bottom
+      shapeHeight = squareEnd + bottom
+      tops = t
+      height = squareEnd + bottom
+    }
   }
 
   /// The same grid starting in another cell. Cheap: the lists are shared.
@@ -71,12 +118,20 @@ public final class GridLayout {
     marks = o.marks
     lead = n
     height = (o.tops.first ?? 0) + Double((o.index.size + n % o.cols + o.cols - 1) / o.cols) * o.pitch + o.bottom
+    shaped = false
+    squareTops = []
+    shapeTops = []
+    squareSections = []
+    shapeSections = []
+    squareHeight = height
+    shapeHeight = height
   }
 
   static func rowsPerPage(_ pitch: Double) -> Int { max(2, Int(170 / pitch)) }
   private static func wrap(_ n: Int, _ m: Int) -> Int { (n % m + m) % m }
 
   func starting(at n: Int) -> GridLayout {
+    if shaped { return self }
     let to = flow ? GridLayout.wrap(n, cols * rowsPerPage) : 0
     return to == lead ? self : GridLayout(self, lead: to)
   }
@@ -100,15 +155,46 @@ public final class GridLayout {
   func visual(_ col: Int) -> Int { rtl ? cols - 1 - col : col }
 
   func top(_ i: Int) -> Double {
+    if shaped { return squareTops[i] + (shapeTops[i] - squareTops[i]) * stretch }
     let s = sectionOf(i)
     return top(section: s, row: (i - starts[s] + lead) / cols)
   }
 
-  func top(section s: Int, row: Int) -> Double { tops[s] + header + Double(row - hidden) * pitch }
+  func top(section s: Int, row: Int) -> Double {
+    if shaped {
+      let i = starts[s] + row, end = end(s)
+      if i < end { return top(max(starts[s], i)) }
+      return top(end - 1) + cellHeight(end - 1) + gap + Double(i - end) * pitch
+    }
+    return tops[s] + header + Double(row - hidden) * pitch
+  }
+
+  /// How tall an item's cell is: `cell`, but for one at its own shape.
+  func cellHeight(_ i: Int) -> Double {
+    guard shaped, i >= 0, i < index.size else { return cell }
+    return cell + (width * (index.snapshot.shape(i) ?? 1) - cell) * stretch
+  }
+
+  /// The row a content height falls in, counted as `top(section:row:)` counts them.
+  func row(_ s: Int, at y: Double) -> Int {
+    if shaped { return at(0, y) - starts[s] }
+    return Int(((y - tops[s] - header) / pitch).rounded(.down)) + hidden
+  }
+
+  /// From squares to shapes, 0 to 1. Only a list with shapes has any.
+  func stretch(to t: Double) {
+    guard shaped else { return }
+    let t = t.clamped(0, 1)
+    if t == stretch { return }
+    stretch = t
+    tops = zip(squareSections, shapeSections).map { $0 + ($1 - $0) * t }
+    height = squareHeight + (shapeHeight - squareHeight) * t
+  }
 
   /// Nearest item to a content point; exact returns -1 for headers and empty cells.
   func at(_ x: Double, _ y: Double, exact: Bool = false) -> Int {
     if index.size == 0 { return -1 }
+    if shaped { return shapedAt(x, y, exact: exact) }
     let s = sectionAt(y)
     let r = (y - tops[s] - header) / pitch
     let c = visual(Int((x / pitch).rounded(.down)))
@@ -116,6 +202,17 @@ public final class GridLayout {
     let i = starts[s] + (max(0, Int(r)) + hidden) * cols + c.clamped(0, cols - 1) - lead
     if exact && (i >= end(s) || i < starts[s]) { return -1 }
     return i.clamped(starts[s], end(s) - 1)
+  }
+
+  /// The last photo whose top is at or above `y`, by halving: tops only grow, however far they are stretched.
+  private func shapedAt(_ x: Double, _ y: Double, exact: Bool) -> Int {
+    var lo = 0, hi = index.size - 1
+    while lo < hi {
+      let mid = (lo + hi + 1) / 2
+      if top(mid) <= y { lo = mid } else { hi = mid - 1 }
+    }
+    if exact && (y < top(lo) || y >= top(lo) + cellHeight(lo) || x < 0 || x >= width) { return -1 }
+    return lo
   }
 
   // MARK: pages

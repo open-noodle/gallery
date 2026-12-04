@@ -612,6 +612,10 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     var want: [Page] = []
     var visible = 0
     if !zooming {
+      if grid.shaped && grid.stretch != 1 {
+        grid.stretch(to: 1)
+        levels[settled]?.restretch()
+      }
       let x = levelLayer(settled)
       x.opacity = 1
       x.pinching(false)
@@ -633,6 +637,13 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     } else if let p = pinch {
       let a = Int(zoom.rounded(.down)).clamped(0, last), b = min(last, a + 1), f = zoom - Double(a)
       let la = layout(a), lb = layout(b), pitch = Pinch.pitch(zoom, pitches)
+      // Towards the nearest level the squares stretch to each photo's shape, all the way there.
+      if a == 0, la.shaped {
+        let t = (1 - zoom).clamped(0, 1)
+        let was = la.stretch
+        la.stretch(to: t * t * (3 - 2 * t))
+        if la.stretch != was { levels[0]?.restretch() }
+      }
       let pa = p.place(zoom, la, a, la, lb, pitch, height: h, foot: room),
         pb = p.place(zoom, lb, b, la, lb, pitch, height: h, foot: room)
       // The banner keeps its size and rides on top of the first section.
@@ -815,7 +826,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   public func reveal(_ key: RowKey) {
     guard bounds.width > 0, let i = index.find(key) else { return }
     let y = grid.top(i) - offset
-    if y < head || y + grid.cell > bounds.height - 120 {
+    if y < head || y + grid.cellHeight(i) > bounds.height - 120 {
       setOffset(grid.top(i) - bounds.height * 0.4)
       onScroll(offset)
       render()
@@ -829,9 +840,9 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   }
 
   func rect(at i: Int) -> CGRect? {
-    let y = grid.top(i) - offset
-    if y + grid.cell < 0 || y > bounds.height { return nil }
-    return CGRect(x: grid.left(i), y: y, width: grid.cell, height: grid.cell)
+    let y = grid.top(i) - offset, tall = grid.cellHeight(i)
+    if y + tall < 0 || y > bounds.height { return nil }
+    return CGRect(x: grid.left(i), y: y, width: grid.cell, height: tall)
   }
 
   public var corner: CGFloat { index.size == 0 || bounds.width == 0 ? 8 : levelLayer(settled).radius }
@@ -884,7 +895,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     if !zooming || pinch == nil {
       let i = grid.at(p.x, offset + p.y)
       var n = Pinch(
-        anchor: index.key(i), position: i, y: grid.top(i) - offset + grid.cell / 2, fingerX: Double(p.x),
+        anchor: index.key(i), position: i, y: grid.top(i) - offset + grid.cellHeight(i) / 2, fingerX: Double(p.x),
         topShowing: offset + head < grid.first + grid.pitch
       )
       for (l, want) in n.align(settled, layout).enumerated() where layout(l).lead != want {
@@ -967,7 +978,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
       keep.opacity = 1
     }
     applySize()
-    setOffset(grid.top(p.position) + grid.cell / 2 - p.y)
+    setOffset(grid.top(p.position) + grid.cellHeight(p.position) / 2 - p.y)
     // What follows the grid (a space's cover and shelf) follows it to where the pinch left it.
     onScroll(offset)
     scroll.isScrollEnabled = true

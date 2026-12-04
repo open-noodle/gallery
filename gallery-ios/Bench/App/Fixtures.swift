@@ -135,15 +135,17 @@ final class Account: Sendable {
 
   /// The main timeline of the prototype with its display menu at "everything" or "only my photos".
   func snapshot(personal: Bool) -> IndexSnapshot {
-    var keys: [Int64] = [], days: [Int32] = [], colors: [UInt32] = [], out: [UInt32] = []
+    var keys: [Int64] = [], days: [Int32] = [], colors: [UInt32] = [], out: [UInt32] = [], shapes: [UInt16] = []
     let hidden = Bits.trashed | Bits.locked | Bits.archived | Bits.gone | (personal ? Bits.others : 0)
     for r in src.indices where Int(flags[r]) & hidden == 0 {
       keys.append(Int64(r))
       days.append(day[r])
       colors.append(0xFF00_0000 | Fixtures.colors[Int(src[r])])
       out.append(tile(Int(src[r]), Int(flags[r]), Int(space[r])).rawValue)
+      let fx = Fixtures.photos[Int(src[r])]
+      shapes.append(IndexSnapshot.Shape.encode(width: Int64(fx.width), height: Int64(fx.height)))
     }
-    return IndexSnapshot(version: 1, keysLow: keys, days: days, colors: colors, flags: out)
+    return IndexSnapshot(version: 1, keysLow: keys, days: days, colors: colors, flags: out, shapes: shapes)
   }
 
   private func tile(_ s: Int, _ f: Int, _ space: Int) -> TileFlags {

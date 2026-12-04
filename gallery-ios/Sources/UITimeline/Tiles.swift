@@ -123,6 +123,10 @@ final class Tile: Still {
   private var ring: CAShapeLayer?
   private(set) var selected = false
   private(set) var size: CGFloat = 0
+  /// Its height: `size` but for a photo at its own shape.
+  private(set) var tall: CGFloat = 0
+  /// Shown whole and not as the middle square: a photo at its own shape.
+  private(set) var whole = false
   private var radius: CGFloat = 0
   private var tier = ThumbTier.low
   /// -2 nothing, -1 the hash or a small square, else the tier.
@@ -139,10 +143,14 @@ final class Tile: Still {
   override init(layer: Any) { super.init(layer: layer) }
   required init?(coder: NSCoder) { nil }
 
-  @MainActor func begin(_ i: Int, _ index: TimelineIndex, _ size: CGFloat, _ radius: CGFloat, _ tier: ThumbTier) {
+  @MainActor func begin(
+    _ i: Int, _ index: TimelineIndex, _ size: CGFloat, _ radius: CGFloat, _ tier: ThumbTier, height: CGFloat? = nil, whole: Bool = false
+  ) {
     key = index.key(i)
     self.index = i
     self.size = size
+    tall = height ?? size
+    self.whole = whole
     self.radius = radius
     self.tier = tier
     shownTier = -2
@@ -152,7 +160,7 @@ final class Tile: Still {
     color(index.color(i))
     photo.cornerRadius = radius
     photo.transform = CATransform3DIdentity
-    bounds = CGRect(x: 0, y: 0, width: size, height: size)
+    bounds = CGRect(x: 0, y: 0, width: size, height: tall)
     photo.frame = bounds
     opacity = 1
     isHidden = false
@@ -162,6 +170,26 @@ final class Tile: Still {
   }
 
   func color(_ rgb: UInt32) { photo.backgroundColor = UIColor(rgb: rgb).cgColor }
+
+  /// Stretched towards its shape or back: what is at the bottom stays at the bottom.
+  func stretch(to height: CGFloat) {
+    let dy = height - tall
+    guard abs(dy) > 0.01 else { return }
+    let half = tall / 2
+    tall = height
+    bounds.size.height = height
+    photo.frame = bounds
+    under?.frame = bounds
+    for l in sublayers ?? [] where l !== photo && l !== under && l.frame.midY > half { l.position.y += dy }
+  }
+
+  /// The whole picture, once there is one: it takes over from the square.
+  func showWhole(_ image: CGImage, _ key: RowKey) {
+    guard whole, key == self.key else { return }
+    photo.add(LayerMotion.dissolve(Motion.quick), forKey: "fade")
+    photo.contents = image
+    shownTier = ThumbTier.high.rawValue
+  }
 
   private func clearMarks() {
     for m in marks { m.removeFromSuperlayer() }
@@ -220,7 +248,7 @@ final class Tile: Still {
       c.removeAllAnimations()
       c.contents = Marks.check(accent, scale)
       c.bounds = CGRect(x: 0, y: 0, width: 24, height: 24)
-      c.position = CGPoint(x: size - 18, y: size - 18)
+      c.position = CGPoint(x: size - 18, y: tall - 18)
       c.opacity = 1
       c.transform = CATransform3DIdentity
       if moves { c.add(Motion.snappy.layer("transform.scale", from: 0.2), forKey: "pop") }
@@ -264,7 +292,7 @@ final class Tile: Still {
       let l = Still()
       l.contents = b.0
       l.frame = CGRect(
-        x: right ? size - b.1.width - 2 : 2, y: bottom ? size - b.1.height - 1 : 1, width: b.1.width, height: b.1.height)
+        x: right ? size - b.1.width - 2 : 2, y: bottom ? tall - b.1.height - 1 : 1, width: b.1.width, height: b.1.height)
       addSublayer(l)
       l.isHidden = selected
       marks.append(l)
@@ -311,7 +339,7 @@ final class Tile: Still {
     } else if f.spaces == 1 {
       let l = Still()
       l.contents = Marks.dot((f.spaceColor ?? .primary).rgb, scale)
-      l.frame = CGRect(x: size - 18 - end, y: size - 18, width: 12, height: 12)
+      l.frame = CGRect(x: size - 18 - end, y: tall - 18, width: 12, height: 12)
       addSublayer(l)
       l.isHidden = selected
       marks.append(l)
@@ -323,7 +351,7 @@ final class Tile: Still {
   @MainActor private func upload(_ start: Double, _ seconds: Double) {
     if ring != nil { return }
     let r = CAShapeLayer()
-    let mid = CGPoint(x: size - 14, y: size - 14)
+    let mid = CGPoint(x: size - 14, y: tall - 14)
     r.path = UIBezierPath(arcCenter: mid, radius: 7, startAngle: -.pi / 2, endAngle: 1.5 * .pi, clockwise: true).cgPath
     r.fillColor = nil
     r.strokeColor = UIColor.white.cgColor

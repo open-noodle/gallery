@@ -5,12 +5,14 @@ import Synchronization
 extension IndexSnapshot {
   /// With the section starts read off the days.
   public convenience init(
-    version: Int64, keysHigh: [Int64]? = nil, keysLow: [Int64], days: [Int32], colors: [UInt32], flags: [UInt32]
+    version: Int64, keysHigh: [Int64]? = nil, keysLow: [Int64], days: [Int32], colors: [UInt32], flags: [UInt32],
+    shapes: [UInt16]? = nil
   ) {
     var starts: [Int32] = []
     for i in days.indices where i == 0 || days[i] != days[i - 1] { starts.append(Int32(i)) }
     self.init(
-      version: version, keysHigh: keysHigh, keysLow: keysLow, days: days, colors: colors, flags: flags, sectionStarts: starts)
+      version: version, keysHigh: keysHigh, keysLow: keysLow, days: days, colors: colors, flags: flags, sectionStarts: starts,
+      shapes: shapes)
   }
 }
 
