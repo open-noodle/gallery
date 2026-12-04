@@ -108,8 +108,19 @@ class GridLayoutTest {
 
   @Test fun `tiles per row means a density`() = assertEquals(listOf(0, 1, 2, 2, 3), (2..6).map(Levels::of))
 
-  @Test fun `a phone has the columns of the prototype, a narrow window at least two`() {
-    assertEquals(listOf(2, 3, 4, 7, 11, 19), (0..5).map { Levels.columns(it, 1080, 2.625f) })
-    assertEquals(2, Levels.columns(0, 400, 2.625f))
+  @Test fun `a phone has an odd number of columns at every level, so the middle one stays in the middle`() {
+    // 1080 px at 2.625 is a 411 dp phone; 720 px at 2 a 360 dp one.
+    assertEquals(listOf(1, 3, 5, 7, 11, 15, 37), (0..Levels.last).map { Levels.columns(it, 1080, 2.625f) })
+    assertEquals(listOf(1, 3, 5, 7, 11, 15, 37), (0..Levels.last).map { Levels.columns(it, 720, 2f) })
+  }
+
+  @Test fun `a wider window has more columns, still odd and never fewer than a phone`() {
+    for (width in listOf(600, 800, 1280, 2000)) {
+      val columns = (0..Levels.last).map { Levels.columns(it, (width * 2.625f).toInt(), 2.625f) }
+      assertTrue("$width: $columns", columns.all { it % 2 == 1 })
+      assertTrue("$width: $columns", columns.zip(listOf(1, 3, 5, 7, 11, 15, 37)).all { (n, phone) -> n >= phone })
+      assertTrue("$width: $columns", columns.zipWithNext().all { (a, b) -> b > a })
+    }
+    assertEquals(3, Levels.columns(0, (1280 * 2.625f).toInt(), 2.625f))
   }
 }

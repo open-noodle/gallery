@@ -292,7 +292,7 @@ class TimelineTest {
       up(0)
     }
     frames()
-    assertEquals(3, view.model.settled)
+    assertEquals(4, view.model.settled)
     assertTrue(tapped.isEmpty())
   }
 

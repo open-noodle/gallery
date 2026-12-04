@@ -38,11 +38,11 @@ class GridModelTest {
   @Test
   fun `seven levels, the furthest with tiles half the size of the one before, every one a flow without day headings`() {
     start(Levels.START, 0f)
-    // 1080 px at 2.625: 411 dp, so 411 / 190, 132, 100, 60, 36, 22, 11 photos to a row.
+    // 1080 px at 2.625 is a 411 dp phone: an odd number of photos to a row, so the middle column stays in the middle.
     assertEquals(
       listOf(
-        Triple(Arrangement.Flow, Period.Day, 2), Triple(Arrangement.Flow, Period.Day, 3), Triple(Arrangement.Flow, Period.Day, 4),
-        Triple(Arrangement.Flow, Period.Month, 7), Triple(Arrangement.Flow, Period.Month, 11), Triple(Arrangement.Flow, Period.Year, 19),
+        Triple(Arrangement.Flow, Period.Day, 1), Triple(Arrangement.Flow, Period.Day, 3), Triple(Arrangement.Flow, Period.Day, 5),
+        Triple(Arrangement.Flow, Period.Month, 7), Triple(Arrangement.Flow, Period.Month, 11), Triple(Arrangement.Flow, Period.Year, 15),
         Triple(Arrangement.Flow, Period.Year, 37),
       ),
       levels(),
@@ -90,18 +90,24 @@ class GridModelTest {
   private var u = 0f
   private var v = 0f
 
+  // A place in the cell, 0 to 1, or in the gap after it, 1 to 2, as the model holds it: fingers between two photos are in a gap,
+  // which is as wide in two levels as the cells are not.
+  private fun share(layout: GridLayout, at: Float) = if (at <= layout.cell) at / layout.cell else 1 + (at - layout.cell) / layout.gap
+
+  private fun place(layout: GridLayout, share: Float) = if (share <= 1f) share * layout.cell else layout.cell + (share - 1) * layout.gap
+
   private fun grasp(x: Float, y: Float) {
     val grid = shown()
     val cx = (x - grid.originX) / grid.scale
     val cy = (y - grid.originY) / grid.scale
     item = grid.layout.at(cx, cy, false)
-    u = (cx - grid.layout.left(item)) / grid.layout.cell
-    v = ((cy - grid.layout.top(item)) / grid.layout.cell).toFloat()
+    u = share(grid.layout, cx - grid.layout.left(item))
+    v = share(grid.layout, (cy - grid.layout.top(item)).toFloat())
   }
 
   private fun point(grid: DrawnGrid) =
-    grid.originX + (grid.layout.left(item) + u * grid.layout.cell) * grid.scale to
-      (grid.originY + (grid.layout.top(item) + v * grid.layout.cell) * grid.scale).toFloat()
+    grid.originX + (grid.layout.left(item) + place(grid.layout, u)) * grid.scale to
+      (grid.originY + (grid.layout.top(item) + place(grid.layout, v)) * grid.scale).toFloat()
 
   private fun look(seen: Seen, x: Float, y: Float) {
     val grid = shown()
@@ -352,7 +358,8 @@ class GridModelTest {
     model.pinchBegin(400f, 900f, 700f)
     model.pinchTrack(400f, 900f, 700f, 5000)
     model.frame(FRAME)
-    val after = point(shown())
+    // The same grid: the fade between the two goes on, and away from the row under the first fingers they hold other photos.
+    val after = point((0 until model.drawnCount).map { model.drawn[it] }.first { it.level == grid.level && it.isMain })
     assertEquals(zoom, model.zoom, .01f)
     assertEquals(before.first, after.first, 1f)
     assertEquals(before.second, after.second, 1f)

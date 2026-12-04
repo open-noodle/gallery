@@ -736,14 +736,14 @@ class TimelineViewTest {
     assertTrue(key(KeyEvent.KEYCODE_DPAD_RIGHT))
     val start = view.painter.cursor
     assertTrue(key(KeyEvent.KEYCODE_DPAD_DOWN))
-    assertEquals(start + 4, view.painter.cursor)
+    assertEquals(start + 5, view.painter.cursor)
     assertTrue(key(KeyEvent.KEYCODE_DPAD_RIGHT))
     assertTrue(key(KeyEvent.KEYCODE_ENTER))
-    assertEquals(listOf(start + 5), opened)
+    assertEquals(listOf(start + 6), opened)
     assertTrue(key(KeyEvent.KEYCODE_SPACE))
     assertEquals(1, selection.size)
     assertTrue(key(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.META_SHIFT_ON))
-    assertEquals(5, selection.size)
+    assertEquals(6, selection.size)
     assertTrue(key(KeyEvent.KEYCODE_DPAD_UP))
     assertFalse("the focus goes on past the first row", key(KeyEvent.KEYCODE_DPAD_UP) && key(KeyEvent.KEYCODE_DPAD_UP))
   }
@@ -843,11 +843,12 @@ class TimelineViewTest {
   @Test fun `the grid is a collection, and a photo has its place in it`() {
     show(photos(2000))
     val host = view.createAccessibilityNodeInfo()
-    assertEquals(4, host.collectionInfo.columnCount)
-    assertEquals(500, host.collectionInfo.rowCount)
-    val item = node(idAt(9)).collectionItemInfo
-    assertEquals(2, item.rowIndex)
-    assertEquals(1, item.columnIndex)
+    assertEquals(5, host.collectionInfo.columnCount)
+    assertEquals(400, host.collectionInfo.rowCount)
+    // Not the last column, where the scrubber is over the photo.
+    val item = node(idAt(8)).collectionItemInfo
+    assertEquals(1, item.rowIndex)
+    assertEquals(3, item.columnIndex)
     assertTrue(host.isScrollable)
   }
 
