@@ -21,6 +21,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# .miserc.toml defaults mise to the dev env, whose native/mise.dev.toml needs conda's libvips; CI runs as
+# upstream's workflows do.
+env:
+  MISE_ENV: ci
+
 jobs:
   scale-test:
     name: 100k-asset library backfill (scale)
