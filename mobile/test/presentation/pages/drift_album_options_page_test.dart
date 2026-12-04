@@ -58,6 +58,7 @@ class _StubCurrentUserNotifier extends CurrentUserProvider {
 UserDto _user(String id) => UserDto(id: id, email: '$id@example.com', name: id, profileChangedAt: DateTime(2024));
 
 RemoteAlbum _albumFixture(String ownerId) => RemoteAlbum(
+  isPinned: false,
   id: 'album-1',
   name: 'Test Album',
   ownerId: ownerId,

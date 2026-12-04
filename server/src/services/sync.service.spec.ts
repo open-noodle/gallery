@@ -221,6 +221,7 @@ describe('isForkAwareClient', () => {
   const upstreamTypes = [
     'AlbumsV1',
     'AlbumsV2',
+    'AlbumsV3',
     'AlbumUsersV1',
     'AlbumToAssetsV1',
     'AlbumAssetsV1',

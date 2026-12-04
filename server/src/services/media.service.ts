@@ -470,6 +470,7 @@ export class MediaService extends BaseService {
     await using originalLocal = await this.backendMedia.ensureLocalFile(originalPath);
     await using previewLocal = previewPath ? await this.backendMedia.ensureLocalFile(previewPath) : undefined;
 
+    const orientationEdits = data.edits.filter((edit) => edit.action !== AssetEditAction.Crop);
     let inputImage: string | Buffer;
     if (data.type === AssetType.Video) {
       if (!previewLocal?.localPath) {
@@ -511,6 +512,7 @@ export class MediaService extends BaseService {
             { x1, y1, x2, y2 },
           ),
         },
+        ...orientationEdits,
       ],
       decodingTier: THUMBNAIL_DECODING_TIER,
     };

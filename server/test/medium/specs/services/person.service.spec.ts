@@ -54,6 +54,7 @@ const setup = (db?: Kysely<DB>) => {
       AccessRepository,
       AssetJobRepository,
       ConfigRepository,
+      CryptoRepository,
       FaceIdentityRepository,
       FacePersonVerdictRepository,
       DatabaseRepository,

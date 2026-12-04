@@ -191,6 +191,7 @@ export const getForDetectedFaces = (asset: ReturnType<AssetFactory['build']>) =>
   // isPet is computed by getForDetectFacesJob (petFacePredicate) and drives the pet-face guards in
   // handleDetectFaces. Defaults to false here; pet-face tests override it per face.
   faces: asset.faces.map((face) => ({ ...getDehydrated(face), isPet: false })),
+  edits: asset.edits.map(({ action, parameters }) => ({ action, parameters })) as AssetEditActionItem[],
   previewFile: asset.files
     .filter((file) => file.type === AssetFileType.Preview)
     .toSorted((a) => (a.isEdited ? -1 : 1))

@@ -21,6 +21,7 @@ void main() {
     // and mocktail needs a fallback instance for any type used with `any()`.
     registerFallbackValue(
       RemoteAlbum(
+        isPinned: false,
         id: 'fallback',
         name: 'fallback',
         ownerId: 'fallback',
@@ -74,6 +75,7 @@ void main() {
   group('updateAlbum', () {
     final owner = UserDto(id: 'u1', email: 'u1@example.com', name: 'u1', profileChangedAt: DateTime(2024));
     final updated = RemoteAlbum(
+      isPinned: false,
       id: 'a1',
       name: 'Album',
       ownerId: 'u1',

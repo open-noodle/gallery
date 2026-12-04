@@ -163,3 +163,30 @@ Backup `backup/rolling-v40-pre-254`.
 - **test.skip**: the three `/buy` license cases, the search page's rating filter. Two filtered-view expectations differ: archiving
   from favorites or a tag removes the photo, because Gallery lists the timeline there.
 - **iOS builds use Xcode 27.1** on GitHub's `xcode-27` runner, as upstream's do (immich-33598 calls an iOS 27.1 API).
+
+## Chunk 8: `v4.0.0-rc.0` (`release/v4.0`, 69 commits, up to `a703878dd77`)
+
+Backup `backup/rolling-v40-pre-rc0`. The source is now upstream's `release/v4.0` branch. `upstream.version` stays 3.4.2 until a 4.0
+release image exists.
+
+- **Helmet is on by default** (immich-33837). Its CSP would block presigned S3 media in redirect mode. `src/gallery/utils/helmet-s3.ts`
+  adds the bucket's origins to `img-src`, `media-src` and `connect-src`: the endpoint's origin, or the AWS virtual-hosted and path-style
+  hosts. Proxy mode and a disk-only server add nothing. `app.common.ts` gains one call.
+- **Vectors are `halfvec`** (immich-33836). Gallery's `pet_search.embedding` is created as `halfvec(512)` with upstream's
+  `toast_tuple_target`; existing databases are converted at startup by `reindexVectorsIfNeeded`, which covers `VectorIndex.Pet`. The face
+  identity centroid casts `::real[]::halfvec`. Schema check: no drift.
+- **Config locks are per setting** (immich-33636 and the layered config). The page-wide `disabled` prop is gone, so every fork setting now
+  takes `key=` and locks on its own: Server, Backup, FFmpeg, Machine learning, Memories, Storage usage, Spatial Scene, Data Saver video,
+  person covers, space member management, video faces and pets. Classification locks on `classification.categories`. The face-suggestion
+  auto-fill skips a locked distance instead of a config-file server. Reset to default takes upstream's version, which keeps locked fields,
+  so `SystemConfigButtonRow.gallery.spec.ts` is removed. `onConfigValidate` is gone upstream; its tests went with it.
+- **Albums sync as `AlbumsV3`** with `isPinned`. Mobile schema 44 adds `remote_album.is_pinned` (upstream's v37, renumbered on top of
+  Gallery's 43). The fork's sync stream lists include the two new types.
+- **Tag bulk feedback** counts changed assets, as upstream does (immich-28570). `AssetTagModal` keeps Gallery's toast.
+- **Storage in the sidebar** (immich-31888): with no quota an admin sees the server disk and a user their own usage, unlimited.
+  `rail-storage.svelte` carries the same rule; its parity spec with `StorageSpace` caught the change.
+- **Other upstream changes the fork's tests followed**: SigLIP2 is the default CLIP model; RAW dimensions come from the decoder
+  (immich-33839); `SearchAssetResponseDto.nextCursor` is required in the Dart client; preference defaults include Apprise.
+- **Native**: `ictcp` sits behind the `server` feature like `gallery`, or the mobile FFI build fails.
+- **Test fixtures removed**: `metadata.service.spec` ImageSize (upstream removed the code); the reset-to-default fork spec (above).
+- **Known, upstream's own**: `svelte-check` reports one non-spec error in `album.service.ts`, identical to upstream.
