@@ -203,7 +203,7 @@ public final class ShellModel {
     if bar.readOnly, to != .photos { return onRefused() }
     guard bar.places.contains(to) else { return }
     onTap[to]?()
-    guard to == place else { return place = to }
+    guard to == place else { return go(to) }
     // Its first page before anything else: what was opened there closes.
     if let path = paths[to], !path.isEmpty {
       paths[to] = []
@@ -217,13 +217,20 @@ public final class ShellModel {
     let before = self.bar
     self.bar = bar
     let to = bar.readOnly ? .photos : bar.place(place, after: before)
-    if to != place { place = to }
+    if to != place { go(to) }
+  }
+
+  /// To another place. What was opened in the one left closes: coming back there starts at its first page, the list of
+  /// spaces or of albums, not the space or album that was open.
+  private func go(_ to: ShellPlace) {
+    paths[place] = nil
+    place = to
   }
 
   public func open(_ route: Route, in place: ShellPlace? = nil) {
-    if let place, place != self.place, bar.places.contains(place), !bar.readOnly { self.place = place }
+    if let place, place != self.place, bar.places.contains(place), !bar.readOnly { go(place) }
     // Cleanup's stack is its own: what opens from it goes over the Library, which is always in the bar.
-    if !self.place.hasRoutes { self.place = bar.places.contains(.library) ? .library : .photos }
+    if !self.place.hasRoutes { go(bar.places.contains(.library) ? .library : .photos) }
     paths[self.place, default: []].append(route)
   }
 

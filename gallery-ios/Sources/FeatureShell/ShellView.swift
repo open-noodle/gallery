@@ -78,6 +78,8 @@ public struct ShellView: View {
     // Opened that way the bar snaps open; it unfolds instead, as Android's dock does.
     .onChange(of: stage.grid(of: model.place.rawValue)?.opensBar == true) { _, opens in if opens { BarUnfold.run() } }
     .tabViewBottomAccessory(isEnabled: accessory != nil) { if let grid = accessory { GroupingRow(grid) } }
+    // The logo, wherever it stands, goes to the Photos tab.
+    .environment(\.goHome, GoHome { [model] in model.select(.photos) })
     // At the bottom on a tablet too: glass over photos that folds away, instead of a row of its own at the top.
     .environment(\.horizontalSizeClass, .compact)
   }

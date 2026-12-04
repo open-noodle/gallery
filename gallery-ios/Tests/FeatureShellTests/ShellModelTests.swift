@@ -146,13 +146,20 @@ struct ShellModelTests {
     #expect(taps == [.library, .library, .library], "what comes from the server is read again with each tap")
   }
 
-  @Test func eachPlaceKeepsWhatWasOpenedInIt() {
+  @Test func leavingAPlaceClosesWhatWasOpenedInIt() {
     let m = model()
     m.open(album, in: .library)
     m.select(.spaces)
+    #expect((m.paths[.library] ?? []).isEmpty, "back in the Library it is the list of albums, not the album")
     m.open(space)
-    m.select(.library)
-    #expect(m.paths[.library] == [album] && m.paths[.spaces] == [space])
+    m.select(.photos)
+    #expect((m.paths[.spaces] ?? []).isEmpty)
+    m.select(.spaces)
+    #expect(m.place == .spaces && (m.paths[.spaces] ?? []).isEmpty)
+    // Opened from elsewhere, in another place: that place shows it, and the one left is closed.
+    m.open(album)
+    m.open(space, in: .library)
+    #expect(m.place == .library && m.paths[.library] == [space] && (m.paths[.spaces] ?? []).isEmpty)
   }
 
   @Test func inViewOnlyThereAreThePhotosAndNothingElse() {
@@ -182,12 +189,12 @@ struct ShellModelTests {
 
   @Test func whereSomeoneWasIsFoundAgain() throws {
     let m = model()
-    m.open(album, in: .library)
-    m.open(space)
     m.select(.spaces)
+    m.open(album)
+    m.open(space)
     let kept = try JSONEncoder().encode(m.saved)
     let back = model(ShellBar(registered: everything), try JSONDecoder().decode(ShellModel.Saved.self, from: kept))
-    #expect(back.place == .spaces && back.paths[.library] == [album, space] && back.saved == m.saved)
+    #expect(back.place == .spaces && back.paths[.spaces] == [album, space] && back.saved == m.saved)
   }
 
   @Test func whatALaterVersionKeptIsNoError() throws {

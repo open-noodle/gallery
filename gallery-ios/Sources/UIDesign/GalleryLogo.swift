@@ -24,12 +24,37 @@ import SwiftUI
     }
   }
 
+  /// Where a tap on the logo goes: the Photos tab, the app's home. The shell sets it.
+  public struct GoHome: Sendable {
+    public let go: @MainActor @Sendable () -> Void
+    public init(_ go: @escaping @MainActor @Sendable () -> Void) { self.go = go }
+  }
+
+  extension EnvironmentValues {
+    @Entry public var goHome: GoHome? = nil
+  }
+
+  /// The logo, and a tap on it goes home.
+  public struct HomeLogo: View {
+    @Environment(\.goHome) private var home
+
+    public init() {}
+
+    public var body: some View {
+      if let home {
+        Button { home.go() } label: { GalleryLogo() }.buttonStyle(.plain).accessibilityIdentifier("home-logo")
+      } else {
+        GalleryLogo()
+      }
+    }
+  }
+
   extension View {
-    /// The logo at the leading end of a tab's first page's bar, on no glass of its own.
+    /// The logo at the leading end of a tab's first page's bar, on no glass of its own. A tap on it goes to the Photos tab.
     @ViewBuilder public func galleryLogoBar(_ isOn: Bool = true) -> some View {
       if isOn {
         toolbar {
-          ToolbarItem(placement: .topBarLeading) { GalleryLogo() }
+          ToolbarItem(placement: .topBarLeading) { HomeLogo() }
             .sharedBackgroundVisibility(.hidden)
         }
       } else {

@@ -233,6 +233,7 @@ struct LogoOrDates<Dates: View>: View, Animatable {
   var shown: Double
   let reduced: Bool
   let dates: () -> Dates
+  @Environment(\.goHome) private var home
 
   init(shown: Double, reduced: Bool, @ViewBuilder dates: @escaping () -> Dates) {
     self.shown = shown
@@ -264,7 +265,11 @@ struct LogoOrDates<Dates: View>: View, Animatable {
       if mark > 0 {
         // In the middle of the title's height, level with the picture beside it, and 4 points in, where the system puts the
         // other tabs' bar item: the logo stays put when the tab changes.
-        SwirlingMark(shown: mark, turns: !reduced).frame(width: GalleryLogo.side, height: GalleryLogo.side).padding(.leading, 4)
+        SwirlingMark(shown: mark, turns: !reduced).frame(width: GalleryLogo.side, height: GalleryLogo.side)
+          .contentShape(.rect)
+          // As everywhere else, the logo goes home: here that is the top of the Photos tab.
+          .onTapGesture { home?.go() }
+          .padding(.leading, 4)
           .frame(maxHeight: .infinity, alignment: .leading)
       }
     }
