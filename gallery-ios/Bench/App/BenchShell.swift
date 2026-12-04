@@ -171,7 +171,7 @@ private struct BenchPhotos: View {
           overviewHead: geo.safeAreaInsets.top + Approved.Shell.overviewHead - titleLift, rtl: direction == .rightToLeft
         ) { remembering?.place($0) }
         if s.index.size == 0 { EmptyMessage("photo.badge.plus", "No Photos", "Take a photo.") }
-        UIDesign.Scrim(height: geo.safeAreaInsets.top + Approved.Shell.head - titleLift + 30, solid: geo.safeAreaInsets.top + Approved.Shell.head - titleLift + 6, isOn: s.photosUnderTitle).ignoresSafeArea()
+        UIDesign.Scrim(height: geo.safeAreaInsets.top + Approved.Shell.head - titleLift - 4, solid: geo.safeAreaInsets.top + Approved.Shell.head - titleLift - 20, isOn: s.photosUnderTitle).ignoresSafeArea()
         Group {
           if s.selecting {
             UITimeline.SelectionHeader(s).transition(.opacity)
