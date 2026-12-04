@@ -238,7 +238,7 @@ private fun TitleSide(host: TabHost, name: String, onHome: () -> Unit, modifier:
   LaunchedEffect(host) {
     withFrameNanos { }
     reveal.snapTo(if (current) 1f else 0f)
-    snapshotFlow { current }.collectLatest { on -> policy.fading { reveal.animateTo(if (on) 1f else 0f, policy.swirl()) } }
+    snapshotFlow { current }.collectLatest { on -> policy.fading { reveal.animateTo(if (on) 1f else 0f, if (on) policy.swirlHome() else policy.swirl()) } }
   }
   val p = if (reveal.value < 0f) (if (stands) 1f else 0f) else reveal.value
   val mark = Swirl.mark(p)

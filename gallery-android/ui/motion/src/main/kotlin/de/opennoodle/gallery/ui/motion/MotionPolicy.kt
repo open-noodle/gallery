@@ -2,6 +2,7 @@ package de.opennoodle.gallery.ui.motion
 
 import android.provider.Settings
 import androidx.compose.animation.core.EaseInOut
+import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -41,6 +42,12 @@ class MotionPolicy(val reduced: Boolean) {
    * a fade. Run it in [fading].
    */
   fun <T> swirl(): FiniteAnimationSpec<T> = if (reduced) Duration.Quick.spec() else tween(SWIRL_MILLIS, easing = EaseInOut)
+
+  /**
+   * The mark coming back at the top, which has to be at once (owner, 2026-12-04: the ease-in made it wait about half a second
+   * before a petal showed): shorter, and fast at the start. With less motion the same fade.
+   */
+  fun <T> swirlHome(): FiniteAnimationSpec<T> = if (reduced) Duration.Quick.spec() else tween(SWIRL_HOME_MILLIS, easing = EaseOutCubic)
 
   /** Compose multiplies every duration by the system's animation scale, which is 0 here; this puts it back to 1. */
   suspend fun <T> fading(block: suspend CoroutineScope.() -> T): T =

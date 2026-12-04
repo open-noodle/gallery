@@ -70,6 +70,9 @@ const val SEND_STAGGER_MILLIS = 28
 /** The Gallery mark swirling into the dates, or back. */
 const val SWIRL_MILLIS = 1_100
 
+/** The Gallery mark coming back at the top of the Library. */
+const val SWIRL_HOME_MILLIS = 600
+
 /** A photo of a memory stays this long, and then it is the next one's turn. */
 const val MEMORY_STAY_MILLIS = 5_000
 

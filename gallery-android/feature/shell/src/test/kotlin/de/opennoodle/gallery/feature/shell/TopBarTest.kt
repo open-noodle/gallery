@@ -162,11 +162,30 @@ class TopBarTest {
     compose.onNodeWithTag("title").assertContentDescriptionEquals("3 March, 2025")
     // Back at the top it plays the other way, and turned round halfway it goes back from where it stands.
     compose.runOnIdle { photos.markStands = true }
-    pass(640)
+    pass(240)
     compose.onNodeWithTag("home-mark").assertExists()
     compose.runOnIdle { photos.markStands = false }
-    pass(560)
+    pass(900)
     assertGone("home-mark")
+  }
+
+  @Test
+  fun `back at the top the mark shows at once and stands within 600 ms`() {
+    show()
+    val photos = host(Tab.Photos)
+    compose.runOnIdle {
+      photos.title = TabTitle("3 March", "2025")
+      photos.markStands = false
+    }
+    compose.waitForIdle()
+    assertGone("home-mark")
+    compose.mainClock.autoAdvance = false
+    compose.runOnIdle { photos.markStands = true }
+    // Before, nothing showed for about half a second.
+    pass(200)
+    compose.onNodeWithTag("home-mark").assertExists()
+    pass(440)
+    compose.onNodeWithTag("title").assertContentDescriptionEquals("Library")
   }
 
   @Test
