@@ -441,13 +441,13 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
   // MARK: levels
 
-  private let cells: [Double] = [190, 132, 100, 60, 36, 22]
-  private let mixed: [Group] = [.day, .day, .day, .month, .month, .year]
-  private var layouts: [GridLayout?] = Array(repeating: nil, count: 6)
-  private var leads = [Int](repeating: 0, count: 6)
-  private var cellCol = [Double](repeating: 0, count: 6)
+  private let cells: [Double] = [190, 132, 100, 60, 36, 22, 11]
+  private let mixed: [Group] = [.day, .day, .day, .month, .month, .year, .year]
+  private var layouts: [GridLayout?] = Array(repeating: nil, count: 7)
+  private var leads = [Int](repeating: 0, count: 7)
+  private var cellCol = [Double](repeating: 0, count: 7)
   private var levels: [Int: LevelLayer] = [:]
-  private let last = 5
+  private let last = 6
   private(set) var settled = 2
   private var zoom = 2.0
   private var lastTick = 2
@@ -479,9 +479,9 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
   func relayout() {
     guard let lib, bounds.width > 0 else { return }
-    leads = [Int](repeating: 0, count: 6)
+    leads = [Int](repeating: 0, count: 7)
     let keep = lib.size > 0 && offset > 30 && layouts[settled] != nil ? layout(settled).at(0, offset + bounds.height / 3) : -1
-    layouts = Array(repeating: nil, count: 6)
+    layouts = Array(repeating: nil, count: 7)
     for l in levels.values { l.clear() }
     levels = [:]
     zooming = false
@@ -567,7 +567,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
       }
     }
     lib = l
-    layouts = Array(repeating: nil, count: 6)
+    layouts = Array(repeating: nil, count: 7)
     for (k, x) in levels where k != settled { x.clear() }
     levels = [:]
     applySize()

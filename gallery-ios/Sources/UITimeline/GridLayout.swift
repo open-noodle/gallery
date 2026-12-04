@@ -135,12 +135,12 @@ public final class GridLayout {
 /// The densities, and how each is laid out: the prototype's numbers (spec 5).
 public struct Density: Sendable {
   /// Wanted width of a cell, in points.
-  public static let cells: [Double] = [190, 132, 100, 60, 36, 22]
+  public static let cells: [Double] = [190, 132, 100, 60, 36, 22, 11]
   /// From this level on, whole blocks of rows are one surface.
   public static let paged = 3
   public static let last = cells.count - 1
   public static let initial = 2
-  static let groups: [Grouping] = [.day, .day, .day, .month, .month, .year]
+  static let groups: [Grouping] = [.day, .day, .day, .month, .month, .year, .year]
 
   /// Day headings, and gaps between years, instead of one filled grid.
   var headings = false

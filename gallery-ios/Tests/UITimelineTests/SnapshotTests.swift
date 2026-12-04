@@ -229,7 +229,7 @@ struct SnapshotTests {
       for settled in 0...Density.last {
         for rtl in [false, true] {
           let d = Density()
-          var leads = [Int](repeating: 0, count: 6)
+          var leads = [Int](repeating: 0, count: Density.cells.count)
           func layout(_ l: Int, _ i: TimelineIndex) -> GridLayout {
             d.layout(l, i, width: s.width, top: s.head, bottom: s.foot, rtl: rtl, lead: leads[l])
           }
@@ -240,11 +240,11 @@ struct SnapshotTests {
             anchor: Self.big.key(at), position: at, y: g.top(at) - offset + g.cell / 2, fingerX: s.width * part, topShowing: false
           )
           leads = p.align(settled) { layout($0, Self.big) }
-          let before = (0...5).map { layout($0, Self.big) }
+          let before = (0...Density.last).map { layout($0, Self.big) }
           let pitches = before.map(\.pitch)
           let new = news[settled % news.count]
-          for zoom in stride(from: 0.0, through: 5, by: 0.37) {
-            let a = Int(zoom), b = min(5, a + 1)
+          for zoom in stride(from: 0.0, through: Double(Density.last), by: 0.37) {
+            let a = Int(zoom), b = min(Density.last, a + 1)
             let pitch = Pinch.pitch(zoom, pitches)
             func center(_ p: Pinch, _ g: [GridLayout], _ l: Int) -> (Double, Double) {
               let q = p.place(zoom, g[l], l, g[a], g[b], pitch, height: s.height, foot: s.foot)
@@ -262,7 +262,7 @@ struct SnapshotTests {
             var q = p
             let was = leads
             leads = q.move(to: new, from: Self.big) { before[$0] }
-            let after = (0...5).map { layout($0, new) }
+            let after = (0...Density.last).map { layout($0, new) }
             leads = was
             for l in [a, b] {
               let x = center(p, before, l), y = center(q, after, l)
@@ -278,7 +278,7 @@ struct SnapshotTests {
   @Test func aPinchNeverPullsTheEndsOffTheEdge() {
     let s = Screen.all[0], d = Density()
     for (where_, offset) in [("top", 0.0), ("bottom", 1.0)] {
-      var leads = [Int](repeating: 0, count: 6)
+      var leads = [Int](repeating: 0, count: Density.cells.count)
       func layout(_ l: Int) -> GridLayout {
         d.layout(l, Self.big, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: leads[l])
       }
@@ -286,9 +286,9 @@ struct SnapshotTests {
       let i = g.at(200, at + s.height * 0.5)
       var p = Pinch(anchor: Self.big.key(i), position: i, y: g.top(i) - at + g.cell / 2, fingerX: 200, topShowing: offset == 0)
       leads = p.align(2, layout)
-      let all = (0...5).map(layout), pitches = all.map(\.pitch)
-      for zoom in stride(from: 0.0, through: 5, by: 0.31) {
-        let a = Int(zoom), b = min(5, a + 1), pitch = Pinch.pitch(zoom, pitches)
+      let all = (0...Density.last).map(layout), pitches = all.map(\.pitch)
+      for zoom in stride(from: 0.0, through: Double(Density.last), by: 0.31) {
+        let a = Int(zoom), b = min(Density.last, a + 1), pitch = Pinch.pitch(zoom, pitches)
         for l in [a, b] {
           let q = p.place(zoom, all[l], l, all[a], all[b], pitch, height: s.height, foot: s.foot)
           if where_ == "top" {
@@ -303,12 +303,12 @@ struct SnapshotTests {
   }
 
   @Test func zoomAndPitchAreEachOthersInverse() {
-    let pitches = [192.0, 134, 102, 62, 37, 23]
-    for z in stride(from: 0.0, through: 5, by: 0.13) { #expect(abs(Pinch.zoom(Pinch.pitch(z, pitches), pitches) - z) < 1e-9) }
-    #expect(Pinch.zoom(500, pitches) == 0 && Pinch.zoom(1, pitches) == 5)
+    let pitches = [192.0, 134, 102, 62, 37, 23, 12]
+    for z in stride(from: 0.0, through: 6, by: 0.13) { #expect(abs(Pinch.zoom(Pinch.pitch(z, pitches), pitches) - z) < 1e-9) }
+    #expect(Pinch.zoom(500, pitches) == 0 && Pinch.zoom(1, pitches) == 6)
     #expect(
       Pinch.target(1.4, 0) == 1 && Pinch.target(1.4, 12) == 2 && Pinch.target(1.4, -12) == 1 && Pinch.target(0, -12) == 0
-        && Pinch.target(5, 12) == 5)
+        && Pinch.target(6, 12) == 6)
     #expect(Pinch.speed(1, 2, pitches) < 0 && Pinch.speed(1e9, 2, pitches) == -12 && Pinch.speed(.nan, 2, pitches) == 0)
   }
 

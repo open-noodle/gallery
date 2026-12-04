@@ -105,10 +105,10 @@ struct PinnedTests {
   }
 
   @Test func constantsThatTheGridUses() throws {
-    #expect(Density.cells == [190, 132, 100, 60, 36, 22])
-    #expect(try Self.source("TimelineView").contains("private let cells: [Double] = [190, 132, 100, 60, 36, 22]"))
-    #expect(Density.groups == [.day, .day, .day, .month, .month, .year])
-    #expect(try Self.source("TimelineView").contains("[.day, .day, .day, .month, .month, .year]"))
+    #expect(Density.cells == [190, 132, 100, 60, 36, 22, 11])
+    #expect(try Self.source("TimelineView").contains("private let cells: [Double] = [190, 132, 100, 60, 36, 22, 11]"))
+    #expect(Density.groups == [.day, .day, .day, .month, .month, .year, .year])
+    #expect(try Self.source("TimelineView").contains("[.day, .day, .day, .month, .month, .year, .year]"))
     #expect(ThumbTier.allCases.map(\.side) == [120, 320, 720])
     #expect(try Self.source("Thumbs").contains("sides: [CGFloat] = [120, 320, 720]"))
     #expect(Thumbs.budget >> 20 == 192 && GridLayout.rowsPerPage(62) == 2 && GridLayout.rowsPerPage(23) == 7)
@@ -116,12 +116,12 @@ struct PinnedTests {
     #expect(Density.radius(48) == 0 && Density.radius(108) == 8 && Density.radius(300) == 8)
     let d = Density(), h = Density(headings: true)
     #expect(
-      (0...5).map { d.flows($0) } == [true, true, true, true, true, true]
-        && (0...5).map { d.chips($0) } == [false, false, false, true, true, true])
+      (0...6).map { d.flows($0) } == [true, true, true, true, true, true, true]
+        && (0...6).map { d.chips($0) } == [false, false, false, true, true, true, true])
     #expect(
-      (0...5).map { h.flows($0) } == [false, false, false, true, true, false]
-        && (0...5).map { h.gaps($0) } == [false, false, false, false, false, true])
-    #expect((0...5).map { h.chips($0) } == [false, false, false, true, true, false])
+      (0...6).map { h.flows($0) } == [false, false, false, true, true, true, false]
+        && (0...6).map { h.gaps($0) } == [false, false, false, false, false, false, true])
+    #expect((0...6).map { h.chips($0) } == [false, false, false, true, true, true, false])
   }
 
   @Test func theReaderCanFail() throws {
