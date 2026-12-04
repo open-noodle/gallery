@@ -89,7 +89,7 @@ if [[ -f "$overrides_file" && -f "$i18n_file" ]]; then
   leaked=0
   while IFS= read -r keypath; do
     value=$(jq -r --arg p "$keypath" 'getpath($p | split(".")) // ""' "$i18n_file")
-    if echo "$value" | grep -q "$UPSTREAM_NAME"; then
+    if grep -q "$UPSTREAM_NAME" <<<"$value"; then
       echo "  WARN: i18n key '$keypath' still contains '$UPSTREAM_NAME'"
       leaked=$((leaked + 1))
       EXIT_CODE=1
@@ -158,7 +158,7 @@ if [[ -f "$overrides_file" && -f "$i18n_file" ]]; then
     signoff=$(jq -r --arg k "$AUTHOR_SIGNOFF_KEY" '.[$k] // empty' "$locale_file")
     [[ -n "$signoff" ]] || continue
     signoff_checked=$((signoff_checked + 1))
-    if ! printf '%s' "$signoff" | grep -qF "$AUTHOR_NAME"; then
+    if ! grep -qF "$AUTHOR_NAME" <<<"$signoff"; then
       echo "  WARN: i18n locale '$lang' sign-off does not name '$AUTHOR_NAME': '$signoff'"
       echo "        add its spelling of the upstream author to .upstream.author_names in branding/config.json"
       signoff_leaks=$((signoff_leaks + 1))
@@ -166,7 +166,7 @@ if [[ -f "$overrides_file" && -f "$i18n_file" ]]; then
       continue
     fi
     for upstream_author in "${UPSTREAM_AUTHOR_NAMES[@]}"; do
-      if printf '%s' "$signoff" | grep -qF "$upstream_author"; then
+      if grep -qF "$upstream_author" <<<"$signoff"; then
         echo "  WARN: i18n locale '$lang' sign-off still contains '$upstream_author': '$signoff'"
         signoff_leaks=$((signoff_leaks + 1))
         EXIT_CODE=1
@@ -233,7 +233,7 @@ help_modal="$REPO_ROOT/web/src/lib/modals/HelpAndFeedbackModal.svelte"
 if [[ -f "$help_modal" ]]; then
   # Extract content outside BRANDING:UPSTREAM markers
   outside_upstream=$(sed '/BRANDING:UPSTREAM_START/,/BRANDING:UPSTREAM_END/d' "$help_modal")
-  if echo "$outside_upstream" | grep -q "github\.com/immich-app/immich"; then
+  if grep -q "github\.com/immich-app/immich" <<<"$outside_upstream"; then
     echo "  WARN: Upstream GitHub URL found outside upstream section in HelpAndFeedbackModal.svelte"
     EXIT_CODE=1
   else
@@ -350,7 +350,7 @@ if [[ -f "$info_plist" ]]; then
   if ! grep -qE '^[[:space:]]*<string>immich</string>$' "$info_plist"; then
     echo "  FAIL: Info.plist missing <string>immich</string> in CFBundleURLSchemes (legacy scheme must remain)"
     EXIT_CODE=1
-  elif ! grep -A1 -E '^[[:space:]]*<string>immich</string>$' "$info_plist" | grep -qE "^[[:space:]]*<string>${DEEP_LINK_SCHEME}</string>\$"; then
+  elif ! grep -qE "^[[:space:]]*<string>${DEEP_LINK_SCHEME}</string>\$" < <(grep -A1 -E '^[[:space:]]*<string>immich</string>$' "$info_plist"); then
     echo "  FAIL: Info.plist missing <string>${DEEP_LINK_SCHEME}</string> in CFBundleURLSchemes"
     EXIT_CODE=1
   else
@@ -366,7 +366,7 @@ fi
 echo "--- Checking iOS permission prompts ---"
 if [[ -f "$info_plist" ]]; then
   while IFS=$'\t' read -r usage_key usage_text; do
-    if grep -A1 "<key>${usage_key}</key>" "$info_plist" | grep -qF "<string>${usage_text}</string>"; then
+    if grep -qF "<string>${usage_text}</string>" < <(grep -A1 "<key>${usage_key}</key>" "$info_plist"); then
       echo "  OK: Info.plist ${usage_key} is branded"
     else
       echo "  FAIL: Info.plist ${usage_key} does not read config.json mobile.ios_usage_descriptions"
