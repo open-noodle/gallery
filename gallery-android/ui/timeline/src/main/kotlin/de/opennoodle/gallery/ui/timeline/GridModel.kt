@@ -47,10 +47,15 @@ class DrawnGrid {
  * Where every photo is: the levels, the scroll position, and the zoom between levels. It draws nothing and knows no clock; the
  * view tells it about fingers and frames.
  *
- * Zooming (spec 5.1). The point of a photo that was under two fingers stays under them, in every level and at every size, until
- * they lift. Then one movement brings the size to a level and the photo to where that level has it. A flow is made to start
- * part-way along its first row, so that the photo under the fingers has the same neighbors in the same cells in every level: its
- * row never changes, and the other rows change in place.
+ * Zooming (spec 5.1, and iOS as of 2026-12-04). Down the screen, the point of a photo that was under two fingers stays under
+ * them, in every level and at every size. Across, every level has an odd number of columns, so a nearer level is a block of
+ * the one the pinch started in: the left, middle or right three of five, as the fingers are on the left, the middle or the
+ * right, and the other way round zooming out. The pinched photo's center goes from its column in one level to its column in
+ * the next as the fingers go, so at every whole level both edges of the grid meet the screen's and nothing moves when they
+ * lift. Fingers that wander sideways take the grid along; let go, it keeps the whole cells of that. Past the nearest level the
+ * fingers zoom on into the photo, up to [BEYOND_MOST] times, and let go it springs back. A flow is made to start part-way along
+ * its first row, so that the photo under the fingers has the same neighbors in the same cells in every level: its row never
+ * changes, and the other rows change in place.
  */
 class GridModel(
   private val reduced: () -> Boolean = { false },
@@ -344,20 +349,30 @@ class GridModel(
   // ---- zooming
 
   private var anchor = 0
-  private var anchorU = 0f
   private var anchorV = 0f
 
-  /** Where the fingers are. */
-  private var fingerX = 0f
+  /** Where the fingers are down the screen, plus [offset]. */
   private var fingerY = 0f
 
-  /** The held point in each level's own coordinates. */
+  /** How far the fingers went sideways since the pinch began, which takes the grid along. */
+  private var panX = 0f
+  private var fingerX0 = 0f
+
+  /** The column the pinched photo goes to in each level, counted from the left: the block under the fingers. */
+  private val columns = IntArray(Levels.count)
+
+  /** The held place in each level's own coordinates: across the center of [columns], down the point under the fingers. */
   private val holdX = FloatArray(Levels.count)
   private val holdY = DoubleArray(Levels.count)
   private var holdsTop = false
 
-  /** From the fingers to the edge they hold, when they are above the photos. */
+  /** From the fingers to the edge they hold, when they are above the photos, or to the point they held when caught. */
   private var offset = 0f
+
+  /** Past the nearest level: everything this much larger, around the point the fingers were at as they went past it. */
+  private var beyond = 1f
+  private var beyondX = 0f
+  private var beyondY = 0f
   private var target = Levels.START
   private var ticked = Levels.START
   private val springZoom = FrameSpring(Spring.Density)
@@ -376,9 +391,35 @@ class GridModel(
 
   private val middleY: Float get() = metrics.height * .45f
 
-  private fun originX(level: Int, scale: Float) = fingerX - holdX[level] * scale
+  /**
+   * Where the pinched photo's center stands across the screen: from its column in one level to its column in the next, as far
+   * as the zoom has gone between them (iOS `Pinch.center`), and as far as the fingers went sideways.
+   */
+  private val heldX: Float get() {
+    val a = floor(zoom).toInt().coerceIn(0, Levels.last - 1)
+    val f = (zoom - a).coerceIn(0f, 1f)
+    return holdX[a] + (holdX[a + 1] - holdX[a]) * f + panX
+  }
 
-  private fun originY(level: Int, scale: Float) = pinned(layout(level), scale, fingerY - holdY[level] * scale)
+  private fun beyondX(x: Float) = beyondX + (x - beyondX) * beyond
+
+  /**
+   * [y] past the nearest level, for a grid whose held point is [hold] down its own content. That point is placed and the rest
+   * hangs from it at the scale the grid is drawn at: a list of one photo a row is tens of millions of pixels long, and the last
+   * digit of a float scale there is a pixel or more.
+   */
+  private fun beyondY(layout: GridLayout, scale: Float, y: Double, hold: Double): Double {
+    if (beyond == 1f) return y
+    val drawn = scale * beyond
+    val at = y + hold * scale
+    return pinned(layout, drawn, beyondY + (at - beyondY) * beyond - hold * drawn)
+  }
+
+  /** Where a level drawn [scale] times its size starts, past the nearest level too: drawn, it is [beyond] times larger still. */
+  private fun originX(level: Int, scale: Float) = beyondX(heldX - holdX[level] * scale)
+
+  private fun originY(level: Int, scale: Float) =
+    layout(level).let { beyondY(it, scale, pinned(it, scale, fingerY - holdY[level] * scale), holdY[level]) }
 
   /** Neither end of the list comes away from its place on the screen, so nothing has to come back afterwards. */
   private fun pinned(layout: GridLayout, scale: Float, y: Double): Double {
@@ -393,14 +434,14 @@ class GridModel(
     return exp(from + (ln(layout(a + 1).pitch) - from) * (zoom - a))
   }
 
-  /** The zoom at which photos have this size. A little past the first and the last level it gives, and then no more. */
+  /** The zoom at which photos have this size, none nearer than the nearest level. A little past the last it gives, and then no more. */
   private fun zoomFor(pitch: Float): Float {
     val p = ln(pitch)
     for (a in 0 until Levels.last) {
       val from = ln(layout(a).pitch)
       val to = ln(layout(a + 1).pitch)
       val z = a + if (from == to) 0f else (from - p) / (from - to)
-      if (a == 0 && z < 0f) return -GIVE * (1 - exp(z * 1.6f))
+      if (a == 0 && z < 0f) return 0f
       if (z <= a + 1f) return z
       if (a == Levels.last - 1) return Levels.last + GIVE * (1 - exp((Levels.last - z) * 1.6f))
     }
@@ -426,32 +467,52 @@ class GridModel(
     if (!hasPhotos) return
     beginZoom(x, y)
     this.span = max(1f, span)
-    pitchAtSpan = pitchAt(zoom)
+    pitchAtSpan = pitchAt(zoom) * beyond
     pastCount = 0
   }
 
   fun pinchTrack(x: Float, y: Float, span: Float, time: Long) {
     if (!isZooming) return
-    fingerX = x
+    panX = x - fingerX0
     fingerY = y + offset
-    zoom = zoomFor(pitchAtSpan * span / this.span)
-    // Fingers that wander take along the levels that are not on screen yet.
-    for (l in 0..Levels.last) if (!isSeen(l) && abs(fingerX - holdX[l]) > layout(l).pitch * 1.5f) aim(l)
+    val nearest = layout(0).pitch
+    var want = pitchAtSpan * span / this.span
+    if (want > nearest * BEYOND_MOST) {
+      // No further, and coming back it shrinks at once.
+      this.span = max(1f, span)
+      pitchAtSpan = nearest * BEYOND_MOST
+      want = pitchAtSpan
+    }
+    if (want > nearest) {
+      if (beyond == 1f) {
+        beyondX = x
+        beyondY = y
+      }
+      beyond = want / nearest
+      zoom = 0f
+    } else {
+      beyond = 1f
+      zoom = zoomFor(want)
+    }
     val k = (pastCount++ % PAST) * 4
     past[k] = (time % TIMES).toFloat()
     past[k + 1] = zoom
-    past[k + 2] = fingerX
+    past[k + 2] = panX
     past[k + 3] = fingerY
     tick()
   }
 
-  /** Settles at most one level away, by where it is and how fast it goes. */
+  /**
+   * Settles at most one level away, by where it is and how fast it goes. Past the nearest level the fingers' speed is the photo's,
+   * not the levels': it is dropped, so nothing swings and scrolling is back at once.
+   */
   fun pinchEnd(time: Long, cancelled: Boolean) {
     if (!isZooming || isSettling) return
     val now = (time % TIMES).toFloat()
-    val v = if (cancelled) 0f else speed(now, 1).coerceIn(-12f, 12f)
+    val still = cancelled || beyond > 1f
+    val v = if (still) 0f else speed(now, 1).coerceIn(-12f, 12f)
     val to = (zoom + v * .12f).roundToInt().coerceIn(floor(zoom).toInt(), ceil(zoom).toInt()).coerceIn(0, Levels.last)
-    settle(to, v, if (cancelled) 0f else speed(now, 2), if (cancelled) 0f else speed(now, 3))
+    settle(to, v, if (still) 0f else speed(now, 2), if (still) 0f else speed(now, 3))
   }
 
   /** The same without fingers, around [y]. */
@@ -474,12 +535,6 @@ class GridModel(
     }
     val dt = past[z] - past[a]
     return if (dt < 4f) 0f else (past[z + part] - past[a + part]) / dt * 1000f
-  }
-
-  /** A level is on screen, if only just. */
-  private fun isSeen(level: Int): Boolean {
-    if (pair < 0) return level == settled
-    return (level == pair && blend < 1f) || (level == pair + 1 && blend > 0f)
   }
 
   // One level becomes the next: following the fingers, but never faster than a fade, and not before the next one has its
@@ -508,7 +563,7 @@ class GridModel(
       at = scroll
     }
 
-    /** Two fingers have it again. */
+    /** Two fingers have it again: [x] is where the pinched photo's center is, [y] the fingers. */
     fun hold(x: Float, y: Float, scroll: Double) {
       holdX = (x - this.x) / scale
       holdY = (y - this.y - at + scroll) / scale
@@ -580,7 +635,7 @@ class GridModel(
   private fun probe(level: Int): DrawnGrid {
     val layout = layout(level)
     val scale = if (isZooming) pitchAt(zoom) / layout.pitch else 1f
-    asked.set(layout, level, scale, if (isZooming) originX(level, scale) else 0f, if (isZooming) originY(level, scale) else -scroll, 1f, covers = false, isMain = true)
+    asked.set(layout, level, if (isZooming) scale * beyond else 1f, if (isZooming) originX(level, scale) else 0f, if (isZooming) originY(level, scale) else -scroll, 1f, covers = false, isMain = true)
     return asked
   }
 
@@ -589,35 +644,49 @@ class GridModel(
     // Fingers above the first photo hold the edge where the photos start: what is above stays where it is.
     holdsTop = y < headEnd
     offset = if (holdsTop) headEnd - y else 0f
-    grasp(layout(), x, scroll + y)
-    fingerX = x
+    val g = layout()
+    anchor = g.at(x, scroll + y, false)
+    anchorV = share(g, (scroll + y - g.top(anchor)).toFloat())
+    fingerX0 = x
+    panX = 0f
+    beyond = 1f
     fingerY = y + offset
-    holdX[settled] = x
     holdY[settled] = scroll + fingerY
-    for (one in leaving) one.hold(fingerX, fingerY, scroll)
+    // Where across the grid the fingers are, 0 to 1: which block of its columns each other level is (iOS `Pinch.align`).
+    val v = g.visual(anchor)
+    val across = (x / (g.cols * g.pitch)).coerceIn(0f, 1f)
+    for (l in 0..Levels.last) {
+      val other = layout(l)
+      val start = (across * abs(g.cols - other.cols)).roundToInt()
+      columns[l] = if (l == settled) v else (if (other.cols <= g.cols) v - start else v + start).coerceIn(0, other.cols - 1)
+    }
+    holdX[settled] = v * g.pitch + g.cell / 2
     for (l in 0..Levels.last) if (l != settled) aim(l)
+    for (one in leaving) one.hold(heldX, fingerY, scroll)
   }
 
-  private fun grasp(layout: GridLayout, x: Float, y: Double) {
-    anchor = layout.at(x, y, false)
-    anchorU = share(layout, x - layout.left(anchor))
-    anchorV = share(layout, (y - layout.top(anchor)).toFloat())
+  /** A place in a cell, 0 to 1, or in the gap after it, 1 to 2, or further, in whole pitches: the same place in every level. */
+  private fun share(layout: GridLayout, at: Float) = when {
+    at <= layout.cell -> at / layout.cell
+    at <= layout.pitch -> 1 + (at - layout.cell) / layout.gap
+    else -> 2 + (at - layout.pitch) / layout.pitch
   }
 
-  /** A place in a cell, 0 to 1, or in the gap after it, 1 to 2: the same place in every level. */
-  private fun share(layout: GridLayout, at: Float) = if (at <= layout.cell) at / layout.cell else 1 + (at - layout.cell) / layout.gap
-
-  private fun place(layout: GridLayout, share: Float) = if (share <= 1f) share * layout.cell else layout.cell + (share - 1) * layout.gap
+  private fun place(layout: GridLayout, share: Float) = when {
+    share <= 1f -> share * layout.cell
+    share <= 2f -> layout.cell + (share - 1) * layout.gap
+    else -> layout.pitch + (share - 2) * layout.pitch
+  }
 
   /**
-   * Where a level is held. A flow gets the empty cells that keep the photo's column, unless its first row could be seen. Where
-   * the photo cannot be in that column, its row is held, and the cells of the two grids still lie on each other.
+   * Where a level is held: the center of the pinched photo's column in its block. A flow gets the empty cells that put the photo
+   * in that column, unless its first row could be seen. Where the photo cannot be in that column, its row is held, and the cells
+   * of the two grids still lie on each other.
    */
   private fun aim(level: Int) {
     var layout = layout(level)
-    val u = place(layout, anchorU.coerceIn(0f, 2f))
-    val column = ((fingerX - u) / layout.pitch).roundToInt().coerceIn(0, layout.cols - 1)
-    holdX[level] = column * layout.pitch + u
+    val column = columns[level]
+    holdX[level] = column * layout.pitch + layout.cell / 2
     if (layout.isFlow) {
       layout = layout.shifted(if (holdsTop || topShows(layout(settled))) 0 else layout.leadFor(anchor, column))
       layouts[level] = layout
@@ -635,31 +704,9 @@ class GridModel(
       isZooming = true
       return
     }
-    // Caught on its way: what is under the fingers now is what they hold, in every grid there is.
-    val a = floor(zoom).toInt().coerceIn(0, Levels.last)
-    val b = min(Levels.last, a + 1)
-    val pitch = pitchAt(zoom)
-    for (k in a..b) {
-      val scale = pitch / layout(k).pitch
-      val ox = originX(k, scale)
-      val oy = originY(k, scale)
-      holdX[k] = (x - ox) / scale
-      holdY[k] = (y - oy) / scale
-    }
-    for (one in leaving) {
-      val scale = pitch / one.layout.pitch
-      val ox = fingerX - one.holdX * scale
-      val oy = pinned(one.layout, scale, fingerY - one.holdY * scale)
-      one.holdX = (x - ox) / scale
-      one.holdY = (y - oy) / scale
-    }
-    val level = if (zoom - a < .5f) a else b
-    holdsTop = false
-    offset = 0f
-    fingerX = x
-    fingerY = y
-    grasp(layout(level), holdX[level], holdY[level])
-    for (k in 0..Levels.last) if (k != a && k != b) aim(k)
+    // Caught on its way, as on iOS: the pinch goes on around the photo it had, from where everything stands now.
+    fingerX0 = x - panX
+    offset = fingerY - y
   }
 
   private fun restScroll(level: Int, y: Float): Double = (holdY[level] - y).coerceIn(0.0, maxScroll(level))
@@ -672,7 +719,7 @@ class GridModel(
     val layout = layout(level)
     if (!layout.isFlow || holdsTop || restScroll(level, y) + metrics.readFrom < layout.first + layout.pitch) return 0
     val column = layout.visual(layout.at(holdX[level], holdY[level], false))
-    return ((fingerX - holdX[level]) / layout.pitch).roundToInt().coerceIn(-column, layout.cols - 1 - column)
+    return (panX / layout.pitch).roundToInt().coerceIn(-column, layout.cols - 1 - column)
   }
 
   private fun settle(to: Int, v: Float, vx: Float = 0f, vy: Float = 0f) {
@@ -681,13 +728,13 @@ class GridModel(
     springZoom.value = zoom
     springZoom.speed = v
     springZoom.target = to.toFloat()
-    springX.value = fingerX
+    springX.value = panX
     springX.speed = vx.coerceIn(-3000f, 3000f)
     springY.value = fingerY
     springY.speed = vy.coerceIn(-4000f, 4000f)
     sideways = aside(to, fingerY + springY.speed * .1f)
     beside = to
-    springX.target = holdX[to] + sideways * layout(to).pitch
+    springX.target = sideways * layout(to).pitch
     // Moved along by the fingers it rolls out, and at either end of the list it comes back, all in the same movement.
     springY.target = (holdY[to] - restScroll(to, fingerY + springY.speed * .1f)).toFloat()
     isSettling = true
@@ -704,6 +751,8 @@ class GridModel(
   private fun stopZoom() {
     isZooming = false
     isSettling = false
+    beyond = 1f
+    panX = 0f
     pair = -1
     leaving.clear()
     zoom = settled.toFloat()
@@ -722,6 +771,8 @@ class GridModel(
     leaving.removeAll { it.level == level }
     val k = if (beside == level) sideways else aside(level, fingerY)
     beside = -1
+    beyond = 1f
+    panX = 0f
     settled = level
     zoom = level.toFloat()
     scroll = restScroll(level, fingerY)
@@ -779,10 +830,15 @@ class GridModel(
     springX.step(seconds)
     springY.step(seconds)
     zoom = springZoom.value
-    fingerX = springX.value
+    panX = springX.value
     fingerY = springY.value
+    if (beyond > 1f) {
+      // Quick, so that scrolling is back at once (iOS: about a quarter of a second from four times).
+      beyond = 1 + (beyond - 1) * exp(-seconds * BEYOND_BACK)
+      if (beyond < 1.006f) beyond = 1f
+    }
     tick()
-    if (abs(zoom - target) < .0015f && abs(springZoom.speed) < .03f && isNear(springX) && isNear(springY)) finishZoom(target)
+    if (beyond == 1f && abs(zoom - target) < .0015f && abs(springZoom.speed) < .03f && isNear(springX) && isNear(springY)) finishZoom(target)
   }
 
   private fun isNear(spring: FrameSpring) = abs(spring.value - spring.target) < .4f && abs(spring.speed) < 12f
@@ -813,12 +869,12 @@ class GridModel(
     val yA = originY(a, scaleA)
     val yB = originY(b, scaleB)
     // What is above the photos keeps its size and rides on the first section. No photo of either grid reaches under it.
-    val edgeA = yA + upper.first * scaleA
-    val edgeB = yB + lower.first * scaleB
+    val edgeA = yA + upper.first * scaleA * beyond
+    val edgeB = yB + lower.first * scaleB * beyond
     edge = (edgeA + (edgeB - edgeA) * q).toFloat()
-    if (q > .001f) draw(lower, b, scaleB, originX(b, scaleB), yB, 1f, covers = false, isMain = true)
+    if (q > .001f) draw(lower, b, scaleB * beyond, originX(b, scaleB), yB, 1f, covers = false, isMain = true)
     // Over its own background, so the two are never seen through each other's gaps.
-    if (q < .999f) draw(upper, a, scaleA, originX(a, scaleA), yA, 1 - q, covers = q > .001f, isMain = true)
+    if (q < .999f) draw(upper, a, scaleA * beyond, originX(a, scaleA), yA, 1 - q, covers = q > .001f, isMain = true)
     for (i in leaving.indices.reversed()) {
       val one = leaving[i]
       if (!waits(one, seconds, if (blend < .5f) a else b)) one.value -= seconds / fade
@@ -828,7 +884,8 @@ class GridModel(
     for (i in leaving.indices) {
       val one = leaving[i]
       val scale = pitch / one.layout.pitch
-      draw(one.layout, one.level, scale, fingerX - one.holdX * scale, pinned(one.layout, scale, fingerY - one.holdY * scale), smooth(one.value), covers = true, isMain = false)
+      val y = beyondY(one.layout, scale, pinned(one.layout, scale, fingerY - one.holdY * scale), one.holdY)
+      draw(one.layout, one.level, scale * beyond, beyondX(heldX - one.holdX * scale), y, smooth(one.value), covers = true, isMain = false)
     }
   }
 
@@ -844,7 +901,7 @@ class GridModel(
     val layout = layout(level)
     // Seen at the swap it may still be smaller than it ends up.
     val scale = min(1f, pitchAt((level + zoom) / 2) / layout.pitch)
-    into.set(layout, level, scale, originX(level, scale), originY(level, scale), 1f, covers = false, isMain = false)
+    into.set(layout, level, scale * beyond, originX(level, scale), originY(level, scale), 1f, covers = false, isMain = false)
     return into
   }
 
@@ -858,8 +915,14 @@ class GridModel(
     /** As the offset of an anchor: as [jumpTo] shows it. */
     const val UNDER_HEADER = Int.MIN_VALUE
 
-    /** How many levels a pinch can go past the first and the last one. */
+    /** How many levels a pinch can go past the last one. */
     private const val GIVE = .16f
+
+    /** Past the nearest level the fingers zoom on into the photo up to this many times its size (iOS `GridView.beyondMost`). */
+    const val BEYOND_MOST = 4f
+
+    /** How fast that springs back once they let go: what is left of it each second, as an exponent (iOS: 24). */
+    private const val BEYOND_BACK = 24f
 
     /** The part of the way between two levels in which one becomes the other. */
     private const val SWAP_FROM = .18f

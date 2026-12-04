@@ -84,6 +84,9 @@ class GridModelTest {
     var errorY = 0f
     var slide = 0f
     var row = 0f
+
+    /** How far across the held point went from the fingers, in cells on screen at the time. */
+    var cells = 0f
   }
 
   private var item = -1
@@ -115,6 +118,7 @@ class GridModelTest {
       val (px, py) = point(grid)
       seen.errorX = max(seen.errorX, abs(px - x))
       seen.errorY = max(seen.errorY, abs(py - y))
+      seen.cells = max(seen.cells, abs(px - x) / (grid.layout.cell * grid.scale))
     }
     seen.frames++
     val first = model.drawn[0]
@@ -193,12 +197,13 @@ class GridModelTest {
     Case("two in", 4, 900, 0, line(.4f, .5f, .34f, 1f)),
   )
 
-  @Test fun `in the middle of the library the held point stays exactly under the fingers`() {
+  @Test fun `in the middle of the library the held point stays exactly under the fingers down the screen, and across goes no further than a cell`() {
     for (metrics in listOf(PHONE, PHONE.copy(rtl = true), TABLET)) for (case in cases()) {
       start(case.level, .5f, metrics)
       val seen = pinch(case.ms, case.hold, case.pose)
       assertTrue("${case.name}: nothing was seen", seen.frames > 5)
-      assertTrue("${case.name}: x ${seen.errorX}", seen.errorX < .1f)
+      // Across, the photo goes into its place in the block of columns under the fingers (iOS, 2026-12-04).
+      assertTrue("${case.name}: x ${seen.cells} cells", seen.cells <= 1f)
       assertTrue("${case.name}: y ${seen.errorY}", seen.errorY < .1f)
     }
   }
@@ -259,15 +264,140 @@ class GridModelTest {
     }
   }
 
-  @Test fun `let go between two columns the photo goes to the nearer one, in the same movement`() {
-    for (metrics in listOf(PHONE, PHONE.copy(rtl = true))) for (across in listOf(-.4f, -.2f, .2f, .4f)) {
+  @Test fun `fingers that wander sideways take the grid along, and let go it keeps the whole cells of that`() {
+    for (metrics in listOf(PHONE, PHONE.copy(rtl = true))) for ((across, column) in listOf(-.4f to 0, -.2f to 2, .2f to 4, .4f to 6)) {
       start(2, .5f, metrics)
-      pinch(900) { f -> Pose(model.metrics.width * (.5f + across * f), model.metrics.height * .5f, big * (1 - .45f * f)) }
+      val layout = model.layout()
+      // The middle photo of five, out to seven a row: the middle of seven, then as many cells aside as the fingers went.
+      val x = 2 * layout.pitch + layout.cell / 2
+      val y = model.metrics.height * .5f
+      val photo = layout.at(x, model.scroll + y, false)
+      val ratio = model.layout(3).pitch / layout.pitch
+      pinch(900, 200) { f -> Pose(x + model.metrics.width * across * f, y, 600f * (1 + (ratio - 1) * f)) }
       settle()
-      if (!model.layout().isFlow) continue
-      val off = point(shown()).first - model.metrics.width * (.5f + across)
-      assertTrue("$across: $off px from the fingers", abs(off) <= model.layout().pitch / 2 + 1)
+      assertEquals(3, model.settled)
+      assertEquals("$across rtl ${metrics.rtl}", column, model.layout().visual(photo))
     }
+  }
+
+  // ---- the block of columns under the fingers (iOS, 2026-12-04)
+
+  /** Pinches at [x] across, half-way down, from [from] to exactly the size of [to], and lets go after the fingers stood still. */
+  private fun pinchExactly(from: Int, to: Int, x: Float, metrics: GridMetrics = PHONE): Int {
+    start(from, .5f, metrics)
+    val y = model.metrics.height * .5f
+    val photo = model.layout().at(x, model.scroll + y, false)
+    val ratio = model.layout(to).pitch / model.layout().pitch
+    pinch(500, 200) { f -> Pose(x, y, 600f * (1 + (ratio - 1) * f)) }
+    return photo
+  }
+
+  private fun columnX(column: Int) = model.layout().let { column * it.pitch + it.cell / 2 }
+
+  @Test fun `a pinch in goes into the block of columns under the fingers, the left, middle or right three of five`() {
+    for (metrics in listOf(PHONE, PHONE.copy(rtl = true))) for ((from, to) in listOf(1 to 0, 2 to 1, 3 to 2)) {
+      start(2, .5f, metrics)
+      val photo = pinchExactly(2, 1, columnX(from), metrics)
+      settle()
+      assertEquals(1, model.settled)
+      assertEquals("column $from, rtl ${metrics.rtl}", to, model.layout().visual(photo))
+    }
+  }
+
+  @Test fun `a pinch out makes the three columns the left, middle or right three of five, as the fingers are`() {
+    for (metrics in listOf(PHONE, PHONE.copy(rtl = true))) for ((from, to) in listOf(0 to 0, 1 to 2, 2 to 4)) {
+      start(1, .5f, metrics)
+      val photo = pinchExactly(1, 2, columnX(from), metrics)
+      settle()
+      assertEquals(2, model.settled)
+      assertEquals("column $from, rtl ${metrics.rtl}", to, model.layout().visual(photo))
+    }
+  }
+
+  @Test fun `the middle photo stays in the middle at every level, on a tablet too`() {
+    for (metrics in listOf(PHONE, PHONE.copy(rtl = true), TABLET)) for (to in listOf(1, 3, 6)) {
+      start(2, .5f, metrics)
+      val photo = pinchExactly(2, to, columnX(model.layout().cols / 2), metrics)
+      settle()
+      assertEquals(to, model.settled)
+      assertEquals("level $to on ${metrics.width}", model.layout().cols / 2, model.layout().visual(photo))
+    }
+  }
+
+  @Test fun `at a whole level the grid meets both edges of the screen, so nothing moves when the fingers lift`() {
+    for (metrics in listOf(PHONE, PHONE.copy(rtl = true), TABLET)) {
+      for ((from, to) in listOf(2 to 1, 2 to 3, 3 to 2, 1 to 0, 0 to 1, 5 to 6, 6 to 5, 4 to 2)) for (across in listOf(.13f, .3f, .5f, .62f, .87f)) {
+        val x = metrics.width * across
+        pinchExactly(from, to, x, metrics)
+        val grid = (0 until model.drawnCount).map { model.drawn[it] }.first { it.level == to && it.isMain }
+        val name = "$from to $to at $across on ${metrics.width}${if (metrics.rtl) " rtl" else ""}"
+        assertEquals("$name: scale", 1f, grid.scale, .001f)
+        assertEquals("$name: left edge", 0f, grid.originX, .5f)
+        val (during, after) = settle()
+        assertTrue("$name: $during px after the lift", during < .5f)
+        assertTrue("$name: $after px after the spring", after < .5f)
+        assertEquals(to, model.settled)
+      }
+    }
+  }
+
+  // ---- past one a row
+
+  @Test fun `past one a row the fingers zoom into the photo, four times at most, and let go it springs back in a quarter of a second`() {
+    for (metrics in listOf(PHONE, PHONE.copy(rtl = true), TABLET)) {
+      start(0, .5f, metrics)
+      ticks.clear()
+      val x = metrics.width * .3f
+      val y = metrics.height * .5f
+      model.pinchBegin(x, y, 400f)
+      model.frame(FRAME)
+      grasp(x, y)
+      var most = 0f
+      var t = 0L
+      for (k in 1..60) {
+        t += 16
+        model.pinchTrack(x, y, 400f * (1 + 5 * k / 60f), t)
+        model.frame(FRAME)
+        most = max(most, shown().scale)
+        assertEquals(0f, model.zoom, 0f)
+        val (px, py) = point(shown())
+        assertEquals("across", x, px, .5f)
+        assertEquals("down", y, py, .5f)
+      }
+      assertEquals(4f, most, .01f)
+      // Coming back, it shrinks at once.
+      t += 16
+      model.pinchTrack(x, y, 2400f * .9f, t)
+      model.frame(FRAME)
+      assertEquals(3.6f, shown().scale, .02f)
+      t += 200
+      model.pinchTrack(x, y, 2400f * .9f, t)
+      model.pinchEnd(t, false)
+      var seconds = 0f
+      while (model.frame(FRAME)) {
+        seconds += FRAME
+        assertEquals("it does not swing", 0f, model.zoom, 0f)
+        assertTrue(seconds < 2f)
+      }
+      assertEquals(.26f, seconds, .05f)
+      assertEquals(0, model.settled)
+      assertEquals(1f, shown().scale, 0f)
+      assertEquals(0f, shown().originX, 0f)
+      assertTrue("no tick past one a row: $ticks", ticks.isEmpty())
+    }
+  }
+
+  @Test fun `past one a row with reduced motion, letting go ends it at once`() {
+    reduced = true
+    start(0, .5f)
+    model.pinchBegin(500f, 1200f, 400f)
+    model.pinchTrack(500f, 1200f, 1200f, 16)
+    model.frame(FRAME)
+    assertEquals(3f, shown().scale, .01f)
+    model.pinchEnd(400, false)
+    assertFalse(model.isZooming)
+    model.frame(FRAME)
+    assertEquals(1f, shown().scale, 0f)
   }
 
   @Test fun `it settles at most one level away, however fast`() {
@@ -318,12 +448,12 @@ class GridModelTest {
     assertEquals((3..model.settled).toList(), ticks)
   }
 
-  @Test fun `past the first and the last level it gives a little`() {
-    start(0, .5f)
-    pinch(600, 0, line(.5f, .5f, .2f, 1f))
-    assertTrue(model.zoom in -.17f..-.01f)
+  @Test fun `past the last level it gives a little`() {
+    start(Levels.last, .5f)
+    pinch(600, 0, line(.5f, .5f, 1f, .2f))
+    assertTrue("${model.zoom}", model.zoom in Levels.last + .01f..Levels.last + .17f)
     settle()
-    assertEquals(0, model.settled)
+    assertEquals(Levels.last, model.settled)
   }
 
   @Test fun `the other level waits for its pictures, half a second at most, and then takes a fade`() {
@@ -382,7 +512,7 @@ class GridModelTest {
     reduced = true
     start(2, .5f)
     val seen = pinch(600, 0, line(.55f, .5f, 1f, .6f))
-    assertTrue(seen.errorX < .1f)
+    assertTrue(seen.errorY < .1f)
     model.pinchEnd(time, false)
     assertFalse(model.isZooming)
   }
