@@ -136,7 +136,16 @@ jobs:
           for config in ./mise.toml ./mobile/mise.toml ./native/mise.toml; do
             mise trust "$config"
           done
-          mise settings add ignored_config_paths "$PWD/native/mise.dev.toml"
+          # mise reads this setting before any config file, so it lives in the user's miserc.
+          mkdir -p ~/.config/mise
+          printf 'ignored_config_paths = ["%s"]\n' "$PWD/native/mise.dev.toml" >> ~/.config/mise/miserc.toml
+          # The hook runs without MISE_ENV; check the dev config stays out there too.
+          configs=$(cd native && env -u MISE_ENV mise config ls)
+          echo "$configs"
+          if [[ "$configs" == *mise.dev.toml* ]]; then
+            echo "::error::native/mise.dev.toml still loads without MISE_ENV"
+            exit 1
+          fi
 
       - name: Create the Keystore
         env:
@@ -415,7 +424,16 @@ jobs:
           for config in ./mise.toml ./mobile/mise.toml ./native/mise.toml; do
             mise trust "$config"
           done
-          mise settings add ignored_config_paths "$PWD/native/mise.dev.toml"
+          # mise reads this setting before any config file, so it lives in the user's miserc.
+          mkdir -p ~/.config/mise
+          printf 'ignored_config_paths = ["%s"]\n' "$PWD/native/mise.dev.toml" >> ~/.config/mise/miserc.toml
+          # The hook runs without MISE_ENV; check the dev config stays out there too.
+          configs=$(cd native && env -u MISE_ENV mise config ls)
+          echo "$configs"
+          if [[ "$configs" == *mise.dev.toml* ]]; then
+            echo "::error::native/mise.dev.toml still loads without MISE_ENV"
+            exit 1
+          fi
 
       - name: Setup Flutter SDK
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
