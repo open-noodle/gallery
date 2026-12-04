@@ -151,6 +151,16 @@ class Tiles<B : Any>(
         is Done.Picture -> if (take(next)) taken++
       }
     }
+    // What is found only says what the photos are, and starts their loads: it never waits behind pictures still to be taken.
+    if (taken >= most) {
+      val rest = done.iterator()
+      while (rest.hasNext()) {
+        val next = rest.next()
+        if (next !is Done.Found) continue
+        rest.remove()
+        found(next.entries, next.photos)
+      }
+    }
     dropForgotten()
     cancelForgotten()
     if (taken > 0) trim()

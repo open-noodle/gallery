@@ -117,6 +117,18 @@ class TilesTest {
   }
 
   @Test
+  fun `what is asked for now does not wait behind pictures that are still to be taken`() = scene {
+    val index = rows(*LongArray(30) { it + 1L })
+    // Twenty pictures of what was on screen are done, and taken three a frame.
+    repeat(3) { frame(index, *IntArray(20) { it }, most = 0) }
+    loads.clear()
+    // The list jumped: what is on screen now is asked for, and loading starts in the next frame.
+    frame(index, *IntArray(10) { 20 + it }, most = 3)
+    frame(index, *IntArray(10) { 20 + it }, most = 3)
+    assertEquals(10, loads.size)
+  }
+
+  @Test
   fun `the photo asked for last comes first`() = scene {
     val index = rows(*LongArray(30) { it + 1L })
     load = { photo, side -> delay(10); picture(photo, side) }
