@@ -261,10 +261,11 @@ public struct Scrim: View {
 
   public var body: some View {
     ZStack {
-      Rectangle().fill(.ultraThinMaterial)
-        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.45), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+      // A light blur, not a grey band: the photos show to the very top.
+      Rectangle().fill(.ultraThinMaterial).opacity(0.55)
+        .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
       LinearGradient(
-        stops: [.init(color: .black.opacity(0.5), location: 0), .init(color: .black.opacity(0.28), location: 0.55), .init(color: .clear, location: 1)],
+        stops: [.init(color: .black.opacity(0.36), location: 0), .init(color: .black.opacity(0.22), location: 0.6), .init(color: .clear, location: 1)],
         startPoint: .top, endPoint: .bottom
       )
     }
