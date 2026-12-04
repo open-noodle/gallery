@@ -235,9 +235,11 @@ oracles must stay unchanged.
   row and one link per recognised face in the space's photos, the same order of size as personal faces today.
   After that only changes arrive.
 - **Server queries** read by indexed `updateId` (persons, links, faces) and filter by `accessibleSpaces`, like the
-  existing space streams. Face updates ride on `asset_face.updateId`, which upstream's
-  `asset_face_update_asset_state` trigger also moves when a photo is trashed, restored or changes visibility, so
-  those changes reach the phone without extra triggers.
+  existing space streams. Face updates ride on `asset_face.updateId` and on the photo's `asset.updateId`: upstream's
+  `asset_face_updatedAt` trigger deliberately leaves the face's `updateId` alone when only the photo is trashed,
+  restored or changes visibility, so the update query unions one indexed read per key and checkpoints on the greater
+  of the two. A face held back from create because its photo was trashed or locked arrives on restore or unlock.
+  Cost: an edit to a space photo re-sends its linked faces, a few small rows.
 
 ## Risks
 

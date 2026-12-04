@@ -1253,6 +1253,7 @@ export enum SyncRequestType {
 
   // Space people for the native apps (specs/2026-12-04-space-people-sync-design.md).
   SharedSpacePeopleV1 = 'SharedSpacePeopleV1',
+  SharedSpaceAssetFacesV1 = 'SharedSpaceAssetFacesV1',
 }
 
 export const SyncRequestTypeSchema = z
@@ -1434,6 +1435,9 @@ export enum SyncEntityType {
   SharedSpacePersonV1 = 'SharedSpacePersonV1',
   SharedSpacePersonBackfillV1 = 'SharedSpacePersonBackfillV1',
   SharedSpacePersonDeleteV1 = 'SharedSpacePersonDeleteV1',
+  SharedSpaceAssetFaceCreateV1 = 'SharedSpaceAssetFaceCreateV1',
+  SharedSpaceAssetFaceUpdateV1 = 'SharedSpaceAssetFaceUpdateV1',
+  SharedSpaceAssetFaceBackfillV1 = 'SharedSpaceAssetFaceBackfillV1',
 
   SyncAckV1 = 'SyncAckV1',
   SyncResetV1 = 'SyncResetV1',

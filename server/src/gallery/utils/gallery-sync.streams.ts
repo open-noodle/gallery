@@ -55,6 +55,7 @@ const GALLERY_SYNC_ORDER = [
   // Space people for the native apps (specs/2026-12-04-space-people-sync-design.md): after every stream that
   // delivers the photos their faces sit on, before the favorites overlay and the memory types.
   SyncRequestType.SharedSpacePeopleV1,
+  SyncRequestType.SharedSpaceAssetFacesV1,
   // #763: favorites reference assets a viewer does not own, so this overlay stream sits after
   // EVERY asset-delivering stream (own, partner, album, library, shared-space, space-album) —
   // same delivering-stream-first pattern as PartnerAssetExifsV1. It stays BEFORE the memory types
@@ -285,6 +286,79 @@ class GallerySyncHandlers {
     const upserts = this.syncRepository.sharedSpacePerson.getUpserts({ ...options, ack: upsertCheckpoint });
     for await (const { updateId, ...data } of upserts) {
       await send(response, { type: upsertType, ids: [updateId], data });
+    }
+  }
+
+  // The faces on space photos (specs/2026-12-04-space-people-sync-design.md): the same backfill, update and create
+  // passes as syncSharedSpaceAssetsV1, keyed on the person-face link instead of the space-asset row.
+  async syncSharedSpaceAssetFacesV1(
+    options: SyncQueryOptions,
+    response: Writable,
+    checkpointMap: CheckpointMap,
+    sessionId: string,
+  ) {
+    const backfillType = SyncEntityType.SharedSpaceAssetFaceBackfillV1;
+    const backfillCheckpoint = checkpointMap[backfillType];
+    const spaces = await this.syncRepository.sharedSpace.getCreatedAfter({
+      ...options,
+      afterCreateId: backfillCheckpoint?.updateId,
+    });
+    const updateType = SyncEntityType.SharedSpaceAssetFaceUpdateV1;
+    const createType = SyncEntityType.SharedSpaceAssetFaceCreateV1;
+    const updateCheckpoint = checkpointMap[updateType];
+    const createCheckpoint = checkpointMap[createType];
+    if (createCheckpoint) {
+      const endId = createCheckpoint.updateId;
+
+      for (const space of spaces) {
+        const createId = space.createId;
+        if (isEntityBackfillComplete(createId, backfillCheckpoint)) {
+          continue;
+        }
+
+        const startId = getStartId(createId, backfillCheckpoint);
+        const backfill = this.syncRepository.sharedSpaceAssetFace.getBackfill(
+          { ...options, afterUpdateId: startId, beforeUpdateId: endId },
+          space.id,
+        );
+
+        for await (const { updateId, ...data } of backfill) {
+          await send(response, { type: backfillType, ids: [createId, updateId], data });
+        }
+
+        await sendEntityBackfillCompleteAck(response, backfillType, createId);
+      }
+    } else if (spaces.length > 0) {
+      await this.upsertBackfillCheckpoint({
+        type: backfillType,
+        sessionId,
+        createId: spaces.at(-1)!.createId,
+      });
+    }
+
+    if (createCheckpoint) {
+      const updates = this.syncRepository.sharedSpaceAssetFace.getUpdates(
+        { ...options, ack: updateCheckpoint },
+        createCheckpoint,
+      );
+      for await (const { updateId, ...data } of updates) {
+        await send(response, { type: updateType, ids: [updateId], data });
+      }
+    }
+
+    const creates = this.syncRepository.sharedSpaceAssetFace.getCreates({ ...options, ack: createCheckpoint });
+    let first = true;
+    for await (const { updateId, ...data } of creates) {
+      if (first) {
+        await send(response, {
+          type: SyncEntityType.SyncAckV1,
+          data: {},
+          ackType: SyncEntityType.SharedSpaceAssetFaceUpdateV1,
+          ids: [options.nowId],
+        });
+        first = false;
+      }
+      await send(response, { type: createType, ids: [updateId], data });
     }
   }
 
@@ -1251,6 +1325,8 @@ const handlers = ({
     [SyncRequestType.SharedSpaceStacksV1]: () => h.syncSharedSpaceStacksV1(options, response, checkpointMap, sessionId),
     // Space people handlers (specs/2026-12-04-space-people-sync-design.md).
     [SyncRequestType.SharedSpacePeopleV1]: () => h.syncSharedSpacePeopleV1(options, response, checkpointMap, sessionId),
+    [SyncRequestType.SharedSpaceAssetFacesV1]: () =>
+      h.syncSharedSpaceAssetFacesV1(options, response, checkpointMap, sessionId),
     // Library sync handlers.
     [SyncRequestType.LibrariesV1]: () => h.syncLibrariesV1(options, response, checkpointMap),
     [SyncRequestType.LibraryAssetsV1]: () => h.syncLibraryAssetsV1(options, response, checkpointMap, sessionId),

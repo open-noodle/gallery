@@ -1,6 +1,9 @@
+import { sql } from 'kysely';
+import { columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { BaseSync, type SyncBackfillOptions, type SyncQueryOptions } from 'src/repositories/sync.repository.js';
-import { accessibleSpaces } from 'src/utils/shared-space-album-scope.js';
+import type { SyncAck } from 'src/types.js';
+import { accessibleSpaces, spaceVisibilityGate } from 'src/utils/shared-space-album-scope.js';
 
 // Space people for the native apps (specs/2026-12-04-space-people-sync-design.md). Each class copies the stream named
 // beside it; GallerySyncRepository mounts them.
@@ -63,6 +66,74 @@ export class SharedSpacePersonSync extends BaseSync {
     return this.upsertQuery('shared_space_person', options)
       .select(SHARED_SPACE_PERSON_SYNC_COLUMNS)
       .where('shared_space_person.spaceId', 'in', (eb) => accessibleSpaces(eb, options.userId))
+      .stream();
+  }
+}
+
+/**
+The faces linked to a person of the viewer's spaces, as SyncAssetFaceV3 rows. Modeled on SharedSpaceAssetSync: creates
+and backfill ride the link's updateId, updates the face's own. A face in several of the viewer's spaces is sent once
+per space, as space photos are.
+*/
+export class SharedSpaceAssetFaceSync extends BaseSync {
+  @GenerateSql({ params: [dummyBackfillOptions, DummyValue.UUID], stream: true })
+  getBackfill(options: SyncBackfillOptions, spaceId: string) {
+    return (
+      this.backfillQuery('shared_space_person_face', options)
+        .innerJoin('shared_space_person', 'shared_space_person.id', 'shared_space_person_face.personId')
+        .innerJoin('asset_face', 'asset_face.id', 'shared_space_person_face.assetFaceId')
+        .innerJoin('asset', 'asset.id', 'asset_face.assetId')
+        .select(columns.syncAssetFace)
+        .select('shared_space_person_face.updateId')
+        .where('shared_space_person.spaceId', '=', spaceId)
+        .where((eb) => spaceVisibilityGate(eb))
+        // As space photos (M-2): never introduce a face on a trashed photo; getUpdates delivers it on restore.
+        .where('asset.deletedAt', 'is', null)
+        .stream()
+    );
+  }
+
+  @GenerateSql({ params: [dummyQueryOptions], stream: true })
+  getCreates(options: SyncQueryOptions) {
+    return this.upsertQuery('shared_space_person_face', options)
+      .innerJoin('shared_space_person', 'shared_space_person.id', 'shared_space_person_face.personId')
+      .innerJoin('asset_face', 'asset_face.id', 'shared_space_person_face.assetFaceId')
+      .innerJoin('asset', 'asset.id', 'asset_face.assetId')
+      .select(columns.syncAssetFace)
+      .select('shared_space_person_face.updateId')
+      .where('shared_space_person.spaceId', 'in', (eb) => accessibleSpaces(eb, options.userId))
+      .where((eb) => spaceVisibilityGate(eb))
+      .where('asset.deletedAt', 'is', null)
+      .stream();
+  }
+
+  /**
+  Faces already on the phone whose face row or photo changed. Upstream's `asset_face_updatedAt` trigger leaves
+  `asset_face.updateId` alone when only the photo's trash or visibility state changes, so a face held back from
+  create (trashed or locked photo) would never arrive on restore or unlock. Each row is therefore read twice, once
+  keyed on the face's updateId and once on the photo's, and carries the greater of the two as its checkpoint.
+  */
+  @GenerateSql({ params: [dummyQueryOptions, { updateId: DummyValue.UUID }], stream: true })
+  getUpdates({ nowId, ack, userId }: SyncQueryOptions, createAck: SyncAck) {
+    const changedOn = (key: 'asset_face.updateId' | 'asset.updateId') =>
+      this.db
+        .selectFrom('asset_face')
+        .innerJoin('shared_space_person_face', 'shared_space_person_face.assetFaceId', 'asset_face.id')
+        .innerJoin('shared_space_person', 'shared_space_person.id', 'shared_space_person_face.personId')
+        .innerJoin('asset', 'asset.id', 'asset_face.assetId')
+        .select(columns.syncAssetFace)
+        .select(sql<string>`greatest("asset_face"."updateId", "asset"."updateId")`.as('updateId'))
+        .where('asset_face.updateId', '<', nowId)
+        .where('asset.updateId', '<', nowId)
+        .$if(!!ack, (qb) => qb.where(key, '>', ack!.updateId))
+        .where('shared_space_person_face.updateId', '<=', createAck.updateId)
+        .where('shared_space_person.spaceId', 'in', (eb) => accessibleSpaces(eb, userId))
+        .where((eb) => spaceVisibilityGate(eb));
+
+    return this.db
+      .selectFrom(changedOn('asset_face.updateId').union(changedOn('asset.updateId')).as('changed'))
+      .selectAll()
+      .orderBy('changed.updateId', 'asc')
       .stream();
   }
 }

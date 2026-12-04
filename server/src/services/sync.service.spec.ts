@@ -201,6 +201,7 @@ const setupSyncMocks = (mocks: ServiceMocks) => {
     sharedSpaceAlbumFolder: makeSub(),
     sharedSpaceAlbumToAsset: makeSub(),
     sharedSpacePerson: makeSub(),
+    sharedSpaceAssetFace: makeSub(),
   };
 
   // Assign onto the mock; the fork streams live on GallerySyncRepository, backed by the same sub-mocks.

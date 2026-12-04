@@ -16,6 +16,7 @@ type SyncAlbumToAssetV1 = SyncItem[SyncEntityType.AlbumToAssetV1];
 type SyncStackV1 = SyncItem[SyncEntityType.StackV1];
 type SyncStackDeleteV1 = SyncItem[SyncEntityType.StackDeleteV1];
 type SyncAlbumToAssetDeleteV1 = SyncItem[SyncEntityType.AlbumToAssetDeleteV1];
+type SyncAssetFaceV3 = SyncItem[SyncEntityType.AssetFaceV3];
 
 // #763: asset_favorite is its own synced entity (design doc §4.3) — caller-scoped (no userId in
 // the payload; the stream is already filtered to the syncing user), mirroring SyncAssetEditV1.
@@ -272,6 +273,9 @@ export type GallerySyncItem = {
   [SyncEntityType.SharedSpacePersonV1]: SyncSharedSpacePersonV1;
   [SyncEntityType.SharedSpacePersonBackfillV1]: SyncSharedSpacePersonV1;
   [SyncEntityType.SharedSpacePersonDeleteV1]: SyncSharedSpacePersonDeleteV1;
+  [SyncEntityType.SharedSpaceAssetFaceCreateV1]: SyncAssetFaceV3;
+  [SyncEntityType.SharedSpaceAssetFaceUpdateV1]: SyncAssetFaceV3;
+  [SyncEntityType.SharedSpaceAssetFaceBackfillV1]: SyncAssetFaceV3;
   [SyncEntityType.AssetFavoriteV1]: SyncAssetFavoriteV1;
   [SyncEntityType.AssetFavoriteDeleteV1]: SyncAssetFavoriteDeleteV1;
   // gallery-fork shared-space sync types
