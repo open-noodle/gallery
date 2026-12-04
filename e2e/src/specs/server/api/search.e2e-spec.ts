@@ -26,6 +26,8 @@ const enableSmartSearch = async (adminToken: string) => {
   const config = await utils.getSystemConfig(adminToken);
   config.machineLearning.enabled = true;
   config.machineLearning.clip.enabled = true;
+  // The seeded embeddings are 512-d; the default model (SigLIP2 since v4.0) would resize the column to 768.
+  config.machineLearning.clip.modelName = 'ViT-B-32__openai';
   await updateConfig({ adminConfigDto: config }, { headers: asBearerAuth(adminToken) });
 };
 
