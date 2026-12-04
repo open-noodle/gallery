@@ -112,9 +112,13 @@ fun Transaction.patchSpaceCreated(space: NewSpace, owner: RemoteId, at: Long) {
   patchAdded(RemoteTable.SharedSpaceMember, at, space.id, owner, "owner", space.createdAt, true)
 }
 
-fun Transaction.patchSpace(space: RemoteId, name: String?, description: String?, color: String?, at: Long) = patchFields(
+/** A new [cover] is shown uncropped, as the server keeps it. */
+fun Transaction.patchSpace(space: RemoteId, name: String?, description: String?, color: String?, at: Long, cover: RemoteId? = null) = patchFields(
   RemoteTable.SharedSpace, at, listOf(space),
-  *listOfNotNull(name?.let { "name" to it }, description?.let { "description" to it }, color?.let { "color" to it }).toTypedArray(),
+  *listOfNotNull(
+    name?.let { "name" to it }, description?.let { "description" to it }, color?.let { "color" to it }, cover?.let { "thumbnail_asset_id" to it },
+    cover?.let { "thumbnail_crop_y" to null },
+  ).toTypedArray(),
 )
 
 /** Deleted, or left by [viewer]. Its photos go with the next sync, unless they are there for another reason. */

@@ -249,6 +249,19 @@ class CollectionsTest {
     assertEquals("album", albumName())
   }
 
+  @Test
+  fun `a space's new cover is sent as its thumbnail and shows uncropped once the server took it`() = world {
+    rig.db.write { execute("UPDATE shared_space SET thumbnail_crop_y = 40 WHERE id = ?1", id("space")) }
+    assertTrue(start(CollectionChange.EditSpace(id("space"), cover = id("a"))).isSuccess)
+    assertEquals("PATCH /shared-spaces/${id("space")} {\"thumbnailAssetId\":\"${id("a")}\"}", calls.last())
+    val (cover, crop) = rig.db.read { query("SELECT thumbnail_asset_id, thumbnail_crop_y FROM shared_space WHERE id = ?1", id("space")) { it.id(0) to it.longOrNull(1) }.single() }
+    assertEquals(id("a"), cover)
+    assertNull(crop)
+    // Nothing else is touched by a change of name.
+    start(CollectionChange.EditSpace(id("space"), name = "x"))
+    assertEquals("PATCH /shared-spaces/${id("space")} {\"name\":\"x\"}", calls.last())
+  }
+
   // Several at once
 
   @Test
