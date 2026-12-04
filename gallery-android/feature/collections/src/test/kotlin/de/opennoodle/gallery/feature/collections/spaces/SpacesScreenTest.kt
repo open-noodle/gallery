@@ -4,6 +4,15 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.pinch
+import androidx.compose.ui.unit.width
+import de.opennoodle.gallery.core.model.collections.CardDensity
+import org.junit.Assert.assertTrue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
@@ -57,6 +66,7 @@ class SpacesScreenTest {
   private val opened = ArrayList<RemoteId>()
   private val sorted = ArrayList<SpaceSortMode>()
   private val deleted = ArrayList<Space>()
+  private val sizes = ArrayList<CardDensity>()
   private var creates = 0
 
   private val actions = object : SpacesActions {
@@ -73,6 +83,10 @@ class SpacesScreenTest {
     override suspend fun edit(space: Space, name: String, description: String, color: String?): String? = null
     override fun delete(space: Space) {
       deleted += space
+    }
+    override fun density(to: CardDensity) {
+      sizes += to
+      state = SpacesState(state.spaces, state.sort, state.reverse, state.context, density = to)
     }
   }
 
@@ -149,5 +163,37 @@ class SpacesScreenTest {
     state = SpacesState(null, context = context())
     show()
     compose.onNodeWithTag("spaces-loading").assertIsDisplayed()
+  }
+
+  @Test
+  fun `pinched together the cards get smaller and say less, and the choice is kept`() {
+    show()
+    val wide = compose.onNodeWithTag("space:${id("Family")}").getBoundsInRoot().width
+    compose.onNodeWithTag("spaces").performTouchInput { pinch(center - Offset(250f, 0f), center - Offset(20f, 0f), center + Offset(250f, 0f), center + Offset(20f, 0f), 400) }
+    compose.waitForIdle()
+    assertEquals(listOf(CardDensity.Medium), sizes)
+    assertTrue(compose.onNodeWithTag("space:${id("Family")}").getBoundsInRoot().width < wide)
+    // Who is in it is no longer drawn; it is still said.
+    compose.onAllNodesWithTag("member-faces", useUnmergedTree = true).assertCountEquals(0)
+    val said = compose.onNodeWithTag("space:${id("Family")}").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+    assertTrue(said, said.contains("Family") && said.contains("Anna added 12 new") && said.contains("1 member"))
+  }
+
+  @Test
+  fun `small cards show only the name, on one line`() {
+    state = SpacesState(state.spaces, SpaceSortMode.Name, context = context(), density = CardDensity.Small)
+    show()
+    compose.onAllNodesWithText("Anna added 12 new", useUnmergedTree = true).assertCountEquals(0)
+    compose.onAllNodesWithTag("space-name", useUnmergedTree = true).assertCountEquals(3)
+    compose.onAllNodesWithTag("new-dot", useUnmergedTree = true).assertCountEquals(1)
+  }
+
+  @Test
+  fun `the size is chosen in the sort sheet too`() {
+    show()
+    compose.onNodeWithTag("spaces-sort").performClick()
+    compose.onNodeWithTag("card-density:Large").assertIsSelected()
+    compose.onNodeWithTag("card-density:Small").performClick()
+    assertEquals(listOf(CardDensity.Small), sizes)
   }
 }
