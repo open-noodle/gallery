@@ -135,12 +135,12 @@ public final class GridLayout {
 /// The densities, and how each is laid out: the prototype's numbers (spec 5).
 public struct Density: Sendable {
   /// Wanted width of a cell, in points.
-  public static let cells: [Double] = [190, 132, 100, 60, 36, 22, 11]
+  public static let cells: [Double] = [400, 190, 132, 100, 60, 36, 22, 11]
   /// From this level on, whole blocks of rows are one surface.
-  public static let paged = 3
+  public static let paged = 4
   public static let last = cells.count - 1
-  public static let initial = 2
-  static let groups: [Grouping] = [.day, .day, .day, .month, .month, .year, .year]
+  public static let initial = 3
+  static let groups: [Grouping] = [.day, .day, .day, .day, .month, .month, .year, .year]
 
   /// Day headings, and gaps between years, instead of one filled grid.
   var headings = false
@@ -152,11 +152,12 @@ public struct Density: Sendable {
   /// Months and years are chips down the edge.
   func chips(_ l: Int) -> Bool { flows(l) && Density.groups[l] != .day }
 
-  static func columns(_ l: Int, width: Double) -> Int { max(2, Int((width / cells[l]).rounded())) }
+  /// The nearest of all is one photo to a row on a phone, as in the system's Photos; the others at least two.
+  static func columns(_ l: Int, width: Double) -> Int { max(l == 0 ? 1 : 2, Int((width / cells[l]).rounded())) }
 
   func layout(_ l: Int, _ index: TimelineIndex, width: Double, top: Double, bottom: Double, rtl: Bool, lead: Int) -> GridLayout {
     GridLayout(
-      index, width: width, cols: Density.columns(l, width: width), gap: l >= 4 ? 1 : 2,
+      index, width: width, cols: Density.columns(l, width: width), gap: l >= 5 ? 1 : 2,
       group: gaps(l) ? .year : Density.groups[l], header: flows(l) ? 0 : gaps(l) ? 68 : 54, top: top, bottom: bottom, rtl: rtl,
       flow: flows(l), gaps: gaps(l), lead: lead
     )

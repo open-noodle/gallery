@@ -10,6 +10,8 @@ public enum GridTimes {
   /// The dissolve between two densities is never faster than this.
   public static let zoomFade = 0.24
   public static let zoomFadeReduced = 0.02
+  /// Let go, the pinched photo eases from under the fingers into its column in this long.
+  public static let align = 0.32
   /// How long a dissolve waits for the incoming density's pictures, under the fingers and after them.
   public static let zoomWait = 0.45
   public static let zoomWaitSettled = 0.5

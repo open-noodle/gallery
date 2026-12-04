@@ -10,7 +10,7 @@ struct LayoutTests {
     Density(headings: headings).layout(l, index, width: s.width, top: s.head, bottom: s.foot, rtl: rtl, lead: lead)
   }
 
-  @Test(arguments: [0, 1, 2, 3, 4, 5, 6], [false, true])
+  @Test(arguments: [0, 1, 2, 3, 4, 5, 6, 7], [false, true])
   func everyPhotoIsFoundWhereItIsDrawn(_ l: Int, _ headings: Bool) {
     let index = Make.days([3, 1, 40, 7, 260, 2, 19, 1, 1, 90])
     for s in Screen.all {

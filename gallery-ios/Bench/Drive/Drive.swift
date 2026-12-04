@@ -45,7 +45,8 @@ final class Drive: XCTestCase {
         let e = app.descendants(matching: .any).matching(identifier: a[1]).allElementsBoundByIndex.last { $0.isHittable }
         if let e { e.press(forDuration: 0.9) } else { print("DRIVE missing id \(a[1])") }
       case "has":
-        let e = app.descendants(matching: .any).matching(identifier: a[1]).firstMatch
+        // `app`: the whole window, so the middle of the screen.
+        let e = a[1] == "app" ? app : app.descendants(matching: .any).matching(identifier: a[1]).firstMatch
         print("DRIVE \(a[1]) \(e.exists ? e.label : "none")")
       case "home": XCUIDevice.shared.press(.home)
       case "front": app.activate()
@@ -68,6 +69,16 @@ final class Drive: XCTestCase {
           q.asyncAfter(deadline: .now() + d) { save("\(a[5])\(k)") }
         }
         p(a[1], a[2]).press(forDuration: 0.3, thenDragTo: p(a[3], a[4]), withVelocity: 260, thenHoldForDuration: 1.2)
+        q.sync {}
+      case "pinchshot":
+        // pinchshot IDENTIFIER SCALE NAME [VELOCITY]: pinches the element and saves frames while the fingers move. A full-screen
+        // element (another app's toolbar) pinches what lies under the middle of the screen.
+        let s = Double(a[2]) ?? 1, v = a.count > 4 ? Double(a[4]) ?? 1 : 1
+        // `app`: the whole window, so the middle of the screen.
+        let e = a[1] == "app" ? app : app.descendants(matching: .any).matching(identifier: a[1]).firstMatch
+        let q = DispatchQueue(label: "shot")
+        for k in 0..<12 { q.asyncAfter(deadline: .now() + 0.15 + Double(k) * 0.12) { save("\(a[3])\(k)") } }
+        e.pinch(withScale: s, velocity: s > 1 ? v : -v)
         q.sync {}
       case "pinch":
         // On one photo: across the whole screen a finger lands on the tab bar.

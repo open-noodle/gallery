@@ -235,7 +235,8 @@ struct SnapshotTests {
           }
           let g = layout(settled, Self.big), offset = g.height * 0.4
           let at = g.at(s.width * part, offset + s.height * 0.45)
-          if news.isEmpty || settled == 0 { news = [change.apply(Self.big, at: at - 10)] }
+          // From where this level has the fingers: built from another level's place, the photo that goes can be this one's.
+          news = [change.apply(Self.big, at: at - 10)]
           var p = Pinch(
             anchor: Self.big.key(at), position: at, y: g.top(at) - offset + g.cell / 2, fingerX: s.width * part, topShowing: false
           )
@@ -303,12 +304,12 @@ struct SnapshotTests {
   }
 
   @Test func zoomAndPitchAreEachOthersInverse() {
-    let pitches = [192.0, 134, 102, 62, 37, 23, 12]
-    for z in stride(from: 0.0, through: 6, by: 0.13) { #expect(abs(Pinch.zoom(Pinch.pitch(z, pitches), pitches) - z) < 1e-9) }
-    #expect(Pinch.zoom(500, pitches) == 0 && Pinch.zoom(1, pitches) == 6)
+    let pitches = [402.0, 192, 134, 102, 62, 37, 23, 12]
+    for z in stride(from: 0.0, through: 7, by: 0.13) { #expect(abs(Pinch.zoom(Pinch.pitch(z, pitches), pitches) - z) < 1e-9) }
+    #expect(Pinch.zoom(500, pitches) == 0 && Pinch.zoom(1, pitches) == 7)
     #expect(
       Pinch.target(1.4, 0) == 1 && Pinch.target(1.4, 12) == 2 && Pinch.target(1.4, -12) == 1 && Pinch.target(0, -12) == 0
-        && Pinch.target(6, 12) == 6)
+        && Pinch.target(7, 12) == 7)
     #expect(Pinch.speed(1, 2, pitches) < 0 && Pinch.speed(1e9, 2, pitches) == -12 && Pinch.speed(.nan, 2, pitches) == 0)
   }
 
