@@ -57,6 +57,7 @@ const GALLERY_SYNC_ORDER = [
   SyncRequestType.SharedSpacePeopleV1,
   SyncRequestType.SharedSpaceAssetFacesV1,
   SyncRequestType.SharedSpacePersonFacesV1,
+  SyncRequestType.SharedSpacePersonAliasesV1,
   // #763: favorites reference assets a viewer does not own, so this overlay stream sits after
   // EVERY asset-delivering stream (own, partner, album, library, shared-space, space-album) —
   // same delivering-stream-first pattern as PartnerAssetExifsV1. It stays BEFORE the memory types
@@ -159,6 +160,28 @@ class GallerySyncHandlers {
     const upsertType = SyncEntityType.AssetFavoriteV1;
     const upserts = this.syncRepository.assetFavorite.getUpserts({ ...options, ack: checkpointMap[upsertType] });
 
+    for await (const { updateId, ...data } of upserts) {
+      await send(response, { type: upsertType, ids: [updateId], data });
+    }
+  }
+
+  // The viewer's own names for space people (specs/2026-12-04-space-people-sync-design.md): deletes then upserts,
+  // like syncAssetFavoritesV1.
+  async syncSharedSpacePersonAliasesV1(options: SyncQueryOptions, response: Writable, checkpointMap: CheckpointMap) {
+    const deleteType = SyncEntityType.SharedSpacePersonAliasDeleteV1;
+    const deletes = this.syncRepository.sharedSpacePersonAlias.getDeletes({
+      ...options,
+      ack: checkpointMap[deleteType],
+    });
+    for await (const { id, ...data } of deletes) {
+      await send(response, { type: deleteType, ids: [id], data });
+    }
+
+    const upsertType = SyncEntityType.SharedSpacePersonAliasV1;
+    const upserts = this.syncRepository.sharedSpacePersonAlias.getUpserts({
+      ...options,
+      ack: checkpointMap[upsertType],
+    });
     for await (const { updateId, ...data } of upserts) {
       await send(response, { type: upsertType, ids: [updateId], data });
     }
@@ -1391,6 +1414,8 @@ const handlers = ({
       h.syncSharedSpaceAssetFacesV1(options, response, checkpointMap, sessionId),
     [SyncRequestType.SharedSpacePersonFacesV1]: () =>
       h.syncSharedSpacePersonFacesV1(options, response, checkpointMap, sessionId),
+    [SyncRequestType.SharedSpacePersonAliasesV1]: () =>
+      h.syncSharedSpacePersonAliasesV1(options, response, checkpointMap),
     // Library sync handlers.
     [SyncRequestType.LibrariesV1]: () => h.syncLibrariesV1(options, response, checkpointMap),
     [SyncRequestType.LibraryAssetsV1]: () => h.syncLibraryAssetsV1(options, response, checkpointMap, sessionId),
@@ -1429,6 +1454,7 @@ const cleanupAuditTables = async (repository: GallerySyncRepository, daysAgo: nu
   await repository.sharedSpaceAlbumToAsset.cleanupAuditTable(daysAgo);
   await repository.sharedSpacePerson.cleanupAuditTable(daysAgo);
   await repository.sharedSpacePersonFace.cleanupAuditTable(daysAgo);
+  await repository.sharedSpacePersonAlias.cleanupAuditTable(daysAgo);
 };
 
 /** Gallery's sync streams, hooked into SyncService at one spread, one order call and one cleanup call. */

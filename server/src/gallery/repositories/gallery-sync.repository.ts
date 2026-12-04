@@ -5,6 +5,7 @@ import { columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import {
   SharedSpaceAssetFaceSync,
+  SharedSpacePersonAliasSync,
   SharedSpacePersonFaceSync,
   SharedSpacePersonSync,
 } from 'src/gallery/repositories/space-people-sync.repository.js';
@@ -73,6 +74,7 @@ export class GallerySyncRepository {
   sharedSpacePerson: SharedSpacePersonSync;
   sharedSpaceAssetFace: SharedSpaceAssetFaceSync;
   sharedSpacePersonFace: SharedSpacePersonFaceSync;
+  sharedSpacePersonAlias: SharedSpacePersonAliasSync;
 
   constructor(@InjectKysely() private db: Kysely<DB>) {
     this.assetFavorite = new AssetFavoriteSync(this.db);
@@ -96,6 +98,7 @@ export class GallerySyncRepository {
     this.sharedSpacePerson = new SharedSpacePersonSync(this.db);
     this.sharedSpaceAssetFace = new SharedSpaceAssetFaceSync(this.db);
     this.sharedSpacePersonFace = new SharedSpacePersonFaceSync(this.db);
+    this.sharedSpacePersonAlias = new SharedSpacePersonAliasSync(this.db);
   }
 }
 

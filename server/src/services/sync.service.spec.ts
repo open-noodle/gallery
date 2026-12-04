@@ -203,6 +203,7 @@ const setupSyncMocks = (mocks: ServiceMocks) => {
     sharedSpacePerson: makeSub(),
     sharedSpaceAssetFace: makeSub(),
     sharedSpacePersonFace: makeSub(),
+    sharedSpacePersonAlias: makeSub(),
   };
 
   // Assign onto the mock; the fork streams live on GallerySyncRepository, backed by the same sub-mocks.
@@ -1541,6 +1542,7 @@ describe(SyncService.name, () => {
       expect(syncSubs.sharedSpaceAlbumFolder.cleanupAuditTable).toHaveBeenCalledWith(31);
       expect(syncSubs.sharedSpacePerson.cleanupAuditTable).toHaveBeenCalledWith(31);
       expect(syncSubs.sharedSpacePersonFace.cleanupAuditTable).toHaveBeenCalledWith(31);
+      expect(syncSubs.sharedSpacePersonAlias.cleanupAuditTable).toHaveBeenCalledWith(31);
       expect(syncSubs.sharedSpaceAlbumToAsset.cleanupAuditTable).toHaveBeenCalledWith(31);
     });
   });

@@ -180,3 +180,31 @@ export class SharedSpacePersonFaceSync extends BaseSync {
       .stream();
   }
 }
+
+/** The viewer's own names for space people. Modeled on AssetFavoriteSync: caller-scoped, no backfill. */
+export class SharedSpacePersonAliasSync extends BaseSync {
+  @GenerateSql({ params: [dummyQueryOptions], stream: true })
+  getDeletes(options: SyncQueryOptions) {
+    return this.auditQuery('shared_space_person_alias_audit', options)
+      .select(['id', 'personId'])
+      .where('userId', '=', options.userId)
+      .stream();
+  }
+
+  cleanupAuditTable(daysAgo: number) {
+    return this.auditCleanup('shared_space_person_alias_audit', daysAgo);
+  }
+
+  @GenerateSql({ params: [dummyQueryOptions], stream: true })
+  getUpserts(options: SyncQueryOptions) {
+    return this.upsertQuery('shared_space_person_alias', options)
+      .select([
+        'shared_space_person_alias.personId',
+        'shared_space_person_alias.userId',
+        'shared_space_person_alias.alias',
+        'shared_space_person_alias.updateId',
+      ])
+      .where('shared_space_person_alias.userId', '=', options.userId)
+      .stream();
+  }
+}
