@@ -156,6 +156,7 @@ public struct RollingTitle<Beside: View>: View {
     // dates changed with nothing on screen having moved. Scrolling down fades them in.
     // From the first moment, while the photos load too: "Photos" first and the logo after was a jump of its own.
     let showsLogo = logo && grid.mode == .all && grid.scrollY <= 0
+    let hidesDates = grid.mode == .all && grid.datesOnPhotos
     HStack(alignment: .center, spacing: 10) {
       // One value from logo (1) to dates (0): either way, and turned round halfway, from where it stands.
       LogoOrDates(shown: logo ? max(0, reveal) : 0, reduced: MotionPolicy.grid.reduced) {
@@ -169,6 +170,9 @@ public struct RollingTitle<Beside: View>: View {
           }
         }
         .frame(maxHeight: .infinity, alignment: .topLeading)
+        // Zoomed out, the months and years on the photos say it: the title stays empty.
+        .opacity(hidesDates ? 0 : 1)
+        .accessibilityHidden(hidesDates)
       }
       .frame(height: 64, alignment: .topLeading)
       .accessibilityElement(children: .combine)

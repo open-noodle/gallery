@@ -40,6 +40,8 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
   public private(set) var scrollY = 0.0
   /// Photos have scrolled under the title: it stands on them, in white. Changes only when that does, not with every point.
   public private(set) var photosUnderTitle = false
+  /// The grid is zoomed out to where months and years stand on the photos themselves: the title says no date of its own.
+  public private(set) var datesOnPhotos = false
   /// The user scrolls back up by hand while the tab bar is folded, or the grid reached its top: the shell makes the bar
   /// `.never` fold, which opens it, until the system says it is open (`barPlaced`) or the grid rests. The system folds the bar
   /// on the way down but does not open it on the way back up, nor at the top unless dragged there; it has no call to open
@@ -206,6 +208,7 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
       guard let self else { return }
       roller?.update(force: false)
       scrollY = y
+      if let v { noteDensity(v) }
       if (y > 1) != photosUnderTitle {
         withAnimation(MotionPolicy.grid.fade(Motion.base)) { self.photosUnderTitle = y > 1 }
       }
@@ -222,6 +225,13 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
     v.headings = headings
     v.show(index, thumbs, at: restored?.0, density: restored?.1)
     if index.size > 0 { restoreNow(v) }
+    noteDensity(v)
+  }
+
+  /// The three furthest levels carry their months and years on the photos.
+  private func noteDensity(_ v: GridView) {
+    let far = v.settled >= Density.paged
+    if far != datesOnPhotos { withAnimation(MotionPolicy.grid.fade(Motion.base)) { datesOnPhotos = far } }
   }
 
   private func restoreNow(_ v: GridView) {
