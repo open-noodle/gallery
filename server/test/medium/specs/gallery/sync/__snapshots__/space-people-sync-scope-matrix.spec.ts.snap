@@ -1,0 +1,45 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`space people sync scope matrix > sends each actor what the truth table says 1`] = `
+{
+  "admin": [
+    "alias:admin",
+    "favorite:admin",
+    "identity-link:admin",
+  ],
+  "editor": [
+    "alias:editor",
+    "face",
+    "favorite:editor",
+    "identity-link:editor",
+    "link",
+    "person:Ada",
+  ],
+  "leaver": [
+    "alias:leaver",
+    "favorite:leaver",
+    "identity-link:leaver",
+  ],
+  "outsider": [
+    "alias:outsider",
+    "favorite:outsider",
+    "identity-link:outsider",
+  ],
+  "owner": [
+    "alias:owner",
+    "face",
+    "favorite:owner",
+    "identity-link:owner",
+    "link",
+    "person:Ada",
+  ],
+  "viewer": [
+    "alias:viewer",
+    "face",
+    "favorite:viewer",
+    "identity-link:viewer",
+    "link",
+    "person:Ada",
+  ],
+}
+`;
