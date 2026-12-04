@@ -49,6 +49,16 @@ class MotionTest {
   }
 
   @Test
+  fun `the mark swirls for 1100 ms eased in and out, and with less motion it fades for 160 ms`() {
+    val full = MotionPolicy.Full.swirl<Float>() as TweenSpec<Float>
+    assertEquals(1100, full.durationMillis)
+    assertEquals(.5f, full.easing.transform(.5f), .01f)
+    assertTrue("slow at the start", full.easing.transform(.1f) < .05f)
+    assertTrue("slow at the end", full.easing.transform(.9f) > .95f)
+    assertEquals(160, (MotionPolicy.Reduced.swirl<Float>() as TweenSpec<Float>).durationMillis)
+  }
+
+  @Test
   fun `fades stay when motion is reduced, at most quick`() {
     assertEquals(1600f, (MotionPolicy.Full.fade<Float>() as SpringSpec<Float>).stiffness)
     assertEquals(160, (MotionPolicy.Reduced.fade<Float>() as TweenSpec<Float>).durationMillis)

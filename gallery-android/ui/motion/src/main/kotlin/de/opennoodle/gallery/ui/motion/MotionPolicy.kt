@@ -1,8 +1,10 @@
 package de.opennoodle.gallery.ui.motion
 
 import android.provider.Settings
+import androidx.compose.animation.core.EaseInOut
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -33,6 +35,12 @@ class MotionPolicy(val reduced: Boolean) {
   /** A fade of a given length: [Duration.PageFade], [Duration.Wave]. */
   fun <T> fade(duration: Duration): FiniteAnimationSpec<T> =
     (if (reduced && duration > Duration.Quick) Duration.Quick else duration).spec()
+
+  /**
+   * The Gallery mark swirling into the Library's dates and back (iOS `Motion.swirl`), eased in and out. With less motion it is
+   * a fade. Run it in [fading].
+   */
+  fun <T> swirl(): FiniteAnimationSpec<T> = if (reduced) Duration.Quick.spec() else tween(SWIRL_MILLIS, easing = EaseInOut)
 
   /** Compose multiplies every duration by the system's animation scale, which is 0 here; this puts it back to 1. */
   suspend fun <T> fading(block: suspend CoroutineScope.() -> T): T =
