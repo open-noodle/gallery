@@ -12,8 +12,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 permissions: {}
-# .miserc.toml defaults mise to the dev env, whose native/mise.dev.toml needs conda's libvips; CI runs as
-# upstream's workflows do.
+# .miserc.toml defaults mise to the dev env; CI runs in the ci env, as upstream's workflows do.
 env:
   MISE_ENV: ci
 
