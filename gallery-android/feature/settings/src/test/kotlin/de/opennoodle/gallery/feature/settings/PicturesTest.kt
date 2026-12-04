@@ -24,6 +24,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.ThemeChoice
+import de.opennoodle.gallery.core.model.BarOffers
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
 import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
@@ -41,7 +42,7 @@ class PicturesTest {
   @get:Rule val compose = createComposeRule()
 
   @OptIn(ExperimentalRoborazziApi::class)
-  private fun picture(name: String, size: DpSize = DpSize(412.dp, 915.dp), dark: Boolean = false, fontScale: Float = 1f, language: String = "en", wide: Boolean = false, grid: Boolean = false) {
+  private fun picture(name: String, size: DpSize = DpSize(412.dp, 915.dp), dark: Boolean = false, fontScale: Float = 1f, language: String = "en", wide: Boolean = false, grid: Boolean = false, bar: Boolean = false) {
     compose.setContent {
       DeviceConfigurationOverride(
         DeviceConfigurationOverride.ForcedSize(size) then DeviceConfigurationOverride.FontScale(fontScale) then DeviceConfigurationOverride.DarkMode(dark) then
@@ -53,12 +54,14 @@ class PicturesTest {
             GalleryTheme(AppSettings(primaryColor = "Green", colorfulInterface = !dark).themeSettings) {
               Box(Modifier.testTag("window")) {
                 val settings = AppSettings(theme = if (dark) ThemeChoice.Dark else ThemeChoice.System, primaryColor = "Green")
-                if (grid) {
+                if (bar) {
+                  BarScreen(settings.copy(bar = listOf("People", "Albums")), BarOffers(spaces = true, cleanup = false, trash = true), false, {}, {})
+                } else if (grid) {
                   PhotoGridScreen(settings.photoGrid, true, {}, {})
                 } else if (wide) {
-                  SettingsScreen({}, {}, beside = true, section = Route.PreferenceSettings) { PreferencesScreen(settings, true, {}, null, dynamicColors = true) }
+                  SettingsScreen({}, {}, beside = true, section = Route.PreferenceSettings) { PreferencesScreen(settings, true, {}, null, dynamicColors = true, onBar = {}) }
                 } else {
-                  PreferencesScreen(settings, true, {}, {}, dynamicColors = true)
+                  PreferencesScreen(settings, true, {}, {}, dynamicColors = true, onBar = {})
                 }
               }
             }
@@ -82,6 +85,10 @@ class PicturesTest {
   @Test fun twoPanes() = picture("two-panes", DpSize(1280.dp, 800.dp), wide = true)
 
   @Test fun photoGrid() = picture("photo-grid", grid = true)
+
+  @Test fun navigationBar() = picture("navigation-bar", DpSize(412.dp, 1400.dp), bar = true)
+
+  @Test fun navigationBarDark() = picture("navigation-bar-dark", DpSize(412.dp, 1400.dp), dark = true, bar = true)
 
   @Test fun photoGridLargestFont() = picture("photo-grid-font-200", fontScale = 2f, language = "de", grid = true)
 }
