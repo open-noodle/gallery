@@ -75,6 +75,31 @@ Icons: Material `PhotoLibrary` (Library) and `CollectionsBookmark` (Collections)
   per device, default on.
 - **Zoom haptics** already tick on each level with the app-wide Haptic feedback switch, as on iOS; unchanged.
 
+### Pinch and zoom, as iOS on 2026-12-04
+
+The owner reworked iOS's pinch on the evening of 2026-12-04 (`feat/native-ios` `2d10e6804b4`, `e6fec9807ef`, `fbb97087eac`,
+`f2d6ea054a3`, `131abd54125`, `666bbac11bd`, `5743582a064`; `Pinch.swift`, `GridView.swift`, `Morph.swift`). Where iOS ended up,
+value for value, and what Android does:
+
+| Behaviour | iOS (end of 2026-12-04) | Android before | Android now |
+| --- | --- | --- | --- |
+| Levels | 1, 3, 5, 7, 11, 15, 37 a row on a phone (cells 400, 132, 80, 57, 36, 27, 11 pt, always odd); start at 5 a row | the same counts (`Levels.kt`), start at 5 | unchanged |
+| Across, under the fingers | Every level has an odd count, so a nearer level is a **block** of the settled one's columns: `across = fingerX / (cols × pitch)` (0 to 1), `start = round(across × |cols − cols′|)`, the pinched photo's column `n = v − start` zooming in (`v + start` zooming out), clamped. Its **center** goes from its column's center in one level to its column's center in the next, linearly in the fraction between them: `cx = ca + (cb − ca) f`. Both edges meet the screen's at every whole level, so nothing moves when the fingers lift. Sideways finger movement is ignored. | the point under the fingers stayed under them across too; let go, a flow kept whole cells to the side (`aside`) and sprang at most half a cell into a column | iOS's block and centers. Android keeps one addition: fingers that wander sideways carry the grid along (`pan`), and let go it keeps whole cells of that and springs the rest, as before. Without sideways movement nothing moves after the lift. |
+| Down, under the fingers | The pinched photo's center keeps its height; neither end of the list leaves the screen's edge | the point under the fingers stays under them, fingers that wander up or down carry the list; same pinning of both ends | unchanged: the held point stays under the fingers down the screen in every case (phone, RTL, tablet) |
+| Where the levels meet | on the pinched photo's center, not its leading edge (gaps are not the same share of a cell at each level) | on the held point, gaps counted as their own share | on the photo's center across; on the held point down |
+| Past one a row | the fingers keep zooming into the photo, around where they were as they went past it, up to **4×** the nearest level; no further (no dead zone coming back) | a little give (0.16 of a level) that sprang back | iOS's: up to 4×, around the point the fingers were at as they went past it |
+| Springing back | `beyond = 1 + (beyond − 1)·e^(−24 t)`, ends below 1.006 (about 0.26 s from 4×); the fingers' speed is dropped so the zoom does not swing; scrolling is back once it ends | spring with the fingers' speed | iOS's; the fingers' speed across and down is dropped too |
+| Settling between levels | density spring (damping 0.86, stiffness 420), at most one level away, by place and speed (`zoom + v × 0.12`, rounded, within the two neighbours) | the same spring and rule | unchanged |
+| Tap at the densest levels | photos that small do not open: at 37 a row a tap zooms to 15 a row, at 15 a row to 3 a row, around where it lands (the block under it), with a haptic tick, and the usual ticks per level on the way. Only with nothing selected (and not in a picker): while selecting a tap still selects. | a tap opened the photo at every level | iOS's, with `Haptic.Tick`; keyboard Enter and TalkBack still open the photo |
+| Haptics | one tick per level crossed, plus one for a tap that zooms; none for going past one a row | one per level | iOS's |
+| Reduced motion | letting go ends the zoom at once, past one a row too | letting go ends it at once | unchanged, past one a row included |
+| Nearest level at each photo's shape | one a row, each photo whole at its own aspect ratio (the uncropped cover); pinching from three a row the three-a-row grid alone grows and every row stretches by the same amount until the pinched photo stands at its shape, the rows around it giving way to the nearest level beneath in the last 30 % (`MorphLayer.handOver = 0.3`); whole pictures around the middle fetched ahead at three a row. Only the main timeline on a phone knows shapes: elsewhere iOS keeps squares and the plain dissolve. | squares | **not yet**: Android's index snapshot has no photo shapes. It needs a data slice first (a shape per row in `core/db`'s timeline indexes and `IndexSnapshot`, as iOS's schema 6, plus uncropped covers in `core/image`), then the layout, painter and morph in `ui/timeline`. Until then Android behaves as iOS does where shapes are unknown (squares, the dissolve). |
+| The logo coming back | within the last **24 pt** of the top, over **0.65 s** (`Motion.swirlIn`), eased in and out | at scroll 0, 600 ms eased out (owner, 2026-12-04) | within the last 24 dp, 650 ms; the ease-out stays, the owner's own call for Android |
+
+Tests: `GridModelTest` holds the block (left, middle, right; in, out; phone, RTL, tablet), the edges at every whole level,
+nothing moving after a lift without sideways movement, the held point under the fingers down the screen, past one a row and
+back, and reduced motion; `TimelineViewTest` the taps at the densest levels.
+
 ## 5. Scrubber
 
 Fixes, from a code reading on 2026-12-04 (the owner's Samsung A52: gesture navigation, font 1.1):
