@@ -559,6 +559,11 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     if zooming && !fingersOn {
       more = zoomSpring.step(dt, reduced: MotionPolicy.grid.reduced)
       zoom = zoomSpring.value.clamped(0, Double(last))
+      if beyond > 1 {
+        // Quick, so scrolling is back at once: it stays off until the zoom is over.
+        beyond = 1 + (beyond - 1) * exp(-dt * 24)
+        if beyond < 1.006 { beyond = 1 } else { more = true }
+      }
       tick()
       if !more { finishZoom(Int(zoom.rounded())) }
     }
@@ -637,8 +642,18 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     } else if let p = pinch {
       let a = Int(zoom.rounded(.down)).clamped(0, last), b = min(last, a + 1), f = zoom - Double(a)
       let la = layout(a), lb = layout(b), pitch = Pinch.pitch(zoom, pitches)
-      let pa = p.place(zoom, la, a, la, lb, pitch, height: h, foot: room),
+      var pa = p.place(zoom, la, a, la, lb, pitch, height: h, foot: room),
         pb = p.place(zoom, lb, b, la, lb, pitch, height: h, foot: room)
+      if beyond > 1 {
+        // Into the photo past the nearest level: everything larger around the point the fingers went past it at.
+        for k in [0, 1] {
+          var q = k == 0 ? pa : pb
+          q.x = beyondAt.x + (q.x - beyondAt.x) * beyond
+          q.y = beyondAt.y + (q.y - beyondAt.y) * beyond
+          q.scale *= beyond
+          if k == 0 { pa = q } else { pb = q }
+        }
+      }
       if a == 0, la.shaped, f > 0.001 {
         // From three a row to one at its own shape: the three-a-row grid grows and its rows stretch (`MorphLayer`). The
         // nearest level lies under it only for the last of the way, where the rows around the pinched photo give way to it.
@@ -870,6 +885,12 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   private var fingersOn = false
   private var cellWant = 0.0
   private var zoomSpring = SpringMotion(Motion.density, at: Double(Density.initial))
+  /// Past the nearest level the fingers keep zooming into the photo, this much larger, around `beyondAt`; let go, it goes
+  /// back to the nearest level.
+  private var beyond = 1.0
+  private var beyondAt = CGPoint.zero
+  private var fingers = CGPoint.zero
+  static let beyondMost = 4.0
 
   private func tick() {
     let r = Int(zoom.rounded())
@@ -915,7 +936,8 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
       zooming = true
     }
     fingersOn = true
-    cellWant = Pinch.pitch(zoom, pitches)
+    fingers = p
+    cellWant = Pinch.pitch(zoom, pitches) * beyond
   }
 
   @objc private func pinched(_ r: UIPinchGestureRecognizer) {
@@ -933,6 +955,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
       beginZoom(r.location(in: self))
     case .changed:
       guard zooming else { return }
+      if r.numberOfTouches >= 2 { fingers = r.location(in: self) }
       pinchBy(Double(r.scale))
       r.scale = 1
     case .ended, .cancelled, .failed:
@@ -944,8 +967,12 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
 
   func pinchBy(_ scale: Double) {
     wake()
-    cellWant = (cellWant * scale).clamped(layout(last).pitch * 0.94, layout(0).pitch * 1.06)
-    zoom = Pinch.zoom(cellWant, pitches)
+    let nearest = layout(0).pitch
+    cellWant = (cellWant * scale).clamped(layout(last).pitch * 0.94, nearest * GridView.beyondMost)
+    // Past the nearest level: around where the fingers were as it went past.
+    if cellWant > nearest && beyond == 1 { beyondAt = fingers }
+    beyond = max(1, cellWant / nearest)
+    zoom = Pinch.zoom(min(cellWant, nearest), pitches)
     tick()
     render()
   }
@@ -957,8 +984,10 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   }
 
   func settle(_ t: Int, _ v: Double) {
-    if abs(zoom - Double(t)) < 0.002 || MotionPolicy.grid.reduced { return finishZoom(t) }
-    zoomSpring.hold(at: zoom, speed: v)
+    if MotionPolicy.grid.reduced { beyond = 1 }
+    if (abs(zoom - Double(t)) < 0.002 && beyond == 1) || MotionPolicy.grid.reduced { return finishZoom(t) }
+    // Past the nearest level the fingers' speed is the photo's, not the levels': it does not swing the zoom about.
+    zoomSpring.hold(at: zoom, speed: beyond > 1 ? 0 : v)
     zoomSpring.target = Double(t)
     fingersOn = false
     wake()
@@ -1016,6 +1045,14 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
       x.add(LayerMotion.fade(from: o, GridTimes.zoomFade), forKey: "out")
       DispatchQueue.main.asyncAfter(deadline: .now() + GridTimes.zoomFade + 0.01) { x.clear() }
     }
+  }
+
+  /// Where a tap zooms to from a level whose photos are too small to open: the densest goes one level in (fifteen a row on
+  /// a phone), and that one to three a row. Nil where a tap opens the photo.
+  static func tapZooms(from l: Int) -> Int? {
+    if l == Density.last { return Density.last - 1 }
+    if l == Density.last - 1 { return 1 }
+    return nil
   }
 
   /// By itself, for the state a person left behind and for tests.
@@ -1151,7 +1188,12 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   @objc private func tapped(_ r: UITapGestureRecognizer) {
     guard !zooming, !Fingers.several else { return }
     let p = r.location(in: self), i = hit(p)
-    if chosen.isEmpty, !picking {
+    if chosen.isEmpty, !picking, let to = GridView.tapZooms(from: settled) {
+      // Too small to open, as in the system's Photos: a tap zooms in where it lands.
+      Haptics.shared.play(.tick)
+      beginZoom(p)
+      settle(to, 0)
+    } else if chosen.isEmpty, !picking {
       if i >= 0 { activate(i) }
     } else if i >= 0 {
       flip(selection.toggle(index.key(i)))

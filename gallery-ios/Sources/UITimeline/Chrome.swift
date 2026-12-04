@@ -155,7 +155,8 @@ public struct RollingTitle<Beside: View>: View {
     // At the very top the logo stands for the dates: pulled past the top, the stretched grid showed fewer photos, and the
     // dates changed with nothing on screen having moved. Scrolling down fades them in.
     // From the first moment, while the photos load too: "Photos" first and the logo after was a jump of its own.
-    let showsLogo = logo && grid.mode == .all && grid.scrollY <= 0
+    // Nearly at the top is at the top: waiting for the very top, the logo came when the scroll had all but stopped.
+    let showsLogo = logo && grid.mode == .all && grid.scrollY < 24
     let hidesDates = grid.mode == .all && grid.datesOnPhotos
     HStack(alignment: .center, spacing: 10) {
       // One value from logo (1) to dates (0): either way, and turned round halfway, from where it stands.
@@ -185,7 +186,7 @@ public struct RollingTitle<Beside: View>: View {
           reveal = now ? 1 : 0
           return
         }
-        withAnimation(MotionPolicy.grid.fade(Motion.swirl)) {
+        withAnimation(MotionPolicy.grid.fade(now ? Motion.swirlIn : Motion.swirl)) {
           reveal = now ? 1 : 0
         }
       }
