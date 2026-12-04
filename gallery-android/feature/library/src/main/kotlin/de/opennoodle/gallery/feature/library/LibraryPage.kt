@@ -1,5 +1,8 @@
 package de.opennoodle.gallery.feature.library
 
+import de.opennoodle.gallery.ui.design.components.coverShadeBrush
+import de.opennoodle.gallery.ui.design.strings.LocalStrings
+import java.text.NumberFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -119,6 +122,9 @@ fun LibraryPage(host: TabHost, model: LibraryModel, pictures: LibraryPictures, s
   }
 }
 
+/** As the iOS app's tiles: room for a name over two lines and the count under it. */
+private val QUICK_HEIGHT = 104.dp
+
 /** Where a window is wide enough for larger cards. */
 private val WIDE = 600.dp
 private val MOST_WIDE = 1100.dp
@@ -138,7 +144,7 @@ private fun QuickTiles(model: LibraryModel, pictures: LibraryPictures, open: (Ro
   val summaries = quickLists.map { it to model.summary(it).collectAsStateWithLifecycle().value }
   // Known, and none has photos: the row goes, as an empty shelf.
   if (summaries.all { it.second?.isEmpty == true }) return
-  val height = if (wide) 96.dp else 78.dp
+  val height = QUICK_HEIGHT
   // Large text does not fit three abreast: one under the other then, each as wide as the page.
   val stacked = LocalDensity.current.fontScale >= 1.5f && !wide
   @Composable
@@ -169,10 +175,15 @@ private fun QuickTile(list: PhotoList, summary: ListSummary, pictures: LibraryPi
       },
   ) {
     Cover(summary.cover, pictures, Modifier.fillMaxSize())
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.2f to Color.Transparent, 1f to OnPhoto.scrim)))
-    Row(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-      Icon(list.icon, null, Modifier.padding(end = 6.dp).size(18.dp), tint = OnPhoto.content)
+    // Shaded towards the bottom in the cover's own colour, so that it reads as part of the photo.
+    Box(Modifier.fillMaxSize().background(coverShadeBrush(summary.color)))
+    // No icon: three abreast leave a word no room beside one.
+    Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 10.dp, bottom = 10.dp)) {
       Text(label, color = OnPhoto.content, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      Text(
+        NumberFormat.getIntegerInstance(LocalStrings.current.locale.locale).format(summary.count), Modifier.testTag("quick-count:${list.name}"),
+        color = OnPhoto.content.copy(alpha = .85f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 1,
+      )
     }
   }
 }

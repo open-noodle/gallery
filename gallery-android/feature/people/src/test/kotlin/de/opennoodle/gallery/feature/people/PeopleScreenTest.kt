@@ -20,7 +20,11 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.unit.width
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
@@ -36,6 +40,7 @@ import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.Capabilities
 import de.opennoodle.gallery.core.model.SpaceRole
+import de.opennoodle.gallery.core.model.collections.CardDensity
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -63,6 +68,7 @@ class PeopleScreenTest {
   private var retries = 0
   private var backs = 0
   private var answer = answered(null)
+  private val sizes = ArrayList<CardDensity>()
 
   private fun answered(error: AppError?) = CompletableDeferred<AppError?>().also { it.complete(error) }
 
@@ -90,6 +96,11 @@ class PeopleScreenTest {
 
     override fun back() {
       backs++
+    }
+
+    override fun density(to: CardDensity) {
+      sizes += to
+      state = PeopleState(state.list, state.query, state.rules, to)
     }
   }
 
@@ -406,5 +417,37 @@ class PeopleScreenTest {
   fun `there is no shelf without anybody`() {
     compose.setContent { Window { PeopleShelf(peopleState(people()), faces, { }, { }) } }
     compose.onAllNodesWithTag("people-shelf").assertCountEquals(0)
+  }
+
+  // Sizes
+
+  @Test
+  fun `pinched apart the faces get larger, and say how many photos and how old`() {
+    val today = java.time.LocalDate.now()
+    show(people(person("Ann", photos = 12, birth = today.minusYears(30).minusDays(3)), ben))
+    compose.onAllNodesWithText("12 items", useUnmergedTree = true).assertCountEquals(0)
+    compose.onNodeWithTag("people").performTouchInput { pinch(center - Offset(30f, 0f), center - Offset(200f, 0f), center + Offset(30f, 0f), center + Offset(200f, 0f), 400) }
+    compose.waitForIdle()
+    assertEquals(listOf(CardDensity.Large), sizes)
+    compose.onNodeWithText("12 items", useUnmergedTree = true).assertExists()
+    compose.onNodeWithText("30 years old", useUnmergedTree = true).assertExists()
+    assertEquals(128f, face(ben).getBoundsInRoot().width.value, .5f)
+  }
+
+  @Test
+  fun `small faces are smaller`() {
+    show()
+    compose.runOnIdle { state = PeopleState(state.list, state.query, state.rules, CardDensity.Small) }
+    compose.waitForIdle()
+    assertEquals(60f, face(ann).getBoundsInRoot().width.value, .5f)
+  }
+
+  @Test
+  fun `the size is chosen in the sort sheet too`() {
+    show()
+    compose.onNodeWithTag("people-sort").performClick()
+    compose.onNodeWithTag("card-density:Medium").assertIsSelected()
+    compose.onNodeWithTag("card-density:Large").performClick()
+    assertEquals(listOf(CardDensity.Large), sizes)
   }
 }

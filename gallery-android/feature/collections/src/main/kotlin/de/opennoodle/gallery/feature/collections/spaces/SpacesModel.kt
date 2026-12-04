@@ -16,6 +16,7 @@ import de.opennoodle.gallery.core.api.spaceCardActions
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.collections.CardDensity
 import de.opennoodle.gallery.core.model.collections.SpaceSortMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -38,6 +39,8 @@ class SpacesState(
   val isFirstSync: Boolean = false,
   /** Why the server's part could not be read, when it could not. */
   val serverError: AppError? = null,
+  /** How big the cards are, as last pinched or chosen. */
+  val density: CardDensity = CardDensity.Large,
 ) {
   fun shown(query: String): List<Space> = sortSpaces(spaces.orEmpty(), query, sort, reverse)
 
@@ -66,17 +69,20 @@ class SpacesModel(
   val state: StateFlow<SpacesState> = combine(
     collections.spaces.map<List<Space>, List<Space>?> { it }.onStart { emit(null) },
     collections.lists.spaces.state,
-    settings.state.map { it.spaceSort to it.spaceSortReverse }.distinctUntilChanged(),
+    settings.state.map { Triple(it.spaceSort, it.spaceSortReverse, it.cards.spaces) }.distinctUntilChanged(),
     context,
     status.map { it.completedAt == null && (it.isRunning || it.error == null) }.distinctUntilChanged(),
-  ) { synced, server, (sort, reverse), context, first ->
-    SpacesState(synced, sort, reverse, context, first, server.error)
+  ) { synced, server, (sort, reverse, density), context, first ->
+    SpacesState(synced, sort, reverse, context, first, server.error, density)
   }.stateIn(scope, SharingStarted.WhileSubscribed(KEPT_MS), SpacesState())
 
   /** The one that is chosen turns round; another starts the right way round. */
   fun sort(mode: SpaceSortMode) = settings.change {
     if (it.spaceSort == mode) it.copy(spaceSortReverse = !it.spaceSortReverse) else it.copy(spaceSort = mode, spaceSortReverse = false)
   }
+
+  /** Pinched, or chosen in the sort sheet. */
+  fun density(to: CardDensity) = settings.change { it.copy(cards = it.cards.copy(spaces = to)) }
 
   /** Tab tapped, page pulled down. */
   suspend fun refresh() {

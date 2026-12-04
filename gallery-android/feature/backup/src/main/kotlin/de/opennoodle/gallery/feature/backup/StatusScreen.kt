@@ -73,6 +73,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -196,6 +197,9 @@ private fun Status(state: StatusState, said: Said, actions: StatusActions) {
   }
 }
 
+/** Digits all as wide, so the number does not shift as it changes. */
+internal fun speedStyle(base: TextStyle) = base.copy(fontFeatureSettings = "tnum")
+
 private val FINISHES = setOf(Case.Uploading, Case.Preparing, Case.Confirming, Case.Queued)
 
 val Said.sign: ImageVector
@@ -230,14 +234,11 @@ private fun Hero(state: StatusState, said: Said, celebrated: Int, ring: Dp, acti
   val moments = rememberMoments()
   val haptics = LocalHaptics.current
   val now = state.situation.now
-  Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+  Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp).testTag("hero"), horizontalAlignment = Alignment.CenterHorizontally) {
     StatusRing(said.tone, said.progress, said.sign, ring, celebrated, Modifier.padding(top = 8.dp))
     Spacer(Modifier.height(22.dp))
     Sentence(strings.sentence(said, moments, now), said.case, Modifier.widthIn(max = 460.dp).testTag("sentence"))
-    val detail = listOfNotNull(
-      strings.detail(said, moments, now, state.situation.background.carriesOn),
-      state.speed?.takeIf { said.case == Case.Uploading && it > 0 }?.let { tr(S.backup_speed, "speed" to Formatter.formatShortFileSize(LocalContext.current, it)) },
-    ).joinToString(" ")
+    val detail = strings.detail(said, moments, now, state.situation.background.carriesOn).orEmpty()
     AnimatedContent(
       said.case to detail, Modifier.padding(top = 8.dp).widthIn(max = 400.dp), contentKey = { it.first },
       transitionSpec = {
@@ -248,6 +249,17 @@ private fun Hero(state: StatusState, said: Said, celebrated: Int, ring: Dp, acti
       Text(
         text, Modifier.fillMaxWidth().testTag("detail"), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
         style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Heading, textDirection = TextDirection.Content),
+      )
+    }
+    // On a line of its own, kept while uploading: beside the detail it wrapped and unwrapped as the number changed, and it came
+    // and went whenever the speed fell to nothing for a moment. Either way the card jumped.
+    if (said.case == Case.Uploading) {
+      val speed = state.speed?.takeIf { it > 0 }
+      val text = speed?.let { tr(S.backup_speed, "speed" to Formatter.formatShortFileSize(LocalContext.current, it)) }
+      Text(
+        text ?: " ", Modifier.fillMaxWidth().padding(top = 4.dp).testTag("speed").then(if (text == null) Modifier.clearAndSetSemantics { } else Modifier),
+        color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 1,
+        style = speedStyle(MaterialTheme.typography.bodyMedium),
       )
     }
     val remedy = said.remedy?.takeIf { it != Remedy.BackUpNow || state.canBackUpNow }

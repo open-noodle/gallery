@@ -1,5 +1,14 @@
 package de.opennoodle.gallery.feature.collections.spaces
 
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
+import de.opennoodle.gallery.ui.design.components.CardCells
+import de.opennoodle.gallery.ui.design.components.CardSizeChoice
+import de.opennoodle.gallery.ui.design.components.columnsAdding
+import de.opennoodle.gallery.ui.design.components.pinchesCards
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,7 +27,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -64,6 +72,7 @@ import de.opennoodle.gallery.core.api.Space
 import de.opennoodle.gallery.core.api.SpaceOperation
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.model.collections.CardDensity
 import de.opennoodle.gallery.core.model.collections.SpaceSortMode
 import de.opennoodle.gallery.feature.collections.ChoiceButton
 import de.opennoodle.gallery.feature.collections.CollectionIcons
@@ -134,6 +143,8 @@ fun SpacesTab(host: TabHost, model: SpacesModel, pictures: CollectionPictures, m
           messages.showSnackbar(strings.get(if (done.isSuccess) S.spaces_deleted else S.spaces_delete_failed))
         }
       }
+
+      override fun density(to: CardDensity) = model.density(to)
     },
     modifier,
   )
@@ -163,6 +174,9 @@ interface SpacesActions {
   /** Null when it was done. */
   suspend fun edit(space: Space, name: String, description: String, color: String?): String?
   fun delete(space: Space)
+
+  /** Pinched, or chosen in the sort sheet. */
+  fun density(to: CardDensity) {}
 }
 
 @Composable
@@ -176,6 +190,12 @@ fun SpacesScreen(state: SpacesState, pictures: CollectionPictures, host: TabHost
   LaunchedEffect(host) { host.taps.collect { if (it.again) grid.animateScrollToItem(0) } }
   val spaces = state.spaces
   val shown = remember(state, query) { state.shown(query) }
+  val large = cardWidth()
+  val gap = when (state.density) {
+    CardDensity.Large -> 12.dp
+    CardDensity.Medium -> 12.dp
+    CardDensity.Small -> 10.dp
+  }
   PullToRefreshBox(
     refreshing,
     {
@@ -196,9 +216,11 @@ fun SpacesScreen(state: SpacesState, pictures: CollectionPictures, host: TabHost
         actionEnabled = state.create == CollectionAccess.Allowed,
       )
       else -> LazyVerticalGrid(
-        GridCells.Adaptive(cardWidth()), Modifier.fillMaxSize().testTag("spaces").foldsDock(host.dock, grid), grid,
+        remember(state.density, large) { CardCells { state.density.columnsAdding(it, large, gap) } },
+        Modifier.fillMaxSize().testTag("spaces").foldsDock(host.dock, grid).pinchesCards(state.density, actions::density, grid) { it !in NOT_CARDS },
+        grid,
         contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = host.room.top + 4.dp, bottom = host.room.bottom + 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap),
       ) {
         item("controls", span = { GridItemSpan(maxLineSpan) }) { Controls(state, query, { query = it }, shown.size, actions) }
         if (shown.isEmpty()) item("none", span = { GridItemSpan(maxLineSpan) }) {
@@ -208,7 +230,7 @@ fun SpacesScreen(state: SpacesState, pictures: CollectionPictures, host: TabHost
           )
         }
         items(shown, { it.id.toString() }) { space ->
-          SpaceCard(space, state, pictures, { actions.open(space.id) }, { editing = space.id.toString() }, { deleting = space.id.toString() })
+          SpaceCard(space, state, pictures, state.density, { actions.open(space.id) }, { editing = space.id.toString() }, { deleting = space.id.toString() })
         }
       }
     }
@@ -243,7 +265,7 @@ private fun Controls(state: SpacesState, query: String, onQuery: (String) -> Uni
         Modifier.weight(1f).padding(start = 4.dp).testTag("spaces-count"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       if (state.isStale) OfflineMark()
-      SortButton(state.sort, state.reverse, actions::sort)
+      SortButton(state.sort, state.reverse, actions::sort) { CardSizeChoice(state.density, actions::density) }
     }
   }
 }
@@ -258,10 +280,11 @@ internal fun spaceSortLabel(mode: SpaceSortMode) = when (mode) {
 }
 
 @Composable
-private fun SortButton(mode: SpaceSortMode, reverse: Boolean, onChoose: (SpaceSortMode) -> Unit) = ChoiceButton(
+private fun SortButton(mode: SpaceSortMode, reverse: Boolean, onChoose: (SpaceSortMode) -> Unit, more: @Composable ColumnScope.() -> Unit) = ChoiceButton(
   CollectionIcons.Sort, tr(S.sort_by_label, "label" to spaceSortLabel(mode)), "spaces-sort", mode, SpaceSortMode.entries, { spaceSortLabel(it) }, onChoose,
   // Choosing it again turns it round.
   chosenWords = { "${spaceSortLabel(it)} ${if (reverse) "↑" else "↓"}" },
+  more = more,
 )
 
 /** What is new, and who added the last of it ("Anna added 12 new"). */
@@ -272,21 +295,30 @@ internal fun newLine(space: Space): String? {
   return space.lastContributor?.let { tr(S.spaces_card_added_new, "name" to it, "count" to shown) } ?: tr(S.spaces_card_new, "count" to shown)
 }
 
+/** The cover with what is new and who is in it; smaller, it says less, and what it no longer shows is still read out. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SpaceCard(space: Space, state: SpacesState, pictures: CollectionPictures, onOpen: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun SpaceCard(
+  space: Space, state: SpacesState, pictures: CollectionPictures, density: CardDensity, onOpen: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit,
+) {
   val source = remember { MutableInteractionSource() }
   val haptics = LocalHaptics.current
   val menu = state.cardActions(space)
   var isOpen by remember { mutableStateOf(false) }
   val editLabel = tr(S.spaces_edit)
   val deleteLabel = tr(S.spaces_delete)
-  val shape = MaterialTheme.shapes.medium
+  val shape = if (density == CardDensity.Small) MaterialTheme.shapes.small else MaterialTheme.shapes.medium
   val photos = tr(S.space_album_photo_count, "count" to space.photos)
   val members = tr(S.group_member_count, "count" to space.members.size)
   val news = newLine(space)
+  val size = when (density) {
+    CardDensity.Large -> Modifier.aspectRatio(1.6f)
+    CardDensity.Medium -> Modifier.height(190.dp)
+    CardDensity.Small -> Modifier.height(128.dp)
+  }
+  val said = listOfNotNull(space.name, news, "$photos · $members").joinToString(", ")
   Box(
-    Modifier.fillMaxWidth().aspectRatio(1.6f).testTag("space:${space.id}").clip(shape)
+    Modifier.fillMaxWidth().then(size).testTag("space:${space.id}").clip(shape)
       .combinedClickable(
         source, null, role = Role.Button, onClick = onOpen,
         // A viewer's card has no menu, and a long press does not open the space either (`space_card_test.dart`).
@@ -298,6 +330,8 @@ private fun SpaceCard(space: Space, state: SpacesState, pictures: CollectionPict
         },
       )
       .semantics(mergeDescendants = true) {
+        // Smaller cards do not show it all: they say it.
+        if (density != CardDensity.Large) contentDescription = said
         if (menu.isNotEmpty()) customActions = menu.map { operation ->
           when (operation) {
             SpaceOperation.Delete -> CustomAccessibilityAction(deleteLabel) { onDelete(); true }
@@ -309,28 +343,10 @@ private fun SpaceCard(space: Space, state: SpacesState, pictures: CollectionPict
   ) {
     Collage(space, pictures, Modifier.fillMaxSize())
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.25f to Color.Transparent, .7f to OnPhoto.scrim, 1f to OnPhoto.scrim.copy(alpha = .9f))))
-    Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 18.dp, end = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.Bottom) {
-      Column(Modifier.weight(1f)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          space.color?.let(::avatarColor)?.let { Box(Modifier.size(11.dp).background(OnPhoto.content, CircleShape).padding(2.dp).background(it, CircleShape)) }
-          if (news != null) Box(Modifier.padding(start = 6.dp).size(9.dp).background(MaterialTheme.colorScheme.primary, CircleShape).testTag("new-dot"))
-          Text(
-            space.name, Modifier.padding(start = 8.dp), color = OnPhoto.content, style = MaterialTheme.typography.titleLarge,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-          )
-        }
-        if (news != null) Text(news, color = OnPhoto.content, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text("$photos · $members", color = OnPhoto.content.copy(alpha = .85f), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-      }
-      Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
-        for (member in space.members.take(4)) {
-          UserAvatar(
-            member.user.id, member.user.name, member.user.avatarColor, member.user.hasPicture, member.user.pictureChangedAt, pictures, 30.dp,
-            Modifier.border(2.dp, OnPhoto.content, CircleShape).clip(CircleShape),
-          )
-        }
-        if (space.members.size > 4) Text("+${space.members.size - 4}", Modifier.padding(start = 12.dp), color = OnPhoto.content, style = MaterialTheme.typography.labelLarge)
-      }
+    when (density) {
+      CardDensity.Large -> Words(space, news, photos, members, pictures, Modifier.align(Alignment.BottomStart))
+      CardDensity.Medium -> FewerWords(space, news, photos, Modifier.align(Alignment.BottomStart).clearAndSetSemantics { })
+      CardDensity.Small -> Name(space, news, Modifier.align(Alignment.BottomStart).clearAndSetSemantics { })
     }
     DropdownMenu(isOpen, { isOpen = false }, ResourceIds) {
       if (SpaceOperation.Edit in menu) DropdownMenuItem({ Text(editLabel) }, { isOpen = false; onEdit() }, Modifier.testTag("card-edit"), leadingIcon = { Icon(CollectionIcons.Edit, null) })
@@ -344,6 +360,64 @@ private fun SpaceCard(space: Space, state: SpacesState, pictures: CollectionPict
     }
   }
 }
+
+/** One to a row: its colour and name, what is new, how many photos and members, and their faces. */
+@Composable
+private fun Words(space: Space, news: String?, photos: String, members: String, pictures: CollectionPictures, modifier: Modifier) {
+  Row(modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.Bottom) {
+    Column(Modifier.weight(1f)) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        space.color?.let(::avatarColor)?.let { Box(Modifier.size(11.dp).background(OnPhoto.content, CircleShape).padding(2.dp).background(it, CircleShape)) }
+        if (news != null) NewDot(Modifier.padding(start = 6.dp))
+        Text(
+          space.name, Modifier.padding(start = 8.dp).testTag("space-name"), color = OnPhoto.content, style = MaterialTheme.typography.titleLarge,
+          maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+      }
+      if (news != null) Text(news, color = OnPhoto.content, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      Text("$photos · $members", color = OnPhoto.content.copy(alpha = .85f), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+    }
+    Row(Modifier.testTag("member-faces"), horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
+      for (member in space.members.take(4)) {
+        UserAvatar(
+          member.user.id, member.user.name, member.user.avatarColor, member.user.hasPicture, member.user.pictureChangedAt, pictures, 30.dp,
+          Modifier.border(2.dp, OnPhoto.content, CircleShape).clip(CircleShape),
+        )
+      }
+      if (space.members.size > 4) Text("+${space.members.size - 4}", Modifier.padding(start = 12.dp), color = OnPhoto.content, style = MaterialTheme.typography.labelLarge)
+    }
+  }
+}
+
+/** Two to a row: its name and how many photos; who is in it is said, not drawn. */
+@Composable
+private fun FewerWords(space: Space, news: String?, photos: String, modifier: Modifier) {
+  Column(modifier.fillMaxWidth().padding(12.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Text(
+        space.name, Modifier.weight(1f, fill = false).testTag("space-name"), color = OnPhoto.content, style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+      )
+      if (news != null) NewDot(Modifier.padding(start = 6.dp))
+    }
+    Text(photos, color = OnPhoto.content.copy(alpha = .85f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 1)
+  }
+}
+
+/** Three to a row: its name only, on one line. */
+@Composable
+private fun Name(space: Space, news: String?, modifier: Modifier) {
+  Row(modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+    Text(
+      space.name, Modifier.weight(1f, fill = false).testTag("space-name"), color = OnPhoto.content, style = MaterialTheme.typography.labelLarge,
+      fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+    )
+    if (news != null) NewDot(Modifier.padding(start = 4.dp))
+  }
+}
+
+@Composable
+private fun NewDot(modifier: Modifier) = Box(modifier.size(9.dp).background(MaterialTheme.colorScheme.primary, CircleShape).testTag("new-dot"))
 
 /** The cover, or up to four of the newest photos, or the space's color. */
 @Composable
@@ -399,6 +473,9 @@ internal fun SpaceEditDialog(space: Space, onSave: suspend (String, String, Stri
     }
   }
 }
+
+/** The controls and the note of nothing found are no cards. */
+private val NOT_CARDS = setOf("controls", "none")
 
 private val SPACE_COLORS = listOf("primary", "pink", "red", "yellow", "blue", "green", "purple", "orange", "gray", "amber")
 private const val NEW_CAP = 99

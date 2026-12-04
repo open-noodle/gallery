@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -260,6 +261,8 @@ internal fun PickRow(
 internal fun <T : Enum<T>> ChoiceButton(
   icon: ImageVector, label: String, tag: String, selected: T, all: List<T>, words: @Composable (T) -> String, onChoose: (T) -> Unit,
   chosenWords: @Composable (T) -> String = words,
+  /** What else the sheet offers under the choices, such as the size of the cards. */
+  more: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
   var isOpen by rememberSaveable { mutableStateOf(false) }
   val haptics = LocalHaptics.current
@@ -274,7 +277,7 @@ internal fun <T : Enum<T>> ChoiceButton(
         haptics.play(Haptic.Tick)
         onChoose(one)
       },
-      { isOpen = false }, selected = selected, tag = { "$tag:${it.name}" },
+      { isOpen = false }, selected = selected, tag = { "$tag:${it.name}" }, more = more,
     )
   }
 }

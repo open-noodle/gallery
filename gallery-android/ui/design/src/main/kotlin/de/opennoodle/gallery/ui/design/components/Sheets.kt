@@ -50,17 +50,18 @@ fun Sheet(
   }
 }
 
-/** Picks one of [items]; [selected] is marked. Each row is tagged `choice:<tag>`. */
+/** Picks one of [items]; [selected] is marked. Each row is tagged `choice:<tag>`. [more] comes under them, such as the size of cards. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun <T> ChoiceSheet(
   title: String, items: List<T>, label: (T) -> String, onPick: (T) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier,
-  selected: T? = null, tag: (T) -> String = label, icon: ((T) -> ImageVector?)? = null,
+  selected: T? = null, tag: (T) -> String = label, icon: ((T) -> ImageVector?)? = null, more: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
   Sheet(title, onDismiss, modifier) {
-    LazyColumn(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
+    LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
       items(items) { item -> ChoiceRow(label(item), tag(item), icon?.invoke(item), item == selected) { onPick(item) } }
     }
+    more?.invoke(this)
   }
 }
 

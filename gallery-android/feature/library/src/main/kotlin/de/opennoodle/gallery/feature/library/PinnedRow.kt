@@ -56,8 +56,15 @@ import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.model.PhotoList
 import de.opennoodle.gallery.core.model.Route
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.style.TextAlign
 import de.opennoodle.gallery.ui.design.components.ActionRow
 import de.opennoodle.gallery.ui.design.components.Group
+import de.opennoodle.gallery.ui.design.components.GroupHeading
+import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.components.Sheet
 import de.opennoodle.gallery.ui.design.components.Press
 import de.opennoodle.gallery.ui.design.components.focusRing
@@ -191,20 +198,68 @@ internal fun PinnedRow(model: LibraryModel, pictures: LibraryPictures, others: L
     }
   }
   if (adding && canAdd) {
-    Sheet(tr(S.library_pin_something), { adding = false }, Modifier.testTag("add-pin-sheet")) {
-      Group(Modifier.verticalScroll(rememberScrollState())) {
-        for ((route, label) in candidates) {
-          ActionRow(LibraryIcons.Add, label, "candidate:$route") {
-            adding = false
-            model.pin(route)
-            haptics.play(Haptic.Tick)
-          }
-        }
-      }
+    PinSheet(candidates, sources, pictures, { adding = false }) { route ->
+      adding = false
+      model.pin(route)
+      haptics.play(Haptic.Tick)
     }
   } else if (adding) {
     adding = false
   }
+}
+
+/** What may be pinned, by name, in sections by kind, each with its cover, and a search over the names (the iOS app's `PinSheet`). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PinSheet(
+  candidates: List<Pair<Route, String>>, sources: List<PinFaces>, pictures: LibraryPictures, onDismiss: () -> Unit, onPin: (Route) -> Unit,
+) {
+  var query by rememberSaveable { mutableStateOf("") }
+  val sections = remember(candidates, query) { PinGroup.sections(candidates, query) }
+  Sheet(tr(S.library_pin_something), onDismiss, Modifier.testTag("add-pin-sheet")) {
+    OutlinedTextField(
+      query, { query = it }, Modifier.fillMaxWidth().testTag("pin-query"), singleLine = true, placeholder = { Text(tr(S.search)) },
+      leadingIcon = { Icon(Icons.Search, null) }, shape = CircleShape,
+      trailingIcon = if (query.isEmpty()) null else ({ RoundButton(Icons.Close, tr(S.clear), "pin-clear") { query = "" } }),
+    )
+    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+      if (sections.isEmpty()) Text(
+        tr(S.no_results), Modifier.fillMaxWidth().padding(vertical = 24.dp).testTag("pin-none"), color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
+      )
+      for ((group, rows) in sections) {
+        GroupHeading(groupTitle(group))
+        Group {
+          for ((route, label) in rows) {
+            ActionRow(
+              LibraryIcons.Pin, label, "candidate:$route", trailing = { Icon(LibraryIcons.Pin, null, tint = MaterialTheme.colorScheme.primary) },
+              leading = { CandidateCover(route, sources, pictures) },
+            ) { onPin(route) }
+          }
+        }
+      }
+    }
+  }
+}
+
+/** Its newest photo where its page has one, else its icon. */
+@Composable
+private fun CandidateCover(route: Route, sources: List<PinFaces>, pictures: LibraryPictures) {
+  val face = key(route) { sources.firstNotNullOfOrNull { it.face(route) } }
+  Box(Modifier.size(36.dp).clip(MaterialTheme.shapes.small).testTag("candidate-cover:$route"), Alignment.Center) {
+    Cover(face?.photo, pictures, Modifier.fillMaxSize())
+    if (face?.photo == null) Icon(face?.icon ?: LibraryIcons.Pin, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+  }
+}
+
+@Composable
+private fun groupTitle(group: PinGroup) = when (group) {
+  PinGroup.Pages -> tr(S.collections)
+  PinGroup.Albums -> tr(S.albums)
+  PinGroup.Spaces -> tr(S.spaces)
+  PinGroup.People -> tr(S.people)
+  PinGroup.Partners -> tr(S.partners)
+  PinGroup.Device -> tr(S.on_this_device)
 }
 
 @OptIn(ExperimentalFoundationApi::class)

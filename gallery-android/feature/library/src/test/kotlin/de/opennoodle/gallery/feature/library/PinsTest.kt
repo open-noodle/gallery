@@ -56,4 +56,22 @@ class PinsTest {
     assertEquals(pins, Pins.move(pins, camera, 1))
     assertEquals(listOf(favorites, trash), Pins.remove(pins, videos))
   }
+
+  @Test
+  fun `what may be pinned comes in sections by kind, in their order, empty ones left out`() {
+    val album = Route.Album(RemoteId(3, 3))
+    val space = Route.Space(RemoteId(4, 4))
+    val person = Route.Person(RemoteId(5, 5))
+    val candidates = listOf(camera to "Camera", partner to "Zoë's photos", person to "Ann", space to "Family", album to "Alps", videos to "Videos")
+    assertEquals(
+      listOf(
+        PinGroup.Pages to listOf(videos to "Videos"), PinGroup.Albums to listOf(album to "Alps"), PinGroup.Spaces to listOf(space to "Family"),
+        PinGroup.People to listOf(person to "Ann"), PinGroup.Partners to listOf(partner to "Zoë's photos"), PinGroup.Device to listOf(camera to "Camera"),
+      ),
+      PinGroup.sections(candidates, "  "),
+    )
+    assertEquals(listOf(PinGroup.Partners to listOf(partner to "Zoë's photos")), PinGroup.sections(candidates, "ZOE"))
+    assertEquals(listOf(PinGroup.Device to listOf(camera to "Camera")), PinGroup.sections(candidates, "cam "))
+    assertEquals(emptyList<Pair<PinGroup, List<Pair<Route, String>>>>(), PinGroup.sections(candidates, "zz"))
+  }
 }

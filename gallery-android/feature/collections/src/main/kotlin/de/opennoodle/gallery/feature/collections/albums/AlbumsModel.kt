@@ -18,6 +18,7 @@ import de.opennoodle.gallery.core.api.filterAlbums
 import de.opennoodle.gallery.core.api.sortAlbums
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.collections.CardDensity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.Flow
@@ -37,6 +38,8 @@ class AlbumsState(
   val context: CollectionContext = CollectionContext(null),
   /** The first sync has not finished: no album may only mean none has arrived. */
   val isFirstSync: Boolean = false,
+  /** How big the cards are, as last pinched or chosen. */
+  val density: CardDensity = CardDensity.Medium,
 ) {
   fun shown(query: String, filter: AlbumFilter): List<Album> =
     sortAlbums(filterAlbums(albums.orEmpty(), query, filter, context.viewer), list.sort, list.reverse)
@@ -68,13 +71,16 @@ class AlbumsModel(
 ) {
   val state: StateFlow<AlbumsState> = combine(
     collections.albums.map<List<Album>, List<Album>?> { it }.onStart { emit(null) },
-    settings.state.map { it.albums }.distinctUntilChanged(),
+    settings.state.map { it.albums to it.cards.albums }.distinctUntilChanged(),
     context,
     status.map { it.completedAt == null && (it.isRunning || it.error == null) }.distinctUntilChanged(),
-  ) { albums, list, context, first -> AlbumsState(albums, list, context, first) }
+  ) { albums, (list, density), context, first -> AlbumsState(albums, list, context, first, density) }
     .stateIn(scope, SharingStarted.WhileSubscribed(KEPT_MS), AlbumsState())
 
   fun sort(mode: AlbumSortMode) = settings.change { it.copy(albums = it.albums.choose(mode)) }
+
+  /** Pinched, or chosen in the sort sheet. */
+  fun density(to: CardDensity) = settings.change { it.copy(cards = it.cards.copy(albums = to)) }
 
   fun toggleView() = settings.change { it.copy(albums = it.albums.copy(grid = !it.albums.grid)) }
 

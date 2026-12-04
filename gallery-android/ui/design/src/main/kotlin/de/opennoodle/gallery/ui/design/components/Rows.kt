@@ -84,7 +84,8 @@ fun GroupHeading(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun ActionRow(
   icon: ImageVector, label: String, tag: String, modifier: Modifier = Modifier, sub: String? = null, enabled: Boolean = true, tint: Color = Color.Unspecified,
-  danger: Boolean = false, selected: Boolean? = null, trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit,
+  danger: Boolean = false, selected: Boolean? = null, trailing: (@Composable () -> Unit)? = null, leading: (@Composable () -> Unit)? = null,
+  onClick: () -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
   val ink = if (danger) colors.error else Color.Unspecified
@@ -97,8 +98,10 @@ fun ActionRow(
       .alpha(if (enabled) 1f else .5f).padding(start = 18.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(icon, null, Modifier.size(24.dp), tint = if (danger) ink else if (tint == Color.Unspecified) colors.onSurfaceVariant else tint)
-    Column(Modifier.weight(1f).padding(start = 18.dp, end = 10.dp)) {
+    // A picture in the icon's place, such as a cover.
+    if (leading != null) leading()
+    else Icon(icon, null, Modifier.size(24.dp), tint = if (danger) ink else if (tint == Color.Unspecified) colors.onSurfaceVariant else tint)
+    Column(Modifier.weight(1f).padding(start = if (leading != null) 14.dp else 18.dp, end = 10.dp)) {
       Text(label, color = ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
       if (sub != null) Text(sub, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }

@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.api
 
+import de.opennoodle.gallery.core.model.collections.CardDensity
 import de.opennoodle.gallery.core.model.collections.SpaceAlbumSortMode
 import de.opennoodle.gallery.core.model.collections.SpaceSortMode
 import kotlinx.coroutines.flow.StateFlow
@@ -48,6 +49,16 @@ data class AppSettings(
   val viewer: ViewerSettings = ViewerSettings(),
   /** The pinned row of Library, one page each as its own text. Null: never changed, which has a default. */
   val libraryPins: List<String>? = null,
+  /** The size of the cards of each list, as it was last pinched or chosen. */
+  val cards: CardSizes = CardSizes(),
+)
+
+/** Per page, as the iOS app has them: Spaces one to a row on a phone, Albums and People in between. */
+@Serializable
+data class CardSizes(
+  val spaces: CardDensity = CardDensity.Large,
+  val albums: CardDensity = CardDensity.Medium,
+  val people: CardDensity = CardDensity.Medium,
 )
 
 /**

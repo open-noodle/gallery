@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.CollectionChange
 import de.opennoodle.gallery.core.api.SpacePick
 import de.opennoodle.gallery.core.api.SyncStatus
+import de.opennoodle.gallery.core.model.collections.CardDensity
 import de.opennoodle.gallery.core.model.collections.SpaceAlbumSortMode
 import de.opennoodle.gallery.core.model.collections.SpaceSortMode
 import de.opennoodle.gallery.feature.collections.FakeCollections
@@ -13,6 +14,7 @@ import de.opennoodle.gallery.feature.collections.FakeSettings
 import de.opennoodle.gallery.feature.collections.context
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -48,6 +50,20 @@ class SpacesModelTest {
     assertEquals(SpaceSortMode.RecentActivity to true, settings.state.value.let { it.spaceSort to it.spaceSortReverse })
     model.sort(SpaceSortMode.Name)
     assertEquals(SpaceSortMode.Name to false, settings.state.value.let { it.spaceSort to it.spaceSortReverse })
+  }
+
+  @Test
+  fun `the cards are large until pinched or chosen, and stay as they were left`() = runTest(UnconfinedTestDispatcher()) {
+    val settings = FakeSettings()
+    val model = SpacesModel(backgroundScope, FakeCollections(), settings, MutableStateFlow(context()), MutableStateFlow(SyncStatus())) {}
+    backgroundScope.launch { model.state.collect { } }
+    assertEquals(CardDensity.Large, model.state.value.density)
+    model.density(CardDensity.Small)
+    assertEquals(CardDensity.Small, settings.state.value.cards.spaces)
+    assertEquals(CardDensity.Small, model.state.value.density)
+    assertEquals(CardDensity.Medium, settings.state.value.cards.albums)
+    val stored = settings.state.value
+    assertEquals(stored, Json.decodeFromString<AppSettings>(Json.encodeToString(stored)))
   }
 
   @Test

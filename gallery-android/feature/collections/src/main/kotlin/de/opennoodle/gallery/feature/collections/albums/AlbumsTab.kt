@@ -1,5 +1,13 @@
 package de.opennoodle.gallery.feature.collections.albums
 
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
+import de.opennoodle.gallery.ui.design.components.CardCells
+import de.opennoodle.gallery.ui.design.components.CardSizeChoice
+import de.opennoodle.gallery.ui.design.components.columnsHalving
+import de.opennoodle.gallery.ui.design.components.pinchesCards
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -57,6 +65,7 @@ import de.opennoodle.gallery.core.api.AlbumSortMode
 import de.opennoodle.gallery.core.api.CollectionAccess
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.model.collections.CardDensity
 import de.opennoodle.gallery.feature.collections.ChoiceButton
 import de.opennoodle.gallery.feature.collections.CollectionIcons
 import de.opennoodle.gallery.feature.collections.CollectionPictures
@@ -110,6 +119,8 @@ fun AlbumsTab(host: TabHost, model: AlbumsModel, pictures: CollectionPictures, m
           messages.showSnackbar(strings.get(if (done.isSuccess) S.album_deleted else S.album_viewer_appbar_share_err_delete))
         }
       }
+
+      override fun density(to: CardDensity) = model.density(to)
     },
     modifier,
   )
@@ -133,6 +144,9 @@ interface AlbumsActions {
   fun toggleView()
   suspend fun refresh()
   fun delete(album: Album)
+
+  /** Pinched, or chosen in the sort sheet. */
+  fun density(to: CardDensity) {}
 }
 
 @Composable
@@ -151,6 +165,8 @@ fun AlbumsScreen(state: AlbumsState, pictures: CollectionPictures, host: TabHost
   }
   val albums = state.albums
   val shown = remember(state, query, filter) { state.shown(query, filter) }
+  val density = state.density
+  val medium = cardWidth()
   PullToRefreshBox(
     refreshing,
     {
@@ -170,10 +186,19 @@ fun AlbumsScreen(state: AlbumsState, pictures: CollectionPictures, host: TabHost
         Modifier.padding(top = host.room.top, bottom = host.room.bottom),
       )
       else -> LazyVerticalGrid(
-        if (state.list.grid) GridCells.Adaptive(cardWidth()) else GridCells.Fixed(1),
-        Modifier.fillMaxSize().testTag("albums").foldsDock(host.dock, grid), grid,
+        if (state.list.grid) remember(density, medium) { CardCells { density.columnsHalving(it, medium, 14.dp) } } else GridCells.Fixed(1),
+        Modifier.fillMaxSize().testTag("albums").foldsDock(host.dock, grid)
+          .then(if (state.list.grid) Modifier.pinchesCards(density, actions::density, grid) { it !in NOT_CARDS } else Modifier),
+        grid,
         contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = host.room.top + 4.dp, bottom = host.room.bottom + 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(if (state.list.grid) 18.dp else 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (density == CardDensity.Small) 10.dp else 14.dp),
+        verticalArrangement = Arrangement.spacedBy(
+          when {
+            !state.list.grid -> 4.dp
+            density == CardDensity.Small -> 14.dp
+            else -> 20.dp
+          },
+        ),
       ) {
         item("controls", span = { GridItemSpan(maxLineSpan) }) {
           Controls(state, query, { query = it; if (it.isEmpty()) filter = AlbumFilter.All }, filter, { filter = it }, actions)
@@ -188,7 +213,7 @@ fun AlbumsScreen(state: AlbumsState, pictures: CollectionPictures, host: TabHost
         }
         items(shown, { it.id.toString() }, contentType = { if (state.list.grid) "card" else "row" }) { album ->
           val delete = state.access(AlbumOperation.Delete, album)
-          if (state.list.grid) AlbumCard(album, state, pictures, delete, { actions.open(album.id) }) { deleting = album.id.toString() }
+          if (state.list.grid) AlbumCard(album, state, pictures, density, delete, { actions.open(album.id) }) { deleting = album.id.toString() }
           else SwipeToAsk(delete == CollectionAccess.Allowed, MaterialTheme.shapes.medium, .35f, both = false, { deleting = album.id.toString() }) {
             AlbumRow(album, state, pictures, delete, { actions.open(album.id) }) { deleting = album.id.toString() }
           }
@@ -234,7 +259,8 @@ private fun Controls(
           )
         }
       }
-      SortButton(state.list.sort, state.list.reverse, actions::sort)
+      // The size is of cards: a list has none.
+      SortButton(state.list.sort, state.list.reverse, actions::sort, if (state.list.grid) ({ CardSizeChoice(state.density, actions::density) }) else null)
       val view = tr(if (state.list.grid) S.album_view_list else S.album_view_grid)
       RoundButton(if (state.list.grid) CollectionIcons.List else CollectionIcons.Grid, view, "albums-view", onClick = actions::toggleView)
     }
@@ -259,10 +285,11 @@ internal fun sortLabel(mode: AlbumSortMode) = when (mode) {
 }
 
 @Composable
-private fun SortButton(mode: AlbumSortMode, reverse: Boolean, onChoose: (AlbumSortMode) -> Unit) = ChoiceButton(
+private fun SortButton(mode: AlbumSortMode, reverse: Boolean, onChoose: (AlbumSortMode) -> Unit, more: (@Composable ColumnScope.() -> Unit)?) = ChoiceButton(
   CollectionIcons.Sort, tr(S.sort_albums_by), "albums-sort", mode, AlbumSortMode.entries, { sortLabel(it) }, onChoose,
   // Choosing it again turns it round.
   chosenWords = { "${sortLabel(it)} ${if (reverse) "↑" else "↓"}" },
+  more = more,
 )
 
 /** How many photos, and whose. */
@@ -277,21 +304,42 @@ internal fun albumLine(album: Album, state: AlbumsState): String {
   return if (whose == null) count else "$count · $whose"
 }
 
+/** Its cover, name and line; the smaller, the less it says, and what it no longer shows is still read out. */
 @Composable
-private fun AlbumCard(album: Album, state: AlbumsState, pictures: CollectionPictures, delete: CollectionAccess, onOpen: () -> Unit, onDelete: () -> Unit) {
+private fun AlbumCard(
+  album: Album, state: AlbumsState, pictures: CollectionPictures, density: CardDensity, delete: CollectionAccess, onOpen: () -> Unit, onDelete: () -> Unit,
+) {
   val source = remember { MutableInteractionSource() }
   val deleteLabel = tr(S.delete_album)
+  val shape = if (density == CardDensity.Small) MaterialTheme.shapes.small else MaterialTheme.shapes.medium
+  val line = albumLine(album, state)
+  val said = "${album.name}, $line"
   Column(
-    Modifier.fillMaxWidth().testTag("album:${album.id}").clip(MaterialTheme.shapes.medium)
+    Modifier.fillMaxWidth().testTag("album:${album.id}").clip(shape)
       .clickable(source, null, role = Role.Button, onClick = onOpen)
       .semantics(mergeDescendants = true) {
+        if (density == CardDensity.Small) contentDescription = said
         if (delete == CollectionAccess.Allowed) customActions = listOf(CustomAccessibilityAction(deleteLabel) { onDelete(); true })
       }
-      .focusRing(source, MaterialTheme.shapes.medium).pressed(source, Press.Card),
+      .focusRing(source, shape).pressed(source, Press.Card),
   ) {
-    Thumbnail(album.cover?.ref?.remote, pictures, MaterialTheme.shapes.medium, Modifier.fillMaxWidth().aspectRatio(1f))
-    Text(album.name, Modifier.padding(start = 4.dp, top = 8.dp), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    Text(albumLine(album, state), Modifier.padding(start = 4.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+    Thumbnail(album.cover?.ref?.remote, pictures, shape, Modifier.fillMaxWidth().aspectRatio(if (density == CardDensity.Large) 4f / 3f else 1f))
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    when (density) {
+      CardDensity.Large -> {
+        Text(album.name, Modifier.padding(start = 4.dp, top = 8.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(line, Modifier.padding(start = 4.dp, bottom = 4.dp), color = muted, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+      }
+      CardDensity.Medium -> {
+        Text(album.name, Modifier.padding(start = 4.dp, top = 8.dp), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(line, Modifier.padding(start = 4.dp, bottom = 4.dp), color = muted, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+      }
+      // Three to a row: its name only; the rest is said, not drawn.
+      CardDensity.Small -> Text(
+        album.name, Modifier.padding(start = 2.dp, top = 4.dp, bottom = 2.dp).clearAndSetSemantics { }, style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+      )
+    }
   }
 }
 
@@ -317,6 +365,9 @@ private fun AlbumRow(album: Album, state: AlbumsState, pictures: CollectionPictu
   }
 }
 
-/** Larger words, larger cards. */
+/** Larger words, larger cards: the width of a card of the middle size. */
 @Composable
-private fun cardWidth() = 160.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+private fun cardWidth() = 150.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+
+/** The controls and the note of nothing found are no cards. */
+private val NOT_CARDS = setOf("controls", "none")

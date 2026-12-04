@@ -1,5 +1,11 @@
 package de.opennoodle.gallery.feature.people
 
+import androidx.compose.foundation.layout.ColumnScope
+import de.opennoodle.gallery.core.api.Age
+import de.opennoodle.gallery.core.api.ageAt
+import de.opennoodle.gallery.ui.design.components.CardSizeChoice
+import de.opennoodle.gallery.ui.design.components.pinchesCards
+import java.time.LocalDate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -72,6 +78,7 @@ import de.opennoodle.gallery.core.api.PersonOperation
 import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.core.api.namedLike
 import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.collections.CardDensity
 import de.opennoodle.gallery.ui.design.components.ChoiceSheet
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.LargePage
@@ -106,6 +113,7 @@ fun PeoplePage(model: PeopleModel, faces: FacePictures, onOpen: (PersonRef) -> U
         override fun retry() = model.retry()
         override suspend fun name(person: PersonRef, name: String) = model.edits.name(person, name)
         override fun back() = onBack()
+        override fun density(to: CardDensity) = model.density(to)
       }
     },
     ofSpace = model.space != null, modifier,
@@ -121,6 +129,9 @@ interface PeopleActions {
   /** Null when it was done. */
   suspend fun name(person: PersonRef, name: String): AppError?
   fun back()
+
+  /** Pinched, or chosen in the sort sheet. */
+  fun density(to: CardDensity) {}
 }
 
 @Composable
@@ -135,7 +146,7 @@ fun PeopleScreen(state: PeopleState, faces: FacePictures, actions: PeopleActions
     actions = {
       if (state.isStale || state.list.isMissing) OfflineMark()
       if (state.canFilter) FilterButton(state.query.filter, actions::filter)
-      SortButton(state.query.sort, actions::sort)
+      SortButton(state.query.sort, actions::sort) { CardSizeChoice(state.density, actions::density) }
       if (search == null) RoundButton(Icons.Search, tr(S.filter_people), "people-search") { search = "" }
       else RoundButton(Icons.Close, tr(S.close), "people-search") { search = null }
     },
@@ -192,10 +203,12 @@ private fun People(
     found.isEmpty() -> Note(Icons.Search, tr(S.search_no_people_named, "name" to search.trim()), room, tag = "people-none")
     else -> {
       val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues()
+      val density = state.density
       LazyVerticalGrid(
-        GridCells.Adaptive(cell()), Modifier.fillMaxSize().testTag("people"), grid,
+        GridCells.Adaptive(cell(density)), Modifier.fillMaxSize().testTag("people").pinchesCards(density, actions::density, grid) { it != "stale" }, grid,
         contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = top, bottom = 24.dp + bottom.calculateBottomPadding()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (density == CardDensity.Large) 12.dp else 8.dp),
+        verticalArrangement = Arrangement.spacedBy(if (density == CardDensity.Small) 12.dp else 18.dp),
       ) {
         if (state.isStale) item("stale", { GridItemSpan(maxLineSpan) }) { Stale(state) }
         items(found, { key(it.ref) }, contentType = { "person" }) { person -> PersonCell(person, state, faces, actions, onName) }
@@ -235,7 +248,7 @@ private fun PersonCell(person: Person, state: PeopleState, faces: FacePictures, 
           if (mayName) customActions = listOf(CustomAccessibilityAction(naming) { onName(person.ref); true })
         }
         .focusRing(source, CircleShape).pressed(source, Press.Card),
-    ) { Face(person, FACE, faces, isOnline = state.rules.isOnline) }
+    ) { Face(person, face(state.density), faces, isOnline = state.rules.isOnline) }
     val text = if (person.hasName) person.name else if (access == CollectionAccess.Hidden) "" else naming
     // The minimum height keeps the rows even where nobody has a name.
     Box(
@@ -245,17 +258,44 @@ private fun PersonCell(person: Person, state: PeopleState, faces: FacePictures, 
       Alignment.TopCenter,
     ) {
       val colors = MaterialTheme.colorScheme
+      val small = state.density == CardDensity.Small
+      val large = state.density == CardDensity.Large
       Text(
-        text, Modifier.padding(top = 7.dp, bottom = 4.dp),
+        text, Modifier.padding(top = if (small) 4.dp else 7.dp, bottom = 4.dp),
         color = when {
           person.hasName -> colors.onSurface
           mayName -> colors.primary
           else -> colors.onSurfaceVariant
         },
-        style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        style = when {
+          small -> MaterialTheme.typography.labelMedium
+          large -> MaterialTheme.typography.titleMedium
+          else -> MaterialTheme.typography.bodyMedium
+        },
+        fontWeight = if (large) FontWeight.SemiBold else FontWeight.Medium, textAlign = TextAlign.Center, maxLines = if (small) 1 else 2, overflow = TextOverflow.Ellipsis,
+      )
+    }
+    // Fewer to a row: what the list already knows of them, never a question to the server.
+    if (state.density == CardDensity.Large) for (fact in facts(person)) {
+      Text(
+        fact, Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+        textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
       )
     }
   }
+}
+
+/** How many photos, and how old they are: of the largest size. */
+@Composable
+private fun facts(person: Person): List<String> {
+  val age = person.birthDate?.let { ageAt(it, LocalDate.now()) }?.let { age ->
+    when (age) {
+      is Age.Months -> tr(S.person_age_months, "months" to age.months)
+      is Age.YearAndMonths -> tr(S.person_age_year_months, "months" to age.months)
+      is Age.Years -> tr(S.person_age_years, "years" to age.years)
+    }
+  }
+  return listOfNotNull(person.photos?.let { tr(S.items_count, "count" to it) }, age)
 }
 
 /** What somebody is called where they have to be called something. */
@@ -270,13 +310,13 @@ internal fun nameOf(person: Person): String = when {
 private fun Skeleton(top: Dp) {
   val color = MaterialTheme.colorScheme.surfaceContainerHigh
   LazyVerticalGrid(
-    GridCells.Adaptive(cell()), Modifier.fillMaxSize().testTag("people-loading").clearAndSetSemantics { },
+    GridCells.Adaptive(cell(CardDensity.Medium)), Modifier.fillMaxSize().testTag("people-loading").clearAndSetSemantics { },
     contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = top), userScrollEnabled = false,
     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(18.dp),
   ) {
     items(24) {
       Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(FACE).background(color, CircleShape))
+        Box(Modifier.size(face(CardDensity.Medium)).background(color, CircleShape))
         Spacer(Modifier.height(48.dp))
       }
     }
@@ -292,15 +332,16 @@ private fun FilterButton(selected: PeopleFilter, onChoose: (PeopleFilter) -> Uni
 }
 
 @Composable
-private fun SortButton(selected: PeopleSort, onChoose: (PeopleSort) -> Unit) {
+private fun SortButton(selected: PeopleSort, onChoose: (PeopleSort) -> Unit, more: @Composable ColumnScope.() -> Unit) {
   val words = mapOf(PeopleSort.PhotoCount to tr(S.sort_people_most_photos), PeopleSort.Name to tr(S.name))
-  ChoiceButton(PeopleIcons.Sort, tr(S.sort_people_by), "people-sort", selected, PeopleSort.entries, words::getValue, isChanged = false, onChoose)
+  ChoiceButton(PeopleIcons.Sort, tr(S.sort_people_by), "people-sort", selected, PeopleSort.entries, words::getValue, isChanged = false, onChoose, more)
 }
 
 /** A sort or filter: a round button that says what is chosen, and a sheet to choose another. */
 @Composable
 private fun <T : Enum<T>> ChoiceButton(
   icon: ImageVector, label: String, tag: String, selected: T, all: List<T>, words: (T) -> String, isChanged: Boolean, onChoose: (T) -> Unit,
+  more: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
   var isOpen by rememberSaveable { mutableStateOf(false) }
   val haptics = LocalHaptics.current
@@ -317,14 +358,23 @@ private fun <T : Enum<T>> ChoiceButton(
         onChoose(one)
       }
     },
-    { isOpen = false }, selected = selected, tag = { "$tag:${it.name}" },
+    { isOpen = false }, selected = selected, tag = { "$tag:${it.name}" }, more = more,
   )
 }
 
-/** Larger words need more room, or "Add a name" ends in dots. */
+/** Larger words need more room, or "Add a name" ends in dots. A face and some room around it. */
 @Composable
-private fun cell() = 104.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+private fun cell(density: CardDensity) = when (density) {
+  CardDensity.Large -> 144.dp
+  CardDensity.Medium -> 104.dp
+  CardDensity.Small -> 76.dp
+} * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
 
-private val FACE = 92.dp
+/** The circle of the size the page is pinched to. */
+private fun face(density: CardDensity) = when (density) {
+  CardDensity.Large -> 128.dp
+  CardDensity.Medium -> 92.dp
+  CardDensity.Small -> 60.dp
+}
 
 internal fun key(ref: PersonRef) = "${ref.id} ${ref.space ?: ""}"

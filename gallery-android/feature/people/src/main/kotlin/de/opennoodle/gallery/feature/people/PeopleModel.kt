@@ -27,6 +27,7 @@ import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.core.api.personAccess
 import de.opennoodle.gallery.core.api.spaceAccess
 import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.collections.CardDensity
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
@@ -65,6 +66,8 @@ class PeopleState(
   val list: PeopleList = PeopleList(),
   val query: PeopleQuery = PeopleQuery(),
   val rules: EditRules = EditRules(CollectionContext(null)),
+  /** How big the faces are, as last pinched or chosen. */
+  val density: CardDensity = CardDensity.Medium,
 ) {
   /** Only a Gallery server knows pets: with one choice there is nothing to choose. */
   val canFilter: Boolean get() = rules.hasSpaces
@@ -108,12 +111,15 @@ class PeopleModel(
   private val spaces: Flow<List<Space>> = list.map { (_, list) -> space != null || list.people.any { it.ref.space != null } }
     .distinctUntilChanged().flatMapLatest { if (it) collections.spaces else flowOf(emptyList()) }.onStart { emit(emptyList()) }
 
-  val state: StateFlow<PeopleState> = combine(list, spaces, context) { (query, list), spaces, context ->
-    PeopleState(list, query, EditRules(context, spaces.associateBy { it.id }, space))
+  val state: StateFlow<PeopleState> = combine(list, spaces, context, settings.state.map { it.cards.people }.distinctUntilChanged()) { (query, list), spaces, context, density ->
+    PeopleState(list, query, EditRules(context, spaces.associateBy { it.id }, space), density)
   }.stateIn(scope, SharingStarted.WhileSubscribed(KEPT_MS), PeopleState())
 
   fun sort(by: PeopleSort) = settings.change { it.copy(peopleSort = by) }
   fun filter(by: PeopleFilter) = settings.change { it.copy(peopleFilter = by) }
+
+  /** Pinched, or chosen in the sort sheet. */
+  fun density(to: CardDensity) = settings.change { it.copy(cards = it.cards.copy(people = to)) }
 
   /** Again, for what could not be read. */
   fun retry() = collections.people.again()

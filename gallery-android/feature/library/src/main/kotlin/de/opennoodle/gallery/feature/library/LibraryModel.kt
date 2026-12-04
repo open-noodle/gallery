@@ -22,12 +22,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 
-/** How many photos a list has, and its newest for a cover. [cover] is null for an empty one. */
-class ListSummary(val count: Int, val cover: AssetDetails?) {
+/** How many photos a list has, and its newest for a cover. [cover] is null for an empty one; [color] is its colour, 0 when not known. */
+class ListSummary(val count: Int, val cover: AssetDetails?, val color: Int = 0) {
   val isEmpty: Boolean get() = count == 0
 
   override fun equals(other: Any?) = other is ListSummary && other.count == count && other.cover?.ref == cover?.ref &&
-    other.cover?.contentVersion == cover?.contentVersion
+    other.cover?.contentVersion == cover?.contentVersion && other.color == color
 
   override fun hashCode() = count * 31 + (cover?.ref?.hashCode() ?: 0)
 
@@ -51,7 +51,7 @@ fun TimelinePort.summaryOf(scope: TimelineScope): Flow<ListSummary> = flow {
         is TimelineState.Ready -> {
           val snapshot = state.snapshot
           if (snapshot.size == 0) emit(ListSummary.Empty)
-          else emit(ListSummary(snapshot.size, source.details(listOf(snapshot.key(0))).firstOrNull()))
+          else emit(ListSummary(snapshot.size, source.details(listOf(snapshot.key(0))).firstOrNull(), snapshot.colors[0]))
         }
       }
     }.distinctUntilChanged().collect { emit(it) }
