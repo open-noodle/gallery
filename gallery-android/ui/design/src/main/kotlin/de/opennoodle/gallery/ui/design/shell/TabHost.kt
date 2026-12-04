@@ -57,8 +57,14 @@ class TabHost(val tab: Tab, val dock: DockFold, private val onOpen: (Route) -> U
 
   // From the page.
 
-  /** Null: the tab's own name. */
+  /** Null: the tab's own name, beside the Gallery mark. */
   var title by mutableStateOf<TabTitle?>(null)
+
+  /** The mark and the tab's name stand for [title] for now: the Library at the very top of All. Changes swirl. */
+  var markStands by mutableStateOf(false)
+
+  /** Photos lie under the header, darkened: it is white, has no band of its own, and so are the status bar's icons. */
+  var overPhotos by mutableStateOf(false)
 
   /** Between the title and the account. */
   var actions by mutableStateOf<(@Composable RowScope.() -> Unit)?>(null)

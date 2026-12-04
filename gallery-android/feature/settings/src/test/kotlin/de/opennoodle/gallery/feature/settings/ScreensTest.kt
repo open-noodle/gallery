@@ -612,6 +612,13 @@ class ScreensTest {
   }
 
   @Test
+  fun `memories above the photos are on until switched off, as in the Library's display options`() {
+    photoGrid()
+    node("memory-lane").assertIsOn().assert(hasText("Show memories")).performClick().assertIsOff()
+    assertEquals(false, settings.photoGrid.memoryLane)
+  }
+
+  @Test
   fun `tiles per row is two to six and forgets the density two fingers chose`() {
     settings = settings.copy(photoGrid = settings.photoGrid.copy(density = 5))
     photoGrid()

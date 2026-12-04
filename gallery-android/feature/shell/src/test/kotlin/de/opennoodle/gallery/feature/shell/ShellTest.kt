@@ -112,7 +112,7 @@ class ShellTest {
   fun `a phone has three places, and search once there is one`() {
     show()
     for (tab in listOf(Tab.Photos, Tab.Spaces, Tab.Library)) tab(tab).assertIsDisplayed().assertHasClickAction()
-    tab(Tab.Photos).assertIsSelected().assertContentDescriptionEquals("Photos")
+    tab(Tab.Photos).assertIsSelected().assertContentDescriptionEquals("Library")
     assertGone("tab:Albums")
     assertGone("tab:Search")
     stage.hasSearch = true
@@ -183,7 +183,7 @@ class ShellTest {
     tab(Tab.Library).assertIsSelected()
     tab(Tab.Photos).assertIsNotSelected()
     assertEquals(Haptic.Tick.constant(), view.lastHaptic)
-    compose.onNodeWithTag("title").assertContentDescriptionEquals("Library")
+    compose.onNodeWithTag("title").assertContentDescriptionEquals("Collections")
     compose.runOnIdle {
       assertTrue(stage.hosts.getValue(Tab.Library).isShown)
       assertFalse(stage.hosts.getValue(Tab.Photos).isShown)
@@ -729,7 +729,7 @@ class ShellTest {
   @Test
   fun `the header names the tab, or says what its page says`() {
     show()
-    compose.onNodeWithTag("title").assertContentDescriptionEquals("Photos").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+    compose.onNodeWithTag("title").assertContentDescriptionEquals("Library").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     compose.runOnIdle { stage.hosts.getValue(Tab.Photos).title = TabTitle("3 March", "2025", order = 5, kind = 1) }
     compose.onNodeWithTag("title").assertContentDescriptionEquals("3 March, 2025")
     assertEquals("pages start under it", 8.dp + 60.dp + 24.dp, compose.runOnIdle { stage.hosts.getValue(Tab.Photos).room.top })
@@ -787,7 +787,7 @@ class ShellTest {
   }
 
   @Test
-  fun `the sync line comes late, at the top, and moves nothing`() {
+  fun `the sync line comes late, where the photos begin, and moves nothing`() {
     show()
     val before = listOf("title", "account", "list:Photos", "dock-tabs").map(::bounds)
     compose.mainClock.autoAdvance = false
@@ -800,7 +800,7 @@ class ShellTest {
     assertGone("sync-line")
     pass(400)
     compose.onNodeWithTag("sync-line").assertIsDisplayed()
-    assertNear(0f, bounds("sync-line").top)
+    assertNear(8f + 60f + 24f - 3f, bounds("sync-line").top)
     assertNear(2f, bounds("sync-line").height)
     assertEquals(before, listOf("title", "account", "list:Photos", "dock-tabs").map(::bounds))
     sync(false)

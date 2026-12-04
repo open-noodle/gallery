@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -39,6 +40,7 @@ import de.opennoodle.gallery.core.model.Navigation
 import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.DisplayGroup
 import de.opennoodle.gallery.ui.design.shell.DisplayOption
@@ -49,6 +51,7 @@ import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.shell.TabHost
 import de.opennoodle.gallery.ui.design.shell.TabPage
 import de.opennoodle.gallery.ui.design.shell.TabTap
+import de.opennoodle.gallery.ui.design.shell.TabTitle
 import de.opennoodle.gallery.ui.design.shell.foldsDock
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
 import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
@@ -124,6 +127,9 @@ class ShellStage {
   var castingTo by mutableStateOf<String?>(null)
   var casts = 0
 
+  /** What the Library page says from its first frame. */
+  var photosTitle: TabTitle? = null
+
   /** Something over everything. Null: there is nothing. */
   var over by mutableStateOf<OverHost?>(null)
   var hasOver by mutableStateOf(false)
@@ -163,6 +169,10 @@ class ShellStage {
       host.display = display
       host.selecting = selecting
     }
+    // Spaces has a button of its own where Library and Collections have the account's picture.
+    if (host.tab == Tab.Spaces) LaunchedEffect(host) { host.actions = { RoundButton(Icons.Tune, "Sort", "action:Spaces") { } } }
+    // A page that says its title from its first frame, as the Library does.
+    if (host.tab == Tab.Photos) photosTitle?.let { SideEffect { host.title = it } }
     OnBack(BackLayer.Selection, host.tab == Tab.Photos && selecting && host.isShown) { selecting = false }
     val list = rememberLazyListState()
     LazyColumn(Modifier.fillMaxSize().testTag("list:${host.tab}").foldsDock(host.dock, list), list) {

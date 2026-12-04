@@ -220,13 +220,15 @@ sealed interface Mark {
 
 /** Null while nothing is known, and where the picture has nothing to add. */
 fun mark(said: Said): Mark? = when (said.case) {
-  Case.Loading, Case.Looking, Case.Away -> null
+  // Photos in the server's trash are where the user put them (Cleanup puts them there): no "!" for them, and no check either,
+  // which would say they are backed up (as on iOS).
+  Case.Loading, Case.Looking, Case.Away, Case.Trashed -> null
   Case.NotSetUp, Case.Off, Case.NothingChosen -> Mark.Off
   Case.Uploading -> Mark.Working(said.progress)
   Case.Checking, Case.Preparing, Case.Confirming -> Mark.Working(null)
   Case.AwayWaiting, Case.Paused, Case.Unmetered, Case.PartUnmetered, Case.Charger, Case.Battery, Case.Queued -> Mark.Waiting
   Case.NoPhotoAccess, Case.NeedsLocation, Case.LocalNetwork, Case.NewNetwork, Case.WrongServer, Case.CannotRead, Case.IndexFailed, Case.Unread,
-  Case.NeedsAttention, Case.Trashed, Case.OnlyPicked,
+  Case.NeedsAttention, Case.OnlyPicked,
   -> Mark.Attention
   Case.SignedOut, Case.SessionEnded, Case.DeviceFull, Case.AwaySince, Case.ServerTrouble, Case.QuotaFull, Case.Stale, Case.Failed -> Mark.Failing
   Case.Empty, Case.AwayDone, Case.Some, Case.Kept, Case.Done -> Mark.Done

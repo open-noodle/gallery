@@ -11,21 +11,21 @@ import de.opennoodle.gallery.ui.design.strings.tr
 /** One place of the bar or the rail. [tab] null: search. */
 internal class Place(val tab: Tab?, val label: String, val on: ImageVector, val off: ImageVector, val enabled: Boolean)
 
-/** `gallery_nav_destination.dart`, with the prototype's icons. */
+/** As on iOS: every photo is the Library, and what was the Library is Collections. The ids stay. */
 internal val Tab.label: StringKey
   get() = when (this) {
-    Tab.Photos -> S.nav_photos
+    Tab.Photos -> S.library
     Tab.Albums -> S.nav_albums
     Tab.Spaces -> S.spaces
-    Tab.Library -> S.nav_library
+    Tab.Library -> S.collections
   }
 
 @Composable
 internal fun Tab.place(enabled: Boolean): Place = when (this) {
-  Tab.Photos -> Place(this, tr(label), Icons.Photos, Icons.PhotosOutline, enabled)
+  Tab.Photos -> Place(this, tr(label), Icons.PhotoLibrary, Icons.PhotoLibraryOutline, enabled)
   Tab.Albums -> Place(this, tr(label), Icons.Albums, Icons.AlbumsOutline, enabled)
   Tab.Spaces -> Place(this, tr(label), Icons.Spaces, Icons.SpacesOutline, enabled)
-  Tab.Library -> Place(this, tr(label), Icons.Library, Icons.LibraryOutline, enabled)
+  Tab.Library -> Place(this, tr(label), Icons.CollectionsBookmark, Icons.CollectionsBookmarkOutline, enabled)
 }
 
 @Composable

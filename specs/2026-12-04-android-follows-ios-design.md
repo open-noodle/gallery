@@ -56,7 +56,12 @@ Icons: Material `PhotoLibrary` (Library) and `CollectionsBookmark` (Collections)
   the grid's own drawing (RenderNode + RenderEffect), tint only on API 30. Same in light and dark. Cross-fade 240 ms. Only on
   the Library tab's timeline; other tabs keep the surface band. Reference: `Sources/UIDesign/Shell.swift:252-290`,
   `PhotosTab.swift:128-140`.
-- **Sync line** moves to where the photos begin (header bottom − 3 dp) on the Library tab.
+- **Sync line** moves to where the photos begin (header bottom − 3 dp) on the Library tab. As built: 3 dp above the page's
+  room top (header plus the 24 dp gap), which is where the Library's photos begin on Android.
+- **As built, the header's side:** pages tell the shared `Header` through `TabHost.markStands` (the mark stands for the
+  title) and `TabHost.overPhotos` (white, no band of its own, light status-bar icons); the Library tab reads them from
+  `TimelineState.isAtTop`, `photosUnderTitle` and `datesOnPhotos` (feature/photos `GridTop.kt`). The mark's button reads
+  "Library" to TalkBack. The rest of the Library tab's re-tap is iOS's: on Years or Months it goes to All, on All to the top.
 
 ## 4. Timeline grid
 
@@ -101,7 +106,9 @@ The picture's badge and the account sheet follow iOS: badge states off, waiting,
 read-only (eye, picture greyed). While it shows attention or failing, the account sheet opens with a `Notice` saying what is
 wrong and a `MainButton` that fixes it (same causes and remedies as iOS's `ShellMark`). Photos in the server's trash raise
 nothing. Reference: `Sources/UIDesign/Shell.swift:125-163`, `Sources/FeatureShell/AccountSheet.swift:69-75`,
-`Sources/FeatureBackup/ShellMark.swift`. The backup card's speed gets its own line with tabular digits, so the card no
+`Sources/FeatureBackup/ShellMark.swift`. As built, the button leads to the backup page, as iOS's does, and is labelled with
+the remedy. Still different from iOS: an empty backup (nothing chosen has photos) keeps its check on Android, where iOS
+shows nothing. The backup card's speed gets its own line with tabular digits, so the card no
 longer changes height.
 
 ## 8. Pages

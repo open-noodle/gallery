@@ -1,5 +1,30 @@
 package de.opennoodle.gallery.feature.shell
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.ui.design.components.GalleryMark
+import de.opennoodle.gallery.ui.design.components.GalleryMarkSide
+import de.opennoodle.gallery.ui.design.components.Swirl
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -22,7 +47,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -116,8 +140,14 @@ enum class Connection {
   }
 }
 
-/** What backup shows on the account's picture, and in a row of the account sheet. Slice 10 provides it. */
-class BackupSlot(val badge: BackupBadge, val sentence: String, val onOpen: () -> Unit)
+/**
+ * What backup shows on the account's picture, and in a row of the account sheet. Slice 10 provides it. [trouble]: while the
+ * picture has its "!", what the sheet says first, with a button that leads to backup.
+ */
+class BackupSlot(val badge: BackupBadge, val sentence: String, val trouble: BackupTrouble? = null, val onOpen: () -> Unit)
+
+/** What is wrong with backup, and what the button that leads to it says (iOS `BackupTrouble`). */
+class BackupTrouble(val text: String, val action: String)
 
 sealed interface BackupBadge {
   data object Off : BackupBadge
@@ -156,34 +186,152 @@ internal fun Header(
   modifier: Modifier = Modifier,
   castingTo: String? = null,
   onCast: () -> Unit = {},
+  onHome: () -> Unit = {},
+  readOnly: Boolean = false,
 ) {
-  val title = host.title ?: TabTitle(name)
-  val surface = MaterialTheme.colorScheme.surface
+  val policy = LocalMotionPolicy.current
   val height = headerHeight()
-  Box(modifier.fillMaxWidth()) {
-    Box(Modifier.fillMaxWidth().height(topInset() + height + 32.dp).background(Brush.verticalGradient(0f to surface, .76f to surface, 1f to surface.copy(alpha = 0f))))
-    Row(
-      Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End))
-        .padding(start = 18.dp, end = 14.dp, top = HeaderTop).fillMaxWidth().heightIn(min = height - HeaderTop),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      // One thing to read, whatever rolls.
-      Column(
-        Modifier.weight(1f).testTag("title").clearAndSetSemantics {
-          contentDescription = listOfNotNull(title.text, title.line).joinToString(", ")
-          heading()
-        },
-      ) {
-        Rolling(title.text, title, MaterialTheme.typography.titleStyle(), MaterialTheme.colorScheme.onSurface)
-        title.line?.let { Rolling(it, title, MaterialTheme.typography.lineStyle(), MaterialTheme.colorScheme.onSurfaceVariant) }
+  // On the darkened photos the title, its line and the buttons are white, in light and dark alike.
+  val white by animateFloatAsState(if (host.overPhotos) 1f else 0f, policy.fade(Duration.Base), label = "white")
+  LightStatusIcons(host.overPhotos && host.isShown)
+  val colors = MaterialTheme.colorScheme
+  val surface = colors.surface
+  val ink = colors.copy(onSurface = lerp(colors.onSurface, OnPhoto.content, white), onSurfaceVariant = lerp(colors.onSurfaceVariant, OnPhoto.content.copy(alpha = .8f), white))
+  MaterialTheme(ink, MaterialTheme.shapes, MaterialTheme.typography) {
+    CompositionLocalProvider(LocalContentColor provides ink.onSurface) {
+      Box(modifier.fillMaxWidth()) {
+        Box(
+          Modifier.fillMaxWidth().height(topInset() + height + 32.dp).graphicsLayer { alpha = 1 - white }
+            .background(Brush.verticalGradient(0f to surface, .76f to surface, 1f to surface.copy(alpha = 0f))),
+        )
+        // One height whatever the tab and its title: the mark, the name, the icons and the picture never move.
+        Row(
+          Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End))
+            .padding(start = 18.dp, end = 14.dp, top = HeaderTop).fillMaxWidth().height(height - HeaderTop),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          TitleSide(host, name, onHome, Modifier.weight(1f).fillMaxHeight())
+          ConnectionMark(connection, onAccount)
+          // While photos are on a television, every main bar says so and leads to it (`immich_sliver_app_bar.dart`).
+          if (castingTo != null) CastMark(castingTo, onCast)
+          host.actions?.invoke(this)
+          // Where the account is at home, as on iOS; the other tabs have their own buttons there.
+          if (host.tab == Tab.Photos || host.tab == Tab.Library) AccountButton(account, readOnly, onAccount, onReadOnly)
+        }
       }
-      ConnectionMark(connection, onAccount)
-      // While photos are on a television, every main bar says so and leads to it (`immich_sliver_app_bar.dart`).
-      if (castingTo != null) CastMark(castingTo, onCast)
-      host.actions?.invoke(this)
-      AccountButton(account, onAccount, onReadOnly)
     }
   }
+}
+
+/**
+ * The mark and the tab's name, or what the page says. One value goes from the mark (1) to the page's title (0): the mark swirls
+ * into its centre as the title comes in, and back; a turn halfway goes back from where it stands. The first look is placed.
+ */
+@Composable
+private fun TitleSide(host: TabHost, name: String, onHome: () -> Unit, modifier: Modifier) {
+  val policy = LocalMotionPolicy.current
+  val title = host.title
+  val stands = title == null || host.markStands
+  val current by rememberUpdatedState(stands)
+  // Below 0 until the page's first frame has said what it shows.
+  val reveal = remember(host) { Animatable(-1f) }
+  LaunchedEffect(host) {
+    withFrameNanos { }
+    reveal.snapTo(if (current) 1f else 0f)
+    snapshotFlow { current }.collectLatest { on -> policy.fading { reveal.animateTo(if (on) 1f else 0f, policy.swirl()) } }
+  }
+  val p = if (reveal.value < 0f) (if (stands) 1f else 0f) else reveal.value
+  val mark = Swirl.mark(p)
+  val reduced = policy.reduced
+  val start = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TransformOrigin(1f, .5f) else TransformOrigin(0f, .5f)
+  Box(modifier) {
+    // One thing to read, whatever rolls or swirls.
+    val said = if (stands) name else listOfNotNull(title.text.ifEmpty { null }, title.line).joinToString(", ").ifEmpty { name }
+    Box(
+      Modifier.fillMaxSize().testTag("title").semantics(mergeDescendants = true) {
+        contentDescription = said
+        heading()
+      },
+      contentAlignment = Alignment.CenterStart,
+    ) {
+      if (title != null) {
+        val dates = Swirl.dates(p)
+        Column(
+          Modifier.clearAndSetSemantics { }.graphicsLayer {
+            alpha = dates
+            if (!reduced) {
+              scaleX = .94f + .06f * dates
+              scaleY = scaleX
+              transformOrigin = start
+              val blur = (1 - dates) * 4.dp.toPx()
+              renderEffect = if (blur > .5f) BlurEffect(blur, blur) else null
+            }
+          },
+        ) {
+          Rolling(title.text, title, MaterialTheme.typography.titleStyle(), MaterialTheme.colorScheme.onSurface)
+          title.line?.let { Rolling(it, title, MaterialTheme.typography.lineStyle(), MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+      }
+      if (mark > 0f) {
+        val named = Swirl.name(p)
+        val type = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+        BasicText(
+          name, Modifier.padding(start = NAME_START).testTag("title-name").clearAndSetSemantics { }.graphicsLayer {
+            alpha = named
+            if (!reduced) {
+              scaleX = .94f + .06f * named
+              scaleY = scaleX
+              transformOrigin = start
+              val blur = (1 - named) * 4.dp.toPx()
+              renderEffect = if (blur > .5f) BlurEffect(blur, blur) else null
+            }
+          },
+          style = LocalTextStyle.current.merge(type).merge(TextStyle(color = MaterialTheme.colorScheme.onSurface)),
+          maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased(type.fontSize * .7f, type.fontSize, 1.sp),
+        )
+      }
+    }
+    if (mark > 0f) HomeMark(mark, !reduced, onHome, Modifier.align(Alignment.CenterStart))
+  }
+}
+
+/** The mark leads to the Library; on the Library it is the Library tapped again. */
+@Composable
+private fun HomeMark(shown: Float, turns: Boolean, onHome: () -> Unit, modifier: Modifier) {
+  val source = remember { MutableInteractionSource() }
+  val label = tr(S.library)
+  // 4 dp in from where the title starts, as on iOS, in a target of 48.
+  Box(
+    modifier.offset(x = -(MARK_TARGET - GalleryMarkSide) / 2 + 4.dp).size(MARK_TARGET).testTag("home-mark")
+      .clickable(source, null, role = Role.Button, onClick = onHome).semantics { contentDescription = label }
+      .focusRing(source, CircleShape).pressed(source, Press.Control),
+    Alignment.Center,
+  ) { GalleryMark(Modifier.size(GalleryMarkSide).testTag("home-mark-picture"), shown, turns) }
+}
+
+private val MARK_TARGET = 48.dp
+
+/** Where the tab's name starts: beside the mark, 10 dp from it. */
+private val NAME_START = 4.dp + GalleryMarkSide + 10.dp
+
+/** The status bar's icons light while photos lie under them, and as they were after. */
+@Composable
+private fun LightStatusIcons(on: Boolean) {
+  if (!on) return
+  val view = LocalView.current
+  DisposableEffect(view) {
+    val window = view.context.activity()?.window ?: return@DisposableEffect onDispose { }
+    val bars = WindowCompat.getInsetsController(window, view)
+    val was = bars.isAppearanceLightStatusBars
+    bars.isAppearanceLightStatusBars = false
+    onDispose { bars.isAppearanceLightStatusBars = was }
+  }
+}
+
+private tailrec fun Context.activity(): Activity? = when (this) {
+  is Activity -> this
+  is ContextWrapper -> baseContext.activity()
+  else -> null
 }
 
 /** One line, as large as it may be and fits. It rolls the way its order goes, and only when the words change. */
@@ -245,7 +393,7 @@ private fun ConnectionMark(connection: Connection, onAccount: () -> Unit) {
 }
 
 @Composable
-private fun AccountButton(account: AccountMark, onAccount: () -> Unit, onReadOnly: () -> Unit) {
+private fun AccountButton(account: AccountMark, readOnly: Boolean, onAccount: () -> Unit, onReadOnly: () -> Unit) {
   val haptics = LocalHaptics.current
   val source = remember { MutableInteractionSource() }
   val label = tr(S.logged_in_as, "user" to account.name)
@@ -263,21 +411,28 @@ private fun AccountButton(account: AccountMark, onAccount: () -> Unit, onReadOnl
       if (state.isNotEmpty()) stateDescription = state
     }.focusRing(source, CircleShape).pressed(source, Press.Control),
     Alignment.Center,
-  ) { BackupMark(account.backup?.badge) { Avatar(account.name, account.color, account.picture, 40.dp) } }
+  ) { BackupMark(account.backup?.badge, readOnly) { Avatar(account.name, account.color, account.picture, 40.dp, muted = readOnly) } }
 }
 
-/** The picture, with a ring while backup works and a sign when it has something to say. */
+/**
+ * The picture, with a ring while backup works and a sign when it has something to say: off, waiting, attention (failing too:
+ * what fails needs looking at), done (a check). In view-only mode the picture is grey and the sign an eye (iOS `AvatarButton`).
+ */
 @Composable
-private fun BackupMark(badge: BackupBadge?, content: @Composable () -> Unit) {
+private fun BackupMark(badge: BackupBadge?, readOnly: Boolean, content: @Composable () -> Unit) {
   val policy = LocalMotionPolicy.current
   val colors = MaterialTheme.colorScheme
-  val working = badge as? BackupBadge.Working
+  val working = (badge as? BackupBadge.Working)?.takeIf { !readOnly }
   val ring by animateFloatAsState(if (working != null) 1f else 0f, policy.movement(Spring.Snappy), label = "ring")
-  val sign = when (badge) {
-    null, is BackupBadge.Working, BackupBadge.Done -> null
-    BackupBadge.Attention, BackupBadge.Failing -> Icons.Important
-    BackupBadge.Off -> Icons.CloudOff
-    BackupBadge.Waiting -> Icons.Clock
+  val sign = when {
+    readOnly -> Icons.Show
+    else -> when (badge) {
+      null, is BackupBadge.Working -> null
+      BackupBadge.Attention, BackupBadge.Failing -> Icons.Important
+      BackupBadge.Off -> Icons.CloudOff
+      BackupBadge.Waiting -> Icons.Clock
+      BackupBadge.Done -> Icons.Check
+    }
   }
   Box(Modifier.size(48.dp), Alignment.Center) {
     Box(Modifier.graphicsLayer {
@@ -294,9 +449,10 @@ private fun BackupMark(badge: BackupBadge?, content: @Composable () -> Unit) {
       )
     }
     if (sign != null) {
-      val bad = badge == BackupBadge.Failing || badge == BackupBadge.Attention
+      val bad = !readOnly && (badge == BackupBadge.Failing || badge == BackupBadge.Attention)
+      val named = if (readOnly) "read-only" else if (bad) "attention" else badge.toString()
       Box(
-        Modifier.align(Alignment.BottomEnd).size(18.dp).background(colors.surface, CircleShape).padding(1.5.dp)
+        Modifier.align(Alignment.BottomEnd).testTag("account-sign:$named").size(18.dp).background(colors.surface, CircleShape).padding(1.5.dp)
           .background(if (bad) colors.error else colors.surfaceContainerHighest, CircleShape),
         Alignment.Center,
       ) { Icon(sign, null, Modifier.size(11.dp), tint = if (bad) colors.onError else colors.onSurfaceVariant) }

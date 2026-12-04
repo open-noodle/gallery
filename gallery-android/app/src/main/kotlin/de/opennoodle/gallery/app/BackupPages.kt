@@ -85,10 +85,12 @@ import de.opennoodle.gallery.feature.backup.mark
 import de.opennoodle.gallery.feature.backup.openSettings
 import de.opennoodle.gallery.feature.backup.say
 import de.opennoodle.gallery.feature.backup.sentence
+import de.opennoodle.gallery.feature.backup.trouble
 import de.opennoodle.gallery.feature.backup.sign
 import de.opennoodle.gallery.feature.backup.suggestion
 import de.opennoodle.gallery.feature.shell.BackupBadge
 import de.opennoodle.gallery.feature.shell.BackupSlot
+import de.opennoodle.gallery.feature.shell.BackupTrouble
 import de.opennoodle.gallery.feature.shell.account.AccountRow
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
@@ -121,9 +123,12 @@ fun rememberBackupSlot(core: AppCore, open: () -> Unit): BackupSlot? {
     Mark.Failing -> BackupBadge.Failing
     Mark.Done -> BackupBadge.Done
   }
-  val sentence = remember(said, strings, situation.now) { strings.sentence(said, Moments(strings, android.text.format.DateFormat.is24HourFormat(context)), situation.now) }
+  val moments = Moments(strings, android.text.format.DateFormat.is24HourFormat(context))
+  val sentence = remember(said, strings, situation.now) { strings.sentence(said, moments, situation.now) }
+  // While the picture has its "!", the account sheet says it first, with a way to backup.
+  val trouble = remember(said, strings, situation.now) { strings.trouble(said, moments, situation.now)?.let { BackupTrouble(it.text, it.action) } }
   val current by rememberUpdatedState(open)
-  return remember(badge, sentence) { badge?.let { BackupSlot(it, sentence) { current() } } }
+  return remember(badge, sentence, trouble?.text, trouble?.action) { badge?.let { BackupSlot(it, sentence, trouble) { current() } } }
 }
 
 /** The same in the account sheet, with the sign of the page it leads to: no check while anything is on its way. */

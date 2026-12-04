@@ -35,6 +35,10 @@ import de.opennoodle.gallery.core.rest.account.Usage
 import de.opennoodle.gallery.core.rest.connect.VersionNotice
 import de.opennoodle.gallery.feature.shell.BackupBadge
 import de.opennoodle.gallery.feature.shell.BackupSlot
+import de.opennoodle.gallery.feature.shell.BackupTrouble
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.assertTextEquals
+import org.junit.Assert.assertTrue
 import de.opennoodle.gallery.feature.shell.Window
 import de.opennoodle.gallery.ui.design.components.Icons
 import org.junit.Assert.assertEquals
@@ -214,6 +218,25 @@ class AccountSheetTest {
     tap("backup")
     tap("free-up-space")
     assertEquals(listOf("close", "backup", "close", "free"), done)
+  }
+
+  /**
+   * Given the picture's "!", when the sheet opens, then it says first what is wrong and offers what fixes it, which leads to
+   * backup; once backup is fine again it says nothing of the kind.
+   */
+  @Test
+  fun `while the picture has its sign the sheet says first what is wrong, and how to fix it`() {
+    state = state.copy(backup = BackupSlot(BackupBadge.Failing, "2 photos could not be backed up", BackupTrouble("2 photos could not be backed up", "See why")) { done += "backup" })
+    show()
+    val notice = compose.onNodeWithTag("backup-trouble-notice", useUnmergedTree = true).getUnclippedBoundsInRoot()
+    val person = compose.onNodeWithTag("picture").getUnclippedBoundsInRoot()
+    assertTrue("before the person: $notice $person", notice.top < person.top)
+    compose.onNodeWithTag("backup-trouble").assertTextEquals("See why").performClick()
+    assertEquals(listOf("close", "backup"), done)
+    state = state.copy(backup = BackupSlot(BackupBadge.Done, "Everything is backed up") { })
+    compose.waitForIdle()
+    assertGone("backup-trouble")
+    assertGone("backup-trouble-notice")
   }
 
   @Test

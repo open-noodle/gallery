@@ -77,6 +77,12 @@ class PicturesTest {
 
   @Test fun phoneDark() = shell("phone-dark", dark = true) { stage.display = stage.options(narrowed = true) }
 
+  /** The Library scrolled: photos under the header, which is white and has no band of its own. */
+  @Test fun phoneOverPhotos() = shell("phone-over-photos", dark = true) {
+    stage.hosts.getValue(Tab.Photos).title = TabTitle("3 March", "2025")
+    stage.hosts.getValue(Tab.Photos).overPhotos = true
+  }
+
   @Test fun phoneAsShippedNow() {
     stage.hasSearch = false
     stage.display = null

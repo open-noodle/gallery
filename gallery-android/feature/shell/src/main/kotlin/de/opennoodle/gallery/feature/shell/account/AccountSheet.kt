@@ -133,6 +133,13 @@ fun AccountContent(state: AccountState, actions: AccountActions, onClose: () -> 
     modifier.testTag("account-sheet").verticalScroll(rememberScrollState()),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
+    // First, while the picture has its "!": what is wrong and the way out, not a page of information to search (iOS).
+    state.backup?.let { backup ->
+      backup.trouble?.let { trouble ->
+        Notice(trouble.text, Modifier.testTag("backup-trouble-notice"))
+        MainButton(trouble.action, { leaving(backup.onOpen) }, Modifier.testTag("backup-trouble"))
+      }
+    }
     Person(state, actions)
     if (state.pictureFailed) Problem(tr(S.errors_unable_to_set_profile_picture))
     if (state.policy.readOnly) Notice(tr(S.profile_drawer_readonly_mode), Modifier.testTag("read-only-notice"), warning = false)

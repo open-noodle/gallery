@@ -15,6 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
@@ -61,13 +63,15 @@ internal fun decodeAvatar(file: ByteArray): ImageBitmap? {
 
 /** Says nothing by itself; what it stands on does. */
 @Composable
-fun Avatar(name: String, color: String, picture: ImageBitmap?, size: Dp, modifier: Modifier = Modifier) {
-  val back = avatarColor(color) ?: MaterialTheme.colorScheme.primary
+fun Avatar(name: String, color: String, picture: ImageBitmap?, size: Dp, modifier: Modifier = Modifier, muted: Boolean = false) {
+  // Muted, as in view-only mode: grey, the picture without its colours.
+  val back = if (muted) MaterialTheme.colorScheme.outline else avatarColor(color) ?: MaterialTheme.colorScheme.primary
   if (picture != null) {
-    Image(picture, null, modifier.size(size).clip(CircleShape), contentScale = ContentScale.Crop)
+    val grey = if (muted) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null
+    Image(picture, null, modifier.size(size).clip(CircleShape), contentScale = ContentScale.Crop, colorFilter = grey)
   } else {
     Box(modifier.size(size).background(back, CircleShape).clearAndSetSemantics { }, Alignment.Center) {
-      val ink = if (avatarColor(color) == null) MaterialTheme.colorScheme.onPrimary else if (back.luminance() > .5f) Color.Black else Color.White
+      val ink = if (muted) MaterialTheme.colorScheme.surface else if (avatarColor(color) == null) MaterialTheme.colorScheme.onPrimary else if (back.luminance() > .5f) Color.Black else Color.White
       val letter = name.firstOrNull()?.toString()?.uppercase().orEmpty()
       // Part of a picture, so it does not follow the font size.
       val fontSize = with(LocalDensity.current) { (size * .42f).toSp() }

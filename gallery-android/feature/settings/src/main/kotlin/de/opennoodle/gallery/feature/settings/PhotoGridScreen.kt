@@ -52,6 +52,7 @@ fun PhotoGridScreen(
     }
     Group {
       SwitchRow(null, tr(S.timeline_day_headings), null, settings.dayHeadings, "day-headings") { on -> onChange { it.copy(dayHeadings = on) } }
+      SwitchRow(null, tr(S.timeline_show_memories), null, settings.memoryLane, "memory-lane") { on -> onChange { it.copy(memoryLane = on) } }
       SwitchRow(null, tr(S.theme_setting_asset_list_storage_indicator_title), null, settings.storageIndicator, "storage-indicator") { on -> onChange { it.copy(storageIndicator = on) } }
       if (hasSpaces) SwitchRow(null, tr(S.show_space_badges), tr(S.show_space_badges_description), settings.spaceBadges, "space-badges") { on -> onChange { it.copy(spaceBadges = on) } }
       SwitchRow(null, tr(S.theme_setting_asset_list_smooth_scrubbing_title), tr(S.theme_setting_asset_list_smooth_scrubbing_subtitle), settings.smoothScrubbing, "smooth-scrubbing") { on -> onChange { it.copy(smoothScrubbing = on) } }
