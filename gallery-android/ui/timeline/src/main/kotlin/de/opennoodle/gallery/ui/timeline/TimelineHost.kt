@@ -28,8 +28,12 @@ internal class TimelineHost(context: Context, fontScale: Float) : FrameLayout(co
   var onLaneHeight: (Int) -> Unit = {}
   var onEdge: (Float) -> Unit = {}
 
+  private val scrubber = ScrubberLayer(context, grid)
+
   init {
     addView(grid, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    addView(scrubber, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    grid.scrubberLayer = scrubber
     clipChildren = true
   }
 
@@ -54,7 +58,8 @@ internal class TimelineHost(context: Context, fontScale: Float) : FrameLayout(co
       }
     }
     this.lane = view
-    addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+    // Below the scrubber, which goes over it.
+    addView(view, indexOfChild(scrubber), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
   }
 
   fun moveEdge(to: Float) {
@@ -81,7 +86,11 @@ internal class TimelineHost(context: Context, fontScale: Float) : FrameLayout(co
     when (event.actionMasked) {
       MotionEvent.ACTION_DOWN -> {
         forget()
-        if (laneHeight > 0 && event.y < edge && event.y > edge - laneHeight) down = MotionEvent.obtain(event)
+        if (laneHeight > 0 && event.y < edge && event.y > edge - laneHeight) {
+          down = MotionEvent.obtain(event)
+          // The scrubber's handle over the memories is the grid's from the first touch.
+          if (grid.scrubber.isOnHandle(event.x, event.y)) return takeOver()
+        }
       }
       // Two fingers zoom the grid wherever they are.
       MotionEvent.ACTION_POINTER_DOWN -> if (down != null) {
@@ -116,4 +125,15 @@ internal class TimelineHost(context: Context, fontScale: Float) : FrameLayout(co
     down?.recycle()
     down = null
   }
+}
+
+/** Draws the grid's scrubber above everything over the grid, such as the memories. Touches pass through it. */
+@SuppressLint("ViewConstructor")
+internal class ScrubberLayer(context: Context, private val grid: TimelineView) : View(context) {
+  init {
+    importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    setWillNotDraw(false)
+  }
+
+  override fun onDraw(canvas: android.graphics.Canvas) = grid.paintScrubber(canvas)
 }

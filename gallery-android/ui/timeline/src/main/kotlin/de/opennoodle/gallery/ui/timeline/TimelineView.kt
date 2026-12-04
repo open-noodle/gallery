@@ -271,9 +271,9 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
 
   private fun remeasure() {
     model.resize(GridMetrics(width, height, dp, topInset, bottomInset, head + lane, foot, isRtl, GridPainter.textScale(fontScale), lane))
-    // Below the header and the memories over the first photos, and above the bar: not behind any of them, also with the handle at
-    // the newest end, where the memories stand.
-    scrubArea.set(width, height, model.metrics.photosFrom + lane, model.metrics.photosTo, isRtl, Scrubber.INSET * dp)
+    // From where the header ends to where the bar begins. At the top the memories stand there: the scrubber goes over them, drawn
+    // above them by the host's [ScrubberLayer] (owner, 2026-12-04).
+    scrubArea.set(width, height, model.metrics.photosFrom, model.metrics.photosTo, isRtl, Scrubber.INSET * dp)
     waiting?.let { (snapshot, anchor) -> if (model.isLaidOut) place(snapshot, anchor) }
     layoutChanged()
   }
@@ -651,7 +651,21 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
   private fun paint() {
     val canvas = canvas ?: return
     if (seeThrough.shown > 0f) seeThrough.paint(canvas, width, height, topInset, paintGrid) else painter.paint(canvas, frameAt)
-    scrubber.paint(canvas)
+    if (scrubberLayer == null) scrubber.paint(canvas)
+  }
+
+  /** Where the scrubber is drawn when something lies over the grid, such as the memories: above it. Null: the grid draws it. */
+  internal var scrubberLayer: View? = null
+
+  /** The scrubber as this frame planned it, on [scrubberLayer]'s canvas, which lies exactly over the grid. */
+  internal fun paintScrubber(canvas: Canvas) {
+    if (model.hasPhotos && pictures != null) scrubber.paint(canvas)
+  }
+
+  // Whatever redraws the grid redraws the scrubber above it too, in the same frame.
+  override fun invalidate() {
+    super.invalidate()
+    scrubberLayer?.invalidate()
   }
 
   private var reportedEdge = Float.NaN

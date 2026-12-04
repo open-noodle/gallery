@@ -3,6 +3,7 @@ package de.opennoodle.gallery.ui.timeline
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
+import android.view.ViewGroup
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -53,9 +54,9 @@ class TimelineTest {
   private val stage = TimelineStage()
   private val view get() = stage.state.view!!
 
-  private fun lane() {
+  private fun lane(height: Int = 120) {
     stage.lane = {
-      Row(Modifier.fillMaxWidth().height(120.dp).testTag("lane").horizontalScroll(sideways)) {
+      Row(Modifier.fillMaxWidth().height(height.dp).testTag("lane").horizontalScroll(sideways)) {
         repeat(10) { Box(Modifier.size(100.dp).testTag("card$it").clickable { tapped += it }) }
       }
     }
@@ -273,6 +274,41 @@ class TimelineTest {
     compose.waitForIdle()
     assertTrue(view.model.scroll > 100)
     assertTrue("a drag is no tap", tapped.isEmpty())
+  }
+
+  @Test fun `the scrubber goes over the memories, drawn above them, and its handle is held there`() {
+    stage.snapshot = photos(5000)
+    // As tall as the memories are.
+    lane(240)
+    compose.setContent { stage.Show() }
+    compose.waitForIdle()
+    frames(3)
+    val laneBottom = compose.onNodeWithTag("lane").fetchSemanticsNode().boundsInRoot.bottom
+    assertTrue("the track begins on the memories: ${view.scrubTop} < $laneBottom", view.scrubTop < laneBottom)
+    // Above the memories in the stack: the last thing drawn.
+    val host = view.parent as ViewGroup
+    assertTrue(host.getChildAt(host.childCount - 1) is ScrubberLayer)
+    // Taken to the newest end, its handle is on the memories, and it is held there, not by the memories.
+    compose.runOnUiThread { view.moveBy(3000.0) }
+    frames(3)
+    val right = view.width - 8f
+    compose.onNodeWithTag("grid").performTouchInput {
+      down(Offset(right, view.scrubber.handleY))
+      moveTo(Offset(right, 0f))
+      up()
+    }
+    frames(10)
+    assertEquals(0.0, view.model.scroll, 1.0)
+    assertTrue("${view.scrubber.handleY} on the memories", view.scrubber.handleY < laneBottom)
+    compose.onNodeWithTag("grid").performTouchInput {
+      down(Offset(right, view.scrubber.handleY))
+      moveTo(Offset(right, view.scrubber.handleY + 200f))
+    }
+    frames(3)
+    assertTrue("the grid scrubs", view.model.scroll > 100)
+    compose.onNodeWithTag("grid").performTouchInput { up() }
+    assertEquals(0, sideways.value)
+    assertTrue(tapped.isEmpty())
   }
 
   @Test fun `two fingers on the lane zoom the grid`() {

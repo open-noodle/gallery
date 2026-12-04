@@ -640,15 +640,15 @@ class TimelineViewTest {
     }
   }
 
-  @Test fun `the scrubber runs from below the header and the memories to above the bar the page leaves room for`() {
+  @Test fun `the scrubber runs from just below the header, over the memories, to above the bar the page leaves room for`() {
     show()
     for (lane in listOf(0f, 200f)) {
       view.setRoom(80f, 60f, 220f, 400f, lane)
-      // Where the photos begin at the top and end: below the header and the memories over the first photos, above the bar. The
-      // handle at the newest end never goes behind the memories.
-      assertTrue("top ${view.scrubTop} lane $lane", view.scrubTop - 24 * dp >= 300f + lane)
+      // From where the header ends, which is where the memories begin, to above the bar: the owner wants it over the memories
+      // (drawn above them), not shortened by them.
+      assertTrue("top ${view.scrubTop} lane $lane", view.scrubTop - 24 * dp >= 300f)
       assertTrue("bottom ${view.scrubBottom}", view.scrubBottom + 24 * dp <= HEIGHT - 460f)
-      assertTrue("not much more", view.scrubTop - 300f - lane < 40 * dp && HEIGHT - 460f - view.scrubBottom < 40 * dp)
+      assertTrue("not much more", view.scrubTop - 300f < 40 * dp && HEIGHT - 460f - view.scrubBottom < 40 * dp)
     }
   }
 
