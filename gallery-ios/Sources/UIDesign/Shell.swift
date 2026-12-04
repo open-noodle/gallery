@@ -267,9 +267,9 @@ public struct Scrim: View {
     ZStack {
       // A light blur, not a grey band: the photos show to the very top.
       Rectangle().fill(.ultraThinMaterial).opacity(0.55)
-        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: edge), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+        .mask(LinearGradient(stops: Self.fade(edge) { .black.opacity($0) }, startPoint: .top, endPoint: .bottom))
       LinearGradient(
-        stops: [.init(color: .black.opacity(0.36), location: 0), .init(color: .black.opacity(0.22), location: edge), .init(color: .clear, location: 1)],
+        stops: [.init(color: .black.opacity(0.36), location: 0)] + Self.fade(edge) { .black.opacity(0.22 * $0) }.dropFirst(),
         startPoint: .top, endPoint: .bottom
       )
     }
@@ -278,6 +278,14 @@ public struct Scrim: View {
     .opacity(isOn ? 1 : 0)
     .allowsHitTesting(false)
     .accessibilityHidden(true)
+  }
+
+  /// Full until `edge`, then eased out to nothing at the bottom: no line where it stops.
+  private static func fade(_ edge: CGFloat, _ color: (Double) -> Color) -> [Gradient.Stop] {
+    [.init(color: color(1), location: 0)] + (0...8).map { n in
+      let t = Double(n) / 8, eased = 1 - t * t * (3 - 2 * t)
+      return .init(color: color(eased), location: edge + (1 - edge) * t)
+    }
   }
 }
 
