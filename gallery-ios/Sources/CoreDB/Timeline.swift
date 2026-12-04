@@ -71,13 +71,15 @@ public struct MainTimeline: DatabaseTimeline {
       let tile = Tile($0.long(1))
       // The instant is only looked at where a device photo could come in between.
       while next < device.count, device.isBefore(next, key, tile, createdAt: $0.long(2)) {
-        out.add(device.keys[next], device.tiles[next])
+        out.add(device.keys[next], device.tiles[next], shape: device.shapes[next])
         next += 1
       }
-      out.add(key, tile, more: (device.copied.contains(key) ? TileFlags.onDevice.rawValue : 0) | paths.badges.flags(key))
+      out.add(
+        key, tile, more: (device.copied.contains(key) ? TileFlags.onDevice.rawValue : 0) | paths.badges.flags(key),
+        shape: Shape.of($0.long(3)))
     }
     while next < device.count {
-      out.add(device.keys[next], device.tiles[next])
+      out.add(device.keys[next], device.tiles[next], shape: device.shapes[next])
       next += 1
     }
     return out.build(version: version)
@@ -96,7 +98,7 @@ public struct MainTimeline: DatabaseTimeline {
   /// locked, archived, hidden or trashed assets, on whatever path.
   static let remote = """
     SELECT (r.row_key << 2) | CASE WHEN r.owner_id = ?1 THEN 0 WHEN r.owner_id IN \(owners) THEN 1 ELSE 2 END, r.tile,
-      r.created_at
+      r.created_at, r.shape
     FROM remote_asset r
     LEFT JOIN stack s ON s.id = r.stack_id
     WHERE r.deleted_at IS NULL AND r.visibility = 'timeline'
@@ -177,7 +179,7 @@ public struct MainTimeline: DatabaseTimeline {
     """
 
   static let device = """
-    SELECT (d.row_key << 1) | d.is_shared, d.tile, d.created_at FROM device_asset d
+    SELECT (d.row_key << 1) | d.is_shared, d.tile, d.created_at, d.shape FROM device_asset d
     ORDER BY d.group_day DESC, d.created_at DESC, d.row_key DESC
     """
 }
@@ -298,6 +300,7 @@ private struct DevicePhotos {
   private(set) var keys: [Int64] = []
   private(set) var tiles: [Tile] = []
   private var created: [Int64] = []
+  private(set) var shapes: [UInt16] = []
 
   var count: Int { keys.count }
 
@@ -319,6 +322,7 @@ private struct DevicePhotos {
       keys.append(key)
       tiles.append(Tile($0.long(1)))
       created.append($0.long(2))
+      shapes.append(Shape.of($0.long(3)))
     }
   }
 
@@ -330,8 +334,15 @@ private struct DevicePhotos {
   }
 }
 
+/// The generated `shape` column: already height over width times `IndexSnapshot.Shape.unit`, or 0.
+enum Shape {
+  static func of(_ column: Int64) -> UInt16 { UInt16(clamping: column) }
+}
+
 struct IndexBuilder {
   private var keys: [Int64] = []
+  /// Stays empty until a shape is known: lists that do not read them keep none.
+  private var shapes: [UInt16] = []
   private var days: [Int32] = []
   private var colors: [UInt32] = []
   private var flags: [UInt32] = []
@@ -344,7 +355,9 @@ struct IndexBuilder {
     flags.reserveCapacity(expected)
   }
 
-  mutating func add(_ key: Int64, _ tile: Tile, more: UInt32 = 0) {
+  mutating func add(_ key: Int64, _ tile: Tile, more: UInt32 = 0, shape: UInt16 = 0) {
+    if shape != 0 && shapes.isEmpty { shapes = Array(repeating: 0, count: keys.count) }
+    if !shapes.isEmpty || shape != 0 { shapes.append(shape) }
     let day = tile.day
     if days.last != day { sections.append(Int32(keys.count)) }
     keys.append(key)
@@ -354,7 +367,9 @@ struct IndexBuilder {
   }
 
   func build(version: Int64) -> IndexSnapshot {
-    IndexSnapshot(version: version, keysLow: keys, days: days, colors: colors, flags: flags, sectionStarts: sections)
+    IndexSnapshot(
+      version: version, keysLow: keys, days: days, colors: colors, flags: flags, sectionStarts: sections,
+      shapes: shapes.isEmpty ? nil : shapes)
   }
 }
 

@@ -47,15 +47,19 @@ public final class IndexSnapshot: Sendable {
   public let colors: [UInt32]
   public let flags: [UInt32]
   public let sectionStarts: [Int32]
+  /// Each photo's height over its width, times `Shape.unit`; 0 where it is not known. Nil when none is known: then every
+  /// photo is taken for a square.
+  public let shapes: [UInt16]?
 
   public var count: Int { keysLow.count }
 
   public init(
     version: Int64, keysHigh: [Int64]? = nil, keysLow: [Int64], days: [Int32], colors: [UInt32], flags: [UInt32],
-    sectionStarts: [Int32]
+    sectionStarts: [Int32], shapes: [UInt16]? = nil
   ) {
     let count = keysLow.count
     precondition(days.count == count && colors.count == count && flags.count == count && (keysHigh?.count ?? count) == count)
+    precondition((shapes?.count ?? count) == count)
     self.version = version
     self.keysHigh = keysHigh
     self.keysLow = keysLow
@@ -63,6 +67,23 @@ public final class IndexSnapshot: Sendable {
     self.colors = colors
     self.flags = flags
     self.sectionStarts = sectionStarts
+    self.shapes = shapes
+  }
+
+  /// A photo's height over its width, as `shapes` keeps it: 1/4 to 4, wider and taller ones as the nearest of those.
+  public enum Shape {
+    public static let unit = 4096.0
+    public static func encode(width: Int64, height: Int64) -> UInt16 {
+      guard width > 0, height > 0 else { return 0 }
+      let ratio: Double = min(4, max(0.25, Double(height) / Double(width)))
+      return UInt16(ratio * unit)
+    }
+  }
+
+  /// Height over width; nil where it is not known.
+  public func shape(_ position: Int) -> Double? {
+    guard let shapes, shapes[position] != 0 else { return nil }
+    return Double(shapes[position]) / Shape.unit
   }
 
   public static let empty = IndexSnapshot(version: 0, keysLow: [], days: [], colors: [], flags: [], sectionStarts: [])
@@ -73,7 +94,8 @@ public final class IndexSnapshot: Sendable {
   /// The same photos in the same places with other tiles. The unchanged arrays are shared.
   public func with(version: Int64, colors: [UInt32], flags: [UInt32]) -> IndexSnapshot {
     IndexSnapshot(
-      version: version, keysHigh: keysHigh, keysLow: keysLow, days: days, colors: colors, flags: flags, sectionStarts: sectionStarts
+      version: version, keysHigh: keysHigh, keysLow: keysLow, days: days, colors: colors, flags: flags, sectionStarts: sectionStarts,
+      shapes: shapes
     )
   }
 

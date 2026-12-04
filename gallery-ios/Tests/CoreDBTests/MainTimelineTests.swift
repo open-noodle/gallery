@@ -25,6 +25,30 @@ struct MainTimelineTests {
     }
   }
 
+  /// The nearest level shows each photo at its own shape: height over width comes with the timeline, from the index alone.
+  @Test func eachPhotoComesWithItsShape() async throws {
+    try await world { w in
+      try await w.asset("wide", at: "2026-04-26T12:00:00Z")
+      try await w.asset("tall", at: "2026-04-26T11:00:00Z")
+      try await w.asset("broken", at: "2026-04-26T09:00:00Z")
+      try await w.photo("unknown", at: "2026-04-26T10:00:00Z")
+      try await w.db.write { t in
+        try t.execute("UPDATE remote_asset SET width = 4000, height = 3000 WHERE name = 'wide.jpg'")
+        try t.execute("UPDATE remote_asset SET width = 2000, height = 3000 WHERE name = 'tall.jpg'")
+        try t.execute("UPDATE remote_asset SET width = 0, height = 3000 WHERE name = 'broken.jpg'")
+        try t.execute("UPDATE device_asset SET width = NULL WHERE id = 'unknown'")
+      }
+      let snapshot = try await w.snapshot()
+      #expect(try await w.names(snapshot) == ["wide", "tall", "unknown", "broken"])
+      #expect((0..<4).map { snapshot.shape($0) } == [0.75, 1.5, nil, nil])
+      try await w.db.write { t in
+        try t.execute("UPDATE remote_asset SET width = NULL, height = NULL")
+        try t.execute("UPDATE device_asset SET width = NULL, height = NULL")
+      }
+      #expect(try await w.snapshot().shapes == nil, "none known: no list of them at all")
+    }
+  }
+
   @Test func assetsOfOneDayAreOrderedByInstantAsOnTheWeb() async throws {
     try await world { w in
       try await w.asset("shot late, taken early", at: "2026-07-24T01:00:00Z", local: "2026-07-24T22:00:00Z")
