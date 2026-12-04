@@ -28,6 +28,8 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
   // A trashed cover still hides its stack, and a server row its device copies, whatever its visibility.
   override val showsTimelineOnly get() = true
 
+  override val readsShapes get() = true
+
   /** Both halves come in order, so they are merged as the larger one is read: nothing is sorted, no object is made per row. */
   override suspend fun snapshot(sql: Sql, version: Long): IndexSnapshot {
     val viewer = (account?.userId ?: NOBODY).toBytes()
@@ -45,11 +47,11 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
         if (!paths.shows(key, packed and OWNER_MASK)) continue
         val tile = getLong(TILE)
         // The instant is only looked at where a device file could come in between.
-        while (next < device.size && device.isBefore(next, key, tile) { getLong(CREATED) }) out.add(device.keys[next], device.tiles[next++])
-        out.add(key, if (key in device.copied) tile or TileFlags.ON_DEVICE.toLong() else tile)
+        while (next < device.size && device.isBefore(next, key, tile) { getLong(CREATED) }) next = device.addTo(out, next)
+        out.add(key, if (key in device.copied) tile or TileFlags.ON_DEVICE.toLong() else tile, getLong(SHAPE).toInt())
       }
     }
-    while (next < device.size) out.add(device.keys[next], device.tiles[next++])
+    while (next < device.size) next = device.addTo(out, next)
     return out.build(successors = device.successors())
   }
 
@@ -57,6 +59,7 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
     private const val KEY = 0
     private const val TILE = 1
     private const val CREATED = 2
+    private const val SHAPE = 3
     private const val OWNER_BITS = 2
     private const val OWNER_MASK = 3L
     internal const val MINE = 0L
@@ -73,7 +76,8 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
      * displayed: not locked, archived, hidden or trashed assets, on whatever path.
      */
     internal val REMOTE = """
-      SELECT (r.row_key << 2) | CASE WHEN r.owner_id = ?1 THEN 0 WHEN r.owner_id IN $OWNERS THEN 1 ELSE 2 END, r.tile, r.created_at
+      SELECT (r.row_key << 2) | CASE WHEN r.owner_id = ?1 THEN 0 WHEN r.owner_id IN $OWNERS THEN 1 ELSE 2 END, r.tile, r.created_at,
+        r.shape
       FROM remote_asset r
       LEFT JOIN stack s ON s.id = r.stack_id
       WHERE r.deleted_at IS NULL AND r.visibility = 'timeline'
@@ -154,7 +158,7 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
     """.trimIndent()
 
     internal val DEVICE = """
-      SELECT d.row_key, d.tile, d.created_at FROM device_asset d
+      SELECT d.row_key, d.tile, d.created_at, d.shape FROM device_asset d
       WHERE +d.album_key IN $SHOWN_ALBUMS
       ORDER BY d.group_day DESC, d.created_at DESC, d.row_key DESC
     """.trimIndent()
@@ -197,6 +201,7 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
     var tiles = LongArray(1024)
       private set
     private var created = LongArray(1024)
+    private var shapes = ShortArray(1024)
 
     init {
       val id = account?.let { key ->
@@ -217,7 +222,7 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
       if (view != LibraryView.Spaces) sql.use(DEVICE, arrayOf(viewer, id)) {
         while (step()) {
           val key = getLong(KEY)
-          if (key !in covered) add(key, getLong(TILE), getLong(CREATED))
+          if (key !in covered) add(key, getLong(TILE), getLong(CREATED), getLong(SHAPE).toInt())
         }
       }
     }
@@ -225,14 +230,22 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
     /** The viewer's own row first, where a partner has the same photo. */
     fun successors(): RowSuccessors = mine.then(others)
 
-    private fun add(key: Long, tile: Long, at: Long) {
+    /** The file at [position] into [out]; the next position. */
+    fun addTo(out: IndexBuilder, position: Int): Int {
+      out.add(keys[position], tiles[position], shapes[position].toInt())
+      return position + 1
+    }
+
+    private fun add(key: Long, tile: Long, at: Long, shape: Int) {
       if (size == keys.size) {
         keys = keys.copyOf(size * 2)
         tiles = tiles.copyOf(size * 2)
         created = created.copyOf(size * 2)
+        shapes = shapes.copyOf(size * 2)
       }
       keys[size] = key
       tiles[size] = tile
+      shapes[size] = shape.toShort()
       created[size++] = at
     }
 
@@ -276,11 +289,17 @@ internal class IndexBuilder(private val version: Long, expected: Int) {
   private var sections = IntArray(1024)
   private var sectionCount = 0
 
-  fun add(key: Long, tile: Long) {
+  /** Stays null until a shape is known: lists that do not read them keep none. */
+  private var shapes: ShortArray? = null
+
+  /** [shape] as the generated `shape` column has it (see [IndexSnapshot.Shape]), 0 where it is not known. */
+  fun add(key: Long, tile: Long, shape: Int = 0) {
     if (size == keys.size) {
       keys = keys.copyOf(size * 2)
       tiles = tiles.copyOf(size * 2)
+      shapes = shapes?.copyOf(size * 2)
     }
+    if (shape != 0) (shapes ?: ShortArray(keys.size).also { shapes = it })[size] = shape.toShort()
     if (size == 0 || tiles[size - 1].day() != tile.day()) {
       if (sectionCount == sections.size) sections = sections.copyOf(sectionCount * 2)
       sections[sectionCount++] = size
@@ -291,7 +310,7 @@ internal class IndexBuilder(private val version: Long, expected: Int) {
 
   fun build(order: TimelineOrder = TimelineOrder.NewestFirst, successors: RowSuccessors = RowSuccessors.None) = IndexSnapshot(
     version, size, null, keys.copyOf(size), IntArray(size) { tiles[it].day() }, IntArray(size) { tiles[it].color() },
-    IntArray(size) { tiles[it].flags() }, sections.copyOf(sectionCount), order, successors,
+    IntArray(size) { tiles[it].flags() }, sections.copyOf(sectionCount), order, successors, shapes?.copyOf(size),
   )
 }
 

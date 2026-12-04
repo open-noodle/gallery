@@ -49,12 +49,14 @@ class World(val db: CoreDatabase, val path: String) {
     favorite: Boolean = false,
     livePhoto: String? = null,
     thumbHash: ByteArray? = null,
+    width: Int? = 4000,
+    height: Int? = 3000,
   ) = db.write {
     upsertAssets(
       listOf(
         RemoteAssetRow(
           id(name), id(owner), sha1(checksum), "$name.jpg", type, visibility, millis(at), millis(at), millis(at),
-          local?.let(::millis), deletedAt?.let(::millis) ?: if (deleted) millis(at) else null, 4000, 3000, null, favorite, false, livePhoto?.let(::id),
+          local?.let(::millis), deletedAt?.let(::millis) ?: if (deleted) millis(at) else null, width, height, null, favorite, false, livePhoto?.let(::id),
           stack?.let(::id), library?.let(::id), thumbHash,
         ),
       ),
