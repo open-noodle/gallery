@@ -27,7 +27,19 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import de.opennoodle.gallery.app.platform.shareIntent
 import de.opennoodle.gallery.core.api.ActionContext
+import de.opennoodle.gallery.core.api.AlbumOperation
 import de.opennoodle.gallery.core.api.AssetAction
+import de.opennoodle.gallery.core.api.CollectionAccess
+import de.opennoodle.gallery.core.api.CollectionChange
+import de.opennoodle.gallery.core.api.SpaceOperation
+import de.opennoodle.gallery.core.api.ViewedAlbum
+import de.opennoodle.gallery.core.api.ViewedSpace
+import de.opennoodle.gallery.core.api.albumAccess
+import de.opennoodle.gallery.core.api.spaceAccess
+import de.opennoodle.gallery.feature.viewer.ViewerPlace
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetKind
 import de.opennoodle.gallery.core.api.Eligibility
@@ -148,7 +160,9 @@ fun AssetDestination(route: Route.Asset, core: AppCore, model: MainViewModel, le
       is LinkedPhoto.Shown -> {
         // Among the album's photos only where it is one of them.
         val album = route.album?.takeIf { found.row in core.collections.rowsOf(it) }
-        viewer?.open(album?.let { TimelineScope.Album(it) } ?: TimelineScope.RemoteAssets(listOf(route.id)), found.row, origin = ViewerOrigin.DeepLink)
+        // A space's page opens its own photos, which its cover may be.
+        val scope = album?.let { TimelineScope.Album(it) } ?: route.space?.let { TimelineScope.Space(it) } ?: TimelineScope.RemoteAssets(listOf(route.id))
+        viewer?.open(scope, found.row, origin = ViewerOrigin.DeepLink)
       }
       is LinkedPhoto.Trashed -> viewer?.open(TimelineScope.Trash, found.row, origin = ViewerOrigin.Trash)
       LinkedPhoto.NotHere -> model.tell(LinkNotice.NotHere)
@@ -223,6 +237,32 @@ private class AppViewerActions(
   }
 
   override fun handles(action: ViewerAction) = action in HANDLED || action == ViewerAction.Cast && core.casting.isAvailable
+
+  // Who may change the cover of the album or space the photos are of; nobody while nothing says (fail closed).
+  override fun placeOf(scope: TimelineScope): Flow<ViewerPlace?> = when (scope) {
+    is TimelineScope.Album -> combine(core.collections.album(scope.album), core.collectionContext) { details, context ->
+      details?.album?.let { album ->
+        ViewerPlace(album = ViewedAlbum(album.isActivityEnabled, album.isShared, albumAccess(AlbumOperation.SetCover, album.role, context) != CollectionAccess.Hidden))
+      }
+    }
+    is TimelineScope.Space -> combine(core.collections.space(scope.space), core.collectionContext) { space, context ->
+      space?.let { ViewerPlace(space = ViewedSpace(spaceAccess(SpaceOperation.SetCover, it.role, context, it.management, it.hasPeople) != CollectionAccess.Hidden)) }
+    }
+    else -> flowOf(null)
+  }
+
+  override suspend fun act(act: ViewerAct, photo: AssetDetails, origin: ViewerOrigin, scope: TimelineScope?): ActOutcome {
+    val id = photo.ref.remote
+    return when {
+      id == null || act !is ViewerAct.Menu -> act(act, photo, origin)
+      act.action == ViewerAction.SetAlbumCover && scope is TimelineScope.Album -> mutate(Mutation.SetAlbumCover(scope.album, id), S.album_cover_updated)
+      act.action == ViewerAction.SetSpaceCover && scope is TimelineScope.Space -> {
+        val done = core.collections.start(CollectionChange.EditSpace(scope.space, cover = id)).await()
+        done.error?.let { ActOutcome.Failed(it) } ?: ActOutcome.Told(strings().get(S.space_cover_updated))
+      }
+      else -> act(act, photo, origin)
+    }
+  }
 
   override fun handles(button: ViewerButton) = button in BUTTONS
 
@@ -330,7 +370,7 @@ private class AppViewerActions(
     val HANDLED = setOf(
       ViewerAction.OpenInfo, ViewerAction.Share, ViewerAction.ShareLink, ViewerAction.Download, ViewerAction.OpenInBrowser, ViewerAction.ViewInTimeline,
       ViewerAction.Archive, ViewerAction.Unarchive, ViewerAction.Unstack, ViewerAction.RestoreFromTrash, ViewerAction.Delete, ViewerAction.Troubleshoot,
-      ViewerAction.Slideshow,
+      ViewerAction.Slideshow, ViewerAction.SetAlbumCover, ViewerAction.SetSpaceCover,
     )
     val BUTTONS = setOf(ViewerButton.Share, ViewerButton.Delete, ViewerButton.Restore, ViewerButton.Add, ViewerButton.Edit)
   }

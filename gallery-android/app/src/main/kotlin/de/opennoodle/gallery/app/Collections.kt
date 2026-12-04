@@ -46,6 +46,7 @@ fun collectionHooks(core: AppCore, scope: CoroutineScope, navigate: ((Navigation
   },
   // Over everything, from where the page is (slice 37).
   slideshow = { photos: TimelineScope -> core.viewer?.play(photos) },
+  openSpacePhoto = { id: RemoteId, space: RemoteId -> navigate { it.push(Route.Asset(id, space = space)) } }.takeIf { Registry.canOpen(Route.Asset(RemoteId(0, 0))) },
 )
 
 private fun launchLink(scope: CoroutineScope, block: suspend () -> Unit) {
@@ -118,4 +119,7 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
 
 /** The same hooks, with search (slice 21). */
 private fun CollectionHooks.withSearch(search: (RemoteId?, RemoteId?, String?) -> Unit) =
-  CollectionHooks(open, openPhoto, spacePick, canOpen, linkPhotos, search, slideshow)
+  CollectionHooks(
+    open, openPhoto, spacePick, canOpen, linkPhotos, search, slideshow,
+    openSpacePhoto = openSpacePhoto,
+  )

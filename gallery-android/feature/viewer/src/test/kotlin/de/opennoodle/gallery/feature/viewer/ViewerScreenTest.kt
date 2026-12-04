@@ -43,7 +43,10 @@ class ViewerScreenTest {
   private val casting = FakeCasting()
   private var clips: ClipSources = ClipSources.None
 
-  private fun show(vararg photos: de.opennoodle.gallery.core.api.AssetDetails, open: Long = photos.first().ref.row.low, origin: ViewerOrigin = ViewerOrigin.Main, fromTile: Boolean = true, prepare: Scene.() -> Unit = {}) {
+  private fun show(
+    vararg photos: de.opennoodle.gallery.core.api.AssetDetails, open: Long = photos.first().ref.row.low, origin: ViewerOrigin = ViewerOrigin.Main, fromTile: Boolean = true,
+    within: TimelineScope = TimelineScope.Main(), prepare: Scene.() -> Unit = {},
+  ) {
     compose.setContent {
       val scope = rememberCoroutineScope()
       Window {
@@ -55,7 +58,7 @@ class ViewerScreenTest {
       scene.prepare()
       scene.timelines.show(*photos)
       val places = scene.places
-      scene.stage.open(TimelineScope.Main(), row(open), if (fromTile) ({ places }) else ({ null }), origin)
+      scene.stage.open(within, row(open), if (fromTile) ({ places }) else ({ null }), origin)
     }
     compose.waitForIdle()
   }
@@ -304,6 +307,61 @@ class ViewerScreenTest {
     back()
     compose.onNodeWithTag("viewer-details").assertDoesNotExist()
     assertEquals("back closed the details, not the viewer", row(1), scene.stage.opened?.row)
+  }
+
+  /** The tops of the menu's entries, in their order on screen. */
+  private fun entries(): List<Pair<String, Float>> = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("an entry") { it.config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.TestTag) { "" }.startsWith("menu:") })
+    .fetchSemanticsNodes().map { it.config[androidx.compose.ui.semantics.SemanticsProperties.TestTag] to it.boundsInRoot.top }.sortedBy { it.second }
+
+  @Test
+  fun `each entry of the menu has its icon, and what removes comes last, in red, after a line`() {
+    val album = id("album")
+    // Given a photo of the viewer's own album, which is on this phone too.
+    show(photo(1, device = true), within = TimelineScope.Album(album), origin = ViewerOrigin.Other) {
+      actions.places[TimelineScope.Album(album)] = ViewerPlace(album = de.opennoodle.gallery.core.api.ViewedAlbum(false, false))
+      actions.deviceDeletion = true
+    }
+    // When the menu opens.
+    compose.onNodeWithTag("viewer-menu").performClick()
+    compose.waitForIdle()
+    // Then every entry has an icon.
+    val shown = entries()
+    assertEquals(shown.size, compose.onAllNodesWithTag("menu-icon", useUnmergedTree = true).fetchSemanticsNodes().size)
+    // And removing from the album and from the phone come last, after the line, in the error colour.
+    val danger = listOf("menu:RemoveFromAlbum", "menu:RemoveDeviceCopy")
+    assertEquals(danger, shown.takeLast(2).map { it.first })
+    assertTrue("the safe ones before: $shown", shown.dropLast(2).none { it.first in danger } && shown.size > 2)
+    val line = compose.onNodeWithTag("viewer-menu-line").fetchSemanticsNode().boundsInRoot
+    assertTrue(shown.dropLast(2).all { it.second < line.top } && shown.takeLast(2).all { it.second >= line.bottom })
+    for (tag in danger) assertTrue(tag, compose.onNodeWithTag(tag).fetchSemanticsNode().config.getOrElse(Danger) { false })
+    assertTrue(compose.onNodeWithTag("menu:SetAlbumCover").fetchSemanticsNode().config.getOrElse(Danger) { false }.not())
+  }
+
+  @Test
+  fun `seen in a space, its owners and editors may make the photo its cover, and the app is told which space`() {
+    val space = id("space")
+    // Given an editor of the space.
+    show(photo(1, owner = id("ann")), within = TimelineScope.Space(space), origin = ViewerOrigin.Other) {
+      actions.places[TimelineScope.Space(space)] = ViewerPlace(space = de.opennoodle.gallery.core.api.ViewedSpace(mayCover = true))
+    }
+    // When they choose Set as space cover.
+    compose.onNodeWithTag("viewer-menu").performClick()
+    compose.onNodeWithTag("menu:SetSpaceCover").performClick()
+    compose.waitForIdle()
+    // Then the app is asked to, within that space.
+    assertEquals(listOf(ViewerAct.Menu(ViewerAction.SetSpaceCover) to TimelineScope.Space(space)), scene.actions.scoped)
+  }
+
+  @Test
+  fun `a viewer of the space, or a server that does not say, gets no cover entry`() {
+    val space = id("space")
+    show(photo(1, owner = id("ann")), within = TimelineScope.Space(space), origin = ViewerOrigin.Other) {
+      actions.places[TimelineScope.Space(space)] = ViewerPlace(space = de.opennoodle.gallery.core.api.ViewedSpace(mayCover = false))
+    }
+    compose.onNodeWithTag("viewer-menu").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("menu:OpenInfo").assertIsDisplayed()
+    compose.onAllNodesWithTag("menu:SetSpaceCover").assertCountEquals(0)
   }
 
   @Test

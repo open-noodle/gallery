@@ -2,12 +2,17 @@ package de.opennoodle.gallery.feature.viewer
 
 import android.graphics.Bitmap
 import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.api.ViewedAlbum
+import de.opennoodle.gallery.core.api.ViewedSpace
 import de.opennoodle.gallery.core.api.ViewerAction
 import de.opennoodle.gallery.core.api.ViewerButton
 import de.opennoodle.gallery.core.api.ViewerContext
 import de.opennoodle.gallery.core.api.ViewerOrigin
 import de.opennoodle.gallery.core.image.ImagePurpose
 import de.opennoodle.gallery.core.model.AppError
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 
 /** A picture of a photo, and whether it is the one asked for or another size that was kept (offline). */
 class ViewerPicture(val bitmap: Bitmap, val isExact: Boolean)
@@ -17,6 +22,9 @@ fun interface ViewerPictures {
   /** [side]: the shorter side it is drawn at, in pixels. */
   suspend fun load(photo: AssetDetails, purpose: ImagePurpose, side: Int): ViewerPicture
 }
+
+/** The album or the space the photos are seen in, as far as the viewer's menu needs to know. */
+class ViewerPlace(val album: ViewedAlbum? = null, val space: ViewedSpace? = null)
 
 /** What the user asked of the open photo. */
 sealed interface ViewerAct {
@@ -41,6 +49,20 @@ sealed interface ActOutcome {
  */
 interface ViewerActions {
   fun context(photo: AssetDetails, origin: ViewerOrigin): ViewerContext
+
+  /** What the album or space whose photos are shown lets the viewer do, as it changes. Null where it is neither, or not known. */
+  fun placeOf(scope: TimelineScope): Flow<ViewerPlace?> = flowOf(null)
+
+  /** [context] where the photo is seen in [place]. */
+  fun context(photo: AssetDetails, origin: ViewerOrigin, place: ViewerPlace?): ViewerContext = context(photo, origin).let {
+    if (place == null) it else ViewerContext(
+      it.asset, it.viewer, it.origin, place.album, place.space, it.isCasting, it.troubleshooting, it.isOnline, it.readOnly, it.deviceDeletion,
+      it.isOfSelection, it.isInLockedFolder, it.isArchived, it.isStacked, it.isOwner,
+    )
+  }
+
+  /** As [act], among the photos of [scope]: a cover is that of the album or space they are. */
+  suspend fun act(act: ViewerAct, photo: AssetDetails, origin: ViewerOrigin, scope: TimelineScope?): ActOutcome = act(act, photo, origin)
 
   fun handles(action: ViewerAction): Boolean
 

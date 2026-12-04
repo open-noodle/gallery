@@ -110,7 +110,16 @@ longer changes height.
   cover's own colour, white title, count line and member faces over it; the top bar stays empty until the cover has scrolled
   by, then shows title and dates. Without a cover, the space colour's gradient. Reference: `Sources/UITimeline/Cards.swift:106-141`,
   `FeatureSpaces/SpacePage.swift:142-207`, `FeatureAlbums/AlbumPage.swift:75-160`.
+  As built: the cover shows once the page has photos (as on iOS); while they load or there are none the page keeps its text
+  header. The dates are the grid's time on screen. In Years and Months the cover stays at the top and the grouping row sits
+  under it; in All the row scrolls away with it.
 - **Covers can be changed** for spaces as for albums: from the page's menu and from the viewer.
+  As built: "Change cover" in the space's and the album's menu opens the page's photos, and a tap chooses; owners and editors of
+  a space (`SpaceOperation.SetCover`, in the role matrix), owners of an album. The space's cover goes through the space's edit
+  (`thumbnailAssetId`, which every server with spaces takes). In the viewer, "Set as space cover" and "Set as album cover" show
+  only where the photo was opened from that space or album and the viewer may change its cover. For that a photo of a space's
+  page now opens among the space's photos (`Route.Asset.space`) instead of alone, and the viewer's album cover, which Android
+  listed but did not handle, now works too.
 - **Card sizes by pinch** on Spaces, Albums and People: large, medium, small; one step per pinch (below 0.8× smaller, above
   1.25× larger) with a tick; cards follow the fingers while pinching and the one under them keeps its place; taps blocked
   350 ms after; the same choice in each page's menu; saved per page (Spaces large, Albums and People medium by default).
@@ -119,7 +128,8 @@ longer changes height.
 - **Collections' quick tiles** (Favorites, Videos, Recently added): 104 dp tall, with their count, shaded in the cover's colour.
 - **The pin sheet** searches by name and groups by kind, with a cover per row.
 - **The viewer's menu** gives icons to its rows and Delete in the error colour after a divider, as the design language
-  requires.
+  requires. As built: Delete is the bar's button on Android (appendix B), so what comes last in red after the line is what the
+  menu removes with: Remove from album and Remove from this device (and Delete, should it ever be listed there).
 
 ## What each pairing sees
 

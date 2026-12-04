@@ -2,9 +2,9 @@ package de.opennoodle.gallery.core.api
 
 import de.opennoodle.gallery.core.model.RemoteId
 
-/** The menu of the viewer, in its order (`action_button.utils.dart`). */
+/** The menu of the viewer, in its order (`action_button.utils.dart`); [SetSpaceCover] is Gallery's own. */
 enum class ViewerAction {
-  OpenInfo, LikeActivity, Share, ShareLink, Cast, SetAlbumCover, SimilarPhotos, SetProfilePicture, ViewInTimeline, Slideshow, Download,
+  OpenInfo, LikeActivity, Share, ShareLink, Cast, SetAlbumCover, SetSpaceCover, SimilarPhotos, SetProfilePicture, ViewInTimeline, Slideshow, Download,
   Upload, OpenInBrowser, Unstack, Archive, Unarchive, MoveToLockedFolder, RemoveFromLockedFolder, RemoveFromAlbum, RestoreFromTrash,
   RemoveDeviceCopy, Delete, Troubleshoot;
 
@@ -19,14 +19,18 @@ enum class ViewerAction {
 /** Where the viewer was opened from, as far as it decides anything. */
 enum class ViewerOrigin { Main, DeepLink, Trash, Locked, Archive, DeviceAlbum, Favorites, Other }
 
-/** The album the photo is seen in. */
-class ViewedAlbum(val hasActivity: Boolean, val isShared: Boolean)
+/** The album the photo is seen in. [isOwner]: its cover is the viewer's to choose. */
+class ViewedAlbum(val hasActivity: Boolean, val isShared: Boolean, val isOwner: Boolean = true)
+
+/** The space the photo is seen in. [mayCover]: the viewer is one of its owners or editors, on a server with spaces. */
+class ViewedSpace(val mayCover: Boolean)
 
 class ViewerContext(
   val asset: AssetFacts,
   val viewer: RemoteId?,
   val origin: ViewerOrigin = ViewerOrigin.Main,
   val album: ViewedAlbum? = null,
+  val space: ViewedSpace? = null,
   val isCasting: Boolean = false,
   val troubleshooting: Boolean = false,
   val isOnline: Boolean = true,
@@ -51,7 +55,8 @@ fun isShown(action: ViewerAction, context: ViewerContext): Boolean {
     ViewerAction.LikeActivity -> open && context.album?.let { it.hasActivity && it.isShared } ?: false
     ViewerAction.ShareLink, ViewerAction.OpenInBrowser -> open && hasRemote
     ViewerAction.Cast -> context.isCasting || hasRemote
-    ViewerAction.SetAlbumCover -> open && context.album != null && !context.isOfSelection
+    ViewerAction.SetAlbumCover -> open && context.album?.isOwner == true && !context.isOfSelection
+    ViewerAction.SetSpaceCover -> open && hasRemote && context.space?.mayCover == true && !context.isOfSelection
     ViewerAction.SimilarPhotos -> open && asset.isServerPhoto
     ViewerAction.SetProfilePicture -> open && asset.isServerPhoto && context.isOwner
     ViewerAction.ViewInTimeline -> context.isOwner && context.origin !in NOT_IN_TIMELINE

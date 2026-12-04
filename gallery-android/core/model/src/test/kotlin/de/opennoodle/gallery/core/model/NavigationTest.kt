@@ -145,4 +145,13 @@ class NavigationTest {
     val logs = Navigation().push(Route.Logs)
     assertEquals("a section without its list", listOf(ShownPage(logs.pages.single())), logs.shown(beside = true))
   }
+
+  @Test
+  fun `a photo of a space's page comes back among the space's photos, and one kept before spaces did still reads`() {
+    val kept = Json.encodeToString(Navigation.serializer(), Navigation().push(Route.Asset(id, space = id)))
+    assertEquals(Route.Asset(id, space = id), Json.decodeFromString(Navigation.serializer(), kept).pages.single().route)
+    val older = kept.replace(Regex(""",?"space":"[^"]*""""), "")
+    assertTrue(older, "space" !in older)
+    assertEquals(Route.Asset(id), Json.decodeFromString(Navigation.serializer(), older).pages.single().route)
+  }
 }
