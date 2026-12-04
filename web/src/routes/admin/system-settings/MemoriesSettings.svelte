@@ -3,7 +3,6 @@
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
   import SettingButtonsRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
   import { SettingInputFieldType } from '#lib/constants.ts';
-  import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
   import { cloneDeep } from 'lodash-es';
@@ -28,7 +27,6 @@
   const query = createPreloadedQuery(getAdminConfigQuery);
   const config = $derived(query.data);
 
-  const disabled = $derived(featureFlagsManager.value.configFile);
   let configToEdit = $state(cloneDeep(config));
 
   // Seed the availability map so every known type renders with its effective value
@@ -46,21 +44,21 @@
     <form autocomplete="off" onsubmit={(event) => event.preventDefault()}>
       <div class="ms-4 mt-4 flex flex-col gap-4">
         <SettingInputField
+          key="memories.retentionDays"
           inputType={SettingInputFieldType.NUMBER}
           min={0}
           label={$t('admin.memory_retention_setting')}
           description={$t('admin.memory_retention_setting_description')}
           bind:value={configToEdit.memories.retentionDays}
           required={true}
-          {disabled}
           isEdited={configToEdit.memories.retentionDays !== config.memories.retentionDays}
         />
         {#each memoryTypeKeys as key (key)}
           <SettingSwitch
             title={$t(`admin.memory_type_${key}_setting` as Translations)}
             subtitle={$t(`admin.memory_type_${key}_setting_description` as Translations)}
+            key="memories.types"
             bind:checked={memoryTypes[key]}
-            {disabled}
           />
 
           <!--
@@ -71,6 +69,7 @@
           {#if key === 'themed'}
             <div class="ms-4 flex flex-col gap-4">
               <SettingInputField
+                key="memories.themeMaxDistance"
                 inputType={SettingInputFieldType.NUMBER}
                 min={0}
                 max={2}
@@ -79,7 +78,7 @@
                 description={$t('admin.memory_theme_max_distance_setting_description')}
                 bind:value={configToEdit.memories.themeMaxDistance}
                 required={true}
-                disabled={disabled || !memoryTypes[key]}
+                disabled={!memoryTypes[key]}
                 isEdited={configToEdit.memories.themeMaxDistance !== config.memories.themeMaxDistance}
               />
             </div>
@@ -88,6 +87,7 @@
           {#if key === 'person_throwback'}
             <div class="ms-4 flex flex-col gap-4">
               <SettingInputField
+                key="memories.personThrowbackDormancyMonths"
                 inputType={SettingInputFieldType.NUMBER}
                 min={1}
                 max={120}
@@ -95,7 +95,7 @@
                 description={$t('admin.memory_person_throwback_dormancy_setting_description')}
                 bind:value={configToEdit.memories.personThrowbackDormancyMonths}
                 required={true}
-                disabled={disabled || !memoryTypes[key]}
+                disabled={!memoryTypes[key]}
                 isEdited={configToEdit.memories.personThrowbackDormancyMonths !==
                   config.memories.personThrowbackDormancyMonths}
               />
@@ -103,7 +103,7 @@
           {/if}
         {/each}
 
-        <SettingButtonsRow bind:configToEdit keys={['memories']} {disabled} />
+        <SettingButtonsRow bind:configToEdit keys={['memories']} />
       </div>
     </form>
   </div>

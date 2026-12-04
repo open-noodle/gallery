@@ -946,7 +946,9 @@ describe(PetRecognitionService.name, () => {
         });
       });
 
-      it('pin: the first (core-window) search asks for Math.max(minFaces, 1) results even when minFaces is 0', async () => {
+      // The layered config loader (immich-33636) drops a stored value that fails validation and keeps the default, so
+      // a stored minFaces of 0 resolves to 1 and the lone face is deferred rather than made core.
+      it('pin: a stored minFaces of 0 is ignored, so the first (core-window) search asks for 1 result', async () => {
         mocks.systemMetadata.get.mockResolvedValue({
           machineLearning: {
             enabled: true,
@@ -960,7 +962,7 @@ describe(PetRecognitionService.name, () => {
         mocks.person.getByGroupIdOnly.mockResolvedValue(makePerson({ personGroupId: 'new-person', faceAssetId: null }));
         mocks.sharedSpace.getSpaceIdsForAsset.mockResolvedValue([]);
 
-        expect(await sut.handlePetRecognition({ id: 'face-id', label: 'dog' })).toEqual(JobStatus.Success);
+        expect(await sut.handlePetRecognition({ id: 'face-id', label: 'dog' })).toEqual(JobStatus.Skipped);
 
         expect(mocks.petFace.searchPets).toHaveBeenNthCalledWith(1, expect.objectContaining({ numResults: 1 }));
       });

@@ -11,6 +11,7 @@ import { makeStream } from 'test/utils.js';
 const upstreamRequestTypes = new Set<string>([
   'AlbumsV1',
   'AlbumsV2',
+  'AlbumsV3',
   'AlbumUsersV1',
   'AlbumToAssetsV1',
   'AlbumAssetsV1',
@@ -72,6 +73,7 @@ const upstreamEntityTypes = new Set<string>([
   'PartnerStackV1',
   'AlbumV1',
   'AlbumV2',
+  'AlbumV3',
   'AlbumDeleteV1',
   'AlbumUserV1',
   'AlbumUserBackfillV1',

@@ -37,7 +37,7 @@ const numberField = (label: string) => page.getByRole('spinbutton', { name: labe
 describe('VideoFaceSettings', () => {
   it('shows the switch and keeps the tuning fields disabled until the feature is on', async () => {
     const config = makeConfig({});
-    await render(VideoFaceSettings, { configToEdit: makeConfig({}), config, disabled: false });
+    await render(VideoFaceSettings, { configToEdit: makeConfig({}), config });
 
     await expect
       .element(page.getByRole('switch', { name: 'admin.machine_learning_video_faces_setting' }))
@@ -50,14 +50,13 @@ describe('VideoFaceSettings', () => {
     await render(VideoFaceSettings, {
       configToEdit: makeConfig({ enabled: true }),
       config: makeConfig({}),
-      disabled: false,
     });
 
     await expect.element(numberField('admin.machine_learning_video_faces_interval')).toBeEnabled();
   });
 
   it('cannot be turned on while facial recognition is off', async () => {
-    await render(VideoFaceSettings, { configToEdit: makeConfig({}, false), config: makeConfig({}), disabled: false });
+    await render(VideoFaceSettings, { configToEdit: makeConfig({}, false), config: makeConfig({}) });
 
     await expect
       .element(page.getByRole('switch', { name: 'admin.machine_learning_video_faces_setting' }))
@@ -68,7 +67,6 @@ describe('VideoFaceSettings', () => {
     await render(VideoFaceSettings, {
       configToEdit: makeConfig({ enabled: true }),
       config: makeConfig({}),
-      disabled: false,
     });
 
     await expect.element(numberField('admin.machine_learning_video_faces_max_distance')).toBeEnabled();
@@ -93,7 +91,7 @@ describe('VideoFaceSettings', () => {
       delete video.minRecognitionScore;
       return config;
     };
-    await render(VideoFaceSettings, { configToEdit: older(), config: older(), disabled: false });
+    await render(VideoFaceSettings, { configToEdit: older(), config: older() });
 
     await expect.element(numberField('admin.machine_learning_video_faces_interval')).toBeInTheDocument();
     expect(document.querySelector('label[for="admin.machine_learning_video_faces_max_distance"]')).toBeNull();
@@ -102,7 +100,7 @@ describe('VideoFaceSettings', () => {
   });
 
   it('renders nothing against an older server that sends no video block', async () => {
-    await render(VideoFaceSettings, { configToEdit: makeConfig(), config: makeConfig(), disabled: false });
+    await render(VideoFaceSettings, { configToEdit: makeConfig(), config: makeConfig() });
 
     expect(page.getByRole('switch', { name: 'admin.machine_learning_video_faces_setting' }).query()).toBeNull();
   });

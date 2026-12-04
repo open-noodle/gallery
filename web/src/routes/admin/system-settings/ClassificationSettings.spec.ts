@@ -27,6 +27,19 @@ vi.mock('@immich/sdk', async (importOriginal) => ({
   },
 }));
 
+// Settings locked by the config file or an environment variable (per-setting config locks).
+const lockedKeys = vi.hoisted(() => new Set<string>());
+vi.mock(import('#lib/queries/config-admin.query.js'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  createAdminConfigField: ((key: () => string | undefined) => ({
+    field: undefined,
+    get isLocked() {
+      const name = key();
+      return name !== undefined && lockedKeys.has(name);
+    },
+  })) as never,
+}));
+
 const mockFeatureFlags = { configFile: false, smartSearch: true, trash: true };
 vi.mock(import('#lib/managers/feature-flags-manager.svelte.js'), () => ({
   featureFlagsManager: {
@@ -86,6 +99,7 @@ describe('ClassificationSettings', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockFeatureFlags.configFile = false;
+    lockedKeys.clear();
     vi.mocked(getConfig).mockResolvedValue(makeConfig());
     vi.mocked(updateConfig).mockResolvedValue(void 0 as unknown as AdminConfigDto);
     // @ts-expect-error mock returns void but SDK type is string
@@ -425,8 +439,8 @@ describe('ClassificationSettings', () => {
     expect(metadataRow).toHaveClass('flex', 'flex-wrap', 'gap-2');
   });
 
-  it('should disable controls when config file is active', async () => {
-    mockFeatureFlags.configFile = true;
+  it('should disable controls when the categories are set outside the database', async () => {
+    lockedKeys.add('classification.categories');
     vi.mocked(getConfig).mockResolvedValue(makeConfig([makeCategory()]));
 
     await render(ClassificationSettings);

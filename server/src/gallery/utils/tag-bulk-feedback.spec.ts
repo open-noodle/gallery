@@ -71,7 +71,8 @@ describe('galleryTagBulkFeedback through TagService.bulkTagAssets', () => {
         assetIds: ['asset-1', 'asset-2'],
       }),
     ).resolves.toEqual({
-      count: 4,
+      // immich-28570: the count is of assets that gained a tag, not of tag-asset pairs
+      count: 2,
       taggedAssetIds: ['asset-1', 'asset-2'],
       skippedAssetIds: [],
       skippedTagIds: ['foreign-tag'],

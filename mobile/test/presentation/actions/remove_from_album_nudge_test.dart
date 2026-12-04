@@ -71,6 +71,7 @@ void main() {
   late RemoteAsset asset;
 
   RemoteAlbum album() => RemoteAlbum(
+    isPinned: false,
     id: albumId,
     name: 'Ski trip',
     ownerId: ctx.currentUser.id,
