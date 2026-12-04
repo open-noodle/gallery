@@ -38,6 +38,8 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
   public private(set) var titleRange: TimeRange?
   public private(set) var selected = 0
   public private(set) var scrollY = 0.0
+  /// Photos have scrolled under the title: it stands on them, in white. Changes only when that does, not with every point.
+  public private(set) var photosUnderTitle = false
   /// The user scrolls back up by hand while the tab bar is folded, or the grid reached its top: the shell makes the bar
   /// `.never` fold, which opens it, until the system says it is open (`barPlaced`) or the grid rests. The system folds the bar
   /// on the way down but does not open it on the way back up, nor at the top unless dragged there; it has no call to open
@@ -204,6 +206,9 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
       guard let self else { return }
       roller?.update(force: false)
       scrollY = y
+      if (y > 1) != photosUnderTitle {
+        withAnimation(MotionPolicy.grid.fade(Motion.base)) { self.photosUnderTitle = y > 1 }
+      }
       let byHand = v.map { $0.scroll.isTracking || $0.scroll.isDecelerating } ?? false
       scrolled(to: y, byHand: byHand, atEnd: v?.pastEnd ?? false)
     }

@@ -249,30 +249,30 @@ private struct Sweep: View {
   }
 }
 
-/// Photos fade out under the title.
+/// Under the title, once photos are there: they darken and blur towards the top, and what stands on it is white, as in the
+/// system's Photos app. At the very top nothing covers the first row.
 public struct Scrim: View {
   private let height: CGFloat
-  public init(height: CGFloat) { self.height = height }
-
-  public var body: some View {
-    LinearGradient(
-      stops: [
-        .init(color: Self.paper, location: 0), .init(color: Self.paper.opacity(0.97), location: 0.8),
-        .init(color: Self.paper.opacity(0), location: 1),
-      ],
-      startPoint: .top, endPoint: .bottom
-    )
-    .frame(height: height)
-    .allowsHitTesting(false)
-    .accessibilityHidden(true)
+  private let isOn: Bool
+  public init(height: CGFloat, isOn: Bool) {
+    self.height = height
+    self.isOn = isOn
   }
 
-  private static var paper: Color {
-    #if canImport(UIKit)
-      Color(uiColor: .systemBackground)
-    #else
-      Color.white
-    #endif
+  public var body: some View {
+    ZStack {
+      Rectangle().fill(.ultraThinMaterial)
+        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.45), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+      LinearGradient(
+        stops: [.init(color: .black.opacity(0.5), location: 0), .init(color: .black.opacity(0.28), location: 0.55), .init(color: .clear, location: 1)],
+        startPoint: .top, endPoint: .bottom
+      )
+    }
+    .environment(\.colorScheme, .dark)
+    .frame(height: height)
+    .opacity(isOn ? 1 : 0)
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
   }
 }
 

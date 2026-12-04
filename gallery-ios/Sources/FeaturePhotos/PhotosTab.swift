@@ -99,6 +99,7 @@ public struct PhotosTab: View {
   @Environment(\.layoutDirection) private var direction
   @Environment(\.strings) private var tr
   @Environment(\.scenePhase) private var phase
+  @Environment(\.colorScheme) private var scheme
 
   public init(_ page: PhotosPage, tab: String) {
     self.page = page
@@ -124,15 +125,19 @@ public struct PhotosTab: View {
         case .photos: EmptyView()
         case .failed, .empty: EmptyPhotos(page: page).padding(.top, head).transition(.opacity)
         }
-        Scrim(height: top + Approved.Shell.scrim).ignoresSafeArea()
-        // While photos fly into the bar nothing is selected any more: the title is back, the bar stays (16).
-        if grid.selected > 0 {
-          SelectionHeader(grid).transition(.opacity)
-        } else {
-          header(grid).transition(.opacity)
+        Scrim(height: top + Approved.Shell.scrim + 28, isOn: grid.photosUnderTitle).ignoresSafeArea()
+        Group {
+          // While photos fly into the bar nothing is selected any more: the title is back, the bar stays (16).
+          if grid.selected > 0 {
+            SelectionHeader(grid).transition(.opacity)
+          } else {
+            header(grid).transition(.opacity)
+          }
+          // Under the title, the date and the account picture, where the photos begin: not through them.
+          SyncLine().padding(.top, head - 3)
         }
-        // Under the title, the date and the account picture, where the photos begin: not through them.
-        SyncLine().padding(.top, head - 3)
+        // On the darkened photos the title, its date and the buttons are white.
+        .environment(\.colorScheme, grid.photosUnderTitle ? .dark : scheme)
         GroupingPill(grid)
         if grid.selecting, let bar = page.hooks.selectionBar { bar(grid) }
       }

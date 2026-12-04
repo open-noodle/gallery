@@ -159,6 +159,7 @@ private struct BenchPhotos: View {
   @Environment(GridStage.self) private var stage
   @Environment(\.horizontalSizeClass) private var width
   @Environment(\.layoutDirection) private var direction
+  @Environment(\.colorScheme) private var scheme
 
   var body: some View {
     let s = t.model
@@ -170,17 +171,20 @@ private struct BenchPhotos: View {
           overviewHead: geo.safeAreaInsets.top + Approved.Shell.overviewHead - titleLift, rtl: direction == .rightToLeft
         ) { remembering?.place($0) }
         if s.index.size == 0 { EmptyMessage("photo.badge.plus", "No Photos", "Take a photo.") }
-        UIDesign.Scrim(height: geo.safeAreaInsets.top + Approved.Shell.scrim).ignoresSafeArea()
-        if s.selecting {
-          UITimeline.SelectionHeader(s).transition(.opacity)
-        } else {
-          RollingTitle(s, name: "Photos", logo: true) {
-            OfflineMark()
-            AvatarButton()
+        UIDesign.Scrim(height: geo.safeAreaInsets.top + Approved.Shell.scrim + 28, isOn: s.photosUnderTitle).ignoresSafeArea()
+        Group {
+          if s.selecting {
+            UITimeline.SelectionHeader(s).transition(.opacity)
+          } else {
+            RollingTitle(s, name: "Photos", logo: true) {
+              OfflineMark()
+              AvatarButton()
+            }
+            .transition(.opacity)
           }
-          .transition(.opacity)
+          SyncLine().padding(.top, Approved.Shell.head - titleLift - 3)
         }
-        SyncLine().padding(.top, Approved.Shell.head - titleLift - 3)
+        .environment(\.colorScheme, s.photosUnderTitle ? .dark : scheme)
         GroupingPill(s)
       }
     }
