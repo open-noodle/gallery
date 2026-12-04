@@ -25,7 +25,7 @@ const config = (enabled: boolean) =>
   }) as AdminConfigDto;
 
 const renderSettings = (enabled = true) =>
-  render(SpatialSceneSettings, { configToEdit: config(enabled), config: config(enabled), disabled: false });
+  render(SpatialSceneSettings, { configToEdit: config(enabled), config: config(enabled) });
 
 // showDialog is generic over its result; these tests only answer the confirm dialog.
 const spyOnDialog = () =>

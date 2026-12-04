@@ -26,6 +26,7 @@ import {
   inSharedAlbum,
   petFacePredicate,
   removeUndefinedKeys,
+  withEdits,
   withFilePath,
 } from 'src/utils/database.js';
 import { isLeapDayObserved } from 'src/utils/date.js';
@@ -574,6 +575,7 @@ export class PersonRepository {
         'asset_exif.orientation as exifOrientation',
       ])
       .select((eb) => withFilePath(eb, AssetFileType.Preview).as('previewPath'))
+      .select(withEdits)
       .where('person.ownerId', '=', ownerId)
       .where('person.personGroupId', '=', personGroupId)
       .where('asset_face.deletedAt', 'is', null)
@@ -934,7 +936,16 @@ export class PersonRepository {
     }
 
     if (embeddingsToAdd?.length) {
-      (query as any) = query.with('added_embeddings', (db) => db.insertInto('face_search').values(embeddingsToAdd));
+      (query as any) = query.with('added_embeddings', (db) =>
+        db
+          .insertInto('face_search')
+          .values(embeddingsToAdd)
+          .onConflict((oc) =>
+            oc.column('faceId').doUpdateSet((eb) => ({
+              embedding: eb.ref('excluded.embedding'),
+            })),
+          ),
+      );
     }
 
     await query.selectFrom(dummy).execute();
