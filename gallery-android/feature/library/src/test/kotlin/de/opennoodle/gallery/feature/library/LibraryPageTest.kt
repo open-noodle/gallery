@@ -1,6 +1,9 @@
 package de.opennoodle.gallery.feature.library
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
@@ -241,6 +244,22 @@ class LibraryPageTest {
     compose.onNodeWithTag("quick:Videos").assertDoesNotExist()
     compose.onNodeWithTag("quick:RecentlyAdded").performClick()
     assertEquals(listOf<Route>(Route.Photos(PhotoList.RecentlyAdded)), opened)
+  }
+
+  @Test
+  fun `quick tiles are 104 high and show their count`() = quickTiles(Phone)
+
+  @Test
+  fun `quick tiles are as high in a wide window`() = quickTiles(DpSize(900.dp, 1200.dp))
+
+  private fun quickTiles(size: DpSize) {
+    show(size)
+    photos(PhotoList.Favorites, 3)
+    photos(PhotoList.RecentlyAdded, 1200)
+    compose.waitForIdle()
+    assertEquals(104f, compose.onNodeWithTag("quick:Favorites").getBoundsInRoot().height.value, .5f)
+    compose.onNodeWithTag("quick-count:RecentlyAdded", useUnmergedTree = true).assertTextEquals("1,200")
+    compose.onNodeWithTag("quick-count:Favorites", useUnmergedTree = true).assertTextEquals("3")
   }
 
   @Test

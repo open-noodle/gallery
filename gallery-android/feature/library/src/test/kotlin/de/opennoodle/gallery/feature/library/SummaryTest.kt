@@ -27,6 +27,7 @@ class SummaryTest {
     timelines.open(TimelineScope.Favorites, 0)
     assertEquals(listOf(3, 0), seen.map { it.count })
     assertEquals(snapshot(3).key(0), seen.first().cover?.ref?.row)
+    assertEquals("the cover's own colour", snapshot(3).colors[0], seen.first().color)
     assertNull(seen.last().cover)
     job.cancel()
     assertTrue(timelines.opened.single().isClosed)
