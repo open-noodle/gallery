@@ -103,15 +103,14 @@ describe('pet_search', () => {
       .where('faceId', '=', assetFace.id)
       .executeTakeFirstOrThrow();
     expect(row.faceId).toBe(assetFace.id);
-    // The vector column is single-precision (float4), so round-tripping through Postgres loses
-    // precision past ~7-8 significant digits — compare parsed values with tolerance, not the raw
-    // string, mirroring how other specs compare embeddings (e.g. person.repository.spec.ts's
-    // toBeCloseTo(0) on a computed distance).
+    // The column is a halfvec (16-bit floats, as upstream's vector tables are since immich-33836), so a value in
+    // [0, 1) comes back within 2^-12 of what was inserted — compare parsed values with tolerance, not the raw
+    // string.
     const inserted = JSON.parse(embedding) as number[];
     const stored = JSON.parse(row.embedding) as number[];
     expect(stored).toHaveLength(inserted.length);
     for (const [index, value] of inserted.entries()) {
-      expect(stored[index]).toBeCloseTo(value, 5);
+      expect(stored[index]).toBeCloseTo(value, 3);
     }
   });
 
