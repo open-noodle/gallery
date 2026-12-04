@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
+import android.graphics.RectF
+import androidx.core.graphics.ColorUtils
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.ui.motion.Haptic
 import org.junit.Assert.assertEquals
@@ -186,17 +188,83 @@ class ScrubberTest {
     assertFalse(scrubber.isUseful)
   }
 
-  @Test fun `held it shows the ribbon of the library and where it is`() {
+  @Test fun `held it shows the ribbon of the library and where it is, in neutral colors`() {
     showItself()
     val bitmap = Bitmap.createBitmap(1000, 2000, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    scrubber.colors = ScrubColors(accent = Color.BLUE)
+    scrubber.colors = ScrubColors(ink = Color.BLACK, surface = Color.WHITE, bubble = Color.WHITE, unknown = Color.GRAY)
     scrubber.start(scrubber.handleY)
     frames(60)
     scrubber.paint(canvas)
     assertEquals(Color.RED, bitmap.getPixel(980, (200 + 120.5f * 1600 / Scrubber.PARTS).toInt()))
-    assertEquals(Color.BLUE, bitmap.getPixel(780, scrubber.handleY.toInt() - 45))
+    // The bubble is the page's raised surface with a little of the photos' color where the handle is.
+    val bubble = RectF()
+    assertTrue(scrubber.bubble(bubble))
+    assertEquals(ColorUtils.blendARGB(Color.WHITE, Color.RED, Scrubber.TINT), bitmap.getPixel((bubble.left + 8).toInt(), bubble.centerY().toInt()))
     assertEquals(0, bitmap.getPixel(100, 1500))
+  }
+
+  @Test fun `at rest the handle is the page's ink with a ring of its surface`() {
+    showItself()
+    val bitmap = Bitmap.createBitmap(1000, 2000, Bitmap.Config.ARGB_8888)
+    scrubber.colors = ScrubColors(ink = Color.BLACK, surface = Color.WHITE)
+    scrubber.paint(Canvas(bitmap))
+    val y = scrubber.handleY.toInt()
+    val inner = bitmap.getPixel(1000 - 6 * 2 - 6, y)
+    assertTrue("dark inside", Color.red(inner) < 100 && Color.alpha(inner) > 150)
+    val ring = bitmap.getPixel(1000 - 6 * 2 - 6, y - 24 * 2 - 1)
+    assertTrue("light ring", Color.red(ring) > 200 && Color.alpha(ring) > 100)
+  }
+
+  @Test fun `the bubble's corners are half its height at any font size`() {
+    for (font in listOf(1f, 1.3f)) {
+      val scrubber = Scrubber(area, list, 2f, font) {}
+      scrubber.moved(now)
+      scrubber.colors = ScrubColors(bubble = Color.WHITE)
+      scrubber.start(scrubber.handleY)
+      repeat(60) {
+        now += 16
+        scrubber.plan(now, .016f, false, false)
+      }
+      val bitmap = Bitmap.createBitmap(1000, 2000, Bitmap.Config.ARGB_8888)
+      scrubber.paint(Canvas(bitmap))
+      val bubble = RectF()
+      assertTrue(scrubber.bubble(bubble))
+      val r = bubble.height() / 2
+      // Just outside the round end, and just inside it.
+      val a = 1 - 1 / Math.sqrt(2.0).toFloat()
+      val outside = bitmap.getPixel((bubble.left + r * a - 3).toInt(), (bubble.top + r * a - 3).toInt())
+      val inside = bitmap.getPixel((bubble.left + r * a + 4).toInt(), (bubble.top + r * a + 4).toInt())
+      val bubbleColor = ColorUtils.blendARGB(Color.WHITE, Color.RED, Scrubber.TINT)
+      assertTrue("font $font", outside != bubbleColor)
+      assertEquals("font $font", bubbleColor, inside)
+    }
+  }
+
+  @Test fun `the track and the bubble stay inside the room the page leaves, at any font size`() {
+    val dp = 2.625f
+    for (font in listOf(1f, 1.3f)) for (insets in listOf(0f, 48f)) {
+      // A header of 72 dp below the system's bar, and the dock of 146 dp above the navigation.
+      val top = (insets + 72) * dp
+      val bottom = 2400 - (insets + 146) * dp
+      val room = ScrubTrackArea().apply { set(1080, 2400, top, bottom, false, Scrubber.INSET * dp) }
+      val scrubber = Scrubber(room, list, dp, font) {}
+      scrubber.moved(now)
+      assertTrue("handle below the header", room.top - 24 * dp >= top)
+      assertTrue("handle above the dock", room.bottom + 24 * dp <= bottom)
+      scrubber.start(scrubber.handleY)
+      for (to in listOf(-99_999f, 99_999f)) {
+        scrubber.move(to)
+        repeat(60) {
+          now += 16
+          scrubber.plan(now, .016f, false, false)
+        }
+        val bubble = RectF()
+        assertTrue(scrubber.bubble(bubble))
+        assertTrue("font $font, insets $insets, to $to: $bubble in $top..$bottom", bubble.top >= top && bubble.bottom <= bottom)
+      }
+      scrubber.end(now)
+    }
   }
 
   @Test fun `keys and screen readers step it`() {

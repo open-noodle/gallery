@@ -184,7 +184,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     get() = painter.colors
     set(value) {
       painter.colors = value
-      scrubber.colors = ScrubColors(value.ink, value.surface, value.accent, value.onAccent, value.placeholder)
+      scrubber.colors = ScrubColors(value.ink, value.surface, value.chip, value.chipMuted)
       invalidate()
     }
 
@@ -255,7 +255,8 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
 
   private fun remeasure() {
     model.resize(GridMetrics(width, height, dp, topInset, bottomInset, head + lane, foot, isRtl, GridPainter.textScale(fontScale), lane))
-    scrubArea.set(width, height, topInset + 96 * dp, height - bottomInset - 104 * dp, isRtl)
+    // Below the header and above the bar, as far as the page says they reach: not behind either.
+    scrubArea.set(width, height, model.metrics.photosFrom, model.metrics.photosTo, isRtl, Scrubber.INSET * dp)
     waiting?.let { (snapshot, anchor) -> if (model.isLaidOut) place(snapshot, anchor) }
     layoutChanged()
   }

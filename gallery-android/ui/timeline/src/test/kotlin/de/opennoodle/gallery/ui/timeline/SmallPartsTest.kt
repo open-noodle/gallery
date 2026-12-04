@@ -197,6 +197,32 @@ class SmallPartsTest {
     assertTrue(track.month(model.maxScroll(), PHONE.readFrom, 1) <= model.maxScroll())
   }
 
+  @Test fun `the ribbon's colors are where the years are on the track`() {
+    fun colorOf(year: Int) = 0xff000000.toInt() or (year * 7919 and 0xffffff)
+    for (level in listOf(2, 5)) {
+      val model = GridModel()
+      model.resize(PHONE)
+      model.snapTo(level)
+      val base = photos(14_000)
+      // Each year a color of its own.
+      model.show(base.with(2, IntArray(base.size) { colorOf(java.time.LocalDate.ofEpochDay(base.days[it].toLong()).year) }, base.flags))
+      val track = ScrubTrack(model.layout(), model.snapshot!!, model.maxScroll())
+      val parts = 150
+      val ribbon = track.ribbon(parts) { 1f }
+      val years = track.years()
+      assertTrue(years.size >= 3)
+      for (k in 1 until years.size) {
+        val (year, at) = years[k]
+        // Two parts either side of where the track says a year begins, the ribbon has the year before and the year.
+        val part = (at * parts).toInt()
+        // A year that begins on the last screen is at the end of the track.
+        if (part + 2 >= parts) continue
+        assertEquals("before $year at $at, level $level", colorOf(years[k - 1].first), ribbon[part - 2])
+        assertEquals("after $year at $at, level $level", colorOf(year), ribbon[part + 2])
+      }
+    }
+  }
+
   @Test fun `every year has its place, in order`() {
     for (level in 0..Levels.last) {
       val (track, _) = track(level = level)

@@ -79,6 +79,7 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
   private val area = ScrubTrackArea()
   private val list = CardsScrubbed()
   val scrubber = Scrubber(area, list, dp, fontScale) { play(it) }
+  internal val scrubbed: Scrubbed get() = list
   internal val nodes = CardNodes(this)
 
   var listener: CardsListener = object : CardsListener {}
@@ -220,7 +221,8 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
   val isLoading: Boolean get() = index == null
 
   private fun remeasure() {
-    area.set(width, height, topInset + 96 * dp, height - bottomInset - 104 * dp, isRtl)
+    // Below the header and above the bar, as far as the page says they reach.
+    area.set(width, height, head, height - foot, isRtl, Scrubber.INSET * dp)
     painter.rtl = isRtl
     painter.width = width
     if (width == 0 || height == 0) return
@@ -741,7 +743,7 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
         val words = words ?: return null
         val key = if (yearly) span.year else span.month
         said?.let { if (it.key == key) return it }
-        return ScrubMark(key, span.year, if (yearly) words.year(span.year) else words.monthAndYear(span)).also { said = it }
+        return (if (yearly) ScrubMark(key, span.year, words.year(span.year)) else ScrubMark(key, span.year, words.month(span), words.year(span.year))).also { said = it }
       }
 
     override fun scrubTo(fraction: Float) = moveTo(fraction * scroll.most)
@@ -758,10 +760,11 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
       val places = scroll.places
       val snapshot = scroll.index?.snapshot
       if (places == null || snapshot == null || snapshot.size == 0) return IntArray(parts)
-      val whole = places.bottom + foot
+      // Over the scroll range, as the years are: what is read under the header when the handle is there.
+      val range = max(1f, scroll.most)
       return IntArray(parts) { k ->
-        val from = positionAt(places, whole * k / parts)
-        val to = positionAt(places, whole * (k + 1) / parts)
+        val from = positionAt(places, head + range * k / parts)
+        val to = positionAt(places, if (k == parts - 1) places.bottom else head + range * (k + 1) / parts)
         strongest(snapshot.colors, min(from, to), max(from, to))
       }
     }

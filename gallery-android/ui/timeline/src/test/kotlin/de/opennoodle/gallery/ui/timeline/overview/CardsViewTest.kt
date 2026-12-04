@@ -359,6 +359,33 @@ class CardsViewTest {
     touch(MotionEvent.ACTION_UP, WIDTH - 20f to 0f)
   }
 
+  @Test fun `the track runs from below the header to above the bar the page leaves room for`() {
+    make()
+    val dp = 2.625f
+    assertTrue("top ${view.scrubber.area.top}", view.scrubber.area.top - 24 * dp >= HEAD)
+    assertTrue("bottom ${view.scrubber.area.bottom}", view.scrubber.area.bottom + 24 * dp <= HEIGHT - FOOT)
+  }
+
+  @Test fun `the ribbon's colors are where the years are on the track`() {
+    fun colorOf(year: Int) = Shades.vivid(0xff000000.toInt() or (year * 7919 and 0xffffff))
+    for (yearly in listOf(false, true)) {
+      val base = months()
+      val colors = IntArray(base.size) { colorOf(java.time.LocalDate.ofEpochDay(base.days[it].toLong()).year) }
+      make(yearly = yearly, index = OverviewIndex.of(base.with(2, colors, base.flags)))
+      val parts = 150
+      val ribbon = view.scrubbed.ribbon(parts)
+      val years = view.scrubbed.years()
+      assertTrue(years.size > 5)
+      for (k in 1 until years.size) {
+        val part = (years[k].fraction * parts).toInt()
+        if (part + 2 >= parts) continue
+        val year = years[k].text.toInt()
+        assertEquals("before $year, yearly $yearly", Shades.ribbon(colorOf(year + 1)), ribbon[part - 2])
+        assertEquals("after $year, yearly $yearly", Shades.ribbon(colorOf(year)), ribbon[part + 2])
+      }
+    }
+  }
+
   @Test fun `mirrored, it is on the left`() {
     make(rtl = true)
     drag(1800f, 1200f)

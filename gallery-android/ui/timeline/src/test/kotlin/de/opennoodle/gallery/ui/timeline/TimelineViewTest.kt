@@ -595,6 +595,17 @@ class TimelineViewTest {
     }
   }
 
+  @Test fun `the scrubber runs from below the header to above the bar the page leaves room for, lane or not`() {
+    show()
+    for (lane in listOf(0f, 200f)) {
+      view.setRoom(80f, 60f, 220f, 400f, lane)
+      // Where the photos begin and end: the header and the bar, without what rides on the photos.
+      assertTrue("top ${view.scrubTop}", view.scrubTop - 24 * dp >= 300f)
+      assertTrue("bottom ${view.scrubBottom}", view.scrubBottom + 24 * dp <= HEIGHT - 460f)
+      assertTrue("not much more", view.scrubTop - 300f < 40 * dp && HEIGHT - 460f - view.scrubBottom < 40 * dp)
+    }
+  }
+
   @Test fun `the scrubber follows the finger and the list goes month by month`() {
     show()
     scrubTo(.5f)
