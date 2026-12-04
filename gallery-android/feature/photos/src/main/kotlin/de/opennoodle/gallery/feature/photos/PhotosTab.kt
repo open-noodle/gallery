@@ -248,10 +248,7 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: PhotosPictures, modif
         shown = true
       }
 
-      override fun onScrolled(by: Float, offset: Float, atEnd: Boolean) {
-        top.scrolled(offset)
-        host.dock.scrolled(by, offset, atEnd)
-      }
+      override fun onScrolled(by: Float, offset: Float, atEnd: Boolean) = host.dock.scrolled(by, offset, atEnd)
 
       override fun onLevel(level: Int) = model.change { it.copy(density = level) }
     }
@@ -287,10 +284,10 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: PhotosPictures, modif
         listener = listener,
         hold = !host.isShown || isCovered,
         lane = hooks.lane.takeIf { snapshot != null && count == 0 && settings.memoryLane },
-        // SEE-THROUGH: once ui/timeline's Timeline takes it, pass `seeThroughTop = true` here and remove TitleScrim below.
+        // Scrolled, the photos show blurred and darkened under the title, which the header draws white (host.overPhotos).
+        seeThroughTop = true,
       )
     }
-    TitleScrim(host.overPhotos)
     chosen?.let { selected -> hooks.actions?.invoke(this, selected, host) }
     if (snapshot == null) {
       EmptyPhotos(

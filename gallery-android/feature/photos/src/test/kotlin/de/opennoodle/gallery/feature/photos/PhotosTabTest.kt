@@ -30,8 +30,6 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -76,6 +74,7 @@ import de.opennoodle.gallery.ui.design.theme.GalleryTheme
 import de.opennoodle.gallery.ui.motion.Haptics
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.timeline.GridPictures
+import de.opennoodle.gallery.ui.timeline.Levels
 import de.opennoodle.gallery.ui.design.shell.DisplayOptionsButton
 import de.opennoodle.gallery.ui.timeline.overview.OverviewTiles
 import de.opennoodle.gallery.ui.design.shell.Grouping
@@ -346,7 +345,7 @@ class PhotosTabTest {
   }
 
   @Test fun `at the last level there is nothing smaller`() {
-    settings.state.value = AppSettings(photoGrid = PhotoGridSettings(density = 5))
+    settings.state.value = AppSettings(photoGrid = PhotoGridSettings(density = Levels.last))
     show()
     options()
     compose.onNodeWithTag("display:Smaller photos").assertIsNotEnabled()
@@ -377,12 +376,10 @@ class PhotosTabTest {
     compose.waitUntil(5_000) { host.title != null }
     assertTrue("the mark at the top", host.markStands)
     assertFalse(host.overPhotos)
-    compose.onAllNodesWithTag("title-scrim").assertCountEquals(0)
     compose.onNodeWithTag("grid").performTouchInput { swipe(Offset(200f, 700f), Offset(200f, 200f), 300) }
     compose.waitForIdle()
     assertFalse("the dates once scrolled", host.markStands)
     assertTrue("photos under the title", host.overPhotos)
-    compose.onNodeWithTag("title-scrim").assertExists()
     // Back at the top, as the tab tapped again brings it.
     compose.runOnIdle { host.tap(TabTap(again = true)) }
     compose.waitForIdle()
