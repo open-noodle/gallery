@@ -125,7 +125,7 @@ public struct PhotosTab: View {
         case .photos: EmptyView()
         case .failed, .empty: EmptyPhotos(page: page).padding(.top, head).transition(.opacity)
         }
-        Scrim(height: top + Approved.Shell.head - titleLift + 56, solid: top + Approved.Shell.head - titleLift + 6, isOn: grid.photosUnderTitle).ignoresSafeArea()
+        Scrim(height: top + Approved.Shell.head - titleLift + 30, solid: top + Approved.Shell.head - titleLift + 6, isOn: grid.photosUnderTitle).ignoresSafeArea()
         Group {
           // While photos fly into the bar nothing is selected any more: the title is back, the bar stays (16).
           if grid.selected > 0 {
