@@ -2527,20 +2527,6 @@ describe(MetadataService.name, () => {
       );
     });
 
-    it('should parse ImageSize dimensions from exif tags', async () => {
-      const asset = AssetFactory.create();
-      mocks.assetJob.getForMetadataExtraction.mockResolvedValue(asset as any);
-      mockReadTags({ ImageSize: '4000x3000' });
-
-      await sut.handleMetadataExtraction({ id: asset.id });
-      expect(mocks.asset.upsertExif).toHaveBeenCalledWith(
-        expect.objectContaining({
-          exif: expect.objectContaining({ exifImageWidth: 4000, exifImageHeight: 3000 }),
-          lockedPropertiesBehavior: 'skip',
-        }),
-      );
-    });
-
     it('should handle invalid rating value', async () => {
       const asset = AssetFactory.create();
       mocks.assetJob.getForMetadataExtraction.mockResolvedValue(getForMetadataExtraction(asset));

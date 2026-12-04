@@ -7,10 +7,15 @@ export async function up(db: Kysely<any>): Promise<void> {
 
   await sql`CREATE TABLE "pet_search" (
     "faceId" uuid NOT NULL,
-    "embedding" vector(512) NOT NULL,
+    "embedding" halfvec(512) NOT NULL,
     CONSTRAINT "pet_search_pkey" PRIMARY KEY ("faceId"),
     CONSTRAINT "pet_search_faceId_fkey" FOREIGN KEY ("faceId") REFERENCES "asset_face" ("id") ON UPDATE NO ACTION ON DELETE CASCADE
   )`.execute(db);
+
+  // halfvec, as upstream's face_search since immich-33836 changed its InitialMigration: vectorIndexQuery() now
+  // builds a halfvec_cosine_ops index, which a vector column rejects. A database that ran this migration with the
+  // old vector column is converted at startup by DatabaseRepository.reindexVectorsIfNeeded, which covers pet_index.
+  await sql`ALTER TABLE "pet_search" SET (toast_tuple_target = 8160)`.execute(db);
 
   // vectorIndexQuery() picks vchordrq vs hnsw from the installed extension — do not hardcode
   // `USING hnsw` here, Gallery runs on vchordrq in production.

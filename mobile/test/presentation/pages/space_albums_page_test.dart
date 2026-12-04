@@ -137,6 +137,7 @@ RemoteAsset _remoteAsset({required String id}) => RemoteAsset(
 /// "New album" (createAlbum) fixture — the album `_StubRemoteAlbumNotifier.createAlbum` resolves
 /// with, standing in for what `remoteAlbumProvider.notifier.createAlbum` would return on success.
 RemoteAlbum _newAlbumFixture(String id) => RemoteAlbum(
+  isPinned: false,
   id: id,
   name: 'New Album',
   ownerId: 'owner-1',

@@ -54,6 +54,7 @@ const sharedSpaceLinkedAlbum = (overrides: Partial<SharedSpaceLinkedAlbumDto> = 
     shared: false,
     hasSharedLink: false,
     isActivityEnabled: true,
+    isPinned: false,
     order: AssetOrder.Desc,
     ownerId: crypto.randomUUID(),
     showInTimeline: true,

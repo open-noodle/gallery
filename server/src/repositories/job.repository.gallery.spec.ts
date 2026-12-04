@@ -143,7 +143,9 @@ describe(JobRepository.name, () => {
     queue.getJobCounts.mockReset();
     queue.getJobCounts.mockResolvedValueOnce({ ...emptyCounts(), waiting: 1 }).mockResolvedValueOnce(emptyCounts());
 
-    await sut.waitForQueueCompletion(QueueName.PeopleBackfill, { timeoutMs: 20 });
+    // A deadline this control cannot reach: with 20 real milliseconds a loaded test runner sometimes passed it
+    // between the two polls and logged the timeout warning.
+    await sut.waitForQueueCompletion(QueueName.PeopleBackfill, { timeoutMs: 60_000 });
 
     expect(logger.warn).not.toHaveBeenCalled();
   });

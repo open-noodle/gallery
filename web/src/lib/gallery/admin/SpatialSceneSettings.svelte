@@ -17,14 +17,11 @@
   type Props = {
     configToEdit: AdminConfigDto;
     config: AdminConfigDto;
-    disabled: boolean;
   };
 
-  let { configToEdit = $bindable(), config, disabled }: Props = $props();
+  let { configToEdit = $bindable(), config }: Props = $props();
 
-  const off = $derived(
-    disabled || !configToEdit.machineLearning.enabled || !configToEdit.machineLearning.spatialScene.enabled,
-  );
+  const off = $derived(!configToEdit.machineLearning.enabled || !configToEdit.machineLearning.spatialScene.enabled);
 
   // Per-photo choices made from the viewer menu ("Per-photo actions" in the design). Clearing them is data, not
   // config, so it works while the feature is off and while the config comes from a file.
@@ -70,15 +67,17 @@
 >
   <div class="ms-4 mt-4 flex flex-col gap-4">
     <SettingSwitch
+      key="machineLearning.spatialScene.enabled"
       title={$t('admin.machine_learning_spatial_scene_setting')}
       subtitle={$t('admin.machine_learning_spatial_scene_setting_description')}
       bind:checked={configToEdit.machineLearning.spatialScene.enabled}
-      disabled={disabled || !configToEdit.machineLearning.enabled}
+      disabled={!configToEdit.machineLearning.enabled}
     />
 
     <hr />
 
     <SettingSelect
+      key="machineLearning.spatialScene.modelName"
       label={$t('admin.machine_learning_spatial_scene_model')}
       desc={$t('admin.machine_learning_spatial_scene_model_description')}
       name="spatial-scene-model"
@@ -93,6 +92,7 @@
     />
 
     <SettingSelect
+      key="machineLearning.spatialScene.offer"
       label={$t('admin.machine_learning_spatial_scene_offer')}
       desc={$t('admin.machine_learning_spatial_scene_offer_description')}
       name="spatial-scene-offer"

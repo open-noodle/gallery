@@ -3013,10 +3013,12 @@ export class FaceIdentityRepository {
   // is why the vchord-based test harness never surfaced it). `faces` is a sub-select exposing
   // "group_key" and "embedding" columns; this returns one ("group_key", centroid) row per non-empty
   // group. A group with no embedded faces yields no row — callers treat "cannot assess" as consistent.
+  // The centroid is a halfvec because face_search.embedding is one since immich-33836, and pgvector has no
+  // operator between vector and halfvec.
   private faceSetCentroidsByGroup(faces: RawBuilder<unknown>): RawBuilder<unknown> {
     return sql`
       SELECT grouped."group_key" AS "group_key",
-             array_agg(grouped.v ORDER BY grouped.idx)::real[]::vector AS centroid
+             array_agg(grouped.v ORDER BY grouped.idx)::real[]::halfvec AS centroid
       FROM (
         SELECT sampled."group_key" AS "group_key", dims.idx AS idx, avg(dims.val) AS v
         FROM (${faces}) AS sampled,

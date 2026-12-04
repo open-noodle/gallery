@@ -21,6 +21,19 @@ const open = async () => {
   await page.getByText('admin.transcoding_data_saver', { exact: true }).click();
 };
 
+// Settings locked by the config file or an environment variable (per-setting config locks).
+const lockedKeys = vi.hoisted(() => new Set<string>());
+vi.mock(import('#lib/queries/config-admin.query.js'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  createAdminConfigField: ((key: () => string | undefined) => ({
+    field: undefined,
+    get isLocked() {
+      const name = key();
+      return name !== undefined && lockedKeys.has(name);
+    },
+  })) as never,
+}));
+
 describe('DataSaverVideoSettings', () => {
   // The settings accordion records its open state in the URL through `goto`, which the global
   // `$app/navigation` fake routes to the active mock router. The accordion also closes (and so
@@ -30,7 +43,10 @@ describe('DataSaverVideoSettings', () => {
   const renderSettings = async (props: Parameters<typeof render<typeof DataSaverVideoSettings>>[1]) => {
     mounted = await render(DataSaverVideoSettings, props);
   };
-  beforeEach(() => router.setup());
+  beforeEach(() => {
+    lockedKeys.clear();
+    router.setup();
+  });
   afterEach(async () => {
     await mounted?.unmount();
     mounted = undefined;
@@ -38,7 +54,7 @@ describe('DataSaverVideoSettings', () => {
   });
 
   it('renders the switch, codec, resolution and cap', async () => {
-    await renderSettings({ configToEdit: makeConfig(), config: makeConfig(), disabled: false });
+    await renderSettings({ configToEdit: makeConfig(), config: makeConfig() });
     await open();
 
     await expect.element(page.getByText('admin.transcoding_data_saver_enabled', { exact: true })).toBeInTheDocument();
@@ -55,7 +71,7 @@ describe('DataSaverVideoSettings', () => {
 
   it('turns the feature on in the bound config', async () => {
     const configToEdit = makeConfig();
-    await renderSettings({ configToEdit, config: makeConfig(), disabled: false });
+    await renderSettings({ configToEdit, config: makeConfig() });
     await open();
 
     await page.getByRole('switch').click();
@@ -67,7 +83,6 @@ describe('DataSaverVideoSettings', () => {
     await renderSettings({
       configToEdit: makeConfig(false),
       config: makeConfig(false),
-      disabled: false,
     });
     await open();
 
@@ -80,7 +95,7 @@ describe('DataSaverVideoSettings', () => {
   });
 
   it('unlocks them once it is on', async () => {
-    await renderSettings({ configToEdit: makeConfig(true), config: makeConfig(true), disabled: false });
+    await renderSettings({ configToEdit: makeConfig(true), config: makeConfig(true) });
     await open();
 
     await expect.element(page.getByRole('textbox')).toBeEnabled();
@@ -91,8 +106,11 @@ describe('DataSaverVideoSettings', () => {
     }
   });
 
-  it('disables everything when the config comes from a file', async () => {
-    await renderSettings({ configToEdit: makeConfig(true), config: makeConfig(true), disabled: true });
+  it('disables each setting that is set outside the database', async () => {
+    for (const key of ['enabled', 'targetVideoCodec', 'targetResolution', 'maxBitrate']) {
+      lockedKeys.add(`ffmpeg.dataSaver.${key}`);
+    }
+    await renderSettings({ configToEdit: makeConfig(true), config: makeConfig(true) });
     await open();
 
     await expect.element(page.getByRole('switch')).toBeDisabled();

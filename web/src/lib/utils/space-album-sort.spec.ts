@@ -25,6 +25,7 @@ const A = (o: Partial<SharedSpaceLinkedAlbumDto>): SharedSpaceLinkedAlbumDto => 
   shared: false,
   hasSharedLink: false,
   isActivityEnabled: false,
+  isPinned: false,
   ...o,
 });
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
+  import { createAdminConfigField } from '#lib/queries/config-admin.query.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import {
     Action,
@@ -18,7 +18,9 @@
   type Category = AdminConfigDto['classification']['categories'][number];
   type FaceExclusion = NonNullable<Category['faceExclusion']>;
 
-  const disabled = $derived(featureFlagsManager.value.configFile);
+  // Locked when a config file or an environment variable sets the categories (per-setting config locks).
+  const categoriesField = createAdminConfigField(() => 'classification.categories');
+  const disabled = $derived(categoriesField.isLocked);
 
   let config: AdminConfigDto | null = $state(null);
   let categories: Category[] = $state([]);

@@ -1,4 +1,4 @@
-import { SystemConfig } from 'src/dtos/config.dto.js';
+import { SystemConfig, defaults } from 'src/dtos/config.dto.js';
 import { AssetFileType, AssetType, AssetVisibility, ImmichWorker, JobName, JobStatus } from 'src/enum.js';
 import { SmartInfoService } from 'src/services/smart-info.service.js';
 import type { VideoInfo } from 'src/types.js';
@@ -457,7 +457,7 @@ describe(SmartInfoService.name, () => {
         expect(mocks.videoTrim.extractVideoFrames).not.toHaveBeenCalled();
         expect(mocks.machineLearning.encodeImage).toHaveBeenCalledWith(
           asset.files[0].path,
-          expect.objectContaining({ modelName: 'ViT-B-32__openai' }),
+          expect.objectContaining({ modelName: defaults.machineLearning.clip.modelName }),
         );
       });
     });

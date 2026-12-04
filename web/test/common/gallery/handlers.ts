@@ -27,6 +27,8 @@ export const galleryHandlers = (data: MockData): Handlers => ({
   // Gallery merges through the endpoint that asks before a cross-owner merge.
   mergePersonLegacy: ({ params, body }) => ({ json: data.mergePeople([params.id, ...body.ids]) }),
   getPersonFaceSuggestions: () => ({ json: { items: [], total: 0 } }),
+  // The machine learning settings show how many Spatial Scene choices are stored; none here.
+  getSpatialSceneChoices: () => ({ json: { count: 0 } }),
   // Every mounted thumbnail asks which spaces hold its asset (the space badge); none here.
   getAssetSpaces: () => ({ json: { assets: [] } }),
   getFilterSuggestions: () => ({

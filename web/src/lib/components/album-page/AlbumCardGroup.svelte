@@ -71,8 +71,8 @@
       <LazyAlbumGrid items={albums}>
         {#snippet chunk(chunkAlbums)}
           {#each chunkAlbums as album (album.id)}
-            {const { Edit, Share, Download, Leave, Delete } = $derived(getAlbumActions($t, album))}
-            {const items = $derived([Edit, Share, Download, Leave, Delete])}
+            {const { Edit, Share, Pin, Download, Leave, Delete } = $derived(getAlbumActions($t, album))}
+            {const items = $derived([Edit, Share, Pin, Download, Leave, Delete])}
             <a
               href={Route.viewAlbum(album)}
               class="h-fit"

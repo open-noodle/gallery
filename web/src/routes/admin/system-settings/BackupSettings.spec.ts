@@ -23,6 +23,19 @@ const mocks = vi.hoisted(() => ({
   saveConfig: vi.fn(),
 }));
 
+// Settings locked by the config file or an environment variable (per-setting config locks).
+const lockedKeys = vi.hoisted(() => new Set<string>());
+vi.mock(import('#lib/queries/config-admin.query.js'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  createAdminConfigField: ((key: () => string | undefined) => ({
+    field: undefined,
+    get isLocked() {
+      const name = key();
+      return name !== undefined && lockedKeys.has(name);
+    },
+  })) as never,
+}));
+
 vi.mock(import('#lib/managers/feature-flags-manager.svelte.js'), () => ({
   featureFlagsManager: {
     get value() {
@@ -57,6 +70,7 @@ describe('BackupSettings', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.featureFlags.configFile = false;
+    lockedKeys.clear();
     mocks.featureFlags.s3Storage = false;
     mocks.systemConfig = makeConfig({ enabled: false });
     mocks.defaultSystemConfig = makeConfig({ enabled: false });
@@ -132,8 +146,8 @@ describe('BackupSettings', () => {
     });
 
     // Config-file mode makes the whole section read-only upstream; the new control must follow.
-    it('keeps the toggle disabled in config-file mode', async () => {
-      mocks.featureFlags.configFile = true;
+    it('keeps the toggle disabled when it is set outside the database', async () => {
+      lockedKeys.add('backup.database.s3.enabled');
       mocks.systemConfig = makeConfig({ enabled: true });
 
       await render(BackupSettings);

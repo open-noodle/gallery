@@ -13,6 +13,7 @@ RemoteAlbum _album({
   int assetCount = 0,
   AlbumUserRole? currentUserRole,
 }) => RemoteAlbum(
+  isPinned: false,
   id: id,
   name: name ?? 'Album $id',
   ownerId: ownerId,

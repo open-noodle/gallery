@@ -6,7 +6,10 @@ import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
 const mocks = vi.hoisted(() => ({
-  authManager: { authenticated: true, user: { quotaSizeInBytes: null as number | null, quotaUsageInBytes: 0 } },
+  authManager: {
+    authenticated: true,
+    user: { isAdmin: true, quotaSizeInBytes: null as number | null, quotaUsageInBytes: 0 },
+  },
   serverInfo: { diskSizeRaw: 0, diskUseRaw: 0 } as { diskSizeRaw: number; diskUseRaw: number } | undefined,
 }));
 
@@ -47,7 +50,7 @@ const precisionThreeTitleBytes = () => {
 describe('rail-storage', () => {
   beforeEach(() => {
     mocks.authManager.authenticated = true;
-    mocks.authManager.user = { quotaSizeInBytes: null, quotaUsageInBytes: 0 };
+    mocks.authManager.user = { isAdmin: true, quotaSizeInBytes: null, quotaUsageInBytes: 0 };
     mocks.serverInfo = { diskSizeRaw: 50_000_000_000, diskUseRaw: 12_000_000_000 };
   });
 
@@ -64,13 +67,16 @@ describe('rail-storage', () => {
   // rail-storage's OWN derivation against regressions to its own code; it does not detect
   // rail-storage silently drifting away from StorageSpace after an upstream change to the
   // latter - the "parity with StorageSpace" block below is what covers that.
+  // Upstream immich-31888's rule: with no quota an admin sees the server disk and anyone else their own usage,
+  // unlimited.
   it.each`
-    scenario                    | quotaSize         | quotaUsed        | diskSize          | diskUse           | used              | available
-    ${'no quota, server disk'}  | ${null}           | ${0}             | ${50_000_000_000} | ${12_000_000_000} | ${12_000_000_000} | ${50_000_000_000}
-    ${'quota overrides disk'}   | ${20_000_000_000} | ${5_000_000_000} | ${50_000_000_000} | ${12_000_000_000} | ${5_000_000_000}  | ${20_000_000_000}
-    ${'zero quota is honoured'} | ${0}              | ${0}             | ${50_000_000_000} | ${12_000_000_000} | ${0}              | ${0}
-  `('derives bytes for $scenario', async ({ quotaSize, quotaUsed, diskSize, diskUse, used, available }) => {
-    mocks.authManager.user = { quotaSizeInBytes: quotaSize, quotaUsageInBytes: quotaUsed };
+    scenario                          | isAdmin  | quotaSize         | quotaUsed        | diskSize          | diskUse           | used              | available
+    ${'admin, no quota: server disk'} | ${true}  | ${null}           | ${0}             | ${50_000_000_000} | ${12_000_000_000} | ${12_000_000_000} | ${50_000_000_000}
+    ${'user, no quota: unlimited'}    | ${false} | ${null}           | ${3_000_000_000} | ${50_000_000_000} | ${12_000_000_000} | ${3_000_000_000}  | ${0}
+    ${'quota overrides disk'}         | ${true}  | ${20_000_000_000} | ${5_000_000_000} | ${50_000_000_000} | ${12_000_000_000} | ${5_000_000_000}  | ${20_000_000_000}
+    ${'zero quota is honoured'}       | ${false} | ${0}              | ${0}             | ${50_000_000_000} | ${12_000_000_000} | ${0}              | ${0}
+  `('derives bytes for $scenario', async ({ isAdmin, quotaSize, quotaUsed, diskSize, diskUse, used, available }) => {
+    mocks.authManager.user = { isAdmin, quotaSizeInBytes: quotaSize, quotaUsageInBytes: quotaUsed };
     mocks.serverInfo = { diskSizeRaw: diskSize, diskUseRaw: diskUse };
 
     await render(RailStorage);
@@ -86,13 +92,12 @@ describe('rail-storage', () => {
     expect(bytes()).toEqual({ used: 0, available: 0 });
   });
 
-  it('uses server disk figures when unauthenticated even if a quota exists', async () => {
-    mocks.authManager.authenticated = false;
-    mocks.authManager.user = { quotaSizeInBytes: 20_000_000_000, quotaUsageInBytes: 5_000_000_000 };
+  it('uses the quota rather than the server disk for an admin with a quota', async () => {
+    mocks.authManager.user = { isAdmin: true, quotaSizeInBytes: 20_000_000_000, quotaUsageInBytes: 5_000_000_000 };
 
     await render(RailStorage);
 
-    expect(bytes()).toEqual({ used: 12_000_000_000, available: 50_000_000_000 });
+    expect(bytes()).toEqual({ used: 5_000_000_000, available: 20_000_000_000 });
   });
 });
 
@@ -108,20 +113,24 @@ describe('rail-storage parity with StorageSpace', () => {
   });
 
   it.each`
-    scenario                   | quotaSize         | quotaUsed        | diskSize          | diskUse
-    ${'quota set'}             | ${20_000_000_000} | ${5_000_000_000} | ${50_000_000_000} | ${12_000_000_000}
-    ${'no quota, server disk'} | ${null}           | ${0}             | ${50_000_000_000} | ${12_000_000_000}
-  `('reports identical bytes to StorageSpace for $scenario', async ({ quotaSize, quotaUsed, diskSize, diskUse }) => {
-    mocks.authManager.user = { quotaSizeInBytes: quotaSize, quotaUsageInBytes: quotaUsed };
-    mocks.serverInfo = { diskSizeRaw: diskSize, diskUseRaw: diskUse };
+    scenario                          | isAdmin  | quotaSize         | quotaUsed        | diskSize          | diskUse
+    ${'quota set'}                    | ${false} | ${20_000_000_000} | ${5_000_000_000} | ${50_000_000_000} | ${12_000_000_000}
+    ${'admin, no quota: server disk'} | ${true}  | ${null}           | ${0}             | ${50_000_000_000} | ${12_000_000_000}
+    ${'user, no quota: unlimited'}    | ${false} | ${null}           | ${3_000_000_000} | ${50_000_000_000} | ${12_000_000_000}
+  `(
+    'reports identical bytes to StorageSpace for $scenario',
+    async ({ isAdmin, quotaSize, quotaUsed, diskSize, diskUse }) => {
+      mocks.authManager.user = { isAdmin, quotaSizeInBytes: quotaSize, quotaUsageInBytes: quotaUsed };
+      mocks.serverInfo = { diskSizeRaw: diskSize, diskUseRaw: diskUse };
 
-    await render(StorageSpace);
-    const storageSpaceBytes = precisionThreeTitleBytes();
-    vi.mocked(getByteUnitString).mockClear();
+      await render(StorageSpace);
+      const storageSpaceBytes = precisionThreeTitleBytes();
+      vi.mocked(getByteUnitString).mockClear();
 
-    await render(RailStorage);
-    const railStorageBytes = precisionThreeTitleBytes();
+      await render(RailStorage);
+      const railStorageBytes = precisionThreeTitleBytes();
 
-    expect(railStorageBytes).toEqual(storageSpaceBytes);
-  });
+      expect(railStorageBytes).toEqual(storageSpaceBytes);
+    },
+  );
 });

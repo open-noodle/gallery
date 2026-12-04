@@ -126,18 +126,8 @@ export class ServerService extends BaseService {
     // Cached read — see search.service.ts for rationale. This endpoint is hit on
     // every web-app page load; the uncached buildConfig dominates latency on
     // slower CPUs. Cache invalidates on ConfigUpdate.
-    const {
-      reverseGeocoding,
-      metadata,
-      map,
-      backup,
-      machineLearning,
-      trash,
-      oauth,
-      passwordLogin,
-      notifications,
-      ffmpeg,
-    } = await this.getConfig({ withCache: true });
+    const { reverseGeocoding, metadata, map, machineLearning, trash, oauth, passwordLogin, notifications, ffmpeg } =
+      await this.getConfig({ withCache: true });
     const { configFile, peopleStatistics, storage } = this.configRepository.getEnv();
 
     return {
@@ -147,7 +137,7 @@ export class ServerService extends BaseService {
       facialRecognition: isFacialRecognitionEnabled(machineLearning),
       duplicateDetection: isDuplicateDetectionEnabled(machineLearning),
       map: map.enabled,
-      backups: !!backup.beta,
+      backups: true,
       reverseGeocoding: reverseGeocoding.enabled,
       importFaces: metadata.faces.import,
       sidecar: true,

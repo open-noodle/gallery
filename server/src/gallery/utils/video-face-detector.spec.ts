@@ -77,6 +77,8 @@ describe('VideoFaceDetector', () => {
       id: 'asset-id',
       visibility: AssetVisibility.Timeline,
       previewFile: { path: '/data/thumbs/preview.jpeg' },
+      exifInfo: { exifImageWidth: 1920, exifImageHeight: 1080 },
+      edits: [],
       faces: [],
     } as any);
     mocks.videoFace.getForDetect.mockResolvedValue(video() as any);

@@ -22,6 +22,7 @@ api.AlbumResponseDto _album({
   api.Optional<List<api.AlbumSharedSpaceLinkResponseDto>?> sharedSpaceLinks = const api.Optional.absent(),
 }) {
   return api.AlbumResponseDto(
+    isPinned: false,
     albumName: 'Test Album',
     albumThumbnailAssetId: null,
     assetCount: 0,
@@ -239,6 +240,7 @@ void main() {
         hasSharedLink: false,
         id: 'album1',
         isActivityEnabled: true,
+        isPinned: false,
         shared: false,
         updatedAt: DateTime.utc(2026),
       ),

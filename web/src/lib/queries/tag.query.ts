@@ -55,11 +55,11 @@ const updateAssetTags = async ({
   tagIds: string[];
   untagIds: string[];
 }) => {
-  const { count: taggedCount } =
-    tagIds.length > 0 ? await bulkTagAssets({ tagBulkAssetsDto: { assetIds, tagIds } }) : { count: 0 };
+  const tagged = tagIds.length > 0 ? await bulkTagAssets({ tagBulkAssetsDto: { assetIds, tagIds } }) : undefined;
+  const taggedCount = tagged?.count ?? 0;
   const { count: untaggedCount } =
     untagIds.length > 0 ? await bulkUntagAssets({ tagBulkAssetsDto: { assetIds, tagIds: untagIds } }) : { count: 0 };
-  return { taggedCount, untaggedCount };
+  return { tagged, taggedCount, untaggedCount };
 };
 
 export const updateAssetTagsMutation = () =>
