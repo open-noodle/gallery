@@ -11,7 +11,7 @@
   },
   "response": {
     "body": {
-      "backups": false,
+      "backups": true,
       "configFile": false,
       "dataSaverVideo": false,
       "duplicateDetection": false,
@@ -37,6 +37,7 @@
       "spatialScene": false,
       "syncRequestTypes": [
         "AlbumsV2",
+        "AlbumsV3",
         "AlbumUsersV1",
         "AlbumToAssetsV1",
         "AlbumAssetsV2",
