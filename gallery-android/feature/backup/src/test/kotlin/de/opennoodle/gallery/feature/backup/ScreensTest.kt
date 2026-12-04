@@ -168,10 +168,31 @@ class ScreensTest {
     status("uploading")
     compose.runOnIdle { state = state.copy(speed = 2_400_000) }
     compose.waitForIdle()
-    assertTrue(node("detail").fetchSemanticsNode().config[SemanticsProperties.Text].single().text.endsWith("2.4 MB per second."))
+    assertEquals("2.4 MB per second.", node("speed").fetchSemanticsNode().config[SemanticsProperties.Text].single().text)
+    assertFalse(node("detail").fetchSemanticsNode().config[SemanticsProperties.Text].single().text.contains("per second"))
     compose.runOnIdle { state = StatusState(States.getValue("queued").first, speed = 2_400_000) }
     compose.waitForIdle()
     compose.onNodeWithText("They go next.").assertExists()
+    gone("speed")
+  }
+
+  @Test
+  fun `the speed has a line of its own, so the card keeps its height as it comes and goes`() {
+    status("uploading")
+    val hero = compose.onNodeWithTag("hero")
+    val without = hero.fetchSemanticsNode().size.height
+    node("speed").assertExists()
+    compose.runOnIdle { state = state.copy(speed = 2_400_000) }
+    compose.waitForIdle()
+    assertEquals(without, hero.fetchSemanticsNode().size.height)
+    compose.runOnIdle { state = state.copy(speed = 987_654_321) }
+    compose.waitForIdle()
+    assertEquals(without, hero.fetchSemanticsNode().size.height)
+  }
+
+  @Test
+  fun `the speed's digits are all as wide`() {
+    assertTrue(speedStyle(androidx.compose.ui.text.TextStyle()).fontFeatureSettings!!.contains("tnum"))
   }
 
   private var sentence by mutableStateOf("Backing up 132 photos" to Case.Uploading)
