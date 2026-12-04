@@ -98,7 +98,7 @@ public struct ShellView: View {
         NavigationStack(path: Binding { model.paths[tab.place] ?? [] } set: { model.paths[tab.place] = $0 }) {
           tab.root()
             .toolbarVisibility(tab.hasOwnHeader ? .hidden : .automatic, for: .navigationBar)
-            .galleryLogoBar(!tab.hasOwnHeader)
+            .hidesBarTitle(!tab.hasOwnHeader)
             .modifier(BackToPhotos(isOn: tab.place != .photos) { model.select(.photos) })
             .navigationDestination(for: Route.self) { route in
               destinations.lazy.compactMap { $0(route) }.first ?? AnyView(EmptyMessage("questionmark", tr(S.nothing_here_yet), ""))
@@ -106,7 +106,9 @@ public struct ShellView: View {
         }
         // On the first page only: deeper pages have their own bar.
         .overlayPreferenceValue(HeaderItemsKey.self, alignment: .top) { wanted in
-          if wanted && (model.paths[tab.place] ?? []).isEmpty { HeaderItems().transition(.opacity) }
+          if !tab.hasOwnHeader && (model.paths[tab.place] ?? []).isEmpty {
+            HeaderRow(title: tr(tab.place.title), items: wanted).transition(.opacity)
+          }
         }
       }
     }
@@ -192,13 +194,26 @@ struct HeaderItemsKey: PreferenceKey {
 }
 
 /// The marks and the picture at the top trailing corner, laid out as the Photos tab's title lays out what stands beside it.
-private struct HeaderItems: View {
+/// The top of a tab's first page, laid out as the Photos tab's title is: the logo and the tab's name, and where the page
+/// asks for them the marks and the account's picture. Drawn over the page and not by the bar, which sets its items at an
+/// inset of its own on each phone. What lies between them lets touches through to the bar's own buttons.
+private struct HeaderRow: View {
+  let title: String
+  let items: Bool
+
   var body: some View {
     HStack(alignment: .center, spacing: 10) {
+      HStack(spacing: 10) {
+        HomeLogo()
+        HomeTitle(title)
+      }
+      .padding(.leading, 4)
       Spacer(minLength: 0)
-      OfflineMark()
-      CastBarButton()
-      AvatarButton()
+      if items {
+        OfflineMark()
+        CastBarButton()
+        AvatarButton()
+      }
     }
     .frame(height: 64)
     .padding(.horizontal, 18)

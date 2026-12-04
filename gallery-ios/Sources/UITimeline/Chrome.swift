@@ -159,7 +159,7 @@ public struct RollingTitle<Beside: View>: View {
     let hidesDates = grid.mode == .all && grid.datesOnPhotos
     HStack(alignment: .center, spacing: 10) {
       // One value from logo (1) to dates (0): either way, and turned round halfway, from where it stands.
-      LogoOrDates(shown: logo ? max(0, reveal) : 0, reduced: MotionPolicy.grid.reduced) {
+      LogoOrDates(shown: logo ? max(0, reveal) : 0, name: name, reduced: MotionPolicy.grid.reduced) {
         VStack(alignment: .leading, spacing: 0) {
           if m >= 0, grid.mode == .all, let r = grid.titleRange {
             line(r.main).contentTransition(roll(Double(r.day)))
@@ -231,12 +231,15 @@ public struct RollingTitle<Beside: View>: View {
 /// logo, 0 the dates. One value drives both, so they never stand together and a turn halfway goes back smoothly.
 struct LogoOrDates<Dates: View>: View, Animatable {
   var shown: Double
+  /// The tab's name, beside the logo as on the other tabs.
+  let name: String
   let reduced: Bool
   let dates: () -> Dates
   @Environment(\.goHome) private var home
 
-  init(shown: Double, reduced: Bool, @ViewBuilder dates: @escaping () -> Dates) {
+  init(shown: Double, name: String, reduced: Bool, @ViewBuilder dates: @escaping () -> Dates) {
     self.shown = shown
+    self.name = name
     self.reduced = reduced
     self.dates = dates
   }
@@ -263,14 +266,23 @@ struct LogoOrDates<Dates: View>: View, Animatable {
         .blur(radius: reduced ? 0 : (1 - eased) * 4)
         .accessibilityHidden(d == 0)
       if mark > 0 {
+        // The name leaves first, the way the dates do, while the petals are still turning in.
+        let n = min(1, max(0, (mark - 0.3) / 0.7)), named = n * n * (3 - 2 * n)
         // In the middle of the title's height, level with the picture beside it, and 4 points in, where the system puts the
         // other tabs' bar item: the logo stays put when the tab changes.
-        SwirlingMark(shown: mark, turns: !reduced).frame(width: GalleryLogo.side, height: GalleryLogo.side)
-          .contentShape(.rect)
-          // As everywhere else, the logo goes home: here that is the top of the Photos tab.
-          .onTapGesture { home?.go() }
-          .padding(.leading, 4)
-          .frame(maxHeight: .infinity, alignment: .leading)
+        HStack(spacing: 10) {
+          SwirlingMark(shown: mark, turns: !reduced).frame(width: GalleryLogo.side, height: GalleryLogo.side)
+            .contentShape(.rect)
+            // As everywhere else, the logo goes home: here that is the top of the Photos tab.
+            .onTapGesture { home?.go() }
+          HomeTitle(name)
+            .opacity(named)
+            .blur(radius: reduced ? 0 : (1 - named) * 4)
+            .scaleEffect(reduced ? 1 : 0.94 + 0.06 * named, anchor: .leading)
+            .accessibilityHidden(true)
+        }
+        .padding(.leading, 4)
+        .frame(maxHeight: .infinity, alignment: .leading)
       }
     }
   }

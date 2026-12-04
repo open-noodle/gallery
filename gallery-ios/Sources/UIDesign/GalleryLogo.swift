@@ -49,8 +49,31 @@ import SwiftUI
     }
   }
 
+  /// A tab's name beside the logo, at the top of its first page: the same on every tab, the Photos tab's included.
+  public struct HomeTitle: View {
+    private let text: String
+    public init(_ text: String) { self.text = text }
+
+    public var body: some View {
+      Text(text).font(.title2.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .accessibilityAddTraits(.isHeader)
+    }
+  }
+
   extension View {
-    /// The logo at the leading end of a tab's first page's bar, on no glass of its own. A tap on it goes to the Photos tab.
+    /// No title of the bar's own: the shell writes the tab's name beside the logo over the page instead. The page keeps
+    /// its title for the back button of what opens from it.
+    @ViewBuilder public func hidesBarTitle(_ isOn: Bool = true) -> some View {
+      if isOn {
+        navigationBarTitleDisplayMode(.inline)
+          .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
+      } else {
+        self
+      }
+    }
+
+    /// The logo at the leading end of a bar, on no glass of its own. A tap on it goes to the Photos tab.
     @ViewBuilder public func galleryLogoBar(_ isOn: Bool = true) -> some View {
       if isOn {
         toolbar {
