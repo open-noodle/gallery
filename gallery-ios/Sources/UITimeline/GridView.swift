@@ -50,6 +50,8 @@ extension GridView: PhotoPlaces {
 public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegate, ScrubOwner {
   public let scroll = UIScrollView()
   private let canvas = CALayer()
+  /// Between three a row and one a row at its own shape: each photo once, stretching from one to the other.
+  private let morph = MorphLayer()
   private let canvasView = UIView()
   let scrubber = Scrubber()
   public private(set) var index = TimelineIndex.empty
@@ -172,6 +174,9 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     canvasView.isUserInteractionEnabled = false
     addSubview(canvasView)
     canvasView.layer.addSublayer(canvas)
+    morph.anchorPoint = .zero
+    morph.zPosition = 5
+    canvas.addSublayer(morph)
     scroll.delegate = self
     scroll.contentInsetAdjustmentBehavior = .never
     scroll.showsVerticalScrollIndicator = false
@@ -588,6 +593,12 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
       return
     }
     onRest()
+    // Three a row: a pinch in stretches the photos on screen to their whole pictures, so those are fetched first.
+    if settled == 1, layout(0).shaped {
+      let mid = grid.at(bounds.width / 2, offset + bounds.height * 0.45), covers = thumbs.covers
+      let keys = (max(0, mid - 12)...min(index.size - 1, mid + 12)).map { index.key($0) }
+      Task.detached(priority: .utility) { for k in keys { _ = await covers.load(k, .large) } }
+    }
     if settled == last { return }
     let mid = grid.at(bounds.width / 2, offset + bounds.height * 0.45), g = layout(settled + 1)
     let n = Int(bounds.height / g.pitch + 2) * g.cols
@@ -612,10 +623,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     var want: [Page] = []
     var visible = 0
     if !zooming {
-      if grid.shaped && grid.stretch != 1 {
-        grid.stretch(to: 1)
-        levels[settled]?.restretch()
-      }
+      morph.clear()
       let x = levelLayer(settled)
       x.opacity = 1
       x.pinching(false)
@@ -637,15 +645,31 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     } else if let p = pinch {
       let a = Int(zoom.rounded(.down)).clamped(0, last), b = min(last, a + 1), f = zoom - Double(a)
       let la = layout(a), lb = layout(b), pitch = Pinch.pitch(zoom, pitches)
-      // Towards the nearest level the squares stretch to each photo's shape, all the way there.
-      if a == 0, la.shaped {
-        let t = (1 - zoom).clamped(0, 1)
-        let was = la.stretch
-        la.stretch(to: t * t * (3 - 2 * t))
-        if la.stretch != was { levels[0]?.restretch() }
-      }
       let pa = p.place(zoom, la, a, la, lb, pitch, height: h, foot: room),
         pb = p.place(zoom, lb, b, la, lb, pitch, height: h, foot: room)
+      if a == 0, la.shaped, f > 0.001 {
+        // From three a row to one at its own shape: the three-a-row grid grows and its rows stretch (`MorphLayer`). The
+        // nearest level lies under it only for the last of the way, where the rows around the pinched photo give way to it.
+        for (k, l) in levels where k != 0 || f >= MorphLayer.handOver {
+          l.clear()
+          levels[k] = nil
+        }
+        var want: [Page] = []
+        if f < MorphLayer.handOver {
+          let x = levelLayer(0)
+          x.zPosition = 0
+          x.opacity = 1
+          x.pinching(true)
+          x.place(pa.x, pa.y, pa.scale, h, w)
+          want = x.wantPages
+        }
+        morph.show(self, near: la, far: lb, pb, f: f, around: p.position, height: h, width: w)
+        pageStore.want(want, want.count, fast)
+        CATransaction.commit()
+        for x in levels.values { x.ask() }
+        return
+      }
+      morph.clear()
       // The banner keeps its size and rides on top of the first section.
       if let n = banner {
         let ya = pa.y + la.first * pa.scale, yb = pb.y + lb.first * pb.scale

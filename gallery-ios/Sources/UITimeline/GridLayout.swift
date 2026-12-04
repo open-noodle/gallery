@@ -232,7 +232,7 @@ public final class GridLayout {
 /// The densities, and how each is laid out: the prototype's numbers (spec 5).
 public struct Density: Sendable {
   /// Wanted width of a cell, in points.
-  public static let cells: [Double] = [400, 132, 80, 60, 36, 22, 11]
+  public static let cells: [Double] = [400, 132, 80, 57, 36, 27, 11]
   /// From this level on, whole blocks of rows are one surface.
   public static let paged = 3
   public static let last = cells.count - 1
@@ -249,9 +249,12 @@ public struct Density: Sendable {
   /// Months and years are chips down the edge.
   func chips(_ l: Int) -> Bool { flows(l) && Density.groups[l] != .day }
 
-  /// As in the system's Photos: one photo to a row at the nearest on a phone, three at the next, so that a pinch on the
-  /// middle photo has one to go to, and five at the next. Further out at least two.
-  static func columns(_ l: Int, width: Double) -> Int { max(l == 0 ? 1 : 2, Int((width / cells[l]).rounded())) }
+  /// Always an odd number, as in the system's Photos: the middle photo has a middle to go to at every level, so a pinch
+  /// never has to choose left or right. One to a row at the nearest on a phone, then three, five, seven, eleven, fifteen.
+  static func columns(_ l: Int, width: Double) -> Int {
+    let odd = 2 * Int(((width / cells[l] - 1) / 2).rounded()) + 1
+    return max(l == 0 ? 1 : 3, odd)
+  }
 
   func layout(_ l: Int, _ index: TimelineIndex, width: Double, top: Double, bottom: Double, rtl: Bool, lead: Int) -> GridLayout {
     GridLayout(

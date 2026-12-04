@@ -183,12 +183,21 @@ final class Tile: Still {
     for l in sublayers ?? [] where l !== photo && l !== under && l.frame.midY > half { l.position.y += dy }
   }
 
-  /// The whole picture, once there is one: it takes over from the square.
-  func showWhole(_ image: CGImage, _ key: RowKey) {
+  /// The whole picture, once there is one: it takes over from the square. `instant` while it morphs: no fade over anything.
+  func showWhole(_ image: CGImage, _ key: RowKey, instant: Bool = false) {
     guard whole, key == self.key else { return }
-    photo.add(LayerMotion.dissolve(Motion.quick), forKey: "fade")
+    if !instant { photo.add(LayerMotion.dissolve(Motion.quick), forKey: "fade") }
     photo.contents = image
     shownTier = ThumbTier.high.rawValue
+  }
+
+  /// Exactly here, this size: a tile on its way from one level to the other. Its anchor is its top left corner.
+  func place(_ frame: CGRect) {
+    size = frame.width
+    tall = frame.height
+    bounds = CGRect(origin: .zero, size: frame.size)
+    photo.frame = bounds
+    position = frame.origin
   }
 
   private func clearMarks() {

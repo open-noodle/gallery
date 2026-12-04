@@ -441,7 +441,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
   // MARK: levels
 
-  private let cells: [Double] = [400, 132, 80, 60, 36, 22, 11]
+  private let cells: [Double] = [400, 132, 80, 57, 36, 27, 11]
   private let mixed: [Group] = [.day, .day, .day, .month, .month, .year, .year]
   private var layouts: [GridLayout?] = Array(repeating: nil, count: 7)
   private var leads = [Int](repeating: 0, count: 7)
@@ -459,7 +459,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     if let g = layouts[l] { return g }
     let group: Group = gaps(l) ? .year : always ? .day : mixed[l]
     let g = GridLayout(
-      lib!, width: bounds.width, cols: max(l == 0 ? 1 : 2, Int((bounds.width / cells[l]).rounded())), gap: l >= 4 ? 1 : 2, group: group,
+      lib!, width: bounds.width, cols: max(l == 0 ? 1 : 3, 2 * Int(((bounds.width / cells[l] - 1) / 2).rounded()) + 1), gap: l >= 4 ? 1 : 2, group: group,
       header: flows(l) ? 0 : gaps(l) ? 68 : group == .day ? 54 : group == .month ? 62 : 88, top: padTop, bottom: foot, rtl: rtl, flow: flows(l), gaps: gaps(l), lead: leads[l]
     )
     layouts[l] = g

@@ -388,7 +388,7 @@ final class LevelLayer: Still {
     if g.shaped {
       let k = t.key, covers = view.thumbs.covers
       if let whole = covers.peek(k, .large) {
-        t.showWhole(whole, k)
+        t.showWhole(whole, k, instant: true)
       } else {
         Task { @MainActor [weak t] in if let whole = await covers.load(k, .large) { t?.showWhole(whole, k) } }
       }

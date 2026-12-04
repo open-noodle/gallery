@@ -105,8 +105,8 @@ struct PinnedTests {
   }
 
   @Test func constantsThatTheGridUses() throws {
-    #expect(Density.cells == [400, 132, 80, 60, 36, 22, 11])
-    #expect(try Self.source("TimelineView").contains("private let cells: [Double] = [400, 132, 80, 60, 36, 22, 11]"))
+    #expect(Density.cells == [400, 132, 80, 57, 36, 27, 11])
+    #expect(try Self.source("TimelineView").contains("private let cells: [Double] = [400, 132, 80, 57, 36, 27, 11]"))
     #expect(Density.groups == [.day, .day, .day, .month, .month, .year, .year])
     #expect(try Self.source("TimelineView").contains("[.day, .day, .day, .month, .month, .year, .year]"))
     #expect(ThumbTier.allCases.map(\.side) == [120, 320, 720])
@@ -122,9 +122,12 @@ struct PinnedTests {
       (0...6).map { h.flows($0) } == [false, false, false, true, true, true, false]
         && (0...6).map { h.gaps($0) } == [false, false, false, false, false, false, true])
     #expect((0...6).map { h.chips($0) } == [false, false, false, true, true, true, false])
-    // On a phone one photo to a row, then three, then five: an odd number, so a pinch on the middle has a middle to go to.
-    #expect([402.0, 440].map { w in (0...2).map { Density.columns($0, width: w) } } == [[1, 3, 5], [1, 3, 6]])
-    #expect(Density.columns(0, width: 820) == 2 && Density.columns(1, width: 200) == 2)
+    // Always odd, so a pinch on the middle has a middle to go to at every level.
+    #expect((0...Density.last).map { Density.columns($0, width: 402) } == [1, 3, 5, 7, 11, 15, 37])
+    for w in [320.0, 375, 402, 440, 667, 820, 1024, 1366] {
+      #expect((0...Density.last).allSatisfy { Density.columns($0, width: w) % 2 == 1 }, "\(w)")
+    }
+    #expect(Density.columns(0, width: 820) == 3 && Density.columns(1, width: 200) == 3)
   }
 
   @Test func theReaderCanFail() throws {
