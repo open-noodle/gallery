@@ -110,30 +110,49 @@ export class SharedSpaceAssetFaceSync extends BaseSync {
   /**
   Faces already on the phone whose face row or photo changed. Upstream's `asset_face_updatedAt` trigger leaves
   `asset_face.updateId` alone when only the photo's trash or visibility state changes, so a face held back from
-  create (trashed or locked photo) would never arrive on restore or unlock. Each row is therefore read twice, once
-  keyed on the face's updateId and once on the photo's, and carries the greater of the two as its checkpoint.
+  create (trashed or locked photo) would never arrive on restore or unlock. Each row is therefore read keyed on the
+  face's updateId and on the photo's, and carries the greater of the two as its checkpoint. All the faces of one
+  photo can share that checkpoint, so rows are ordered by (checkpoint, face id) and the ack's extraId (the face id)
+  resumes inside a tie: a batch cut between two faces of one photo loses neither.
   */
   @GenerateSql({ params: [dummyQueryOptions, { updateId: DummyValue.UUID }], stream: true })
   getUpdates({ nowId, ack, userId }: SyncQueryOptions, createAck: SyncAck) {
-    const changedOn = (key: 'asset_face.updateId' | 'asset.updateId') =>
+    const checkpoint = sql<string>`greatest("asset_face"."updateId", "asset"."updateId")`;
+    const scoped = () =>
       this.db
         .selectFrom('asset_face')
         .innerJoin('shared_space_person_face', 'shared_space_person_face.assetFaceId', 'asset_face.id')
         .innerJoin('shared_space_person', 'shared_space_person.id', 'shared_space_person_face.personId')
         .innerJoin('asset', 'asset.id', 'asset_face.assetId')
         .select(columns.syncAssetFace)
-        .select(sql<string>`greatest("asset_face"."updateId", "asset"."updateId")`.as('updateId'))
+        .select(checkpoint.as('updateId'))
         .where('asset_face.updateId', '<', nowId)
         .where('asset.updateId', '<', nowId)
-        .$if(!!ack, (qb) => qb.where(key, '>', ack!.updateId))
         .where('shared_space_person_face.updateId', '<=', createAck.updateId)
         .where('shared_space_person.spaceId', 'in', (eb) => accessibleSpaces(eb, userId))
         .where((eb) => spaceVisibilityGate(eb));
 
+    const changed = ack
+      ? scoped()
+          .where('asset_face.updateId', '>', ack.updateId)
+          .union(scoped().where('asset.updateId', '>', ack.updateId))
+          .$if(!!ack.extraId, (qb) =>
+            qb.union(
+              scoped()
+                .where((eb) =>
+                  eb.or([eb('asset.updateId', '=', ack.updateId), eb('asset_face.updateId', '=', ack.updateId)]),
+                )
+                .where(checkpoint, '=', ack.updateId)
+                .where('asset_face.id', '>', ack.extraId!),
+            ),
+          )
+      : scoped();
+
     return this.db
-      .selectFrom(changedOn('asset_face.updateId').union(changedOn('asset.updateId')).as('changed'))
+      .selectFrom(changed.as('changed'))
       .selectAll()
       .orderBy('changed.updateId', 'asc')
+      .orderBy('changed.id', 'asc')
       .stream();
   }
 }

@@ -3057,24 +3057,24 @@ from
     where
       "asset_face"."updateId" < $1
       and "asset"."updateId" < $2
-      and "asset_face"."updateId" > $3
-      and "shared_space_person_face"."updateId" <= $4
+      and "shared_space_person_face"."updateId" <= $3
       and "shared_space_person"."spaceId" in (
         select
           "shared_space"."id"
         from
           "shared_space"
         where
-          "shared_space"."createdById" = $5
+          "shared_space"."createdById" = $4
         union
         select
           "shared_space_member"."spaceId" as "id"
         from
           "shared_space_member"
         where
-          "shared_space_member"."userId" = $6
+          "shared_space_member"."userId" = $5
       )
-      and "asset"."visibility" in ($7, $8)
+      and "asset"."visibility" in ($6, $7)
+      and "asset_face"."updateId" > $8
     union
     select
       "asset_face"."id",
@@ -3098,27 +3098,28 @@ from
     where
       "asset_face"."updateId" < $9
       and "asset"."updateId" < $10
-      and "asset"."updateId" > $11
-      and "shared_space_person_face"."updateId" <= $12
+      and "shared_space_person_face"."updateId" <= $11
       and "shared_space_person"."spaceId" in (
         select
           "shared_space"."id"
         from
           "shared_space"
         where
-          "shared_space"."createdById" = $13
+          "shared_space"."createdById" = $12
         union
         select
           "shared_space_member"."spaceId" as "id"
         from
           "shared_space_member"
         where
-          "shared_space_member"."userId" = $14
+          "shared_space_member"."userId" = $13
       )
-      and "asset"."visibility" in ($15, $16)
+      and "asset"."visibility" in ($14, $15)
+      and "asset"."updateId" > $16
   ) as "changed"
 order by
-  "changed"."updateId" asc
+  "changed"."updateId" asc,
+  "changed"."id" asc
 
 -- GallerySyncRepository.sharedSpacePersonFace.getBackfill
 select

@@ -79,6 +79,34 @@ describe(SyncRequestType.SharedSpacePersonFacesV1, () => {
     expect(kinds).toEqual([SyncEntityType.SharedSpacePersonFaceDeleteV1, SyncEntityType.SharedSpacePersonFaceV1]);
   });
 
+  // reassignPersonFacesSafe has the same shape as the identity repository's partial move
+  // (moveSpacePersonFacesForIdentity): delete the links the target already holds, then repoint the rest.
+  it('a safe merge where the target already holds the face emits one delete and no duplicate link', async () => {
+    const { ctx, auth, space, person, face, asset } = await setup();
+    const { person: target } = await newSpacePerson(db, { spaceId: space.id, name: 'Target' });
+    await newSpacePersonFace(db, { personId: target.id, assetFaceId: face.id });
+    const { assetFace: moved } = await ctx.newAssetFace({ assetId: asset.id });
+    await newSpacePersonFace(db, { personId: person.id, assetFaceId: moved.id });
+    await ctx.syncAckAll(auth, await ctx.syncStream(auth, types));
+
+    await ctx.get(SharedSpaceRepository).reassignPersonFacesSafe(person.id, target.id);
+
+    const events = await ctx.syncStream(auth, types);
+    expect(
+      ofType(events, SyncEntityType.SharedSpacePersonFaceDeleteV1)
+        .map((event) => event.data)
+        .toSorted((a, b) => String(a.assetFaceId).localeCompare(String(b.assetFaceId))),
+    ).toEqual(
+      [
+        { personId: person.id, assetFaceId: face.id },
+        { personId: person.id, assetFaceId: moved.id },
+      ].toSorted((a, b) => a.assetFaceId.localeCompare(b.assetFaceId)),
+    );
+    expect(ofType(events, SyncEntityType.SharedSpacePersonFaceV1).map((event) => event.data)).toEqual([
+      { spaceId: space.id, personId: target.id, assetFaceId: moved.id },
+    ]);
+  });
+
   it('deleting a person emits no link deletes', async () => {
     const { ctx, auth, person } = await setup();
     await ctx.syncAckAll(auth, await ctx.syncStream(auth, types));

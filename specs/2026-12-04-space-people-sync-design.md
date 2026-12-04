@@ -75,13 +75,14 @@ builder copies that stream's handler, query and test shape.
 | `SharedSpacePersonFacesV1`     | `SharedSpacePersonFaceV1`, `SharedSpacePersonFaceBackfillV1`, `SharedSpacePersonFaceDeleteV1` | `shared_space_person_face`           | `SharedSpaceToAssetsV1`            |
 | `SharedSpaceAssetFacesV1`      | `SharedSpaceAssetFaceCreateV1`, `…UpdateV1`, `…BackfillV1`                             | `asset_face` of faces linked in the space    | `SharedSpaceAssetsV1`              |
 | `SharedSpacePersonAliasesV1`   | `SharedSpacePersonAliasV1`, `SharedSpacePersonAliasDeleteV1`                          | the viewer's `shared_space_person_alias` rows | `AssetFavoritesV1`                 |
-| `PersonFavoritesV1`            | `FaceIdentityFavoriteV1`, `FaceIdentityFavoriteDeleteV1`, `PersonIdentityV1`, `PersonIdentityDeleteV1` | the viewer's `face_identity_favorite` and own `person_identity` rows | `AssetFavoritesV1` |
+| `SpacePersonFavoritesV1`       | `FaceIdentityFavoriteV1`, `FaceIdentityFavoriteDeleteV1`, `PersonIdentityV1`, `PersonIdentityDeleteV1` | the viewer's `face_identity_favorite` and own `person_identity` rows | `AssetFavoritesV1` |
 
 Names are proposals; the builder may adjust them to the fork's naming conventions before the API is generated.
 
 ### Payloads
 
-- **`SyncSharedSpacePersonV1`**: `id`, `spaceId`, `name`, `birthDate`, `isHidden`, `type` (`person` / `pet`),
+- **`SyncSharedSpacePersonV1`**: `id`, `spaceId`, `name`, `birthDate` (`YYYY-MM-DD` or null, as the REST
+  response sends it), `isHidden`, `type` (`person` / `pet`),
   `identityId`, `representativeFaceId`, `faceCount`, `assetCount`, `createdAt`, `updatedAt`. It follows
   `SyncPersonV1` where the fields exist. `assetCount` is the stored count the server's list uses for the
   `minFaces` threshold and the order; the app uses it the same way, so its list matches the server's even where
@@ -93,7 +94,10 @@ Names are proposals; the builder may adjust them to the fork's naming convention
   whenever `personId` changes; the app receives a delete for the old link and an upsert for the new one.
 - **Space asset faces**: reuse `SyncAssetFaceV3` unchanged (the fork already reuses `SyncAssetV1` for space
   assets). `personId` carries the same value `AssetFacesV3` would send, so the same face arriving through both
-  streams writes the same row. The app stores these in its existing `asset_face` table.
+  streams writes the same row. The app stores these in its existing `asset_face` table. Entity types:
+  `SharedSpaceAssetFaceCreateV1`, `SharedSpaceAssetFaceUpdateV1`, `SharedSpaceAssetFaceBackfillV1`. Update events
+  carry two ack parts (`<updateId>|<faceId>`), because all the faces of one photo can share a checkpoint; the app
+  acks them like any other event.
 - **`SyncSharedSpacePersonAliasV1`**: `{ personId, alias, userId }` for the viewer's rows only. **Delete:**
   `{ personId }`.
 - **`SyncFaceIdentityFavoriteV1`**: `{ identityId }`, viewer only. **`SyncPersonIdentityV1`**: `{ personId,
@@ -160,7 +164,8 @@ faces. Aliases and favorites are per user and need no backfill.
   sweep (`mark`) like the existing ones; a face row arriving through both `AssetFacesV3` and this stream must not be
   swept while either still holds it.
 - Drops a space's persons and links when it drops the space (`SharedSpaceDeleteV1`, which is also how a member who
-  leaves hears of it), and a person's links when it receives `SharedSpacePersonDeleteV1`.
+  leaves hears of it), and a person's links and the viewer's alias for it when it receives
+  `SharedSpacePersonDeleteV1` (no separate alias or link deletes are sent for a deleted person).
   A face no stream references any more may be removed by the app's own housekeeping.
 - Builds the list with the server's rules from `getPersonsBySpaceId` and `getSpacePeople`:
   - persons of the space, not hidden; pets only when the space's `petsEnabled`;
@@ -210,7 +215,7 @@ The owner requires that nothing breaks for the Immich app or existing Gallery ap
 ### Authorization
 
 These are new reads, so rule 7 applies. A medium matrix
-(`server/test/medium/specs/gallery/space-people-sync-scope-matrix.spec.ts`, modeled on
+(`server/test/medium/specs/gallery/sync/space-people-sync-scope-matrix.spec.ts`, modeled on
 `shared-space-hide-timeline-role-matrix.spec.ts`) runs the real sync stream for each actor: owner, editor, viewer,
 non-member, server admin who is not a member, a member who left. It records which persons, links, faces, aliases and
 favorites each receives, against a truth table written into this spec before the test:

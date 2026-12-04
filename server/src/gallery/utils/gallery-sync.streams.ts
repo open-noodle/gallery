@@ -4,6 +4,7 @@ import { MemoryType, SyncEntityType, SyncRequestType } from 'src/enum.js';
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
 import { SyncBackfillOptions, SyncQueryOptions } from 'src/repositories/sync.repository.js';
 import { SyncAck } from 'src/types.js';
+import { asDateString } from 'src/utils/date.js';
 import {
   CheckpointMap,
   getStartId,
@@ -16,6 +17,13 @@ import {
 
 // Gallery's sync request types, in stream order. SyncService streams them after upstream's types and
 // before the memory types (see `order`).
+// shared_space_person.birthDate is a Postgres `date`, which the driver reads as a midnight-UTC Date; the payload
+// promises YYYY-MM-DD, as the REST response does (asDateString).
+const withDateOnlyBirthDate = <T extends { birthDate: string | Date | null }>(data: T) => ({
+  ...data,
+  birthDate: asDateString(data.birthDate),
+});
+
 const GALLERY_SYNC_ORDER = [
   // Shared spaces — wired in Task 10. Order: parent metadata before assets, exifs after assets.
   SyncRequestType.SharedSpacesV1,
@@ -332,7 +340,7 @@ class GallerySyncHandlers {
         );
 
         for await (const { updateId, ...data } of backfill) {
-          await send(response, { type: backfillType, ids: [createId, updateId], data });
+          await send(response, { type: backfillType, ids: [createId, updateId], data: withDateOnlyBirthDate(data) });
         }
 
         await sendEntityBackfillCompleteAck(response, backfillType, createId);
@@ -347,7 +355,7 @@ class GallerySyncHandlers {
 
     const upserts = this.syncRepository.sharedSpacePerson.getUpserts({ ...options, ack: upsertCheckpoint });
     for await (const { updateId, ...data } of upserts) {
-      await send(response, { type: upsertType, ids: [updateId], data });
+      await send(response, { type: upsertType, ids: [updateId], data: withDateOnlyBirthDate(data) });
     }
   }
 
@@ -465,7 +473,8 @@ class GallerySyncHandlers {
         createCheckpoint,
       );
       for await (const { updateId, ...data } of updates) {
-        await send(response, { type: updateType, ids: [updateId], data });
+        // The face id breaks ties between faces of one photo (SharedSpaceAssetFaceSync.getUpdates).
+        await send(response, { type: updateType, ids: [updateId, data.id], data });
       }
     }
 

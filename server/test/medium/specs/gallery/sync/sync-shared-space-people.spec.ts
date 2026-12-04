@@ -53,6 +53,15 @@ describe(SyncRequestType.SharedSpacePeopleV1, () => {
     });
   });
 
+  it('sends a birth date as YYYY-MM-DD', async () => {
+    const { ctx, auth, person } = await setup();
+    await db.updateTable('shared_space_person').set({ birthDate: '1990-05-12' }).where('id', '=', person.id).execute();
+
+    const rows = ofType(await ctx.syncStream(auth, types), SyncEntityType.SharedSpacePersonV1);
+
+    expect(rows.map((event) => event.data.birthDate)).toEqual(['1990-05-12']);
+  });
+
   it('emits nothing for a space the user is not in', async () => {
     const { ctx, outsider } = await setup();
     const auth = await syncAuthFor(ctx, outsider);

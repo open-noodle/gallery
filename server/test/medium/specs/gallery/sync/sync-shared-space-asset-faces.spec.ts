@@ -118,6 +118,31 @@ describe(SyncRequestType.SharedSpaceAssetFacesV1, () => {
     expect(updates.map((event) => event.data.id)).toEqual([face.id]);
   });
 
+  it('resumes inside a photo whose faces share one checkpoint when a batch ends between them', async () => {
+    const scene = await setup();
+    const { ctx, auth } = scene;
+    const { photo, face: first } = await addLinkedFace(ctx, scene, { deletedAt: new Date() });
+    const others = [];
+    for (let i = 0; i < 3; i++) {
+      const { assetFace } = await ctx.newAssetFace({ assetId: photo.id });
+      await newSpacePersonFace(db, { personId: scene.person.id, assetFaceId: assetFace.id });
+      others.push(assetFace.id);
+    }
+    await addLinkedFace(ctx, scene);
+    await ctx.syncAckAll(auth, await ctx.syncStream(auth, types));
+    await db.updateTable('asset').set({ deletedAt: null }).where('id', '=', photo.id).execute();
+
+    const updates = ofType(await ctx.syncStream(auth, types), SyncEntityType.SharedSpaceAssetFaceUpdateV1);
+    const all = [first.id, ...others].toSorted();
+    expect(updates.map((event) => event.data.id)).toEqual(all);
+
+    // The phone acks the first two and is cut off.
+    await ctx.syncAckAll(auth, updates.slice(0, 2) as never);
+
+    const rest = ofType(await ctx.syncStream(auth, types), SyncEntityType.SharedSpaceAssetFaceUpdateV1);
+    expect(rest.map((event) => event.data.id)).toEqual(all.slice(2));
+  });
+
   it('does not re-send faces on the next sync after an update was acked', async () => {
     const scene = await setup();
     const { ctx, auth } = scene;
