@@ -5498,6 +5498,10 @@ export type SyncAuthUserV2 = {
     storageLabel: string | null;
 };
 export type SyncCompleteV1 = {};
+export type SyncFaceIdentityFavoriteV1 = {
+    /** Face identity ID the syncing user favorited */
+    identityId: string;
+};
 export type SyncLibraryAssetDeleteV1 = {
     /** Asset ID */
     assetId: string;
@@ -5604,6 +5608,12 @@ export type SyncPartnerV1 = {
 };
 export type SyncPersonDeleteV1 = {
     /** Person ID */
+    personId: string;
+};
+export type SyncPersonIdentityV1 = {
+    /** Face identity ID the person is linked to */
+    identityId: string;
+    /** The PersonV1 ID of a person the syncing user owns */
     personId: string;
 };
 export type SyncPersonV1 = {
@@ -5724,6 +5734,64 @@ export type SyncSharedSpaceMemberV1 = {
     spaceId: string;
     /** User ID */
     userId: string;
+};
+export type SyncSharedSpacePersonAliasDeleteV1 = {
+    /** Space person ID */
+    personId: string;
+};
+export type SyncSharedSpacePersonAliasV1 = {
+    /** The user's own name for the person */
+    alias: string;
+    /** Space person ID */
+    personId: string;
+    /** User ID (always the syncing user) */
+    userId: string;
+};
+export type SyncSharedSpacePersonDeleteV1 = {
+    /** Space person ID */
+    personId: string;
+    /** Shared space ID */
+    spaceId: string;
+};
+export type SyncSharedSpacePersonFaceDeleteV1 = {
+    /** Asset face ID */
+    assetFaceId: string;
+    /** Space person ID */
+    personId: string;
+};
+export type SyncSharedSpacePersonFaceV1 = {
+    /** Asset face ID */
+    assetFaceId: string;
+    /** Space person ID */
+    personId: string;
+    /** Shared space ID */
+    spaceId: string;
+};
+export type SyncSharedSpacePersonV1 = {
+    /** Stored photo count: the server list uses it for minFaces and the order */
+    assetCount: number;
+    /** Birth date (YYYY-MM-DD) */
+    birthDate: string | null;
+    /** Created at */
+    createdAt: string;
+    /** Stored face count */
+    faceCount: number;
+    /** Space person ID */
+    id: string;
+    /** Face identity ID, for the viewer favorite rule */
+    identityId: string | null;
+    /** Hidden in the space */
+    isHidden: boolean;
+    /** Name shared with the space (empty when unnamed) */
+    name: string;
+    /** Cover face ID */
+    representativeFaceId: string | null;
+    /** Shared space ID */
+    spaceId: string;
+    /** person or pet */
+    "type": string;
+    /** Updated at */
+    updatedAt: string;
 };
 export type SyncSharedSpaceToAssetDeleteV1 = {
     /** Asset ID */
@@ -13368,6 +13436,21 @@ export enum SyncEntityType {
     SharedSpaceAlbumAssetExifCreateV1 = "SharedSpaceAlbumAssetExifCreateV1",
     SharedSpaceAlbumAssetExifUpdateV1 = "SharedSpaceAlbumAssetExifUpdateV1",
     SharedSpaceAlbumAssetExifBackfillV1 = "SharedSpaceAlbumAssetExifBackfillV1",
+    SharedSpacePersonV1 = "SharedSpacePersonV1",
+    SharedSpacePersonBackfillV1 = "SharedSpacePersonBackfillV1",
+    SharedSpacePersonDeleteV1 = "SharedSpacePersonDeleteV1",
+    SharedSpaceAssetFaceCreateV1 = "SharedSpaceAssetFaceCreateV1",
+    SharedSpaceAssetFaceUpdateV1 = "SharedSpaceAssetFaceUpdateV1",
+    SharedSpaceAssetFaceBackfillV1 = "SharedSpaceAssetFaceBackfillV1",
+    SharedSpacePersonFaceV1 = "SharedSpacePersonFaceV1",
+    SharedSpacePersonFaceBackfillV1 = "SharedSpacePersonFaceBackfillV1",
+    SharedSpacePersonFaceDeleteV1 = "SharedSpacePersonFaceDeleteV1",
+    SharedSpacePersonAliasV1 = "SharedSpacePersonAliasV1",
+    SharedSpacePersonAliasDeleteV1 = "SharedSpacePersonAliasDeleteV1",
+    FaceIdentityFavoriteV1 = "FaceIdentityFavoriteV1",
+    FaceIdentityFavoriteDeleteV1 = "FaceIdentityFavoriteDeleteV1",
+    PersonIdentityV1 = "PersonIdentityV1",
+    PersonIdentityDeleteV1 = "PersonIdentityDeleteV1",
     SyncAckV1 = "SyncAckV1",
     SyncResetV1 = "SyncResetV1",
     SyncCompleteV1 = "SyncCompleteV1"
@@ -13421,7 +13504,12 @@ export enum SyncRequestType {
     SharedSpaceAlbumToAssetsV1 = "SharedSpaceAlbumToAssetsV1",
     SharedSpaceAlbumAssetsV1 = "SharedSpaceAlbumAssetsV1",
     SharedSpaceAlbumAssetExifsV1 = "SharedSpaceAlbumAssetExifsV1",
-    SharedSpaceAlbumHiddensV1 = "SharedSpaceAlbumHiddensV1"
+    SharedSpaceAlbumHiddensV1 = "SharedSpaceAlbumHiddensV1",
+    SharedSpacePeopleV1 = "SharedSpacePeopleV1",
+    SharedSpaceAssetFacesV1 = "SharedSpaceAssetFacesV1",
+    SharedSpacePersonFacesV1 = "SharedSpacePersonFacesV1",
+    SharedSpacePersonAliasesV1 = "SharedSpacePersonAliasesV1",
+    SpacePersonFavoritesV1 = "SpacePersonFavoritesV1"
 }
 export enum TimeBucketSize {
     Year = "year",
