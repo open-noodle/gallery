@@ -4,7 +4,16 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
+import androidx.compose.ui.unit.width
+import de.opennoodle.gallery.core.model.collections.CardDensity
+import org.junit.Assert.assertTrue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
@@ -56,6 +65,7 @@ class AlbumsScreenTest {
   private val sorted = ArrayList<AlbumSortMode>()
   private val deleted = ArrayList<Album>()
   private var views = 0
+  private val sizes = ArrayList<CardDensity>()
 
   private val actions = object : AlbumsActions {
     override fun open(album: RemoteId) {
@@ -70,6 +80,10 @@ class AlbumsScreenTest {
     override suspend fun refresh() = Unit
     override fun delete(album: Album) {
       deleted += album
+    }
+    override fun density(to: CardDensity) {
+      sizes += to
+      state = AlbumsState(state.albums, state.list, state.context, density = to)
     }
   }
 
@@ -169,5 +183,46 @@ class AlbumsScreenTest {
     compose.setContent { Window(language = "ar") { AlbumsScreen(state, NoPictures, host, actions) } }
     compose.onNodeWithTag("albums-sort").assertIsDisplayed()
     compose.onNodeWithTag("albums-filter:All").assertIsDisplayed()
+  }
+
+  private fun grid(density: CardDensity = CardDensity.Medium) {
+    state = AlbumsState(state.albums, state.list.copy(grid = true), state.context, density = density)
+  }
+
+  @Test
+  fun `pinched apart the album cards get larger, one to a row on a phone`() {
+    grid()
+    show()
+    val medium = compose.onNodeWithTag("album:${id("Alps")}").getBoundsInRoot().width
+    compose.onNodeWithTag("albums").performTouchInput { pinch(center - Offset(30f, 0f), center - Offset(180f, 0f), center + Offset(30f, 0f), center + Offset(180f, 0f), 400) }
+    compose.waitForIdle()
+    assertEquals(listOf(CardDensity.Large), sizes)
+    assertTrue(compose.onNodeWithTag("album:${id("Alps")}").getBoundsInRoot().width > medium * 1.8f)
+  }
+
+  @Test
+  fun `small album cards show the name only, and say the rest`() {
+    grid(CardDensity.Small)
+    show()
+    compose.onAllNodesWithText("3 items · Owned", useUnmergedTree = true).assertCountEquals(0)
+    val said = compose.onNodeWithTag("album:${id("Alps")}").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+    assertEquals("Alps, 3 items · Owned", said)
+  }
+
+  @Test
+  fun `the size is chosen in the sort sheet while the albums are cards, not while they are a list`() {
+    grid()
+    show()
+    compose.onNodeWithTag("albums-sort").performClick()
+    compose.onNodeWithTag("card-density:Medium").assertIsSelected()
+    compose.onNodeWithTag("card-density:Small").performClick()
+    assertEquals(listOf(CardDensity.Small), sizes)
+  }
+
+  @Test
+  fun `a list has no sizes`() {
+    show()
+    compose.onNodeWithTag("albums-sort").performClick()
+    compose.onAllNodesWithTag("card-density").assertCountEquals(0)
   }
 }

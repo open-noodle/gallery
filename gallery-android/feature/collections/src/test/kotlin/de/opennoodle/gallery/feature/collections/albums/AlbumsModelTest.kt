@@ -10,6 +10,7 @@ import de.opennoodle.gallery.core.api.CollectionChange
 import de.opennoodle.gallery.core.api.DisabledReason
 import de.opennoodle.gallery.core.api.SyncStatus
 import de.opennoodle.gallery.core.model.AlbumRole
+import de.opennoodle.gallery.core.model.collections.CardDensity
 import de.opennoodle.gallery.feature.collections.DAY
 import de.opennoodle.gallery.feature.collections.FakeCollections
 import de.opennoodle.gallery.feature.collections.FakeSettings
@@ -37,6 +38,18 @@ class AlbumsModelTest {
     assertEquals(AlbumListSettings(AlbumSortMode.Title, reverse = true), start.choose(AlbumSortMode.Title))
     assertEquals(AlbumListSettings(AlbumSortMode.Title, reverse = false), start.choose(AlbumSortMode.Title).choose(AlbumSortMode.Title))
     assertEquals(AlbumListSettings(AlbumSortMode.PhotoCount, reverse = false), start.choose(AlbumSortMode.Title).choose(AlbumSortMode.PhotoCount))
+  }
+
+  @Test
+  fun `the cards are of the middle size until pinched or chosen, and stay as they were left`() = runTest(UnconfinedTestDispatcher()) {
+    val settings = FakeSettings()
+    val model = AlbumsModel(backgroundScope, FakeCollections(), settings, MutableStateFlow(context()), MutableStateFlow(SyncStatus())) {}
+    backgroundScope.launch { model.state.collect { } }
+    assertEquals(CardDensity.Medium, model.state.value.density)
+    model.density(CardDensity.Large)
+    assertEquals(CardDensity.Large, settings.state.value.cards.albums)
+    assertEquals(CardDensity.Large, model.state.value.density)
+    assertEquals(CardDensity.Large, settings.state.value.cards.spaces)
   }
 
   @Test
