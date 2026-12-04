@@ -608,7 +608,13 @@ DELETE FROM "session_sync_checkpoint"
     'SharedSpaceLibraryV1', 'SharedSpaceMemberBackfillV1', 'SharedSpaceMemberDeleteV1',
     'SharedSpaceMemberV1', 'SharedSpaceStackAlbumBackfillV1', 'SharedSpaceStackBackfillV1',
     'SharedSpaceStackDeleteV1', 'SharedSpaceStackLibraryBackfillV1', 'SharedSpaceStackV1',
-    'SharedSpaceToAssetBackfillV1', 'SharedSpaceToAssetDeleteV1', 'SharedSpaceToAssetV1', 'SharedSpaceV1'
+    'SharedSpaceToAssetBackfillV1', 'SharedSpaceToAssetDeleteV1', 'SharedSpaceToAssetV1', 'SharedSpaceV1',
+    -- space people sync
+    'FaceIdentityFavoriteDeleteV1', 'FaceIdentityFavoriteV1', 'PersonIdentityDeleteV1', 'PersonIdentityV1',
+    'SharedSpaceAssetFaceBackfillV1', 'SharedSpaceAssetFaceCreateV1', 'SharedSpaceAssetFaceUpdateV1',
+    'SharedSpacePersonAliasDeleteV1', 'SharedSpacePersonAliasV1', 'SharedSpacePersonBackfillV1',
+    'SharedSpacePersonDeleteV1', 'SharedSpacePersonFaceBackfillV1', 'SharedSpacePersonFaceDeleteV1',
+    'SharedSpacePersonFaceV1', 'SharedSpacePersonV1'
  );
 
 -- -----------------------------------------------------------------------------
