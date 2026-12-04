@@ -3013,12 +3013,12 @@ export class FaceIdentityRepository {
   // is why the vchord-based test harness never surfaced it). `faces` is a sub-select exposing
   // "group_key" and "embedding" columns; this returns one ("group_key", centroid) row per non-empty
   // group. A group with no embedded faces yields no row — callers treat "cannot assess" as consistent.
-  // The centroid is a halfvec because face_search.embedding is one since immich-33836, and pgvector has no
-  // operator between vector and halfvec.
+  // The centroid is a `vector` on every engine. face_search.embedding is a halfvec on pgvector since immich-33836,
+  // and pgvector has no operator between the two, so a comparison with the column reads it as `::real[]::vector`.
   private faceSetCentroidsByGroup(faces: RawBuilder<unknown>): RawBuilder<unknown> {
     return sql`
       SELECT grouped."group_key" AS "group_key",
-             array_agg(grouped.v ORDER BY grouped.idx)::real[]::halfvec AS centroid
+             array_agg(grouped.v ORDER BY grouped.idx)::real[]::vector AS centroid
       FROM (
         SELECT sampled."group_key" AS "group_key", dims.idx AS idx, avg(dims.val) AS v
         FROM (${faces}) AS sampled,
@@ -3060,7 +3060,7 @@ export class FaceIdentityRepository {
         AND (
           candidate_search.embedding IS NULL
           OR target_centroid.centroid IS NULL
-          OR (target_centroid.centroid <=> candidate_search.embedding) <= ${sql.lit(REPAIR_FACE_MAX_PERSON_DISTANCE)}
+          OR (target_centroid.centroid <=> candidate_search.embedding::real[]::vector) <= ${sql.lit(REPAIR_FACE_MAX_PERSON_DISTANCE)}
         )
     `.execute(this.db);
 
