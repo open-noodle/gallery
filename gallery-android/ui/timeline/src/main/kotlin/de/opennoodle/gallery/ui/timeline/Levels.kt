@@ -7,11 +7,12 @@ import kotlin.math.roundToInt
 
 /** The densities of the grid, the largest photos first. */
 object Levels {
-  private val cellDp = floatArrayOf(190f, 132f, 100f, 60f, 36f, 22f)
-  private val periods = arrayOf(Period.Day, Period.Day, Period.Day, Period.Month, Period.Month, Period.Year)
+  // The furthest has tiles half the size of the one before, as on iOS (`Density.cells`).
+  private val cellDp = floatArrayOf(190f, 132f, 100f, 60f, 36f, 22f, 11f)
+  private val periods = arrayOf(Period.Day, Period.Day, Period.Day, Period.Month, Period.Month, Period.Year, Period.Year)
 
   /** Headings above small photos are small, or there is more heading than photos. */
-  private val dayHeadings = floatArrayOf(58f, 58f, 58f, 48f, 38f, 34f)
+  private val dayHeadings = floatArrayOf(58f, 58f, 58f, 48f, 38f, 34f, 34f)
 
   val count: Int get() = cellDp.size
   val last: Int get() = cellDp.size - 1
@@ -56,7 +57,10 @@ data class GridStyle(
   val sparse: Boolean = false,
 )
 
-/** The size of the view and what lies over it, in pixels. [head] is room for a header and what belongs above the first photo. */
+/**
+ * The size of the view and what lies over it, in pixels. [head] is room for a header and what belongs above the first photo: of
+ * it [lane] rides on the photos, the rest is the header's.
+ */
 data class GridMetrics(
   val width: Int,
   val height: Int,
@@ -68,7 +72,14 @@ data class GridMetrics(
   val rtl: Boolean = false,
   /** Headings have room for text this much larger. */
   val textScale: Float = 1f,
+  val lane: Float = 0f,
 ) {
+  /** Where the header ends, and the photos begin once they are scrolled under it. */
+  val photosFrom: Float get() = topInset + head - lane
+
+  /** Where the bar begins. */
+  val photosTo: Float get() = height - bottomInset - foot
+
   /** Photos are read from below the header, not from behind it. */
   val readFrom: Float get() = topInset + minOf(head, 84 * dp)
 }

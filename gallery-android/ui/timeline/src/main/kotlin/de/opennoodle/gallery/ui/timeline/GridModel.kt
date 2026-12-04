@@ -104,8 +104,8 @@ class GridModel(
   }
 
   fun arrangement(level: Int): Arrangement = when {
-    // As on iOS: without day headings the furthest level is one filled grid with the years as chips down the edge; with them,
-    // years are blocks with a gap between them.
+    // As on iOS (`Density.flows`, `gaps`): without day headings every level is one filled grid, with months and then years as
+    // chips down the edge; with them, the two furthest show years, as a flow with chips and then as blocks with a gap between them.
     level == Levels.last && style.dayHeadings -> Arrangement.Gaps
     style.dayHeadings && level < Levels.PAGED -> Arrangement.Headings
     else -> Arrangement.Flow

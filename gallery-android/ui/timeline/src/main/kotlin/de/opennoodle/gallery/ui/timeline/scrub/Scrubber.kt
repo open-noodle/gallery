@@ -9,6 +9,7 @@ import android.graphics.RectF
 import android.graphics.RenderNode
 import android.graphics.Shader
 import android.graphics.Typeface
+import androidx.core.graphics.ColorUtils
 import de.opennoodle.gallery.ui.motion.FrameSpring
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.Spring
@@ -18,25 +19,38 @@ import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 
-/** What the scrubber says at one place. Another [key] is a small tick, another [group] a larger one: a month and its year. */
-data class ScrubMark(val key: Int, val group: Int, val text: String)
+/**
+ * What the scrubber says at one place: [text] in bold and [sub] lighter beside it, a month and its year, or a year alone. Another
+ * [key] is a small tick, another [group] a larger one.
+ */
+data class ScrubMark(val key: Int, val group: Int, val text: String, val sub: String = "") {
+  /** For who cannot see it. */
+  val spoken: String get() = if (sub.isEmpty()) text else "$text $sub"
+}
 
 /** A year on the track, at a place of it, 0 to 1. */
 class ScrubYear(val text: String, val fraction: Float)
 
-/** Where the track is in its view, in pixels. [bottom] and [top] are the ends the handle goes to. */
+/**
+ * Where the track is in its view, in pixels. [roomTop] and [roomBottom] are where the page leaves room for it, below its header and
+ * above its bar; [top] and [bottom] the ends the handle goes to, [inset] inside them.
+ */
 class ScrubTrackArea {
   var width = 0
   var height = 0
   var top = 0f
   var bottom = 0f
+  var roomTop = 0f
+  var roomBottom = 0f
   var rtl = false
 
-  fun set(width: Int, height: Int, top: Float, bottom: Float, rtl: Boolean) {
+  fun set(width: Int, height: Int, roomTop: Float, roomBottom: Float, rtl: Boolean, inset: Float = 0f) {
     this.width = width
     this.height = height
-    this.top = top
-    this.bottom = bottom
+    this.roomTop = roomTop
+    this.roomBottom = roomBottom
+    top = roomTop + inset
+    bottom = roomBottom - inset
     this.rtl = rtl
   }
 }
@@ -66,8 +80,11 @@ interface Scrubbed {
   fun years(): List<ScrubYear>
 }
 
-/** [ink] and [surface] are the page's, [accent] the handle's. */
-data class ScrubColors(val ink: Int = Color.BLACK, val surface: Int = Color.WHITE, val accent: Int = Color.BLUE, val onAccent: Int = Color.WHITE, val placeholder: Int = Color.LTGRAY)
+/**
+ * Neutral, so that they hold on any photo and with any palette: [ink] and [surface] are the page's (onSurface, surface), [bubble] its
+ * raised surface (surfaceContainerHigh), [unknown] what parts of the ribbon nobody knows the color of are (onSurfaceVariant).
+ */
+data class ScrubColors(val ink: Int = Color.BLACK, val surface: Int = Color.WHITE, val bubble: Int = Color.LTGRAY, val unknown: Int = Color.GRAY)
 
 /**
  * The library as a ribbon of its own colors. At rest a handle on the edge that hides when idle; held, the ribbon bulges around the
@@ -99,11 +116,17 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
     typeface = Typeface.create(sans, 500, false)
     textSize = 13 * dp * scale
   }
-  private val bubble = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+  private val bold = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     typeface = Typeface.create(sans, 700, false)
     textSize = 22 * dp * scale
   }
-  private val said = TextLayer(bubble)
+  private val light = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    typeface = Typeface.create(sans, 500, false)
+    textSize = 22 * dp * scale
+  }
+  private val said = TextLayer(bold)
+  private val saidSub = TextLayer(light)
+  private val ring = Paint(Paint.ANTI_ALIAS_FLAG)
   private val scrim = Paint()
   private val ahead = RenderNode("scrubber")
   private var scrimFor = Long.MIN_VALUE
@@ -169,6 +192,7 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
   private fun say(now: ScrubMark?) {
     mark = now
     said.say(now?.text.orEmpty())
+    saidSub.say(now?.sub.orEmpty())
   }
 
   fun end(now: Long) {
@@ -187,7 +211,7 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
   }
 
   /** What it says where the list is now. */
-  val description: String get() = list.mark?.text.orEmpty()
+  val description: String get() = list.mark?.spoken.orEmpty()
 
   private fun build() {
     if (ribbon.isNotEmpty()) return
@@ -229,7 +253,8 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
     if (grab.value > 0f) {
       prepareScrim()
       for (k in years.indices) years[k].prepare(colors.ink)
-      said.prepare(colors.onAccent)
+      said.prepare(colors.ink)
+      saidSub.prepare(colors.ink)
     }
     slip.step(seconds, reduced)
     wakeIn = if (shown.target == 1f && !isActive) STAY + 50 - (now - lastMove) else -1
@@ -244,9 +269,14 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
     if (held > .01f && ribbon.isNotEmpty()) paintHeld(c, held, y, right)
     val idle = shown.value.coerceIn(0f, 1f) * (1 - held)
     if (idle > .01f) {
-      paint.color = colors.accent
-      paint.alpha = (255 * idle).toInt()
+      // The page's ink in a thin ring of its surface: seen on light and dark photos alike.
+      set(right - 6 * dp - RING * dp, y - (24 + RING) * dp, right + RING * dp, y + (24 + RING) * dp)
+      ring.color = colors.surface
+      ring.alpha = (230 * idle).toInt()
+      c.drawRoundRect(rect, (3 + RING) * dp, (3 + RING) * dp, ring)
       set(right - 6 * dp, y - 24 * dp, right, y + 24 * dp)
+      paint.color = colors.ink
+      paint.alpha = (217 * idle).toInt()
       c.drawRoundRect(rect, 3 * dp, 3 * dp, paint)
     }
   }
@@ -258,8 +288,8 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
     for (k in 0 until PARTS) {
       val at = area.top + k * part
       val long = 3 * dp + (9 * dp + 46 * dp * bulge(at, y)) * grab.value
-      paint.color = if (ribbon[k] == 0) colors.placeholder else ribbon[k]
-      paint.alpha = alpha
+      paint.color = if (ribbon[k] == 0) colors.unknown else ribbon[k]
+      paint.alpha = if (ribbon[k] == 0) (alpha * UNKNOWN_ALPHA).toInt() else alpha
       set(right - long, at + .5f * dp, right, at + part - .5f * dp)
       c.drawRoundRect(rect, part / 2, part / 2, paint)
     }
@@ -269,13 +299,38 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
       val x = right - (24 * dp + 46 * dp * b) * held - w
       years[k].paint(c, if (area.rtl) area.width - x - w else x, yearsAt[k] + 5 * dp, .92f * held * (1 - b * 1.4f).coerceIn(0f, 1f))
     }
-    if (said.width == 0f) return
-    val x = right - 72 * dp * held
-    set(x - said.width - 44 * dp, y - 27 * dp * scale, x, y + 27 * dp * scale)
-    paint.color = colors.accent
+    if (!bubble(rect)) return
+    // The raised surface of the page with a little of the photos' color where the handle is.
+    val here = ribbon[((y - area.top) / max(1f, area.bottom - area.top) * PARTS).toInt().coerceIn(0, PARTS - 1)]
+    paint.color = if (here == 0) colors.bubble else ColorUtils.blendARGB(colors.bubble, here, TINT)
     paint.alpha = alpha
-    c.drawRoundRect(rect, 27 * dp, 27 * dp, paint)
-    said.paint(c, rect.left + 22 * dp, y + 8 * dp * scale, held)
+    val radius = rect.height() / 2
+    c.drawRoundRect(rect, radius, radius, paint)
+    val baseline = rect.centerY() + 8 * dp * scale
+    val gap = if (saidSub.width > 0f) SUB_GAP * dp else 0f
+    val start = rect.left + 22 * dp
+    // In the reading order of the page.
+    if (area.rtl) {
+      saidSub.paint(c, start, baseline, held * SUB_ALPHA)
+      said.paint(c, start + saidSub.width + gap, baseline, held)
+    } else {
+      said.paint(c, start, baseline, held)
+      saidSub.paint(c, start + said.width + gap, baseline, held * SUB_ALPHA)
+    }
+  }
+
+  /** Where the month is said while it is held. False: it is not. */
+  fun bubble(into: RectF): Boolean {
+    val held = grab.value.coerceIn(0f, 1f)
+    if (said.width == 0f || held <= .01f) return false
+    val half = 27 * dp * scale
+    // Inside the room the page leaves, also where the handle is at an end.
+    val y = handleY.coerceIn(area.roomTop + half, max(area.roomTop + half, area.roomBottom - half))
+    val x = area.width - 6 * dp - 72 * dp * held
+    val text = said.width + (if (saidSub.width > 0f) SUB_GAP * dp + saidSub.width else 0f)
+    set(x - text - 44 * dp, y - half, x, y + half)
+    into.set(rect)
+    return true
   }
 
   private fun set(left: Float, top: Float, right: Float, bottom: Float) {
@@ -285,12 +340,12 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
   /** Made before it is drawn: drawing makes nothing. */
   private fun prepareScrim() {
     val width = area.width.toFloat()
-    val w = 220 * dp
+    val w = WASH * dp
     val a = if (area.rtl) w else width - w
     val b = if (area.rtl) 0f else width
     val key = colors.surface.toLong() * 31 + area.width * 2 + (if (area.rtl) 1 else 0)
     if (scrimFor == key) return
-    scrim.shader = LinearGradient(a, 0f, b, 0f, colors.surface and 0xFFFFFF, (colors.surface and 0xFFFFFF) or (0xE6 shl 24), Shader.TileMode.CLAMP)
+    scrim.shader = LinearGradient(a, 0f, b, 0f, colors.surface and 0xFFFFFF, (colors.surface and 0xFFFFFF) or (0xB3 shl 24), Shader.TileMode.CLAMP)
     scrimFor = key
     // The system makes its side of a shader when that is first drawn, which would be in the middle of a frame.
     ahead.setPosition(0, 0, 1, 1)
@@ -299,7 +354,7 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
   }
 
   private fun paintScrim(c: Canvas, held: Float) {
-    val w = 220 * dp
+    val w = WASH * dp
     scrim.alpha = (255 * held).toInt()
     if (area.rtl) c.drawRect(0f, 0f, w, area.height.toFloat(), scrim) else c.drawRect(area.width - w, 0f, area.width.toFloat(), area.height.toFloat(), scrim)
   }
@@ -311,5 +366,22 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
     /** Within this of the edge, and this far from its middle, the handle is held. In dp. */
     const val TOUCH = 48f
     const val REACH = 40f
+
+    /** The handle's ends stay this far inside the room the page leaves, in dp: half the handle and a little. */
+    const val INSET = 30f
+
+    /** How much of the ribbon's color at the handle the bubble takes. */
+    const val TINT = .3f
+
+    /** The year beside the month. */
+    private const val SUB_ALPHA = .65f
+    private const val SUB_GAP = 7f
+
+    /** Parts of the ribbon nobody knows the color of. */
+    private const val UNKNOWN_ALPHA = .3f
+
+    /** The ring around the handle at rest, and the wash behind the ribbon, in dp. */
+    private const val RING = 1f
+    private const val WASH = 170f
   }
 }

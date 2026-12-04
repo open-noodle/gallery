@@ -73,6 +73,9 @@ interface GridListener {
   /** Where what is above the photos ends, in pixels of the view. */
   fun onEdge(edge: Float) = Unit
 
+  /** [isAtTop]: scrolled to the very top. [isUnder]: photos are scrolled under the page's title. */
+  fun onTop(isAtTop: Boolean, isUnder: Boolean) = Unit
+
   /** The first screen of photos is there, as sharp as it gets. Once per list that is shown for the first time. */
   fun onShown() = Unit
 
@@ -184,11 +187,24 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     get() = painter.colors
     set(value) {
       painter.colors = value
-      scrubber.colors = ScrubColors(value.ink, value.surface, value.accent, value.onAccent, value.placeholder)
+      scrubber.colors = ScrubColors(value.ink, value.surface, value.chip, value.chipMuted)
       invalidate()
     }
 
   var isSelectable = true
+
+  /** Scrolled, the photos show blurred and darkened under the title (spec 2026-12-04, section 3). */
+  var seeThroughTop = false
+    set(value) {
+      if (field == value) return
+      field = value
+      invalidate()
+    }
+  private val seeThrough = SeeThroughTop(dp)
+  private val paintGrid: (Canvas) -> Unit = { painter.paint(it, frameAt) }
+
+  /** For tests: as a finger would. */
+  internal fun moveBy(by: Double) = moveTo(model.scroll + by, byUser = true)
 
   var isSmoothScrubbing: Boolean
     get() = scrubbed.isSmooth
@@ -223,14 +239,19 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
   private var bottomInset = 0f
   private var head = 0f
   private var foot = 0f
+  private var lane = 0f
 
-  /** What lies over it, in pixels: bars of the system, a header with what is above the photos, a bar below them. */
-  fun setRoom(topInset: Float, bottomInset: Float, head: Float, foot: Float) {
-    if (this.topInset == topInset && this.bottomInset == bottomInset && this.head == head && this.foot == foot) return
+  /**
+   * What lies over it, in pixels: bars of the system, a header, a bar below the photos. [lane] is what is pinned above the first
+   * photo and rides on them, below the header.
+   */
+  fun setRoom(topInset: Float, bottomInset: Float, head: Float, foot: Float, lane: Float = 0f) {
+    if (this.topInset == topInset && this.bottomInset == bottomInset && this.head == head && this.foot == foot && this.lane == lane) return
     this.topInset = topInset
     this.bottomInset = bottomInset
     this.head = head
     this.foot = foot
+    this.lane = lane
     remeasure()
   }
 
@@ -249,8 +270,9 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     }
 
   private fun remeasure() {
-    model.resize(GridMetrics(width, height, dp, topInset, bottomInset, head, foot, isRtl, GridPainter.textScale(fontScale)))
-    scrubArea.set(width, height, topInset + 96 * dp, height - bottomInset - 104 * dp, isRtl)
+    model.resize(GridMetrics(width, height, dp, topInset, bottomInset, head + lane, foot, isRtl, GridPainter.textScale(fontScale), lane))
+    // Below the header and above the bar, as far as the page says they reach: not behind either.
+    scrubArea.set(width, height, model.metrics.photosFrom, model.metrics.photosTo, isRtl, Scrubber.INSET * dp)
     waiting?.let { (snapshot, anchor) -> if (model.isLaidOut) place(snapshot, anchor) }
     layoutChanged()
   }
@@ -608,7 +630,8 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
       painter.isScrubbing = mode == Mode.Scrub
       painter.plan(now)
       val seconds = ((now - lastFrame).coerceIn(0, 64)) / 1000f
-      val more = scrubber.plan(now, seconds, model.isZooming || selection.size > 0, painter.policy.reduced)
+      val seeing = seeThrough.step(seconds, seeThroughTop && model.scroll > SeeThroughTop.UNDER)
+      val more = scrubber.plan(now, seconds, model.isZooming || selection.size > 0, painter.policy.reduced) || seeing
       lastFrame = now
       if (wasZooming && !model.isZooming) zoomEnded()
       wasZooming = model.isZooming
@@ -626,7 +649,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
 
   private fun paint() {
     val canvas = canvas ?: return
-    painter.paint(canvas, frameAt)
+    if (seeThrough.shown > 0f) seeThrough.paint(canvas, width, height, topInset, paintGrid) else painter.paint(canvas, frameAt)
     scrubber.paint(canvas)
   }
 
@@ -637,7 +660,14 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
   private val excluded = Rect()
   private val ranges: Runnable = Runnable { if (rangeFirst in 0 until model.size) listener.onRange(rangeFirst, min(rangeLast, model.size - 1)) }
 
+  private var reportedTop = -1
+
   private fun reportEdge() {
+    val top = (if (model.scroll <= 0.0) 1 else 0) + (if (model.scroll > SeeThroughTop.UNDER) 2 else 0)
+    if (top != reportedTop) {
+      reportedTop = top
+      listener.onTop(top and 1 != 0, top and 2 != 0)
+    }
     val edge = if (model.isZooming) model.edge else model.headEnd
     if (edge == reportedEdge) return
     reportedEdge = edge
@@ -1078,9 +1108,11 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     if (!layout.isFlow || layout.period == Period.Day) return -1
     val high = painter.chipHeight / 2 + 4 * dp
     val chips = painter.chips(layout, snapshot)
-    for (k in chips.indices) {
-      val middle = painter.chipMiddle(layout, chips[k])
-      if (y in middle - high..middle + high && x in painter.chipLeft(chips[k]) - 4 * dp..painter.chipLeft(chips[k]) + chips[k].width + 4 * dp) return chips[k].mark
+    for (k in painter.firstShownChip(layout, chips) until chips.size) {
+      // Where it is drawn, and only while it is.
+      val middle = painter.chipMiddle(layout, chips, k)
+      if (middle > height + high) break
+      if (painter.chipAlpha(layout, chips, k) > .5f && y in middle - high..middle + high && x in painter.chipLeft(chips[k]) - 4 * dp..painter.chipLeft(chips[k]) + chips[k].width + 4 * dp) return chips[k].mark
     }
     return -1
   }
