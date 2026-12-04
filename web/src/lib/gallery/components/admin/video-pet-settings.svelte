@@ -11,16 +11,15 @@
   type Props = {
     configToEdit: AdminConfigDto;
     config: AdminConfigDto;
-    disabled: boolean;
   };
 
-  let { configToEdit = $bindable(), config, disabled }: Props = $props();
+  let { configToEdit = $bindable(), config }: Props = $props();
 
   // An older server sends no `video` block; the section is then hidden rather than shown with nothing to bind.
   const video = $derived(configToEdit.machineLearning.petDetection.video);
   const saved = $derived(config.machineLearning.petDetection.video);
   const detectionOff = $derived(
-    disabled || !configToEdit.machineLearning.enabled || !configToEdit.machineLearning.petDetection.enabled,
+    !configToEdit.machineLearning.enabled || !configToEdit.machineLearning.petDetection.enabled,
   );
   const off = $derived(detectionOff || !video?.enabled);
 </script>
@@ -29,6 +28,7 @@
   <hr />
 
   <SettingSwitch
+    key="machineLearning.petDetection.video.enabled"
     title={$t('admin.machine_learning_video_pets_setting')}
     subtitle={$t('admin.machine_learning_video_pets_setting_description')}
     bind:checked={configToEdit.machineLearning.petDetection.video.enabled}
@@ -36,6 +36,7 @@
   />
 
   <SettingInputField
+    key="machineLearning.petDetection.video.sampleInterval"
     inputType={SettingInputFieldType.NUMBER}
     label={$t('admin.machine_learning_video_faces_interval')}
     description={$t('admin.machine_learning_video_pets_interval_description')}
@@ -48,6 +49,7 @@
   />
 
   <SettingSwitch
+    key="machineLearning.petDetection.video.sceneDetection"
     title={$t('admin.machine_learning_video_faces_scene_detection')}
     subtitle={$t('admin.machine_learning_video_faces_scene_detection_description')}
     bind:checked={configToEdit.machineLearning.petDetection.video.sceneDetection}
@@ -55,6 +57,7 @@
   />
 
   <SettingInputField
+    key="machineLearning.petDetection.video.maxFrames"
     inputType={SettingInputFieldType.NUMBER}
     label={$t('admin.machine_learning_video_faces_max_frames')}
     description={$t('admin.machine_learning_video_faces_max_frames_description')}
@@ -67,6 +70,7 @@
   />
 
   <SettingInputField
+    key="machineLearning.petDetection.video.maxDistance"
     inputType={SettingInputFieldType.NUMBER}
     label={$t('admin.machine_learning_video_pets_max_distance')}
     description={$t('admin.machine_learning_video_pets_max_distance_description')}
@@ -79,6 +83,7 @@
   />
 
   <SettingInputField
+    key="machineLearning.petDetection.video.minSightings"
     inputType={SettingInputFieldType.NUMBER}
     label={$t('admin.machine_learning_video_pets_min_sightings')}
     description={$t('admin.machine_learning_video_pets_min_sightings_description')}

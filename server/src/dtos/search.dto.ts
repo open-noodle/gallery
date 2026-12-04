@@ -344,7 +344,7 @@ const withShapeExclusivity = <T extends z.ZodObject<z.ZodRawShape>>(schema: T) =
 };
 
 const filterField = SearchFilterSchema.optional().meta(ADDED_V3_2);
-const cursorField = z.string().min(1).optional().describe('Cursor for the next page of results').meta(ADDED_V3_2);
+const cursorField = z.string().min(1).optional().describe('Cursor for the next page of results');
 
 const RandomSearchBaseSchema = BaseSearchWithResultsSchema.extend({
   withStacked: z.boolean().optional().describe('Include stacked assets'),
@@ -367,7 +367,7 @@ const MetadataSearchSchema = withShapeExclusivity(
     order: AssetOrderSchema.optional().describe('Sort order').meta(DEPRECATED_FLAT_FIELD),
     page: z.int().min(1).optional().describe('Page number').meta(DEPRECATED_FLAT_FIELD),
     orderBy: SearchOrderSchema.optional().meta(ADDED_V3_2),
-    cursor: cursorField,
+    cursor: cursorField.meta(ADDED_V3_2),
   }).extend(GalleryMetadataSearchExtension),
 ).meta({ id: 'MetadataSearchDto' });
 
@@ -386,6 +386,7 @@ const SmartSearchSchema = withShapeExclusivity(
     language: z.string().optional().describe('Search language code'),
     page: z.int().min(1).optional().describe('Page number').meta(DEPRECATED_FLAT_FIELD),
     filter: filterField,
+    cursor: cursorField.meta(HistoryBuilder.v4().getExtensions()),
     ...GallerySmartSearchExtension,
   }),
 ).meta({ id: 'SmartSearchDto' });
@@ -496,9 +497,8 @@ const SearchAssetResponseSchema = z
     count: z.int().min(0).describe('Number of assets in this page'),
     items: z.array(AssetResponseSchema),
     facets: z.array(SearchFacetResponseSchema),
-    nextPage: z.string().nullable().describe('Next page token'),
-    // immich-30179: set by the structured (V3) search path; the flat endpoints send null.
-    nextCursor: z.string().nullable().optional().describe('Opaque cursor for the next page'),
+    nextPage: z.string().nullable().describe('Next page token').meta(DEPRECATED_FLAT_FIELD),
+    nextCursor: z.string().nullable().describe('Cursor for the next page of results').meta(ADDED_V3_2),
   })
   .meta({ id: 'SearchAssetResponseDto' });
 

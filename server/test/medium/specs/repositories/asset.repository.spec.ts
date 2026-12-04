@@ -33,6 +33,8 @@ interface TimeBucketAssets {
 
 let defaultDatabase: Kysely<DB>;
 
+const POSTGRES_INT_MAX = 2_147_483_647;
+
 const setup = (db?: Kysely<DB>) => {
   const { ctx } = newMediumService(BaseService, {
     database: db || defaultDatabase,
@@ -1933,6 +1935,45 @@ describe(AssetRepository.name, () => {
       await expect(
         ctx.database.selectFrom('asset_keyframe').selectAll().where('assetId', '=', asset.id).executeTakeFirstOrThrow(),
       ).resolves.toEqual(keyframeRow(asset.id, 1));
+    });
+
+    it('should store a video bitrate above the signed 32-bit integer range', async () => {
+      const { ctx, sut } = setup();
+      const { user } = await ctx.newUser();
+      const { asset } = await ctx.newAsset({ ownerId: user.id });
+      const video = { ...videoRow(asset.id, 1), bitrate: POSTGRES_INT_MAX + 1 };
+
+      await sut.upsertExif({
+        exif: { assetId: asset.id, description: 'first' },
+        video,
+        lockedPropertiesBehavior: 'skip',
+      });
+
+      await expect(
+        ctx.database.selectFrom('asset_video').selectAll().where('assetId', '=', asset.id).executeTakeFirstOrThrow(),
+      ).resolves.toEqual(video);
+    });
+
+    it.each([
+      { pts: [POSTGRES_INT_MAX + 1] },
+      { accDuration: [POSTGRES_INT_MAX + 1] },
+      { ownDuration: [POSTGRES_INT_MAX + 1] },
+      { totalDuration: POSTGRES_INT_MAX + 1 },
+    ])('should store keyframe %j above the signed 32-bit integer range', async (columnAboveIntegerRange) => {
+      const { ctx, sut } = setup();
+      const { user } = await ctx.newUser();
+      const { asset } = await ctx.newAsset({ ownerId: user.id });
+      const keyframes = { ...keyframeRow(asset.id, 1), ...columnAboveIntegerRange };
+
+      await sut.upsertExif({
+        exif: { assetId: asset.id, description: 'first' },
+        keyframes,
+        lockedPropertiesBehavior: 'skip',
+      });
+
+      await expect(
+        ctx.database.selectFrom('asset_keyframe').selectAll().where('assetId', '=', asset.id).executeTakeFirstOrThrow(),
+      ).resolves.toEqual(keyframes);
     });
 
     // A probe that could not read a stream sends no object at all, and that must

@@ -30,6 +30,7 @@ class _PagedRepository extends FakeSearchRepository {
     return api.SearchResponseDto(
       albums: api.SearchAlbumResponseDto(count: 0, facets: const [], items: const [], total: 0),
       assets: api.SearchAssetResponseDto(
+        nextCursor: null,
         count: count,
         facets: const [],
         items: [

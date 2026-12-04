@@ -11,16 +11,15 @@
   type Props = {
     configToEdit: AdminConfigDto;
     config: AdminConfigDto;
-    disabled: boolean;
   };
 
-  let { configToEdit = $bindable(), config, disabled }: Props = $props();
+  let { configToEdit = $bindable(), config }: Props = $props();
 
   // An older server sends no `video` block; the section is then hidden rather than shown with nothing to bind.
   const video = $derived(configToEdit.machineLearning.facialRecognition.video);
   const saved = $derived(config.machineLearning.facialRecognition.video);
   const recognitionOff = $derived(
-    disabled || !configToEdit.machineLearning.enabled || !configToEdit.machineLearning.facialRecognition.enabled,
+    !configToEdit.machineLearning.enabled || !configToEdit.machineLearning.facialRecognition.enabled,
   );
   const off = $derived(recognitionOff || !video?.enabled);
 </script>
@@ -29,6 +28,7 @@
   <hr />
 
   <SettingSwitch
+    key="machineLearning.facialRecognition.video.enabled"
     title={$t('admin.machine_learning_video_faces_setting')}
     subtitle={$t('admin.machine_learning_video_faces_setting_description')}
     bind:checked={configToEdit.machineLearning.facialRecognition.video.enabled}
@@ -36,6 +36,7 @@
   />
 
   <SettingInputField
+    key="machineLearning.facialRecognition.video.sampleInterval"
     inputType={SettingInputFieldType.NUMBER}
     label={$t('admin.machine_learning_video_faces_interval')}
     description={$t('admin.machine_learning_video_faces_interval_description')}
@@ -48,6 +49,7 @@
   />
 
   <SettingSwitch
+    key="machineLearning.facialRecognition.video.sceneDetection"
     title={$t('admin.machine_learning_video_faces_scene_detection')}
     subtitle={$t('admin.machine_learning_video_faces_scene_detection_description')}
     bind:checked={configToEdit.machineLearning.facialRecognition.video.sceneDetection}
@@ -55,6 +57,7 @@
   />
 
   <SettingInputField
+    key="machineLearning.facialRecognition.video.maxFrames"
     inputType={SettingInputFieldType.NUMBER}
     label={$t('admin.machine_learning_video_faces_max_frames')}
     description={$t('admin.machine_learning_video_faces_max_frames_description')}
@@ -67,6 +70,7 @@
   />
 
   <SettingSwitch
+    key="machineLearning.facialRecognition.video.tiledDetection"
     title={$t('admin.machine_learning_video_faces_tiled_detection')}
     subtitle={$t('admin.machine_learning_video_faces_tiled_detection_description')}
     bind:checked={configToEdit.machineLearning.facialRecognition.video.tiledDetection}
@@ -76,6 +80,7 @@
   <!-- Each of these is hidden against an older server that does not send it (issue 1306 added them). -->
   {#if video.maxDistance !== undefined}
     <SettingInputField
+      key="machineLearning.facialRecognition.video.maxDistance"
       inputType={SettingInputFieldType.NUMBER}
       label={$t('admin.machine_learning_video_faces_max_distance')}
       description={$t('admin.machine_learning_video_faces_max_distance_description')}
@@ -90,6 +95,7 @@
 
   {#if video.minFaceSize !== undefined}
     <SettingInputField
+      key="machineLearning.facialRecognition.video.minFaceSize"
       inputType={SettingInputFieldType.NUMBER}
       label={$t('admin.machine_learning_video_faces_min_face_size')}
       description={$t('admin.machine_learning_video_faces_min_face_size_description')}
@@ -104,6 +110,7 @@
 
   {#if video.minSightings !== undefined}
     <SettingInputField
+      key="machineLearning.facialRecognition.video.minSightings"
       inputType={SettingInputFieldType.NUMBER}
       label={$t('admin.machine_learning_video_faces_min_sightings')}
       description={$t('admin.machine_learning_video_faces_min_sightings_description')}
@@ -118,6 +125,7 @@
 
   {#if video.minRecognitionScore !== undefined}
     <SettingInputField
+      key="machineLearning.facialRecognition.video.minRecognitionScore"
       inputType={SettingInputFieldType.NUMBER}
       label={$t('admin.machine_learning_video_faces_min_recognition_score')}
       description={$t('admin.machine_learning_video_faces_min_recognition_score_description')}
@@ -132,6 +140,7 @@
 
   {#if video.createPeople !== undefined}
     <SettingSwitch
+      key="machineLearning.facialRecognition.video.createPeople"
       title={$t('admin.machine_learning_video_faces_create_people')}
       subtitle={$t('admin.machine_learning_video_faces_create_people_description')}
       bind:checked={configToEdit.machineLearning.facialRecognition.video.createPeople}

@@ -8,10 +8,9 @@
 
   type Props = {
     configToEdit: AdminConfigDto;
-    disabled: boolean;
   };
 
-  let { configToEdit = $bindable(), disabled }: Props = $props();
+  let { configToEdit = $bindable() }: Props = $props();
 </script>
 
 <!-- An older server sends no `covers` block; the switch is then hidden rather than shown with nothing to bind. -->
@@ -19,9 +18,9 @@
   <hr />
 
   <SettingSwitch
+    key="machineLearning.facialRecognition.covers.enabled"
     title={$t('admin.machine_learning_person_covers_setting')}
     subtitle={$t('admin.machine_learning_person_covers_setting_description')}
     bind:checked={configToEdit.machineLearning.facialRecognition.covers.enabled}
-    {disabled}
   />
 {/if}

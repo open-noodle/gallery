@@ -14,12 +14,11 @@
   type Props = {
     configToEdit: AdminConfigDto;
     config: AdminConfigDto;
-    disabled: boolean;
   };
 
-  let { configToEdit = $bindable(), config, disabled }: Props = $props();
+  let { configToEdit = $bindable(), config }: Props = $props();
 
-  const off = $derived(disabled || !configToEdit.ffmpeg.dataSaver.enabled);
+  const off = $derived(!configToEdit.ffmpeg.dataSaver.enabled);
 </script>
 
 <SettingAccordion
@@ -29,14 +28,15 @@
 >
   <div class="ms-4 mt-4 flex flex-col gap-4">
     <SettingSwitch
+      key="ffmpeg.dataSaver.enabled"
       title={$t('admin.transcoding_data_saver_enabled')}
       subtitle={$t('admin.transcoding_data_saver_enabled_description')}
       bind:checked={configToEdit.ffmpeg.dataSaver.enabled}
       isEdited={configToEdit.ffmpeg.dataSaver.enabled !== config.ffmpeg.dataSaver.enabled}
-      {disabled}
     />
 
     <SettingSelect
+      key="ffmpeg.dataSaver.targetVideoCodec"
       label={$t('admin.transcoding_data_saver_video_codec')}
       desc={$t('admin.transcoding_data_saver_video_codec_description')}
       name="data-saver-video-codec"
@@ -51,6 +51,7 @@
     />
 
     <SettingSelect
+      key="ffmpeg.dataSaver.targetResolution"
       label={$t('admin.transcoding_data_saver_resolution')}
       desc={$t('admin.transcoding_data_saver_resolution_description')}
       name="data-saver-resolution"
@@ -65,6 +66,7 @@
     />
 
     <SettingInputField
+      key="ffmpeg.dataSaver.maxBitrate"
       inputType={SettingInputFieldType.TEXT}
       label={$t('admin.transcoding_data_saver_max_bitrate')}
       description={$t('admin.transcoding_data_saver_max_bitrate_description')}

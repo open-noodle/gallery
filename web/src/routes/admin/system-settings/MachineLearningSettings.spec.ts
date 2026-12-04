@@ -1,4 +1,4 @@
-import type { AdminConfigDto } from '@immich/sdk';
+import { ConfigSource, type AdminConfigDto, type AdminConfigFieldDto } from '@immich/sdk';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
@@ -58,6 +58,8 @@ const mocks = vi.hoisted(() => ({
   featureFlags: { configFile: false, duplicateDetection: true },
   systemConfig: {} as AdminConfigDto,
   defaultSystemConfig: {} as AdminConfigDto,
+  // What GET /admin/config/fields reports; a field with `isEditable: false` is locked by the config file or env.
+  configFields: [] as AdminConfigFieldDto[],
   saveConfig: vi.fn(),
   showDialog: vi.fn(),
   // Which accordion sections render their body. Mutable so a test that needs to drive a control in
@@ -73,14 +75,29 @@ vi.mock(import('#lib/managers/feature-flags-manager.svelte.js'), () => ({
   } as never,
 }));
 
-vi.mock(import('#lib/queries/client.js'), async (importOriginal) => ({
-  ...(await importOriginal()),
-  createPreloadedQuery: ((optionsFn: () => { queryKey: readonly unknown[] }) => ({
-    get data() {
-      return optionsFn().queryKey.includes('defaults') ? mocks.defaultSystemConfig : mocks.systemConfig;
-    },
-  })) as never,
-}));
+vi.mock(import('#lib/queries/client.js'), async (importOriginal) => {
+  const original = await importOriginal();
+  return {
+    ...original,
+    createPreloadedQuery: ((optionsFn: () => { queryKey: readonly unknown[] }) => ({
+      get data() {
+        return optionsFn().queryKey.includes('defaults') ? mocks.defaultSystemConfig : mocks.systemConfig;
+      },
+    })) as never,
+    // Only the config fields query is faked; every other query goes to the real client.
+    createQuery: ((optionsFn: () => { queryKey: readonly unknown[]; select?: (fields: unknown) => unknown }) => {
+      if (!optionsFn().queryKey.includes('fields')) {
+        return original.createQuery(optionsFn as never);
+      }
+      return {
+        get data() {
+          const { select } = optionsFn();
+          return select ? select(mocks.configFields) : mocks.configFields;
+        },
+      };
+    }) as never,
+  };
+});
 
 vi.mock(import('@tanstack/svelte-query'), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -132,14 +149,23 @@ describe('MachineLearningSettings face suggestions auto-fill', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.featureFlags = { configFile: false, duplicateDetection: true };
+    mocks.configFields = [];
     mocks.systemConfig = makeMachineLearningConfig();
     mocks.defaultSystemConfig = makeMachineLearningConfig();
   });
 
-  it('does not rewrite the displayed distance in config-file (disabled) mode, even when the loaded config already violates the invariant', async () => {
-    // Config-file-sourced configs are validated only against the structural schema on boot, so this
-    // combination (suggestions.maxDistance <= facialRecognition.maxDistance) is genuinely reachable.
-    mocks.featureFlags.configFile = true;
+  it('does not rewrite a locked distance, even when the loaded config already violates the invariant', async () => {
+    // A value from the config file or an environment variable is validated only against the structural schema on
+    // boot, so this combination (suggestions.maxDistance <= facialRecognition.maxDistance) is genuinely reachable.
+    mocks.configFields = [
+      {
+        key: 'machineLearning.facialRecognition.suggestions.maxDistance',
+        envName: 'IMMICH_CONFIG_MACHINE_LEARNING_FACIAL_RECOGNITION_SUGGESTIONS_MAX_DISTANCE',
+        value: 0.5,
+        sources: [{ source: ConfigSource.File, value: 0.5 }],
+        isEditable: false,
+      },
+    ];
     mocks.systemConfig = makeMachineLearningConfig({
       maxDistance: 0.6,
       suggestions: { enabled: true, maxDistance: 0.5 },
@@ -251,6 +277,7 @@ describe('MachineLearningSettings suggestions toggle availability', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.featureFlags = { configFile: false, duplicateDetection: true };
+    mocks.configFields = [];
     mocks.systemConfig = makeMachineLearningConfig();
     mocks.defaultSystemConfig = makeMachineLearningConfig();
   });

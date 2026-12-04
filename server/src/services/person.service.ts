@@ -45,7 +45,6 @@ import { requireAssetEditAccess } from 'src/gallery/utils/access-grants.js';
 import { withOwnedPersonAssetCounts } from 'src/gallery/utils/owned-person-asset-counts.js';
 import { crossOwnerMergeAuthorizer, resolveMinimumFaceCount } from 'src/gallery/utils/people-config.js';
 import { updatePersonWithType } from 'src/gallery/utils/person-type.js';
-import { BoundingBox } from 'src/repositories/machine-learning.repository.js';
 import { PersonId } from 'src/repositories/person.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { DB } from 'src/schema/index.js';
@@ -61,6 +60,7 @@ import { isHttpException } from 'src/utils/logger.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
 import { batched, findOrFail, isFaceSuggestionEnabled, isFacialRecognitionEnabled } from 'src/utils/misc.js';
 import { applyResolvedIdentityMetadata } from 'src/utils/person-identity.js';
+import { FaceBoundingBox, getOutputDimensions, inverseTransformFaceBoundingBox } from 'src/utils/transform.js';
 
 const personKey = ({ ownerId, personGroupId }: PersonId) => `${ownerId}/${personGroupId}`;
 /**
@@ -595,6 +595,10 @@ export class PersonService extends BaseService {
     );
     this.logger.debug(`${faces.length} faces detected in ${previewFile.path}`);
 
+    const edits = previewFile.isEdited ? asset.edits : [];
+    const originalDimensions = getDimensions(asset.exifInfo);
+    const editedDimensions = getOutputDimensions(edits, originalDimensions);
+
     const facesToAdd: (Insertable<AssetFaceTable> & { id: string })[] = [];
     const embeddings: FaceSearchTable[] = [];
     const mlFaceIds = new Set<string>();
@@ -608,11 +612,21 @@ export class PersonService extends BaseService {
     }
 
     for (const { boundingBox, embedding } of faces) {
+      const box = inverseTransformFaceBoundingBox(
+        {
+          boundingBoxX1: boundingBox.x1,
+          boundingBoxY1: boundingBox.y1,
+          boundingBoxX2: boundingBox.x2,
+          boundingBoxY2: boundingBox.y2,
+          imageWidth,
+          imageHeight,
+        },
+        edits,
+        { editedDimensions, originalDimensions },
+      );
       // A detected human box must never resolve to a pet face: the match either consumes it or,
       // once consumed, receives a human face_search embedding written over the pet (F4).
-      const matches = asset.faces.filter(
-        (face) => !face.isPet && this.iou(face, boundingBox, imageWidth, imageHeight) > 0.5,
-      );
+      const matches = asset.faces.filter((face) => !face.isPet && this.iou(face, box) > 0.5);
       // prefer metadata faces over machine learning duplicates
       const match = matches.find((face) => face.sourceType !== SourceType.MachineLearning) ?? matches[0];
 
@@ -620,16 +634,7 @@ export class PersonService extends BaseService {
         embeddings.push({ faceId: match.id, embedding });
       } else if (!match) {
         const faceId = this.cryptoRepository.randomUUID();
-        facesToAdd.push({
-          id: faceId,
-          assetId: asset.id,
-          imageHeight,
-          imageWidth,
-          boundingBoxX1: boundingBox.x1,
-          boundingBoxY1: boundingBox.y1,
-          boundingBoxX2: boundingBox.x2,
-          boundingBoxY2: boundingBox.y2,
-        });
+        facesToAdd.push({ ...box, id: faceId, assetId: asset.id });
         embeddings.push({ faceId, embedding });
       }
     }
@@ -664,19 +669,7 @@ export class PersonService extends BaseService {
     return JobStatus.Success;
   }
 
-  private iou(
-    face: {
-      boundingBoxX1: number;
-      boundingBoxY1: number;
-      boundingBoxX2: number;
-      boundingBoxY2: number;
-      imageWidth: number;
-      imageHeight: number;
-    },
-    newBox: BoundingBox,
-    imageWidth: number,
-    imageHeight: number,
-  ): number {
+  private iou(face: FaceBoundingBox, newFace: FaceBoundingBox): number {
     const box1 = {
       x1: face.boundingBoxX1 / face.imageWidth,
       y1: face.boundingBoxY1 / face.imageHeight,
@@ -684,10 +677,10 @@ export class PersonService extends BaseService {
       y2: face.boundingBoxY2 / face.imageHeight,
     };
     const box2 = {
-      x1: newBox.x1 / imageWidth,
-      y1: newBox.y1 / imageHeight,
-      x2: newBox.x2 / imageWidth,
-      y2: newBox.y2 / imageHeight,
+      x1: newFace.boundingBoxX1 / newFace.imageWidth,
+      y1: newFace.boundingBoxY1 / newFace.imageHeight,
+      x2: newFace.boundingBoxX2 / newFace.imageWidth,
+      y2: newFace.boundingBoxY2 / newFace.imageHeight,
     };
 
     const x1 = Math.max(box1.x1, box2.x1);

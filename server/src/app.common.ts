@@ -6,6 +6,7 @@ import helmetMiddleware from 'helmet';
 import { existsSync } from 'node:fs';
 import sirv from 'sirv';
 import { IMMICH_SERVER_START, excludePaths, serverVersion } from 'src/constants.js';
+import { withS3MediaSources } from 'src/gallery/utils/helmet-s3.js';
 import { MaintenanceWorkerService } from 'src/maintenance/maintenance-worker.service.js';
 import { WebSocketAdapter } from 'src/middleware/websocket.adapter.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
@@ -38,7 +39,7 @@ export async function configureExpress(
   },
 ) {
   const configRepository = app.get(ConfigRepository);
-  const { environment, host, port, helmet, resourcePaths, network } = configRepository.getEnv();
+  const { environment, host, port, helmet, resourcePaths, network, storage } = configRepository.getEnv();
 
   const logger = await app.resolve(LoggingRepository);
   logger.setContext('Bootstrap');
@@ -48,7 +49,7 @@ export async function configureExpress(
   app.set('etag', 'strong');
 
   if (helmet.config) {
-    app.use(helmetMiddleware(helmet.config));
+    app.use(helmetMiddleware(withS3MediaSources(helmet.config, storage.s3)));
     logger.log('Initialized helmet middleware');
   }
 

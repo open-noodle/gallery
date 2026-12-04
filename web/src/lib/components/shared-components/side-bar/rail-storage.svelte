@@ -11,16 +11,28 @@
   // Duplicated from StorageSpace.svelte because giving that upstream component a
   // `compact` prop would add a fifth upstream file. The derivation is mirrored line for
   // line, and rail-storage.spec.ts pins it against a table of expected byte values.
-  const query = createQuery(() => getStorageQuery());
+  const hasQuota = $derived(authManager.user.quotaSizeInBytes !== null);
+  const showServerStorage = $derived(!hasQuota && authManager.user.isAdmin);
+  const isUnlimited = $derived(!hasQuota && !authManager.user.isAdmin);
+
+  const query = createQuery(() => ({ ...getStorageQuery(), enabled: showServerStorage }));
   const serverInfo = $derived(query.data);
 
-  let hasQuota = $derived(authManager.user.quotaSizeInBytes !== null);
-  let availableBytes = $derived(
-    (hasQuota && authManager.authenticated ? authManager.user.quotaSizeInBytes : serverInfo?.diskSizeRaw) || 0,
+  const usedBytes = $derived((showServerStorage ? serverInfo?.diskUseRaw : authManager.user.quotaUsageInBytes) ?? 0);
+  const availableBytes = $derived(
+    (showServerStorage ? serverInfo?.diskSizeRaw : authManager.user.quotaSizeInBytes) ?? 0,
   );
-  let usedBytes = $derived(
-    (hasQuota && authManager.authenticated ? authManager.user.quotaUsageInBytes : serverInfo?.diskUseRaw) || 0,
-  );
+
+  const getUsageLabel = (maxPrecision?: number) => {
+    const used = getByteUnitString(usedBytes, $locale, maxPrecision);
+    if (isUnlimited) {
+      return $t('storage_usage_unlimited', { values: { used } });
+    }
+
+    return $t('storage_usage', {
+      values: { used, available: getByteUnitString(availableBytes, $locale, maxPrecision) },
+    });
+  };
 </script>
 
 <div
@@ -28,12 +40,7 @@
   class="mt-auto mb-6 flex justify-center py-2"
   data-used={usedBytes}
   data-available={availableBytes}
-  title={$t('storage_usage', {
-    values: {
-      used: getByteUnitString(usedBytes, $locale, 3),
-      available: getByteUnitString(availableBytes, $locale, 3),
-    },
-  })}
+  title={getUsageLabel(3)}
 >
   <Icon icon={mdiCloudOutline} size="1.375em" aria-label={$t('storage')} />
 </div>

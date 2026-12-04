@@ -99,6 +99,7 @@ Widget scopedPage(ScopedPage page, ScopedPageIds ids) => switch (page) {
 };
 
 RemoteAlbum scopedAlbum(ScopedPageIds ids) => RemoteAlbum(
+  isPinned: false,
   id: ids.albumId,
   name: ids.albumName,
   ownerId: testUserId,
