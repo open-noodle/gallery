@@ -122,6 +122,10 @@ struct BenchShell: View {
   }
 
   private var library: ShellTab {
+    // -realLibrary 1: the app's own Library page, empty, for its page and its header.
+    if UserDefaults.standard.bool(forKey: "realLibrary") {
+      return ShellTab(.library, root: { [model] in AnyView(LibraryScreen(model, rows: [], shelves: [])) })
+    }
     guard let remembering else { return stand(.library, "Library") }
     return ShellTab(.library, root: { AnyView(MemoryListScreen(remembering.model)) })
   }

@@ -390,6 +390,7 @@ struct TimelineHost: UIViewRepresentable {
   let head: CGFloat, foot: CGFloat, rtl: Bool
   let configure: (GridView) -> Void
   @Environment(\.accent) private var accent
+  @Environment(\.isColorful) private var isColorful
 
   func makeUIView(context: Context) -> GridView {
     let v = GridView(s.thumbs, strings: s.strings, words: s.words)
@@ -401,6 +402,7 @@ struct TimelineHost: UIViewRepresentable {
 
   private func update(_ v: GridView) {
     if v.accent != accent { v.accent = accent }
+    if v.colorful != isColorful { v.colorful = isColorful }
     v.rtl = rtl
     v.selectable = s.selectable
     v.picking = s.picking

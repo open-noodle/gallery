@@ -131,12 +131,21 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     didSet {
       tint = UIColor(accent.color)
       guard accent != oldValue, window != nil else { return }
+      // The paper changes with it; pages drawn on the old one are drawn again.
       resolve()
       relayout()
     }
   }
 
   public var tint: UIColor = .tintColor
+  /// The page takes a little of the accent, as the user chose: the grid's own paper, and the gaps drawn into its pages.
+  public var colorful = false {
+    didSet {
+      guard colorful != oldValue, window != nil else { return }
+      resolve()
+      relayout()
+    }
+  }
 
   /// The photo open in the viewer: its cell stays empty.
   public var open: RowKey? {
@@ -216,7 +225,8 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   }
 
   private func resolve() {
-    look.resolve(traitCollection, tint: tint)
+    look.resolve(traitCollection, tint: tint, paper: colorful ? accent.paper : nil)
+    backgroundColor = colorful ? look.surface : nil
     pageStore.background(look.surfaceRGB)
   }
 

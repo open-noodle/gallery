@@ -169,7 +169,8 @@ private struct ShellToolbar: ViewModifier {
       // An item without anything in it would be an empty piece of glass.
       if shell.isOffline { ToolbarItem(placement: .topBarTrailing) { OfflineMark(isShort: true) } }
       if shell.isCasting, !shell.readOnly { ToolbarItem(placement: .topBarTrailing) { CastBarButton() } }
-      if avatar { ToolbarItem(placement: .topBarTrailing) { AvatarButton(size: 30) } }
+      // As on the Photos tab: the picture alone, at its size, on no glass of its own.
+      if avatar { ToolbarItem(placement: .topBarTrailing) { AvatarButton() }.sharedBackgroundVisibility(.hidden) }
     }
   }
 }

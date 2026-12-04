@@ -11,7 +11,11 @@ import UIMotion
   @State private var timeline = Timeline(Options())
   var body: some Scene {
     WindowGroup {
-      if UserDefaults.standard.bool(forKey: "shell") { BenchShell(t: timeline, o: Options()) } else { Root(t: timeline, o: Options()) }
+      Group {
+        if UserDefaults.standard.bool(forKey: "shell") { BenchShell(t: timeline, o: Options()) } else { Root(t: timeline, o: Options()) }
+      }
+      // -colorful 1: the pages take a little of the accent, as the setting does.
+      .environment(\.isColorful, UserDefaults.standard.bool(forKey: "colorful"))
     }
   }
 }

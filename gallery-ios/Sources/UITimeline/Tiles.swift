@@ -16,9 +16,9 @@ class Still: CALayer {
 struct Look {
   var ink = UIColor.label, surface = UIColor.systemBackground, accent = UIColor.tintColor, scale: CGFloat = 3
 
-  mutating func resolve(_ t: UITraitCollection, tint: UIColor) {
+  mutating func resolve(_ t: UITraitCollection, tint: UIColor, paper: UIColor?) {
     ink = UIColor.label.resolvedColor(with: t)
-    surface = UIColor.systemBackground.resolvedColor(with: t)
+    surface = (paper ?? UIColor.systemBackground).resolvedColor(with: t)
     accent = tint.resolvedColor(with: t)
     scale = max(1, t.displayScale)
   }

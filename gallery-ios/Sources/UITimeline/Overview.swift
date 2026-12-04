@@ -206,6 +206,7 @@ private final class CardOwner: ScrubOwner {
 private struct CardScrubber: UIViewRepresentable {
   let owner: CardOwner
   @Environment(\.accent) private var accent
+  @Environment(\.isColorful) private var isColorful
   func makeUIView(context: Context) -> ScrubberView {
     let v = ScrubberView()
     v.scrubber.owner = owner
@@ -214,7 +215,7 @@ private struct CardScrubber: UIViewRepresentable {
   }
 
   func updateUIView(_ v: ScrubberView, context: Context) {
-    owner.look.resolve(v.traitCollection, tint: UIColor(accent.color))
+    owner.look.resolve(v.traitCollection, tint: UIColor(accent.color), paper: isColorful ? accent.paper : nil)
     owner.view = v
     v.scrubber.reset()
   }
@@ -396,7 +397,7 @@ struct YearsView: View {
       ) { c in YearCard(s: s, periods: periods, y: c.period, width: c.rect.width, rtl: rtl) }
       .id("\(cols) \(Int(width))")
     }
-    .background(Color(.systemBackground))
+    .background { ZStack { Color(.systemBackground); PageTint() } }
   }
 
   private func layout(_ width: CGFloat, _ cols: Int) -> [CardSlot] {
@@ -573,7 +574,7 @@ struct MonthsView: View {
       }
       .id("\(cols) \(Int(width))")
     }
-    .background(Color(.systemBackground))
+    .background { ZStack { Color(.systemBackground); PageTint() } }
   }
 
   private func layout(_ width: CGFloat, _ cols: Int) -> [CardSlot] {

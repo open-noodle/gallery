@@ -53,20 +53,49 @@ extension EnvironmentValues {
 }
 
 private struct PageColor: ViewModifier {
-  @Environment(\.accent) private var accent
   @Environment(\.isColorful) private var isColorful
-  @Environment(\.colorScheme) private var scheme
 
   func body(content: Content) -> some View {
     if isColorful {
-      content.scrollContentBackground(.hidden).background {
-        Color(rgb: accent.rgb(scheme)).opacity(scheme == .dark ? 0.16 : 0.1).ignoresSafeArea()
-      }
+      content.scrollContentBackground(.hidden).background { PageTint().ignoresSafeArea() }
     } else {
       content
     }
   }
 }
+
+/// The little of the accent a page takes when the user chose colour, laid over whatever the page is drawn on; nothing
+/// otherwise.
+public struct PageTint: View {
+  @Environment(\.accent) private var accent
+  @Environment(\.isColorful) private var isColorful
+  @Environment(\.colorScheme) private var scheme
+
+  public init() {}
+
+  public var body: some View {
+    if isColorful { Color(rgb: accent.rgb(scheme)).opacity(Self.strength(scheme)) }
+  }
+
+  public static func strength(_ scheme: ColorScheme) -> Double { scheme == .dark ? 0.16 : 0.1 }
+}
+
+#if canImport(UIKit)
+  extension Accent {
+    /// The page's own colour with the tint laid over it, as one opaque colour that follows light and dark: for what UIKit
+    /// paints itself.
+    public var paper: UIColor {
+      UIColor { t in
+        let dark = t.userInterfaceStyle == .dark
+        let c = dark ? self.dark : self.light, k = CGFloat(PageTint.strength(dark ? .dark : .light))
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor.systemBackground.resolvedColor(with: t).getRed(&r, green: &g, blue: &b, alpha: &a)
+        func mix(_ base: CGFloat, _ part: UInt32) -> CGFloat { base * (1 - k) + CGFloat(part & 255) / 255 * k }
+        return UIColor(red: mix(r, c >> 16), green: mix(g, c >> 8), blue: mix(b, c), alpha: 1)
+      }
+    }
+  }
+#endif
 
 extension View {
   /// The background of a list or a form, as the user chose it.
