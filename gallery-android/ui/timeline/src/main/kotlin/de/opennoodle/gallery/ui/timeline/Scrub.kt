@@ -115,7 +115,7 @@ internal class GridScrubbed(private val model: GridModel, private val words: () 
     get() {
       val snapshot = model.snapshot?.takeIf { it.size > 0 } ?: return null
       val words = words() ?: return null
-      val day = snapshot.days[model.topPosition().coerceIn(0, snapshot.size - 1)]
+      val day = snapshot.days[model.monthPosition().coerceIn(0, snapshot.size - 1)]
       val month = periodOf(day, Period.Month)
       said?.let { if (it.key == month) return it }
       val date = LocalDate.ofEpochDay(day.toLong())

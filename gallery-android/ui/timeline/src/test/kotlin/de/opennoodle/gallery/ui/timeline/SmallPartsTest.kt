@@ -197,6 +197,21 @@ class SmallPartsTest {
     assertTrue(track.month(model.maxScroll(), PHONE.readFrom, 1) <= model.maxScroll())
   }
 
+  @Test fun `a step names the month it went to, wherever in its row that month starts`() {
+    for (rtl in listOf(false, true)) for (level in 0..Levels.last) {
+      val model = GridModel()
+      model.resize(PHONE.copy(rtl = rtl))
+      model.snapTo(level)
+      model.show(photos(20_000))
+      val scrubbed = GridScrubbed(model, { PlainGridWords }, { model.scrollTo(it) })
+      val months = periodStarts(model.snapshot!!, Period.Month)
+      for (k in 1..12) {
+        scrubbed.step(1)
+        assertEquals("level $level, step $k${if (rtl) ", right to left" else ""}", periodOf(model.snapshot!!.days[months[k]], Period.Month), scrubbed.mark?.key)
+      }
+    }
+  }
+
   @Test fun `the ribbon's colors are where the years are on the track`() {
     fun colorOf(year: Int) = 0xff000000.toInt() or (year * 7919 and 0xffffff)
     for (level in listOf(2, 5)) {

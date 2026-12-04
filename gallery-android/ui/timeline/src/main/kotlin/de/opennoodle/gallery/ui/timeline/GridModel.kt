@@ -131,8 +131,19 @@ class GridModel(
 
   /** The photo read first. */
   fun topPosition(): Int =
-    if (jumpedTo in 0 until size && scroll == jumpedAt) jumpedTo
+    if (isJumped) jumpedTo
     else layout().at(if (metrics.rtl) metrics.width - 1f else 0f, scroll + metrics.topInset + 100 * metrics.dp, false)
+
+  /**
+   * A photo of the month the list is in. A month that starts part-way along a row has that row and the rows below, as a step of
+   * the scrubber has it ([ScrubTrack.month]): so of the row read first, the last photo, unless a jump put a photo there.
+   */
+  fun monthPosition(): Int {
+    val top = topPosition()
+    if (isJumped) return top
+    val layout = layout()
+    return layout.at(if (metrics.rtl) 0f else metrics.width - 1f, layout.top(top) + 1, false)
+  }
 
   /** The last photo on screen above the bar. */
   fun bottomPosition(): Int = max(
@@ -260,6 +271,7 @@ class GridModel(
 
   private var jumpedTo = -1
   private var jumpedAt = 0.0
+  private val isJumped: Boolean get() = jumpedTo in 0 until size && scroll == jumpedAt
 
   /** How far it moved. */
   fun scrollTo(y: Double): Double {
