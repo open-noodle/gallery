@@ -74,6 +74,7 @@ class PicturesTest {
   @Test fun months() = show("level-3", 3)
   @Test fun dense() = show("level-4", 4)
   @Test fun years() = show("level-5", 5) { view.jumpTo(700) }
+  @Test fun furthest() = show("level-6", 6) { view.jumpTo(700) }
   @Test fun darkMonths() = show("level-3-dark", 3, dark = true)
   @Test fun monthsRightToLeft() = show("level-3-rtl", 3, language = "ar")
   @Test fun tablet() = show("tablet", size = DpSize(800.dp, 1200.dp))

@@ -487,7 +487,7 @@ class TimelineViewTest {
     fake.arrives = { it % 7 == 0L }
     view.isSmoothScrubbing = true
     show()
-    for (level in 0..5) {
+    for (level in 0..Levels.last) {
       view.snapTo(level)
       frames(30)
       assertEquals("level $level at rest", 0, blank())
@@ -513,7 +513,7 @@ class TimelineViewTest {
       val list = photos(20_000)
       view.submit(list.with(2, IntArray(list.size), list.flags), afresh = true)
       frames(3)
-      for (level in 0..5) {
+      for (level in 0..Levels.last) {
         view.snapTo(level)
         frames(30)
         assertEquals("level $level", 0, blank())
@@ -780,7 +780,7 @@ class TimelineViewTest {
     assertEquals(3, view.model.settled)
     view.snapTo(0)
     assertFalse("Larger photos" in offered())
-    view.snapTo(5)
+    view.snapTo(Levels.last)
     assertFalse("Smaller photos" in offered())
   }
 
@@ -887,7 +887,7 @@ class TimelineViewTest {
       view.isRtl = rtl
       view.setStyle(GridStyle(dayHeadings = headings))
       view.submit(photos(size), afresh = true)
-      for (level in 0..5) {
+      for (level in 0..Levels.last) {
         view.zoomTo(level)
         frames(4)
         view.snapTo(level)

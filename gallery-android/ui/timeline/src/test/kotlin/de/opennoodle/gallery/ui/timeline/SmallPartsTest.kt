@@ -198,7 +198,7 @@ class SmallPartsTest {
   }
 
   @Test fun `every year has its place, in order`() {
-    for (level in 0..5) {
+    for (level in 0..Levels.last) {
       val (track, _) = track(level = level)
       val years = track.years()
       assertEquals(years.map { it.first }.sortedDescending(), years.map { it.first })

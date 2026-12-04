@@ -33,17 +33,42 @@ class GridModelTest {
     model.frame(FRAME)
   }
 
+  private fun levels() = (0..Levels.last).map { model.layout(it).let { l -> Triple(l.arrangement, l.period, l.cols) } }
+
   @Test
-  fun `the furthest level is one filled grid with the years as chips, without day headings`() {
-    start(Levels.last, 0f)
-    assertEquals(Arrangement.Flow, model.layout(Levels.last).arrangement)
-    assertEquals(Period.Year, model.layout(Levels.last).period)
+  fun `seven levels, the furthest with tiles half the size of the one before, every one a flow without day headings`() {
+    start(Levels.START, 0f)
+    // 1080 px at 2.625: 411 dp, so 411 / 190, 132, 100, 60, 36, 22, 11 photos to a row.
+    assertEquals(
+      listOf(
+        Triple(Arrangement.Flow, Period.Day, 2), Triple(Arrangement.Flow, Period.Day, 3), Triple(Arrangement.Flow, Period.Day, 4),
+        Triple(Arrangement.Flow, Period.Month, 7), Triple(Arrangement.Flow, Period.Month, 11), Triple(Arrangement.Flow, Period.Year, 19),
+        Triple(Arrangement.Flow, Period.Year, 37),
+      ),
+      levels(),
+    )
   }
 
   @Test
-  fun `the furthest level keeps its gaps between years with day headings`() {
-    start(Levels.last, 0f, headings = true)
-    assertEquals(Arrangement.Gaps, model.layout(Levels.last).arrangement)
+  fun `with day headings years are blocks with a gap at the furthest level only, the one before flows with year chips`() {
+    start(Levels.START, 0f, headings = true)
+    assertEquals(
+      listOf(Arrangement.Headings, Arrangement.Headings, Arrangement.Headings, Arrangement.Flow, Arrangement.Flow, Arrangement.Flow, Arrangement.Gaps),
+      levels().map { it.first },
+    )
+    assertEquals(listOf(Period.Month, Period.Month, Period.Year, Period.Year), levels().drop(3).map { it.second })
+  }
+
+  @Test
+  fun `densities saved before the seventh level mean what they meant`() {
+    start(Levels.START, 0f)
+    for (saved in 0..5) {
+      model.snapTo(saved)
+      assertEquals(saved, model.settled)
+    }
+    assertEquals(listOf(0, 1, 2, 2, 3), (2..6).map(Levels::of))
+    model.snapTo(Levels.last)
+    assertEquals(6, model.settled)
   }
 
   /** What the eye follows: the grid that covers most. */
@@ -526,7 +551,7 @@ class GridModelTest {
     for (size in listOf(0, 1, 2, 200_000)) for (metrics in listOf(GridMetrics(0, 0, 2f), PHONE)) {
       model.resize(metrics)
       model.show(photos(size))
-      for (level in 0..5) {
+      for (level in 0..Levels.last) {
         model.snapTo(level)
         model.pinchBegin(100f, 100f, 300f)
         model.pinchTrack(100f, 100f, 100f, 10)

@@ -7,11 +7,12 @@ import kotlin.math.roundToInt
 
 /** The densities of the grid, the largest photos first. */
 object Levels {
-  private val cellDp = floatArrayOf(190f, 132f, 100f, 60f, 36f, 22f)
-  private val periods = arrayOf(Period.Day, Period.Day, Period.Day, Period.Month, Period.Month, Period.Year)
+  // The furthest has tiles half the size of the one before, as on iOS (`Density.cells`).
+  private val cellDp = floatArrayOf(190f, 132f, 100f, 60f, 36f, 22f, 11f)
+  private val periods = arrayOf(Period.Day, Period.Day, Period.Day, Period.Month, Period.Month, Period.Year, Period.Year)
 
   /** Headings above small photos are small, or there is more heading than photos. */
-  private val dayHeadings = floatArrayOf(58f, 58f, 58f, 48f, 38f, 34f)
+  private val dayHeadings = floatArrayOf(58f, 58f, 58f, 48f, 38f, 34f, 34f)
 
   val count: Int get() = cellDp.size
   val last: Int get() = cellDp.size - 1
