@@ -106,6 +106,13 @@
           href: `${base}/activity`,
           active: path.startsWith(`${base}/activity`),
         },
+        // The member's own preferences for this space (timeline, what they share).
+        {
+          key: 'settings',
+          label: $t('settings'),
+          href: `${base}/settings`,
+          active: path.startsWith(`${base}/settings`),
+        },
       ] as (Tab | undefined)[]
     ).filter((tab): tab is Tab => tab !== undefined),
   );
