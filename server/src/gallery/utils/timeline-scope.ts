@@ -60,6 +60,11 @@ export const galleryTimeBucketChecks = async (access: AccessRepository, auth: Au
 
   rejectSharedLinkFavoriteFilter(auth, dto.isFavorite);
 
+  // Shared favorites widen the Favorites filter only: on any other request they would mean nothing.
+  if (dto.withSharedFavorites && dto.isFavorite !== true) {
+    throw new BadRequestException('withSharedFavorites requires isFavorite=true');
+  }
+
   // An unset visibility is allowed: the caller's own photos in timeline + archive, and the spaces' photos as the
   // timeline shows them (withOwnArchiveOnly admits an archived photo only when the caller owns it). The Tags page
   // relies on it (#1530). An explicit archive would be every member's archive, so it stays refused.

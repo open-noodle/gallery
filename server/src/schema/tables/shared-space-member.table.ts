@@ -99,6 +99,10 @@ export class SharedSpaceMemberTable {
   @Column({ type: 'boolean', default: true })
   sharePersonMetadata!: Generated<boolean>;
 
+  // Shared favorites: this member's hearts on the Space's photos are visible to the other members. Off by default.
+  @Column({ type: 'boolean', default: false })
+  shareFavorites!: Generated<boolean>;
+
   @Column({ type: 'timestamp with time zone', nullable: true })
   lastViewedAt!: Timestamp | null;
 

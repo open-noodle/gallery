@@ -22,6 +22,7 @@
     updateMemberPreferences,
     updateMemberTimeline,
     updateSpace,
+    type SharedSpaceMemberPreferencesDto,
   } from '@immich/sdk';
   import { Button, IconButton, modalManager, toastManager } from '@immich/ui';
   import {
@@ -32,6 +33,8 @@
     mdiEyeOffOutline,
     mdiEyeOutline,
     mdiFaceRecognition,
+    mdiHeartMultiple,
+    mdiHeartMultipleOutline,
     mdiImageMultipleOutline,
     mdiImagePlusOutline,
     mdiPaw,
@@ -61,6 +64,8 @@
   );
   const showInTimeline = $derived(currentMember?.showInTimeline ?? true);
   const sharePersonMetadata = $derived(currentMember?.sharePersonMetadata ?? true);
+  // Shared favorites: off unless this member switched it on (absent on an older server: off).
+  const shareFavorites = $derived(currentMember?.shareFavorites ?? false);
 
   // L16: departing members' own albums are auto-unlinked on leave (cleanupDepartingMemberAlbums) —
   // warn upfront when the current member has any, so leaving isn't a surprise for the space's
@@ -157,15 +162,13 @@
     }
   };
 
-  const handleTogglePersonMetadataSharing = async () => {
+  // The member's own sharing switches in the ⋮ menu (person names, favorites).
+  const updateSharing = async (dto: SharedSpaceMemberPreferencesDto, errorMessage: string) => {
     try {
-      await updateMemberPreferences({
-        id: space.id,
-        sharedSpaceMemberPreferencesDto: { sharePersonMetadata: !sharePersonMetadata },
-      });
+      await updateMemberPreferences({ id: space.id, sharedSpaceMemberPreferencesDto: dto });
       await invalidateAll();
     } catch (error) {
-      handleError(error, $t('errors.unable_to_update_person_metadata_sharing'));
+      handleError(error, errorMessage);
     }
   };
 
@@ -281,7 +284,17 @@
                 ? $t('spaces_stop_sharing_person_metadata')
                 : $t('spaces_share_person_metadata')}
               icon={mdiFaceRecognition}
-              onClick={handleTogglePersonMetadataSharing}
+              onClick={() =>
+                updateSharing(
+                  { sharePersonMetadata: !sharePersonMetadata },
+                  $t('errors.unable_to_update_person_metadata_sharing'),
+                )}
+            />
+            <MenuOption
+              text={shareFavorites ? $t('spaces_stop_sharing_favorites') : $t('spaces_share_favorites')}
+              icon={shareFavorites ? mdiHeartMultiple : mdiHeartMultipleOutline}
+              onClick={() =>
+                updateSharing({ shareFavorites: !shareFavorites }, $t('errors.unable_to_update_favorites_sharing'))}
             />
             {#if isEditor}
               <hr class="my-1 border-gray-300" />
