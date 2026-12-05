@@ -1,0 +1,185 @@
+# Shared favorites in a Space
+
+Status: proposed, 2026-12-05. Discussion: #1382. Builds on per-user favorites (#763,
+`specs/2026-07-20-per-user-favorites-design.md`).
+
+## Why
+
+Since #763 a heart is a fact about (user, asset), private to the person who set it. That is the
+right default. A family sharing one Space still wants "the photos either of us loved", which is how
+the iCloud Shared Library behaves. Today the only way to get it is to copy hearts between accounts
+with an external script, which breaks #763's write rule ("no write by user A can ever change what
+user B sees").
+
+## Decision
+
+1. **A per-member setting, `shareFavorites`**, on `shared_space_member`, off by default. A member
+   sets it on their own row only, through `PATCH /shared-spaces/:id/members/me/preferences`, like
+   `showInTimeline` and `sharePersonMetadata`. Nobody else can switch it, in either direction: it
+   exposes only the member's own hearts, so there is nothing for an owner to moderate.
+2. **Read only.** Hearts stay per user. #763's "no cross-user write" is untouched: no path adds or
+   removes another member's heart. The setting is a consented exception to "no cross-user read":
+   a member's heart becomes visible to the other members of a Space where they switched it on, and
+   only on that Space's photos.
+3. **A third value in the Favorites filter**: All / Favorites / **Shared favorites**. On the wire it
+   is `isFavorite=true` plus `withSharedFavorites=true`. An asset matches when the caller favorited
+   it, or when it belongs to a Space S where:
+   - the caller is a member of S,
+   - another member M of S has `shareFavorites = true` on S,
+   - M favorited the asset.
+
+   With `spaceId`, S is that Space only. `withSharedFavorites` without `isFavorite=true` is a 400.
+4. **What does not change.** `isFavorite` in every response, the heart on thumbnails and in the
+   viewer, the `/favorites` page, the sync streams and the mobile app all stay the caller's own.
+
+## The predicate
+
+`sharedFavoriteExistsFor(eb, viewerId, { spaceId? })`, a correlated `EXISTS` next to
+`favoriteExistsFor`:
+
+```sql
+EXISTS (
+  SELECT 1
+  FROM asset_favorite
+  JOIN shared_space_member            -- the member who shares
+    ON shared_space_member."userId" = asset_favorite."userId"
+   AND shared_space_member."shareFavorites"
+  JOIN shared_space_member AS viewer_member  -- the caller, in the same Space
+    ON viewer_member."spaceId" = shared_space_member."spaceId"
+   AND viewer_member."userId" = :viewerId
+  WHERE asset_favorite."assetId" = asset.id
+    AND asset_favorite."userId" <> :viewerId
+    [AND shared_space_member."spaceId" = :spaceId]
+    AND asset.visibility IN ('archive', 'timeline')   -- spaceVisibilityGate, defense in depth
+    AND (the asset is in that Space: direct, linked library or linked album, through
+         spaceAssetPathBranches with scope { spaceIdRef: shared_space_member."spaceId" })
+)
+```
+
+One helper, `favoriteFilterFor`, is the whole Favorites filter on every surface below: `NOT
+favoriteExistsFor(viewer)` for `false`, `favoriteExistsFor(viewer)` for `true`, and with
+`withSharedFavorites` `favoriteExistsFor(viewer) OR sharedFavoriteExistsFor(viewer)`. The member join
+(`sharingMembers`) also gives the suggestions a cheap guard, `sharesFavoritesWith`: with nobody
+sharing, no asset is scanned. The asset still has to pass the
+surface's own scope and visibility gates: the predicate only narrows. A favorite never makes an
+asset visible.
+
+## Surfaces
+
+| Surface | Request | In this change |
+|---|---|---|
+| Photos timeline | `GET /timeline/buckets`, `/timeline/bucket` with `withSharedFavorites` | yes |
+| Space timeline | same, with `spaceId`: hearts shared in that Space only | yes |
+| Filter suggestions | `withSharedFavorites` narrows the facets; new `hasSharedFavorites` | yes |
+| Text search on those two pages | `POST /search/smart` with `withSharedFavorites` | yes |
+| Map, albums, search page, `/favorites` | none | no: the chip is not offered |
+
+The web panel offers the third chip when the suggestions say `hasSharedFavorites`. Only the Photos
+and Space timelines pass it on (`buildMapFilterConfig(spaceId, { sharedFavorites: true })`), never
+the map, and `isSharedFavoritesFilter` is the one test of the selected value. The Favorites section stays visible when the caller has
+no favorite of their own but someone shares theirs. The URL carries the value as `favorite=shared`.
+
+The switch lives in a new **Settings** tab of the Space, after Activity (asked in review: the ⋮ menu
+was getting crowded). The tab takes every setting of the Space, moved from where it was, each
+section shown to whom may change it:
+
+| Section | Who | Moved from | Component |
+|---|---|---|---|
+| Details: name, description, color, Save | owner, editors | the Edit Space modal (⋮ menu and the cover's ✎) | `space-details-settings.svelte` (was `SpaceEditModal.svelte`) |
+| People: Show pets | owner, when faces are on and the Space has pets | ⋮ menu | the page |
+| Permissions: what editors can do | owner | the Members tab | `space-member-permission-settings.svelte` |
+| Your preferences: my timeline, share person names, share my favorites | every member | ⋮ menu (the third is new) | `space-member-settings.svelte` |
+
+The ⋮ menu keeps the actions: Add all my photos, Leave, Delete. The cover's ✎ keeps the cover
+(change, reposition) and its Edit Space opens the tab. Switches save at once and are put back when
+the change fails or, for hiding from my timeline, when the confirmation is cancelled; the details
+form saves on Save, which stays off until something changed. Face recognition on/off has no web
+control today and gets none here. The mobile app keeps its own screens.
+
+`TimelineManager.isExcluded` drops a loaded asset whose `isFavorite` does not match the filter. Under
+Shared favorites a member's heart is not the viewer's `isFavorite`, so the check is skipped when
+`withSharedFavorites` is set: the server already filtered.
+
+Text search (query mode) sends `withSharedFavorites` too, but its facets response has no
+`hasSharedFavorites` yet: there the chip shows only while it is selected.
+
+## Authorization truth table (rule 7)
+
+Write gate, `PATCH members/me/preferences { shareFavorites }`:
+
+| actor | result |
+|---|---|
+| owner, editor, viewer of S (every `SharedSpaceRole`) | 200, writes their own row only |
+| non-member | 403, nothing written |
+| server admin, not a member | 403, nothing written |
+
+Read gate. World: Space S with the sharer M and the actor; asset P in S, favorited by M; asset Q,
+M's photo that is not in S, favorited by M; Space S2 where M is a member but does not share, with
+asset R in S2 only, favorited by M.
+
+| actor | M shares in S | P in Shared favorites | Q | R |
+|---|---|---|---|---|
+| owner, editor, viewer of S | on | yes | no | no |
+| owner, editor, viewer of S | off | no | no | no |
+| non-member of S | on / off | no | no | no |
+| server admin, not a member | on / off | no | no | no |
+
+Every cell is checked on the Space tab (`spaceId`), the Photos timeline and search. The actor's own
+favorites still show in every row (the Favorites filter keeps its meaning). The plain Favorites
+filter (`isFavorite=true` alone) never shows P, Q or R. The medium matrix takes its expectations
+from this table, snapshots the grid, and was mutation-checked with the `shareFavorites` join
+removed.
+
+## Version pairings (rule 6)
+
+- **New server, older Gallery app or stock Immich app**: they never send `withSharedFavorites` and
+  ignore the new optional `shareFavorites` and `hasSharedFavorites` response fields. The member
+  sync payload (`SyncSharedSpaceMemberV1`) is unchanged, so nothing new reaches a client that
+  cannot decode it.
+- **New web, older server**: web and server ship in one image. A third-party client that sends
+  `withSharedFavorites` to an older server gets my favorites only (the field is stripped).
+- **Mobile**: a follow-up. The app keeps the two-value filter until it learns the third.
+
+## Switching back
+
+The column lives on a fork table, which `revert-to-immich.sql` drops whole. `down()` drops the
+column: the setting is a fork-only fact with no Immich equivalent to move it to, as in
+`1801400000000-AddSpacePersonMetadataAuthor`. No upstream table changes.
+
+## Tests
+
+- `server/test/medium/specs/gallery/shared-favorites-matrix.medium.spec.ts`: the rule-7 matrix above,
+  every `SharedSpaceRole` plus non-member and admin non-member, sharing on and off, over the Space
+  tab, Photos, search and both suggestion scopes; the write gate; the grid snapshot. Mutation-checked:
+  without the `shareFavorites` condition 11 tests fail, without the Space-path condition 4 do.
+- `rbac-oracle.medium.spec.ts`: the only change is the new `hasSharedFavorites: false` field.
+- Web: the three-chip component, `favorite=shared` in the URL, the options each surface sends, the
+  Settings tab (`space-settings-page.spec.ts`: the sections by role, pets, permissions;
+  `space-member-settings.spec.ts`: each switch, the hide confirmation and its cancel, a failed change
+  put back; `space-details-settings.spec.ts`: the details form), guards that the ⋮ menu and the
+  Members tab no longer carry what moved, and `timeline-manager.gallery.spec.ts` for the `isExcluded`
+  hook.
+- Docs: `shared-spaces.md` gets a "Space Settings" section and points the moved settings to it.
+- e2e: `spaces-albums-timeline.e2e-spec.ts` hides and shows a Space through the Settings switch.
+
+## Upstream diff
+
+Lines changed against `refs/upstream/v3.4.2`, before → after this change (generated files aside):
+
+| file | before | after |
+|---|---|---|
+| `server/src/repositories/asset.repository.ts` | 592 | 594 |
+| `server/src/repositories/search.repository.ts` | 276 | 278 |
+| `server/src/utils/database.ts` | 262 | 259 |
+| `server/test/small.factory.ts` | 355 | 356 |
+| `web/src/lib/managers/timeline-manager/timeline-manager.svelte.ts` | 196 | 199 |
+
+Each is an option field or a single call into `src/gallery/utils/shared-favorites.ts`; `database.ts`
+shrinks, its favorite ternary now being that call.
+
+## Not in this change
+
+- Showing who favorited a photo ("♥ Alex" in the viewer's info panel): a natural follow-up, read
+  through the same predicate.
+- The mobile filter sheet and Space settings.
+- The map and album surfaces.

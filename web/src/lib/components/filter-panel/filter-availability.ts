@@ -53,7 +53,8 @@ function isSectionEmpty(section: FilterSection, facets: FilterSuggestionsRespons
       return !(facets.mediaTypes.includes('IMAGE') && facets.mediaTypes.includes('VIDEO'));
     }
     case 'favorites': {
-      return !facets.hasFavorites;
+      // A member's shared favorites keep the section useful when the viewer has none of their own.
+      return !facets.hasFavorites && !facets.hasSharedFavorites;
     }
     case 'albums': {
       // Needs both sides: with nothing filed "Has album" is empty, with everything filed "Has no

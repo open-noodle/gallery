@@ -2,6 +2,7 @@ import { createZodDto } from 'nestjs-zod';
 import z from 'zod';
 import { AssetTypeSchema, LibraryViewSchema, TimeBucketSize, TimeBucketSizeSchema } from 'src/enum.js';
 import { aspectClassesQuery } from 'src/gallery/dtos/aspect-class.dto.js';
+import { withSharedFavoritesQuery } from 'src/gallery/dtos/shared-favorites.dto.js';
 import { boundedTextFilter, stringToBool } from 'src/validation.js';
 
 // Fork timeline query fields and the fork-only cover response, merged into src/dtos/time-bucket.dto.ts with one spread
@@ -25,6 +26,7 @@ export const GalleryTimeBucketQueryExtension = {
     .optional()
     .describe('Include assets from shared spaces where the user has timeline enabled'),
   spaceId: z.uuidv4().optional().describe('Filter assets belonging to a specific shared space'),
+  withSharedFavorites: withSharedFavoritesQuery,
   spacePersonId: z
     .uuidv4()
     .optional()

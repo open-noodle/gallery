@@ -106,6 +106,13 @@
           href: `${base}/activity`,
           active: path.startsWith(`${base}/activity`),
         },
+        // The Space's settings: its details and rules for owners and editors, every member's own preferences.
+        {
+          key: 'settings',
+          label: $t('settings'),
+          href: `${base}/settings`,
+          active: path.startsWith(`${base}/settings`),
+        },
       ] as (Tab | undefined)[]
     ).filter((tab): tab is Tab => tab !== undefined),
   );

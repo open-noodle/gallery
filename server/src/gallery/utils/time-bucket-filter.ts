@@ -3,6 +3,7 @@ import { AssetStatus, TimeBucketSize } from 'src/enum.js';
 import { withAlbumStackCollapse } from 'src/gallery/utils/album-stack-collapse.js';
 import { withOwnArchiveOnly } from 'src/gallery/utils/favorites-scope.js';
 import { withLibraryView } from 'src/gallery/utils/library-view.js';
+import { favoriteFilterFor } from 'src/gallery/utils/shared-favorites.js';
 import { getBoundingCircle, withBoundingBox, type TimeBucketOptions } from 'src/repositories/asset.repository.js';
 import { DB } from 'src/schema/index.js';
 import { withAssetFilter } from 'src/utils/asset-filter.js';
@@ -16,7 +17,6 @@ import {
   withAnyTagId,
   withDefaultVisibility,
 } from 'src/utils/database.js';
-import { favoriteExistsFor } from 'src/utils/favorite.js';
 import { hasFaceIdentities, hasSpacePeople } from 'src/utils/people-filter.js';
 import {
   albumMembership,
@@ -254,11 +254,7 @@ export function withTimeBucketAssetFilters<O>(
       )
       .$call((qb) => withLibraryView(qb, options))
       .$if(options.isFavorite !== undefined, (qb) =>
-        qb.where((eb) =>
-          options.isFavorite
-            ? favoriteExistsFor(eb, options.authUserId!)
-            : eb.not(favoriteExistsFor(eb, options.authUserId!)),
-        ),
+        qb.where((eb) => favoriteFilterFor(eb, options.authUserId!, options)),
       )
       .$if(!!options.assetType, (qb) => qb.where('asset.type', '=', options.assetType!))
       .$if(options.isDuplicate !== undefined, (qb) =>

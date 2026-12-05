@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isSharedFavoritesFilter } from '#lib/gallery/shared-favorites.ts';
   import { localizeCountry } from '#lib/gallery/utils/country-names.ts';
   import { Icon } from '@immich/ui';
   import {
@@ -12,6 +13,7 @@
     mdiFileOutline,
     mdiFolderMultipleImage,
     mdiHeart,
+    mdiHeartMultiple,
     mdiHeartOutline,
     mdiImage,
     mdiImageAlbum,
@@ -166,7 +168,9 @@
 
     // Favorites chip (isFavorite === false is also an active, counted filter and must render too —
     // it silently had no chip and no Clear-all before this)
-    if (filters.isFavorite === true) {
+    if (isSharedFavoritesFilter(filters)) {
+      result.push({ type: 'favorites', icon: mdiHeartMultiple, labelKey: 'filter_shared_favorites' });
+    } else if (filters.isFavorite === true) {
       result.push({ type: 'favorites', icon: mdiHeart, labelKey: 'favorites' });
     } else if (filters.isFavorite === false) {
       result.push({ type: 'favorites', icon: mdiHeartOutline, labelKey: 'filter_not_favorite' });
