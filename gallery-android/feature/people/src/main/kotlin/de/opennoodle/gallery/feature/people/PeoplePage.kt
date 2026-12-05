@@ -222,6 +222,8 @@ private fun People(
 private fun Stale(state: PeopleState) {
   val locale = LocalStrings.current.locale.locale
   val text = when {
+    // A space's synced people are that space's own.
+    state.list.origin == PeopleOrigin.Device && state.rules.space != null -> tr(S.offline)
     state.list.origin == PeopleOrigin.Device -> if (state.query.filter == PeopleFilter.All) tr(S.people_offline_own) else tr(S.people_offline_unfiltered)
     else -> {
       val at = Instant.ofEpochMilli(state.list.readAt ?: 0).atZone(ZoneId.systemDefault())

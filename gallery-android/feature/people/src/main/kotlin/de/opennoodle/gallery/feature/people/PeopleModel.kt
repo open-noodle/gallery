@@ -56,6 +56,9 @@ class EditRules(private val context: CollectionContext, private val spaces: Map<
   val isOnline: Boolean get() = context.isOnline
   val hasSpaces: Boolean get() = Capability.SharedSpaces in context.capabilities
 
+  /** The space whose page it is, null on everybody's. */
+  val space: RemoteId? get() = only
+
   fun access(operation: PersonOperation, person: PersonRef): CollectionAccess =
     if (only != null) spaces[only].let { spaceAccess(SpaceOperation.EditPeople, it?.role, context, hasPeople = it?.hasPeople ?: true) }
     else personAccess(operation, person, person.space?.let(spaces::get), context)

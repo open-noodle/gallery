@@ -386,6 +386,9 @@ class PeopleScreenTest {
     compose.onNodeWithTag("people-stale").assertTextEquals("Offline · only your own people")
     note(people(ann, origin = PeopleOrigin.Device, readAt = null, error = AppError.Unreachable), PeopleQuery(filter = PeopleFilter.Pets))
     compose.onNodeWithTag("people-stale").assertTextEquals("Offline · your own people, without the filter")
+    // A space's people as last synced are the space's own, not the viewer's.
+    note(people(ann, origin = PeopleOrigin.Device, readAt = null, error = AppError.Unreachable), ofSpace = true)
+    compose.onNodeWithTag("people-stale").assertTextEquals("Offline")
     note(people(ann))
     compose.onAllNodesWithTag("people-stale").assertCountEquals(0)
     compose.onAllNodesWithTag("offline").assertCountEquals(0)
