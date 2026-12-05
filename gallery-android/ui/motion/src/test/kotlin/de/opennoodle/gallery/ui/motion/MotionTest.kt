@@ -17,7 +17,7 @@ class MotionTest {
   fun `the springs are the table of spec 6_2`() {
     assertEquals(
       mapOf(
-        "Flight" to (.64f to 1050f), "Photo" to (.82f to 380f), "Density" to (.86f to 420f), "Recoil" to (.75f to 420f), "Depth" to (.9f to 260f),
+        "Flight" to (.64f to 1050f), "Landing" to (1f to 1050f), "Photo" to (.82f to 380f), "Density" to (.86f to 420f), "Recoil" to (.75f to 420f), "Depth" to (.9f to 260f),
         "Dock" to (.68f to 240f), "Gentle" to (.635f to 300f), "Snappy" to (.69f to 600f), "Bouncy" to (.41f to 380f),
         "ChromeIn" to (.7f to 420f), "ChromeOut" to (1f to 500f), "Bloom" to (.6f to 140f), "Fade" to (1f to 1600f),
       ),

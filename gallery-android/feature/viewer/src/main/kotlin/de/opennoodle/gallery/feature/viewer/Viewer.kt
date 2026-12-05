@@ -336,7 +336,7 @@ private fun ViewerContent(
       m.open.snapTo(1f)
       policy.fading { m.fade.animateTo(1f, policy.fade()) }
     } else {
-      m.open.animateTo(1f, policy.movement(Spring.Flight))
+      m.open.animateTo(1f, policy.movement(Spring.Landing))
     }
     m.landed = true
   }
@@ -376,7 +376,7 @@ private fun ViewerContent(
       gesture.collect { m.open.snapTo(1f - BACK_PULL * BackCurve.transform(it.progress)) }
     } catch (e: CancellationException) {
       m.peeking = false
-      scope.launch { m.open.animateTo(1f, policy.movement(Spring.Recoil)) }
+      scope.launch { m.open.animateTo(1f, policy.movement(Spring.Landing)) }
       throw e
     }
     close(stage, m, scope, policy, visit, row, Offset.Zero)
@@ -440,7 +440,7 @@ private fun ViewerContent(
             close(stage, m, scope, policy, visit, row, speed)
           }
           else -> {
-            launch { m.open.animateTo(1f, policy.movement(Spring.Flight)) }
+            launch { m.open.animateTo(1f, policy.movement(Spring.Landing)) }
             m.drag.animateTo(Offset.Zero, policy.movement(Spring.Recoil), speed)
             m.peeking = false
           }

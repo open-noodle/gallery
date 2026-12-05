@@ -12,6 +12,9 @@ enum class Spring(val damping: Float, val stiffness: Float) {
   /** A photo opening and closing. */
   Flight(.64f, 1050f),
 
+  /** A photo landing in its place: as quick, without the bounce, which grew it past its size and back. */
+  Landing(1f, 1050f),
+
   /** Double-tap zoom, details, album and space open. */
   Photo(.82f, 380f),
 

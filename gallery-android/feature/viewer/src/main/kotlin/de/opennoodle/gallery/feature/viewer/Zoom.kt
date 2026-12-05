@@ -71,20 +71,21 @@ fun fitRect(width: Int?, height: Int?, boxWidth: Float, boxHeight: Float, out: R
 }
 
 /**
- * Where a flying photo is at [progress]: 0 its cell, 1 its place on the screen, in between both. Past 1 a spring overshoots
- * freely; below 0, landing in the cell, it dips by at most a third of the cell and shrinks by at most a quarter, so that it never
+ * Where a flying photo is at [progress]: 0 its cell, 1 its place on the screen, in between both. Past 1 it stays in its place:
+ * grown beyond it and back, it looked like a flicker; below 0, landing in the cell, it dips by at most a third of the cell and shrinks by at most a quarter, so that it never
  * goes further than the cell's own size (spec 6.2, `flight`). No cell: it grows from 90% where it is.
  */
 fun flightRect(cell: RectF?, full: RectF, progress: Float, out: RectF) {
   if (cell == null) {
-    val z = if (progress < 1f) NO_CELL + (1 - NO_CELL) * progress.coerceAtLeast(0f) else progress
+    val z = NO_CELL + (1 - NO_CELL) * progress.coerceIn(0f, 1f)
     val hw = full.width() / 2 * z
     val hh = full.height() / 2 * z
     out.set(full.centerX() - hw, full.centerY() - hh, full.centerX() + hw, full.centerY() + hh)
     return
   }
   if (progress >= 0f) {
-    out.set(mix(cell.left, full.left, progress), mix(cell.top, full.top, progress), mix(cell.right, full.right, progress), mix(cell.bottom, full.bottom, progress))
+    val p = progress.coerceAtMost(1f)
+    out.set(mix(cell.left, full.left, p), mix(cell.top, full.top, p), mix(cell.right, full.right, p), mix(cell.bottom, full.bottom, p))
     return
   }
   val dipX = cell.width() * DIP

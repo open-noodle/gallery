@@ -461,7 +461,8 @@ All motion uses these through one `ui:motion` module; a lint rule rejects raw `s
 
 | Spring | Damping, stiffness | Used for |
 | --- | --- | --- |
-| `flight` | .64, 1050 | A photo opening and closing: arrives in about 126 ms with 7% overshoot, the current app's spring in its 300 ms flight (owner). On closing into a tile the overshoot is limited to the tile's size |
+| `flight` | .64, 1050 | A photo closing: arrives in about 126 ms with 7% overshoot, the current app's spring in its 300 ms flight (owner). On closing into a tile the overshoot is limited to the tile's size |
+| `landing` | 1, 1050 | A photo opening, and settling back after a cancelled drag or back gesture: as quick as `flight`, with no overshoot. Growing past its size and back read as a flicker (owner, 2026-12-05); the photo is never drawn larger than its place |
 | `photo` | .82, 380 | Double-tap zoom, details, album and space open |
 | `density` | .86, 420 | Pinch settle, scrubber |
 | `recoil` | .75, 420 | Cancelled drags, zoom and back |
@@ -498,7 +499,7 @@ Every row can be interrupted. Reduced motion is a `quick` fade unless stated.
 | Pinch in All | The pinched row stays in place; the other rows fade to the next density, one spring settles size and position (5.1) [E] | Tick per level |
 | Pinch in Months, Years | Steps, following 45% of the finger, then `photo` [E] | Tick |
 | Scrubber (All, Months, Years) | 1:1, ribbon bulge, hides when idle [E] | Start, fast tick per month, tick per year, end |
-| Viewer open | Cell to full, crop and corner together, `flight` [E] | |
+| Viewer open | Cell to full, crop and corner together, `landing` [E] | |
 | Viewer close | `flight`, starting with the finger's speed, to the photo's **current** cell; off screen: reveal, then fly [E]; no source (widget, link): shrink to 90% and fade [P] | End on drag |
 | Swipe photos | 1:1, 16 dp gap, controls stay [E] | |
 | Zoom | Pinch, double-tap on `photo`; pan fling and edge rubber band [P] | |
@@ -769,7 +770,7 @@ Order within stages 3 and 4 is free, except: 23 after 22; 23's location parts af
 | D6 | Open timeline questions (5.1). Headings, Group by and zooming are decided | In the prototype |
 | D7 | Build slices 2 to 9 while the prototype is reviewed? | **Decided:** yes |
 | D8 | Test devices? Slice 9 wants Samsung, Xiaomi and Pixel over Android 11, 14, 16, and a 4 GB phone | **Decided:** start with A52 and Redmi, emulators marked as such; borrow the rest before slice 9 closes, because it unlocks device deletion |
-| D9 | How a photo opens and closes | **Decided 2026-12-01:** as energetic as the current app (`flight`, 6.2). "Even jumpier" can be compared in the prototype |
+| D9 | How a photo opens and closes | **Decided 2026-12-01:** as energetic as the current app (`flight`, 6.2). "Even jumpier" can be compared in the prototype. **Changed 2026-12-05:** opening lands without overshoot (`landing`): the bounce read as a flicker |
 | D10 | Dock: tinted, or blurred glass on Android 12+? | Tinted unless blur passes the benchmark |
 | D11 | Viewer back: pulled towards its tile (prototype) or the platform's 90% preview? | Towards the tile, with the platform's curve |
 | D12 | Reduced motion: keep short fades, or nothing at all? | Keep short fades |

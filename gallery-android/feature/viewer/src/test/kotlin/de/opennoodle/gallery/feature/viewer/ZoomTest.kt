@@ -77,4 +77,17 @@ class ZoomTest {
     assertEquals(RectF(0f, 200f, 400f, 600f), out)
   }
 
+
+  @Test
+  fun `an opening photo is never drawn larger than its place, however far the spring goes`() {
+    val cell = RectF(10f, 20f, 110f, 120f)
+    val full = RectF(0f, 250f, 400f, 550f)
+    val out = RectF()
+    for (p in listOf(1.01f, 1.08f, 1.3f)) {
+      flightRect(cell, full, p, out)
+      assertEquals("$p from a cell", full, out)
+      flightRect(null, full, p, out)
+      assertEquals("$p without one", full, out)
+    }
+  }
 }
