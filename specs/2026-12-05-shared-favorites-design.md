@@ -80,12 +80,21 @@ the map, and `isSharedFavoritesFilter` is the one test of the selected value. Th
 no favorite of their own but someone shares theirs. The URL carries the value as `favorite=shared`.
 
 The switch lives in a new **Settings** tab of the Space, after Activity (asked in review: the ⋮ menu
-was getting crowded). Its "Your preferences" section holds the member's three switches, each
-affecting only them: show the Space's photos in my timeline (hiding keeps its confirmation with the
-counts), share person names, share my favorites. The first two moved there from the ⋮ menu, which
-keeps the Space-wide actions. A later "Permissions" section can take the Space-wide rules (who can
-add members or change roles). `space-member-settings.svelte` holds the switches; the page shows them
-for the current member.
+was getting crowded). The tab takes every setting of the Space, moved from where it was, each
+section shown to whom may change it:
+
+| Section | Who | Moved from | Component |
+|---|---|---|---|
+| Details: name, description, color, Save | owner, editors | the Edit Space modal (⋮ menu and the cover's ✎) | `space-details-settings.svelte` (was `SpaceEditModal.svelte`) |
+| People: Show pets | owner, when faces are on and the Space has pets | ⋮ menu | the page |
+| Permissions: what editors can do | owner | the Members tab | `space-member-permission-settings.svelte` |
+| Your preferences: my timeline, share person names, share my favorites | every member | ⋮ menu (the third is new) | `space-member-settings.svelte` |
+
+The ⋮ menu keeps the actions: Add all my photos, Leave, Delete. The cover's ✎ keeps the cover
+(change, reposition) and its Edit Space opens the tab. Switches save at once and are put back when
+the change fails or, for hiding from my timeline, when the confirmation is cancelled; the details
+form saves on Save, which stays off until something changed. Face recognition on/off has no web
+control today and gets none here. The mobile app keeps its own screens.
 
 `TimelineManager.isExcluded` drops a loaded asset whose `isFavorite` does not match the filter. Under
 Shared favorites a member's heart is not the viewer's `isFavorite`, so the check is skipped when
@@ -145,8 +154,12 @@ column: the setting is a fork-only fact with no Immich equivalent to move it to,
   without the `shareFavorites` condition 11 tests fail, without the Space-path condition 4 do.
 - `rbac-oracle.medium.spec.ts`: the only change is the new `hasSharedFavorites: false` field.
 - Web: the three-chip component, `favorite=shared` in the URL, the options each surface sends, the
-  Settings tab (`space-member-settings.spec.ts`: each switch, the hide confirmation and its cancel,
-  a failed change put back), and `timeline-manager.gallery.spec.ts` for the `isExcluded` hook.
+  Settings tab (`space-settings-page.spec.ts`: the sections by role, pets, permissions;
+  `space-member-settings.spec.ts`: each switch, the hide confirmation and its cancel, a failed change
+  put back; `space-details-settings.spec.ts`: the details form), guards that the ⋮ menu and the
+  Members tab no longer carry what moved, and `timeline-manager.gallery.spec.ts` for the `isExcluded`
+  hook.
+- Docs: `shared-spaces.md` gets a "Space Settings" section and points the moved settings to it.
 - e2e: `spaces-albums-timeline.e2e-spec.ts` hides and shows a Space through the Settings switch.
 
 ## Upstream diff

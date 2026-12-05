@@ -294,20 +294,6 @@ describe('space [spaceId] +layout.svelte', () => {
       await vi.waitFor(() => expect(modalManager.showDialog).toHaveBeenCalled());
       expect(sdkMock.bulkAddAssets).not.toHaveBeenCalled();
     });
-
-    it('handleTogglePets: toggles pet visibility for an owner when face recognition is on and pets exist', async () => {
-      await renderLayout(SharedSpaceRole.Owner, {
-        space: space({ faceRecognitionEnabled: true, hasPets: true, petsEnabled: false }),
-      });
-
-      await clickOverflowOption('spaces_show_pets');
-
-      expect(sdkMock.updateSpace).toHaveBeenCalledWith({
-        id: 's1',
-        sharedSpaceUpdateDto: { petsEnabled: true },
-      });
-      await vi.waitFor(() => expect(invalidateAllMock).toHaveBeenCalled());
-    });
   });
 
   it('renders the tab bar with badge counts when chrome is shown', async () => {
@@ -363,50 +349,30 @@ describe('space [spaceId] +layout.svelte', () => {
     await expect.element(page.getByTestId('hero-title')).not.toBeInTheDocument();
   });
 
+  // Edit space (name, description, color) and Show pets live in the Settings tab
+  // (space-details-settings.spec.ts, space-settings-page.spec.ts).
   describe('edit space', () => {
-    it('offers Edit space to an owner', async () => {
-      await renderLayout(SharedSpaceRole.Owner);
-      await openOverflow();
-      // Scoped to the overflow: the hero's ✎ menu also offers "spaces_edit" for an owner/editor.
-      await expect.element(page.getByTestId('space-overflow').getByText('spaces_edit')).toBeInTheDocument();
-    });
-
-    it('offers Edit space to an editor', async () => {
-      await renderLayout(SharedSpaceRole.Editor);
-      await openOverflow();
-      await expect.element(page.getByTestId('space-overflow').getByText('spaces_edit')).toBeInTheDocument();
-    });
-
-    it('does NOT offer Edit space to a viewer', async () => {
-      await renderLayout(SharedSpaceRole.Viewer);
-      await openOverflow();
-      await expect.element(page.getByText('spaces_edit')).not.toBeInTheDocument();
-    });
-
-    it('opens the modal with the current space and revalidates after a saved edit', async () => {
-      vi.mocked(modalManager.show).mockResolvedValue(true as never);
-      await renderLayout(SharedSpaceRole.Editor);
-
-      await clickOverflowOption('spaces_edit');
-
-      await vi.waitFor(() => {
-        expect(modalManager.show).toHaveBeenCalledWith(expect.anything(), {
-          space: expect.objectContaining({ id: 's1' }),
-        });
+    it('does NOT carry Edit space or the pets switch in the overflow', async () => {
+      await renderLayout(SharedSpaceRole.Owner, {
+        space: space({ faceRecognitionEnabled: true, hasPets: true, petsEnabled: false }),
       });
-      expect(invalidateAllMock).toHaveBeenCalled();
+      await openOverflow();
+
+      const overflow = page.getByTestId('space-overflow');
+      await expect.element(overflow.getByText('add_all_photos')).toBeInTheDocument();
+      for (const key of ['spaces_edit', 'spaces_show_pets']) {
+        await expect.element(overflow.getByText(key)).not.toBeInTheDocument();
+      }
     });
 
-    it('does not revalidate when the edit is cancelled', async () => {
-      vi.mocked(modalManager.show).mockResolvedValue(undefined as never);
+    it("opens the Settings tab from the cover's ✎ menu", async () => {
       await renderLayout(SharedSpaceRole.Editor);
 
-      await clickOverflowOption('spaces_edit');
+      const heroMenu = page.getByTestId('hero-edit-menu');
+      await userEvent.click(heroMenu.getByLabelText('edit'));
+      await userEvent.click(heroMenu.getByText('spaces_edit'));
 
-      await vi.waitFor(() => {
-        expect(modalManager.show).toHaveBeenCalled();
-      });
-      expect(invalidateAllMock).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(gotoMock).toHaveBeenCalledWith('/spaces/s1/settings'));
     });
   });
 });
