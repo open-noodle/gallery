@@ -336,6 +336,17 @@ class LiveCollectionListsTest {
   }
 
   @Test
+  fun `in a space the viewer's own nickname for somebody is the name they see`() = runBlocking {
+    val lists = answering {
+      200 to """[{"id":"$rex","name":"Carl","alias":"Uncle"},{"id":"00000000-0000-4000-8000-000000000001","name":"Bella","alias":null}]"""
+    }
+    assertEquals(listOf("Uncle", "Bella"), lists.people(RemoteId.parse(space)).read().map { it.name })
+    val test = LiveCollectionListsTest()
+    assertEquals("Uncle", test.answering { 200 to """{"id":"$rex","name":"Carl","alias":"Uncle"}""" }.person(RemoteId.parse(space)!!, RemoteId.parse(rex)!!).read().name)
+    test.close()
+  }
+
+  @Test
   fun `a profile of a space says so, anything else is the viewer's own, nobody hidden is listed, and a name is words`() = runBlocking {
     val lists = answering {
       200 to everybody(

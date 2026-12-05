@@ -53,7 +53,18 @@ fun Transaction.deleteSpace(id: RemoteId) {
   )) {
     execute("DELETE FROM $table WHERE space_id = ?1", id)
   }
+  // Its people go with it; their faces stay, as AssetFacesV3 or another space may hold them.
+  execute("DELETE FROM shared_space_person_alias WHERE person_id IN (SELECT id FROM shared_space_person WHERE space_id = ?1)", id)
+  execute("DELETE FROM shared_space_person_face WHERE space_id = ?1", id)
+  execute("DELETE FROM shared_space_person WHERE space_id = ?1", id)
   delete(RemoteTable.SharedSpace, id)
+}
+
+/** `SharedSpacePersonDeleteV1`: no deletes of their links or of the viewer's nickname for them come with it. */
+fun Transaction.deleteSpacePerson(id: RemoteId) {
+  execute("DELETE FROM shared_space_person_face WHERE person_id = ?1", id)
+  execute("DELETE FROM shared_space_person_alias WHERE person_id = ?1", id)
+  delete(RemoteTable.SharedSpacePerson, id)
 }
 
 fun Transaction.deleteAlbum(id: RemoteId) {

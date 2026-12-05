@@ -30,7 +30,7 @@ fun Transaction.wipeRemote() {
   execute("DELETE FROM sync_ack")
   execute("DELETE FROM sync_held")
   execute("DELETE FROM patch")
-  execute("UPDATE sync_state SET account = NULL, generation = NULL, resetting = 0, completed_at = NULL, completed_mark = NULL")
+  execute("UPDATE sync_state SET account = NULL, generation = NULL, resetting = 0, completed_at = NULL, completed_mark = NULL, space_people = 0")
 }
 
 /** `SyncResetV1`: everything stored becomes stale and stays visible (rule 6). A second reset on the way starts over. */
@@ -54,7 +54,8 @@ class HeldBack(val types: Map<String, Boolean>, val keep: Set<RemoteTable>) {
  * device albums to albums the server no longer has go too. What [held] may have brought is left stale, for a later stream to
  * settle, and the reset goes on until then.
  */
-fun Transaction.completeSync(session: Session, now: Long, held: HeldBack = HeldBack.Nothing): Int {
+/** [spacePeople]: the stream asked for the people of spaces, and none of their lines was held back. */
+fun Transaction.completeSync(session: Session, now: Long, held: HeldBack = HeldBack.Nothing, spacePeople: Boolean = false): Int {
   check(long("SELECT count(*) $THIS_SESSION", *session.bound()) == 1L) { "the remote tables belong to another session" }
   val resetting = long("SELECT resetting FROM sync_state") == 1L
   val before = long("SELECT total_changes()")
@@ -64,7 +65,7 @@ fun Transaction.completeSync(session: Session, now: Long, held: HeldBack = HeldB
   val swept = long("SELECT total_changes()") - before
   val unsettled = resetting && held.keep.any { long("SELECT EXISTS (SELECT 1 FROM ${it.table} WHERE mark < $MARK)") != 0L }
   settlePatches(now)
-  execute("UPDATE sync_state SET resetting = ?1, completed_at = ?2, completed_mark = mark", unsettled, now)
+  execute("UPDATE sync_state SET resetting = ?1, completed_at = ?2, completed_mark = mark, space_people = ?3", unsettled, now, spacePeople)
   execute("DELETE FROM sync_held")
   for ((type, decides) in held.types) execute("INSERT INTO sync_held VALUES (?1, ?2)", type, decides)
   val account = accountId(session.account)

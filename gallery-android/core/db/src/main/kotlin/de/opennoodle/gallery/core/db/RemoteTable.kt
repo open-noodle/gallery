@@ -135,6 +135,22 @@ enum class RemoteTable(val table: String, val key: List<String>, val columns: Li
   )),
   SharedSpaceAlbumHidden("shared_space_album_hidden", listOf("space_id", "album_id", "user_id"), listOf(
     Column("space_id", Kind.Id), Column("album_id", Kind.Id), Column("user_id", Kind.Id),
+  )),
+  SharedSpacePerson("shared_space_person", listOf("id"), listOf(
+    Column("id", Kind.Id), Column("space_id", Kind.Id), Column("name", Kind.Text), Column("birth_date", Kind.Time, true),
+    Column("is_hidden", Kind.Bool), Column("type", Kind.Enum), Column("identity_id", Kind.Id, true),
+    Column("representative_face_id", Kind.Id, true), Column("face_count", Kind.Int), Column("asset_count", Kind.Int),
+    Column("created_at", Kind.Time), Column("updated_at", Kind.Time),
+  )),
+  SharedSpacePersonFace("shared_space_person_face", listOf("person_id", "asset_face_id"), listOf(
+    Column("person_id", Kind.Id), Column("asset_face_id", Kind.Id), Column("space_id", Kind.Id),
+  )),
+  SharedSpacePersonAlias("shared_space_person_alias", listOf("person_id"), listOf(
+    Column("person_id", Kind.Id), Column("user_id", Kind.Id), Column("alias", Kind.Text),
+  )),
+  FaceIdentityFavorite("face_identity_favorite", listOf("identity_id"), listOf(Column("identity_id", Kind.Id))),
+  PersonIdentity("person_identity", listOf("person_id", "identity_id"), listOf(
+    Column("person_id", Kind.Id), Column("identity_id", Kind.Id),
   ));
 
   internal val upsert: String = run {

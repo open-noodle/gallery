@@ -24,7 +24,10 @@ class SyncRequestsTest {
     "SharedSpaceAlbumAssetExifsV1",
   )
   private val hidden = "SharedSpaceAlbumHiddensV1"
-  private val younger = setOf("SharedSpaceAlbumFoldersV1", "AssetFavoritesV1", "SharedSpaceStacksV1")
+  private val younger = setOf(
+    "SharedSpaceAlbumFoldersV1", "AssetFavoritesV1", "SharedSpaceStacksV1", "SharedSpacePeopleV1", "SharedSpaceAssetFacesV1",
+    "SharedSpacePersonFacesV1", "SharedSpacePersonAliasesV1", "SpacePersonFavoritesV1",
+  )
   private val fork = spaces + spaceAlbums + hidden + younger
   private val versions = listOf("1.140.0", "2.5.0", "3.0.1", "3.4.2", "5.0.0", "5.0.1", "5.1.0", "5.2.0", "5.6.0", "5.7.1", "5.12.0", "6.0.0")
 
@@ -108,5 +111,18 @@ class SyncRequestsTest {
     assertEquals(emptySet<String>(), facts("""{"syncRequestTypes":[]}""").declared)
     assertEquals(setOf("SharedSpacesV1"), facts("""{"syncRequestTypes":["SharedSpacesV1"]}""").declared)
     assertEquals(null, SyncServer.facts(SyncServer.parse("{}")!!, null))
+  }
+
+  @Test
+  fun `the people of spaces are built here only after a stream that asked for all five of their types and held none of their lines back`() {
+    val types = requestTypes(SyncServerFacts(5, 12, 0, 0, all))
+    assertTrue(spacePeopleSynced(types, emptySet()))
+    assertTrue("another type held back says nothing about them", spacePeopleSynced(types, setOf("MemoryV2")))
+    for (held in listOf("SharedSpacePersonV1", "SharedSpacePersonFaceDeleteV1", "SharedSpaceAssetFaceUpdateV1", "SharedSpacePersonAliasV1", "PersonIdentityV1")) {
+      assertFalse(held, spacePeopleSynced(types, setOf(held)))
+    }
+    for (missing in listOf("SharedSpacePeopleV1", "SharedSpaceAssetFacesV1", "SharedSpacePersonFacesV1", "SharedSpacePersonAliasesV1", "SpacePersonFavoritesV1")) {
+      assertFalse(missing, spacePeopleSynced(requestTypes(SyncServerFacts(5, 12, 0, 0, all - missing)), emptySet()))
+    }
   }
 }

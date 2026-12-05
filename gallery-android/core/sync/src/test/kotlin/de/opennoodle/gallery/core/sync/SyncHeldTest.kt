@@ -30,10 +30,29 @@ class SyncHeldTest {
   private val control = setOf(SyncEntity.SyncAckV1, SyncEntity.SyncResetV1, SyncEntity.SyncCompleteV1)
   private val names = Names()
 
+  /**
+   * The people of spaces, which the recordings of fixtures/sync do not have: the Flutter app that records them leaves these types
+   * alone (specs/2026-12-04-space-people-sync-design.md).
+   */
+  private val spacePeople = listOf(
+    "SharedSpacePersonV1" to """{"id":"space-person-1","spaceId":"space-1","name":"Zoë","birthDate":"1990-07-21","isHidden":false,"type":"person","identityId":"identity-1","representativeFaceId":"face-s1","faceCount":2,"assetCount":2,"createdAt":"2026-07-01T17:11:03.809Z","updatedAt":"2026-07-04T00:24:20.922Z"}""",
+    "SharedSpacePersonBackfillV1" to """{"id":"space-person-2","spaceId":"space-1","name":"","birthDate":null,"isHidden":true,"type":"pet","identityId":null,"representativeFaceId":null,"faceCount":1,"assetCount":1,"createdAt":"2026-07-01T17:11:03.809Z","updatedAt":"2026-07-04T00:24:20.922Z"}""",
+    "SharedSpaceAssetFaceCreateV1" to face("face-s1"),
+    "SharedSpaceAssetFaceUpdateV1" to face("face-s2"),
+    "SharedSpaceAssetFaceBackfillV1" to face("face-s3"),
+    "SharedSpacePersonFaceV1" to """{"spaceId":"space-1","personId":"space-person-1","assetFaceId":"face-s1"}""",
+    "SharedSpacePersonFaceBackfillV1" to """{"spaceId":"space-1","personId":"space-person-2","assetFaceId":"face-s3"}""",
+    "SharedSpacePersonAliasV1" to """{"personId":"space-person-1","userId":"user-1","alias":"Mum"}""",
+    "FaceIdentityFavoriteV1" to """{"identityId":"identity-1"}""",
+    "PersonIdentityV1" to """{"personId":"person-1","identityId":"identity-1"}""",
+  ).withIndex().joinToString("") { (i, line) -> """{"type":"${line.first}","data":${line.second},"ack":"${line.first}|${800 + i}"}""" + "\n" }
+
+  private fun face(id: String) = """{"id":"$id","assetId":"asset-1","personId":null,"imageWidth":4032,"imageHeight":3024,"boundingBoxX1":1,"boundingBoxY1":2,"boundingBoxX2":3,"boundingBoxY2":4,"sourceType":"machine-learning","deletedAt":null,"isVisible":true}"""
+
   /** One line of every type there is, which leaves a row in every table (fixtures/sync). */
   private val everything = names.translate(
     File(System.getProperty("gallery.fixtures"), "sync/fresh_sync_basics/sync-1-stream-1.ndjson").readText() +
-      File(System.getProperty("gallery.fixtures"), "sync/every_entity_type/sync-1-stream-1.ndjson").readText(),
+      File(System.getProperty("gallery.fixtures"), "sync/every_entity_type/sync-1-stream-1.ndjson").readText() + spacePeople,
   ).lines().filter { it.isNotEmpty() && "\"SyncCompleteV1\"" !in it && "DeleteV1\"" !in it }.joinToString("\n", postfix = "\n")
 
 
@@ -92,7 +111,13 @@ class SyncHeldTest {
       name == "AssetEditV1" -> setOf(RemoteTable.AssetEdit)
       name == "AssetMetadataV1" -> setOf(RemoteTable.RemoteAssetCloudId)
       name == "AssetOcrV1" -> setOf(RemoteTable.AssetOcr)
-      name.startsWith("AssetFace") -> setOf(RemoteTable.AssetFace)
+      name.startsWith("AssetFace") || name.startsWith("SharedSpaceAssetFace") -> setOf(RemoteTable.AssetFace)
+      name in setOf("SharedSpacePersonV1", "SharedSpacePersonBackfillV1") ->
+        setOf(RemoteTable.SharedSpacePerson, RemoteTable.SharedSpacePersonFace, RemoteTable.SharedSpacePersonAlias)
+      name.startsWith("SharedSpacePersonFace") -> setOf(RemoteTable.SharedSpacePersonFace)
+      name.startsWith("SharedSpacePersonAlias") -> setOf(RemoteTable.SharedSpacePersonAlias)
+      name == "FaceIdentityFavoriteV1" -> setOf(RemoteTable.FaceIdentityFavorite)
+      name == "PersonIdentityV1" -> setOf(RemoteTable.PersonIdentity)
       name.startsWith("SharedSpaceAlbumToAsset") -> setOf(RemoteTable.SharedSpaceAlbumAsset)
       name.startsWith("SharedSpaceToAsset") -> setOf(RemoteTable.SharedSpaceAsset)
       name.startsWith("AlbumToAsset") -> setOf(RemoteTable.RemoteAlbumAsset)
@@ -115,6 +140,7 @@ class SyncHeldTest {
       name == "SharedSpaceV1" -> setOf(
         RemoteTable.SharedSpace, RemoteTable.SharedSpaceMember, RemoteTable.SharedSpaceAsset, RemoteTable.SharedSpaceLibrary,
         RemoteTable.SharedSpaceAlbumLink, RemoteTable.SharedSpaceAlbumFolder, RemoteTable.SharedSpaceAlbumHidden,
+        RemoteTable.SharedSpacePerson, RemoteTable.SharedSpacePersonFace,
       )
       else -> error("what may $name bring?")
     }

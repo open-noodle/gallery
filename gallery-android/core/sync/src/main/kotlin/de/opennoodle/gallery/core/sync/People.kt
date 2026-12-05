@@ -72,15 +72,15 @@ class People internal constructor(
 
   override fun list(query: PeopleQuery, space: RemoteId?): Flow<PeopleList> {
     val server = lists.people(space, query.filter).state
-    if (space != null) return combine(server, edits) { said, edits -> peopleList(space, query, said, null, null, edits) }
-    // Only where it may be shown: reading all faces is work.
+    // Only where it may be shown: reading all faces is work. A space's people are there where the server syncs them.
     val own = combine(account, server.map { it.value == null }.distinctUntilChanged(), ::Pair).distinctUntilChanged().flatMapLatest { (account, isNeeded) ->
-      if (account == null || !isNeeded) flowOf(null) else minimumFaces.flatMapLatest { read.people(account, it) }
+      if (account == null || !isNeeded) flowOf(null)
+      else minimumFaces.flatMapLatest { if (space == null) read.people(account, it) else read.spacePeople(account, space, it) }
     }
-    val everybody = lists.people(null).state
+    val everybody = lists.people(space).state
     return combine(server, own, edits) { said, mine, edits ->
       // What is known of it, and not a reason to read it.
-      peopleList(null, query, said, everybody.value.takeIf { query.filter != PeopleFilter.All }, mine, edits)
+      peopleList(space, query, said, everybody.value.takeIf { query.filter != PeopleFilter.All }, mine, edits)
     }
   }
 

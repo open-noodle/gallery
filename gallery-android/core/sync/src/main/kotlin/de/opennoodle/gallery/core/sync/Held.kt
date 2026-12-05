@@ -7,7 +7,14 @@ import de.opennoodle.gallery.core.db.RemoteTable
 internal val SyncEntity.brings: Set<RemoteTable>
   get() = when (this) {
     SyncEntity.AssetEditV1 -> setOf(RemoteTable.AssetEdit)
-    SyncEntity.AssetFaceV1, SyncEntity.AssetFaceV2, SyncEntity.AssetFaceV3 -> setOf(RemoteTable.AssetFace)
+    SyncEntity.AssetFaceV1, SyncEntity.AssetFaceV2, SyncEntity.AssetFaceV3, SyncEntity.SharedSpaceAssetFaceCreateV1,
+    SyncEntity.SharedSpaceAssetFaceUpdateV1, SyncEntity.SharedSpaceAssetFaceBackfillV1
+    -> setOf(RemoteTable.AssetFace)
+    SyncEntity.SharedSpacePersonV1, SyncEntity.SharedSpacePersonBackfillV1 -> setOf(RemoteTable.SharedSpacePerson)
+    SyncEntity.SharedSpacePersonFaceV1, SyncEntity.SharedSpacePersonFaceBackfillV1 -> setOf(RemoteTable.SharedSpacePersonFace)
+    SyncEntity.SharedSpacePersonAliasV1 -> setOf(RemoteTable.SharedSpacePersonAlias)
+    SyncEntity.FaceIdentityFavoriteV1 -> setOf(RemoteTable.FaceIdentityFavorite)
+    SyncEntity.PersonIdentityV1 -> setOf(RemoteTable.PersonIdentity)
     SyncEntity.AssetOcrV1 -> setOf(RemoteTable.AssetOcr)
     SyncEntity.AuthUserV1, SyncEntity.AuthUserV2 -> setOf(RemoteTable.AuthUser)
     SyncEntity.LibraryV1 -> setOf(RemoteTable.Library)
@@ -64,7 +71,8 @@ internal val SyncEntity.brings: Set<RemoteTable>
     SyncEntity.SharedSpaceStackDeleteV1, SyncEntity.LibraryDeleteV1, SyncEntity.LibraryAssetDeleteV1,
     SyncEntity.SharedSpaceLibraryDeleteV1, SyncEntity.SharedSpaceAlbumDeleteV1, SyncEntity.SharedSpaceAlbumLinkDeleteV1,
     SyncEntity.SharedSpaceAlbumFolderDeleteV1, SyncEntity.SharedSpaceAlbumHiddenDeleteV1,
-    SyncEntity.SharedSpaceAlbumToAssetDeleteV1, SyncEntity.SyncAckV1, SyncEntity.SyncPendingResetV1,
+    SyncEntity.SharedSpaceAlbumToAssetDeleteV1, SyncEntity.SharedSpacePersonDeleteV1, SyncEntity.SharedSpacePersonFaceDeleteV1,
+    SyncEntity.SharedSpacePersonAliasDeleteV1, SyncEntity.FaceIdentityFavoriteDeleteV1, SyncEntity.PersonIdentityDeleteV1, SyncEntity.SyncAckV1, SyncEntity.SyncPendingResetV1,
     SyncEntity.SyncResetV1, SyncEntity.SyncCompleteV1
     -> emptySet()
   }
@@ -81,8 +89,10 @@ private val about: Map<RemoteTable, Set<RemoteTable>> = mapOf(
   RemoteTable.Library to setOf(RemoteTable.SharedSpaceLibrary),
   RemoteTable.SharedSpace to setOf(
     RemoteTable.SharedSpaceMember, RemoteTable.SharedSpaceAsset, RemoteTable.SharedSpaceLibrary, RemoteTable.SharedSpaceAlbumLink,
-    RemoteTable.SharedSpaceAlbumFolder, RemoteTable.SharedSpaceAlbumHidden,
+    RemoteTable.SharedSpaceAlbumFolder, RemoteTable.SharedSpaceAlbumHidden, RemoteTable.SharedSpacePerson,
+    RemoteTable.SharedSpacePersonFace,
   ),
+  RemoteTable.SharedSpacePerson to setOf(RemoteTable.SharedSpacePersonFace, RemoteTable.SharedSpacePersonAlias),
   RemoteTable.SharedSpaceAlbum to setOf(
     RemoteTable.SharedSpaceAlbumAsset, RemoteTable.SharedSpaceAlbumLink, RemoteTable.SharedSpaceAlbumHidden,
   ),

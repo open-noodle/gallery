@@ -12,6 +12,7 @@ import de.opennoodle.gallery.core.db.deleteMemory
 import de.opennoodle.gallery.core.db.deleteOcr
 import de.opennoodle.gallery.core.db.deleteSpace
 import de.opennoodle.gallery.core.db.deleteSpaceAlbum
+import de.opennoodle.gallery.core.db.deleteSpacePerson
 import de.opennoodle.gallery.core.db.deleteUser
 import de.opennoodle.gallery.core.db.replaceEdits
 import de.opennoodle.gallery.core.db.setFavorite
@@ -182,6 +183,23 @@ internal enum class SyncEntity(val read: (Payload) -> Change) {
   SharedSpaceAlbumAssetExifCreateV1(::exif),
   SharedSpaceAlbumAssetExifUpdateV1(::exif),
   SharedSpaceAlbumAssetExifBackfillV1(::exif),
+
+  // Space people (specs/2026-12-04-space-people-sync-design.md): their faces are rows of asset_face like the viewer's own.
+  SharedSpacePersonV1(::spacePerson),
+  SharedSpacePersonBackfillV1(::spacePerson),
+  SharedSpacePersonDeleteV1(remove("personId") { id, _ -> deleteSpacePerson(id) }),
+  SharedSpaceAssetFaceCreateV1(::face),
+  SharedSpaceAssetFaceUpdateV1(::face),
+  SharedSpaceAssetFaceBackfillV1(::face),
+  SharedSpacePersonFaceV1(::spacePersonFace),
+  SharedSpacePersonFaceBackfillV1(::spacePersonFace),
+  SharedSpacePersonFaceDeleteV1(remove(RemoteTable.SharedSpacePersonFace, "personId", "assetFaceId")),
+  SharedSpacePersonAliasV1({ put(RemoteTable.SharedSpacePersonAlias, it.id("personId"), it.id("userId"), it.text("alias")) }),
+  SharedSpacePersonAliasDeleteV1(remove(RemoteTable.SharedSpacePersonAlias, "personId")),
+  FaceIdentityFavoriteV1(link(RemoteTable.FaceIdentityFavorite, "identityId")),
+  FaceIdentityFavoriteDeleteV1(remove(RemoteTable.FaceIdentityFavorite, "identityId")),
+  PersonIdentityV1(link(RemoteTable.PersonIdentity, "personId", "identityId")),
+  PersonIdentityDeleteV1(remove(RemoteTable.PersonIdentity, "personId", "identityId")),
 
   /** A checkpoint after a backfill; there is nothing to store. Its ack names the type it is about. */
   SyncAckV1({ Change.None }),
@@ -374,6 +392,15 @@ private fun member(p: Payload) = put(
   RemoteTable.SharedSpaceMember, p.id("spaceId"), p.id("userId"), p.text("role", "viewer"), p.time("joinedAt"),
   p.bool("showInTimeline", true),
 )
+
+/** A type this version does not know is a person: it shows in the list as people do. */
+private fun spacePerson(p: Payload) = put(
+  RemoteTable.SharedSpacePerson, p.id("id"), p.id("spaceId"), p.text("name"), p.timeOrNull("birthDate"), p.bool("isHidden"),
+  if (p.text("type") == "pet") "pet" else "person", p.idOrNull("identityId"), p.idOrNull("representativeFaceId"), p.int("faceCount"),
+  p.int("assetCount"), p.time("createdAt"), p.time("updatedAt"),
+)
+
+private fun spacePersonFace(p: Payload) = put(RemoteTable.SharedSpacePersonFace, p.id("personId"), p.id("assetFaceId"), p.id("spaceId"))
 
 private fun spaceLibrary(p: Payload) = put(
   RemoteTable.SharedSpaceLibrary, p.id("spaceId"), p.id("libraryId"), p.idOrNull("addedById"), p.time("createdAt"),

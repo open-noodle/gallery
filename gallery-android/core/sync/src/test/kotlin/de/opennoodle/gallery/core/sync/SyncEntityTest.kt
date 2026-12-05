@@ -57,7 +57,23 @@ class SyncEntityTest {
     }
   }
 
-  // The DTO of every type, as the Flutter app maps them.
+  /**
+   * Which the Flutter app leaves alone, with their DTOs as the server's `SyncItem` has them (gallery 1379,
+   * specs/2026-12-04-space-people-sync-design.md).
+   */
+  private val nativeOnly = mapOf(
+    SyncEntity.SharedSpacePersonV1 to "SyncSharedSpacePersonV1", SyncEntity.SharedSpacePersonBackfillV1 to "SyncSharedSpacePersonV1",
+    SyncEntity.SharedSpacePersonDeleteV1 to "SyncSharedSpacePersonDeleteV1",
+    SyncEntity.SharedSpaceAssetFaceCreateV1 to "SyncAssetFaceV3", SyncEntity.SharedSpaceAssetFaceUpdateV1 to "SyncAssetFaceV3",
+    SyncEntity.SharedSpaceAssetFaceBackfillV1 to "SyncAssetFaceV3",
+    SyncEntity.SharedSpacePersonFaceV1 to "SyncSharedSpacePersonFaceV1", SyncEntity.SharedSpacePersonFaceBackfillV1 to "SyncSharedSpacePersonFaceV1",
+    SyncEntity.SharedSpacePersonFaceDeleteV1 to "SyncSharedSpacePersonFaceDeleteV1",
+    SyncEntity.SharedSpacePersonAliasV1 to "SyncSharedSpacePersonAliasV1", SyncEntity.SharedSpacePersonAliasDeleteV1 to "SyncSharedSpacePersonAliasDeleteV1",
+    SyncEntity.FaceIdentityFavoriteV1 to "SyncFaceIdentityFavoriteV1", SyncEntity.FaceIdentityFavoriteDeleteV1 to "SyncFaceIdentityFavoriteV1",
+    SyncEntity.PersonIdentityV1 to "SyncPersonIdentityV1", SyncEntity.PersonIdentityDeleteV1 to "SyncPersonIdentityV1",
+  )
+
+  // The DTO of every type, as the Flutter app maps them, and those it leaves alone.
   private val dtos: Map<SyncEntity, String> by lazy {
     val mobile = File(System.getProperty("gallery.mobile"), "lib/infrastructure/repositories")
     val entry = Regex("""SyncEntityType\.(\w+): (Sync\w+)\.fromJson""")
@@ -65,8 +81,8 @@ class SyncEntityTest {
       .flatMap { entry.findAll(mobile.resolve(it).readText()).map { m -> m.groupValues }.toList() }
       .associate { (_, type, dto) -> SyncEntity.valueOf(type.replaceFirstChar(Char::uppercase)) to dto }
     // Flutter reads these with a later version of the same fields.
-    assertEquals(SyncEntity.entries.toSet() - control - SyncEntity.SyncPendingResetV1, found.keys)
-    found
+    assertEquals(SyncEntity.entries.toSet() - control - SyncEntity.SyncPendingResetV1 - nativeOnly.keys, found.keys)
+    found + nativeOnly
   }
 
   private fun properties(dto: String) = schemas.getValue(dto).jsonObject["properties"]?.jsonObject.orEmpty()
@@ -84,6 +100,8 @@ class SyncEntityTest {
     "SyncSharedSpaceLibraryV1" to setOf("updatedAt"),
     "SyncMemoryV2" to setOf("updatedAt"),
     "SyncAssetOcrDeleteV1" to setOf("id", "deletedAt"),
+    // A person's id is theirs alone; the space is said so that a client may find them without it.
+    "SyncSharedSpacePersonDeleteV1" to setOf("spaceId"),
   )
 
   private class Recording(private val data: Map<String, JsonElement>, val asked: MutableSet<String> = mutableSetOf()) : Map<String, JsonElement> by data {
@@ -101,7 +119,7 @@ class SyncEntityTest {
     }
   }
 
-  private val ids = setOf("id", "assetId", "albumId", "userId", "spaceId", "personId", "memoryId", "stackId", "libraryId", "folderId", "editId", "assetFaceId", "ownerId", "sharedById", "sharedWithId", "createdById", "primaryAssetId")
+  private val ids = setOf("id", "assetId", "albumId", "userId", "spaceId", "personId", "memoryId", "stackId", "libraryId", "folderId", "editId", "assetFaceId", "ownerId", "sharedById", "sharedWithId", "createdById", "primaryAssetId", "identityId")
 
   /** A value for every field, valid for its schema. */
   private fun sample(dto: String): Map<String, JsonElement> = properties(dto).mapValues { (name, schema) -> sample(name, schema.jsonObject) }

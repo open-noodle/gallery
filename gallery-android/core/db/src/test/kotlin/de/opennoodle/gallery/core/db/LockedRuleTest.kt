@@ -128,6 +128,8 @@ class LockedRuleTest {
         "photoInfo",
         // People: no photo, and only faces of the timeline count (DatabasePeopleTest).
         "people", "person", "peopleChangedSince",
+        // A space's people: no photo, and only faces on photos of its timeline or archive count (DatabaseSpacePeopleTest).
+        "spacePeople",
         "partners",
       ),
       public,
@@ -154,7 +156,7 @@ class LockedRuleTest {
   private val reviewed = mapOf(
     // `locked` rows are left out by assetDetails, and are all that lockedDetails keeps.
     Reads.Shows to setOf(
-      "AssetRows.SERVER_ROWS", "AssetRows.FILES_FIRST", "DatabaseCollections.ALBUMS", "DatabaseCollections.PEOPLE", "DatabaseCollections.SPACES",
+      "AssetRows.SERVER_ROWS", "AssetRows.FILES_FIRST", "DatabaseCollections.ALBUMS", "DatabaseCollections.PEOPLE", "DatabaseCollections.SPACE_PEOPLE", "DatabaseCollections.SPACES",
       "DatabaseCollections.SPACE_ALBUMS", "DatabaseCollections.cover", "DatabaseTimelines.STACK", "DatabaseTimelines.rowOf", "DatabaseTimelines.linked", "ScopeTimelines.ALBUM", "ScopeTimelines.ARCHIVE",
       "ScopeTimelines.FAVORITES", "Marks.SERVER_MARKS", "ScopeTimelines.MAP", "DatabaseCollections.PLACES", "DatabaseCollections.CITY_PHOTOS",
       "DatabaseCollections.MARKERS", "MemoryRows.COLUMNS", "MemoryRows.PHOTOS", "ScopeTimelines.NAMED", "ScopeTimelines.OWNED", "ScopeTimelines.PERSON", "ScopeTimelines.PLACE",

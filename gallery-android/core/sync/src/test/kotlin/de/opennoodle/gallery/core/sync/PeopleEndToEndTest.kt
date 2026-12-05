@@ -2,6 +2,10 @@ package de.opennoodle.gallery.core.sync
 
 import de.opennoodle.gallery.core.api.CollectionChange
 import de.opennoodle.gallery.core.api.PeopleOrigin
+import de.opennoodle.gallery.core.api.PeopleSort
+import de.opennoodle.gallery.core.api.Person
+import de.opennoodle.gallery.core.api.UserPreferences
+import de.opennoodle.gallery.core.api.comparePeople
 import de.opennoodle.gallery.core.api.PeopleQuery
 import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.core.api.ServerLists
@@ -211,6 +215,59 @@ class PeopleEndToEndTest(private val variant: String, port: Int) {
       app.people.again()
       app.people.person(ref).until { it.error == AppError.Forbidden && it.person == null }
       app.people.photos(ref).until { it.error == AppError.Forbidden && it.scope == null }
+    }
+  }
+
+  /**
+   * A server with the space people streams (open-noodle/gallery 1379): the list built here from what they bring is the one the
+   * server lists, through a nickname, a favorite, a hidden person, and their undoing. Run with `GNA_GALLERY_IMAGE` of such a build.
+   */
+  @Test
+  fun `a space's people are built here from the streams as the server lists them`() = runBlocking<Unit> {
+    assumeTrue(variant == "gallery")
+    val declared = Api(null).call("GET", "/server/features")!!.jsonObject["syncRequestTypes"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
+    assumeTrue("a server without the space people streams", "SharedSpacePeopleV1" in declared)
+    val me = newUser("me")
+    val ben = newUser("ben")
+    val photos = listOf(ben.upload("one"), ben.upload("two"))
+    delay(4_000)
+    for ((name, photo) in listOf("Bella" to photos[0], "Carl" to photos[0], "" to photos[1])) ben.person(name, photo)
+    val space = ben.call("POST", "/shared-spaces", json("name" to "Family")).text("id")
+    ben.call("POST", "/shared-spaces/$space/members", json("userId" to me.userId, "role" to "viewer"))
+    ben.call("POST", "/shared-spaces/$space/assets", Json.parseToJsonElement("""{"assetIds":["${photos[0]}","${photos[1]}"]}"""))
+    val faces = photos.flatMap { photo -> ben.call("GET", "/faces?id=$photo")!!.jsonArray.map { it.text("id") to it.jsonObject["person"]?.let { p -> (p as? kotlinx.serialization.json.JsonObject)?.get("name")?.jsonPrimitive?.content } } }
+    fun faceOf(name: String) = faces.first { it.second == name }.first
+    val bella = ben.call("POST", "/shared-spaces/$space/people", json("name" to "Bella", "assetFaceId" to faceOf("Bella"))).text("id")
+    val carl = ben.call("POST", "/shared-spaces/$space/people", json("name" to "Carl", "assetFaceId" to faceOf("Carl"))).text("id")
+    ben.call("POST", "/shared-spaces/$space/people", json("assetFaceId" to faceOf("")))
+    me.call("PUT", "/shared-spaces/$space/people/$carl/alias", json("alias" to "Uncle"))
+    me.call("PUT", "/shared-spaces/$space/people/$carl/favorite")
+    App(me).use { app ->
+      val read = de.opennoodle.gallery.core.db.DatabaseCollections(app.rig.db)
+      val account = AccountKey(id(me.userId), "here")
+      suspend fun matches(what: String) {
+        app.syncs()
+        assertEquals("the stream brought them in full", 1L, app.rig.db.read { long("SELECT space_people FROM sync_state") })
+        app.people.again()
+        val server = app.people.list(PeopleQuery(), id(space)).until { it.origin == PeopleOrigin.Server && !it.isRefreshing }.people
+        val here = read.spacePeople(account, id(space), app.sync.preferences.value?.minimumFaces ?: UserPreferences().minimumFaces).first()!!
+          .sortedWith(comparePeople(PeopleSort.PhotoCount))
+        fun Person.seen() = listOf(ref, name, isFavorite, this.photos, isPet)
+        assertEquals(what, server.map { it.seen() }, here.map { it.seen() })
+      }
+      matches("named, nicknamed and a favorite")
+      assertEquals(setOf("Bella", "Uncle"), read.spacePeople(account, id(space), 3).first()!!.map { it.name }.toSet())
+      assertEquals(listOf(PersonRef(id(carl), id(space))), read.spacePeople(account, id(space), 3).first()!!.filter { it.isFavorite }.map { it.ref })
+
+      ben.call("PUT", "/shared-spaces/$space/people/$bella", json("isHidden" to true))
+      me.call("DELETE", "/shared-spaces/$space/people/$carl/alias")
+      me.call("DELETE", "/shared-spaces/$space/people/$carl/favorite")
+      matches("hidden, and the nickname and favorite taken back")
+      assertEquals(listOf("Carl" to false), read.spacePeople(account, id(space), 3).first()!!.map { it.name to it.isFavorite })
+
+      ben.call("DELETE", "/shared-spaces/$space/members/${me.userId}")
+      app.syncs()
+      assertEquals("a space that is left takes its people", 0L, app.rig.db.read { long("SELECT count(*) FROM shared_space_person") })
     }
   }
 

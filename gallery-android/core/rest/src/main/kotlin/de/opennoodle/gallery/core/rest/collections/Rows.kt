@@ -53,14 +53,17 @@ internal fun activity(json: JsonObject): SpaceActivity? {
   )
 }
 
-/** Null for one that is hidden too. A list of everybody says in `primaryProfile` whose profile its id is. */
+/**
+ * Null for one that is hidden too. A list of everybody says in `primaryProfile` whose profile its id is. In a space the viewer's own
+ * nickname for somebody is the name they see, as the list built from the space people streams has it.
+ */
 internal fun person(json: JsonObject, space: RemoteId?): ServerPerson? {
   if (json.bool("isHidden") == true) return null
   val profile = json["primaryProfile"] as? JsonObject
   return ServerPerson(
     json.id("id") ?: return null,
     space ?: if (profile?.text("type") == "space-person") profile.id("spaceId") else null,
-    ServerText.line(json.text("name")), json.int("assetCount") ?: json.int("numberOfAssets"), json.time("birthDate"), json.time("updatedAt"),
+    ServerText.line(json.text("alias")?.takeIf { it.isNotBlank() } ?: json.text("name")), json.int("assetCount") ?: json.int("numberOfAssets"), json.time("birthDate"), json.time("updatedAt"),
     json.text("type") == "pet", json.bool("isFavorite") ?: false,
   )
 }

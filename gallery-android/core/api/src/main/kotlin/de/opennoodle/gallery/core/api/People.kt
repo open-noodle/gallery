@@ -124,11 +124,12 @@ class PeopleList(
 
 /**
  * What a page of people shows. [server] is the list that was asked for, [everybody] the unfiltered one, [own] what was synced, or
- * null while that is not read.
+ * null while that is not read: the viewer's own people, or with a [space] that space's people, where the server syncs them.
  *
- * What the server said last counts, however old. Before it ever did, the viewer's own people are better than nothing, but not
- * under a filter: they cannot be told from pets here. Only when the server cannot be asked they are shown all the same, because an
- * empty page would look like a loss. A space has no list but its own: the viewer's people need not be in it.
+ * What the server said last counts, however old. Before it ever did, what was synced is better than nothing, but not under a
+ * filter: the viewer's own cannot be told from pets here, and a space's are not told from the kinds of animal that are no pets.
+ * Only when the server cannot be asked they are shown all the same, because an empty page would look like a loss; a space's
+ * are then told apart by what they are.
  */
 fun peopleList(
   space: RemoteId?,
@@ -145,15 +146,15 @@ fun peopleList(
   )
   server.value?.let { return list(said(it), PeopleOrigin.Server, server.readAt) }
   val nothing = PeopleList(isRefreshing = server.isRefreshing, error = server.error)
-  if (space != null) return nothing
   if (query.filter == PeopleFilter.All) {
     return if (own != null && (own.isNotEmpty() || server.error != null)) list(own, PeopleOrigin.Device) else nothing
   }
   if (server.error == null) return nothing
-  val known = everybody?.value?.let(::said)?.filter { it.isPet == (query.filter == PeopleFilter.Pets) }
+  val pets = query.filter == PeopleFilter.Pets
+  val known = everybody?.value?.let(::said)?.filter { it.isPet == pets }
   return when {
     !known.isNullOrEmpty() -> list(known, PeopleOrigin.Server, everybody.readAt)
-    own != null -> list(own, PeopleOrigin.Device)
+    own != null -> list(if (space != null) own.filter { it.isPet == pets } else own, PeopleOrigin.Device)
     else -> nothing
   }
 }

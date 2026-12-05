@@ -100,7 +100,7 @@ internal class SyncEngine(
           end = SyncResult.Incomplete
         }
         SyncEntity.SyncCompleteV1 -> {
-          complete(session, run) { block -> write(block) }
+          complete(session, run, spacePeopleSynced(types, run.held)) { block -> write(block) }
           end = SyncResult.Complete(run.held)
         }
         else -> {
@@ -121,7 +121,7 @@ internal class SyncEngine(
     return end
   }
 
-  private suspend fun complete(session: Session, run: Run, write: suspend (Transaction.() -> Unit) -> Unit) {
+  private suspend fun complete(session: Session, run: Run, spacePeople: Boolean, write: suspend (Transaction.() -> Unit) -> Unit) {
     val held = heldBack(run.held)
     while (db.write { sweep(steps, held.keep) } > 0) faults.at("swept")
     // A type that could not be read may be a path to what would now be removed.
@@ -135,7 +135,7 @@ internal class SyncEngine(
       }
     }
     write {
-      completeSync(session, now(), held)
+      completeSync(session, now(), held, spacePeople)
       for ((type, ack) in run.acks) noteAck(type, ack)
     }
   }

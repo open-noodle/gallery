@@ -158,13 +158,39 @@ class PeopleTest {
   }
 
   @Test
-  fun `a space has no list but its own, and is missing without it`() {
+  fun `a space whose people are not synced here has no list but the server's, and is missing without it`() {
     for (filter in PeopleFilter.entries) {
-      val shown = list(own = listOf(person("Own")), everybody = listOf(said("Ann")), error = offline, space = id("space"), filter = filter)
+      val shown = list(own = null, error = offline, space = id("space"), filter = filter)
       assertEquals(PeopleOrigin.Nowhere, shown.origin)
       assertTrue(shown.isMissing)
       assertFalse("not while it is asked", list(space = id("space"), refreshing = true, error = offline).isMissing)
       assertFalse(list(space = id("space")).isMissing)
+    }
+  }
+
+  @Test
+  fun `a space's people synced here show before the server answers, as the viewer's own do`() {
+    val space = id("space")
+    val synced = listOf(person("B", photos = 1, space = space), person("A", photos = 3, space = space))
+    for (error in listOf(null, offline)) {
+      val shown = list(error = error, own = synced, space = space)
+      assertEquals(listOf("A", "B"), shown.names())
+      assertEquals(PeopleOrigin.Device to null, shown.origin to shown.readAt)
+    }
+    assertEquals("an empty page is not shown before it answers", PeopleOrigin.Nowhere, list(own = emptyList(), refreshing = true, space = space).origin)
+    assertEquals("and is the truth when it does not", PeopleOrigin.Device, list(own = emptyList(), error = offline, space = space).origin)
+    assertEquals("what the server said still counts", listOf("Ann"), list(listOf(said("Ann", space = space)), own = synced, space = space).names())
+  }
+
+  @Test
+  fun `under a filter a space's synced people are shown only when the server cannot be asked, and are told apart by kind`() {
+    val space = id("space")
+    val synced = listOf(person("Ann", space = space), person("Rex", space = space, pet = true))
+    for (filter in listOf(PeopleFilter.People, PeopleFilter.Pets)) {
+      assertEquals(PeopleOrigin.Nowhere, list(own = synced, filter = filter, refreshing = true, space = space).origin)
+      val shown = list(own = synced, filter = filter, error = offline, space = space)
+      assertEquals(if (filter == PeopleFilter.Pets) listOf("Rex") else listOf("Ann"), shown.names())
+      assertEquals(PeopleOrigin.Device, shown.origin)
     }
   }
 

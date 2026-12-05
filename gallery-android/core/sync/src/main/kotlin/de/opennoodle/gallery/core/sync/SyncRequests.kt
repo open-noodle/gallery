@@ -73,6 +73,17 @@ internal enum class SyncRequest(vararg val brings: SyncEntity) {
     SyncEntity.SharedSpaceAlbumHiddenV1, SyncEntity.SharedSpaceAlbumHiddenBackfillV1, SyncEntity.SharedSpaceAlbumHiddenDeleteV1,
   ),
   AssetFavoritesV1(SyncEntity.AssetFavoriteV1, SyncEntity.AssetFavoriteDeleteV1),
+  SharedSpacePeopleV1(SyncEntity.SharedSpacePersonV1, SyncEntity.SharedSpacePersonBackfillV1, SyncEntity.SharedSpacePersonDeleteV1),
+  SharedSpaceAssetFacesV1(
+    SyncEntity.SharedSpaceAssetFaceCreateV1, SyncEntity.SharedSpaceAssetFaceUpdateV1, SyncEntity.SharedSpaceAssetFaceBackfillV1,
+  ),
+  SharedSpacePersonFacesV1(
+    SyncEntity.SharedSpacePersonFaceV1, SyncEntity.SharedSpacePersonFaceBackfillV1, SyncEntity.SharedSpacePersonFaceDeleteV1,
+  ),
+  SharedSpacePersonAliasesV1(SyncEntity.SharedSpacePersonAliasV1, SyncEntity.SharedSpacePersonAliasDeleteV1),
+  SpacePersonFavoritesV1(
+    SyncEntity.FaceIdentityFavoriteV1, SyncEntity.FaceIdentityFavoriteDeleteV1, SyncEntity.PersonIdentityV1, SyncEntity.PersonIdentityDeleteV1,
+  ),
 }
 
 /** What decides the request. [declared] is null where the server declares nothing, which is not an empty list (4.4, rule 4). */
@@ -96,8 +107,21 @@ private val SPACE_ALBUMS = listOf(
 
 private val FORK = SPACES + SPACE_ALBUMS + SyncRequest.SharedSpaceAlbumHiddensV1
 
-/** Younger than the declaration, so never sent without one. */
-private val DECLARED_ONLY = listOf(SyncRequest.SharedSpaceAlbumFoldersV1, SyncRequest.AssetFavoritesV1, SyncRequest.SharedSpaceStacksV1)
+/** Younger than the declaration, so never sent without one. Space people came with 5.12 (specs/2026-12-04-space-people-sync-design.md). */
+private val DECLARED_ONLY = listOf(
+  SyncRequest.SharedSpaceAlbumFoldersV1, SyncRequest.AssetFavoritesV1, SyncRequest.SharedSpaceStacksV1, SyncRequest.SharedSpacePeopleV1,
+  SyncRequest.SharedSpaceAssetFacesV1, SyncRequest.SharedSpacePersonFacesV1, SyncRequest.SharedSpacePersonAliasesV1,
+  SyncRequest.SpacePersonFavoritesV1,
+)
+
+private val SPACE_PEOPLE = listOf(
+  SyncRequest.SharedSpacePeopleV1, SyncRequest.SharedSpaceAssetFacesV1, SyncRequest.SharedSpacePersonFacesV1,
+  SyncRequest.SharedSpacePersonAliasesV1, SyncRequest.SpacePersonFavoritesV1,
+)
+
+/** A stream of [types] that held back [held] brought the people of spaces in full, so that their lists can be built here. */
+internal fun spacePeopleSynced(types: List<SyncRequest>, held: Set<String>): Boolean =
+  types.containsAll(SPACE_PEOPLE) && SPACE_PEOPLE.none { request -> request.brings.any { it.name in held } }
 
 /**
  * The types to ask [server] for. One it does not know fails the whole stream on every server before 5.8, so a declaration

@@ -236,6 +236,28 @@ class PeopleTest {
   }
 
   @Test
+  fun `a space's people synced here are there before the server answers, and one whose people are not synced is missing without it`() = world {
+    rig.db.write {
+      upsert(RemoteTable.SharedSpace, id("space"), "Family", null, null, id("ben"), null, null, true, true, null, 0L, 0L)
+      upsert(RemoteTable.SharedSpaceMember, id("space"), id("viewer"), "viewer", 0L, true)
+      upsert(RemoteTable.SharedSpaceAsset, id("space"), id("bens"))
+      upsert(RemoteTable.AssetFace, id("bens face"), id("bens"), null, 1, 1, 0, 0, 1, 1, "machine-learning", true, null)
+      upsert(RemoteTable.SharedSpacePerson, id("bella"), id("space"), "Bella", null, false, "person", null, null, 1, 1, 0L, 0L)
+      upsert(RemoteTable.SharedSpacePersonFace, id("bella"), id("bens face"), id("space"))
+      execute("UPDATE sync_state SET space_people = 1")
+    }
+    val list = people.list(PeopleQuery(), id("space")).first { it.origin != PeopleOrigin.Nowhere }
+    assertEquals(PeopleOrigin.Device, list.origin)
+    assertEquals(listOf(PersonRef(id("bella"), id("space"))), list.people.map { it.ref })
+    said("space").says(listOf(person("bella", "space", "Bella")))
+    assertEquals(PeopleOrigin.Server, people.list(PeopleQuery(), id("space")).first().origin)
+
+    said("space").fails()
+    rig.db.write { execute("UPDATE sync_state SET space_people = 0") }
+    assertTrue("an older server", people.list(PeopleQuery(), id("space")).first().isMissing)
+  }
+
+  @Test
   fun `an edit shows in every list until it is read after it`() = world {
     rig.now = 100
     said().says(listOf(person("ben", "space")), readAt = 50)

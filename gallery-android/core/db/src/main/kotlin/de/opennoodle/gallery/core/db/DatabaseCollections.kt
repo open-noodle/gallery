@@ -172,6 +172,22 @@ class DatabaseCollections internal constructor(private val db: CoreDatabase, pri
   suspend fun peopleOn(account: AccountKey, asset: RemoteId): List<Person> =
     db.read { if (!holds(account)) emptyList() else query(PEOPLE_ON, account.userId, asset) { it.person(photos = null) } }
 
+  /**
+   * The people of [space] as its list on the server has them (`getPersonsBySpaceId`, `getSpacePeople`), from what the space
+   * people streams synced: not hidden, pets where the space has them, on a shown face of a photo that is in the space as its
+   * timeline has it, and named or on [minimumFaces] photos by the server's stored count. Named as the viewer named them. Null
+   * where the last stream did not bring the people of spaces in full: an older server, or one that could not be read.
+   */
+  fun spacePeople(account: AccountKey, space: RemoteId, minimumFaces: Int): Flow<List<Person>?> = observe(listOf(SPACE_PEOPLE, SPACE_PEOPLE_SYNCED, HOLDS)) {
+    if (!holds(account) || long(SPACE_PEOPLE_SYNCED) != 1L) null
+    else query(SPACE_PEOPLE, account.userId, space, minimumFaces) {
+      Person(
+        PersonRef(it.id(0), space), ServerText.line(it.text(1)), it.longOrNull(2)?.let { day -> LocalDate.ofEpochDay(Math.floorDiv(day, DAY)) },
+        it.long(3), it.int(5), it.boolean(4), it.boolean(6),
+      )
+    }
+  }
+
   /** The last commit, and whether what came after [version] may have changed a list of people. */
   fun peopleChangedSince(version: Long?): Pair<Long, Boolean> =
     db.version.value.let { now -> now to (version == null || db.changesSince(version).touch(PEOPLE_TABLES)) }
@@ -516,8 +532,38 @@ SELECT $PERSON_COLUMNS FROM person p WHERE p.owner_id = ?1 AND p.is_hidden = 0
 AND p.id IN (SELECT f.person_id FROM asset_face f WHERE f.asset_id = ?2 AND f.is_visible = 1 AND f.deleted_at IS NULL)
 ORDER BY p.name = '', p.name COLLATE NOCASE, p.id"""
 
-/** Of the viewer's own people, their faces, and which spaces' people they see. */
-private val PEOPLE_TABLES = setOf("person", "asset_face", "shared_space", "shared_space_member")
+/** Of the viewer's own people, their faces, which spaces' people they see, and those people as synced. */
+private val PEOPLE_TABLES = setOf(
+  "person", "asset_face", "shared_space", "shared_space_member", "shared_space_person", "shared_space_person_face",
+  "shared_space_person_alias", "face_identity_favorite", "person_identity",
+)
+
+private const val SPACE_PEOPLE_SYNCED = "SELECT space_people FROM sync_state"
+
+// The viewer's favorite of an identity: their own person linked to it says so, else a favorite of the identity itself
+// (identity-favorite.ts). A photo is in the space by the three ways its timeline has (SPACE_PATH).
+private val SPACE_PEOPLE = """
+SELECT sp.id, coalesce(a.alias, sp.name), sp.birth_date, sp.updated_at,
+  coalesce(
+    (SELECT p.is_favorite FROM person_identity pi CROSS JOIN person p ON p.id = pi.person_id WHERE pi.identity_id = sp.identity_id AND p.owner_id = ?1 LIMIT 1),
+    EXISTS (SELECT 1 FROM face_identity_favorite fav WHERE fav.identity_id = sp.identity_id)
+  ),
+  sp.asset_count, sp.type = 'pet'
+FROM shared_space_person sp LEFT JOIN shared_space_person_alias a ON a.person_id = sp.id AND a.user_id = ?1
+WHERE sp.space_id = ?2 AND sp.is_hidden = 0
+AND (sp.type <> 'pet' OR (SELECT s.pets_enabled FROM shared_space s WHERE s.id = ?2) = 1)
+AND (sp.name <> '' OR sp.asset_count >= ?3)
+AND EXISTS (
+  SELECT 1 FROM shared_space_person_face l CROSS JOIN asset_face f ON f.id = l.asset_face_id CROSS JOIN remote_asset r ON r.id = f.asset_id
+  WHERE l.person_id = sp.id AND f.is_visible = 1 AND f.deleted_at IS NULL AND $SHOWN AND (
+    EXISTS (SELECT 1 FROM shared_space_asset sa WHERE sa.space_id = ?2 AND sa.asset_id = r.id)
+    OR EXISTS (SELECT 1 FROM shared_space_library sl WHERE sl.space_id = ?2 AND sl.library_id = r.library_id)
+    OR EXISTS (
+      SELECT 1 FROM shared_space_album_asset aa CROSS JOIN shared_space_album_link k ON k.album_id = aa.album_id
+      WHERE aa.asset_id = r.id AND k.space_id = ?2 AND k.show_in_timeline = 1
+    )
+  )
+)"""
 
 private const val FOLDERS = "SELECT id, parent_id, name FROM shared_space_album_folder WHERE space_id = ?1 ORDER BY name COLLATE NOCASE, id"
 

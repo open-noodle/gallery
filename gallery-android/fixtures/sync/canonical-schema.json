@@ -410,6 +410,64 @@
         "user_id",
         "key"
       ]
+    },
+    "shared_space_person": {
+      "columns": [
+        "id",
+        "space_id",
+        "name",
+        "birth_date",
+        "is_hidden",
+        "type",
+        "identity_id",
+        "representative_face_id",
+        "face_count",
+        "asset_count",
+        "created_at",
+        "updated_at"
+      ],
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "shared_space_person_face": {
+      "columns": [
+        "person_id",
+        "asset_face_id",
+        "space_id"
+      ],
+      "primaryKey": [
+        "person_id",
+        "asset_face_id"
+      ]
+    },
+    "shared_space_person_alias": {
+      "columns": [
+        "person_id",
+        "user_id",
+        "alias"
+      ],
+      "primaryKey": [
+        "person_id"
+      ]
+    },
+    "face_identity_favorite": {
+      "columns": [
+        "identity_id"
+      ],
+      "primaryKey": [
+        "identity_id"
+      ]
+    },
+    "person_identity": {
+      "columns": [
+        "person_id",
+        "identity_id"
+      ],
+      "primaryKey": [
+        "person_id",
+        "identity_id"
+      ]
     }
   }
 }
