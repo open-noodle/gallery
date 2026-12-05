@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.feature.collections.albums
 
+import androidx.compose.ui.unit.DpSize
 import de.opennoodle.gallery.core.api.AlbumFilter
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.Row
@@ -151,6 +152,14 @@ class AlbumsScreenTest {
     assertEquals(search.left.value, all.left.value, 1f)
     assertEquals(search.right.value, last.right.value, 1f)
     compose.onAllNodesWithTag("albums-view").assertCountEquals(0)
+  }
+
+  @Test
+  fun `each filter is one line and all are as tall, also on a narrow phone with larger words`() {
+    compose.setContent { Window(size = DpSize(360.dp, 780.dp), fontScale = 1.15f) { Screen() } }
+    val heights = AlbumFilter.entries.map { compose.onNodeWithTag("albums-filter:${it.name}").getBoundsInRoot().let { b -> b.bottom - b.top } }
+    assertEquals(heights.toString(), 1, heights.distinct().size)
+    assertTrue(heights.toString(), heights.first() <= 48.dp)
   }
 
   @Test

@@ -1,5 +1,9 @@
 package de.opennoodle.gallery.feature.collections.albums
 
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.BasicText
 import de.opennoodle.gallery.ui.design.components.GroupHeading
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.rememberUpdatedState
@@ -270,13 +274,26 @@ private fun Controls(query: String, onQuery: (String) -> Unit, filter: AlbumFilt
             onFilter(one)
           },
           SegmentedButtonDefaults.itemShape(i, AlbumFilter.entries.size), Modifier.heightIn(min = 48.dp).testTag("albums-filter:${one.name}"),
+          contentPadding = PaddingValues(horizontal = 6.dp),
           // The words have the room: no tick beside them.
           icon = {},
-        ) { Text(filterLabel(one), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
+        ) { OneLine(filterLabel(one)) }
       }
     }
   }
 }
+
+/** One line, as iOS's segments: words that do not fit get a little smaller rather than a second line. */
+@Composable
+private fun OneLine(words: String) {
+  val style = LocalTextStyle.current
+  BasicText(
+    words, style = style.copy(color = LocalContentColor.current, textAlign = TextAlign.Center), maxLines = 1, overflow = TextOverflow.Ellipsis,
+    autoSize = TextAutoSize.StepBased(minFontSize = style.fontSize * SMALLEST_WORDS, maxFontSize = style.fontSize),
+  )
+}
+
+private const val SMALLEST_WORDS = .75f
 
 /** The order of the albums, and their look: a grid or a list, and while a grid, the size of its cards. */
 @Composable
