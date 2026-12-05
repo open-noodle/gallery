@@ -9,7 +9,7 @@
   },
   "response": {
     "body": {
-      "backups": false,
+      "backups": true,
       "configFile": false,
       "duplicateDetection": false,
       "email": false,
