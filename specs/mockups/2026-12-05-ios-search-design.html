@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>iOS search design</title>
+<style>
+/* VOICE work: a design review for the app's owner, round 3
+   IDEA the iPhone home screen: filters are widgets you resize and rearrange; the search bar holds icon quick filters
+   PICTURE a working iPhone: icon bar over the photos, pull-up pickers, a widget-style Filters page with jiggle edit mode
+   COLOUR iOS system: white / black grounds, label ink, system blue leading, red/green edit badges
+   TYPE the system font (SF on Apple devices), as the app uses
+   LAYOUT title + working phone first with its parts beside it; then three phones opened at the key moments; open questions last */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#000000);--ink:light-dark(#1d1d1f,#f5f5f7);--ink2:light-dark(#6e6e73,#a1a1a6);--rule:light-dark(#d2d2d7,#38383a);--blue:light-dark(#007aff,#0a84ff);--red:light-dark(#ff3b30,#ff453a);--green:light-dark(#34c759,#30d158);--panel:light-dark(#f5f5f7,#1c1c1e);--scr:light-dark(#ffffff,#000000);--grouped:light-dark(#f2f2f7,#000000);--cell:light-dark(#ffffff,#1c1c1e);--sheet:light-dark(rgba(242,242,247,.95),rgba(28,28,30,.95));--glass:light-dark(rgba(250,250,252,.66),rgba(44,44,46,.6));--glassEdge:light-dark(rgba(255,255,255,.85),rgba(255,255,255,.16));--wid:light-dark(rgba(255,255,255,.78),rgba(44,44,46,.72));--fill:light-dark(rgba(118,118,128,.14),rgba(118,118,128,.3));--key:light-dark(#fff,#6b6b6b);--kbd:light-dark(#d1d3d9,#2b2b2b);--label:light-dark(#000,#fff);--label2:light-dark(rgba(60,60,67,.6),rgba(235,235,245,.6))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font:700 clamp(32px,5vw,48px)/1.05 -apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif;letter-spacing:-.025em;margin:0 0 14px}
+h2{font:700 clamp(24px,3vw,30px)/1.12 -apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif;letter-spacing:-.02em;margin:0 0 10px}
+h3{font-size:17px;margin:0 0 4px}
+p{margin:0 0 12px;max-width:68ch}
+.lede{font-size:19px;color:var(--ink2);max-width:66ch}
+.idea{border-top:1px solid var(--rule)}
+.row{display:grid;grid-template-columns:300px minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.parts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 28px;margin-top:18px}
+.parts div{border-top:1px solid var(--rule);padding-top:10px}
+.parts p{font-size:15px;margin:0}
+.try{background:var(--panel);border-radius:16px;padding:12px 16px;font-size:15px}
+.try ul{margin:4px 0 0;padding-left:18px}
+.shots{display:flex;gap:28px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
+.shots>div{flex:none;scroll-snap-align:start}
+.cap{font-size:14px;color:var(--ink2);text-align:center;margin:10px auto 0;max-width:290px}
+.q{background:var(--panel);border-radius:22px;padding:22px 24px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.q p{font-size:15px}
+code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--fill);border-radius:5px;padding:1px 5px}
+/* phone */
+.phone{width:300px;height:640px;border-radius:52px;background:#1c1c1e;padding:9px;box-shadow:0 0 0 1px #3a3a3c inset;position:relative;margin:0 auto;user-select:none;-webkit-user-select:none}
+.scr{position:absolute;inset:9px;border-radius:44px;overflow:hidden;background:var(--scr);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;color:var(--label);font-size:14px;line-height:1.25}
+.island{position:absolute;top:10px;left:50%;width:92px;height:27px;margin-left:-46px;border-radius:20px;background:#000;z-index:90}
+.sb{position:absolute;top:0;left:0;right:0;height:46px;display:flex;justify-content:space-between;align-items:center;padding:4px 30px 0 34px;font-weight:600;font-size:15px;z-index:85;color:#fff;pointer-events:none;mix-blend-mode:difference}
+.sb i{display:inline-block;width:24px;height:11px;border-radius:3px;border:1.5px solid currentColor;position:relative}
+.sb i::after{content:"";position:absolute;inset:1px;right:4px;background:currentColor;border-radius:1px}
+.home{position:absolute;bottom:7px;left:50%;width:120px;margin-left:-60px;height:5px;border-radius:3px;background:var(--label);z-index:95;opacity:.85;pointer-events:none}
+.grid{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.5px}
+.grid span{aspect-ratio:1;display:block}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);border:.5px solid var(--glassEdge);box-shadow:0 6px 22px rgba(0,0,0,.14),inset 0 1px 0 var(--glassEdge)}
+.count{position:absolute;left:12px;top:52px;z-index:20;font-size:13px;font-weight:600;height:30px;border-radius:15px;padding:0 12px;display:flex;align-items:center}
+.field{position:absolute;left:12px;right:62px;bottom:30px;height:46px;border-radius:23px;display:flex;align-items:center;gap:5px;padding:0 12px;z-index:20;font-size:16px;overflow:hidden;white-space:nowrap}
+.field .ph{color:var(--label2)}
+.field svg{flex:none}
+.closeb{position:absolute;right:12px;bottom:30px;width:46px;height:46px;border-radius:23px;display:grid;place-items:center;z-index:20;cursor:pointer}
+.tok{display:inline-flex;align-items:center;gap:4px;background:color-mix(in srgb,var(--blue) 18%,transparent);color:var(--blue);border-radius:8px;padding:2px 7px;font-size:14px;font-weight:500;flex:none;cursor:pointer}
+.qbar{position:absolute;left:12px;bottom:84px;height:50px;border-radius:25px;display:flex;align-items:center;padding:0 3px;z-index:20}
+.qb{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;cursor:pointer;position:relative;transition:transform .12s;color:var(--label)}
+.qb:active{transform:scale(.9)}
+.qb.on{background:var(--blue);color:#fff}
+.qb .face{width:30px;height:30px;font-size:13px;box-shadow:0 0 0 2px var(--blue)}
+.qb .n{position:absolute;top:1px;right:0;min-width:17px;height:17px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 4px}
+.sep{width:1px;height:26px;background:var(--rule);margin:0 3px}
+.face{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:600;font-size:14px;flex:none}
+.empty{position:absolute;left:20px;right:20px;top:170px;border-radius:24px;padding:18px;z-index:18;text-align:center;font-size:15px}
+.empty button{display:block;width:100%;margin-top:8px;border:0;border-radius:14px;padding:10px;font:500 15px -apple-system,sans-serif;background:var(--fill);color:var(--blue);cursor:pointer}
+/* pull-up picker */
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:60;background:var(--sheet);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);border-radius:34px 34px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.22);display:flex;flex-direction:column;transition:height .3s cubic-bezier(.2,.8,.2,1)}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--label2);opacity:.6;margin:7px auto 0;cursor:pointer}
+.sh{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding:4px 12px 8px}
+.sh .t{text-align:center;font-weight:600;font-size:16px}
+.sh .t small{display:block;font-weight:400;font-size:12px;color:var(--label2)}
+.rb{width:36px;height:36px;border-radius:18px;display:grid;place-items:center;cursor:pointer}
+.clr{font-size:14px;color:var(--blue);cursor:pointer}
+.sbody{overflow-y:auto;padding:0 14px 28px;flex:1}
+.srch{display:flex;align-items:center;gap:6px;background:var(--fill);border-radius:12px;height:36px;padding:0 10px;color:var(--label2);margin-bottom:10px}
+.srch input{border:0;background:transparent;font:16px -apple-system,sans-serif;color:var(--label);flex:1;outline:none;width:100%}
+.seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;margin-bottom:10px;font-size:13px;font-weight:500}
+.seg span{flex:1;text-align:center;padding:5px 0;border-radius:7px;cursor:pointer}
+.seg span.on{background:var(--cell);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.pgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 6px}
+.pp{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;cursor:pointer;position:relative}
+.pp .face{width:52px;height:52px;font-size:20px}
+.pp em{font-style:normal;color:var(--label2);font-size:11px}
+.pp.on .face{box-shadow:0 0 0 2.5px var(--scr),0 0 0 5px var(--blue)}
+.pp.on::after{content:"✓";position:absolute;top:34px;left:calc(50% + 12px);width:18px;height:18px;border-radius:9px;background:var(--blue);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;border:2px solid var(--scr)}
+.dim{opacity:.38}
+.list{background:var(--cell);border-radius:14px;overflow:hidden;margin-bottom:10px}
+.li{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-bottom:.5px solid var(--rule);font-size:15px;cursor:pointer}
+.li:last-child{border-bottom:0}
+.li .nm{flex:1}
+.li em{font-style:normal;color:var(--label2);font-size:14px}
+.li .ck{color:var(--blue);font-weight:700;width:14px}
+.li.sub{padding-left:28px;font-size:14px}
+.car{color:var(--blue);font-size:12px;padding:6px 0 6px 8px;cursor:pointer}
+.mgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:4px 12px 12px}
+.mgrid span{border-radius:10px;background:var(--fill);text-align:center;padding:6px 0;font-size:13px;cursor:pointer}
+.mgrid span em{display:block;font-style:normal;font-size:10px;color:var(--label2)}
+.mgrid span.on{background:var(--blue);color:#fff}.mgrid span.on em{color:#fff}
+.ranges{display:flex;gap:5px;margin-bottom:10px}
+.ranges span{flex:1;text-align:center;white-space:nowrap;background:var(--cell);border-radius:16px;padding:6px 4px;font-size:13px;font-weight:500;cursor:pointer}
+.ranges span.on{background:var(--blue);color:#fff}
+/* Filters page: widgets */
+.center{position:absolute;inset:0;z-index:40;background:color-mix(in srgb,var(--grouped) 45%,transparent);-webkit-backdrop-filter:blur(26px) saturate(160%);backdrop-filter:blur(26px) saturate(160%);display:flex;flex-direction:column}
+.ch{display:flex;justify-content:space-between;align-items:center;padding:54px 18px 8px}
+.ch b{font-size:26px;letter-spacing:-.02em}
+.pill{height:34px;border-radius:17px;padding:0 14px;display:grid;place-items:center;font-weight:600;font-size:15px;cursor:pointer}
+.pill.blue{background:var(--blue);color:#fff}
+.cbody{flex:1;overflow-y:auto;padding:4px 14px 100px}
+.wg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:57px;gap:9px;grid-auto-flow:dense}
+.w{background:var(--wid);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-radius:20px;padding:9px 10px;position:relative;cursor:pointer;display:flex;flex-direction:column;overflow:visible;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.w .in{overflow:hidden;flex:1;display:flex;flex-direction:column;gap:5px}
+.w h6{margin:0;font-size:13px;font-weight:600;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.w h6 em{font-style:normal;margin-left:auto;color:var(--label2);font-weight:400}
+.w.on{background:var(--blue);color:#fff}
+.w.on h6 em{color:rgba(255,255,255,.8)}
+.w.c{align-items:center;justify-content:center;padding:6px}
+.w.c .in{align-items:center;justify-content:center;gap:3px;font-size:10px;font-weight:600;text-align:center}
+.w.drag{opacity:.55;transform:scale(1.05);z-index:5}
+.jig{animation:jig .26s ease-in-out infinite alternate}
+.jig:nth-child(2n){animation-delay:-.13s}
+@keyframes jig{from{transform:rotate(-1.1deg)}to{transform:rotate(1.1deg)}}
+@media(prefers-reduced-motion:reduce){.jig{animation:none}.sheet{transition:none}}
+.bdg{position:absolute;width:22px;height:22px;border-radius:11px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:16px;line-height:1;z-index:3;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.bdg.minus{top:-7px;left:-7px;background:color-mix(in srgb,var(--label) 55%,#888)}
+.bdg.size{bottom:-7px;right:-7px;background:var(--blue)}
+.vf{display:flex;gap:4px;flex-wrap:wrap}
+.vf span{cursor:pointer}
+.vc{background:var(--fill);border-radius:8px;padding:2px 7px;font-size:12px;white-space:nowrap}
+.vc.on{background:var(--blue);color:#fff}
+.w.on .vc{background:rgba(255,255,255,.22)}
+.bars{display:flex;align-items:flex-end;gap:3px;flex:1}
+.bars span{flex:1;border-radius:3px;background:color-mix(in srgb,var(--label) 22%,transparent);cursor:pointer;min-height:4px}
+.bars span.on{background:var(--blue)}
+.w.on .bars span{background:rgba(255,255,255,.4)}.w.on .bars span.on{background:#fff}
+.stars{display:flex;gap:6px;font-size:22px;color:color-mix(in srgb,var(--label) 25%,transparent)}
+.stars span{cursor:pointer}.stars span.on{color:#ffb800}
+.w.on .stars span{color:rgba(255,255,255,.35)}.w.on .stars span.on{color:#fff}
+.segw{display:flex;background:var(--fill);border-radius:9px;padding:2px;font-size:12px;font-weight:500}
+.segw span{flex:1;text-align:center;padding:4px 0;border-radius:7px;cursor:pointer}
+.segw span.on{background:var(--cell);color:var(--label);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.sw{width:34px;height:20px;border-radius:10px;background:var(--fill);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:8px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.w.on .sw{background:rgba(255,255,255,.45)}.w.on .sw::after{left:16px}
+.lr{display:flex;justify-content:space-between;font-size:12px;padding:2px 0;cursor:pointer}
+.lr em{font-style:normal;color:var(--label2)}.w.on .lr em{color:rgba(255,255,255,.8)}
+.lr.on{font-weight:700}
+.sec{font-size:13px;color:var(--label2);margin:14px 4px 6px;font-weight:500}
+.qedit{display:flex;gap:10px;align-items:center;background:var(--wid);border-radius:22px;padding:8px 10px;min-height:56px}
+.qedit .qb{background:var(--fill)}
+.qedit .bdg{top:-6px;left:-6px;width:20px;height:20px;font-size:15px}
+.addl .li{background:var(--cell)}
+.showb{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);height:46px;border-radius:23px;padding:0 22px;display:flex;align-items:center;font-weight:600;font-size:15px;z-index:45;white-space:nowrap;cursor:pointer;background:var(--blue);color:#fff;box-shadow:0 6px 20px color-mix(in srgb,var(--blue) 45%,transparent)}
+/* typing */
+.tdim{position:absolute;inset:0;background:rgba(0,0,0,.3);z-index:15}
+.cmd{position:absolute;left:10px;right:10px;bottom:274px;max-height:248px;border-radius:24px;z-index:30;overflow-y:auto;padding:2px 8px 8px;display:flex;flex-direction:column}
+.cmd>*{flex:none}
+.scope{display:inline-flex;align-items:center;gap:4px;background:var(--label);color:var(--scr);border-radius:9px;padding:3px 8px;font-size:13px;font-weight:600;flex:none;cursor:pointer;max-width:130px;overflow:hidden;white-space:nowrap}
+.backb{position:absolute;left:12px;top:52px;width:34px;height:34px;border-radius:17px;display:grid;place-items:center;z-index:21;cursor:pointer;font-size:22px;line-height:1;color:var(--blue)}
+.count.pg{left:54px;height:34px;border-radius:17px}
+.top{background:var(--cell);border-radius:14px;padding:10px}
+.top .r{display:flex;gap:10px;align-items:center}
+.top .th{width:46px;height:46px;border-radius:10px;flex:none}
+.top b{display:block;font-size:15px}
+.top small{color:var(--label2);font-size:12px}
+.top .btns{display:flex;gap:6px;margin-top:9px}
+.top .btns span{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;height:34px;border-radius:10px;background:var(--fill);color:var(--blue);font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.top .btns span.pri{background:var(--blue);color:#fff}
+.mini{flex:none;height:26px;border-radius:13px;padding:0 9px;background:color-mix(in srgb,var(--blue) 15%,transparent);color:var(--blue);font-size:12px;font-weight:600;display:flex;align-items:center;cursor:pointer}
+.cmd .sec{margin:10px 6px 5px;display:flex;justify-content:space-between}
+.cmd .sec b{color:var(--blue);font-weight:500;cursor:pointer}
+.cmd .list{margin-bottom:0}
+.cmd .li{min-height:40px;font-size:14px;gap:9px}
+.cmd .li svg{flex:none;color:var(--blue)}
+.cmd .li.red,.cmd .li.red svg{color:var(--red)}
+.cmd .li .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmd .hd{display:flex;align-items:center;gap:6px;font-weight:600;font-size:15px;padding:10px 6px 8px}
+.cmd .hd span{color:var(--blue);font-size:20px;cursor:pointer;line-height:1}
+.newal{background:var(--cell);border-radius:14px;padding:14px;text-align:center}
+.newal .nm{font-size:18px;font-weight:600;border-bottom:2px solid var(--blue);display:inline-block;padding:0 4px 2px;margin:6px 0}
+.newal button{display:block;width:100%;margin-top:10px;border:0;border-radius:12px;padding:10px;font:600 15px -apple-system,sans-serif;background:var(--blue);color:#fff;cursor:pointer}
+.tfield{bottom:220px!important;right:62px}
+.tfield input{border:0;background:transparent;font:16px -apple-system,sans-serif;color:var(--label);outline:none;flex:1;min-width:30px;caret-color:var(--blue)}
+.tclose{bottom:220px!important}
+.kbd{position:absolute;left:0;right:0;bottom:0;height:212px;background:var(--kbd);z-index:22}
+.qt{height:38px;display:flex;align-items:center;font-size:14px;font-weight:500;padding:0 4px}
+.qt span{flex:1;text-align:center;cursor:pointer;border-left:.5px solid color-mix(in srgb,var(--label) 18%,transparent);white-space:nowrap}
+.qt span:first-child{border-left:0}
+.qt span b{color:var(--blue);margin-right:3px}
+.kr{display:flex;gap:5px;justify-content:center;margin-bottom:8px;padding:0 3px}
+.kr b{height:34px;flex:0 0 23px;border-radius:5px;background:var(--key);box-shadow:0 1px 0 rgba(0,0,0,.3);font:400 17px/34px -apple-system,sans-serif;text-align:center;cursor:pointer;color:var(--label)}
+.kr b:active{background:var(--fill)}
+.toast{position:absolute;top:92px;left:50%;transform:translateX(-50%);z-index:80;border-radius:16px;padding:8px 14px;font-size:13px;font-weight:600;max-width:250px;text-align:center}
+.selctl{display:inline-flex;background:var(--panel);border-radius:10px;padding:3px;margin:0 0 14px;font-size:14px;font-weight:500}
+.selctl button{border:0;background:transparent;font:inherit;color:var(--ink);padding:6px 12px;border-radius:8px;cursor:pointer}
+.selctl button.on{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+@media(max-width:900px){.row{grid-template-columns:minmax(0,1fr)}.q{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.parts{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<section class="band" style="background:var(--panel)"><div class="wrap">
+  <p style="font-size:14px;color:var(--ink2);margin-bottom:6px">Native iOS app (<code>gallery-ios/</code>) · design agreed with the owner 2026-12-05 · not built yet · no server work</p>
+  <h2 style="margin-bottom:12px">Search in the native iOS app</h2>
+  <div class="parts" style="margin-top:0">
+    <div><h3>Search where you are</h3><p>The Search tab never switches tabs: it turns into a field at the bottom of the page you're on, scoped to that page (Library, an album, a space…). On the Spaces and Albums lists it searches the list itself.</p></div>
+    <div><h3>Decided</h3><p>Quick filters are icons only. One layout of quick filters and widgets for every page; a widget for a filter the page already fixes hides there. An album or space is where you search, never a filter (the server refuses <code>albumId</code> with <code>withSharedSpaces</code>).</p></div>
+    <div><h3>Already in the app</h3><p>The data side is ported from Flutter: <code>SearchCalls</code> (<code>POST /search/options</code>, <code>/search/smart</code>, timeline buckets), <code>SearchScope</code>, <code>SearchSuggestions</code>. The layout, recents and saved state would live on the phone.</p></div>
+    <div><h3>Open</h3><p>Recent searches: one list for every page, or one per page? And when the top suggestion matches exactly, should Return pick it instead of searching for what the photos show?</p></div>
+  </div>
+  <p style="font-size:14px;color:var(--ink2);margin:14px 0 0">The phones below are clickable prototypes with sample data. Coloured squares stand in for photos.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h1>Quick filters and a Filters page made of widgets</h1>
+  <p class="lede">Above the search field sits one bar of icons. The first opens Filters, and the rest are your quick filters, each opening a picker that pulls up from the bottom. The Filters page is laid out like the home screen: every filter is a widget you can resize, reorder and hide. The phone is clickable.</p>
+  <div class="row" style="margin-top:26px">
+    <div><div class="phone" id="live"></div></div>
+    <div>
+      <div class="try"><b>Try it</b>
+        <ul>
+          <li>Tap the <b>person</b>, <b>calendar</b> or <b>pin</b> icon: a picker pulls up while the photos stay above it. Tap the grabber to pull it higher.</li>
+          <li>Tap the <b>sliders</b> icon for the Filters page. Tap values right inside the widgets.</li>
+          <li>Tap <b>Edit</b> (or long-press an icon in the bar):
+            <ul>
+              <li>Drag widgets to reorder them.</li>
+              <li>Tap the blue corner badge to resize, or the grey "−" to hide.</li>
+              <li>Arrange the quick filters at the top.</li>
+            </ul>
+          </li>
+          <li>Tap the <b>search field</b> itself to type (see the next section).</li>
+        </ul>
+      </div>
+      <div class="parts">
+        <div><h3>The bar: icons only</h3><p>The sliders icon opens Filters and always stays first. Up to five quick filters follow, in your order. An active one turns blue; People shows the face you picked, with a badge when there are more. The sliders icon shows how many filters are set outside the bar.</p></div>
+        <div><h3>Pull-up pickers</h3><p>A quick filter opens a picker sheet at half height, so the results stay visible above it, with the count updating in the sheet's title. It pulls up to full height for long lists. People has search, All / People / Pets, and faces with counts. When drills from years into months. Places folds cities under countries.</p></div>
+        <div><h3>Filters, as widgets</h3><p>Every filter the web has. Sizes follow the home screen: a 1×1 toggle, a strip, a small square, a medium and a large widget. A bigger widget shows more and lets you pick right in it, so a large People widget is a whole face picker. Tapping a widget's title opens its full picker.</p></div>
+        <div><h3>Editing, like the home screen</h3><p>Widgets jiggle; drag to move, tap the corner to resize, "−" to hide. Hidden filters wait in a list to come back. The quick filter row at the top of the page is the same bar as above the field, so its order is set here too.</p></div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band idea"><div class="wrap">
+  <h2>Typing in the search field: search, recents and actions in one list</h2>
+  <p>Tapping the field brings up the keyboard, and the bar of icons gives way to one list that changes as you type, like ⌘K on the web. It finds filters, opens albums and spaces, and runs actions on the photos you've selected. Everything above stays as it is; this is what happens once the keyboard is up.</p>
+  <div class="row" style="margin-top:22px">
+    <div>
+      <div class="selctl" id="selctl"><button class="on" data-s="0">Nothing selected</button><button data-s="12">12 photos selected</button></div>
+      <div class="phone" id="type"></div>
+    </div>
+    <div>
+      <div class="try"><b>Try it</b> (type on your keyboard or tap the keys)
+        <ul>
+          <li>Before typing: recent searches, and recently opened albums and spaces.</li>
+          <li>Type <b>kyo</b>, <b>anna</b>, <b>2024</b> or <b>jun</b>. A filter becomes a token in the field, and Return searches for what the photo shows.</li>
+          <li>Tap <b>@</b> <b>#</b> <b>/</b> or <b>&gt;</b> in the bar above the keys to look only at people, tags, albums and spaces, or actions.</li>
+          <li>Switch to <b>12 photos selected</b>: actions come first. Try <b>Add to album…</b>, then type to narrow the albums.</li>
+        </ul>
+      </div>
+      <div class="parts">
+        <div><h3>Before you type</h3><p>Your recent searches, each a whole combination ("Anna · Kyoto") that comes back in one tap, with Clear beside the heading. Below them, the albums and spaces you opened last. With photos selected, the actions for them come first.</p></div>
+        <div><h3>As you type</h3><p>One list in a fixed order: <b>Filters</b> (people, places, tags, dates, camera, each with a count; tapping one adds a token), <b>Albums &amp; spaces</b> (tapping opens one), <b>Actions</b>, and last <b>Photos that look like "…"</b>, which is also what Return does.</p></div>
+        <div><h3>The same prefixes as the web</h3><p><code>@</code> people, <code>#</code> tags, <code>/</code> albums and spaces, <code>&gt;</code> actions and places to go. The iOS keyboard hides symbols behind "123", so the strip above the keys, where word suggestions usually go, holds the four prefixes.</p></div>
+        <div><h3>Actions</h3><p>With photos selected: add to album or space, create an album, share, favorite, download, change date or location, archive, delete. With nothing selected, they act on the results: "Add all 412 to an album", "New album from these", "Select all", a slideshow. Then "Go to" Settings, Trash, Backup, Map.</p></div>
+        <div><h3>Actions that ask for more</h3><p>"Add to album…" turns the list into an album picker, which your typing narrows. "Create album" uses what you've typed as the name. Delete still asks first, as it does from the selection bar.</p></div>
+        <div><h3>What it needs</h3><p>No server work. Actions are the app's existing selection actions, albums and spaces are on the phone, and recents are stored on the phone too (ten, one list for every page). An action you aren't allowed to take, such as adding to a space where you're a viewer, isn't listed.</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="shots" style="margin-top:30px">
+    <div><div class="phone" id="t1"></div><p class="cap">Tapped the field: recent searches and recently opened places.</p></div>
+    <div><div class="phone" id="t2"></div><p class="cap">Typed "kyo": the place, the albums, and a "looks like" search, in that order.</p></div>
+    <div><div class="phone" id="t3"></div><p class="cap">12 photos selected: their actions lead, then recents.</p></div>
+    <div><div class="phone" id="t4"></div><p class="cap">"&gt;" with nothing selected: actions on the 412 results, then places to go.</p></div>
+  </div>
+</div></section>
+
+<section class="band idea"><div class="wrap">
+  <h2>Albums and spaces in search: where you search, not a filter</h2>
+  <p>Picking an album or space takes the search there. Its page opens, the search stays open, and your filters come along: "Anna, 2024" in your Library becomes "Anna, 2024" in Summer 2024. The field always says where you're searching, as a dark first token ("Summer 2024 ▾").</p>
+  <div class="shots" style="margin-top:22px">
+    <div><div class="phone" id="n1"></div><p class="cap">"2024 sumer" with 12 selected: the album is the top hit, with "Search in it" and "Add 12" one tap away.</p></div>
+    <div><div class="phone" id="n2"></div><p class="cap">In Summer 2024 with Anna still set. ‹ goes back to the Library with Anna kept.</p></div>
+    <div><div class="phone" id="n3"></div><p class="cap">Tap the dark token (or type /): the Library and the page you came from come first, then every album and space.</p></div>
+  </div>
+  <div class="parts">
+    <div><h3>Why not a filter</h3><p>Without server work an album can only be <i>where</i> you search. The server refuses an album together with the Library's spaces and partners ("Cannot use albumId with withSharedSpaces"), and it takes one album at a time when browsing. So "Library photos that are in Summer 2024" is the same as searching in Summer 2024. "In any of these three albums" across the Library is possible later, but it needs a server change.</p></div>
+    <div><h3>Moving around without losing filters</h3><p>Filters belong to the search, not the page. ‹ (or a swipe back) returns to the previous page with them. The dark token, or <code>/</code>, lists "Library", "Back to …", then every album and space, so you can hop from an album to a space to the Library. The ✕ next to the field ends the search and clears it, staying on whichever page you're on.</p></div>
+    <div><h3>Fuzzy, in any order</h3><p>Every word you type has to match a word of the name in any order: as a prefix, as the end of a year ("24" for 2024), or with one typo (a letter missing, extra or swapped) in words of three letters or more. "2024 summer", "sumer 24" and "kyto" all work. The same matching covers people, places, tags, cameras, albums, spaces and actions, best matches first.</p></div>
+    <div><h3>The top hit carries its actions</h3><p>The best album or space match gets a card: "Search in it", and with photos selected, "Add 12". Other album rows get a small "+ 12" button. Adding your selection to an album from the main timeline is type, tap, done. The album picker under "Add to album…" uses the same fuzzy matching.</p></div>
+  </div>
+</div></section>
+
+<section class="band idea"><div class="wrap">
+  <h2>The three moments</h2>
+  <p>The same prototype, opened at each step. Each phone works on its own.</p>
+  <div class="shots">
+    <div><div class="phone" id="s1"></div><p class="cap">People pulled up from the bar, Anna picked. The results above already show her photos.</p></div>
+    <div><div class="phone" id="s2"></div><p class="cap">The Filters page with Videos and ★4+ set. The sliders icon in the bar shows 2.</p></div>
+    <div><div class="phone" id="s3"></div><p class="cap">Editing: widgets jiggle, the quick filter row sits on top, and hidden filters wait below.</p></div>
+  </div>
+</div></section>
+
+<section class="band idea"><div class="wrap">
+  <div class="q">
+    <div><h3>Decided</h3><p>The quick filters are icons only, from the start; VoiceOver reads their names. There's one layout for every page: a widget for something the page already fixes (Albums inside an album) just hides there.</p></div>
+    <div><h3>Still open, for typing</h3><p>Should recent searches be one list for every page (my pick) or kept per page? And when the top suggestion matches exactly ("Kyoto"), should Return pick it instead of searching for what the photos show?</p></div>
+    <div><h3>What it needs</h3><p>No server work. Counts in every widget come from <code>POST /search/options</code>, and results from <code>/timeline/buckets</code> or <code>/search/smart</code>. The layout is stored on the phone (a new <code>90000</code>-block store key).</p></div>
+  </div>
+</div></section>
+
+<script>
+{
+const I={
+ mag:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>',
+ x:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+ check:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+ people:'<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.2"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7z"/></svg>',
+ places:'<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>',
+ when:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+ tags:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.4" fill="currentColor"/></svg>',
+ camera:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg>',
+ rating:'<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z"/></svg>',
+ media:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.2v5.6l4.6-2.8z" fill="currentColor"/></svg>',
+ albums:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M6 4h12"/></svg>',
+ text:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>',
+ favorites:'<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-8-5.2-8-11.2A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8C20 15.8 12 21 12 21z"/></svg>',
+ archive:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v11h14V9M10 13h4"/></svg>',
+ untagged:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M3 12V4h8l10 10-8 8z"/><path d="M3 3l18 18"/></svg>',
+ sliders:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></svg>',
+ smart:'<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.3L20.5 10l-6.3 2.2L12 18.5l-2.2-6.3L3.5 10l6.3-1.7zM19 15l1 2.6 2.6 1-2.6 1L19 22l-1-2.4-2.6-1 2.6-1z"/></svg>',
+ plus:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+ share:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M6 11H5v10h14V11h-1"/></svg>',
+ down:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13M7.5 11.5 12 16l4.5-4.5M5 20h14"/></svg>',
+ trash:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 6h16M9 6V4h6v2M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg>',
+ gear:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>',
+ cloud:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M7 18h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.6 1.5A3.3 3.3 0 0 0 7 18z"/></svg>',
+ clock:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+ spaces:'<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="8.5" cy="8.5" r="3.4"/><circle cx="16.5" cy="9.5" r="2.8"/><path d="M2 19.5c.5-3.6 3.1-5.8 6.5-5.8s6 2.2 6.5 5.8zM15.6 13.8c3.2-.4 5.8 1.6 6.4 5.7h-5.4c-.2-2.2-.6-4-1-5.7z"/></svg>',
+ kbdown:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+ resize:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>'
+};
+const sm=(k,s)=>I[k].replace(/width="20" height="20"/,`width="${s}" height="${s}"`);
+const pal=[["#9cc6e4","#3b78a6"],["#86a85a","#2f4a1c"],["#f6b26b","#b8475b"],["#ead7b0","#b08d5f"],["#cfa883","#6b4a35"],["#eef2f5","#9fb2c4"],["#5fc0d2","#1c5d7a"],["#3a3d58","#8d99ae"],["#d98f6f","#7a3b2c"],["#a8c686","#4f6b3a"]];
+const FACE={Anna:"#e2557a",Ben:"#2e9e5b",Mia:"#3b82f6",Zoe:"#e07a12",Leo:"#7c5cd6",Kai:"#0f9fa8",Noah:"#b5487e",Ella:"#4a7f9e",Luna:"#8a6d4b",Max:"#5d6b7a"};
+const face=(n,sz)=>`<span class="face" style="background:${FACE[n]};${sz?`width:${sz}px;height:${sz}px;font-size:${Math.round(sz*.42)}px`:''}">${n[0]}</span>`;
+function tiles(seed,n){let s=seed,h='';const r=()=>(s=s*16807%2147483647)/2147483647;
+ for(let i=0;i<n;i++){const p=pal[Math.floor(r()*pal.length)],a=Math.floor(r()*360),x=Math.floor(r()*80+10),y=Math.floor(r()*70+15);
+  h+=`<span style="background:radial-gradient(circle at ${x}% ${y}%,rgba(255,255,255,.35),transparent 38%),linear-gradient(${a}deg,${p[0]},${p[1]})"></span>`}
+ return h}
+const chrome=`<div class="island"></div><div class="sb"><span>9:41</span><i></i></div><div class="home"></div>`;
+
+/* data */
+const TOTAL=12480;
+const F={people:{n:'People',kind:'pick',multi:1,sizes:['s','m','l','c']},when:{n:'When',kind:'pick',sizes:['m','s','l','c']},places:{n:'Places',kind:'pick',sizes:['s','m','l','c']},
+ media:{n:'Photo or video',sh:'Media',kind:'pick',sizes:['f','w','c']},rating:{n:'Rating',kind:'pick',sizes:['f','w','c']},favorites:{n:'Favorites',kind:'tog',sizes:['c','w']},
+ tags:{n:'Tags',kind:'pick',multi:1,sizes:['w','s','m','c']},camera:{n:'Camera',kind:'pick',sizes:['w','s','c']},albums:{n:'Albums',kind:'pick',sizes:['c','w']},
+ text:{n:'Text in photo',sh:'Text',kind:'pick',sizes:['f','w','c']},archive:{n:'Archived',kind:'tog',sizes:['c','w']},untagged:{n:'Untagged',kind:'tog',sizes:['c','w']}};
+const SPAN={c:[1,1],w:[2,1],s:[2,2],f:[4,1],m:[4,2],l:[4,4]};
+const PEOPLE=[['Anna',412],['Ben',388],['Mia',201],['Luna',120,1],['Zoe',96],['Leo',64],['Max',64,1],['Kai',31],['Noah',22],['Ella',18]];
+const PLACES=[['Japan',260,[['Kyoto',212],['Tokyo',48]]],['Portugal',140,[['Lisbon',98],['Porto',42]]],['South Africa',61,[['Cape Town',61]]],['Italy',44,[['Dolomites',44]]],['Germany',30,[['Berlin',30]]]];
+const YEARS=[[2026,1400],[2025,1200],[2024,2400],[2023,2900],[2022,2100],[2021,1500],[2020,900],[2019,800]];
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],MW=[.6,.5,.7,.8,1,1.3,1.6,1.5,1,.8,.6,1.6];
+const LISTS={tags:[['#beach',540],['#food',410],['#hike',220],['#birthday',130],['#snow',90]],camera:[['iPhone 15 Pro',6100],['X100V',1400],['Pixel 8',900],['GoPro 11',310]],rating:[['★1+',2600],['★2+',2100],['★3+',1500],['★4+',820],['★5',240]],media:[['Photos',11300],['Videos',1180]],albums:[['In an album',5200],['Not in one',7280]],text:[['receipt',38],['menu',52],['sign',140],['ticket',27]]};
+const TOG={favorites:640,archive:210,untagged:3100};
+const mc=(y,m)=>{if(y===2019&&m<3||y===2020&&(m===3||m===4))return 0;const yc=YEARS.find(x=>x[0]===y)[1];return Math.round(yc/12*MW[m])};
+function vc(k,v){if(k in TOG)return TOG[k];if(k==='smart')return 140;
+ if(k==='people')return PEOPLE.find(p=>p[0]===v)[1];
+ if(k==='places'){for(const c of PLACES){if(c[0]===v)return c[1];const t=c[2].find(x=>x[0]===v);if(t)return t[1]}}
+ if(k==='when'){const y=+v.slice(-4);if(v.length===4)return YEARS.find(x=>x[0]===y)[1];return mc(y,MON.indexOf(v.slice(0,3)))}
+ return (LISTS[k].find(x=>x[0]===v)||[0,0])[1]}
+let PAGE=null;
+function count(a){const f=[];for(const k in a)for(const v of a[k])f.push(vc(k,v)/TOTAL);let n=f.length?TOTAL*f.reduce((p,x)=>p*x,1)*5**(f.length-1):TOTAL;n=n<1?0:Math.round(n);
+ if(PAGE){const pc=PAGE.c;n=f.length?Math.min(pc,Math.round(n*pc/TOTAL*3)):pc}return n}
+/* fuzzy: every typed word matches some word of the name, in any order, by prefix, a year's end ("24"), or one typo */
+const words=s=>s.toLowerCase().replace(/[^a-z0-9à-ÿ ]/g,' ').split(/\s+/).filter(Boolean);
+function ed1(a,b){if(a===b)return true;const la=a.length,lb=b.length;if(Math.abs(la-lb)>1)return false;let i=0;while(i<la&&i<lb&&a[i]===b[i])i++;
+ if(la===lb)return a.slice(i+1)===b.slice(i+1)||(a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2));return la>lb?a.slice(i+1)===b.slice(i):a.slice(i)===b.slice(i+1)}
+function wordHit(q,w){if(w.startsWith(q))return 3;if(/^\d{2,}$/.test(q)&&w.endsWith(q))return 2;
+ if(q.length>=3)for(const d of [0,1,-1]){const pre=w.slice(0,q.length+d);if(pre.length>=q.length-1&&ed1(q,pre))return 1}return 0}
+function fuzzy(name,query){const qs=words(query),ws=words(name);if(!qs.length)return 1;let s=0;for(const q of qs){let b=0;for(const w of ws)b=Math.max(b,wordHit(q,w));if(!b)return 0;s+=b}return s}
+const withV=(a,k,v)=>({...a,[k]:F[k].multi?[...(a[k]||[]).filter(x=>x!==v),v]:[v]});
+const fmt=n=>n.toLocaleString('en-US');
+F.smart={n:'Looks like',kind:'smart',sizes:[]};
+const short=(st,k)=>{const a=st.act[k];if(k==='smart')return `“${a[0]}”`;if(!a)return F[k].sh||F[k].n;if(k in TOG)return F[k].n;return k==='people'||k==='tags'?(a.length>1?`${a[0]} +${a.length-1}`:a[0]):a[0]};
+
+function mk(o){return Object.assign({quick:['people','when','places'],tiles:[['people','s'],['when','s'],['places','m'],['favorites','c'],['media','w'],['archive','c'],['rating','f'],['tags','w'],['camera','w'],['text','f'],['albums','c'],['untagged','c']],hidden:[],act:{},sheet:null,tall:false,center:false,editing:false,qmenu:false,q:'',ptype:'all',openY:null,openC:null,typing:false,text:'',sel:0,mode:null,modeN:0,toast:'',noRecent:false,page:null,stack:[]},o)}
+
+/* bar */
+function bar(st){const extra=Object.keys(st.act).filter(k=>k!=='smart'&&!st.quick.includes(k)).length;
+ let h=`<div class="qbar glass"><span class="qb${extra?' on':''}" data-a="center" title="Filters">${I.sliders}${extra?`<span class="n">${extra}</span>`:''}</span><span class="sep"></span>`;
+ st.quick.forEach(k=>{const a=st.act[k];let inner=I[k];if(k==='people'&&a)inner=face(a[0],30)+(a.length>1?`<span class="n">${a.length}</span>`:'');
+  h+=`<span class="qb${a&&k!=='people'?' on':''}" data-a="quick" data-k="${k}" title="${F[k].n}">${inner}</span>`});
+ return h+'</div>'}
+/* pull-up pickers */
+function picker(st){const k=st.sheet,a=st.act[k]||[],q=st.q.toLowerCase(),would=v=>a.includes(v)?count(st.act):count(withV(st.act,k,v));let b='';
+ if(k==='people'){
+  b+=`<div class="srch">${sm('people',14)}<input data-q placeholder="Search people" value="${st.q.replace(/"/g,'&quot;')}"></div>`;
+  b+=`<div class="seg">${['all','people','pets'].map(t=>`<span class="${st.ptype===t?'on':''}" data-a="ptype" data-v="${t}">${t==='all'?'All':t==='people'?'People':'Pets'}</span>`).join('')}</div>`;
+  const list=PEOPLE.filter(p=>(st.ptype==='all'||(st.ptype==='pets')===!!p[2])&&p[0].toLowerCase().includes(q));
+  b+=`<div class="pgrid">${list.map(([n])=>{const on=a.includes(n),w=would(n);return `<div class="pp${on?' on':''}${!on&&!w?' dim':''}" data-a="val" data-k="people" data-v="${n}">${face(n)}<span>${n}</span><em>${fmt(on?vc('people',n):w)}</em></div>`}).join('')}</div>`;
+  if(a.length>1)b+=`<p style="font-size:12px;color:var(--label2);margin:12px 4px 0">Showing photos with all of them.</p>`}
+ else if(k==='when'){const cur=a[0]||'';
+  b+=`<div class="ranges">${[['This month','Dec 2026'],['This year','2026'],['Last year','2025']].map(([l,v])=>`<span class="${cur===v?'on':''}" data-a="val" data-k="when" data-v="${v}">${l}</span>`).join('')}</div><div class="list">`;
+  YEARS.forEach(([y])=>{const ys=String(y),on=cur===ys;b+=`<div class="li" data-a="val" data-k="when" data-v="${ys}"><span class="ck">${on?'✓':''}</span><span class="nm">${y}</span><em>${fmt(on?count(st.act):would(ys))}</em><span class="car" data-a="openY" data-v="${y}">${st.openY===y?'▴':'▾'} months</span></div>`;
+   if(st.openY===y)b+=`<div class="mgrid">${MON.map((m,i)=>{const v=`${m} ${y}`,n=mc(y,i)?(cur===v?count(st.act):would(v)):0;return `<span class="${cur===v?'on':''}${n?'':' dim'}" ${n||cur===v?`data-a="val" data-k="when" data-v="${v}"`:''}>${m}<em>${n?fmt(n):'–'}</em></span>`}).join('')}</div>`});
+  b+='</div>'}
+ else if(k==='places'){b+=`<div class="srch">${sm('places',14)}<input data-q placeholder="City or country" value="${st.q.replace(/"/g,'&quot;')}"></div><div class="list">`;
+  PLACES.forEach(([c,n,cities])=>{const hit=c.toLowerCase().includes(q)||cities.some(t=>t[0].toLowerCase().includes(q));if(!hit)return;const cityHit=q&&cities.some(t=>t[0].toLowerCase().includes(q));
+   const on=a[0]===c,openC=st.openC===c||cityHit||cities.some(t=>t[0]===a[0]);
+   b+=`<div class="li" data-a="val" data-k="places" data-v="${c}"><span class="ck">${on?'✓':''}</span><span class="nm">${c}</span><em>${fmt(on?count(st.act):would(c))}</em><span class="car" data-a="openC" data-v="${c}">${openC?'▴':'▾'} cities</span></div>`;
+   if(openC)cities.forEach(([t])=>{const o=a[0]===t;b+=`<div class="li sub" data-a="val" data-k="places" data-v="${t}"><span class="ck">${o?'✓':''}</span><span class="nm">${t}</span><em>${fmt(o?count(st.act):would(t))}</em></div>`})});
+  b+='</div>'}
+ else{b+=`<div class="list">${LISTS[k].map(([v])=>{const on=a.includes(v),w=would(v);return `<div class="li${!on&&!w?' dim':''}" data-a="val" data-k="${k}" data-v="${v}"><span class="ck">${on?'✓':''}</span><span class="nm">${v}</span><em>${fmt(on?vc(k,v):w)}</em></div>`}).join('')}</div>`;
+  if(F[k].multi)b+=`<p style="font-size:12px;color:var(--label2);margin:0 4px">Any of the chosen tags.</p>`}
+ return `<div class="sheet" style="height:${st.tall?88:56}%"><div class="grab" data-a="tall"></div><div class="sh"><span>${a.length?'<span class="clr" data-a="clearK">Clear</span>':''}</span><span class="t">${F[k].n}<small>${fmt(count(st.act))} photos</small></span><span class="rb glass" data-a="closesheet">${I.check}</span></div><div class="sbody">${b}</div></div>`}
+/* widgets */
+function widget(st,k,size,i){const a=st.act[k]||[],on=a.length>0,ed=st.editing,sp=SPAN[size];let body='';const t=F[k].n;
+ const head=(extra)=>`<h6>${sm(k,14)}${t}${size==='s'?'':extra||''}</h6>`;
+ const vchip=(v,lab)=>`<span class="vc${a.includes(v)?' on':''}" data-a="val" data-k="${k}" data-v="${v}">${lab||v}</span>`;
+ if(size==='c')body=`${sm(k,20)}<span>${on?short(st,k):(F[k].sh||t)}</span>`;
+ else if(F[k].kind==='tog')body=`<h6>${sm(k,14)}${t}<span style="margin-left:auto" class="sw"></span></h6><span style="font-size:12px;opacity:.75">${fmt(TOG[k])} photos</span>`;
+ else if(k==='people'){const n=size==='s'?4:size==='m'?5:12,cols=size==='m'?5:size==='l'?4:2,fz=size==='s'?36:size==='m'?40:46;
+  body=head(`<em>${on?a.length+' picked':''}</em>`)+`<div style="display:grid;grid-template-columns:repeat(${cols},1fr);gap:${size==='l'?10:5}px 4px;justify-items:center;flex:1;align-content:center">${PEOPLE.slice(0,n).map(([p])=>`<span data-a="val" data-k="people" data-v="${p}" style="display:flex;flex-direction:column;align-items:center;font-size:11px;gap:2px;opacity:${!a.includes(p)&&!count(withV(st.act,'people',p))?.35:1}">${a.includes(p)?face(p,fz).replace('style="','style="box-shadow:0 0 0 2px #fff,0 0 0 4px rgba(255,255,255,.45);'):face(p,fz)}${size!=='s'?`<span>${p}</span>`:''}</span>`).join('')}</div>`}
+ else if(k==='when'){const cur=a[0]||'';const ys=YEARS.slice().reverse();
+  body=head(`<em>${on?cur:'Any time'}</em>`)+`<div class="bars">${ys.map(([y,c])=>`<span class="${cur.endsWith(String(y))?'on':''}" style="height:${c/29}%" data-a="val" data-k="when" data-v="${y}" title="${y}"></span>`).join('')}</div><div style="display:flex;justify-content:space-between;font-size:10px;opacity:.7"><span>2019</span><span>2026</span></div>`;
+  if(size==='l'){const y=cur?+cur.slice(-4):2026;body+=`<div style="font-size:12px;font-weight:600;margin-top:4px">${y}</div><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:4px">${MON.map((m,i)=>`<span class="vc${cur===m+' '+y?' on':''}" style="text-align:center;padding:4px 0;${mc(y,i)?'':'opacity:.35'}" ${mc(y,i)?`data-a="val" data-k="when" data-v="${m} ${y}"`:''}>${m}</span>`).join('')}</div>`}}
+ else if(k==='places'){const rows=size==='s'?3:size==='m'?3:8;const list=PLACES.flatMap(c=>[[c[0],c[1]],...(size==='l'?c[2]:[])]).slice(0,rows);
+  if(size==='m')body=head(`<em>${on?a[0]:''}</em>`)+`<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 14px">${PLACES.flatMap(c=>[[c[0],c[1]],...c[2]]).sort((x,y)=>y[1]-x[1]).slice(0,6).map(([p,n])=>`<span class="lr${a[0]===p?' on':''}" data-a="val" data-k="places" data-v="${p}">${p}<em>${fmt(n)}</em></span>`).join('')}</div>`;
+  else body=head()+list.map(([p,n])=>`<span class="lr${a[0]===p?' on':''}" data-a="val" data-k="places" data-v="${p}" style="${PLACES.some(c=>c[0]===p)?'':'padding-left:12px'}">${p}<em>${fmt(n)}</em></span>`).join('')}
+ else if(k==='rating'){if(size==='f'){const cur=a[0]?+a[0][1]:0;body=head(`<em>${on?'at least '+cur:''}</em>`)+`<div class="stars">${[1,2,3,4,5].map(s=>`<span class="${s<=cur?'on':''}" data-a="val" data-k="rating" data-v="${s===5?'★5':'★'+s+'+'}">★</span>`).join('')}</div>`}else body=head(`<em>${on?a[0]:'Any'}</em>`)}
+ else if(k==='media'){const cur=a[0]||'All';body=size==='f'?head()+`<div class="segw">${['All','Photos','Videos'].map(v=>`<span class="${cur===v?'on':''}" data-a="${v==='All'?'clearW':'val'}" data-k="media" data-v="${v}">${v}</span>`).join('')}</div>`:`<h6>${sm(k,14)}Media</h6><span style="font-size:12px;opacity:.75">${cur==='All'?'Photos and videos':cur}</span>`}
+ else if(k==='text')body=head()+`<div style="background:var(--fill);border-radius:9px;height:26px;display:flex;align-items:center;padding:0 8px;font-size:12px;${on?'':'color:var(--label2)'}">${on?'“'+a[0]+'”':'receipt, menu, a sign…'}</div>`;
+ else{const list=LISTS[k].slice(0,size==='w'?2:size==='s'?4:5);body=head()+`<div class="vf">${list.map(([v])=>vchip(v)).join('')}</div>`}
+ const act=ed?'':F[k].kind==='tog'?'data-a="tog"':'data-a="pick"';
+ return `<div class="w ${size==='c'?'c':''}${on?' on':''}${ed?' jig':''}" style="grid-column:span ${sp[0]};grid-row:span ${sp[1]}" data-k="${k}" ${act} ${ed?`data-ti="${i}"`:''}>${ed?`<span class="bdg minus" data-a="hide" data-i="${i}">−</span>${F[k].sizes.length>1?`<span class="bdg size" data-a="resize" data-i="${i}">${I.resize}</span>`:''}`:''}<div class="in">${body}</div></div>`}
+function center(st){const n=count(st.act),any=Object.keys(st.act).length;
+ let h=`<div class="center"><div class="ch"><b>Filters</b><span style="display:flex;gap:8px">${!st.editing&&any?'<span class="pill glass" data-a="clearAll" style="color:var(--blue)">Clear</span>':''}<span class="pill ${st.editing?'blue':'glass'}" data-a="${st.editing?'done':'edit'}">${st.editing?'Done':'Edit'}</span></span></div><div class="cbody">`;
+ if(st.editing){h+=`<div class="sec" style="margin-top:2px">Quick filters in the search bar</div><div class="qedit"><span class="qb" style="opacity:.5">${I.sliders}</span>${st.quick.map((k,i)=>`<span class="qb jig" data-qi="${i}">${I[k]}<span class="bdg minus" data-a="qrm" data-i="${i}">−</span></span>`).join('')}${st.quick.length<5?`<span class="qb" data-a="qmenu" style="color:var(--blue);font-size:24px;font-weight:300">+</span>`:''}</div>`;
+  if(st.qmenu){h+=`<div class="list" style="margin-top:8px">${Object.keys(F).filter(k=>k!=='smart'&&!st.quick.includes(k)).map(k=>`<div class="li" data-a="qadd" data-k="${k}">${sm(k,16)}<span class="nm">${F[k].n}</span><span style="color:var(--green);font-weight:700">+</span></div>`).join('')}</div>`}
+  h+=`<div class="sec">Widgets · drag to move</div>`}
+ h+=`<div class="wg">${st.tiles.map(([k,s],i)=>widget(st,k,s,i)).join('')}</div>`;
+ if(st.editing&&st.hidden.length)h+=`<div class="sec">Hidden</div><div class="list">${st.hidden.map(k=>`<div class="li" data-a="unhide" data-k="${k}">${sm(k,16)}<span class="nm">${F[k].n}</span><span style="color:var(--green);font-weight:700">+</span></div>`).join('')}</div>`;
+ h+=`</div>${st.editing?'':`<span class="showb" data-a="closecenter">Show ${fmt(n)} photos</span>`}</div>`;
+ return h}
+/* typing */
+const ALB=[['Kyoto 2023','album',212,2],['Japan trip','album',260,6],['Dolomites','album',96,1],['Summer 2024','album',388,0],['Christmas','album',140,8],['Summer in Lisbon','album',98,3],['Family','space',2642,2],['Family recipes','space',318,4],['Hiking club','space',540,9]];
+const pageOf=n=>{const a=ALB.find(x=>x[0]===n);return {n:a[0],t:a[1],c:a[2],p:a[3]}};
+const albHits=(p,lim)=>ALB.map(a=>[a,fuzzy(a[0],p)]).filter(x=>x[1]).sort((x,y)=>y[1]-x[1]).slice(0,lim).map(x=>x[0]);
+const RECENT=[['Anna · Kyoto',{people:['Anna'],places:['Kyoto']}],['“receipt”',{smart:['receipt']}],['Videos · 2024',{media:['Videos'],when:['2024']}],['#beach · ★4+',{tags:['#beach'],rating:['★4+']}]];
+const ACT_SEL=[['addAlbum','Add to album…','albums'],['createAlbum','Create album','plus'],['addSpace','Add to space…','spaces'],['share','Share','share'],['favorite','Favorite','favorites'],['download','Download','down'],['date','Change date & time','when'],['location','Change location','places'],['archive','Archive','archive'],['delete','Delete','trash']];
+const actRes=n=>[['selectAll',`Select all ${fmt(n)}`,'plus'],['addAlbumAll',`Add all ${fmt(n)} to an album…`,'albums'],['createAll',`New album from these ${fmt(n)}`,'plus'],['slideshow','Slideshow of these','media']];
+const NAV=[['Settings','gear'],['Trash','trash'],['Backup','cloud'],['Map','places'],['People','people']];
+const allActs=st=>st.sel?ACT_SEL:[...actRes(count(st.act)),...NAV.map(([n,i])=>['nav:'+n,'Go to '+n,i])];
+const li=(attrs,ic,label,right,cls)=>`<div class="li ${cls||''}" ${attrs}>${ic}<span class="nm">${label}</span>${right||''}</div>`;
+const sec=(t,extra)=>`<div class="sec"><span>${t}</span>${extra||''}</div>`;
+function filterHits(st,p){const o=[],add=(k,v,name)=>{const s=fuzzy(name||v,p);if(s)o.push([k,v,s])},lp=p.toLowerCase().trim();
+ PEOPLE.forEach(([n])=>add('people',n));
+ PLACES.forEach(([c,,cs])=>{add('places',c);cs.forEach(([t])=>add('places',t))});
+ LISTS.tags.forEach(([t])=>add('tags',t));
+ YEARS.forEach(([y])=>add('when',String(y)));
+ if(lp.length>=2&&!/\d/.test(lp))MON.forEach(m=>{if(m.toLowerCase().startsWith(lp.slice(0,3))&&m.toLowerCase().startsWith(lp.slice(0,m.length)))o.push(['when',m+' 2025',3])});
+ LISTS.camera.forEach(([c])=>add('camera',c));
+ if(lp.length>=3){add('media','Videos');add('media','Photos');add('favorites','on','Favorites')}
+ return o.sort((a,b)=>b[2]-a[2]).slice(0,4)}
+function sugRow(st,k,v){const on=(st.act[k]||[]).includes(v),n=on?count(st.act):count(withV(st.act,k,v)),ic=k==='people'?face(v,24):sm(k,17);
+ return li(`data-a="sug" data-k="${k}" data-v="${v}"`,ic,k==='favorites'?'Favorites':v,`<em>${on?'✓ ':''}${fmt(n)}</em>`,!on&&!n?'dim':'')}
+const albRow=([n,t],st)=>li(`data-a="goto" data-v="${n}"`,sm(t==='space'?'spaces':'albums',17),n,st&&st.sel?`<span class="mini" data-a="toAlbum" data-v="${n}">+ ${st.sel}</span>`:`<em>${t==='space'?'Space':'Album'} ›</em>`);
+const thumb=i=>`background:linear-gradient(140deg,${pal[i][0]},${pal[i][1]})`;
+function topHit(st,a){const here=st.page&&st.page.n===a[0],kind=a[1]==='space'?'Space':'Album';
+ return sec('Top hit')+`<div class="top"><div class="r"><span class="th" style="${thumb(a[3])}"></span><span><b>${a[0]}</b><small>${kind} · ${fmt(a[2])} photos</small></span></div><div class="btns">${here?'<span style="color:var(--label2);cursor:default">You’re searching here</span>':`<span class="pri" data-a="goto" data-v="${a[0]}">${I.mag.replace(/width="17" height="17"/,'width="13" height="13"')}Search in it</span>`}${st.sel?`<span data-a="toAlbum" data-v="${a[0]}">${sm('plus',13)}Add ${st.sel}</span>`:''}</div></div>`}
+const actRow=([id,l,ic])=>li(`data-a="cmd" data-v="${id}"`,sm(ic,17),l,'',id==='delete'?'red':'');
+function cmdPanel(st){const t=st.text,pre='@#/>'.includes(t[0]||'§')?t[0]:'',p=(pre?t.slice(1):t).trim(),lp=p.toLowerCase(),has=s=>!lp||fuzzy(s,p)>0;let h='';
+ if(st.mode==='album'){h+=`<div class="hd"><span data-a="mback">‹</span>Add ${fmt(st.modeN)} photos to</div><div class="list">${li('data-a="cmd" data-v="createAlbum"',sm('plus',17),'New album…','')}${albHits(p,9).filter(a=>a[1]==='album').map(([n])=>li(`data-a="toAlbum" data-v="${n}"`,sm('albums',17),n,'<em>›</em>')).join('')}</div>`;return h}
+ if(st.mode==='create'){const nm=p||'Untitled album';return `<div class="hd"><span data-a="mback">‹</span>New album</div><div class="newal"><div style="font-size:12px;color:var(--label2)">Type to name it</div><div class="nm">${nm.replace(/</g,'&lt;')}</div><div style="font-size:13px;color:var(--label2)">with ${fmt(st.modeN)} photos</div><button data-a="doCreate">Create</button></div>`}
+ if(!t){
+  if(st.sel)h+=sec(`${st.sel} selected`)+`<div class="list">${ACT_SEL.slice(0,4).map(actRow).join('')}${li('data-a="pfx" data-v=">"',sm('plus',17),'More actions','<em>›</em>')}</div>`;
+  if(!st.noRecent)h+=sec('Recent','<b data-a="clearRecent">Clear</b>')+`<div class="list">${RECENT.map(([l],i)=>li(`data-a="recent" data-i="${i}"`,sm('clock',17).replace('currentColor','var(--label2)'),l,`<em>${fmt(count(RECENT[i][1]))}</em>`)).join('')}</div>`;
+  h+=sec('Recently opened')+`<div class="list">${[ALB[2],ALB[6]].map(a=>albRow(a,st)).join('')}</div>`;return h}
+ if(pre==='@'){const l=PEOPLE.filter(([n])=>has(n));return sec('People')+`<div class="list">${l.map(([n])=>sugRow(st,'people',n)).join('')||li('',sm('people',17),'No one by that name','')}</div>`}
+ if(pre==='#'){return sec('Tags')+`<div class="list">${LISTS.tags.filter(([x])=>has(x.slice(1))).map(([x])=>sugRow(st,'tags',x)).join('')}</div>`}
+ if(pre==='/'){const back=st.stack.length?st.stack[st.stack.length-1]:null,here=[];
+  if(st.page)here.push(li('data-a="toLibrary"',sm('media',17),'Library','<em>all your photos</em>'));
+  if(st.page&&back)here.push(li('data-a="back"',sm(back.t==='space'?'spaces':'albums',17),'Back to '+back.n,'<em>‹</em>'));
+  const l=albHits(p,9).filter(a=>!st.page||a[0]!==st.page.n);
+  return (here.length?sec('Search in, keeping your filters')+`<div class="list">${here.join('')}</div>`:'')+sec('Albums & spaces')+`<div class="list">${l.map(a=>albRow(a,st)).join('')||li('',sm('albums',17),'Nothing by that name','')}</div>`}
+ const acts=allActs(st).filter(a=>has(a[1]));
+ if(pre==='>'){return sec(st.sel?`Actions for ${st.sel} selected`:`Actions for these ${fmt(count(st.act))}`)+`<div class="list">${acts.filter(a=>!a[0].startsWith('nav:')).map(actRow).join('')}</div>`+(acts.some(a=>a[0].startsWith('nav:'))?sec('Go to')+`<div class="list">${acts.filter(a=>a[0].startsWith('nav:')).map(actRow).join('')}</div>`:'')}
+ const fh=filterHits(st,p),all=albHits(p,4),top=lp.length>=3&&all.length?all[0]:null,ah=top?all.slice(1):all,xh=lp.length>=2?acts.slice(0,3):[];
+ if(top)h+=topHit(st,top);
+ if(fh.length)h+=sec('Filters')+`<div class="list">${fh.map(([k,v])=>sugRow(st,k,v)).join('')}</div>`;
+ if(ah.length)h+=sec('Albums & spaces')+`<div class="list">${ah.map(a=>albRow(a,st)).join('')}</div>`;
+ if(xh.length)h+=sec(st.sel?`Actions for ${st.sel} selected`:'Actions')+`<div class="list">${xh.map(actRow).join('')}</div>`;
+ h+=`<div class="list" style="margin-top:10px">${li('data-a="smart"',sm('smart',17),`Photos that look like “${p.replace(/</g,'&lt;')}”`,'<em>return</em>')}</div>`;
+ return h}
+function keyboard(){const rows=['qwertyuiop','asdfghjkl','zxcvbnm'];
+ return `<div class="kbd"><div class="qt">${[['@','People'],['#','Tags'],['/','Albums'],['>','Actions']].map(([c,l])=>`<span data-a="pfx" data-v="${c}"><b>${c.replace('>','&gt;')}</b>${l}</span>`).join('')}</div>
+ ${rows.map((r,i)=>`<div class="kr">${i===2?'<b style="flex:0 0 34px">⇧</b>':''}${[...r].map(c=>`<b data-a="key" data-v="${c}">${c}</b>`).join('')}${i===2?'<b data-a="key" data-v="⌫" style="flex:0 0 34px">⌫</b>':''}</div>`).join('')}
+ <div class="kr"><b style="flex:0 0 58px;font-size:14px">123</b><b data-a="key" data-v=" " style="flex:1 1 auto;font-size:14px">space</b><b data-a="key" data-v="go" style="flex:0 0 72px;font-size:14px;background:var(--blue);color:#fff">search</b></div></div>`}
+function typedView(st){const n=count(st.act);
+ const toks=Object.keys(st.act).map(k=>`<span class="tok" data-a="rm" data-k="${k}">${sm(k,13)}${short(st,k)}</span>`).join('');
+ return `<div class="tdim"></div><div class="cmd glass">${cmdPanel(st)}</div>
+ <div class="field glass tfield"><span style="color:var(--label2)">${I.mag}</span>${scopePill(st)}${toks}<input data-t value="${st.text.replace(/"/g,'&quot;')}" placeholder="${toks?'':st.sel?'Search or act on '+st.sel:st.page?'Search here':'Search in Library'}" autocomplete="off" spellcheck="false">${st.text?`<span data-a="cleartext" style="color:var(--label2);cursor:pointer">${I.x}</span>`:''}</div>
+ <div class="closeb glass tclose" data-a="kbdone">${I.kbdown}</div>${keyboard()}`}
+const selTxt=st=>st.sel?`<span style="color:var(--blue)">${st.sel} selected</span>&nbsp;· `:'';
+function backdrop(st,n){const seed=(JSON.stringify([st.act,st.page&&st.page.n]).split('').reduce((h,c)=>h*31+c.charCodeAt(0)>>>0,7)%2147483646)+1;
+ if(!st.page)return `<div class="grid">${tiles(seed,Math.min(48,n))}</div>${chrome}<div class="count glass">${selTxt(st)}${fmt(n)} photos${Object.keys(st.act).length||st.sel?'':' in Library'}</div>`;
+ const pg=st.page;return `<div style="position:absolute;top:0;left:0;right:0;height:176px;${thumb(pg.p)}"></div><div style="position:absolute;top:0;left:0;right:0;height:176px;background:linear-gradient(transparent 40%,rgba(0,0,0,.45))"></div>
+ <div style="position:absolute;top:122px;left:16px;right:16px;color:#fff;z-index:2"><div style="font:700 25px/1.1 -apple-system,sans-serif;letter-spacing:-.02em">${pg.n}</div><div style="font-size:13px;opacity:.9">${pg.t==='space'?'Space':'Album'} · ${fmt(pg.c)} photos</div></div>
+ <div class="grid" style="top:178px">${tiles(seed,Math.min(40,n))}</div>${chrome}<span class="backb glass" data-a="back">‹</span><div class="count glass pg">${selTxt(st)}${fmt(n)} ${Object.keys(st.act).length?(n===1?'match':'matches'):'photos'}</div>`}
+const scopePill=st=>st.page?`<span class="scope" data-a="scope">${sm(st.page.t==='space'?'spaces':'albums',12)}${st.page.n} ▾</span>`:'';
+function view(st){PAGE=st.page;if(st.typing){const n=count(st.act);
+  return `${backdrop(st,n)}${typedView(st)}${st.toast?`<div class="toast glass">${st.toast}</div>`:''}`}
+ const n=count(st.act);
+ let h=backdrop(st,n);
+ if(n===0){const best=Object.keys(st.act).map(k=>{const b={...st.act};delete b[k];return [k,count(b)]}).filter(x=>x[1]).sort((x,y)=>y[1]-x[1]).slice(0,2);
+  h+=`<div class="empty glass"><b>No photos match all of these</b>${best.map(([k,c])=>`<button data-a="rm" data-k="${k}">Without ${short(st,k)} · ${fmt(c)} photos</button>`).join('')}</div>`}
+ h+=bar(st);
+ const toks=Object.keys(st.act).map(k=>`<span class="tok" data-a="rm" data-k="${k}">${sm(k,13)}${short(st,k)}</span>`).join('');
+ h+=`<div class="field glass" data-a="type" style="cursor:text"><span style="color:var(--label2)">${I.mag}</span>${scopePill(st)}${toks||`<span class="ph">${st.page?'Search here':'Search in Library'}</span>`}</div><div class="closeb glass" data-a="clearAll">${I.x}</div>`;
+ if(st.center)h+=center(st);
+ if(st.sheet)h+=picker(st);
+ if(st.toast)h+=`<div class="toast glass">${st.toast}</div>`;
+ return h}
+
+function mount(id,st){const el=document.getElementById(id);
+ const render=()=>{const s=el.querySelector('.sbody'),c=el.querySelector('.cbody'),sy=s?s.scrollTop:0,cy=c?c.scrollTop:0,ae=document.activeElement,focus=ae&&el.contains(ae)?(ae.matches('[data-q]')?'[data-q]':ae.matches('[data-t]')?'[data-t]':null):null;
+  el.innerHTML=`<div class="scr">${view(st)}</div>`;const s2=el.querySelector('.sbody'),c2=el.querySelector('.cbody');if(s2)s2.scrollTop=sy;if(c2)c2.scrollTop=cy;
+  if(focus){const i=el.querySelector(focus);if(i){i.focus({preventScroll:true});i.setSelectionRange(i.value.length,i.value.length)}}};
+ const toast=m=>{st.toast=m;clearTimeout(st._tt);st._tt=setTimeout(()=>{st.toast='';render()},1900)};
+ const exitTyping=()=>{st.typing=false;st.mode=null;st.text=''};
+ const ret=()=>{if(st.mode==='create'){doCreate();return}const p=st.text.trim();if(p&&!'@#/>'.includes(p[0])){st.act.smart=[p];st.text=''}};
+ const doCreate=()=>{toast(`Created “${(st.text.trim()||'Untitled album').replace(/</g,'&lt;')}” with ${fmt(st.modeN)} photos`);exitTyping();st.sel=0};
+ const runCmd=id=>{const n=count(st.act);
+  if(id==='addAlbum'||id==='addAlbumAll'){st.mode='album';st.modeN=id==='addAlbum'?st.sel:n;st.text=''}
+  else if(id==='createAlbum'||id==='createAll'){st.modeN=st.mode==='album'?st.modeN:id==='createAlbum'&&st.sel?st.sel:n;st.mode='create';st.text=''}
+  else if(id==='selectAll'){st.sel=n;st.text='';toast(`Selected ${fmt(n)} photos`)}
+  else if(id==='slideshow'){toast('Starts a slideshow of the results');exitTyping()}
+  else if(id.startsWith('nav:')){toast(`Opens ${id.slice(4)}`);exitTyping()}
+  else if(id==='delete')toast(`Asks first, then deletes ${st.sel} photos`);
+  else{const a=ACT_SEL.find(x=>x[0]===id);toast(`${a[1].replace('…','')}: ${st.sel} photos`);st.text=''}};
+ const tog=(k,v)=>{const a=st.act[k]||[];if(k in TOG){if(a.length)delete st.act[k];else st.act[k]=['on'];return}
+  if(a.includes(v)){const r=a.filter(x=>x!==v);if(r.length)st.act[k]=r;else delete st.act[k]}else st.act[k]=F[k].multi?[...a,v]:[v]};
+ let lp=null,long=false,drag=null;
+ el.addEventListener('click',e=>{if(long||drag&&drag.moved)return;PAGE=st.page;const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,k=t.dataset.k,v=t.dataset.v,i=+t.dataset.i;
+  if(a==='type'){st.typing=true;st.sheet=null;st.center=false;render();const i=el.querySelector('[data-t]');if(i&&matchMedia('(pointer:fine)').matches)i.focus({preventScroll:true});return}
+  else if(a==='key'){if(v==='⌫')st.text=st.text.slice(0,-1);else if(v==='go')ret();else st.text+=v}
+  else if(a==='pfx'){st.text=v;st.mode=null}
+  else if(a==='sug'){if(k in TOG)tog(k);else tog(k,v);st.text=''}
+  else if(a==='smart'){const p=st.text.trim();if(p)st.act.smart=[p];st.text=''}
+  else if(a==='recent'){st.act=JSON.parse(JSON.stringify(RECENT[i][1]));st.text=''}
+  else if(a==='clearRecent')st.noRecent=true;
+  else if(a==='goto'){e.stopPropagation();if(!st.page||st.page.n!==v){st.stack.push(st.page);st.page=pageOf(v)}PAGE=st.page;exitTyping()}
+  else if(a==='back'){st.page=st.stack.length?st.stack.pop():null;st.mode=null;if(st.typing)st.text=''}
+  else if(a==='toLibrary'){st.page=null;st.stack=[];st.text=''}
+  else if(a==='scope'){e.stopPropagation();st.typing=true;st.text='/';st.mode=null}
+  else if(a==='cmd')runCmd(v);
+  else if(a==='toAlbum'){e.stopPropagation();toast(`Added ${fmt(st.mode==='album'?st.modeN:st.sel)} photos to ${v}`);exitTyping();st.sel=0}
+  else if(a==='doCreate')doCreate();
+  else if(a==='mback'){st.mode=null;st.text=''}
+  else if(a==='kbdone')exitTyping();
+  else if(a==='cleartext')st.text='';
+  else if(a==='center'){st.center=true;st.sheet=null}
+  else if(a==='quick'){if(F[k].kind==='tog')tog(k);else{st.sheet=k;st.tall=false;st.q='';st.openY=null;st.openC=null}}
+  else if(a==='pick'){st.sheet=k;st.tall=false;st.q=''}
+  else if(a==='tog')tog(k);
+  else if(a==='val'){e.stopPropagation();tog(k,v)}
+  else if(a==='clearW')delete st.act[k];
+  else if(a==='rm')delete st.act[k];
+  else if(a==='clearAll'){st.act={};st.sheet=null}
+  else if(a==='closesheet')st.sheet=null;
+  else if(a==='tall')st.tall=!st.tall;
+  else if(a==='clearK')delete st.act[st.sheet];
+  else if(a==='ptype')st.ptype=v;
+  else if(a==='openY'){e.stopPropagation();st.openY=st.openY===+v?null:+v}
+  else if(a==='openC'){e.stopPropagation();st.openC=st.openC===v?null:v}
+  else if(a==='closecenter'){st.center=false;st.editing=false}
+  else if(a==='edit')st.editing=true;
+  else if(a==='done'){st.editing=false;st.qmenu=false}
+  else if(a==='hide'){st.hidden.push(st.tiles[i][0]);st.tiles.splice(i,1)}
+  else if(a==='resize'){const w=st.tiles[i],sz=F[w[0]].sizes;w[1]=sz[(sz.indexOf(w[1])+1)%sz.length]}
+  else if(a==='unhide'){st.tiles.push([k,F[k].sizes[0]]);st.hidden=st.hidden.filter(x=>x!==k)}
+  else if(a==='qrm')st.quick.splice(i,1);
+  else if(a==='qmenu')st.qmenu=!st.qmenu;
+  else if(a==='qadd'){st.quick.push(k);st.qmenu=false}
+  render()});
+ el.addEventListener('input',e=>{if(e.target.matches('[data-q]')){st.q=e.target.value;render()}else if(e.target.matches('[data-t]')){st.text=e.target.value;render()}});
+ el.addEventListener('keydown',e=>{if(e.target.matches('[data-t]')){if(e.key==='Enter'){e.preventDefault();ret();render()}else if(e.key==='Backspace'&&!st.text){const ks=Object.keys(st.act);if(ks.length){delete st.act[ks[ks.length-1]];render()}}}});
+ el.addEventListener('pointerdown',e=>{long=false;
+  const q=e.target.closest('[data-a="quick"]');if(q)lp=setTimeout(()=>{long=true;st.center=true;st.editing=true;st.sheet=null;render()},550);
+  if(!st.editing||e.target.closest('.bdg'))return;const w=e.target.closest('[data-ti],[data-qi]');if(!w)return;
+  drag={type:w.dataset.ti!==undefined?'ti':'qi',i:+(w.dataset.ti??w.dataset.qi),moved:false};});
+ window.addEventListener('pointermove',e=>{if(lp&&(Math.abs(e.movementX)+Math.abs(e.movementY)>4)){clearTimeout(lp);lp=null}
+  if(!drag)return;const over=document.elementFromPoint(e.clientX,e.clientY),t=over&&over.closest(`[data-${drag.type}]`);
+  if(!t||!el.contains(t))return;const j=+t.dataset[drag.type];if(j===drag.i)return;const arr=drag.type==='ti'?st.tiles:st.quick;const [x]=arr.splice(drag.i,1);arr.splice(j,0,x);drag.i=j;drag.moved=true;render();
+  const d=el.querySelector(`[data-${drag.type}="${j}"]`);if(d)d.classList.add('drag')});
+ window.addEventListener('pointerup',()=>{clearTimeout(lp);lp=null;if(drag){const m=drag.moved;setTimeout(()=>{drag=null},0);if(m)render()}setTimeout(()=>{long=false},0)});
+ render();return {st,render}}
+
+mount('live',mk());
+const T=mount('type',mk({typing:true}));
+document.getElementById('selctl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ document.querySelectorAll('#selctl button').forEach(x=>x.classList.toggle('on',x===b));T.st.sel=+b.dataset.s;T.st.typing=true;T.st.mode=null;T.st.text='';T.render()});
+mount('t1',mk({typing:true}));
+mount('t2',mk({typing:true,text:'kyo'}));
+mount('t3',mk({typing:true,sel:12}));
+mount('t4',mk({typing:true,text:'>',act:{people:['Anna']}}));
+mount('n1',mk({typing:true,text:'2024 sumer',sel:12}));
+mount('n2',mk({page:pageOf('Summer 2024'),stack:[null],act:{people:['Anna']}}));
+mount('n3',mk({page:pageOf('Summer 2024'),stack:[null,pageOf('Kyoto 2023')],act:{people:['Anna']},typing:true,text:'/'}));
+mount('s1',mk({act:{people:['Anna']},sheet:'people'}));
+mount('s2',mk({act:{media:['Videos'],rating:['★4+']},center:true}));
+mount('s3',mk({center:true,editing:true,hidden:['untagged'],tiles:[['people','m'],['when','s'],['places','s'],['favorites','c'],['media','w'],['archive','c'],['rating','f'],['tags','w'],['camera','w'],['text','f'],['albums','c']],quick:['people','when','places','favorites']}));
+}
+</script>
+</html>
