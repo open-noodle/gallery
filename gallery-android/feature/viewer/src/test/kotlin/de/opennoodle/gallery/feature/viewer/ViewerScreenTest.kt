@@ -77,6 +77,33 @@ class ViewerScreenTest {
     compose.onNodeWithTag("viewer-back").assertIsDisplayed()
   }
 
+  /** The window as it is drawn now. */
+  private fun shot(): IntArray {
+    val view = compose.activity.window.decorView
+    val b = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888).also { view.draw(android.graphics.Canvas(it)) }
+    return IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
+  }
+
+  @Test
+  fun `while the tile's picture is on its way nothing of the viewer is drawn, and the tile stays where it was`() {
+    compose.mainClock.autoAdvance = false
+    var before = IntArray(0)
+    // Drawn straight from the window: a capture would wait for the held picture.
+    show(photo(1), photo(2)) {
+      pictures.held = kotlinx.coroutines.CompletableDeferred()
+      before = shot()
+    }
+    repeat(3) { compose.mainClock.advanceTimeByFrame() }
+    assertNull("the tile is still drawn", scene.places.hidden)
+    val now = compose.runOnUiThread { shot() }
+    assertEquals("pixels the viewer drew, a stand-in for the picture", 0, now.indices.count { now[it] != before[it] })
+    compose.runOnIdle { scene.pictures.held!!.complete(Unit) }
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+    assertEquals(row(1), scene.places.hidden)
+    assertTrue(scene.covers)
+  }
+
   @Test
   fun `a photo whose pictures the server has not made yet opens from a link anyway`() {
     show(photo(1), fromTile = false, origin = ViewerOrigin.DeepLink) { pictures.missing = true }

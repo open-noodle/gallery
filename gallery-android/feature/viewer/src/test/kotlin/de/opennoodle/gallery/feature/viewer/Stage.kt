@@ -126,8 +126,11 @@ class FakeTimelines : TimelinePort {
 class FakePictures(var inexact: Boolean = false, var missing: Boolean = false) : ViewerPictures {
   val asked = ArrayList<Pair<RowKey, ImagePurpose>>()
   val made = ArrayList<Bitmap>()
+  /** While set, every picture waits for it, as one read from a slow disk. */
+  var held: kotlinx.coroutines.CompletableDeferred<Unit>? = null
   override suspend fun load(photo: AssetDetails, purpose: ImagePurpose, side: Int): ViewerPicture {
     asked += photo.ref.row to purpose
+    held?.await()
     // As a server answers for a photo whose small pictures it has not made yet.
     if (missing) throw IllegalStateException("not there")
     val bitmap = Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888).also { made += it }

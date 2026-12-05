@@ -156,6 +156,9 @@ internal class ViewerMotion(reduced: Boolean) {
   /** The picture the flight starts with. */
   var first by mutableStateOf<Bitmap?>(null)
 
+  /** The flight has begun: until then nothing of the viewer is drawn and its tile stays, so no grey stand-in shows while the picture is read. */
+  var started by mutableStateOf(false)
+
   /** Where the viewer is in the window. */
   var origin = Offset.Zero
 
@@ -332,6 +335,7 @@ private fun ViewerContent(
         }
       }
     }
+    m.started = true
     if (policy.reduced) {
       m.open.snapTo(1f)
       policy.fading { m.fade.animateTo(1f, policy.fade()) }
@@ -343,6 +347,7 @@ private fun ViewerContent(
   // The cell under it stays empty, and follows the photo through the list.
   LaunchedEffect(row) {
     val places = stage.places() ?: return@LaunchedEffect
+    snapshotFlow { m.started }.first { it }
     if (!policy.reduced) places.hidden = row
     if (row != firstRow && !m.isClosing) {
       if (places.rectOf(row) == null) places.reveal(row)

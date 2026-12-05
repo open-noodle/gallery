@@ -285,6 +285,7 @@ internal fun PhotoPage(
       .then(if (inDepth) Modifier.pointerInput(row) { steering(spatial, w, h) { haptics.play(Haptic.LongPress) } } else Modifier),
   ) {
     Canvas(Modifier.fillMaxSize()) {
+      if (isCurrent && !m.started) return@Canvas
       val b = picture.bitmap
       val p = if (isCurrent) m.open.value else 1f
       val info = if (isCurrent) m.info.value else 0f
