@@ -77,8 +77,11 @@ internal class PageZoom {
 
 /** The pictures of one photo so far, sharpest last. */
 @Stable
-internal class PagePicture(first: Bitmap?) {
+internal class PagePicture(first: Bitmap?, isCut: Boolean) {
   var bitmap by mutableStateOf(first)
+
+  /** [bitmap] is the tile's own small picture, cut to a square: it says nothing of the photo's shape. */
+  var isCut by mutableStateOf(isCut)
   var before by mutableStateOf<Bitmap?>(null)
   val swap = Animatable(1f)
 
@@ -114,12 +117,15 @@ internal fun PhotoPage(
   val haptics = LocalHaptics.current
   val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
   val photo = shownAs ?: session.details[row]
-  val picture = remember(row, shownAs?.ref) { PagePicture(stage.prepared(row) ?: if (isCurrent) m.first else null) }
+  val picture = remember(row, shownAs?.ref) {
+    val prepared = stage.prepared(row)
+    PagePicture(prepared ?: if (isCurrent) m.first else null, isCut = prepared == null)
+  }
   val zoom = remember(row) { PageZoom() }
   val fit = remember(row) { RectF() }
   fun fitNow(): RectF {
     val b = picture.bitmap
-    if (b != null) fitRect(b.width, b.height, w, h, fit) else fitRect(photo?.shownWidth(), photo?.shownHeight(), w, h, fit)
+    fitPhoto(b?.width, b?.height, picture.isCut, photo?.shownWidth(), photo?.shownHeight(), w, h, fit)
     return fit
   }
   val box = { fitNow().let { ZoomBox(w, h, it.width(), it.height()) } }
@@ -152,6 +158,7 @@ internal fun PhotoPage(
       if (loaded.bitmap === picture.bitmap) continue
       picture.before = picture.bitmap
       picture.bitmap = loaded.bitmap
+      picture.isCut = purpose == ImagePurpose.Cell
       picture.swap.snapTo(0f)
       policy.fading { picture.swap.animateTo(1f, policy.fade(de.opennoodle.gallery.ui.motion.Duration.Quick)) }
       val gone = picture.before

@@ -70,6 +70,12 @@ fun fitRect(width: Int?, height: Int?, boxWidth: Float, boxHeight: Float, out: R
   out.set((boxWidth - w) / 2, (boxHeight - h) / 2, (boxWidth + w) / 2, (boxHeight + h) / 2)
 }
 
+/** Where a photo fits: by its picture, unless that is a cell cut to a square, which says nothing of the photo's shape. */
+fun fitPhoto(pictureWidth: Int?, pictureHeight: Int?, isCut: Boolean, width: Int?, height: Int?, boxWidth: Float, boxHeight: Float, out: RectF) {
+  if (pictureWidth != null && (!isCut || width == null || height == null)) fitRect(pictureWidth, pictureHeight, boxWidth, boxHeight, out)
+  else fitRect(width, height, boxWidth, boxHeight, out)
+}
+
 /**
  * Where a flying photo is at [progress]: 0 its cell, 1 its place on the screen, in between both. Past 1 a spring overshoots
  * freely; below 0, landing in the cell, it dips by at most a third of the cell and shrinks by at most a quarter, so that it never
