@@ -1,5 +1,11 @@
 package de.opennoodle.gallery.feature.collections.albums
 
+import de.opennoodle.gallery.ui.design.components.GroupHeading
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -98,14 +104,6 @@ fun AlbumsTab(host: TabHost, model: AlbumsModel, pictures: CollectionPictures, m
   val messages = remember { SnackbarHostState() }
   var creating by rememberSaveable { mutableStateOf(false) }
   val strings = LocalStrings.current
-  val create = state.create
-  val label = tr(S.create_album)
-  LaunchedEffect(host, create) {
-    host.actions = if (create == CollectionAccess.Hidden) null else ({
-      RoundButton(CollectionIcons.Add, label, "create-album", enabled = create == CollectionAccess.Allowed) { creating = true }
-    })
-  }
-  DisposableEffect(host) { onDispose { host.actions = null } }
   AlbumsScreen(
     state, pictures, host,
     object : AlbumsActions {
@@ -121,6 +119,9 @@ fun AlbumsTab(host: TabHost, model: AlbumsModel, pictures: CollectionPictures, m
       }
 
       override fun density(to: CardDensity) = model.density(to)
+      override fun create() {
+        creating = true
+      }
     },
     modifier,
   )
@@ -145,8 +146,10 @@ interface AlbumsActions {
   suspend fun refresh()
   fun delete(album: Album)
 
-  /** Pinched, or chosen in the sort sheet. */
+  /** Pinched, or chosen in the options. */
   fun density(to: CardDensity) {}
+
+  fun create() {}
 }
 
 @Composable
@@ -158,6 +161,19 @@ fun AlbumsScreen(state: AlbumsState, pictures: CollectionPictures, host: TabHost
   val scope = rememberCoroutineScope()
   val grid = rememberLazyGridState()
   val policy = LocalMotionPolicy.current
+  // In the bar, as on iOS: the look and the order beside the plus, so that whose albums they are has a line of its own.
+  val now by rememberUpdatedState(state)
+  val acting by rememberUpdatedState(actions)
+  val createLabel = tr(S.create_album)
+  DisposableEffect(host) {
+    host.actions = {
+      OptionsButton(now, acting)
+      if (now.create != CollectionAccess.Hidden) {
+        RoundButton(CollectionIcons.Add, createLabel, "create-album", enabled = now.create == CollectionAccess.Allowed) { acting.create() }
+      }
+    }
+    onDispose { host.actions = null }
+  }
   LaunchedEffect(host) {
     host.taps.collect { tap ->
       if (tap.again) grid.animateScrollToItem(0)
@@ -201,7 +217,7 @@ fun AlbumsScreen(state: AlbumsState, pictures: CollectionPictures, host: TabHost
         ),
       ) {
         item("controls", span = { GridItemSpan(maxLineSpan) }) {
-          Controls(state, query, { query = it; if (it.isEmpty()) filter = AlbumFilter.All }, filter, { filter = it }, actions)
+          Controls(query, { query = it; if (it.isEmpty()) filter = AlbumFilter.All }, filter, { filter = it })
         }
         if (shown.isEmpty()) {
           item("none", span = { GridItemSpan(maxLineSpan) }) {
@@ -235,11 +251,9 @@ fun AlbumsScreen(state: AlbumsState, pictures: CollectionPictures, host: TabHost
   }
 }
 
-/** Search, who the albums are of, their order and their look (`album_selector.widget.dart`). */
+/** Search, and whose albums are shown on a line of their own (`album_selector.widget.dart`). */
 @Composable
-private fun Controls(
-  state: AlbumsState, query: String, onQuery: (String) -> Unit, filter: AlbumFilter, onFilter: (AlbumFilter) -> Unit, actions: AlbumsActions,
-) {
+private fun Controls(query: String, onQuery: (String) -> Unit, filter: AlbumFilter, onFilter: (AlbumFilter) -> Unit) {
   val haptics = LocalHaptics.current
   Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), Arrangement.spacedBy(8.dp)) {
     OutlinedTextField(
@@ -247,22 +261,53 @@ private fun Controls(
       leadingIcon = { Icon(Icons.Search, null) }, shape = CircleShape,
       trailingIcon = if (query.isEmpty()) null else ({ RoundButton(Icons.Close, tr(S.clear), "albums-clear") { onQuery("") } }),
     )
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-      Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-        for (one in AlbumFilter.entries) {
-          FilterChip(
-            one == filter, {
-              haptics.play(Haptic.Tick)
-              onFilter(one)
-            },
-            { Text(filterLabel(one)) }, Modifier.testTag("albums-filter:${one.name}").heightIn(min = 48.dp),
-          )
-        }
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("albums-filter")) {
+      AlbumFilter.entries.forEachIndexed { i, one ->
+        SegmentedButton(
+          one == filter,
+          {
+            if (one != filter) haptics.play(Haptic.Tick)
+            onFilter(one)
+          },
+          SegmentedButtonDefaults.itemShape(i, AlbumFilter.entries.size), Modifier.heightIn(min = 48.dp).testTag("albums-filter:${one.name}"),
+          // The words have the room: no tick beside them.
+          icon = {},
+        ) { Text(filterLabel(one), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
       }
-      // The size is of cards: a list has none.
-      SortButton(state.list.sort, state.list.reverse, actions::sort, if (state.list.grid) ({ CardSizeChoice(state.density, actions::density) }) else null)
-      val view = tr(if (state.list.grid) S.album_view_list else S.album_view_grid)
-      RoundButton(if (state.list.grid) CollectionIcons.List else CollectionIcons.Grid, view, "albums-view", onClick = actions::toggleView)
+    }
+  }
+}
+
+/** The order of the albums, and their look: a grid or a list, and while a grid, the size of its cards. */
+@Composable
+private fun OptionsButton(state: AlbumsState, actions: AlbumsActions) = ChoiceButton(
+  CollectionIcons.Options, tr(S.display_options), "albums-sort", state.list.sort, AlbumSortMode.entries, { sortLabel(it) }, actions::sort,
+  // Choosing it again turns it round.
+  chosenWords = { "${sortLabel(it)} ${if (state.list.reverse) "↑" else "↓"}" },
+  more = {
+    ViewChoice(state.list.grid) { if (it != state.list.grid) actions.toggleView() }
+    // The size is of cards: a list has none.
+    if (state.list.grid) CardSizeChoice(state.density, actions::density)
+  },
+)
+
+@Composable
+private fun ViewChoice(grid: Boolean, onChoose: (Boolean) -> Unit) {
+  val haptics = LocalHaptics.current
+  Column(Modifier.fillMaxWidth()) {
+    GroupHeading(tr(S.view))
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+      listOf(true, false).forEachIndexed { i, one ->
+        SegmentedButton(
+          one == grid,
+          {
+            if (one != grid) haptics.play(Haptic.Tick)
+            onChoose(one)
+          },
+          SegmentedButtonDefaults.itemShape(i, 2), Modifier.testTag("albums-view:${if (one) "Grid" else "List"}"),
+          icon = { Icon(if (one) CollectionIcons.Grid else CollectionIcons.List, null) },
+        ) { Text(tr(if (one) S.cleanup_mode_grid else S.list), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+      }
     }
   }
 }
@@ -283,14 +328,6 @@ internal fun sortLabel(mode: AlbumSortMode) = when (mode) {
   AlbumSortMode.MostRecent -> tr(S.sort_recent)
   AlbumSortMode.Oldest -> tr(S.sort_oldest)
 }
-
-@Composable
-private fun SortButton(mode: AlbumSortMode, reverse: Boolean, onChoose: (AlbumSortMode) -> Unit, more: (@Composable ColumnScope.() -> Unit)?) = ChoiceButton(
-  CollectionIcons.Sort, tr(S.sort_albums_by), "albums-sort", mode, AlbumSortMode.entries, { sortLabel(it) }, onChoose,
-  // Choosing it again turns it round.
-  chosenWords = { "${sortLabel(it)} ${if (reverse) "↑" else "↓"}" },
-  more = more,
-)
 
 /** How many photos, and whose. */
 @Composable

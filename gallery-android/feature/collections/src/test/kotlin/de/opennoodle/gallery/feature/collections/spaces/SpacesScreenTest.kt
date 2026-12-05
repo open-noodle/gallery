@@ -1,5 +1,7 @@
 package de.opennoodle.gallery.feature.collections.spaces
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -90,7 +92,15 @@ class SpacesScreenTest {
     }
   }
 
-  private fun show() = compose.setContent { Window(size = de.opennoodle.gallery.feature.collections.Tablet) { SpacesScreen(state, NoPictures, host, actions) } }
+  private fun show() = compose.setContent {
+    Window(size = de.opennoodle.gallery.feature.collections.Tablet) {
+      // The bar's buttons over the page, as the shell shows them.
+      Column {
+        Row { host.actions?.invoke(this) }
+        SpacesScreen(state, NoPictures, host, actions)
+      }
+    }
+  }
 
   @Test
   fun `a card says what is new and who added it, and opens`() {
@@ -137,6 +147,15 @@ class SpacesScreenTest {
     compose.onNodeWithTag("spaces-sort").performClick()
     compose.onNodeWithTag("choice:spaces-sort:Members").performClick()
     assertEquals(listOf(SpaceSortMode.Members), sorted)
+  }
+
+  @Test
+  fun `the order is in the options at the top, beside the plus, and the count has its line`() {
+    show()
+    val options = compose.onNodeWithTag("spaces-sort").getBoundsInRoot()
+    val search = compose.onNodeWithTag("spaces-query").getBoundsInRoot()
+    assertTrue("options above the search", options.bottom <= search.top)
+    compose.onNodeWithTag("spaces-count").assertIsDisplayed()
   }
 
   @Test

@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.feature.collections.spaces
 
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -111,14 +112,6 @@ fun SpacesTab(host: TabHost, model: SpacesModel, pictures: CollectionPictures, m
   val messages = remember { SnackbarHostState() }
   val strings = LocalStrings.current
   var creating by rememberSaveable { mutableStateOf(false) }
-  val create = state.create
-  val label = tr(S.spaces_create)
-  LaunchedEffect(host, create) {
-    host.actions = if (create == CollectionAccess.Hidden) null else ({
-      RoundButton(CollectionIcons.Add, label, "create-space", enabled = create == CollectionAccess.Allowed) { creating = true }
-    })
-  }
-  DisposableEffect(host) { onDispose { host.actions = null } }
   // Every tap asks the server again; a page that comes later asks by itself.
   LaunchedEffect(host) { host.taps.collect { model.refresh() } }
   SpacesScreen(
@@ -184,6 +177,19 @@ fun SpacesScreen(state: SpacesState, pictures: CollectionPictures, host: TabHost
   var query by rememberSaveable { mutableStateOf("") }
   var refreshing by remember { mutableStateOf(false) }
   var editing by rememberSaveable { mutableStateOf<String?>(null) }
+  // In the bar, as on iOS: the order and the size of the cards beside the plus.
+  val now by rememberUpdatedState(state)
+  val acting by rememberUpdatedState(actions)
+  val createLabel = tr(S.spaces_create)
+  DisposableEffect(host) {
+    host.actions = {
+      SortButton(now.sort, now.reverse, acting::sort) { CardSizeChoice(now.density, acting::density) }
+      if (now.create != CollectionAccess.Hidden) {
+        RoundButton(CollectionIcons.Add, createLabel, "create-space", enabled = now.create == CollectionAccess.Allowed) { acting.create() }
+      }
+    }
+    onDispose { host.actions = null }
+  }
   var deleting by rememberSaveable { mutableStateOf<String?>(null) }
   val scope = rememberCoroutineScope()
   val grid = rememberLazyGridState()
@@ -265,7 +271,6 @@ private fun Controls(state: SpacesState, query: String, onQuery: (String) -> Uni
         Modifier.weight(1f).padding(start = 4.dp).testTag("spaces-count"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       if (state.isStale) OfflineMark()
-      SortButton(state.sort, state.reverse, actions::sort) { CardSizeChoice(state.density, actions::density) }
     }
   }
 }
@@ -281,7 +286,7 @@ internal fun spaceSortLabel(mode: SpaceSortMode) = when (mode) {
 
 @Composable
 private fun SortButton(mode: SpaceSortMode, reverse: Boolean, onChoose: (SpaceSortMode) -> Unit, more: @Composable ColumnScope.() -> Unit) = ChoiceButton(
-  CollectionIcons.Sort, tr(S.sort_by_label, "label" to spaceSortLabel(mode)), "spaces-sort", mode, SpaceSortMode.entries, { spaceSortLabel(it) }, onChoose,
+  CollectionIcons.Options, tr(S.sort_by_label, "label" to spaceSortLabel(mode)), "spaces-sort", mode, SpaceSortMode.entries, { spaceSortLabel(it) }, onChoose,
   // Choosing it again turns it round.
   chosenWords = { "${spaceSortLabel(it)} ${if (reverse) "↑" else "↓"}" },
   more = more,

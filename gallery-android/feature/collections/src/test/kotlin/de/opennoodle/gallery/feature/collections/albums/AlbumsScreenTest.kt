@@ -1,5 +1,9 @@
 package de.opennoodle.gallery.feature.collections.albums
 
+import de.opennoodle.gallery.core.api.AlbumFilter
+import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -87,7 +91,14 @@ class AlbumsScreenTest {
     }
   }
 
-  private fun show() = compose.setContent { Window { AlbumsScreen(state, NoPictures, host, actions) } }
+  /** The page with the bar's buttons over it, as the shell shows them. */
+  @Composable
+  private fun Screen() = Column {
+    Row { host.actions?.invoke(this) }
+    AlbumsScreen(state, NoPictures, host, actions)
+  }
+
+  private fun show() = compose.setContent { Window { Screen() } }
 
   @Test
   fun `an album shows its name, its count and whose it is, and opens`() {
@@ -123,8 +134,23 @@ class AlbumsScreenTest {
     compose.onNodeWithTag("albums-sort").performClick()
     compose.onNodeWithTag("choice:albums-sort:PhotoCount").performClick()
     assertEquals(listOf(AlbumSortMode.PhotoCount), sorted)
-    compose.onNodeWithTag("albums-view").performClick()
+    compose.onNodeWithTag("albums-sort").performClick()
+    compose.onNodeWithTag("albums-view:List").assertIsSelected()
+    compose.onNodeWithTag("albums-view:Grid").performClick()
     assertEquals(1, views)
+  }
+
+  @Test
+  fun `the filter has a line of its own, and the order and the look are in the options at the top, beside the plus`() {
+    show()
+    val options = compose.onNodeWithTag("albums-sort").getBoundsInRoot()
+    val search = compose.onNodeWithTag("albums-query").getBoundsInRoot()
+    assertTrue("options above the search", options.bottom <= search.top)
+    val all = compose.onNodeWithTag("albums-filter:All").getBoundsInRoot()
+    val last = compose.onNodeWithTag("albums-filter:${AlbumFilter.entries.last().name}").getBoundsInRoot()
+    assertEquals(search.left.value, all.left.value, 1f)
+    assertEquals(search.right.value, last.right.value, 1f)
+    compose.onAllNodesWithTag("albums-view").assertCountEquals(0)
   }
 
   @Test
@@ -163,7 +189,7 @@ class AlbumsScreenTest {
   @Test
   fun `the search and the filter come back after the process ended`() {
     val restore = StateRestorationTester(compose)
-    restore.setContent { Window { AlbumsScreen(state, NoPictures, host, actions) } }
+    restore.setContent { Window { Screen() } }
     compose.onNodeWithTag("albums-filter:SharedWithMe").performClick()
     restore.emulateSavedInstanceStateRestore()
     compose.onAllNodesWithTag("album:${id("Alps")}").assertCountEquals(0)
@@ -173,14 +199,14 @@ class AlbumsScreenTest {
   @Test
   fun `at twice the size of text nothing is cut off a card, in a grid too`() {
     state = AlbumsState(listOf(album("A rather long name of an album from the summer")), AlbumListSettings(grid = true), context())
-    compose.setContent { Window(fontScale = 2f) { AlbumsScreen(state, NoPictures, host, actions) } }
+    compose.setContent { Window(fontScale = 2f) { Screen() } }
     compose.onNodeWithText("A rather long name of an album from the summer").assertIsDisplayed()
-    compose.onNodeWithTag("albums-view").assertIsDisplayed()
+    compose.onNodeWithTag("albums-sort").assertIsDisplayed()
   }
 
   @Test
   fun `right to left, the filter and the sort are still there`() {
-    compose.setContent { Window(language = "ar") { AlbumsScreen(state, NoPictures, host, actions) } }
+    compose.setContent { Window(language = "ar") { Screen() } }
     compose.onNodeWithTag("albums-sort").assertIsDisplayed()
     compose.onNodeWithTag("albums-filter:All").assertIsDisplayed()
   }
