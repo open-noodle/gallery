@@ -27,6 +27,7 @@ export type SharedSpaceMember = {
   joinedAt: Date;
   showInTimeline: boolean;
   sharePersonMetadata: boolean;
+  shareFavorites: boolean;
   lastViewedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;

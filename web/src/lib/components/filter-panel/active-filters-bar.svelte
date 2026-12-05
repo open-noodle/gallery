@@ -12,6 +12,7 @@
     mdiFileOutline,
     mdiFolderMultipleImage,
     mdiHeart,
+    mdiHeartMultiple,
     mdiHeartOutline,
     mdiImage,
     mdiImageAlbum,
@@ -26,7 +27,7 @@
     mdiVideo,
   } from '@mdi/js';
   import { locale, t, type Translations } from 'svelte-i18n';
-  import type { FilterState, PinnedFilterChip } from './filter-panel';
+  import { isSharedFavoritesFilter, type FilterState, type PinnedFilterChip } from './filter-panel';
 
   const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
@@ -166,7 +167,9 @@
 
     // Favorites chip (isFavorite === false is also an active, counted filter and must render too —
     // it silently had no chip and no Clear-all before this)
-    if (filters.isFavorite === true) {
+    if (isSharedFavoritesFilter(filters)) {
+      result.push({ type: 'favorites', icon: mdiHeartMultiple, labelKey: 'filter_shared_favorites' });
+    } else if (filters.isFavorite === true) {
       result.push({ type: 'favorites', icon: mdiHeart, labelKey: 'favorites' });
     } else if (filters.isFavorite === false) {
       result.push({ type: 'favorites', icon: mdiHeartOutline, labelKey: 'filter_not_favorite' });

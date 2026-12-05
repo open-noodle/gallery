@@ -58,6 +58,11 @@ export const galleryTimeBucketChecks = async (access: AccessRepository, auth: Au
 
   rejectSharedLinkFavoriteFilter(auth, dto.isFavorite);
 
+  // Shared favorites widen the Favorites filter only: on any other request they would mean nothing.
+  if (dto.withSharedFavorites && dto.isFavorite !== true) {
+    throw new BadRequestException('withSharedFavorites requires isFavorite=true');
+  }
+
   if (dto.withSharedSpaces) {
     const requestedArchived =
       dto.visibility === AssetVisibility.Archive || (dto.visibility === undefined && !isFavoritesAcrossScope(dto));
