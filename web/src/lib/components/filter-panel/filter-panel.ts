@@ -191,10 +191,6 @@ export function createFilterState(): FilterState {
   };
 }
 
-/** The Favorites filter's third value: my favorites plus the ones members share with a space (`withSharedFavorites`). */
-export const isSharedFavoritesFilter = (filters: Pick<FilterState, 'isFavorite' | 'sharedFavorites'>) =>
-  filters.isFavorite === true && filters.sharedFavorites === true;
-
 export function getActiveFilterCount(state: FilterState): number {
   const hasTemporalFilter =
     hasDateValue(state.dateAfter) || hasDateValue(state.dateBefore) || state.selectedYear !== undefined;
