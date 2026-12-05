@@ -1137,6 +1137,32 @@ DELETE FROM "migration_overrides"
 -- 1795125596774-AddAssetVideoIsFragmented.
 ALTER TABLE "asset_video" DROP COLUMN IF EXISTS "isFragmented";
 
+-- FUTO Backups keeps its own ledger, futo_backups_kysely_migrations. Immich v3.4.2 bundles
+-- @futo-org/backups-orchestrator-api 1.18.1, whose newest migration is 1794844179560-RepositoryName;
+-- this branch bundles 1.34.1, which adds the six below. v3.4.2 finds their rows without files and
+-- refuses to start FUTO Backups ("corrupted migrations"). Each rollback mirrors the package's own
+-- down(), newest first; the tables exist only where FUTO Backups has run.
+ALTER TABLE IF EXISTS "futo_backups_repositories" DROP COLUMN IF EXISTS "excludePatterns";
+ALTER TABLE IF EXISTS "futo_backups_repositories" DROP COLUMN IF EXISTS "excludePaths";
+ALTER TABLE IF EXISTS "futo_backups_repositories" DROP COLUMN IF EXISTS "restoreOnly";
+ALTER TABLE IF EXISTS "futo_backups_repositories" DROP COLUMN IF EXISTS "password";
+DROP TABLE IF EXISTS "futo_backups_api_keys";
+DROP TABLE IF EXISTS "futo_backups_restic_endpoints";
+DO $$
+BEGIN
+  IF to_regclass('public.futo_backups_kysely_migrations') IS NOT NULL THEN
+    DELETE FROM public."futo_backups_kysely_migrations"
+     WHERE "name" IN (
+       '1796153668193-ResticEndpoints',
+       '1796157911273-ApiKeys',
+       '1796228579000-ResticEndpointRepositoryUnique',
+       '1796244588000-RepositoryPassword',
+       '1796330988000-RepositoryRestoreOnly',
+       '1796331000000-RepositoryExcludes'
+     );
+  END IF;
+END $$;
+
 -- The 3.4.0 -> 3.4.1 bump removed nothing: 3.4.1 adds no migrations.
 -- The 3.4.0-rc.3 -> 3.4.0 bump removed nothing: 3.4.0 adds no migrations.
 -- The 3.4.0-rc.2 -> 3.4.0-rc.3 bump removed nothing: rc.3 adds no migrations.
