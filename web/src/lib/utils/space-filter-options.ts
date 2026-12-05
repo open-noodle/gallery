@@ -1,9 +1,5 @@
-import {
-  applyTextFilters,
-  buildFilterContext,
-  isSharedFavoritesFilter,
-  type FilterState,
-} from '#lib/components/filter-panel/filter-panel.ts';
+import { applyTextFilters, buildFilterContext, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
+import { isSharedFavoritesFilter } from '#lib/gallery/shared-favorites.ts';
 import { handleRemoveFilter } from '#lib/utils/filter-remove.ts';
 import { AssetOrder, AssetTypeEnum } from '@immich/sdk';
 

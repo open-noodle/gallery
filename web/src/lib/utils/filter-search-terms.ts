@@ -1,8 +1,5 @@
-import {
-  buildFilterContext,
-  isSharedFavoritesFilter,
-  type FilterState,
-} from '#lib/components/filter-panel/filter-panel.ts';
+import { buildFilterContext, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
+import { isSharedFavoritesFilter } from '#lib/gallery/shared-favorites.ts';
 import type { SearchTerms } from '#lib/services/search.service.ts';
 import { AssetTypeEnum } from '@immich/sdk';
 

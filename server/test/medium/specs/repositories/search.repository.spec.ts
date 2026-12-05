@@ -912,6 +912,7 @@ describe(SearchRepository.name, () => {
         mediaTypes: [],
         hasUnnamedPeople: false,
         hasFavorites: false,
+        hasSharedFavorites: false,
         hasAssetsInAlbum: false,
         hasAssetsNotInAlbum: false,
         aspectClasses: [],
