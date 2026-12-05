@@ -1,8 +1,5 @@
-import {
-  buildFilterContext,
-  isSharedFavoritesFilter,
-  type FilterState,
-} from '#lib/components/filter-panel/filter-panel.ts';
+import { buildFilterContext, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
+import { isSharedFavoritesFilter } from '#lib/gallery/shared-favorites.ts';
 import { getPhotosPersonFilterId, getPhotosPersonFilterThumbnailUrl } from '#lib/utils/photos-filter-options.ts';
 import {
   AssetOrder,

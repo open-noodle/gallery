@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isSharedFavoritesFilter } from '#lib/gallery/shared-favorites.ts';
   import { localizeCountry } from '#lib/gallery/utils/country-names.ts';
   import { Icon } from '@immich/ui';
   import {
@@ -27,7 +28,7 @@
     mdiVideo,
   } from '@mdi/js';
   import { locale, t, type Translations } from 'svelte-i18n';
-  import { isSharedFavoritesFilter, type FilterState, type PinnedFilterChip } from './filter-panel';
+  import type { FilterState, PinnedFilterChip } from './filter-panel';
 
   const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
