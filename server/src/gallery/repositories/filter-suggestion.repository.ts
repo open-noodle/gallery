@@ -1,10 +1,18 @@
 import { Injectable } from '@nestjs/common';
-import { sql, type Kysely, type SelectQueryBuilder, type SqlBool } from 'kysely';
+import {
+  sql,
+  type Expression,
+  type ExpressionBuilder,
+  type Kysely,
+  type SelectQueryBuilder,
+  type SqlBool,
+} from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetAspectClass, AssetType, AssetVisibility } from 'src/enum.js';
 import { ASPECT_CLASSES } from 'src/gallery/utils/aspect-class-sql.js';
 import { personIdentityId, personIsPet } from 'src/gallery/utils/person-sidecar.js';
+import { favoriteFilterFor, sharedFavoriteExistsFor, sharesFavoritesWith } from 'src/gallery/utils/shared-favorites.js';
 import { DB } from 'src/schema/index.js';
 import { aspectClassCondition, withAssetFilter } from 'src/utils/asset-filter.js';
 import { anyUuid, asUuid, hasPeople } from 'src/utils/database.js';
@@ -71,6 +79,8 @@ interface FilterSuggestionFilterOptions {
   aspectClasses?: AssetAspectClass[];
   mediaType?: AssetType;
   isFavorite?: boolean;
+  /** With isFavorite: also hearts shared through a space (gallery/utils/shared-favorites.ts). */
+  withSharedFavorites?: boolean;
   isNotInAlbum?: boolean;
   isInAlbum?: boolean;
 }
@@ -107,6 +117,7 @@ export interface FilterSuggestionsResult {
   mediaTypes: string[];
   hasUnnamedPeople: boolean;
   hasFavorites: boolean;
+  hasSharedFavorites?: boolean;
   hasAssetsInAlbum: boolean;
   hasAssetsNotInAlbum: boolean;
   aspectClasses?: AssetAspectClass[];
@@ -520,6 +531,7 @@ export class FilterSuggestionRepository {
       ratings,
       mediaTypes,
       hasFavorites,
+      hasSharedFavorites,
       albumMembership,
       aspectClasses,
     ] = await Promise.all([
@@ -534,7 +546,8 @@ export class FilterSuggestionRepository {
       this.getFilteredPeople(userIds, without(options, 'personIds', 'identityIds')),
       this.getFilteredRatings(userIds, without(options, 'rating')),
       this.getFilteredMediaTypes(userIds, without(options, 'mediaType')),
-      this.getFilteredHasFavorites(userIds, without(options, 'isFavorite')),
+      this.getFilteredHasFavorites(userIds, without(options, 'isFavorite', 'withSharedFavorites')),
+      this.getFilteredHasSharedFavorites(userIds, without(options, 'isFavorite', 'withSharedFavorites')),
       this.getFilteredAlbumMembership(userIds, without(options, 'isInAlbum', 'isNotInAlbum')),
       this.getFilteredAspectClasses(userIds, without(options, 'aspectClasses')),
     ]);
@@ -548,6 +561,7 @@ export class FilterSuggestionRepository {
       mediaTypes,
       hasUnnamedPeople: peopleResult.hasUnnamedPeople,
       hasFavorites,
+      hasSharedFavorites,
       ...albumMembership,
       aspectClasses,
     };
@@ -729,7 +743,7 @@ export class FilterSuggestionRepository {
           // caller here (every call path resolves userIds via SearchService.getUserIdsToSearch,
           // which always returns `[auth.user.id, ...partnerIds]`; unlike searchAssetBuilder's
           // options.userIds, this is never left unset or reordered on a space/album path).
-          options.isFavorite ? favoriteExistsFor(eb, userIds[0]) : eb.not(favoriteExistsFor(eb, userIds[0])),
+          favoriteFilterFor(eb, userIds[0], options),
         ),
       );
   }
@@ -917,7 +931,30 @@ export class FilterSuggestionRepository {
   #910: presence probes for the Favourites / Albums sections. `limit 1` rather than an aggregate so
   Postgres stops at the first matching row — the answer is "does one exist", not "how many".
   */
-  private async getFilteredHasFavorites(userIds: string[], options: FilterSuggestionsOptions): Promise<boolean> {
+  private getFilteredHasFavorites(userIds: string[], options: FilterSuggestionsOptions): Promise<boolean> {
+    // #763: per-caller overlay, not `asset.isFavorite`, which is the owner's. `userIds[0]` is the
+    // caller on this path — same reasoning as `buildFilteredAssetIds`'s isFavorite branch.
+    return this.hasFavoriteScopedMatch(userIds, options, (eb) => favoriteExistsFor(eb, userIds[0]));
+  }
+
+  /** Shared favorites: whether the "Shared favorites" chip has anything to show. Nobody sharing: no asset scan. */
+  private async getFilteredHasSharedFavorites(userIds: string[], options: FilterSuggestionsOptions): Promise<boolean> {
+    const scope = { spaceId: options.spaceId };
+    const row = await this.db
+      .selectNoFrom((eb) => sharesFavoritesWith(eb, userIds[0], scope).as('shares'))
+      .executeTakeFirst();
+    return (
+      !!row?.shares &&
+      this.hasFavoriteScopedMatch(userIds, options, (eb) => sharedFavoriteExistsFor(eb, userIds[0], scope))
+    );
+  }
+
+  /** Whether one filtered asset matches `predicate`, over the favourites probe's scope (see `favoriteSpaceIds`). */
+  private async hasFavoriteScopedMatch(
+    userIds: string[],
+    options: FilterSuggestionsOptions,
+    predicate: (eb: ExpressionBuilder<DB, 'asset'>) => Expression<SqlBool>,
+  ): Promise<boolean> {
     const row = await this.db
       .selectFrom('asset')
       .select('asset.id')
@@ -932,9 +969,7 @@ export class FilterSuggestionRepository {
           timelineSpaceIds: options.favoriteSpaceIds ?? options.timelineSpaceIds,
         }),
       )
-      // #763: per-caller overlay, not `asset.isFavorite`, which is the owner's. `userIds[0]` is the
-      // caller on this path — same reasoning as `buildFilteredAssetIds`'s isFavorite branch.
-      .where((eb) => favoriteExistsFor(eb, userIds[0]))
+      .where(predicate)
       .limit(1)
       .executeTakeFirst();
     return !!row;

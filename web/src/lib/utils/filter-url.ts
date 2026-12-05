@@ -1,4 +1,4 @@
-import type { FilterState } from '#lib/components/filter-panel/filter-panel.ts';
+import { isSharedFavoritesFilter, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
 
 /**
 Bounds the URL length when a long free-text value is used as a filter (E13).
@@ -69,6 +69,7 @@ export type DecodedFilterState = Partial<
     | 'ocr'
     | 'mediaType'
     | 'isFavorite'
+    | 'sharedFavorites'
     | 'isNotInAlbum'
     | 'isInAlbum'
     | 'rating'
@@ -114,7 +115,7 @@ export function encodeFilterParams(params: URLSearchParams, filters: FilterState
     params.set('type', filters.mediaType);
   }
   if (filters.isFavorite !== undefined) {
-    params.set('favorite', String(filters.isFavorite));
+    params.set('favorite', isSharedFavoritesFilter(filters) ? 'shared' : String(filters.isFavorite));
   }
 
   // albumId takes precedence over the has/none album filter, mirroring the server
@@ -184,9 +185,13 @@ export function decodeFilterParams(url: URL): DecodedFilterState {
   if (mediaType) {
     result.mediaType = mediaType;
   }
-  const favorite = parseFavorite(url.searchParams.get('favorite'));
+  const favoriteParam = url.searchParams.get('favorite');
+  const favorite = parseFavorite(favoriteParam);
   if (favorite !== undefined) {
     result.isFavorite = favorite;
+  }
+  if (favoriteParam === 'shared') {
+    result.sharedFavorites = true;
   }
 
   // Mirror the encoder + the server: albumId wins, so never surface a has/none flag beside it.
@@ -285,7 +290,8 @@ function parseMediaType(value: string | null): 'image' | 'video' | undefined {
 }
 
 function parseFavorite(value: string | null): boolean | undefined {
-  if (value === 'true') {
+  // `shared` is the Favorites filter's third value: my favorites plus the ones members share with a space.
+  if (value === 'true' || value === 'shared') {
     return true;
   }
   if (value === 'false') {

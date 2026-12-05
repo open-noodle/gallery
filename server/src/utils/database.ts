@@ -49,6 +49,7 @@ import {
 } from 'src/gallery/utils/database.js';
 import { personSidecarColumns } from 'src/gallery/utils/person-sidecar.js';
 import { isExpectedSearchOptionsProbeTimeout } from 'src/gallery/utils/search-options-probe.js';
+import { favoriteFilterFor } from 'src/gallery/utils/shared-favorites.js';
 import {
   AssetSearchBuilderOptions,
   AssetSearchBuilderV3Options,
@@ -680,11 +681,7 @@ export function searchAssetBuilderLegacy(kysely: Kysely<DB>, options: AssetSearc
     )
     .$if(!!options.type, (qb) => qb.where('asset.type', '=', options.type!))
     .$if(options.isFavorite !== undefined, (qb) =>
-      qb.where((eb) =>
-        options.isFavorite
-          ? favoriteExistsFor(eb, options.authUserId!)
-          : eb.not(favoriteExistsFor(eb, options.authUserId!)),
-      ),
+      qb.where((eb) => favoriteFilterFor(eb, options.authUserId!, options)),
     )
     .$if(options.isOffline !== undefined, (qb) => qb.where('asset.isOffline', '=', options.isOffline!))
     .$if(options.isEncoded !== undefined, (qb) =>

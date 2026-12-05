@@ -29,3 +29,17 @@ describe('album asset picker options — favorites compose with cross-user scope
     expect(options.withPartners).toBe(true);
   });
 });
+
+describe('space timeline options: shared favorites', () => {
+  it('sends withSharedFavorites with the Shared favorites value, scoped by spaceId', () => {
+    const options = buildSpaceTimelineOptions('space-1', {
+      ...createFilterState(),
+      isFavorite: true,
+      sharedFavorites: true,
+    });
+    expect(options).toMatchObject({ spaceId: 'space-1', isFavorite: true, withSharedFavorites: true });
+    expect(
+      buildSpaceTimelineOptions('space-1', { ...createFilterState(), isFavorite: true }).withSharedFavorites,
+    ).toBeUndefined();
+  });
+});
