@@ -9,6 +9,7 @@ import {
   SharedSpaceResponseDto,
   updateAsset,
   updateConfig,
+  type AdminConfigDto,
 } from '@immich/sdk';
 import { DateTime } from 'luxon';
 import { readFile } from 'node:fs/promises';
@@ -21,21 +22,19 @@ const today = DateTime.now();
 
 // Shared helpers used by multiple withSharedSpaces and pagination describe blocks.
 // The e2e stack starts with machine learning off (src/gallery-ml-default.setup.ts); this
-// switches it on so searchSmart is let through.
+// switches it on so searchSmart is let through, and returns the config to restore afterwards.
+// The CLIP model stays the one utils.resetDatabase stores: switching smart search on with
+// another model would delete the seeded embeddings or resize their column.
 const enableSmartSearch = async (adminToken: string) => {
+  const original = await utils.getSystemConfig(adminToken);
   const config = await utils.getSystemConfig(adminToken);
   config.machineLearning.enabled = true;
   config.machineLearning.clip.enabled = true;
-  // The seeded embeddings are 512-d; the default model (SigLIP2 since v4.0) would resize the column to 768.
-  config.machineLearning.clip.modelName = 'ViT-B-32__openai';
   await updateConfig({ adminConfigDto: config }, { headers: asBearerAuth(adminToken) });
+  return original;
 };
 
-// `utils.resetAdminConfig` keeps the current machine learning switch, so it is switched off here.
-const resetConfigWithSmartSearchOff = async (adminToken: string) => {
-  await utils.resetAdminConfig(adminToken);
-  const config = await utils.getSystemConfig(adminToken);
-  config.machineLearning.enabled = false;
+const restoreConfig = async (adminToken: string, config: AdminConfigDto) => {
   await updateConfig({ adminConfigDto: config }, { headers: asBearerAuth(adminToken) });
 };
 
@@ -1213,6 +1212,8 @@ describe('/search', () => {
   });
 
   describe('POST /search/smart with withSharedSpaces', () => {
+    let configBeforeSmartSearch: AdminConfigDto;
+
     // The e2e stack runs with IMMICH_MACHINE_LEARNING_ENABLED=false, so the default
     // config has ML disabled. We toggle it on at runtime via updateConfig for these
     // tests and seed fake CLIP embeddings directly into the smart_search table so we
@@ -1282,15 +1283,15 @@ describe('/search', () => {
       await seedEmbedding(outsiderAsset.id);
 
       // Enable smart search via runtime config
-      await enableSmartSearch(admin.accessToken);
+      configBeforeSmartSearch = await enableSmartSearch(admin.accessToken);
     }, 60_000);
 
     afterAll(async () => {
       utils.disconnectWebsocket(ownerWebsocket);
       utils.disconnectWebsocket(memberWebsocket);
       utils.disconnectWebsocket(outsiderWebsocket);
-      // Reset admin config so ML is disabled again for downstream tests
-      await resetConfigWithSmartSearchOff(admin.accessToken);
+      // Restore the config from before, so machine learning is off again for downstream tests
+      await restoreConfig(admin.accessToken, configBeforeSmartSearch);
     });
 
     it('should return timeline-pinned shared space content for a member', async () => {
@@ -1423,6 +1424,8 @@ describe('/search', () => {
   });
 
   describe('POST /search/smart pagination stability', () => {
+    let configBeforeSmartSearch: AdminConfigDto;
+
     // Regression test for identical-embedding pagination overlap: when multiple
     // assets have byte-identical CLIP embeddings, the cosine-distance order-by
     // has no natural tiebreaker, so offset-based pagination can return the same
@@ -1474,12 +1477,12 @@ describe('/search', () => {
         await seedEmbedding(asset.id);
       }
 
-      await enableSmartSearch(admin.accessToken);
+      configBeforeSmartSearch = await enableSmartSearch(admin.accessToken);
     }, 60_000);
 
     afterAll(async () => {
       utils.disconnectWebsocket(paginationWebsocket);
-      await resetConfigWithSmartSearchOff(admin.accessToken);
+      await restoreConfig(admin.accessToken, configBeforeSmartSearch);
     });
 
     it('should not return duplicate assets across pages when multiple assets have identical embeddings', async () => {

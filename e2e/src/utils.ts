@@ -236,8 +236,10 @@ export const utils = {
       sql.push(
         `DELETE FROM "system_metadata" where "key" NOT IN ('reverse-geocoding-state', 'system-flags');`,
         // Gallery: machine learning is off after a reset, as the env default made it before immich-33636 turned that
-        // variable into a lock (docker-compose.yml).
-        `INSERT INTO "system_metadata" ("key", "value") VALUES ('system-config', '{"machineLearning":{"enabled":false}}');`,
+        // variable into a lock (docker-compose.yml). The CLIP model is the one the specs' 512-d embeddings belong to:
+        // switching smart search on with a model other than the stored one deletes every embedding (SmartInfoService),
+        // and the default is SigLIP2 since immich-33842 (src/gallery-ml-default.setup.ts).
+        `INSERT INTO "system_metadata" ("key", "value") VALUES ('system-config', '{"machineLearning":{"enabled":false,"clip":{"modelName":"ViT-B-32__openai"}}}');`,
       );
     }
 
