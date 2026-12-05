@@ -27,7 +27,8 @@ STATE=$STATE_DIR/state.env
 mkdir -p "$STATE_DIR"
 
 fail() {
-  echo "::error::$*"
+  # stderr, so a caller that discards stdout (poll ... >/dev/null) still shows why it stopped.
+  echo "::error::$*" >&2
   exit 1
 }
 
