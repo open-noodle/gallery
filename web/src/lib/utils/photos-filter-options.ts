@@ -1,4 +1,9 @@
-import { applyTextFilters, buildFilterContext, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
+import {
+  applyTextFilters,
+  buildFilterContext,
+  isSharedFavoritesFilter,
+  type FilterState,
+} from '#lib/components/filter-panel/filter-panel.ts';
 import { handleRemoveFilter } from '#lib/utils/filter-remove.ts';
 import { getGlobalPersonThumbnailUrl, getSpacePersonThumbnailUrl } from '#lib/utils/global-person-route.ts';
 import { AssetOrder, AssetTypeEnum, AssetVisibility, type FilterSuggestionsPersonDto } from '@immich/sdk';
@@ -79,6 +84,9 @@ export function buildPhotosTimelineOptions(filters: FilterState, userId: string)
   }
   if (filters.isFavorite !== undefined) {
     base.isFavorite = filters.isFavorite;
+  }
+  if (isSharedFavoritesFilter(filters)) {
+    base.withSharedFavorites = true;
   }
   if (filters.isNotInAlbum === true) {
     base.isNotInAlbum = true;

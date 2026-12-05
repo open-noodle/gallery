@@ -772,7 +772,8 @@ export class TimelineManager extends VirtualScrollManager {
   isExcluded(asset: TimelineAsset) {
     return (
       isMismatched(this.#options.visibility, asset.visibility) ||
-      isMismatched(this.#options.isFavorite, asset.isFavorite) ||
+      // Gallery: with shared favorites the server already filtered; a member's shared heart is not `asset.isFavorite`.
+      (!this.#options.withSharedFavorites && isMismatched(this.#options.isFavorite, asset.isFavorite)) ||
       isMismatched(this.#options.isTrashed, asset.isTrashed) ||
       (this.#options.tagId && asset.tags && !asset.tags.includes(this.#options.tagId)) ||
       (this.#options.assetFilter !== undefined && !this.#options.assetFilter.has(asset.id))

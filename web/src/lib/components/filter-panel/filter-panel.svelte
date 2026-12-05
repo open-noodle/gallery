@@ -900,8 +900,14 @@
                 {:else if section === 'favorites'}
                   <FavoritesFilter
                     selected={filters.isFavorite}
-                    onToggle={(value) => {
-                      updateFilters({ ...filters, isFavorite: value });
+                    shared={filters.sharedFavorites}
+                    showShared={currentSuggestions?.hasSharedFavorites === true}
+                    onToggle={(value, shared) => {
+                      updateFilters({
+                        ...filters,
+                        isFavorite: value,
+                        sharedFavorites: (value === true && shared) || undefined,
+                      });
                     }}
                   />
                 {:else if section === 'albums'}

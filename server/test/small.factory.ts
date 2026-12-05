@@ -426,6 +426,7 @@ const sharedSpaceMemberFactory = (data: Partial<SharedSpaceMember> = {}): Shared
   joinedAt: newDate(),
   showInTimeline: true,
   sharePersonMetadata: true,
+  shareFavorites: false,
   lastViewedAt: null,
   createdAt: newDate(),
   updatedAt: newDate(),

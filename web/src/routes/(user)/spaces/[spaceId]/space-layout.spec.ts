@@ -260,6 +260,32 @@ describe('space [spaceId] +layout.svelte', () => {
       await vi.waitFor(() => expect(invalidateAllMock).toHaveBeenCalled());
     });
 
+    it('handleToggleFavoritesSharing: shares my favorites when currently off (the default)', async () => {
+      await renderLayout(SharedSpaceRole.Viewer, { member: member({ role: SharedSpaceRole.Viewer }) });
+
+      await clickOverflowOption('spaces_share_favorites');
+
+      expect(sdkMock.updateMemberPreferences).toHaveBeenCalledWith({
+        id: 's1',
+        sharedSpaceMemberPreferencesDto: { shareFavorites: true },
+      });
+      await vi.waitFor(() => expect(invalidateAllMock).toHaveBeenCalled());
+    });
+
+    it('handleToggleFavoritesSharing: stops sharing my favorites', async () => {
+      await renderLayout(SharedSpaceRole.Editor, {
+        member: member({ role: SharedSpaceRole.Editor, shareFavorites: true }),
+      });
+
+      await clickOverflowOption('spaces_stop_sharing_favorites');
+
+      expect(sdkMock.updateMemberPreferences).toHaveBeenCalledWith({
+        id: 's1',
+        sharedSpaceMemberPreferencesDto: { shareFavorites: false },
+      });
+      await vi.waitFor(() => expect(invalidateAllMock).toHaveBeenCalled());
+    });
+
     it('handleDelete: removes the space and navigates to the spaces route when confirmed', async () => {
       vi.mocked(modalManager.showDialog as (...args: unknown[]) => Promise<boolean>).mockResolvedValue(true);
       await renderLayout(SharedSpaceRole.Owner);

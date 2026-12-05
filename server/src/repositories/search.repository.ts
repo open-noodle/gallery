@@ -168,6 +168,8 @@ export interface SearchAlbumOptions {
 
 export interface SearchSpaceOptions extends LibraryViewOptions {
   spaceId?: string;
+  /** With isFavorite: also hearts shared through a space (gallery/utils/shared-favorites.ts). */
+  withSharedFavorites?: boolean;
   spacePersonIds?: string[];
   timelineSpaceIds?: string[];
   /**

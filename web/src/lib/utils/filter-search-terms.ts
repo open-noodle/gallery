@@ -1,4 +1,8 @@
-import { buildFilterContext, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
+import {
+  buildFilterContext,
+  isSharedFavoritesFilter,
+  type FilterState,
+} from '#lib/components/filter-panel/filter-panel.ts';
 import type { SearchTerms } from '#lib/services/search.service.ts';
 import { AssetTypeEnum } from '@immich/sdk';
 
@@ -59,6 +63,9 @@ export function filterStateToSearchTerms(filters: FilterState): SearchTerms {
   }
   if (filters.isFavorite !== undefined) {
     terms.isFavorite = filters.isFavorite;
+  }
+  if (isSharedFavoritesFilter(filters)) {
+    terms.withSharedFavorites = true;
   }
   if (filters.isNotInAlbum === true) {
     terms.isNotInAlbum = true;
