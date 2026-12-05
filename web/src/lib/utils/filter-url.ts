@@ -1,4 +1,5 @@
-import { isSharedFavoritesFilter, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
+import type { FilterState } from '#lib/components/filter-panel/filter-panel.ts';
+import { isSharedFavoritesFilter } from '#lib/gallery/shared-favorites.ts';
 
 /**
 Bounds the URL length when a long free-text value is used as a filter (E13).
