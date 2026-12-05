@@ -1,12 +1,12 @@
 import {
   ALL_FILTER_SECTIONS,
   buildFilterContext,
-  isSharedFavoritesFilter,
   type FilterPanelConfig,
   type FilterState,
 } from '#lib/components/filter-panel/filter-panel.ts';
 import { aspectClassesParam } from '#lib/gallery/filter-panel/aspect-class.ts';
 import { unidentifiedPeopleParam } from '#lib/gallery/filter-panel/unidentified-people.ts';
+import { isSharedFavoritesFilter } from '#lib/gallery/shared-favorites.ts';
 import { getPhotosPersonFilterId, getPhotosPersonFilterThumbnailUrl } from '#lib/utils/photos-filter-options.ts';
 import {
   AssetTypeEnum,
