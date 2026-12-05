@@ -14,6 +14,7 @@ import {
 import { ASPECT_CLASSES } from 'src/gallery/utils/aspect-class-sql.js';
 import { personIdentityId, personIsPet } from 'src/gallery/utils/person-sidecar.js';
 import { SEARCH_OPTIONS_PROBE, isSearchOptionsProbeTimeout } from 'src/gallery/utils/search-options-probe.js';
+import { favoriteFilterFor } from 'src/gallery/utils/shared-favorites.js';
 import { isActiveDistanceThreshold } from 'src/gallery/utils/smart-search.js';
 import { withTimeBucketAssetFilters } from 'src/gallery/utils/time-bucket-filter.js';
 import { TimeBucketOptions } from 'src/repositories/asset.repository.js';
@@ -1001,9 +1002,7 @@ export class SmartFacetRepository {
       .$call((qb) => withAssetFilter(qb, options, exclude && smartFacetFilterExcludes[exclude]))
       .$if(exclude !== 'media' && !!options.type, (qb) => qb.where('asset.type', '=', options.type!))
       .$if(exclude !== 'favorites' && options.isFavorite !== undefined, (qb) =>
-        qb.where((eb) =>
-          options.isFavorite ? favoriteExistsFor(eb, facetCallerId!) : eb.not(favoriteExistsFor(eb, facetCallerId!)),
-        ),
+        qb.where((eb) => favoriteFilterFor(eb, facetCallerId!, options)),
       )
       .$if(exclude !== 'albums' && !!options.isNotInAlbum && !options.albumIds?.length, (qb) =>
         qb.where((eb) =>

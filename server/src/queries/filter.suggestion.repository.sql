@@ -1494,3 +1494,15 @@ where
   )
 limit
   $12
+select
+  exists (
+    select
+      1 as "exists"
+    from
+      "shared_space_member"
+      inner join "shared_space_member" as "viewer_member" on "viewer_member"."spaceId" = "shared_space_member"."spaceId"
+      and "viewer_member"."userId" = $1::uuid
+    where
+      "shared_space_member"."shareFavorites" = $2
+      and "shared_space_member"."userId" != $3::uuid
+  ) as "shares"

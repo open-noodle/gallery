@@ -1,4 +1,8 @@
-import { buildFilterContext, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
+import {
+  buildFilterContext,
+  isSharedFavoritesFilter,
+  type FilterState,
+} from '#lib/components/filter-panel/filter-panel.ts';
 import { getPhotosPersonFilterId, getPhotosPersonFilterThumbnailUrl } from '#lib/utils/photos-filter-options.ts';
 import {
   AssetOrder,
@@ -55,6 +59,7 @@ export const QUERY_MODE_FILTER_HANDLING = {
   rating: 'sent',
   mediaType: 'sent',
   isFavorite: 'sent',
+  sharedFavorites: 'sent',
   isNotInAlbum: 'sent',
   isInAlbum: 'sent',
   sortOrder: 'sent',
@@ -154,6 +159,9 @@ export function buildSmartSearchParams(args: SmartSearchParamsArgs): SmartSearch
 
   if (filters.isFavorite !== undefined) {
     params.isFavorite = filters.isFavorite;
+  }
+  if (isSharedFavoritesFilter(filters)) {
+    params.withSharedFavorites = true;
   }
 
   return params;
