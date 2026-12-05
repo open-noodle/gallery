@@ -7,7 +7,6 @@
   import { invalidateSpaces } from '#lib/gallery/spaces/space.query.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { spaceUiManager } from '#lib/managers/space-ui-manager.svelte.ts';
-  import SpaceEditModal from '#lib/modals/SpaceEditModal.svelte';
   import { Route } from '#lib/route.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { getSearchablePageState } from '#lib/utils/searchable-page-search.ts';
@@ -20,8 +19,6 @@
     mdiExitToApp,
     mdiImageMultipleOutline,
     mdiImagePlusOutline,
-    mdiPaw,
-    mdiPencilOutline,
   } from '@mdi/js';
   import type { Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -100,13 +97,6 @@
     }
   };
 
-  const handleEditSpace = async () => {
-    const updated = await modalManager.show(SpaceEditModal, { space });
-    if (updated) {
-      await invalidateAll();
-    }
-  };
-
   const handleAddPhotos = () => {
     spaceUiManager.requestAddPhotos();
     if (page.url.pathname !== base) {
@@ -127,15 +117,6 @@
       toastManager.success($t('bulk_add_started'));
     } catch (error) {
       handleError(error, $t('errors.error_adding_assets_to_space'));
-    }
-  };
-
-  const handleTogglePets = async () => {
-    try {
-      await updateSpace({ id: space.id, sharedSpaceUpdateDto: { petsEnabled: !space.petsEnabled } });
-      await invalidateAll();
-    } catch (error) {
-      handleError(error, $t('spaces_toggle_pets_failed'));
     }
   };
 
@@ -217,7 +198,6 @@
             data-testid="space-overflow"
           >
             {#if isEditor}
-              <MenuOption text={$t('spaces_edit')} icon={mdiPencilOutline} onClick={handleEditSpace} />
               <MenuOption text={$t('add_all_photos')} icon={mdiImageMultipleOutline} onClick={handleBulkAddAssets} />
             {/if}
             {#if currentMember && !isOwner}
@@ -232,14 +212,6 @@
               />
             {/if}
             {#if isOwner}
-              {#if space.faceRecognitionEnabled && space.hasPets}
-                <hr class="my-1 border-gray-300" />
-                <MenuOption
-                  text={space.petsEnabled ? $t('spaces_hide_pets') : $t('spaces_show_pets')}
-                  icon={mdiPaw}
-                  onClick={handleTogglePets}
-                />
-              {/if}
               <hr class="my-1 border-gray-300" />
               <MenuOption
                 text={$t('spaces_delete')}
@@ -262,7 +234,7 @@
           currentRole={currentMember?.role}
           canEdit={isEditor}
           onChangeCover={handleChangeCover}
-          onEditSpace={handleEditSpace}
+          onEditSpace={() => goto(`${base}/settings`)}
           onReposition={() => (repositioning = true)}
           {repositioning}
           onSavePosition={handleSavePosition}
