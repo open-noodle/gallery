@@ -2,10 +2,17 @@ import { UserAvatarColor, type SharedSpaceResponseDto } from '@immich/sdk';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
-import SpaceEditModal from './SpaceEditModal.svelte';
+import SpaceDetailsSettings from './space-details-settings.svelte';
 
-const updateSpaceDetailsMock = vi.hoisted(() => vi.fn());
+const { updateSpaceDetailsMock, invalidateAllMock } = vi.hoisted(() => ({
+  updateSpaceDetailsMock: vi.fn(),
+  invalidateAllMock: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock('#lib/services/space.service.js', () => ({ updateSpaceDetails: updateSpaceDetailsMock }));
+vi.mock('$app/navigation', async () => ({
+  ...(await import('#test/unit/mocks/app-navigation.ts')),
+  invalidateAll: invalidateAllMock,
+}));
 
 const space = (o: Partial<SharedSpaceResponseDto> = {}): SharedSpaceResponseDto =>
   ({
@@ -18,34 +25,45 @@ const space = (o: Partial<SharedSpaceResponseDto> = {}): SharedSpaceResponseDto 
 
 const nameInput = () => page.getByTestId('space-edit-name');
 const descriptionInput = () => page.getByTestId('space-edit-description');
-// "Save" is capitalised because FormModal's submitText comes from @immich/ui's OWN translation
-// service (dist/services/translation.svelte.js → `save: 'Save'`), not svelte-i18n — so it is real
-// English here, unlike the raw i18n keys ('spaces_edit', 'name') that svelte-i18n yields in tests.
-const saveButton = () => page.getByRole('button', { name: 'Save' });
+const saveButton = () => page.getByTestId('space-details-save');
 
 beforeEach(() => {
   vi.clearAllMocks();
   updateSpaceDetailsMock.mockResolvedValue(true);
 });
 
-describe('SpaceEditModal', () => {
+describe('SpaceDetailsSettings', () => {
   it('prefills every field from the space', async () => {
-    await render(SpaceEditModal, { space: space(), onClose: vi.fn() });
+    await render(SpaceDetailsSettings, { space: space() });
 
     await expect.element(nameInput()).toHaveValue('Family Trip');
     await expect.element(descriptionInput()).toHaveValue('Our holiday photos');
     await expect.element(page.getByTestId('color-swatch-blue')).toBeInTheDocument();
   });
 
+  it('labels the color choice', async () => {
+    await render(SpaceDetailsSettings, { space: space() });
+
+    await expect.element(page.getByRole('group', { name: 'color' })).toBeInTheDocument();
+  });
+
   it('treats a null description as an empty field rather than the string "null"', async () => {
-    await render(SpaceEditModal, { space: space({ description: null }), onClose: vi.fn() });
+    await render(SpaceDetailsSettings, { space: space({ description: null }) });
 
     await expect.element(descriptionInput()).toHaveValue('');
   });
 
-  it('saves the edited name and closes with true, omitting the untouched description', async () => {
-    const onClose = vi.fn();
-    await render(SpaceEditModal, { space: space(), onClose });
+  it('keeps Save off until something changed', async () => {
+    await render(SpaceDetailsSettings, { space: space() });
+
+    await expect.element(saveButton()).toBeDisabled();
+
+    await userEvent.fill(nameInput(), 'Renamed Trip');
+    await expect.element(saveButton()).not.toBeDisabled();
+  });
+
+  it('saves the edited name and revalidates, omitting the untouched description', async () => {
+    await render(SpaceDetailsSettings, { space: space() });
 
     await userEvent.fill(nameInput(), 'Renamed Trip');
     await userEvent.click(saveButton());
@@ -56,12 +74,11 @@ describe('SpaceEditModal', () => {
         color: UserAvatarColor.Blue,
       });
     });
-    expect(onClose).toHaveBeenCalledWith(true);
+    await vi.waitFor(() => expect(invalidateAllMock).toHaveBeenCalled());
   });
 
   it('omits the description key on a pure rename of a space whose description is null', async () => {
-    const onClose = vi.fn();
-    await render(SpaceEditModal, { space: space({ description: null }), onClose });
+    await render(SpaceDetailsSettings, { space: space({ description: null }) });
 
     await userEvent.fill(nameInput(), 'Renamed Trip');
     await userEvent.click(saveButton());
@@ -77,7 +94,7 @@ describe('SpaceEditModal', () => {
   });
 
   it('trims surrounding whitespace from the name before sending', async () => {
-    await render(SpaceEditModal, { space: space(), onClose: vi.fn() });
+    await render(SpaceDetailsSettings, { space: space() });
 
     await userEvent.fill(nameInput(), '  Padded Name  ');
     await userEvent.click(saveButton());
@@ -88,7 +105,7 @@ describe('SpaceEditModal', () => {
   });
 
   it('sends an emptied description as an empty string, not undefined', async () => {
-    await render(SpaceEditModal, { space: space(), onClose: vi.fn() });
+    await render(SpaceDetailsSettings, { space: space() });
 
     await userEvent.fill(descriptionInput(), '');
     await userEvent.click(saveButton());
@@ -99,7 +116,7 @@ describe('SpaceEditModal', () => {
   });
 
   it('sends the selected color', async () => {
-    await render(SpaceEditModal, { space: space(), onClose: vi.fn() });
+    await render(SpaceDetailsSettings, { space: space() });
 
     // Targeted by data-testid, not aria-label: the ColorPicker's labels are raw lowercase
     // enum values, a pre-existing a11y wart this component does not own.
@@ -114,23 +131,19 @@ describe('SpaceEditModal', () => {
     });
   });
 
-  it('submits unchanged values without error, omitting the untouched description', async () => {
-    const onClose = vi.fn();
-    await render(SpaceEditModal, { space: space(), onClose });
+  it('turns Save off again once the saved values come back', async () => {
+    const { rerender } = await render(SpaceDetailsSettings, { space: space() });
 
+    await userEvent.fill(nameInput(), 'Renamed Trip');
     await userEvent.click(saveButton());
+    await vi.waitFor(() => expect(invalidateAllMock).toHaveBeenCalled());
+    await rerender({ space: space({ name: 'Renamed Trip' }) });
 
-    await vi.waitFor(() => {
-      expect(updateSpaceDetailsMock).toHaveBeenCalledWith('s1', {
-        name: 'Family Trip',
-        color: UserAvatarColor.Blue,
-      });
-    });
-    expect(onClose).toHaveBeenCalledWith(true);
+    await expect.element(saveButton()).toBeDisabled();
   });
 
   it('disables save for an empty name', async () => {
-    await render(SpaceEditModal, { space: space(), onClose: vi.fn() });
+    await render(SpaceDetailsSettings, { space: space() });
 
     await userEvent.fill(nameInput(), '');
 
@@ -138,7 +151,7 @@ describe('SpaceEditModal', () => {
   });
 
   it('disables save for a whitespace-only name, which native `required` would let through', async () => {
-    await render(SpaceEditModal, { space: space(), onClose: vi.fn() });
+    await render(SpaceDetailsSettings, { space: space() });
 
     await userEvent.fill(nameInput(), ' '.repeat(3));
 
@@ -146,7 +159,7 @@ describe('SpaceEditModal', () => {
   });
 
   it('re-enables save once a valid name is restored', async () => {
-    await render(SpaceEditModal, { space: space(), onClose: vi.fn() });
+    await render(SpaceDetailsSettings, { space: space() });
 
     await userEvent.fill(nameInput(), '');
     await expect.element(saveButton()).toBeDisabled();
@@ -156,36 +169,26 @@ describe('SpaceEditModal', () => {
   });
 
   it('caps the inputs at the server bounds so an over-length value cannot be submitted', async () => {
-    await render(SpaceEditModal, { space: space(), onClose: vi.fn() });
+    await render(SpaceDetailsSettings, { space: space() });
 
     await expect.element(nameInput()).toHaveAttribute('maxlength', '100');
     await expect.element(descriptionInput()).toHaveAttribute('maxlength', '500');
   });
 
-  it('selects the existing name on first focus so typing replaces it', async () => {
-    await render(SpaceEditModal, { space: space(), onClose: vi.fn() });
-
-    const input = nameInput().element() as HTMLInputElement;
-    input.dispatchEvent(new FocusEvent('focus'));
-
-    expect(input.selectionStart).toBe(0);
-    expect(input.selectionEnd).toBe('Family Trip'.length);
-  });
-
-  it('stays open when the save fails', async () => {
+  it('keeps the edits and does not revalidate when the save fails', async () => {
     updateSpaceDetailsMock.mockResolvedValue(false);
-    const onClose = vi.fn();
-    await render(SpaceEditModal, { space: space(), onClose });
+    await render(SpaceDetailsSettings, { space: space() });
 
+    await userEvent.fill(nameInput(), 'Renamed Trip');
     await userEvent.click(saveButton());
 
-    await vi.waitFor(() => {
-      expect(updateSpaceDetailsMock).toHaveBeenCalled();
-    });
-    expect(onClose).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(updateSpaceDetailsMock).toHaveBeenCalled());
+    await expect.element(nameInput()).toHaveValue('Renamed Trip');
+    await expect.element(saveButton()).not.toBeDisabled();
+    expect(invalidateAllMock).not.toHaveBeenCalled();
   });
 
-  it('disables the submit button while a save is in flight, guarding against a double-click', async () => {
+  it('disables Save while a save is in flight, guarding against a double-click', async () => {
     let resolveUpdate: (value: boolean) => void = () => {};
     updateSpaceDetailsMock.mockImplementation(
       () =>
@@ -193,16 +196,14 @@ describe('SpaceEditModal', () => {
           resolveUpdate = resolve;
         }),
     );
-    const onClose = vi.fn();
-    await render(SpaceEditModal, { space: space(), onClose });
+    await render(SpaceDetailsSettings, { space: space() });
 
+    await userEvent.fill(nameInput(), 'Renamed Trip');
     await userEvent.click(saveButton());
 
     await expect.element(saveButton()).toBeDisabled();
 
     resolveUpdate(true);
-    await vi.waitFor(() => {
-      expect(onClose).toHaveBeenCalledWith(true);
-    });
+    await vi.waitFor(() => expect(invalidateAllMock).toHaveBeenCalled());
   });
 });
