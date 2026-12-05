@@ -149,6 +149,7 @@ fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, 
   }
   PhotosPage(
     album?.name.orEmpty(), model.photos, grid, onBack, messages,
+    docked = true,
     canSelect = album != null && !state.context.policy.readOnly,
     onOpen = hooks.openPhoto?.let { open -> { id: RemoteId -> open(id, model.album) } },
     actions = {

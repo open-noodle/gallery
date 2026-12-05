@@ -1,5 +1,11 @@
 package de.opennoodle.gallery.feature.shell
 
+import de.opennoodle.gallery.core.model.RemoteId
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasAnyAncestor
 import android.view.View
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
@@ -170,6 +176,89 @@ class ShellTest {
     stage.spacesInDock = false
     back()
     compose.onNodeWithTag("list:Albums").assertIsDisplayed()
+  }
+
+  // An album or a space keeps the dock, as iOS keeps its tab bar
+
+  private fun inPageDock(tag: String) = compose.onNode(hasTestTag(tag) and hasAnyAncestor(hasTestTag("page-dock")))
+
+  @Test
+  fun `an album keeps the dock, with its own Years, Months and All in it, and leaves room for it`() {
+    // Given an album opened from Albums.
+    stage.bar = Standard
+    show()
+    tab(Tab.Albums).performClick()
+    stage.navigation = stage.navigation.push(Route.Album(RemoteId(1, 1)))
+    compose.waitForIdle()
+    // Then the dock is there, its tab still Albums, with the album's Years, Months and All.
+    compose.onNodeWithTag("page-dock").assertIsDisplayed()
+    inPageDock("tab:Albums").assertIsSelected()
+    inPageDock("grouping:Months").performClick()
+    assertEquals(Grouping.Months, stage.albumGrouping.current)
+    assertEquals(Grouping.All, stage.grouping!!.current)
+    // And the album knows how much of its bottom the dock covers.
+    val dock = compose.onNodeWithTag("page-dock").getBoundsInRoot()
+    assertNear((compose.onRoot().getBoundsInRoot().bottom - dock.top).value + 24f, stage.albumRoom!!)
+  }
+
+  @Test
+  fun `a tab of an album's dock closes it and shows that tab`() {
+    stage.bar = Standard
+    show()
+    tab(Tab.Albums).performClick()
+    stage.navigation = stage.navigation.push(Route.Album(RemoteId(1, 1))).push(Route.Album(RemoteId(1, 2)))
+    compose.waitForIdle()
+    inPageDock("tab:Library").performClick()
+    compose.waitForIdle()
+    assertEquals(emptyList<Any>(), stage.navigation.pages)
+    assertEquals(Tab.Library, stage.navigation.tab)
+    compose.onNodeWithTag("list:Library").assertIsDisplayed()
+    assertGone("page-dock")
+  }
+
+  @Test
+  fun `while an album's photos are chosen its dock gives way to their bar`() {
+    show()
+    stage.navigation = stage.navigation.push(Route.Album(RemoteId(1, 1)))
+    compose.waitForIdle()
+    compose.runOnIdle { stage.albumSelecting = true }
+    compose.waitForIdle()
+    assertGone("page-dock")
+  }
+
+  @Test
+  fun `a page that does not ask for it has no dock, and a phone lying down keeps the album's own row`() {
+    show()
+    stage.navigation = stage.navigation.push(Route.Settings)
+    compose.waitForIdle()
+    assertGone("page-dock")
+    compose.runOnIdle { stage.navigation = Navigation().push(Route.Album(RemoteId(1, 1))) }
+    compose.waitForIdle()
+    compose.onNodeWithTag("page-dock").assertIsDisplayed()
+  }
+
+  @Test
+  fun `lying down, an album has no dock`() {
+    show(PhoneLying)
+    stage.navigation = stage.navigation.push(Route.Album(RemoteId(1, 1)))
+    compose.waitForIdle()
+    assertGone("page-dock")
+    assertEquals(0.dp, stage.albumRoom)
+  }
+
+  @Test
+  fun `what a search found opens with the keyboard put away`() {
+    // Given a search typed into on Albums.
+    stage.bar = Standard
+    show()
+    tab(Tab.Albums).performClick()
+    compose.onNodeWithTag("field:Albums").performClick()
+    compose.onNodeWithTag("field:Albums").assertIsFocused()
+    // When what it found is opened, the field lets go: the keyboard goes with it.
+    compose.onNodeWithTag("open:Albums").performClick()
+    compose.waitForIdle()
+    assertEquals(Route.Album(RemoteId(1, 1)), stage.navigation.pages.last().route)
+    compose.onNodeWithTag("field:Albums").assertIsNotFocused()
   }
 
   // Taps

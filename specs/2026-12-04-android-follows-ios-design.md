@@ -157,8 +157,15 @@ longer changes height.
   by, then shows title and dates. Without a cover, the space colour's gradient. Reference: `Sources/UITimeline/Cards.swift:106-141`,
   `FeatureSpaces/SpacePage.swift:142-207`, `FeatureAlbums/AlbumPage.swift:75-160`.
   As built: the cover shows once the page has photos (as on iOS); while they load or there are none the page keeps its text
-  header. The dates are the grid's time on screen. In Years and Months the cover stays at the top and the grouping row sits
-  under it; in All the row scrolls away with it.
+  header. The dates are the grid's time on screen. The cover scrolls away with the photos in All and with the cards in Years and
+  Months, which tell `OverviewState` how far they have scrolled (changed 2026-12-05, owner: it stayed at the top there before).
+- **Album, space and space-album pages keep the dock**, as iOS keeps its tab bar (`SpacePage.swift` `.toolbarVisibility`): the
+  page's Years, Months and All stand in the dock where the Photos tab has them, instead of a row under the cover. The dock hides
+  while photos are chosen and with the keyboard; a tab in it closes the pages and shows that tab. Each page of the stack has a
+  `PageDock` (`LocalPageDock`); the shell draws the top page's dock above the pages and tells it the room it covers. A phone
+  lying down has no dock there and the page keeps its own row. Owner, 2026-12-05.
+- **What a tab opens puts the keyboard away**: a search typed into on Albums or Spaces lets go of its focus when an album or a
+  space is opened from it (owner, 2026-12-05).
 - **Covers can be changed** for spaces as for albums: from the page's menu and from the viewer.
   As built: "Change cover" in the space's and the album's menu opens the page's photos, and a tap chooses; owners and editors of
   a space (`SpaceOperation.SetCover`, in the role matrix), owners of an album. The space's cover goes through the space's edit

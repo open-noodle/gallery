@@ -128,6 +128,7 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
   }
   PhotosPage(
     space?.name.orEmpty(), model.photos, grid, onBack, messages,
+    docked = true,
     canSelect = space != null && !state.context.policy.readOnly,
     onOpen = space?.let { shown -> hooks.openSpacePhoto?.let { open -> { id: RemoteId -> open(id, shown.id) } } } ?: hooks.openPhoto?.let { open -> { id: RemoteId -> open(id, null) } },
     actions = {

@@ -145,6 +145,23 @@ class TimelineLayersTest {
     assertEquals(y, idle { state.months!!.scroll.y }, 0f)
   }
 
+  @Test fun `what lies above Years and Months is told how far each has scrolled, whoever moved it`() {
+    show()
+    choose(Grouping.Months)
+    idle { state.months!!.scrubTo(.5f) }
+    compose.waitForIdle()
+    val months = idle { state.months!!.scroll.y }
+    assertTrue(months > 0f)
+    assertEquals(months, idle { state.offsetOf(Grouping.Months) }, 0f)
+    choose(Grouping.Years)
+    idle { state.years!!.scrubTo(.25f) }
+    compose.waitForIdle()
+    val years = idle { state.years!!.scroll.y }
+    assertTrue(years > 0f)
+    assertEquals(years, idle { state.offsetOf(Grouping.Years) }, 0f)
+    assertEquals(months, idle { state.offsetOf(Grouping.Months) }, 0f)
+  }
+
   // ---- going down
 
   @Test fun `a year opens Months at its first month, a month opens All at its first photo`() {

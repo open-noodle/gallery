@@ -27,6 +27,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -56,6 +58,7 @@ import de.opennoodle.gallery.ui.design.components.largePageTop
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.Grouping
 import de.opennoodle.gallery.ui.design.shell.GroupingRow
+import de.opennoodle.gallery.ui.design.shell.LocalPageDock
 import de.opennoodle.gallery.ui.motion.Duration
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.design.shell.OnBack
@@ -94,6 +97,8 @@ internal fun PhotosPage(
   bar: SelectionBar? = null,
   empty: @Composable () -> Unit = {},
   cover: PageCover? = null,
+  /** Under the dock, with its Years, Months and All there, as iOS keeps its tab bar under an album or a space. */
+  docked: Boolean = false,
   header: @Composable () -> Unit,
 ) {
   KeepSelection(photos)
@@ -106,12 +111,27 @@ internal fun PhotosPage(
   val scope = rememberCoroutineScope()
   val open by rememberUpdatedState(onOpen)
   val system = WindowInsets.safeDrawing.asPaddingValues()
-  val hasGrouping = shown is PagePhotos.Shown && count == 0
+  val dock = LocalPageDock.current?.takeIf { docked }
+  DisposableEffect(dock) {
+    dock?.wanted = true
+    onDispose {
+      dock?.wanted = false
+      dock?.grouping = null
+      dock?.selecting = false
+    }
+  }
+  val inDock = dock?.isShown == true
+  SideEffect {
+    dock?.grouping = overview.takeIf { shown is PagePhotos.Shown }
+    dock?.selecting = count > 0
+  }
+  // In the dock, or over the photos.
+  val hasGrouping = shown is PagePhotos.Shown && count == 0 && !inDock
   val head = largePageTop()
-  // On its cover: as tall as iOS's, less of a short window. Years and Months keep it at the top; All scrolls it away.
+  // On its cover: as tall as iOS's, less of a short window. It scrolls away with the photos, or with the years or months.
   val hero: Dp? = if (cover != null && shown is PagePhotos.Shown) minOf(COVER, with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * .62f) else null
   val scroll = remember { PageScroll() }
-  val scrolled = { if (overview.current == Grouping.All) scroll.y else 0f }
+  val scrolled = { if (overview.current == Grouping.All) scroll.y else overview.offsetOf(overview.current) }
   val density = LocalDensity.current
   val heroPx = with(density) { hero?.toPx() }
   val headPx = with(density) { head.toPx() }
@@ -119,7 +139,11 @@ internal fun PhotosPage(
   val over by animateFloatAsState(if (underBar) 1f else 0f, LocalMotionPolicy.current.fade(Duration.Base), label = "over")
   LightStatusIcons(underBar)
   val top: Dp = (hero ?: head) + if (hasGrouping) GROUPING else 0.dp
-  val bottom: Dp = system.calculateBottomPadding() + if (count > 0) BAR else 0.dp
+  val bottom: Dp = when {
+    count > 0 -> system.calculateBottomPadding() + BAR
+    inDock -> dock.room
+    else -> system.calculateBottomPadding()
+  }
   // While some are chosen the header says how many, and its button lets go of them. Over the cover it says nothing; past it, the
   // name and the time on screen.
   val named = when {
@@ -177,7 +201,7 @@ internal fun PhotosPage(
           Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
         ) { with(bar) { Buttons(selected, chosen) } }
       }
-      Messages(messages, Modifier.align(Alignment.BottomCenter).padding(bottom = if (count > 0) BAR else 0.dp))
+      Messages(messages, Modifier.align(Alignment.BottomCenter).padding(bottom = if (count > 0) BAR else if (inDock) (bottom - system.calculateBottomPadding()).coerceAtLeast(0.dp) else 0.dp))
     }
     // Edge to edge, over the photos and under the bar.
     if (hero != null) CoverHeader(cover!!, hero, scrolled)

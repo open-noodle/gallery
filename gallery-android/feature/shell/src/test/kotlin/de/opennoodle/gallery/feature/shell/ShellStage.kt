@@ -1,5 +1,13 @@
 package de.opennoodle.gallery.feature.shell
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
+import de.opennoodle.gallery.ui.design.shell.LocalPageDock
+import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.model.RemoteId
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.text.BasicTextField
 import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -145,6 +153,13 @@ class ShellStage {
   var over by mutableStateOf<OverHost?>(null)
   var hasOver by mutableStateOf(false)
 
+  /** An album's Years, Months and All, while it is open, and whether its photos are being chosen. */
+  val albumGrouping = FakeGrouping()
+  var albumSelecting by mutableStateOf(false)
+
+  /** The room the album's dock left it at the bottom. */
+  var albumRoom: androidx.compose.ui.unit.Dp? = null
+
   /** What a page's text is drawn with. */
   var ink: Color? = null
   val taps = mutableListOf<Pair<Tab, TabTap>>()
@@ -205,6 +220,14 @@ class ShellStage {
       items(60) { Box(Modifier.fillMaxWidth().height(80.dp).background(if (it % 2 == 0) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface)) { Text("${host.tab} $it") } }
       item { Spacer(Modifier.height(host.room.bottom)) }
     }
+    // Albums has a search, and opens an album from what it found.
+    if (host.tab == Tab.Albums) {
+      Column(Modifier.padding(top = host.room.top)) {
+        var text by remember { mutableStateOf("") }
+        BasicTextField(text, { text = it }, Modifier.testTag("field:Albums").height(48.dp).fillMaxWidth())
+        RoundButton(Icons.Albums, "Open", "open:Albums") { host.open(Route.Album(RemoteId(1, 1))) }
+      }
+    }
   }
 
   @Composable
@@ -227,6 +250,20 @@ class ShellStage {
         }
       },
     ) { shown, beside ->
+      // An album stands over the dock, as the app's do.
+      if (shown.page.route is Route.Album) {
+        val dock = LocalPageDock.current
+        DisposableEffect(dock) {
+          dock?.wanted = true
+          onDispose { dock?.wanted = false }
+        }
+        val selecting = albumSelecting
+        SideEffect {
+          dock?.grouping = albumGrouping
+          dock?.selecting = selecting
+          albumRoom = dock?.room
+        }
+      }
       Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) { Text("${shown.page.route} ${shown.section?.route} $beside") }
     },
     actions,

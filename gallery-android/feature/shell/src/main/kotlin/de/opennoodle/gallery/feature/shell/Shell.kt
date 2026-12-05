@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -45,6 +46,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -58,6 +61,7 @@ import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.Navigation
 import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.ShownPage
+import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.ui.design.shell.BackGesture
 import de.opennoodle.gallery.ui.design.shell.BackLayer
@@ -65,7 +69,9 @@ import de.opennoodle.gallery.ui.design.shell.BackOrder
 import de.opennoodle.gallery.ui.design.shell.DockFold
 import de.opennoodle.gallery.ui.design.shell.LocalBackDepth
 import de.opennoodle.gallery.ui.design.shell.LocalBackOrder
+import de.opennoodle.gallery.ui.design.shell.LocalPageDock
 import de.opennoodle.gallery.ui.design.shell.LocalPolicy
+import de.opennoodle.gallery.ui.design.shell.PageDock
 import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.shell.OnBackGesture
 import de.opennoodle.gallery.ui.design.shell.ShellRoom
@@ -127,15 +133,37 @@ class OverHost {
   var covers by mutableStateOf(false)
 }
 
+/** The dock of each page of the stack, and the dock drawn over the pages while the top one stands over it. */
+@Stable
+class PageDocks internal constructor() {
+  private val docks = mutableStateMapOf<Int, PageDock>()
+
+  operator fun get(page: Int): PageDock? = docks[page]
+
+  val all: Collection<PageDock> get() = docks.values
+
+  fun put(page: Int, dock: PageDock) {
+    docks[page] = dock
+  }
+
+  fun remove(page: Int, dock: PageDock) {
+    if (docks[page] === dock) docks.remove(page)
+  }
+
+  /** Drawn above the pages, beneath what lies over everything. */
+  var over by mutableStateOf<(@Composable () -> Unit)?>(null)
+}
+
 /** What the slices have registered. Back reaches [over] first. */
 class ShellContent(val tabs: List<TabPage>, val search: SearchPage?, val over: (@Composable (OverHost) -> Unit)? = null, val page: DrawPage)
 
 /** Everything of a session: tabs, bar, header, and the pages above them. Keyed by the session, so nothing of one outlives it. */
 @Composable
 fun Shell(state: ShellState, content: ShellContent, actions: ShellActions, modifier: Modifier = Modifier) {
+  val docks = remember { PageDocks() }
   CompositionLocalProvider(LocalPolicy provides state.policy) {
-    Pages(state.navigation, actions::navigate, content.page, modifier.testTag("signed-in"), content.over) {
-      BoxWithConstraints(Modifier.fillMaxSize()) { Home(state, content, actions, ShellWindow.of(maxWidth, maxHeight), state.navigation.pages.isNotEmpty()) }
+    Pages(state.navigation, actions::navigate, content.page, modifier.testTag("signed-in"), content.over, docks) {
+      BoxWithConstraints(Modifier.fillMaxSize()) { Home(state, content, actions, ShellWindow.of(maxWidth, maxHeight), state.navigation.pages.isNotEmpty(), docks) }
     }
   }
 }
@@ -148,6 +176,7 @@ fun Pages(
   page: DrawPage,
   modifier: Modifier = Modifier,
   over: (@Composable (OverHost) -> Unit)? = null,
+  docks: PageDocks? = null,
   beneath: @Composable () -> Unit,
 ) {
   val order = remember { BackOrder() }
@@ -169,7 +198,17 @@ fun Pages(
             },
           ) { beneath() }
         },
-      ) { page(it, beside) }
+      ) { shown ->
+        val dock = remember { PageDock() }
+        if (docks != null) {
+          DisposableEffect(shown.page.id) {
+            docks.put(shown.page.id, dock)
+            onDispose { docks.remove(shown.page.id, dock) }
+          }
+        }
+        CompositionLocalProvider(LocalPageDock provides dock.takeIf { docks != null }) { page(shown, beside) }
+      }
+      docks?.over?.invoke()
       if (over != null) CompositionLocalProvider(LocalBackDepth provides OVER) { over(host) }
     }
   }
@@ -182,7 +221,7 @@ private const val OVER = 1_000
 private val TWO_PANES = 600.dp
 
 @Composable
-private fun Home(state: ShellState, content: ShellContent, actions: ShellActions, window: ShellWindow, hasPages: Boolean) {
+private fun Home(state: ShellState, content: ShellContent, actions: ShellActions, window: ShellWindow, hasPages: Boolean, docks: PageDocks) {
   val policy = LocalMotionPolicy.current
   val haptics = LocalHaptics.current
   val density = LocalDensity.current
@@ -190,8 +229,16 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
   // Read-only mode shows Photos, whatever was saved before it was switched on.
   val navigation = if (state.policy.readOnly) state.navigation.copy(tab = Tab.Photos, searching = false) else state.navigation
   val fold = remember(density.density) { DockFold(density.density) }
-  val hosts = remember(fold) { Tab.entries.associateWith { tab -> TabHost(tab, fold) { route -> actions.navigate { it.push(route) } } } }
-  val searchHost = remember(fold) { TabHost(Tab.Photos, fold) { route -> actions.navigate { it.push(route) } } }
+  val focus = LocalFocusManager.current
+  val keys = LocalSoftwareKeyboardController.current
+  // What a tab opens is read, not typed into: the search that found it lets go of the keyboard.
+  val open = { route: Route ->
+    focus.clearFocus(force = true)
+    keys?.hide()
+    actions.navigate { it.push(route) }
+  }
+  val hosts = remember(fold) { Tab.entries.associateWith { tab -> TabHost(tab, fold, open) } }
+  val searchHost = remember(fold) { TabHost(Tab.Photos, fold, open) }
   val tabs = state.tabs(window.both)
   val tab = navigation.tab.among(tabs)
   val host = hosts.getValue(tab)
@@ -211,6 +258,11 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
     searchHost.room = ShellRoom(top, if (window.rail) 40.dp + navigationBar else bottom + TabHeight + (if (searchHost.grouping == null) 0.dp else RowGap + RowHeight) + 24.dp)
     searchHost.policy = state.policy
     searchHost.isShown = navigation.searching && !hasPages
+    // A page has the dock where a tab would, and the room it takes; a phone lying down keeps the page's own row.
+    for (dock in docks.all) {
+      dock.tabs = if (window.rail) 0.dp else bottom + TabHeight + 24.dp
+      dock.row = RowGap + RowHeight
+    }
   }
 
   fun tapped(target: Tab) {
@@ -227,6 +279,21 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
     haptics.play(Haptic.Tick)
     fold.unfold()
     actions.navigate { it.search(true, state.policy) }
+  }
+
+  // From a page's dock: the pages close, as a tab of iOS goes back to its start when it is tapped.
+  fun tappedOnPage(target: Tab) {
+    if (!state.policy.canOpen(target)) return
+    haptics.play(Haptic.Tick)
+    fold.unfold()
+    actions.navigate { it.copy(pages = emptyList()).select(target, state.policy) }
+  }
+
+  fun searchOnPage() {
+    if (!state.policy.canSearch) return
+    haptics.play(Haptic.Tick)
+    fold.unfold()
+    actions.navigate { it.copy(pages = emptyList()).search(true, state.policy) }
   }
 
   OnBack(BackLayer.Search, navigation.searching) { actions.navigate { it.search(false, state.policy) } }
@@ -267,11 +334,27 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
       val syncAt = if (tab == Tab.Photos && !navigation.searching) top - SYNC_ABOVE_PHOTOS else topInset()
       SyncLine(state.syncing, Modifier.align(Alignment.TopCenter).padding(top = syncAt).zIndex(4f))
     }
+    val keyboard by rememberKeyboardUp()
+    val pageDock = navigation.pages.lastOrNull()?.let { docks[it.id] }?.takeIf { hasPages && it.isShown }
+    SideEffect {
+      docks.over = pageDock?.let { dock ->
+        {
+          Box(Modifier.fillMaxSize()) {
+            AnimatedVisibility(
+              !dock.selecting && !keyboard, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom).testTag("page-dock"),
+              enter = slideInVertically(policy.movement(Spring.ChromeIn)) { it + 120 } + fadeIn(policy.fade()),
+              exit = slideOutVertically(policy.movement(Spring.ChromeOut)) { it + 120 } + fadeOut(policy.fade()),
+            ) {
+              Dock(bar, dock.grouping, null, false, window.both, ::tappedOnPage, ::searchOnPage, onCircle = {})
+            }
+          }
+        }
+      }
+    }
     if (window.rail) {
       val shown = if (navigation.searching) searchHost else host
       Rail(bar, shown.grouping, shown.display, ::tapped, ::search, Modifier.align(Alignment.CenterStart))
     } else {
-      val keyboard by rememberKeyboardUp()
       val shown = if (navigation.searching) searchHost else host
       val hidden = shown.selecting || keyboard
       AnimatedVisibility(

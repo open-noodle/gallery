@@ -50,6 +50,9 @@ interface CardsListener {
 
   /** Where it is now, to come back to, whoever moved it. */
   fun onPlace(place: CardAnchor?) = Unit
+
+  /** How far it is from the top, in pixels, after a frame that moved it, whoever moved it. */
+  fun onOffset(offset: Float) = Unit
 }
 
 /** Draws inside [draw], so that a benchmark can count what drawing makes. */
@@ -236,6 +239,7 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
     for (one in ends) one.size(width, height)
     nodes.changed()
     tellPlace()
+    tellOffset()
     invalidate()
   }
 
@@ -355,7 +359,15 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
       }
     }
     listener.onScrolled(by, scroll.y, scroll.y >= scroll.most - 4 * dp)
+    tellOffset()
     postInvalidateOnAnimation()
+  }
+
+  // Wherever it moved, and after each frame: a pinch and the settling after it move it too.
+  private fun tellOffset() {
+    if (scroll.y == toldOffset) return
+    toldOffset = scroll.y
+    listener.onOffset(scroll.y)
   }
 
   override fun computeScroll() {
@@ -411,6 +423,7 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
   private val excluded = Rect()
   private val resting = Runnable { nodes.changed(); tellPlace() }
   private var restedAt = Float.NaN
+  private var toldOffset = Float.NaN
 
   override fun onDraw(canvas: Canvas) {
     val now = clock()
@@ -450,6 +463,7 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
   }
 
   private fun afterFrame() {
+    tellOffset()
     if (scroll.y != restedAt) {
       restedAt = scroll.y
       removeCallbacks(resting)

@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
@@ -59,6 +60,20 @@ class OverviewState internal constructor(
     internal set
   var monthColumns by mutableIntStateOf(months)
     internal set
+
+  /**
+   * How far Years and Months have scrolled from their top, in pixels: for what lies above them and goes with them, such as a cover.
+   * Told by whatever draws them.
+   */
+  var yearsOffset by mutableFloatStateOf(0f)
+  var monthsOffset by mutableFloatStateOf(0f)
+
+  /** How far [grouping] has scrolled from its top; All's is the grid's, which knows it. */
+  fun offsetOf(grouping: Grouping): Float = when (grouping) {
+    Grouping.Years -> yearsOffset
+    Grouping.Months -> monthsOffset
+    Grouping.All -> 0f
+  }
 
   /** The month and the year that are read, for a header: a position in the snapshot's months, -1 unknown. */
   var month by mutableIntStateOf(NONE)

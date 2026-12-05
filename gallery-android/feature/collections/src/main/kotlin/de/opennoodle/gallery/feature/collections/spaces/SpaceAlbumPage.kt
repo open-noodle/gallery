@@ -85,6 +85,7 @@ fun SpaceAlbumPage(
   val add = state.access(SpaceOperation.AddToAlbum)
   PhotosPage(
     shown?.name.orEmpty(), photos, grid, onBack, messages,
+    docked = true,
     canSelect = space != null && !state.context.policy.readOnly,
     onOpen = hooks.openPhoto?.let { open -> { id: RemoteId -> open(id, null) } },
     actions = {

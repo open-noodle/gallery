@@ -213,6 +213,9 @@ private fun CardsLayer(
       override fun onPlace(place: CardAnchor?) {
         if (yearly) state.yearsPlace = place else state.monthsPlace = place
       }
+      override fun onOffset(offset: Float) {
+        if (yearly) state.yearsOffset = offset else state.monthsOffset = offset
+      }
     }
   }
   var view by remember { mutableStateOf<CardsView?>(null) }

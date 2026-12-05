@@ -1,5 +1,10 @@
 package de.opennoodle.gallery.feature.collections
 
+import org.junit.Assert.assertSame
+import androidx.compose.ui.unit.dp
+import de.opennoodle.gallery.ui.design.shell.PageDock
+import de.opennoodle.gallery.ui.design.shell.LocalPageDock
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -32,6 +37,8 @@ import de.opennoodle.gallery.feature.collections.spaces.SpacePage
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import de.opennoodle.gallery.ui.timeline.overview.OverviewState
+import de.opennoodle.gallery.ui.design.shell.Grouping
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,10 +63,14 @@ class CoverPagesTest {
 
   /** Where the grid says how far it scrolled; the test moves it. */
   private var scroll: PageScroll? = null
+  private var overview: OverviewState? = null
+  private var bottom: androidx.compose.ui.unit.Dp? = null
   private val grid = object : PhotoGrid {
     @Composable
     override fun Photos(page: GridPage, header: @Composable () -> Unit) {
       scroll = page.scroll
+      overview = page.overview
+      bottom = page.bottom
       PlainGrid.Photos(page, header)
     }
   }
@@ -70,13 +81,15 @@ class CoverPagesTest {
     space.lastContributor, space.management,
   )
 
-  private fun spacePage(role: SpaceRole = SpaceRole.Owner, cover: AssetDetails? = photo) {
+  private fun spacePage(role: SpaceRole = SpaceRole.Owner, cover: AssetDetails? = photo, dock: PageDock? = null) {
     collections.showSpace(covered(space("Family", role, description = "Our photos"), cover))
     compose.setContent {
       Window {
+        CompositionLocalProvider(LocalPageDock provides dock) {
         val scope = rememberCoroutineScope()
         val model = remember { SpaceModel(scope, collections, timelines, MutableStateFlow(context()), syncDone(), family) }
         SpacePage(model, collections, grid, NoPictures, CollectionHooks({})) { }
+        }
       }
     }
     compose.waitForIdle()
@@ -140,6 +153,44 @@ class CoverPagesTest {
     scrollTo(0f, "May 2024")
     assertEquals("", title())
     compose.onAllNodesWithTag("page-subtitle", useUnmergedTree = true).assertCountEquals(0)
+  }
+
+  @Test
+  fun `in Years and Months the cover goes up with the cards as it does with the photos`() {
+    // Given a space on its cover, in Months.
+    spacePage()
+    compose.runOnIdle { overview!!.choose(Grouping.Months) }
+    compose.waitForIdle()
+    assertEquals(0f, compose.onNodeWithTag("cover").fetchSemanticsNode().positionInRoot.y, .5f)
+    // When the months scroll, the cover goes with them.
+    compose.runOnIdle { overview!!.monthsOffset = 120f }
+    compose.waitForIdle()
+    assertEquals(-120f, compose.onNodeWithTag("cover").fetchSemanticsNode().positionInRoot.y, .5f)
+    // And in Years it follows the years, which have not moved.
+    compose.runOnIdle { overview!!.choose(Grouping.Years) }
+    compose.waitForIdle()
+    assertEquals(0f, compose.onNodeWithTag("cover").fetchSemanticsNode().positionInRoot.y, .5f)
+    // Scrolled by, the bar says the name.
+    compose.runOnIdle { overview!!.yearsOffset = 5000f }
+    compose.waitForIdle()
+    assertEquals("Family", title())
+  }
+
+  @Test
+  fun `under the dock a space's Years, Months and All are the dock's, and its photos end above it`() {
+    val dock = PageDock().apply {
+      tabs = 120.dp
+      row = 56.dp
+    }
+    spacePage(dock = dock)
+    assertTrue(dock.wanted)
+    compose.onAllNodesWithTag("grouping").assertCountEquals(0)
+    compose.runOnIdle { assertSame(overview, dock.grouping) }
+    assertEquals(176.dp, bottom)
+    // Where there is no dock, as on a phone lying down, the page has its own row again.
+    compose.runOnIdle { dock.tabs = 0.dp }
+    compose.waitForIdle()
+    compose.onNodeWithTag("grouping").assertIsDisplayed()
   }
 
   @Test
