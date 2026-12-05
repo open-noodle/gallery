@@ -10,8 +10,9 @@ process (API and microservices) built its config at boot, from an empty database
 through the API sends the config update that rebuilds both, before any spec runs.
 
 Booting with machine learning on also sized `smart_search` for the default CLIP model, SigLIP2 (768) since
-immich-33842, while the specs seed 512-d embeddings. Switching smart search on once with `ViT-B-32__openai` sizes the
-column back to 512; it only changes again when smart search is switched on with another model.
+immich-33842, while the specs seed 512-d embeddings. `utils.resetDatabase` stores `ViT-B-32__openai` as the model, and
+switching smart search on once with it sizes the column back to 512. Specs that switch smart search on keep that model:
+switching on with another one resizes the column or deletes every embedding.
 */
 const CLIP_MODEL = 'ViT-B-32__openai';
 const CLIP_DIMENSIONS = 512;
@@ -30,11 +31,11 @@ export default async function startWithMachineLearningOff() {
   const admin = await utils.adminSetup();
   const headers = asBearerAuth(admin.accessToken);
   const config = await getConfig({ headers });
-  if (config.machineLearning.enabled) {
-    throw new Error('machine learning should be off after utils.resetDatabase');
+  if (config.machineLearning.enabled || config.machineLearning.clip.modelName !== CLIP_MODEL) {
+    throw new Error(`utils.resetDatabase should store machine learning off with ${CLIP_MODEL}`);
   }
 
-  const clip = { ...config.machineLearning.clip, enabled: true, modelName: CLIP_MODEL };
+  const clip = { ...config.machineLearning.clip, enabled: true };
   await updateConfig(
     { adminConfigDto: { ...config, machineLearning: { ...config.machineLearning, enabled: true, clip } } },
     { headers },
