@@ -3,6 +3,7 @@ package de.opennoodle.gallery.feature.shell
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** `gallery_dock_test.dart`, geometry; sizes of `2026-11-17-mobile-nav-dock-design.md`. */
@@ -25,7 +26,23 @@ class DockGeometryTest {
     assertRect(Rect(0f, 0f, 372f, 46f), dock.row(0f, 0f))
     assertRect(Rect(279f, 56f, 372f, 120f), dock.search(0f, 0f))
     for (k in 0..3) assertRect(Rect(93f * k, 56f, 93f * (k + 1), 120f), dock.place(k, 0f))
-    assertRect(Rect(93f + 6, 62f, 186f - 6, 114f), dock.highlight(1f, 0f))
+    assertRect(Rect(93f - 4, 62f, 186f + 4, 114f), dock.highlight(1f, 0f))
+  }
+
+  @Test
+  fun `the highlight is wider than the longest label a place can show, and stays inside the bar at both ends`() {
+    val dock = dock()
+    // A label is at most its place less LabelSide on each side: the highlight holds it, in the middle with room to spare.
+    val side = LabelSide.value
+    for (k in 0..3) {
+      val h = dock.highlight(k.toFloat(), 0f)
+      assertTrue("$k $h", h.left <= dock.slot * k + side && h.right >= dock.slot * (k + 1) - side)
+    }
+    assertEquals(dock.slot + 8, dock.highlight(1f, 0f).width, .01f)
+    assertEquals(6f, dock.highlight(0f, 0f).left, .01f)
+    assertEquals(372f - 6, dock.highlight(3f, 0f).right, .01f)
+    // Its corners follow the bar's: 32 round, 6 in.
+    assertEquals(26f, HighlightRadius.value, 0f)
   }
 
   @Test

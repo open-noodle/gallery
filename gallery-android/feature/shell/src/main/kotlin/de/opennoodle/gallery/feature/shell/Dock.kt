@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.feature.shell
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -117,7 +118,7 @@ internal fun Dock(
             val scale = mix(1f, .6f, fold.value)
             scaleX = scale
             scaleY = scale
-          }.background(colors.secondaryContainer, CircleShape),
+          }.background(colors.secondaryContainer, RoundedCornerShape(HighlightRadius)),
         )
         Box(Modifier.fillMaxSize().selectableGroup()) {
           places.forEachIndexed { index, place ->
@@ -201,7 +202,7 @@ private fun BoxScope.DockPlace(
     Icon(if (selected) place.on else place.off, null, Modifier.size(24.dp).graphicsLayer { translationY = -9.dp.toPx() * (1 - fold()) }, tint = ink())
     Label(
       place.label, MaterialTheme.typography.labelSmall, if (selected) FontWeight.Bold else FontWeight.Medium, ink,
-      Modifier.padding(horizontal = 4.dp).graphicsLayer {
+      Modifier.padding(horizontal = LabelSide).graphicsLayer {
         translationY = 13.dp.toPx()
         alpha = (1 - fold() * 2.6f).coerceIn(0f, 1f)
         val scale = mix(1f, .8f, fold())

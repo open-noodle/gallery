@@ -8,6 +8,13 @@ internal val TabHeight = 64.dp
 internal val RowHeight = 46.dp
 internal val RowGap = 10.dp
 internal val FoldSize = 56.dp
+private val HighlightInset = 6.dp
+
+/** What a label leaves free of its place on each side: as much as the highlight's inset, so that it never reaches past it. */
+internal val LabelSide = HighlightInset
+
+/** The bar's own curve, [HighlightInset] in: the highlight's corners run along the bar's. */
+internal val HighlightRadius = TabHeight / 2 - HighlightInset
 
 /** A phone's dock on a wide screen, and a tablet's, which is small enough to stay. */
 internal val DockWidth = 560.dp
@@ -22,7 +29,8 @@ internal class DockGeometry(val width: Float, val places: Int, private val hasSe
   private val rowHeight = RowHeight.value * density
   private val gap = RowGap.value * density
   private val circle = FoldSize.value * density
-  private val inset = 6 * density
+  private val inset = HighlightInset.value * density
+  private val beyond = HIGHLIGHT_BEYOND * density
 
   val height = tabHeight + gap + rowHeight
   val slot = width / places
@@ -53,8 +61,16 @@ internal class DockGeometry(val width: Float, val places: Int, private val hasSe
   }
 
   /** The highlight under the selected tab, [at] a place or between two. It shrinks away into the circle. */
-  fun highlight(at: Float, fold: Float) =
-    Rect(at * slot * (1 - fold) + inset, height - tabHeight + inset, at * slot * (1 - fold) + slot - inset, height - inset)
+  fun highlight(at: Float, fold: Float): Rect {
+    // As wide as its place and a little more, so that a label filling its place has room on both sides; never out of the bar.
+    val center = at * slot * (1 - fold) + slot / 2
+    val half = slot / 2 + beyond
+    val end = tabs(fold).right - inset
+    return Rect((center - half).coerceIn(inset, end), height - tabHeight + inset, (center + half).coerceIn(inset, end), height - inset)
+  }
 }
+
+/** dp beyond its place on each side. */
+private const val HIGHLIGHT_BEYOND = 4f
 
 internal fun mix(a: Float, b: Float, f: Float) = a + (b - a) * f
