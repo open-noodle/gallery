@@ -150,140 +150,22 @@ describe('space [spaceId] +layout.svelte', () => {
   });
 
   describe('overflow handlers', () => {
-    // #1041 regression guard: the space-level switch and the album-level "my timeline" switch
-    // used to share the literal key `spaces_hide_from_timeline` / rendered string "Hide from
-    // timeline". `svelte-i18n` returns raw keys in this test setup, so asserting the exact key
-    // here pins that they no longer collide with the album kebab's `space_albums_hide_from_my_*`
-    // keys (see space-album-card.spec.ts / space-albums-table.spec.ts for the album side).
-    it('renders a DIFFERENT key than the album kebab\'s "my timeline" toggle (#1041 regression guard)', async () => {
-      await renderLayout(SharedSpaceRole.Owner, {
-        member: member({ role: SharedSpaceRole.Owner, showInTimeline: true }),
-      });
+    // The member's own switches (timeline, person names, favorites) live in the Settings tab
+    // (space-member-settings.spec.ts), not in the overflow.
+    it('does NOT carry the member switches in the overflow (they are in the Settings tab)', async () => {
+      await renderLayout(SharedSpaceRole.Owner);
 
       await openOverflow();
 
-      await expect.element(page.getByText('spaces_hide_from_timeline')).toBeInTheDocument();
-      await expect.element(page.getByText('space_albums_hide_from_my_timeline')).not.toBeInTheDocument();
-    });
-
-    it('handleToggleTimeline: hides the space from the timeline and revalidates', async () => {
-      sdkMock.getTimelineHidePreview.mockResolvedValue({ hiddenAssetCount: 12, retainedAssetCount: 0 });
-      vi.mocked(modalManager.show).mockResolvedValue(true as never);
-      await renderLayout(SharedSpaceRole.Owner, {
-        member: member({ role: SharedSpaceRole.Owner, showInTimeline: true }),
-      });
-
-      await clickOverflowOption('spaces_hide_from_timeline');
-
-      await vi.waitFor(() => expect(sdkMock.getTimelineHidePreview).toHaveBeenCalledWith({ id: 's1' }));
-      expect(modalManager.show).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({ spaceName: 'Trip', count: 12, retainedCount: 0 }),
-      );
-      expect(sdkMock.updateMemberTimeline).toHaveBeenCalledWith({
-        id: 's1',
-        sharedSpaceMemberTimelineDto: { showInTimeline: false },
-      });
-      await vi.waitFor(() => expect(invalidateAllMock).toHaveBeenCalled());
-    });
-
-    // #1041 follow-up: the count that explains a surprisingly small hiddenAssetCount has to reach
-    // the dialog, or the user sees "removes 3 photos" about a 58,977-photo space with no context.
-    it('handleToggleTimeline: passes the rescued-photo count through to the dialog', async () => {
-      sdkMock.getTimelineHidePreview.mockResolvedValue({ hiddenAssetCount: 3, retainedAssetCount: 56_417 });
-      vi.mocked(modalManager.show).mockResolvedValue(true as never);
-      await renderLayout(SharedSpaceRole.Owner, {
-        member: member({ role: SharedSpaceRole.Owner, showInTimeline: true }),
-      });
-
-      await clickOverflowOption('spaces_hide_from_timeline');
-
-      await vi.waitFor(() => expect(modalManager.show).toHaveBeenCalled());
-      expect(modalManager.show).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({ count: 3, retainedCount: 56_417 }),
-      );
-    });
-
-    it('handleToggleTimeline: does nothing when the hide confirm dialog is dismissed', async () => {
-      sdkMock.getTimelineHidePreview.mockResolvedValue({ hiddenAssetCount: 12 });
-      vi.mocked(modalManager.show).mockResolvedValue(false as never);
-      await renderLayout(SharedSpaceRole.Owner, {
-        member: member({ role: SharedSpaceRole.Owner, showInTimeline: true }),
-      });
-
-      await clickOverflowOption('spaces_hide_from_timeline');
-
-      await vi.waitFor(() => expect(modalManager.show).toHaveBeenCalled());
-      expect(sdkMock.updateMemberTimeline).not.toHaveBeenCalled();
-    });
-
-    it('handleToggleTimeline: shows the space on the timeline when currently hidden', async () => {
-      await renderLayout(SharedSpaceRole.Owner, {
-        member: member({ role: SharedSpaceRole.Owner, showInTimeline: false }),
-      });
-
-      await clickOverflowOption('spaces_show_on_timeline');
-
-      expect(sdkMock.updateMemberTimeline).toHaveBeenCalledWith({
-        id: 's1',
-        sharedSpaceMemberTimelineDto: { showInTimeline: true },
-      });
-      await vi.waitFor(() => expect(invalidateAllMock).toHaveBeenCalled());
-    });
-
-    it('handleTogglePersonMetadataSharing: stops sharing person metadata and revalidates', async () => {
-      await renderLayout(SharedSpaceRole.Owner, {
-        member: member({ role: SharedSpaceRole.Owner, sharePersonMetadata: true }),
-      });
-
-      await clickOverflowOption('spaces_stop_sharing_person_metadata');
-
-      expect(sdkMock.updateMemberPreferences).toHaveBeenCalledWith({
-        id: 's1',
-        sharedSpaceMemberPreferencesDto: { sharePersonMetadata: false },
-      });
-      await vi.waitFor(() => expect(invalidateAllMock).toHaveBeenCalled());
-    });
-
-    it('handleTogglePersonMetadataSharing: resumes sharing person metadata when currently off', async () => {
-      await renderLayout(SharedSpaceRole.Owner, {
-        member: member({ role: SharedSpaceRole.Owner, sharePersonMetadata: false }),
-      });
-
-      await clickOverflowOption('spaces_share_person_metadata');
-
-      expect(sdkMock.updateMemberPreferences).toHaveBeenCalledWith({
-        id: 's1',
-        sharedSpaceMemberPreferencesDto: { sharePersonMetadata: true },
-      });
-      await vi.waitFor(() => expect(invalidateAllMock).toHaveBeenCalled());
-    });
-
-    it('handleToggleFavoritesSharing: shares my favorites when currently off (the default)', async () => {
-      await renderLayout(SharedSpaceRole.Viewer, { member: member({ role: SharedSpaceRole.Viewer }) });
-
-      await clickOverflowOption('spaces_share_favorites');
-
-      expect(sdkMock.updateMemberPreferences).toHaveBeenCalledWith({
-        id: 's1',
-        sharedSpaceMemberPreferencesDto: { shareFavorites: true },
-      });
-      await vi.waitFor(() => expect(invalidateAllMock).toHaveBeenCalled());
-    });
-
-    it('handleToggleFavoritesSharing: stops sharing my favorites', async () => {
-      await renderLayout(SharedSpaceRole.Editor, {
-        member: member({ role: SharedSpaceRole.Editor, shareFavorites: true }),
-      });
-
-      await clickOverflowOption('spaces_stop_sharing_favorites');
-
-      expect(sdkMock.updateMemberPreferences).toHaveBeenCalledWith({
-        id: 's1',
-        sharedSpaceMemberPreferencesDto: { shareFavorites: false },
-      });
-      await vi.waitFor(() => expect(invalidateAllMock).toHaveBeenCalled());
+      const overflow = page.getByTestId('space-overflow');
+      for (const key of [
+        'spaces_hide_from_timeline',
+        'spaces_show_on_timeline',
+        'spaces_share_person_metadata',
+        'spaces_share_favorites',
+      ]) {
+        await expect.element(overflow.getByText(key)).not.toBeInTheDocument();
+      }
     });
 
     it('handleDelete: removes the space and navigates to the spaces route when confirmed', async () => {

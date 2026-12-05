@@ -79,8 +79,13 @@ and Space timelines pass it on (`buildMapFilterConfig(spaceId, { sharedFavorites
 the map, and `isSharedFavoritesFilter` is the one test of the selected value. The Favorites section stays visible when the caller has
 no favorite of their own but someone shares theirs. The URL carries the value as `favorite=shared`.
 
-In a Space's ⋮ menu: "Share my favorites" / "Stop sharing my favorites", next to the person-names
-entry.
+The switch lives in a new **Settings** tab of the Space, after Activity (asked in review: the ⋮ menu
+was getting crowded). Its "Your preferences" section holds the member's three switches, each
+affecting only them: show the Space's photos in my timeline (hiding keeps its confirmation with the
+counts), share person names, share my favorites. The first two moved there from the ⋮ menu, which
+keeps the Space-wide actions. A later "Permissions" section can take the Space-wide rules (who can
+add members or change roles). `space-member-settings.svelte` holds the switches; the page shows them
+for the current member.
 
 `TimelineManager.isExcluded` drops a loaded asset whose `isFavorite` does not match the filter. Under
 Shared favorites a member's heart is not the viewer's `isFavorite`, so the check is skipped when
@@ -140,7 +145,9 @@ column: the setting is a fork-only fact with no Immich equivalent to move it to,
   without the `shareFavorites` condition 11 tests fail, without the Space-path condition 4 do.
 - `rbac-oracle.medium.spec.ts`: the only change is the new `hasSharedFavorites: false` field.
 - Web: the three-chip component, `favorite=shared` in the URL, the options each surface sends, the
-  ⋮ menu entries, and `timeline-manager.gallery.spec.ts` for the `isExcluded` hook.
+  Settings tab (`space-member-settings.spec.ts`: each switch, the hide confirmation and its cancel,
+  a failed change put back), and `timeline-manager.gallery.spec.ts` for the `isExcluded` hook.
+- e2e: `spaces-albums-timeline.e2e-spec.ts` hides and shows a Space through the Settings switch.
 
 ## Upstream diff
 
