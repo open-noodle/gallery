@@ -596,6 +596,18 @@ jobs:
 
           docker exec redis valkey-cli FLUSHALL >/dev/null
           DB_DATABASE_NAME=$CONVERT_DB boot_server "ghcr.io/immich-app/immich-server:${UPSTREAM_TAG}" convert
+          # The API answers before the microservices worker has loaded its plugins, and a workflow run
+          # before that fails to sign its token. A newer upstream's geodata makes the tag re-import its
+          # own on this boot, which widens that window to several seconds. Wait for both.
+          wait_for_geodata_init convert
+          deadline=$(( $(date +%s) + 60 ))
+          until docker logs server 2>&1 | grep -F 'Loaded plugin with host functions: immich-plugin-core' >/dev/null; do
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "::error::convert: immich-plugin-core did not load within 60s"
+              exit 1
+            fi
+            sleep 2
+          done
           if ! DB_DATABASE_NAME=$CONVERT_DB .github/scripts/revert-to-immich-data.sh convert-assert; then
             echo "::group::convert: server log"
             docker logs server 2>&1 | tail -300
