@@ -10,11 +10,11 @@
     type SharedSpaceMemberResponseDto,
     type SharedSpaceResponseDto,
   } from '@immich/sdk';
-  import { Text, modalManager } from '@immich/ui';
+  import { modalManager } from '@immich/ui';
   import { t } from 'svelte-i18n';
   import { invalidateAll } from '$app/navigation';
 
-  // The member's own switches for a space (the Settings tab). Each affects only this member.
+  // The member's own switches for a space ("Your preferences" in the Settings tab). Each affects only them.
   interface Props {
     space: SharedSpaceResponseDto;
     member: SharedSpaceMemberResponseDto;
@@ -65,11 +65,7 @@
   };
 </script>
 
-<section class="flex flex-col gap-5" data-testid="space-member-settings">
-  <div>
-    <Text size="large" fontWeight="medium">{$t('spaces_your_preferences')}</Text>
-    <Text size="small" color="muted">{$t('spaces_your_preferences_description')}</Text>
-  </div>
+<div class="flex flex-col gap-5" data-testid="space-member-settings">
   <SettingSwitch
     title={$t('spaces_show_on_timeline')}
     subtitle={$t('spaces_show_on_timeline_description')}
@@ -89,4 +85,4 @@
     bind:checked={prefs.shareFavorites}
     onToggle={(value) => setSharing('shareFavorites', value, $t('errors.unable_to_update_favorites_sharing'))}
   />
-</section>
+</div>
