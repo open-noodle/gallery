@@ -199,11 +199,11 @@ Photos from a space you belong to are merged into your main Photos timeline alon
 
 | Switch                                      | Who can change it          | Controls                                                        |
 | ------------------------------------------- | -------------------------- | --------------------------------------------------------------- |
-| **Hide all space photos from my timeline**  | Any member (yourself only) | Everything in this space, in **your own** timeline              |
+| **Show all space photos in my timeline**    | Any member (yourself only) | Everything in this space, in **your own** timeline              |
 | **Hide this album from my timeline**        | Any member (yourself only) | This one album, in **your own** timeline                        |
 | **Hide this album from the space's photos** | Owners and Editors         | Whether the album appears in the space itself, for **everyone** |
 
-The first two are personal viewing preferences. Open the space's or the album's **three-dot menu** (⋮) to toggle them. Nobody else can change what appears in your own timeline, and toggling them changes nothing for other members. The third is a shared setting, on the album's kebab menu in the Albums tab. It changes what the whole space shows, so only Owners and Editors can flip it, and it never touches anyone's personal timeline.
+The first two are personal viewing preferences. The first is a switch in the space's **Settings** tab, under [Your preferences](#space-settings); the second is on the album's **three-dot menu** (⋮). Nobody else can change what appears in your own timeline, and toggling them changes nothing for other members. The third is a shared setting, on the album's kebab menu in the Albums tab. It changes what the whole space shows, so only Owners and Editors can flip it, and it never touches anyone's personal timeline.
 
 A photo disappears from your timeline only when you have hidden **every** way it reaches you through a space. A photo in two albums where you hid only one still shows. So does a photo added to the space directly as well as through a hidden album.
 
@@ -251,7 +251,7 @@ By default only Owners manage membership. Two opt-in permissions let Editors hel
 - **Editors can add members.** An Editor can add people to the space. They are added as **Viewers**.
 - **Editors can switch members between viewer and editor.** An Editor can promote a Viewer to Editor or set an Editor back to Viewer. Adding someone directly as an Editor needs this permission as well as the first one.
 
-A server administrator sets the default for every space under **Administration → Settings → Server** (_Let space editors add members_ and _Let space editors change member roles_). Each space's Owner can override the default for that space on the **Members** page, with a choice of **Server default**, **On** or **Off** for each permission. The page shows what the server default currently is.
+A server administrator sets the default for every space under **Administration → Settings → Server** (_Let space editors add members_ and _Let space editors change member roles_). Each space's Owner can override the default for that space in its **Settings** tab, under **Permissions**, with a choice of **Server default**, **On** or **Off** for each permission. Each choice shows what the server default currently is.
 
 An Editor can never:
 
@@ -286,14 +286,26 @@ The badges are on by default. If you prefer thumbnails without them, turn off **
 
 The setting is remembered on each device: turning it off in one browser or app leaves the badges on your other devices. It changes only what you see; your photos stay in their spaces.
 
+## Space Settings
+
+The **Settings** tab, after **Activity**, holds what can be changed in a space. Each member sees the sections that apply to them:
+
+| Section              | Who sees it        | What it holds                                                                   |
+| -------------------- | ------------------ | ------------------------------------------------------------------------------- |
+| **Details**          | Owners and Editors | Name, description and color. See [below](#renaming-and-editing-space-details).  |
+| **People**           | Owner              | **Show pets**, when face recognition is on and the space has pets.              |
+| **Permissions**      | Owner              | What Editors can do. See [Editors Managing Members](#editors-managing-members). |
+| **Your preferences** | Every member       | Three switches that change nothing for anyone else.                             |
+
+The three switches under **Your preferences**:
+
+- **Show all space photos in my timeline.** See [Timeline Integration](#timeline-integration). Turning it off asks for confirmation first, with the number of photos that leave your timeline.
+- **Share person names.** Names and birthdays you gave to people in your library can name the same people in this space. See [Linking your people to space people](#linking-your-people-to-space-people).
+- **Share my favorites.** Off by default. While it is on, the other members can see which of this space's photos you marked as favorite: on the Photos timeline and in the space, the **Favorites** filter offers **Shared favorites**, which shows your favorites and those of the members who share theirs. Your favorites stay yours: nobody else can add or remove them, and turning the switch off hides them again.
+
 ## Renaming and Editing Space Details
 
-Owners and Editors can rename a space or update its description and color at any time. There are two entry points:
-
-- **Overflow menu.** Open the space and click the **three-dot menu** (⋮) in the header, then select **Edit Space**.
-- **Cover ✎ button.** Click the **✎** (edit) button on the space cover, then choose **Edit Space** from the menu.
-
-Both open the same modal, where you can update the name, description, and color, then click **Save**. Renames and other detail changes are recorded in the space's [activity log](#activity-log).
+Owners and Editors can rename a space or update its description and color at any time, in the space's **Settings** tab, under **Details**: change the name, description, or color, then click **Save**. **Edit Space**, in the menu of the **✎** (edit) button on the space cover, opens that tab. Renames and other detail changes are recorded in the space's [activity log](#activity-log).
 
 ## Space Covers
 

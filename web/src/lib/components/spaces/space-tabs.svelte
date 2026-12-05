@@ -106,7 +106,7 @@
           href: `${base}/activity`,
           active: path.startsWith(`${base}/activity`),
         },
-        // The member's own preferences for this space (timeline, what they share).
+        // The Space's settings: its details and rules for owners and editors, every member's own preferences.
         {
           key: 'settings',
           label: $t('settings'),

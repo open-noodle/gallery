@@ -112,33 +112,26 @@ describe('Members tab', () => {
       member({ userId: 'u2', role: SharedSpaceRole.Viewer, name: 'Ann' }),
     ];
 
-    it('shows the permission settings to an owner, labelled with the server default', async () => {
+    // The rules themselves (editors can add members / change roles) are in the Settings tab.
+    it('does not carry the permission settings (they are in the Settings tab)', async () => {
       await renderPage(SharedSpaceRole.Owner, [member(), member({ userId: 'u2', role: SharedSpaceRole.Editor })], {
         space: space({ memberManagement: management({ canAddMembers: true, canChangeRoles: true }) }),
       });
-      await expect.element(page.getByTestId('member-permission-settings')).toBeInTheDocument();
-      const selects = page.getByTestId('member-permission-settings').getByTestId('role-select').all();
-      expect(selects).toHaveLength(2);
-      for (const select of selects) {
-        await expect
-          .element(select.getByRole('button').first())
-          .toHaveTextContent('spaces_member_permission_server_default_off');
-      }
+      await expect.element(page.getByTestId('members-invite')).toBeInTheDocument();
+      await expect.element(page.getByTestId('member-permission-settings')).not.toBeInTheDocument();
     });
 
-    it('gives an owner today’s screen and no settings when memberManagement is absent', async () => {
+    it('gives an owner today’s screen when memberManagement is absent', async () => {
       await renderPage(SharedSpaceRole.Owner, [member(), member({ userId: 'u2', role: SharedSpaceRole.Editor })]);
-      await expect.element(page.getByTestId('member-permission-settings')).not.toBeInTheDocument();
       await expect.element(page.getByTestId('members-invite')).toBeInTheDocument();
       expect(page.getByTestId('role-select').elements()).toHaveLength(1);
     });
 
-    it('shows the invite button to an editor who can add members, but no settings', async () => {
+    it('shows the invite button to an editor who can add members', async () => {
       await renderPage(SharedSpaceRole.Editor, roster, {
         space: space({ memberManagement: management({ canAddMembers: true }) }),
       });
       await expect.element(page.getByTestId('members-invite')).toBeInTheDocument();
-      await expect.element(page.getByTestId('member-permission-settings')).not.toBeInTheDocument();
       await expect.element(page.getByTestId('role-select')).not.toBeInTheDocument();
     });
 
@@ -173,23 +166,6 @@ describe('Members tab', () => {
       await renderPage(SharedSpaceRole.Editor, roster);
       await expect.element(page.getByTestId('members-invite')).not.toBeInTheDocument();
       await expect.element(page.getByTestId('role-select')).not.toBeInTheDocument();
-      await expect.element(page.getByTestId('member-permission-settings')).not.toBeInTheDocument();
-    });
-
-    it('saves a changed setting through updateSpace and revalidates', async () => {
-      await renderPage(SharedSpaceRole.Owner, [member(), member({ userId: 'u2', role: SharedSpaceRole.Editor })], {
-        space: space({ memberManagement: management({ canAddMembers: true, canChangeRoles: true }) }),
-      });
-      const { invalidateAll } = await import('$app/navigation');
-      const settings = page.getByTestId('member-permission-settings');
-      await userEvent.click(settings.getByTestId('role-option-on').elements()[0]);
-      await vi.waitFor(() =>
-        expect(sdkMock.updateSpace).toHaveBeenCalledWith({
-          id: 's1',
-          sharedSpaceUpdateDto: { editorsCanAddMembers: true },
-        }),
-      );
-      await vi.waitFor(() => expect(invalidateAll).toHaveBeenCalled());
     });
   });
 
