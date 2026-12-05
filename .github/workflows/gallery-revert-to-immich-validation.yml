@@ -596,7 +596,12 @@ jobs:
 
           docker exec redis valkey-cli FLUSHALL >/dev/null
           DB_DATABASE_NAME=$CONVERT_DB boot_server "ghcr.io/immich-app/immich-server:${UPSTREAM_TAG}" convert
-          DB_DATABASE_NAME=$CONVERT_DB .github/scripts/revert-to-immich-data.sh convert-assert
+          if ! DB_DATABASE_NAME=$CONVERT_DB .github/scripts/revert-to-immich-data.sh convert-assert; then
+            echo "::group::convert: server log"
+            docker logs server 2>&1 | tail -300
+            echo "::endgroup::"
+            exit 1
+          fi
 
           if [ "$roundtrip" != 0 ]; then
             echo "::error::The stock round trip (step 9.5) failed; its errors are above."
