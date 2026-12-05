@@ -39,10 +39,18 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/** Opaque ARGB. [placeholder] is a photo nobody knows the color of; [chip] and [chipMuted] are the date chips' ground and year. */
+/**
+ * Opaque ARGB. [placeholder] is the skeleton before there are photos; [chip] and [chipMuted] are the date chips' ground and year.
+ * [unknown] is a photo nobody knows the color of while its picture comes: a middle grey as iOS has it, since one near the page's
+ * color reads as a hole and flashes white when the grid zooms out fast over photos only on the device.
+ */
 data class GridColors(
   val ink: Int, val surface: Int, val accent: Int, val onAccent: Int, val placeholder: Int, val chip: Int = placeholder, val chipMuted: Int = ink,
+  val unknown: Int = UNKNOWN,
 )
+
+/** `TimelineIndex.color` in the iOS app. */
+const val UNKNOWN = 0xFF777777.toInt()
 
 /**
  * Draws what [GridModel] says. [plan] decides and asks for pictures, [paint] only draws: nothing in it makes an object, so a
@@ -79,7 +87,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
 
   private fun colorsOf(pages: Pages<Bitmap>) {
     pages.background = colors.surface
-    pages.placeholder = colors.placeholder
+    pages.placeholder = colors.unknown
   }
 
   /** While the page flies in, nothing is asked for or decoded. */
@@ -946,7 +954,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
   }
 
   private fun drawColor(c: Canvas, color: Int, x: Float, y: Float, size: Float, tall: Float, r: Float, alpha: Float) {
-    fill.color = if (color == 0) colors.placeholder else color
+    fill.color = if (color == 0) colors.unknown else color
     fill.alpha = (255 * alpha).toInt()
     if (r > .5f) c.drawRoundRect(x, y, x + size, y + tall, r, r, fill) else c.drawRect(x, y, x + size, y + tall, fill)
   }
@@ -1230,7 +1238,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       pagePaint.alpha = (255 * alpha).toInt()
       c.drawBitmap(shown, source, rect, pagePaint)
     } else {
-      fill.color = if (color == 0) colors.placeholder else color
+      fill.color = if (color == 0) colors.unknown else color
       c.drawRect(rect, fill)
     }
     if (select > 0f && size > 14 * dp) {

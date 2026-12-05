@@ -670,6 +670,26 @@ class TimelineViewTest {
     }
   }
 
+  @Test fun `a photo with no color known waits in the grey iOS has, not in one close to the page, at every level`() {
+    // As the light theme has them: the page, and the skeleton's color, nearly as light.
+    view.colors = GridColors(0xFF1D1B1E.toInt(), 0xFFFFF8F9.toInt(), 0xFF8090FF.toInt(), android.graphics.Color.WHITE, 0xFFEDE6EA.toInt())
+    fake.arrives = { false }
+    val list = photos(20_000)
+    view.submit(list.with(2, IntArray(list.size), list.flags), afresh = true)
+    frames(3)
+    for (level in 0..Levels.last) {
+      view.snapTo(level)
+      frames(30)
+      val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+      view.draw(Canvas(bitmap))
+      val layout = view.model.layout()
+      val position = layout.at(WIDTH / 2f, view.model.scroll + 900, false)
+      val x = layout.left(position) + layout.cell / 2
+      val y = layout.top(position) - view.model.scroll + layout.cell / 2
+      near(0xFF777777.toInt(), bitmap.getPixel(x.toInt(), y.toInt()), "level $level")
+    }
+  }
+
   // ---- the scrubber
 
   private fun scrubTo(fraction: Float) {
