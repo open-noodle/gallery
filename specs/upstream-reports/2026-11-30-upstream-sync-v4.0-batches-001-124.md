@@ -195,9 +195,11 @@ release image exists.
   so both server processes start with it. The pet specs no longer switch machine learning on: the queues are not gated on it.
   The contract fixtures take upstream's `isPinned`, `AlbumsV3` and `backups` feature changes.
   Since immich-33842 the default CLIP model is SigLIP2 (768), and without the lock the server boots with machine learning on
-  and sizes `smart_search` for it, under the 512-d embeddings the specs seed. The global setup switches smart search on once
-  with `ViT-B-32__openai` (column back to 512) before switching machine learning off, and the specs that switch it on pin
-  the same model.
+  and sizes `smart_search` for it, under the 512-d embeddings the specs seed. Switching smart search on with a model other
+  than the stored one also deletes every embedding (`SmartInfoService.init`). `resetDatabase` therefore stores
+  `ViT-B-32__openai` with machine learning off, the global setup switches smart search on once with it (column back to 512),
+  and `search.e2e-spec.ts` restores the config it found rather than calling `resetAdminConfig`, which writes SigLIP2 back.
+  The search contract fixtures also take rc.0's `featureLevel` 4 and the stock `backups` feature (re-recorded).
 - **CI mise env**: `.miserc.toml` defaults mise to the dev env, whose `native/mise.dev.toml` needs conda's libvips (immich-33808);
   the four Gallery workflows that use mise set `MISE_ENV: ci`, as upstream's do. `prepare-release.yml` is upstream's, unchanged.
   Flutter's native-asset hook runs the mise shims without the workflow's environment, and Gallery's mobile build trusts
