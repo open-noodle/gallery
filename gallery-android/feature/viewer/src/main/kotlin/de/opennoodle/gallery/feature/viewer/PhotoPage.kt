@@ -77,11 +77,8 @@ internal class PageZoom {
 
 /** The pictures of one photo so far, sharpest last. */
 @Stable
-internal class PagePicture(first: Bitmap?, isCut: Boolean) {
+internal class PagePicture(first: Bitmap?) {
   var bitmap by mutableStateOf(first)
-
-  /** [bitmap] is the tile's own small picture, cut to a square: it says nothing of the photo's shape. */
-  var isCut by mutableStateOf(isCut)
   var before by mutableStateOf<Bitmap?>(null)
   val swap = Animatable(1f)
 
@@ -117,15 +114,12 @@ internal fun PhotoPage(
   val haptics = LocalHaptics.current
   val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
   val photo = shownAs ?: session.details[row]
-  val picture = remember(row, shownAs?.ref) {
-    val prepared = stage.prepared(row)
-    PagePicture(prepared ?: if (isCurrent) m.first else null, isCut = prepared == null)
-  }
+  val picture = remember(row, shownAs?.ref) { PagePicture(stage.prepared(row) ?: if (isCurrent) m.first else null) }
   val zoom = remember(row) { PageZoom() }
   val fit = remember(row) { RectF() }
   fun fitNow(): RectF {
     val b = picture.bitmap
-    fitPhoto(b?.width, b?.height, picture.isCut, photo?.shownWidth(), photo?.shownHeight(), w, h, fit)
+    if (b != null) fitRect(b.width, b.height, w, h, fit) else fitRect(photo?.shownWidth(), photo?.shownHeight(), w, h, fit)
     return fit
   }
   val box = { fitNow().let { ZoomBox(w, h, it.width(), it.height()) } }
@@ -143,22 +137,21 @@ internal fun PhotoPage(
     val side = stage.screenSide()
     val wanted = pictures(details.isVideo(), if (wantsOriginal) Float.MAX_VALUE else 0f, false)
     for (purpose in wanted) {
-      if (purpose == ImagePurpose.Cell && picture.bitmap != null) continue
+      if (purpose == ImagePurpose.Whole && picture.bitmap != null) continue
       val loaded = try {
-        stage.pictures.load(details, purpose, if (purpose == ImagePurpose.Original) side * ORIGINAL_TIMES else if (purpose == ImagePurpose.Cell) CELL_SIDE else side)
+        stage.pictures.load(details, purpose, if (purpose == ImagePurpose.Original) side * ORIGINAL_TIMES else if (purpose == ImagePurpose.Whole) CELL_SIDE else side)
       } catch (e: CancellationException) {
         throw e
       } catch (_: Exception) {
-        if (purpose != ImagePurpose.Cell) picture.failed = true
+        if (purpose != ImagePurpose.Whole) picture.failed = true
         continue
       }
       // The tile's own small picture may come during the flight; larger ones wait until it has landed.
-      if (purpose != ImagePurpose.Cell) snapshotFlow { m.landed || !isCurrent }.first { it }
-      if (purpose != ImagePurpose.Cell) picture.isExact = loaded.isExact
+      if (purpose != ImagePurpose.Whole) snapshotFlow { m.landed || !isCurrent }.first { it }
+      if (purpose != ImagePurpose.Whole) picture.isExact = loaded.isExact
       if (loaded.bitmap === picture.bitmap) continue
       picture.before = picture.bitmap
       picture.bitmap = loaded.bitmap
-      picture.isCut = purpose == ImagePurpose.Cell
       picture.swap.snapTo(0f)
       policy.fading { picture.swap.animateTo(1f, policy.fade(de.opennoodle.gallery.ui.motion.Duration.Quick)) }
       val gone = picture.before
@@ -413,8 +406,9 @@ private suspend fun glide(value: Animatable<Float, *>, speed: Float, limit: Floa
 private fun Offset.isFinite() = x.isFinite() && y.isFinite()
 
 /** As it is shown: a device file turned on its side has its sides the other way. */
-internal fun AssetDetails.shownWidth(): Int? = if (orientation % 180 != 0) height else width
-internal fun AssetDetails.shownHeight(): Int? = if (orientation % 180 != 0) width else height
+/** As it is seen: the phone's list is read upright already, and the server's sizes are as seen. */
+internal fun AssetDetails.shownWidth(): Int? = width
+internal fun AssetDetails.shownHeight(): Int? = height
 
 private const val NEIGHBOUR_DELAY_MS = 90L
 /** An original is decoded at most twice the screen: 25 MB on a phone, where three times took 56. */

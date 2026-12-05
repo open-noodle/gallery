@@ -77,20 +77,4 @@ class ZoomTest {
     assertEquals(RectF(0f, 200f, 400f, 600f), out)
   }
 
-  @Test
-  fun `a photo opens at its own shape while only the square cell picture is there, so it does not shrink when the larger one comes`() {
-    val out = RectF()
-    // The tile's picture, cut to a square, stands in during the flight: the photo's own size decides the shape.
-    fitPhoto(pictureWidth = 250, pictureHeight = 250, isCut = true, width = 4000, height = 3000, boxWidth = 400f, boxHeight = 800f, out = out)
-    assertEquals(RectF(0f, 250f, 400f, 550f), out)
-    // The larger picture is the photo itself: its shape decides, also where the size known was wrong.
-    fitPhoto(pictureWidth = 1440, pictureHeight = 1080, isCut = false, width = 3000, height = 4000, boxWidth = 400f, boxHeight = 800f, out = out)
-    assertEquals(RectF(0f, 250f, 400f, 550f), out)
-    // A cut picture and no size known: a square, as before.
-    fitPhoto(pictureWidth = 250, pictureHeight = 250, isCut = true, width = null, height = null, boxWidth = 400f, boxHeight = 800f, out = out)
-    assertEquals(RectF(0f, 200f, 400f, 600f), out)
-    // No picture yet: the size known.
-    fitPhoto(pictureWidth = null, pictureHeight = null, isCut = false, width = 1000, height = 4000, boxWidth = 400f, boxHeight = 800f, out = out)
-    assertEquals(RectF(100f, 0f, 300f, 800f), out)
-  }
 }

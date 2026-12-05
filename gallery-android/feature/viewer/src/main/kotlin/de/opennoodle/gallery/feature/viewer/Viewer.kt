@@ -324,7 +324,7 @@ private fun ViewerContent(
         val photo = snapshotFlow { session.details[firstRow] }.first { it != null }!!
         // A photo just uploaded may have no small picture on the server yet: the color flies then (slice 31 found it).
         try {
-          stage.pictures.load(photo, ImagePurpose.Cell, CELL_SIDE).bitmap
+          stage.pictures.load(photo, ImagePurpose.Whole, CELL_SIDE).bitmap
         } catch (e: CancellationException) {
           throw e
         } catch (_: Exception) {

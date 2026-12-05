@@ -91,7 +91,8 @@ private const val UPWARD_KEEPS = 300f
  * pixels beyond what a preview has, or is asked for by the setting; a video's original is no picture.
  */
 fun pictures(isVideo: Boolean, drawnSide: Float, loadOriginal: Boolean): List<ImagePurpose> = buildList {
-  add(ImagePurpose.Cell)
+  // The small one whole, not the grid's square: cut, it would show the photo nearer and narrower until the preview came.
+  add(ImagePurpose.Whole)
   add(ImagePurpose.Preview)
   if (!isVideo && (loadOriginal || drawnSide > PREVIEW_SIDE)) add(ImagePurpose.Original)
 }

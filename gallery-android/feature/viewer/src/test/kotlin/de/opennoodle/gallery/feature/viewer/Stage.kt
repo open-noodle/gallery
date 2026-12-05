@@ -73,10 +73,13 @@ fun photo(
   stack: RemoteId? = null,
   motion: Boolean = false,
   deleted: Boolean = false,
+  width: Int = 4000,
+  height: Int = 3000,
+  orientation: Int = 0,
 ) = AssetDetails(
   AssetRef(row(n), if (remote) RemoteId(1, n) else null, if (device) DeviceKey("external_primary", "1", n) else null), owner, kind, "IMG_$n.jpg",
-  1_764_590_400_000 + n * 60_000, 1_764_590_400_000 + n * 60_000, 4000, 3000, if (kind == AssetKind.Video) 61_000 else null, favorite, false,
-  if (motion) RemoteId(2, n) else null, motion, false, visibility, if (deleted) 1L else null, null, stack, null, null, null, 0,
+  1_764_590_400_000 + n * 60_000, 1_764_590_400_000 + n * 60_000, width, height, if (kind == AssetKind.Video) 61_000 else null, favorite, false,
+  if (motion) RemoteId(2, n) else null, motion, false, visibility, if (deleted) 1L else null, null, stack, null, null, null, orientation,
 )
 
 fun list(vararg rows: Long) = IndexSnapshot(

@@ -90,10 +90,10 @@ class ViewerRulesTest {
 
   @Test
   fun `the cell picture first, then the preview, and the original only when it adds pixels or is asked for`() {
-    assertEquals(listOf(ImagePurpose.Cell, ImagePurpose.Preview), pictures(isVideo = false, drawnSide = 1080f, loadOriginal = false))
-    assertEquals(listOf(ImagePurpose.Cell, ImagePurpose.Preview, ImagePurpose.Original), pictures(isVideo = false, drawnSide = 2400f, loadOriginal = false))
-    assertEquals(listOf(ImagePurpose.Cell, ImagePurpose.Preview, ImagePurpose.Original), pictures(isVideo = false, drawnSide = 500f, loadOriginal = true))
-    assertEquals(listOf(ImagePurpose.Cell, ImagePurpose.Preview), pictures(isVideo = true, drawnSide = 4000f, loadOriginal = true))
+    assertEquals(listOf(ImagePurpose.Whole, ImagePurpose.Preview), pictures(isVideo = false, drawnSide = 1080f, loadOriginal = false))
+    assertEquals(listOf(ImagePurpose.Whole, ImagePurpose.Preview, ImagePurpose.Original), pictures(isVideo = false, drawnSide = 2400f, loadOriginal = false))
+    assertEquals(listOf(ImagePurpose.Whole, ImagePurpose.Preview, ImagePurpose.Original), pictures(isVideo = false, drawnSide = 500f, loadOriginal = true))
+    assertEquals(listOf(ImagePurpose.Whole, ImagePurpose.Preview), pictures(isVideo = true, drawnSide = 4000f, loadOriginal = true))
   }
 
   @Test
@@ -122,7 +122,16 @@ class ViewerRulesTest {
     assertEquals(saved, OpenPhoto.restore(saved.save()))
     assertNull(OpenPhoto.restore("not json"))
   }
+
+  @Test
+  fun `a photo on the phone turned by its orientation keeps the upright size it was stored with`() {
+    // The phone's list is read upright already (width and height swapped for 90 and 270): turning it again would lay it down.
+    val upright = photo(1, device = true, remote = false, width = 3000, height = 4000, orientation = 90)
+    assertEquals(3000, upright.shownWidth())
+    assertEquals(4000, upright.shownHeight())
+  }
 }
+
 
 /** `data_saver_video_test.dart`, `data_saver_video_viewer_test.dart`. */
 class DataSaverTest {
@@ -154,4 +163,5 @@ class DataSaverTest {
     assertEquals(listOf("assets", "$id", "video", "playback"), VideoPath.Playback.of(id))
     assertEquals(listOf("assets", "$id", "original"), VideoPath.Original.of(id))
   }
+
 }
