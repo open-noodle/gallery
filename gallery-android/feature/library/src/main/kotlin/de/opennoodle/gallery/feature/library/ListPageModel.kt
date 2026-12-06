@@ -5,6 +5,7 @@ import de.opennoodle.gallery.core.api.AssetMutationsPort
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.Mutation
 import de.opennoodle.gallery.core.api.MutationResult
+import de.opennoodle.gallery.core.api.PageTimeline
 import de.opennoodle.gallery.core.api.TileMarks
 import de.opennoodle.gallery.core.api.TimelinePort
 import de.opennoodle.gallery.core.api.TimelineScope
@@ -51,11 +52,20 @@ class ListPageModel(
   /** What was selected before the process ended. */
   restored: SavedSelection? = null,
 ) : AutoCloseable {
-  private val source: TimelineSource? = timelines.open(scope)
+  private val own: TimelineSource? = timelines.open(scope)
+
+  /** The grid draws the list's photos, or a search of them in their place (slice 21b). */
+  private val page: PageTimeline? = own?.let { o -> work?.let { PageTimeline(o, it) } }
+  private val source: TimelineSource? = page ?: own
   private val opened = MutableStateFlow(source)
 
+  /** Shows [other], a search of this list, in place of its photos; null shows them again. Its opener closes it. */
+  fun show(other: TimelineSource?) {
+    page?.show(other)
+  }
+
   /** What is selected of these photos. Null where nothing can be. */
-  val selection: Selection? = if (work == null || source == null) null else Selection(work, source, account, files, restored = restored?.takeIf { it.scope == scope })
+  val selection: Selection? = if (work == null || own == null) null else Selection(work, own, account, files, restored = restored?.takeIf { it.scope == scope })
 
   /** Null source: nothing shows this list in this build, which is empty. */
   val state: StateFlow<TimelineState> = source?.state ?: MutableStateFlow(TimelineState.Ready(noPhotos)).asStateFlow()

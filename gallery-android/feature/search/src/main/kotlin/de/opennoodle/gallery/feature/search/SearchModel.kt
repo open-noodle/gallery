@@ -2,6 +2,7 @@ package de.opennoodle.gallery.feature.search
 
 import de.opennoodle.gallery.core.api.AppSettingsPort
 import de.opennoodle.gallery.core.api.SearchSettings
+import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.rest.search.Options
 import de.opennoodle.gallery.core.rest.search.Results
 import de.opennoodle.gallery.core.rest.search.SearchCore
@@ -52,11 +53,15 @@ class SearchModel(
   /** Leaves search: the screen beneath is as it was. */
   val leave: () -> Unit = {},
   today: () -> LocalDate = LocalDate::now,
-  zone: ZoneId = ZoneId.systemDefault(),
   timing: SearchTiming = SearchTiming(),
+  /** The page whose grid the results stand in. */
+  private val beside: TimelineScope = TimelineScope.Other(ResultsIndex.SEARCH, ""),
+  /** The scope's options read ahead ([de.opennoodle.gallery.core.rest.search.SearchWarmUp]). */
+  warmed: Options? = null,
+  private val zone: ZoneId = ZoneId.systemDefault(),
 ) : AutoCloseable {
   private val work = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[kotlinx.coroutines.Job]))
-  val core = SearchCore(scope, server, work, initial, today, zone, timing)
+  val core = SearchCore(scope, server, work, initial, today, zone, timing, warmed)
   val state: StateFlow<SearchState> get() = core.state
   val options: StateFlow<Options> get() = core.options
 
@@ -89,12 +94,9 @@ class SearchModel(
       core.results.collect { results ->
         if (results.loading || results.source == null || results.forState != core.state.value) return@collect
         val now = _index.value
-        if (now != null && now.results.round == results.round && now.results.forState == results.forState) {
-          now.page(results)
-        } else {
-          _index.value = ResultsIndex(results, work) { month -> core.bucket(month, results) }
-          now?.close()
-        }
+        if (now != null && now.results.round == results.round && now.results.forState == results.forState) return@collect
+        _index.value = ResultsIndex(results, work, beside, zone, page = { number -> core.page(number, results) }) { month -> core.bucket(month, results) }
+        now?.close()
       }
     }
   }
@@ -115,8 +117,6 @@ class SearchModel(
   fun prefs(change: (SearchSettings) -> SearchSettings) = settings.change { it.copy(search = change(it.search)) }
 
   fun retry() = core.retry()
-
-  suspend fun loadMore() = core.loadMore()
 
   /** What a section of the filters is: there, grey, or not there (#910). */
   fun sectionState(section: Section, state: SearchState = core.state.value, options: Options = core.options.value): SectionState =

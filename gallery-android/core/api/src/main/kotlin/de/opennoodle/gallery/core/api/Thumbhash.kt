@@ -1,4 +1,4 @@
-package de.opennoodle.gallery.core.db
+package de.opennoodle.gallery.core.api
 
 import kotlin.math.max
 import kotlin.math.min

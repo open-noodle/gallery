@@ -104,7 +104,6 @@ class SearchCore(
   private val optionRounds = Channel<Long>(Channel.CONFLATED)
   private val resultRounds = Channel<Long>(Channel.CONFLATED)
   private var round = 0
-  private var paging = false
 
   init {
     work.launch { optionRounds.receiveAsFlow().collectLatest { wait -> delay(wait); loadOptions() } }
@@ -276,21 +275,13 @@ class SearchCore(
     return server.timeBucket(params, month, of.order, of.byUpload)
   }
 
-  /** The next page of a paged answer. Pages only ever add. */
-  suspend fun loadMore() {
-    val now = _results.value
-    val params = now.params ?: return
-    val page = now.nextPage ?: return
-    val source = now.source ?: return
-    if (source == ResultsSource.Timeline || paging) return
-    paging = true
-    try {
-      val more = if (source == ResultsSource.Smart) server.smart(params, page, now.order) else server.metadata(params, page, now.order)
-      _results.update { current ->
-        if (current.round != now.round || current.forState != now.forState) current else current.copy(hits = current.hits.orEmpty() + more.hits, nextPage = more.nextPage)
-      }
-    } finally {
-      paging = false
+  /** Page [number] of a paged answer, asked as its first page was. */
+  suspend fun page(number: Int, of: Results = _results.value): SearchPage {
+    val params = of.params ?: return SearchPage(emptyList(), null)
+    return when (of.source) {
+      ResultsSource.Smart -> server.smart(params, number, of.order)
+      ResultsSource.Metadata -> server.metadata(params, number, of.order)
+      else -> SearchPage(emptyList(), null)
     }
   }
 

@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.core.image.Images
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
@@ -82,6 +83,7 @@ import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewInTab
 import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewIndex
 import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewState
 import de.opennoodle.gallery.ui.timeline.rememberTimelineState
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -131,7 +133,8 @@ fun SearchScreen(host: TabHost, model: SearchModel, pictures: SearchPictures, ho
   val online by model.online.collectAsStateWithLifecycle()
   val capabilities by model.core.capabilities.collectAsStateWithLifecycle()
   val prefs by model.prefs.collectAsStateWithLifecycle()
-  val snapshot by (index?.snapshot ?: remember { kotlinx.coroutines.flow.MutableStateFlow(null) }).collectAsStateWithLifecycle()
+  val timelineState by (index?.state ?: remember { MutableStateFlow(TimelineState.Loading) }).collectAsStateWithLifecycle()
+  val snapshot = (timelineState as? TimelineState.Ready)?.snapshot
   val strings = LocalStrings.current
   val words = remember(strings) { Words(strings) }
   val haptics = LocalHaptics.current
@@ -234,7 +237,7 @@ private fun Results(
   val listener = remember(model, host) {
     object : GridListener {
       override fun onOpen(position: Int) {
-        val row = currentIndex?.snapshot?.value?.takeIf { position < it.size }?.key(position) ?: return
+        val row = currentIndex?.snapshot?.takeIf { position < it.size }?.key(position) ?: return
         val index = currentIndex ?: return
         val id = index.idOf(row) ?: return
         currentHooks.open?.invoke(id, index.shownIds())
@@ -242,7 +245,7 @@ private fun Results(
 
       override fun onScrolled(by: Float, offset: Float, atEnd: Boolean) {
         host.dock.scrolled(by, offset, atEnd)
-        if (atEnd) scope.launch { model.loadMore() }
+        if (atEnd) currentIndex?.let { index -> scope.launch { index.loadMore() } }
       }
     }
   }

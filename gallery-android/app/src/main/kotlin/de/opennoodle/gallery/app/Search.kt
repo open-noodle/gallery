@@ -59,7 +59,10 @@ fun AppSearch(core: AppCore, model: MainViewModel, host: TabHost, scope: SearchS
   val search = remember(core, session, scope) {
     val initial = saved.takeIf { it.isNotEmpty() }?.let { runCatching { Json.decodeFromString<SearchState>(it) }.getOrNull() } ?: opening
     val online = core.connection.link.map { it?.isAvailable == true }.stateIn(coroutines, SharingStarted.Eagerly, core.connection.link.value?.isAvailable == true)
-    SearchModel(scope, LiveSearchServer(core.connection.transport(session)), coroutines, initial, core.appSettings, session.account.userId.toString(), online, leave)
+    SearchModel(
+      scope, LiveSearchServer(core.connection.transport(session)), coroutines, initial, core.appSettings, session.account.userId.toString(), online, leave,
+      warmed = core.searchWarmUp()?.warmed(scope),
+    )
   }
   DisposableEffect(search) { onDispose { search.close() } }
   val state by search.state.collectAsStateWithLifecycle()

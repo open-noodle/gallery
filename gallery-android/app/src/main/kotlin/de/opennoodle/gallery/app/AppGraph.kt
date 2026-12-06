@@ -9,6 +9,9 @@ import de.opennoodle.gallery.core.api.Casting
 import de.opennoodle.gallery.core.rest.cast.CastKeys
 import de.opennoodle.gallery.core.rest.cleanup.CleanupActions
 import de.opennoodle.gallery.core.rest.cleanup.CleanupHub
+import de.opennoodle.gallery.core.rest.search.LiveSearchServer
+import de.opennoodle.gallery.core.rest.search.SearchScope
+import de.opennoodle.gallery.core.rest.search.SearchWarmUp
 import de.opennoodle.gallery.core.rest.cleanup.LiveCleanupServer
 import de.opennoodle.gallery.core.rest.cleanup.MarksStore
 import de.opennoodle.gallery.core.rest.cleanup.ServerKind
@@ -583,6 +586,22 @@ class AppCore(
     { (sessions.state.value as? SessionState.Active)?.session?.account }, selections,
   )
   val photoPictures by lazy { PhotosPictures.of(images, photos::details) }
+
+  /** Search's options of the Library, read ahead for the signed-in session (slice 21a). */
+  private var warmUp: Pair<Session, SearchWarmUp>? = null
+
+  /** The signed-in session's warm-up; null while nobody is signed in. */
+  @Synchronized
+  fun searchWarmUp(): SearchWarmUp? {
+    val now = session ?: return null
+    return warmUp?.takeIf { it.first === now }?.second ?: SearchWarmUp(LiveSearchServer(connection.transport(now))).also { warmUp = now to it }
+  }
+
+  /** When the Photos tab first shows: the Library's options, once, so that its first search opens with them. */
+  fun warmSearch() {
+    val warm = searchWarmUp() ?: return
+    scope.launch { warm.warm(SearchScope.Photos(photos.state.value.view)) }
+  }
   val photosHooks = PhotosHooks(
     open = { row, _ -> viewer?.open(TimelineScope.Main(photos.state.value.view), row, { photoPlaces() }) },
     preload = { row -> viewer?.preload(TimelineScope.Main(photos.state.value.view), row) },
