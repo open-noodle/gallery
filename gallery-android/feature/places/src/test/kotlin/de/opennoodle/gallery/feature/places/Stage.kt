@@ -120,7 +120,8 @@ fun details(row: Long, name: String = "photo $row") = AssetDetails(
   isAnimated = false, visibility = AssetVisibility.Timeline, deletedAt = null, uploadedAt = 0, stack = null, library = null, thumbHash = null, deviceVersion = null, orientation = 0,
 )
 
-fun place(city: String, photos: Int = 12, at: GeoPoint? = GeoPoint(52.5, 13.4), row: Long = city.hashCode().toLong()) = Place(city, photos, details(row, city), at)
+fun place(city: String, photos: Int = 12, at: GeoPoint? = GeoPoint(52.5, 13.4), row: Long = city.hashCode().toLong(), country: String? = null) =
+  Place(city, photos, details(row, city), at, country)
 
 /** The newest is today, three a day. */
 fun snapshot(size: Int) = IndexSnapshot(

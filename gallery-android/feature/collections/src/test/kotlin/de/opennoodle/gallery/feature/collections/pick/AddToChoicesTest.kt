@@ -40,6 +40,14 @@ class AddToChoicesTest {
   }
 
   @Test
+  fun `the field matches as typing does, a typo and accents forgiven, in the picker's order`() {
+    val more = albums + album("Édition 2024") + album("Summer edit")
+    assertEquals(listOf("Edited", "Édition 2024", "Summer edit"), AddToChoices.of(listOf(photo(1)), more, spaces, context(), SpacePick.AllOrNothing, "edti").albums.map { it.name })
+    assertEquals("a word's start, not its middle", emptyList<String>(), AddToChoices.of(listOf(photo(1)), more, spaces, context(), SpacePick.AllOrNothing, "ited").albums.map { it.name })
+    assertEquals(listOf("Family"), AddToChoices.of(listOf(photo(1)), albums, spaces, context(), SpacePick.AllOrNothing, "fmaily").spaces!!.map { it.name })
+  }
+
+  @Test
   fun `spaces to add to are those the viewer edits, by name, without the one it was opened from`() {
     val choices = AddToChoices.of(listOf(photo(1)), albums, spaces, context(), SpacePick.AllOrNothing, except = id("Here"))
     assertEquals(listOf("Family"), choices.spaces!!.map { it.name })

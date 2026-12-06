@@ -44,7 +44,10 @@ class PlacesScreenTest {
   private var backs = 0
 
   @Composable
-  private fun Places() = Window { PlacesScreen(state, engine, pictures, { opened += it }, { maps++ }, { backs++ }) }
+  private fun Places() = Window { PlacesScreen(state, engine, pictures, { opened += it }, { maps++ }, { backs++ }, searched = searched) }
+
+  /** What the list's search holds, as App lends it while open (search spec 4.7); null: not searching. */
+  private var searched by mutableStateOf<String?>(null)
 
   @Test
   fun `each place with how many photos it has, below the map of home`() {
@@ -57,20 +60,24 @@ class PlacesScreenTest {
   }
 
   @Test
-  fun `places are filtered, the map goes meanwhile, and back ends the filter first`() {
-    val restored = StateRestorationTester(compose)
-    restored.setContent { Places() }
-    compose.onNodeWithTag("places-search").performClick()
-    compose.onNodeWithTag("places-query").performTextReplacement("zur")
+  fun `the list's search finds a city by its name or its country, which it shows, and the map goes while text is typed`() {
+    state = PlacesState(listOf(place("Berlin", country = "Germany"), place("Paris", country = "France"), place("Zürich", country = "Switzerland")), berlin, server)
+    compose.setContent { Places() }
+    compose.onAllNodesWithTag("places-search").assertCountEquals(0)
+    compose.onAllNodesWithTag("place-country:Paris", useUnmergedTree = true).assertCountEquals(0)
+    searched = ""
+    compose.onNodeWithTag("map-card").assertExists()
+    compose.onNodeWithTag("place-country:Paris", useUnmergedTree = true).assertTextContains("France")
+    searched = "zurich"
     compose.onAllNodesWithTag("map-card").assertCountEquals(0)
     compose.onNodeWithTag("place:Zürich").assertExists()
     compose.onAllNodesWithTag("place:Paris").assertCountEquals(0)
-    restored.emulateSavedInstanceStateRestore()
-    compose.onNodeWithTag("places-query").assertTextContains("zur")
-    compose.onNodeWithTag("places-query").performTextReplacement("nowhere")
+    searched = "frnce"
+    compose.onNodeWithTag("place:Paris").assertExists()
+    searched = "nowhere"
     compose.onNodeWithTag("places-none").assertExists()
-    compose.onNodeWithTag("back").performClick()
-    assertEquals(0, backs)
+    compose.onNodeWithText("No places").assertExists()
+    searched = null
     compose.onNodeWithTag("place:Paris").assertExists()
     compose.onNodeWithTag("back").performClick()
     assertEquals(1, backs)

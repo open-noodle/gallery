@@ -61,22 +61,6 @@ fun comparePeople(sort: PeopleSort): Comparator<Person> {
 private fun compareIds(a: RemoteId, b: RemoteId): Int =
   java.lang.Long.compareUnsigned(a.high, b.high).let { if (it != 0) it else java.lang.Long.compareUnsigned(a.low, b.low) }
 
-/** Those of [people] whose name holds [query], whatever its accents and case. */
-fun namedLike(people: List<Person>, query: String): List<Person> {
-  val words = plain(query.trim())
-  return if (words.isEmpty()) people else people.filter { words in plain(it.name) }
-}
-
-private val MARKS = Regex("\\p{Mn}+")
-
-// What has no mark to lose: diacritic.dart's list, as far as Unicode does not take these apart.
-private val UNMARKED = mapOf('ł' to "l", 'ø' to "o", 'đ' to "d", 'ß' to "ss", 'æ' to "ae", 'œ' to "oe", 'ð' to "d", 'þ' to "th", 'ħ' to "h", 'ı' to "i")
-
-internal fun plain(text: String): String {
-  val bare = MARKS.replace(java.text.Normalizer.normalize(text.lowercase(), java.text.Normalizer.Form.NFD), "")
-  return if (bare.none { it in UNMARKED }) bare else buildString { bare.forEach { append(UNMARKED[it] ?: it) } }
-}
-
 /** How old somebody is, in the steps they are said in. */
 sealed interface Age {
   data class Months(val months: Int) : Age

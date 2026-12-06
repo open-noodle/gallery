@@ -391,6 +391,46 @@ class ShellTest {
   }
 
   @Test
+  fun `a list searches itself where it is, the dock leaves for its field, an item covers it, Back ends it before the tab`() {
+    stage.hasSearch = true
+    show()
+    tab(Tab.Spaces).performClick()
+    tab("Search").performClick()
+    assertTrue(stage.navigation.listShown)
+    assertEquals("no session, no other tab", Tab.Spaces to false, stage.navigation.tab to stage.navigation.searching)
+    compose.onNodeWithTag("list-search").assertIsDisplayed()
+    assertGone("dock")
+    // An album opened from it covers it; Back brings the list and its field again.
+    stage.navigation = stage.navigation.push(Route.Album(RemoteId(1, 1)))
+    compose.waitForIdle()
+    assertGone("list-search")
+    back()
+    compose.onNodeWithTag("list-search").assertIsDisplayed()
+    back()
+    assertEquals("Back ends it first, on its tab", Tab.Spaces to null, stage.navigation.tab to stage.navigation.list)
+    compose.onNodeWithTag("dock").assertIsDisplayed()
+    assertGone("list-search")
+    tab("Search").performClick()
+    compose.onNodeWithTag("list-search-close").performClick()
+    assertEquals(null, stage.navigation.list)
+    compose.onNodeWithTag("dock").assertIsDisplayed()
+  }
+
+  @Test
+  fun `on a tablet another tab or its own ends a list's search`() {
+    stage.hasSearch = true
+    show(Tablet)
+    tab(Tab.Albums).performClick()
+    tab("Search").performClick()
+    assertTrue(stage.navigation.listShown)
+    tab(Tab.Albums).performClick()
+    assertEquals(null, stage.navigation.list)
+    tab("Search").performClick()
+    tab(Tab.Spaces).performClick()
+    assertEquals(null, stage.navigation.list)
+  }
+
+  @Test
   fun `the count stands in the title, with the page's Years, Months and All`() {
     stage.hasSearch = true
     show()

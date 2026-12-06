@@ -63,6 +63,7 @@ import de.opennoodle.gallery.core.api.SpaceFolder
 import de.opennoodle.gallery.core.api.SpaceFolders
 import de.opennoodle.gallery.core.api.SpaceOperation
 import de.opennoodle.gallery.core.api.albumsToLink
+import de.opennoodle.gallery.core.rest.search.ListMatch
 import de.opennoodle.gallery.core.api.folderProblem
 import de.opennoodle.gallery.core.api.sortSpaceAlbums
 import de.opennoodle.gallery.core.model.RemoteId
@@ -387,7 +388,8 @@ private fun LinkAlbums(collections: CollectionsPort, linked: Set<RemoteId>, pict
   val albums by produceState(emptyList<Album>(), collections) { collections.albums.collect { value = it } }
   var query by rememberSaveable { mutableStateOf("") }
   val chosen = remember { mutableStateListOf<RemoteId>() }
-  val candidates = remember(albums, linked, query) { albumsToLink(albums, linked, query).sortedBy { it.name.lowercase() } }
+  // The fuzzy matcher, as typing's (search spec 4.7, table 4), in the picker's order.
+  val candidates = remember(albums, linked, query) { ListMatch.kept(albumsToLink(albums, linked).sortedBy { it.name.lowercase() }, query) { listOf(it.name) } }
   Sheet(tr(S.space_link_album_page_title), onDismiss, Modifier.testTag("link-albums-picker"), rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
     OutlinedTextField(
       query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text(tr(S.search_albums)) }, leadingIcon = { Icon(Icons.Search, null) },

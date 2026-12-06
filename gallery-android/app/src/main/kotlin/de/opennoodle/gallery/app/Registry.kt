@@ -46,8 +46,8 @@ object Registry {
           LaunchedEffect(core().session) { core().warmSearch() }
           AsPage(core(), Page.rootOf(Tab.Photos)) { PhotosTab(it, core().photos, core().photoPictures, hooks = core().photosHooks) }
         }
-        Tab.Albums -> TabPage(tab) { AlbumsTab(it, core().albumsModel, core().collectionPictures) }
-        Tab.Spaces -> TabPage(tab) { SpacesTab(it, core().spacesModel, core().collectionPictures) }
+        Tab.Albums -> TabPage(tab) { AlbumsTab(it, core().albumsModel, core().collectionPictures, search = core().listSearch) }
+        Tab.Spaces -> TabPage(tab) { SpacesTab(it, core().spacesModel, core().collectionPictures, search = core().listSearch) }
         Tab.Library -> libraryTab({ core().library }, { core().libraryPictures }) { librarySlots(core()) }
         else -> places.getValue(tab)
       }

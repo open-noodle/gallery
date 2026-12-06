@@ -18,6 +18,9 @@ import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.collections.CardDensity
 import de.opennoodle.gallery.core.model.collections.SpaceSortMode
+import de.opennoodle.gallery.core.rest.search.ListQuery
+import de.opennoodle.gallery.core.rest.search.SpaceFilter
+import de.opennoodle.gallery.core.rest.search.searchSpaces
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.Flow
@@ -42,7 +45,9 @@ class SpacesState(
   /** How big the cards are, as last pinched or chosen. */
   val density: CardDensity = CardDensity.Large,
 ) {
-  fun shown(query: String): List<Space> = sortSpaces(spaces.orEmpty(), query, sort, reverse)
+  /** In the list's sort, then what the list's search keeps (search spec 4.7): matching never re-sorts. */
+  fun shown(query: ListQuery = ListQuery(), filter: SpaceFilter = SpaceFilter.All): List<Space> =
+    searchSpaces(sortSpaces(spaces.orEmpty(), "", sort, reverse), query, filter)
 
   /** A viewer gets no menu on a card: it would be empty (`spaces.page.dart`). */
   fun cardActions(space: Space): List<SpaceOperation> = spaceCardActions(space.role, context)

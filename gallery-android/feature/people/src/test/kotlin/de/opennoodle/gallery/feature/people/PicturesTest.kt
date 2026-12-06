@@ -53,8 +53,19 @@ class PicturesTest {
   }
 
   @Composable
-  private fun People(list: PeopleList = people(*all.toTypedArray()), query: PeopleQuery = PeopleQuery(), online: Boolean = true, ofSpace: Boolean = false, role: SpaceRole = SpaceRole.Editor) =
-    PeopleScreen(peopleState(list, query, online, spaces = listOf(space("space", role)), only = if (ofSpace) id("space") else null), faces, actions, ofSpace)
+  private fun People(
+    list: PeopleList = people(*all.toTypedArray()), query: PeopleQuery = PeopleQuery(), online: Boolean = true, ofSpace: Boolean = false, role: SpaceRole = SpaceRole.Editor,
+    searched: String? = null,
+  ) = PeopleScreen(peopleState(list, query, online, spaces = listOf(space("space", role)), only = if (ofSpace) id("space") else null), faces, actions, ofSpace, searched = searched)
+
+  // The list searched (search spec 4.7, table 2): the people and pets row, and those whose name matches, in the page's order.
+  @Test fun searched() = picture("people-searched") { People(searched = "o") }
+
+  @Test fun searchedDark() = picture("people-searched-dark", dark = true) { People(searched = "o") }
+
+  @Test fun searchedLargeText() = picture("people-searched-font-150", fontScale = 1.5f) { People(searched = "o") }
+
+  @Test fun searchedNobody() = picture("people-searched-none") { People(searched = "zzz") }
 
   @Test fun everybody() = picture("people") { People() }
 

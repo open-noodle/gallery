@@ -50,6 +50,15 @@ class DatabasePlacesTest {
   }
 
   @Test
+  fun `a place says its country, where its photos say one, for list search`() = world {
+    asset("photo")
+    city("photo", "Kyoto", country = " Japan ")
+    asset("other")
+    city("other", "Nowhere")
+    assertEquals(listOf("Japan" to "Kyoto", null to "Nowhere"), places().map { it.country to it.city })
+  }
+
+  @Test
   fun `a place whose photos have no coordinates has no point`() = world {
     asset("photo")
     city("photo", "Berlin")

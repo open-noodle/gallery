@@ -12,10 +12,12 @@ import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.rest.search.SearchState
 import de.opennoodle.gallery.core.rest.search.SearchJson
+import de.opennoodle.gallery.core.rest.search.SearchedList
 
 /**
  * What the dock's Search does on a page (search spec 4.7, iOS `PageSearch`): a search of the page's photos where it has a scope,
- * else a search of the Library on the Photos tab. The lists (Albums, Spaces, People, Places) search the Library until 21j.
+ * else a search of the Library on the Photos tab. The lists (Albums, Spaces, People and a space's People, Places) search themselves
+ * where they are (table 2, slice 21j).
  */
 object PageSearch {
   /**
@@ -41,8 +43,26 @@ object PageSearch {
     else -> null
   }
 
+  /** The list [route], a page of the stack, or a tab's first page when null, searches itself; null: it is no list (4.7, table 2). */
+  fun listOf(route: Route?, tab: Tab): SearchedList? = when (val shown = route ?: tab.route) {
+    null -> when (tab) {
+      Tab.Albums -> SearchedList.Albums
+      Tab.Spaces -> SearchedList.Spaces
+      else -> null
+    }
+    Route.People -> SearchedList.People()
+    is Route.SpacePeople -> SearchedList.People("${shown.space}")
+    Route.Places -> SearchedList.Places
+    else -> null
+  }
+
+  /** The list [navigation] searches, as App holds what is typed in it; null while none is. */
+  fun listOf(navigation: Navigation): SearchedList? = navigation.listSearch?.let { at ->
+    listOf(if (at.depth == 0) null else navigation.pages[at.depth - 1].route, at.tab)
+  }
+
   /**
-   * [navigation] with a search open: on its top page where that has a scope, else on the Photos tab's first page, the pages above
+   * [navigation] with a search open: on its top page where that has a scope, a list searched where it is, else on the Photos tab's first page, the pages above
    * it closed. [place] is where a page's grid stands now. Read-only mode opens nothing.
    */
   fun start(
@@ -53,9 +73,11 @@ object PageSearch {
     state: SearchState = SearchState(),
     place: (Int) -> SearchAnchor? = { null },
   ): Navigation {
-    if (!policy.canSearch) return navigation
-    val here = scopeOf(navigation.pages.lastOrNull()?.route, navigation.tab, view, user)
-    val on = if (here != null) navigation else navigation.copy(tab = Tab.Photos, pages = emptyList())
+    if (!policy.canSearch || navigation.listShown) return navigation
+    val top = navigation.pages.lastOrNull()?.route
+    if (listOf(top, navigation.tab) != null) return navigation.searchList(policy)
+    val here = scopeOf(top, navigation.tab, view, user)
+    val on = if (here != null) navigation else navigation.copy(tab = Tab.Photos, pages = emptyList()).endList()
     val scope = here ?: SearchScope.Photos(view)
     val page = on.topPage
     return on.search(SearchAt(on.tab, on.pages.size, page, encode(scope), encode(state), place(page)), policy)

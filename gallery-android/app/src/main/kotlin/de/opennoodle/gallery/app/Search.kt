@@ -188,6 +188,7 @@ fun searchPage(core: () -> AppCore, search: SearchSession): SearchPage = SearchP
     search.model.collectAsStateWithLifecycle().value?.let { SearchCount(it, grouping, selected = selectedOn(core(), at?.page)) }
   },
   holdsSelection = { page -> core().pageSelections[page] != null },
+  list = { close -> ListSearchChrome(core(), close) },
 )
 
 /** How many photos are selected on [page], as its bar has them. */

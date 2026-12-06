@@ -55,18 +55,6 @@ class PeopleTest {
     assertEquals(listOf("Counted", "Not"), sorted(PeopleSort.PhotoCount, person("Not"), person("Counted", photos = 1)))
   }
 
-  @Test
-  fun `a name is found whatever its accents and case, and an empty search is none`() {
-    val people = listOf(person("José Müller"), person("Łukasz"), person("Søren"), person("Ana"), person("1", ""))
-    fun found(query: String) = namedLike(people, query).map { it.name }
-    assertEquals(listOf("José Müller"), found("jose MULL"))
-    assertEquals(listOf("José Müller"), found("josé"))
-    assertEquals(listOf("Łukasz"), found("luk"))
-    assertEquals(listOf("Søren"), found("soren"))
-    assertEquals(people.map { it.name }, found("  "))
-    assertEquals(emptyList<String>(), found("nobody"))
-  }
-
   // Filters (`filter_person_model_test.dart`, `person_thumbnail_url_test.dart`)
 
   @Test

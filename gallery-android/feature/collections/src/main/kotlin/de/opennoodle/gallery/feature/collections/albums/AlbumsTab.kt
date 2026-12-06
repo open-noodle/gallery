@@ -75,6 +75,11 @@ import de.opennoodle.gallery.core.api.AlbumSortMode
 import de.opennoodle.gallery.core.api.CollectionAccess
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.rest.search.ListQuery
+import de.opennoodle.gallery.core.rest.search.ListSearch
+import de.opennoodle.gallery.core.rest.search.SearchedList
+import de.opennoodle.gallery.ui.design.components.KeepsPlaceWhileSearched
+import de.opennoodle.gallery.ui.design.components.listSearchRoom
 import de.opennoodle.gallery.core.model.collections.CardDensity
 import de.opennoodle.gallery.feature.collections.ChoiceButton
 import de.opennoodle.gallery.feature.collections.CollectionIcons
@@ -103,7 +108,7 @@ import kotlinx.coroutines.launch
 
 /** The Albums tab (slice 17). Everything here was synced: it is all there without the server, which only adds. */
 @Composable
-fun AlbumsTab(host: TabHost, model: AlbumsModel, pictures: CollectionPictures, modifier: Modifier = Modifier) {
+fun AlbumsTab(host: TabHost, model: AlbumsModel, pictures: CollectionPictures, modifier: Modifier = Modifier, search: ListSearch? = null) {
   val state by model.state.collectAsStateWithLifecycle()
   val scope = rememberCoroutineScope()
   val messages = remember { SnackbarHostState() }
@@ -128,7 +133,7 @@ fun AlbumsTab(host: TabHost, model: AlbumsModel, pictures: CollectionPictures, m
         creating = true
       }
     },
-    modifier,
+    modifier, search,
   )
   Box(Modifier.fillMaxSize()) { Messages(messages, Modifier.align(Alignment.BottomCenter).padding(bottom = host.room.bottom)) }
   if (creating) {
@@ -158,8 +163,10 @@ interface AlbumsActions {
 }
 
 @Composable
-fun AlbumsScreen(state: AlbumsState, pictures: CollectionPictures, host: TabHost, actions: AlbumsActions, modifier: Modifier = Modifier) {
-  var query by rememberSaveable { mutableStateOf("") }
+fun AlbumsScreen(state: AlbumsState, pictures: CollectionPictures, host: TabHost, actions: AlbumsActions, modifier: Modifier = Modifier, search: ListSearch? = null) {
+  // The list's search (search spec 4.7, table 2): the field at the bottom is App's; what it holds filters the list here.
+  val searched = search?.open?.collectAsStateWithLifecycle()?.value?.takeIf { it.list == SearchedList.Albums }
+  val query = searched?.query ?: ListQuery()
   var filter by rememberSaveable { mutableStateOf(AlbumFilter.All) }
   var deleting by rememberSaveable { mutableStateOf<String?>(null) }
   var refreshing by remember { mutableStateOf(false) }
@@ -186,6 +193,8 @@ fun AlbumsScreen(state: AlbumsState, pictures: CollectionPictures, host: TabHost
   }
   val albums = state.albums
   val shown = remember(state, query, filter) { state.shown(query, filter) }
+  KeepsPlaceWhileSearched(searched != null, grid)
+  val room = listSearchRoom(searched != null)
   val density = state.density
   val medium = cardWidth()
   PullToRefreshBox(
@@ -211,7 +220,7 @@ fun AlbumsScreen(state: AlbumsState, pictures: CollectionPictures, host: TabHost
         Modifier.fillMaxSize().testTag("albums").foldsDock(host.dock, grid)
           .then(if (state.list.grid) Modifier.pinchesCards(density, actions::density, grid) { it !in NOT_CARDS } else Modifier),
         grid,
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = host.room.top + 4.dp, bottom = host.room.bottom + 24.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = host.room.top + 4.dp, bottom = host.room.bottom + 24.dp + room),
         horizontalArrangement = Arrangement.spacedBy(if (density == CardDensity.Small) 10.dp else 14.dp),
         verticalArrangement = Arrangement.spacedBy(
           when {
@@ -222,13 +231,17 @@ fun AlbumsScreen(state: AlbumsState, pictures: CollectionPictures, host: TabHost
         ),
       ) {
         item("controls", span = { GridItemSpan(maxLineSpan) }) {
-          Controls(query, { query = it; if (it.isEmpty()) filter = AlbumFilter.All }, filter, { filter = it })
+          Controls(filter) { filter = it }
         }
         if (shown.isEmpty()) {
+          // Everything again: nothing typed, no owner, all of them; a search stays open (iOS `clearSearch`).
           item("none", span = { GridItemSpan(maxLineSpan) }) {
-            Text(
-              tr(S.album_search_not_found), Modifier.fillMaxWidth().padding(24.dp).testTag("albums-none"),
-              color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge,
+            Note(
+              Icons.Search, tr(S.album_search_not_found), null, "albums-none", action = tr(S.all_albums), actionTag = "albums-all",
+              onAction = {
+                filter = AlbumFilter.All
+                search?.clear()
+              },
             )
           }
         }
@@ -256,16 +269,14 @@ fun AlbumsScreen(state: AlbumsState, pictures: CollectionPictures, host: TabHost
   }
 }
 
-/** Search, and whose albums are shown on a line of their own (`album_selector.widget.dart`). */
+/**
+ * Whose albums are shown, on a line of their own (`album_selector.widget.dart`), always, and before the list's search. Its field is
+ * the dock's Search (search spec D13).
+ */
 @Composable
-private fun Controls(query: String, onQuery: (String) -> Unit, filter: AlbumFilter, onFilter: (AlbumFilter) -> Unit) {
+private fun Controls(filter: AlbumFilter, onFilter: (AlbumFilter) -> Unit) {
   val haptics = LocalHaptics.current
   Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), Arrangement.spacedBy(8.dp)) {
-    OutlinedTextField(
-      query, onQuery, Modifier.fillMaxWidth().testTag("albums-query"), singleLine = true, placeholder = { Text(tr(S.search_albums)) },
-      leadingIcon = { Icon(Icons.Search, null) }, shape = CircleShape,
-      trailingIcon = if (query.isEmpty()) null else ({ RoundButton(Icons.Close, tr(S.clear), "albums-clear") { onQuery("") } }),
-    )
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("albums-filter")) {
       AlbumFilter.entries.forEachIndexed { i, one ->
         SegmentedButton(

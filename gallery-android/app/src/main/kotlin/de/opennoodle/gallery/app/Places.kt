@@ -59,7 +59,7 @@ fun PlacesDestination(page: Int, route: Route, core: AppCore, model: MainViewMod
   val onOpen: OpenPhoto? = remember(model) { OpenPhoto { photo, _ -> photo.remote?.let { open(Route.Asset(it)) } }.takeIf { Registry.canOpen(Route.Asset(RemoteId(0, 0))) } }
   val host = remember(core, onOpen) { PlainPhotos(pictures, core.images::covers, onOpen) }
   when (route) {
-    Route.Places -> PlacesPage(rememberPlaces(core), core.mapEngine, pictures, { open(Route.Place(it)) }, { open(Route.Map()) }, leave)
+    Route.Places -> PlacesPage(rememberPlaces(core), core.mapEngine, pictures, { open(Route.Place(it)) }, { open(Route.Map()) }, leave, search = core.listSearch)
     is Route.Place -> {
       val port = pagePort(core)
       val place = remember(core, route) { PlaceModel(scope, core.collections, port, core.mapServer, route.city) }

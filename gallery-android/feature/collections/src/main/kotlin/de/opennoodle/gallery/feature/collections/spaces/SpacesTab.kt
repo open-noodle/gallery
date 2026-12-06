@@ -66,6 +66,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.CollectionAccess
@@ -73,6 +77,12 @@ import de.opennoodle.gallery.core.api.Space
 import de.opennoodle.gallery.core.api.SpaceOperation
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.rest.search.ListQuery
+import de.opennoodle.gallery.core.rest.search.ListSearch
+import de.opennoodle.gallery.core.rest.search.SearchedList
+import de.opennoodle.gallery.core.rest.search.SpaceFilter
+import de.opennoodle.gallery.ui.design.components.KeepsPlaceWhileSearched
+import de.opennoodle.gallery.ui.design.components.listSearchRoom
 import de.opennoodle.gallery.core.model.collections.CardDensity
 import de.opennoodle.gallery.core.model.collections.SpaceSortMode
 import de.opennoodle.gallery.feature.collections.ChoiceButton
@@ -106,7 +116,7 @@ import kotlinx.coroutines.launch
 
 /** The Spaces tab (slice 18). Spaces are synced; what only the server knows of them is added where it has said it. */
 @Composable
-fun SpacesTab(host: TabHost, model: SpacesModel, pictures: CollectionPictures, modifier: Modifier = Modifier) {
+fun SpacesTab(host: TabHost, model: SpacesModel, pictures: CollectionPictures, modifier: Modifier = Modifier, search: ListSearch? = null) {
   val state by model.state.collectAsStateWithLifecycle()
   val scope = rememberCoroutineScope()
   val messages = remember { SnackbarHostState() }
@@ -139,7 +149,7 @@ fun SpacesTab(host: TabHost, model: SpacesModel, pictures: CollectionPictures, m
 
       override fun density(to: CardDensity) = model.density(to)
     },
-    modifier,
+    modifier, search,
   )
   Box(Modifier.fillMaxSize()) { Messages(messages, Modifier.align(Alignment.BottomCenter).padding(bottom = host.room.bottom)) }
   if (creating) NameDialog(
@@ -173,8 +183,14 @@ interface SpacesActions {
 }
 
 @Composable
-fun SpacesScreen(state: SpacesState, pictures: CollectionPictures, host: TabHost, actions: SpacesActions, modifier: Modifier = Modifier) {
-  var query by rememberSaveable { mutableStateOf("") }
+fun SpacesScreen(state: SpacesState, pictures: CollectionPictures, host: TabHost, actions: SpacesActions, modifier: Modifier = Modifier, search: ListSearch? = null) {
+  // The list's search (search spec 4.7, table 2): the field at the bottom is App's; what it holds filters the list here.
+  val searched = search?.open?.collectAsStateWithLifecycle()?.value?.takeIf { it.list == SearchedList.Spaces }
+  val query = searched?.query ?: ListQuery()
+  // Only while searching, and gone with the search.
+  var filter by rememberSaveable { mutableStateOf(SpaceFilter.All) }
+  val isSearching = searched != null
+  LaunchedEffect(isSearching) { if (!isSearching) filter = SpaceFilter.All }
   var refreshing by remember { mutableStateOf(false) }
   var editing by rememberSaveable { mutableStateOf<String?>(null) }
   // In the bar, as on iOS: the order and the size of the cards beside the plus.
@@ -195,7 +211,9 @@ fun SpacesScreen(state: SpacesState, pictures: CollectionPictures, host: TabHost
   val grid = rememberLazyGridState()
   LaunchedEffect(host) { host.taps.collect { if (it.again) grid.animateScrollToItem(0) } }
   val spaces = state.spaces
-  val shown = remember(state, query) { state.shown(query) }
+  val shown = remember(state, query, filter) { state.shown(query, filter) }
+  KeepsPlaceWhileSearched(isSearching, grid)
+  val room = listSearchRoom(isSearching)
   val large = cardWidth()
   val gap = when (state.density) {
     CardDensity.Large -> 12.dp
@@ -225,14 +243,20 @@ fun SpacesScreen(state: SpacesState, pictures: CollectionPictures, host: TabHost
         remember(state.density, large) { CardCells { state.density.columnsAdding(it, large, gap) } },
         Modifier.fillMaxSize().testTag("spaces").foldsDock(host.dock, grid).pinchesCards(state.density, actions::density, grid) { it !in NOT_CARDS },
         grid,
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = host.room.top + 4.dp, bottom = host.room.bottom + 24.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = host.room.top + 4.dp, bottom = host.room.bottom + 24.dp + room),
         horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap),
       ) {
-        item("controls", span = { GridItemSpan(maxLineSpan) }) { Controls(state, query, { query = it }, shown.size, actions) }
+        item("controls", span = { GridItemSpan(maxLineSpan) }) { Controls(state, query, isSearching, filter, { filter = it }, shown.size) }
         if (shown.isEmpty()) item("none", span = { GridItemSpan(maxLineSpan) }) {
-          Text(
-            tr(S.spaces_no_match, "query" to query.trim()), Modifier.fillMaxWidth().padding(24.dp).testTag("spaces-none"),
-            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge,
+          // Only a member or the filter row set, nothing typed: no text to quote. Clear keeps the search open.
+          val typed = query.words.trim()
+          Note(
+            Icons.Search, if (typed.isEmpty()) tr(S.search_mode_no_matches) else tr(S.spaces_no_match, "query" to typed), null, "spaces-none",
+            action = tr(S.clear), actionTag = "spaces-clear",
+            onAction = {
+              filter = SpaceFilter.All
+              search?.clear()
+            },
           )
         }
         items(shown, { it.id.toString() }) { space ->
@@ -256,18 +280,49 @@ fun SpacesScreen(state: SpacesState, pictures: CollectionPictures, host: TabHost
   }
 }
 
+/**
+ * How many spaces, and of how many while the list's search narrows them; while searching, the filter row (search spec 4.7). The field
+ * is the dock's Search (D13).
+ */
 @Composable
-private fun Controls(state: SpacesState, query: String, onQuery: (String) -> Unit, shown: Int, actions: SpacesActions) {
+private fun Controls(state: SpacesState, query: ListQuery, isSearching: Boolean, filter: SpaceFilter, onFilter: (SpaceFilter) -> Unit, shown: Int) {
+  val haptics = LocalHaptics.current
   Column(Modifier.fillMaxWidth().padding(bottom = 4.dp), Arrangement.spacedBy(6.dp)) {
-    OutlinedTextField(
-      query, onQuery, Modifier.fillMaxWidth().testTag("spaces-query"), singleLine = true, placeholder = { Text(tr(S.spaces_search_hint)) },
-      leadingIcon = { Icon(Icons.Search, null) }, shape = CircleShape,
-      trailingIcon = if (query.isEmpty()) null else ({ RoundButton(Icons.Close, tr(S.clear), "spaces-clear") { onQuery("") } }),
-    )
+    if (isSearching && state.spaces.orEmpty().isNotEmpty()) {
+      SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().testTag("spaces-filter")) {
+        SpaceFilter.entries.forEachIndexed { i, one ->
+          SegmentedButton(
+            one == filter,
+            {
+              if (one != filter) haptics.play(Haptic.Tick)
+              onFilter(one)
+            },
+            SegmentedButtonDefaults.itemShape(i, SpaceFilter.entries.size), Modifier.heightIn(min = 48.dp).testTag("spaces-filter:${one.name}"),
+            icon = {},
+          ) {
+            Text(
+              when (one) {
+                SpaceFilter.All -> tr(S.all)
+                SpaceFilter.Mine -> tr(S.my_spaces)
+                SpaceFilter.SharedWithMe -> tr(S.shared_with_me)
+              },
+              maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+          }
+        }
+      }
+    }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
       val total = state.spaces.orEmpty().size
+      val typed = query.words.trim()
+      val narrowed = typed.isNotEmpty() || query.tokens.isNotEmpty() || filter != SpaceFilter.All
       Text(
-        if (query.isBlank()) tr(S.spaces_result_count, "count" to total) else tr(S.spaces_page_search_result_count, "count" to shown, "total" to total, "query" to query.trim()),
+        when {
+          !narrowed -> tr(S.spaces_result_count, "count" to total)
+          // A member or the filter row narrows it without text: how many of all, with no empty quotes.
+          typed.isEmpty() -> tr(S.spaces_page_filtered_count, "count" to shown, "total" to total)
+          else -> tr(S.spaces_page_search_result_count, "count" to shown, "total" to total, "query" to typed)
+        },
         Modifier.weight(1f).padding(start = 4.dp).testTag("spaces-count"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       if (state.isStale) OfflineMark()

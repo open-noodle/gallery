@@ -181,7 +181,7 @@ internal class Flight(val text: String, val icon: TypingIcon, val from: Rect)
  * Keeps [TypingUi.MARK] in front, the cursor after it, and tells the model each edit at once. Its deletion with nothing typed after
  * it is Backspace in empty text: [backspaced]. A deletion at the start of a text is nothing.
  */
-private class StartMark(private val typed: (String) -> Unit, private val backspaced: () -> Unit) : InputTransformation {
+internal class StartMark(private val typed: (String) -> Unit, private val backspaced: () -> Unit) : InputTransformation {
   override fun TextFieldBuffer.transformInput() {
     if (length == 0 || charAt(0) != TypingUi.MARK) {
       val original = originalText
@@ -372,7 +372,7 @@ internal fun TypingField(model: SearchModel, ui: TypingUi, selected: Int, hide: 
 
 /** A token (10.4): 32 dp, 8 corners, an `outlineVariant` frame, its 18 dp symbol or face, its name and a close. */
 @Composable
-private fun TokenChip(token: ShownToken, chosen: Boolean, words: Words, onTap: () -> Unit, onRemove: () -> Unit) {
+internal fun TokenChip(token: ShownToken, chosen: Boolean, words: Words, onTap: () -> Unit, onRemove: () -> Unit) {
   val remove = words.remove(token.text)
   InputChip(
     selected = chosen, onClick = onTap,
@@ -479,7 +479,7 @@ private fun Section(
  * row Return runs. "+ N" puts the selection straight into an album or a space.
  */
 @Composable
-private fun TypingRow(item: TypingItem, words: Words, selected: Int, perform: (TypingItem, TypingEffect, Rect?) -> Unit) {
+internal fun TypingRow(item: TypingItem, words: Words, selected: Int, perform: (TypingItem, TypingEffect, Rect?) -> Unit) {
   val colors = MaterialTheme.colorScheme
   var bounds by remember { mutableStateOf<Rect?>(null) }
   val title = words.typing(item.title)

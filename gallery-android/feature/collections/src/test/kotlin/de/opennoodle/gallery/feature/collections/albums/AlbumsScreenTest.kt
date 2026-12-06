@@ -46,6 +46,9 @@ import de.opennoodle.gallery.feature.collections.id
 import de.opennoodle.gallery.ui.design.shell.DockFold
 import de.opennoodle.gallery.ui.design.shell.ShellRoom
 import de.opennoodle.gallery.ui.design.shell.TabHost
+import de.opennoodle.gallery.core.rest.search.ListQuery
+import de.opennoodle.gallery.core.rest.search.ListSearch
+import de.opennoodle.gallery.core.rest.search.SearchedList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -96,8 +99,11 @@ class AlbumsScreenTest {
   @Composable
   private fun Screen() = Column {
     Row { host.actions?.invoke(this) }
-    AlbumsScreen(state, NoPictures, host, actions)
+    AlbumsScreen(state, NoPictures, host, actions, search = search)
   }
+
+  /** The list's search, as App holds it: the field at the bottom writes it (search spec 4.7). */
+  private val search = ListSearch()
 
   private fun show() = compose.setContent { Window { Screen() } }
 
@@ -111,12 +117,36 @@ class AlbumsScreenTest {
   }
 
   @Test
-  fun `a search that finds nothing says so, and an emptied search shows all again`() {
+  fun `a search that finds nothing says so, and All albums shows all again with the search still open`() {
     show()
-    compose.onNodeWithTag("albums-query").performTextInput("zzz")
+    compose.onAllNodesWithTag("albums-query").assertCountEquals(0)
+    compose.runOnIdle {
+      search.follow(SearchedList.Albums)
+      search.set(ListQuery("zzz"))
+    }
+    compose.onNodeWithTag("albums-filter:Mine").performClick()
     compose.onNodeWithTag("albums-none").assertIsDisplayed()
-    compose.onNodeWithTag("albums-clear").performClick()
+    compose.onNodeWithTag("albums-all").performClick()
     compose.onAllNodesWithTag("album:${id("Alps")}").assertCountEquals(1)
+    compose.onAllNodesWithTag("album:${id("Beach")}").assertCountEquals(1)
+    assertEquals("the search stays open, with nothing in it", ListQuery(), search.open.value?.query)
+  }
+
+  @Test
+  fun `the list's search keeps the sort, and another list's search is not this one's`() {
+    state = AlbumsState(listOf(album("Kyoto trip"), album("Alps"), album("Kyto"), album("Lisbon")), AlbumListSettings(AlbumSortMode.Title), context())
+    show()
+    compose.runOnIdle {
+      search.follow(SearchedList.Spaces)
+      search.set(ListQuery("kyto"))
+    }
+    compose.onAllNodesWithTag("album:${id("Alps")}").assertCountEquals(1)
+    compose.runOnIdle {
+      search.follow(SearchedList.Albums)
+      search.set(ListQuery("kyto"))
+    }
+    compose.onAllNodesWithTag("album:${id("Alps")}").assertCountEquals(0)
+    assertTrue(compose.onNodeWithTag("album:${id("Kyoto trip")}").getBoundsInRoot().top < compose.onNodeWithTag("album:${id("Kyto")}").getBoundsInRoot().top)
   }
 
   @Test
@@ -145,12 +175,12 @@ class AlbumsScreenTest {
   fun `the filter has a line of its own, and the order and the look are in the options at the top, beside the plus`() {
     show()
     val options = compose.onNodeWithTag("albums-sort").getBoundsInRoot()
-    val search = compose.onNodeWithTag("albums-query").getBoundsInRoot()
-    assertTrue("options above the search", options.bottom <= search.top)
+    val row = compose.onNodeWithTag("albums-filter").getBoundsInRoot()
+    assertTrue("options above the filter", options.bottom <= row.top)
     val all = compose.onNodeWithTag("albums-filter:All").getBoundsInRoot()
     val last = compose.onNodeWithTag("albums-filter:${AlbumFilter.entries.last().name}").getBoundsInRoot()
-    assertEquals(search.left.value, all.left.value, 1f)
-    assertEquals(search.right.value, last.right.value, 1f)
+    assertEquals(row.left.value, all.left.value, 1f)
+    assertEquals(row.right.value, last.right.value, 1f)
     compose.onAllNodesWithTag("albums-view").assertCountEquals(0)
   }
 

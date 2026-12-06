@@ -52,7 +52,18 @@ class PicturesTest {
   private val places = PlacesState(cities.mapIndexed { i, city -> place(city, (i * 37) % 90 + 1, row = i * 13L + 5) }, berlin, server)
 
   @Composable
-  private fun Places(state: PlacesState = places, engine: FakeEngine = FakeEngine()) = PlacesScreen(state, engine, pictures, { }, { }, { })
+  private fun Places(state: PlacesState = places, engine: FakeEngine = FakeEngine(), searched: String? = null) = PlacesScreen(state, engine, pictures, { }, { }, { }, searched = searched)
+
+  // The list searched (search spec 4.7, table 2): a city by its country, which shows under it; the map gone while text is typed.
+  private val countries = PlacesState(
+    listOf("Berlin" to "Germany", "München" to "Germany", "Paris" to "France", "Zürich" to "Switzerland").mapIndexed { i, (city, country) -> place(city, i * 7 + 3, row = i * 13L + 5, country = country) },
+    berlin, server,
+  )
+
+  @Test fun searched() = picture("places-searched") { Places(countries, searched = "germny") }
+  @Test fun searchedDark() = picture("places-searched-dark", dark = true) { Places(countries, searched = "germny") }
+  @Test fun searchedLargeText() = picture("places-searched-font-150", fontScale = 1.5f) { Places(countries, searched = "germny") }
+  @Test fun searchedNothing() = picture("places-searched-none") { Places(countries, searched = "kyoto") }
 
   @Test fun list() = picture("places") { Places() }
   @Test fun listDark() = picture("places-dark", dark = true) { Places() }
