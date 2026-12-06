@@ -23,6 +23,9 @@ import java.time.format.TextStyle
 
 /** The words search shows, from the shared translations: the same keys as the Flutter app's search wherever there is one. */
 @androidx.compose.runtime.Stable
+/** What a move or an entry point dropped, in a toast's words (search spec 11.3). */
+fun droppedText(strings: Strings, dropped: SearchDropped): String = Words(strings).dropped(dropped)
+
 internal class Words(private val s: Strings) {
   private val locale = s.locale.locale
   private val day = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
@@ -190,6 +193,14 @@ internal class Words(private val s: Strings) {
   val create get() = s.get(S.create)
 
   fun addCount(count: Int) = s.get(S.search_add_count, "count" to count)
+
+  /** "Add all 6,000 results?" (4.4). */
+  fun addAllAsk(count: Int) = s.get(S.search_add_all_ask, "count" to count)
+
+  val add: String get() = s.get(S.add)
+
+  /** "12 selected", in the count's place while photos are selected (4.5). */
+  fun selected(count: Int) = s.get(S.selected_count, "count" to count)
 
   /** What a move left behind, said briefly (11.3): "Anna isn't in this space". An unnamed person is "Unknown". */
   fun dropped(dropped: SearchDropped): String {

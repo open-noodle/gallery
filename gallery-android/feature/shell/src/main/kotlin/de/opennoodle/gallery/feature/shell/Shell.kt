@@ -132,6 +132,11 @@ class SearchPage(
   val chrome: @Composable (close: () -> Unit) -> Unit,
   /** The count and its menu, with the page's Years, Months and All where it has them. */
   val count: @Composable (GroupingControl?) -> Unit,
+  /**
+   * The search's chrome draws the searched page's selection bar above its field (search spec 4.5): true for page [Int]. Where it does
+   * not, the page's own bar stands alone while photos are selected.
+   */
+  val holdsSelection: (Int) -> Boolean = { false },
 )
 
 /** Draws a page of the stack. The second argument: settings show a section beside their list. */
@@ -353,8 +358,11 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
     val pageDock = navigation.pages.lastOrNull()?.let { docks[it.id] }?.takeIf { hasPages && it.isShown }
     val searchPage = content.search
     val searchShown = navigation.searching && searchPage != null
-    // While the page's photos are selected its selection bar stands at the bottom alone (until 21i puts the field above it).
-    val searchedSelecting = navigation.search?.let { at -> if (at.depth == 0) host.selecting else docks[at.page]?.selecting == true } == true
+    // While the page's photos are selected the search's chrome puts its selection bar above the field (4.5); a page whose bar it does
+    // not hold keeps its own at the bottom alone.
+    val searchedSelecting = navigation.search?.let { at ->
+      searchPage?.holdsSelection(at.page) != true && if (at.depth == 0) host.selecting else docks[at.page]?.selecting == true
+    } == true
     SideEffect {
       docks.over = if (searchShown && searchedSelecting) {
         null
