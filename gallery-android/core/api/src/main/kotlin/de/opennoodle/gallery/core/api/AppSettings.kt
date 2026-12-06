@@ -61,6 +61,23 @@ data class AppSettings(
   val bar: List<String>? = null,
   /** The same for a wide window (a tablet's), arranged apart. */
   val barWide: List<String>? = null,
+  /** Free up space's remembered choices (slice 33, Flutter's `cleanup*` keys). */
+  val freeUp: FreeUpSettings = FreeUpSettings(),
+  /** Device trash mirroring (slice 33, Flutter's `manageLocalMediaAndroid`): off until the user turns it on. */
+  val mirrorServerTrash: Boolean = false,
+)
+
+/**
+ * What Free up space keeps (appendix C): favorites (on), a type (none), albums, and the cutoff in days before today (none: not chosen
+ * yet). [albumsChosen]: the albums of messaging apps were kept once, on first use, so a later choice is the user's own.
+ */
+@Serializable
+data class FreeUpSettings(
+  val keepFavorites: Boolean = true,
+  val keep: FreeUpKeep = FreeUpKeep.None,
+  val keptAlbums: Set<DeviceAlbumId> = emptySet(),
+  val cutoffDays: Int? = null,
+  val albumsChosen: Boolean = false,
 )
 
 /** Per page, as the iOS app has them: Spaces one to a row on a phone, Albums and People in between. */

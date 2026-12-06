@@ -4,6 +4,7 @@ import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.DeviceKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.Serializable
 
 /** [Partial]: only the photos the user picked, or only one of photos and videos. */
 enum class MediaAccess { None, Partial, Full }
@@ -16,6 +17,7 @@ data class DeviceAccess(val media: MediaAccess, val originals: Boolean) {
 }
 
 /** A MediaStore bucket. The same folder has the same id for ever, also after the store was rebuilt. */
+@Serializable
 data class DeviceAlbumId(val volume: String, val bucketId: String)
 
 enum class AlbumSelection { Selected, None, Excluded }
