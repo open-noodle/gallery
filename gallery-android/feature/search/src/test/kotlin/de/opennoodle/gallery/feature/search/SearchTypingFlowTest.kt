@@ -182,8 +182,11 @@ class SearchTypingFlowTest {
     compose.onNodeWithTag("search-token-places-place").assertExists()
     compose.onNodeWithTag("search-typing").assertDoesNotExist()
 
-    // Backspace in the empty field takes the token away.
+    // Backspace in the empty field selects the token, a second Backspace takes it away.
     compose.onNodeWithTag("search-field").performClick()
+    compose.onNodeWithTag("search-field").performKeyInput { pressKey(Key.Backspace) }
+    compose.waitForIdle()
+    assertEquals(PlacePick("Japan", city = "Kyoto"), model.state.value.filters.place)
     compose.onNodeWithTag("search-field").performKeyInput { pressKey(Key.Backspace) }
     compose.waitUntil(5_000) { rows() == 40 }
     compose.onNodeWithTag("search-token-places-place").assertDoesNotExist()
