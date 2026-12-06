@@ -296,7 +296,8 @@ internal fun TypingField(model: SearchModel, ui: TypingUi, selected: Int, hide: 
   }
   val colors = MaterialTheme.colorScheme
   val scroll = rememberScrollState()
-  LaunchedEffect(tokens.size, text) { scroll.animateScrollTo(scroll.maxValue) }
+  // Typing, the row shows its end, where the text is; at rest, its first tokens.
+  LaunchedEffect(tokens.size, text, ui.isOpen) { scroll.animateScrollTo(if (ui.isOpen || text.isNotEmpty()) scroll.maxValue else 0) }
   BoxWithConstraints(modifier) {
     val room = constraints.maxWidth
     Layout(
