@@ -104,7 +104,6 @@ fun rememberSearchSession(core: AppCore, session: Session, model: MainViewModel)
       warmed = { core.searchWarmUp()?.warmed(it) },
       save = { state -> model.navigate { it.searched { at -> at.copy(state = state) } } },
       typing = typingOf(core, user, coroutines),
-      selected = core.pageSelections::count,
       clearSelection = { page -> core.pageSelections[page]?.selection?.clear() },
     )
   }
@@ -185,11 +184,21 @@ fun searchPage(core: () -> AppCore, search: SearchSession): SearchPage = SearchP
   chrome = { close -> SearchChrome(core(), search, close) },
   count = { grouping ->
     val at by search.at.collectAsStateWithLifecycle()
-    search.model.collectAsStateWithLifecycle().value?.let { SearchCount(it, grouping, selected = selectedOn(core(), at?.page)) }
+    val own = ownCount(core(), search, at?.page)
+    search.model.collectAsStateWithLifecycle().value?.let { SearchCount(it, grouping, selected = selectedOn(core(), at?.page), ownCount = own) }
   },
   holdsSelection = { page -> core().pageSelections[page] != null },
   list = { close -> ListSearchChrome(core(), close) },
 )
+
+/** How many photos [page] has of its own while the search on it asks nothing and shows them (A11); null otherwise. */
+@Composable
+private fun ownCount(core: AppCore, search: SearchSession, page: Int?): Int? {
+  val shows by search.showsPage.collectAsStateWithLifecycle()
+  val own = remember(core, page, shows) { if (shows && page != null) core.pageTimelines.ownOn(page) else null } ?: return null
+  val state by own.state.collectAsStateWithLifecycle()
+  return (state as? de.opennoodle.gallery.core.api.TimelineState.Ready)?.snapshot?.size
+}
 
 /** How many photos are selected on [page], as its bar has them. */
 @Composable
@@ -232,7 +241,9 @@ private fun SearchChrome(core: AppCore, search: SearchSession, close: () -> Unit
     Box(Modifier.fillMaxSize()) {
       // Under the page's title, which keeps the count; above the field.
       val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 72.dp
-      SearchMessages(open, Modifier.padding(top = top, bottom = 88.dp))
+      // Asking nothing, the page shows its own photos, with its own empty state (A11).
+      val showsPage by search.showsPage.collectAsStateWithLifecycle()
+      if (!showsPage) SearchMessages(open, Modifier.padding(top = top, bottom = 88.dp))
       // The searched page's selection (4.5): its bar stands where the quick bar was, the field reads "Search or act on 12".
       val page = at?.page
       DisposableEffect(core, page) {

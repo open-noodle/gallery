@@ -96,6 +96,9 @@ class PageTimelines(private val port: TimelinePort, private val work: CoroutineS
   /** What [page]'s own photos are, as it opened them first; null while it has none open. A slideshow of what it shows plays it. */
   fun scopeOf(page: Int): TimelineScope? = synchronized(this) { open[page]?.firstOrNull()?.own?.scope }
 
+  /** [page]'s own photos, as it opened them first, whatever is shown in their place; null while it has none open. */
+  fun ownOn(page: Int): TimelineSource? = synchronized(this) { open[page]?.firstOrNull()?.own }
+
   /** What [page] shows in place of its photos. */
   fun shownOn(page: Int): TimelineSource? = synchronized(this) { shown[page] }
 }

@@ -2,6 +2,8 @@ package de.opennoodle.gallery.feature.search
 
 import de.opennoodle.gallery.core.api.PageTimelines
 import de.opennoodle.gallery.core.api.TimelineAnchor
+import de.opennoodle.gallery.core.api.TimelineSource
+import de.opennoodle.gallery.core.rest.search.SearchOrder
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.SearchAnchor
 import de.opennoodle.gallery.core.model.SearchAt
@@ -41,19 +43,22 @@ class SearchSession(
   private val save: (String) -> Unit = {},
   /** Typing in the field, one for the account's searches: its text, and the recents it keeps when a search ends or moves (4.4). */
   val typing: TypingModel = TypingModel(work),
-  /** How many of a page's photos are selected, and clearing them (4.5): App's, from the page's selection bar. */
-  private val selected: (page: Int) -> Int = { 0 },
+  /** Clearing a page's selection (4.5): App's, from the page's selection bar. */
   private val clearSelection: (page: Int) -> Unit = {},
 ) {
   /** The spaces the timeline shows, as App reads them: who a person moving into the Library can be (11.3). */
   var spaces: () -> de.opennoodle.gallery.core.rest.search.SearchSpaces = { de.opennoodle.gallery.core.rest.search.SearchSpaces() }
 
   /**
-   * [keepsPage]: photos were selected on the page before the search opened (4.5). Its own photos stay with them until a filter or a
-   * text asks for results, which would leave out what they do not find; such a selection survives the end of the search, while one
-   * made among results goes with them.
+   * The page keeps its own photos, where they stand, while the search asks nothing beyond what the page fixes (A11): no filter, no text,
+   * no reference photo, the newest first. The first thing asked swaps its results in; asking nothing again gives the page's photos back.
+   * [metResults]: results were shown. A selection made among them goes with them when the search ends; one that never met them, made
+   * on the page before or during the search, stays (4.5).
    */
-  private class Open(var at: SearchAt, val scope: SearchScope, val model: SearchModel, val job: Job, var keepsPage: Boolean = false)
+  private class Open(var at: SearchAt, val scope: SearchScope, val model: SearchModel, val job: Job) {
+    var metResults = false
+    var showing: TimelineSource? = null
+  }
 
   private var now: Open? = null
   private val _model = MutableStateFlow<SearchModel?>(null)
@@ -62,6 +67,11 @@ class SearchSession(
   val model: StateFlow<SearchModel?> = _model.asStateFlow()
 
   private val _at = MutableStateFlow<SearchAt?>(null)
+
+  private val _showsPage = MutableStateFlow(false)
+
+  /** The open search asks nothing yet: its page shows its own photos and counts them (A11). */
+  val showsPage: StateFlow<Boolean> = _showsPage.asStateFlow()
 
   /** Where it is open. */
   val at: StateFlow<SearchAt?> = _at.asStateFlow()
@@ -94,13 +104,27 @@ class SearchSession(
       job.cancel()
       return
     }
-    val anchor = at.anchor?.let { TimelineAnchor(RowKey(it.high, it.low), it.day, it.offset) }
-    val opened = Open(at, scope, model, job, keepsPage = before == null && PageSearch.stateOf(at).isEmpty && selected(at.page) > 0)
+    // Where the grid stood before an earlier process searched: only a search that asks something from its start has it.
+    var anchor = at.anchor?.takeIf { !PageSearch.stateOf(at).asksNothing }?.let { TimelineAnchor(RowKey(it.high, it.low), it.day, it.offset) }
+    val opened = Open(at, scope, model, job)
     inside.launch {
       combine(model.index, model.state) { index, state -> index to state }.collect { (index, state) ->
-        if (opened.keepsPage && state.isEmpty) return@collect
-        opened.keepsPage = false
-        if (index != null) pages.show(at.page, index, anchor)
+        val page = opened.at.page
+        if (state.asksNothing) {
+          _showsPage.value = true
+          if (opened.showing != null) {
+            opened.showing = null
+            pages.show(page, null)
+          }
+          return@collect
+        }
+        _showsPage.value = false
+        // Coming from the page's photos, only an answer to something asked takes their place; one to nothing never shows.
+        if (index == null || (opened.showing == null && index.results.forState?.asksNothing != false)) return@collect
+        opened.showing = index
+        opened.metResults = true
+        pages.show(page, index, anchor)
+        anchor = null
       }
     }
     inside.launch { model.state.drop(1).collect { save(PageSearch.encode(it)) } }
@@ -152,9 +176,10 @@ class SearchSession(
     _at.value = null
     _model.value = null
     // What was selected among the results goes with them, before they go, so that nobody is told they vanished; a selection that
-    // came in and never met results stays (4.5).
-    if (!was.keepsPage) clearSelection(was.at.page)
-    pages.show(was.at.page, null)
+    // never met results stays (4.5).
+    if (was.metResults) clearSelection(was.at.page)
+    _showsPage.value = false
+    if (was.showing != null) pages.show(was.at.page, null)
     was.job.cancel()
     was.model.close()
   }
@@ -170,6 +195,9 @@ class SearchSession(
 class SearchQuestion(val count: Int) {
   val answer = kotlinx.coroutines.CompletableDeferred<Boolean>()
 }
+
+/** Nothing asked beyond what the page fixes: no filter, no text or reference photo, and the page's own order, the newest first (A11). */
+val SearchState.asksNothing: Boolean get() = isEmpty && order == SearchOrder.Newest
 
 /** People a move left behind, by name ("" for one unnamed), and the scope it moved into. */
 data class SearchDropped(val names: List<String>, val into: SearchScope)

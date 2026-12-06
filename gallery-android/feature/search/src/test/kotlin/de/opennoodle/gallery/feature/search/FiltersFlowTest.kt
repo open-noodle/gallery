@@ -135,7 +135,9 @@ class FiltersFlowTest {
 
   private fun searchAlbum(): SearchModel {
     compose.runOnIdle { session.follow(SearchAt(Tab.Photos, 1, page, PageSearch.encode(SearchScope.Album("al")))) }
-    compose.waitUntil(5_000) { rows() == 40 }
+    // Asking nothing yet, the album keeps its own five (A11).
+    compose.waitUntil(5_000) { session.model.value?.index?.value != null }
+    assertEquals(5, rows())
     val model = session.model.value!!
     compose.waitUntil(5_000) { model.options.value.isSettled }
     return model

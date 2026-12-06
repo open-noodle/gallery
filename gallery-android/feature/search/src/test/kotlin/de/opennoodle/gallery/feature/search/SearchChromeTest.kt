@@ -148,6 +148,20 @@ class SearchChromeTest {
     count("album").assertTextContains("3 matches")
   }
 
+  /** Given search open asking nothing, the count is the page's own, the device's photos with the server's, never "Searching…" (A11). */
+  @Test
+  fun `asking nothing, the count is the page's own photos, also while the search is busy`() {
+    val model = model()
+    var own by mutableStateOf<Int?>(126)
+    compose.setContent { Window { SearchCount(model, FakeGrouping(), ownCount = own) } }
+    compose.onNodeWithTag("search-count").assertTextContains("126 photos")
+    shown(model)
+    compose.onNodeWithTag("search-count").assertTextContains("126 photos")
+    // Something asked: the search counts.
+    own = null
+    compose.onNodeWithTag("search-count").assertTextContains("40 photos")
+  }
+
   @Test
   fun `the menu shows Years, Months and All, greyed but All under relevance, and sorts`() {
     val model = model()
