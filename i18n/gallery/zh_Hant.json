@@ -15,7 +15,7 @@
   "actions_reason_forbidden": "您的伺服器不允許此操作。",
   "actions_reason_gone": "它們已不在您的伺服器上。",
   "actions_reason_unsupported": "您的伺服器不支援此操作。",
-  "actions_remove_copies_text": "只有伺服器逐位元組擁有的副本才會在再次確認後刪除，其餘的會保留在此手機上。",
+  "actions_remove_copies_text": "已安全備份到伺服器的照片會從此手機中移除。未備份的內容會保留在這裡。",
   "actions_share_failed": "{count, plural, other {無法分享 # 張照片}}",
   "actions_task_stopped": "Gallery 關閉時已停止",
   "actions_trash_text": "{count, plural, other {# 張照片將移到伺服器的垃圾桶。}}",

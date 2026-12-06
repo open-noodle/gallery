@@ -15,7 +15,7 @@
   "actions_reason_forbidden": "您的服务器不允许此操作。",
   "actions_reason_gone": "它们已不在您的服务器上。",
   "actions_reason_unsupported": "您的服务器不支持此操作。",
-  "actions_remove_copies_text": "只有服务器逐字节拥有的副本才会在再次确认后删除，其余的会保留在此手机上。",
+  "actions_remove_copies_text": "已安全备份到服务器的照片会从此手机中移除。未备份的内容会保留在这里。",
   "actions_share_failed": "{count, plural, other {无法分享 # 张照片}}",
   "actions_task_stopped": "Gallery 关闭时已停止",
   "actions_trash_text": "{count, plural, other {# 张照片将移到服务器的回收站。}}",

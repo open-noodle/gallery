@@ -15,7 +15,7 @@
   "actions_reason_forbidden": "Serwer na to nie pozwolił.",
   "actions_reason_gone": "Nie ma ich już na serwerze.",
   "actions_reason_unsupported": "Serwer tego nie obsługuje.",
-  "actions_remove_copies_text": "Usuwane są tylko kopie, które twój serwer ma bajt w bajt, po ponownym zapytaniu go. Pozostałe zostają na tym telefonie.",
+  "actions_remove_copies_text": "Zdjęcia bezpiecznie zapisane na twoim serwerze zostaną usunięte z tego telefonu. Wszystko, czego nie ma w kopii zapasowej, zostaje tutaj.",
   "actions_share_failed": "{count, plural, one {Nie udało się udostępnić # zdjęcia} other {Nie udało się udostępnić # zdjęć}}",
   "actions_task_stopped": "Przerwano po zamknięciu Gallery",
   "actions_trash_text": "{count, plural, one {# zdjęcie trafi} few {# zdjęcia trafią} other {# zdjęć trafi}} do kosza na serwerze.",

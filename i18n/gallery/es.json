@@ -15,7 +15,7 @@
   "actions_reason_forbidden": "Tu servidor no lo permitió.",
   "actions_reason_gone": "Ya no están en tu servidor.",
   "actions_reason_unsupported": "Tu servidor no puede hacerlo.",
-  "actions_remove_copies_text": "Solo se eliminan las copias que tu servidor tiene byte a byte, tras volver a preguntarle. Las demás se quedan en este teléfono.",
+  "actions_remove_copies_text": "Las fotos que ya están a salvo en tu servidor se quitan de este teléfono. Lo que no tenga copia de seguridad se queda aquí.",
   "actions_share_failed": "{count, plural, one {No se pudo compartir # foto} other {No se pudieron compartir # fotos}}",
   "actions_task_stopped": "Se detuvo al cerrarse Gallery",
   "actions_trash_text": "{count, plural, one {# foto va} other {# fotos van}} a la papelera de tu servidor.",

@@ -15,7 +15,7 @@
   "actions_reason_forbidden": "Dein Server hat es nicht erlaubt.",
   "actions_reason_gone": "Sie sind nicht mehr auf deinem Server.",
   "actions_reason_unsupported": "Dein Server kann das nicht.",
-  "actions_remove_copies_text": "Nur Kopien, die dein Server Byte für Byte hat, werden gelöscht, nachdem er erneut gefragt wurde. Die anderen bleiben auf diesem Handy.",
+  "actions_remove_copies_text": "Fotos, die sicher auf deinem Server gesichert sind, werden von diesem Handy entfernt. Alles, was nicht gesichert ist, bleibt hier.",
   "actions_share_failed": "{count, plural, one {# Foto konnte} other {# Fotos konnten}} nicht geteilt werden",
   "actions_task_stopped": "Angehalten, als Gallery geschlossen wurde",
   "actions_trash_text": "{count, plural, one {# Foto kommt} other {# Fotos kommen}} in den Papierkorb deines Servers.",

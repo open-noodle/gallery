@@ -15,7 +15,7 @@
   "actions_reason_forbidden": "Je server stond het niet toe.",
   "actions_reason_gone": "Ze staan niet meer op je server.",
   "actions_reason_unsupported": "Je server kan dit niet.",
-  "actions_remove_copies_text": "Alleen kopieën die je server byte voor byte heeft, worden verwijderd, nadat hij opnieuw is gevraagd. De andere blijven op deze telefoon.",
+  "actions_remove_copies_text": "Foto's die veilig op je server staan, worden van deze telefoon verwijderd. Alles wat nog niet is geback-upt, blijft hier.",
   "actions_share_failed": "{count, plural, one {# foto kon niet worden gedeeld} other {# foto's konden niet worden gedeeld}}",
   "actions_task_stopped": "Gestopt toen Gallery werd gesloten",
   "actions_trash_text": "{count, plural, one {# foto gaat} other {# foto's gaan}} naar de prullenbak van je server.",
