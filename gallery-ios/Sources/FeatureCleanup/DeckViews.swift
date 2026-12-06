@@ -237,6 +237,10 @@ struct PhotoCard: View {
           .aspectRatio(isScreenshot ? shape : nil, contentMode: .fit)
       }
       .clipped()
+      // Over the photo, under the words at the bottom.
+      if asset.isVideo, let load = model.feature.ports.video {
+        CardVideo(asset: asset, load: load).id(asset.id)
+      }
       VStack(alignment: .leading, spacing: 6) {
         signal
         InfoStrip(model: model, asset: asset) { details(asset) }

@@ -70,7 +70,8 @@ public struct DateText: Sendable {
     case .month:
       return (x.y == y.y && x.m == y.m ? months[y.m - 1] : "\(shortMonths[x.m - 1]) – \(shortMonths[y.m - 1])", years)
     case .day:
-      if a == b { return ("\(y.d) \(months[y.m - 1])", "\(days[Day.weekday(b)]), \(y.y)") }
+      // No weekday: one day reads as long as several, so the line does not grow and shrink as it rolls (owner, 2026-12-05).
+      if a == b { return ("\(y.d) \(months[y.m - 1])", years) }
       let line =
         x.y == y.y && x.m == y.m
         ? "\(x.d) – \(y.d) \(months[y.m - 1])" : "\(x.d) \(shortMonths[x.m - 1]) – \(y.d) \(shortMonths[y.m - 1])"

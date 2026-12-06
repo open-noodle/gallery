@@ -11,7 +11,7 @@ import Foundation
 /// Which photos the Photos tab shows: everything, what is in no space, or what came through spaces.
 public enum LibraryView: String, CaseIterable, Sendable { case both, personal, spaces }
 
-/// What a screen may fix, or a filter cover.
+/// What a screen may fix: the key of `fixedSections`. Each widget of the catalogue names its own (`SearchWidget.section`).
 public enum SearchSection: String, CaseIterable, Sendable {
   case people, when, places, tags, favorites, mediaType, rating, camera, albums, text, archived, untagged
 }
@@ -177,12 +177,18 @@ public struct SearchServer: Hashable, Sendable {
   public let localTakenRange: Bool
   /// Favorites may include partners and spaces.
   public let favoritesAcrossSpaces: Bool
+  /// The names of the features the server says it has, as `/server/features` names them, so that a widget's gate
+  /// (`SearchWidget.requires`) adds no field here (search spec 6.15).
+  public let features: Set<String>
 
-  public init(isGallery: Bool, hasOptions: Bool, localTakenRange: Bool, favoritesAcrossSpaces: Bool = false) {
+  public init(
+    isGallery: Bool, hasOptions: Bool, localTakenRange: Bool, favoritesAcrossSpaces: Bool = false, features: Set<String> = []
+  ) {
     self.isGallery = isGallery
     self.hasOptions = isGallery && hasOptions
     self.localTakenRange = localTakenRange
     self.favoritesAcrossSpaces = isGallery && favoritesAcrossSpaces
+    self.features = features
   }
 
   public static let stock = SearchServer(isGallery: false, hasOptions: false, localTakenRange: false)
@@ -304,3 +310,6 @@ public struct SearchPlan: Hashable, Sendable {
     asksForTotal = source == .metadata && !server.isGallery
   }
 }
+
+/// Saved with the open search (search spec 6.2).
+extension SearchScope: Codable {}

@@ -205,4 +205,24 @@ import UIMotion
     model.search = "evo"
     #expect(model.shown.map(\.city) == ["Évora"])
   }
+
+  /// The list's search (search spec 6.9): a city by its own name with a typo or by its country, in the list's order; ending it
+  /// gives the list back as it was.
+  @Test func theListsSearchFindsCountriesAndCities() async {
+    let cover = RemoteId(high: 5, low: 1)
+    let places = [Place(city: "Kyoto", cover: cover, country: "Japan"), Place(city: "Lisbon", cover: cover, country: "Portugal"),
+                  Place(city: "Porto", cover: cover, country: "Portugal")]
+    let model = PlacesModel(services(Library(places: places)))
+    model.appear()
+    await settle()
+    let before = model.shown
+    model.startSearch()
+    #expect(model.isSearching)
+    model.search = "portugal"
+    #expect(model.shown.map(\.city) == ["Lisbon", "Porto"])
+    model.search = "lisbn"
+    #expect(model.shown.map(\.city) == ["Lisbon"])
+    model.endSearch()
+    #expect(!model.isSearching && model.search.isEmpty && model.shown == before)
+  }
 }

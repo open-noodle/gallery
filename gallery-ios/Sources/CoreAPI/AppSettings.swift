@@ -73,6 +73,8 @@ public struct AppSettings: Hashable, Sendable {
   public var videosStartMuted = false
   /// Live Text on photos (40.3). Flutter has none; on, as in the system's Photos app.
   public var liveText = true
+  /// HDR photos at their full brightness (not in Flutter). Off: their highlights went far brighter than the rest of the screen.
+  public var viewsHDR = false
 
   // The slideshow (37.1), with the Flutter app's defaults.
   public var slideshowRepeat = true
@@ -86,6 +88,14 @@ public struct AppSettings: Hashable, Sendable {
   public var whatsNewSeen: String?
   /// What the user pinned to the top of the Library (20.5), each page as its own text. Nil: never changed.
   public var libraryPins: [String]?
+  /// The Filters page's widgets and the quick filters, as `SearchLayout` writes them (search spec 6.6 "Kept"): one per device,
+  /// for every account. Nil: never arranged.
+  public var searchLayout: String?
+  /// The search pickers' sorts and People's kind (`SearchSheetPrefs`), as Flutter keeps them (StoreKey 90003-90005). Nil: the
+  /// default.
+  public var searchPeopleSort: String?
+  public var searchPlacesSort: String?
+  public var searchPeopleType: String?
 
   public init() {}
 }
@@ -96,9 +106,9 @@ extension AppSettings: Codable {
     case memoryLane
     case storageIndicator, spaceBadges, thumbnailLimit, previewLimit, albumSort, albumSortReverse, albumGrid, spaceSort, spaceSortReverse
     case spaceAlbumSort, spaceAlbumSortReverse, cleanupPrefs
-    case loadOriginal, tapToNavigate, autoplay, loopVideos, originalVideo, dataSaver, videosStartMuted, liveText
+    case loadOriginal, tapToNavigate, autoplay, loopVideos, originalVideo, dataSaver, videosStartMuted, liveText, viewsHDR
     case slideshowRepeat, slideshowSeconds, slideshowLook, slideshowDirection
-    case troubleshooting, whatsNewSeen, libraryPins
+    case troubleshooting, whatsNewSeen, libraryPins, searchLayout, searchPeopleSort, searchPlacesSort, searchPeopleType
   }
 
   public init(from decoder: any Decoder) throws {
@@ -138,6 +148,7 @@ extension AppSettings: Codable {
     dataSaver = read(.dataSaver, standard.dataSaver)
     videosStartMuted = read(.videosStartMuted, standard.videosStartMuted)
     liveText = read(.liveText, standard.liveText)
+    viewsHDR = read(.viewsHDR, standard.viewsHDR)
     slideshowRepeat = read(.slideshowRepeat, standard.slideshowRepeat)
     slideshowSeconds = SlideshowSettings.offered(read(.slideshowSeconds, standard.slideshowSeconds))
     slideshowLook = SlideshowLook(rawValue: read(.slideshowLook, "")) ?? standard.slideshowLook
@@ -146,6 +157,10 @@ extension AppSettings: Codable {
     // What's new takes a release it cannot read as none seen.
     whatsNewSeen = read(.whatsNewSeen, standard.whatsNewSeen)
     libraryPins = read(.libraryPins, standard.libraryPins)
+    searchLayout = read(.searchLayout, standard.searchLayout)
+    searchPeopleSort = read(.searchPeopleSort, standard.searchPeopleSort)
+    searchPlacesSort = read(.searchPlacesSort, standard.searchPlacesSort)
+    searchPeopleType = read(.searchPeopleType, standard.searchPeopleType)
   }
 
   public func encode(to encoder: any Encoder) throws {
@@ -183,6 +198,7 @@ extension AppSettings: Codable {
     try box.encode(dataSaver, forKey: .dataSaver)
     try box.encode(videosStartMuted, forKey: .videosStartMuted)
     try box.encode(liveText, forKey: .liveText)
+    try box.encode(viewsHDR, forKey: .viewsHDR)
     try box.encode(slideshowRepeat, forKey: .slideshowRepeat)
     try box.encode(slideshowSeconds, forKey: .slideshowSeconds)
     try box.encode(slideshowLook.rawValue, forKey: .slideshowLook)
@@ -190,6 +206,22 @@ extension AppSettings: Codable {
     try box.encode(troubleshooting, forKey: .troubleshooting)
     try box.encodeIfPresent(whatsNewSeen, forKey: .whatsNewSeen)
     try box.encodeIfPresent(libraryPins, forKey: .libraryPins)
+    try box.encodeIfPresent(searchLayout, forKey: .searchLayout)
+    try box.encodeIfPresent(searchPeopleSort, forKey: .searchPeopleSort)
+    try box.encodeIfPresent(searchPlacesSort, forKey: .searchPlacesSort)
+    try box.encodeIfPresent(searchPeopleType, forKey: .searchPeopleType)
+  }
+}
+
+extension AppSettings {
+  /// The search pickers' sorts as they were left (search spec 6.5): what cannot be read is the default.
+  public var searchSheetPrefs: SearchSheetPrefs {
+    get { SearchSheetPrefs(peopleSort: searchPeopleSort, placesSort: searchPlacesSort, peopleType: searchPeopleType) }
+    set {
+      searchPeopleSort = newValue.peopleSort.rawValue
+      searchPlacesSort = newValue.placesSort.rawValue
+      searchPeopleType = newValue.peopleType.rawValue
+    }
   }
 }
 
@@ -206,6 +238,7 @@ extension AppSettings {
     viewer.preferRemote = preferRemote
     viewer.startsMuted = videosStartMuted
     viewer.liveText = liveText
+    viewer.hdr = viewsHDR
     return viewer
   }
 }

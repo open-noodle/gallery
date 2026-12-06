@@ -70,13 +70,7 @@ public struct BarScreen: View {
       }
       Section {
         ForEach(arrangement.others) { place in
-          Button { add(place) } label: {
-            HStack(spacing: 14) {
-              Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(.white, arrangement.isFull ? .gray : .green)
-              row(place)
-            }
-          }
-          .foregroundStyle(.primary)
+          AddRow(isFull: arrangement.isFull) { add(place) } label: { row(place) }
           .accessibilityLabel(tr(place.title))
           .accessibilityHint(tr(S.add))
           .accessibilityIdentifier("bar-add-\(place.rawValue)")
@@ -87,8 +81,7 @@ public struct BarScreen: View {
       } header: {
         Text(tr(S.setting_nav_bar_more))
       } footer: {
-        Text(tr(S.setting_nav_bar_full, ["count": .number(arrangement.limit)]))
-          .foregroundStyle(refused ? Color.red : Color.secondary)
+        LimitNote(tr(S.setting_nav_bar_full, ["count": .number(arrangement.limit)]), isRefused: refused)
           .accessibilityIdentifier("bar-full")
       }
     }

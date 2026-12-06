@@ -61,7 +61,7 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
     zoom.addSubview(stage)
     image.contentMode = .scaleAspectFill
     image.clipsToBounds = true
-    image.preferredImageDynamicRange = .high
+    image.preferredImageDynamicRange = services.settings().hdr ? .high : .standard
     stage.addSubview(image)
     note.font = .preferredFont(forTextStyle: .footnote)
     note.adjustsFontForContentSizeCategory = true
@@ -185,7 +185,10 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
   // MARK: the picture
 
   /// The small whole picture, if it is in memory.
-  private var whole: CGImage? { thumbs.covers.peek(shown?.ref.row ?? key, .small) }
+  private var whole: CGImage? {
+    let k = shown?.ref.row ?? key
+    return thumbs.covers.peek(k, .large) ?? thumbs.covers.peek(k, .small)
+  }
 
   private func placeholder() {
     let k = shown?.ref.row ?? key
@@ -447,9 +450,9 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
   /// As many pixels as the zoom can show, decoded off the main thread; gone with the zoom.
   private func sharpen() {
     guard let file, let fitted, sharp == nil, !isSharp, animation == nil else { return }
-    let wanted = Int(Double(max(fitted.width, fitted.height)) * Double(zoom.maximumZoomScale))
+    let wanted = Int(Double(max(fitted.width, fitted.height)) * Double(zoom.maximumZoomScale)), hdr = services.settings().hdr
     sharp = Task { [weak self] in
-      let decoded = await Task.detached(priority: .userInitiated) { file.decode(long: wanted, hdr: true) }.value
+      let decoded = await Task.detached(priority: .userInitiated) { file.decode(long: wanted, hdr: hdr) }.value
       guard let self, !Task.isCancelled, let decoded, zoomed else { return }
       sharp = nil
       isSharp = true

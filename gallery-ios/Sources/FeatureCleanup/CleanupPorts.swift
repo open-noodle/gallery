@@ -1,4 +1,5 @@
 import CoreAPI
+import GalleryImages
 import CoreGraphics
 import CoreModel
 import Foundation
@@ -61,6 +62,8 @@ public struct CleanupHooks {
   public var say: (String, (@MainActor () -> Void)?) -> Void = { _, _ in }
   /// Photos went to the trash, came back or were stacked: the timeline should look again.
   public var changed: () -> Void = {}
+  /// What the server trashed, by asset id: their copies on this device go too, the system asking first.
+  public var trashedOnServer: ([String]) -> Void = { _ in }
 
   public init() {}
 }
@@ -83,6 +86,8 @@ public struct CleanupPorts: Sendable {
   /// Today in the device's zone, read again for each screen: a trip moves today with the user.
   public let today: @Sendable () -> CalendarDay
   public let picture: @Sendable (CleanupAsset, CleanupPictureSize) async -> CGImage?
+  /// A video to play on its card (owner's request 2026-12-05), as the viewer plays it; nil where the app has none.
+  public let video: (@Sendable (CleanupAsset) async -> PlayableVideo?)?
   /// `CleanupPrefs.saved`, kept by the app (Flutter's StoreKey 90007).
   public let loadPrefs: @Sendable () -> String?
   public let savePrefs: @Sendable (String) -> Void
@@ -93,6 +98,7 @@ public struct CleanupPorts: Sendable {
     isOnline: @escaping @Sendable () -> Bool, online: @escaping @Sendable () -> AsyncStream<Bool>,
     today: @escaping @Sendable () -> CalendarDay = { CleanupPorts.today(in: .autoupdatingCurrent) },
     picture: @escaping @Sendable (CleanupAsset, CleanupPictureSize) async -> CGImage?,
+    video: (@Sendable (CleanupAsset) async -> PlayableVideo?)? = nil,
     loadPrefs: @escaping @Sendable () -> String?, savePrefs: @escaping @Sendable (String) -> Void
   ) {
     self.server = server
@@ -105,6 +111,7 @@ public struct CleanupPorts: Sendable {
     self.online = online
     self.today = today
     self.picture = picture
+    self.video = video
     self.loadPrefs = loadPrefs
     self.savePrefs = savePrefs
   }

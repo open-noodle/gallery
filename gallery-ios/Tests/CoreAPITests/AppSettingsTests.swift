@@ -48,6 +48,7 @@ struct AppSettingsTests {
       $0.dataSaver = false
       $0.videosStartMuted = true
       $0.liveText = false
+      $0.viewsHDR = true
       $0.slideshowRepeat = false
       $0.slideshowSeconds = 20
       $0.slideshowLook = .cover
@@ -55,6 +56,10 @@ struct AppSettingsTests {
       $0.troubleshooting = true
       $0.whatsNewSeen = "5.6.0"
       $0.libraryPins = [#"{"album":{"_0":"x"}}"#, ""]
+      $0.searchLayout = #"{"v":1,"widgets":[],"hidden":[],"quick":["tags"]}"#
+      $0.searchPeopleSort = "name"
+      $0.searchPlacesSort = "name"
+      $0.searchPeopleType = "pets"
     }
     let made = settings.value
     #expect(AppSettingsPort(store).value == made)
@@ -65,6 +70,19 @@ struct AppSettingsTests {
     for (a, b) in zip(Mirror(reflecting: made).children, Mirror(reflecting: standard).children) {
       #expect("\(a.value)" != "\(b.value)", "\(a.label ?? "") has its default here")
     }
+  }
+
+  /// The search pickers' sorts survive a restart; one that cannot be read is its default and takes no other with it.
+  @Test func thePickersSortsSurviveARestart() {
+    let store = Store(), settings = AppSettingsPort(store)
+    #expect(settings.value.searchSheetPrefs == SearchSheetPrefs())
+    var prefs = SearchSheetPrefs()
+    prefs.peopleSort = .name
+    prefs.peopleType = .pets
+    settings.change { $0.searchSheetPrefs = prefs }
+    #expect(AppSettingsPort(store).value.searchSheetPrefs == prefs)
+    let damaged = AppSettingsPort(Store(#"{"searchPeopleSort":"weird","searchPlacesSort":"name"}"#)).value.searchSheetPrefs
+    #expect(damaged.peopleSort == .count && damaged.placesSort == .name && damaged.peopleType == .all)
   }
 
   @Test func whatCannotBeReadIsTheDefaultAndTakesNothingWithIt() {
@@ -103,6 +121,16 @@ struct AppSettingsTests {
     #expect(!AppSettingsPort(store).value.liveText && !AppSettingsPort(store).value.viewer.liveText)
   }
 
+  /// HDR at full brightness is chosen, never assumed: settings saved before it, and what cannot be read of it, are off.
+  @Test func fullHDRIsOffUntilChosen() {
+    #expect(!AppSettings().viewsHDR && !ViewerSettings().hdr)
+    #expect(!AppSettingsPort(Store(#"{"liveText":true}"#)).value.viewsHDR)
+    #expect(!AppSettingsPort(Store(#"{"viewsHDR":"yes"}"#)).value.viewsHDR)
+    let store = Store(), settings = AppSettingsPort(store)
+    settings.change { $0.viewsHDR = true }
+    #expect(AppSettingsPort(store).value.viewsHDR && AppSettingsPort(store).value.viewer.hdr)
+  }
+
   @Test func theViewerReadsEveryOneOfItsSettings() {
     var settings = AppSettings()
     settings.loadOriginal = true
@@ -114,9 +142,10 @@ struct AppSettingsTests {
     settings.preferRemote = true
     settings.videosStartMuted = true
     settings.liveText = false
+    settings.viewsHDR = true
     let viewer = settings.viewer
     #expect(viewer.loadOriginal && viewer.tapToNavigate && !viewer.autoplay && !viewer.loop && viewer.originalVideo)
-    #expect(!viewer.dataSaver && viewer.preferRemote && viewer.startsMuted && !viewer.liveText)
+    #expect(!viewer.dataSaver && viewer.preferRemote && viewer.startsMuted && !viewer.liveText && viewer.hdr)
     // Nothing of the viewer's is left at its default by the mapping.
     for (a, b) in zip(Mirror(reflecting: viewer).children, Mirror(reflecting: ViewerSettings()).children) {
       #expect("\(a.value)" != "\(b.value)", "\(a.label ?? "")")

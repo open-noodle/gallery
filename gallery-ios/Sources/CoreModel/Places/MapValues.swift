@@ -143,19 +143,15 @@ public func placeGroups(_ markers: [MapMarker]) -> [PlaceGroup] {
 public struct Place: Hashable, Sendable, Identifiable {
   public let city: String
   public let cover: RemoteId
+  /// Its country, as its newest photo says; nil where that one does not.
+  public let country: String?
   public var id: String { city }
 
-  public init(city: String, cover: RemoteId) {
+  public init(city: String, cover: RemoteId, country: String? = nil) {
     self.city = city
     self.cover = cover
+    self.country = country
   }
-}
-
-/// Places whose name holds the query, ignoring case and accents, as the people page's filter does.
-public func places(_ all: [Place], matching query: String) -> [Place] {
-  let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-  guard !q.isEmpty else { return all }
-  return all.filter { $0.city.range(of: q, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
 }
 
 // MARK: the location picker (24.4)

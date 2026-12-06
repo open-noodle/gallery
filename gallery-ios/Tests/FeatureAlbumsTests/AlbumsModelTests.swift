@@ -195,7 +195,12 @@ struct AlbumsModelTests {
     let desk = Desk()
     let model = AlbumsModel(desk.ports)
     desk.list.set(.ready([makeAlbum(1, "Alps", photos: 3, last: 10)]))
-    try await running { await model.run() } _: { try await eventually { model.content == .albums } }
+    // The first read has ended before the second begins, as when the tab is left; one still listening would take the
+    // `.loading` below as signed out.
+    let first = Task { await model.run() }
+    try await eventually { model.content == .albums }
+    first.cancel()
+    await first.value
     desk.list.set(.loading)
     try await running { await model.run() } _: {
       try await Task.sleep(for: .milliseconds(50))
@@ -344,6 +349,22 @@ struct AlbumPageModelTests {
       #expect(model.content == .photos, "what is shown stays")
       desk.one.set(nil)
       try await eventually("deleted elsewhere") { model.content == .gone }
+    }
+  }
+
+  /// A big album opens with its cover at once (owner, 2026-12-06): while its photos load, the page has the album and the count
+  /// its list had; once they come, it counts its own.
+  @Test func whileItsPhotosLoadThePageShowsWhatItsListKnew() async throws {
+    let desk = Desk()
+    let model = AlbumPageModel(id(1), desk.ports)
+    model.known = makeAlbum(1, "Alps", photos: 64_000, last: 10)
+    #expect(model.content == .loading)
+    #expect(model.album?.name == "Alps" && model.shownCount == 64_000, "the list's album and count, before any read")
+    try await running { await model.run() } _: {
+      desk.one.set(AlbumDetails(makeAlbum(1, "Alps", photos: 64_000, last: 10)))
+      desk.snapshots.put(days: [5, 4])
+      try await eventually { model.content == .photos }
+      #expect(model.shownCount == 2, "its own photos counted, once they came")
     }
   }
 

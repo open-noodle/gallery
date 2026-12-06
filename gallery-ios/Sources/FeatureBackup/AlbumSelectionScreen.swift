@@ -195,34 +195,3 @@ private struct AlbumRow: View {
     }
   }
 }
-
-/// One after the other, in as many lines as it takes.
-struct FlowLayout: Layout {
-  let spacing: CGFloat
-
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
-    let places = places(proposal.width ?? .infinity, subviews)
-    return CGSize(width: places.map(\.maxX).max() ?? 0, height: places.map(\.maxY).max() ?? 0)
-  }
-
-  func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
-    for (view, place) in zip(subviews, places(bounds.width, subviews)) {
-      view.place(at: CGPoint(x: bounds.minX + place.minX, y: bounds.minY + place.minY), proposal: ProposedViewSize(place.size))
-    }
-  }
-
-  private func places(_ width: CGFloat, _ subviews: Subviews) -> [CGRect] {
-    var at = CGPoint.zero, line: CGFloat = 0
-    return subviews.map { view in
-      let wanted = view.sizeThatFits(.unspecified)
-      let size = CGSize(width: min(wanted.width, width), height: wanted.height)
-      if at.x > 0, at.x + size.width > width {
-        at = CGPoint(x: 0, y: at.y + line + spacing)
-        line = 0
-      }
-      defer { at.x += size.width + spacing }
-      line = max(line, size.height)
-      return CGRect(origin: at, size: size)
-    }
-  }
-}

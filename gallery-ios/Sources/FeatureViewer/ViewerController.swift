@@ -122,7 +122,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     for i in [flyImage, flyOver] {
       i.contentMode = .scaleAspectFill
       i.clipsToBounds = true
-      i.preferredImageDynamicRange = .high
+      i.preferredImageDynamicRange = services.settings().hdr ? .high : .standard
       flyer.addSubview(i)
     }
     view.addSubview(flyer)

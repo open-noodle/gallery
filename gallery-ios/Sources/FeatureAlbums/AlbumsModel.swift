@@ -30,6 +30,10 @@ public final class AlbumsModel {
   public private(set) var isGrid: Bool
   public var query = "" { didSet { if query != oldValue { arrange() } } }
   public var filter = AlbumFilter.all { didSet { if filter != oldValue { arrange() } } }
+  /// Owners chosen in the list's search (search spec 6.9).
+  public var tokens: [ListToken] = [] { didSet { if tokens != oldValue { arrange() } } }
+  /// The list's search is open: the shell's field drives `query` and `tokens`.
+  public private(set) var isSearching = false
   /// Albums that are being deleted or left: out of the list until the server has answered.
   public private(set) var leaving: Set<RemoteId> = []
 
@@ -87,7 +91,8 @@ public final class AlbumsModel {
 
   private func arrange() {
     let here = all.filter { !leaving.contains($0.id) }
-    let next = sortAlbums(filterAlbums(here, query: query, filter), sort)
+    // The list's search keeps the sort: what matches stays in its place (search spec 6.9).
+    let next = searchAlbums(sortAlbums(filterAlbums(here, query: "", filter), sort), listQuery)
     if shown != next { shown = next }
     let now: AlbumsContent = switch state {
     case .loading: .loading
@@ -116,9 +121,31 @@ public final class AlbumsModel {
     set(ports.settings.value)
   }
 
+  // MARK: List search (search spec 6.9)
+
+  /// What the field holds.
+  public var listQuery: ListQuery {
+    get { ListQuery(text: query, tokens: tokens) }
+    set {
+      if query != newValue.text { query = newValue.text }
+      if tokens != newValue.tokens { tokens = newValue.tokens }
+    }
+  }
+
+  /// The owners "@" offers.
+  public var people: [ListPerson] { albumOwners(all) }
+
+  public func startSearch() { isSearching = true }
+
+  /// ✕: nothing typed, no owner; the list is as before the search.
+  public func endSearch() {
+    isSearching = false
+    listQuery = ListQuery()
+  }
+
   /// Everything again, where nothing is left to see.
   public func clearSearch() {
-    query = ""
+    listQuery = ListQuery()
     filter = .all
   }
 

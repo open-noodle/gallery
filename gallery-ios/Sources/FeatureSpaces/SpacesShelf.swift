@@ -32,7 +32,7 @@ public struct SpacesShelf: View {
           LazyHStack(alignment: .top, spacing: 12) {
             ForEach(shown) { space in
               SpaceCard(spaces: spaces, space: space, news: model.news(space, tr), zoom: nil) { open(space.id) }
-                .frame(width: width, height: 190)
+                .frame(width: width)
             }
           }
           .padding(.horizontal, 18)

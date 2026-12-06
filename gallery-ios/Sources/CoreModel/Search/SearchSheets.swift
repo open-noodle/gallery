@@ -29,15 +29,17 @@ public struct PeopleSheet: Hashable, Sendable {
       case .pets: return option.isPet == true
       }
     }
-    let query = foldedUnits(dartTrim(typed))
-    let found = others.filter { foldedUnits($0.person.name).containsRun(query) }
-    matches = switch prefs.peopleSort {
-    // The server sends the most photographed first.
-    case .count: found
-    case .name:
-      sortedByFoldedName(found.filter { !$0.person.name.isEmpty }) { $0.person.name } + found.filter(\.person.name.isEmpty)
+    let isTyped = !Fuzzy.words(typed).isEmpty
+    // While something is typed, the best matches first (search spec 6.5); otherwise the chosen order.
+    matches = if isTyped { Fuzzy.ranked(others, typed, name: \.person.name, count: \.count) } else {
+      switch prefs.peopleSort {
+      // The server sends the most photographed first.
+      case .count: others
+      case .name:
+        sortedByFoldedName(others.filter { !$0.person.name.isEmpty }) { $0.person.name } + others.filter(\.person.name.isEmpty)
+      }
     }
-    recent = query.isEmpty ? recentIds.prefix(7).compactMap { id in others.first { $0.person.profileId == id } } : []
+    recent = isTyped ? [] : recentIds.prefix(7).compactMap { id in others.first { $0.person.profileId == id } }
   }
 
   /// Ids of the most recently updated people, for `recentIds`; those never updated are left out.
@@ -73,12 +75,12 @@ public struct PlacesSheet: Hashable, Sendable {
   public init(
     _ countries: [SearchCountry]?, place: SearchPlace?, open: Set<String>, sort: SearchSheetPrefs.ListSort, typed: String
   ) {
-    let query = foldedUnits(dartTrim(typed))
-    func hit(_ name: String) -> Bool { foldedUnits(name).containsRun(query) }
+    let isTyped = !Fuzzy.words(typed).isEmpty
+    func hit(_ name: String) -> Bool { Fuzzy.score(name, typed) != nil }
     let ordered = sort == .name ? sortedByFoldedName(countries ?? []) { $0.name } : countries ?? []
     rows = ordered.compactMap { country in
       let cities = sort == .name ? sortedByFoldedName(country.cities ?? []) { $0.name } : country.cities ?? []
-      let hits = query.isEmpty ? [] : cities.filter { hit($0.name) }
+      let hits = isTyped ? cities.filter { hit($0.name) } : []
       guard hit(country.name) || !hits.isEmpty else { return nil }
       return Row(
         country: country, cities: hits.isEmpty ? cities : hits, isOpen: !hits.isEmpty || open.contains(country.name),
@@ -126,10 +128,10 @@ public struct WhenSheet: Hashable, Sendable {
   public static func toggled(_ tapped: SearchDate, _ current: SearchDate?) -> SearchDate? { current == tapped ? nil : tapped }
 }
 
-/// Tags that are not chosen yet and match what was typed.
+/// Tags that are not chosen yet and match what was typed, the best matches first.
 public func tagChoices(_ tags: [SearchTagOption]?, filters: SearchFilters, typed: String) -> [SearchTagOption] {
-  let chosen = Set(filters.tags.map(\.id)), query = foldedUnits(dartTrim(typed))
-  return (tags ?? []).filter { !chosen.contains($0.tag.id) && foldedUnits($0.tag.value).containsRun(query) }
+  let chosen = Set(filters.tags.map(\.id))
+  return Fuzzy.ranked((tags ?? []).filter { !chosen.contains($0.tag.id) }, typed, name: \.tag.value, count: \.count)
 }
 
 public struct CameraSection: Hashable, Sendable {

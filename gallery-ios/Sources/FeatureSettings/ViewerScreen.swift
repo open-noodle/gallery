@@ -23,6 +23,8 @@ struct ViewerScreen: View {
         toggle(\.loadOriginal, S.setting_image_viewer_original_title, S.setting_image_viewer_original_subtitle, "load-original")
         // Not in Flutter: Apple's recognition on the photo in front (40.3).
         toggle(\.liveText, S.viewer_live_text, S.viewer_live_text_description, "live-text")
+        // Not in Flutter: as the system's Photos app's View Full HDR, but off until chosen.
+        toggle(\.viewsHDR, S.viewer_hdr, S.viewer_hdr_description, "view-hdr")
       } header: {
         Text(tr(S.photos))
       } footer: {

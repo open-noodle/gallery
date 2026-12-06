@@ -181,6 +181,22 @@ struct PlaceQueriesTests {
     }
   }
 
+  /// Each city carries its country, as its newest photo says, so that list search finds a city by its country (search spec
+  /// 6.9); a city whose newest photo has none has none.
+  @Test func eachPlaceCarriesTheCountryOfItsNewestPhoto() async throws {
+    try await world { w in
+      try await w.asset("old", at: "2024-01-01T12:00:00Z")
+      try await w.asset("new", at: "2025-01-01T12:00:00Z")
+      try await w.asset("bare")
+      try await exif(w, "old", nil, nil, city: "Porto", country: "Portugal (old)")
+      try await exif(w, "new", nil, nil, city: "Porto", country: "Portugal")
+      try await exif(w, "bare", nil, nil, city: "Atlantis")
+      let places = try await first(DatabasePlaces(w.db).places(of: w.id(w.viewer))) ?? []
+      #expect(places.map(\.city) == ["Atlantis", "Porto"])
+      #expect(places.map(\.country) == [nil, "Portugal"])
+    }
+  }
+
   /// `place() hides assets with wrong city` and `hides stranger asset with matching city`.
   @Test func aPlacesPageIsItsCityAlone() async throws {
     try await world { w in

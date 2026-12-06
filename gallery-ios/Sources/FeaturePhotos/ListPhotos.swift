@@ -103,13 +103,16 @@ public struct ListPhotosGrid: View {
     ZStack {
       if let grid, let photos {
         TimelineLayers(grid, head: 8, foot: Approved.Shell.foot, overviewHead: 8, rtl: direction == .rightToLeft)
-        switch photos.state {
-        case .loading: if photos.index.size == 0 { GridSkeleton(head: 8) }
-        case .failed:
-          EmptyMessage(
-            "exclamationmark.triangle", tr(S.timeline_failed_title), tr(S.timeline_failed_subtitle), action: (tr(S.retry), { photos.retry() })
-          )
-        case .ready: if photos.isEmpty { EmptyMessage("photo", tr(S.nothing_here_yet), "") }
+        // While searching the grid is search's, which says when nothing matches (search spec 6.3).
+        if !grid.isSearching {
+          switch photos.state {
+          case .loading: if photos.index.size == 0 { GridSkeleton(head: 8) }
+          case .failed:
+            EmptyMessage(
+              "exclamationmark.triangle", tr(S.timeline_failed_title), tr(S.timeline_failed_subtitle), action: (tr(S.retry), { photos.retry() })
+            )
+          case .ready: if photos.isEmpty { EmptyMessage("photo", tr(S.nothing_here_yet), "") }
+          }
         }
       }
     }
@@ -122,6 +125,10 @@ public struct ListPhotosGrid: View {
       stage.appear(grid, in: place)
     }
     .onDisappear { if let grid { stage.disappear(grid, in: place) } }
+    .toolbar {
+      // While searching, the count of the results where the name was (search spec 6.3).
+      if let search = grid?.searchHeader { ToolbarItem(placement: .principal) { search(.bar(nil)) } }
+    }
     .onChange(of: key) { replace() }
     .task(id: Running(background: phase == .background, photos: photos.map(ObjectIdentifier.init))) {
       if phase != .background { await photos?.run() }

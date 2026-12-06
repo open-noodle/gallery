@@ -12,6 +12,8 @@ struct ScrubMark: Equatable {
 /// Something that scrolls through time: the grid, or the cards of Months and Years.
 @MainActor protocol ScrubOwner: AnyObject {
   var head: Double { get }
+  /// Where the scrubber's track starts: where the list does, or higher on a page with a cover over its top.
+  var scrubTop: Double { get }
   var rtl: Bool { get }
   var look: Look { get }
   var index: TimelineIndex { get }
@@ -102,7 +104,7 @@ final class Scrubber: UIView, UIGestureRecognizerDelegate {
 
   required init?(coder: NSCoder) { nil }
 
-  private var top: Double { (owner?.head ?? 100) + 24 }
+  private var top: Double { (owner?.scrubTop ?? 100) + 24 }
   private var bottom: Double { bounds.height - 190 }
   private var rtl: Bool { owner?.rtl ?? false }
   private var handleY: Double { top + (bottom - top) * (owner?.fraction ?? 0) }

@@ -147,7 +147,8 @@ struct TodayCard: View {
       }
       .frame(maxHeight: 160)
       .clipShape(.rect(cornerRadius: Corner.medium))
-      Text(tr(S.cleanup_banner_today, ["date": .text(model.words.monthDay(model.monthDay, long: true))]).uppercased())
+      let date = model.words.monthDay(model.cardDay, long: true)
+      Text(tr(model.cardIsToday ? S.cleanup_banner_today : S.cleanup_banner_next, ["date": .text(date)]).uppercased())
         .font(.caption.weight(.bold)).foregroundStyle(.secondary)
       if model.dayFailed {
         InlineError(text: tr(S.cleanup_overview_load_failed)) { Task { await model.loadDay() } }
@@ -158,12 +159,15 @@ struct TodayCard: View {
           let lines = day.lines(years, tr)
           Text(lines.count).font(.title3.bold())
           if let estimate = lines.estimate { Text(estimate).font(.subheadline).foregroundStyle(.secondary) }
-          if model.todayDay?.isReviewed == true { Text(tr(S.cleanup_banner_reviewed)).font(.subheadline).foregroundStyle(.green) }
+          // Only where no other day is left to offer.
+          if model.cardIsToday, model.todayDay?.isReviewed == true {
+            Text(tr(S.cleanup_banner_reviewed)).font(.subheadline).foregroundStyle(.secondary)
+          }
         }
-        NavigationLink(value: CleanupRoute.rewind(monthDay: model.monthDay)) {
+        NavigationLink(value: CleanupRoute.rewind(monthDay: model.cardDay)) {
           Text(model.day?.resume.map { tr(S.cleanup_resume_position, ["decided": .text($0.decided.text(tr)),
                                                                        "total": .text($0.total.text(tr))]) }
-            ?? tr(S.cleanup_start_todays_rewind))
+            ?? (model.cardIsToday ? tr(S.cleanup_start_todays_rewind) : tr(S.cleanup_start_day_rewind, ["date": .text(date)])))
         }
         .button(.main, wide: true)
         .disabled(years.isEmpty)

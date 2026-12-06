@@ -119,7 +119,7 @@ public struct HeroHeader<Content: View>: View {
   }
 
   public var body: some View {
-    let y = CGFloat(grid.mode == .all ? grid.scrollY : 0)
+    let y = CGFloat(grid.shownY)
     PhotoCover(grid.thumbs, cover, color: color, .large)
       .frame(height: height + max(0, -y))
       .offset(y: max(0, y) * Approved.Hero.parallax)

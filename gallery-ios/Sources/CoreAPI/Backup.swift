@@ -625,6 +625,10 @@ public protocol Backup: Sendable {
   /// `deletedOnServer`, without those the user keeps off the server and those on their way to it again. Empty while checking.
   func deletedOnServer() async throws -> [DeletedOnServer]
 
+  /// The bytes the server has of these assets of the user's, as synced: read before a deletion's sync arrives, they find the
+  /// copies of this device among `deletedOnServer` afterwards, even where the server keeps no trash.
+  func checksums(of assets: [RemoteId]) async throws -> Set<Data>
+
   /// Asks the server about every selected photo, whatever is believed of it.
   func verify(progress: @escaping @Sendable (Int) -> Void) async -> VerifyOutcome
 

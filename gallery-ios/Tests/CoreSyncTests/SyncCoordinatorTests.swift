@@ -38,6 +38,9 @@ struct SyncCoordinatorTests {
       try await s.until("synced") { s.core.sync.status.value.completedAt != nil }
       #expect(s.core.beforeSyncs.value.first == false)
       let before = s.core.beforeSyncs.value.count
+      // A sync already running (the socket's, under load) is joined, and its hook ran before `before`: the second is new, or
+      // one that began after it.
+      _ = await s.core.coordinator.sync()
       _ = await s.core.coordinator.sync()
       #expect(s.core.beforeSyncs.value.count > before)
     }

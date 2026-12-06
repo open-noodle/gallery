@@ -252,10 +252,13 @@ struct OthersTests {
       await eventually("it sleeps", within: 20) {
         app.engine.running.value.isEmpty && app.clock.sleeping.contains { $0 > .seconds(10) }
       }
-      let sent = cloud.server.sent("/api/assets").count
+      // Counted where the app sends, not where the server reads: a sibling cancelled by the first 500 may still be read late.
+      func tries() -> Int { app.steps.all.count { $0.hasPrefix("upload ") && $0.hasSuffix(": before") } }
+      let sent = tries()
+      #expect(sent > 0)
       app.clock.advance(.seconds(10))
       await aMoment()
-      #expect(cloud.server.sent("/api/assets").count == sent)
+      #expect(tries() == sent)
     }
   }
 

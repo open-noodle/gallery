@@ -48,7 +48,7 @@ struct SpacePhotoPicker: View {
     grid.hasPeriods = false
     let settings = spaces.ports.settings.value
     grid.badgeRules = BadgeRules(notBackedUp: true, spaces: settings.spaceBadges)
-    if let density = settings.density { grid.restore(.init(place: nil, density: density, mode: .all)) }
+    if let density = TimelineModel.openingDensity(kept: settings.density) { grid.restore(.init(place: nil, density: density, mode: .all)) }
     _grid = State(initialValue: grid)
     _reader = State(initialValue: PickerReader(TimelineReader(spaces.ports.timelines.open(scope))))
   }

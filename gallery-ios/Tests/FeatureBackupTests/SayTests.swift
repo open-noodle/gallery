@@ -99,6 +99,15 @@ struct SayTests {
     #expect(say(s).kind == wanted, "\(name)")
   }
 
+  /// Photos in the server's trash were put there by the user: the status is not a warning and has no button of its own; the
+  /// one thing to do about them is the card of those still on this device.
+  @Test func photosInTheServersTrashAreNoProblem() {
+    let said = say(Self.situation(Self.totals(backedUp: 9, trash: 1)))
+    #expect(said.kind == .trashed && said.kind.tone == .good && said.remedy == nil)
+    #expect(said.safe == 9 && said.count == 1)
+    #expect(mark(said) == nil, "no check mark either: they are not backed up")
+  }
+
   @Test func everyCaseIsInTheTable() {
     #expect(Set(Self.table.map(\.2)) == Set(Case.allCases))
   }

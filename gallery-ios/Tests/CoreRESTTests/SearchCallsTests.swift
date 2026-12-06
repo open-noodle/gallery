@@ -246,6 +246,12 @@ struct SearchCallsTests {
       $0["searchOptions"] = false; $0["localTakenRange"] = nil; $0["searchFavoritesAcrossSpaces"] = true
     }
     #expect(!off.hasOptions && !off.localTakenRange && off.favoritesAcrossSpaces)
+    // Widgets gate on features by name: what is on is listed, what is off or missing is not (search spec 6.15).
+    #expect(
+      off.features.contains("searchFavoritesAcrossSpaces") && off.features.contains("map")
+        && !off.features.contains("searchOptions") && !off.features.contains("localTakenRange")
+        && !off.features.contains("smartSearch") && !off.features.contains("syncRequestTypes"))
+    #expect(try await ask("6.0.0") { $0["smartSearch"] = true }.features.contains("smartSearch"))
     // Features that cannot be read are stock's; features that could not be asked for are a failure to tell.
     await #expect(throws: AppError.self) {
       try await SearchCalls(

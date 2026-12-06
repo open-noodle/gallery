@@ -47,10 +47,10 @@ struct PeopleTests {
 
   @Test func aNameIsFoundWhateverItsAccentsAndCaseAndAnEmptySearchIsNone() {
     let people = [Self.person("Zoë"), Self.person("Łukasz"), Self.person("Ann")]
-    #expect(namedLike(people, "zoe").map(\.name) == ["Zoë"])
-    #expect(namedLike(people, "LUK").map(\.name) == ["Łukasz"])
-    #expect(namedLike(people, "  ").count == 3)
-    #expect(namedLike(people, "x").isEmpty)
+    #expect(peopleMatching(people, "zoe").map(\.name) == ["Zoë"])
+    #expect(peopleMatching(people, "LUK").map(\.name) == ["Łukasz"])
+    #expect(peopleMatching(people, "  ").count == 3)
+    #expect(peopleMatching(people, "x").isEmpty)
   }
 
   @Test func aFilterNamesTheProfileAndATokenIsReadBack() {

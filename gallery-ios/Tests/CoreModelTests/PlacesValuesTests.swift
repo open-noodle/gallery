@@ -115,9 +115,9 @@ struct PlacesValuesTests {
 
   @Test func placesMatchWhateverTheirAccentsAndCase() {
     let all = ["Zürich", "São Paulo", "Paris"].map { Place(city: $0, cover: RemoteId(high: 1, low: 1)) }
-    #expect(places(all, matching: "zur").map(\.city) == ["Zürich"])
-    #expect(places(all, matching: " SAO ").map(\.city) == ["São Paulo"])
-    #expect(places(all, matching: "").count == 3)
+    #expect(placesMatching(all, "zur").map(\.city) == ["Zürich"])
+    #expect(placesMatching(all, " SAO ").map(\.city) == ["São Paulo"])
+    #expect(placesMatching(all, "").count == 3)
   }
 
   /// What VoiceOver reads instead of the map: the most photos first, then by name, those without a city last.

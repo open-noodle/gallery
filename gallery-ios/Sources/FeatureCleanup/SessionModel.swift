@@ -297,6 +297,7 @@ public final class SessionModel {
     case .applied: break
     }
     if !applied.ids.isEmpty { feature.hooks.changed() }
+    if !applied.trashed.isEmpty { feature.hooks.trashedOnServer(applied.trashed) }
     let undo = undoing(applied)
     if isRewind, applied.dayCompleted {
       let end = ApplyEnd.dayDone(await dayDone(applied, freed: before.trashBytes))

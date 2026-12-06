@@ -5,8 +5,8 @@ import Synchronization
 
 /// Every timeline of the database. After a 401 the account's choices still say which photos of the device show.
 public final class DatabaseTimelines: TimelinePort {
-  private let db: CoreDatabase
-  private let session: LiveValue<SessionState>
+  let db: CoreDatabase
+  let session: LiveValue<SessionState>
   private let pace: Pace
   private let onFailure: @Sendable (any Error) -> Void
   public let hasTimelineSpace = LiveValue<Bool?>(nil)

@@ -69,7 +69,9 @@ public final class ShellContext {
   @ObservationIgnored public var onReadOnly: (Bool) -> Void = { _ in }
   /// The actions' toasts (16), which stand above the viewer and keep a cover and a longer time under VoiceOver. Once they are
   /// there everything is said through them, so that two toasts never stand on each other.
-  @ObservationIgnored public var toasts: Toasts?
+  @ObservationIgnored public var toasts: Toasts? { didSet { toasts?.clearsSearch = isSearching } }
+  /// A search is open: toasts stand above its field and bar (search spec 6.7.1).
+  public var isSearching = false { didSet { toasts?.clearsSearch = isSearching } }
 
   public init() {}
 
@@ -249,6 +251,28 @@ private struct Sweep: View {
   }
 }
 
+/// A tab's first page has scrolled under the header the shell draws over it (the logo, the tab's name, the account's picture):
+/// the shell lays a blur behind that header, down past its words (owner's request 2026-12-05).
+public struct HeaderScrolledKey: PreferenceKey {
+  public static let defaultValue = false
+  public static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+
+private struct ScrollsUnderHeader: ViewModifier {
+  @State private var isUnder = false
+
+  func body(content: Content) -> some View {
+    content
+      .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 1 } action: { _, now in isUnder = now }
+      .preference(key: HeaderScrolledKey.self, value: isUnder)
+  }
+}
+
+extension View {
+  /// On the scroll view of a tab's first page: says when what it shows has gone under the shell's header.
+  public func scrollsUnderHeader() -> some View { modifier(ScrollsUnderHeader()) }
+}
+
 /// Under the title, once photos are there: they darken and blur towards the top, and what stands on it is white, as in the
 /// system's Photos app. At the very top nothing covers the first row.
 public struct Scrim: View {
@@ -325,7 +349,7 @@ public struct ToastView: View {
         }
       }
     }
-    .padding(.bottom, Approved.Shell.toastBottom)
+    .padding(.bottom, shell.isSearching ? Approved.Shell.toastSearch : Approved.Shell.toastBottom)
     .animation(policy.reduced ? policy.fade() : Motion.snappy.animation, value: shell.toast?.id)
   }
 }
@@ -336,14 +360,37 @@ public struct EmptyMessage: View {
   private let title: String
   private let text: String
   private let action: (title: String, run: () -> Void)?
+  private let others: [Other]
   @Environment(\.motionPolicy) private var policy
   @State private var isShown = false
+
+  /// One of several ways out, each as important as the other: a secondary button.
+  public struct Other {
+    public let title: String
+    public let identifier: String
+    public let run: () -> Void
+
+    public init(_ title: String, identifier: String, run: @escaping () -> Void) {
+      self.title = title
+      self.identifier = identifier
+      self.run = run
+    }
+  }
 
   public init(_ symbol: String, _ title: String, _ text: String, action: (title: String, run: () -> Void)? = nil) {
     self.symbol = symbol
     self.title = title
     self.text = text
     self.action = action
+    others = []
+  }
+
+  public init(_ symbol: String, _ title: String, _ text: String, actions: [Other]) {
+    self.symbol = symbol
+    self.title = title
+    self.text = text
+    action = nil
+    others = actions
   }
 
   public var body: some View {
@@ -353,6 +400,9 @@ public struct EmptyMessage: View {
       Text(text)
     } actions: {
       if let action { Button(action.title, action: action.run).button(.main).accessibilityIdentifier("empty-action") }
+      ForEach(others.indices, id: \.self) { i in
+        Button(others[i].title, action: others[i].run).button(.secondary).accessibilityIdentifier(others[i].identifier)
+      }
     }
     .opacity(isShown ? 1 : 0)
     .onAppear { withAnimation(policy.fade(Motion.base)) { isShown = true } }

@@ -51,15 +51,18 @@ struct SearchListsTests {
 
   @Test func atMatchesPeopleOnlyAndHashTagsOnly() {
     let people = matcher.match(" @an", Self.kyoto)
-    #expect(people.people.map(\.person.name) == ["Anna", "Zoë Ångström", "Joanna"])
+    #expect(people.people.map(\.person.name) == ["Anna", "Zoë Ångström"])
     #expect(people.tags.isEmpty && people.places.isEmpty && people.dates.isEmpty && people.smartSearch == nil)
     #expect(matcher.match("@", Self.kyoto).people.map(\.person.name) == ["Joanna", "Anna", "Ben", "Zoë Ångström"])
     let tags = matcher.match("#be", Self.kyoto)
-    #expect(tags.tags.map(\.tag.value) == ["beach", "food/beans"] && tags.people.isEmpty && tags.smartSearch == nil)
+    #expect(tags.tags.map(\.tag.value) == ["food/beans", "beach"] && tags.people.isEmpty && tags.smartSearch == nil)
     #expect(matcher.match("#", Self.kyoto).tags.map(\.tag.value) == ["food/beans", "beach"])
   }
 
-  @Test func startsBeforeWordsBeforeInsideThenTheMostPhotos() {
+  /// The fuzzy rule ranks (search spec 6.7, in place of starts, then words, then inside): every typed word matches a word of the
+  /// name by its start, a number's end or one typo; more words by their start first, then exactness, then the most photos.
+  /// "Hannah" holds "an" but no word starts with it, and two letters forgive no typo.
+  @Test func rankedByTheFuzzyRule() {
     let all = Self.options {
       $0.people = [
         Self.person("Hannah", 90), Self.person("Mary-Ann", 80), Self.person("Anton", 1), Self.person("Ann", 2),
@@ -68,9 +71,12 @@ struct SearchListsTests {
       ]
     }
     #expect(
-      matcher.match("@an", all).people.map(\.person.name) == [
-        "Ann", "Anton", "Andrea", "Mary-Ann", "Lee Anders", "x_anna", "Hannah",
-      ])
+      matcher.match("@an", all).people.map(\.person.name) == ["Mary-Ann", "Lee Anders", "x_anna", "Ann", "Anton", "Andrea"])
+    // Whole words first, then by their start, then one typo away, each by the most photos. "Hannah" would be a typo in the
+    // first letter, which three letters do not forgive.
+    #expect(
+      matcher.match("@ann", all).people.map(\.person.name) == ["Ann", "Mary-Ann", "x_anna", "Lee Anders", "Anton", "Andrea"])
+    #expect(matcher.match("@anna", all).people.map(\.person.name).contains("Hannah"))
     let equal = Self.options { $0.people = [Self.person("Ab", 3, token: "1"), Self.person("Aa", 3, token: "2")] }
     #expect(matcher.match("@a", equal).people.map(\.person.filterId) == ["1", "2"])
   }
@@ -241,18 +247,30 @@ struct SearchListsTests {
     for bad in ["", "2024", "2024-13-01", "a-b-c", "T"] { #expect(SearchMonth(bucket: bad, count: 1) == nil, "\(bad)") }
   }
 
-  // MARK: Chips
+  // MARK: Quick filters (the chip row of old, now widgets of the catalogue)
 
-  func chips(
-    _ scope: SearchScope = .photos(), whole: SearchAvailability? = everything, now: SearchAvailability? = everything,
-    fixed: SearchPerson? = nil,
-    _ change: (inout SearchState) -> Void = { _ in }
+  static let server = SearchStateTests.newest
+  /// The four the chip row had.
+  static let row: [SearchWidgetID] = [.people, .when, .places, .tags]
+  /// What the filter sheet had: every other widget.
+  static let sheet = SearchWidgetID.allCases.filter { !row.contains($0) }
+
+  func widgets(
+    _ ids: [SearchWidgetID], _ scope: SearchScope = .photos(), whole: SearchAvailability? = everything,
+    now: SearchAvailability? = everything, _ change: (inout SearchState) -> Void = { _ in }
   ) -> [String] {
     var state = SearchState()
     change(&state)
     let options = Self.options { $0.availability = now }
-    return state.chips(in: scope, options: options, wholeScope: whole, fixed: fixed)
-      .map { "\($0.chip)" + ($0.isActive ? "+" : "") + ($0.isEnabled ? "" : "-") }
+    return state.widgets(ids, in: scope, on: Self.server, options: options, wholeScope: whole)
+      .map { "\($0.id)" + ($0.isActive ? "+" : "") + ($0.isEnabled ? "" : "-") }
+  }
+
+  func chips(
+    _ scope: SearchScope = .photos(), whole: SearchAvailability? = everything, now: SearchAvailability? = everything,
+    _ change: (inout SearchState) -> Void = { _ in }
+  ) -> [String] {
+    widgets(Self.row, scope, whole: whole, now: now, change)
   }
 
   @Test func aChipHidesForTheScopeAndGreysForTheFilters() {
@@ -269,18 +287,20 @@ struct SearchListsTests {
       $0.filters.toggle(SearchTag(id: "t", value: "t"))
     }
     #expect(active == ["people+", "when+", "places+", "tags+"])
-    #expect(chips(whole: nothing, now: nothing, fixed: SearchPerson(filterId: "p", name: "P")) == ["people+"])
-    // A date range leaves When to be replaced, though it is not its chip that is on.
+    // A person page's own person is People's value.
+    #expect(chips(.person(SearchStateTests.photo), whole: nothing, now: nothing) == ["people+"])
+    // A date range is When's value now, so When is on and stays tappable to replace it, even when the range leaves nothing.
     #expect(
       chips(now: nothing) { $0.filters.date = .custom(from: nil, to: SearchStateTests.today) } == [
-        "people-", "when", "places-", "tags-",
+        "people-", "when+", "places-", "tags-",
       ])
-    #expect(SearchState().chips(in: .photos(), options: .unsupported, wholeScope: nil) == [])
+    #expect(
+      SearchState().widgets(Self.row, in: .photos(), on: Self.server, options: .unsupported, wholeScope: nil).isEmpty)
   }
 
-  @Test func extrasAreWhatIsOnAndNotTheScreens() {
+  @Test func activeWidgetsAreWhatIsOnAndNotThePages() {
     var s = SearchState()
-    #expect(s.extras(in: .photos()) == [])
+    #expect(s.activeWidgets(in: .photos()) == [])
     s.filters.favoritesOnly = true
     s.filters.mediaType = .video
     s.filters.minRating = 2
@@ -290,19 +310,20 @@ struct SearchListsTests {
     s.filters.date = .custom(from: nil, to: SearchStateTests.today)
     s.filters.archivedOnly = true
     s.filters.setUntagged(true)
-    #expect(s.extras(in: .photos()) == SearchExtraFilter.allCases && s.activeFilterCount(in: .photos()) == 9)
-    #expect(!s.extras(in: .favorites).contains(.favorites) && !s.extras(in: .videos).contains(.mediaType))
+    let on: [SearchWidgetID] = [.when, .favorites, .mediaType, .archived, .rating, .camera, .text, .albums, .untagged]
+    #expect(s.activeWidgets(in: .photos()) == on && s.activeFilterCount(in: .photos()) == 9)
+    #expect(!s.activeWidgets(in: .favorites).contains(.favorites) && !s.activeWidgets(in: .videos).contains(.mediaType))
     #expect(
-      !s.extras(in: .album(SearchStateTests.photo)).contains(.album)
-        && !s.extras(in: .archive(owner: SearchStateTests.photo)).contains(.archived))
-    for extra in SearchExtraFilter.allCases {
-      s.clear(extra)
-      #expect(!s.extras(in: .photos()).contains(extra))
+      !s.activeWidgets(in: .album(SearchStateTests.photo)).contains(.albums)
+        && !s.activeWidgets(in: .archive(owner: SearchStateTests.photo)).contains(.archived))
+    for widget in on {
+      s.clear(widget)
+      #expect(!s.activeWidgets(in: .photos()).contains(widget))
     }
     #expect(s.isEmpty)
     s.filters.text.ocr = "  "
     s.filters.date = .year(2024)
-    #expect(s.extras(in: .photos()) == [])
+    #expect(s.activeWidgets(in: .photos()) == [.when])
   }
 
   @Test func clearAllShowsFromTwo() {
@@ -318,6 +339,8 @@ struct SearchListsTests {
     s.filters.toggle(SearchPerson(filterId: "b", name: "B"))
     s.filters.toggle(SearchTag(id: "t", value: "t"))
     #expect(s.activeFilterCount(in: .photos()) == 4)
+    // A person page's own person does not count.
+    #expect(SearchState().activeFilterCount(in: .person(SearchStateTests.photo)) == 0)
   }
 
   @Test func labels() {
@@ -357,30 +380,25 @@ struct SearchListsTests {
         && !SearchState().tagsMatchAll)
   }
 
-  // MARK: The filter sheet
+  // MARK: The other widgets (the filter sheet of old)
 
   func sections(
     _ scope: SearchScope = .photos(), whole: SearchAvailability? = everything, now: SearchAvailability? = everything,
-    prefs: SearchSheetPrefs = SearchSheetPrefs(), _ change: (inout SearchState) -> Void = { _ in }
+    _ change: (inout SearchState) -> Void = { _ in }
   ) -> [String] {
-    var state = SearchState()
-    change(&state)
-    return SearchSheet(state, in: scope, wholeScope: whole, current: now, prefs: prefs).rows
-      .map { "\($0.section)" + ($0.isActive ? "+" : "") + ($0.isGreyed ? "-" : "") + ($0.isCollapsed ? "v" : "") }
+    widgets(Self.sheet, scope, whole: whole, now: now, change)
   }
 
   @Test func sectionsHideForTheScopeAndGreyForTheFilters() {
-    #expect(sections() == SearchSheetSection.allCases.map(\.rawValue))
+    #expect(sections() == Self.sheet.map(\.rawValue))
     let none = SearchAvailability(
       hasAssets: false, hasPeople: false, hasTags: false, hasPlaces: false, hasCameras: false, hasRatings: false,
       hasImages: false,
       hasVideos: false, hasFavorites: false, hasAssetsInAlbum: false, hasAssetsNotInAlbum: false
     )
-    #expect(sections(whole: none, now: none) == ["text", "dateRange", "archived"])
+    #expect(sections(whole: none, now: none) == ["archived", "text"])
     #expect(
-      sections(now: none) == [
-        "favorites-", "mediaType-", "rating-", "camera-", "albums-", "text", "dateRange", "archived", "untagged",
-      ])
+      sections(now: none) == ["favorites-", "mediaType-", "archived", "rating-", "camera-", "text", "albums-", "untagged"])
     // Photos alone: in the whole scope there is nothing to tell apart, under filters videos stay a choice.
     let photos = Self.without { $0.hasVideos = false }
     #expect(!sections(whole: photos).contains("mediaType") && sections(now: photos).contains("mediaType"))
@@ -395,7 +413,7 @@ struct SearchListsTests {
     let on = sections(whole: none, now: none) {
       $0.filters.favoritesOnly = true; $0.filters.minRating = 3; $0.filters.setUntagged(true)
     }
-    #expect(on == ["favorites+", "rating+", "text", "dateRange", "archived", "untagged+"])
+    #expect(on == ["favorites+", "archived", "rating+", "text", "untagged+"])
     let active = sections(whole: none, now: none) {
       $0.filters.mediaType = .image
       $0.filters.camera = SearchCamera(make: "m")
@@ -404,47 +422,34 @@ struct SearchListsTests {
       $0.filters.date = .custom(from: SearchStateTests.today, to: nil)
       $0.filters.archivedOnly = true
     }
-    #expect(active == ["mediaType+", "camera+", "albums+", "text+", "dateRange+", "archived+"])
-    #expect(sections(whole: nil, now: nil).count == 9)
+    #expect(active == ["mediaType+", "archived+", "camera+", "text+", "albums+"])
+    #expect(widgets([.when], whole: none, now: none) { $0.filters.date = .custom(from: SearchStateTests.today, to: nil) } == ["when+"])
+    #expect(sections(whole: nil, now: nil).count == Self.sheet.count)
   }
 
   @Test func everySectionHasItsOwnAvailability() {
-    let changes: [(SearchSection, (inout SearchAvailability) -> Void)] = [
+    let changes: [(SearchWidgetID, (inout SearchAvailability) -> Void)] = [
       (.people, { $0.hasPeople = false }), (.when, { $0.hasAssets = false }), (.places, { $0.hasPlaces = false }),
       (.tags, { $0.hasTags = false }),
       (.favorites, { $0.hasFavorites = false }), (.mediaType, { $0.hasImages = false }), (.rating, { $0.hasRatings = false }),
       (.camera, { $0.hasCameras = false }), (.albums, { $0.hasAssetsInAlbum = false }),
     ]
-    for (section, change) in changes {
-      let hidden = SearchSection.allCases.filter {
-        SearchFilters().state(of: $0, in: .photos(), wholeScope: Self.without(change), current: nil) == .hidden
+    for (widget, change) in changes {
+      let hidden = SearchWidget.all.filter {
+        $0.availability(SearchFilters(), in: .photos(), on: Self.server, wholeScope: Self.without(change), current: nil) == .hidden
       }
-      #expect(hidden == (section == .tags ? [.tags, .untagged] : [section]))
+      #expect(hidden.map(\.id) == (widget == .tags ? [.tags, .untagged] : [widget]))
     }
     #expect(
-      SearchFilters().state(
-        of: .people, in: .photos(), wholeScope: Self.everything, current: Self.without { $0.hasPeople = false }) == .greyed)
+      SearchWidgetID.people.descriptor.availability(
+        SearchFilters(), in: .photos(), on: Self.server, wholeScope: Self.everything, current: Self.without { $0.hasPeople = false })
+        == .greyed)
   }
 
-  @Test func sectionsFoldAndHideByHand() {
-    var prefs = SearchSheetPrefs()
-    prefs.toggleCollapsed(.camera)
-    prefs.toggleCollapsed(.favorites)
-    prefs.toggleHidden(.rating)
-    prefs.toggleHidden(.text)
-    let shown = sections(prefs: prefs) { $0.filters.text.ocr = "menu" }
-    #expect(shown == ["favorites", "mediaType", "camerav", "albums", "text+", "dateRange", "archived", "untagged"])
-    #expect(
-      SearchSheet(SearchState(), in: .photos(), wholeScope: nil, current: nil, prefs: prefs).manageable
-        == SearchSheetSection.allCases)
-    prefs.toggleHidden(.rating)
-    #expect(prefs.hiddenText == "text" && prefs.collapsedText == "camera,favorites")
-    let read = SearchSheetPrefs(
-      collapsed: "camera,favorites", hidden: ",gone,text", peopleSort: "name", placesSort: "nonsense", peopleType: "pets")
-    #expect(
-      read.collapsed == prefs.collapsed && read.hiddenText == "gone,text" && read.peopleSort == .name && read.placesSort == .count
-        && read.peopleType == .pets)
-    #expect(SearchSheetPrefs() == SearchSheetPrefs(collapsed: "", hidden: "", peopleSort: "", placesSort: "", peopleType: ""))
+  @Test func sheetSortsReadWhatWasStored() {
+    let read = SearchSheetPrefs(peopleSort: "name", placesSort: "nonsense", peopleType: "pets")
+    #expect(read.peopleSort == .name && read.placesSort == .count && read.peopleType == .pets)
+    #expect(SearchSheetPrefs() == SearchSheetPrefs(peopleSort: "", placesSort: "", peopleType: ""))
   }
 
   // MARK: Chip sheets
@@ -465,6 +470,9 @@ struct SearchListsTests {
     #expect(people(list, prefs: SearchSheetPrefs(peopleSort: "name")).matches.map(\.person.name) == ["Anna", "Émile", "zoe", ""])
     let found = people(list, typed: " EMI ") { $0.toggle(SearchPerson(filterId: "person:zoe", name: "zoe")) }
     #expect(found.matches.map(\.person.name) == ["Émile"] && found.selected.map(\.name) == ["zoe"])
+    // Typed, the best matches first, with one typo forgiven; the middle of a name is not a match.
+    #expect(people(list, typed: "anan").matches.map(\.person.name) == ["Anna"] && people(list, typed: "nn").matches == [])
+    #expect(people([Self.person("Annabel", 9), Self.person("Anna", 1)], typed: "anna").matches.map(\.person.name) == ["Anna", "Annabel"])
     let fixed = SearchPerson(filterId: "person:Anna", name: "Anna")
     let page = people(list, fixed: fixed) { $0.toggle(fixed); $0.toggle(SearchPerson(filterId: "person:zoe", name: "zoe")) }
     #expect(page.fixed == fixed && page.selected.map(\.name) == ["zoe"] && page.matches.map(\.person.name) == ["", "Émile"])
@@ -523,7 +531,9 @@ struct SearchListsTests {
     #expect(places(open: ["Spain"]) == ["Spain(Madrid Ávila)", "France!", "Japan"])
     #expect(places(open: ["Spain"], sort: .name) == ["France!", "Japan", "Spain(Ávila Madrid)"])
     #expect(places("avi") == ["Spain(Ávila)"] && places("spa", open: ["Spain"]) == ["Spain(Madrid Ávila)"] && places("x") == [])
-    #expect(places("a", sort: .count) == ["Spain(Madrid Ávila)", "France!", "Japan"])
+    // Fuzzy (search spec 6.5): a word's start, or one typo; never two typos.
+    #expect(places("a", sort: .count) == ["Spain(Ávila)"])
+    #expect(places("kyto") == ["Japan(Kyoto)"] && places("frnce") == ["France!"] && places("xyz") == [])
     #expect(
       places(place: SearchPlace(country: "Japan")) == ["Spain", "France!", "Japan*"]
         && places(place: SearchPlace(country: "Japan", city: "Kyoto")) == ["Spain", "France!", "Japan"])

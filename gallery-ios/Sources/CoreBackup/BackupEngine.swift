@@ -483,6 +483,11 @@ public actor BackupEngine: Backup, RunOwner {
     return try await offeredDeletedOnServer(session, parts.facts, parts.journal)
   }
 
+  public func checksums(of assets: [RemoteId]) async throws -> Set<Data> {
+    guard let session = active, !assets.isEmpty else { return [] }
+    return Set(try await parts.facts.assets(session, assets).compactMap { $0?.sha1 })
+  }
+
   public func verify(progress: @escaping @Sendable (Int) -> Void) async -> VerifyOutcome {
     guard let session = active else { return .notPossible(.signedOut) }
     return await Verifier(

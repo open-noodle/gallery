@@ -49,8 +49,8 @@ enum Registry {
       ShellTab(.cleanup, hasOwnStack: true, root: {
         AnyView(NavigationStack { OverviewScreen(f.cleanup).cleanupDestinations(f.cleanup).galleryLogoBar().shellToolbar() })
       }),
-      // Search (21) waits for its design.
-      ShellTab(.search, root: { AnyView(EmptyMessage("magnifyingglass", main.strings(S.search), main.strings(S.nothing_here_yet))) }),
+      // Search is a button, not a page: it opens a search on the page the user is on (search spec 6.1). This is never shown.
+      ShellTab(.search, root: { AnyView(EmptyView()) }),
     ]
   }
 
@@ -126,7 +126,7 @@ enum Registry {
       LibraryShelf(place: .spaces) { AnyView(SpacesShelf(f.spaces, all: { nav.open(.spaces) }) { nav.open(.space($0)) }) }
     ] : []) + [
       LibraryShelf { AnyView(QuickTiles(library, thumbs: thumbs) { nav.open($0) }) },
-      LibraryShelf { AnyView(PeopleShelf(f.peopleShelf) { nav.open(.people()) }.padding(.horizontal, 18).padding(.top, 22)) },
+      LibraryShelf { AnyView(PeopleShelf(f.peopleShelf) { nav.open(.people()) }) },
       LibraryShelf { AnyView(PlacesOnShelf(places: f.places, nav: nav, strings: main.strings)) },
       LibraryShelf { AnyView(MemoriesShelf(f.memories) { nav.open(.memories) }) },
     ]
@@ -141,7 +141,7 @@ enum Registry {
         case let .space(id): AnyView(SpacePage(f.spaces, id))
         case let .spaceAlbums(id, folder): AnyView(f.spaces.albumsScreen(id, folder: folder))
         case let .spaceAlbum(id, album):
-          AnyView(f.spaces.albumPage(id, album: album).environment(\.shellPlace, ShellPlace.spaces.rawValue))
+          AnyView(f.spaces.albumPage(id, album: album))
         case .albums: AnyView(AlbumsScreen(f.albums) { nav.open(.album($0)) })
         // From the account sheet, while the bar has no Library: over the page that is open.
         case .library: AnyView(LibraryTab(main: main))

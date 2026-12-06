@@ -37,6 +37,17 @@ import UIMotion
     popover.permittedArrowDirections = .down
   }
 
+  /// A yes or no in words already said: "Add all 6,000 results?" (search spec 6.7.1).
+  public func confirm(_ title: String, button: String) async -> Bool {
+    guard let top else { return false }
+    return await withCheckedContinuation { answer in
+      let alert = UIAlertController(title: title, message: nil, preferredStyle: .alert)
+      alert.addAction(UIAlertAction(title: strings(S.cancel), style: .cancel) { _ in answer.resume(returning: false) })
+      alert.addAction(UIAlertAction(title: button, style: .default) { _ in answer.resume(returning: true) })
+      top.present(alert, animated: true)
+    }
+  }
+
   public func ask(_ question: ActionQuestion, _ texts: [String]) async -> Bool {
     guard let top else { return false }
     return await withCheckedContinuation { answer in

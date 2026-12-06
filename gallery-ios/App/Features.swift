@@ -19,6 +19,7 @@ import FeaturePlaces
 import FeatureSharing
 import FeatureSlideshow
 import FeatureShell
+import FeatureSearch
 import FeatureSpaces
 import FeatureViewer
 import GalleryImages
@@ -49,7 +50,7 @@ import UITimeline
   let whereabouts = SystemWhereabouts()
   let sheets: Sheets
   /// Slice 16's bar for grids of pages that have none of their own.
-  private let bars = SelectionBars()
+  let bars = SelectionBars()
   let albums: AlbumsFeature
   let spaces: SpacesFeature
   let addTo: AddToPresenter
@@ -75,6 +76,12 @@ import UITimeline
   let locked: LockedFeature
   /// The folder view (36).
   let folders: FolderBrowser
+  /// Search (21): what the server can do, the Library's options read ahead, and the sources of results.
+  let search: SearchFeature
+  /// The open search's results in its page's grid; the shell owns the search itself (search spec 6.2).
+  let searchSession: SearchSessionModel
+  /// The field of a list's search: Albums, Spaces, People, Places (search spec 6.9).
+  let listSearch = ListSearchModel()
   /// The Library (20): its lists, pins and the photo library's albums.
   lazy var libraryModel = makeLibrary()
   /// What the viewer is over, for its actions: the locked folder's photos are acted on as such.
@@ -88,6 +95,8 @@ import UITimeline
   var mapPhotos: ListPhotos?
   /// The viewer that is open, if one is.
   private(set) weak var open: ViewerController?
+  /// A tap waiting for the whole picture of its photo: a second tap meanwhile opens nothing.
+  private var opening = false
   /// Told once when the open viewer closes: the map lies under it (24.2).
   private var onClose: (() -> Void)?
   private let toastWindow: ToastWindow
@@ -121,8 +130,10 @@ import UITimeline
     let viewerSettings: @Sendable () -> ViewerSettings = { settings.value.viewer }
     let offline: @Sendable () -> Bool = { link.value?.isAvailable != true }
     let library = DatabaseViewerLibrary(db)
+    // Search results this device has no row of open from what the answer said, and are completed by their id (21a).
+    core.library.serverRows.clear()
     viewer = ViewerServices(
-      library: library,
+      library: ServerRowsLibrary(library, rows: core.library.serverRows, assets: ServerAssetCalls(caller), viewer: session.account.userId),
       pictures: PictureLoader(ViewerPlaces(server: ViewerServerPictures(connection, session)), settings: viewerSettings, offline: offline),
       videos: VideoLoader(
         device: ViewerDeviceVideos(), streams: ServerVideos(connection, session), settings: viewerSettings,
@@ -142,7 +153,10 @@ import UITimeline
       pictures.forget(former)
       await MainActor.run { for photo in former { thumbs.invalidate(photo.ref.row) } }
     }
-    var ports = ActionPorts(library: library, mutations: mutations, share: core.share, downloads: core.downloads)
+    // Search results this device has no row of are selected and acted on like the others (search spec 6.10).
+    var ports = ActionPorts(
+      library: ServerRowsSelection(library, rows: core.library.serverRows), mutations: mutations, share: core.share,
+      downloads: core.downloads)
     let user = session.account.userId, sync = core.sync, sessions = core.sessions
     ports.user = { user }
     ports.capabilities = { facts.value.capabilities }
@@ -159,7 +173,8 @@ import UITimeline
     selection = SelectionModel(photos.grid, actions, flights, place: ActionPlace(.photos))
 
     // Albums (17) and spaces (18).
-    let log = core.log, timelines = core.library.timelines
+    // What checks photos before they go into an album or a space reads search results from their answer (search spec 6.10).
+    let log = core.log, timelines = ServerRowTimelines(core.library.timelines, rows: core.library.serverRows)
     let transport: @Sendable (Session) -> any HTTPTransport = { connection.transport($0) }
     let portrait: @Sendable (AlbumUser) async -> CGImage? = { person in
       guard person.hasPicture else { return nil }
@@ -340,6 +355,12 @@ import UITimeline
           ) else { return nil }
           return PictureFile(data).decode(long: preview ? 1440 : 320)
         },
+        video: { [videos = viewer.videos] asset in
+          guard asset.isVideo, let id = RemoteId(asset.id), let ref = AssetRef(row: RowKey(low: 0), remote: id) else { return nil }
+          var row = ViewerRow(ref: ref, createdAt: 0)
+          row.isVideo = true
+          return await videos.video(row)
+        },
         loadPrefs: { settings.value.cleanupPrefs }, savePrefs: { text in settings.change { $0.cleanupPrefs = text } }
       ),
       strings: strings
@@ -386,6 +407,9 @@ import UITimeline
       deletedOnServer: PhotoDeleter.deletedOnServer(),
       thumbnail: { row, side in await devicePictures.picture(row, short: side) }
     ))
+    let searchCalls = SearchCalls(caller)
+    search = SearchFeature(SearchPorts(results: searchCalls, options: searchCalls, local: core.library.timelines, rows: core.library.serverRows))
+    searchSession = SearchSessionModel(search)
     connect()
   }
 
@@ -406,9 +430,16 @@ import UITimeline
       if let photos { self?.show(key, rect, over: photos.grid) }
     }
     photos.hooks.vanished = { selection.vanished($0) }
-    photos.hooks.selectionBar = { _ in AnyView(SelectionBar(selection)) }
+    // The bar's search button opens search with the selection, its actions first (search spec 6.10).
+    photos.hooks.selectionBar = { [weak self] _ in AnyView(SelectionBar(selection, search: { self?.searchWithSelection() })) }
     photos.hooks.rest = { readiness.prepare($0) }
     photos.hooks.tileActions = { [weak selection] in selection?.tileActions($0) ?? [] }
+    // The Library's options for the first search, when the tab first shows; never in read-only mode, which has no search.
+    photos.hooks.shown = { [weak self] view in
+      guard let self, !self.isReadOnly else { return }
+      search.warm(.photos(view))
+    }
+    connectSearch()
     connectActions()
     connectDetails()
     connectCollections()
@@ -423,6 +454,8 @@ import UITimeline
     let engine = core.backup
     actions.hooks.upload = { _ = try await engine.upload($0) }
     main.photos.hooks.setUpBackup = { [weak self] in self?.showBackup() }
+    connectSearchActions()
+    connectSearchEntries()
     // Last: the actions offer in the viewer only what has a hook by now (Add to, upload, link).
     viewer.items = ActionItems.make(actions) { [weak self] in self?.viewerPlace ?? ActionPlace(.photos) } + viewer.items
     main.shell.toasts = toasts
@@ -526,7 +559,9 @@ import UITimeline
     // A space's albums and folders (19) find their own way; only the bar and linking from an album are the app's.
     spaces.hooks.albumSelectionBar = { [weak self] scene in
       guard let self else { return AnyView(EmptyView()) }
-      return AnyView(SelectionBar(bars.model(scene.grid, actions, flights, place: ActionPlace(.spaceAlbum))))
+      return AnyView(SelectionBar(bars.model(scene.grid, actions, flights, place: ActionPlace(.spaceAlbum)), search: { [weak self] in
+        self?.searchWithSelection()
+      }))
     }
     if spaces.hasSpaceAlbums {
       let sheets = sheets
@@ -597,6 +632,22 @@ import UITimeline
     let toasts = toasts, sync = core.sync
     cleanup.hooks.say = { text, undo in toasts.say(text, undo: undo) }
     cleanup.hooks.changed = { sync.request() }
+    // What it trashed on the server goes from this device too (owner's request 2026-12-05), through the one way photos leave
+    // it: the backup screen's for photos deleted on the server.
+    let backup = backup, strings = main.strings
+    cleanup.hooks.trashedOnServer = { ids in
+      let assets = ids.compactMap(RemoteId.init)
+      Task { @MainActor in
+        let outcome = await backup.deleteCopies(of: assets) {
+          let before = sync.status.value.completedAt
+          sync.request()
+          let end = ContinuousClock.now + .seconds(30)
+          while sync.status.value.completedAt == before, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(200)) }
+        }
+        guard let outcome, outcome.deleted > 0 || outcome.declined || outcome.failed else { return }
+        toasts.say(strings.removed(outcome))
+      }
+    }
     cleanup.hooks.openInLibrary = { [weak self] asset in self?.openPhoto(asset.id) }
     // "Show that day" is the app's search, which waits for 21: until then the details sheet offers nothing for it.
     cleanup.hooks.showDay = nil
@@ -706,9 +757,20 @@ import UITimeline
 
   func show(
     _ key: RowKey, _ rect: CGRect?, over surface: any ViewerSurface, kind: ViewerSurfaceKind = .normal,
-    place: ActionPlace = ActionPlace(.photos)
+    place: ActionPlace = ActionPlace(.photos), waited: Bool = false
   ) {
-    guard open == nil, let window = main.photos.grid.view?.window ?? Sheets.keyWindow() else { return }
+    guard open == nil, !opening, let window = main.photos.grid.view?.window ?? Sheets.keyWindow() else { return }
+    let covers = surface.thumbs.covers
+    // Once: a picture that cannot be had opens as before, rather than being waited for again and again.
+    if !waited, covers.peek(key, .small) == nil, covers.peek(key, .large) == nil {
+      opening = true
+      Task { @MainActor [weak self] in
+        await Self.wait(for: key, covers, most: .milliseconds(180))
+        self?.opening = false
+        self?.show(key, rect, over: surface, kind: kind, place: place, waited: true)
+      }
+      return
+    }
     let controller = ViewerController(viewer, over: surface, at: key, from: rect, kind: kind)
     openSurface = surface
     viewerPlace = place
@@ -727,4 +789,12 @@ import UITimeline
   }
 
   func closeViewer() { open?.close() }
+
+  /// Until the small whole picture is in memory, or for so long at most, whichever comes first.
+  private static func wait(for key: RowKey, _ covers: Covers, most: Duration) async {
+    // Not awaited: a slow load goes on for the next time, and the wait ends on time.
+    Task.detached(priority: .userInitiated) { _ = await covers.load(key, .small) }
+    let end = ContinuousClock.now + most
+    while covers.peek(key, .small) == nil, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(8)) }
+  }
 }

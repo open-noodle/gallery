@@ -141,15 +141,7 @@ struct RatingPart: View {
       let shown = asked ?? said
       Section(strings(S.rating)) {
         HStack(spacing: 6) {
-          ForEach(1...5, id: \.self) { n in
-            Button { set(n == shown ? nil : n) } label: {
-              Image(systemName: n <= (shown ?? 0) ? "star.fill" : "star").font(.title2)
-                .foregroundStyle(n <= (shown ?? 0) ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
-            }
-            .buttonStyle(.plain)
-            .disabled(access != .allowed)
-            .accessibilityHidden(true)
-          }
+          StarRow(shown, isEnabled: access == .allowed, set: set)
           Spacer()
           if access == .allowed && shown != nil {
             Button(strings(S.rating_clear)) { set(nil) }.font(.subheadline)
@@ -219,64 +211,9 @@ struct TagsPart: View {
   }
 
   private func chip(_ tag: PhotoTag, remove: EditAccess) -> some View {
-    HStack(spacing: 4) {
-      Button(tag.value) { edits.hooks.openTag?(tag) }
-        .buttonStyle(.plain).lineLimit(1)
-        .disabled(edits.hooks.openTag == nil)
-        .accessibilityHint(edits.hooks.openTag == nil ? "" : strings(S.view_all))
-      if remove == .allowed {
-        Button {
-          Task { await edits.removeTag(row, tag) }
-        } label: {
-          Image(systemName: "xmark").font(.caption2.weight(.bold))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(strings(S.remove_tag))
-      }
-    }
-    .font(.subheadline)
-    .padding(.horizontal, 10)
-    .padding(.vertical, 6)
-    .background(Capsule().fill(.tint.opacity(0.12)))
-    .overlay(Capsule().strokeBorder(.separator))
-    .contextMenu { Button(strings(S.copy_to_clipboard), systemImage: "doc.on.doc") { UIPasteboard.general.string = tag.value } }
-  }
-}
-
-/// Lines of chips that wrap, mirrored for right to left by SwiftUI.
-struct FlowLayout: Layout {
-  let spacing: CGFloat
-
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    let width = proposal.width ?? .infinity
-    var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
-    for s in subviews {
-      let size = s.sizeThatFits(ProposedViewSize(width: width, height: nil))
-      if x > 0 && x + size.width > width {
-        y += line + spacing
-        x = 0
-        line = 0
-      }
-      x += size.width + spacing
-      widest = max(widest, x - spacing)
-      line = max(line, size.height)
-    }
-    return CGSize(width: width.isFinite ? width : widest, height: y + line)
-  }
-
-  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-    var x = bounds.minX, y = bounds.minY, line: CGFloat = 0
-    for s in subviews {
-      let size = s.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
-      if x > bounds.minX && x + size.width > bounds.maxX {
-        y += line + spacing
-        x = bounds.minX
-        line = 0
-      }
-      s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-      x += size.width + spacing
-      line = max(line, size.height)
-    }
+    TagChip(
+      tag.value, open: edits.hooks.openTag.map { open in { open(tag) } },
+      remove: remove == .allowed ? { Task { await edits.removeTag(row, tag) } } : nil)
   }
 }
 

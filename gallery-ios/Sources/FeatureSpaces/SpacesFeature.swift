@@ -181,6 +181,7 @@ public final class SpaceScene {
   init(_ id: RemoteId, _ spaces: SpacesFeature) {
     self.spaces = spaces
     model = SpacePageModel(id, spaces.ports)
+    model.known = spaces.list.all.first { $0.id == id }
     let words = DateText(locale: spaces.strings.locale.locale)
     grid = TimelineModel(spaces.pictures.thumbs, details: spaces.pictures.tileDetails, strings: spaces.strings, words: words)
     let settings = spaces.ports.settings.value
@@ -188,10 +189,10 @@ public final class SpaceScene {
     // A space's own tiles carry no space badge: every one of them is in it.
     grid.badgeRules = BadgeRules(notBackedUp: settings.storageIndicator, spaces: false)
     if let target = spaces.target(of: id) {
-      grid.restore(.init(place: GridPlace(key: target, y: Approved.Hero.height), density: settings.density ?? Density.initial, mode: .all))
+      grid.restore(.init(place: GridPlace(key: target, y: Approved.Hero.height), density: TimelineModel.openingDensity(kept: settings.density) ?? Density.initial, mode: .all))
     } else if let place = spaces.place(of: id) {
       grid.restore(place)
-    } else if let density = settings.density {
+    } else if let density = TimelineModel.openingDensity(kept: settings.density) {
       grid.restore(.init(place: nil, density: density, mode: .all))
     }
     spaces.pictures.listen(self) { [weak grid] in grid?.detailsChanged() }
@@ -202,5 +203,15 @@ public final class SpaceScene {
 
   public var chosen: Set<RowKey> { grid.view?.chosen ?? [] }
   public func clearSelection() { grid.view?.clearSelection() }
+}
+
+extension SpacesFeature {
+  // MARK: From the search field (search spec 6.7.1, C8)
+
+  /// Photos into a space named by a row of search's field: what the space picker does, in its words. Photos it would refuse
+  /// whole are not sent, and why is said.
+  public func add(_ photos: [AssetRef], toSpace id: RemoteId) async -> (text: String, isDone: Bool) {
+    await SpaceAdding.add(photos, to: id, via: ports.spaces, timelines: ports.timelines, viewer: ports.viewer(), strings)
+  }
 }
 #endif

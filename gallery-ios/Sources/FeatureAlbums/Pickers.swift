@@ -54,7 +54,7 @@ struct PhotoPickerScreen: View {
     grid.hasPeriods = false
     let settings = albums.ports.settings.value
     grid.badgeRules = BadgeRules(notBackedUp: true, spaces: settings.spaceBadges)
-    if let density = settings.density { grid.restore(.init(place: nil, density: density, mode: .all)) }
+    if let density = TimelineModel.openingDensity(kept: settings.density) { grid.restore(.init(place: nil, density: density, mode: .all)) }
     return grid
   }
 

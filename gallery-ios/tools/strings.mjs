@@ -108,6 +108,8 @@ function main() {
     }
     writeFileSync(join(out, 'strings', 'plurals.json'), JSON.stringify(rules));
     writeFileSync(join(out, 'strings', 'locales.json'), JSON.stringify(list.map(([, tag]) => tag)));
+    // The keys by position, for what names its strings as data (search's widget catalogue): `S.named`.
+    writeFileSync(join(out, 'strings', 'keys.json'), JSON.stringify(keys));
     writeFileSync(
       join(out, 'S.swift'),
       '// Generated from i18n/en.json by gallery-ios/tools/strings.mjs.\n\n' +

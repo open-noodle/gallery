@@ -20,16 +20,16 @@ struct DeletedOnServerPageTests {
     }
   }
 
-  private func photo(_ name: String) -> DeletedOnServer {
+  private func photo(_ name: String, sha1: UInt8 = 1) -> DeletedOnServer {
     DeletedOnServer(
-      device: DeviceKey(name), row: RowKey(low: 1), name: name, createdAt: 0, sha1: Data(repeating: 1, count: 20),
+      device: DeviceKey(name), row: RowKey(low: 1), name: name, createdAt: 0, sha1: Data(repeating: sha1, count: 20),
       version: DeviceVersion(adjustedAt: nil, createdAt: 0, width: nil, height: nil, resourceName: ""), isInherited: false,
       isInTrash: true
     )
   }
 
   @Test func onlyTheChosenOfWhatIsOfferedNowAreHandedOn() async {
-    let removal = Removal(), offered = ["a", "b", "c"].map(photo)
+    let removal = Removal(), offered = ["a", "b", "c"].map { photo($0) }
     var outcome = await BackupModel.delete([DeviceKey("a"), DeviceKey("c"), DeviceKey("gone")], of: offered, with: removal)
     #expect(removal.asked == [[DeviceKey("a"), DeviceKey("c")]])
     #expect(outcome == DeviceDeletionOutcome(deleted: 2))
@@ -42,8 +42,17 @@ struct DeletedOnServerPageTests {
     #expect(removal.asked.count == 2 && outcome.failed)
   }
 
+  /// Cleanup's trash takes from this device only the copies of what it trashed: other photos deleted on the server stay offered
+  /// on the backup screen, for the user to decide.
+  @Test func cleanupTakesOnlyTheCopiesOfWhatItTrashed() {
+    let offered = [photo("a", sha1: 1), photo("b", sha1: 2), photo("c", sha1: 1), photo("d", sha1: 3)]
+    #expect(BackupModel.copies(of: [Data(repeating: 1, count: 20)], in: offered) == [DeviceKey("a"), DeviceKey("c")])
+    #expect(BackupModel.copies(of: [Data(repeating: 9, count: 20)], in: offered).isEmpty)
+    #expect(BackupModel.copies(of: [], in: offered).isEmpty)
+  }
+
   @Test func whatStayedIsSaid() async {
-    let removal = Removal(), offered = ["a", "b", "c"].map(photo)
+    let removal = Removal(), offered = ["a", "b", "c"].map { photo($0) }
     removal.state.withLock { $0.answer = { _ in CopyDeletion(deleted: [DeviceKey("a")], kept: [DeviceKey("b"): .differs, DeviceKey("c"): .gone]) } }
     #expect(await BackupModel.delete(nil, of: offered, with: removal) == DeviceDeletionOutcome(deleted: 1, kept: 2))
     removal.state.withLock { $0.answer = { _ in CopyDeletion(declined: true) } }
@@ -75,7 +84,10 @@ struct DeletedOnServerPageTests {
   @Test(arguments: SayTests.locales.dropFirst())
   func theWordsAreTranslated(_ tag: String) {
     let tr = StringCatalog.shared.strings(AppLocale(tag)), en = StringCatalog.shared.strings(.english)
-    for key in [S.backup_deleted_on_server_text, S.backup_keep_on_device, S.backup_deleted_for_good] {
+    for key in [
+      S.backup_deleted_on_server_text, S.backup_keep_on_device, S.backup_deleted_for_good, S.backup_review,
+      S.backup_deleted_on_server_short,
+    ] {
       #expect(tr(key) != en(key) && !tr(key).isEmpty, "\(tag) \(key)")
     }
     let title = tr.count(S.backup_deleted_on_server_title, 3)

@@ -16,6 +16,10 @@ public struct ShelfTitle: View {
     self.action = action
   }
 
+  /// Between one section of the Library and the next, and between a title and what it names: the same everywhere.
+  public static let above: CGFloat = 26
+  public static let below: CGFloat = 10
+
   public var body: some View {
     HStack(alignment: .firstTextBaseline) {
       if let more {
@@ -36,7 +40,7 @@ public struct ShelfTitle: View {
       if let action { Button(action.0, action: action.1).font(.body.weight(.semibold)) }
     }
     .accessibilityAddTraits(.isHeader)
-    .padding(.horizontal, 18).padding(.top, 22).padding(.bottom, 6)
+    .padding(.horizontal, 18).padding(.top, Self.above).padding(.bottom, Self.below)
   }
 }
 #endif

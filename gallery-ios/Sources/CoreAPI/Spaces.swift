@@ -217,3 +217,30 @@ public func spacesToAddTo(_ spaces: [Space], _ context: SpaceContext, query: Str
     return order != 0 ? order < 0 : utf16Order("\($0.id)", "\($1.id)") < 0
   }
 }
+
+// MARK: List search (search spec 6.9)
+
+/// The Spaces list's filter row while searching: All · My spaces · Shared with me.
+public enum SpaceFilter: String, CaseIterable, Sendable { case all, mine, sharedWithMe }
+
+/// The list's search: by name, by fuzzy matching, with every member chosen with "@", and whose `filter` says, in the list's
+/// own order. A role that has not arrived is not the viewer's own.
+public func searchSpaces(_ spaces: [Space], _ query: ListQuery, _ filter: SpaceFilter = .all) -> [Space] {
+  let with = Set(query.tokens.map(\.id))
+  let kept = spaces.filter { space in
+    let isWanted = switch filter {
+    case .all: true
+    case .mine: space.role == .owner
+    case .sharedWithMe: space.role != .owner
+    }
+    return isWanted && with.isSubset(of: space.members.map { "\($0.user.id)" })
+  }
+  return ListMatch.kept(kept, query.words) { [$0.name] }
+}
+
+/// The members "@" offers, the viewer not among them, each once with how many spaces they are in.
+public func spaceMembers(_ spaces: [Space], except viewer: RemoteId?) -> [ListPerson] {
+  ListMatch.people(spaces) { space in
+    space.members.filter { $0.user.id != viewer }.map { ListToken(id: "\($0.user.id)", name: $0.user.name) }
+  }
+}

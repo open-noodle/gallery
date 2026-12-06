@@ -653,3 +653,100 @@ struct SpaceTargetsTests {
     }
   }
 }
+
+/// The Spaces list's search (search spec 6.9): fuzzy matching in the list's sort, a filter row (All · My spaces · Shared with
+/// me) while searching, member tokens from "@", and ending the search gives the list back as it was.
+@MainActor
+struct SpacesListSearchTests {
+  private func list(_ desk: Desk, _ body: @MainActor (SpacesModel) async throws -> Void) async throws {
+    let model = SpacesModel(desk.ports)
+    try await running { await model.run() } _: { try await body(model) }
+  }
+
+  private var spaces: [Space] {
+    let members = [SpaceMember(person(me, "Me"), .owner), SpaceMember(person(anna, "Anna"), .viewer)]
+    return [
+      makeSpace(1, "Grandma's garden", role: .owner, members: members, activity: 9), makeSpace(2, "Climbing club", role: .viewer, activity: 5),
+      makeSpace(3, "Gardening", role: .editor, members: members, activity: 1),
+    ]
+  }
+
+  /// Given the list by recent activity, when "garden" is typed with a typo, then the gardens stay in that order, and a sort
+  /// chosen while filtering applies to them.
+  @Test func typingFiltersInTheListsSort() async throws {
+    let desk = Desk()
+    desk.list.set(.ready(spaces))
+    try await list(desk) { model in
+      try await eventually { model.shown.count == 3 }
+      model.startSearch()
+      model.listQuery = ListQuery(text: "gardn")
+      #expect(model.shown.map(\.name) == ["Grandma's garden", "Gardening"])
+      model.choose(.name)
+      #expect(model.shown.map(\.name) == ["Gardening", "Grandma's garden"], "the sort kept while filtering")
+    }
+  }
+
+  /// Given the filter row and a member token, then Mine keeps the viewer's own spaces and "with Anna" the spaces she is in;
+  /// "@" offers the members other than the viewer.
+  @Test func theFilterRowAndMemberTokens() async throws {
+    let desk = Desk()
+    desk.list.set(.ready(spaces))
+    try await list(desk) { model in
+      try await eventually { model.shown.count == 3 }
+      model.startSearch()
+      model.filter = .mine
+      #expect(model.shown.map(\.name) == ["Grandma's garden"])
+      model.filter = .sharedWithMe
+      #expect(model.shown.map(\.name) == ["Climbing club", "Gardening"])
+      model.filter = .all
+      model.listQuery = ListQuery(text: "@")
+      #expect(model.people.map(\.name) == ["Anna"])
+      guard let anna = model.people.first else { return }
+      var q = model.listQuery
+      q.add(anna)
+      model.listQuery = q
+      #expect(model.shown.map(\.name) == ["Grandma's garden", "Gardening"])
+    }
+  }
+
+  /// Given the list's count line, when a member token or the filter row narrows the list, then it says how many of all are
+  /// shown, as it does for typed text; with nothing narrowing it, just how many (search spec 6.9).
+  @Test func theCountLineCountsWhatIsShown() async throws {
+    let desk = Desk()
+    desk.list.set(.ready(spaces))
+    try await list(desk) { model in
+      try await eventually { model.shown.count == 3 }
+      #expect(model.countLine == SpacesCountLine(shown: 3, total: nil, query: ""))
+      model.startSearch()
+      #expect(model.countLine == SpacesCountLine(shown: 3, total: nil, query: ""), "searching, nothing set yet")
+      guard let anna = model.people.first else { return }
+      var q = model.listQuery
+      q.add(anna)
+      model.listQuery = q
+      #expect(model.countLine == SpacesCountLine(shown: 2, total: 3, query: ""), "with Anna: 2 of 3")
+      q.text = " gardn "
+      model.listQuery = q
+      #expect(model.countLine == SpacesCountLine(shown: 2, total: 3, query: "gardn"))
+      model.listQuery = ListQuery()
+      model.filter = .mine
+      #expect(model.countLine == SpacesCountLine(shown: 1, total: 3, query: ""), "My spaces: 1 of 3")
+    }
+  }
+
+  /// Given a search with a filter and a token, when it ends, then the list is the one before it, and the filter row is gone
+  /// with its choice.
+  @Test func endingGivesTheListBack() async throws {
+    let desk = Desk()
+    desk.list.set(.ready(spaces))
+    try await list(desk) { model in
+      try await eventually { model.shown.count == 3 }
+      let before = model.shown
+      model.startSearch()
+      model.filter = .mine
+      model.listQuery = ListQuery(text: "zzz")
+      #expect(model.content == .empty(.noMatch))
+      model.endSearch()
+      #expect(!model.isSearching && model.filter == .all && model.listQuery == ListQuery() && model.shown == before)
+    }
+  }
+}

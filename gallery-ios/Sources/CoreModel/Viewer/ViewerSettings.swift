@@ -13,5 +13,7 @@ public struct ViewerSettings: Hashable, Codable, Sendable {
   public var startsMuted = false
   /// Apple's text recognition on the photo in front (40); on, as in the system's Photos app.
   public var liveText = true
+  /// HDR photos at their full brightness, brighter than the rest of the screen; off, as bright as everything else.
+  public var hdr = false
   public init() {}
 }

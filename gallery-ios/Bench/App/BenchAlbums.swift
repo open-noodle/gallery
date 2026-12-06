@@ -7,6 +7,14 @@ import GalleryStrings
 import SwiftUI
 import UITimeline
 
+/// Settings a bench run keeps in memory only. Kept between launches, a sort chosen by one UI test reached the next test,
+/// and choosing the same sort again reverses it, so the Albums tests failed on every second run.
+final class BenchMemoryStore: SettingsStore, @unchecked Sendable {
+  private var text: String?
+  func read() -> String? { text }
+  func write(_ text: String) { self.text = text }
+}
+
 /// Albums over the bundled library, as a server of one's own would have them: `-albumsState empty|offline|arriving|failed|many`
 /// shows the other states, `-refuse 1` a server that says no, `-role viewer|editor` whose they are.
 @MainActor final class BenchAlbums {
@@ -18,7 +26,7 @@ import UITimeline
     self.library = library
     let offline = library.state == "offline"
     let ports = AlbumsPorts(
-      albums: library, timelines: library, uploads: library, settings: AppSettingsPort(DefaultsStore("bench-albums")),
+      albums: library, timelines: library, uploads: library, settings: AppSettingsPort(BenchMemoryStore()),
       status: {
         AsyncStream { put in
           put.yield(AlbumsStatus(
@@ -284,7 +292,24 @@ final class BenchAlbumLibrary: AlbumsPort, TimelinePort, CollectionUploads, @unc
       self.library = library
     }
 
-    func states() -> AsyncStream<TimelineState> { library.states(scope) }
+    /// `-albumLoad 3`: an album's photos take that many seconds to come, to see its page while they load.
+    func states() -> AsyncStream<TimelineState> {
+      let delay = UserDefaults.standard.double(forKey: "albumLoad")
+      guard delay > 0, case .album = scope else { return library.states(scope) }
+      let library = library, scope = scope
+      return AsyncStream(bufferingPolicy: .bufferingNewest(1)) { put in
+        put.yield(.loading)
+        let task = Task {
+          try? await Task.sleep(for: .seconds(delay))
+          for await state in library.states(scope) {
+            if Task.isCancelled { break }
+            put.yield(state)
+          }
+          put.finish()
+        }
+        put.onTermination = { _ in task.cancel() }
+      }
+    }
     func refresh() {}
   }
 }

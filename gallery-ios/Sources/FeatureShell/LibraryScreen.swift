@@ -87,12 +87,13 @@ public struct LibraryScreen: View {
             ForEach(Array(shown.enumerated()), id: \.element.id) { index, row in item(row, last: index == shown.count - 1) }
           }
           .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: Corner.large, style: .continuous))
-          .padding(.horizontal, 16).padding(.top, 28).padding(.bottom, 30)
+          .padding(.horizontal, 16).padding(.top, ShelfTitle.above).padding(.bottom, 30)
         }
       }
       .frame(maxWidth: 1100)
       .frame(maxWidth: .infinity)
     }
+    .scrollsUnderHeader()
     .background { ZStack { Color(.systemGroupedBackground); PageTint() }.ignoresSafeArea() }
     .navigationTitle(tr(S.collections))
     .shellToolbar(avatar: true)

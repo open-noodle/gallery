@@ -588,6 +588,30 @@ final class MovingTests: GridCase {
 }
 
 final class ModelTests: GridCase {
+  /// Search results stand in the page's grid (search spec 6.3): the page's own lists keep coming and wait, Years, Months and
+  /// All read the results, and the page's latest own list comes back at the end.
+  func testResultsCoverThePageUntilTheyEnd() {
+    let m = TimelineModel(Thumbs(GridCase.source), details: details, strings: grid.strings)
+    func index(_ n: Int, from: Int) -> TimelineIndex {
+      TimelineIndex(IndexSnapshot(
+        version: Int64(from + n), keysLow: (0..<n).map { Int64(from + $0) }, days: (0..<n).map { Int32(20_000 - $0 * 40) },
+        colors: Array(repeating: 0, count: n), flags: Array(repeating: 0, count: n)))
+    }
+    let own = index(10, from: 0), results = index(3, from: 100), newer = index(11, from: 0)
+    m.update(own)
+    XCTAssertFalse(m.isCovered)
+    m.cover(results, fresh: true)
+    XCTAssertTrue(m.isCovered && m.index === results)
+    XCTAssertEqual(m.index.starts(.month).count, 3, "the results' months")
+    m.update(newer)
+    XCTAssertTrue(m.index === results, "the page's own list waits")
+    m.uncover()
+    XCTAssertFalse(m.isCovered)
+    XCTAssertTrue(m.index === newer, "the page's latest own list")
+    m.update(own)
+    XCTAssertTrue(m.index === own)
+  }
+
   /// The system folds the tab bar on the way down and opens it only at the top. A way back up by hand asks for it, once it went
   /// a turn in that direction, and only until the system says it is open, the user turns down again or the grid rests: the
   /// next drag down must find the system's own behaviour, or the system ignores that drag. A tremble, a jump, the spring back
@@ -735,6 +759,22 @@ final class ModelTests: GridCase {
     XCTAssertEqual(m.mode, .all, "there is nothing to group")
     m.update(GridCase.first)
     XCTAssertNotEqual(m.titleMonth, -1)
+  }
+
+  /// A timeline opens at the zoom last settled on in any timeline, not at the one kept when the app last went to the
+  /// background (owner, 2026-12-06: albums and spaces opened far out after Photos had been zoomed in).
+  func testATimelineOpensAtTheZoomLastSettledOnAnywhere() async throws {
+    let m = TimelineModel(Thumbs(GridCase.source), details: details, strings: grid.strings)
+    m.attach(grid)
+    m.update(GridCase.first)
+    await settle(2)
+    grid.zoomTo(4)
+    for _ in 0..<100 where grid.zooming || grid.settled != 4 { await wait(0.05) }
+    XCTAssertEqual(grid.settled, 4)
+    XCTAssertEqual(TimelineModel.openingDensity(kept: 1), 4, "the zoom just settled on, not the kept one")
+    grid.zoomTo(1)
+    for _ in 0..<100 where grid.zooming || grid.settled != 1 { await wait(0.05) }
+    XCTAssertEqual(TimelineModel.openingDensity(kept: 4), 1, "zooming back in counts too")
   }
 
   func testRestores() async throws {

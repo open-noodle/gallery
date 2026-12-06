@@ -28,49 +28,42 @@ struct DeletedOnServerActions {
 struct DeletedOnServerCard: View {
   let model: BackupModel
   let count: Int
-  let say: (String) -> Void
   let open: () -> Void
-  @State private var isActing = false
+  @State private var photos: [DeletedOnServer] = []
   @Environment(\.strings) private var tr
 
-  var body: some View {
-    let actions = DeletedOnServerActions(model: model, tr: tr, say: say)
-    VStack(alignment: .leading, spacing: 6) {
-      Label {
-        Text(tr.count(S.backup_deleted_on_server_title, count)).font(.headline)
-      } icon: {
-        Image(systemName: "trash").foregroundStyle(.secondary)
-      }
-      .accessibilityAddTraits(.isHeader)
-      Text(tr(S.backup_deleted_on_server_text)).font(.subheadline).foregroundStyle(.secondary)
-    }
-    .accessibilityElement(children: .combine)
-    .accessibilityIdentifier("deleted-on-server")
-    Button(tr(S.control_bottom_app_bar_delete_from_local)) { act { await actions.delete(nil) } }
-      .button(.destructive, wide: true)
-      .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-      .listRowBackground(Color.clear)
-      .disabled(isActing)
-      .accessibilityIdentifier("deleted-on-server-delete")
-    Button(tr(S.backup_keep_on_device)) { act { await actions.keep(nil) } }
-      .button(.secondary, wide: true)
-      .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-      .listRowBackground(Color.clear)
-      .disabled(isActing)
-      .accessibilityIdentifier("deleted-on-server-keep")
-    Button(tr(S.view_all)) { open() }
-      .disabled(isActing)
-      .accessibilityHint(tr(S.backup_trash_own))
-      .accessibilityIdentifier("deleted-on-server-see")
-  }
+  /// Pictures shown on the card; the rest are a number.
+  static let shown = 4
 
-  private func act(_ body: @escaping @MainActor () async -> Void) {
-    guard !isActing else { return }
-    isActing = true
-    Task {
-      await body()
-      isActing = false
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      VStack(alignment: .leading, spacing: 4) {
+        Label {
+          Text(tr.count(S.backup_deleted_on_server_title, count)).font(.headline)
+        } icon: {
+          Image(systemName: "trash").foregroundStyle(Tone.warn.color(.orange))
+        }
+        .accessibilityAddTraits(.isHeader)
+        Text(tr(S.backup_deleted_on_server_short)).font(.subheadline).foregroundStyle(.secondary)
+      }
+      .accessibilityElement(children: .combine)
+      if !photos.isEmpty {
+        HStack(spacing: 6) {
+          ForEach(photos.prefix(Self.shown), id: \.device) { DeviceThumb(row: $0.row, load: model.ports.thumbnail) }
+          if count > Self.shown {
+            Text("+\((count - Self.shown).formatted(.number.locale(tr.locale.locale)))")
+              .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).padding(.leading, 4)
+          }
+        }
+        .accessibilityHidden(true)
+      }
+      Button(tr(S.backup_review)) { open() }
+        .button(.main, wide: true)
+        .accessibilityIdentifier("deleted-on-server-review")
     }
+    .padding(.vertical, 6)
+    .accessibilityIdentifier("deleted-on-server")
+    .task(id: count) { photos = await model.deletedOnServer() ?? [] }
   }
 }
 
@@ -89,24 +82,6 @@ struct DeletedOnServerScreen: View {
     let picked = (photos ?? []).map(\.device).filter(chosen.contains)
     List {
       Section { Text(tr(S.backup_deleted_on_server_text)).foregroundStyle(.secondary) }
-      if let photos, !photos.isEmpty {
-        Section {
-          Button(tr(S.control_bottom_app_bar_delete_from_local)) { act { await actions.delete(Set(picked)) } }
-            .button(.destructive, wide: true)
-            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-            .listRowBackground(Color.clear)
-            .disabled(isActing || picked.isEmpty)
-            .accessibilityIdentifier("delete-chosen")
-          Button(tr(S.backup_keep_on_device)) { act { await actions.keep(Set(picked)) } }
-            .button(.secondary, wide: true)
-            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-            .listRowBackground(Color.clear)
-            .disabled(isActing || picked.isEmpty)
-            .accessibilityIdentifier("keep-chosen")
-        } footer: {
-          Text(tr(S.selected_count, ["count": .number(picked.count)]))
-        }
-      }
       Section {
         if let photos {
           if photos.isEmpty { Text(tr(S.backup_nothing_left)).foregroundStyle(.secondary) }
@@ -129,6 +104,25 @@ struct DeletedOnServerScreen: View {
           .disabled(isActing)
           .accessibilityIdentifier("choose-all")
         }
+      }
+    }
+    .safeAreaInset(edge: .bottom) {
+      if let photos, !photos.isEmpty {
+        VStack(spacing: 8) {
+          Text(tr(S.selected_count, ["count": .number(picked.count)])).font(.footnote).foregroundStyle(.secondary)
+          Button(tr(S.control_bottom_app_bar_delete_from_local)) { act { await actions.delete(Set(picked)) } }
+            .button(.destructive, wide: true)
+            .disabled(isActing || picked.isEmpty)
+            .accessibilityIdentifier("delete-chosen")
+          Button(tr(S.backup_keep_on_device)) { act { await actions.keep(Set(picked)) } }
+            .button(.secondary, wide: true)
+            .disabled(isActing || picked.isEmpty)
+            .accessibilityIdentifier("keep-chosen")
+        }
+        .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 8)
+        .frame(maxWidth: 600)
+        .frame(maxWidth: .infinity)
+        .background(.bar)
       }
     }
     .formWidth()

@@ -125,6 +125,8 @@ public struct StringCatalog: Sendable {
   private let folder: URL?
   private let rules: [String: [String]]
   private let english: [String?]
+  /// Each key's position, by its name in en.json.
+  let positions: [String: Int]
 
   public static let shared = StringCatalog()
 
@@ -133,6 +135,7 @@ public struct StringCatalog: Sendable {
     locales = (Self.read(folder, "locales", [String].self) ?? ["en"]).map { AppLocale($0) }
     rules = Self.read(folder, "plurals", [String: [String]].self) ?? [:]
     english = Self.read(folder, "en", [String?].self) ?? []
+    positions = Dictionary((Self.read(folder, "keys", [String].self) ?? []).enumerated().map { ($1, $0) }) { a, _ in a }
   }
 
   public func strings(_ locale: AppLocale) -> Strings {
@@ -197,4 +200,10 @@ public struct AppLocale: Hashable, Sendable {
   }
 
   private static let canonical = ["iw": "he", "in": "id", "ji": "yi", "no": "nb", "nn": "nb"]
+}
+
+extension S {
+  /// A key by its name in en.json, for what names its strings as data rather than in code (search's widget catalogue keeps
+  /// string keys, search spec 6.15). Nil for a name en.json does not have.
+  public static func named(_ name: String) -> StringKey? { StringCatalog.shared.positions[name].map(StringKey.init) }
 }

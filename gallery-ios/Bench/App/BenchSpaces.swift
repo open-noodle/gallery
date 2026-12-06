@@ -19,7 +19,7 @@ import UITimeline
     self.library = library
     let offline = library.state == "offline", first = library.state == "first" || library.state == "arriving"
     let ports = SpacesPorts(
-      spaces: library, timelines: library, uploads: library, settings: AppSettingsPort(DefaultsStore("bench-spaces")),
+      spaces: library, timelines: library, uploads: library, settings: AppSettingsPort(BenchMemoryStore()),
       viewer: { BenchSpaceLibrary.me },
       status: {
         AsyncStream { put in
@@ -435,7 +435,24 @@ final class BenchSpaceLibrary: SpacesPort, SpaceAlbumsPort, TimelinePort, Collec
       self.library = library
     }
 
-    func states() -> AsyncStream<TimelineState> { library.states(scope) }
+    /// `-albumLoad 3`: a space's photos too take that many seconds to come, to see its page while they load.
+    func states() -> AsyncStream<TimelineState> {
+      let delay = UserDefaults.standard.double(forKey: "albumLoad")
+      guard delay > 0, case .space = scope else { return library.states(scope) }
+      let library = library, scope = scope
+      return AsyncStream(bufferingPolicy: .bufferingNewest(1)) { put in
+        put.yield(.loading)
+        let task = Task {
+          try? await Task.sleep(for: .seconds(delay))
+          for await state in library.states(scope) {
+            if Task.isCancelled { break }
+            put.yield(state)
+          }
+          put.finish()
+        }
+        put.onTermination = { _ in task.cancel() }
+      }
+    }
     func refresh() {}
   }
 }

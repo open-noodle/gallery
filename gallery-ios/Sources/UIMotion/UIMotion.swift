@@ -44,6 +44,8 @@ public enum Motion {
   public static let stagger = 0.028
   /// One run of the sync line along the top of the photos.
   public static let sweep = 1.4
+  /// One pass of the light across the squares of a page still loading its photos.
+  public static let shimmer = 1.6
   /// The logo swirling into its centre at the top of the timeline and the dates coming in after it, or back.
   public static let swirl = 1.1
   /// The logo coming back at the top: sooner, as somebody who goes to the top is looking for it.
@@ -61,6 +63,11 @@ public struct MotionPolicy: Hashable, Sendable {
   /// Opacity and color.
   public func fade(_ seconds: Double = Motion.quick) -> Animation {
     reduced ? .linear(duration: min(seconds, Motion.quick)) : .easeInOut(duration: seconds)
+  }
+
+  /// Edit mode's jiggle (search spec 6.6): back and forth for as long as it shows; none under Reduce Motion.
+  public var jiggle: Animation? {
+    reduced ? nil : .easeInOut(duration: Approved.Search.jiggleTime).repeatForever(autoreverses: true)
   }
 
   public static let full = MotionPolicy(reduced: false)

@@ -63,21 +63,27 @@ private struct AlbumPageContentView: View {
 
   var body: some View {
     GeometryReader { geo in
-      let hero = model.count > 0 ? min(Approved.Hero.height, geo.size.height * 0.62) : 0
+      let hero = model.shownCount > 0 ? min(Approved.Hero.height, geo.size.height * 0.62) : 0
       let top = geo.safeAreaInsets.top
       ZStack(alignment: .top) {
         TimelineLayers(
           grid, head: hero > 0 ? hero + 4 : top + 10,
           foot: geo.safeAreaInsets.bottom + Approved.Shell.foot + (width == .regular ? GroupingPill.height : 0) + (summary == nil ? 0 : 56),
-          overviewHead: hero > 0 ? hero + 12 : top + 12, rtl: direction == .rightToLeft
+          overviewHead: hero > 0 ? hero + 12 : top + 12,
+          // As high as in Photos, over the cover: under it the scrubber had too little room.
+          scrubHead: top + Approved.Shell.head - titleLift, rtl: direction == .rightToLeft
         )
         if hero > 0, let album = model.album {
           HeroHeader(grid, cover: album.cover, color: album.coverColor, height: hero) { words(album) }.ignoresSafeArea()
         }
-        states
+        // Over the cover, where it starts.
+        TimelineScrubbers(grid)
+        // While searching the grid is search's, which says when nothing matches (search spec 6.3).
+        if !grid.isSearching { states(head: hero > 0 ? hero + 4 : top + 10) }
         pendingPill
         GroupingPill(grid)
-        if grid.selecting {
+        // While searching, search stands the shared selection bar above its field (search spec 6.10, C4).
+        if grid.selecting, grid.searchHeader == nil {
           if let bar = albums.hooks.selectionBar { bar(scene) } else { AlbumSelectionBar(albums: albums, scene: scene) }
         }
       }
@@ -124,7 +130,7 @@ private struct AlbumPageContentView: View {
     VStack(alignment: .leading, spacing: 3) {
       Text(album.name).font(.system(size: 36, weight: .bold)).kerning(-0.8).lineLimit(2).minimumScaleFactor(0.6)
         .accessibilityAddTraits(.isHeader)
-      Text([grid.strings(S.memory_assets_count, ["count": .number(model.count)]), albums.dates(album)].compactMap { $0 }.joined(separator: ", "))
+      Text([grid.strings(S.memory_assets_count, ["count": .number(model.shownCount)]), albums.dates(album)].compactMap { $0 }.joined(separator: ", "))
         .font(.subheadline.weight(.medium)).opacity(0.88)
       if !album.description.isEmpty { Text(album.description).font(.subheadline).opacity(0.75).lineLimit(2) }
       if album.isShared, let members = model.details?.members { MemberCircles(members.map { albums.person($0.user) }).padding(.top, 8) }
@@ -136,7 +142,8 @@ private struct AlbumPageContentView: View {
 
   private var title: String {
     if grid.selecting { return tr(S.selected_count, ["count": .number(grid.selected)]) }
-    if model.content == .photos, grid.scrollY < 190, grid.mode == .all { return "" }
+    // The cover says the name, while the photos load too.
+    if model.content == .photos || model.content == .loading && model.shownCount > 0, grid.shownY < 190 { return "" }
     return model.album?.name ?? ""
   }
 
@@ -147,18 +154,22 @@ private struct AlbumPageContentView: View {
   }
 
   @ToolbarContentBuilder private var items: some ToolbarContent {
-    if !under.isEmpty {
+    if let search = grid.searchHeader, !grid.selecting {
+      // While searching, the count of the results under the name (search spec 6.3).
+      ToolbarItem(placement: .principal) { search(.bar(title.isEmpty ? nil : title)) }
+    } else if !under.isEmpty {
       ToolbarItem(placement: .principal) {
-        VStack(spacing: 0) {
+        // Words, not a button: no capsule, and lined up on the left over the whole width between the bar's buttons, so the
+        // name and the time under it stay where they are however long the time is (owner, 2026-12-05).
+        VStack(alignment: .leading, spacing: 0) {
           Text(title).font(.headline).lineLimit(1)
-          Text(under).font(.footnote.weight(.semibold)).foregroundStyle(.primary.opacity(0.78)).lineLimit(1).monospacedDigit()
+          Text(under).font(.footnote.weight(.semibold)).foregroundStyle(.primary.opacity(0.78)).lineLimit(1).minimumScaleFactor(0.8).monospacedDigit()
             .contentTransition(policy.reduced ? .opacity : .numericText(value: Double(grid.titleRange?.day ?? 0)))
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .padding(.horizontal, 16)
-        .frame(height: 44)
-        .glassEffect(.regular, in: .capsule)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
       }
     }
     if grid.selecting {
@@ -224,10 +235,11 @@ private struct AlbumPageContentView: View {
 
   // MARK: States
 
-  @ViewBuilder private var states: some View {
+  @ViewBuilder private func states(head: CGFloat) -> some View {
     switch model.content {
     case .photos, .gone: EmptyView()
-    case .loading: GridSkeleton(head: Approved.Shell.head).transition(.opacity)
+    // Under the cover, at the zoom the photos will come at (owner, 2026-12-06).
+    case .loading: GridSkeleton(head: head, level: grid.level).transition(.opacity)
     case .arriving: message("rectangle.stack", tr(S.timeline_arriving_title), "")
     case .failed:
       message("exclamationmark.triangle", tr(S.timeline_failed_title), tr(S.timeline_failed_subtitle), (tr(S.retry), { model.retry() }))

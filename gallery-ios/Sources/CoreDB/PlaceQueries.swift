@@ -12,7 +12,7 @@ public struct DatabasePlaces: PlacesLibrary {
 
   public func places(of viewer: RemoteId) -> AsyncThrowingStream<[Place], any Error> {
     db.observe([Self.places]) { sql in
-      try sql.query(Self.places, viewer) { Place(city: $0.text(0), cover: $0.id(1)) }
+      try sql.query(Self.places, viewer) { Place(city: $0.text(0), cover: $0.id(1), country: $0.textOrNil(3)) }
     }
   }
 
@@ -31,9 +31,9 @@ public struct DatabasePlaces: PlacesLibrary {
   }
 
   /// The viewer's own photos of the timeline, by city, each with its newest one: SQLite takes the other columns from the row
-  /// that `max` picked. By the bytes of the name, as Flutter's query orders them.
+  /// that `max` picked, the country too. By the bytes of the name, as Flutter's query orders them.
   static let places = """
-    SELECT e.city, r.id, max(r.created_at)
+    SELECT e.city, r.id, max(r.created_at), e.country
     FROM remote_exif e INDEXED BY remote_exif_city
     CROSS JOIN remote_asset r ON r.id = e.asset_id
     WHERE e.city IS NOT NULL AND r.owner_id = ?1 AND r.deleted_at IS NULL AND r.visibility = 'timeline'

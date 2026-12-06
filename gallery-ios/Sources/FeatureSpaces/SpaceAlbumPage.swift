@@ -21,7 +21,7 @@ public final class SpaceAlbumScene {
     grid.headings = settings.dayHeadings
     // Every photo of it is in the space already.
     grid.badgeRules = BadgeRules(notBackedUp: settings.storageIndicator, spaces: false)
-    if let density = settings.density { grid.restore(.init(place: nil, density: density, mode: .all)) }
+    if let density = TimelineModel.openingDensity(kept: settings.density) { grid.restore(.init(place: nil, density: density, mode: .all)) }
     spaces.pictures.listen(self) { [weak grid] in grid?.detailsChanged() }
     model.onIndex = { [weak grid] index, isOther in grid?.update(index, fresh: isOther) }
   }
@@ -77,9 +77,11 @@ private struct SpaceAlbumContentView: View {
           grid, head: geo.safeAreaInsets.top + 10, foot: geo.safeAreaInsets.bottom + Approved.Shell.foot + (width == .regular ? GroupingPill.height : 0),
           overviewHead: geo.safeAreaInsets.top + 12, rtl: direction == .rightToLeft
         )
-        states
+        // While searching the grid is search's, which says when nothing matches (search spec 6.3).
+        if !grid.isSearching { states }
         GroupingPill(grid)
-        if grid.selecting {
+        // While searching, search stands the shared selection bar above its field (search spec 6.10, C4).
+        if grid.selecting, grid.searchHeader == nil {
           if let bar = spaces.hooks.albumSelectionBar { bar(scene) } else { AlbumSelectionBar(scene: scene) }
         }
       }
@@ -127,7 +129,10 @@ private struct SpaceAlbumContentView: View {
   }
 
   @ToolbarContentBuilder private var items: some ToolbarContent {
-    if !underTitle.isEmpty {
+    if let search = grid.searchHeader, !grid.selecting {
+      // While searching, the count of the results under the name (search spec 6.3).
+      ToolbarItem(placement: .principal) { search(.bar(title)) }
+    } else if !underTitle.isEmpty {
       ToolbarItem(placement: .principal) {
         VStack(spacing: 0) {
           Text(title).font(.headline).lineLimit(1)
@@ -185,7 +190,7 @@ private struct SpaceAlbumContentView: View {
   @ViewBuilder private var states: some View {
     switch model.content {
     case .photos, .gone, .arriving: EmptyView()
-    case .loading: GridSkeleton(head: Approved.Shell.head).transition(.opacity)
+    case .loading: GridSkeleton(head: Approved.Shell.head, level: grid.level).transition(.opacity)
     case .failed:
       EmptyMessage("exclamationmark.triangle", tr(S.timeline_failed_title), tr(S.timeline_failed_subtitle), action: (tr(S.retry), { model.retry() }))
         .padding(.top, 60)

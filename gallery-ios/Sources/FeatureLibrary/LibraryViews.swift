@@ -67,7 +67,7 @@ public struct QuickTiles: View {
           }
         }
       }
-      .padding(.horizontal, 18).padding(.top, 18)
+      .padding(.horizontal, 18).padding(.top, ShelfTitle.above)
     }
   }
 

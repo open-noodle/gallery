@@ -35,8 +35,17 @@ public struct SearchCalls: Sendable {
       ?? ((version.major, version.minor, version.patch) > (5, 0, 0))
     return SearchServer(
       isGallery: isGallery, hasOptions: features?.searchOptions == true, localTakenRange: features?.localTakenRange == true,
-      favoritesAcrossSpaces: features?.searchFavoritesAcrossSpaces == true
+      favoritesAcrossSpaces: features?.searchFavoritesAcrossSpaces == true, features: features.map(Self.declared) ?? []
     )
+  }
+
+  /// The features that are on, by their names in the answer: a widget's server gate is one of them (search spec 6.15).
+  static func declared(_ features: DTO.ServerFeaturesDto) -> Set<String> {
+    Set(Mirror(reflecting: features).children.compactMap { child in
+      // An optional that is set casts as its value.
+      guard let name = child.label, child.value as? Bool == true else { return nil }
+      return name
+    })
   }
 
   // MARK: Options

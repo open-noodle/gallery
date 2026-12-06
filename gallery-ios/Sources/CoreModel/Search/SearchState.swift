@@ -138,7 +138,7 @@ public enum SearchDate: Hashable, Sendable {
 }
 
 public struct SearchFilters: Hashable, Sendable {
-  public private(set) var people: [SearchPerson] = []
+  public internal(set) var people: [SearchPerson] = []
   public private(set) var tags: [SearchTag] = []
   public private(set) var untagged = false
   public var place: SearchPlace?
@@ -200,11 +200,11 @@ public struct SearchState: Hashable, Sendable {
   /// What the sort menu offers.
   public var sorts: [SearchSort] { isQueryMode ? SearchSort.allCases : [.newest, .oldest] }
 
-  /// Enter on plain text. A different query starts over at relevance; `@` and `#` text only narrows the suggestions and
-  /// never runs. True when it was taken, so the field empties.
+  /// Enter on plain text. A different query starts over at relevance; text after a typing prefix (`@`, `#`, `/`, `>`) only
+  /// narrows the panel and never runs (search spec 6.7). True when it was taken, so the field empties.
   @discardableResult public mutating func submit(_ typed: String) -> Bool {
     let text = dartTrim(typed)
-    guard let first = text.unicodeScalars.first, first != "@", first != "#" else { return false }
+    guard let first = text.unicodeScalars.first, !"@#/>".unicodeScalars.contains(first) else { return false }
     if query != .text(text) {
       query = .text(text)
       sort = .relevance
@@ -247,5 +247,117 @@ public struct SearchState: Hashable, Sendable {
     case let .date(date, _): filters.date = date
     case let .smartSearch(text): submit(text)
     }
+  }
+}
+
+// MARK: Saving (search spec 6.2, C5)
+
+// A search is saved with the shell and read back by this version or a later one. A key that is missing, or a value this
+// version does not know, is its default: what a later version adds is lost, never the whole search.
+
+extension SearchSort: Codable {}
+extension SearchMediaType: Codable {}
+extension SearchAlbumFilter: Codable {}
+extension SearchQuickRange: Codable {}
+extension PersonProfile.Kind: Codable {}
+extension PersonProfile: Codable {}
+extension SearchPerson: Codable {}
+extension SearchTag: Codable {}
+extension SearchPlace: Codable {}
+extension SearchCamera: Codable {}
+extension SearchText: Codable {}
+extension SearchDate: Codable {}
+extension SearchQuery: Codable {}
+
+extension CalendarDay: Codable {
+  private enum Keys: String, CodingKey { case year, month, day }
+
+  public init(from decoder: any Decoder) throws {
+    let box = try decoder.container(keyedBy: Keys.self)
+    self.init(
+      year: try box.decode(Int.self, forKey: .year), month: try box.decode(Int.self, forKey: .month), day: try box.decode(Int.self, forKey: .day)
+    )
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var box = encoder.container(keyedBy: Keys.self)
+    try box.encode(year, forKey: .year)
+    try box.encode(month, forKey: .month)
+    try box.encode(day, forKey: .day)
+  }
+}
+
+/// Each element on its own: one this version cannot read is left out, the others are kept.
+private struct Lenient<T: Decodable>: Decodable {
+  let value: T?
+  init(from decoder: any Decoder) throws { value = try? T(from: decoder) }
+}
+
+extension KeyedDecodingContainer {
+  /// The value, or nil when it is missing or cannot be read.
+  func lenient<T: Decodable>(_ type: T.Type, _ key: Key) -> T? { (try? decodeIfPresent(Lenient<T>.self, forKey: key))??.value }
+
+  func lenientList<T: Decodable>(_ type: T.Type, _ key: Key) -> [T] {
+    ((try? decodeIfPresent([Lenient<T>].self, forKey: key)) ?? nil)?.compactMap(\.value) ?? []
+  }
+}
+
+extension SearchFilters: Codable {
+  private enum Keys: String, CodingKey {
+    case people, tags, untagged, place, camera, minRating, mediaType, favoritesOnly, album, archivedOnly, text, date
+  }
+
+  public init(from decoder: any Decoder) throws {
+    self.init()
+    let box = try decoder.container(keyedBy: Keys.self)
+    people = box.lenientList(SearchPerson.self, .people)
+    tags = box.lenientList(SearchTag.self, .tags)
+    untagged = box.lenient(Bool.self, .untagged) ?? false
+    if untagged { tags = [] }
+    place = box.lenient(SearchPlace.self, .place)
+    camera = box.lenient(SearchCamera.self, .camera)
+    minRating = box.lenient(Int.self, .minRating)
+    mediaType = box.lenient(SearchMediaType.self, .mediaType) ?? .all
+    favoritesOnly = box.lenient(Bool.self, .favoritesOnly) ?? false
+    album = box.lenient(SearchAlbumFilter.self, .album) ?? .any
+    archivedOnly = box.lenient(Bool.self, .archivedOnly) ?? false
+    text = box.lenient(SearchText.self, .text) ?? SearchText()
+    date = box.lenient(SearchDate.self, .date)
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var box = encoder.container(keyedBy: Keys.self)
+    try box.encode(people, forKey: .people)
+    try box.encode(tags, forKey: .tags)
+    try box.encode(untagged, forKey: .untagged)
+    try box.encodeIfPresent(place, forKey: .place)
+    try box.encodeIfPresent(camera, forKey: .camera)
+    try box.encodeIfPresent(minRating, forKey: .minRating)
+    try box.encode(mediaType, forKey: .mediaType)
+    try box.encode(favoritesOnly, forKey: .favoritesOnly)
+    try box.encode(album, forKey: .album)
+    try box.encode(archivedOnly, forKey: .archivedOnly)
+    try box.encode(text, forKey: .text)
+    try box.encodeIfPresent(date, forKey: .date)
+  }
+}
+
+extension SearchState: Codable {
+  private enum Keys: String, CodingKey { case filters, query, sort }
+
+  public init(from decoder: any Decoder) throws {
+    self.init()
+    let box = try decoder.container(keyedBy: Keys.self)
+    filters = box.lenient(SearchFilters.self, .filters) ?? SearchFilters()
+    query = box.lenient(SearchQuery.self, .query) ?? .none
+    // Only a sort the menu offers: relevance without a query is none.
+    setSort(box.lenient(SearchSort.self, .sort) ?? .newest)
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var box = encoder.container(keyedBy: Keys.self)
+    try box.encode(filters, forKey: .filters)
+    try box.encode(query, forKey: .query)
+    try box.encode(sort, forKey: .sort)
   }
 }

@@ -178,7 +178,7 @@ final class BenchPlaces: PlacesLibrary, LocationServer {
 
   func places(of viewer: RemoteId) -> AsyncThrowingStream<[Place], any Error> {
     let list: [Place] = empty ? [] : Self.cities.map { c in
-      Place(city: c.0, cover: Self.markers.first { $0.city == c.0 }?.asset ?? RemoteId(high: 7, low: 0))
+      Place(city: c.0, cover: Self.markers.first { $0.city == c.0 }?.asset ?? RemoteId(high: 7, low: 0), country: c.1)
     }.sorted { Array($0.city.utf8).lexicographicallyPrecedes(Array($1.city.utf8)) }
     let wait = latency
     return AsyncThrowingStream { go in

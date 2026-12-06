@@ -13,6 +13,19 @@ public enum EmptySpaces: Hashable, Sendable {
   case noMatch
 }
 
+/// The Spaces list's count line: `total` is set while the search narrows the list, `query` is the text typed, trimmed.
+public struct SpacesCountLine: Hashable, Sendable {
+  public let shown: Int
+  public let total: Int?
+  public let query: String
+
+  public init(shown: Int, total: Int?, query: String) {
+    self.shown = shown
+    self.total = total
+    self.query = query
+  }
+}
+
 public enum SpacesContent: Hashable, Sendable {
   case loading, spaces, failed
   case empty(EmptySpaces)
@@ -29,6 +42,12 @@ public final class SpacesModel {
   public private(set) var sort: SpaceSortMode
   public private(set) var reverse: Bool
   public var query = "" { didSet { if query != oldValue { arrange() } } }
+  /// Members chosen in the list's search, "with Anna" (search spec 6.9).
+  public var tokens: [ListToken] = [] { didSet { if tokens != oldValue { arrange() } } }
+  /// The filter row the list has while searching (6.9); its choice goes with the search.
+  public var filter = SpaceFilter.all { didSet { if filter != oldValue { arrange() } } }
+  /// The list's search is open: the shell's field drives `query` and `tokens`.
+  public private(set) var isSearching = false
   /// Spaces that are being deleted: out of the list until the server has answered.
   public private(set) var leaving: Set<RemoteId> = []
   /// The server's part could not be read: what is shown may be older than it.
@@ -87,7 +106,9 @@ public final class SpacesModel {
   private func arrange() {
     let here = all.filter { !leaving.contains($0.id) }
     let byId = Dictionary(here.map { ("\($0.id)", $0) }) { a, _ in a }
-    let next = filterAndSort(here.map(\.item), query: query, mode: sort, reverse: reverse).compactMap { byId[$0.id] }
+    // The list's search keeps the sort: what matches stays in its place (search spec 6.9).
+    let sorted = filterAndSort(here.map(\.item), query: "", mode: sort, reverse: reverse).compactMap { byId[$0.id] }
+    let next = searchSpaces(sorted, listQuery, filter)
     if shown != next { shown = next }
     let now: SpacesContent = switch state {
     case .loading: .loading
@@ -110,6 +131,43 @@ public final class SpacesModel {
       $0.spaceSortReverse = reverse
     }
     set(ports.settings.value)
+  }
+
+  // MARK: List search (search spec 6.9)
+
+  /// What the field holds.
+  public var listQuery: ListQuery {
+    get { ListQuery(text: query, tokens: tokens) }
+    set {
+      if query != newValue.text { query = newValue.text }
+      if tokens != newValue.tokens { tokens = newValue.tokens }
+    }
+  }
+
+  /// The line over the list: how many are shown and, while the search narrows the list (text, a member, the filter row), of
+  /// how many (search spec 6.9).
+  public var countLine: SpacesCountLine {
+    let text = query.trimmed
+    let narrowed = !text.isEmpty || !tokens.isEmpty || filter != .all
+    return SpacesCountLine(shown: shown.count, total: narrowed ? all.count : nil, query: text)
+  }
+
+  /// The members "@" offers, the viewer not among them.
+  public var people: [ListPerson] { spaceMembers(all, except: ports.viewer()) }
+
+  public func startSearch() { isSearching = true }
+
+  /// Everything again, where nothing is left to see; the search stays open.
+  public func clearSearch() {
+    filter = .all
+    listQuery = ListQuery()
+  }
+
+  /// ✕: nothing typed, no member, the filter row gone with its choice; the list is as before the search.
+  public func endSearch() {
+    isSearching = false
+    filter = .all
+    listQuery = ListQuery()
   }
 
   /// Pulled down, or the tab tapped: server lists are not reactive (`gallery_bottom_nav.widget.dart`).
@@ -149,6 +207,16 @@ public final class SpacesModel {
   }
 
   static let mostNew = 99
+}
+
+extension SpaceFilter {
+  var label: StringKey {
+    switch self {
+    case .all: S.all
+    case .mine: S.my_spaces
+    case .sharedWithMe: S.shared_with_me
+    }
+  }
 }
 
 extension SpaceSortMode {

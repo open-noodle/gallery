@@ -6,46 +6,9 @@ import GalleryStrings
 import SwiftUI
 import UIDesign
 import UIMotion
+import UITimeline
 
-// MARK: faces
-
-/// A face in a circle; a plain symbol until its picture came, or where there is none. Its words are the cell's.
-struct FaceView: View {
-  let book: PeopleBook
-  let person: Person
-  let side: CGFloat
-  @State private var picture: CGImage?
-  @Environment(\.displayScale) private var scale
-
-  var body: some View {
-    let key = key
-    ZStack {
-      Circle().fill(.quaternary)
-      if let picture = book.face(key) ?? picture {
-        Image(decorative: picture, scale: 1).resizable().scaledToFill()
-      } else {
-        Image(systemName: person.isPet ? "pawprint.fill" : "person.fill").font(.system(size: side * 0.4)).foregroundStyle(.secondary)
-      }
-    }
-    .frame(width: side, height: side)
-    .clipShape(Circle())
-    .accessibilityHidden(true)
-    // A bigger circle asks again, for a sharper picture.
-    .task(id: key) {
-      guard book.face(key) == nil else { return }
-      let px = Int(side * scale)
-      guard let data = await book.pictures.data(person.ref, person.updatedAt) else { return }
-      let decoded = await Task.detached(priority: .userInitiated) { PictureFile(data).decode(long: px) }.value
-      guard !Task.isCancelled, let decoded else { return }
-      book.keepFace(key, decoded)
-      picture = decoded
-    }
-  }
-
-  private var key: String {
-    "\(person.ref.id)\(person.ref.space?.description ?? "")\(person.updatedAt ?? "")\(Int(side * scale))"
-  }
-}
+// Faces are UITimeline's `FaceView`, shared with Search (search spec 6.12).
 
 // MARK: the page of people
 
@@ -66,7 +29,7 @@ public struct PeoplePage: View {
   public var body: some View {
     content
       .navigationTitle(strings(S.people))
-      .searchable(text: $model.search, prompt: strings(S.filter_people))
+      // Search is the shell's field at the bottom (search spec 6.9), which drives what the page shows.
       .toolbar { ToolbarItem(placement: .topBarTrailing) { choices } }
       .refreshable { model.retry() }
       .task { model.appear() }
@@ -89,11 +52,24 @@ public struct PeoplePage: View {
       ProgressView().accessibilityLabel(strings(S.loading))
     } else if list.people.isEmpty {
       empty
-    } else if shown.isEmpty {
-      ContentUnavailableView(strings(S.search_no_people_named, ["name": .text(model.search.trimmingCharacters(in: .whitespaces))]),
-        systemImage: "magnifyingglass")
+    } else if shown.isEmpty, !model.isSearching {
+      noMatch
     } else {
+      // While searching, nothing matching stays in the page's scroll view: where it stood comes back with ✕ (6.9).
       ScrollView {
+        if model.isSearching, model.canFilter {
+          // People, pets or both, in the Albums list's segmented style (6.9).
+          FilterRow(strings(S.filter_people_by), selection: Binding(get: { model.asked.filter }, set: { model.filter($0) }),
+                    values: [PeopleFilter.all, .people, .pets], identifier: "people-filter") { filter in
+            switch filter {
+            case .all: strings(S.all)
+            case .people: strings(S.people)
+            case .pets: strings(S.pets)
+            }
+          }
+          .padding(.horizontal).padding(.vertical, 4)
+        }
+        if shown.isEmpty { noMatch.padding(.top, 40) }
         if let stale = text.stale(list, filter: model.asked.filter) {
           Label(stale, systemImage: "icloud.slash").font(.footnote).foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal)
@@ -104,8 +80,15 @@ public struct PeoplePage: View {
         }
         .padding(.horizontal)
       }
+      .scrollDismissesKeyboard(.interactively)
+      .listSearching(model.isSearching)
       .pinchesCards($density, id: PersonRef.self)
     }
+  }
+
+  private var noMatch: some View {
+    ContentUnavailableView(strings(S.search_no_people_named, ["name": .text(model.search.trimmingCharacters(in: .whitespaces))]),
+      systemImage: "magnifyingglass")
   }
 
   @ViewBuilder private var empty: some View {
@@ -131,7 +114,7 @@ public struct PeoplePage: View {
     let naming = model.access(.personName, person)
     return Button { model.book.hooks.open?(person.ref) } label: {
       VStack(spacing: density == .small ? 4 : 6) {
-        FaceView(book: model.book, person: person, side: side)
+        FaceView(model.book.faces, person: person, side: side)
         switch density {
         case .small:
           Text(person.hasName ? person.name : " ").font(.caption.weight(.medium)).lineLimit(1).foregroundStyle(.primary)
@@ -282,7 +265,7 @@ public struct PersonPage<Photos: View>: View {
     let name = model.access(.personName), birthday = model.access(.personBirthday)
     let now = today(model.book.services.now())
     return HStack(alignment: .center, spacing: 16) {
-      FaceView(book: model.book, person: person, side: face)
+      FaceView(model.book.faces, person: person, side: face)
       VStack(alignment: .leading, spacing: 4) {
         if person.hasName {
           Text(person.name).font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
@@ -417,33 +400,26 @@ public struct PeopleShelf: View {
 
   public var body: some View {
     let people = Array(model.list.people.prefix(12))
-    VStack(alignment: .leading, spacing: 8) {
-      Button(action: all) {
-        HStack {
-          Text(strings(S.people)).font(.title3.weight(.bold))
-          Image(systemName: "chevron.forward").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-            .flipsForRightToLeftLayoutDirection(true)
-        }
-      }
-      .buttonStyle(.plain)
-      .accessibilityAddTraits(.isHeader)
+    // The Library's other shelves' title and spacing.
+    VStack(alignment: .leading, spacing: 0) {
+      ShelfTitle(strings(S.people), more: all)
       if !people.isEmpty {
         ScrollView(.horizontal, showsIndicators: false) {
           LazyHStack(alignment: .top, spacing: 14) {
             ForEach(people) { person in
               Button { model.book.hooks.open?(person.ref) } label: {
-                VStack(spacing: 4) {
-                  FaceView(book: model.book, person: person, side: face)
-                  Text(person.hasName ? person.name : " ").font(.caption).lineLimit(1).frame(width: face + 8)
-                }
+                FaceCell(person.hasName ? person.name : "", side: face) { FaceView(model.book.faces, person: person, side: face) }
               }
               .buttonStyle(.plain)
               .accessibilityLabel(PeopleText(strings: strings).label(person))
             }
           }
+          .padding(.horizontal, 18)
         }
+        .scrollClipDisabled()
       }
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
     .task { model.appear() }
   }
 }
@@ -502,7 +478,7 @@ public struct PhotoPeopleStrip: View {
       Button {
         if person.ref == cameFrom { back() } else { model.book.hooks.open?(person.ref) }
       } label: {
-        FaceView(book: model.book, person: person, side: face)
+        FaceView(model.book.faces, person: person, side: face)
       }
       .buttonStyle(.plain)
       .accessibilityLabel([text.label(person), age].compactMap(\.self).joined(separator: ", "))

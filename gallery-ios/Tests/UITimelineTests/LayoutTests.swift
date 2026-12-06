@@ -168,7 +168,7 @@ struct LayoutTests {
       let x = w.range(Day.from(a.0, a.1, a.2), Day.from(b.0, b.1, b.2), by)
       return [x.0, x.1]
     }
-    #expect(r((2024, 3, 9), (2024, 3, 9), .day) == ["9 March", "Saturday, 2024"])
+    #expect(r((2024, 3, 9), (2024, 3, 9), .day) == ["9 March", "2024"], "no weekday: one day is as long as several")
     #expect(r((2024, 3, 2), (2024, 3, 9), .day) == ["2 – 9 March", "2024"])
     #expect(r((2023, 12, 30), (2024, 1, 2), .day) == ["30 Dec – 2 Jan", "2023 – 2024"])
     #expect(r((2024, 3, 2), (2024, 3, 9), .month) == ["March", "2024"])

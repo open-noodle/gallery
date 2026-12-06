@@ -1,11 +1,35 @@
 import XCTest
 
+extension XCUIElement {
+  /// Taps once the element has stopped moving. A tap is aimed where the element was when it was looked up, so a bar still
+  /// sliding in sends it to whatever has slid under that point (the selection bar's search button became Archive).
+  func tapWhenStill(timeout: TimeInterval = 5) {
+    waitUntilStill(timeout: timeout)
+    tap()
+  }
+
+  /// Until its frame has not changed for three tenths of a second at a real size: a panel that the keyboard is still pushing
+  /// up has not yet shown what it will, and a bar that grows out of its middle holds every button there, a point wide, before
+  /// it grows; a tap aimed at that point hit the middle button, Archive.
+  func waitUntilStill(timeout: TimeInterval = 5) {
+    var last = frame
+    var still = 0
+    let end = Date().addingTimeInterval(timeout)
+    while still < 3 && Date() < end {
+      Thread.sleep(forTimeInterval: 0.1)
+      let now = frame
+      still = now == last && now.width >= 20 && now.height >= 20 ? still + 1 : 0
+      last = now
+    }
+  }
+}
+
 /// Plays a script from the environment (tools/drive.sh) and saves screenshots. The prototype's steps, and it can drive the
 /// prototype too (tools/side.sh). Steps are separated by ";".
 ///   shot NAME | burst NAME N | wait S | up | down | flick | tap LABEL | at X Y | hold X Y | drag X1 Y1 X2 Y2 [hold] |
-///   slow X1 Y1 X2 Y2 | dragshot X1 Y1 X2 Y2 NAME | pinch SCALE | pinchat X Y SCALE [ID] | two | type TEXT | key K [cmd] |
+///   slow X1 Y1 X2 Y2 | dragshot X1 Y1 X2 Y2 NAME | pinch SCALE | pinchat X Y SCALE [ID] | two | type TEXT (\n is Return) | key K [cmd] |
 ///   flickdown | rotate l|p | tree | mark NAME |
-///   id IDENTIFIER | holdid IDENTIFIER | has IDENTIFIER | home | front | again | allow BUTTON
+///   id IDENTIFIER | holdid IDENTIFIER | has IDENTIFIER | row IDPREFIX LABEL | home | front | again | allow BUTTON
 /// Coordinates are fractions of the screen.
 final class Drive: XCTestCase {
   func testDrive() throws {
@@ -41,6 +65,13 @@ final class Drive: XCTestCase {
       case "id":
         let e = app.descendants(matching: .any).matching(identifier: a[1]).allElementsBoundByIndex.last { $0.isHittable }
         if let e { e.tap() } else { print("DRIVE missing id \(a[1])") }
+      case "row":
+        // The element whose identifier starts with IDPREFIX and whose label starts with LABEL: a row of a list.
+        let label = a.dropFirst(2).joined(separator: " ")
+        let e = app.descendants(matching: .any)
+          .matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label BEGINSWITH %@", a[1], label))
+          .allElementsBoundByIndex.last { $0.isHittable }
+        if let e { e.tap() } else { print("DRIVE missing row \(a[1]) \(label)") }
       case "holdid":
         let e = app.descendants(matching: .any).matching(identifier: a[1]).allElementsBoundByIndex.last { $0.isHittable }
         if let e { e.press(forDuration: 0.9) } else { print("DRIVE missing id \(a[1])") }
@@ -108,9 +139,9 @@ final class Drive: XCTestCase {
         if let e { e.tap(withNumberOfTaps: 1, numberOfTouches: 2) } else { print("DRIVE no scroll view") }
       case "key":
         // key a cmd | key delete | key escape
-        let keys: [String: XCUIKeyboardKey] = ["delete": .delete, "escape": .escape, "left": .leftArrow, "right": .rightArrow]
+        let keys: [String: XCUIKeyboardKey] = ["delete": .delete, "escape": .escape, "return": .return, "left": .leftArrow, "right": .rightArrow]
         app.typeKey(keys[a[1]]?.rawValue ?? a[1], modifierFlags: a.count > 2 ? .command : [])
-      case "type": app.typeText(a.dropFirst().joined(separator: " "))
+      case "type": app.typeText(a.dropFirst().joined(separator: " ").replacingOccurrences(of: "\\n", with: "\n"))
       case "rotate": XCUIDevice.shared.orientation = a[1] == "l" ? .landscapeLeft : .portrait
       case "tree": print(app.debugDescription)
       // For a screen recording made beside the run: where in it a step starts.

@@ -32,6 +32,12 @@ public struct SpacesScreen: View {
   public var body: some View {
     let model = spaces.list
     ScrollView {
+      // While searching, a filter row on the pattern of the Albums list's (search spec 6.9).
+      if model.isSearching, !model.all.isEmpty {
+        FilterRow(tr(S.filter), selection: Binding { model.filter } set: { model.filter = $0 }, values: SpaceFilter.allCases,
+                  identifier: "space-filter") { tr($0.label) }
+          .padding(.horizontal, 18).padding(.vertical, 4)
+      }
       switch model.content {
       case .loading: SpacesWaiting()
       case .spaces: grid(model)
@@ -39,11 +45,13 @@ public struct SpacesScreen: View {
       }
     }
     .scrollDismissesKeyboard(.interactively)
+    .scrollsUnderHeader()
+    .listSearching(model.isSearching)
     .pinchesCards($density, id: RemoteId.self)
     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     .pageColor()
     .navigationTitle(tr(S.spaces))
-    .searchable(text: Binding { model.query } set: { model.query = $0 }, prompt: tr(S.spaces_search_hint))
+    // Search is the shell's field at the bottom (search spec 6.9), which drives the model's query.
     .refreshable { await model.refresh() }
     .toolbar { items(model) }
     .sheet(isPresented: $creating, onDismiss: showMade) { CreateSpaceScreen(spaces) { made = $0 } }
@@ -99,9 +107,11 @@ public struct SpacesScreen: View {
   }
 
   private func count(_ model: SpacesModel) -> String {
-    let query = model.query.trimmed
-    if query.isEmpty { return tr(S.spaces_result_count, ["count": .number(model.shown.count)]) }
-    return tr(S.spaces_page_search_result_count, ["count": .number(model.shown.count), "total": .number(model.all.count), "query": .text(query)])
+    let line = model.countLine
+    guard let total = line.total else { return tr(S.spaces_result_count, ["count": .number(line.shown)]) }
+    // A member or the filter row narrows it without text: how many of all, with no empty quotes.
+    if line.query.isEmpty { return tr(S.spaces_page_filtered_count, ["count": .number(line.shown), "total": .number(total)]) }
+    return tr(S.spaces_page_search_result_count, ["count": .number(line.shown), "total": .number(total), "query": .text(line.query)])
   }
 
   /// A viewer gets none (`spaces.page.dart`).
@@ -229,7 +239,11 @@ private struct EmptySpacesView: View {
             "person.2", tr(S.spaces_empty_title), tr(S.spaces_empty_subtitle), action: model.canCreate == .allowed ? (tr(S.spaces_create), create) : nil
           )
         case .noMatch:
-          EmptyMessage("magnifyingglass", tr(S.spaces_no_match, ["query": .text(model.query.trimmed)]), "", action: (tr(S.clear), { model.query = "" }))
+          // Only a member or the filter row set, nothing typed: no text to quote.
+          let query = model.query.trimmed
+          EmptyMessage(
+            "magnifyingglass", query.isEmpty ? tr(S.search_mode_no_matches) : tr(S.spaces_no_match, ["query": .text(query)]), "",
+            action: (tr(S.clear), { model.clearSearch() }))
         }
       }
       .accessibilityIdentifier("empty-\(why)")

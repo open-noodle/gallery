@@ -22,6 +22,8 @@ public struct ToastMessage: Identifiable {
 /// What is said, one at a time: the next takes the place of the last. One per window.
 @MainActor @Observable public final class Toasts {
   public private(set) var current: ToastMessage?
+  /// A search is open: toasts stand above its field and bar (search spec 6.7.1).
+  public var clearsSearch = false
   /// Where it is in its window.
   @ObservationIgnored var frame = CGRect.null
 
@@ -92,7 +94,7 @@ public struct ToastOverlay: View {
         }
       }
     }
-    .padding(.bottom, 128)
+    .padding(.bottom, toasts.clearsSearch ? Approved.Shell.toastSearch : Approved.Shell.toastBottom)
     .animation(policy.reduced ? policy.fade() : Motion.snappy.animation, value: toasts.current?.id)
   }
 }

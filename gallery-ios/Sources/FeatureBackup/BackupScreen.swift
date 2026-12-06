@@ -101,7 +101,7 @@ struct StatusView: View {
       if let deleted = model.situation.status?.totals?.deletedOnServer, deleted > 0,
         ![.noPhotoAccess, .signedOut, .sessionEnded].contains(said.kind)
       {
-        Section { DeletedOnServerCard(model: model, count: deleted, say: links.say) { open(.deletedOnServer) } }
+        Section { DeletedOnServerCard(model: model, count: deleted) { open(.deletedOnServer) } }
       }
       if !(model.situation.status?.running ?? []).isEmpty {
         Section(tr(S.backup_on_their_way)) {
@@ -204,8 +204,7 @@ extension Said {
     case .queued: "clock"
     case .inCloud: "icloud.and.arrow.down"
     case .confirming: "checkmark.icloud"
-    case .trashed: "trash"
-    case .some, .kept, .done: "checkmark.circle.fill"
+    case .some, .kept, .done, .trashed: "checkmark.circle.fill"
     }
   }
 }

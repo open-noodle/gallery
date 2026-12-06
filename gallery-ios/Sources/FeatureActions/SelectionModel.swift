@@ -118,6 +118,30 @@ import UITimeline
 
   private func clear() { grid.view?.clearSelection() }
 
+  // MARK: Typing (search spec 6.7.1)
+
+  /// What the selection offers, for the search field: the bar's and its More's in their order, then what other slices added,
+  /// each as typing lists it. Add to is typing's own, split into albums and spaces by `offer.picker`.
+  public var typingEntries: [SelectionActionEntry] {
+    let offer = facts.offer
+    let own = (offer.bar + offer.menu).compactMap { item -> SelectionActionEntry? in
+      guard case let .action(action) = item else { return nil }
+      return SelectionActionEntry(
+        action.rawValue, title: .verbatim(actions.strings(offer.title(item))), icon: offer.symbol(item),
+        isDestructive: offer.isDestructive(item), needsServer: item.needsServer)
+    }
+    let extras = actions.hooks.more.filter { $0.shows() }.map { more in
+      SelectionActionEntry("more.\(more.id)", title: .verbatim(actions.strings(more.title)), icon: more.symbol, needsServer: more.needsServer)
+    }
+    return own + extras
+  }
+
+  /// One of `typingEntries`, by its id: as its button or menu item does it.
+  public func perform(typed id: String) {
+    if let action = PhotoAction(rawValue: id) { return perform(.action(action)) }
+    if id.hasPrefix("more."), let more = actions.hooks.more.first(where: { "more.\($0.id)" == id }) { perform(more) }
+  }
+
   // MARK: How they go
 
   public func begin(_ plan: PlannedAction, _ item: SelectionItem) async {

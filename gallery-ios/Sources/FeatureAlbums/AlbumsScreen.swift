@@ -32,7 +32,7 @@ public struct AlbumsScreen: View {
     content(model)
       .pageColor()
       .navigationTitle(tr(S.albums))
-      .searchable(text: Binding { model.query } set: { model.query = $0 }, prompt: tr(S.search_albums))
+      // Search is the shell's field at the bottom (search spec 6.9), which drives the model's query.
       .refreshable { await model.refresh() }
       .toolbar { items(model) }
       .sheet(isPresented: $creating, onDismiss: showMade) { CreateAlbumScreen(albums) { made = $0 } }
@@ -54,9 +54,10 @@ public struct AlbumsScreen: View {
   }
 
   @ViewBuilder private func content(_ model: AlbumsModel) -> some View {
-    if model.isGrid || model.content != .albums {
+    // While searching, a list that nothing matches stays a list: where it stood comes back with ✕ (6.9).
+    if model.isGrid || (model.content != .albums && !(model.isSearching && model.content == .empty(.noMatch))) {
       ScrollView {
-        if !model.all.isEmpty { FilterRow(model: model).padding(.horizontal, 18).padding(.vertical, 4) }
+        if !model.all.isEmpty { AlbumFilterRow(model: model).padding(.horizontal, 18).padding(.vertical, 4) }
         switch model.content {
         case .loading: Waiting()
         case .albums: grid(model)
@@ -64,6 +65,8 @@ public struct AlbumsScreen: View {
         }
       }
       .scrollDismissesKeyboard(.interactively)
+      .scrollsUnderHeader()
+      .listSearching(model.isSearching)
       .pinchesCards($density, id: RemoteId.self)
       .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     } else {
@@ -98,16 +101,21 @@ public struct AlbumsScreen: View {
 
   private func list(_ model: AlbumsModel) -> some View {
     List {
-      FilterRow(model: model).listRowSeparator(.hidden).listRowBackground(Color.clear)
+      AlbumFilterRow(model: model).listRowSeparator(.hidden).listRowBackground(Color.clear)
       ForEach(model.shown) { album in
         AlbumRow(albums: albums, album: album, space: space) { open(album.id) }
           .listRowBackground(Color.clear)
           .swipeActions(edge: .trailing) { actions(album, model) }
           .contextMenu { actions(album, model) }
       }
+      if model.content == .empty(.noMatch) {
+        EmptyAlbumsView(model: model) {}.listRowSeparator(.hidden).listRowBackground(Color.clear).padding(.top, 40)
+      }
     }
     .listStyle(.plain)
     .scrollDismissesKeyboard(.interactively)
+    .scrollsUnderHeader()
+    .listSearching(model.isSearching)
   }
 
   @ViewBuilder private func actions(_ album: Album, _ model: AlbumsModel) -> some View {
@@ -160,18 +168,15 @@ private struct ConfirmDeleting: ViewModifier {
 }
 
 /// All, shared with me, my albums.
-private struct FilterRow: View {
+private struct AlbumFilterRow: View {
   let model: AlbumsModel
   @Environment(\.strings) private var tr
-  @Environment(\.dynamicTypeSize) private var type
 
   var body: some View {
-    let picker = Picker(tr(S.filter), selection: Binding { model.filter } set: { model.filter = $0 }) {
-      ForEach(AlbumFilter.allCases, id: \.self) { Text(tr($0.label)).tag($0) }
-    }
-    .accessibilityIdentifier("album-filter")
-    // Three words in one line have no room with the largest type.
-    if type.isAccessibilitySize { picker.pickerStyle(.menu) } else { picker.pickerStyle(.segmented) }
+    FilterRow(
+      tr(S.filter), selection: Binding { model.filter } set: { model.filter = $0 }, values: AlbumFilter.allCases,
+      identifier: "album-filter"
+    ) { tr($0.label) }
   }
 }
 
@@ -298,34 +303,12 @@ struct AlbumCard: View {
   }
 }
 
-struct AlbumRow: View {
-  let albums: AlbumsFeature
-  let album: Album
-  var space: Namespace.ID?
-  let open: () -> Void
-  @Environment(\.dynamicTypeSize) private var type
-
-  var body: some View {
-    Button {
-      if !Fingers.several { open() }
-    } label: {
-      HStack(spacing: 14) {
-        PhotoCover(albums.pictures.thumbs, album.cover, color: album.coverColor)
-          .frame(width: 56, height: 56)
-          .clipShape(.rect(cornerRadius: Corner.medium, style: .continuous))
-          .zoomSource(album.id, in: space, radius: Corner.medium)
-        VStack(alignment: .leading, spacing: 2) {
-          Text(album.name).font(.body.weight(.medium)).lineLimit(type.isAccessibilitySize ? 3 : 2)
-          Text(albums.line(album)).font(.footnote).foregroundStyle(.secondary).lineLimit(type.isAccessibilitySize ? 3 : 1)
-        }
-        Spacer(minLength: 0)
-      }
-      .contentShape(.rect)
-    }
-    .buttonStyle(.plain)
-    .accessibilityElement(children: .combine)
-    .accessibilityAddTraits(.isButton)
-    .accessibilityIdentifier("album")
+extension AlbumRow {
+  /// An album as UITimeline's shared row (search spec 6.12), its page growing out of the cover in `space`.
+  init(albums: AlbumsFeature, album: Album, space: Namespace.ID? = nil, open: @escaping () -> Void) {
+    self.init(
+      albums.pictures.thumbs, cover: album.cover, color: album.coverColor, name: album.name, line: albums.line(album),
+      zoom: album.id, in: space, open: open)
   }
 }
 #endif

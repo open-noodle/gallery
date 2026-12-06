@@ -157,6 +157,7 @@ public final class AlbumScene {
   init(_ id: RemoteId, _ albums: AlbumsFeature) {
     self.albums = albums
     model = AlbumPageModel(id, albums.ports)
+    model.known = albums.list.all.first { $0.id == id }
     let words = DateText(locale: albums.strings.locale.locale)
     grid = TimelineModel(albums.pictures.thumbs, details: albums.pictures.tileDetails, strings: albums.strings, words: words)
     let settings = albums.ports.settings.value
@@ -164,7 +165,7 @@ public final class AlbumScene {
     grid.badgeRules = BadgeRules(notBackedUp: settings.storageIndicator, spaces: settings.spaceBadges)
     if let place = albums.place(of: id) {
       grid.restore(place)
-    } else if let density = settings.density {
+    } else if let density = TimelineModel.openingDensity(kept: settings.density) {
       grid.restore(.init(place: nil, density: density, mode: .all))
     }
     albums.pictures.listen(self) { [weak grid] in grid?.detailsChanged() }
@@ -175,5 +176,19 @@ public final class AlbumScene {
 
   public var chosen: Set<RowKey> { grid.view?.chosen ?? [] }
   public func clearSelection() { grid.view?.clearSelection() }
+}
+
+extension AlbumsFeature {
+  // MARK: From the search field (search spec 6.7.1, C8)
+
+  /// Photos into an album named by a row of search's field: what the add-to picker does, in its words.
+  public func add(_ photos: [AssetRef], toAlbum id: RemoteId) async -> (text: String, isDone: Bool) {
+    await AlbumAdding.add(photos, to: id, named: list.all.first { $0.id == id }?.name, via: ports.albums, strings)
+  }
+
+  /// A new album named by the text typed in search's field, with the photos.
+  public func create(_ name: String, with photos: [AssetRef]) async -> (text: String, isDone: Bool) {
+    await AlbumAdding.create(name, with: photos, via: ports.albums, strings)
+  }
 }
 #endif

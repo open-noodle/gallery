@@ -73,10 +73,11 @@ public enum Case: String, CaseIterable, Sendable {
     switch self {
     case .loading, .notSetUp, .away, .awayDone, .wiFi, .partWiFi, .queued, .inCloud, .empty: .quiet
     case .checking, .looking, .uploading, .handed, .preparing, .confirming: .busy
-    case .off, .nothingChosen, .localNetwork, .newNetwork, .awayWaiting, .indexFailed, .unread, .trashed, .onlyPicked: .warn
+    case .off, .nothingChosen, .localNetwork, .newNetwork, .awayWaiting, .indexFailed, .unread, .onlyPicked: .warn
     case .signedOut, .sessionEnded, .noPhotoAccess, .deviceFull, .awaySince, .wrongServer, .cannotRead, .serverTrouble, .quotaFull,
       .stale, .failed: .bad
-    case .some, .kept, .done: .good
+    // In the server's trash is where the user put them (Cleanup does): what is backed up is, and nothing is to be fixed.
+    case .some, .kept, .done, .trashed: .good
     }
   }
 
@@ -233,7 +234,8 @@ private func settled(_ s: Situation, _ totals: BackupTotals) -> Said {
     return said
   }
   if totals.troubled > 0 { return said(.failed, totals.troubled, .seeFailed) }
-  if totals.inServerTrash > 0 { return said(.trashed, totals.inServerTrash, .seeTrash) }
+  // No button: what there is to do about them is the one card of photos still on this device (owner's request 2026-12-05).
+  if totals.inServerTrash > 0 { return said(.trashed, totals.inServerTrash) }
   if totals.backedUp == 0, totals.keptAsDuplicate == 0, totals.keptOff == 0 { return said(.empty, 0) }
   if totals.backedUp == 0, totals.keptOff == 0 { return said(.kept, totals.keptAsDuplicate) }
   if s.status?.onlyPicked == true { return said(.onlyPicked, totals.backedUp) }

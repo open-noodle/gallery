@@ -8,8 +8,6 @@ import Observation
 @MainActor @Observable public final class PeopleModel {
   @ObservationIgnored public let book: PeopleBook
   public let space: RemoteId?
-  /// Typed in the page's field.
-  public var search = ""
   private(set) var query: PeopleQuery
   /// The viewer's own, read only where the server's list is missing.
   private(set) var own: [Person]?
@@ -32,7 +30,13 @@ import Observation
       everybody: asked.filter == .all ? nil : book.list(nil, .all), own: own, edits: book.edits)
   }
 
-  var shown: [Person] { namedLike(list.people, search) }
+  /// Typed in the list's search, which the shell's field drives (search spec 6.9).
+  public var search: String { book.search }
+  /// The list's search is open on the page on top: the filter row shows.
+  var isSearching: Bool { book.isSearching }
+
+  /// By fuzzy matching, in the page's sort (search spec 6.9).
+  var shown: [Person] { peopleMatching(list.people, search) }
 
   public func appear() {
     book.refresh(space, asked.filter)

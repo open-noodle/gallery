@@ -5,6 +5,7 @@ import Foundation
 import GalleryStrings
 import Observation
 import UIMotion
+import UITimeline
 
 /// What people pages ask of the rest. The app makes one.
 @MainActor public struct PeopleServices {
@@ -60,12 +61,13 @@ import UIMotion
   @ObservationIgnored private var reading: [ListKey: Task<Void, Never>] = [:]
   /// The device's copy of a list, read once per list.
   @ObservationIgnored private var restoring: [ListKey: Task<Void, Never>] = [:]
-  @ObservationIgnored let pictures: FaceCache
-  /// Faces as drawn, so that a page opened again draws them with its first frame.
-  @ObservationIgnored private var drawn: [String: CGImage] = [:]
-  @ObservationIgnored private var drawnOrder: [String] = []
-  @ObservationIgnored private var drawnBytes = 0
-  static let mostDrawnBytes = 48 << 20
+  /// Pictures of faces, files and as drawn, for `FaceView`; whoever else draws faces of this account can share them.
+  @ObservationIgnored public let faces: Faces
+  /// What is typed in the field of the People list's search (search spec 6.9). The shell opens it on the page on top, and
+  /// every people page reads it.
+  public var search = ""
+  /// The list's search is open.
+  public private(set) var isSearching = false
 
   struct ListKey: Hashable {
     let space: RemoteId?
@@ -74,10 +76,19 @@ import UIMotion
 
   public init(_ services: PeopleServices) {
     self.services = services
-    pictures = FaceCache(services.faces)
+    faces = Faces(services.faces)
   }
 
   var strings: Strings { services.strings }
+
+  public func startSearch() { isSearching = true }
+
+  /// ✕: nothing typed; the page is as before the search.
+  public func endSearch() {
+    isSearching = false
+    search = ""
+  }
+
   var hasSpaces: Bool { services.capabilities().contains(.sharedSpaces) }
 
   func list(_ space: RemoteId?, _ filter: PeopleFilter) -> ServerSaid<[Person]> { said[ListKey(space: space, filter: filter)] ?? ServerSaid() }
@@ -157,18 +168,6 @@ import UIMotion
     await restoring[ListKey(space: space, filter: filter)]?.value
   }
 
-  func face(_ key: String) -> CGImage? { drawn[key] }
-
-  func keepFace(_ key: String, _ image: CGImage) {
-    guard drawn[key] == nil else { return }
-    drawn[key] = image
-    drawnOrder.append(key)
-    drawnBytes += image.bytesPerRow * image.height
-    while drawnBytes > Self.mostDrawnBytes, drawnOrder.count > 1, let old = drawn.removeValue(forKey: drawnOrder.removeFirst()) {
-      drawnBytes -= old.bytesPerRow * old.height
-    }
-  }
-
   /// Read again when somebody looks: the user came back to where they are listed.
   public func again() {
     for key in said.keys { refresh(key.space, key.filter) }
@@ -177,10 +176,17 @@ import UIMotion
   func edited(_ ref: PersonRef) -> PersonEdit? { edits[ref] }
 
   /// The person as far as it is known: their page, else any list, with what the server confirmed since.
-  func best(_ ref: PersonRef) -> Person? {
+  public func best(_ ref: PersonRef) -> Person? {
     let listed = said.values.lazy.compactMap { $0.value?.first { $0.ref == ref } }.first
     guard let found = known[ref] ?? listed else { return nil }
     return edits[ref].map { $0.on(found) } ?? found
+  }
+
+  /// Ids of the seven people updated last, newest first, of everybody's list as it was read last: search's Recent row (iOS
+  /// row 21.5). ISO dates of one form order as text.
+  public func recentlyUpdated() -> [String] {
+    let everybody = list(nil, .all).value ?? []
+    return PeopleSheet.recentIds(everybody.map { (id: $0.ref.id.description, updated: $0.updatedAt) })
   }
 
   func remember(_ person: Person) { known[person.ref] = person }
@@ -220,22 +226,3 @@ import UIMotion
   }
 }
 
-/// Pictures of faces, decoded, while the app runs. Few: a page shows dozens.
-actor FaceCache {
-  private let faces: any FacePictures
-  private var kept: [String: Data] = [:]
-  private var order: [String] = []
-  static let most = 300
-
-  init(_ faces: any FacePictures) { self.faces = faces }
-
-  func data(_ ref: PersonRef, _ version: String?) async -> Data? {
-    let key = "\(ref.space?.description ?? "")/\(ref.id)/\(version ?? "")"
-    if let data = kept[key] { return data }
-    guard let data = await faces.picture(of: ref, version: version) else { return nil }
-    kept[key] = data
-    order.append(key)
-    if order.count > Self.most { kept[order.removeFirst()] = nil }
-    return data
-  }
-}

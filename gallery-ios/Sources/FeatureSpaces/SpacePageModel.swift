@@ -63,6 +63,13 @@ public final class SpacePageModel: Identifiable {
   /// Asked for and not answered: the same button does nothing meanwhile.
   public private(set) var isBusy = false
   public private(set) var count = 0
+  /// The space as its list had it, for the cover to stand at once while the page's own reads are still to come.
+  public var known: Space?
+  /// What the cover shows: the page's own space, or the list's until it comes.
+  public var shownSpace: Space? { space ?? known }
+  /// The photos the cover counts: the list's number while the page's own are still loading, so that the cover shows at
+  /// once and where it will stay (owner, 2026-12-06).
+  public var shownCount: Int { count > 0 || content != .loading ? count : shownSpace?.photos ?? 0 }
   /// What the viewer chose for their timeline, shown at once and put back when the server refuses.
   public private(set) var showsInTimeline: Bool?
   /// The viewer left it or deleted it here: its page closes without asking anything again.

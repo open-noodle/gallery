@@ -73,7 +73,7 @@ private struct SpacePageContentView: View {
 
   var body: some View {
     GeometryReader { geo in
-      let hero = model.count > 0 ? min(Approved.Hero.height, geo.size.height * 0.62) : 0
+      let hero = model.shownCount > 0 ? min(Approved.Hero.height, geo.size.height * 0.62) : 0
       let top = geo.safeAreaInsets.top
       let base = hero > 0 ? hero : top
       let extra = (model.isFirstLoad ? Top.banner : 0) + (hasShelf ? shelf : 0)
@@ -81,9 +81,11 @@ private struct SpacePageContentView: View {
         TimelineLayers(
           grid, head: base + extra + (hero > 0 ? 4 : 10),
           foot: geo.safeAreaInsets.bottom + Approved.Shell.foot + (width == .regular ? GroupingPill.height : 0) + (model.pending.isEmpty ? 0 : 56),
-          overviewHead: base + 12, rtl: direction == .rightToLeft
+          overviewHead: base + 12,
+          // As high as in Photos, over the cover and the albums: under them the scrubber had too little room.
+          scrubHead: top + Approved.Shell.head - titleLift, rtl: direction == .rightToLeft
         )
-        if hero > 0, let space = model.space {
+        if hero > 0, let space = model.shownSpace {
           HeroHeader(grid, cover: space.cover, color: space.coverColor, height: hero) { words(space) }.ignoresSafeArea()
         }
         if extra > 0 {
@@ -95,10 +97,14 @@ private struct SpacePageContentView: View {
             // Measured from the top of the screen, as the grid's head is.
             .ignoresSafeArea(edges: .top)
         }
-        states
+        // Over the cover and the albums, where it starts.
+        TimelineScrubbers(grid)
+        // While searching the grid is search's, which says when nothing matches (search spec 6.3).
+        if !grid.isSearching { states(head: base + extra + (hero > 0 ? 4 : 10)) }
         pendingPill
         GroupingPill(grid)
-        if grid.selecting {
+        // While searching, search stands the shared selection bar above its field (search spec 6.10, C4).
+        if grid.selecting, grid.searchHeader == nil {
           if let bar = spaces.hooks.selectionBar { bar(scene) } else { SpaceSelectionBar(spaces: spaces, scene: scene) }
         }
       }
@@ -149,7 +155,7 @@ private struct SpacePageContentView: View {
     VStack(alignment: .leading, spacing: 3) {
       Text(space.name).font(.system(size: 36, weight: .bold)).kerning(-0.8).lineLimit(2).minimumScaleFactor(0.6)
         .accessibilityAddTraits(.isHeader)
-      Text(spaces.line(space, photos: model.count)).font(.subheadline.weight(.medium)).opacity(0.88)
+      Text(spaces.line(space, photos: model.shownCount)).font(.subheadline.weight(.medium)).opacity(0.88)
       if !space.description.isEmpty { Text(space.description).font(.subheadline).opacity(0.75).lineLimit(2) }
       if !model.isShownInTimeline { Label(tr(S.space_albums_hidden_from_timeline), systemImage: "eye.slash").font(.footnote).opacity(0.8) }
       MemberCircles(space.members.map { spaces.person($0.user) }).padding(.top, 8)
@@ -184,7 +190,8 @@ private struct SpacePageContentView: View {
 
   private var title: String {
     if grid.selecting { return tr(S.selected_count, ["count": .number(grid.selected)]) }
-    if model.content == .photos, grid.scrollY < 190, grid.mode == .all { return "" }
+    // The cover says the name, while the photos load too.
+    if model.content == .photos || model.content == .loading && model.shownCount > 0, grid.shownY < 190 { return "" }
     return spaces.title(model.space)
   }
 
@@ -195,18 +202,22 @@ private struct SpacePageContentView: View {
   }
 
   @ToolbarContentBuilder private var items: some ToolbarContent {
-    if !underTitle.isEmpty {
+    if let search = grid.searchHeader, !grid.selecting {
+      // While searching, the count of the results under the name (search spec 6.3).
+      ToolbarItem(placement: .principal) { search(.bar(title.isEmpty ? nil : title)) }
+    } else if !underTitle.isEmpty {
       ToolbarItem(placement: .principal) {
-        VStack(spacing: 0) {
+        // Words, not a button: no capsule, and lined up on the left over the whole width between the bar's buttons, so the
+        // name and the time under it stay where they are however long the time is (owner, 2026-12-05).
+        VStack(alignment: .leading, spacing: 0) {
           Text(title).font(.headline).lineLimit(1)
-          Text(underTitle).font(.footnote.weight(.semibold)).foregroundStyle(.primary.opacity(0.78)).lineLimit(1).monospacedDigit()
+          Text(underTitle).font(.footnote.weight(.semibold)).foregroundStyle(.primary.opacity(0.78)).lineLimit(1).minimumScaleFactor(0.8).monospacedDigit()
             .contentTransition(policy.reduced ? .opacity : .numericText(value: Double(grid.titleRange?.day ?? 0)))
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .padding(.horizontal, 16)
-        .frame(height: 44)
-        .glassEffect(.regular, in: .capsule)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
       }
     }
     if grid.selecting {
@@ -262,10 +273,11 @@ private struct SpacePageContentView: View {
 
   // MARK: States
 
-  @ViewBuilder private var states: some View {
+  @ViewBuilder private func states(head: CGFloat) -> some View {
     switch model.content {
     case .photos, .gone: EmptyView()
-    case .loading: GridSkeleton(head: Approved.Shell.head).transition(.opacity)
+    // Under the cover and the albums, at the zoom the photos will come at (owner, 2026-12-06).
+    case .loading: GridSkeleton(head: head, level: grid.level).transition(.opacity)
     case .arriving: message("rectangle.stack", tr(S.timeline_arriving_title), "")
     case .failed:
       message("exclamationmark.triangle", tr(S.timeline_failed_title), tr(S.timeline_failed_subtitle), (tr(S.retry), { model.retry() }))
@@ -478,7 +490,7 @@ private struct SpaceAlbumsShelf: View {
       }
       .foregroundStyle(.tint)
       .frame(width: 104, height: 104)
-      .overlay { RoundedRectangle(cornerRadius: Corner.medium, style: .continuous).strokeBorder(.tint, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])) }
+      .overlay { DashedOutline(corner: Corner.medium) }
     }
     .buttonStyle(PressStyle())
     .accessibilityIdentifier("link-album")

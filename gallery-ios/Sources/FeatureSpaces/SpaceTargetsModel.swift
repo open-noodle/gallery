@@ -116,3 +116,20 @@ public func removalText(_ removal: SpaceRemoval, _ tr: Strings) -> String {
   if albums.isEmpty { return tr(S.remove_from_space_library_blocked, ["count": .number(removal.kept)]) }
   return tr(S.remove_from_space_album_blocked, ["count": .number(removal.kept), "albums": .text(albums.joined(separator: ", "))])
 }
+
+/// Photos into a space named by a row (search spec 6.7.1, C8): what the space picker does, without it, with the same words.
+/// Photos the space would refuse whole (someone else's, locked, too many) are not sent, and the reason is said.
+public enum SpaceAdding {
+  public static func add(
+    _ photos: [AssetRef], to space: RemoteId, via spaces: any SpacesPort, timelines: any TimelinePort, viewer: RemoteId?, _ tr: Strings
+  ) async -> (text: String, isDone: Bool) {
+    let facts = (try? await timelines.facts(photos.map(\.row))) ?? [:]
+    let problem = spacePickProblem(photos.map { photo in
+      guard let fact = facts[photo.row] else { return (owner: nil, isLocked: photo.remote != nil) }
+      return (owner: fact.owner, isLocked: fact.isLocked)
+    }, viewer: viewer)
+    if let problem { return (problem.text(tr), false) }
+    let message = SpaceAddMessage(await spaces.add(photos, to: space).value)
+    return (message.text(tr), message.isDone)
+  }
+}

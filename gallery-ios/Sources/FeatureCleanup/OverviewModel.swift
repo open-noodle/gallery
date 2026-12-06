@@ -50,6 +50,17 @@ public final class OverviewModel {
 
   public var todayDay: CleanupDay? { calendar?.day(monthDay) }
 
+  /// The day the card offers: today until it is reviewed, then the next one that is not (owner's request 2026-12-05: a
+  /// finished day offered again had to be opened and finished again before the next could be). Today where none is left.
+  public var cardDay: Int {
+    guard let calendar, calendar.day(monthDay)?.isReviewed == true, let next = calendar.nextUnreviewed(after: monthDay) else {
+      return monthDay
+    }
+    return next
+  }
+
+  public var cardIsToday: Bool { cardDay == monthDay }
+
   /// Loads everything; pulled down, again.
   public func load() async {
     today = feature.ports.today()
@@ -85,7 +96,7 @@ public final class OverviewModel {
   /// Today's card: the years, then the busiest one's photos, or every year's when marks are saved for the date.
   public func loadDay() async {
     dayFailed = false
-    let server = feature.ports.server, day = monthDay
+    let server = feature.ports.server, day = cardDay
     do {
       let years = try await server.years(day)
       self.years = years

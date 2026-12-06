@@ -225,9 +225,13 @@ struct LibraryKeeperTests {
     await rig.running {
       await rig.until { rig.status?.state == .done }
       await rig.loader.clear()
-      await rig.until { rig.status?.here == 0 || rig.status == nil }
-      // Counted again from nothing: none of it is there.
-      #expect(rig.status == nil || rig.status?.here == 0)
+      // Counted again from nothing: none of it is there. As it was seen then: it is brought again at once after.
+      var sawNothing = false
+      await rig.until {
+        sawNothing = rig.status?.here == 0 || rig.status == nil
+        return sawNothing
+      }
+      #expect(sawNothing)
       await rig.until { rig.status?.state == .done }
       #expect(rig.status?.here == 10)
     }

@@ -132,13 +132,6 @@ public struct PeopleQuery: Hashable, Sendable {
   }
 }
 
-/// Those whose name holds `query`, whatever its marks and case (`people_collection.page.dart`).
-public func namedLike(_ people: [Person], _ query: String) -> [Person] {
-  let words = foldedUnits(dartTrim(query))
-  if words.isEmpty { return people }
-  return people.filter { foldedUnits($0.name).containsRun(words) }
-}
-
 /// How old somebody is, in the steps it is said in (`people.utils.dart` `formatAge`).
 public enum PersonAge: Hashable, Sendable {
   case months(Int)

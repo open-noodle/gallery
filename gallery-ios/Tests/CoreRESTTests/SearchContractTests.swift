@@ -390,10 +390,13 @@ struct SearchContractTests {
     for (version, features, want) in expected {
       let server = ContractServer([Self.set[version], Self.set[features]])
       let got = try await SearchCalls(server.caller).capabilities()
-      let favorites = (Self.set[features].answer as! [String: Any])["searchFavoritesAcrossSpaces"] as? Bool == true
+      let answer = Self.set[features].answer as! [String: Any]
+      let favorites = answer["searchFavoritesAcrossSpaces"] as? Bool == true
+      // The flags that are on, by the answer's names; stock's answer cannot be read, so it has none (search spec 6.15).
+      let on = want.isGallery ? Set(answer.filter { $0.value as? Bool == true }.keys) : []
       #expect(got == SearchServer(
             isGallery: want.isGallery, hasOptions: want.hasOptions, localTakenRange: want.localTakenRange,
-            favoritesAcrossSpaces: favorites
+            favoritesAcrossSpaces: favorites, features: on
       ), "\(features)")
       #expect(server.served == [version, features])
       names.formUnion(server.served)

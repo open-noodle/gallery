@@ -39,6 +39,45 @@ public enum Approved {
     /// A sync that is done sooner is not shown.
     public static let syncPatience = 0.4
     public static let toastBottom = 128.0
+    /// While searching, toasts clear the field and the bar above it (search spec 6.7.1).
+    public static let toastSearch = 146.0
+  }
+
+  /// Search where you are (search spec 6.1, 6.3).
+  public enum Search {
+    /// The grid while the answer for what is asked now is still to come.
+    public static let dimmed = 0.45
+    /// The field and ✕, as high as the system's glass buttons, and the room above them for the quick filter bar.
+    public static let field = 48.0, quickBar = 52.0
+    /// From the bottom of the screen's safe area.
+    public static let bottom = 8.0
+    /// A list's room under its last row while its search is open, for the field at the bottom (6.9).
+    public static let listRoom = 72.0
+    /// The typing panel stops this far below the top of the screen's safe area, under the count (6.7).
+    public static let panelTop = 56.0
+    /// The scope control's name is cut short beyond this width, so that the field keeps room for what is typed (6.8).
+    public static let scopeWidth = 150.0
+    /// The Filters page's grid (6.6): a cell's height at the standard text size and the gap between cells; on a wide screen
+    /// its content is no wider than a phone's (6.14).
+    public static let cell = 57.0, gap = 9.0, pageWidth = 430.0
+
+    // Edit mode (6.6, 6.13).
+    /// Widgets jiggle this many degrees either way, each way in this many seconds, neighbours out of phase.
+    public static let jiggle = 1.1, jiggleTime = 0.26
+    /// A widget lifts after a hold this long that moves less than `slop` points; more than that first scrolls. A touch that
+    /// moves less than `slop` is a tap.
+    public static let hold = 0.15, slop = 10.0
+    /// The lifted copy: this much larger, tilted this many degrees.
+    public static let lift = 1.06, liftTilt = -1.5
+    /// The gap moves once another place is this many points nearer and has stayed nearest this many seconds.
+    public static let gapLead = 16.0, gapDelay = 0.1
+    /// Within this many points of the scroll area's top or bottom the page scrolls, up to this many points a second.
+    public static let edgeZone = 60.0, edgeSpeed = 600.0
+    /// A resize handle within this many points of the grid's right edge reaches every column; the current size is favoured
+    /// by this much of a cell.
+    public static let rightEdge = 24.0, sizeBias = 0.45
+    /// The − and the handle are drawn this big, and take touches this big.
+    public static let badge = 22.0, badgeTouch = 44.0
   }
 
   public enum Hero {

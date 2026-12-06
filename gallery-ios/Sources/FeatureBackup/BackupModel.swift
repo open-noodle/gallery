@@ -338,6 +338,24 @@ public final class BackupModel {
     await Self.delete(chosen, of: await deletedOnServer(), with: ports.deletedOnServer)
   }
 
+  /// The copies on this device of assets deleted on the server elsewhere in the app, as Cleanup does (owner's request
+  /// 2026-12-05): their bytes are read before the server's word reaches this device, `synced` waits for it, and then they go
+  /// as the backup screen's do: only those offered as deleted on the server, each read again, the system asking once. Nil
+  /// where none of them is on this device.
+  public func deleteCopies(of assets: [RemoteId], synced: @Sendable () async -> Void) async -> DeviceDeletionOutcome? {
+    guard let sums = try? await ports.backup.checksums(of: assets), !sums.isEmpty else { return nil }
+    await synced()
+    guard let offered = await deletedOnServer() else { return nil }
+    let keys = Self.copies(of: sums, in: offered)
+    guard !keys.isEmpty else { return nil }
+    return await Self.delete(keys, of: offered, with: ports.deletedOnServer)
+  }
+
+  /// Those offered that are these bytes, and no other.
+  nonisolated static func copies(of sums: Set<Data>, in offered: [DeletedOnServer]) -> Set<DeviceKey> {
+    Set(offered.filter { sums.contains($0.sha1) }.map(\.device))
+  }
+
   /// `chosen` of `offered`, and nothing that is not offered any more.
   nonisolated static func delete(
     _ chosen: Set<DeviceKey>?, of offered: [DeletedOnServer]?, with removal: any DeletedOnServerRemoval

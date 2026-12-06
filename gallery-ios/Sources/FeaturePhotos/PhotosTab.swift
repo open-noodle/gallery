@@ -26,6 +26,8 @@ public struct PhotosHooks {
   public var tileActions: ((RowKey) -> [UIAccessibilityCustomAction])?
   /// Backup screens (10).
   public var setUpBackup: (() -> Void)?
+  /// The tab shows, with the list it shows: search reads ahead what its first search needs (search spec 6.3).
+  public var shown: ((LibraryView) -> Void)?
 
   public init() {}
 }
@@ -69,15 +71,21 @@ public final class PhotosPage {
     grid.restore(saved)
   }
 
-  public func keepDensity() { if let view = grid.view { model.keep(density: view.settled) } }
+  /// The zoom last settled on in any timeline, for the next launch to open at.
+  public func keepDensity() {
+    if let density = TimelineModel.openingDensity(kept: grid.view?.settled) { model.keep(density: density) }
+  }
 
   /// The lane came or went: nothing else redraws it.
   public func laneChanged() { if let view = grid.view { placeLane(view) } }
 
-  /// Memories sit above the first day, unless the user hid them, the list is narrowed or they have nothing to show.
+  /// Memories sit above the first day, unless the user hid them, the list is narrowed, search covers it (search spec 6.1) or
+  /// they have nothing to show.
   func placeLane(_ view: GridView) {
     guard let lane = hooks.lane else { return }
-    if !model.settings.memoryLane || model.view != .both || grid.index.size == 0 || !hooks.laneShows() { return view.banner = nil }
+    if !model.settings.memoryLane || model.view != .both || grid.index.size == 0 || grid.isCovered || !hooks.laneShows() {
+      return view.banner = nil
+    }
     if self.lane == nil { self.lane = lane.view() }
     view.bannerHeight = lane.height
     view.banner = self.lane
@@ -117,19 +125,29 @@ public struct PhotosTab: View {
           overviewHead: top + Approved.Shell.overviewHead - titleLift, rtl: direction == .rightToLeft
         ) { view in
           page.placeLane(view)
-          if let rest = page.hooks.rest { view.onRest = { [weak view] in if let view { rest(view.onScreen) } } }
+          if let rest = page.hooks.rest {
+            view.onRest = { [weak view] in if let view { rest(view.onScreen) } }
+            // Nothing is read for a screen that is being left.
+            view.onMove = { rest([]) }
+          }
           if let actions = page.hooks.tileActions { view.photoActions = actions }
         }
-        switch model.content {
-        case .loading: GridSkeleton(head: top + head).transition(.opacity)
-        case .photos: EmptyView()
-        case .failed, .empty: EmptyPhotos(page: page).padding(.top, head).transition(.opacity)
+        // While searching the grid is search's, which says when nothing matches (search spec 6.3).
+        if !grid.isSearching {
+          switch model.content {
+          case .loading: GridSkeleton(head: top + head).transition(.opacity)
+          case .photos: EmptyView()
+          case .failed, .empty: EmptyPhotos(page: page).padding(.top, head).transition(.opacity)
+          }
         }
         Scrim(height: top + Approved.Shell.head - titleLift - 4, solid: top + Approved.Shell.head - titleLift - 44, isOn: grid.photosUnderTitle).ignoresSafeArea()
         Group {
           // While photos fly into the bar nothing is selected any more: the title is back, the bar stays (16).
           if grid.selected > 0 {
             SelectionHeader(grid).transition(.opacity)
+          } else if let search = grid.searchHeader {
+            // While search covers the photos its count stands in place of the title (search spec 6.3).
+            search(.title).transition(.opacity)
           } else {
             header(grid).transition(.opacity)
           }
@@ -139,18 +157,21 @@ public struct PhotosTab: View {
         // On the darkened photos the title, its date and the buttons are white.
         .environment(\.colorScheme, grid.photosUnderTitle ? .dark : scheme)
         GroupingPill(grid)
-        if grid.selecting, let bar = page.hooks.selectionBar { bar(grid) }
+        // While searching, search stands the selection's bar above its field (search spec 6.10).
+        if grid.selecting, grid.searchHeader == nil, let bar = page.hooks.selectionBar { bar(grid) }
       }
     }
     .toolbarVisibility(grid.selecting ? .hidden : .automatic, for: .tabBar)
     .onAppear {
       prepare()
       stage.appear(grid, in: tab)
+      page.hooks.shown?(model.view)
     }
     .onDisappear { stage.disappear(grid, in: tab) }
     .onChange(of: rules, initial: true) { grid.badgeRules = rules }
     .onChange(of: model.settings.dayHeadings, initial: true) { _, on in grid.headings = on }
     .onChange(of: model.settings.memoryLane) { page.laneChanged() }
+    .onChange(of: grid.isCovered) { page.laneChanged() }
     .onChange(of: model.view, initial: true) { grid.isNarrowed = model.view != .both }
     .onChange(of: shell.readOnly, initial: true) { _, on in
       grid.selectable = !on

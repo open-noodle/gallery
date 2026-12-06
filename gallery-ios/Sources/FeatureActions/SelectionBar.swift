@@ -9,34 +9,59 @@ import UIMotion
 /// What can be done with the photos, where the tab bar was: the prototype's, with the rest under More.
 public struct SelectionBar: View {
   private let model: SelectionModel
+  private let search: (() -> Void)?
+  private let isInline: Bool
   @Environment(\.strings) private var tr
   @Environment(\.motionPolicy) private var policy
 
-  public init(_ model: SelectionModel) { self.model = model }
+  /// `search` opens search with the selection, its actions first (search spec 6.10): the bar's search button. `inline`: the
+  /// capsule alone, for search to stand above its field.
+  public init(_ model: SelectionModel, search: (() -> Void)? = nil, inline: Bool = false) {
+    self.model = model
+    self.search = search
+    isInline = inline
+  }
 
   public var body: some View {
-    VStack {
-      Spacer()
-      if model.grid.selecting {
-        HStack(spacing: 0) {
-          ForEach(offer.bar, id: \.self) { item in
-            if item == .action(.share) { share(item) } else { button(item) }
-          }
-          if !offer.menu.isEmpty || !extras.isEmpty { more }
+    if isInline {
+      if model.grid.selecting { capsule }
+    } else {
+      VStack {
+        Spacer()
+        if model.grid.selecting {
+          capsule
+            .padding(.horizontal, 20)
+            .padding(.bottom, 4)
+            .frame(maxWidth: Approved.Selection.barWidth)
+            .transition(policy.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
         }
-        .padding(.horizontal, 8)
-        .frame(minHeight: Approved.Selection.bar)
-        .glassEffect(.regular, in: .capsule)
-        .padding(.horizontal, 20)
-        .padding(.bottom, 4)
-        .frame(maxWidth: Approved.Selection.barWidth)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .allowsHitTesting(!model.grid.isFlying)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(tr(S.actions))
-        .transition(policy.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
       }
     }
+  }
+
+  private var capsule: some View {
+    HStack(spacing: 0) {
+      ForEach(offer.bar, id: \.self) { item in
+        if item == .action(.share) { share(item) } else { button(item) }
+      }
+      if !offer.menu.isEmpty || !extras.isEmpty { more }
+      if let search { searchButton(search) }
+    }
+    .padding(.horizontal, 8)
+    .frame(minHeight: Approved.Selection.bar)
+    .glassEffect(.regular, in: .capsule)
+    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    .allowsHitTesting(!model.grid.isFlying)
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(tr(S.actions))
+  }
+
+  /// Search with the selection: the typing panel opens with its actions first (6.10).
+  private func searchButton(_ run: @escaping () -> Void) -> some View {
+    Button(action: run) { BarLabel(title: tr(S.search), symbol: "magnifyingglass", isOff: false, tint: .primary) }
+      .buttonStyle(PressStyle(scale: Approved.Selection.press))
+      .accessibilityLabel(tr(S.search))
+      .accessibilityIdentifier("selection-search")
   }
 
   private var offer: SelectionOffer {

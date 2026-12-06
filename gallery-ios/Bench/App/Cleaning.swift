@@ -1,7 +1,9 @@
+import AVFoundation
 import CoreAPI
 import CoreGraphics
 import CoreModel
 import FeatureCleanup
+import GalleryImages
 import Foundation
 import GalleryStrings
 import SwiftUI
@@ -9,7 +11,7 @@ import Synchronization
 import UIKit
 
 /// Cleanup (39) over a server in memory, as the launch arguments say: -latency 0.4 -refuse 1 (every commit refused)
-/// -unreachable 1 (no calendar) -offline 1 -trashOff 1 -spaces 1 (every photo is in a space) -page cleanup|cleanup-rewind|
+/// -unreachable 1 (no calendar) -offline 1 -trashOff 1 -spaces 1 (every photo is in a space) -cleanupVideo PATH -page cleanup|cleanup-rewind|
 /// cleanup-blurry|cleanup-screenshots|cleanup-space_hogs|cleanup-bursts|cleanup-duplicates|cleanup-year.
 @MainActor final class Cleaning {
   let feature: CleanupFeature
@@ -25,6 +27,8 @@ import UIKit
       server: server, figures: server, store: CleanupFileStore(folder: folder), user: { "bench" },
       support: { .supported(CleanupCalendar(days: [], daysReviewed: 0, streak: 0)) }, trashEnabled: { trashOn },
       isOnline: { online.value }, online: CleanupPorts.online(online), picture: { asset, size in BenchCleanup.picture(asset, size) },
+      // -cleanupVideo PATH: every video of the bench plays that file.
+      video: { _ in UserDefaults.standard.string(forKey: "cleanupVideo").map { PlayableVideo(AVURLAsset(url: URL(fileURLWithPath: $0))) } },
       loadPrefs: { UserDefaults.standard.string(forKey: "cleanupPrefs") },
       savePrefs: { UserDefaults.standard.set($0, forKey: "cleanupPrefs") })
     feature = CleanupFeature(ports, strings: strings)

@@ -41,7 +41,7 @@ public struct PlacesPage: View {
   public var body: some View {
     content
       .navigationTitle(strings(S.places))
-      .searchable(text: $model.search, prompt: strings(S.filter_places))
+      // Search is the shell's field at the bottom (search spec 6.9), which drives what the list shows.
       .task { model.appear() }
       .onDisappear { model.disappear() }
   }
@@ -74,19 +74,32 @@ public struct PlacesPage: View {
             Button { model.hooks.openPlace?(place.city) } label: {
               HStack(spacing: 14) {
                 PlaceCover(services: model.services, asset: place.cover, side: side)
-                Text(place.city).font(.body).foregroundStyle(.primary).multilineTextAlignment(.leading)
+                VStack(alignment: .leading, spacing: 1) {
+                  Text(place.city).font(.body).foregroundStyle(.primary).multilineTextAlignment(.leading)
+                  // While searching, the country a city may have been found by (search spec 6.9).
+                  if model.isSearching, let country = place.country {
+                    Text(country).font(.footnote).foregroundStyle(.secondary)
+                  }
+                }
                 Spacer(minLength: 0)
               }
               .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(.isButton)
+            // Nothing above the first row to separate it from, unless the map row is.
+            .listRowSeparator(place.id == shown.first?.id && !showsMapRow ? .hidden : .automatic, edges: .top)
           }
         }
         .listStyle(.plain)
+        .scrollDismissesKeyboard(.interactively)
+        .listSearching(model.isSearching)
       }
     }
   }
+
+  /// The map row is listed: not while searching, and only with a map to open.
+  private var showsMapRow: Bool { model.search.isEmpty && model.hooks.openMap != nil && !model.services.styles().isOff }
 
   /// The map is a page of its own: tiles are only fetched when somebody opens it.
   @ViewBuilder private var mapRow: some View {

@@ -44,6 +44,34 @@ import Testing
     #expect(model.day?.resume == nil)
   }
 
+  /// Today done, the card offers the next day not reviewed, at once: no finished day to open and finish again first.
+  @Test func aReviewedTodayOffersTheNextDay() async {
+    let h = Harness()
+    h.day()
+    var model = h.feature.overview()
+    await model.load()
+    #expect(model.cardDay == 815 && model.cardIsToday)
+    h.server.change {
+      $0.calendar = CleanupCalendar(
+        days: [CleanupDay(monthDay: 815, assetCount: 5, wasReviewed: true), CleanupDay(monthDay: 1011, assetCount: 2, wasReviewed: false)],
+        daysReviewed: 4, streak: 2)
+    }
+    model = h.feature.overview()
+    await model.load()
+    #expect(model.cardDay == 1011 && !model.cardIsToday)
+    #expect(h.server.calls.contains("years 1011"), "the next day's photos are what the card shows")
+    // Every day done: today again, to open once more.
+    h.server.change {
+      $0.calendar = CleanupCalendar(
+        days: [CleanupDay(monthDay: 815, assetCount: 5, wasReviewed: true), CleanupDay(monthDay: 1011, assetCount: 2, wasReviewed: true)],
+        daysReviewed: 5, streak: 2)
+    }
+    model = h.feature.overview()
+    await model.load()
+    #expect(model.cardDay == 815 && model.cardIsToday)
+    #expect(english(S.cleanup_start_day_rewind, ["date": .text("October 11")]) == "Rewind October 11")
+  }
+
   @Test func savedMarksMakeItResumeFromEveryYear() async {
     let h = Harness()
     h.day()

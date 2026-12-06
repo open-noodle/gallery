@@ -100,7 +100,7 @@ public struct SuggestionMatcher: Sendable {
   }
 
   /// `2020s`, or `20s` for the same: two digits are 20xx.
-  private static func decade(_ query: String) -> Int? {
+  static func decade(_ query: String) -> Int? {
     let units = Array(query.utf8)
     guard units.last == 0x73, units.count == 3 || units.count == 5, units[units.count - 2] == 0x30,
           let start = Int(query.dropLast()), units[0] != 0x2B, units[0] != 0x2D else { return nil }
@@ -108,7 +108,9 @@ public struct SuggestionMatcher: Sendable {
   }
 
   /// A month name's first two letters or more.
-  private func month(_ query: String) -> Int? {
+  private func month(_ query: String) -> Int? { Self.month(query, monthNames) }
+
+  static func month(_ query: String, _ monthNames: [String]) -> Int? {
     guard query.utf16.count >= 2, query.unicodeScalars.allSatisfy({ $0.properties.generalCategory.isLetter }) else { return nil }
     let typed = foldedUnits(query)
     for names in [monthNames, Self.englishMonths] {
@@ -117,20 +119,39 @@ public struct SuggestionMatcher: Sendable {
     return nil
   }
 
-  /// Names that start with the query, then those with a word that does, then those that contain it; within each the most
-  /// photos first.
+  /// By the fuzzy rule (search spec 6.7, which replaces the old order of starts, words, then inside): more words matched by
+  /// their start, then exactness, then the most photos. With nothing typed, the most photos first.
   private static func ranked<T>(_ items: [T], _ query: String, name: (T) -> String, count: (T) -> Int?, _ limit: Int) -> [T] {
-    let q = foldedUnits(dartTrim(query))
-    func score(_ name: [UInt16]) -> Int? {
-      if name.startsWith(q) { return 0 }
-      let separators: Set<UInt16> = [0x2D, 0x5F, 0x2F]
-      let words = name.split { separators.contains($0) || Unicode.Scalar($0)?.properties.isWhitespace == true || $0 == 0xFEFF }
-      if words.contains(where: { Array($0).startsWith(q) }) { return 1 }
-      return name.containsRun(q) ? 2 : nil
+    guard !Fuzzy.words(query).isEmpty else {
+      return items.enumerated().sorted { a, b in
+        let ca = count(a.element) ?? 0, cb = count(b.element) ?? 0
+        return ca != cb ? ca > cb : a.offset < b.offset
+      }.prefix(limit).map(\.element)
     }
-    return items.enumerated().compactMap { at, item in
-      score(foldedUnits(name(item))).map { (key: ($0, -(count(item) ?? 0), at), item: item) }
-    }.sorted { $0.key < $1.key }.prefix(limit).map(\.item)
+    return Array(Fuzzy.ranked(items, query, name: name, count: count).prefix(limit))
+  }
+
+  /// Typing's dates (search spec 6.7), by this matcher's rules: a decade ("2020s", "20s"), the years whose number starts or
+  /// ends with the digits typed, newest first, or a month by its name, the latest three with photos. As When's options.
+  public static func typedDates(_ raw: String, _ months: [SearchMonth], monthNames: [String]) -> [TypedOption] {
+    let query = dartTrim(raw).lowercased()
+    let years = Dictionary(months.map { ($0.year, $0.count) }, uniquingKeysWith: +)
+    func option(_ id: String, _ date: SearchDate, _ count: Int) -> WidgetOption { WidgetOption(id: id, label: .date(date), count: count) }
+    if let decade = decade(query) {
+      let count = years.reduce(0) { $0 + ((decade..<decade + 10).contains($1.key) ? $1.value : 0) }
+      guard count > 0 else { return [] }
+      return [TypedOption(option("\(decade)s", .decade(decade), count), name: "\(decade)s", score: FuzzyScore(prefixes: 1, exact: 2))]
+    }
+    if !query.isEmpty, query.utf8.allSatisfy({ (0x30...0x39).contains($0) }) {
+      return years.keys.sorted(by: >).compactMap { year in
+        Fuzzy.score("\(year)", query).map { TypedOption(option("\(year)", .year(year), years[year] ?? 0), name: "\(year)", score: $0) }
+      }
+    }
+    guard let month = month(query, monthNames) else { return [] }
+    return months.filter { $0.month == month && $0.count > 0 }.sorted { $0.year > $1.year }.prefix(groupLimit).map {
+      TypedOption(
+        option("\($0.year)-\($0.month)", .month(year: $0.year, month: $0.month), $0.count), name: "", score: FuzzyScore(prefixes: 1, exact: 0))
+    }
   }
 }
 

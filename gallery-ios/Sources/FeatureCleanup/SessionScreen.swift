@@ -72,7 +72,7 @@ public struct SessionScreen: View {
     }
     .overlay(alignment: .top) {
       if model.showsHoldHint, model.view == .grid {
-        Text(tr(S.cleanup_grid_hold_hint)).font(.footnote.weight(.semibold)).padding(10).glassEffect(.regular, in: .capsule)
+        Text(tr(S.cleanup_grid_hold_hint)).hintCapsule()
           .padding(.top, 60)
           .task {
             try? await Task.sleep(for: .seconds(Approved.Toast.seconds))

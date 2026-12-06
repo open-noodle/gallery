@@ -78,12 +78,12 @@ final class FakeSystem: BackgroundUploads {
 
   func events() -> AsyncStream<BackgroundEvent> {
     let (stream, post) = AsyncStream<BackgroundEvent>.makeStream()
-    let early = state.withLock { state in
+    // Under the lock, so that nothing told meanwhile goes before what waited: a `finished` must come after the answers.
+    state.withLock { state in
       state.post = post
-      defer { state.early = [] }
-      return state.early
+      state.early.forEach { post.yield($0) }
+      state.early = []
     }
-    early.forEach { post.yield($0) }
     return stream
   }
 

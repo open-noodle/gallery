@@ -80,7 +80,7 @@ extension Strings {
     case .inCloud: return count(S.backup_say_in_cloud, said.count)
     case .confirming: return count(S.backup_say_confirming, said.count)
     case .failed: return count(S.backup_say_failed, said.count)
-    case .trashed: return count(S.backup_say_trashed, said.count)
+    case .trashed: return count(S.backup_say_some, said.safe)
     case .empty: return self(S.backup_say_empty)
     case .onlyPicked:
       return count(said.kept + said.keptOff > 0 ? S.backup_say_some_picked : S.backup_say_only_picked, said.count)
@@ -131,7 +131,7 @@ extension Strings {
     case .inCloud: return self(S.backup_detail_in_cloud)
     case .confirming: return self(S.backup_detail_confirming)
     case .failed: return count(S.backup_detail_safe, said.safe)
-    case .trashed: return self(S.backup_detail_trashed) + " " + count(S.backup_detail_safe, said.safe)
+    case .trashed: return count(S.backup_detail_in_trash, said.count)
     case .empty: return self(S.backup_detail_empty)
     case .onlyPicked: return self(S.backup_detail_only_picked)
     case .kept: return self(S.backup_lead_kept)
@@ -321,7 +321,7 @@ extension Strings {
   }
 
   /// The toast after deleting from this device what the server deleted: what went, and honestly what stayed.
-  func removed(_ outcome: DeviceDeletionOutcome) -> String {
+  public func removed(_ outcome: DeviceDeletionOutcome) -> String {
     if outcome.failed { return self(S.errors_something_went_wrong) }
     if outcome.deleted == 0, outcome.declined || outcome.kept == 0 {
       return self(S.action_copies_stay, ["count": .number(max(outcome.kept, 1))])

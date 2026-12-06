@@ -72,6 +72,11 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   public var onVanished: (Vanished) -> Void = { _ in }
   /// Nothing moves, and what is on screen is drawn.
   public var onRest: () -> Void = {}
+  /// A finger moves the grid again: what was read for where it rested can stop.
+  public var onMove: () -> Void = {}
+  /// The whole pictures read for a pinch where it rests; it stops when the grid moves, or it fills the photo library's queue
+  /// ahead of the squares of the next screen.
+  private var preloading: Task<Void, Never>?
   /// A drag, and the coasting after it, ended.
   public var onScrollEnd: () -> Void = {}
   /// Further actions on a photo, for VoiceOver.
@@ -103,8 +108,15 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     }
   }
 
+  /// Results ranked by relevance, not dated (search spec 6.3): the scrubber says where in them ("120 of 412"), and its track
+  /// has no years. It gives their number, nil while it is not known.
+  var ranked: (() -> Int?)? {
+    didSet { if (ranked == nil) != (oldValue == nil) { scrubber.reset() } }
+  }
+
   public var rtl = false { didSet { if rtl != oldValue { relayout() } } }
   public var head: Double = 60 { didSet { if head != oldValue { relayout() } } }
+  var scrubTop: Double { timeline?.scrubHead ?? head }
   /// Scrolls with the photos, above the first section.
   public var banner: UIView? {
     didSet {
@@ -364,7 +376,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     super.layoutSubviews()
     canvasView.frame = bounds
     scroll.frame = bounds
-    scrubber.frame = bounds
+    if scrubber.superview === self { scrubber.frame = bounds }
     if sized != bounds.size {
       sized = bounds.size
       resolve()
@@ -593,8 +605,14 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     // Three a row: a pinch in stretches the photos on screen to their whole pictures, so those are fetched first.
     if settled == 1, layout(0).shaped {
       let mid = grid.at(bounds.width / 2, offset + bounds.height * 0.45), covers = thumbs.covers
-      let keys = (max(0, mid - 12)...min(index.size - 1, mid + 12)).map { index.key($0) }
-      Task.detached(priority: .utility) { for k in keys { _ = await covers.load(k, .large) } }
+      let keys = (max(0, mid - 12)...min(index.size - 1, mid + 12)).sorted { abs($0 - mid) < abs($1 - mid) }.map { index.key($0) }
+      preloading?.cancel()
+      preloading = Task.detached(priority: .utility) {
+        for k in keys where covers.peek(k, .large) == nil {
+          if Task.isCancelled { return }
+          _ = await covers.load(k, .large)
+        }
+      }
     }
     if settled == last { return }
     let mid = grid.at(bounds.width / 2, offset + bounds.height * 0.45), g = layout(settled + 1)
@@ -653,6 +671,46 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
           q.scale *= beyond
           if k == 0 { pa = q } else { pb = q }
         }
+      }
+      if let j = jump {
+        morph.clear()
+        for (k, l) in levels where k != j.from && k != j.to {
+          l.clear()
+          levels[k] = nil
+        }
+        let lt = layout(j.to), lf = layout(j.from)
+        let pt = p.place(zoom, lt, j.to, la, lb, pitch, height: h, foot: room),
+          pf = p.place(zoom, lf, j.from, la, lb, pitch, height: h, foot: room)
+        // 1 where it starts, 0 where it ends.
+        let left = ((zoom - Double(j.to)) / Double(j.from - j.to)).clamped(0, 1)
+        if let n = banner {
+          let yt = pt.y + lt.first * pt.scale, yf = pf.y + lf.first * pf.scale
+          n.transform = CGAffineTransform(translationX: 0, y: yt + (yf - yt) * left - bannerHeight - (head - offset))
+        }
+        let x = levelLayer(j.to)
+        x.zPosition = 0
+        x.opacity = 1
+        x.pinching(true)
+        x.place(pt.x, pt.y, pt.scale, h, w)
+        // The level it leaves stays over the other until that has its pictures, then goes with the way that is left; never
+        // faster than a fade.
+        let goal = x.ready ? left * left * (3 - 2 * left) : 1
+        let d = dt / (MotionPolicy.grid.reduced ? GridTimes.zoomFadeReduced : GridTimes.zoomFade)
+        jumpCover = goal > jumpCover ? min(goal, jumpCover + d) : max(goal, jumpCover - d)
+        want += x.wantPages
+        if jumpCover > 0.001 {
+          let y = levelLayer(j.from)
+          y.zPosition = 1
+          y.opacity = Float(jumpCover)
+          y.pinching(true)
+          y.place(pf.x, pf.y, pf.scale, h, w)
+          want += y.wantPages
+        }
+        pageStore.want(want, want.count, fast)
+        CATransaction.commit()
+        tellScreen()
+        for x in levels.values { x.ask() }
+        return
       }
       if a == 0, la.shaped, f > 0.001 {
         // From three a row to one at its own shape: the three-a-row grid grows and its rows stretch (`MorphLayer`). The
@@ -720,8 +778,12 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
 
   /// Says what is on screen when that is something else. Tiles are asked for in no order of their own.
   private func tellScreen() {
-    let a = levels[zooming ? Int(zoom.rounded(.down)).clamped(0, last) : settled]
-    let b = zooming ? levels[min(last, Int(zoom.rounded(.down)).clamped(0, last) + 1)] : nil
+    var a = levels[zooming ? Int(zoom.rounded(.down)).clamped(0, last) : settled]
+    var b = zooming ? levels[min(last, Int(zoom.rounded(.down)).clamped(0, last) + 1)] : nil
+    if zooming, let j = jump {
+      a = levels[j.to]
+      b = levels[j.from]
+    }
     let now = (a?.turn ?? 0, b === a ? 0 : b?.turn ?? 0)
     if now == lookedAt { return }
     lookedAt = now
@@ -760,6 +822,12 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     scrubber.moved()
     wake()
     render()
+  }
+
+  public func scrollViewWillBeginDragging(_ s: UIScrollView) {
+    preloading?.cancel()
+    preloading = nil
+    onMove()
   }
 
   public func scrollViewDidEndDragging(_ s: UIScrollView, willDecelerate: Bool) { if !willDecelerate { afterScroll() } }
@@ -813,6 +881,11 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
 
   var mark: ScrubMark {
     guard index.size > 0, bounds.width > 0 else { return .none }
+    if let ranked {
+      let at = topPosition
+      let text = strings(S.search_relevance_position, ["index": .number(at + 1), "total": .number(max(at + 1, ranked() ?? index.size))])
+      return ScrubMark(key: at, group: 0, main: text, sub: "")
+    }
     let m = index.month(topPosition)
     return ScrubMark(key: m, group: m / 12, main: words.months[m % 12], sub: "\(m / 12)")
   }
@@ -823,6 +896,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   }
 
   func yearStarts() -> [(Int, Double)] {
+    if ranked != nil { return [] }
     let g = grid, room = max(1, g.height - bounds.height)
     var out: [(Int, Double)] = []
     for i in g.flow ? g.marks : g.starts {
@@ -891,6 +965,11 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   private var beyondAt = CGPoint.zero
   private var fingers = CGPoint.zero
   static let beyondMost = 4.0
+  /// A tap's zoom across several levels: only the level it leaves and the one it goes to are drawn. Those between have no
+  /// pictures yet, and each showed for a frame as a white flash.
+  private var jump: (from: Int, to: Int)?
+  /// How much of the level it leaves still covers the other, 0 to 1.
+  private var jumpCover = 1.0
 
   private func tick() {
     let r = Int(zoom.rounded())
@@ -952,6 +1031,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
         g.isEnabled = false
         g.isEnabled = true
       }
+      jump = nil
       beginZoom(r.location(in: self))
     case .changed:
       guard zooming else { return }
@@ -995,7 +1075,8 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
 
   private func finishZoom(_ l: Int) {
     guard zooming, let p = pinch else { return }
-    let was = levels, shown = dissolve.shown(l)
+    let was = levels, shown = jump.map { j in j.to == l ? 1 - jumpCover : jumpCover } ?? dissolve.shown(l)
+    jump = nil
     zoom = Double(l)
     settled = l
     zooming = false
@@ -1192,6 +1273,10 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
       // Too small to open, as in the system's Photos: a tap zooms in where it lands.
       Haptics.shared.play(.tick)
       beginZoom(p)
+      if abs(to - settled) > 1 {
+        jump = (settled, to)
+        jumpCover = 1
+      }
       settle(to, 0)
     } else if chosen.isEmpty, !picking {
       if i >= 0 { activate(i) }

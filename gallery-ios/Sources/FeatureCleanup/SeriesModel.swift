@@ -206,6 +206,7 @@ public final class SeriesModel {
     case .applied: break
     }
     if !applied.ids.isEmpty { feature.hooks.changed() }
+    if !applied.trashed.isEmpty { feature.hooks.trashedOnServer(applied.trashed) }
     let said = words.applied(applied, trashEnabled: trashEnabled, duplicates: isDuplicates)
     let undo = undoing(applied)
     if !said.isEmpty { feature.hooks.say(said, undo) }

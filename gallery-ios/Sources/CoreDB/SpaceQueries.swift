@@ -88,9 +88,10 @@ public final class DatabaseSpaces: Sendable {
             var last: T?
             for try await now in db.observe(statements, { try query(account, $0) }) {
               if now != last {
+                // Kept before it is shown: a reader that opens on seeing it starts with it, not with nothing.
+                await read?(account, now)
                 if now != shown { put.yield(now) }
                 shown = nil
-                await read?(account, now)
               }
               last = now
               try await Task.sleep(for: pause)

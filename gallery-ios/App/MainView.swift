@@ -7,6 +7,7 @@ import FeatureAlbums
 import FeatureBackup
 import FeatureMemories
 import FeaturePhotos
+import FeatureSearch
 import FeatureSettings
 import FeatureShell
 import FeatureSpaces
@@ -101,12 +102,16 @@ final class MainModel {
   }
 
   func openSpace(_ space: RemoteId, at key: RowKey) {
+    // "View in timeline" ends the search: the photo is shown among the page's own (search spec 6.2).
+    nav.endSearch()
     features.spaces.aim(space, at: key)
     nav.open(.space(space), in: nav.bar.places.contains(.spaces) ? .spaces : .library)
   }
 
   /// All of them, at this photo.
   func showInPhotos(_ key: RowKey) {
+    // "View in timeline" ends the search: the photo is shown among the page's own (search spec 6.2).
+    nav.endSearch()
     if nav.place != .photos { nav.select(.photos) }
     nav.paths[.photos] = []
     // Personal or Spaces alone may leave it out.
@@ -197,7 +202,13 @@ struct MainView: View {
   @Environment(\.scenePhase) private var phase
 
   var body: some View {
-    ShellView(main.nav, tabs: Registry.tabs(main), destinations: Registry.destinations(main))
+    ShellView(main.nav, tabs: Registry.tabs(main), destinations: Registry.destinations(main)) { [stage = main.stage, model = main.features.searchSession] session in
+      // The open search over its page, whose grid it shows its results in (search spec 6.1).
+      AnyView(SearchOverlay(model, session: session, grid: session.flatMap { stage.grid(of: $0.place) }))
+    } listSearch: { [model = main.features.listSearch] open, shown in
+      // A list's search at the bottom of its list (search spec 6.9).
+      AnyView(ListSearchOverlay(model, route: open?.route, shown: shown))
+    }
       .sheet(isPresented: Binding { main.shell.isAccountOpen } set: { main.shell.isAccountOpen = $0 }) {
         AccountSheet(main.account, rows: Registry.accountRows(main), links: Registry.links) { path in
           // One sheet at a time: the one that is open goes first.

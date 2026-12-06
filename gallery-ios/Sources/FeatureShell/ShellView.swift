@@ -41,20 +41,33 @@ public struct ShellView: View {
   private let model: ShellModel
   private let tabs: [ShellTab]
   private let destinations: [ShellDestination]
+  /// Search's layer over the page, given the open search; drawn always, so that it sees a search end (search spec 6.1).
+  private let search: (SearchSession?) -> AnyView
+  /// A list's search at the bottom (search spec 6.9), given the list searched and whether its page is on top; drawn always, so
+  /// that it sees the search end.
+  private let listSearch: (ListSearchOpen?, _ shown: Bool) -> AnyView
   @Environment(ShellContext.self) private var shell
   @Environment(GridStage.self) private var stage
   @Environment(\.horizontalSizeClass) private var width
   @Environment(\.strings) private var tr
 
-  public init(_ model: ShellModel, tabs: [ShellTab], destinations: [ShellDestination]) {
+  public init(
+    _ model: ShellModel, tabs: [ShellTab], destinations: [ShellDestination],
+    search: @escaping (SearchSession?) -> AnyView = { _ in AnyView(EmptyView()) },
+    listSearch: @escaping (ListSearchOpen?, _ shown: Bool) -> AnyView = { _, _ in AnyView(EmptyView()) }
+  ) {
     self.model = model
     self.tabs = tabs
     self.destinations = destinations
+    self.search = search
+    self.listSearch = listSearch
   }
 
   public var body: some View {
     ZStack {
       bar
+      search(model.search)
+      listSearch(model.listSearch, model.isListSearchShown)
       ToastView()
     }
     .onAppear(perform: connect)
@@ -77,6 +90,7 @@ public struct ShellView: View {
     .tabBarMinimizeBehavior(width == .regular || stage.grid(of: model.place.rawValue)?.opensBar == true ? .never : .onScrollDown)
     // Opened that way the bar snaps open; it unfolds instead, as Android's dock does.
     .onChange(of: stage.grid(of: model.place.rawValue)?.opensBar == true) { _, opens in if opens { BarUnfold.run() } }
+    // While searching the row is gone with the bar: the count's menu has its choice (search spec 6.1, S12).
     .tabViewBottomAccessory(isEnabled: accessory != nil) { if let grid = accessory { GroupingRow(grid) } }
     // The logo, wherever it stands, goes to the Photos tab.
     .environment(\.goHome, GoHome { [model] in model.select(.photos) })
@@ -86,7 +100,7 @@ public struct ShellView: View {
 
   private var accessory: TimelineModel? {
     // On a tablet the system stretches the whole bar for this row, and resizes it again on tabs without one.
-    guard width != .regular, let grid = stage.grid(of: model.place.rawValue), grid.grouped else { return nil }
+    guard width != .regular, model.search == nil, let grid = stage.grid(of: model.place.rawValue), grid.grouped else { return nil }
     return grid
   }
 
@@ -99,15 +113,34 @@ public struct ShellView: View {
           tab.root()
             .toolbarVisibility(tab.hasOwnHeader ? .hidden : .automatic, for: .navigationBar)
             .hidesBarTitle(!tab.hasOwnHeader)
-            .modifier(BackToPhotos(isOn: tab.place != .photos) { model.select(.photos) })
+            .modifier(BackToPhotos(isOn: tab.place != .photos) {
+              // On the page a search is open on, the first way back ends the search (iOS spec 4.8).
+              if model.search?.place == tab.place.rawValue || model.listSearch?.place == tab.place.rawValue {
+                model.back(in: tab.place)
+              } else {
+                model.select(.photos)
+              }
+            })
+            .modifier(SearchHidesBar(isOn: model.search != nil || model.isListSearchShown))
             .navigationDestination(for: Route.self) { route in
-              destinations.lazy.compactMap { $0(route) }.first ?? AnyView(EmptyMessage("questionmark", tr(S.nothing_here_yet), ""))
+              (destinations.lazy.compactMap { $0(route) }.first ?? AnyView(EmptyMessage("questionmark", tr(S.nothing_here_yet), "")))
+                .modifier(SearchBack(model: model, route: route, tab: tab.place))
+                .modifier(SearchHidesBar(isOn: model.search != nil || model.isListSearchShown))
             }
+        }
+        // Behind the header, once the page has gone under it.
+        .overlayPreferenceValue(HeaderScrolledKey.self, alignment: .top) { isUnder in
+          if !tab.hasOwnHeader && (model.paths[tab.place] ?? []).isEmpty { HeaderBackdrop(isOn: isUnder) }
         }
         // On the first page only: deeper pages have their own bar.
         .overlayPreferenceValue(HeaderItemsKey.self, alignment: .top) { wanted in
           if !tab.hasOwnHeader && (model.paths[tab.place] ?? []).isEmpty {
-            HeaderRow(title: tr(tab.place.title), items: wanted).transition(.opacity)
+            // While a search is open here, its count stands in place of the tab's name (search spec 6.3).
+            if model.search?.place == tab.place.rawValue, let search = stage.grid(of: tab.place.rawValue)?.searchHeader {
+              search(.title).transition(.opacity)
+            } else {
+              HeaderRow(title: tr(tab.place.title), items: wanted).transition(.opacity)
+            }
           }
         }
       }
@@ -168,6 +201,38 @@ private struct BackToPhotos: ViewModifier {
   }
 }
 
+/// While searching, the tab bar gives its place to the field (search spec 6.1).
+private struct SearchHidesBar: ViewModifier {
+  let isOn: Bool
+  func body(content: Content) -> some View {
+    content.toolbarVisibility(isOn ? .hidden : .automatic, for: .tabBar)
+  }
+}
+
+/// On the page a search started on, back ends the search and the page stays; the next back leaves it (iOS spec 4.8's order).
+/// The system's back button would leave at once, so it gives its place to one of ours, which a swipe from the edge does not
+/// reach either.
+private struct SearchBack: ViewModifier {
+  let model: ShellModel
+  let route: Route
+  let tab: ShellPlace
+  @Environment(\.strings) private var tr
+
+  func body(content: Content) -> some View {
+    let isOn = model.isSearchStart(route, in: tab)
+    content
+      .navigationBarBackButtonHidden(isOn)
+      .toolbar {
+        if isOn {
+          ToolbarItem(placement: .topBarLeading) {
+            Button(tr(S.back), systemImage: "chevron.backward") { model.back(in: tab) }
+              .accessibilityIdentifier("search-back")
+          }
+        }
+      }
+  }
+}
+
 private struct ShellToolbar: ViewModifier {
   let avatar: Bool
   @Environment(ShellContext.self) private var shell
@@ -219,6 +284,34 @@ private struct HeaderRow: View {
     .padding(.horizontal, 18)
     .padding(.top, 2 - titleLift)
     .containerCornerOffset(.horizontal, sizeToFit: true)
+  }
+}
+
+/// A blur behind the header, as the system's bar has behind its own: full to just under the logo and the tab's name, then
+/// fading out, so that what scrolls under them never stands in the way of reading them. Nothing at the top of the page.
+private struct HeaderBackdrop: View {
+  let isOn: Bool
+  @Environment(\.motionPolicy) private var policy
+
+  /// From the top of the safe area to just under the header row's words, and the fade after it.
+  static let solid = 64 - titleLift + 4, fade = 28.0
+
+  var body: some View {
+    // From the very top of the screen: the status bar's height comes on top of the header's, it is not part of it.
+    GeometryReader { geo in
+      let top = geo.safeAreaInsets.top, h = top + Self.solid + Self.fade
+      Rectangle().fill(.bar)
+        .mask(LinearGradient(
+          stops: [.init(color: .black, location: 0), .init(color: .black, location: (h - Self.fade) / h), .init(color: .clear, location: 1)],
+          startPoint: .top, endPoint: .bottom
+        ))
+        .frame(height: h)
+        .offset(y: -top)
+    }
+    .opacity(isOn ? 1 : 0)
+    .animation(policy.fade(Motion.quick), value: isOn)
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
   }
 }
 

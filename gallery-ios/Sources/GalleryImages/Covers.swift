@@ -11,6 +11,8 @@ public final class Covers: Sendable {
   }
 
   public static let budget = 96 << 20
+  /// The small ones the viewer opens with are kept apart: the large ones a pinch preloads would push them out.
+  public static let smallBudget = 48 << 20
 
   private struct Slot: Hashable {
     let key: RowKey
@@ -19,8 +21,9 @@ public final class Covers: Sendable {
 
   private struct State {
     var images: [Slot: CGImage] = [:]
-    var order: [Slot] = []
-    var bytes = 0
+    /// Oldest first, and how many bytes, for each size.
+    var order: [Size: [Slot]] = [:]
+    var bytes: [Size: Int] = [:]
   }
 
   private let source: any ThumbnailSource
@@ -39,10 +42,13 @@ public final class Covers: Sendable {
     state.withLock { s in
       guard s.images[slot] == nil else { return }
       s.images[slot] = i
-      s.order.append(slot)
-      s.bytes += i.bytesPerRow * i.height
-      while s.bytes > Covers.budget, s.order.count > 1 {
-        if let old = s.images.removeValue(forKey: s.order.removeFirst()) { s.bytes -= old.bytesPerRow * old.height }
+      s.order[size, default: []].append(slot)
+      s.bytes[size, default: 0] += i.bytesPerRow * i.height
+      let most = size == .small ? Covers.smallBudget : Covers.budget
+      while s.bytes[size, default: 0] > most, s.order[size, default: []].count > 1 {
+        if let old = s.images.removeValue(forKey: s.order[size]!.removeFirst()) {
+          s.bytes[size, default: 0] -= old.bytesPerRow * old.height
+        }
       }
     }
     return i

@@ -158,16 +158,6 @@ struct DoneButton: View {
   }
 }
 
-/// The skeleton a page shows while it loads, in the real layout: never a spinner on an empty screen.
-struct Skeleton: View {
-  var cornerRadius: CGFloat = Corner.large
-
-  var body: some View {
-    RoundedRectangle(cornerRadius: cornerRadius).fill(.quaternary)
-      .accessibilityHidden(true)
-  }
-}
-
 /// An error in place, with retry; the top bar stays, so back still works.
 struct InlineError: View {
   let text: String

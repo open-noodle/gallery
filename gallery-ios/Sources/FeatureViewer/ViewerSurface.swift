@@ -198,7 +198,7 @@ import UITimeline
   private let surface: any ViewerSurface
   private let rows: ViewerRows
   private var task: Task<Void, Never>?
-  /// More tiles than this on screen are too small to tell; they fly as squares and cross-fade.
+  /// Of more tiles on screen than this, those nearest the middle.
   static let most = 80
 
   public init(_ surface: any ViewerSurface, _ rows: ViewerRows) {
@@ -208,7 +208,8 @@ import UITimeline
 
   public func prepare(_ keys: [RowKey]) {
     task?.cancel()
-    guard keys.count <= Self.most else { return }
+    let mid = keys.count / 2
+    let keys = keys.indices.sorted { abs($0 - mid) < abs($1 - mid) }.prefix(Self.most).map { keys[$0] }
     let covers = surface.thumbs.covers, rows = rows
     task = Task {
       for key in keys {

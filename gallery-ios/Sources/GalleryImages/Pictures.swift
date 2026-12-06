@@ -102,13 +102,14 @@ public struct PictureLoader: ViewerPictures {
 
   public func pictures(_ row: ViewerRow, box: CGSize) -> AsyncStream<PictureStep> {
     let (stream, out) = AsyncStream.makeStream(of: PictureStep.self)
-    let plan = PicturePlan(row, settings(), offline: offline())
+    let settings = settings()
+    let plan = PicturePlan(row, settings, offline: offline())
     let task = Task.detached(priority: .userInitiated) { [self] in
       var got = false
       for list in [plan.first, plan.otherwise] where !got {
         for place in list {
           if Task.isCancelled { break }
-          if await take(place, row, box, out) { got = true }
+          if await take(place, row, box, hdr: settings.hdr, out) { got = true }
         }
       }
       if !got, !Task.isCancelled { out.yield(.missing(plan.missing)) }
@@ -119,7 +120,9 @@ public struct PictureLoader: ViewerPictures {
   }
 
   /// True when it gave a picture.
-  private func take(_ place: PicturePlace, _ row: ViewerRow, _ box: CGSize, _ out: AsyncStream<PictureStep>.Continuation) async
+  private func take(
+    _ place: PicturePlace, _ row: ViewerRow, _ box: CGSize, hdr: Bool, _ out: AsyncStream<PictureStep>.Continuation
+  ) async
     -> Bool
   {
     let bytes: PictureBytes?
@@ -143,7 +146,7 @@ public struct PictureLoader: ViewerPictures {
           out.yield(.animation(moving))
           return true
         }
-        guard let image = file.decode(long: Self.long(file, row, box), hdr: true) else { return false }
+        guard let image = file.decode(long: Self.long(file, row, box), hdr: hdr) else { return false }
         out.yield(.picture(image, file: file, place: place))
         return true
       }

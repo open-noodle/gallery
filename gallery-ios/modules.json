@@ -18,7 +18,7 @@
     "UITimeline": ["CoreModel", "CoreAPI", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion"],
     "FeatureViewer": ["CoreModel", "CoreAPI", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
     "FeatureActions": ["CoreModel", "CoreAPI", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
-    "FeaturePeople": ["CoreModel", "CoreAPI", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion"],
+    "FeaturePeople": ["CoreModel", "CoreAPI", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
     "FeatureDetails": ["CoreModel", "CoreAPI", "GalleryStrings", "UIDesign", "UIMotion"],
     "FeaturePlaces": ["CoreModel", "CoreAPI", "GalleryStrings", "UIDesign", "UIMotion"],
     "FeatureEditor": ["CoreModel", "CoreAPI", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
@@ -27,6 +27,7 @@
     "FeatureSettings": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion"],
     "FeatureShell": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
     "FeaturePhotos": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
+    "FeatureSearch": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
     "FeatureMemories": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
     "FeatureAlbums": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
     "FeatureSpaces": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
@@ -63,7 +64,8 @@
   "tests": {
     "CoreDeviceTests": ["CoreModel", "CoreAPI", "CoreDevice", "CoreDB"],
     "CoreBackupTests": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreDB", "CoreSync", "CoreDevice", "CoreBackup", "ShareHandOver"],
-    "FixtureTests": ["CoreModel"], "GraphTests": []
+    "FixtureTests": ["CoreModel"], "GraphTests": [],
+    "SearchFlowTests": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreREST", "CoreDB", "CoreSync", "CSQLite", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline", "FeatureAlbums", "FeatureSearch", "FeatureShell"]
   },
   "plain": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreREST", "CoreDB", "CoreSync", "CoreDevice", "CoreBackup", "ShareHandOver", "GalleryStrings"],
   "appleInPlain": ["Foundation", "CryptoKit", "Security", "Network", "Synchronization", "os"]

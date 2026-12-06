@@ -108,7 +108,8 @@ public struct GroupingPill: View {
   public init(_ grid: TimelineModel) { self.grid = grid }
 
   public var body: some View {
-    if width == .regular && grid.grouped {
+    // Not while searching: the count's menu has the choice (search spec 6.1, S12).
+    if width == .regular && grid.grouped && !grid.isCovered {
       VStack {
         Spacer()
         GroupingRow(grid)
@@ -342,25 +343,48 @@ public struct SelectionHeader: View {
   }
 }
 
-/// Where photos will be, while nothing is known of them yet.
+/// Where photos will be, while nothing is known of them yet: squares at the zoom the photos will come at, with a light passing
+/// over them again and again so that a long load does not look stuck (owner, 2026-12-06). Still under Reduce Motion.
 public struct GridSkeleton: View {
   private let head: CGFloat
+  private let level: Int
   @State private var isOn = false
+  @Environment(\.motionPolicy) private var policy
 
-  public init(head: CGFloat) { self.head = head }
+  public init(head: CGFloat, level: Int = Density.initial) {
+    self.head = head
+    self.level = level
+  }
 
   public var body: some View {
-    GeometryReader { geo in
-      Canvas { c, size in
-        let columns = Density.columns(Density.initial, width: Double(size.width)), gap = 2.0
-        let cell = (size.width - gap * Double(columns - 1)) / Double(columns)
-        var y = Double(head)
-        while y < size.height {
-          for k in 0..<columns {
-            c.fill(
-              Path(CGRect(x: Double(k) * (cell + gap), y: y, width: cell, height: cell)), with: .color(.gray.opacity(0.16)))
+    GeometryReader { _ in
+      TimelineView(.animation(paused: policy.reduced || !isOn)) { time in
+        Canvas { c, size in
+          let columns = Density.columns(level, width: Double(size.width)), gap = 2.0
+          let cell = (size.width - gap * Double(columns - 1)) / Double(columns)
+          var squares = Path()
+          var y = Double(head)
+          while y < size.height {
+            for k in 0..<columns { squares.addRect(CGRect(x: Double(k) * (cell + gap), y: y, width: cell, height: cell)) }
+            y += cell + gap
           }
-          y += cell + gap
+          c.fill(squares, with: .color(.gray.opacity(0.16)))
+          if policy.reduced { return }
+          // A slanted band of light from the leading top to the trailing bottom, eased in and out, then again.
+          let t = time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Motion.shimmer) / Motion.shimmer
+          let e = t * t * (3 - 2 * t), band = 0.35
+          let mid = -band + e * (1 + 2 * band)
+          let at = { (x: Double) in min(1, max(0, x)) }
+          let light = Color.primary.opacity(0.07)
+          c.fill(
+            squares,
+            with: .linearGradient(
+              Gradient(stops: [
+                .init(color: .clear, location: 0), .init(color: .clear, location: at(mid - band / 2)),
+                .init(color: light, location: at(mid)), .init(color: .clear, location: at(mid + band / 2)),
+                .init(color: .clear, location: 1),
+              ]),
+              startPoint: CGPoint(x: 0, y: head), endPoint: CGPoint(x: size.width, y: head + size.width)))
         }
       }
       .opacity(isOn ? 1 : 0)

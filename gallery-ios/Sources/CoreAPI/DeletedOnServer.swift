@@ -46,6 +46,8 @@ public protocol DeletedOnServerRemoval: Sendable {
 extension Backup {
   /// Nothing is offered where nothing says what.
   public func deletedOnServer() async throws -> [DeletedOnServer] { [] }
+
+  public func checksums(of assets: [RemoteId]) async throws -> Set<Data> { [] }
 }
 
 /// Where the app has none: nothing is deleted.

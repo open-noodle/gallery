@@ -145,3 +145,26 @@ public final class AddToModel {
     return AddMessage(await ports.albums.add(request.photos, to: album.id).value)
   }
 }
+
+/// Photos into an album named by a row, or a new album named by the text (search spec 6.7.1, C8): what the add-to picker and
+/// the new album's sheet do, without them, with the same words. `isDone`: all of it is there or on its way.
+public enum AlbumAdding {
+  public static func add(
+    _ photos: [AssetRef], to album: RemoteId, named name: String?, via albums: any AlbumsPort, _ tr: Strings
+  ) async -> (text: String, isDone: Bool) {
+    let message = AddMessage(await albums.add(photos, to: album).value)
+    return (message.text(tr, album: name), message.isDone)
+  }
+
+  public static func create(
+    _ name: String, with photos: [AssetRef], via albums: any AlbumsPort, _ tr: Strings
+  ) async -> (text: String, isDone: Bool) {
+    let result = await albums.start(.create(
+      name: name, description: "", assets: photos.compactMap(\.remote), device: photos.filter { $0.remote == nil }.compactMap(\.device)
+    )).value
+    guard result.error == nil, result.notUploading == 0 else {
+      return (tr(result.error == nil ? S.add_to_album_bottom_sheet_some_local_assets : S.errors_failed_to_create_album), false)
+    }
+    return (tr(S.search_album_created, ["name": .text(name), "count": .number(photos.count)]), true)
+  }
+}

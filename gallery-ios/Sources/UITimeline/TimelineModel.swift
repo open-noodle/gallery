@@ -38,6 +38,20 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
   public private(set) var titleRange: TimeRange?
   public private(set) var selected = 0
   public private(set) var scrollY = 0.0
+  /// How far Months or Years, whichever is shown, is down from its top.
+  public internal(set) var overviewY = 0.0
+  /// Where the scrubber starts when not where the list does: a space or an album starts it as high as Photos, over its
+  /// cover, not under it (owner's request 2026-12-05).
+  @ObservationIgnored var scrubHead: Double?
+  /// The page draws the scrubbers above what it lays over the photos (`TimelineScrubbers`), not the timeline under them.
+  @ObservationIgnored var scrubbersAbove = false
+  /// Where the grid's scrubber is drawn then.
+  @ObservationIgnored weak var scrubberHost: ScrubberHostView?
+  /// Another list of cards became the one shown.
+  var cardsChanged = 0
+  /// How far what is shown is down from its top: the grid, or Months or Years. A cover over the page goes up with it
+  /// (owner's request 2026-12-05: it stood still over Months and Years while they scrolled under it).
+  public var shownY: Double { mode == .all ? scrollY : overviewY }
   /// Photos have scrolled under the title: it stands on them, in white. Changes only when that does, not with every point.
   public private(set) var photosUnderTitle = false
   /// The grid is zoomed out to where months and years stand on the photos themselves: the title says no date of its own.
@@ -63,6 +77,9 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
   /// A card, by its month, and where it stood, while the number of columns changes.
   @ObservationIgnored var hold: (Int, CGFloat)?
   public var headings = false
+  /// Search results ranked by relevance (search spec 6.3): the scrubber shows where in them, out of how many this gives (nil
+  /// while it is not known), not dates. Nil for photos in time.
+  @ObservationIgnored public var ranked: (() -> Int?)? { didSet { view?.ranked = ranked } }
   /// Off in the trash and the locked folder.
   public var badges = true
   public var badgeRules = BadgeRules()
@@ -123,13 +140,18 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
         withAnimation(MotionPolicy.grid.move(Motion.snappy)) { isBarHeld = false }
         if let next = waiting {
           waiting = nil
-          update(next.index, fresh: next.fresh)
+          present(next.index, fresh: next.fresh)
         }
       }
     }
   }
 
   @ObservationIgnored private var waiting: (index: TimelineIndex, fresh: Bool)?
+  /// The page's own list while another one stands in its place (search, search spec 6.3), and whether what came meanwhile is
+  /// another list.
+  @ObservationIgnored private var own: (index: TimelineIndex, fresh: Bool)?
+  /// Told the position at the top of All as it changes, for a list that reads more as it is reached.
+  @ObservationIgnored public var onReach: ((Int) -> Void)?
 
   /// Years, Months and All apply here, now.
   public var grouped: Bool { hasPeriods && !selecting && index.size > 0 }
@@ -147,8 +169,56 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
     }
   }
 
-  /// A snapshot of the same list: what stands on screen stays. `fresh` is another list, from its top.
+  /// A snapshot of the same list: what stands on screen stays. `fresh` is another list, from its top. While the grid is covered
+  /// it is kept for when it is not.
   public func update(_ new: TimelineIndex, fresh: Bool = false) {
+    if let kept = own {
+      own = (new, fresh || kept.fresh)
+      return
+    }
+    present(new, fresh: fresh)
+  }
+
+  /// Shows another list in the page's place, such as search results, until `uncover`. The page's own lists keep coming
+  /// meanwhile and wait. `fresh`: another list than the one shown, from its top.
+  public func cover(_ new: TimelineIndex, fresh: Bool) {
+    if own == nil {
+      own = (waiting?.index ?? index, waiting?.fresh ?? false)
+      waiting = nil
+      isCovered = true
+    }
+    present(new, fresh: fresh)
+  }
+
+  /// The page's own list again, the last that came: at `place`, where it stood before it was covered, or from its top.
+  public func uncover(at place: GridPlace? = nil) {
+    guard let kept = own else { return }
+    own = nil
+    waiting = nil
+    isCovered = false
+    isDimmed = false
+    if let place {
+      restored = (place, view?.settled ?? restored?.1 ?? Density.initial)
+      if mode != .all { topKey = place.key }
+    }
+    present(kept.index, fresh: true)
+  }
+
+  /// Where it stands now, to come back to after a cover.
+  public var place: GridPlace? { saved.place }
+
+  /// Another list stands in the page's place.
+  public private(set) var isCovered = false
+  /// While search shows its results here (search spec 6.3): what stands where the page's title draws. The Photos tab draws
+  /// it as its title row; a page with a navigation bar as its principal item, under its name.
+  public var searchHeader: ((SearchHeaderSpot) -> AnyView)?
+  /// Search shows its results here: the grid is search's, and the page's own loading, empty and failed states give way to
+  /// search's (6.3), which says when nothing matches.
+  public var isSearching: Bool { searchHeader != nil }
+  /// The answer for what is asked now is still to come: the grid shows the last one, dimmed (search spec 6.3).
+  public var isDimmed = false
+
+  private func present(_ new: TimelineIndex, fresh: Bool) {
     if isFlying {
       waiting = (new, fresh || waiting?.fresh == true)
       return
@@ -193,6 +263,7 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
 
   func attach(_ v: GridView) {
     view = v
+    scrubberHost?.take(v.scrubber)
     v.timeline = self
     v.details = details
     v.onTop = { [weak self] k, i in self?.reached(k, i) }
@@ -223,13 +294,27 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
     v.picking = picking
     v.locked = locked
     v.headings = headings
+    v.ranked = ranked
     v.show(index, thumbs, at: restored?.0, density: restored?.1)
     if index.size > 0 { restoreNow(v) }
     noteDensity(v)
   }
 
-  /// The three furthest levels carry their months and years on the photos.
+  /// The zoom the grid shows, or before it has a view, the one it will open at: what a loading page draws its squares at.
+  public var level: Int { view?.settled ?? restored?.1 ?? Self.lastDensity ?? Density.initial }
+
+  /// The zoom last settled on in any timeline, while the app runs.
+  public private(set) static var lastDensity: Int?
+
+  /// The zoom a timeline opens at: the one last settled on in any timeline, or before any, `kept`, the one kept in the
+  /// settings when the app last went to the background (owner, 2026-12-06: albums and spaces opened at that one, far out,
+  /// after Photos had been zoomed in since).
+  public static func openingDensity(kept: Int?) -> Int? { lastDensity ?? kept }
+
+  /// The three furthest levels carry their months and years on the photos. A zoom that settles is the one the next
+  /// timeline opens at.
   private func noteDensity(_ v: GridView) {
+    if !v.zooming, v.index.size > 0 { Self.lastDensity = v.settled }
     let far = v.settled >= Density.paged
     if far != datesOnPhotos { withAnimation(MotionPolicy.grid.fade(Motion.base)) { datesOnPhotos = far } }
   }
@@ -244,6 +329,7 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
     if mode == .all {
       topKey = k
       topDay = index.day(i)
+      onReach?(i)
     }
     setTitle(force: false)
   }
@@ -330,6 +416,14 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
   }
 }
 
+/// Where a page draws search's header (search spec 6.3).
+public enum SearchHeaderSpot: Equatable, Sendable {
+  /// In place of the Photos tab's title row.
+  case title
+  /// As a navigation bar's principal item, under the page's name when it has one.
+  case bar(String?)
+}
+
 /// The three stacked views over one list. Photos, an album and the trash all are this.
 public struct TimelineLayers: View {
   let s: TimelineModel
@@ -338,9 +432,10 @@ public struct TimelineLayers: View {
   let configure: (GridView) -> Void
 
   public init(
-    _ s: TimelineModel, head: CGFloat, foot: CGFloat, overviewHead: CGFloat? = nil, rtl: Bool,
+    _ s: TimelineModel, head: CGFloat, foot: CGFloat, overviewHead: CGFloat? = nil, scrubHead: CGFloat? = nil, rtl: Bool,
     configure: @escaping (GridView) -> Void = { _ in }
   ) {
+    s.scrubHead = scrubHead.map(Double.init)
     self.s = s
     self.head = head
     self.foot = foot
@@ -363,6 +458,8 @@ public struct TimelineLayers: View {
         }
       }
     }
+    .opacity(s.isDimmed ? Approved.Search.dimmed : 1)
+    .animation(MotionPolicy.grid.fade(Motion.base), value: s.isDimmed)
     .ignoresSafeArea()
   }
 }

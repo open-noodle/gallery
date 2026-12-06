@@ -140,8 +140,10 @@ struct CardSlot: Identifiable {
 }
 
 /// The cards as something to scrub.
-private final class CardOwner: ScrubOwner {
+final class CardOwner: ScrubOwner {
   var head = 100.0, rtl = false, look = Look()
+  var scrubHead: Double?
+  var scrubTop: Double { scrubHead ?? head }
   var index = TimelineIndex.empty
   let strings: Strings
   let words: DateText
@@ -203,7 +205,7 @@ private final class CardOwner: ScrubOwner {
   }
 }
 
-private struct CardScrubber: UIViewRepresentable {
+struct CardScrubber: UIViewRepresentable {
   let owner: CardOwner
   @Environment(\.accent) private var accent
   @Environment(\.isColorful) private var isColorful
@@ -285,11 +287,16 @@ private struct CardScroll<V: View>: View {
 
   private func setUp() {
     owner.head = Double(head)
+    owner.scrubHead = s.scrubHead
     owner.slots = slots
     owner.height = Double(height)
     owner.viewport = Double(view)
     owner.index = index
-    if s.mode == mode { s.cards = owner }
+    if s.mode == mode, s.cards !== owner {
+      s.cards = owner
+      // The scrubbers' layer over a page's cover draws this owner's scrubber: told once it is the one shown.
+      if s.scrubbersAbove { DispatchQueue.main.async { s.cardsChanged += 1 } }
+    }
     owner.rtl = rtl
     owner.yearly = mode == .years
     owner.go = { pos.scrollTo(y: CGFloat($0)) }
@@ -325,7 +332,7 @@ private struct CardScroll<V: View>: View {
       }
       s.scrubbing = scrubbing
     }
-    .overlay { CardScrubber(owner: owner) }
+    .overlay { if !s.scrubbersAbove { CardScrubber(owner: owner) } }
     .onScrollGeometryChange(for: CGSize.self) {
       CGSize(width: ($0.contentOffset.y / 60).rounded() * 60, height: $0.containerSize.height)
     } action: { _, v in
@@ -341,13 +348,19 @@ private struct CardScroll<V: View>: View {
     // The tab bar opens on the way back up here as over the grid.
     .onScrollGeometryChange(for: BarScroll.self) { BarScroll($0) } action: { _, g in
       guard s.mode == mode else { return }
+      s.overviewY = g.y
       s.scrolled(to: g.y, byHand: byHand && owner.view?.scrubber.active != true, atEnd: g.pastEnd)
     }
     .onAppear {
       s.hold = nil
+      if s.mode == mode { s.overviewY = owner.y }
       claim()
     }
-    .onChange(of: s.mode) { if s.mode == mode { claim() } }
+    .onChange(of: s.mode) {
+      guard s.mode == mode else { return }
+      s.overviewY = owner.y
+      claim()
+    }
     .onChange(of: slots.map(\.id)) { old, new in keep(old, new) }
     .onChange(of: s.jumps) { pos.scrollTo(y: CardScroll.offset(slots, s.top, head, height, view)) }
   }

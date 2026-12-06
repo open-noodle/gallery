@@ -63,13 +63,17 @@ enum Loaded<Value> {
 @MainActor @Observable public final class PlacesModel {
   @ObservationIgnored public let services: PlacesServices
   @ObservationIgnored public var hooks = PlacesHooks()
+  /// What is typed in the list's search, which the shell's field drives (search spec 6.9).
   public var search = ""
+  /// The list's search is open.
+  public private(set) var isSearching = false
   private(set) var places: Loaded<[Place]> = .loading
   @ObservationIgnored private var reading: Task<Void, Never>?
 
   public init(_ services: PlacesServices) { self.services = services }
 
-  var shown: [Place] { places.value.map { CoreModel.places($0, matching: search) } ?? [] }
+  /// By fuzzy matching on the city or its country, in the list's order (search spec 6.9).
+  var shown: [Place] { places.value.map { placesMatching($0, search) } ?? [] }
   /// Known, and there are some: the Library shows its shelf (20.1).
   public var hasSome: Bool { places.value?.isEmpty == false }
   var strings: Strings { services.strings }
@@ -96,6 +100,14 @@ enum Loaded<Value> {
   public func disappear() {
     reading?.cancel()
     reading = nil
+  }
+
+  public func startSearch() { isSearching = true }
+
+  /// ✕: nothing typed; the list is as before the search.
+  public func endSearch() {
+    isSearching = false
+    search = ""
   }
 
   public func retry() {

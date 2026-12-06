@@ -79,7 +79,12 @@ public final class AlbumPageModel: Identifiable {
     reader = TimelineReader(ports.timelines.open(.album(id)))
   }
 
-  public var album: Album? { details?.album }
+  public var album: Album? { details?.album ?? known }
+  /// The album as its list had it, for the cover to stand at once while the page's own reads are still to come.
+  public var known: Album?
+  /// The photos the cover counts: the list's number while the page's own are still loading, so that the cover shows at
+  /// once and where it will stay (owner, 2026-12-06).
+  public var shownCount: Int { count > 0 || content != .loading ? count : album?.photos ?? 0 }
   public func access(_ operation: AlbumOperation) -> AlbumAccess { albumAccess(operation, album?.role, status.context) }
 
   /// Until it is cancelled.

@@ -17,6 +17,8 @@ final class Library: Sendable {
   let device: DeviceIndex
   let hashRules = HashRules()
   let catalog: PhotoCatalog
+  /// Search results this device has no row of, for the catalog and the viewer (search spec 6.3).
+  let serverRows: ServerRows
   let loader: ImageLoader
   let pictures: LibraryPictures
   let keeper: LibraryKeeper
@@ -33,9 +35,11 @@ final class Library: Sendable {
     )
     let timelines = DatabaseTimelines(db, session: sessions.state) { log.error("timeline", "cannot be read", $0) }
     self.timelines = timelines
+    let serverRows = ServerRows()
+    self.serverRows = serverRows
     catalog = PhotoCatalog { rows in
       do {
-        return try await timelines.facts(rows)
+        return try await serverRows.facts(rows) { try await timelines.facts($0) }
       } catch {
         log.error("timeline", "facts cannot be read", error)
         throw error

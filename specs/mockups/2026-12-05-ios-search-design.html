@@ -46,7 +46,8 @@ code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--
 .grid{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.5px}
 .grid span{aspect-ratio:1;display:block}
 .glass{background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);border:.5px solid var(--glassEdge);box-shadow:0 6px 22px rgba(0,0,0,.14),inset 0 1px 0 var(--glassEdge)}
-.count{position:absolute;left:12px;top:52px;z-index:20;font-size:13px;font-weight:600;height:30px;border-radius:15px;padding:0 12px;display:flex;align-items:center}
+.cmenu{position:absolute;z-index:58;border-radius:16px;min-width:190px;padding:6px 0;font-size:15px}.cmenu .h{font-size:12px;color:var(--label2);padding:6px 14px 2px}.cmenu .r{display:flex;justify-content:space-between;padding:8px 14px;cursor:pointer}.cmenu .sep{height:.5px;background:var(--rule);margin:4px 0}
+.count{cursor:pointer;position:absolute;left:12px;top:52px;z-index:20;font-size:13px;font-weight:600;height:30px;border-radius:15px;padding:0 12px;display:flex;align-items:center}
 .field{position:absolute;left:12px;right:62px;bottom:30px;height:46px;border-radius:23px;display:flex;align-items:center;gap:5px;padding:0 12px;z-index:20;font-size:16px;overflow:hidden;white-space:nowrap}
 .field .ph{color:var(--label2)}
 .field svg{flex:none}
@@ -105,7 +106,7 @@ code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--
 .pill{height:34px;border-radius:17px;padding:0 14px;display:grid;place-items:center;font-weight:600;font-size:15px;cursor:pointer}
 .pill.blue{background:var(--blue);color:#fff}
 .cbody{flex:1;overflow-y:auto;padding:4px 14px 100px}
-.wg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:57px;gap:9px;grid-auto-flow:dense}
+.wg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:57px;gap:9px}
 .w{background:var(--wid);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-radius:20px;padding:9px 10px;position:relative;cursor:pointer;display:flex;flex-direction:column;overflow:visible;box-shadow:0 1px 2px rgba(0,0,0,.06)}
 .w .in{overflow:hidden;flex:1;display:flex;flex-direction:column;gap:5px}
 .w h6{margin:0;font-size:13px;font-weight:600;display:flex;align-items:center;gap:5px;white-space:nowrap}
@@ -114,14 +115,20 @@ code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--
 .w.on h6 em{color:rgba(255,255,255,.8)}
 .w.c{align-items:center;justify-content:center;padding:6px}
 .w.c .in{align-items:center;justify-content:center;gap:3px;font-size:10px;font-weight:600;text-align:center}
-.w.drag{opacity:.55;transform:scale(1.05);z-index:5}
+.jig,.bdg.size{touch-action:none}
+.w.ph,.qb.ph{background:transparent!important;box-shadow:none;outline:2px dashed color-mix(in srgb,var(--label) 30%,transparent);outline-offset:-2px;animation:none}
+.w.ph>*,.qb.ph>*{visibility:hidden}
+.ghost{position:absolute;z-index:75;pointer-events:none;transform:scale(1.06) rotate(-1.5deg);filter:drop-shadow(0 14px 22px rgba(0,0,0,.3))}
+.ghost>*{width:100%!important;height:100%!important;animation:none!important}.ghost>.w:not(.on){background:var(--cell)}.ghost{transition:left .18s cubic-bezier(.2,.8,.2,1),top .18s cubic-bezier(.2,.8,.2,1)}.ghost.live{transition:none}
+.w.rzon{outline:2.5px solid var(--blue);outline-offset:3px;animation:none}
+.rzpill{position:absolute;bottom:34px;left:50%;transform:translateX(-50%);z-index:76;background:var(--blue);color:#fff;border-radius:14px;padding:5px 12px;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none}
 .jig{animation:jig .26s ease-in-out infinite alternate}
 .jig:nth-child(2n){animation-delay:-.13s}
-@keyframes jig{from{transform:rotate(-1.1deg)}to{transform:rotate(1.1deg)}}
+@keyframes jig{from{rotate:-1.1deg}to{rotate:1.1deg}}
 @media(prefers-reduced-motion:reduce){.jig{animation:none}.sheet{transition:none}}
 .bdg{position:absolute;width:22px;height:22px;border-radius:11px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:16px;line-height:1;z-index:3;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .bdg.minus{top:-7px;left:-7px;background:color-mix(in srgb,var(--label) 55%,#888)}
-.bdg.size{bottom:-7px;right:-7px;background:var(--blue)}
+.bdg.size{bottom:-7px;right:-7px;background:var(--blue);z-index:4}.bdg::after{content:"";position:absolute;inset:-11px;border-radius:50%}
 .vf{display:flex;gap:4px;flex-wrap:wrap}
 .vf span{cursor:pointer}
 .vc{background:var(--fill);border-radius:8px;padding:2px 7px;font-size:12px;white-space:nowrap}
@@ -221,7 +228,7 @@ code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--
           <li>Tap <b>Edit</b> (or long-press an icon in the bar):
             <ul>
               <li>Drag widgets to reorder them.</li>
-              <li>Tap the blue corner badge to resize, or the grey "−" to hide.</li>
+              <li>Drag a widget: a lifted copy follows your finger and the others make room. Drag the blue corner handle to resize it, or tap the grey "−" to hide it.</li>
               <li>Arrange the quick filters at the top.</li>
             </ul>
           </li>
@@ -232,7 +239,7 @@ code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--
         <div><h3>The bar: icons only</h3><p>The sliders icon opens Filters and always stays first. Up to five quick filters follow, in your order. An active one turns blue; People shows the face you picked, with a badge when there are more. The sliders icon shows how many filters are set outside the bar.</p></div>
         <div><h3>Pull-up pickers</h3><p>A quick filter opens a picker sheet at half height, so the results stay visible above it, with the count updating in the sheet's title. It pulls up to full height for long lists. People has search, All / People / Pets, and faces with counts. When drills from years into months. Places folds cities under countries.</p></div>
         <div><h3>Filters, as widgets</h3><p>Every filter the web has. Sizes follow the home screen: a 1×1 toggle, a strip, a small square, a medium and a large widget. A bigger widget shows more and lets you pick right in it, so a large People widget is a whole face picker. Tapping a widget's title opens its full picker.</p></div>
-        <div><h3>Editing, like the home screen</h3><p>Widgets jiggle; drag to move, tap the corner to resize, "−" to hide. Hidden filters wait in a list to come back. The quick filter row at the top of the page is the same bar as above the field, so its order is set here too.</p></div>
+        <div><h3>Editing, like the home screen</h3><p>Widgets jiggle. Drag one and a lifted copy follows your finger while the others make room; drag the corner handle and the widget grows or shrinks through its sizes as you go; "−" hides it. Hidden filters wait in a list to come back. The quick filter row at the top of the page is the same bar as above the field, so its order is set here too.</p></div>
       </div>
     </div>
   </div>
@@ -257,7 +264,7 @@ code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--
       </div>
       <div class="parts">
         <div><h3>Before you type</h3><p>Your recent searches, each a whole combination ("Anna · Kyoto") that comes back in one tap, with Clear beside the heading. Below them, the albums and spaces you opened last. With photos selected, the actions for them come first.</p></div>
-        <div><h3>As you type</h3><p>One list in a fixed order: <b>Filters</b> (people, places, tags, dates, camera, each with a count; tapping one adds a token), <b>Albums &amp; spaces</b> (tapping opens one), <b>Actions</b>, and last <b>Photos that look like "…"</b>, which is also what Return does.</p></div>
+        <div><h3>As you type</h3><p>One list in a fixed order: the <b>Top hit</b> (the best album or space, with its actions), <b>Filters</b> (people, places, tags, dates, camera, each with a count; tapping one adds a token), <b>Albums &amp; spaces</b> (tapping opens one), <b>Actions</b>, and last <b>Photos that look like "…"</b>, which is also what Return does.</p></div>
         <div><h3>The same prefixes as the web</h3><p><code>@</code> people, <code>#</code> tags, <code>/</code> albums and spaces, <code>&gt;</code> actions and places to go. The iOS keyboard hides symbols behind "123", so the strip above the keys, where word suggestions usually go, holds the four prefixes.</p></div>
         <div><h3>Actions</h3><p>With photos selected: add to album or space, create an album, share, favorite, download, change date or location, archive, delete. With nothing selected, they act on the results: "Add all 412 to an album", "New album from these", "Select all", a slideshow. Then "Go to" Settings, Trash, Backup, Map.</p></div>
         <div><h3>Actions that ask for more</h3><p>"Add to album…" turns the list into an album picker, which your typing narrows. "Create album" uses what you've typed as the name. Delete still asks first, as it does from the selection bar.</p></div>
@@ -267,7 +274,7 @@ code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--
   </div>
   <div class="shots" style="margin-top:30px">
     <div><div class="phone" id="t1"></div><p class="cap">Tapped the field: recent searches and recently opened places.</p></div>
-    <div><div class="phone" id="t2"></div><p class="cap">Typed "kyo": the place, the albums, and a "looks like" search, in that order.</p></div>
+    <div><div class="phone" id="t2"></div><p class="cap">Typed "kyo": the top hit, the place, the other albums, and a "looks like" search, in that order.</p></div>
     <div><div class="phone" id="t3"></div><p class="cap">12 photos selected: their actions lead, then recents.</p></div>
     <div><div class="phone" id="t4"></div><p class="cap">"&gt;" with nothing selected: actions on the 412 results, then places to go.</p></div>
   </div>
@@ -303,7 +310,7 @@ code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--
   <div class="q">
     <div><h3>Decided</h3><p>The quick filters are icons only, from the start; VoiceOver reads their names. There's one layout for every page: a widget for something the page already fixes (Albums inside an album) just hides there.</p></div>
     <div><h3>Still open, for typing</h3><p>Should recent searches be one list for every page (my pick) or kept per page? And when the top suggestion matches exactly ("Kyoto"), should Return pick it instead of searching for what the photos show?</p></div>
-    <div><h3>What it needs</h3><p>No server work. Counts in every widget come from <code>POST /search/options</code>, and results from <code>/timeline/buckets</code> or <code>/search/smart</code>. The layout is stored on the phone (a new <code>90000</code>-block store key).</p></div>
+    <div><h3>What it needs</h3><p>No server work. Counts in every widget come from <code>POST /search/options</code>, and results from <code>/timeline/buckets</code> or <code>/search/smart</code>. The layout is stored on the phone, in the app settings (<code>searchLayout</code>).</p></div>
   </div>
 </div></section>
 
@@ -350,16 +357,26 @@ const chrome=`<div class="island"></div><div class="sb"><span>9:41</span><i></i>
 
 /* data */
 const TOTAL=12480;
-const F={people:{n:'People',kind:'pick',multi:1,sizes:['s','m','l','c']},when:{n:'When',kind:'pick',sizes:['m','s','l','c']},places:{n:'Places',kind:'pick',sizes:['s','m','l','c']},
- media:{n:'Photo or video',sh:'Media',kind:'pick',sizes:['f','w','c']},rating:{n:'Rating',kind:'pick',sizes:['f','w','c']},favorites:{n:'Favorites',kind:'tog',sizes:['c','w']},
- tags:{n:'Tags',kind:'pick',multi:1,sizes:['w','s','m','c']},camera:{n:'Camera',kind:'pick',sizes:['w','s','c']},albums:{n:'Albums',kind:'pick',sizes:['c','w']},
- text:{n:'Text in photo',sh:'Text',kind:'pick',sizes:['f','w','c']},archive:{n:'Archived',kind:'tog',sizes:['c','w']},untagged:{n:'Untagged',kind:'tog',sizes:['c','w']}};
+/* The widget catalogue: one entry per filter. sizes in order of area (the handle's tap steps through them), def = the size it is added or brought back at. */
+const F={people:{n:'People',kind:'pick',multi:1,searchable:1,sizes:['c','s','m','l'],def:'s'},when:{n:'When',kind:'pick',sizes:['c','s','m','l'],def:'s'},places:{n:'Places',kind:'pick',searchable:1,sizes:['c','s','m','l'],def:'m'},
+ media:{n:'Photo or video',sh:'Media',kind:'pick',sizes:['c','w','f'],def:'w'},rating:{n:'Rating',kind:'pick',sizes:['c','w','f'],def:'f'},favorites:{n:'Favorites',kind:'tog',sizes:['c','w'],def:'c'},
+ tags:{n:'Tags',kind:'pick',multi:1,searchable:1,sizes:['c','w','s','m'],def:'w'},camera:{n:'Camera',kind:'pick',searchable:1,sizes:['c','w','s'],def:'w'},albums:{n:'Albums',kind:'pick',sizes:['c','w'],def:'c'},
+ text:{n:'Text in photo',sh:'Text',kind:'pick',searchable:1,sizes:['c','w','f'],def:'f'},archive:{n:'Archived',kind:'tog',sizes:['c','w'],def:'c'},untagged:{n:'Untagged',kind:'tog',sizes:['c','w'],def:'c'}};
+/* The first-run layout and quick bar; Reset Layout returns to these. */
+const DEF_TILES=[['people','s'],['when','s'],['places','m'],['favorites','c'],['media','w'],['archive','c'],['rating','f'],['tags','w'],['camera','w'],['text','f'],['albums','c'],['untagged','c']];
+const DEF_QUICK=['people','when','places'];
+/* The packer: each widget, in list order, takes the first cell in reading order where it fits (4 columns). No CSS auto-flow: positions are explicit. */
+function pack(tiles){const occ=[],free=(r,c,w,h)=>{for(let y=r;y<r+h;y++)for(let x=c;x<c+w;x++)if(occ[y]&&occ[y][x])return false;return true};
+ return tiles.map(([k,s])=>{const [w,h]=SPAN[s];for(let r=0;r<200;r++)for(let c=0;c<=4-w;c++)if(free(r,c,w,h)){for(let y=r;y<r+h;y++){occ[y]=occ[y]||[];for(let x=c;x<c+w;x++)occ[y][x]=1}return {k,s,r,c,w,h}}})}
+/* After every edit the list is put in packed reading order, so list order = screen order = VoiceOver order. */
+const packedOrder=tiles=>pack(tiles).map((p,i)=>[p,i]).sort((a,b)=>a[0].r-b[0].r||a[0].c-b[0].c).map(x=>tiles[x[1]]);
 const SPAN={c:[1,1],w:[2,1],s:[2,2],f:[4,1],m:[4,2],l:[4,4]};
+const SZN={c:'Tile',w:'Strip',s:'Small',f:'Row',m:'Medium',l:'Large'};
 const PEOPLE=[['Anna',412],['Ben',388],['Mia',201],['Luna',120,1],['Zoe',96],['Leo',64],['Max',64,1],['Kai',31],['Noah',22],['Ella',18]];
 const PLACES=[['Japan',260,[['Kyoto',212],['Tokyo',48]]],['Portugal',140,[['Lisbon',98],['Porto',42]]],['South Africa',61,[['Cape Town',61]]],['Italy',44,[['Dolomites',44]]],['Germany',30,[['Berlin',30]]]];
 const YEARS=[[2026,1400],[2025,1200],[2024,2400],[2023,2900],[2022,2100],[2021,1500],[2020,900],[2019,800]];
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],MW=[.6,.5,.7,.8,1,1.3,1.6,1.5,1,.8,.6,1.6];
-const LISTS={tags:[['#beach',540],['#food',410],['#hike',220],['#birthday',130],['#snow',90]],camera:[['iPhone 15 Pro',6100],['X100V',1400],['Pixel 8',900],['GoPro 11',310]],rating:[['★1+',2600],['★2+',2100],['★3+',1500],['★4+',820],['★5',240]],media:[['Photos',11300],['Videos',1180]],albums:[['In an album',5200],['Not in one',7280]],text:[['receipt',38],['menu',52],['sign',140],['ticket',27]]};
+const LISTS={tags:[['#beach',540],['#food',410],['#hike',220],['#birthday',130],['#snow',90],['#sunset',84],['#family',77],['#kyoto-trip',61],['#wedding',48],['#receipts',35],['#snowboarding',22],['#street-food',19]],camera:[['Apple iPhone 15 Pro',6100],['Fujifilm X100V',1400],['Google Pixel 8',900],['Apple iPhone 12',820],['Sony A7 IV',540],['GoPro HERO11',310],['Canon EOS R6',260],['DJI Mini 3',120]],rating:[['★1+',2600],['★2+',2100],['★3+',1500],['★4+',820],['★5',240]],media:[['Photos',11300],['Videos',1180]],albums:[['In an album',5200],['Not in one',7280]],text:[['receipt',38],['menu',52],['sign',140],['ticket',27]]};
 const TOG={favorites:640,archive:210,untagged:3100};
 const mc=(y,m)=>{if(y===2019&&m<3||y===2020&&(m===3||m===4))return 0;const yc=YEARS.find(x=>x[0]===y)[1];return Math.round(yc/12*MW[m])};
 function vc(k,v){if(k in TOG)return TOG[k];if(k==='smart')return 140;
@@ -382,7 +399,7 @@ const fmt=n=>n.toLocaleString('en-US');
 F.smart={n:'Looks like',kind:'smart',sizes:[]};
 const short=(st,k)=>{const a=st.act[k];if(k==='smart')return `“${a[0]}”`;if(!a)return F[k].sh||F[k].n;if(k in TOG)return F[k].n;return k==='people'||k==='tags'?(a.length>1?`${a[0]} +${a.length-1}`:a[0]):a[0]};
 
-function mk(o){return Object.assign({quick:['people','when','places'],tiles:[['people','s'],['when','s'],['places','m'],['favorites','c'],['media','w'],['archive','c'],['rating','f'],['tags','w'],['camera','w'],['text','f'],['albums','c'],['untagged','c']],hidden:[],act:{},sheet:null,tall:false,center:false,editing:false,qmenu:false,q:'',ptype:'all',openY:null,openC:null,typing:false,text:'',sel:0,mode:null,modeN:0,toast:'',noRecent:false,page:null,stack:[]},o)}
+function mk(o){return Object.assign({quick:DEF_QUICK.slice(),tiles:DEF_TILES.map(t=>t.slice()),hidden:[],act:{},sheet:null,tall:false,center:false,editing:false,qmenu:false,q:'',ptype:'all',openY:null,openC:null,typing:false,text:'',sel:0,mode:null,modeN:0,toast:'',noRecent:false,page:null,stack:[],grp:'all',sort:'newest',cmenu:false},o)}
 
 /* bar */
 function bar(st){const extra=Object.keys(st.act).filter(k=>k!=='smart'&&!st.quick.includes(k)).length;
@@ -395,7 +412,7 @@ function picker(st){const k=st.sheet,a=st.act[k]||[],q=st.q.toLowerCase(),would=
  if(k==='people'){
   b+=`<div class="srch">${sm('people',14)}<input data-q placeholder="Search people" value="${st.q.replace(/"/g,'&quot;')}"></div>`;
   b+=`<div class="seg">${['all','people','pets'].map(t=>`<span class="${st.ptype===t?'on':''}" data-a="ptype" data-v="${t}">${t==='all'?'All':t==='people'?'People':'Pets'}</span>`).join('')}</div>`;
-  const list=PEOPLE.filter(p=>(st.ptype==='all'||(st.ptype==='pets')===!!p[2])&&p[0].toLowerCase().includes(q));
+  const list=PEOPLE.filter(p=>(st.ptype==='all'||(st.ptype==='pets')===!!p[2])&&(!q.trim()||fuzzy(p[0],q)>0));
   b+=`<div class="pgrid">${list.map(([n])=>{const on=a.includes(n),w=would(n);return `<div class="pp${on?' on':''}${!on&&!w?' dim':''}" data-a="val" data-k="people" data-v="${n}">${face(n)}<span>${n}</span><em>${fmt(on?vc('people',n):w)}</em></div>`}).join('')}</div>`;
   if(a.length>1)b+=`<p style="font-size:12px;color:var(--label2);margin:12px 4px 0">Showing photos with all of them.</p>`}
  else if(k==='when'){const cur=a[0]||'';
@@ -404,16 +421,18 @@ function picker(st){const k=st.sheet,a=st.act[k]||[],q=st.q.toLowerCase(),would=
    if(st.openY===y)b+=`<div class="mgrid">${MON.map((m,i)=>{const v=`${m} ${y}`,n=mc(y,i)?(cur===v?count(st.act):would(v)):0;return `<span class="${cur===v?'on':''}${n?'':' dim'}" ${n||cur===v?`data-a="val" data-k="when" data-v="${v}"`:''}>${m}<em>${n?fmt(n):'–'}</em></span>`}).join('')}</div>`});
   b+='</div>'}
  else if(k==='places'){b+=`<div class="srch">${sm('places',14)}<input data-q placeholder="City or country" value="${st.q.replace(/"/g,'&quot;')}"></div><div class="list">`;
-  PLACES.forEach(([c,n,cities])=>{const hit=c.toLowerCase().includes(q)||cities.some(t=>t[0].toLowerCase().includes(q));if(!hit)return;const cityHit=q&&cities.some(t=>t[0].toLowerCase().includes(q));
+  PLACES.forEach(([c,n,cities])=>{const fm=s=>!q.trim()||fuzzy(s,q)>0,hit=fm(c)||cities.some(t=>fm(t[0]));if(!hit)return;const cityHit=q.trim()&&cities.some(t=>fuzzy(t[0],q)>0);
    const on=a[0]===c,openC=st.openC===c||cityHit||cities.some(t=>t[0]===a[0]);
    b+=`<div class="li" data-a="val" data-k="places" data-v="${c}"><span class="ck">${on?'✓':''}</span><span class="nm">${c}</span><em>${fmt(on?count(st.act):would(c))}</em><span class="car" data-a="openC" data-v="${c}">${openC?'▴':'▾'} cities</span></div>`;
    if(openC)cities.forEach(([t])=>{const o=a[0]===t;b+=`<div class="li sub" data-a="val" data-k="places" data-v="${t}"><span class="ck">${o?'✓':''}</span><span class="nm">${t}</span><em>${fmt(o?count(st.act):would(t))}</em></div>`})});
   b+='</div>'}
- else{b+=`<div class="list">${LISTS[k].map(([v])=>{const on=a.includes(v),w=would(v);return `<div class="li${!on&&!w?' dim':''}" data-a="val" data-k="${k}" data-v="${v}"><span class="ck">${on?'✓':''}</span><span class="nm">${v}</span><em>${fmt(on?vc(k,v):w)}</em></div>`}).join('')}</div>`;
+ else{/* A list that grows with the library gets a search field, matched like typing (fuzzy, any word order); fixed short lists don't. */
+  const srch=F[k].searchable,list=LISTS[k].filter(([v])=>!srch||!st.q.trim()||fuzzy(v,st.q)>0).sort((x,y)=>st.q.trim()?fuzzy(y[0],st.q)-fuzzy(x[0],st.q):0);
+  b+=(srch?`<div class="srch">${sm(k,14)}<input data-q placeholder="Search ${F[k].sh?F[k].sh.toLowerCase():F[k].n.toLowerCase()}" value="${st.q.replace(/"/g,'&quot;')}"></div>`:'')+`<div class="list">${list.map(([v])=>{const on=a.includes(v),w=would(v);return `<div class="li${!on&&!w?' dim':''}" data-a="val" data-k="${k}" data-v="${v}"><span class="ck">${on?'✓':''}</span><span class="nm">${v}</span><em>${fmt(on?vc(k,v):w)}</em></div>`}).join('')||'<div class="li" style="cursor:default"><span class="nm" style="color:var(--label2)">No matches</span></div>'}</div>`;
   if(F[k].multi)b+=`<p style="font-size:12px;color:var(--label2);margin:0 4px">Any of the chosen tags.</p>`}
  return `<div class="sheet" style="height:${st.tall?88:56}%"><div class="grab" data-a="tall"></div><div class="sh"><span>${a.length?'<span class="clr" data-a="clearK">Clear</span>':''}</span><span class="t">${F[k].n}<small>${fmt(count(st.act))} photos</small></span><span class="rb glass" data-a="closesheet">${I.check}</span></div><div class="sbody">${b}</div></div>`}
 /* widgets */
-function widget(st,k,size,i){const a=st.act[k]||[],on=a.length>0,ed=st.editing,sp=SPAN[size];let body='';const t=F[k].n;
+function widget(st,k,size,i,p){const a=st.act[k]||[],on=a.length>0,ed=st.editing;let body='';const t=F[k].n;
  const head=(extra)=>`<h6>${sm(k,14)}${t}${size==='s'?'':extra||''}</h6>`;
  const vchip=(v,lab)=>`<span class="vc${a.includes(v)?' on':''}" data-a="val" data-k="${k}" data-v="${v}">${lab||v}</span>`;
  if(size==='c')body=`${sm(k,20)}<span>${on?short(st,k):(F[k].sh||t)}</span>`;
@@ -431,15 +450,17 @@ function widget(st,k,size,i){const a=st.act[k]||[],on=a.length>0,ed=st.editing,s
  else if(k==='text')body=head()+`<div style="background:var(--fill);border-radius:9px;height:26px;display:flex;align-items:center;padding:0 8px;font-size:12px;${on?'':'color:var(--label2)'}">${on?'“'+a[0]+'”':'receipt, menu, a sign…'}</div>`;
  else{const list=LISTS[k].slice(0,size==='w'?2:size==='s'?4:5);body=head()+`<div class="vf">${list.map(([v])=>vchip(v)).join('')}</div>`}
  const act=ed?'':F[k].kind==='tog'?'data-a="tog"':'data-a="pick"';
- return `<div class="w ${size==='c'?'c':''}${on?' on':''}${ed?' jig':''}" style="grid-column:span ${sp[0]};grid-row:span ${sp[1]}" data-k="${k}" ${act} ${ed?`data-ti="${i}"`:''}>${ed?`<span class="bdg minus" data-a="hide" data-i="${i}">−</span>${F[k].sizes.length>1?`<span class="bdg size" data-a="resize" data-i="${i}">${I.resize}</span>`:''}`:''}<div class="in">${body}</div></div>`}
+ return `<div class="w ${size==='c'?'c':''}${on?' on':''}${ed?' jig':''}${ed&&st.dragTi===i?' ph':''}${ed&&st.rzI===i?' rzon':''}" style="grid-column:${p.c+1}/span ${p.w};grid-row:${p.r+1}/span ${p.h}" data-k="${k}" ${act} ${ed?`data-ti="${i}"`:''}>${ed?`<span class="bdg minus" data-a="hide" data-i="${i}">−</span>${F[k].sizes.length>1?`<span class="bdg size" data-a="resize" data-i="${i}">${I.resize}</span>`:''}`:''}<div class="in">${body}</div></div>`}
 function center(st){const n=count(st.act),any=Object.keys(st.act).length;
  let h=`<div class="center"><div class="ch"><b>Filters</b><span style="display:flex;gap:8px">${!st.editing&&any?'<span class="pill glass" data-a="clearAll" style="color:var(--blue)">Clear</span>':''}<span class="pill ${st.editing?'blue':'glass'}" data-a="${st.editing?'done':'edit'}">${st.editing?'Done':'Edit'}</span></span></div><div class="cbody">`;
- if(st.editing){h+=`<div class="sec" style="margin-top:2px">Quick filters in the search bar</div><div class="qedit"><span class="qb" style="opacity:.5">${I.sliders}</span>${st.quick.map((k,i)=>`<span class="qb jig" data-qi="${i}">${I[k]}<span class="bdg minus" data-a="qrm" data-i="${i}">−</span></span>`).join('')}${st.quick.length<5?`<span class="qb" data-a="qmenu" style="color:var(--blue);font-size:24px;font-weight:300">+</span>`:''}</div>`;
+ if(st.editing){h+=`<div class="sec" style="margin-top:2px">Quick filters in the search bar</div><div class="qedit"><span class="qb" style="opacity:.5">${I.sliders}</span>${st.quick.map((k,i)=>`<span class="qb jig${st.dragQi===i?' ph':''}" data-qi="${i}">${I[k]}<span class="bdg minus" data-a="qrm" data-i="${i}">−</span></span>`).join('')}${st.quick.length<5?`<span class="qb" data-a="qmenu" style="color:var(--blue);font-size:24px;font-weight:300">+</span>`:''}</div>${st.quick.length>=5?'<p class="hint" style="font-size:12px;color:var(--label2);margin:6px 4px 0">Up to five. Remove one to add another.</p>':''}`;
   if(st.qmenu){h+=`<div class="list" style="margin-top:8px">${Object.keys(F).filter(k=>k!=='smart'&&!st.quick.includes(k)).map(k=>`<div class="li" data-a="qadd" data-k="${k}">${sm(k,16)}<span class="nm">${F[k].n}</span><span style="color:var(--green);font-weight:700">+</span></div>`).join('')}</div>`}
   h+=`<div class="sec">Widgets · drag to move</div>`}
- h+=`<div class="wg">${st.tiles.map(([k,s],i)=>widget(st,k,s,i)).join('')}</div>`;
+ const P=pack(st.tiles);
+ h+=`<div class="wg">${st.tiles.map(([k,s],i)=>widget(st,k,s,i,P[i])).join('')}</div>`;
  if(st.editing&&st.hidden.length)h+=`<div class="sec">Hidden</div><div class="list">${st.hidden.map(k=>`<div class="li" data-a="unhide" data-k="${k}">${sm(k,16)}<span class="nm">${F[k].n}</span><span style="color:var(--green);font-weight:700">+</span></div>`).join('')}</div>`;
- h+=`</div>${st.editing?'':`<span class="showb" data-a="closecenter">Show ${fmt(n)} photos</span>`}</div>`;
+ if(st.editing)h+=st.resetAsk?`<div class="list" style="margin-top:16px"><div class="li" style="cursor:default"><span class="nm">Reset to the default widgets and quick filters?</span></div><div class="li" data-a="reset" style="color:var(--red);justify-content:center">Reset Layout</div><div class="li" data-a="resetNo" style="color:var(--blue);justify-content:center">Cancel</div></div>`:`<div class="list" style="margin-top:16px"><div class="li" data-a="resetAsk" style="color:var(--red);justify-content:center">Reset Layout…</div></div>`;
+ h+=`</div>${st.editing?'':`<span class="showb" data-a="closecenter">Show ${fmt(n)} photos</span>`}${st.rzLabel?`<div class="rzpill">${st.rzLabel}</div>`:''}</div>`;
  return h}
 /* typing */
 const ALB=[['Kyoto 2023','album',212,2],['Japan trip','album',260,6],['Dolomites','album',96,1],['Summer 2024','album',388,0],['Christmas','album',140,8],['Summer in Lisbon','album',98,3],['Family','space',2642,2],['Family recipes','space',318,4],['Hiking club','space',540,9]];
@@ -461,8 +482,11 @@ function filterHits(st,p){const o=[],add=(k,v,name)=>{const s=fuzzy(name||v,p);i
  LISTS.camera.forEach(([c])=>add('camera',c));
  if(lp.length>=3){add('media','Videos');add('media','Photos');add('favorites','on','Favorites')}
  return o.sort((a,b)=>b[2]-a[2]).slice(0,4)}
-function sugRow(st,k,v){const on=(st.act[k]||[]).includes(v),n=on?count(st.act):count(withV(st.act,k,v)),ic=k==='people'?face(v,24):sm(k,17);
- return li(`data-a="sug" data-k="${k}" data-v="${v}"`,ic,k==='favorites'?'Favorites':v,`<em>${on?'✓ ':''}${fmt(n)}</em>`,!on&&!n?'dim':'')}
+function sugRow(st,k,v,isReturn){const on=(st.act[k]||[]).includes(v),n=on?count(st.act):count(withV(st.act,k,v)),ic=k==='people'?face(v,24):sm(k,17);
+ return li(`data-a="sug" data-k="${k}" data-v="${v}"`,ic,k==='favorites'?'Favorites':v,`<em>${on?'✓ ':''}${fmt(n)}${isReturn?' · return':''}</em>`,!on&&!n?'dim':'')}
+/* Return applies a suggestion only when exactly one suggestion's name equals the typed text; otherwise it runs "Photos that look like". */
+const plain=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/^#/,'').toLowerCase().trim();
+function exactHit(st,p){const ex=filterHits(st,p).filter(([k,v])=>plain(k==='favorites'?'Favorites':v)===plain(p));return ex.length===1?ex[0]:null}
 const albRow=([n,t],st)=>li(`data-a="goto" data-v="${n}"`,sm(t==='space'?'spaces':'albums',17),n,st&&st.sel?`<span class="mini" data-a="toAlbum" data-v="${n}">+ ${st.sel}</span>`:`<em>${t==='space'?'Space':'Album'} ›</em>`);
 const thumb=i=>`background:linear-gradient(140deg,${pal[i][0]},${pal[i][1]})`;
 function topHit(st,a){const here=st.page&&st.page.n===a[0],kind=a[1]==='space'?'Space':'Album';
@@ -473,7 +497,7 @@ function cmdPanel(st){const t=st.text,pre='@#/>'.includes(t[0]||'§')?t[0]:'',p=
  if(st.mode==='create'){const nm=p||'Untitled album';return `<div class="hd"><span data-a="mback">‹</span>New album</div><div class="newal"><div style="font-size:12px;color:var(--label2)">Type to name it</div><div class="nm">${nm.replace(/</g,'&lt;')}</div><div style="font-size:13px;color:var(--label2)">with ${fmt(st.modeN)} photos</div><button data-a="doCreate">Create</button></div>`}
  if(!t){
   if(st.sel)h+=sec(`${st.sel} selected`)+`<div class="list">${ACT_SEL.slice(0,4).map(actRow).join('')}${li('data-a="pfx" data-v=">"',sm('plus',17),'More actions','<em>›</em>')}</div>`;
-  if(!st.noRecent)h+=sec('Recent','<b data-a="clearRecent">Clear</b>')+`<div class="list">${RECENT.map(([l],i)=>li(`data-a="recent" data-i="${i}"`,sm('clock',17).replace('currentColor','var(--label2)'),l,`<em>${fmt(count(RECENT[i][1]))}</em>`)).join('')}</div>`;
+  if(!st.noRecent)h+=sec('Recent','<b data-a="clearRecent">Clear</b>')+`<div class="list">${RECENT.map(([l],i)=>li(`data-a="recent" data-i="${i}"`,sm('clock',17).replace('currentColor','var(--label2)'),l,'')).join('')}</div>`;
   h+=sec('Recently opened')+`<div class="list">${[ALB[2],ALB[6]].map(a=>albRow(a,st)).join('')}</div>`;return h}
  if(pre==='@'){const l=PEOPLE.filter(([n])=>has(n));return sec('People')+`<div class="list">${l.map(([n])=>sugRow(st,'people',n)).join('')||li('',sm('people',17),'No one by that name','')}</div>`}
  if(pre==='#'){return sec('Tags')+`<div class="list">${LISTS.tags.filter(([x])=>has(x.slice(1))).map(([x])=>sugRow(st,'tags',x)).join('')}</div>`}
@@ -486,10 +510,11 @@ function cmdPanel(st){const t=st.text,pre='@#/>'.includes(t[0]||'§')?t[0]:'',p=
  if(pre==='>'){return sec(st.sel?`Actions for ${st.sel} selected`:`Actions for these ${fmt(count(st.act))}`)+`<div class="list">${acts.filter(a=>!a[0].startsWith('nav:')).map(actRow).join('')}</div>`+(acts.some(a=>a[0].startsWith('nav:'))?sec('Go to')+`<div class="list">${acts.filter(a=>a[0].startsWith('nav:')).map(actRow).join('')}</div>`:'')}
  const fh=filterHits(st,p),all=albHits(p,4),top=lp.length>=3&&all.length?all[0]:null,ah=top?all.slice(1):all,xh=lp.length>=2?acts.slice(0,3):[];
  if(top)h+=topHit(st,top);
- if(fh.length)h+=sec('Filters')+`<div class="list">${fh.map(([k,v])=>sugRow(st,k,v)).join('')}</div>`;
+ const ex=exactHit(st,p);
+ if(fh.length)h+=sec('Filters')+`<div class="list">${fh.map(([k,v])=>sugRow(st,k,v,ex&&ex[0]===k&&ex[1]===v)).join('')}</div>`;
  if(ah.length)h+=sec('Albums & spaces')+`<div class="list">${ah.map(a=>albRow(a,st)).join('')}</div>`;
  if(xh.length)h+=sec(st.sel?`Actions for ${st.sel} selected`:'Actions')+`<div class="list">${xh.map(actRow).join('')}</div>`;
- h+=`<div class="list" style="margin-top:10px">${li('data-a="smart"',sm('smart',17),`Photos that look like “${p.replace(/</g,'&lt;')}”`,'<em>return</em>')}</div>`;
+ h+=`<div class="list" style="margin-top:10px">${li('data-a="smart"',sm('smart',17),`Photos that look like “${p.replace(/</g,'&lt;')}”`,ex?'':'<em>return</em>')}</div>`;
  return h}
 function keyboard(){const rows=['qwertyuiop','asdfghjkl','zxcvbnm'];
  return `<div class="kbd"><div class="qt">${[['@','People'],['#','Tags'],['/','Albums'],['>','Actions']].map(([c,l])=>`<span data-a="pfx" data-v="${c}"><b>${c.replace('>','&gt;')}</b>${l}</span>`).join('')}</div>
@@ -501,11 +526,23 @@ function typedView(st){const n=count(st.act);
  <div class="field glass tfield"><span style="color:var(--label2)">${I.mag}</span>${scopePill(st)}${toks}<input data-t value="${st.text.replace(/"/g,'&quot;')}" placeholder="${toks?'':st.sel?'Search or act on '+st.sel:st.page?'Search here':'Search in Library'}" autocomplete="off" spellcheck="false">${st.text?`<span data-a="cleartext" style="color:var(--label2);cursor:pointer">${I.x}</span>`:''}</div>
  <div class="closeb glass tclose" data-a="kbdone">${I.kbdown}</div>${keyboard()}`}
 const selTxt=st=>st.sel?`<span style="color:var(--blue)">${st.sel} selected</span>&nbsp;· `:'';
-function backdrop(st,n){const seed=(JSON.stringify([st.act,st.page&&st.page.n]).split('').reduce((h,c)=>h*31+c.charCodeAt(0)>>>0,7)%2147483646)+1;
- if(!st.page)return `<div class="grid">${tiles(seed,Math.min(48,n))}</div>${chrome}<div class="count glass">${selTxt(st)}${fmt(n)} photos${Object.keys(st.act).length||st.sel?'':' in Library'}</div>`;
+/* While searching there is no Years/Months/All row: the choice lives in the count capsule's menu, with the sort (owner, 2026-12-05). */
+const GRP={years:'Years',months:'Months',all:'All'};
+function overview(st,seed,n,top){const sc=n/TOTAL,bg=i=>{const p=pal[(seed+i*7)%pal.length];return `background:radial-gradient(circle at 60% 35%,rgba(255,255,255,.3),transparent 45%),linear-gradient(${(seed*13+i*47)%360}deg,${p[0]},${p[1]})`};
+ const lab=(t,c)=>`<span style="position:absolute;left:10px;bottom:8px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.5)"><b style="display:block;font-size:${st.grp==='years'?22:15}px">${t}</b><span style="font-size:12px;opacity:.9">${fmt(c)} ${c===1?'photo':'photos'}</span></span>`;
+ let items=[];const only=st.page&&(st.page.n.match(/\d{4}/)||[])[0];
+ if(st.grp==='years')items=YEARS.map(([y,c])=>[String(y),Math.round(c*sc)]).filter(x=>x[1]>0);
+ else for(const [y] of YEARS.filter(([yy])=>!only||String(yy)===only))for(let m=11;m>=0;m--){const c=Math.round(mc(y,m)*sc);if(c>0)items.push([`${MON[m]} ${y}`,c]);if(items.length>=14)break}
+ const cols=st.grp==='years'?1:2,ar=st.grp==='years'?'2/1':'1/1';
+ return `<div style="position:absolute;left:0;right:0;top:${top}px;display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:8px;padding:${top?8:96}px 10px 0">${items.map(([t,c],i)=>`<div style="position:relative;aspect-ratio:${ar};border-radius:14px;overflow:hidden;${bg(i)}">${lab(t,c)}</div>`).join('')}</div>`}
+const capLabel=(st,n,word)=>`${selTxt(st)}${fmt(n)} ${word}${st.grp!=='all'?` · ${GRP[st.grp]}`:''} <span style="opacity:.55;margin-left:2px">⌄</span>`;
+function countMenu(st){if(!st.cmenu)return '';const row=(a,v,t,on)=>`<div class="r" data-a="${a}" data-v="${v}"><span>${t}</span><span class="blue">${on?'✓':''}</span></div>`;
+ return `<div class="cmenu glass" style="top:${st.page?92:88}px;left:${st.page?54:12}px"><div class="h">Show</div>${Object.entries(GRP).map(([k,t])=>row('grp',k,t,st.grp===k)).join('')}<div class="sep"></div><div class="h">Sort</div>${row('sortv','newest','Newest first',st.sort==='newest')}${row('sortv','oldest','Oldest first',st.sort==='oldest')}${st.act.smart?row('sortv','relevance','Most relevant',st.sort==='relevance'):''}</div>`}
+function backdrop(st,n){const seed=(JSON.stringify([st.act,st.page&&st.page.n,st.sort]).split('').reduce((h,c)=>h*31+c.charCodeAt(0)>>>0,7)%2147483646)+1;
+ if(!st.page)return `${st.grp==='all'?`<div class="grid">${tiles(seed,Math.min(48,n))}</div>`:overview(st,seed,n,0)}${chrome}<div class="count glass" data-a="cmenu">${capLabel(st,n,'photos'+(Object.keys(st.act).length||st.sel||st.grp!=='all'?'':' in Library'))}</div>${countMenu(st)}`;
  const pg=st.page;return `<div style="position:absolute;top:0;left:0;right:0;height:176px;${thumb(pg.p)}"></div><div style="position:absolute;top:0;left:0;right:0;height:176px;background:linear-gradient(transparent 40%,rgba(0,0,0,.45))"></div>
  <div style="position:absolute;top:122px;left:16px;right:16px;color:#fff;z-index:2"><div style="font:700 25px/1.1 -apple-system,sans-serif;letter-spacing:-.02em">${pg.n}</div><div style="font-size:13px;opacity:.9">${pg.t==='space'?'Space':'Album'} · ${fmt(pg.c)} photos</div></div>
- <div class="grid" style="top:178px">${tiles(seed,Math.min(40,n))}</div>${chrome}<span class="backb glass" data-a="back">‹</span><div class="count glass pg">${selTxt(st)}${fmt(n)} ${Object.keys(st.act).length?(n===1?'match':'matches'):'photos'}</div>`}
+ ${st.grp==='all'?`<div class="grid" style="top:178px">${tiles(seed,Math.min(40,n))}</div>`:overview(st,seed,n,178)}${chrome}<span class="backb glass" data-a="back">‹</span><div class="count glass pg" data-a="cmenu">${capLabel(st,n,Object.keys(st.act).length?(n===1?'match':'matches'):'photos')}</div>${countMenu(st)}`}
 const scopePill=st=>st.page?`<span class="scope" data-a="scope">${sm(st.page.t==='space'?'spaces':'albums',12)}${st.page.n} ▾</span>`:'';
 function view(st){PAGE=st.page;if(st.typing){const n=count(st.act);
   return `${backdrop(st,n)}${typedView(st)}${st.toast?`<div class="toast glass">${st.toast}</div>`:''}`}
@@ -523,11 +560,17 @@ function view(st){PAGE=st.page;if(st.typing){const n=count(st.act);
 
 function mount(id,st){const el=document.getElementById(id);
  const render=()=>{const s=el.querySelector('.sbody'),c=el.querySelector('.cbody'),sy=s?s.scrollTop:0,cy=c?c.scrollTop:0,ae=document.activeElement,focus=ae&&el.contains(ae)?(ae.matches('[data-q]')?'[data-q]':ae.matches('[data-t]')?'[data-t]':null):null;
+  // In edit mode the other widgets glide to their new places (FLIP), so the user sees the layout change rather than jump.
+  const flip=st.center&&st.editing&&!matchMedia('(prefers-reduced-motion: reduce)').matches,before={};
+  if(flip)el.querySelectorAll('.wg .w[data-k]').forEach(w=>{before[w.dataset.k]=w.getBoundingClientRect()});
   el.innerHTML=`<div class="scr">${view(st)}</div>`;const s2=el.querySelector('.sbody'),c2=el.querySelector('.cbody');if(s2)s2.scrollTop=sy;if(c2)c2.scrollTop=cy;
+  if(flip)el.querySelectorAll('.wg .w[data-k]').forEach(w=>{const b=before[w.dataset.k];if(!b||w.classList.contains('ph'))return;const a=w.getBoundingClientRect(),dx=b.left-a.left,dy=b.top-a.top;
+   if(Math.abs(dx)+Math.abs(dy)<1)return;w.style.translate=`${dx}px ${dy}px`;w.getBoundingClientRect();w.style.transition='translate .24s cubic-bezier(.2,.8,.2,1)';w.style.translate='0px 0px'});
   if(focus){const i=el.querySelector(focus);if(i){i.focus({preventScroll:true});i.setSelectionRange(i.value.length,i.value.length)}}};
  const toast=m=>{st.toast=m;clearTimeout(st._tt);st._tt=setTimeout(()=>{st.toast='';render()},1900)};
  const exitTyping=()=>{st.typing=false;st.mode=null;st.text=''};
- const ret=()=>{if(st.mode==='create'){doCreate();return}const p=st.text.trim();if(p&&!'@#/>'.includes(p[0])){st.act.smart=[p];st.text=''}};
+ const ret=()=>{if(st.mode==='create'){doCreate();return}const p=st.text.trim();if(!p||'@#/>'.includes(p[0]))return;
+  const ex=exactHit(st,p);if(ex){const [k,v]=ex;if(!(st.act[k]||[]).includes(k in TOG?'on':v)){if(k in TOG)tog(k);else tog(k,v)}}else st.act.smart=[p];st.text=''};
  const doCreate=()=>{toast(`Created “${(st.text.trim()||'Untitled album').replace(/</g,'&lt;')}” with ${fmt(st.modeN)} photos`);exitTyping();st.sel=0};
  const runCmd=id=>{const n=count(st.act);
   if(id==='addAlbum'||id==='addAlbumAll'){st.mode='album';st.modeN=id==='addAlbum'?st.sel:n;st.text=''}
@@ -540,7 +583,16 @@ function mount(id,st){const el=document.getElementById(id);
  const tog=(k,v)=>{const a=st.act[k]||[];if(k in TOG){if(a.length)delete st.act[k];else st.act[k]=['on'];return}
   if(a.includes(v)){const r=a.filter(x=>x!==v);if(r.length)st.act[k]=r;else delete st.act[k]}else st.act[k]=F[k].multi?[...a,v]:[v]};
  let lp=null,long=false,drag=null;
- el.addEventListener('click',e=>{if(long||drag&&drag.moved)return;PAGE=st.page;const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,k=t.dataset.k,v=t.dataset.v,i=+t.dataset.i;
+ el.addEventListener('click',e=>{if(long||sup)return;PAGE=st.page;const t=e.target.closest('[data-a]');
+  // In edit mode a tap on empty space leaves it, and widget contents do nothing.
+  if(!t){if(st.cmenu){st.cmenu=false;render();return}if(st.editing&&e.target.closest('.cbody')&&!e.target.closest('.w,.qedit,.list')){st.editing=false;st.qmenu=false;st.resetAsk=false;render()}return}
+  // The count capsule's menu: Show (Years / Months / All) and Sort. Any other tap closes it.
+  if(t.dataset.a==='cmenu'){st.cmenu=!st.cmenu;render();return}
+  if(t.dataset.a==='grp'){st.grp=t.dataset.v;st.cmenu=false;render();return}
+  if(t.dataset.a==='sortv'){st.sort=t.dataset.v;st.cmenu=false;render();return}
+  if(st.cmenu)st.cmenu=false;
+  if(st.editing&&['val','pick','tog','clearW','openY','openC'].includes(t.dataset.a))return;
+  const a=t.dataset.a,k=t.dataset.k,v=t.dataset.v,i=+t.dataset.i;
   if(a==='type'){st.typing=true;st.sheet=null;st.center=false;render();const i=el.querySelector('[data-t]');if(i&&matchMedia('(pointer:fine)').matches)i.focus({preventScroll:true});return}
   else if(a==='key'){if(v==='⌫')st.text=st.text.slice(0,-1);else if(v==='go')ret();else st.text+=v}
   else if(a==='pfx'){st.text=v;st.mode=null}
@@ -575,24 +627,83 @@ function mount(id,st){const el=document.getElementById(id);
   else if(a==='closecenter'){st.center=false;st.editing=false}
   else if(a==='edit')st.editing=true;
   else if(a==='done'){st.editing=false;st.qmenu=false}
-  else if(a==='hide'){st.hidden.push(st.tiles[i][0]);st.tiles.splice(i,1)}
-  else if(a==='resize'){const w=st.tiles[i],sz=F[w[0]].sizes;w[1]=sz[(sz.indexOf(w[1])+1)%sz.length]}
-  else if(a==='unhide'){st.tiles.push([k,F[k].sizes[0]]);st.hidden=st.hidden.filter(x=>x!==k)}
+  else if(a==='hide'){st.hidden.push(st.tiles[i][0]);st.tiles.splice(i,1);st.tiles=packedOrder(st.tiles)}
+  else if(a==='resize'){const w=st.tiles[i],sz=F[w[0]].sizes;w[1]=sz[(sz.indexOf(w[1])+1)%sz.length];st.tiles=packedOrder(st.tiles)}
+  else if(a==='unhide'){st.tiles.push([k,F[k].def]);st.hidden=st.hidden.filter(x=>x!==k);st.tiles=packedOrder(st.tiles)}
+  else if(a==='resetAsk')st.resetAsk=true;
+  else if(a==='resetNo')st.resetAsk=false;
+  else if(a==='reset'){st.tiles=DEF_TILES.map(t=>t.slice());st.quick=DEF_QUICK.slice();st.hidden=[];st.resetAsk=false}
   else if(a==='qrm')st.quick.splice(i,1);
   else if(a==='qmenu')st.qmenu=!st.qmenu;
   else if(a==='qadd'){st.quick.push(k);st.qmenu=false}
   render()});
+  // Focusing a picker's search field pulls the sheet to full height, so the list stays above the keyboard.
+ el.addEventListener('focusin',e=>{if(e.target.matches('[data-q]')&&st.sheet&&!st.tall){st.tall=true;render()}});
  el.addEventListener('input',e=>{if(e.target.matches('[data-q]')){st.q=e.target.value;render()}else if(e.target.matches('[data-t]')){st.text=e.target.value;render()}});
  el.addEventListener('keydown',e=>{if(e.target.matches('[data-t]')){if(e.key==='Enter'){e.preventDefault();ret();render()}else if(e.key==='Backspace'&&!st.text){const ks=Object.keys(st.act);if(ks.length){delete st.act[ks[ks.length-1]];render()}}}});
+ /* Edit mode, following the spec's 6.6 rules.
+    Move: hold 0.15 s on a widget to lift it (moving 10 px first scrolls the page instead); a lifted copy follows the finger; the gap goes
+    to the insertion whose packed frame centre is nearest the copy's centre, once that is 16 px nearer than the current one and has stayed
+    nearest for 100 ms; autoscroll near the edges, also with the finger still; letting go flies the copy into the gap; a cancel restores.
+    Resize: wanted size = start size + movement in cells, the right edge counting as 4 wide; the nearest offered size wins, with the
+    current one favoured by 0.45 cell so it does not flicker; the packer wraps a widget that no longer fits its row. */
+ let rz=null,sup=false,raf=null;
+ const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const slot=t=>t==='ti'?'dragTi':'dragQi';
+ const placeGhost=()=>{if(!drag||!drag.lifted)return;const s=el.querySelector('.scr');if(!s)return;const r=s.getBoundingClientRect();let g=s.querySelector('.ghost');
+  if(!g){g=document.createElement('div');g.className='ghost live';g.innerHTML=drag.html;s.appendChild(g)}
+  g.style.cssText=`left:${drag.px-r.left-drag.ox}px;top:${drag.py-r.top-drag.oy}px;width:${drag.w}px;height:${drag.h}px`};
+ const gridBox=()=>{const r=el.querySelector('.wg').getBoundingClientRect();return {r,cw:(r.width+9)/4,rh:57+9}};
+ const centreOf=(p,b)=>[b.r.left+p.c*b.cw+p.w*b.cw/2-4.5,b.r.top+p.r*b.rh+p.h*b.rh/2-4.5];
+ const area=s=>SPAN[s][0]*SPAN[s][1];
+ function lift(){drag.lifted=true;st[slot(drag.type)]=drag.i;render();placeGhost();if(!raf)loop()}
+ function begin(w,x,y,now){const r=w.getBoundingClientRect(),type=w.dataset.ti!==undefined?'ti':'qi',c=w.cloneNode(true);c.classList.remove('jig');c.querySelectorAll('.bdg').forEach(b=>b.remove());c.style.translate='';
+  drag={type,i:+w.dataset[type],lifted:false,sx:x,sy:y,px:x,py:y,ox:x-r.left,oy:y-r.top,w:r.width,h:r.height,html:c.outerHTML,orig:st.tiles.map(t=>t.slice()),origQ:st.quick.slice()};
+  if(now)lift();else drag.hold=setTimeout(()=>{if(drag&&!drag.lifted&&!drag.scrolling)lift()},150)}
+ function updateGap(){if(!drag||drag.type!=='ti'||!drag.lifted)return;const b=gridBox(),me=st.tiles[drag.i],others=st.tiles.filter((_,j)=>j!==drag.i);
+  const gx=drag.px-drag.ox+drag.w/2,gy=drag.py-drag.oy+drag.h/2;let best=null,cur=0;
+  for(let k=0;k<=others.length;k++){const list=[...others.slice(0,k),me,...others.slice(k)],[cx,cy]=centreOf(pack(list)[k],b),d=Math.hypot(cx-gx,cy-gy);if(k===drag.i)cur=d;if(!best||d<best.d)best={k,d}}
+  if(best.k===drag.i||best.d+16>cur){drag.pend=null;return}
+  const now=performance.now();if(!drag.pend||drag.pend.k!==best.k){drag.pend={k:best.k,t:now};return}
+  if(now-drag.pend.t<100)return;
+  st.tiles=[...others.slice(0,best.k),me,...others.slice(best.k)];drag.i=best.k;st.dragTi=best.k;drag.pend=null;render();placeGhost()}
+ function resizeStep(){const b=gridBox(),w=st.tiles[rz.i];let wc=rz.base[0]+(rz.px-rz.x)/b.cw,wr=rz.base[1]+((rz.py-b.r.top)-rz.gy)/b.rh;
+  if(rz.px-rz.x>=b.cw/2&&rz.px>=b.r.right-24)wc=4;wc=Math.max(1,Math.min(4,wc));wr=Math.max(1,Math.min(4,wr));const out=(rz.px-rz.x)+(rz.py-rz.y)>0;
+  const score=s=>Math.hypot(SPAN[s][0]-wc,SPAN[s][1]-wr)-(s===w[1]?.45:0);
+  const best=F[w[0]].sizes.slice().sort((a,c)=>score(a)-score(c)||(out?area(c)-area(a):area(a)-area(c)))[0];
+  const lab=`${SZN[best]} · ${SPAN[best][0]}×${SPAN[best][1]}`;if(best!==w[1]||st.rzLabel!==lab){w[1]=best;st.rzI=rz.i;st.rzLabel=lab;render()}}
+ function loop(){if(!(drag&&drag.lifted)&&!(rz&&rz.moved)){raf=null;return}
+  const cb=el.querySelector('.cbody'),py=drag?drag.py:rz.py;
+  if(cb){const r=cb.getBoundingClientRect();let v=0;if(py<r.top+60)v=-Math.min(10,(r.top+60-py)/6);else if(py>r.bottom-60)v=Math.min(10,(py-(r.bottom-60))/6);if(v)cb.scrollTop+=v}
+  if(drag)updateGap();if(rz)resizeStep();raf=requestAnimationFrame(loop)}
  el.addEventListener('pointerdown',e=>{long=false;
   const q=e.target.closest('[data-a="quick"]');if(q)lp=setTimeout(()=>{long=true;st.center=true;st.editing=true;st.sheet=null;render()},550);
-  if(!st.editing||e.target.closest('.bdg'))return;const w=e.target.closest('[data-ti],[data-qi]');if(!w)return;
-  drag={type:w.dataset.ti!==undefined?'ti':'qi',i:+(w.dataset.ti??w.dataset.qi),moved:false};});
+  const wEl=e.target.closest('.wg .w[data-k]');
+  // Outside edit mode a long press on a widget enters edit mode with that widget already lifted.
+  if(!st.editing&&st.center&&wEl){const k=wEl.dataset.k,x=e.clientX,y=e.clientY;lp=setTimeout(()=>{long=true;st.editing=true;render();const n=el.querySelector(`.wg [data-ti][data-k="${k}"]`);if(n)begin(n,x,y,true)},500);return}
+  if(!st.editing)return;
+  const h=e.target.closest('.bdg.size');
+  if(h){e.preventDefault();const b=gridBox();rz={i:+h.dataset.i,x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,gy:e.clientY-b.r.top,base:SPAN[st.tiles[+h.dataset.i][1]].slice(),moved:false};return}
+  if(e.target.closest('.bdg'))return;const w=e.target.closest('[data-ti],[data-qi]');if(!w)return;e.preventDefault();begin(w,e.clientX,e.clientY,false)});
  window.addEventListener('pointermove',e=>{if(lp&&(Math.abs(e.movementX)+Math.abs(e.movementY)>4)){clearTimeout(lp);lp=null}
-  if(!drag)return;const over=document.elementFromPoint(e.clientX,e.clientY),t=over&&over.closest(`[data-${drag.type}]`);
-  if(!t||!el.contains(t))return;const j=+t.dataset[drag.type];if(j===drag.i)return;const arr=drag.type==='ti'?st.tiles:st.quick;const [x]=arr.splice(drag.i,1);arr.splice(j,0,x);drag.i=j;drag.moved=true;render();
-  const d=el.querySelector(`[data-${drag.type}="${j}"]`);if(d)d.classList.add('drag')});
- window.addEventListener('pointerup',()=>{clearTimeout(lp);lp=null;if(drag){const m=drag.moved;setTimeout(()=>{drag=null},0);if(m)render()}setTimeout(()=>{long=false},0)});
+  if(rz){rz.px=e.clientX;rz.py=e.clientY;if(!rz.moved){if(Math.hypot(e.clientX-rz.x,e.clientY-rz.y)<10)return;rz.moved=true;if(!raf)loop()}resizeStep();return}
+  if(!drag)return;drag.px=e.clientX;drag.py=e.clientY;
+  if(!drag.lifted){if(drag.scrolling||Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>10){clearTimeout(drag.hold);drag.scrolling=true;const cb=el.querySelector('.cbody');if(cb&&drag.lastY!=null)cb.scrollTop-=e.clientY-drag.lastY;drag.lastY=e.clientY}return}
+  placeGhost();
+  if(drag.type==='ti'){updateGap();return}
+  const over=document.elementFromPoint(e.clientX,e.clientY),t=over&&over.closest('[data-qi]');
+  if(!t||!el.contains(t))return;const j=+t.dataset.qi;if(j===drag.i)return;const [x]=st.quick.splice(drag.i,1);st.quick.splice(j,0,x);drag.i=j;st.dragQi=j;render();placeGhost()});
+ const end=cancel=>{clearTimeout(lp);lp=null;
+  if(rz){sup=rz.moved;const was=rz.moved;rz=null;st.rzI=null;st.rzLabel='';if(was)st.tiles=packedOrder(st.tiles);render()}
+  if(drag){clearTimeout(drag.hold);sup=sup||drag.lifted||!!drag.scrolling;const d=drag;drag=null;
+   if(d.lifted){if(cancel){st.tiles=d.orig;st.quick=d.origQ}
+    const finish=()=>{st.dragTi=null;st.dragQi=null;if(d.type==='ti')st.tiles=packedOrder(st.tiles);render()};
+    const s=el.querySelector('.scr'),ph=el.querySelector('.ph'),g=s&&s.querySelector('.ghost');
+    if(ph&&g&&!RM&&!cancel){const r=ph.getBoundingClientRect(),sr=s.getBoundingClientRect();g.classList.remove('live');g.style.left=(r.left-sr.left)+'px';g.style.top=(r.top-sr.top)+'px';setTimeout(finish,180)}else finish()}}
+  setTimeout(()=>{long=false;sup=false},0)};
+ window.addEventListener('pointerup',()=>end(false));
+ window.addEventListener('pointercancel',()=>end(true));
+ window.addEventListener('keydown',e=>{if(e.key==='Escape'&&st.editing){st.editing=false;st.qmenu=false;st.resetAsk=false;render()}});
  render();return {st,render}}
 
 mount('live',mk());

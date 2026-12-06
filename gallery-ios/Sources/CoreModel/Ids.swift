@@ -63,6 +63,13 @@ public struct RowKey: Hashable, Codable, Sendable {
     self.high = high
     self.low = low
   }
+
+  /// A photo only the server's answer named, such as a search result this device has no row of: its id itself. No row of the
+  /// database has a high half of its own, so the two never meet.
+  public init(server id: RemoteId) { self.init(high: Int64(bitPattern: id.high), low: Int64(bitPattern: id.low)) }
+
+  /// Made by `init(server:)`: nothing of it is in the database.
+  public var isServerOnly: Bool { high != 0 }
 }
 
 /// One photo or video. Two refs are equal when they are the same row, so a selection or a scroll anchor taken before an
