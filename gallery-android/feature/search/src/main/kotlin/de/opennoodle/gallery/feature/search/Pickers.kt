@@ -256,7 +256,7 @@ private fun Opener(text: String, open: Boolean, tag: String, onClick: () -> Unit
 
 /** A list's own loading or failing; null: it is there. */
 @Composable
-private fun Status(options: Options, dimension: SearchDimension, model: SearchModel, words: Words, skeleton: @Composable () -> Unit): Boolean {
+private fun shows(options: Options, dimension: SearchDimension, model: SearchModel, words: Words, skeleton: @Composable () -> Unit): Boolean {
   when {
     options.hasFailed(dimension) -> Column(Modifier.padding(horizontal = 24.dp), Arrangement.spacedBy(12.dp)) {
       Notice(words.optionsFailed)
@@ -289,7 +289,7 @@ private fun GenericPicker(c: PickerContext, hint: StringKey?) {
   val all = c.widget.options(c.options)
   val dimension = dimensionOf(c.widget.id)
   if (all == null) {
-    if (dimension == null || !Status(c.options, dimension, c.model, c.words) { SkeletonRows(40.dp, Modifier.padding(horizontal = 10.dp)) }) SkeletonRows(40.dp, Modifier.padding(horizontal = 10.dp))
+    if (dimension == null || !shows(c.options, dimension, c.model, c.words) { SkeletonRows(40.dp, Modifier.padding(horizontal = 10.dp)) }) SkeletonRows(40.dp, Modifier.padding(horizontal = 10.dp))
     return
   }
   val tree = c.matcher.words(c.typed).isEmpty()
@@ -324,7 +324,7 @@ private fun PeoplePicker(c: PickerContext) {
   val people = c.options.people
   val list = PeopleChoices(people, c.state.filters, c.model.scope.fixedPerson(), recentIds, prefs.peopleByName, prefs.peopleType, c.typed, c.matcher)
   val counts = people.orEmpty().associate { it.filterId to it.count }
-  if (people == null && Status(c.options, SearchDimension.People, c.model, c.words) { FaceSkeletons() }) return
+  if (people == null && shows(c.options, SearchDimension.People, c.model, c.words) { FaceSkeletons() }) return
   if (list.chosen.isEmpty() && list.matches.isEmpty() && c.matcher.words(c.typed).isNotEmpty()) return NothingFound(c.typed, c.words)
   LazyVerticalGrid(
     GridCells.Fixed(4), Modifier.testTag("picker-list"), contentPadding = SIDES, verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -446,7 +446,7 @@ private fun WhenPicker(c: PickerContext) {
     }
     item(key = "years") {
       if (choices.isLoading) {
-        if (!Status(c.options, SearchDimension.Time, c.model, c.words) { SkeletonRows(40.dp, Modifier.padding(horizontal = 10.dp)) }) SkeletonRows(40.dp)
+        if (!shows(c.options, SearchDimension.Time, c.model, c.words) { SkeletonRows(40.dp, Modifier.padding(horizontal = 10.dp)) }) SkeletonRows(40.dp)
       } else {
         Group(Modifier.testTag("when-years")) {
           for (year in choices.years) {
@@ -571,7 +571,7 @@ private fun PlacesPicker(c: PickerContext) {
   val place = c.state.filters.place
   var opened by remember { mutableStateOf(PlacesChoices.initiallyOpen(place)) }
   val choices = PlacesChoices(c.options.countries, place, opened, prefs.placesByName, c.typed, c.matcher)
-  if (choices.isLoading && Status(c.options, SearchDimension.Places, c.model, c.words) { SkeletonRows(40.dp, Modifier.padding(horizontal = 10.dp)) }) return
+  if (choices.isLoading && shows(c.options, SearchDimension.Places, c.model, c.words) { SkeletonRows(40.dp, Modifier.padding(horizontal = 10.dp)) }) return
   if (choices.rows.isEmpty() && c.matcher.words(c.typed).isNotEmpty()) return NothingFound(c.typed, c.words)
   fun set(tapped: PlacePick) {
     val next = PlacesChoices.toggled(tapped, place)
