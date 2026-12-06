@@ -30,6 +30,7 @@ import de.opennoodle.gallery.core.rest.search.SearchSpaces
 import de.opennoodle.gallery.core.rest.search.SearchStart
 import de.opennoodle.gallery.core.rest.search.SelectionActionEntry
 import de.opennoodle.gallery.core.rest.search.TypingAction
+import de.opennoodle.gallery.core.rest.search.TypingModel
 import de.opennoodle.gallery.core.rest.search.TypingTarget
 import de.opennoodle.gallery.core.rest.search.WidgetText
 import de.opennoodle.gallery.core.rest.search.selection
@@ -122,6 +123,16 @@ fun searchLibrary(core: AppCore, navigation: Navigation, policy: Policy, start: 
   PageSearch.library(navigation, policy, core.photos.state.value.view, core.session?.account?.userId?.toString(), start, spaces) {
     SearchSession.anchorOf(core.pageTimelines, it)
   }
+
+/**
+ * The selection bar's Search (4.5, 11.1 B2; iOS `searchWithSelection`), on every page with a selection bar: the search on the page
+ * shown, or the Library's on the Photos tab where the page has no scope, as [start] (the dock's Search) decides; one already open stays.
+ * Typing opens at once. The selection stays where the page's photos stay shown; a page left for the Library lets its own go.
+ */
+fun searchWithSelection(navigate: ((Navigation) -> Navigation) -> Unit, start: (Navigation) -> Navigation, typing: TypingModel): () -> Unit = {
+  navigate { now -> if (now.searching) now else start(now) }
+  typing.want()
+}
 
 /** The photos of [actions]' selection, those read; the rest are told as unread. */
 private fun selected(actions: SelectionActions?): List<AssetRef> = actions?.selection?.state?.value?.facts.orEmpty().map { it.ref }

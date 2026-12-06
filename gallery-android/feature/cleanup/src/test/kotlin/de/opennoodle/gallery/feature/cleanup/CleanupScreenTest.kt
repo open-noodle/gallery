@@ -233,6 +233,37 @@ class CleanupScreenTest {
     compose.onNodeWithTag("apply").assertTextContains("Move 2 to trash", substring = true)
   }
 
+  /**
+   * Search spec 4.5, 4.7 table 3: a queue's bar has the search's Search item, which goes to the Library search: Cleanup's photos are not
+   * shown there, so what was picked is let go and nothing is marked. Without the item lent there is none.
+   */
+  @Test
+  fun `a queue's bar searches the Library and lets the picked go`() {
+    server.pages = mapOf(CleanupQueue.Screenshots to (1..4).map { photo(it) })
+    settings = settings.withGrid("screenshots", true)
+    var searches = 0
+    var lent by androidx.compose.runtime.mutableStateOf(false)
+    compose.setContent {
+      Window {
+        val pageScope = rememberCoroutineScope()
+        val session = remember { hub.session(SessionKey(CleanupQueue.Screenshots), actions, null, {}, on = pageScope) }
+        androidx.compose.runtime.CompositionLocalProvider(de.opennoodle.gallery.ui.design.shell.LocalSelectionSearch provides (if (lent) ({ searches++ }) else null)) {
+          SessionPage(session, hub, settings, { edit -> settings = edit(settings) }, CleanupPictures.None, SessionNav({ left++ }, {}))
+        }
+      }
+    }
+    compose.onNodeWithTag("tile:${rid(1)}").performClick()
+    compose.onNodeWithTag("bar-keep").assertExists()
+    compose.onAllNodesWithTag("selection-search").assertCountEquals(0)
+    compose.runOnIdle { lent = true }
+    compose.onNodeWithTag("tile:${rid(2)}").performClick()
+    compose.onNodeWithTag("selection-search").performClick()
+    assertEquals(1, searches)
+    compose.onAllNodesWithTag("bar-keep").assertCountEquals(0)
+    // Nothing marked: Done says no count.
+    compose.onNodeWithTag("done").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+  }
+
   @Test
   fun `an empty queue opens on All clear`() {
     compose.setContent {

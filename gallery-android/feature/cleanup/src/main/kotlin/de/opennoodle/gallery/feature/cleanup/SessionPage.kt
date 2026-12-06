@@ -86,6 +86,7 @@ import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.QuietButton
 import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.shell.LocalSelectionSearch
 import de.opennoodle.gallery.ui.design.components.SecondButton
 import de.opennoodle.gallery.ui.design.components.Sheet
 import de.opennoodle.gallery.ui.design.components.SwitchRow
@@ -396,7 +397,10 @@ private fun PhotoGrid(
       }
     }
     if (!rewind) {
-      SelectionBar(picked, state, Modifier.align(Alignment.BottomCenter), { picked = state.photos.map { it.id }.toSet() }) { mark ->
+      // The selection bar's Search (search spec 4.5): Cleanup has no scope, so the search is the Library's on the Photos tab (4.7,
+      // table 3), which shows none of the queue. What was picked is let go, and nothing is marked.
+      val search = LocalSelectionSearch.current?.let { start -> { picked = emptySet(); start() } }
+      SelectionBar(picked, state, Modifier.align(Alignment.BottomCenter), { picked = state.photos.map { it.id }.toSet() }, search) { mark ->
         session.markMany(picked.toList(), mark)
         picked = emptySet()
       }
@@ -449,18 +453,23 @@ internal fun Mark.key() = when (this) {
 }
 
 @Composable
-private fun SelectionBar(picked: Set<RemoteId>, state: SessionState, modifier: Modifier, onAll: () -> Unit, onMark: (Mark) -> Unit) {
+private fun SelectionBar(picked: Set<RemoteId>, state: SessionState, modifier: Modifier, onAll: () -> Unit, onSearch: (() -> Unit)?, onMark: (Mark) -> Unit) {
   Surface(modifier.padding(12.dp).testTag("selection-bar"), shape = MaterialTheme.shapes.large, tonalElevation = 6.dp, shadowElevation = 6.dp) {
     Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
       if (picked.isEmpty()) {
         QuietButton(tr(S.select_all), "select-all", onClick = onAll)
       } else {
         val size = state.photos.filter { it.id in picked }.sumOf { it.fileSize }
-        Text(tr(S.selected_count, "count" to picked.size) + " · " + bytes(size), Modifier.padding(horizontal = 8.dp))
+        // It gives room to the buttons on a narrow phone, the Search item last among them.
+        Text(
+          tr(S.selected_count, "count" to picked.size) + " · " + bytes(size), Modifier.padding(horizontal = 8.dp).weight(1f, fill = false),
+          maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
         // The marks in their tones, Trash last.
         RoundButton(CleanupIcons.Keep, tr(S.cleanup_shortcut_keep), "bar-keep", tint = Mark.Keep.tone()) { onMark(Mark.Keep) }
         RoundButton(CleanupIcons.Favorite, tr(S.favorite), "bar-favorite", tint = Mark.Favorite.tone()) { onMark(Mark.Favorite) }
         RoundButton(CleanupIcons.Trash, tr(S.cleanup_trash_selected, "count" to picked.size), "bar-trash", tint = Mark.Trash.tone()) { onMark(Mark.Trash) }
+        if (onSearch != null) RoundButton(Icons.Search, tr(S.search), "selection-search", onClick = onSearch)
       }
     }
   }

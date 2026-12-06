@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import de.opennoodle.gallery.feature.actions.LocalSelectionSearch
+import de.opennoodle.gallery.ui.design.shell.LocalSelectionSearch
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -214,12 +214,9 @@ private fun SignedIn(
   val covering = remember { Covering() }
   val search = rememberSearchSession(core, session, model)
   WireSearchActions(core, search, model)
-  // The selection bar's Search (4.5, 11.1 B2), on every page with a selection bar: the search on the page, typing open at once.
+  // The selection bar's Search (4.5, 11.1 B2), on every page with a selection bar, those drawing their own too.
   val selectionSearch = remember(core, model, search, settings.readOnly) {
-    if (settings.readOnly) null else ({
-      model.navigate { now -> if (now.searching) now else startSearch(core, now, Policy(readOnly = core.appSettings.state.value.readOnly)) }
-      search.typing.want()
-    })
+    if (settings.readOnly) null else searchWithSelection(model::navigate, { now -> startSearch(core, now, Policy(readOnly = core.appSettings.state.value.readOnly)) }, search.typing)
   }
   // The navigation says where a search is open; read-only mode ends it (search spec 5.4).
   LaunchedEffect(search, navigation.search, settings.readOnly) { search.follow(navigation.search.takeIf { !settings.readOnly }) }

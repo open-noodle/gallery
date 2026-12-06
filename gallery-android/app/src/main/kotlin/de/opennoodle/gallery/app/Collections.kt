@@ -2,7 +2,19 @@ package de.opennoodle.gallery.app
 
 import android.app.Activity
 import android.widget.Toast
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import de.opennoodle.gallery.core.api.Surface
+import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.feature.collections.PagePhotos
+import de.opennoodle.gallery.feature.collections.ScopePhotos
+import de.opennoodle.gallery.ui.design.shell.LocalBarAboveField
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -81,9 +93,14 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
           known = core.albumsModel.known(route.id),
         )
       }
-      AlbumPage(album, core.collections, core.photoGrid, pictures, hooks, leave)
+      val state by album.state.collectAsStateWithLifecycle()
+      SearchedSelection(core, hooks.open, album.photos, Surface.Album(state.isOwner)) { AlbumPage(album, core.collections, core.photoGrid, pictures, hooks, leave) }
     }
-    is Route.Space -> SpacePage(space(route.id), core.collections, core.photoGrid, pictures, hooks, leave)
+    is Route.Space -> {
+      val shown = space(route.id)
+      val state by shown.state.collectAsStateWithLifecycle()
+      SearchedSelection(core, hooks.open, shown.photos, Surface.Space(state.space?.role)) { SpacePage(shown, core.collections, core.photoGrid, pictures, hooks, leave) }
+    }
     is Route.SpaceMembers -> MembersPage(space(route.space), pictures, leave) {
       // Leaving a space closes its page too, without reading it again.
       model.navigate { nav -> nav.leave(nav.pages.lastOrNull { it.route == Route.Space(route.space) }?.id ?: id) }
@@ -91,7 +108,11 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
     is Route.SpaceAlbums -> SpaceAlbumsPage(space(route.space), route.folder, core.collections, core.appSettings, pictures, hooks, leave)
     is Route.SpaceAlbum -> {
       val photos = remember(core, route) { spaceAlbumPhotos(scope, port, route.space, route.album, core.accountKey, core.selections) }
-      SpaceAlbumPage(space(route.space), route.album, photos, core.collections, core.mutations, core.photoGrid, pictures, hooks, leave)
+      val shown = space(route.space)
+      val state by shown.state.collectAsStateWithLifecycle()
+      SearchedSelection(core, hooks.open, photos, Surface.SpaceAlbum(state.space?.role)) {
+        SpaceAlbumPage(shown, route.album, photos, core.collections, core.mutations, core.photoGrid, pictures, hooks, leave)
+      }
     }
     is Route.AddPhotos -> {
       val target = when {
@@ -114,3 +135,26 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
   }
 }
 
+/**
+ * A page of an album or a space with its own selection bar (search spec 4.5, 11.1 B2): its selection is lent to the search as every
+ * page's is ([PhotoActions], whose bar stands only above the search's field), so typing offers and runs the selection's actions, and
+ * while the page is searched its own bar gives way to that one ([LocalBarAboveField]).
+ */
+@Composable
+private fun SearchedSelection(core: AppCore, open: (Route) -> Unit, photos: ScopePhotos, surface: Surface, page: @Composable () -> Unit) {
+  val selection by photos.selection.collectAsStateWithLifecycle()
+  val number = LocalPageNumber.current
+  val held = number != null && core.pageSelections.searched == number && core.pageSelections[number] != null
+  Box(Modifier.fillMaxSize()) {
+    CompositionLocalProvider(LocalBarAboveField provides held, content = page)
+    selection?.let { chosen ->
+      // The page's photos as its grid reads them.
+      val details: suspend (List<RowKey>) -> List<de.opennoodle.gallery.core.api.AssetDetails> = remember(photos) {
+        { rows -> (photos.state.value as? PagePhotos.Shown)?.source?.details(rows).orEmpty() }
+      }
+      PhotoActions(
+        core, chosen, surface, details, WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(), open, ownBar = true,
+      )
+    }
+  }
+}
