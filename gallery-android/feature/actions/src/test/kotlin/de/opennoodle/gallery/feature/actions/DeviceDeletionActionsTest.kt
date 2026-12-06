@@ -94,4 +94,10 @@ class DeviceDeletionActionsTest {
     stage.actions.answer(yes = true)
     assertTrue((stage.mutations.started.single() as Mutation.Trash).deviceCopies.isEmpty())
   }
+
+  @Test
+  fun `deleting files of this phone is called Delete, because they go to the phone's trash`() {
+    // Owner's phone, 2026-12-06: the bar said "Delete permanently" of files Android keeps in its trash for 30 days.
+    assertEquals(de.opennoodle.gallery.ui.design.strings.S.delete, faceOf(de.opennoodle.gallery.core.api.ActionVerb.DeleteFromDevice).label)
+  }
 }

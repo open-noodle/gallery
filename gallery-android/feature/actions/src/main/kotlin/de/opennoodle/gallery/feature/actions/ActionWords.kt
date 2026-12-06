@@ -27,7 +27,9 @@ internal fun faceOf(verb: ActionVerb): Face = when (verb) {
   ActionVerb.Favorite -> Face(S.favorite, ActionIcons.Favorite, 0)
   ActionVerb.Unfavorite -> Face(S.unfavorite, ActionIcons.Unfavorite, 0)
   ActionVerb.Trash -> Face(S.trash, ActionIcons.Trash, 0)
-  ActionVerb.DeleteForever, ActionVerb.DeleteFromDevice -> Face(S.delete_permanently, ActionIcons.DeleteForever, 0)
+  ActionVerb.DeleteForever -> Face(S.delete_permanently, ActionIcons.DeleteForever, 0)
+  // Files of this phone go to its trash, which keeps them 30 days (owner, 2026-12-06).
+  ActionVerb.DeleteFromDevice -> Face(S.delete, ActionIcons.Trash, 0)
   ActionVerb.Restore -> Face(S.restore, ActionIcons.Restore, 0)
   ActionVerb.Unlock -> Face(S.remove_from_locked_folder, ActionIcons.Unlock, 0)
   ActionVerb.ShareLink -> Face(S.share_link, ActionIcons.Link, 1)
