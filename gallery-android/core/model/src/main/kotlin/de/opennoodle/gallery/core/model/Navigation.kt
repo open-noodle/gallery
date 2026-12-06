@@ -33,6 +33,14 @@ data class SearchAt(
 ) {
   /** The stop Back returns to: the page under this one in its tab. Null: Back ends the search (iOS `backStop`). */
   val backStop: SearchStopAt? get() = trail.lastOrNull()?.takeIf { it.tab == tab && it.depth < depth }
+
+  /**
+   * Where ending the search goes, on the page it started on with no way back in its own tab: the page of another tab (or deeper in
+   * this one) it left for the Library, whose stack was kept with it. Null: it ends where it is.
+   */
+  val returnStop: SearchStopAt? get() = if (backStop != null) null else trail.lastOrNull()?.takeIf {
+    (it.tab != tab || it.depth > depth) && it.pages.size == it.depth
+  }
 }
 
 /**
@@ -102,6 +110,15 @@ data class Navigation(
   /** Opens [at], or closes the search with null. Nothing opens in read-only mode. */
   fun search(at: SearchAt?, policy: Policy): Navigation = if (at != null && !policy.canSearch) this else copy(search = at)
 
+  /**
+   * ✕ or Back on the search: it ends on its page, or, for a search another tab's page started in the Library ([SearchAt.returnStop]),
+   * on that page, its tab's pages as they were (search spec 4.5).
+   */
+  fun endSearch(): Navigation {
+    val stop = search?.returnStop ?: return copy(search = null)
+    return copy(tab = stop.tab, pages = stop.pages, search = null, list = null)
+  }
+
   /** The open search with [change] made to it. */
   fun searched(change: (SearchAt) -> SearchAt): Navigation = search?.let { copy(search = change(it)) } ?: this
 
@@ -127,7 +144,7 @@ data class Navigation(
   fun back(beside: Boolean = false): Navigation? = when {
     // On the page it started on, back ends the search first, which stays on the page (search spec 5.1). On a page the search moved
     // to, the page leaves, and search walks the search back with it (item 7).
-    search != null && pages.size <= search.depth && search.backStop == null -> copy(search = null)
+    search != null && pages.size <= search.depth && search.backStop == null -> endSearch()
     // A list's search the same: it ends first, and the list stays (iOS 6.9).
     listShown -> copy(list = null)
     pages.isNotEmpty() -> leave((if (beside) sectionsList() else null)?.id ?: pages.last().id)

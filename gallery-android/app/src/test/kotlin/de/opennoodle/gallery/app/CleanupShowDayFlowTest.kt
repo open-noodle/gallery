@@ -248,5 +248,15 @@ class CleanupShowDayFlowTest {
     assertEquals(day.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli(), asked.takenAfter)
     assertEquals(day.plusDays(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli(), asked.takenBefore)
     assertEquals("not the beach", null, asked.query)
+
+    // Ending the search (✕ or Back, both Navigation.endSearch) goes back to the rewind it was started from, the Library tab's pages
+    // as they were, and the session lets the search go (search spec 4.5).
+    val left = navigation
+    compose.runOnIdle { navigation = navigation.endSearch() }
+    compose.waitForIdle()
+    compose.waitUntil(5_000) { session.model.value == null }
+    assertEquals(Tab.Library, navigation.tab)
+    assertEquals(listOf(Route.Cleanup, Route.CleanupRewind(815)), navigation.pages.map { it.route })
+    assertEquals("Back the same", navigation, left.back())
   }
 }

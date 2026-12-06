@@ -145,4 +145,30 @@ class PageSearchTest {
     assertNull(open(de.opennoodle.gallery.core.rest.search.SearchStart.person(SearchScope.SpacePerson("$b", "$a", "Ben"))))
     assertNull(PageSearch.library(now, Policy(readOnly = true), LibraryView.Both, me, de.opennoodle.gallery.core.rest.search.SearchStart.tag("t1", "Kyoto"), spaces))
   }
+
+  /**
+   * Given Spaces → a space → its people → a space person, whose space the timeline shows, when the person's Search opens the Library,
+   * then the Spaces tab's pages are kept as the search's way back, named by the person's page, with where its grid stood; ending the
+   * search shows that page again. From the Photos tab's first page there is nothing to keep.
+   */
+  @Test
+  fun `an entry point keeps the stack it left, and ending the search goes back to it`() {
+    val spaces = de.opennoodle.gallery.core.rest.search.SearchSpaces(setOf("$b"))
+    val person = Navigation().select(Tab.Spaces, free).push(Route.Space(b)).push(Route.SpacePeople(b)).push(Route.Person(a, b))
+    val named = SearchScope.SpacePerson("$b", "$a", "Grandma Rose")
+    val anchor = SearchAnchor(1, 2, 3, 4)
+    val library = PageSearch.library(person, free, LibraryView.Both, me, de.opennoodle.gallery.core.rest.search.SearchStart.person(named), spaces) { anchor }!!
+    assertEquals(Tab.Photos to emptyList<Page>(), library.tab to library.pages)
+    val stop = library.search!!.trail.single()
+    assertEquals(Tab.Spaces, stop.tab)
+    assertEquals(3, stop.depth)
+    assertEquals(person.topPage, stop.page)
+    assertEquals(person.pages, stop.pages)
+    assertEquals(named, PageSearch.scopeOf(library.search!!.copy(scope = stop.scope)))
+    assertEquals(anchor, stop.anchor)
+    assertEquals(person, library.endSearch())
+
+    val fromLibrary = PageSearch.library(Navigation(), free, LibraryView.Both, me, de.opennoodle.gallery.core.rest.search.SearchStart.tag("t1", "Kyoto"), spaces)!!
+    assertEquals(emptyList<de.opennoodle.gallery.core.model.SearchStopAt>(), fromLibrary.search!!.trail)
+  }
 }

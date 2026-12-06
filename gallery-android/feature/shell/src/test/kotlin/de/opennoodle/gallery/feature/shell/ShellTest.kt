@@ -471,6 +471,34 @@ class ShellTest {
     assertEquals("the page leaves (search spec 5.1, item 7), and search walks the search back with it", emptyList<Any>(), stage.navigation.pages)
   }
 
+  /**
+   * Given a space person's Search, which searched the Library with the Spaces tab's pages kept as its way back (search spec 4.5), when
+   * ✕ ends it, then the Spaces tab shows again with the person's page on top; and when Back ends it, the same, and Back then leaves the
+   * person's page for the space's people.
+   */
+  @Test
+  fun `a search a page of another tab started in the Library ends back on that page, by its close and by Back`() {
+    stage.hasSearch = true
+    show()
+    val space = RemoteId(1, 7)
+    val person = Navigation().select(Tab.Spaces, Policy()).push(Route.Space(space)).push(Route.SpacePeople(space)).push(Route.Person(RemoteId(1, 9), space))
+    val stop = SearchStopAt(Tab.Spaces, 3, person.topPage, "{}", pages = person.pages)
+    val library = person.copy(tab = Tab.Photos, pages = emptyList()).search(SearchAt(Tab.Photos, 0, Page.rootOf(Tab.Photos), "{}", trail = listOf(stop)), Policy())
+
+    stage.navigation = library
+    compose.waitForIdle()
+    compose.onNodeWithTag("search-close").performClick()
+    compose.waitForIdle()
+    assertEquals(person, stage.navigation)
+
+    stage.navigation = library
+    compose.waitForIdle()
+    back()
+    assertEquals(person, stage.navigation)
+    back()
+    assertEquals(listOf(Route.Space(space), Route.SpacePeople(space)), stage.navigation.pages.map { it.route })
+  }
+
   @Test
   fun `the circle unfolds and never changes the tab`() {
     show()

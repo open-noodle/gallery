@@ -302,7 +302,7 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
     if (!state.policy.canSearch) return haptics.play(Haptic.Reject)
     haptics.play(Haptic.Tick)
     fold.unfold()
-    actions.navigate { if (it.searching) it.search(null, state.policy) else page.start(it, state.policy) }
+    actions.navigate { if (it.searching) it.endSearch() else page.start(it, state.policy) }
   }
 
   // From a page's dock: the pages close, as a tab of iOS goes back to its start when it is tapped.
@@ -315,7 +315,8 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
 
   fun searchOnPage() = search()
 
-  fun endSearch() = actions.navigate { it.search(null, state.policy) }
+  // A search another tab's page started in the Library ends back on that page (Navigation.endSearch, search spec 4.5).
+  fun endSearch() = actions.navigate { it.endSearch() }
 
   fun endList() = actions.navigate { it.endList() }
 

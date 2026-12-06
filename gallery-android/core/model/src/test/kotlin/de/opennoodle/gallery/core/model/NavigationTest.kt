@@ -88,6 +88,43 @@ class NavigationTest {
     assertEquals("a search saved before there was a way back has none", emptyList<SearchStopAt>(), Json.decodeFromString<SearchAt>("""{"tab":"Photos","depth":0,"page":-1,"scope":"{}"}""").trail)
   }
 
+  /** Spaces → a space → its people → Grandma Rose, whose Search searched the Library: the Spaces stack kept as the way back. */
+  private fun fromPerson(): Pair<Navigation, Navigation> {
+    val person = Navigation().select(Tab.Spaces, free).push(Route.Space(id)).push(Route.SpacePeople(id)).push(Route.Person(id, id))
+    val stop = SearchStopAt(Tab.Spaces, 3, person.topPage, "{}", pages = person.pages)
+    val library = person.copy(tab = Tab.Photos, pages = emptyList())
+      .search(SearchAt(Tab.Photos, 0, Page.rootOf(Tab.Photos), "{}", trail = listOf(stop)), free)
+    return person to library
+  }
+
+  /**
+   * Given a search a page of another tab started in the Library (search spec 4.5, entry points), when it ends by ✕ or by Back, then
+   * that tab is shown again with its pages as they were, the person page on top, and Back goes on through them.
+   */
+  @Test
+  fun `a search started from another tab's page ends back on that page`() {
+    val (person, library) = fromPerson()
+    assertEquals(person, library.endSearch())
+    assertEquals(person, library.back())
+    assertEquals("Back then goes on through the tab's pages", listOf(Route.Space(id), Route.SpacePeople(id)), person.back()!!.routes())
+    assertEquals("the plain ending is as before", Navigation(), Navigation().searchHere().endSearch())
+    assertEquals("read-only mode has no search to end", library.readOnly(), library.readOnly().endSearch())
+  }
+
+  /** Given such a search moved on within the Photos tab, then ✕ ends it where it is: the way back is Back's, step by step. */
+  @Test
+  fun `a search moved on from the Library ends where it is`() {
+    val (_, library) = fromPerson()
+    val album = library.push(Route.Album(id))
+    val moved = album.search(
+      SearchAt(Tab.Photos, 1, album.topPage, "{}", trail = library.search!!.trail + SearchStopAt(Tab.Photos, 0, Page.rootOf(Tab.Photos), "{}")),
+      free,
+    )
+    val ended = moved.endSearch()
+    assertNull(ended.search)
+    assertEquals(Tab.Photos to listOf<Route>(Route.Album(id)), ended.tab to ended.routes())
+  }
+
   @Test
   fun `the search goes with its page`() {
     val searching = Navigation().push(Route.Settings).push(Route.Album(id)).searchHere()

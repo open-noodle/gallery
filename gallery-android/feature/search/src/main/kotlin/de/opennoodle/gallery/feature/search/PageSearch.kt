@@ -8,6 +8,7 @@ import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.SearchAnchor
 import de.opennoodle.gallery.core.model.SearchAt
+import de.opennoodle.gallery.core.model.SearchStopAt
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.rest.search.SearchState
@@ -100,7 +101,17 @@ object PageSearch {
     if (!policy.canSearch) return null
     val move = start.into(SearchScope.Photos(view), spaces) ?: return null
     val base = navigation.copy(tab = Tab.Photos, pages = emptyList(), search = null)
-    return start(base, policy, view, user, start.state.copy(filters = move.kept), place)
+    val started = start(base, policy, view, user, start.state.copy(filters = move.kept), place)
+    // Android keeps one stack, the shown tab's: the one left is kept as the search's way back, which ending the search returns to
+    // (Navigation.endSearch), and typing's "Back to …" too. The Photos tab's first page leaves nothing behind.
+    val left = navigation.copy(search = null).endList()
+    if (left.tab == Tab.Photos && left.pages.isEmpty()) return started
+    val scope = start.from
+      ?: left.pages.asReversed().firstNotNullOfOrNull { scopeOf(it.route, left.tab, view, user) }
+      ?: scopeOf(null, left.tab, view, user)
+      ?: SearchScope.Photos(view)
+    val stop = SearchStopAt(left.tab, left.pages.size, left.topPage, encode(scope), place(left.topPage), pages = left.pages)
+    return started.searched { it.copy(trail = listOf(stop)) }
   }
 
   fun encode(scope: SearchScope): String = SearchJson.encode(scope)
