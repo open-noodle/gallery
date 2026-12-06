@@ -98,7 +98,7 @@ abstract class BackupTest {
   /** Each has to say what it is about, so nothing is left over. */
   suspend fun App.totals() = checkNotNull(status().totals).also {
     assertEquals(
-      it.total, it.backedUp + it.inServerTrash + it.confirming + it.keptAsDuplicate + it.needsAttention + it.waiting + it.unreadable,
+      it.total, it.backedUp + it.inServerTrash + it.confirming + it.keptAsDuplicate + it.needsAttention + it.waiting + it.unreadable + it.heldForAnswer,
     )
   }
 }

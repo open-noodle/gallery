@@ -11,6 +11,9 @@ sealed interface Mutation {
   val assets: List<RemoteId>
   val verb: ActionVerb?
 
+  /** Files of this phone it acts on too, or alone. */
+  val copies: List<DeviceKey> get() = emptyList()
+
   /** Of the viewer, for anyone's photos (#763). */
   data class SetFavorite(override val assets: List<RemoteId>, val favorite: Boolean) : Mutation {
     override val verb get() = if (favorite) ActionVerb.Favorite else ActionVerb.Unfavorite
@@ -18,6 +21,7 @@ sealed interface Mutation {
 
   /** [deviceCopies] of [assets], which the trash of the phone gets first: who declines that declines the whole. */
   data class Trash(override val assets: List<RemoteId>, val deviceCopies: List<DeviceKey> = emptyList()) : Mutation {
+    override val copies get() = deviceCopies
     override val verb get() = ActionVerb.Trash
   }
 
@@ -27,6 +31,7 @@ sealed interface Mutation {
 
   /** The server first, so that nothing goes from the phone when it refuses. */
   data class DeleteForever(override val assets: List<RemoteId>, val deviceCopies: List<DeviceKey> = emptyList()) : Mutation {
+    override val copies get() = deviceCopies
     override val verb get() = ActionVerb.DeleteForever
   }
 
@@ -40,6 +45,7 @@ sealed interface Mutation {
 
   /** The phone's gallery would still show [deviceCopies]. */
   data class Lock(override val assets: List<RemoteId>, val deviceCopies: List<DeviceKey> = emptyList()) : Mutation {
+    override val copies get() = deviceCopies
     override val verb get() = ActionVerb.Lock
   }
 
@@ -113,6 +119,18 @@ sealed interface Mutation {
     override val assets get() = emptyList<RemoteId>()
     override val verb get() = ActionVerb.Restore
   }
+
+  /** Copies on this phone of photos the server has: only those it has byte for byte, as read and asked just before (16d). */
+  data class RemoveDeviceCopies(override val copies: List<DeviceKey>) : Mutation {
+    override val assets get() = emptyList<RemoteId>()
+    override val verb get() = ActionVerb.RemoveDeviceCopy
+  }
+
+  /** Files of this phone, whatever the server has: the user was told so. */
+  data class DeleteDeviceFiles(override val copies: List<DeviceKey>) : Mutation {
+    override val assets get() = emptyList<RemoteId>()
+    override val verb get() = ActionVerb.DeleteFromDevice
+  }
 }
 
 /** What came of it. What failed is as it was, as far as the server said. */
@@ -144,20 +162,4 @@ interface AssetMutationsPort {
 
   /** [png] as the signed-in user's picture. Null when it is, else why not. */
   suspend fun setProfilePicture(png: ByteArray): AppError?
-}
-
-/**
- * Deletes files of this phone. No build does before the backup was proven (spec 10, slice 11): [Off] is the only one there is,
- * and nothing in the app can replace it.
- */
-interface DeviceDeletion {
-  val isAllowed: Boolean
-
-  /** Returns those that are gone; none when the user declined. [trash]: into the phone's trash, where it has one. */
-  suspend fun delete(files: List<DeviceKey>, trash: Boolean): Set<DeviceKey>
-
-  data object Off : DeviceDeletion {
-    override val isAllowed get() = false
-    override suspend fun delete(files: List<DeviceKey>, trash: Boolean): Set<DeviceKey> = emptySet()
-  }
 }

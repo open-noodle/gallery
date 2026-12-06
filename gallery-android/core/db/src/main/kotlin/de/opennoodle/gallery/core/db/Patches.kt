@@ -52,7 +52,7 @@ fun Transaction.trashOf(owner: RemoteId): List<RemoteId> =
  */
 fun Transaction.patchDeleted(assets: Collection<RemoteId>, at: Long) {
   val here = assets.filter { long("SELECT count(*) FROM remote_asset WHERE id = ?1", it) == 1L }
-  deleteAssets(here)
+  deleteAssets(here, gone = true)
   for (id in here) remember(ASSET, id.toBytes(), DELETED, at)
 }
 

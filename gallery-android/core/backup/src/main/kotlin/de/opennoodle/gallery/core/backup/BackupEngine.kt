@@ -4,6 +4,8 @@ import de.opennoodle.gallery.core.api.BackupCursor
 import de.opennoodle.gallery.core.api.BackupFacts
 import de.opennoodle.gallery.core.api.BackupItem
 import de.opennoodle.gallery.core.api.BackupWork
+import de.opennoodle.gallery.core.api.CopyCheck
+import de.opennoodle.gallery.core.api.DeletedOnServer
 import de.opennoodle.gallery.core.api.DeviceCatalogPort
 import de.opennoodle.gallery.core.api.DeviceFileType
 import de.opennoodle.gallery.core.api.DeviceOriginals
@@ -862,11 +864,29 @@ class BackupEngine(
     retried.update { it + 1 }
   }
 
-  /** Some of them, at once, also those that were left out. */
+  /**
+   * Some of them, at once, also those that were left out. One the server deleted for good, kept on this phone, would otherwise wait
+   * for the answer about that again: it goes as a requested upload, which nothing holds back.
+   */
   suspend fun retry(files: Collection<DeviceKey>) {
-    active?.let { journal.retry(it.account, files.map(Source::Device)) }
+    val session = active
+    session?.let { journal.retry(it.account, files.map(Source::Device)) }
     device.retryFailed()
+    if (session != null) heldForAnswer(session, facts, journal).intersect(files.toSet()).takeIf { it.isNotEmpty() }?.let { request(it) }
     retried.update { it + 1 }
+  }
+
+  /** Whether the server of the signed-in user has bytes now, untrashed and the user's own: what a copy on this phone needs to go (16d). */
+  val copyCheck: CopyCheck = ServerCopyCheck({ active }, ::server)
+
+  // Deleted on the server, still on this phone (owner, 2026-12-06)
+
+  /** What the backup screen offers to delete from this phone too, newest first. Empty while checking. */
+  suspend fun deletedOnServer(): List<DeletedOnServer> = active?.let { offeredDeletedOnServer(it, facts, journal) }.orEmpty()
+
+  /** Kept on this phone and off the server: left out, as [leaveOut] does, and [retry] takes back. */
+  suspend fun keepOnDevice(files: Collection<DeviceKey>) {
+    leaveOut(files.mapNotNull { facts.find(it) })
   }
 
   /** Leaves these versions of them out: they are not tried again, and are no failures any more. [retry] takes it back. */

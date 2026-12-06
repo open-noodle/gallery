@@ -27,6 +27,7 @@ fun Transaction.startSession(session: Session) {
 /** Empties every remote table and the acks: sign-out, a 401, another account. Device rows, hashes and choices stay. */
 fun Transaction.wipeRemote() {
   for (table in RemoteTable.entries) execute("DELETE FROM ${table.table}")
+  execute("DELETE FROM remote_asset_gone")
   execute("DELETE FROM sync_ack")
   execute("DELETE FROM sync_held")
   execute("DELETE FROM patch")

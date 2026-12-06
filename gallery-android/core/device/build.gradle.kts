@@ -13,6 +13,9 @@ dependencies {
 }
 
 tasks.test {
+  // DeviceDeletionRuleTest reads every file that ships.
+  val root = layout.settingsDirectory.asFile
+  inputs.files(fileTree(root) { include("*/src/main/**/*.kt", "*/*/src/main/**/*.kt") }).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("sources")
   // More of RandomTest, or one of its sequences again: -Psequences=… -Pseed=…
   for (name in listOf("sequences", "seed")) providers.gradleProperty(name).orNull?.let { systemProperty("gallery.$name", it) }
   if (providers.gradleProperty("benchmark").isPresent) {

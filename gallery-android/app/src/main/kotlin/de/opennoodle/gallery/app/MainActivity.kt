@@ -10,6 +10,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import de.opennoodle.gallery.ui.design.shell.SystemBarLooks
 import androidx.activity.viewModels
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -74,6 +77,13 @@ class MainActivity : ComponentActivity() {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     browser = OAuthBrowser(this, this, ComponentName(this, OAuthCallbackActivity::class.java), ::answered)
+    // Android's question before photos of this phone are deleted. Registered with every activity, so an answer that comes to a new
+    // one after a rotation still arrives.
+    val asks = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { graph.questions.answered(it.resultCode == RESULT_OK) }
+    graph.questions.attach(asks)
+    lifecycle.addObserver(object : DefaultLifecycleObserver {
+      override fun onDestroy(owner: LifecycleOwner) = graph.questions.detach(asks)
+    })
     lifecycleScope.launch { connect.pages.collect { if (!browser.open(it)) connect.noBrowser() } }
     // Only the end of the attempt ends the claim on the scheme, not whoever sends an answer.
     lifecycleScope.launch { connect.awaitsBrowser.collect { if (it == false) browser.done() } }

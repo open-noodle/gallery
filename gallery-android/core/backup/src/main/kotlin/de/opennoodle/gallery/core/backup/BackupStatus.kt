@@ -3,10 +3,12 @@ package de.opennoodle.gallery.core.backup
 import de.opennoodle.gallery.core.api.BackupFacts
 import de.opennoodle.gallery.core.api.DeviceAccess
 import de.opennoodle.gallery.core.api.DeviceFileType
+import de.opennoodle.gallery.core.api.FileHash
 import de.opennoodle.gallery.core.api.FileMark
 import de.opennoodle.gallery.core.api.JournalMarks
 import de.opennoodle.gallery.core.api.MarkedFile
 import de.opennoodle.gallery.core.api.MediaAccess
+import de.opennoodle.gallery.core.api.ServerCopy
 import de.opennoodle.gallery.core.api.SyncStatus
 import de.opennoodle.gallery.core.model.Session
 
@@ -29,6 +31,10 @@ data class BackupTotals(
   val failing: Map<AttemptError, Int>,
   /** The user said so. */
   val leftOut: Int = 0,
+  /** Deleted on the server and still on this phone, offered to be deleted here too; some in [inServerTrash] or [heldForAnswer] too. */
+  val deletedOnServer: Int = 0,
+  /** Of [deletedOnServer], those the server deleted for good: in [total], not uploaded until the user answers, and in no other count. */
+  val heldForAnswer: Int = 0,
 )
 
 /**
@@ -74,13 +80,20 @@ internal suspend fun backupTotals(session: Session, facts: BackupFacts, journal:
   val leftOut = attempts.indices.filter { attempts[it].ignored }.groupingBy { marked.byFile[it] }.eachCount()
   val leftWaiting = leftOut[FileMark.Waiting] ?: 0
   val leftUnreadable = leftOut[FileMark.Unreadable] ?: 0
+  val offered = offeredDeletedOnServer(session, facts, journal)
+  // What waits for the user's answer about the server's deletion is not uploaded meanwhile: it leaves those that wait.
+  val heldKeys = offered.filterNot { it.isInTrash }.map { it.device }
+  val failingKeys = attempts.filter { !it.ignored }.mapNotNullTo(HashSet()) { (it.source as? Source.Device)?.key }
+  val held = if (heldKeys.isEmpty()) 0 else facts.files(session, heldKeys).count {
+    it.copy == ServerCopy.None && it.isSupported && it.hash == FileHash.Hashed && it.item.device !in failingKeys
+  }
   return BackupTotals(
     total = counts.total - leftWaiting - leftUnreadable, backedUp = counts.backedUp, inServerTrash = counts.inServerTrash, confirming = known.getValue(JournalFact.Accepted),
     keptAsDuplicate = known.getValue(JournalFact.KeptDuplicate), needsAttention = known.getValue(JournalFact.TrashedDuplicate),
     // Never below zero (immich-26215): both come from one moment of the core.
-    waiting = counts.waiting - known.values.sum() - leftWaiting, unreadable = counts.unreadable - leftUnreadable, notSupported = counts.unsupported, hashing = counts.hashing,
+    waiting = counts.waiting - known.values.sum() - leftWaiting - held, unreadable = counts.unreadable - leftUnreadable, notSupported = counts.unsupported, hashing = counts.hashing,
     failing = attempts.filterIndexed { i, attempt -> !attempt.ignored && marked.byFile[i] == FileMark.Waiting }.groupingBy { it.error!! }.eachCount(),
-    leftOut = leftWaiting + leftUnreadable,
+    leftOut = leftWaiting + leftUnreadable, deletedOnServer = offered.size, heldForAnswer = held,
   )
 }
 

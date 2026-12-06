@@ -197,14 +197,14 @@ private fun settled(s: Situation, totals: BackupTotals, progress: Float?, checke
     totals.backedUp == 0 && totals.keptAsDuplicate == 0 -> said(Case.Empty, totals.leftOut)
     totals.backedUp == 0 -> said(Case.Kept, totals.keptAsDuplicate)
     s.status?.onlyPicked == true -> said(Case.OnlyPicked, totals.backedUp)
-    totals.keptAsDuplicate > 0 || totals.leftOut > 0 || cardOut -> said(Case.Some, totals.backedUp)
+    totals.keptAsDuplicate > 0 || totals.leftOut > 0 || totals.heldForAnswer > 0 || cardOut -> said(Case.Some, totals.backedUp)
     else -> said(Case.Done, totals.backedUp)
   }
 }
 
 /** Of all that is chosen. What is on its way counts as far as it is. */
 internal fun BackupTotals.progress(sent: Double): Float? =
-  if (total == 0) null else ((backedUp + keptAsDuplicate + sent.coerceAtMost(waiting.toDouble())) / total).toFloat().coerceIn(0f, 1f)
+  if (total == 0) null else ((backedUp + keptAsDuplicate + heldForAnswer + sent.coerceAtMost(waiting.toDouble())) / total).toFloat().coerceIn(0f, 1f)
 
 /** What the account's picture shows. Never a check while anything is pending. */
 sealed interface Mark {

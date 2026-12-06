@@ -59,6 +59,10 @@ internal fun Strings.say(message: ActionMessage): String = when (message) {
   ).joinToString(" ")
   is ActionMessage.NotChanged -> "${get(S.locked_folder_action_failed, "count" to message.count)}. ${reason(message.reason)}"
   ActionMessage.Offline -> get(S.backup_verify_offline)
+  is ActionMessage.DeviceDeleted -> listOfNotNull(
+    message.deleted.takeIf { it > 0 }?.let { get(S.actions_device_deleted, "count" to it) },
+    message.kept.takeIf { it > 0 || message.deleted == 0 }?.let { get(S.actions_device_kept, "count" to maxOf(it, 1)) },
+  ).joinToString(", ")
   is ActionMessage.ShareFailed -> "${get(S.actions_share_failed, "count" to message.count)}. ${reason(message.reason)}"
   is ActionMessage.Downloading -> listOfNotNull(
     message.count.takeIf { it > 0 }?.let { get(S.actions_downloading, "count" to it) },

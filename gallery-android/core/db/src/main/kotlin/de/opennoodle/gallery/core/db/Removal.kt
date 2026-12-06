@@ -10,11 +10,25 @@ private val ABOUT_AN_ASSET = listOf(
   "remote_exif", "asset_edit", "asset_ocr", "asset_face", "remote_asset_cloud_id", "remote_album_asset", "memory_asset",
 ).map { "DELETE FROM $it WHERE asset_id = ?1" }
 
-/** Also its place in albums and memories. Its links to spaces and their albums are the server's to delete. */
-fun Transaction.deleteAssets(ids: Collection<RemoteId>) {
+/**
+ * Also its place in albums and memories. Its links to spaces and their albums are the server's to delete. [gone]: the server deleted
+ * them for good, which is remembered of those whose bytes a file of this phone has (`remote_asset_gone`). Not of a library's: those
+ * were never this phone's.
+ */
+fun Transaction.deleteAssets(ids: Collection<RemoteId>, gone: Boolean = false) {
   if (ids.isEmpty()) return
   for (id in ids) {
     val bytes = id.toBytes()
+    if (gone) {
+      execute(
+        """
+        INSERT OR REPLACE INTO remote_asset_gone (owner_id, checksum, asset_id)
+        SELECT r.owner_id, r.checksum, r.id FROM remote_asset r
+        WHERE r.id = ?1 AND r.library_id IS NULL AND r.visibility <> 'locked' AND EXISTS (SELECT 1 FROM device_asset d WHERE d.checksum = r.checksum)
+        """,
+        bytes,
+      )
+    }
     deleteAbout(bytes)
     execute("DELETE FROM remote_asset WHERE id = ?1", bytes)
     forgetPatches(bytes, "remote_asset", "remote_exif")

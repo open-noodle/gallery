@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.api.BackupItem
 import de.opennoodle.gallery.core.api.BackupSummary
 import de.opennoodle.gallery.core.api.BackupWork
 import de.opennoodle.gallery.core.api.BackupFacts
+import de.opennoodle.gallery.core.api.DeletedOnServer
 import de.opennoodle.gallery.core.api.DeviceAlbumId
 import de.opennoodle.gallery.core.api.DeviceFileType
 import de.opennoodle.gallery.core.api.FileHash
@@ -133,6 +134,16 @@ fun Sql.markOf(session: Session, marked: MarkedFile): FileMark {
   }
 }
 
+/** See [BackupFacts.deletedOnServer]. Null while checking. */
+fun Sql.deletedOnServer(session: Session): List<DeletedOnServer>? {
+  if (!isComplete(session)) return null
+  return query(DELETED_ON_SERVER, session.account.userId, account(session)) {
+    DeletedOnServer(
+      DeviceKey(it.text(1), it.text(2), it.long(3)), RowKey(0, it.long(0)), it.text(4), it.long(5), it.blob(6), it.text(7) == "video", it.boolean(8),
+    )
+  }
+}
+
 /** Replaces the list of file types the server takes, if it is another one. */
 fun Transaction.acceptTypes(account: AccountKey, extensions: Set<String>?) {
   val id = accountId(account)
@@ -144,7 +155,7 @@ fun Transaction.acceptTypes(account: AccountKey, extensions: Set<String>?) {
 
 /** [BackupFacts] of the core database. */
 class DatabaseBackupFacts(private val db: CoreDatabase) : BackupFacts {
-  override val changes: Flow<Unit> = db.observe(listOf(WORK, COMPLETED_AT, HELD)) { }.conflate()
+  override val changes: Flow<Unit> = db.observe(listOf(WORK, COMPLETED_AT, HELD, DELETED_ON_SERVER)) { }.conflate()
 
   override suspend fun work(session: Session, after: BackupCursor?, limit: Int) = db.read { backupWork(session, after, limit) }
 
@@ -171,6 +182,8 @@ class DatabaseBackupFacts(private val db: CoreDatabase) : BackupFacts {
   override suspend fun files(session: Session, keys: List<DeviceKey>) = db.read { selectedFiles(session, keys) }
 
   override suspend fun acceptTypes(account: AccountKey, extensions: Set<String>?) = db.write { acceptTypes(account, extensions) }
+
+  override suspend fun deletedOnServer(session: Session) = db.read { deletedOnServer(session) }
 }
 
 private fun Sql.account(session: Session) =
@@ -268,6 +281,27 @@ internal const val WORK = """
   AND NOT $UNSUPPORTED
   ORDER BY d.created_at DESC, d.row_key DESC
   LIMIT ?5
+"""
+
+/** An asset of the user's own, not of a library, in the server's trash as of this sync. */
+private const val OWN_TRASHED = "r.owner_id = ?1 AND r.deleted_at IS NOT NULL AND r.library_id IS NULL AND r.visibility <> 'locked' AND r.mark = $MARK"
+
+/**
+ * The bytes the user's server had and keeps no more, from both ends: an asset of theirs in the trash as of this sync, or one a sync
+ * deleted. A file with them counts only while no asset of the user's has them untrashed, stale ones too: in the timeline, the archive or
+ * the locked folder the server still has them. [deletedOnServer] reads it.
+ */
+internal const val DELETED_ON_SERVER = """
+  WITH deleted (checksum) AS (
+    SELECT r.checksum FROM remote_asset r WHERE $OWN_TRASHED
+    UNION SELECT g.checksum FROM remote_asset_gone g WHERE g.owner_id = ?1
+  )
+  SELECT d.row_key, d.volume, d.store_version, d.media_id, d.name, d.created_at, d.checksum, d.type,
+    EXISTS (SELECT 1 FROM remote_asset r WHERE r.checksum = d.checksum AND $OWN_TRASHED)
+  FROM deleted x JOIN device_asset d ON d.checksum = x.checksum
+  WHERE d.available = 1 AND +d.album_key IN $SELECTED
+  AND NOT EXISTS (SELECT 1 FROM remote_asset r WHERE r.checksum = d.checksum AND r.owner_id = ?1 AND r.deleted_at IS NULL)
+  ORDER BY d.created_at DESC, d.row_key DESC
 """
 
 // server: 2 an untrashed copy, 1 only trashed ones, NULL none.

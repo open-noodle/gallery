@@ -44,6 +44,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.AssetFacts
 import de.opennoodle.gallery.core.api.AssetVisibility
 import de.opennoodle.gallery.core.api.ActionVerb
+import de.opennoodle.gallery.core.api.DeviceDeletionSwitch
 import de.opennoodle.gallery.core.api.Eligibility
 import de.opennoodle.gallery.core.api.Mutation
 import de.opennoodle.gallery.core.model.AppError
@@ -477,9 +478,10 @@ class LockedScreenTest {
   }
 
   @Test
-  fun `with a copy on the phone it is said that it stays`() {
+  fun `with a copy on the phone it is said that it goes, the switch being on (owner, 2026-12-06)`() {
+    assertTrue(DeviceDeletionSwitch.isOn)
     locking(photo(1, device = true), photo(2))
-    compose.onNodeWithText("A copy stays on this device, where other apps show it. Only the photos on the server are locked.").assertIsDisplayed()
+    compose.onNodeWithText("These items will be permanently removed from your device", substring = true).assertIsDisplayed()
     assertEquals(0, mutations.started.size)
     node("other").performClick()
     compose.onNodeWithText("Move to locked folder").assertDoesNotExist()
@@ -487,6 +489,7 @@ class LockedScreenTest {
     compose.onNodeWithText("lock").performClick()
     node("confirm").performClick()
     assertEquals(1, mutations.started.size)
+    assertEquals(1, (mutations.started.single() as Mutation.Lock).deviceCopies.size)
   }
 
   @Test

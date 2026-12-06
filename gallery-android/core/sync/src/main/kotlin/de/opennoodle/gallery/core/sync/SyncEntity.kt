@@ -71,7 +71,8 @@ internal enum class SyncEntity(val read: (Payload) -> Change) {
 
   AssetV1(::assetV1),
   AssetV2(::assetV2),
-  AssetDeleteV1(::deleteAsset),
+  // The user's own: remembered where this phone has the bytes, for the offer to delete them here too.
+  AssetDeleteV1({ p -> p.id("assetId").let { id -> Change.Write { deleteAssets(listOf(id), gone = true) } } }),
   AssetExifV1(::exif),
   AssetEditV1(::edit),
   AssetEditDeleteV1(remove(RemoteTable.AssetEdit, "editId")),

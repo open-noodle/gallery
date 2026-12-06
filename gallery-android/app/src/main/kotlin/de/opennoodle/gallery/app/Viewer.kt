@@ -47,6 +47,7 @@ import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetKind
 import de.opennoodle.gallery.core.api.Eligibility
 import de.opennoodle.gallery.core.api.LinkedPhoto
+import de.opennoodle.gallery.core.api.DeviceDeletionSwitch
 import de.opennoodle.gallery.core.api.Mutation
 import de.opennoodle.gallery.core.api.MutationResult
 import de.opennoodle.gallery.core.api.ShareQuality
@@ -235,7 +236,7 @@ private class AppViewerActions(
     val settings = core.appSettings.state.value
     return ViewerContext(
       photo.facts(), viewer, origin, isCasting = core.casting.state.value.isConnected, troubleshooting = settings.troubleshooting, isOnline = online,
-      readOnly = settings.readOnly, deviceDeletion = false,
+      readOnly = settings.readOnly, deviceDeletion = DeviceDeletionSwitch.isOn,
     )
   }
 
@@ -294,6 +295,7 @@ private class AppViewerActions(
       is ViewerAct.Menu -> when (act.action) {
         ViewerAction.Share -> share(photo)
         ViewerAction.Delete -> delete(photo, origin)
+        ViewerAction.RemoveDeviceCopy -> photo.ref.device?.let { onPhone(Mutation.RemoveDeviceCopies(listOf(it))) } ?: ActOutcome.Done
         ViewerAction.RestoreFromTrash -> mutate(Mutation.Restore(listOfNotNull(id)), null)
         ViewerAction.Archive -> mutate(Mutation.Archive(listOfNotNull(id)), S.added_to_archive)
         ViewerAction.Unarchive -> mutate(Mutation.Unarchive(listOfNotNull(id)), S.removed_from_archive)
@@ -344,15 +346,38 @@ private class AppViewerActions(
     return ActOutcome.Done
   }
 
-  /** Into the trash, which takes it back; from the trash for good (asked before). The phone's copy stays (slice 11). */
+  /**
+   * Into the trash, which takes it back; from the trash for good (asked before). The phone's copy goes too where the switch lets it
+   * (16d), and Android asks first: who says no there keeps the server's too. Somebody else's photo, or one only on this phone, goes
+   * from this phone alone.
+   */
   private suspend fun delete(photo: AssetDetails, origin: ViewerOrigin): ActOutcome {
-    val id = photo.ref.remote ?: return ActOutcome.Done
-    return if (origin == ViewerOrigin.Trash || photo.deletedAt != null) mutate(Mutation.DeleteForever(listOf(id)), null) else mutate(Mutation.Trash(listOf(id)), S.moved_to_trash)
+    val copy = photo.ref.device?.takeIf { DeviceDeletionSwitch.isOn }
+    val id = photo.ref.remote?.takeIf { photo.owner != null && photo.owner == viewer }
+      ?: return copy?.let { onPhone(Mutation.DeleteDeviceFiles(listOf(it))) } ?: ActOutcome.Done
+    val copies = listOfNotNull(copy)
+    return if (origin == ViewerOrigin.Trash || photo.deletedAt != null) mutate(Mutation.DeleteForever(listOf(id), copies), null) else mutate(Mutation.Trash(listOf(id), copies), S.moved_to_trash)
+  }
+
+  /** Files of this phone alone, and what came of them. */
+  private suspend fun onPhone(mutation: Mutation): ActOutcome {
+    val result = core.mutations.start(mutation).await()
+    if (result.declined) return ActOutcome.Done
+    result.error?.let { return ActOutcome.Failed(it) }
+    val words = strings()
+    return ActOutcome.Told(
+      listOfNotNull(
+        result.deviceDeleted.takeIf { it > 0 }?.let { words.get(S.actions_device_deleted, "count" to it) },
+        result.deviceKept.takeIf { it > 0 }?.let { words.get(S.actions_device_kept, "count" to it) },
+      ).joinToString(", "),
+    )
   }
 
   private suspend fun mutate(mutation: Mutation, told: de.opennoodle.gallery.ui.design.strings.StringKey?): ActOutcome {
     if (mutation.assets.isEmpty()) return ActOutcome.Done
     val result: MutationResult = core.mutations.start(mutation).await()
+    // The user said no to Android's question about the phone's copy: nothing happened.
+    if (result.declined) return ActOutcome.Done
     result.error?.let { return ActOutcome.Failed(it) }
     if (told == null) return ActOutcome.Done
     val undo = result.undo
@@ -386,6 +411,7 @@ private class AppViewerActions(
     val HANDLED = setOf(
       ViewerAction.OpenInfo, ViewerAction.Share, ViewerAction.ShareLink, ViewerAction.Download, ViewerAction.OpenInBrowser, ViewerAction.ViewInTimeline,
       ViewerAction.Archive, ViewerAction.Unarchive, ViewerAction.Unstack, ViewerAction.RestoreFromTrash, ViewerAction.Delete, ViewerAction.Troubleshoot,
+      ViewerAction.RemoveDeviceCopy,
       ViewerAction.Slideshow, ViewerAction.SetAlbumCover, ViewerAction.SetSpaceCover, ViewerAction.SimilarPhotos,
     )
     val BUTTONS = setOf(ViewerButton.Share, ViewerButton.Delete, ViewerButton.Restore, ViewerButton.Add, ViewerButton.Edit)

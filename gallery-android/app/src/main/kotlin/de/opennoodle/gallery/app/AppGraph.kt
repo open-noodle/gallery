@@ -88,7 +88,15 @@ import de.opennoodle.gallery.core.db.DatabaseLockedPhotos
 import de.opennoodle.gallery.core.db.DatabaseServerCache
 import de.opennoodle.gallery.core.db.DatabaseTimelines
 import de.opennoodle.gallery.core.db.DeviceStore
+import de.opennoodle.gallery.core.device.CheckedDeletion
+import de.opennoodle.gallery.core.device.DeletedOnServerCopies
+import de.opennoodle.gallery.core.device.DeviceFileTypes
 import de.opennoodle.gallery.core.device.DeviceIndex
+import de.opennoodle.gallery.app.platform.MediaStoreDeleter
+import de.opennoodle.gallery.app.platform.SystemQuestions
+import de.opennoodle.gallery.core.api.DeletedOnServerRemoval
+import de.opennoodle.gallery.core.api.DeviceDeletion
+import de.opennoodle.gallery.core.api.DeviceDeletionSwitch
 import de.opennoodle.gallery.core.http.AddressSwitcher
 import de.opennoodle.gallery.core.http.ClientIdentity
 import de.opennoodle.gallery.core.http.ClientTls
@@ -209,6 +217,9 @@ class AppGraph(val app: Application) {
   private val foreground = AppForeground(app)
   val notifications = BackupNotifications(app, strings)
 
+  /** Android's own questions before a photo of this phone is deleted, over whatever screen the app shows. */
+  val questions = SystemQuestions()
+
   private val network by lazy { AndroidNetworkState(app) }
   private val conditions by lazy { AndroidBackupConditions(app, foreground.state) }
 
@@ -218,7 +229,7 @@ class AppGraph(val app: Application) {
     try {
       AppCore(
         app, CoroutineScope(attempt.scope.coroutineContext + Dispatchers.Default), attempt::ifItFails, log, logDisk, redactor, network, foreground, conditions,
-        ::stringsNow, notifications,
+        ::stringsNow, notifications, questions,
       )
     } catch (e: Exception) {
       log.write(LogLevel.Error, "start", "failed", e)
@@ -254,6 +265,7 @@ class AppCore(
   conditions: AndroidBackupConditions,
   strings: () -> Strings,
   notifications: BackupNotifications,
+  questions: SystemQuestions,
 ) {
   private val cipher = KeystoreCipher("gallery.secrets")
   private val folder = app.noBackupFilesDir.resolve("connection")
@@ -430,9 +442,18 @@ class AppCore(
   /** Slice 31: what other apps share with this one or open with it. */
   val incoming = AppIncoming(app, scope, backup, tasks, strings)
 
-  /** Device files stay: no [de.opennoodle.gallery.core.api.DeviceDeletion] but the one that is off is handed to anything. */
+  /** The one way to the media store's deletion; Android asks the user each time. */
+  private val deleter = MediaStoreDeleter(app, questions)
+  private val fileTypes = DeviceFileTypes { backupFacts.find(it)?.type }
+
+  /** Files of this phone, as 16d deletes them: only while [DeviceDeletionSwitch] is on, and copies only after a live check. */
+  private val deviceDeletion: DeviceDeletion = CheckedDeletion(fileTypes, originals, backup.copyCheck, deleter)
+
+  /** Photos the server deleted, deleted here too when the user asks (owner, 2026-12-06): whatever the switch says. */
+  val deletedOnServer: DeletedOnServerRemoval = DeletedOnServerCopies(fileTypes, originals, deleter)
+
   val mutations: AssetMutationsPort = AssetMutations(
-    scope, sessions, connection, database, { facts.state.value.capabilities() }, tasks, onChanged = sync::request,
+    scope, sessions, connection, database, { facts.state.value.capabilities() }, tasks, device = deviceDeletion, onChanged = sync::request,
     log = { level, text, error -> log.write(level, "actions", text, error) },
   )
 
@@ -540,7 +561,7 @@ class AppCore(
     combine(sessions.state, facts.state, appSettings.state, connection.link, sync.preferences) { session, facts, settings, link, preferences ->
       ActionContext(
         (session as? SessionState.Active)?.session?.account?.userId, facts.capabilities(), Policy(readOnly = settings.readOnly), preferences, link?.isAvailable == true,
-        troubleshooting = settings.troubleshooting,
+        troubleshooting = settings.troubleshooting, deviceDeletion = DeviceDeletionSwitch.isOn,
       )
     }
 

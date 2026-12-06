@@ -50,7 +50,7 @@ Everything else was proposed here and approved as a whole.
 ### Anti-goals (fails even if it works)
 
 - A check mark that does not mean "backed up". Today's badge shows one while items are pending.
-- Deleting anything from the device before the upload path is proven (slice 11), or on the strength of stale data.
+- Deleting anything from the device on the strength of stale data. (Before the upload path was proven, slice 11, was part of this too; the owner turned device deletion on ahead of it on 2026-12-06, see 16d.)
 - Uploading one person's photos to another person's account.
 - A fast timeline that is closed to TalkBack.
 - Motion that blocks, stutters, or celebrates something that did not happen.
@@ -101,7 +101,7 @@ Upstream has said their core is "largely a new construction" holding "all of our
 | **A. Android 11, API 30 (chosen)** | Change tracking and the system trash exist everywhere: one scan path, no hard deletes. Android 8 to 10 users keep the Flutter app |
 | B. Android 8, API 26, as today | Nobody is left out; a second scan path that rescans everything, and permanent deletes |
 
-On Android 11 every device deletion shows the system prompt, and device-trash mirroring is unavailable (both as today).
+On Android 11 every device deletion shows the system prompt, and device-trash mirroring is unavailable (both as today). Device deletions go to the phone's trash (`MediaStore.createTrashRequest`, kept 30 days), except the copies of photos moved into the locked folder, which are deleted for good (`createDeleteRequest`) so that the phone's trash does not show them.
 
 ### 3.4 Where the code lives
 
@@ -342,7 +342,7 @@ From `i18n/` plus the overlay, branded by `branding/i18n/`, formatted at runtime
 | Locked folder | Closed: opening it needs the server |
 | Backup status | True, with the time of the last contact |
 
-**Actions.** An action that needs the server is shown disabled with "Offline" instead of failing after a wait. Device-only actions work. Deleting a device copy needs a live check, so it is disabled. Nothing is queued (D13): a late archive could take a photo out of the locked folder, a late favorite could undo a newer choice from another device, and an album may be gone. Uploads are the only deferred work.
+**Actions.** An action that needs the server is shown disabled with "Offline" instead of failing after a wait. Device-only actions work. Deleting a device copy needs a live check, so it is disabled; so is deleting from the phone what the server deleted (the offer below is of the last sync, and the server may have the photo again). Nothing is queued (D13): a late archive could take a photo out of the locked folder, a late favorite could undo a newer choice from another device, and an album may be gone. Uploads are the only deferred work.
 
 **Being told.** One quiet "Offline" mark in the header, and no repeated toasts or dialogs. Going back online makes no noise either.
 
@@ -624,7 +624,9 @@ Speed lost on viewer dismiss, recoil and details; zoom hard-clamped and pan with
 
 **Not carried:** passkeys; iCloud features; the unreachable media summary pages; upstream's demo-login gesture; the unused `LocalFilesManagerPlugin`.
 
-**Trash before slice 11 passes.** Flutter trashes the device copy too. Until device deletion is allowed, the native app trashes on the server only, the confirmation says the device copy stays, and On this device still lists it (the timeline hides it, because a trashed match hides device copies). Locking works the same way.
+**Device deletion (16d), turned on by the owner on 2026-12-06, ahead of slice 11 and unlike iOS, where it stays off.** One constant, `DeviceDeletionSwitch.isOn` (`core/api`), now true in every build; with it false the app behaves as before: the server's trash only, the confirmation saying the device copy stays, and no Delete for photos only on this phone. With it on, Delete is three-way as in Flutter: photos only on this phone, or someone else's, go from the phone alone; the viewer's own go to the server's trash and their copies to the phone's trash, Android's prompt first, and declining it cancels the server half; a selection whose owned photos are all trashed or locked deletes for good, the copies too. "Delete from device" (remove device copy) deletes only copies whose bytes, read and hashed again just before, the server says it has now, untrashed and the user's own (`CheckedDeletion`, the 33.4 check); a copy changed between the check and the prompt stays and is said to. Locking checks the copies before the photos leave the timeline. Every deletion goes through `MediaStoreDeleter` (`app/platform`), the one file that calls the media store's delete and trash requests, and `DeviceDeletionRuleTest` holds that nothing reaches them around it.
+
+**Deleted on the server, still on this phone** (owner, 2026-12-06, as on iOS). A photo deleted on the web stayed on the phone and, once deleted there for good, was uploaded again. Backup shows a card (never a popup, never the account picture's mark) counting the photos deleted on the server, in its trash or for good, that are still on this phone, with Delete from device, Keep on device and View all; the page lists them with their pictures, all chosen at first. Offered only for files of the backed-up albums whose exact bytes one of the user's own assets had: a partner's or a library's deletion, a sync reset, a locked photo, or bytes the server still has in any untrashed form do not count. Deletions for good are recorded as they sync (`AssetDeleteV1`) or as this app deletes for good (`remote_asset_gone`, core schema 8), and only where a file of the phone has the bytes. Delete reads each photo again just before Android's prompt, once for all: it must still be the bytes the server had, and the same file; what fails stays and is said to. Keep leaves the photo out (the Left out group, whose Try again uploads one the server deleted for good). While unanswered, those deleted for good are not uploaded again and count in no group but the card. This path is the one exception to the switch: while it is off, the deleter takes these photos only with a `DeletedOnServerAllowance`, which `DeletedOnServerCopies` alone makes after its checks, held by the same rule test.
 
 **Privacy rule from day one:** locked photos are never **displayed** before slice 30, with a test over every display query. They still take part in matching: the timeline hides a device copy, and backup counts it as present, because a locked, archived or trashed server row has that checksum. Filtering them there would show the device copy of a locked photo.
 
@@ -707,7 +709,7 @@ The delivery order and its gates, kept here as a recorded exception to the `spec
 | 10 | **Backup screens.** 10a status and first run (before the soak). 10b options, failures, verify, notices | Every state reachable, its sentence true |
 | 11 | **Proof** (the suites and the offline day are built; **the soak is open**, `gallery-android/docs/soak.md`) | A seeded kill at every journal step plus injected faults, all pass; random runs nightly; then two weeks on the owner's phone with Flutter's backup off and Verify showing nothing missing, on a **pinned** backup build so stage 2 can continue. A behaviour change in sync, device index or upload restarts the two weeks |
 
-**No release build deletes a device file before slice 11 passes**: 16d, 33 and the device part of 30 wait for it. A matched photo is re-hashed and checked live before its device copy goes.
+**No release build deletes a device file before slice 11 passes**: 33 and the device part of 30 wait for it. 16d does not any more: the owner turned it on ahead of slice 11 on 2026-12-06 (section 7). A matched photo is re-hashed and checked live before its device copy goes.
 
 ### Stage 2: daily driver
 
@@ -717,7 +719,7 @@ The delivery order and its gates, kept here as a recorded exception to the `spec
 | 13 | **Timeline: All.** 13a source, snapshots, incremental updates. 13b grid and accessibility. 13c space rules, stacks, hides, badges. 13d disk cache, pages at large levels, performance closure | Photos taken offline appear and merge (4.12). Also measured on a real large library |
 | 14 | **Years, Months, scrubber, library view** | Density persists, seeded from tiles per row |
 | 15 | **Viewer** | With stack strip |
-| 16 | **Actions.** 16a selection, eligibility, mutations, undo. 16b favorite, archive, trash, restore, stack. 16c share, download, tasks. 16d device delete (gated) | Appendix B is enforced as a fixture and extended by every later slice |
+| 16 | **Actions.** 16a selection, eligibility, mutations, undo. 16b favorite, archive, trash, restore, stack. 16c share, download, tasks. 16d device delete (on since 2026-12-06, section 7) | Appendix B is enforced as a fixture and extended by every later slice |
 | 17 | **Albums** | |
 | 18 | **Spaces.** 18a list and page. 18b create, edit, members, roles. 18c add, remove, hide | Space people come with 22 |
 | 19 | **Space albums and folders** | |
@@ -902,7 +904,7 @@ S share, L link, D download, X trash/delete, F favorite, A archive, T tag, E dat
 
 E, T, K, G and A apply only to owned photos in a mixed selection; F to any remote photo. Troubleshoot everywhere when enabled, with one photo. The selection bar (changed, owner, 2026-12-06) puts Share and the add-to picker first and its Search after them, then favorite, restore, unlock and trash: a button's place does not move with who owns the selection. The sheet keeps this table's order.
 
-Viewer: Add, on any photo on the server, opens the add-to picker of albums and spaces the selection bar uses, and for the owner also archive and lock (`add_action_button.widget.dart`; owner, 2026-12-06); a photo only on this phone has Upload in the bar, the upload the selection bar asks for, and no Delete while device deletion is off (slice 11; Flutter deletes it from the phone); locked shows share and the menu only; trash has no upload, edit, add or stack strip; view in timeline is owner-only and not from trash, archive, locked or device albums.
+Viewer: Add, on any photo on the server, opens the add-to picker of albums and spaces the selection bar uses, and for the owner also archive and lock (`add_action_button.widget.dart`; owner, 2026-12-06); a photo only on this phone has Upload in the bar, the upload the selection bar asks for, and Delete, which deletes it from the phone after Android's prompt (as Flutter; none while `DeviceDeletionSwitch` is off); the menu has Delete from device for a photo on both; locked shows share and the menu only; trash has no upload, edit, add or stack strip; view in timeline is owner-only and not from trash, archive, locked or device albums.
 
 ## Appendix C: settings and defaults
 

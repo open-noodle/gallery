@@ -117,6 +117,9 @@ sealed interface BackupPart {
 
   /** Of the last time every photo was checked. */
   data class Checked(val group: VerifyGroup) : BackupPart
+
+  /** Deleted on the server, still on this phone. */
+  data object DeletedOnServer : BackupPart
 }
 
 interface StatusActions {
@@ -124,10 +127,15 @@ interface StatusActions {
   fun remedy(remedy: Remedy)
   fun fix(problem: Problem)
   fun back()
+
+  /** What the card of photos deleted on the server does; none, no card. */
+  val deletedOnServer: DeletedOnServerActions? get() = null
 }
 
 /** [speed] is in bytes per second. [canBackUpNow]: there is a way to upload against the rules, once. */
-data class StatusState(val situation: Situation, val system: SystemFacts = SystemFacts(), val speed: Long? = null, val canBackUpNow: Boolean = false)
+data class StatusState(
+  val situation: Situation, val system: SystemFacts = SystemFacts(), val speed: Long? = null, val canBackUpNow: Boolean = false, val busy: Boolean = false,
+)
 
 @Composable
 internal fun rememberMoments(): Moments {
@@ -289,6 +297,15 @@ private fun LazyListScope.body(state: StatusState, said: Said, actions: StatusAc
   items(problems(situation, state.system), key = { "problem:$it" }) { problem ->
     val policy = LocalMotionPolicy.current
     ProblemCard(problem, situation, Modifier.animateItem(policy.fade(), policy.movement(Spring.ChromeOut), policy.fade()).padding(bottom = 10.dp)) { actions.fix(problem) }
+  }
+  val deleted = situation.status?.totals?.deletedOnServer ?: 0
+  val card = actions.deletedOnServer
+  if (deleted > 0 && card != null && said.case !in setOf(Case.NoPhotoAccess, Case.SignedOut, Case.SessionEnded)) item(key = "deleted-on-server") {
+    val policy = LocalMotionPolicy.current
+    DeletedOnServerCard(
+      DeletedOnServerState(deleted, situation.link?.isAvailable == false, state.busy), card, { actions.open(BackupPart.DeletedOnServer) },
+      Modifier.animateItem(policy.fade(), policy.movement(Spring.ChromeOut), policy.fade()).padding(bottom = 10.dp),
+    )
   }
   val uploading = situation.status?.uploading.orEmpty()
   if (uploading.isNotEmpty()) item(key = "sending") {

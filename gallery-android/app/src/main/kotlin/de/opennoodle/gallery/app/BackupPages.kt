@@ -7,6 +7,21 @@ import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Stable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import de.opennoodle.gallery.feature.backup.DeletedOnServerActions
+import de.opennoodle.gallery.feature.backup.DeletedOnServerScreen
+import de.opennoodle.gallery.feature.backup.DeletedOnServerState
+import de.opennoodle.gallery.ui.design.components.ToastHost
+import de.opennoodle.gallery.ui.design.strings.Strings
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -296,6 +311,69 @@ private fun rememberFacts(activity: Activity, health: BackgroundHealth): SystemF
   return remember(health, returns) { health.facts(activity) }
 }
 
+/** The page of photos deleted on the server, under the route of the backup lists. */
+private const val DELETED_ON_SERVER = "DeletedOnServer"
+
+/**
+ * Deletes from this phone what the server deleted, through Android's question (owner, 2026-12-06), or keeps it here and off the server.
+ * Of what was chosen only what is offered now: one the server has again, or that the user kept meanwhile, is not among them.
+ */
+@Stable
+private class DeletedOnServerWork(
+  private val graph: AppGraph, private val core: AppCore, private val strings: () -> Strings, private val say: (String) -> Unit, private val leave: () -> Unit,
+) : DeletedOnServerActions {
+  var busy by mutableStateOf(false)
+    private set
+
+  override suspend fun load() = core.backup.deletedOnServer()
+
+  override fun delete(chosen: Set<DeviceKey>?) = act {
+    // The server's word is of the last sync: without it nothing goes.
+    if (core.connection.link.value?.isAvailable != true) return@act say(strings().get(S.backup_verify_offline))
+    val photos = core.backup.deletedOnServer().filter { chosen?.contains(it.device) ?: true }
+    if (photos.isEmpty()) return@act
+    val done = core.deletedOnServer.remove(photos)
+    val words = strings()
+    val kept = photos.size - done.deleted.size
+    say(
+      listOfNotNull(
+        done.deleted.size.takeIf { it > 0 }?.let { words.get(S.actions_device_deleted, "count" to it) },
+        kept.takeIf { it > 0 }?.let { words.get(S.actions_device_kept, "count" to it) },
+      ).joinToString(", "),
+    )
+  }
+
+  override fun keep(chosen: Set<DeviceKey>?) = act {
+    val keys = core.backup.deletedOnServer().map { it.device }.filter { chosen?.contains(it) ?: true }
+    if (keys.isEmpty()) return@act
+    core.backup.keepOnDevice(keys)
+    say(strings().get(S.actions_device_kept, "count" to keys.size))
+  }
+
+  override fun back() = leave()
+
+  private fun act(block: suspend () -> Unit) {
+    if (busy) return
+    busy = true
+    graph.scope.launch {
+      try {
+        block()
+      } finally {
+        busy = false
+      }
+    }
+  }
+}
+
+@Composable
+private fun rememberDeletedOnServer(graph: AppGraph, core: AppCore, toasts: SnackbarHostState, leave: () -> Unit): DeletedOnServerWork {
+  val strings = LocalStrings.current
+  val scope = rememberCoroutineScope()
+  val now by rememberUpdatedState(strings)
+  val leaving by rememberUpdatedState(leave)
+  return remember(graph, core, toasts) { DeletedOnServerWork(graph, core, { now }, { text -> scope.launch { toasts.showSnackbar(text) } }) { leaving() } }
+}
+
 /** The pages of backup. */
 @Composable
 fun BackupDestination(route: Route, leave: () -> Unit, graph: AppGraph, core: AppCore, model: MainViewModel, activity: Activity) {
@@ -306,8 +384,12 @@ fun BackupDestination(route: Route, leave: () -> Unit, graph: AppGraph, core: Ap
       val health by core.health.state.collectAsStateWithLifecycle()
       val speed by core.screens.speed.collectAsStateWithLifecycle(null)
       KeepScreenOn(situation.status?.uploading?.isNotEmpty() == true)
-      val actions = remember(work, leave) {
+      val toasts = remember { SnackbarHostState() }
+      val deleted = rememberDeletedOnServer(graph, core, toasts, leave)
+      val actions = remember(work, leave, deleted) {
         object : StatusActions {
+          override val deletedOnServer get() = deleted
+
           override fun open(part: BackupPart) = work.open(
             when (part) {
               BackupPart.Albums -> Route.BackupAlbums
@@ -315,6 +397,7 @@ fun BackupDestination(route: Route, leave: () -> Unit, graph: AppGraph, core: Ap
               BackupPart.Verify -> Route.BackupVerify
               is BackupPart.Photos -> Route.BackupPhotos(part.group.name)
               is BackupPart.Checked -> Route.BackupChecked(part.group.name)
+              BackupPart.DeletedOnServer -> Route.BackupPhotos(DELETED_ON_SERVER)
             },
           )
 
@@ -323,11 +406,21 @@ fun BackupDestination(route: Route, leave: () -> Unit, graph: AppGraph, core: Ap
           override fun back() = leave()
         }
       }
-      BackupScreen(StatusState(situation, rememberFacts(activity, health), speed, canBackUpNow = true), actions)
+      Box(Modifier.fillMaxSize()) {
+        BackupScreen(StatusState(situation, rememberFacts(activity, health), speed, canBackUpNow = true, busy = deleted.busy), actions)
+        ToastHost(toasts, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp).testTag("backup-toasts"))
+      }
     }
     Route.BackupAlbums -> Albums(situation, work, leave)
     Route.BackupVerify -> Verify(core, situation, work, graph, leave)
-    is Route.BackupPhotos -> {
+    is Route.BackupPhotos -> if (route.group == DELETED_ON_SERVER) {
+      val toasts = remember { SnackbarHostState() }
+      val deleted = rememberDeletedOnServer(graph, core, toasts, leave)
+      Box(Modifier.fillMaxSize()) {
+        DeletedOnServerScreen(DeletedOnServerState(situation.status?.totals?.deletedOnServer ?: 0, situation.link?.isAvailable == false, deleted.busy, situation.status?.totals), deleted)
+        ToastHost(toasts, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp).testTag("backup-toasts"))
+      }
+    } else {
       val group = BackupGroup.entries.firstOrNull { it.name == route.group }
       if (group == null) LaunchedEffect(Unit) { leave() } else Photos(group, situation, graph, core, leave)
     }

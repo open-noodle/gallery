@@ -62,24 +62,34 @@ fun interface ActionHandler {
   fun start(eligible: Eligibility.Enabled, selection: Selection)
 }
 
-/** What the bar can do by itself; the rest needs an [ActionHandler]. Removing device copies waits for slice 11 and is not here. */
+/** What the bar can do by itself; the rest needs an [ActionHandler]. */
 val ownActions: Set<AssetAction> = setOf(
   AssetAction.Share, AssetAction.Download, AssetAction.Delete, AssetAction.Favorite, AssetAction.Archive, AssetAction.Stack, AssetAction.Restore,
-  AssetAction.Upload,
+  AssetAction.Upload, AssetAction.RemoveDeviceCopy,
 )
 
 /** A question before an action. Each says what stays on this phone. */
 sealed interface Question {
   val action: AssetAction
 
-  /** Into the server's trash; [copiesStay] of them are on this phone too, and stay there. */
-  data class Trash(val count: Int, val copiesStay: Int) : Question {
+  /** Into the server's trash; [copiesStay] of them are on this phone too, and stay there, [copiesGo] go into its trash (16d). */
+  data class Trash(val count: Int, val copiesStay: Int, val copiesGo: Int = 0) : Question {
     override val action get() = AssetAction.Delete
   }
 
-  /** For good, from the server. [copiesStay] stay on this phone. */
-  data class DeleteForever(val count: Int, val copiesStay: Int) : Question {
+  /** For good, from the server. [copiesStay] stay on this phone, [copiesGo] go into its trash. */
+  data class DeleteForever(val count: Int, val copiesStay: Int, val copiesGo: Int = 0) : Question {
     override val action get() = AssetAction.Delete
+  }
+
+  /** Files of this phone, into its trash, whatever the server has (16d). */
+  data class DeleteFromDevice(val count: Int) : Question {
+    override val action get() = AssetAction.Delete
+  }
+
+  /** Copies of this phone that the server has byte for byte, as it is asked again before (16d). */
+  data class RemoveDeviceCopies(val count: Int) : Question {
+    override val action get() = AssetAction.RemoveDeviceCopy
   }
 
   /** Which copy to share, asked by a long press. */
@@ -103,6 +113,9 @@ sealed interface ActionMessage {
 
   /** Nothing was asked: the server cannot be reached. Nothing is kept for later (D13). */
   data object Offline : ActionMessage
+
+  /** Of files of this phone alone: [deleted] went, [kept] stayed (not the server's byte for byte, changed, or the user said no). */
+  data class DeviceDeleted(val deleted: Int, val kept: Int) : ActionMessage
 
   data class ShareFailed(val count: Int, val reason: AppError?) : ActionMessage
 
@@ -183,10 +196,17 @@ class SelectionActions(
       ActionVerb.Unstack -> change(Mutation.Unstack(eligible.remote(), eligible.targets.mapNotNullTo(LinkedHashSet()) { it.stack }), leaves = false)
       ActionVerb.Trash -> {
         val copies = eligible.copies()
-        // The trash can be undone; what stays on the phone is said first.
-        if (copies == 0) change(Mutation.Trash(eligible.remote())) else questions.value = Question.Trash(eligible.targets.size, copies)
+        // The trash can be undone; what becomes of the phone's copies is said first.
+        when {
+          copies == 0 -> change(Mutation.Trash(eligible.remote()))
+          deletesCopies() -> questions.value = Question.Trash(eligible.targets.size, 0, copies)
+          else -> questions.value = Question.Trash(eligible.targets.size, copies)
+        }
       }
-      ActionVerb.DeleteForever -> questions.value = Question.DeleteForever(eligible.targets.size, eligible.copies())
+      ActionVerb.DeleteForever -> questions.value =
+        if (deletesCopies()) Question.DeleteForever(eligible.targets.size, 0, eligible.copies()) else Question.DeleteForever(eligible.targets.size, eligible.copies())
+      ActionVerb.DeleteFromDevice -> questions.value = Question.DeleteFromDevice(eligible.targets.size)
+      ActionVerb.RemoveDeviceCopy -> questions.value = Question.RemoveDeviceCopies(eligible.targets.size)
       else -> Unit
     }
   }
@@ -208,9 +228,15 @@ class SelectionActions(
     // What is selected may have changed under the question: it is asked of what is selected now.
     val eligible = now(question.action) as? Eligibility.Enabled ?: return
     when (question) {
-      is Question.Trash -> if (eligible.verb == ActionVerb.Trash) change(Mutation.Trash(eligible.remote()), copiesStay = eligible.copies())
-      // Never the phone's copies: no device file is deleted before slice 11 (DeviceDeletion.Off).
-      is Question.DeleteForever -> if (eligible.verb == ActionVerb.DeleteForever) change(Mutation.DeleteForever(eligible.remote()), copiesStay = eligible.copies())
+      // The phone's copies go only where the switch lets them (16d); the system asks once more.
+      is Question.Trash -> if (eligible.verb == ActionVerb.Trash) {
+        if (deletesCopies()) change(Mutation.Trash(eligible.remote(), eligible.deviceCopies())) else change(Mutation.Trash(eligible.remote()), copiesStay = eligible.copies())
+      }
+      is Question.DeleteForever -> if (eligible.verb == ActionVerb.DeleteForever) {
+        if (deletesCopies()) change(Mutation.DeleteForever(eligible.remote(), eligible.deviceCopies())) else change(Mutation.DeleteForever(eligible.remote()), copiesStay = eligible.copies())
+      }
+      is Question.DeleteFromDevice -> if (eligible.verb == ActionVerb.DeleteFromDevice) change(Mutation.DeleteDeviceFiles(eligible.targets.mapNotNull { it.ref.device }))
+      is Question.RemoveDeviceCopies -> if (eligible.verb == ActionVerb.RemoveDeviceCopy) change(Mutation.RemoveDeviceCopies(eligible.deviceCopies()), leaves = false)
       is Question.Quality -> share(eligible, quality ?: ports.shareQuality())
     }
   }
@@ -240,6 +266,9 @@ class SelectionActions(
     return eligibility(action, selected.facts, surface, context)
   }
 
+  /** Whether the phone's copies go with what goes from the server (16d, `DeviceDeletionSwitch`). */
+  private fun deletesCopies() = known.value?.deviceDeletion == true
+
   private fun change(mutation: Mutation, leaves: Boolean = true, copiesStay: Int = 0) {
     if (!working.compareAndSet(expect = false, update = true)) return
     if (leaves) selection.leaves(mutation.assets)
@@ -261,6 +290,12 @@ class SelectionActions(
 
   private fun told(mutation: Mutation, result: MutationResult, copiesStay: Int) {
     val verb = mutation.verb ?: return
+    // The user said no to the system's question: nothing happened, and that is no news.
+    if (result.declined) return selection.settled(emptyList())
+    if (mutation.assets.isEmpty() && mutation.copies.isNotEmpty()) {
+      if (result.deviceKept == 0 && result.error == null) selection.clear() else selection.settled(emptyList())
+      return say(ActionMessage.DeviceDeleted(result.deviceDeleted, result.deviceKept))
+    }
     // What failed stays selected, so that it can be tried again.
     if (result.failed.isEmpty() && result.error == null) selection.clear() else selection.settled(result.done)
     val failed = mutation.assets.size - result.done.size
@@ -317,5 +352,7 @@ private fun Eligibility.Enabled.remote(): List<RemoteId> = targets.mapNotNull { 
 
 /** Photos on the server that are also on this phone. */
 private fun Eligibility.Enabled.copies(): Int = targets.count(AssetFacts::isOnBoth)
+
+private fun Eligibility.Enabled.deviceCopies(): List<DeviceKey> = targets.filter(AssetFacts::isOnBoth).mapNotNull { it.ref.device }
 
 private val AssetFacts.isOnBoth: Boolean get() = ref.remote != null && ref.device != null

@@ -35,8 +35,12 @@ internal class BackupLists(
   private val facts: BackupFacts, private val journal: Journal, private val clock: () -> Long, private val hasRoom: (Long) -> Boolean,
 ) {
   suspend fun page(session: Session, group: BackupGroup, after: BackupCursor?, limit: Int): BackupPhotos = when (group) {
-    BackupGroup.Waiting -> selected(session, SelectedPart.Waiting, after, limit) { file, known, attempt ->
-      file.reason(attempt).takeIf { known == null && attempt?.ignored != true && attempt?.isFailing(clock()) != true }
+    BackupGroup.Waiting -> {
+      // Those that wait for the user's answer about the server's deletion are on the card of their own.
+      val held = heldForAnswer(session, facts, journal)
+      selected(session, SelectedPart.Waiting, after, limit) { file, known, attempt ->
+        file.reason(attempt).takeIf { known == null && attempt?.ignored != true && attempt?.isFailing(clock()) != true && file.item.device !in held }
+      }
     }
     BackupGroup.Failed -> {
       val tried = if (after == null) failing(session) else emptyList()

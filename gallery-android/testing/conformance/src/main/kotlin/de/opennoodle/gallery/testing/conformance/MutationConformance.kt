@@ -3,7 +3,11 @@ package de.opennoodle.gallery.testing.conformance
 import de.opennoodle.gallery.core.api.ActionVerb
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetMutationsPort
+import de.opennoodle.gallery.core.api.CheckedCopies
+import de.opennoodle.gallery.core.api.CopyDeletion
+import de.opennoodle.gallery.core.api.CopyRefusal
 import de.opennoodle.gallery.core.api.DeviceDeletion
+import de.opennoodle.gallery.core.api.FileStat
 import de.opennoodle.gallery.core.api.Mutation
 import de.opennoodle.gallery.core.api.MutationResult
 import de.opennoodle.gallery.core.api.SessionPort
@@ -80,10 +84,28 @@ class FakeDevice : DeviceDeletion {
   val asked = CopyOnWriteArrayList<Pair<List<DeviceKey>, Boolean>>()
   var whenAsked: () -> Unit = { }
 
-  override suspend fun delete(files: List<DeviceKey>, trash: Boolean): Set<DeviceKey> {
+  /** What was read and checked with the server, and which of it the server lacks. */
+  val checked = CopyOnWriteArrayList<DeviceKey>()
+  var notOnServer: Set<DeviceKey> = emptySet()
+
+  override suspend fun deleteEverywhere(files: List<DeviceKey>, trash: Boolean): CopyDeletion = asked(files, trash, emptyMap())
+
+  override suspend fun check(copies: List<DeviceKey>): CheckedCopies {
+    if (!isAllowed) return CheckedCopies()
+    checked += copies
+    val (kept, sure) = copies.partition { it in notOnServer }
+    return CheckedCopies(sure.associateWith { FileStat(0, 0, 0) }, kept.associateWith { CopyRefusal.NotOnServer })
+  }
+
+  override suspend fun remove(checked: CheckedCopies, trash: Boolean): CopyDeletion =
+    if (checked.sure.isEmpty()) CopyDeletion(kept = checked.kept) else asked(checked.sure.keys.toList(), trash, checked.kept)
+
+  private fun asked(files: List<DeviceKey>, trash: Boolean, kept: Map<DeviceKey, CopyRefusal>): CopyDeletion {
+    if (!isAllowed) return CopyDeletion()
     whenAsked()
     asked += files to trash
-    return answer(files)
+    val gone = answer(files)
+    return CopyDeletion(gone, kept, declined = gone.isEmpty())
   }
 }
 
@@ -589,6 +611,44 @@ abstract class MutationConformance {
     val refused = perform(Mutation.Lock(ids("c"), listOf(file)))
     assertEquals(0 to 1, refused.deviceDeleted to refused.deviceKept)
     assertEquals(2, world.device.asked.size)
+  }
+
+  @Test
+  fun `a locked photo's copy is checked with the server before it leaves the timeline, and stays when the server lacks it`() = scene {
+    photos("a", "b")
+    world.device.isAllowed = true
+    world.device.notOnServer = setOf(file)
+    val locked = perform(Mutation.Lock(ids("a"), listOf(file)))
+    assertEquals(listOf(file), world.device.checked)
+    assertEquals(0 to 1, locked.deviceDeleted to locked.deviceKept)
+    assertEquals(0, world.device.asked.size)
+  }
+
+  @Test
+  fun `the phone's own files go through the deleter alone, and the server is not asked to change anything`() = scene {
+    photos("a")
+    world.device.isAllowed = true
+    val other = DeviceKey("external_primary", "1", 8)
+    world.device.notOnServer = setOf(other)
+    val removed = perform(Mutation.RemoveDeviceCopies(listOf(file, other)))
+    assertEquals(1 to 1, removed.deviceDeleted to removed.deviceKept)
+    assertEquals(listOf(file, other), world.device.checked)
+    val deleted = perform(Mutation.DeleteDeviceFiles(listOf(other)))
+    assertEquals(1 to 0, deleted.deviceDeleted to deleted.deviceKept)
+    assertEquals(listOf(listOf(file) to true, listOf(other) to true), world.device.asked)
+    assertEquals(emptyList<String>(), assets.calls)
+    world.device.answer = { emptySet() }
+    assertTrue(perform(Mutation.DeleteDeviceFiles(listOf(file))).declined)
+  }
+
+  @Test
+  fun `switched off, the phone's own files stay and nothing is asked`() = scene {
+    photos("a")
+    val removed = perform(Mutation.RemoveDeviceCopies(listOf(file)))
+    val deleted = perform(Mutation.DeleteDeviceFiles(listOf(file)))
+    assertTrue(removed.deviceDeleted == 0 && removed.deviceKept == 1 && removed.error == AppError.Unsupported)
+    assertTrue(deleted.deviceDeleted == 0 && deleted.deviceKept == 1)
+    assertEquals(0, world.device.asked.size + world.device.checked.size)
   }
 
   private companion object {

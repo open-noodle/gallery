@@ -324,11 +324,13 @@ class FaultTest {
   private suspend fun World.check(app: App) {
     // No photo is lost.
     val selected = phone.files.filter { !it.trashed && it.onDisk && it.folder in listOf(camera, holiday) && !it.name.endsWith(".tif") }
+    // Deleted for good on the server on purpose, and still on the phone: it waits for the user's answer (owner, 2026-12-06).
+    val held = app.engine.deletedOnServer().filterNot { it.isInTrash }.mapTo(HashSet()) { Sha1(it.sha1).hex }
     for (file in selected) {
       // An edit nobody could see is found when the file is read again (4.5): its bytes of before are there instead.
       val sha1 = Cloud.hex(file.data)
       val stored = Sha1(checkNotNull(app.facts.find(app.key(file))?.sha1) { "not indexed: ${file.name}" }).hex
-      val there = cloud.of(me).any { it.sha1 == stored } || (me.id to stored) in cloud.tombstones
+      val there = cloud.of(me).any { it.sha1 == stored } || (me.id to stored) in cloud.tombstones || stored in held
       assertTrue("${file.name} is not on the server ($sha1, $stored)", there)
     }
     val totals = checkNotNull(app.status().totals)

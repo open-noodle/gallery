@@ -1,6 +1,8 @@
 package de.opennoodle.gallery.core.sync
 
 import de.opennoodle.gallery.core.api.AssetMutationsPort
+import de.opennoodle.gallery.core.api.CheckedCopies
+import de.opennoodle.gallery.core.api.CopyDeletion
 import de.opennoodle.gallery.core.api.DeviceDeletion
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.api.Mutation
@@ -167,6 +169,8 @@ class AssetMutations(
       }.result()
       Mutation.EmptyTrash -> trashed({ server.emptyTrash() }) { patchDeleted(it, now()) }
       Mutation.RestoreTrash -> trashed({ server.restoreTrash() }) { patchRestored(it, now()) }
+      is Mutation.RemoveDeviceCopies -> onDevice(mutation.copies) { device.remove(device.check(it)) }
+      is Mutation.DeleteDeviceFiles -> onDevice(mutation.copies) { device.deleteEverywhere(it) }
     }
 
     private suspend fun visibility(assets: List<RemoteId>, visibility: String) =
@@ -175,7 +179,8 @@ class AssetMutations(
     private suspend fun trash(mutation: Mutation.Trash): MutationResult {
       var gone = 0
       if (device.isAllowed && mutation.deviceCopies.isNotEmpty()) {
-        gone = device.delete(mutation.deviceCopies, trash = true).size
+        // Who declines the phone's question declines the whole.
+        gone = device.deleteEverywhere(mutation.deviceCopies).deleted.size
         if (gone == 0) return MutationResult(emptyList(), declined = true, deviceKept = mutation.deviceCopies.size)
       }
       steps(mutation.assets, { server.delete(it, force = false) }) { patchTrashed(it, now()) }
@@ -184,18 +189,28 @@ class AssetMutations(
 
     private suspend fun deleteForever(mutation: Mutation.DeleteForever): MutationResult {
       steps(mutation.assets, { server.delete(it, force = true) }) { patchDeleted(it, now()) }
-      return withDevice(mutation.deviceCopies, trash = true)
+      return withDevice(mutation.deviceCopies) { device.deleteEverywhere(it) }
     }
 
+    /** Its bytes are on the server alone then, so it has to have them: asked while it still says so, before it is locked. */
     private suspend fun lock(mutation: Mutation.Lock): MutationResult {
+      val checked = if (device.isAllowed && mutation.deviceCopies.isNotEmpty()) device.check(mutation.deviceCopies) else CheckedCopies()
       visibility(mutation.assets, "locked")
-      return withDevice(mutation.deviceCopies, trash = false)
+      // For good: the phone's trash would still show it.
+      return withDevice(mutation.deviceCopies) { device.remove(checked, trash = false) }
     }
 
     /** The phone's copies go last, and only when the server did all that was asked. */
-    private suspend fun withDevice(files: List<DeviceKey>, trash: Boolean): MutationResult {
-      val gone = if (device.isAllowed && files.isNotEmpty() && failed.isEmpty()) device.delete(files, trash).size else 0
+    private suspend fun withDevice(files: List<DeviceKey>, delete: suspend (List<DeviceKey>) -> CopyDeletion): MutationResult {
+      val gone = if (device.isAllowed && files.isNotEmpty() && failed.isEmpty()) delete(files).deleted.size else 0
       return result(gone, files.size - gone)
+    }
+
+    /** Files of this phone alone: nothing is asked of the server but, for copies, whether it has them. */
+    private suspend fun onDevice(files: List<DeviceKey>, delete: suspend (List<DeviceKey>) -> CopyDeletion): MutationResult {
+      if (!device.isAllowed) return MutationResult(emptyList(), deviceKept = files.size, error = AppError.Unsupported)
+      val done = delete(files)
+      return MutationResult(emptyList(), declined = done.declined, deviceDeleted = done.deleted.size, deviceKept = files.size - done.deleted.size)
     }
 
     private suspend fun addTags(mutation: Mutation.AddTags): MutationResult {

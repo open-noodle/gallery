@@ -15,6 +15,7 @@ import de.opennoodle.gallery.core.api.Outcome
 import de.opennoodle.gallery.core.api.ServerCopy
 import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.api.SyncStatusPort
+import de.opennoodle.gallery.core.model.DeviceKey
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.Session
@@ -93,6 +94,7 @@ internal class UploadQueue(
   private var yielded = false
   private var nextAt: Long? = null
   private var noRoom = false
+  private var held = emptySet<DeviceKey>()
 
   suspend fun next(): Next {
     while (true) {
@@ -108,6 +110,8 @@ internal class UploadQueue(
       gate(UploadKind.Automatic, DeviceFileType.Image)?.let { photos ->
         if (gate(UploadKind.Automatic, DeviceFileType.Video) != null) return Next.Blocked(photos)
       }
+      // Deleted on the server on purpose: not uploaded again before the user answers the offer to delete it here too.
+      held = heldForAnswer(session, facts, journal)
       val batch = ArrayList<BackupItem>()
       when (val work = facts.work(session, null, TOP)) {
         BackupWork.Checking -> return Next.Blocked(GlobalReason.Checking)
@@ -167,6 +171,7 @@ internal class UploadQueue(
         // The same bytes once: the others are asked about when the server has them.
         sha1 in busy.values || ready.any { it.sha1 == sha1 } || batch.any { it.sha1.contentEquals(item.sha1) } -> again = true
         attempt != null && attempt.ignored && attempt.isOf(item.version) -> Unit
+        item.device in held -> Unit
         attempt != null && waits(attempt, item.version, now) -> retryAt(attempt.nextAt)
         gate(UploadKind.Automatic, item.type) != null -> Unit
         !hasRoom(item.size) -> noRoom = true

@@ -137,4 +137,11 @@ interface BackupFacts {
 
   /** The file extensions the server takes, or null for all. */
   suspend fun acceptTypes(account: AccountKey, extensions: Set<String>?)
+
+  /**
+   * Files of the selected albums, hashed, whose exact bytes an asset of the user's own had and which the server keeps no more: the
+   * asset is in its trash, or a sync deleted it, and no other asset of the user's has them untrashed. Newest first; null while
+   * checking. What the journal knows better is the uploader's to leave out.
+   */
+  suspend fun deletedOnServer(session: Session): List<DeletedOnServer>? = emptyList()
 }

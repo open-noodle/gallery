@@ -67,11 +67,17 @@ class AnswersTest : BackupTest() {
   }
 
   @Test
-  fun `deleted for good it is uploaded again, once`() = app {
+  fun `deleted for good it waits for the user's answer, and is uploaded again, once, when they want it (owner, 2026-12-06)`() = app {
     ready("a.jpg" to "a")
     run()
     cloud.delete(cloud.of(me).single())
     syncs()
+    assertDone(0, run())
+    assertEquals(1 to 1, totals().run { deletedOnServer to heldForAnswer })
+    val held = engine.deletedOnServer().single().device
+    engine.keepOnDevice(listOf(held))
+    assertDone(0, run())
+    engine.retry(listOf(held))
     assertDone(1, run())
     assertEquals(2, uploads().size)
     assertDone(0, run())

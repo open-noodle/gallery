@@ -96,13 +96,16 @@ class FakeMutations : AssetMutationsPort {
   val started = ArrayList<Mutation>()
   var fails: Map<RemoteId, AppError> = emptyMap()
 
+  /** The user says no to Android's question about the phone's files. */
+  var declines = false
+
   /** An answer that has yet to come. */
   var waits: CompletableDeferred<Unit>? = null
   var onDone: (Mutation, List<RemoteId>) -> Unit = { _, _ -> }
 
   override fun start(mutation: Mutation): Deferred<MutationResult> {
     started += mutation
-    val ok = mutation.assets.filter { it !in fails }
+    val ok = if (declines && mutation.copies.isNotEmpty()) emptyList() else mutation.assets.filter { it !in fails }
     val undo = when (mutation) {
       is Mutation.Archive -> Mutation.Unarchive(ok)
       is Mutation.Unarchive -> Mutation.Archive(ok)
@@ -110,7 +113,8 @@ class FakeMutations : AssetMutationsPort {
       is Mutation.Restore -> Mutation.Trash(ok)
       else -> null
     }?.takeIf { ok.isNotEmpty() }
-    val result = MutationResult(ok, mutation.assets.filter { it in fails }.associateWith { fails.getValue(it) }, undo)
+    val result = if (declines && mutation.copies.isNotEmpty()) MutationResult(emptyList(), declined = true, deviceKept = mutation.copies.size)
+    else MutationResult(ok, mutation.assets.filter { it in fails }.associateWith { fails.getValue(it) }, undo, deviceDeleted = mutation.copies.size)
     val gate = waits ?: return CompletableDeferred(result).also { onDone(mutation, ok) }
     val answer = CompletableDeferred<MutationResult>()
     gate.invokeOnCompletion {
@@ -153,7 +157,8 @@ fun context(
   online: Boolean = true,
   capabilities: Set<Capability> = Capability.entries.toSet(),
   readOnly: Boolean = false,
-) = ActionContext(ME, Capabilities(capabilities, true), Policy(readOnly = readOnly), isOnline = online)
+  deviceDeletion: Boolean = false,
+) = ActionContext(ME, Capabilities(capabilities, true), Policy(readOnly = readOnly), isOnline = online, deviceDeletion = deviceDeletion)
 
 /** A page with [photos], all of them selected, and its actions. */
 class Stage(

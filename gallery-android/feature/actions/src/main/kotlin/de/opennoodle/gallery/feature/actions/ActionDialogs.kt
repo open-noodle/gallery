@@ -54,13 +54,15 @@ fun ActionQuestions(actions: SelectionActions) {
     when (open) {
       QUALITY -> actions.runChoosing(AssetAction.Share)
       DELETE -> actions.run(AssetAction.Delete)
+      REMOVE -> actions.run(AssetAction.RemoveDeviceCopy)
     }
     restoring = false
   }
   LaunchedEffect(asked, restoring) {
     if (!restoring) open = when (asked) {
       is Question.Quality -> QUALITY
-      is Question.Trash, is Question.DeleteForever -> DELETE
+      is Question.Trash, is Question.DeleteForever, is Question.DeleteFromDevice -> DELETE
+      is Question.RemoveDeviceCopies -> REMOVE
       null -> null
     }
   }
@@ -68,7 +70,11 @@ fun ActionQuestions(actions: SelectionActions) {
   when (val question = asked) {
     is Question.Trash -> Confirm(
       tr(S.control_bottom_app_bar_trash_from_immich),
-      "${tr(S.actions_trash_text, "count" to question.count)} ${tr(S.actions_device_copies_stay, "count" to question.copiesStay)}",
+      listOfNotNull(
+        tr(S.actions_trash_text, "count" to question.count),
+        question.copiesStay.takeIf { it > 0 }?.let { tr(S.actions_device_copies_stay, "count" to it) },
+        question.copiesGo.takeIf { it > 0 }?.let { tr(S.actions_device_copies_go, "count" to it) },
+      ).joinToString(" "),
       tr(S.trash), { actions.answer(yes = true) }, { actions.answer(yes = false) }, danger = true,
     )
     is Question.DeleteForever -> Confirm(
@@ -76,8 +82,17 @@ fun ActionQuestions(actions: SelectionActions) {
       listOfNotNull(
         tr(S.actions_delete_forever_text, "count" to question.count),
         question.copiesStay.takeIf { it > 0 }?.let { tr(S.actions_device_copies_stay, "count" to it) },
+        question.copiesGo.takeIf { it > 0 }?.let { tr(S.actions_device_copies_go, "count" to it) },
       ).joinToString(" "),
       tr(S.delete_permanently), { actions.answer(yes = true) }, { actions.answer(yes = false) }, danger = true,
+    )
+    is Question.DeleteFromDevice -> Confirm(
+      tr(S.control_bottom_app_bar_delete_from_local), tr(S.actions_delete_device_text, "count" to question.count),
+      tr(S.delete), { actions.answer(yes = true) }, { actions.answer(yes = false) }, danger = true,
+    )
+    is Question.RemoveDeviceCopies -> Confirm(
+      tr(S.control_bottom_app_bar_delete_from_local), tr(S.actions_remove_copies_text),
+      tr(S.delete), { actions.answer(yes = true) }, { actions.answer(yes = false) }, danger = true,
     )
     is Question.Quality -> Quality(question.choices, { actions.answer(yes = true, it) }) { actions.answer(yes = false) }
     null -> Unit
@@ -87,6 +102,7 @@ fun ActionQuestions(actions: SelectionActions) {
 
 private const val QUALITY = "quality"
 private const val DELETE = "delete"
+private const val REMOVE = "remove"
 
 /** Choosing from a list: a sheet (spec "Modals"). */
 @OptIn(ExperimentalMaterial3Api::class)

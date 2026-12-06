@@ -10,6 +10,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import de.opennoodle.gallery.core.api.AssetMutationsPort
+import de.opennoodle.gallery.core.api.DeviceDeletionSwitch
 import de.opennoodle.gallery.core.api.Eligibility
 import de.opennoodle.gallery.core.api.LockQuestion
 import de.opennoodle.gallery.core.api.Locking
@@ -39,7 +40,8 @@ class LockPhotos internal constructor(
    * leave; [onEnd] with what the server did; [onDeclined] when the question was answered no, and nothing happens.
    */
   fun start(eligible: Eligibility.Enabled, onBegin: (Locking) -> Unit = {}, onDeclined: () -> Unit = {}, onEnd: (MutationResult) -> Unit = {}) {
-    val locking = Locking.of(eligible) ?: return
+    // The phone's copies go into the locked folder too, where the switch lets them (16d).
+    val locking = Locking.of(eligible, DeviceDeletionSwitch.isOn) ?: return
     val next = Asked(locking, onBegin, onEnd, onDeclined)
     if (locking.question == null) perform(next) else asked = next
   }
