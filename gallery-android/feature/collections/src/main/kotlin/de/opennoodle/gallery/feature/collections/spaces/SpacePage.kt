@@ -221,8 +221,10 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
     },
     cover = shownSpace?.takeIf { count > 0 }?.let { shown ->
       val ground = shown.color?.let(::avatarColor) ?: MaterialTheme.colorScheme.primaryContainer
+      // The chosen one, or else the newest photo, which the Spaces list shows first (iOS `Space.cover`, owner 2026-12-06).
+      val photo = shown.cover ?: shown.recent.firstOrNull { it.ref.remote != null }
       PageCover(
-        shown.cover?.ref?.remote, if (shown.cover != null) coverShade(shown.cover) else shadeOf(ground), ground, pictures,
+        photo?.ref?.remote, if (photo != null) coverShade(photo) else shadeOf(ground), ground, pictures,
         lane = { Under(shown, state, pictures, hooks) },
       ) { Words(shown, count, state, pictures, hooks) }
     },

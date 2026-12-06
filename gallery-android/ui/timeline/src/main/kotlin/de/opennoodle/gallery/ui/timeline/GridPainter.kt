@@ -1463,8 +1463,9 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
   fun chipLeft(chip: Chip): Float = if (model.metrics.rtl) model.metrics.width - 14 * dp - chip.width else 14 * dp
 
   /**
-   * The months of a flow. They stand in a column, so one per row: of months that start in one row the last, which the rows below
-   * belong to. Where the rows are too low for the chips, the newer one stays.
+   * The months of a flow. They stand in a column, so one per row: of months that start in one row the first, in reading order, so
+   * that the chip names the photos it stands on (owner, 2026-12-06: the last one named rows that began with other months). Where the
+   * rows are too low for the chips, the earlier one stays.
    */
   fun chips(layout: GridLayout, snapshot: IndexSnapshot): List<Chip> {
     if (!layout.isFlow || layout.period == Period.Day) return emptyList()
@@ -1477,7 +1478,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     for (k in layout.marks.indices) {
       val position = layout.marks[k]
       val row = layout.slot(position) / layout.cols
-      if (k + 1 < layout.marks.size && layout.slot(layout.marks[k + 1]) / layout.cols == row) continue
+      if (k > 0 && layout.slot(layout.marks[k - 1]) / layout.cols == row) continue
       val y = row * layout.pitch.toDouble()
       if (y < end) continue
       end = y + room

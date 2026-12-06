@@ -68,6 +68,9 @@ interface GridListener {
   /** At rest at another level. */
   fun onLevel(level: Int) = Unit
 
+  /** A list that fits on a screen opened at [level], not at the one asked for. Nobody chose it: it is not a level to keep. */
+  fun onOpenedAt(level: Int) = Unit
+
   fun onSelection() = Unit
 
   /** Where what is above the photos ends, in pixels of the view. */
@@ -311,7 +314,8 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
    * The list as it is now; null while it is not known. The first one comes in with a wave, where [anchor] says it was before; a
    * changed one moves to its places; [afresh] is another list, which starts at the top.
    */
-  fun submit(snapshot: IndexSnapshot?, anchor: TimelineAnchor? = null, afresh: Boolean = false, wave: Boolean = false) {
+  fun submit(snapshot: IndexSnapshot?, anchor: TimelineAnchor? = null, afresh: Boolean = false, wave: Boolean = false, fit: Boolean = false) {
+    if (fit) fitting = true
     val before = model.snapshot
     if (snapshot === before && snapshot != null) return
     isLoading = snapshot == null
@@ -373,9 +377,21 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     return true
   }
 
+  /** The first photos of the list are still to come: if they fit on a screen with days, they open there. */
+  private var fitting = false
+
   private fun place(snapshot: IndexSnapshot?, anchor: TimelineAnchor?) {
     waiting = null
     model.show(snapshot, anchor)
+    if (fitting && model.hasPhotos) {
+      fitting = false
+      val level = model.openingLevel()
+      if (level != model.settled) {
+        model.snapTo(level)
+        settledLevel = level
+        listener.onOpenedAt(level)
+      }
+    }
     painter.jumped()
     layoutChanged()
   }
@@ -652,7 +668,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
 
   private fun paint() {
     val canvas = canvas ?: return
-    if (seeThrough.shown > 0f) seeThrough.paint(canvas, width, height, topInset, paintGrid) else painter.paint(canvas, frameAt)
+    if (seeThrough.shown > 0f) seeThrough.paint(canvas, width, height, topInset, model.metrics.photosFrom, paintGrid) else painter.paint(canvas, frameAt)
     if (scrubberLayer == null) scrubber.paint(canvas)
   }
 

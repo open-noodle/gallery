@@ -159,6 +159,9 @@ class ShellStage {
   val albumGrouping = FakeGrouping()
   var albumSelecting by mutableStateOf(false)
 
+  /** An album opens on its dark cover: the bars' icons are light while it is the page on top. */
+  var albumOnCover by mutableStateOf(false)
+
   /** The room the album's dock left it at the bottom. */
   var albumRoom: androidx.compose.ui.unit.Dp? = null
 
@@ -279,6 +282,7 @@ class ShellStage {
           dock?.wanted = true
           onDispose { dock?.wanted = false }
         }
+        de.opennoodle.gallery.ui.design.shell.LightBarIcons(albumOnCover)
         val selecting = albumSelecting
         SideEffect {
           dock?.grouping = albumGrouping

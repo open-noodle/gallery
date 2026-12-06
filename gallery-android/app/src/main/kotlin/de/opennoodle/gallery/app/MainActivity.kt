@@ -8,6 +8,7 @@ import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import de.opennoodle.gallery.ui.design.shell.SystemBarLooks
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
@@ -18,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.lifecycleScope
@@ -105,15 +105,10 @@ class MainActivity : ComponentActivity() {
 
   private fun currentHaptics() = graph.coreNow()?.appSettings?.state?.value?.haptics ?: true
 
-  /** Their icons follow the app's theme, which may not be the system's. */
+  /** Their icons follow the app's theme, which may not be the system's, where no page says what lies behind them. */
   @Composable
   private fun SystemBars(dark: Boolean) {
-    LaunchedEffect(dark) {
-      WindowCompat.getInsetsController(window, window.decorView).apply {
-        isAppearanceLightStatusBars = !dark
-        isAppearanceLightNavigationBars = !dark
-      }
-    }
+    LaunchedEffect(dark) { SystemBarLooks.of(window).theme(dark) }
   }
 
   @Composable

@@ -280,6 +280,12 @@ class GridModel(
     if (keep >= 0) scroll = (layout().top(keep) - keepY).coerceIn(0.0, maxScroll())
   }
 
+  /**
+   * Where a list opens that was asked for at [settled]: one that fits on a screen at the densest level with days opens there, not at
+   * a level of month or year chips, which would cover its few photos (owner, 2026-12-06).
+   */
+  fun openingLevel(): Int = if (settled >= Levels.PAGED && hasPhotos && maxScroll(Levels.START) <= 0.0) Levels.START else settled
+
   /** The level without any movement, as when the grid is shown for the first time. */
   fun snapTo(level: Int) {
     val position = if (hasPhotos && scroll > 1.0) positionBelowHeader(layout()) else -1

@@ -1,8 +1,5 @@
 package de.opennoodle.gallery.feature.collections
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +19,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,7 +28,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -40,7 +35,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.ui.design.shell.BackLayer
@@ -146,22 +140,3 @@ internal fun CoverPicker(photos: ScopePhotos, grid: PhotoGrid, onBack: () -> Uni
   PhotosPage(tr(S.change_cover_photo), photos, grid, onBack, messages, Modifier.testTag("cover-picker"), canSelect = false, onOpen = onChosen) { }
 }
 
-/** The status bar's icons light while a photo is under them. */
-@Composable
-internal fun LightStatusIcons(on: Boolean) {
-  val view = LocalView.current
-  DisposableEffect(on, view) {
-    val window = view.context.activity()?.window
-    if (!on || window == null || view.isInEditMode) return@DisposableEffect onDispose { }
-    val controller = WindowCompat.getInsetsController(window, view)
-    val was = controller.isAppearanceLightStatusBars
-    controller.isAppearanceLightStatusBars = false
-    onDispose { controller.isAppearanceLightStatusBars = was }
-  }
-}
-
-private tailrec fun Context.activity(): Activity? = when (this) {
-  is Activity -> this
-  is ContextWrapper -> baseContext.activity()
-  else -> null
-}

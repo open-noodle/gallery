@@ -234,6 +234,7 @@ fun Timeline(
         TimelineHost(context, density.fontScale).also { made ->
           host = made
           shown.snapshot = null
+          shown.styled = false
           shown.list = null
           made.grid.snapTo(state.level ?: options.level)
           state.level = made.grid.model.settled
@@ -268,12 +269,23 @@ fun Timeline(
         grid.hold = hold
         grid.seeThroughTop = seeThroughTop
         with(density) { grid.setRoom(room.topInset.toPx(), room.bottomInset.toPx(), room.head.toPx(), room.foot.toPx(), laneHeight.toFloat()) }
+        // Turned on where days have no headings (months and years are chips), they take the grid to the nearest level that has
+        // them, so that the switch shows what it did (owner, 2026-12-06).
+        val headingsCame = shown.styled && options.style.dayHeadings && !grid.model.style.dayHeadings
         grid.setStyle(options.style)
+        shown.styled = true
+        if (headingsCame && grid.model.settled >= Levels.PAGED) {
+          if (grid.model.hasPhotos) grid.zoomTo(Levels.START)
+          else {
+            grid.snapTo(Levels.START)
+            state.level = Levels.START
+          }
+        }
         made.setLane(parent, lane)
         if (shown.list != list || shown.snapshot !== snapshot) {
           val afresh = shown.list != null && shown.list != list
           val isFirst = snapshot != null && snapshot.size > 0 && !state.wasSeen
-          grid.submit(snapshot, if (afresh || snapshot == null || snapshot.size == 0) null else state.takeAnchor(), afresh, wave = isFirst)
+          grid.submit(snapshot, if (afresh || snapshot == null || snapshot.size == 0) null else state.takeAnchor(), afresh, wave = isFirst, fit = isFirst)
           if (snapshot != null) shown.list = list
           shown.snapshot = snapshot
           if (isFirst) state.wasSeen = true
@@ -303,6 +315,9 @@ private val NoListener = object : GridListener {}
 private class Shown {
   var list: Any? = null
   var snapshot: IndexSnapshot? = null
+
+  /** The page's style has been given to the grid once: a change after it is the user's. */
+  var styled = false
 }
 
 /** Keeps [state] and passes on. */
@@ -317,6 +332,11 @@ private class Relay(private val to: GridListener, private val state: TimelineSta
     state.level = level
     OpeningLevel.settled(level)
     to.onLevel(level)
+  }
+
+  override fun onOpenedAt(level: Int) {
+    state.level = level
+    to.onOpenedAt(level)
   }
 
   override fun onEdge(edge: Float) {
