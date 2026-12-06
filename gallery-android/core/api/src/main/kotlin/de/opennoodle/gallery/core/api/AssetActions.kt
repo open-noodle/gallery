@@ -55,13 +55,16 @@ enum class AssetAction {
 
   /** The picker of albums and spaces. */
   AddTo,
+
+  /** What is chosen, one photo after another in the album's order: the album page's own (search spec 4.5). The Flutter app has none. */
+  Slideshow,
 }
 
 /** What an action does to this selection: names its label, and what is asked before it. */
 enum class ActionVerb {
   Troubleshoot, Share, ShareLink, Download, Trash, DeleteForever, DeleteFromDevice, Favorite, Unfavorite, Archive, Unarchive,
   RemoveFromSpaces, Tag, EditDateTime, EditLocation, Lock, Unlock, Stack, Unstack, RemoveDeviceCopy, Upload, RemoveFromSpace,
-  RemoveFromAlbum, SetAlbumCover, Restore, AddTo, AddToAlbum, Rotate,
+  RemoveFromAlbum, SetAlbumCover, Restore, AddTo, AddToAlbum, Rotate, Slideshow,
 }
 
 enum class DisabledReason {
@@ -191,10 +194,13 @@ private class Rule(private val selection: List<AssetFacts>, private val surface:
     AssetAction.SetAlbumCover -> offer(ActionVerb.SetAlbumCover, onServer.takeIf { it.size == 1 })
     AssetAction.Restore -> offer(ActionVerb.Restore, owned.filter { it.isTrashed })
     AssetAction.AddTo -> addTo()
+    AssetAction.Slideshow -> offer(ActionVerb.Slideshow, onServer)
   }
 
   fun needsServer(enabled: Eligibility.Enabled): Boolean = when (enabled.verb) {
     ActionVerb.Troubleshoot -> false
+    // It plays what this phone shows, as the album's bar does.
+    ActionVerb.Slideshow -> false
     // Uploads are the only work that waits (4.12).
     ActionVerb.Upload -> false
     // The phone's own files can be shared without it.
@@ -276,10 +282,11 @@ private val ARCHIVE = listOf(
 private val OWN_ALBUM = listOf(
   AssetAction.Troubleshoot, AssetAction.Share, AssetAction.ShareLink, AssetAction.Archive, AssetAction.Favorite, AssetAction.Download,
   AssetAction.Delete, AssetAction.EditDateTime, AssetAction.EditLocation, AssetAction.Rotate, AssetAction.Lock, AssetAction.Stack, AssetAction.RemoveDeviceCopy,
-  AssetAction.RemoveFromAlbum, AssetAction.SetAlbumCover, AssetAction.AddTo,
+  AssetAction.RemoveFromAlbum, AssetAction.SetAlbumCover, AssetAction.AddTo, AssetAction.Slideshow,
 )
 private val OTHERS_ALBUM = listOf(
   AssetAction.Troubleshoot, AssetAction.Share, AssetAction.ShareLink, AssetAction.Download, AssetAction.RemoveDeviceCopy, AssetAction.AddTo,
+  AssetAction.Slideshow,
 )
 private val SPACE = listOf(
   AssetAction.Troubleshoot, AssetAction.Share, AssetAction.Download, AssetAction.Favorite, AssetAction.ShareLink, AssetAction.RemoveFromSpace,

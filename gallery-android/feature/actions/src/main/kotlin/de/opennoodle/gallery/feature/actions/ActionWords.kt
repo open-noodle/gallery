@@ -32,6 +32,7 @@ internal fun faceOf(verb: ActionVerb): Face = when (verb) {
   ActionVerb.Unlock -> Face(S.remove_from_locked_folder, ActionIcons.Unlock, 0)
   ActionVerb.ShareLink -> Face(S.share_link, ActionIcons.Link, 1)
   ActionVerb.Download -> Face(S.download, ActionIcons.Download, 1)
+  ActionVerb.Slideshow -> Face(S.slideshow, Icons.Slideshow, 1)
   ActionVerb.Upload -> Face(S.upload, ActionIcons.Upload, 1)
   ActionVerb.SetAlbumCover -> Face(S.set_as_album_cover, ActionIcons.Cover, 2)
   ActionVerb.Stack -> Face(S.stack, ActionIcons.Stack, 2)

@@ -16,6 +16,11 @@ import de.opennoodle.gallery.feature.collections.PagePhotos
 import de.opennoodle.gallery.feature.collections.ScopePhotos
 import de.opennoodle.gallery.ui.design.shell.LocalBarAboveField
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import de.opennoodle.gallery.core.api.AssetAction
+import de.opennoodle.gallery.feature.actions.ActionHandler
+import de.opennoodle.gallery.ui.design.strings.LocalStrings
+import de.opennoodle.gallery.ui.design.strings.Strings
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -94,12 +99,18 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
         )
       }
       val state by album.state.collectAsStateWithLifecycle()
-      SearchedSelection(core, hooks.open, album.photos, Surface.Album(state.isOwner)) { AlbumPage(album, core.collections, core.photoGrid, pictures, hooks, leave) }
+      SearchedSelection(
+        core, hooks.open, album.photos, Surface.Album(state.isOwner),
+        { strings, say, changed -> albumPageActions(album, hooks.slideshow, scope, strings, say, changed) },
+      ) { AlbumPage(album, core.collections, core.photoGrid, pictures, hooks, leave) }
     }
     is Route.Space -> {
       val shown = space(route.id)
       val state by shown.state.collectAsStateWithLifecycle()
-      SearchedSelection(core, hooks.open, shown.photos, Surface.Space(state.space?.role)) { SpacePage(shown, core.collections, core.photoGrid, pictures, hooks, leave) }
+      SearchedSelection(
+        core, hooks.open, shown.photos, Surface.Space(state.space?.role),
+        { strings, say, changed -> spacePageActions(shown, hooks.linkPhotos, scope, strings, say, changed) }, addExcept = shown.space,
+      ) { SpacePage(shown, core.collections, core.photoGrid, pictures, hooks, leave) }
     }
     is Route.SpaceMembers -> MembersPage(space(route.space), pictures, leave) {
       // Leaving a space closes its page too, without reading it again.
@@ -110,7 +121,10 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
       val photos = remember(core, route) { spaceAlbumPhotos(scope, port, route.space, route.album, core.accountKey, core.selections) }
       val shown = space(route.space)
       val state by shown.state.collectAsStateWithLifecycle()
-      SearchedSelection(core, hooks.open, photos, Surface.SpaceAlbum(state.space?.role)) {
+      SearchedSelection(
+        core, hooks.open, photos, Surface.SpaceAlbum(state.space?.role),
+        { strings, say, changed -> spaceAlbumPageActions(route.album, core.mutations, scope, strings, say, changed) },
+      ) {
         SpaceAlbumPage(shown, route.album, photos, core.collections, core.mutations, core.photoGrid, pictures, hooks, leave)
       }
     }
@@ -138,12 +152,23 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
 /**
  * A page of an album or a space with its own selection bar (search spec 4.5, 11.1 B2): its selection is lent to the search as every
  * page's is ([PhotoActions], whose bar stands only above the search's field), so typing offers and runs the selection's actions, and
- * while the page is searched its own bar gives way to that one ([LocalBarAboveField]).
+ * while the page is searched its own bar gives way to that one ([LocalBarAboveField]), with the page's own actions ([actions]: what
+ * the page's bar runs, given its words, how to say what came of it, and what to tell when photos went), so nothing is lost by searching.
  */
 @Composable
-private fun SearchedSelection(core: AppCore, open: (Route) -> Unit, photos: ScopePhotos, surface: Surface, page: @Composable () -> Unit) {
+private fun SearchedSelection(
+  core: AppCore, open: (Route) -> Unit, photos: ScopePhotos, surface: Surface,
+  actions: (strings: () -> Strings, say: (String) -> Unit, changed: () -> Unit) -> Map<AssetAction, ActionHandler>,
+  addExcept: RemoteId? = null,
+  page: @Composable () -> Unit,
+) {
   val selection by photos.selection.collectAsStateWithLifecycle()
   val number = LocalPageNumber.current
+  val strings by rememberUpdatedState(LocalStrings.current)
+  // What the search shows on the page is read again once photos went from it.
+  val pageActions = remember(core, number, photos) {
+    { say: (String) -> Unit -> actions({ strings }, say) { number?.let(core.pageTimelines::shownOn)?.refresh() } }
+  }
   val held = number != null && core.pageSelections.searched == number && core.pageSelections[number] != null
   Box(Modifier.fillMaxSize()) {
     CompositionLocalProvider(LocalBarAboveField provides held, content = page)
@@ -154,6 +179,7 @@ private fun SearchedSelection(core: AppCore, open: (Route) -> Unit, photos: Scop
       }
       PhotoActions(
         core, chosen, surface, details, WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(), open, ownBar = true,
+        pageActions = pageActions, addExcept = addExcept,
       )
     }
   }
