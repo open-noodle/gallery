@@ -1642,6 +1642,7 @@
   "rotated_count_failed": "{count, plural, one {# n'a pas pu être pivoté} other {# n'ont pas pu être pivotés}}",
   "search_albums_and_spaces": "Rechercher des albums et des espaces",
   "search_count_grouping": "{count} · {grouping}",
+  "search_edit_filters": "Modifier les filtres",
   "search_everywhere": "Rechercher partout",
   "search_filter_date_since": "À partir du {date}",
   "search_filter_date_until": "Jusqu'au {date}",

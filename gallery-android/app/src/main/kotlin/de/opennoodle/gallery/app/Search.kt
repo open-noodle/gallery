@@ -14,7 +14,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,7 +26,17 @@ import de.opennoodle.gallery.core.rest.search.LiveSearchServer
 import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.rest.search.SearchState
 import de.opennoodle.gallery.feature.search.PageSearch
-import de.opennoodle.gallery.feature.search.SearchBar
+import de.opennoodle.gallery.core.api.PeopleQuery
+import de.opennoodle.gallery.core.api.PersonRef
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.rest.search.PersonFace
+import de.opennoodle.gallery.feature.people.FaceKey
+import de.opennoodle.gallery.feature.search.LocalRecentPeople
+import de.opennoodle.gallery.feature.search.LocalSearchFaces
+import de.opennoodle.gallery.feature.search.PeopleChoices
+import de.opennoodle.gallery.feature.search.SearchControls
+import de.opennoodle.gallery.ui.design.components.FacePicture
+import de.opennoodle.gallery.ui.design.shell.LocalBackDepth
 import de.opennoodle.gallery.feature.search.SearchCount
 import de.opennoodle.gallery.feature.search.SearchMessages
 import de.opennoodle.gallery.feature.search.SearchModel
@@ -85,22 +94,41 @@ fun startSearch(core: AppCore, navigation: Navigation, policy: Policy, state: Se
   return if (scope == null) started else started.searched { it.copy(scope = PageSearch.encode(scope)) }
 }
 
-/** Slice 21b: the dock's Search, its field and ✕, and the count in the searched page's title. */
+/** Slices 21b and 21d: the dock's Search, its quick bar, field and ✕, the pickers, and the count in the searched page's title. */
 fun searchPage(core: () -> AppCore, search: SearchSession): SearchPage = SearchPage(
   start = { navigation, policy -> startSearch(core(), navigation, policy) },
-  chrome = { close -> SearchChrome(search, close) },
+  chrome = { close -> SearchChrome(core(), search, close) },
   count = { grouping -> search.model.collectAsStateWithLifecycle().value?.let { SearchCount(it, grouping) } },
 )
 
 @Composable
-private fun SearchChrome(search: SearchSession, close: () -> Unit) {
+private fun SearchChrome(core: AppCore, search: SearchSession, close: () -> Unit) {
   val model by search.model.collectAsStateWithLifecycle()
+  val at by search.at.collectAsStateWithLifecycle()
   val open = model ?: return
-  Box(Modifier.fillMaxSize()) {
-    // Under the page's title, which keeps the count; above the field.
-    val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 72.dp
-    SearchMessages(open, Modifier.padding(top = top, bottom = 88.dp))
-    SearchBar(open, close, Modifier.align(Alignment.BottomCenter))
+  // The pictures of faces are People's; a space's person by its space, never through the owner's endpoint.
+  val faces = remember(core) {
+    { face: PersonFace, side: Int ->
+      RemoteId.parse(face.id)?.let { id ->
+        val space = if (face.type == "space-person") face.spaceId?.let(RemoteId::parse) else null
+        val key = FaceKey(PersonRef(id, space), null, side)
+        FacePicture(key, { core.faces.peek(key) }, { core.faces.load(key) })
+      }
+    }
+  }
+  // Who was updated last, read only while the People picker shows it (search spec 4.2).
+  val recent: @Composable () -> List<String> = {
+    val people by remember(core) { core.collections.people.list(PeopleQuery()) }.collectAsStateWithLifecycle(null)
+    remember(people) { PeopleChoices.recentIds(people?.people.orEmpty().map { "${it.ref.id}" to it.updatedAt }) }
+  }
+  CompositionLocalProvider(LocalSearchFaces provides faces, LocalRecentPeople provides recent, LocalBackDepth provides (at?.depth ?: 0)) {
+    Box(Modifier.fillMaxSize()) {
+      // Under the page's title, which keeps the count; above the field.
+      val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 72.dp
+      SearchMessages(open, Modifier.padding(top = top, bottom = 88.dp))
+      // The Filters page and its edit mode are slice 21e's.
+      SearchControls(open, close, onFilters = {}, onEdit = {})
+    }
   }
 }
 

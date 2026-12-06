@@ -7,7 +7,10 @@ import de.opennoodle.gallery.core.rest.search.QuickRange
 import de.opennoodle.gallery.core.rest.search.SearchOrder
 import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.rest.search.SearchState
+import de.opennoodle.gallery.core.rest.search.WidgetText
 import de.opennoodle.gallery.core.rest.search.WordsIn
+import android.icu.text.ListFormatter
+import java.text.NumberFormat
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.Strings
 import java.time.LocalDate
@@ -151,9 +154,52 @@ internal class Words(private val s: Strings) {
 
   fun remove(label: String) = s.get(S.filter_remove_chip, "label" to label)
 
+  /** A catalogue's string key ([SearchWidget.name], a [WidgetText.Key]) in words; a key it does not know, as it is. */
+  fun key(key: String): String = WIDGET_KEYS[key]?.let { s.get(it) } ?: key
+
+  fun text(text: WidgetText): String = when (text) {
+    is WidgetText.Verbatim -> text.text
+    is WidgetText.Key -> key(text.key)
+    is WidgetText.Stars -> s.get(S.filter_chip_rating, "rating" to text.stars)
+    is WidgetText.Date -> date(text.date)
+  }
+
+  /** A widget's values, for TalkBack: "Anna and Ben". */
+  fun values(values: List<WidgetText>): String =
+    if (values.isEmpty()) "" else ListFormatter.getInstance(locale).format(values.map(::text))
+
+  /** A count as the language writes it; nothing where the server does not count. */
+  fun number(count: Int?): String = count?.let { NumberFormat.getIntegerInstance(locale).format(it) }.orEmpty()
+
+  fun person(name: String) = name.ifBlank { s.get(S.cmdk_unnamed_person) }
+
+  val activeCount: (Int) -> String get() = { s.get(S.active_count, "count" to it) }
+  val editFilters get() = s.get(S.search_edit_filters)
+  val clear get() = s.get(S.clear)
+  val recent get() = s.get(S.recent)
+  val all get() = s.get(S.all)
+  val pets get() = s.get(S.pets)
+  val noResults get() = s.get(S.no_results)
+  val fixedPerson get() = s.get(S.search_mode_person_fixed)
+  val optionsFailed get() = s.get(S.search_mode_options_failed)
+
   val noMatches get() = s.get(S.search_mode_no_matches)
   val emptyAccount get() = s.get(S.no_results)
   val needsServer get() = s.get(S.search_mode_needs_server)
   val failed get() = s.get(S.search_mode_failed)
   val retry get() = s.get(S.retry)
+}
+
+/**
+ * The string keys the widget catalogue names ([de.opennoodle.gallery.core.rest.search.SearchWidget.name], `shortName` and its
+ * tokens' [WidgetText.Key]s), so its words come from the shared translations. The catalogue test checks every one is here.
+ */
+internal val WIDGET_KEYS: Map<String, de.opennoodle.gallery.ui.design.strings.StringKey> by lazy {
+  mapOf(
+    "people" to S.people, "when" to S.`when`, "places" to S.places, "favorites" to S.favorites, "search_mode_photo_or_video" to S.search_mode_photo_or_video,
+    "media_type" to S.media_type, "archived" to S.archived, "rating" to S.rating, "filter_sheet_deep_rating_section" to S.filter_sheet_deep_rating_section,
+    "tags" to S.tags, "camera" to S.camera, "filter_text" to S.filter_text, "albums" to S.albums, "untagged" to S.untagged,
+    "filter_sheet_media_videos" to S.filter_sheet_media_videos, "filter_sheet_media_photos" to S.filter_sheet_media_photos,
+    "filter_has_no_album" to S.filter_has_no_album, "filter_has_album" to S.filter_has_album,
+  )
 }

@@ -1641,6 +1641,7 @@
   "rotated_count_failed": "{count, plural, one {Не удалось повернуть # объект} few {Не удалось повернуть # объекта} many {Не удалось повернуть # объектов} other {Не удалось повернуть # объекта}}",
   "search_albums_and_spaces": "Поиск альбомов и Space",
   "search_count_grouping": "{count} · {grouping}",
+  "search_edit_filters": "Изменить фильтры",
   "search_everywhere": "Искать везде",
   "search_filter_date_since": "С {date}",
   "search_filter_date_until": "По {date}",

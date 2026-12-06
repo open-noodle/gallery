@@ -5,7 +5,14 @@ import de.opennoodle.gallery.core.api.SearchSettings
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.rest.search.Options
 import de.opennoodle.gallery.core.rest.search.Results
+import de.opennoodle.gallery.core.rest.search.SearchCapabilities
 import de.opennoodle.gallery.core.rest.search.SearchCore
+import de.opennoodle.gallery.core.rest.search.SearchLayout
+import de.opennoodle.gallery.core.rest.search.SearchQuickBar
+import de.opennoodle.gallery.core.rest.search.SearchWidget
+import de.opennoodle.gallery.core.rest.search.SearchWidgetId
+import de.opennoodle.gallery.core.rest.search.WidgetOption
+import de.opennoodle.gallery.core.rest.search.clear
 import de.opennoodle.gallery.core.rest.search.SearchRecents
 import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.rest.search.SearchServer
@@ -107,6 +114,26 @@ class SearchModel(
 
   fun update(change: (SearchState) -> SearchState) = core.update(change)
 
+  /**
+   * The quick bar as this page shows it (search spec 4.1): the stored quick filters that show here, at most five, and how many filters
+   * on elsewhere the Filters button counts. Before the server is read nothing is hidden for it; a failed read counts as stock Immich.
+   */
+  val quickBar: StateFlow<SearchQuickBar> = combine(core.state, core.options, core.capabilities, core.scopeAvailability, prefs) { state, options, capabilities, whole, prefs ->
+    SearchQuickBar(SearchLayout.read(prefs.searchLayout).quickIds, state, scope, capabilities ?: UNREAD, options, whole)
+  }.stateIn(work, SharingStarted.Eagerly, SearchQuickBar(SearchWidget.defaultQuick, core.state.value, scope, UNREAD, core.options.value, null))
+
+  /** The server as far as it is known, for what shows here; unread, nothing is hidden for it. */
+  val capabilities: SearchCapabilities get() = core.capabilities.value ?: UNREAD
+
+  /** A toggle's tap: on, or off again (4.1). */
+  fun flip(widget: SearchWidgetId) = core.update { it.copy(filters = widget.descriptor.flip(it.filters)) }
+
+  /** A value of a picker: chosen, or taken back (4.2). It applies at once. */
+  fun select(widget: SearchWidgetId, option: WidgetOption) = core.update { it.copy(filters = widget.descriptor.select(option, it.filters)) }
+
+  /** A picker's Clear. */
+  fun clear(widget: SearchWidgetId) = core.update { it.clear(widget) }
+
   /** Enter on plain text: a query, remembered among the recent ones. */
   fun submit(text: String) {
     val trimmed = text.trim()
@@ -136,6 +163,9 @@ class SearchModel(
   }
 
   internal companion object {
+    /** A server not read yet: every widget may show until it is. */
+    val UNREAD = SearchCapabilities(isGallery = true, searchOptions = true, localTakenRange = true)
+
     /** The results an index answers, for whoever needs no grid. */
     fun Results.answers(state: SearchState) = !loading && source != null && forState == state
   }

@@ -1643,6 +1643,7 @@
   "rotated_count_failed": "{count, plural, one {# could not be rotated} other {# could not be rotated}}",
   "search_albums_and_spaces": "Search albums and spaces",
   "search_count_grouping": "{count} · {grouping}",
+  "search_edit_filters": "Edit Filters",
   "search_everywhere": "Search everywhere",
   "search_filter_date_since": "From {date}",
   "search_filter_date_until": "Until {date}",
