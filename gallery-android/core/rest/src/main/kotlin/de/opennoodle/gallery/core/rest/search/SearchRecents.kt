@@ -40,9 +40,10 @@ data class SearchRecents(val searches: List<SearchRecent> = emptyList(), val ope
 
   /**
    * The session on [was] with [state] ended ([now] null) or went to the page [now]: a search is recorded when it ends or moves to
-   * another scope. Changing it on its page records nothing, and opening a photo does not end it.
+   * another scope. Changing it on its page records nothing, and opening a photo does not end it. A page is the same page whatever
+   * name it was opened by.
    */
-  fun follow(was: SearchScope, state: SearchState, now: SearchScope?): SearchRecents = if (now == null || now != was) record(state) else this
+  fun follow(was: SearchScope, state: SearchState, now: SearchScope?): SearchRecents = if (now == null || !now.samePage(was)) record(state) else this
 
   fun clear() = copy(searches = emptyList())
 

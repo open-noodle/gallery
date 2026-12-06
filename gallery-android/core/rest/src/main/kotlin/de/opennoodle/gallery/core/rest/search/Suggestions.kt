@@ -1,9 +1,9 @@
 package de.opennoodle.gallery.core.rest.search
 
-import java.text.Normalizer
-
-// What typing offers (`search_suggestion_matcher.dart`). Matched here against the lists already loaded for the chips, so with Kyoto
-// picked `@a` offers only people in Kyoto, and typing asks the server nothing.
+// What the earlier search field offers (`search_suggestion_matcher.dart`), until the typing panel (21g) replaces it. Matched here
+// against the lists already loaded for the chips, so with Kyoto picked `@a` offers only people in Kyoto, and typing asks the server
+// nothing. Names are ranked by the fuzzy rule (Android search spec 6.1, D9) with the iOS build's limits: three of each group, eight
+// under `@` and `#`, the most photos first while nothing follows them.
 
 /** Where the typed words are looked for, besides the picture itself. */
 enum class WordsIn { Photo, FileName, Description }
@@ -74,21 +74,14 @@ class SuggestionMatcher(
     )
   }
 
-  /** Names as they are compared, kept: a key press compares every name of the lists again, and folding is most of that work. */
-  private val folded = object : LinkedHashMap<String, String>(256, .75f, true) {
-    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > FOLDED
-  }
+  private fun people(q: String, o: Options, limit: Int) = ranked(o.people.orEmpty(), q, { it.name }, { it.count }, limit).map(Suggestion::Person)
 
-  private fun folding(text: String): String = synchronized(folded) { folded.getOrPut(text) { fold(text) } }
-
-  private fun people(q: String, o: Options, limit: Int) = rank(o.people.orEmpty(), q, { listOf(it.name) }, { it.count }, ::folding).take(limit).map(Suggestion::Person)
-
-  private fun tags(q: String, o: Options, limit: Int) = rank(o.tags.orEmpty(), q, { listOf(it.value) }, { it.count }, ::folding).take(limit).map(Suggestion::Tag)
+  private fun tags(q: String, o: Options, limit: Int) = ranked(o.tags.orEmpty(), q, { it.value }, { it.count }, limit).map(Suggestion::Tag)
 
   /** A city or a country, across all countries ("lis" finds Lisbon, Portugal). */
   private fun places(q: String, o: Options): List<Suggestion.Place> {
     val all = o.countries.orEmpty().flatMap { c -> listOf(Suggestion.Place(c.country, null, c.count)) + c.cities.orEmpty().map { Suggestion.Place(c.country, it.city, it.count) } }
-    return rank(all, q, { listOf(it.city ?: it.country) }, { it.count }, ::folding).take(GROUP)
+    return ranked(all, q, { it.city ?: it.country }, { it.count }, GROUP)
   }
 
   private fun dates(q: String, o: Options): List<Suggestion.Date> {
@@ -100,32 +93,15 @@ class SuggestionMatcher(
       val count = years.filterKeys { it in start until start + 10 }.values.sum()
       return if (count == 0) emptyList() else listOf(Suggestion.Date(DateFilter.Decade(start), count))
     }
-    if (lower.matches(Regex("\\d{1,4}"))) return newest.filter { it.toString().startsWith(lower) }.take(GROUP).map { Suggestion.Date(DateFilter.Year(it), years.getValue(it)) }
-    month(lower)?.let { m ->
+    if (lower.all { it in '0'..'9' }) return newest.filter { it.toString().startsWith(lower) }.take(GROUP).map { Suggestion.Date(DateFilter.Year(it), years.getValue(it)) }
+    month(lower, this.months)?.let { m ->
       return months.filter { it.month == m && it.count > 0 }.sortedByDescending { it.year }.take(GROUP).map { Suggestion.Date(DateFilter.Month(it.year, it.month), it.count) }
     }
     if (lower.length >= 3) {
       val typed = fold(lower)
-      quick.entries.firstOrNull { folding(it.value).startsWith(typed) }?.let { return listOf(Suggestion.Date(DateFilter.Quick(it.key), null)) }
+      quick.entries.firstOrNull { fold(it.value).startsWith(typed) }?.let { return listOf(Suggestion.Date(DateFilter.Quick(it.key), null)) }
     }
     return emptyList()
-  }
-
-  /** `2020s` is 2020; `20s` is 2020, as the When picker reads two digits. */
-  private fun decade(q: String): Int? {
-    Regex("^(\\d{3}0)s$").find(q)?.let { return it.groupValues[1].toInt() }
-    Regex("^(\\d)0s$").find(q)?.let { return 2000 + it.groupValues[1].toInt() * 10 }
-    return null
-  }
-
-  /** Two letters or more of a month's name, in the language shown or in English. */
-  private fun month(q: String): Int? {
-    if (q.length < 2 || !q.all(Char::isLetter)) return null
-    val typed = fold(q)
-    for (names in listOf(months, englishMonths)) {
-      names.take(12).forEachIndexed { i, name -> if (folding(name).startsWith(typed)) return i + 1 }
-    }
-    return null
   }
 
   companion object {
@@ -135,29 +111,43 @@ class SuggestionMatcher(
     /** For `@` and `#`. */
     const val PREFIX = 8
 
-    /** Names kept folded: more than a large library's people, tags and places. */
-    private const val FOLDED = 20_000
+    /** Case and accents ignored: Dart's `removeDiacritics` and lower case (`Fuzzy.fold`). */
+    fun fold(text: String): String = Fuzzy.fold(text)
 
-    private val words = Regex("[\\s\\-_/]+")
-    private val marks = Regex("\\p{Mn}+")
+    /** `2020s` is 2020; `20s` is 2020, as the When picker reads two digits. */
+    internal fun decade(q: String): Int? {
+      Regex("^(\\d{3}0)s$").find(q)?.let { return it.groupValues[1].toInt() }
+      Regex("^(\\d)0s$").find(q)?.let { return 2000 + it.groupValues[1].toInt() * 10 }
+      return null
+    }
 
-    /** Case and accents ignored. */
-    fun fold(text: String): String = marks.replace(Normalizer.normalize(text, Normalizer.Form.NFD), "").lowercase()
+    /** Two letters or more of a month's name, in the language shown ([names], January first) or in English. */
+    internal fun month(q: String, names: List<String>): Int? {
+      if (q.length < 2 || !q.all(Char::isLetter)) return null
+      val typed = fold(q)
+      for (list in listOf(names, englishMonths)) {
+        list.take(12).forEachIndexed { i, name -> if (fold(name).startsWith(typed)) return i + 1 }
+      }
+      return null
+    }
 
-    /** The name starts with it, then a word of it does, then it is inside; then most photos; then as listed. */
-    fun <T> rank(items: List<T>, query: String, names: (T) -> List<String>, count: (T) -> Int?, folding: (String) -> String = ::fold): List<T> {
-      val q = fold(query.trim())
+    /** By the fuzzy rule (6.1): best match, then the most photos, then as listed. With nothing typed, the most photos first. */
+    private fun <T> ranked(items: List<T>, query: String, name: (T) -> String, count: (T) -> Int?, limit: Int): List<T> {
+      if (Fuzzy.isBlank(query)) {
+        return items.withIndex().sortedWith(compareByDescending<IndexedValue<T>> { count(it.value) ?: 0 }.thenBy { it.index }).map { it.value }.take(limit)
+      }
+      return Fuzzy.ranked(items, query, name, count).take(limit)
+    }
+
+    /**
+     * Those of [items] one of whose [names] matches [query] by the fuzzy rule (6.1, which replaces the old order of starts, words, then
+     * inside): the best match first, then the most photos, then as listed. With nothing typed, all of them as listed.
+     */
+    fun <T> rank(items: List<T>, query: String, names: (T) -> List<String>, count: (T) -> Int?): List<T> {
+      if (Fuzzy.isBlank(query)) return items
       return items.mapIndexedNotNull { index, item ->
-        val best = names(item).map(folding).mapNotNull { name ->
-          when {
-            q.isEmpty() || name.startsWith(q) -> 0
-            name.split(words).any { it.startsWith(q) } -> 1
-            q in name -> 2
-            else -> null
-          }
-        }.minOrNull() ?: return@mapIndexedNotNull null
-        Triple(item, best, index)
-      }.sortedWith(compareBy<Triple<T, Int, Int>> { it.second }.thenByDescending { count(it.first) ?: 0 }.thenBy { it.third }).map { it.first }
+        names(item).mapNotNull { Fuzzy.score(it, query) }.maxOrNull()?.let { Triple(item, it, index) }
+      }.sortedWith(compareByDescending<Triple<T, FuzzyScore, Int>> { it.second }.thenByDescending { count(it.first) ?: 0 }.thenBy { it.third }).map { it.first }
     }
   }
 }

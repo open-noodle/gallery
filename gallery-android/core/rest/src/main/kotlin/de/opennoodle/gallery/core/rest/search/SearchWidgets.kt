@@ -172,6 +172,8 @@ data class SearchWidget(
   private val has: (SearchAvailability, wholeScope: Boolean) -> Boolean?,
   private val supporting: (SearchScope) -> Boolean = { true },
   private val needs: (SearchCapabilities) -> Boolean = { true },
+  /** Its own way of reading what is typed (When's dates); null matches its options' names (`suggest`, TypingSuggest.kt). */
+  internal val typing: ((String, Options, TypingWords) -> List<TypedOption>)? = null,
 ) {
   enum class Kind { Toggle, Single, Multi, Text, Range }
 
@@ -466,6 +468,7 @@ private object Catalogue {
     // Every photo has a month, and the months leave out When's own filter.
     without = { o -> o.months?.sumOf { it.count } },
     has = { a, _ -> a.hasAssets },
+    typing = { text, o, words -> typedDates(text, o.months.orEmpty(), words.monthNames) },
   )
 
   val places = SearchWidget(

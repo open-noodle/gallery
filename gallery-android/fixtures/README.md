@@ -14,6 +14,8 @@ gallery-android/fixtures/
   backup/flutter_queries.json            the SQL of BackupRepository as it reaches SQLite, with its tables
   actions/appendix-b.json                the action matrix (spec appendix B)
   search_layout/search_layout.json       search's widget layout and catalogue, from the iOS build's tests (below)
+  search_fuzzy/search_fuzzy.json         fuzzy matching and list search, from the iOS build's tests (below)
+  search_typing/search_typing.json       the typing panel's list, Return and the widgets' suggestions, from the iOS build's tests
 mobile/test/gallery/native_fixtures/     the Dart exporters (they are tests)
 ```
 
@@ -156,6 +158,54 @@ optional `limit`), `drawnHas`, `drawnFirst`, `drawnLast`, `hiddenIds`, `quickIds
 `restore`, `reset`, `removeQuick`, `moveQuick` (`id`, `to`), `markEdited`; or a boolean, true when the layout changed: `addQuick`,
 `moveEarlier`, `moveLater`, `moveToStart`, `moveToEnd`. `stepSize` resizes to the handle's next size and answers it.
 
+## Search fuzzy matching and typing (`search_fuzzy`, `search_typing`, shared with iOS)
+
+Android search spec 6.1 and section 6 ("Shared fixtures with iOS"). Written, like `search_layout`, from the assertions of the iOS build's
+tests, one case per Swift test, with no exporter: `search_fuzzy` from `FuzzyMatchTests.swift` and `ListSearchTests.swift`,
+`search_typing` from `TypingTests.swift`, `TypingActionsTests.swift` and `SearchWidgetsTests.suggestionsComeFromTheWidgets`. Where an iOS
+test checks less than the whole list (`contains`, at most three), the case lists the whole answer. iOS tests that need a screen,
+strings or App (`aNewSourceFindsItsPlace`, the entry points, `TypingModelTests`, `TypingActsTests`) stay tests in each app.
+
+| suite | `fn` | input | expected |
+| --- | --- | --- | --- |
+| search_fuzzy | `matches` | `name`, `typed` | `{matches}`: some score |
+| | `ranked` | `items: [[name, count or null]]`, `typed` | `{names}` best first |
+| | `isSame` | `name`, `typed` | `{same}`: Return's exact match |
+| | `words` | `text` | `{words}` folded |
+| | `kept` | `items` (each its list of names), `typed` | `{kept}`: the indexes kept, in order |
+| | `listQuery` | `text`, `tokens: [[id, name]]`, optional `ops` (`add` a person, `type` a text, `remove` an id) | `{people, words, isEmpty}`; with `ops`, `{text, tokens, isEmpty}` after them |
+| | `listPeople` | `people: [{id, name, count}]`, `text`, `tokens` | `{names}` the `@` panel offers |
+| | `peopleOf` | `items`: each item's tokens | `{people}` counted, by name |
+| | `listSections` | `people`, `text`, `tokens`, `counted` | `{sections}` as rows (below) |
+| search_typing | `sectionIds` | `context`, `text` | `{ids}` of the sections, in order |
+| | `section` | `context`, `text`, `only` (a section id, or `last`), `show`, `rows` | `{section}` or null |
+| | `sections` | `context`, `text`, `show`, `rows` | `{sections}` |
+| | `returnEffect` | `context`, `text` | `{effect}` Return runs, or null |
+| | `prefixes` | | `{chars, labels}` |
+| | `apply` | `effects` (an effect, or `recall` of a search), optional `fixed` (a filter id) | `{applied, states}` after each |
+| | `submit` | `text` | `{query}` the field submits, or null |
+| | `asks` | `target: [selection or results, n]` | `{asks}` before adding all |
+| | `suggest` | `widget` (or `all`), `text`, `options`, `words`, `rows` | `{rows}` |
+
+**Context.** `scope` and `back` are scopes written `photos`, `album:<id>`, `space:<id>`, `person:<id>`, `favorites`; `backName`;
+`words` maps string keys to names (a key not in it is itself, `N stars`, dates as below); `options` the loaded lists (`none`: nothing
+loaded), with `merge` replacing some of them; `server`: `none` before the server answers, else a Gallery with options; `scopes`: the
+albums and spaces (`scope`, `name`, `count`, `canAdd`); `recents.ops`: `record` a search, `opened` a scope, `clear`, in order; `state`:
+the search; `selected`, `total`, `adds` (`none`, `albumsOnly`, `albumsAndSpaces`, `albumsAndOtherSpaces`), `isOffline`, `isReadOnly`,
+`panel: {id, target}`; `actions`: `{id, title: "key k" or "counted k", target, destructive, offered: "notReadOnly", effect: "open <page>"}`,
+and `selectionOffer`, the selection bar's entries, which put the selection's own actions (`TypingAction.selection`) in front of the
+others that are not the selection's; `runnable`, with `*actions` for every action's id and `*panels` for the three pickers.
+
+**Rows.** `show` names the section's fields (`id`, `title`, `style`, `canClear`, `canClose`), `rows` the row's: `title` (in the
+context's words: a count after its name, `looks like x`, `Back to x`, `name “x”`), `subtitle` and section titles as the model holds them
+(`key k`, `verbatim v`, `counted k n`, `named k v`), `primary`, `secondary`, `count`, `icon` (`symbol`, `widget`, `face`, `pet`,
+`cover album`, `cover space`: which symbol is each app's own), `name`, `greyed`, `chosen`, `here`, `return`, `destructive`. One field is
+written bare; several as an object without the empty ones (null, false, `[]`). **Effects:** `addFilter <widget> <option id>`,
+`lookLike <text>`, `recall`, `moveScope <scope>`, `back`, `open <page>`, `action <id>`, `subpanel <id>`, `type <text>`,
+`addTo <scope>`, `create <name>`, `closePanel`. **Dates:** `year 2024`, `month 2024-6`, `decade 2020`. **Searches:** `people:
+[[filterId, name, profile]]`, `tags: [[id, value]]`, `place: [country, city]`, `favoritesOnly`, `query`; written back without their
+defaults, with `date` and `order`.
+
 ## Kotlin runner
 
 `gallery-android/testing/fixtures` (`:testing:fixtures`, test support, plain JVM, seen by other modules only through `testImplementation`):
@@ -175,7 +225,8 @@ optional `limit`), `drawnHas`, `drawnFirst`, `drawnLast`, `hiddenIds`, `quickIds
 - The sync scenarios run in `core:sync` (`SyncFixtureTest`): the engine against a server that answers as recorded, compared
   after every sync call. What it does instead where a scenario is tagged `native-differs` or `native-undefined` is written there.
 
-- `search_layout` runs in `core:rest` (`SearchLayoutFixtureTest`, one JUnit test per case), beside the search code it exercises.
+- `search_layout`, `search_fuzzy` and `search_typing` run in `core:rest` (`SearchLayoutFixtureTest`, `SearchFuzzyFixtureTest`,
+  `SearchTypingFixtureTest`, one JUnit test per case), beside the search code they exercise.
 
 - The action matrix and the viewer's table run in `core:api` (`ActionFixtureTest`, `ViewerFixtureTest`), row by row, with device deletion
   allowed, as the Flutter app has it. What differs while it is off is `EligibilityTest`'s.

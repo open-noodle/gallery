@@ -83,13 +83,17 @@ class SuggestionsTest {
   }
 
   @Test
-  fun `three of each at most, ranked by where the text is, then by count`() {
+  fun `three of each at most, ranked by the fuzzy rule, then by count`() {
     val result = matcher.match("be", kyoto)
     assertEquals(listOf("Ben"), result.people.map { it.person.name })
     assertEquals(listOf("beach"), result.tags.map { it.tag.value })
     assertEquals(listOf("Berlin"), result.places.map { it.city })
+    // Android search spec 6.1, D9: a word's start, never inside a word ("Ole"); equals by count, then as listed.
     val ranked = SuggestionMatcher.rank(listOf("Ann Lee" to 1, "Leon" to 1, "Ole" to 9, "Leah" to 5), "le", { listOf(it.first) }, { it.second })
-    assertEquals(listOf("Leah", "Leon", "Ann Lee", "Ole"), ranked.map { it.first })
+    assertEquals(listOf("Leah", "Ann Lee", "Leon"), ranked.map { it.first })
+    // A typo from three letters, and the whole name above its start.
+    assertEquals(listOf("Lisbon"), SuggestionMatcher.rank(listOf("Lisbon", "Kyoto"), "lisbn", { listOf(it) }, { null }))
+    assertEquals(listOf("Anna", "Annabel"), SuggestionMatcher.rank(listOf("Annabel" to 9, "Anna" to 2), "anna", { listOf(it.first) }, { it.second }).map { it.first })
   }
 
   @Test
