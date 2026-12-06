@@ -37,7 +37,7 @@ attention: 1 photo needs your attention | 12,479 photos are backed up.
 trashed: 2 photos are in your server's trash | They are not uploaded again. 12,478 photos are backed up.
 empty: There is nothing to back up yet | The albums you chose hold no photos that could be copied.
 only-picked: Only the 214 photos you chose are backed up | Gallery cannot see the rest, so it cannot say whether they are safe.
-some: 12,460 photos are backed up | 12 more are kept as other copies. You left 2 out.
+some: 12,460 photos are backed up | 12 more are kept as other copies. You left 2 out. 3 more are kept off the server, as you chose.
 kept: Your server keeps other copies of 3 photos | These photos are on your server in another copy, which it keeps instead. They are not uploaded again.
 done: All 12,480 photos are backed up | Checked: 4 minutes ago
 done-one: Your photo is backed up | Checked: 4 minutes ago

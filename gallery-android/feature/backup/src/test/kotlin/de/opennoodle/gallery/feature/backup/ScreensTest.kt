@@ -502,6 +502,14 @@ class ScreensTest {
   }
 
   @Test
+  fun `what was kept off the server says no reason, and can be uploaded again`() {
+    list(BackupGroup.KeptOff, listOf(photo(1, reason = null)))
+    node("photo:IMG_1.jpg").assertIsDisplayed()
+    tap("upload-again:IMG_1.jpg")
+    assertEquals(listOf("retry IMG_1.jpg"), done)
+  }
+
+  @Test
   fun `an empty list says so`() {
     list(BackupGroup.Failed, emptyList())
     node("nothing-left").assertIsDisplayed()

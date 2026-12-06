@@ -137,6 +137,7 @@ internal val BackupGroup.title: StringKey
     BackupGroup.InServerTrash -> S.backup_group_trash
     BackupGroup.NotSupported -> S.backup_group_unsupported
     BackupGroup.LeftOut -> S.backup_group_left_out
+    BackupGroup.KeptOff -> S.backup_group_kept_off
   }
 
 private val BackupGroup.lead: StringKey?
@@ -149,6 +150,7 @@ private val BackupGroup.lead: StringKey?
     BackupGroup.InServerTrash -> S.backup_lead_trash
     BackupGroup.NotSupported -> S.backup_lead_unsupported
     BackupGroup.LeftOut -> S.backup_lead_left_out
+    BackupGroup.KeptOff -> S.backup_lead_kept_off
   }
 
 @Composable
@@ -257,6 +259,7 @@ private fun PhotoRow(photo: BackupPhoto, state: PhotosState, modifier: Modifier,
     when (state.group) {
       BackupGroup.InServerTrash -> if (photo.remote != null) QuietButton(tr(S.restore), "restore:${photo.item.name}", enabled = !state.away && !busy) { actions.restore(photo) }
       BackupGroup.LeftOut -> QuietButton(tr(S.backup_after_all), "take-back:${photo.item.name}") { actions.retry(listOf(photo)) }
+      BackupGroup.KeptOff -> QuietButton(tr(S.backup_allow_again), "upload-again:${photo.item.name}") { actions.retry(listOf(photo)) }
       else -> Unit
     }
   }

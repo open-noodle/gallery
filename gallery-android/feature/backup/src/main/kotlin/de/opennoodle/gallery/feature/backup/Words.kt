@@ -136,6 +136,7 @@ fun Strings.detail(said: Said, moments: Moments, now: Long, carriesOn: Boolean):
   Case.Kept -> get(S.backup_lead_kept)
   Case.Some -> listOfNotNull(
     if (said.kept > 0) count(S.backup_detail_kept, said.kept) else null, if (said.leftOut > 0) count(S.backup_detail_left_out, said.leftOut) else null,
+    if (said.keptOff > 0) count(S.backup_detail_kept_off, said.keptOff) else null,
     if (said.cardOut) get(S.backup_problem_card_text) else null,
   ).joinToString(" ")
   Case.Done -> said.since?.let { get(S.backup_detail_checked, "time" to moments.past(it, now)) }

@@ -95,7 +95,8 @@ internal object Pages {
     )
     BackupGroup.Waiting -> listOf(photo(1), photo(2, tooLong, PhotoReason.NoRoom), photo(3, reason = PhotoReason.Hashing, hashed = false)) + List(8) { photo(10L + it) }
     BackupGroup.NeedsAttention -> listOf(photo(1), photo(2))
-    BackupGroup.LeftOut -> listOf(photo(1, reason = PhotoReason.TooLarge(0)), photo(2, reason = PhotoReason.Unreadable))
+    BackupGroup.LeftOut -> listOf(photo(1, reason = PhotoReason.TooLarge(0)), photo(2, reason = PhotoReason.Unreadable), photo(3, reason = null))
+    BackupGroup.KeptOff -> listOf(photo(1, reason = null), photo(2, reason = null))
     else -> listOf(photo(1, reason = null), photo(2, tooLong, reason = null), photo(3, reason = null, remote = null))
   }
 

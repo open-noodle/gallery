@@ -347,7 +347,7 @@ private class DeletedOnServerWork(
     val keys = core.backup.deletedOnServer().map { it.device }.filter { chosen?.contains(it) ?: true }
     if (keys.isEmpty()) return@act
     core.backup.keepOnDevice(keys)
-    say(strings().get(S.actions_device_kept, "count" to keys.size))
+    say(strings().get(S.backup_kept_off_count, "count" to keys.size))
   }
 
   override fun back() = leave()
