@@ -52,6 +52,10 @@ import de.opennoodle.gallery.feature.search.SearchCount
 import de.opennoodle.gallery.feature.search.SearchMessages
 import de.opennoodle.gallery.feature.search.SearchModel
 import de.opennoodle.gallery.feature.search.SearchSession
+import de.opennoodle.gallery.feature.search.SearchMoving
+import de.opennoodle.gallery.feature.search.LocalSearchScopeName
+import de.opennoodle.gallery.core.rest.search.SearchSpaces
+import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.feature.shell.SearchPage
 import de.opennoodle.gallery.ui.timeline.LocalGridPlace
 import kotlinx.coroutines.flow.SharingStarted
@@ -94,6 +98,24 @@ fun rememberSearchSession(core: AppCore, session: Session, model: MainViewModel)
       save = { state -> model.navigate { it.searched { at -> at.copy(state = state) } } },
       typing = typingOf(core, user, coroutines),
     )
+  }
+  // Albums and spaces as where it looks (21h): the search follows the pages, and typing's `/` rows move it.
+  val moving = remember(core, session, search) {
+    // The spaces the timeline shows, once their list is read: the people a moving search takes along (11.3).
+    val spaces = core.collections.spaces.map { list -> SearchSpaces(list.filter { it.showsInTimeline }.map { "${it.id}" }.toSet()) }
+      .stateIn(coroutines, SharingStarted.Eagerly, SearchSpaces())
+    val user = session.account.userId.toString()
+    SearchMoving(
+      search, model::navigate,
+      scopeOf = { route -> PageSearch.scopeOf(route, Tab.Photos, core.photos.state.value.view, user) },
+      library = { SearchScope.Photos(core.photos.state.value.view) },
+      libraryAnchor = { SearchSession.anchorOf(core.pageTimelines, PageSearch.photosRoot) },
+      spaces = { spaces.value },
+    ).also { it.wire(search.typing) }
+  }
+  DisposableEffect(model, moving) {
+    model.follows = moving::follow
+    onDispose { model.follows = { _, after -> after } }
   }
   DisposableEffect(search) { onDispose { search.follow(null) } }
   // An album or a space opened is one of "Recently opened" (search spec 4.4).
@@ -180,14 +202,29 @@ private fun SearchChrome(core: AppCore, search: SearchSession, close: () -> Unit
   }
   CompositionLocalProvider(
     LocalSearchFaces provides faces, LocalRecentPeople provides recent, LocalBackDepth provides (at?.depth ?: 0), LocalSearchCovers provides covers,
+    LocalSearchScopeName provides { scope -> scopeName(core, scope) },
   ) {
     Box(Modifier.fillMaxSize()) {
       // Under the page's title, which keeps the count; above the field.
       val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 72.dp
       SearchMessages(open, Modifier.padding(top = top, bottom = 88.dp))
-      SearchControls(open, close, typing = search.typing)
+      SearchControls(open, close, typing = search.typing, dropped = search.dropped)
     }
   }
+}
+
+/** The name of the album or space a scope pill stands for (4.7), as the collections have it; null while it is not here. */
+@Composable
+private fun scopeName(core: AppCore, scope: SearchScope): String? {
+  val flow = remember(core, scope) {
+    when (scope) {
+      is SearchScope.Album -> RemoteId.parse(scope.album)?.let { id -> core.collections.album(id).map { it?.album?.name } }
+      is SearchScope.SpaceAlbum -> RemoteId.parse(scope.album)?.let { id -> core.collections.album(id).map { it?.album?.name } }
+      is SearchScope.Space -> RemoteId.parse(scope.space)?.let { id -> core.collections.space(id).map { it?.name } }
+      else -> null
+    }
+  }
+  return (flow ?: return scope.name).collectAsStateWithLifecycle(scope.name).value
 }
 
 /**

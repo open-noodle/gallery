@@ -112,8 +112,15 @@ class MainViewModel(
     }
   }
 
+  /**
+   * What follows each change of the navigation: the search taking itself along to a page pushed over it, or back with a page left
+   * (slice 21h). The signed-in session's search sets it; [before] and [after] are the navigation around one change.
+   */
+  var follows: (before: Navigation, after: Navigation) -> Navigation = { _, after -> after }
+
   fun navigate(change: (Navigation) -> Navigation) {
-    saved[NAVIGATION] = Json.encodeToString(change(navigation(navigation.value)))
+    val before = navigation(navigation.value)
+    saved[NAVIGATION] = Json.encodeToString(follows(before, change(before)))
   }
 
   /** Signed in: what waited is opened now. */

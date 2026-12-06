@@ -191,6 +191,24 @@ internal class Words(private val s: Strings) {
 
   fun addCount(count: Int) = s.get(S.search_add_count, "count" to count)
 
+  /** What a move left behind, said briefly (11.3): "Anna isn't in this space". An unnamed person is "Unknown". */
+  fun dropped(dropped: SearchDropped): String {
+    val names = ListFormatter.getInstance(locale).format(dropped.names.map { it.ifBlank { s.get(S.unknown) } })
+    val key = when (dropped.into) {
+      is SearchScope.Space, is SearchScope.SpacePerson -> S.search_not_in_space
+      is SearchScope.Album, is SearchScope.SpaceAlbum -> S.search_not_in_album
+      is SearchScope.Photos -> S.search_not_in_library
+      else -> S.search_not_searched_here
+    }
+    return s.get(key, "count" to dropped.names.size, "names" to names)
+  }
+
+  /** The scope pill's name (4.7, table 1): the page's own name, else what it is. */
+  fun scopeName(scope: SearchScope, name: String?): String = name?.takeIf { it.isNotBlank() } ?: when (scope) {
+    is SearchScope.Space -> s.get(S.spaces_space)
+    else -> s.get(S.album)
+  }
+
   /** A widget's values, for TalkBack: "Anna and Ben". */
   fun values(values: List<WidgetText>): String =
     if (values.isEmpty()) "" else ListFormatter.getInstance(locale).format(values.map(::text))

@@ -1,6 +1,14 @@
 package de.opennoodle.gallery.ui.design.components
 
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.background
@@ -93,6 +101,30 @@ fun SecondButton(
   text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false, icon: ImageVector? = null, fill: Boolean = true,
   small: Boolean = false,
 ) = LargeButton(text, onClick, modifier, enabled, busy, icon, fill, ButtonDefaults.filledTonalButtonColors(), small)
+
+/**
+ * The smallest form of [SecondButton], a pill of choice (search's scope pill, Android search spec 4.1, 10.4): 32 dp, tonal, its
+ * [icon], its [text] when there is one (at most 140 dp), and a drop-down arrow. [label] names it to TalkBack when [text] is hidden.
+ */
+@Composable
+fun PillButton(text: String?, icon: ImageVector, label: String, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+  val colors = MaterialTheme.colorScheme
+  Row(
+    modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(16.dp)).background(colors.secondaryContainer)
+      .clickable(role = Role.Button, onClick = onClick).semantics(mergeDescendants = true) { contentDescription = label }.testTag(tag)
+      .padding(start = 10.dp, end = 4.dp),
+    Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
+  ) {
+    Icon(icon, null, Modifier.size(18.dp), tint = colors.onSecondaryContainer)
+    if (text != null) {
+      Text(
+        text, Modifier.widthIn(max = 140.dp).testTag("$tag-name"), colors.onSecondaryContainer, style = MaterialTheme.typography.labelLarge,
+        maxLines = 1, overflow = TextOverflow.Ellipsis,
+      )
+    }
+    Icon(Icons.ArrowDropDown, null, Modifier.size(18.dp), tint = colors.onSecondaryContainer)
+  }
+}
 
 /** The final step of an action that removes something. */
 @Composable

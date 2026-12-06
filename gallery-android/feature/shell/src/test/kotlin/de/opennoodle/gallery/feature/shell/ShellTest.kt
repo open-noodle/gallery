@@ -3,6 +3,7 @@ package de.opennoodle.gallery.feature.shell
 import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.Page
 import de.opennoodle.gallery.core.model.SearchAt
+import de.opennoodle.gallery.core.model.SearchStopAt
 import de.opennoodle.gallery.core.model.RemoteId
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.assertIsNotFocused
@@ -415,6 +416,19 @@ class ShellTest {
     assertEquals("the page stays", 1, stage.navigation.pages.size)
     back()
     assertEquals(emptyList<Any>(), stage.navigation.pages)
+  }
+
+  @Test
+  fun `on a page the search moved to, Back leaves the page rather than ending the search`() {
+    stage.hasSearch = true
+    show()
+    stage.navigation = stage.navigation.push(Route.Album(RemoteId(1, 1)))
+    compose.waitForIdle()
+    val stop = SearchStopAt(Tab.Photos, 0, Page.rootOf(Tab.Photos), "{}")
+    stage.navigation = stage.navigation.search(SearchAt(Tab.Photos, 1, stage.navigation.topPage, "{}", trail = listOf(stop)), Policy())
+    compose.waitForIdle()
+    back()
+    assertEquals("the page leaves (search spec 5.1, item 7), and search walks the search back with it", emptyList<Any>(), stage.navigation.pages)
   }
 
   @Test

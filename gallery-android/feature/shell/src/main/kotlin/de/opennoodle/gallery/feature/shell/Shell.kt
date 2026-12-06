@@ -309,9 +309,10 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
 
   fun endSearch() = actions.navigate { it.search(null, state.policy) }
 
-  // Back ends the search before it leaves the page it is on (5.1): its layer stands at that page's depth.
+  // Back ends the search before it leaves the page it is on (5.1): its layer stands at that page's depth. On a page the search moved
+  // to, Back leaves the page instead, and the search goes back with it (item 7).
   CompositionLocalProvider(LocalBackDepth provides (navigation.search?.depth ?: 0)) {
-    OnBack(BackLayer.Search, navigation.searching) { endSearch() }
+    OnBack(BackLayer.Search, navigation.searching && navigation.search?.backStop == null) { endSearch() }
   }
   val pull = remember { BackPull() }
   val scope = rememberCoroutineScope()

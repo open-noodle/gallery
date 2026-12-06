@@ -5,7 +5,9 @@ import de.opennoodle.gallery.core.api.TimelineAnchor
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.SearchAnchor
 import de.opennoodle.gallery.core.model.SearchAt
+import de.opennoodle.gallery.core.rest.search.Filters
 import de.opennoodle.gallery.core.rest.search.OpenSearch
+import de.opennoodle.gallery.core.rest.search.SearchJson
 import de.opennoodle.gallery.core.rest.search.Options
 import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.rest.search.SearchState
@@ -13,7 +15,10 @@ import de.opennoodle.gallery.core.rest.search.TypingModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
@@ -54,6 +59,8 @@ class SearchSession(
     val before = now
     val was = before?.let { OpenSearch(it.scope, it.model.state.value) }
     val scope = at?.let(PageSearch::scopeOf)
+    // The page it moved on from, for "Back to …" (21h).
+    val back = at?.trail?.lastOrNull()?.let { SearchJson.scope(it.scope) }
     if (at == null || scope == null) {
       end()
       return typing.follow(was, null)
@@ -63,11 +70,11 @@ class SearchSession(
       _at.value = at
       val state = PageSearch.stateOf(at)
       if (state != before.model.state.value) before.model.update { state }
-      return typing.follow(was, OpenSearch(scope, state))
+      return typing.follow(was, OpenSearch(scope, state), back)
     }
     end()
     // A search that ended or moved to another page is a recent; one that changed on its page is not.
-    typing.follow(was, OpenSearch(scope, PageSearch.stateOf(at)))
+    typing.follow(was, OpenSearch(scope, PageSearch.stateOf(at)), back)
     val job = SupervisorJob(work.coroutineContext[Job])
     val inside = CoroutineScope(work.coroutineContext + job)
     val model = open(scope, PageSearch.stateOf(at), warmed(scope), inside)
@@ -81,6 +88,16 @@ class SearchSession(
     now = Open(at, scope, model, job)
     _at.value = at
     _model.value = model
+  }
+
+  private val _dropped = Channel<SearchDropped>(Channel.BUFFERED)
+
+  /** What a move dropped (21h, search spec 11.3): the chrome says so in a toast, each once. */
+  val dropped: Flow<SearchDropped> = _dropped.receiveAsFlow()
+
+  /** A move into [into] dropped [filters]: said only when it dropped people; a filter the page fixes is only left unsent. */
+  fun tell(filters: Filters, into: SearchScope) {
+    if (filters.people.isNotEmpty()) _dropped.trySend(SearchDropped(filters.people.map { it.name }, into))
   }
 
   /** Back on the page's own photos, where they stood. */
@@ -100,3 +117,6 @@ class SearchSession(
       pages.position(page)?.let { SearchAnchor(it.row.high, it.row.low, it.day, it.offset) }
   }
 }
+
+/** People a move left behind, by name ("" for one unnamed), and the scope it moved into. */
+data class SearchDropped(val names: List<String>, val into: SearchScope)

@@ -102,12 +102,14 @@ import de.opennoodle.gallery.core.rest.search.TypingModel
 import de.opennoodle.gallery.core.rest.search.TypingSection
 import de.opennoodle.gallery.core.rest.search.TypingWords
 import de.opennoodle.gallery.core.rest.search.WidgetText
+import de.opennoodle.gallery.core.rest.search.hasScopeControl
 import de.opennoodle.gallery.core.rest.search.remove
 import de.opennoodle.gallery.core.rest.search.tokens
 import de.opennoodle.gallery.ui.design.components.Face
 import de.opennoodle.gallery.ui.design.components.FacePicture
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.MainButton
+import de.opennoodle.gallery.ui.design.components.PillButton
 import de.opennoodle.gallery.ui.design.components.QuietButton
 import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.components.SecondButton
@@ -121,6 +123,9 @@ import de.opennoodle.gallery.ui.motion.Spring
 // Typing in the field (search spec 4.4, 5.2, A4, D6; iOS `TypingPanel.swift`, `SearchViews.swift`): the field's tokens and text, the
 // panel standing on the field over the keyboard, and its prefix chips. The panel names no source: it draws the sections the
 // registry gives, each by its style and each row by its icon.
+
+/** The name of an album's or a space's page, lent by App for the scope pill (4.7); null while it is not known. */
+val LocalSearchScopeName = staticCompositionLocalOf<@Composable (SearchScope) -> String?> { { it.name } }
 
 /** Albums' and spaces' covers, lent by App: a cover photo's id and the side in pixels. Without them a cover is its colour. */
 val LocalSearchCovers = staticCompositionLocalOf<(String, Int) -> FacePicture?> { { _, _ -> null } }
@@ -259,8 +264,9 @@ internal fun rememberTypingContext(model: SearchModel, typing: TypingModel, sele
   val recents by typing.recents.collectAsStateWithLifecycle()
   val scopes by typing.scopes.collectAsStateWithLifecycle()
   val panel by typing.panel.collectAsStateWithLifecycle()
-  return remember(model, typing, state, options, server, total, online, recents, scopes, panel, selected) {
-    typing.context(OpenSearch(model.scope, state), options, server ?: SearchModel.UNREAD, selected, total, model.scope.fixedPerson(), isOffline = !online)
+  val back by typing.wayBack.collectAsStateWithLifecycle()
+  return remember(model, typing, state, options, server, total, online, recents, scopes, panel, selected, back) {
+    typing.context(OpenSearch(model.scope, state), options, server ?: SearchModel.UNREAD, selected, total, model.scope.fixedPerson(), isOffline = !online, back = back)
   }
 }
 
@@ -302,6 +308,19 @@ internal fun TypingField(model: SearchModel, ui: TypingUi, selected: Int, hide: 
     val room = constraints.maxWidth
     Layout(
       content = {
+        // The scope pill (4.7, table 1): where an album or a space is searched. It types `/` and opens typing, for the albums and
+        // spaces the search can move to and the way back. Its name goes once a token stands beside it, and at large text.
+        if (model.scope.hasScopeControl) {
+          val scope = model.scope
+          val name = words.scopeName(scope, LocalSearchScopeName.current(scope))
+          val large = LocalDensity.current.fontScale >= 1.5f
+          val shown = name.takeIf { tokens.isEmpty() && !large }
+          PillButton(shown, if (scope is SearchScope.Space) Icons.Spaces else Icons.AlbumsOutline, name, "search-scope") {
+            haptics.play(Haptic.Tick)
+            typing.type("/")
+            ui.focus.requestFocus()
+          }
+        }
         for (token in tokens) TokenChip(token, token.key == chosen, words, { if (chosen == token.key) take(token) else chosen = token.key }) { take(token) }
         Box(Modifier.onGloballyPositioned { ui.landing = it.boundsInRoot() }, contentAlignment = Alignment.CenterStart) {
           if (text.isEmpty() && tokens.isEmpty()) {
