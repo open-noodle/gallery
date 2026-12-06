@@ -16,6 +16,7 @@ object Suites {
     "actions" to "core:api, ActionFixtureTest",
     "viewer-eligibility" to "core:api, ViewerFixtureTest",
     "sync-canonical-schema" to "core:db, CanonicalExportTest",
+    "search_layout" to "core:rest, SearchLayoutFixtureTest",
   )
 
   val fixturesDir: File = File(requireNotNull(System.getProperty("gallery.fixtures.dir")) { "gallery.fixtures.dir is not set" })

@@ -1,0 +1,3033 @@
+{
+  "format": 1,
+  "suite": "search_layout",
+  "source": "gallery-ios/Tests/CoreModelTests/{SearchLayoutTests,SearchLayoutEditingTests,SearchWidgetsTests,SearchQuickBarTests}.swift",
+  "notes": "Written from the iOS build's test assertions (Android search spec 6, 'Shared fixtures with iOS'); there is no exporter. Sizes and ids are searchLayout's stored names (11.2). Entries are [id, size]. A packed widget is 'id row,column columnsxrows'. 'gated' lists ids the page or server does not show (isShown false); 'catalogue' narrows the widgets read() places by their introduced rule, 'introducedHidden' marks those introduced hidden. A layout step runs its ops in order on one layout and answers one result per op (null for an op that answers nothing); see fixtures/README.md.",
+  "cases": [
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutTests.swift > theFirstRunLayoutPacksAsTheMockup",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pack",
+          "input": {
+            "entries": [
+              [
+                "people",
+                "small"
+              ],
+              [
+                "when",
+                "small"
+              ],
+              [
+                "places",
+                "medium"
+              ],
+              [
+                "favorites",
+                "tile"
+              ],
+              [
+                "mediaType",
+                "strip"
+              ],
+              [
+                "archived",
+                "tile"
+              ],
+              [
+                "rating",
+                "row"
+              ],
+              [
+                "tags",
+                "strip"
+              ],
+              [
+                "camera",
+                "strip"
+              ],
+              [
+                "text",
+                "row"
+              ],
+              [
+                "albums",
+                "tile"
+              ],
+              [
+                "untagged",
+                "tile"
+              ]
+            ],
+            "columns": 4
+          },
+          "expected": {
+            "placed": [
+              "people 0,0 2x2",
+              "when 0,2 2x2",
+              "places 2,0 4x2",
+              "favorites 4,0 1x1",
+              "mediaType 4,1 2x1",
+              "archived 4,3 1x1",
+              "rating 5,0 4x1",
+              "tags 6,0 2x1",
+              "camera 6,2 2x1",
+              "text 7,0 4x1",
+              "albums 8,0 1x1",
+              "untagged 8,1 1x1"
+            ]
+          }
+        }
+      ],
+      "note": "The packer's first-run positions, Android spec 11.2."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutTests.swift > aWideWidgetNeverLandsMidRow",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "pack",
+          "input": {
+            "entries": [
+              [
+                "favorites",
+                "tile"
+              ],
+              [
+                "rating",
+                "row"
+              ],
+              [
+                "archived",
+                "tile"
+              ]
+            ],
+            "columns": 4
+          },
+          "expected": {
+            "placed": [
+              "favorites 0,0 1x1",
+              "rating 1,0 4x1",
+              "archived 0,1 1x1"
+            ]
+          }
+        }
+      ],
+      "note": "The test's 200 random layouts (no overlap, 4-wide at column 0) stay a test in each app."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutTests.swift > thePackedOrderIsTheReadingOrder",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[],\"quick\":[],\"v\":1,\"widgets\":[{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"rating\",\"size\":\"row\"},{\"id\":\"archived\",\"size\":\"tile\"},{\"id\":\"tags\",\"size\":\"strip\"}]}",
+            "catalogue": [
+              "favorites",
+              "rating",
+              "archived",
+              "tags"
+            ],
+            "ops": [
+              {
+                "op": "inPackedOrder"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                [
+                  "favorites",
+                  "tile"
+                ],
+                [
+                  "archived",
+                  "tile"
+                ],
+                [
+                  "tags",
+                  "strip"
+                ],
+                [
+                  "rating",
+                  "row"
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "note": "Already in reading order, nothing moves.",
+            "ops": [
+              {
+                "op": "inPackedOrder"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                [
+                  "people",
+                  "small"
+                ],
+                [
+                  "when",
+                  "small"
+                ],
+                [
+                  "places",
+                  "medium"
+                ],
+                [
+                  "favorites",
+                  "tile"
+                ],
+                [
+                  "mediaType",
+                  "strip"
+                ],
+                [
+                  "archived",
+                  "tile"
+                ],
+                [
+                  "rating",
+                  "row"
+                ],
+                [
+                  "tags",
+                  "strip"
+                ],
+                [
+                  "camera",
+                  "strip"
+                ],
+                [
+                  "text",
+                  "row"
+                ],
+                [
+                  "albums",
+                  "tile"
+                ],
+                [
+                  "untagged",
+                  "tile"
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutTests.swift > undrawnEntriesKeepTheirPlaceAfterTheDrawnOneBeforeThem",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"v\":1,\"widgets\":[{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"lens\",\"size\":\"small\"},{\"id\":\"rating\",\"size\":\"row\"},{\"id\":\"camera\",\"size\":\"strip\"},{\"id\":\"archived\",\"size\":\"tile\"}],\"hidden\":[],\"quick\":[]}",
+            "catalogue": [
+              "favorites",
+              "rating",
+              "camera",
+              "archived"
+            ],
+            "gated": [
+              "camera"
+            ],
+            "ops": [
+              {
+                "op": "inPackedOrder"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                [
+                  "favorites",
+                  "tile"
+                ],
+                [
+                  "lens",
+                  "small"
+                ],
+                [
+                  "archived",
+                  "tile"
+                ],
+                [
+                  "rating",
+                  "row"
+                ],
+                [
+                  "camera",
+                  "strip"
+                ]
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutTests.swift > largeTextPacksInTwoColumns",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "spans",
+          "input": {
+            "columns": 2
+          },
+          "expected": {
+            "spans": [
+              "1x1",
+              "2x1",
+              "2x2",
+              "2x1",
+              "2x2",
+              "2x4"
+            ]
+          }
+        },
+        {
+          "fn": "pack",
+          "input": {
+            "entries": [
+              [
+                "people",
+                "small"
+              ],
+              [
+                "when",
+                "small"
+              ],
+              [
+                "places",
+                "medium"
+              ],
+              [
+                "favorites",
+                "tile"
+              ],
+              [
+                "mediaType",
+                "strip"
+              ],
+              [
+                "archived",
+                "tile"
+              ]
+            ],
+            "columns": 2
+          },
+          "expected": {
+            "placed": [
+              "people 0,0 2x2",
+              "when 2,0 2x2",
+              "places 4,0 2x2",
+              "favorites 6,0 1x1",
+              "mediaType 7,0 2x1",
+              "archived 6,1 1x1"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutTests.swift > nothingStoredIsTheFirstRun",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "note": "The text is Android spec 11.2's first-run value.",
+            "ops": [
+              {
+                "op": "readable"
+              },
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "quickIds"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "text"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              true,
+              [
+                [
+                  "people",
+                  "small"
+                ],
+                [
+                  "when",
+                  "small"
+                ],
+                [
+                  "places",
+                  "medium"
+                ],
+                [
+                  "favorites",
+                  "tile"
+                ],
+                [
+                  "mediaType",
+                  "strip"
+                ],
+                [
+                  "archived",
+                  "tile"
+                ],
+                [
+                  "rating",
+                  "row"
+                ],
+                [
+                  "tags",
+                  "strip"
+                ],
+                [
+                  "camera",
+                  "strip"
+                ],
+                [
+                  "text",
+                  "row"
+                ],
+                [
+                  "albums",
+                  "tile"
+                ],
+                [
+                  "untagged",
+                  "tile"
+                ]
+              ],
+              [
+                "people",
+                "when",
+                "places"
+              ],
+              [],
+              "{\"hidden\":[],\"quick\":[\"people\",\"when\",\"places\"],\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"small\"},{\"id\":\"when\",\"size\":\"small\"},{\"id\":\"places\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"mediaType\",\"size\":\"strip\"},{\"id\":\"archived\",\"size\":\"tile\"},{\"id\":\"rating\",\"size\":\"row\"},{\"id\":\"tags\",\"size\":\"strip\"},{\"id\":\"camera\",\"size\":\"strip\"},{\"id\":\"text\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"tile\"},{\"id\":\"untagged\",\"size\":\"tile\"}]}"
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[],\"quick\":[\"people\",\"when\",\"places\"],\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"small\"},{\"id\":\"when\",\"size\":\"small\"},{\"id\":\"places\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"mediaType\",\"size\":\"strip\"},{\"id\":\"archived\",\"size\":\"tile\"},{\"id\":\"rating\",\"size\":\"row\"},{\"id\":\"tags\",\"size\":\"strip\"},{\"id\":\"camera\",\"size\":\"strip\"},{\"id\":\"text\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"tile\"},{\"id\":\"untagged\",\"size\":\"tile\"}]}",
+            "note": "What it writes reads back the same.",
+            "ops": [
+              {
+                "op": "readable"
+              },
+              {
+                "op": "stored"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              true,
+              {
+                "widgets": [
+                  [
+                    "people",
+                    "small"
+                  ],
+                  [
+                    "when",
+                    "small"
+                  ],
+                  [
+                    "places",
+                    "medium"
+                  ],
+                  [
+                    "favorites",
+                    "tile"
+                  ],
+                  [
+                    "mediaType",
+                    "strip"
+                  ],
+                  [
+                    "archived",
+                    "tile"
+                  ],
+                  [
+                    "rating",
+                    "row"
+                  ],
+                  [
+                    "tags",
+                    "strip"
+                  ],
+                  [
+                    "camera",
+                    "strip"
+                  ],
+                  [
+                    "text",
+                    "row"
+                  ],
+                  [
+                    "albums",
+                    "tile"
+                  ],
+                  [
+                    "untagged",
+                    "tile"
+                  ]
+                ],
+                "hidden": [],
+                "quick": [
+                  "people",
+                  "when",
+                  "places"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutTests.swift > aStoredLayoutIsDrawnAsStored",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"v\":1,\"widgets\":[{\"id\":\"tags\",\"size\":\"medium\"},{\"id\":\"people\",\"size\":\"large\"}],\"hidden\":[\"when\"],\"quick\":[\"tags\",\"favorites\"]}",
+            "catalogue": [
+              "people",
+              "when",
+              "tags",
+              "favorites"
+            ],
+            "ops": [
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "quickIds"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                [
+                  "tags",
+                  "medium"
+                ],
+                [
+                  "people",
+                  "large"
+                ],
+                [
+                  "favorites",
+                  "tile"
+                ]
+              ],
+              [
+                "when"
+              ],
+              [
+                "tags",
+                "favorites"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutTests.swift > unknownIdsAreKeptInPlaceAndWrittenBack",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"small\"},{\"id\":\"lens\",\"size\":\"small\"},{\"id\":\"when\",\"size\":\"huge\"}],\"hidden\":[\"screenshots\"],\"quick\":[\"lens\",\"people\"]}",
+            "catalogue": [
+              "people",
+              "when"
+            ],
+            "ops": [
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "quickIds"
+              },
+              {
+                "op": "text"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                [
+                  "people",
+                  "small"
+                ],
+                [
+                  "when",
+                  "small"
+                ]
+              ],
+              [],
+              [
+                "people"
+              ],
+              "{\"hidden\":[\"screenshots\"],\"quick\":[\"lens\",\"people\"],\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"small\"},{\"id\":\"lens\",\"size\":\"small\"},{\"id\":\"when\",\"size\":\"huge\"}]}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutTests.swift > newIdsArePlacedByTheirIntroducedRule",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"tile\"}],\"hidden\":[],\"quick\":[\"people\"]}",
+            "catalogue": [
+              "people",
+              "tags",
+              "camera"
+            ],
+            "introducedHidden": [
+              "camera"
+            ],
+            "ops": [
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "isNew"
+              },
+              {
+                "op": "quickIds"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                [
+                  "people",
+                  "tile"
+                ],
+                [
+                  "tags",
+                  "strip"
+                ]
+              ],
+              [
+                "camera"
+              ],
+              [
+                "camera"
+              ],
+              [
+                "people"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutTests.swift > aSizeNoLongerOfferedIsDrawnAtTheNearest",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"v\":1,\"widgets\":[{\"id\":\"tags\",\"size\":\"large\"},{\"id\":\"camera\",\"size\":\"row\"},{\"id\":\"people\",\"size\":\"strip\"},{\"id\":\"places\",\"size\":\"row\"}],\"hidden\":[],\"quick\":[]}",
+            "catalogue": [
+              "tags",
+              "camera",
+              "people",
+              "places"
+            ],
+            "ops": [
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "text"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                [
+                  "tags",
+                  "medium"
+                ],
+                [
+                  "camera",
+                  "strip"
+                ],
+                [
+                  "people",
+                  "small"
+                ],
+                [
+                  "places",
+                  "medium"
+                ]
+              ],
+              "{\"hidden\":[],\"quick\":[],\"v\":1,\"widgets\":[{\"id\":\"tags\",\"size\":\"large\"},{\"id\":\"camera\",\"size\":\"row\"},{\"id\":\"people\",\"size\":\"strip\"},{\"id\":\"places\",\"size\":\"row\"}]}"
+            ]
+          }
+        }
+      ],
+      "note": "Tags: Medium (4x2) is 2 from Large, Small 2.8. Camera: Strip is 2 from Row, Small 2.2. People: Tile and Small are both 1 from Strip, and Small is its default. Places: Tile 3, Small 2.2, Medium 1."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutTests.swift > gatedEntriesKeepTheirSlots",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "gated": [
+              "albums",
+              "people"
+            ],
+            "note": "People stays first though When now packs where it stood and the tiles fill beside it; Albums stays after Text.",
+            "ops": [
+              {
+                "op": "drawnHas",
+                "id": "albums"
+              },
+              {
+                "op": "drawnHas",
+                "id": "people"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "quickIds"
+              },
+              {
+                "op": "inPackedOrder"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              false,
+              false,
+              [],
+              [
+                "people",
+                "when",
+                "places"
+              ],
+              [
+                [
+                  "people",
+                  "small"
+                ],
+                [
+                  "when",
+                  "small"
+                ],
+                [
+                  "favorites",
+                  "tile"
+                ],
+                [
+                  "archived",
+                  "tile"
+                ],
+                [
+                  "mediaType",
+                  "strip"
+                ],
+                [
+                  "places",
+                  "medium"
+                ],
+                [
+                  "rating",
+                  "row"
+                ],
+                [
+                  "tags",
+                  "strip"
+                ],
+                [
+                  "camera",
+                  "strip"
+                ],
+                [
+                  "text",
+                  "row"
+                ],
+                [
+                  "albums",
+                  "tile"
+                ],
+                [
+                  "untagged",
+                  "tile"
+                ]
+              ]
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[\"albums\",\"tags\"],\"quick\":[\"people\",\"when\",\"places\"],\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"small\"},{\"id\":\"when\",\"size\":\"small\"},{\"id\":\"places\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"mediaType\",\"size\":\"strip\"},{\"id\":\"archived\",\"size\":\"tile\"},{\"id\":\"rating\",\"size\":\"row\"},{\"id\":\"tags\",\"size\":\"strip\"},{\"id\":\"camera\",\"size\":\"strip\"},{\"id\":\"text\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"tile\"},{\"id\":\"untagged\",\"size\":\"tile\"}]}",
+            "gated": [
+              "albums",
+              "people"
+            ],
+            "note": "A hidden widget gated off here is not listed in Hidden either.",
+            "ops": [
+              {
+                "op": "hiddenIds"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "tags"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutTests.swift > theQuickBarDrawsFiveWithoutCountingGatedOnes",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"v\":1,\"widgets\":[],\"hidden\":[],\"quick\":[\"albums\",\"favorites\",\"archived\",\"untagged\",\"people\",\"when\",\"tags\"]}",
+            "gated": [
+              "albums"
+            ],
+            "ops": [
+              {
+                "op": "quickDrawn"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "favorites",
+                "archived",
+                "untagged",
+                "people",
+                "when"
+              ]
+            ]
+          }
+        }
+      ],
+      "note": "iOS runs this through SearchQuickBar on an album page, which fixes Albums: gated here."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutTests.swift > anUnreadableLayoutFallsBackWithoutOverwriting",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{",
+            "ops": [
+              {
+                "op": "readable"
+              },
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "quickIds"
+              },
+              {
+                "op": "toStore"
+              },
+              {
+                "op": "markEdited"
+              },
+              {
+                "op": "toStore"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              false,
+              [
+                [
+                  "people",
+                  "small"
+                ],
+                [
+                  "when",
+                  "small"
+                ],
+                [
+                  "places",
+                  "medium"
+                ],
+                [
+                  "favorites",
+                  "tile"
+                ],
+                [
+                  "mediaType",
+                  "strip"
+                ],
+                [
+                  "archived",
+                  "tile"
+                ],
+                [
+                  "rating",
+                  "row"
+                ],
+                [
+                  "tags",
+                  "strip"
+                ],
+                [
+                  "camera",
+                  "strip"
+                ],
+                [
+                  "text",
+                  "row"
+                ],
+                [
+                  "albums",
+                  "tile"
+                ],
+                [
+                  "untagged",
+                  "tile"
+                ]
+              ],
+              [
+                "people",
+                "when",
+                "places"
+              ],
+              "{",
+              null,
+              "{\"hidden\":[],\"quick\":[\"people\",\"when\",\"places\"],\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"small\"},{\"id\":\"when\",\"size\":\"small\"},{\"id\":\"places\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"mediaType\",\"size\":\"strip\"},{\"id\":\"archived\",\"size\":\"tile\"},{\"id\":\"rating\",\"size\":\"row\"},{\"id\":\"tags\",\"size\":\"strip\"},{\"id\":\"camera\",\"size\":\"strip\"},{\"id\":\"text\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"tile\"},{\"id\":\"untagged\",\"size\":\"tile\"}]}"
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"v\":2,\"widgets\":[],\"hidden\":[],\"quick\":[]}",
+            "ops": [
+              {
+                "op": "readable"
+              },
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "quickIds"
+              },
+              {
+                "op": "toStore"
+              },
+              {
+                "op": "markEdited"
+              },
+              {
+                "op": "toStore"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              false,
+              [
+                [
+                  "people",
+                  "small"
+                ],
+                [
+                  "when",
+                  "small"
+                ],
+                [
+                  "places",
+                  "medium"
+                ],
+                [
+                  "favorites",
+                  "tile"
+                ],
+                [
+                  "mediaType",
+                  "strip"
+                ],
+                [
+                  "archived",
+                  "tile"
+                ],
+                [
+                  "rating",
+                  "row"
+                ],
+                [
+                  "tags",
+                  "strip"
+                ],
+                [
+                  "camera",
+                  "strip"
+                ],
+                [
+                  "text",
+                  "row"
+                ],
+                [
+                  "albums",
+                  "tile"
+                ],
+                [
+                  "untagged",
+                  "tile"
+                ]
+              ],
+              [
+                "people",
+                "when",
+                "places"
+              ],
+              "{\"v\":2,\"widgets\":[],\"hidden\":[],\"quick\":[]}",
+              null,
+              "{\"hidden\":[],\"quick\":[\"people\",\"when\",\"places\"],\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"small\"},{\"id\":\"when\",\"size\":\"small\"},{\"id\":\"places\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"mediaType\",\"size\":\"strip\"},{\"id\":\"archived\",\"size\":\"tile\"},{\"id\":\"rating\",\"size\":\"row\"},{\"id\":\"tags\",\"size\":\"strip\"},{\"id\":\"camera\",\"size\":\"strip\"},{\"id\":\"text\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"tile\"},{\"id\":\"untagged\",\"size\":\"tile\"}]}"
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"widgets\":[]}",
+            "ops": [
+              {
+                "op": "readable"
+              },
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "quickIds"
+              },
+              {
+                "op": "toStore"
+              },
+              {
+                "op": "markEdited"
+              },
+              {
+                "op": "toStore"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              false,
+              [
+                [
+                  "people",
+                  "small"
+                ],
+                [
+                  "when",
+                  "small"
+                ],
+                [
+                  "places",
+                  "medium"
+                ],
+                [
+                  "favorites",
+                  "tile"
+                ],
+                [
+                  "mediaType",
+                  "strip"
+                ],
+                [
+                  "archived",
+                  "tile"
+                ],
+                [
+                  "rating",
+                  "row"
+                ],
+                [
+                  "tags",
+                  "strip"
+                ],
+                [
+                  "camera",
+                  "strip"
+                ],
+                [
+                  "text",
+                  "row"
+                ],
+                [
+                  "albums",
+                  "tile"
+                ],
+                [
+                  "untagged",
+                  "tile"
+                ]
+              ],
+              [
+                "people",
+                "when",
+                "places"
+              ],
+              "{\"widgets\":[]}",
+              null,
+              "{\"hidden\":[],\"quick\":[\"people\",\"when\",\"places\"],\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"small\"},{\"id\":\"when\",\"size\":\"small\"},{\"id\":\"places\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"mediaType\",\"size\":\"strip\"},{\"id\":\"archived\",\"size\":\"tile\"},{\"id\":\"rating\",\"size\":\"row\"},{\"id\":\"tags\",\"size\":\"strip\"},{\"id\":\"camera\",\"size\":\"strip\"},{\"id\":\"text\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"tile\"},{\"id\":\"untagged\",\"size\":\"tile\"}]}"
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"v\":1,\"widgets\":[{\"id\":3}],\"hidden\":[],\"quick\":[]}",
+            "ops": [
+              {
+                "op": "readable"
+              },
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "quickIds"
+              },
+              {
+                "op": "toStore"
+              },
+              {
+                "op": "markEdited"
+              },
+              {
+                "op": "toStore"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              false,
+              [
+                [
+                  "people",
+                  "small"
+                ],
+                [
+                  "when",
+                  "small"
+                ],
+                [
+                  "places",
+                  "medium"
+                ],
+                [
+                  "favorites",
+                  "tile"
+                ],
+                [
+                  "mediaType",
+                  "strip"
+                ],
+                [
+                  "archived",
+                  "tile"
+                ],
+                [
+                  "rating",
+                  "row"
+                ],
+                [
+                  "tags",
+                  "strip"
+                ],
+                [
+                  "camera",
+                  "strip"
+                ],
+                [
+                  "text",
+                  "row"
+                ],
+                [
+                  "albums",
+                  "tile"
+                ],
+                [
+                  "untagged",
+                  "tile"
+                ]
+              ],
+              [
+                "people",
+                "when",
+                "places"
+              ],
+              "{\"v\":1,\"widgets\":[{\"id\":3}],\"hidden\":[],\"quick\":[]}",
+              null,
+              "{\"hidden\":[],\"quick\":[\"people\",\"when\",\"places\"],\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"small\"},{\"id\":\"when\",\"size\":\"small\"},{\"id\":\"places\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"mediaType\",\"size\":\"strip\"},{\"id\":\"archived\",\"size\":\"tile\"},{\"id\":\"rating\",\"size\":\"row\"},{\"id\":\"tags\",\"size\":\"strip\"},{\"id\":\"camera\",\"size\":\"strip\"},{\"id\":\"text\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"tile\"},{\"id\":\"untagged\",\"size\":\"tile\"}]}"
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "ops": [
+              {
+                "op": "toStore"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutEditingTests.swift > aMoveIsKeptInPackedOrderAndWritten",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "ops": [
+              {
+                "op": "toStore"
+              },
+              {
+                "op": "move",
+                "id": "people",
+                "to": 3
+              },
+              {
+                "op": "drawnIds"
+              },
+              {
+                "op": "packed",
+                "limit": 6
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "roundTrips"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              null,
+              [
+                "when",
+                "favorites",
+                "archived",
+                "mediaType",
+                "places",
+                "people",
+                "tags",
+                "camera",
+                "rating",
+                "text",
+                "albums",
+                "untagged"
+              ],
+              [
+                "when 0,0 2x2",
+                "favorites 0,2 1x1",
+                "archived 0,3 1x1",
+                "mediaType 1,2 2x1",
+                "places 2,0 4x2",
+                "people 4,0 2x2"
+              ],
+              true,
+              true
+            ]
+          }
+        }
+      ],
+      "note": "iOS checks the positions without the spans; the spans are the sizes'."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutEditingTests.swift > undrawnEntriesFollowTheirDrawnEntryThroughAMove",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"v\":1,\"widgets\":[{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"lens\",\"size\":\"small\"},{\"id\":\"archived\",\"size\":\"tile\"},{\"id\":\"camera\",\"size\":\"strip\"}],\"hidden\":[],\"quick\":[]}",
+            "catalogue": [
+              "favorites",
+              "archived",
+              "camera"
+            ],
+            "gated": [
+              "camera"
+            ],
+            "ops": [
+              {
+                "op": "move",
+                "id": "favorites",
+                "to": 1
+              },
+              {
+                "op": "stored"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              {
+                "widgets": [
+                  [
+                    "archived",
+                    "tile"
+                  ],
+                  [
+                    "camera",
+                    "strip"
+                  ],
+                  [
+                    "favorites",
+                    "tile"
+                  ],
+                  [
+                    "lens",
+                    "small"
+                  ]
+                ],
+                "hidden": [],
+                "quick": []
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutEditingTests.swift > hideAndRestore",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "ops": [
+              {
+                "op": "resize",
+                "id": "people",
+                "size": "large"
+              },
+              {
+                "op": "hide",
+                "id": "people"
+              },
+              {
+                "op": "drawnHas",
+                "id": "people"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "quickIds"
+              },
+              {
+                "op": "restore",
+                "id": "people"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "drawnLast"
+              },
+              {
+                "op": "edited"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              null,
+              false,
+              [
+                "people"
+              ],
+              [
+                "people",
+                "when",
+                "places"
+              ],
+              null,
+              [],
+              [
+                "people",
+                "small"
+              ],
+              true
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutEditingTests.swift > aResizeStoresItsSizeAndKeepsOthers",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"v\":1,\"widgets\":[{\"id\":\"tags\",\"size\":\"large\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"rating\",\"size\":\"row\"}],\"hidden\":[],\"quick\":[]}",
+            "catalogue": [
+              "tags",
+              "favorites",
+              "rating"
+            ],
+            "ops": [
+              {
+                "op": "resize",
+                "id": "rating",
+                "size": "tile"
+              },
+              {
+                "op": "stored"
+              },
+              {
+                "op": "resize",
+                "id": "tags",
+                "size": "strip"
+              },
+              {
+                "op": "stored"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              {
+                "widgets": [
+                  [
+                    "tags",
+                    "large"
+                  ],
+                  [
+                    "favorites",
+                    "tile"
+                  ],
+                  [
+                    "rating",
+                    "tile"
+                  ]
+                ],
+                "hidden": [],
+                "quick": []
+              },
+              null,
+              {
+                "widgets": [
+                  [
+                    "tags",
+                    "strip"
+                  ],
+                  [
+                    "favorites",
+                    "tile"
+                  ],
+                  [
+                    "rating",
+                    "tile"
+                  ]
+                ],
+                "hidden": [],
+                "quick": []
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutEditingTests.swift > aTapOnTheHandleStepsThroughTheSizes",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "ops": [
+              {
+                "op": "stepSize",
+                "id": "tags"
+              },
+              {
+                "op": "stepSize",
+                "id": "tags"
+              },
+              {
+                "op": "stepSize",
+                "id": "tags"
+              },
+              {
+                "op": "stepSize",
+                "id": "tags"
+              },
+              {
+                "op": "stepSize",
+                "id": "tags"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              "small",
+              "medium",
+              "tile",
+              "strip",
+              "small"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutEditingTests.swift > resetBringsBackTheDefaultsAndKeepsUnknownIds",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"v\":1,\"widgets\":[{\"id\":\"tags\",\"size\":\"medium\"},{\"id\":\"lens\",\"size\":\"small\"}],\"hidden\":[\"people\",\"screenshots\"],\"quick\":[\"tags\",\"lens\"]}",
+            "ops": [
+              {
+                "op": "reset"
+              },
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "quickIds"
+              },
+              {
+                "op": "stored"
+              },
+              {
+                "op": "edited"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              [
+                [
+                  "people",
+                  "small"
+                ],
+                [
+                  "when",
+                  "small"
+                ],
+                [
+                  "places",
+                  "medium"
+                ],
+                [
+                  "favorites",
+                  "tile"
+                ],
+                [
+                  "mediaType",
+                  "strip"
+                ],
+                [
+                  "archived",
+                  "tile"
+                ],
+                [
+                  "rating",
+                  "row"
+                ],
+                [
+                  "tags",
+                  "strip"
+                ],
+                [
+                  "camera",
+                  "strip"
+                ],
+                [
+                  "text",
+                  "row"
+                ],
+                [
+                  "albums",
+                  "tile"
+                ],
+                [
+                  "untagged",
+                  "tile"
+                ]
+              ],
+              [],
+              [
+                "people",
+                "when",
+                "places"
+              ],
+              {
+                "widgets": [
+                  [
+                    "people",
+                    "small"
+                  ],
+                  [
+                    "when",
+                    "small"
+                  ],
+                  [
+                    "places",
+                    "medium"
+                  ],
+                  [
+                    "favorites",
+                    "tile"
+                  ],
+                  [
+                    "mediaType",
+                    "strip"
+                  ],
+                  [
+                    "archived",
+                    "tile"
+                  ],
+                  [
+                    "rating",
+                    "row"
+                  ],
+                  [
+                    "tags",
+                    "strip"
+                  ],
+                  [
+                    "camera",
+                    "strip"
+                  ],
+                  [
+                    "text",
+                    "row"
+                  ],
+                  [
+                    "albums",
+                    "tile"
+                  ],
+                  [
+                    "untagged",
+                    "tile"
+                  ],
+                  [
+                    "lens",
+                    "small"
+                  ]
+                ],
+                "hidden": [
+                  "screenshots"
+                ],
+                "quick": [
+                  "people",
+                  "when",
+                  "places",
+                  "lens"
+                ]
+              },
+              true
+            ]
+          }
+        }
+      ],
+      "note": "iOS checks that lens and screenshots stay; Android spec 6.1 says where: after the defaults."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutEditingTests.swift > theQuickBarTakesFiveDrawnOnes",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"v\":1,\"widgets\":[],\"hidden\":[],\"quick\":[\"people\",\"albums\",\"when\",\"places\",\"tags\"]}",
+            "gated": [
+              "albums"
+            ],
+            "ops": [
+              {
+                "op": "isQuickFull"
+              },
+              {
+                "op": "addQuick",
+                "id": "favorites"
+              },
+              {
+                "op": "isQuickFull"
+              },
+              {
+                "op": "addQuick",
+                "id": "camera"
+              },
+              {
+                "op": "storedQuick"
+              },
+              {
+                "op": "addQuick",
+                "id": "people"
+              },
+              {
+                "op": "removeQuick",
+                "id": "when"
+              },
+              {
+                "op": "isQuickFull"
+              },
+              {
+                "op": "moveQuick",
+                "id": "people",
+                "to": 3
+              },
+              {
+                "op": "storedQuick"
+              },
+              {
+                "op": "edited"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              false,
+              true,
+              true,
+              false,
+              [
+                "people",
+                "albums",
+                "when",
+                "places",
+                "tags",
+                "favorites"
+              ],
+              false,
+              null,
+              false,
+              null,
+              [
+                "places",
+                "tags",
+                "favorites",
+                "people",
+                "albums"
+              ],
+              true
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutEditingTests.swift > voiceOverMovesAlwaysChangeSomething",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "ops": [
+              {
+                "op": "position",
+                "id": "favorites"
+              },
+              {
+                "op": "moveEarlier",
+                "id": "favorites"
+              },
+              {
+                "op": "drawnIds",
+                "limit": 4
+              },
+              {
+                "op": "position",
+                "id": "favorites"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                4,
+                12
+              ],
+              true,
+              [
+                "people",
+                "when",
+                "favorites",
+                "mediaType"
+              ],
+              [
+                3,
+                12
+              ]
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "ops": [
+              {
+                "op": "moveToEnd",
+                "id": "people"
+              },
+              {
+                "op": "drawnLast"
+              },
+              {
+                "op": "moveLater",
+                "id": "people"
+              },
+              {
+                "op": "moveToStart",
+                "id": "untagged"
+              },
+              {
+                "op": "drawnFirst"
+              },
+              {
+                "op": "moveEarlier",
+                "id": "untagged"
+              },
+              {
+                "op": "moveLater",
+                "id": "untagged"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              true,
+              [
+                "people",
+                "small"
+              ],
+              false,
+              true,
+              [
+                "untagged",
+                "tile"
+              ],
+              false,
+              true
+            ]
+          }
+        }
+      ],
+      "note": "TalkBack's moves. iOS also checks that Untagged is no longer first after the last move, which its answer true says."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutEditingTests.swift > aMoveSkipsIndexesThatPackTheSame",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[],\"quick\":[],\"v\":1,\"widgets\":[{\"id\":\"people\",\"size\":\"tile\"},{\"id\":\"when\",\"size\":\"tile\"},{\"id\":\"places\",\"size\":\"large\"}]}",
+            "catalogue": [
+              "people",
+              "when",
+              "places"
+            ],
+            "ops": [
+              {
+                "op": "moveEarlier",
+                "id": "places"
+              },
+              {
+                "op": "drawnIds"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              true,
+              [
+                "places",
+                "people",
+                "when"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutEditingTests.swift > landedCentresArePackedFrames",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "landedCentres",
+          "input": {
+            "grid": {
+              "width": 358,
+              "columns": 4,
+              "cell": 57,
+              "gap": 9
+            },
+            "entries": [
+              [
+                "favorites",
+                "tile"
+              ],
+              [
+                "rating",
+                "row"
+              ],
+              [
+                "archived",
+                "tile"
+              ]
+            ],
+            "lifted": 0
+          },
+          "expected": {
+            "centres": [
+              [
+                41.375,
+                28.5
+              ],
+              [
+                41.375,
+                94.5
+              ],
+              [
+                133.125,
+                94.5
+              ]
+            ]
+          },
+          "note": "Pitch is (358 + 9) / 4 = 91.75 across, 66 down; a tile is 82.75 x 57."
+        },
+        {
+          "fn": "inserting",
+          "input": {
+            "entries": [
+              [
+                "favorites",
+                "tile"
+              ],
+              [
+                "rating",
+                "row"
+              ],
+              [
+                "archived",
+                "tile"
+              ]
+            ],
+            "lifted": 0,
+            "at": 2
+          },
+          "expected": {
+            "ids": [
+              "rating",
+              "archived",
+              "favorites"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutEditingTests.swift > theGapMovesWithHysteresis",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "gap",
+          "input": {
+            "at": 0,
+            "lead": 16,
+            "delay": 0.1,
+            "updates": [
+              {
+                "distances": [
+                  30,
+                  20,
+                  90
+                ],
+                "now": 0
+              },
+              {
+                "distances": [
+                  40,
+                  20,
+                  90
+                ],
+                "now": 1.0
+              },
+              {
+                "distances": [
+                  40,
+                  20,
+                  90
+                ],
+                "now": 1.05
+              },
+              {
+                "distances": [
+                  40,
+                  20,
+                  90
+                ],
+                "now": 1.1
+              },
+              {
+                "distances": [
+                  10,
+                  40,
+                  5
+                ],
+                "now": 2.0
+              },
+              {
+                "distances": [
+                  10,
+                  40,
+                  39
+                ],
+                "now": 2.2
+              },
+              {
+                "distances": [
+                  10,
+                  40,
+                  5
+                ],
+                "now": 2.25
+              },
+              {
+                "distances": [
+                  10,
+                  40,
+                  5
+                ],
+                "now": 2.36
+              }
+            ]
+          },
+          "expected": {
+            "moved": [
+              false,
+              false,
+              false,
+              true,
+              false,
+              false,
+              false,
+              true
+            ],
+            "index": [
+              0,
+              0,
+              0,
+              1,
+              1,
+              1,
+              1,
+              2
+            ]
+          }
+        }
+      ],
+      "note": "Times in seconds here; the rule is unit-free (16 dp nearer, for 100 ms)."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutEditingTests.swift > aWideWidgetLandsBeforeOrAfterARowNeverInIt",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "landedCentres",
+          "input": {
+            "grid": {
+              "width": 358,
+              "columns": 4,
+              "cell": 57,
+              "gap": 9
+            },
+            "entries": [
+              [
+                "rating",
+                "row"
+              ],
+              [
+                "favorites",
+                "tile"
+              ],
+              [
+                "archived",
+                "tile"
+              ],
+              [
+                "untagged",
+                "tile"
+              ]
+            ],
+            "lifted": 0,
+            "only": "x"
+          },
+          "expected": {
+            "x": [
+              179,
+              179,
+              179,
+              179
+            ]
+          },
+          "note": "A Row's centre is always the grid's middle."
+        },
+        {
+          "fn": "gapDrop",
+          "input": {
+            "grid": {
+              "width": 358,
+              "columns": 4,
+              "cell": 57,
+              "gap": 9
+            },
+            "entries": [
+              [
+                "rating",
+                "row"
+              ],
+              [
+                "favorites",
+                "tile"
+              ],
+              [
+                "archived",
+                "tile"
+              ],
+              [
+                "untagged",
+                "tile"
+              ]
+            ],
+            "lifted": 0,
+            "copy": [
+              140,
+              30
+            ],
+            "lead": 16,
+            "delay": 0.1,
+            "times": [
+              0,
+              0.2
+            ]
+          },
+          "expected": {
+            "liftedColumn": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutEditingTests.swift > aStripInTheLastColumnsReachesRow",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "resized",
+          "input": {
+            "id": "mediaType",
+            "from": "strip",
+            "current": "strip",
+            "dx": 46,
+            "dy": 0,
+            "nearRightEdge": true,
+            "columns": 4,
+            "pitch": [
+              91.75,
+              66
+            ],
+            "bias": 0.45
+          },
+          "expected": {
+            "size": "row"
+          }
+        },
+        {
+          "fn": "resized",
+          "input": {
+            "id": "mediaType",
+            "from": "strip",
+            "current": "strip",
+            "dx": 20,
+            "dy": 0,
+            "nearRightEdge": true,
+            "columns": 4,
+            "pitch": [
+              91.75,
+              66
+            ],
+            "bias": 0.45
+          },
+          "expected": {
+            "size": "strip"
+          },
+          "note": "less than half a cell"
+        },
+        {
+          "fn": "resized",
+          "input": {
+            "id": "mediaType",
+            "from": "strip",
+            "current": "strip",
+            "dx": 46,
+            "dy": 0,
+            "nearRightEdge": false,
+            "columns": 4,
+            "pitch": [
+              91.75,
+              66
+            ],
+            "bias": 0.45
+          },
+          "expected": {
+            "size": "strip"
+          },
+          "note": "away from the edge"
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutEditingTests.swift > aHandleAtTheScreensEdgeNeedsHalfItsRoom",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "resized",
+          "input": {
+            "id": "mediaType",
+            "from": "strip",
+            "current": "strip",
+            "dx": 12,
+            "dy": 0,
+            "nearRightEdge": true,
+            "columns": 4,
+            "pitch": [
+              91.75,
+              66
+            ],
+            "bias": 0.45,
+            "room": 21
+          },
+          "expected": {
+            "size": "row"
+          }
+        },
+        {
+          "fn": "resized",
+          "input": {
+            "id": "mediaType",
+            "from": "strip",
+            "current": "strip",
+            "dx": 5,
+            "dy": 0,
+            "nearRightEdge": true,
+            "columns": 4,
+            "pitch": [
+              91.75,
+              66
+            ],
+            "bias": 0.45,
+            "room": 21
+          },
+          "expected": {
+            "size": "strip"
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutEditingTests.swift > largeShrinksToSmall",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "resized",
+          "input": {
+            "id": "people",
+            "from": "large",
+            "current": "large",
+            "dx": -183.5,
+            "dy": -132,
+            "nearRightEdge": false,
+            "columns": 4,
+            "pitch": [
+              91.75,
+              66
+            ],
+            "bias": 0.45
+          },
+          "expected": {
+            "size": "small"
+          }
+        },
+        {
+          "fn": "resized",
+          "input": {
+            "id": "people",
+            "from": "large",
+            "current": "small",
+            "dx": 0,
+            "dy": 0,
+            "nearRightEdge": false,
+            "columns": 4,
+            "pitch": [
+              91.75,
+              66
+            ],
+            "bias": 0.45
+          },
+          "expected": {
+            "size": "large"
+          },
+          "note": "Back out from Small to Large in one drag."
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutEditingTests.swift > theCurrentSizeIsFavoured",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "resized",
+          "input": {
+            "id": "favorites",
+            "from": "tile",
+            "current": "tile",
+            "dx": 55.05,
+            "dy": 0,
+            "nearRightEdge": false,
+            "columns": 4,
+            "pitch": [
+              91.75,
+              66
+            ],
+            "bias": 0.45
+          },
+          "expected": {
+            "size": "tile"
+          },
+          "note": "1.6 columns: 0.6 from Tile, 0.4 from Strip; with the bias Tile stays."
+        },
+        {
+          "fn": "resized",
+          "input": {
+            "id": "favorites",
+            "from": "tile",
+            "current": "tile",
+            "dx": 89.915,
+            "dy": 0,
+            "nearRightEdge": false,
+            "columns": 4,
+            "pitch": [
+              91.75,
+              66
+            ],
+            "bias": 0.45
+          },
+          "expected": {
+            "size": "strip"
+          }
+        },
+        {
+          "fn": "resized",
+          "input": {
+            "id": "favorites",
+            "from": "tile",
+            "current": "strip",
+            "dx": 55.05,
+            "dy": 0,
+            "nearRightEdge": false,
+            "columns": 4,
+            "pitch": [
+              91.75,
+              66
+            ],
+            "bias": 0.45
+          },
+          "expected": {
+            "size": "strip"
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutEditingTests.swift > aTieGoesTheWayOfTravel",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "resized",
+          "input": {
+            "id": "people",
+            "from": "small",
+            "current": "small",
+            "dx": 183.5,
+            "dy": 66,
+            "nearRightEdge": true,
+            "columns": 4,
+            "pitch": [
+              91.75,
+              66
+            ],
+            "bias": 0.45
+          },
+          "expected": {
+            "size": "large"
+          },
+          "note": "Wanted 4x3: Medium and Large both 1 away; going out, Large."
+        },
+        {
+          "fn": "resized",
+          "input": {
+            "id": "people",
+            "from": "large",
+            "current": "large",
+            "dx": -91.75,
+            "dy": -132,
+            "nearRightEdge": false,
+            "columns": 4,
+            "pitch": [
+              91.75,
+              66
+            ],
+            "bias": 0.45
+          },
+          "expected": {
+            "size": "small"
+          },
+          "note": "Wanted 3x2: Medium and Small both 1 away; coming in, Small."
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutEditingTests.swift > largeTextResizesOnTwoColumns",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "resized",
+          "input": {
+            "id": "people",
+            "from": "tile",
+            "current": "tile",
+            "dx": 91.75,
+            "dy": 66,
+            "nearRightEdge": false,
+            "columns": 2,
+            "pitch": [
+              91.75,
+              66
+            ],
+            "bias": 0.45
+          },
+          "expected": {
+            "size": "small"
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutEditingTests.swift > autoscrollScalesWithDepth",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "autoscroll",
+          "input": {
+            "zone": 60,
+            "most": 600,
+            "finger": 300,
+            "top": 100,
+            "bottom": 800
+          },
+          "expected": {
+            "speed": 0
+          }
+        },
+        {
+          "fn": "autoscroll",
+          "input": {
+            "zone": 60,
+            "most": 600,
+            "finger": 161,
+            "top": 100,
+            "bottom": 800
+          },
+          "expected": {
+            "speed": 0
+          }
+        },
+        {
+          "fn": "autoscroll",
+          "input": {
+            "zone": 60,
+            "most": 600,
+            "finger": 130,
+            "top": 100,
+            "bottom": 800
+          },
+          "expected": {
+            "speed": -300
+          }
+        },
+        {
+          "fn": "autoscroll",
+          "input": {
+            "zone": 60,
+            "most": 600,
+            "finger": 80,
+            "top": 100,
+            "bottom": 800
+          },
+          "expected": {
+            "speed": -600
+          }
+        },
+        {
+          "fn": "autoscroll",
+          "input": {
+            "zone": 60,
+            "most": 600,
+            "finger": 770,
+            "top": 100,
+            "bottom": 800
+          },
+          "expected": {
+            "speed": 300
+          }
+        },
+        {
+          "fn": "autoscroll",
+          "input": {
+            "zone": 60,
+            "most": 600,
+            "finger": 900,
+            "top": 100,
+            "bottom": 800
+          },
+          "expected": {
+            "speed": 600
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchLayoutEditingTests.swift > sizesHaveNamesAndSpans",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "catalogue",
+          "input": {
+            "ask": [
+              "sizeNameKeys"
+            ]
+          },
+          "expected": {
+            "sizeNameKeys": [
+              "search_widget_size_tile",
+              "search_widget_size_strip",
+              "search_widget_size_small",
+              "search_widget_size_row",
+              "search_widget_size_medium",
+              "search_widget_size_large"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchWidgetsTests.swift > idsAreUniqueAndStable",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "catalogue",
+          "input": {
+            "ask": [
+              "ids"
+            ]
+          },
+          "expected": {
+            "ids": [
+              "people",
+              "when",
+              "places",
+              "favorites",
+              "mediaType",
+              "archived",
+              "rating",
+              "tags",
+              "camera",
+              "text",
+              "albums",
+              "untagged"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchWidgetsTests.swift > sizesAreOfferedByAreaAndHoldTheDefault",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "catalogue",
+          "input": {
+            "ask": [
+              "sizeSpans",
+              "sizes"
+            ]
+          },
+          "expected": {
+            "sizeSpans": [
+              "1x1",
+              "2x1",
+              "2x2",
+              "4x1",
+              "4x2",
+              "4x4"
+            ],
+            "sizes": {
+              "people": {
+                "offered": [
+                  "tile",
+                  "small",
+                  "medium",
+                  "large"
+                ],
+                "default": "small"
+              },
+              "when": {
+                "offered": [
+                  "tile",
+                  "small",
+                  "medium",
+                  "large"
+                ],
+                "default": "small"
+              },
+              "places": {
+                "offered": [
+                  "tile",
+                  "small",
+                  "medium",
+                  "large"
+                ],
+                "default": "medium"
+              },
+              "favorites": {
+                "offered": [
+                  "tile",
+                  "strip"
+                ],
+                "default": "tile"
+              },
+              "mediaType": {
+                "offered": [
+                  "tile",
+                  "strip",
+                  "row"
+                ],
+                "default": "strip"
+              },
+              "archived": {
+                "offered": [
+                  "tile",
+                  "strip"
+                ],
+                "default": "tile"
+              },
+              "rating": {
+                "offered": [
+                  "tile",
+                  "strip",
+                  "row"
+                ],
+                "default": "row"
+              },
+              "tags": {
+                "offered": [
+                  "tile",
+                  "strip",
+                  "small",
+                  "medium"
+                ],
+                "default": "strip"
+              },
+              "camera": {
+                "offered": [
+                  "tile",
+                  "strip",
+                  "small"
+                ],
+                "default": "strip"
+              },
+              "text": {
+                "offered": [
+                  "tile",
+                  "strip",
+                  "row"
+                ],
+                "default": "row"
+              },
+              "albums": {
+                "offered": [
+                  "tile",
+                  "strip"
+                ],
+                "default": "tile"
+              },
+              "untagged": {
+                "offered": [
+                  "tile",
+                  "strip"
+                ],
+                "default": "tile"
+              }
+            }
+          }
+        }
+      ],
+      "note": "The per-widget sizes are Android spec 11.2's table, the iOS build's."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchWidgetsTests.swift > theFirstRunIsTheCatalogueAtItsDefaults",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "catalogue",
+          "input": {
+            "ask": [
+              "defaultLayout",
+              "defaultQuick",
+              "introducedHidden"
+            ]
+          },
+          "expected": {
+            "defaultLayout": [
+              [
+                "people",
+                "small"
+              ],
+              [
+                "when",
+                "small"
+              ],
+              [
+                "places",
+                "medium"
+              ],
+              [
+                "favorites",
+                "tile"
+              ],
+              [
+                "mediaType",
+                "strip"
+              ],
+              [
+                "archived",
+                "tile"
+              ],
+              [
+                "rating",
+                "row"
+              ],
+              [
+                "tags",
+                "strip"
+              ],
+              [
+                "camera",
+                "strip"
+              ],
+              [
+                "text",
+                "row"
+              ],
+              [
+                "albums",
+                "tile"
+              ],
+              [
+                "untagged",
+                "tile"
+              ]
+            ],
+            "defaultQuick": [
+              "people",
+              "when",
+              "places"
+            ],
+            "introducedHidden": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchWidgetsTests.swift > accessibilityReadsTheValues",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "catalogue",
+          "input": {
+            "ask": [
+              "adjustable"
+            ]
+          },
+          "expected": {
+            "adjustable": [
+              "mediaType",
+              "rating"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchWidgetsTests.swift > optionsWaitForTheirList",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "catalogue",
+          "input": {
+            "ask": [
+              "waitingForLists"
+            ]
+          },
+          "expected": {
+            "waitingForLists": [
+              "people",
+              "when",
+              "places",
+              "tags",
+              "camera"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchWidgetsTests.swift > theCountWithoutIsOnlyWhatAListCanTell",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "countWithout",
+          "input": {
+            "months": [
+              [
+                2024,
+                6,
+                4
+              ],
+              [
+                2023,
+                1,
+                5
+              ]
+            ],
+            "mediaTypes": [
+              [
+                "IMAGE",
+                6
+              ],
+              [
+                "VIDEO",
+                3
+              ]
+            ]
+          },
+          "expected": {
+            "counts": [
+              null,
+              9,
+              null,
+              null,
+              9,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          }
+        },
+        {
+          "fn": "countWithout",
+          "input": {},
+          "expected": {
+            "counts": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          },
+          "note": "Nothing loaded: none can tell."
+        }
+      ],
+      "note": "Only the lists When and Photo or video read are given: the other widgets give none whatever is loaded."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchWidgetsTests.swift > serverGatesFailClosed",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "shown",
+          "input": {
+            "server": "stock",
+            "scope": "photos"
+          },
+          "expected": {
+            "ids": [
+              "favorites",
+              "mediaType",
+              "archived",
+              "rating",
+              "text",
+              "untagged"
+            ]
+          }
+        }
+      ],
+      "note": "Stock Immich, no options: only this part of the test is language-neutral."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchQuickBarTests.swift > stockImmichHidesWhatItCannotDo",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "shown",
+          "input": {
+            "server": "stock",
+            "scope": "photos",
+            "ids": [
+              "people",
+              "albums",
+              "favorites",
+              "mediaType"
+            ]
+          },
+          "expected": {
+            "ids": [
+              "favorites",
+              "mediaType"
+            ]
+          }
+        },
+        {
+          "fn": "requires",
+          "input": {
+            "id": "albums"
+          },
+          "expected": {
+            "stock": false,
+            "gallery": true
+          }
+        }
+      ]
+    }
+  ]
+}
