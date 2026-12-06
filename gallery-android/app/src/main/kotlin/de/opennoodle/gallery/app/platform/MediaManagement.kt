@@ -2,7 +2,7 @@ package de.opennoodle.gallery.app.platform
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Build
 import android.provider.MediaStore
 import android.provider.Settings
@@ -24,5 +24,5 @@ class MediaManagement(private val context: Context, private val settings: AppSet
   override fun canAsk() = foreground.value && questions.canAsk
 
   /** Android's page where this app is allowed to manage media; null where there is none. */
-  fun settingsPage(): Intent? = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) null else Intent(Settings.ACTION_REQUEST_MANAGE_MEDIA, Uri.parse("package:${context.packageName}"))
+  fun settingsPage(): Intent? = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) null else Intent(Settings.ACTION_REQUEST_MANAGE_MEDIA, "package:${context.packageName}".toUri())
 }
