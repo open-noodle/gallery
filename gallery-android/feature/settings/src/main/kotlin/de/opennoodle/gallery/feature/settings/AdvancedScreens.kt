@@ -50,6 +50,7 @@ import de.opennoodle.gallery.core.api.CustomHeader
 import de.opennoodle.gallery.core.api.ImageSettings
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.ui.design.components.ActionRow
+import de.opennoodle.gallery.ui.design.components.Notice
 import de.opennoodle.gallery.ui.design.components.FormPage
 import de.opennoodle.gallery.ui.design.components.Group
 import de.opennoodle.gallery.ui.design.components.GroupHeading
@@ -76,7 +77,12 @@ data class AdvancedState(
   val troubleshooting: Boolean = false,
   val preferRemote: Boolean = false,
   val cache: CacheState = CacheState(),
+  /** Device trash mirroring (slice 33); null where Android cannot do it (before Android 12). */
+  val mirror: MirrorSetting? = null,
 )
+
+/** [allowed]: the app may manage media, without which nothing moves. */
+data class MirrorSetting(val on: Boolean, val allowed: Boolean)
 
 /** What pictures may take of the disk, and what came of emptying it. */
 data class CacheState(
@@ -105,6 +111,10 @@ interface AdvancedActions {
   fun setReadOnly(on: Boolean)
   fun setTroubleshooting(on: Boolean)
   fun setPreferRemote(on: Boolean)
+  fun setMirror(on: Boolean) = Unit
+
+  /** Android's page where the app is allowed to manage media. */
+  fun allowMediaManagement() = Unit
   fun setCache(thumbnails: Long, previews: Long)
   fun clearImageCache()
 
@@ -127,6 +137,7 @@ fun AdvancedScreen(state: AdvancedState, actions: AdvancedActions, onBack: (() -
     Group {
       SwitchRow(null, tr(S.advanced_settings_prefer_remote_title), tr(S.advanced_settings_prefer_remote_subtitle), state.preferRemote, "prefer-remote", onChange = actions::setPreferRemote)
     }
+    state.mirror?.let { mirror -> Mirror(mirror, actions) }
     var server by rememberSaveable(stateSaver = Saver<String, String>({ actions.saved(it) }, { it })) { mutableStateOf(state.server) }
     val origin = actions.originOf(server)
     Text(tr(S.settings_server_only), style = MaterialTheme.typography.bodyMedium)
@@ -150,6 +161,18 @@ fun AdvancedScreen(state: AdvancedState, actions: AdvancedActions, onBack: (() -
     }
     Cache(state.cache, actions)
   }
+}
+
+@Composable
+private fun Mirror(mirror: MirrorSetting, actions: AdvancedActions) {
+  Group {
+    SwitchRow(null, tr(S.mirror_server_trash_title), tr(S.mirror_server_trash_subtitle), mirror.on, "mirror-trash", onChange = actions::setMirror)
+    ActionRow(
+      null, tr(S.manage_media_access_title), "media-management", sub = tr(if (mirror.allowed) S.allowed else S.not_allowed),
+      trailing = { Icon(Icons.Forward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
+    ) { actions.allowMediaManagement() }
+  }
+  if (mirror.on && !mirror.allowed) Notice(tr(S.mirror_server_trash_access), Modifier.testTag("mirror-access"))
 }
 
 private val SIZES = listOf(256L shl 20, 512L shl 20, 1L shl 30, 2L shl 30, 4L shl 30)

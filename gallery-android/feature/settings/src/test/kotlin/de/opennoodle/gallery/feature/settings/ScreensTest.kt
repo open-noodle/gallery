@@ -262,6 +262,40 @@ class ScreensTest {
     assertTrue(locked)
   }
 
+  /** Slice 33: mirroring the server's trash is off by default, offered from Android 12 on, and asks for media management access. */
+  @Test
+  fun `mirroring the server's trash is a switch with the access it needs beside it`() {
+    var state by mutableStateOf(AdvancedState(LogLevel.Info, "", emptyMap<String, List<CustomHeader>>(), null, mirror = MirrorSetting(on = false, allowed = false)))
+    var asked = 0
+    val actions = object : AdvancedActions by nothing {
+      override fun setMirror(on: Boolean) {
+        state = state.copy(mirror = state.mirror?.copy(on = on))
+      }
+
+      override fun allowMediaManagement() {
+        asked++
+      }
+    }
+    compose.setContent { Host { AdvancedScreen(state, actions, {}) } }
+    node("mirror-trash").performScrollTo().assertIsOff()
+    assertEquals(0, compose.onAllNodesWithTag("mirror-access").fetchSemanticsNodes().size)
+    node("mirror-trash").performClick().assertIsOn()
+    node("mirror-access").performScrollTo().assertIsDisplayed()
+    compose.onNodeWithText("Not allowed").assertExists()
+    node("media-management").performScrollTo().performClick()
+    assertEquals(1, asked)
+    state = state.copy(mirror = MirrorSetting(on = true, allowed = true))
+    compose.waitForIdle()
+    assertEquals(0, compose.onAllNodesWithTag("mirror-access").fetchSemanticsNodes().size)
+    compose.onNodeWithText("Allowed").assertExists()
+  }
+
+  @Test
+  fun `below Android 12 there is no mirroring`() {
+    compose.setContent { Host { AdvancedScreen(AdvancedState(LogLevel.Info, "", emptyMap<String, List<CustomHeader>>(), null), nothing, {}) } }
+    assertEquals(0, compose.onAllNodesWithTag("mirror-trash").fetchSemanticsNodes().size)
+  }
+
   private val nothing = object : AdvancedActions {
     override fun setLevel(level: LogLevel) = Unit
     override fun originOf(address: String): String? = null
