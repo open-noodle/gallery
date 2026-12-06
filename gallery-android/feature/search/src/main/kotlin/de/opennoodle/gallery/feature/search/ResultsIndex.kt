@@ -337,6 +337,7 @@ class ResultsIndex(
     val sections = ArrayList<Int>()
     for (i in 0 until size) if (i == 0 || day[i] != day[i - 1]) sections += i
     val order = when {
+      isRanked -> TimelineOrder.Ranked
       results.byUpload -> TimelineOrder.LastAddedFirst
       results.order == SearchOrder.Oldest -> TimelineOrder.OldestFirst
       else -> TimelineOrder.NewestFirst

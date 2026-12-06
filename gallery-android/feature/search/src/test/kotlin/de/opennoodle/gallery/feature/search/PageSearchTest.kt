@@ -1,0 +1,89 @@
+package de.opennoodle.gallery.feature.search
+
+import de.opennoodle.gallery.core.api.LibraryView
+import de.opennoodle.gallery.core.model.Navigation
+import de.opennoodle.gallery.core.model.Page
+import de.opennoodle.gallery.core.model.PhotoList
+import de.opennoodle.gallery.core.model.Policy
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.model.SearchAnchor
+import de.opennoodle.gallery.core.model.SearchAt
+import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.core.rest.search.PlacePick
+import de.opennoodle.gallery.core.rest.search.SearchScope
+import de.opennoodle.gallery.core.rest.search.SearchState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Test
+
+/** What the dock's Search does on each page (search spec 4.7, tables 1 and 3; iOS `PageSearch`). */
+class PageSearchTest {
+  private val a = RemoteId(0x11, 1)
+  private val b = RemoteId(0x22, 2)
+  private val me = "me"
+  private val free = Policy()
+
+  private fun scope(route: Route?, tab: Tab = Tab.Photos, view: LibraryView = LibraryView.Both) = PageSearch.scopeOf(route, tab, view, me)
+
+  @Test
+  fun `each page of table 1 searches its own photos`() {
+    assertEquals(SearchScope.Photos(LibraryView.Personal), scope(null, view = LibraryView.Personal))
+    assertEquals(SearchScope.Album("$a"), scope(Route.Album(a)))
+    assertEquals(SearchScope.Space("$a"), scope(Route.Space(a)))
+    assertEquals(SearchScope.SpaceAlbum("$b"), scope(Route.SpaceAlbum(a, b)))
+    assertEquals(SearchScope.PersonalPerson("$a"), scope(Route.Person(a)))
+    assertEquals("a space's person is searched in its space (11, B1)", SearchScope.SpacePerson("$b", "$a"), scope(Route.Person(a, b)))
+    assertEquals(SearchScope.Place("Kyoto"), scope(Route.Place("Kyoto")))
+    assertEquals(SearchScope.Favorites, scope(Route.Photos(PhotoList.Favorites)))
+    assertEquals(SearchScope.Videos, scope(Route.Photos(PhotoList.Videos)))
+    assertEquals(SearchScope.Archive(me), scope(Route.Photos(PhotoList.Archive)))
+    assertEquals(SearchScope.RecentlyAdded(me), scope(Route.Photos(PhotoList.RecentlyAdded)))
+    assertEquals(SearchScope.RecentlyTaken(me), scope(Route.Photos(PhotoList.RecentlyTaken)))
+    assertEquals("a page put in the bar is the same page", SearchScope.Favorites, scope(null, Tab.Favorites))
+  }
+
+  @Test
+  fun `pages without a scope, the lists until 21j and Trash have none`() {
+    for (route in listOf(Route.Photos(PhotoList.Trash), Route.Settings, Route.Map(), Route.Memories, Route.People, Route.Places, Route.Collections, Route.LockedFolder, Route.SpaceMembers(a))) {
+      assertNull("$route", scope(route))
+    }
+    for (tab in listOf(Tab.Albums, Tab.Spaces, Tab.Library, Tab.People, Tab.Places, Tab.Map, Tab.Trash, Tab.Folders)) assertNull("$tab", scope(null, tab))
+  }
+
+  @Test
+  fun `search opens on the page on top, with where its grid stands`() {
+    val album = Navigation(Tab.Library).push(Route.Album(a))
+    val at = SearchAnchor(1, 2, 3, 4)
+    val searched = PageSearch.start(album, free, LibraryView.Both, me) { page -> at.takeIf { page == album.topPage } }
+    assertEquals(SearchAt(Tab.Library, 1, album.topPage, PageSearch.encode(SearchScope.Album("$a")), "", at), searched.search)
+    assertEquals(album.pages, searched.pages)
+  }
+
+  @Test
+  fun `a page without a scope sends search to the Library, on the Photos tab's first page`() {
+    val settings = Navigation(Tab.Library).push(Route.Settings)
+    val searched = PageSearch.start(settings, free, LibraryView.Spaces, me)
+    assertEquals(Tab.Photos, searched.tab)
+    assertEquals(emptyList<Page>(), searched.pages)
+    assertEquals(SearchAt(Tab.Photos, 0, Page.rootOf(Tab.Photos), PageSearch.encode(SearchScope.Photos(LibraryView.Spaces))), searched.search)
+  }
+
+  @Test
+  fun `read-only mode opens nothing`() {
+    val start = Navigation()
+    assertSame(start, PageSearch.start(start, Policy(readOnly = true), LibraryView.Both, me))
+  }
+
+  @Test
+  fun `what is asked reads back, and a scope this version cannot read is no search`() {
+    val state = SearchState().place(PlacePick("Japan")).submit("beach")
+    val at = PageSearch.start(Navigation(), free, LibraryView.Both, me, state).search!!
+    assertEquals(SearchScope.Photos(), PageSearch.scopeOf(at))
+    assertEquals(state, PageSearch.stateOf(at))
+    assertEquals("nothing asked is stored as nothing", "", PageSearch.start(Navigation(), free, LibraryView.Both, me).search!!.state)
+    assertNull(PageSearch.scopeOf(at.copy(scope = """{"type":"Elsewhere"}""")))
+    assertEquals("a state that cannot be read is no filter", SearchState(), PageSearch.stateOf(at.copy(state = "{")))
+  }
+}

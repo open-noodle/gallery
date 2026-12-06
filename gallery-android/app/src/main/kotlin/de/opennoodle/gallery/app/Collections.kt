@@ -59,21 +59,13 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
   val known by core.collectionContext.collectAsStateWithLifecycle(null as CollectionContext?)
   val context = known ?: return
   val scope = rememberCoroutineScope()
-  val hooks = remember(core, model, scope) {
-    collectionHooks(core, scope, model::navigate).withSearch { album, space, name ->
-      val scope = when {
-        album != null && space != null -> SearchScope.SpaceAlbum("$album", name)
-        album != null -> SearchScope.Album("$album", name)
-        space != null -> SearchScope.Space("$space", name)
-        else -> null
-      }
-      scope?.let { found -> model.navigate { it.push(searchRoute(found)) } }
-    }
-  }
+  // The dock's Search searches these pages (slice 21b): they have no search button of their own.
+  val hooks = remember(core, model, scope) { collectionHooks(core, scope, model::navigate) }
+  val port = pagePort(core)
   val pictures = core.collectionPictures
   @Composable
   fun space(space: RemoteId) = remember(core, space) {
-    SpaceModel(scope, core.collections, core.timelines, core.collectionContext, core.sync.status, space, core.accountKey, core.selections)
+    SpaceModel(scope, core.collections, port, core.collectionContext, core.sync.status, space, core.accountKey, core.selections)
   }
   when (route) {
     is Route.Album -> {
@@ -82,7 +74,7 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
         val opened = System.currentTimeMillis()
         core.sync.request()
         val synced = core.sync.status.map { (it.completedAt ?: 0) >= opened }
-        AlbumModel(scope, core.collections, core.mutations, core.timelines, core.collectionContext, route.id, core.accountKey, core.selections, synced)
+        AlbumModel(scope, core.collections, core.mutations, port, core.collectionContext, route.id, core.accountKey, core.selections, synced)
       }
       AlbumPage(album, core.collections, core.photoGrid, pictures, hooks, leave)
     }
@@ -93,7 +85,7 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
     }
     is Route.SpaceAlbums -> SpaceAlbumsPage(space(route.space), route.folder, core.collections, core.appSettings, pictures, hooks, leave)
     is Route.SpaceAlbum -> {
-      val photos = remember(core, route) { spaceAlbumPhotos(scope, core.timelines, route.space, route.album, core.accountKey, core.selections) }
+      val photos = remember(core, route) { spaceAlbumPhotos(scope, port, route.space, route.album, core.accountKey, core.selections) }
       SpaceAlbumPage(space(route.space), route.album, photos, core.collections, core.mutations, core.photoGrid, pictures, hooks, leave)
     }
     is Route.AddPhotos -> {
@@ -117,9 +109,3 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
   }
 }
 
-/** The same hooks, with search (slice 21). */
-private fun CollectionHooks.withSearch(search: (RemoteId?, RemoteId?, String?) -> Unit) =
-  CollectionHooks(
-    open, openPhoto, spacePick, canOpen, linkPhotos, search, slideshow,
-    openSpacePhoto = openSpacePhoto,
-  )

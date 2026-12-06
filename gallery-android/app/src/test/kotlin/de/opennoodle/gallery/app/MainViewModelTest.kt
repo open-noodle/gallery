@@ -1,5 +1,9 @@
 package de.opennoodle.gallery.app
 
+import org.junit.Assert.assertNull
+import kotlinx.serialization.json.Json
+import de.opennoodle.gallery.core.model.Page
+import de.opennoodle.gallery.core.model.SearchAt
 import androidx.lifecycle.SavedStateHandle
 import de.opennoodle.gallery.core.api.Outcome
 import de.opennoodle.gallery.core.api.SessionPort
@@ -165,10 +169,23 @@ class MainViewModelTest {
   @Test
   fun `tab, search and pages come back after the process`() {
     session.state.value = active
-    model().navigate { it.select(Tab.Spaces, Policy()).search(true, Policy()).push(Route.Settings).push(Route.HeaderSettings("https://nas:443")) }
+    model().navigate { it.select(Tab.Spaces, Policy()).push(Route.Settings).push(Route.HeaderSettings("https://nas:443")) }
     val navigation = model().state.value!!.navigation
-    assertEquals(Tab.Spaces to true, navigation.tab to navigation.searching)
+    assertEquals(Tab.Spaces, navigation.tab)
     assertEquals(listOf(Route.Settings, Route.HeaderSettings("https://nas:443")), navigation.pages.map { it.route })
+    model().navigate { it.push(Route.Album(RemoteId(1, 1))).let { on -> on.search(SearchAt(on.tab, on.pages.size, on.topPage, "{}", "{\"q\":1}"), Policy()) } }
+    val searched = model().state.value!!.navigation
+    assertEquals("on its page, at its depth", searched.pages.last().id, searched.search?.page)
+    assertEquals("{\"q\":1}", searched.search?.state)
+  }
+
+  @Test
+  fun `a search saved on another page than the top one does not come back, nor in read-only mode`() {
+    session.state.value = active
+    saved["navigation"] = Json.encodeToString(Navigation(Tab.Photos, SearchAt(Tab.Photos, 1, 5, "{}")))
+    assertNull(model().state.value?.navigation?.search)
+    saved["navigation"] = Json.encodeToString(Navigation(Tab.Photos, SearchAt(Tab.Photos, 0, Page.rootOf(Tab.Photos), "{}")))
+    assertEquals(Page.rootOf(Tab.Photos), model().state.value?.navigation?.search?.page)
   }
 
   @Test

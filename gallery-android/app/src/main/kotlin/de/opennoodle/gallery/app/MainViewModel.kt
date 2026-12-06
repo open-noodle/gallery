@@ -7,6 +7,7 @@ import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.model.DeepLink
 import de.opennoodle.gallery.core.model.DeepLinkParser
 import de.opennoodle.gallery.core.model.Navigation
+import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.SessionState
 import kotlinx.coroutines.Deferred
@@ -66,6 +67,8 @@ class MainViewModel(
   }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
   init {
+    // After the process ended, a search comes back only where it was open (search spec 5.4).
+    navigation.value?.let { text -> saved[NAVIGATION] = Json.encodeToString(navigation(text).restored(Policy(readOnly = readOnly()))) }
     viewModelScope.launch {
       var before: SessionState? = null
       session.await().state.collect {

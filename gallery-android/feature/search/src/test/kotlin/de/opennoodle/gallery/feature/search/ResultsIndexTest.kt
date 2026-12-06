@@ -172,6 +172,7 @@ class ResultsIndexTest {
     assertTrue(index.snapshot!!.days.all { it == 0 })
     assertEquals(1, index.snapshot!!.sectionStarts.size)
     assertTrue("no headings, no Years or Months", TimelineCapability.Days !in index.capabilities)
+    assertEquals("the grid draws no dates", TimelineOrder.Ranked, index.snapshot!!.order)
   }
 
   @Test

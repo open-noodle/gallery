@@ -1,5 +1,7 @@
 package de.opennoodle.gallery.feature.shell
 
+import de.opennoodle.gallery.core.model.Page
+import de.opennoodle.gallery.core.model.SearchAt
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
@@ -112,8 +114,7 @@ class PicturesTest {
   }
 
   @Test fun phoneSearch() {
-    stage.navigation = Navigation(searching = true)
-    stage.searchGrouping = FakeGrouping()
+    stage.navigation = Navigation(search = SearchAt(Tab.Photos, 0, Page.rootOf(Tab.Photos), "{}"))
     shell("phone-search")
   }
 

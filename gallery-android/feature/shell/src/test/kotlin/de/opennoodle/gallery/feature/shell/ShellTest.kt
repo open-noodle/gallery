@@ -1,5 +1,8 @@
 package de.opennoodle.gallery.feature.shell
 
+import de.opennoodle.gallery.core.model.Policy
+import de.opennoodle.gallery.core.model.Page
+import de.opennoodle.gallery.core.model.SearchAt
 import de.opennoodle.gallery.core.model.RemoteId
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.assertIsNotFocused
@@ -371,38 +374,47 @@ class ShellTest {
   }
 
   @Test
-  fun `with search the row lies between the two circles`() {
+  fun `search starts on the page shown, the dock leaves for its field, and the close ends it there`() {
     stage.hasSearch = true
-    stage.searchGrouping = FakeGrouping()
     show()
     drag(Tab.Photos, -200f)
     assertNear(392f - 56, bounds("dock-search").left)
-    assertNear(392f - 56 - 10, bounds("dock-row").right)
     tab("Search").performClick()
-    assertTrue(stage.navigation.searching)
+    assertEquals(SearchAt(Tab.Photos, 0, Page.rootOf(Tab.Photos), "{}"), stage.navigation.search)
     compose.onNodeWithTag("search").assertIsDisplayed()
-    assertNear(392f, bounds("dock-row").right)
-    assertGone("tab:Search")
-    tab(Tab.Photos).performClick()
-    assertFalse("the circle leaves the search", stage.navigation.searching)
+    assertGone("dock")
+    compose.onNodeWithTag("list:Photos").assertIsDisplayed()
+    compose.onNodeWithTag("search-close").performClick()
+    assertFalse(stage.navigation.searching)
+    compose.onNodeWithTag("dock").assertIsDisplayed()
   }
 
   @Test
-  fun `in search the row is search's own, and the tab's comes back after it`() {
+  fun `the count stands in the title, with the page's Years, Months and All`() {
     stage.hasSearch = true
-    val search = FakeGrouping()
-    stage.searchGrouping = search
     show()
     tab("Search").performClick()
-    compose.onNodeWithTag("grouping:Years").performClick()
-    assertEquals(Grouping.Years, search.current)
-    assertEquals("the tab's photos stay as they were", Grouping.All, stage.grouping!!.current)
-    stage.searchGrouping = null
+    compose.onNodeWithTag("search-count").assertIsDisplayed()
+    assertTrue("the tab's own row is handed to the count's menu", stage.countGrouping === stage.grouping)
+    back()
+    assertGone("search-count")
+    assertGone("search")
+  }
+
+  @Test
+  fun `a search on a page ends before the page, and a page pushed over it ends it`() {
+    stage.hasSearch = true
+    show()
+    stage.navigation = stage.navigation.push(Route.Album(RemoteId(1, 1)))
     compose.waitForIdle()
-    assertGone("grouping:Years")
-    tab(Tab.Photos).performClick()
-    compose.onNodeWithTag("grouping:Months").performClick()
-    assertEquals(Grouping.Months, stage.grouping!!.current)
+    stage.navigation = stage.navigation.search(SearchAt(Tab.Photos, 1, stage.navigation.topPage, "{}"), Policy())
+    compose.waitForIdle()
+    compose.onNodeWithTag("search").assertIsDisplayed()
+    back()
+    assertFalse(stage.navigation.searching)
+    assertEquals("the page stays", 1, stage.navigation.pages.size)
+    back()
+    assertEquals(emptyList<Any>(), stage.navigation.pages)
   }
 
   @Test
@@ -529,13 +541,13 @@ class ShellTest {
   }
 
   @Test
-  fun `on a tablet search is a place like the others`() {
+  fun `on a tablet the steady bar stays while searching, Search lit, and another tab ends it`() {
     stage.hasSearch = true
     show(Tablet)
     tab("Search").performClick()
     tab("Search").assertIsSelected()
     tab(Tab.Photos).assertIsNotSelected()
-    compose.onNodeWithTag("dock-row", useUnmergedTree = true).assertIsNotDisplayed()
+    compose.onNodeWithTag("search").assertIsDisplayed()
     tab(Tab.Library).performClick()
     assertFalse(stage.navigation.searching)
     compose.onNodeWithTag("list:Library").assertIsDisplayed()
@@ -568,9 +580,11 @@ class ShellTest {
     tab(Tab.Albums).assertIsDisplayed()
     assertGone("tab:Spaces")
     tab("Search").performClick()
-    tab("Search").assertIsSelected()
-    tab(Tab.Photos).performClick()
+    assertTrue(stage.navigation.searching)
+    assertGone("rail")
+    compose.onNodeWithTag("search-close").performClick()
     assertFalse(stage.navigation.searching)
+    compose.onNodeWithTag("rail").assertIsDisplayed()
   }
 
   @Test
@@ -633,7 +647,7 @@ class ShellTest {
     assertTrue("what lies under the page stays", stage.selecting)
     back()
     assertFalse(stage.selecting)
-    stage.navigation = Navigation(Tab.Library, searching = true)
+    stage.navigation = Navigation(Tab.Library, SearchAt(Tab.Library, 0, Page.rootOf(Tab.Library), "{}"))
     back()
     assertEquals(Navigation(Tab.Library), stage.navigation)
     back()
@@ -804,7 +818,7 @@ class ShellTest {
 
   @Test
   fun `a start in read-only mode shows Photos, wherever it was left`() {
-    stage.navigation = Navigation(Tab.Library, searching = true)
+    stage.navigation = Navigation(Tab.Library, SearchAt(Tab.Library, 0, Page.rootOf(Tab.Library), "{}"))
     stage.readOnly = true
     stage.hasSearch = true
     show()

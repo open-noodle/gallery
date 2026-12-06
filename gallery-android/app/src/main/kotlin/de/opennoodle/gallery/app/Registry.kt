@@ -1,5 +1,7 @@
 package de.opennoodle.gallery.app
 
+import de.opennoodle.gallery.feature.search.SearchSession
+import de.opennoodle.gallery.core.model.Page
 import androidx.compose.runtime.LaunchedEffect
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.Tab
@@ -42,7 +44,7 @@ object Registry {
       when (tab) {
         Tab.Photos -> TabPage(tab) {
           LaunchedEffect(core().session) { core().warmSearch() }
-          PhotosTab(it, core().photos, core().photoPictures, hooks = core().photosHooks)
+          AsPage(core(), Page.rootOf(Tab.Photos)) { PhotosTab(it, core().photos, core().photoPictures, hooks = core().photosHooks) }
         }
         Tab.Albums -> TabPage(tab) { AlbumsTab(it, core().albumsModel, core().collectionPictures) }
         Tab.Spaces -> TabPage(tab) { SpacesTab(it, core().spacesModel, core().collectionPictures) }
@@ -76,8 +78,8 @@ object Registry {
     rows = core.libraryRows,
   )
 
-  /** Slice 21: Photos search from the dock, over whatever tab is shown. */
-  fun search(core: () -> AppCore, model: MainViewModel): SearchPage = SearchPage { host -> PhotosSearch(core(), model, host) }
+  /** Slice 21b: the dock's Search searches the page shown, or the Library. */
+  fun search(core: () -> AppCore, search: SearchSession): SearchPage = searchPage(core, search)
 
   /** Whether a link to [route] leads somewhere yet. A slice adds its pages. */
   fun canOpen(route: Route): Boolean = when (route) {

@@ -38,10 +38,13 @@ internal class Words(private val s: Strings) {
   val archived get() = s.get(S.filter_sheet_archived)
   val untagged get() = s.get(S.untagged)
 
-  fun hint(scope: SearchScope, hasQuery: Boolean): String = when {
+  /** The field's placeholder on a page (search spec 4.7, table 1). With photos selected: what can be done with them. */
+  fun hint(scope: SearchScope, hasQuery: Boolean = false, selected: Int = 0): String = when {
+    selected > 0 -> s.get(S.search_or_act_on, "count" to selected)
     hasQuery -> s.get(S.search_mode_field_hint)
-    scope is SearchScope.Album || scope is SearchScope.SpaceAlbum || scope is SearchScope.Space || scope is SearchScope.Place ->
-      scope.name?.let { s.get(S.search_mode_field_hint_in, "name" to it) } ?: s.get(S.search_mode_field_hint)
+    scope is SearchScope.Photos -> s.get(S.search_mode_field_hint_in, "name" to s.get(S.library))
+    scope is SearchScope.Album || scope is SearchScope.SpaceAlbum || scope is SearchScope.Space -> s.get(S.search_here)
+    scope is SearchScope.Place -> s.get(S.search_mode_field_hint_in, "name" to scope.city)
     scope is SearchScope.PersonalPerson || scope is SearchScope.SpacePerson ->
       scope.name?.takeIf { it.isNotBlank() }?.let { s.get(S.search_mode_field_hint_person, "name" to it) } ?: s.get(S.search_mode_field_hint_person_unnamed)
     scope is SearchScope.Favorites -> s.get(S.search_mode_field_hint_favorites)
@@ -51,6 +54,24 @@ internal class Words(private val s: Strings) {
     scope is SearchScope.RecentlyTaken -> s.get(S.search_mode_field_hint_recently_taken)
     else -> s.get(S.search_mode_field_hint)
   }
+
+  /**
+   * What the count in the header says (iOS 21b): "Searching…" while busy; "412 photos" in the Library or with nothing set, else
+   * "38 matches"; with " · Months" outside All. Null total: not known yet.
+   */
+  fun count(busy: Boolean, total: Int?, scope: SearchScope, state: SearchState, grouping: String?): String {
+    if (busy || total == null) return searching
+    val count = if (scope is SearchScope.Photos || state.isEmpty) s.get(S.memory_assets_count, "count" to total) else s.get(S.search_mode_total_matches, "count" to total)
+    return grouping?.let { s.get(S.search_count_grouping, "count" to count, "grouping" to it) } ?: count
+  }
+
+  val show get() = s.get(S.search_show)
+  val sortTitle get() = s.get(S.search_sort_title)
+  val sortedByRelevance get() = s.get(S.search_sorted_by_relevance)
+  val clearFilters get() = s.get(S.filter_sheet_clear_filters)
+  val zeroResults get() = s.get(S.filter_sheet_zero_results)
+  val cannotRead get() = s.get(S.timeline_failed_title)
+  val close get() = s.get(S.close)
 
   fun quick(range: QuickRange) = s.get(
     when (range) {

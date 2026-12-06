@@ -113,7 +113,7 @@ fun rememberViewer(core: AppCore, model: MainViewModel, activity: Activity): Vie
     val settings = core.appSettings.state.map { it.viewer }.stateIn(scope, SharingStarted.Eagerly, core.appSettings.state.value.viewer)
     val metrics = activity.resources.displayMetrics
     ViewerStage(
-      scope, core.timelines, AppViewerPictures(core), ExoClips(activity.applicationContext, SessionClips(activity.applicationContext, core)::sourceOf),
+      scope, core.pageTimelines.viewing(), AppViewerPictures(core), ExoClips(activity.applicationContext, SessionClips(activity.applicationContext, core)::sourceOf),
       AppViewerActions(core, model, activity) { strings }, online, settings, { min(metrics.widthPixels, metrics.heightPixels) },
       core.casting, { edit -> core.appSettings.change { it.copy(viewer = edit(it.viewer)) } }, AppViewerExtras(core),
     )
@@ -300,7 +300,7 @@ private class AppViewerActions(
         }
         ViewerAction.ViewInTimeline -> {
           core.viewer?.close()
-          model.navigate { it.copy(tab = Tab.Photos, searching = false, pages = emptyList()) }
+          model.navigate { it.copy(tab = Tab.Photos, search = null, pages = emptyList()) }
           core.shownInTimeline.tryEmit(photo.ref.row)
           ActOutcome.Done
         }

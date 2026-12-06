@@ -118,7 +118,7 @@ private class AppMemoryActions(private val core: AppCore, private val model: Mai
       return TimelineVisit.Elsewhere
     }
     val row = core.timelines.rowOf(id) ?: return null
-    model.navigate { it.copy(tab = Tab.Photos, searching = false, pages = emptyList()) }
+    model.navigate { it.copy(tab = Tab.Photos, search = null, pages = emptyList()) }
     core.shownInTimeline.tryEmit(row)
     return InGrid(core, row)
   }

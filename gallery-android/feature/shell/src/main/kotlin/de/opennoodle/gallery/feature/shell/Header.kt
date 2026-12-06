@@ -188,6 +188,8 @@ internal fun Header(
   onCast: () -> Unit = {},
   onHome: () -> Unit = {},
   readOnly: Boolean = false,
+  /** What stands in the title while the tab's first page is searched: the count (search spec O1). */
+  slot: (@Composable () -> Unit)? = null,
 ) {
   val policy = LocalMotionPolicy.current
   val height = headerHeight()
@@ -210,7 +212,8 @@ internal fun Header(
             .padding(start = 18.dp, end = 14.dp, top = HeaderTop).fillMaxWidth().height(height - HeaderTop),
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          TitleSide(host, name, onHome, Modifier.weight(1f).fillMaxHeight())
+          if (slot != null) Box(Modifier.weight(1f).fillMaxHeight().testTag("title"), contentAlignment = Alignment.CenterStart) { slot() }
+          else TitleSide(host, name, onHome, Modifier.weight(1f).fillMaxHeight())
           ConnectionMark(connection, onAccount)
           // While photos are on a television, every main bar says so and leads to it (`immich_sliver_app_bar.dart`).
           if (castingTo != null) CastMark(castingTo, onCast)

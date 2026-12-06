@@ -1,5 +1,7 @@
 package de.opennoodle.gallery.feature.shell
 
+import de.opennoodle.gallery.ui.design.shell.GroupingControl
+import de.opennoodle.gallery.ui.design.shell.LocalTitleSlot
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -119,10 +121,18 @@ interface ShellActions {
 }
 
 /**
- * Search over whatever tab is shown. Slice 21 registers it; without one there is no search button. Its host is its own: the room,
- * its scrolling, and the Years, Months and All of its results, which the bar shows while searching.
+ * Search where you are (search spec 4.1, 4.7). Slice 21 registers it; without one there is no search button. The dock's Search
+ * opens one on the page shown ([start]); while it is open the page keeps its place, its grid shows the answer, [count] stands in
+ * the page's title and [chrome] at the bottom, where the dock was.
  */
-class SearchPage(val content: @Composable (TabHost) -> Unit)
+class SearchPage(
+  /** The navigation with a search open on the page shown, or on the Photos tab where that page has none. */
+  val start: (Navigation, Policy) -> Navigation,
+  /** The field and ✕, and what lies over the page's photos. [close] ends the search. */
+  val chrome: @Composable (close: () -> Unit) -> Unit,
+  /** The count and its menu, with the page's Years, Months and All where it has them. */
+  val count: @Composable (GroupingControl?) -> Unit,
+)
 
 /** Draws a page of the stack. The second argument: settings show a section beside their list. */
 typealias DrawPage = @Composable (ShownPage, Boolean) -> Unit
@@ -162,7 +172,12 @@ class ShellContent(val tabs: List<TabPage>, val search: SearchPage?, val over: (
 fun Shell(state: ShellState, content: ShellContent, actions: ShellActions, modifier: Modifier = Modifier) {
   val docks = remember { PageDocks() }
   CompositionLocalProvider(LocalPolicy provides state.policy) {
-    Pages(state.navigation, actions::navigate, content.page, modifier.testTag("signed-in"), content.over, docks) {
+    val search = content.search
+    val at = state.navigation.search.takeIf { !state.policy.readOnly }
+    val titleOf: (Int) -> (@Composable () -> Unit)? = { id ->
+      if (search != null && at != null && at.page == id && id >= 0) ({ search.count(docks[id]?.grouping) }) else null
+    }
+    Pages(state.navigation, actions::navigate, content.page, modifier.testTag("signed-in"), content.over, docks, titleOf) {
       BoxWithConstraints(Modifier.fillMaxSize()) { Home(state, content, actions, ShellWindow.of(maxWidth, maxHeight), state.navigation.pages.isNotEmpty(), docks) }
     }
   }
@@ -177,6 +192,8 @@ fun Pages(
   modifier: Modifier = Modifier,
   over: (@Composable (OverHost) -> Unit)? = null,
   docks: PageDocks? = null,
+  /** What stands in the title of the page with that id: a search's count. */
+  titleOf: (Int) -> (@Composable () -> Unit)? = { null },
   beneath: @Composable () -> Unit,
 ) {
   val order = remember { BackOrder() }
@@ -206,7 +223,7 @@ fun Pages(
             onDispose { docks.remove(shown.page.id, dock) }
           }
         }
-        CompositionLocalProvider(LocalPageDock provides dock.takeIf { docks != null }) { page(shown, beside) }
+        CompositionLocalProvider(LocalPageDock provides dock.takeIf { docks != null }, LocalTitleSlot provides titleOf(shown.page.id)) { page(shown, beside) }
       }
       docks?.over?.invoke()
       if (over != null) CompositionLocalProvider(LocalBackDepth provides OVER) { over(host) }
@@ -227,7 +244,7 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
   val density = LocalDensity.current
   val direction = LocalLayoutDirection.current
   // Read-only mode shows Photos, whatever was saved before it was switched on.
-  val navigation = if (state.policy.readOnly) state.navigation.copy(tab = Tab.Photos, searching = false) else state.navigation
+  val navigation = if (state.policy.readOnly) state.navigation.copy(tab = Tab.Photos, search = null) else state.navigation
   val fold = remember(density.density) { DockFold(density.density) }
   val focus = LocalFocusManager.current
   val keys = LocalSoftwareKeyboardController.current
@@ -238,7 +255,6 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
     actions.navigate { it.push(route) }
   }
   val hosts = remember(fold) { Tab.entries.associateWith { tab -> TabHost(tab, fold, open) } }
-  val searchHost = remember(fold) { TabHost(Tab.Photos, fold, open) }
   val tabs = state.tabs(window.both)
   val tab = navigation.tab.among(tabs)
   val host = hosts.getValue(tab)
@@ -253,11 +269,8 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
       one.room = ShellRoom(top, if (window.rail) 40.dp + navigationBar else bottom + TabHeight + row + 24.dp)
       one.policy = state.policy
       one.tabs = tabs
-      one.isShown = key == tab && !hasPages && !navigation.searching
+      one.isShown = key == tab && !hasPages
     }
-    searchHost.room = ShellRoom(top, if (window.rail) 40.dp + navigationBar else bottom + TabHeight + (if (searchHost.grouping == null) 0.dp else RowGap + RowHeight) + 24.dp)
-    searchHost.policy = state.policy
-    searchHost.isShown = navigation.searching && !hasPages
     // A page has the dock where a tab would, and the room it takes; a phone lying down keeps the page's own row.
     for (dock in docks.all) {
       dock.tabs = if (window.rail) 0.dp else bottom + TabHeight + 24.dp
@@ -275,10 +288,13 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
     if (target != Tab.Spaces || Capability.SharedSpaces in state.capabilities) hosts.getValue(target).tap(TabTap(again))
   }
 
+  // Search where you are (4.7); read-only mode refuses it. Tapped again on a tablet's steady bar, it ends the search.
   fun search() {
+    val page = content.search ?: return
+    if (!state.policy.canSearch) return haptics.play(Haptic.Reject)
     haptics.play(Haptic.Tick)
     fold.unfold()
-    actions.navigate { it.search(true, state.policy) }
+    actions.navigate { if (it.searching) it.search(null, state.policy) else page.start(it, state.policy) }
   }
 
   // From a page's dock: the pages close, as a tab of iOS goes back to its start when it is tapped.
@@ -289,14 +305,14 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
     actions.navigate { it.copy(pages = emptyList()).select(target, state.policy) }
   }
 
-  fun searchOnPage() {
-    if (!state.policy.canSearch) return
-    haptics.play(Haptic.Tick)
-    fold.unfold()
-    actions.navigate { it.copy(pages = emptyList()).search(true, state.policy) }
-  }
+  fun searchOnPage() = search()
 
-  OnBack(BackLayer.Search, navigation.searching) { actions.navigate { it.search(false, state.policy) } }
+  fun endSearch() = actions.navigate { it.search(null, state.policy) }
+
+  // Back ends the search before it leaves the page it is on (5.1): its layer stands at that page's depth.
+  CompositionLocalProvider(LocalBackDepth provides (navigation.search?.depth ?: 0)) {
+    OnBack(BackLayer.Search, navigation.searching) { endSearch() }
+  }
   val pull = remember { BackPull() }
   val scope = rememberCoroutineScope()
   OnBackGesture(BackLayer.Tab, tab != Tab.Photos && !navigation.searching) { gesture ->
@@ -322,22 +338,29 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
   }) {
     Box(Modifier.fillMaxSize().padding(start = start)) {
       Tabs(tab, pull, hosts, content.tabs, tabs)
-      if (navigation.searching) content.search?.let { page -> Box(Modifier.fillMaxSize().zIndex(1f)) { page.content(searchHost) } }
-      if (!navigation.searching) {
-        Header(
-          host, tr(tab.label), state.connection, state.account, actions::openAccount, actions::toggleReadOnly, Modifier.zIndex(2f), state.castingTo, actions::openCast,
-          onHome = { tapped(Tab.Photos) }, readOnly = state.policy.readOnly,
-        )
-      }
+      val counted = content.search?.takeIf { navigation.search?.depth == 0 && !hasPages }
+      Header(
+        host, tr(tab.label), state.connection, state.account, actions::openAccount, actions::toggleReadOnly, Modifier.zIndex(2f), state.castingTo, actions::openCast,
+        onHome = { tapped(Tab.Photos) }, readOnly = state.policy.readOnly, slot = counted?.let { page -> { page.count(host.grouping) } },
+      )
       ReadOnlyBanner(state.policy.readOnly, Modifier.align(Alignment.TopCenter).padding(top = topInset() + headerHeight() + 6.dp).zIndex(3f))
       // On the Library, under the title and the picture, where the photos begin: not through them (iOS `PhotosTab`).
-      val syncAt = if (tab == Tab.Photos && !navigation.searching) top - SYNC_ABOVE_PHOTOS else topInset()
+      val syncAt = if (tab == Tab.Photos) top - SYNC_ABOVE_PHOTOS else topInset()
       SyncLine(state.syncing, Modifier.align(Alignment.TopCenter).padding(top = syncAt).zIndex(4f))
     }
     val keyboard by rememberKeyboardUp()
     val pageDock = navigation.pages.lastOrNull()?.let { docks[it.id] }?.takeIf { hasPages && it.isShown }
+    val searchPage = content.search
+    val searchShown = navigation.searching && searchPage != null
+    // While the page's photos are selected its selection bar stands at the bottom alone (until 21i puts the field above it).
+    val searchedSelecting = navigation.search?.let { at -> if (at.depth == 0) host.selecting else docks[at.page]?.selecting == true } == true
     SideEffect {
-      docks.over = pageDock?.let { dock ->
+      docks.over = if (searchShown && searchedSelecting) {
+        null
+      } else if (searchShown) {
+        // While searching the field and its ✕ stand where the dock was, over the tab and the pages alike (4.1).
+        { Box(Modifier.fillMaxSize()) { searchPage.chrome(::endSearch) } }
+      } else pageDock?.let { dock ->
         {
           Box(Modifier.fillMaxSize()) {
             AnimatedVisibility(
@@ -352,11 +375,12 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
       }
     }
     if (window.rail) {
-      val shown = if (navigation.searching) searchHost else host
-      Rail(bar, shown.grouping, shown.display, ::tapped, ::search, Modifier.align(Alignment.CenterStart))
+      // A phone lying down: the rail hides while searching (5.4).
+      if (!searchShown || window.both) Rail(bar, host.grouping, host.display, ::tapped, ::search, Modifier.align(Alignment.CenterStart))
     } else {
-      val shown = if (navigation.searching) searchHost else host
-      val hidden = shown.selecting || keyboard
+      val shown = host
+      // On phones the dock leaves for the field; a tablet's steady bar stays, with Search lit (D2).
+      val hidden = shown.selecting || keyboard || (searchShown && !window.both)
       AnimatedVisibility(
         !hidden, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom).zIndex(5f),
         enter = slideInVertically(policy.movement(Spring.ChromeIn)) { it + 120 } + fadeIn(policy.fade()),
@@ -364,7 +388,7 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
       ) {
         Dock(bar, shown.grouping, shown.display, fold.folded, window.both, ::tapped, ::search, onCircle = {
           haptics.play(Haptic.Tick)
-          if (navigation.searching) actions.navigate { it.search(false, state.policy) } else fold.unfold()
+          if (navigation.searching) endSearch() else fold.unfold()
         })
       }
     }
