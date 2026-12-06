@@ -84,11 +84,11 @@ fun GroupHeading(text: String, modifier: Modifier = Modifier) {
 
 /**
  * Leads somewhere. One thing to read. [danger] when it removes something: red, last, after a divider. [selected] not null: one of
- * a list beside what it shows, as a tab.
+ * a list beside what it shows, as a tab. Without an [icon] it is a value of a list (search's pickers).
  */
 @Composable
 fun ActionRow(
-  icon: ImageVector, label: String, tag: String, modifier: Modifier = Modifier, sub: String? = null, enabled: Boolean = true, tint: Color = Color.Unspecified,
+  icon: ImageVector?, label: String, tag: String, modifier: Modifier = Modifier, sub: String? = null, enabled: Boolean = true, tint: Color = Color.Unspecified,
   danger: Boolean = false, selected: Boolean? = null, trailing: (@Composable () -> Unit)? = null, leading: (@Composable () -> Unit)? = null,
   onClick: () -> Unit,
 ) {
@@ -105,8 +105,9 @@ fun ActionRow(
   ) {
     // A picture in the icon's place, such as a cover.
     if (leading != null) leading()
-    else Icon(icon, null, Modifier.size(24.dp), tint = if (danger) ink else if (tint == Color.Unspecified) colors.onSurfaceVariant else tint)
-    Column(Modifier.weight(1f).padding(start = if (leading != null) 14.dp else 18.dp, end = 10.dp)) {
+    else if (icon != null) Icon(icon, null, Modifier.size(24.dp), tint = if (danger) ink else if (tint == Color.Unspecified) colors.onSurfaceVariant else tint)
+    // Without an icon, a value of a list: the label begins at the row's edge.
+    Column(Modifier.weight(1f).padding(start = if (leading != null) 14.dp else if (icon != null) 18.dp else 0.dp, end = 10.dp)) {
       Text(label, color = ink, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
       if (sub != null) Text(sub, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }

@@ -46,7 +46,7 @@ import de.opennoodle.gallery.feature.sharing.MissingNote
 import de.opennoodle.gallery.feature.sharing.Note
 import de.opennoodle.gallery.feature.sharing.SharingIcons
 import de.opennoodle.gallery.feature.sharing.SharingPage
-import de.opennoodle.gallery.feature.sharing.SkeletonRows
+import de.opennoodle.gallery.ui.design.components.SkeletonRows
 import de.opennoodle.gallery.feature.sharing.bottomRoom
 import de.opennoodle.gallery.feature.sharing.content
 import de.opennoodle.gallery.feature.sharing.isServerAway

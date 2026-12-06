@@ -197,7 +197,7 @@ private fun People(
     list.origin == PeopleOrigin.Nowhere -> Skeleton(top)
     list.people.isEmpty() -> when {
       ofSpace && state.query.filter != PeopleFilter.Pets -> Note(Icons.Person, tr(S.spaces_no_people), room, text = tr(S.spaces_no_people_description), tag = "people-empty")
-      state.query.filter == PeopleFilter.Pets -> Note(PeopleIcons.Pet, tr(S.search_no_pets), room, tag = "people-empty")
+      state.query.filter == PeopleFilter.Pets -> Note(Icons.Pets, tr(S.search_no_pets), room, tag = "people-empty")
       else -> Note(Icons.Person, tr(S.search_no_people), room, tag = "people-empty")
     }
     found.isEmpty() -> Note(Icons.Search, tr(S.search_no_people_named, "name" to search.trim()), room, tag = "people-none")
