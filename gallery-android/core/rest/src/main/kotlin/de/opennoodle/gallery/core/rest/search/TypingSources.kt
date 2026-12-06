@@ -269,7 +269,7 @@ private object Sources {
   fun item(action: TypingAction, context: TypingContext): TypingItem {
     val row = TypingItem("action-${action.id}", action.title(context), icon = TypingIcon.Symbol(action.icon), primary = action.effect, isDestructive = action.isDestructive)
     // Offline when it needs the server, or with nobody to run it: listed, greyed, and a tap does nothing.
-    return if ((context.isOffline && action.needsServer) || !context.canRun(action.effect)) row.greyed() else row
+    return if ((context.isOffline && action.needsServer) || !context.canRun(action.effect) || !action.isRunnable(context)) row.greyed() else row
   }
 
   /** The words an action is found by, in the reader's language: its title without its number. */

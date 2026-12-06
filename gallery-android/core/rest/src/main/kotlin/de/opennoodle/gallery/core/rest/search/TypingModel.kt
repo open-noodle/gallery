@@ -1,8 +1,12 @@
 package de.opennoodle.gallery.core.rest.search
 
+import de.opennoodle.gallery.core.model.AssetRef
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,6 +16,30 @@ import kotlinx.coroutines.launch
 // Typing in the field (Android search spec 4.4, 6.1; iOS 6.7): what is typed, the panel's list over what is already loaded, the
 // recent searches, and what a row does. The open search's filters belong to the session; a row changes them through `change`. Ported
 // from the iOS build's `FeatureSearch/TypingModel.swift`; the UI (21g) draws it, App (21h, 21i) wires its hooks.
+
+/** What an action on photos came to, in words: the toast says it; done, the selection clears and the picker closes. */
+data class SearchActOutcome(val text: String, val isDone: Boolean)
+
+/**
+ * What runs actions on photos from the field (Android search spec 4.4; iOS 6.7.1, C8): App's, through the same ports the album and
+ * space pickers use. Without one, what needs it is greyed.
+ */
+class SearchActs(
+  /** The photos of a target: the selection's, or every result ("Add all" reads them all). */
+  val photos: (suspend (TypingTarget) -> List<AssetRef>)? = null,
+  /** Into a named album or space; a new album with a name (C8). */
+  val addToAlbum: (suspend (List<AssetRef>, album: String) -> SearchActOutcome)? = null,
+  val addToSpace: (suspend (List<AssetRef>, space: String) -> SearchActOutcome)? = null,
+  val createAlbum: (suspend (List<AssetRef>, name: String) -> SearchActOutcome)? = null,
+  /** Above [TypingTarget.ASK_ABOVE] results, before reading them all: true to go on (`search_add_all_ask`). */
+  val ask: suspend (Int) -> Boolean = { true },
+  /** The search's toast. */
+  val say: (String) -> Unit = {},
+  /** What to say of selected photos that could not be read, and so were not acted on: never skipped in silence. */
+  val missing: (Int) -> String? = { null },
+  /** Done with the selection: it clears. */
+  val done: () -> Unit = {},
+)
 
 /** A search as it stands: where it is open and what it asks. */
 data class OpenSearch(val scope: SearchScope, val state: SearchState)
@@ -102,9 +130,22 @@ class TypingModel(private val work: CoroutineScope) {
   var adds: () -> AddsTo = { AddsTo.None }
 
   /** Puts the photos of a target into an album, a space; creates an album with a name (21i). Each one wired makes its picker run. */
-  var addToAlbum: ((album: String, TypingTarget) -> Unit)? = null
-  var addToSpace: ((space: String, TypingTarget) -> Unit)? = null
-  var createAlbum: ((name: String, TypingTarget) -> Unit)? = null
+  var acts: SearchActs = SearchActs()
+
+  private val _isActing = MutableStateFlow(false)
+
+  /** An add or a create is on its way: the panel waits for it. */
+  val isActing: StateFlow<Boolean> = _isActing.asStateFlow()
+
+  private val _finished = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+  /** Typing is done for now: the keyboard goes and the results show (an action ran, or an add was done). */
+  val finished: Flow<Unit> = _finished.asSharedFlow()
+
+  private val _wanted = MutableStateFlow(false)
+
+  /** Typing is asked to open (the selection bar's Search, 4.5): the field takes the focus once it shows, and says so with [opened]. */
+  val wanted: StateFlow<Boolean> = _wanted.asStateFlow()
 
   private var following: Job? = null
 
@@ -160,10 +201,25 @@ class TypingModel(private val work: CoroutineScope) {
     _panel.value = null
   }
 
-  /** An action is done: the picker closes and the field empties (21i calls it on success). */
+  /** An action is done: the picker closes and the field empties. */
   fun done() {
     _panel.value = null
     _text.value = ""
+  }
+
+  /** The keyboard goes, and the results show. */
+  fun finish() {
+    _finished.tryEmit(Unit)
+  }
+
+  /** Opens typing as soon as the field shows (the selection bar's Search). */
+  fun want() {
+    _wanted.value = true
+  }
+
+  /** The field took the focus it was asked to. */
+  fun opened() {
+    _wanted.value = false
   }
 
   /** What the sources match against now. */
@@ -182,7 +238,8 @@ class TypingModel(private val work: CoroutineScope) {
     val actions = (if (selected > 0) selectionActions() else emptyList()) + actions
     val hooks = listOfNotNull(
       moveScope?.let { "moveScope" }, this.back?.let { "back" }, open?.let { "open" },
-      addToAlbum?.let { TypingSubpanel.PICK_ALBUM }, addToSpace?.let { TypingSubpanel.PICK_SPACE }, createAlbum?.let { TypingSubpanel.CREATE_ALBUM },
+    ) + if (acts.photos == null) emptyList() else listOfNotNull(
+      acts.addToAlbum?.let { TypingSubpanel.PICK_ALBUM }, acts.addToSpace?.let { TypingSubpanel.PICK_SPACE }, acts.createAlbum?.let { TypingSubpanel.CREATE_ALBUM },
     )
     val selection = if (runSelection != null) actions.map { it.id }.filter { it.startsWith(SELECTION_ACTION) } else emptyList()
     return TypingContext(
@@ -197,9 +254,10 @@ class TypingModel(private val work: CoroutineScope) {
 
   /**
    * A row was tapped. A filter, a recent or "Photos that look like" changes the search and empties the field; the keyboard stays for
-   * more. A picker opens on the photos [context] acts on.
+   * more. A picker opens on the photos [context] acts on; adding and creating run on them, and the job returned ends when the toast
+   * has said how it went.
    */
-  fun perform(effect: TypingEffect, context: TypingContext) {
+  fun perform(effect: TypingEffect, context: TypingContext): Job? {
     val target = _panel.value?.target ?: context.target
     when (effect) {
       is TypingEffect.AddFilter, is TypingEffect.LookLike -> {
@@ -230,7 +288,7 @@ class TypingModel(private val work: CoroutineScope) {
       is TypingEffect.Subpanel -> {
         if (effect.id !in TypingSubpanel.all) {
           runs[effect.id]?.invoke()
-          return
+          return null
         }
         // From the album picker, "New album…" keeps what was typed as the name; from the list, the text found the action.
         if (_panel.value == null) _text.value = ""
@@ -241,10 +299,46 @@ class TypingModel(private val work: CoroutineScope) {
         _text.value = ""
       }
       is TypingEffect.AddTo -> {
-        val id = effect.scope.addId ?: return
-        (if (effect.scope is SearchScope.Space) addToSpace else addToAlbum)?.invoke(id, target)
+        val id = effect.scope.addId ?: return null
+        val add = (if (effect.scope is SearchScope.Space) acts.addToSpace else acts.addToAlbum) ?: return null
+        return act(target) { add(it, id) }
       }
-      is TypingEffect.Create -> createAlbum?.invoke(effect.name, target)
+      is TypingEffect.Create -> {
+        val create = acts.createAlbum ?: return null
+        return act(target) { create(it, effect.name) }
+      }
+    }
+    return null
+  }
+
+  /**
+   * Puts the photos of [target] somewhere: more than [TypingTarget.ASK_ABOVE] results are asked about first. The toast says how it
+   * went; done, the picker closes, the field empties, the selection clears, the keyboard goes and the search stays (4.4). Otherwise all
+   * stays, to try again. One at a time.
+   */
+  private fun act(target: TypingTarget, run: suspend (List<AssetRef>) -> SearchActOutcome): Job? {
+    val photos = acts.photos ?: return null
+    if (!_isActing.compareAndSet(false, true)) return null
+    val acts = acts
+    return work.launch {
+      try {
+        if (target.asks && !acts.ask(target.count)) return@launch
+        val refs = photos(target)
+        val unread = if (target is TypingTarget.Selection) maxOf(0, target.count - refs.size) else 0
+        val left = if (unread > 0) acts.missing(unread) else null
+        if (refs.isEmpty()) {
+          left?.let(acts.say)
+          return@launch
+        }
+        val outcome = run(refs)
+        acts.say(listOfNotNull(outcome.text, left).joinToString(". "))
+        if (!outcome.isDone) return@launch
+        done()
+        if (target is TypingTarget.Selection) acts.done()
+        finish()
+      } finally {
+        _isActing.value = false
+      }
     }
   }
 
@@ -254,6 +348,7 @@ class TypingModel(private val work: CoroutineScope) {
    */
   fun returnKey(context: TypingContext): Boolean {
     val effect = registry.returnEffect(_text.value, context) ?: return false
+    if (_isActing.value) return false
     perform(effect, context)
     return effect !is TypingEffect.AddTo && effect !is TypingEffect.Create
   }
