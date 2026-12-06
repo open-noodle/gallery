@@ -140,12 +140,16 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
       val id = (ids[i] as? JsonPrimitive)?.content ?: return@mapNotNull null
       // An elevated session (the locked folder open) answers with locked photos too: never shown here.
       if (column("visibility", i)?.content == LOCKED) return@mapNotNull null
+      val taken = column("fileCreatedAt", i)?.content?.let(::instant)
+      // The wall clock where it was taken is the instant moved by the offset there (`localDateTime - fileCreatedAt`).
+      val offset = column("localOffsetHours", i)?.content?.toDoubleOrNull()?.takeIf { it.isFinite() }
       SearchHit(
         id = id, owner = column("ownerId", i)?.content, isVideo = column("isImage", i)?.content == "false",
-        localTime = column("fileCreatedAt", i)?.content?.let(::wallClock), isFavorite = column("isFavorite", i)?.content == "true",
+        localTime = if (taken != null && offset != null) taken + Math.round(offset * 3_600_000) else null,
+        isFavorite = column("isFavorite", i)?.content == "true",
         thumbHash = column("thumbhash", i)?.content?.let(::base64), durationMs = column("duration", i)?.content?.let(::duration),
         livePhoto = column("livePhotoVideoId", i)?.content, visibility = column("visibility", i)?.content,
-        ratio = column("ratio", i)?.content?.toFloatOrNull(),
+        ratio = column("ratio", i)?.content?.toFloatOrNull(), takenAt = taken, uploadedAt = column("createdAt", i)?.content?.let(::instant),
       )
     }
   }
@@ -351,6 +355,9 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
       null
     }
 
+    /** Base64 characters of a thumbhash at most, as iOS takes them. */
+    const val HASH_MOST = 100
+
     /** Never in search, whatever the session may see. */
     private const val LOCKED = "locked"
 
@@ -361,10 +368,11 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
       val height = a.int("height")
       return SearchHit(
         id = id, owner = a.text("ownerId"), isVideo = a.text("type") == "VIDEO",
-        localTime = (a.text("localDateTime") ?: a.text("fileCreatedAt"))?.let(::wallClock), isFavorite = a.bool("isFavorite") == true,
+        localTime = a.text("localDateTime")?.let(::wallClock), isFavorite = a.bool("isFavorite") == true,
         thumbHash = a.text("thumbhash")?.let(::base64), durationMs = a.text("duration")?.let(::duration), livePhoto = a.text("livePhotoVideoId"),
         visibility = a.text("visibility"), ratio = if (width != null && height != null && height > 0) width.toFloat() / height else null,
-        name = a.text("originalFileName")?.let(ServerText::line),
+        name = a.text("originalFileName")?.let(ServerText::line), takenAt = a.text("fileCreatedAt")?.let(::instant),
+        uploadedAt = a.text("createdAt")?.let(::instant),
       )
     }
 
@@ -372,6 +380,14 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
     internal fun wallClock(text: String): Long? = try {
       val local = if (text.endsWith('Z') || text.contains('+') || text.lastIndexOf('-') > 9) OffsetDateTime.parse(text).toLocalDateTime() else LocalDateTime.parse(text)
       local.toInstant(ZoneOffset.UTC).toEpochMilli()
+    } catch (_: DateTimeParseException) {
+      null
+    }
+
+    /** An instant with a zone; one without is taken as UTC, as the server writes them. */
+    internal fun instant(text: String): Long? = try {
+      if (text.endsWith('Z') || text.contains('+') || text.lastIndexOf('-') > 9) OffsetDateTime.parse(text).toInstant().toEpochMilli()
+      else LocalDateTime.parse(text).toInstant(ZoneOffset.UTC).toEpochMilli()
     } catch (_: DateTimeParseException) {
       null
     }
@@ -386,8 +402,9 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
       return ((hours * 3600 + minutes * 60) * 1000 + seconds * 1000).toLong().takeIf { it > 0 }
     }
 
-    private fun base64(text: String): ByteArray? = try {
-      Base64.getDecoder().decode(text).takeIf { it.size in 5..100 }
+    /** A thumbhash is never long: more than [HASH_MOST] characters is not one. */
+    private fun base64(text: String): ByteArray? = if (text.length > HASH_MOST) null else try {
+      Base64.getDecoder().decode(text).takeIf { it.size >= 5 }
     } catch (_: IllegalArgumentException) {
       null
     }

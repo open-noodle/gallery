@@ -98,7 +98,7 @@ data class SearchBucket(val month: String, val count: Int)
 
 /**
  * One photo of the results, as far as the answer says. [localTime] is the wall clock where it was taken, as if it were UTC; null where
- * the answer had none.
+ * the answer had none. [takenAt] is the instant it was taken and [uploadedAt] the one it reached the server, where the answer says.
  */
 class SearchHit(
   val id: String,
@@ -113,6 +113,8 @@ class SearchHit(
   /** Width over height, where known. */
   val ratio: Float?,
   val name: String? = null,
+  val takenAt: Long? = null,
+  val uploadedAt: Long? = null,
 )
 
 class SearchPage(val hits: List<SearchHit>, val nextPage: Int?)

@@ -77,12 +77,14 @@ class SearchCore(
   private val today: () -> LocalDate = LocalDate::now,
   private val zone: ZoneId = ZoneId.systemDefault(),
   private val timing: SearchTiming = SearchTiming(),
+  /** The scope's unfiltered options read ahead ([SearchWarmUp]), shown until this opening's own answer them. */
+  warmed: Options? = null,
 ) : AutoCloseable {
   private val work = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]))
   private val _state = MutableStateFlow(initial)
   val state: StateFlow<SearchState> = _state.asStateFlow()
 
-  private val _options = MutableStateFlow(Options())
+  private val _options = MutableStateFlow(warmed?.takeIf { initial.isEmpty } ?: Options())
   val options: StateFlow<Options> = _options.asStateFlow()
 
   private val _results = MutableStateFlow(Results(loading = true))
@@ -93,7 +95,7 @@ class SearchCore(
   val capabilities: StateFlow<SearchCapabilities?> = _capabilities.asStateFlow()
 
   /** The whole scope's availability (#910's "hide"), from the unfiltered answer, kept for this opening. */
-  private val _scopeAvailability = MutableStateFlow<SearchAvailability?>(null)
+  private val _scopeAvailability = MutableStateFlow(warmed?.availability)
   val scopeAvailability: StateFlow<SearchAvailability?> = _scopeAvailability.asStateFlow()
   private var scopeStale = false
   private var staleRetries = 0

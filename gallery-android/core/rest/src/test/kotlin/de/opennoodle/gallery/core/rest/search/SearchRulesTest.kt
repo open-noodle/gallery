@@ -295,6 +295,27 @@ class SearchRulesTest {
   }
 
   @Test
+  fun `stale options are asked again after 2, 4, 8 and 16 seconds, then every 30`() = runTest {
+    val server = Fake().apply { stale = true }
+    val core = SearchCore(SearchScope.Photos(), server, CoroutineScope(StandardTestDispatcher(testScheduler)), today = { day })
+    val at = mutableListOf<Long>()
+    val seen = server.asked.size
+    var counted = 0
+    advanceTimeBy(1)
+    counted = server.asked.drop(seen).count { it.startsWith("options availability") }
+    repeat(7 * 30_000 / 100) {
+      advanceTimeBy(100)
+      val now = server.asked.drop(seen).count { it.startsWith("options availability") }
+      if (now > counted) at += testScheduler.currentTime
+      counted = now
+    }
+    val waits = at.zipWithNext { a, b -> (b - a + 50) / 1000 }
+    assertEquals(listOf(4L, 8L, 16L, 30L, 30L), waits.take(5))
+    assertEquals("the first wait", 2L, (at.first() + 50) / 1000)
+    core.close()
+  }
+
+  @Test
   fun `a failed availability is an error to retry, and the results still come`() = runTest {
     val server = Fake().apply { failAvailability = true }
     val core = SearchCore(SearchScope.Photos(), server, CoroutineScope(StandardTestDispatcher(testScheduler)), today = { day })
