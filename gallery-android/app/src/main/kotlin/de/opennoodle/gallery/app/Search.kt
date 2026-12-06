@@ -172,6 +172,7 @@ fun searchPage(core: () -> AppCore, search: SearchSession): SearchPage = SearchP
   start = { navigation, policy -> startSearch(core(), navigation, policy) },
   chrome = { close -> SearchChrome(core(), search, close) },
   count = { grouping -> search.model.collectAsStateWithLifecycle().value?.let { SearchCount(it, grouping) } },
+  list = { close -> ListSearchChrome(core(), close) },
 )
 
 @Composable

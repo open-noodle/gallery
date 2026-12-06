@@ -72,6 +72,7 @@ import de.opennoodle.gallery.feature.memories.LocalMemoryStage
 import de.opennoodle.gallery.feature.memories.MemoryPlayer
 import de.opennoodle.gallery.feature.people.PeopleModel
 import de.opennoodle.gallery.feature.people.PeoplePage
+import de.opennoodle.gallery.feature.search.PageSearch
 import de.opennoodle.gallery.feature.people.PersonModel
 import de.opennoodle.gallery.feature.people.PersonPage
 import de.opennoodle.gallery.feature.people.PlainGrid
@@ -212,6 +213,9 @@ private fun SignedIn(
   val search = rememberSearchSession(core, session, model)
   // The navigation says where a search is open; read-only mode ends it (search spec 5.4).
   LaunchedEffect(search, navigation.search, settings.readOnly) { search.follow(navigation.search.takeIf { !settings.readOnly }) }
+  // A list's search the same: what is typed belongs to the list the navigation searches, and goes with it (4.7, table 2).
+  val listed = PageSearch.listOf(navigation).takeIf { !settings.readOnly }
+  LaunchedEffect(core, listed) { core.listSearch.follow(listed) }
   val content = remember(page, stage, viewer, details, editor, search) {
     ShellContent(
       Registry.tabs({ core }, page), Registry.search({ core }, search),
@@ -464,7 +468,7 @@ private fun PageContent(
       val open = { person: PersonRef -> model.navigate { it.push(Route.Person(person.id, person.space)) } }
       val people = rememberPeople(core, (route as? Route.SpacePeople)?.space)
       // Somebody else has the phone.
-      if (settings.readOnly) LaunchedEffect(id) { leave() } else PeoplePage(people, core.faces, open, leave)
+      if (settings.readOnly) LaunchedEffect(id) { leave() } else PeoplePage(people, core.faces, open, leave, search = core.listSearch)
     }
     is Route.Person -> {
       val scope = rememberCoroutineScope()

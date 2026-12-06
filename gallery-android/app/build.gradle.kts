@@ -18,6 +18,8 @@ fun env(name: String) = providers.environmentVariable(name)
 
 android {
   namespace = "de.opennoodle.gallery.app"
+  // Compose on the JVM, for tests across the seams only App sees (the shell, search and the lists).
+  testOptions { unitTests.isIncludeAndroidResources = true }
   compileSdk = 36
   defaultConfig {
     applicationId = "de.opennoodle.gallery.preview"
@@ -213,6 +215,10 @@ dependencies {
   // A television of the test's own speaks TLS (cast/FakeReceiver) and fetches from a server of the test's own.
   testImplementation(libs.okhttp.tls)
   testImplementation(libs.mockwebserver)
+  testImplementation(platform(libs.compose.bom))
+  testImplementation(libs.compose.ui.test.junit4)
+  testImplementation(libs.androidx.junit)
+  testImplementation(libs.robolectric)
   // The plain activity that device tests put a screen in.
   debugImplementation(platform(libs.compose.bom))
   debugImplementation(libs.compose.ui.test.manifest)

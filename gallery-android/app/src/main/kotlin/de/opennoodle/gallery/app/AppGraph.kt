@@ -631,6 +631,9 @@ class AppCore(
   /** Slices 17 to 19. The tabs' models are kept while the app runs; pages make their own. */
   val albumsModel = AlbumsModel(scope, collections, appSettings, collectionContext, sync.status) { sync.sync() }
   val spacesModel = SpacesModel(scope, collections, appSettings, collectionContext, sync.status) { sync.sync() }
+
+  /** The list searched where it is (search spec 4.7, table 2), one at a time: what its field holds, never saved. */
+  val listSearch = de.opennoodle.gallery.core.rest.search.ListSearch()
   val collectionPictures: CollectionPictures = object : CollectionPictures {
     override suspend fun photo(asset: RemoteId, side: Int) = sharingPictures.photo(asset, side)
     override suspend fun avatar(user: RemoteId, version: Long) = sharingPictures.avatar(user, version)
