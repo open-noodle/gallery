@@ -33,6 +33,7 @@ import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.LocalBackDepth
 import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.shell.OnBackGesture
+import de.opennoodle.gallery.ui.design.shell.PageBarIcons
 import de.opennoodle.gallery.ui.motion.BackCurve
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.MotionPolicy
@@ -165,6 +166,8 @@ internal fun PageStack(
             }.pointerInput(Unit) { }.testTag("page:${page.page.route}"),
           ) {
             CompositionLocalProvider(LocalBackDepth provides index + 1) {
+              // Whatever the page beneath said about the bars' icons, this one has the theme's unless it says otherwise.
+              PageBarIcons()
               OnBackGesture(BackLayer.Page, !entry.closing) { gesture ->
                 try {
                   gesture.collect { entry.pull.follow(it.progress, it.fromRight) }

@@ -1,8 +1,5 @@
 package de.opennoodle.gallery.feature.shell
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -10,15 +7,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.ui.design.components.GalleryMark
 import de.opennoodle.gallery.ui.design.components.GalleryMarkSide
@@ -111,6 +105,7 @@ import de.opennoodle.gallery.ui.design.components.focusRing
 import de.opennoodle.gallery.ui.design.components.pressed
 import de.opennoodle.gallery.ui.design.shell.TabHost
 import de.opennoodle.gallery.ui.design.shell.TabTitle
+import de.opennoodle.gallery.ui.design.shell.LightBarIcons
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -195,7 +190,8 @@ internal fun Header(
   val height = headerHeight()
   // On the darkened photos the title, its line and the buttons are white, in light and dark alike.
   val white by animateFloatAsState(if (host.overPhotos) 1f else 0f, policy.fade(Duration.Base), label = "white")
-  LightStatusIcons(host.overPhotos && host.isShown)
+  // The status bar's icons light while photos lie under them, and as they were after.
+  LightBarIcons(host.overPhotos && host.isShown)
   val colors = MaterialTheme.colorScheme
   val surface = colors.surface
   val ink = colors.copy(onSurface = lerp(colors.onSurface, OnPhoto.content, white), onSurfaceVariant = lerp(colors.onSurfaceVariant, OnPhoto.content.copy(alpha = .8f), white))
@@ -317,25 +313,6 @@ private val MARK_TARGET = 48.dp
 /** Where the tab's name starts: beside the mark, 10 dp from it. */
 private val NAME_START = 4.dp + GalleryMarkSide + 10.dp
 
-/** The status bar's icons light while photos lie under them, and as they were after. */
-@Composable
-private fun LightStatusIcons(on: Boolean) {
-  if (!on) return
-  val view = LocalView.current
-  DisposableEffect(view) {
-    val window = view.context.activity()?.window ?: return@DisposableEffect onDispose { }
-    val bars = WindowCompat.getInsetsController(window, view)
-    val was = bars.isAppearanceLightStatusBars
-    bars.isAppearanceLightStatusBars = false
-    onDispose { bars.isAppearanceLightStatusBars = was }
-  }
-}
-
-private tailrec fun Context.activity(): Activity? = when (this) {
-  is Activity -> this
-  is ContextWrapper -> baseContext.activity()
-  else -> null
-}
 
 /** One line, as large as it may be and fits. It rolls the way its order goes, and only when the words change. */
 @Composable

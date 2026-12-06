@@ -52,6 +52,7 @@ dependencies {
   implementation(project(":core:model"))
   implementation(project(":ui:motion"))
   api(libs.compose.material3)
+  implementation(libs.androidx.core)
   testImplementation(libs.coroutines.test)
   testImplementation(libs.icu4j)
   androidTestImplementation(libs.androidx.junit)

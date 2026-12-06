@@ -66,6 +66,7 @@ import de.opennoodle.gallery.ui.design.shell.LocalSelectionSearch
 import de.opennoodle.gallery.ui.motion.Duration
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.design.shell.OnBack
+import de.opennoodle.gallery.ui.design.shell.LightBarIcons
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.timeline.GridSkeleton
@@ -149,7 +150,7 @@ internal fun PhotosPage(
   val headPx = with(density) { head.toPx() }
   val underBar by remember(heroPx, headPx) { derivedStateOf { heroPx != null && heroPx - scrolled() > headPx } }
   val over by animateFloatAsState(if (underBar) 1f else 0f, LocalMotionPolicy.current.fade(Duration.Base), label = "over")
-  LightStatusIcons(underBar)
+  LightBarIcons(underBar)
   val top: Dp = (hero ?: head) + if (hasGrouping) GROUPING else 0.dp
   val bottom: Dp = when {
     barShown -> system.calculateBottomPadding() + BAR

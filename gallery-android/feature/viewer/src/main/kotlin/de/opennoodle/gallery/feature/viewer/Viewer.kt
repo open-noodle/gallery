@@ -60,6 +60,7 @@ import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.shell.OnBackGesture
+import de.opennoodle.gallery.ui.design.shell.LightBarIcons
 import de.opennoodle.gallery.ui.motion.BackCurve
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
@@ -577,16 +578,10 @@ internal fun SystemBars(shown: Boolean) {
   val view = LocalView.current
   val window = LocalContext.current.findActivity()?.window ?: return
   val controller = remember(window) { WindowCompat.getInsetsController(window, view) }
+  // Over everything: what lies behind the bars is the viewer's dark ground, whatever page is beneath.
+  LightBarIcons(navigation = true)
   DisposableEffect(controller) {
-    val status = controller.isAppearanceLightStatusBars
-    val navigation = controller.isAppearanceLightNavigationBars
-    controller.isAppearanceLightStatusBars = false
-    controller.isAppearanceLightNavigationBars = false
-    onDispose {
-      controller.isAppearanceLightStatusBars = status
-      controller.isAppearanceLightNavigationBars = navigation
-      controller.show(WindowInsetsCompat.Type.systemBars())
-    }
+    onDispose { controller.show(WindowInsetsCompat.Type.systemBars()) }
   }
   LaunchedEffect(shown) {
     controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE

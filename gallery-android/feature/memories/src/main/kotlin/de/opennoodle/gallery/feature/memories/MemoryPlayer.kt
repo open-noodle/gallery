@@ -2,7 +2,6 @@ package de.opennoodle.gallery.feature.memories
 
 import android.graphics.RectF
 import android.view.accessibility.AccessibilityManager
-import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.exponentialDecay
@@ -63,7 +62,6 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -72,6 +70,7 @@ import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.OnBackGesture
+import de.opennoodle.gallery.ui.design.shell.LightBarIcons
 import de.opennoodle.gallery.ui.design.components.ToastHost
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -533,16 +532,12 @@ private fun rememberBeside(m: PlayerState): Set<Int> {
 private fun Immersed(state: PlayerState) {
   val context = LocalContext.current
   val view = LocalView.current
-  val window = LocalActivity.current?.window
   val lifecycle = LocalLifecycleOwner.current.lifecycle
+  // Over everything: the bars stand on the dark player, whatever page is beneath.
+  LightBarIcons(navigation = true)
   DisposableEffect(state) {
     // With a screen reader nothing runs away.
     if (context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true) state.paused = true
-    val bars = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
-    val was = bars?.isAppearanceLightStatusBars
-    val below = bars?.isAppearanceLightNavigationBars
-    bars?.isAppearanceLightStatusBars = false
-    bars?.isAppearanceLightNavigationBars = false
     state.inFront = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
     val seen = LifecycleEventObserver { _, event ->
       if (event == Lifecycle.Event.ON_PAUSE) state.inFront = false
@@ -550,8 +545,6 @@ private fun Immersed(state: PlayerState) {
     }
     lifecycle.addObserver(seen)
     onDispose {
-      if (was != null) bars.isAppearanceLightStatusBars = was
-      if (below != null) bars.isAppearanceLightNavigationBars = below
       lifecycle.removeObserver(seen)
       view.keepScreenOn = false
     }

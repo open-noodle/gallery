@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.width
 import androidx.core.view.WindowCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.ui.design.shell.TabTap
 import de.opennoodle.gallery.ui.design.shell.TabTitle
 import org.junit.Assert.assertEquals
@@ -226,6 +228,31 @@ class TopBarTest {
     compose.runOnIdle { host(Tab.Photos).overPhotos = false }
     compose.waitForIdle()
     assertTrue(compose.runOnIdle { bars.isAppearanceLightStatusBars })
+  }
+
+  /**
+   * Given an album on its dark cover (light icons), when a light page opens above it, then the icons are dark, and light again once it
+   * went (owner, 2026-12-06: Spaces, Family, Options, People kept the space's white icons on its light page). The album page stays
+   * composed beneath the page above it.
+   */
+  @Test
+  fun `a light page above a page on its cover has dark status icons, and the cover's come back when it goes`() {
+    show()
+    val bars = compose.runOnIdle { WindowCompat.getInsetsController((compose.activity as Activity).window, compose.activity.window.decorView) }
+    compose.runOnIdle { de.opennoodle.gallery.ui.design.shell.SystemBarLooks.of(compose.activity.window).theme(dark = false) }
+    stage.albumOnCover = true
+    stage.navigation = stage.navigation.push(Route.Album(RemoteId(1, 1)))
+    compose.waitForIdle()
+    assertFalse("on the cover", compose.runOnIdle { bars.isAppearanceLightStatusBars })
+    stage.navigation = stage.navigation.push(Route.Settings)
+    compose.waitForIdle()
+    assertTrue("the light page on top", compose.runOnIdle { bars.isAppearanceLightStatusBars })
+    stage.navigation = stage.navigation.leave(stage.navigation.pages.last().id)
+    compose.waitForIdle()
+    assertFalse("back on the cover", compose.runOnIdle { bars.isAppearanceLightStatusBars })
+    stage.navigation = stage.navigation.leave(stage.navigation.pages.last().id)
+    compose.waitForIdle()
+    assertTrue("the tab, light", compose.runOnIdle { bars.isAppearanceLightStatusBars })
   }
 
   /** Given backup's state, the picture's sign: done a check, attention and failing alike, view-only an eye over it all. */

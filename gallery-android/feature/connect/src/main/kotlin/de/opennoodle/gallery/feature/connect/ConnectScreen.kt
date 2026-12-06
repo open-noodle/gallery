@@ -1,24 +1,19 @@
 package de.opennoodle.gallery.feature.connect
 
-import android.app.Activity
-import android.content.ContextWrapper
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.core.view.WindowCompat
 import de.opennoodle.gallery.ui.design.theme.Brand
 import de.opennoodle.gallery.ui.design.theme.BrandTheme
 import androidx.compose.animation.core.animateDpAsState
@@ -112,6 +107,7 @@ import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
+import de.opennoodle.gallery.ui.design.shell.LightBarIcons
 
 /**
  * [pending] is where a link wanted to go before there was a session; [expired] when the server ended the last one. [offline]: this
@@ -152,7 +148,8 @@ fun ConnectScreen(frame: ConnectFrame, state: ConnectState, actions: ConnectActi
   LaunchedEffect(state.problem) { if (state.problem != null) haptics.play(Haptic.Reject) }
   remember(intro) { intro.also { it.begin(frame.expired, state.step == Step.Address, policy.reduced) } }
   IntroClock(intro, policy.reduced)
-  LightBarIcons()
+  // This page is always dark, so the bars' icons are light while it is up.
+  LightBarIcons(navigation = true)
   BrandTheme { CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) { Box(modifier.fillMaxSize().background(Brand.ink).pointerInput(intro) {
     // Taps go through once the form is there; before that, a touch ends the intro at once.
     awaitEachGesture {
@@ -311,23 +308,6 @@ private fun Modifier.arrive(intro: Intro, index: Int) = graphicsLayer {
   translationY = (1 - p) * 22.dp.toPx()
 }
 
-/** This page is always dark, so the bars' icons are light while it is up. */
-@Composable
-private fun LightBarIcons() {
-  val view = LocalView.current
-  DisposableEffect(view) {
-    val window = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()?.window
-    val bars = window?.let { WindowCompat.getInsetsController(it, view) }
-    val status = bars?.isAppearanceLightStatusBars
-    val navigation = bars?.isAppearanceLightNavigationBars
-    bars?.isAppearanceLightStatusBars = false
-    bars?.isAppearanceLightNavigationBars = false
-    onDispose {
-      if (status != null) bars.isAppearanceLightStatusBars = status
-      if (navigation != null) bars.isAppearanceLightNavigationBars = navigation
-    }
-  }
-}
 
 @Composable
 private fun Pending(frame: ConnectFrame) {
