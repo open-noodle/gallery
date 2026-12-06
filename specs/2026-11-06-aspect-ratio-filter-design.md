@@ -11,7 +11,7 @@ for (see Performance). "Open" marks anything not verified.
 
 ## Summary
 
-The web filter panel gains one new section, Aspect ratio, with five classes: Landscape, Square, Portrait, Panorama and
+The web filter panel gains one new section, Aspect ratio, with five classes: Landscape, Square, Portrait, Wide panorama and
 Tall panorama. Selecting classes narrows every panel path: OR inside the section, AND with every other section.
 
 The class is pre-computed and stored by PostgreSQL in one full expression index on `asset` over `width` and `height`.
@@ -125,7 +125,7 @@ expression (see Testing).
 | 1 | `landscape` | Landscape | width > height, not square, L < 2S |
 | 2 | `square` | Square | 50 L <= 51 S |
 | 3 | `portrait` | Portrait | height > width, not square, L < 2S |
-| 4 | `panorama-wide` | Panorama | width > height, L >= 2S |
+| 4 | `panorama-wide` | Wide panorama | width > height, L >= 2S |
 | 5 | `panorama-tall` | Tall panorama | height > width, L >= 2S |
 
 Panorama means shape: 360 degree images (2:1) are Panorama, phone screenshots from 9:18 to 9:21 are Tall panorama. The
@@ -344,7 +344,7 @@ Keys go in `i18n/gallery/en.json` and the nine locales in one commit, sorted.
 | `filter_aspect_landscape` | Landscape |
 | `filter_aspect_square` | Square |
 | `filter_aspect_portrait` | Portrait |
-| `filter_aspect_panorama_wide` | Panorama |
+| `filter_aspect_panorama_wide` | Wide panorama |
 | `filter_aspect_panorama_tall` | Tall panorama |
 | `filter_chip_aspect_ratio` | Aspect ratio: {value} |
 
@@ -459,7 +459,7 @@ Smart search, median and range in ms, 7 runs alternating with the unfiltered que
 | Landscape | 499,397 | yes | 4.5 | 4.9 (3.4 to 5.3) | 101 |
 | Portrait | 128,939 | yes | 4.3 | 5.4 (4.8 to 6.8) | 95 |
 | Square and portrait | 131,079 | yes | 4.4 | 6.6 (6.5 to 8.4) | 95 |
-| Panorama | 1,319 | no | 3.5 | 16.7 (14.2 to 17.7) | 101 |
+| Wide panorama | 1,319 | no | 3.5 | 16.7 (14.2 to 17.7) | 101 |
 | Tall panorama | 1,894 | no | 3.4 | 19.4 (18.0 to 24.9) | 101 |
 | Square | 2,140 | no | 3.5 | 23.6 (23.0 to 31.0) | 101 |
 | Square and both panoramas | 5,353 | no | 3.9 | 60.1 (55.3 to 96.6) | 101 |
