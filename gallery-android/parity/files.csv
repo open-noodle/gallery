@@ -155,7 +155,7 @@ mobile/test/medium/repositories/shared_space_repository_test.dart,a2565d38d978,d
 mobile/test/medium/repositories/space_album_repository_test.dart,8da09d3aa202,database,19,ported,,"kotlin_test: DatabaseCollectionsTest, CollectionPatchTest"
 mobile/test/medium/repositories/sync_stream_folder_test.dart,39015ca2e9ff,database,6,ported,,see cases
 mobile/test/medium/repositories/timeline_repository_test.dart,e7a443508a5b,database,13,ported,,see cases
-mobile/test/medium/repositories/trashed_local_asset_repository_test.dart,e0aa52a8a780,database,33,todo,,
+mobile/test/medium/repositories/trashed_local_asset_repository_test.dart,e0aa52a8a780,database,33,ported,,see cases; kotlin_test: TrashMirrorQueryTest
 mobile/test/medium/services/partner_service_test.dart,2b3748f36c24,database,27,ported,,"kotlin_test: PartnerContractTest, SharingPolicyTest"
 mobile/test/medium/utils/datetime_clamp_type_test.dart,d1ff75cb2723,database,6,ported,,"kotlin_test: ValuesTest, SyncEntityTest"
 mobile/test/medium/utils/migrate_cloud_ids_test.dart,7f2fe3d0794f,database,7,na,iCloud ids: iOS only,
@@ -188,7 +188,7 @@ mobile/test/policy/favorite_overlay_policy_test.dart,7a01dda7d303,pure,16,ported
 mobile/test/policy/location_disclosure_copy_test.dart,876b27d067d5,pure,29,ported,,kotlin_test: DisclosureCopyTest
 mobile/test/presentation/actions/remove_from_album_nudge_test.dart,0b8a5022b158,database,17,changed,"every confirmed change asks for a sync, linked or not, so no surface can forget it","kotlin_test: CollectionsTest, MutationConformance"
 mobile/test/presentation/memory/memory_title_test.dart,76b54d29dbbf,pure,25,ported,,MemoryWordsTest
-mobile/test/presentation/pages/cleanup_preview_page_test.dart,efdfc214e4cd,widget,33,todo,,"upstream Free up space, not Library Cleanup"
+mobile/test/presentation/pages/cleanup_preview_page_test.dart,efdfc214e4cd,widget,33,changed,"The preview is a plain read-only grid, newest first, without day headings","upstream Free up space, not Library Cleanup; kotlin_test: FreeUpScreenTest"
 mobile/test/presentation/pages/common/gallery_tab_shell_test.dart,9071e2b53514,widget,12,ported,,"kotlin_test: TabTest, NavigationTest, ShellTest; the route declarations are auto_route's"
 mobile/test/presentation/pages/dev/main_timeline_infinite_scroll_test.dart,0f8a1c76c4f4,widget,21,ported,,kotlin_test: ResultsIndexTest
 mobile/test/presentation/pages/dev/main_timeline_memory_lane_test.dart,a0d6986b2083,widget,25,changed,Search is a place of the shell and covers the Photos tab,MemoryLaneTest; the lane in the grid is TimelineTest of slice 13
@@ -311,7 +311,7 @@ mobile/test/routing/router_test.dart,6ff3b83ea415,database,2,na,auto_route route
 mobile/test/services/action.service_test.dart,37b5e9b95054,database,16,ported,,kotlin_test: MutationConformanceTest
 mobile/test/services/auth.service_test.dart,945ea2e9c639,database,5,ported,,"kotlin_test: SignInTest, DiscoveryTest; endpoint switching is slice 29, in cases.csv"
 mobile/test/services/background_upload.service_test.dart,0a56154d5b5c,database,8,ported,,see cases
-mobile/test/services/cleanup.service_test.dart,15184fdebdf0,service,33,todo,,"upstream Free up space, not Library Cleanup"
+mobile/test/services/cleanup.service_test.dart,15184fdebdf0,service,33,ported,,"upstream Free up space, not Library Cleanup; kotlin_test: FreeUpRemovalTest, FreeUpModelTest"
 mobile/test/services/deep_link_service_test.dart,855c73c50472,service,31,ported,DeepLinkParserTest and MainViewModelTest; a space link opens its page which says when it is not there; an album that does not hold the photo is dropped (AssetDestination),
 mobile/test/services/foreground_upload.service_test.dart,a0209bc36368,database,8,ported,,see cases
 mobile/test/services/immich_logger.service_test.dart,25ce67f18001,widget,6,changed,"The startup failure and the log of an earlier process are shared as in Flutter, but server addresses are redacted in this log too",kotlin_test: StartupTest
