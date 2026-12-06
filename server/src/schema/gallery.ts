@@ -15,6 +15,7 @@ import { AssetVideoTrimTable } from 'src/schema/tables/asset-video-trim.table.js
 import { CleanupDayReviewTable } from 'src/schema/tables/cleanup-day-review.table.js';
 import { CleanupDecisionTable } from 'src/schema/tables/cleanup-decision.table.js';
 import { FaceIdentityFaceTable } from 'src/schema/tables/face-identity-face.table.js';
+import { FaceIdentityFavoriteAuditTable } from 'src/schema/tables/face-identity-favorite-audit.table.js';
 import { FaceIdentityFavoriteTable } from 'src/schema/tables/face-identity-favorite.table.js';
 import { FaceIdentityTable } from 'src/schema/tables/face-identity.table.js';
 import { FacePersonVerdictTable } from 'src/schema/tables/face-person-verdict.table.js';
@@ -28,6 +29,7 @@ import { PersonCoverTable } from 'src/schema/tables/person-cover.table.js';
 import { PersonGroupSplitPersonTable } from 'src/schema/tables/person-group-split-person.table.js';
 import { PersonGroupSplitShareTable } from 'src/schema/tables/person-group-split-share.table.js';
 import { PersonGroupSplitTable } from 'src/schema/tables/person-group-split.table.js';
+import { PersonIdentityAuditTable } from 'src/schema/tables/person-identity-audit.table.js';
 import { PersonIdentityTable } from 'src/schema/tables/person-identity.table.js';
 import { PersonPetTable } from 'src/schema/tables/person-pet.table.js';
 import { PetSearchTable } from 'src/schema/tables/pet-search.table.js';
@@ -51,8 +53,11 @@ import { SharedSpaceLibraryAuditTable } from 'src/schema/tables/shared-space-lib
 import { SharedSpaceLibraryTable } from 'src/schema/tables/shared-space-library.table.js';
 import { SharedSpaceMemberAuditTable } from 'src/schema/tables/shared-space-member-audit.table.js';
 import { SharedSpaceMemberTable } from 'src/schema/tables/shared-space-member.table.js';
+import { SharedSpacePersonAliasAuditTable } from 'src/schema/tables/shared-space-person-alias-audit.table.js';
 import { SharedSpacePersonAliasTable } from 'src/schema/tables/shared-space-person-alias.table.js';
+import { SharedSpacePersonAuditTable } from 'src/schema/tables/shared-space-person-audit.table.js';
 import { SharedSpacePersonCoverTable } from 'src/schema/tables/shared-space-person-cover.table.js';
+import { SharedSpacePersonFaceAuditTable } from 'src/schema/tables/shared-space-person-face-audit.table.js';
 import { SharedSpacePersonFaceTable } from 'src/schema/tables/shared-space-person-face.table.js';
 import { SharedSpacePersonTable } from 'src/schema/tables/shared-space-person.table.js';
 import { SharedSpaceTable } from 'src/schema/tables/shared-space.table.js';
@@ -81,6 +86,7 @@ export const galleryTables = [
   FaceIdentityTable,
   FaceIdentityFaceTable,
   FaceIdentityFavoriteTable,
+  FaceIdentityFavoriteAuditTable,
   FaceRepairDeclineTable,
   FaceRepairScanFlaggedFaceTable,
   FaceRepairScanTable,
@@ -93,6 +99,7 @@ export const galleryTables = [
   PersonGroupSplitPersonTable,
   PersonCoverTable,
   PersonIdentityTable,
+  PersonIdentityAuditTable,
   PersonPetTable,
   PetSearchTable,
   SharedLinkSpaceTable,
@@ -120,6 +127,9 @@ export const galleryTables = [
   SharedSpacePersonCoverTable,
   SharedSpacePersonFaceTable,
   SharedSpacePersonAliasTable,
+  SharedSpacePersonAliasAuditTable,
+  SharedSpacePersonAuditTable,
+  SharedSpacePersonFaceAuditTable,
   UserGroupTable,
   UserGroupMemberTable,
   StorageMigrationLogTable,
@@ -145,6 +155,7 @@ export interface GalleryDB {
   face_identity: FaceIdentityTable;
   face_identity_face: FaceIdentityFaceTable;
   face_identity_favorite: FaceIdentityFavoriteTable;
+  face_identity_favorite_audit: FaceIdentityFavoriteAuditTable;
   face_repair_decline: FaceRepairDeclineTable;
   face_repair_scan_flagged_face: FaceRepairScanFlaggedFaceTable;
   face_repair_scan: FaceRepairScanTable;
@@ -157,6 +168,7 @@ export interface GalleryDB {
   person_group_split_person: PersonGroupSplitPersonTable;
   person_cover: PersonCoverTable;
   person_identity: PersonIdentityTable;
+  person_identity_audit: PersonIdentityAuditTable;
   person_pet: PersonPetTable;
   pet_search: PetSearchTable;
   shared_link_space: SharedLinkSpaceTable;
@@ -184,6 +196,9 @@ export interface GalleryDB {
   shared_space_person_cover: SharedSpacePersonCoverTable;
   shared_space_person_face: SharedSpacePersonFaceTable;
   shared_space_person_alias: SharedSpacePersonAliasTable;
+  shared_space_person_alias_audit: SharedSpacePersonAliasAuditTable;
+  shared_space_person_audit: SharedSpacePersonAuditTable;
+  shared_space_person_face_audit: SharedSpacePersonFaceAuditTable;
   user_group: UserGroupTable;
   user_group_member: UserGroupMemberTable;
   storage_migration_log: StorageMigrationLogTable;

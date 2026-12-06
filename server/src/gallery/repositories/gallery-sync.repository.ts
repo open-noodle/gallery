@@ -4,6 +4,14 @@ import { InjectKysely } from 'nestjs-kysely';
 import { columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import {
+  FaceIdentityFavoriteSync,
+  PersonIdentitySync,
+  SharedSpaceAssetFaceSync,
+  SharedSpacePersonAliasSync,
+  SharedSpacePersonFaceSync,
+  SharedSpacePersonSync,
+} from 'src/gallery/repositories/space-people-sync.repository.js';
+import {
   BaseSync,
   type SyncBackfillOptions,
   type SyncCreatedAfterOptions,
@@ -65,6 +73,12 @@ export class GallerySyncRepository {
   sharedSpaceAlbumToAsset: SharedSpaceAlbumToAssetSync;
   sharedSpaceAlbumAsset: SharedSpaceAlbumAssetSync;
   sharedSpaceAlbumAssetExif: SharedSpaceAlbumAssetExifSync;
+  sharedSpacePerson: SharedSpacePersonSync;
+  sharedSpaceAssetFace: SharedSpaceAssetFaceSync;
+  sharedSpacePersonFace: SharedSpacePersonFaceSync;
+  sharedSpacePersonAlias: SharedSpacePersonAliasSync;
+  faceIdentityFavorite: FaceIdentityFavoriteSync;
+  personIdentity: PersonIdentitySync;
 
   constructor(@InjectKysely() private db: Kysely<DB>) {
     this.assetFavorite = new AssetFavoriteSync(this.db);
@@ -85,6 +99,12 @@ export class GallerySyncRepository {
     this.sharedSpaceAlbumToAsset = new SharedSpaceAlbumToAssetSync(this.db);
     this.sharedSpaceAlbumAsset = new SharedSpaceAlbumAssetSync(this.db);
     this.sharedSpaceAlbumAssetExif = new SharedSpaceAlbumAssetExifSync(this.db);
+    this.sharedSpacePerson = new SharedSpacePersonSync(this.db);
+    this.sharedSpaceAssetFace = new SharedSpaceAssetFaceSync(this.db);
+    this.sharedSpacePersonFace = new SharedSpacePersonFaceSync(this.db);
+    this.sharedSpacePersonAlias = new SharedSpacePersonAliasSync(this.db);
+    this.faceIdentityFavorite = new FaceIdentityFavoriteSync(this.db);
+    this.personIdentity = new PersonIdentitySync(this.db);
   }
 }
 
