@@ -120,13 +120,13 @@ L is the longer side and S the shorter side, cast to bigint on the operand. Widt
 no class. Otherwise an asset has exactly one class. A test over all pairs 1 to 300 plus edge values proves this for the final
 expression (see Testing).
 
-| Order | API value | en | de | Rule |
-| --- | --- | --- | --- | --- |
-| 1 | `landscape` | Landscape | Quer | width > height, not square, L < 2S |
-| 2 | `square` | Square | Quadratisch | 50 L <= 51 S |
-| 3 | `portrait` | Portrait | Hoch | height > width, not square, L < 2S |
-| 4 | `panorama-wide` | Panorama | Panorama | width > height, L >= 2S |
-| 5 | `panorama-tall` | Tall panorama | Panorama hoch | height > width, L >= 2S |
+| Order | API value | en | Rule |
+| --- | --- | --- | --- |
+| 1 | `landscape` | Landscape | width > height, not square, L < 2S |
+| 2 | `square` | Square | 50 L <= 51 S |
+| 3 | `portrait` | Portrait | height > width, not square, L < 2S |
+| 4 | `panorama-wide` | Panorama | width > height, L >= 2S |
+| 5 | `panorama-tall` | Tall panorama | height > width, L >= 2S |
 
 Panorama means shape: 360 degree images (2:1) are Panorama, phone screenshots from 9:18 to 9:21 are Tall panorama. The
 2.0 boundary equals the Library Cleanup screenshot rule (`specs/2026-09-23-library-cleanup-design.md`, `isScreenshot`).
@@ -273,9 +273,10 @@ numbers the maintainer asked for.
 
 A second PR, after the mockup is approved.
 
-- New section `aspect` in `ALL_FILTER_SECTIONS` between `albums` and `text`, with a component in
-  `web/src/lib/components/filter-panel/`. No exclusion in `filter-section-parity.spec.ts`: the server honours the filter
-  on every surface.
+- New section `aspect` in `ALL_FILTER_SECTIONS` between `albums` and `text`. The component
+  (`aspect-filter.svelte`) and the class helpers (`aspect-class.ts`: order, icons, label keys, URL and request helpers)
+  live in `web/src/lib/gallery/filter-panel/`, the fork namespace of fork rule 5; the existing filter panel files only
+  call into them. No exclusion in `filter-section-parity.spec.ts`: the server honours the filter on every surface.
 - Rows follow `albums-filter.svelte`: first row "All" (existing key `all`), outlined while nothing is selected, never
   greyed, click clears the selection. Then the five classes in table order, each with a shape icon, as multi-select
   toggles with `aria-pressed` in a labelled `role="group"`. Selecting a class deselects All, deselecting the last class
@@ -304,7 +305,9 @@ A second PR, after the mockup is approved.
 - Active filters bar: one chip per selected class, through the existing `labelKey` and `labelValues` pattern
   (`active-filters-bar.svelte:148-151`). Removing a chip removes that class.
 - URL: `aspect=landscape,square`. Decoding keeps only the five values and removes duplicates, encoding uses table order.
-- Hand-written places that must carry the field, each with one assertion in its existing spec:
+- Hand-written places that must carry the field, asserted in the fork specs beside the helpers
+  (`web/src/lib/gallery/filter-panel/aspect-class.spec.ts` and `aspect-filter.spec.ts`; the four section order
+  expectations in the existing config specs gain `aspect`):
   `FilterSection`, `FilterState`, `createFilterState`, `clearFilters`, `getActiveFilterCount`, `FilterContext` and
   `buildFilterContext`, `FilterSuggestionsResponse` (all in `filter-panel.ts`); `hasActiveFilter`, `sectionTitles`
   (`filter-panel.svelte:383`) and the refetch effect (from `:117`); `isSectionEmpty`; the `searchKey` of
@@ -335,19 +338,18 @@ None. Thresholds are fixed.
 
 Keys go in `i18n/gallery/en.json` and the nine locales in one commit, sorted.
 
-| Key | en | de |
-| --- | --- | --- |
-| `filter_aspect_ratio` | Aspect ratio | Seitenverhältnis |
-| `filter_aspect_landscape` | Landscape | Quer |
-| `filter_aspect_square` | Square | Quadratisch |
-| `filter_aspect_portrait` | Portrait | Hoch |
-| `filter_aspect_panorama_wide` | Panorama | Panorama |
-| `filter_aspect_panorama_tall` | Tall panorama | Panorama hoch |
-| `filter_chip_aspect_ratio` | Aspect ratio: {value} | Seitenverhältnis: {value} |
+| Key | en |
+| --- | --- |
+| `filter_aspect_ratio` | Aspect ratio |
+| `filter_aspect_landscape` | Landscape |
+| `filter_aspect_square` | Square |
+| `filter_aspect_portrait` | Portrait |
+| `filter_aspect_panorama_wide` | Panorama |
+| `filter_aspect_panorama_tall` | Tall panorama |
+| `filter_chip_aspect_ratio` | Aspect ratio: {value} |
 
 The chip key follows the existing `filter_chip_*` pattern. Each locale reuses its `crop_aspect_ratio_square` wording for
-Square (de Quadratisch, fr Carré, it Quadrato, nl Vierkant, pl Kwadrat, es Cuadrado, ru Квадрат, zh_Hans and zh_Hant 方形).
-"All" reuses the existing `all` key.
+Square. The translations live in the overlay files and describe shape only. "All" reuses the existing `all` key.
 
 ## Compatibility matrix
 
