@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.api.AssetVisibility
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AssetRef
 import de.opennoodle.gallery.core.model.DeviceKey
+import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 
 /**
@@ -17,7 +18,7 @@ fun Sql.assetDetails(rows: Collection<RowKey>, account: AccountKey?, deviceFirst
   val keys = rows.filter { it.high == 0L }.joinToString(",", "[", "]") { it.low.toString() }
   val found = HashMap<Long, AssetDetails>(rows.size * 2)
   if (deviceFirst) {
-    query(FILES_FIRST, keys, account?.userId) { it.fileDetails() }.forEach { found[it.ref.row.low] = it }
+    query(FILES_FIRST, keys, account?.userId) { it.fileDetails(account?.userId) }.forEach { found[it.ref.row.low] = it }
   } else {
     // A key on both sides is one photo, and the server's row says whether it may be shown.
     val locked = HashSet<Long>()
@@ -72,11 +73,13 @@ private fun Row.serverDetails(): AssetDetails {
   )
 }
 
-private fun Row.fileDetails(): AssetDetails {
+/** [viewer]: whose own photo a matched server row (column 14) is, as `FILES_FIRST` matches only the viewer's. */
+private fun Row.fileDetails(viewer: RemoteId? = null): AssetDetails {
   val style = text(13)
+  val remote = idOrNull(14)
   return AssetDetails(
-    AssetRef(RowKey(0, long(KEY)), idOrNull(14), deviceKey(1)),
-    owner = null,
+    AssetRef(RowKey(0, long(KEY)), remote, deviceKey(1)),
+    owner = viewer?.takeIf { remote != null },
     kind = kind(text(4)),
     name = text(5),
     createdAt = long(6),

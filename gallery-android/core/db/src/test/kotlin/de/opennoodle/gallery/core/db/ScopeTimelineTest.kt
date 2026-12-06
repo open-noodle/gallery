@@ -578,6 +578,9 @@ class ScopeTimelineTest {
     val details = db.read { assetDetails(List(3) { index.key(it) }, session.account, deviceFirst = true) }
     assertEquals(listOf(id("mine"), null, id("mine")), details.map { it.ref.remote })
     assertTrue(details.all { it.ref.device != null })
+    // A file matched to the viewer's own photo is the viewer's: its Delete trashes the server copy too, and it may be edited
+    // (owner's phone, 2026-12-06: Delete in a device album left the server copy).
+    assertEquals(listOf(session.account.userId, null, session.account.userId), details.map { it.owner })
   }
 
   // Privacy
