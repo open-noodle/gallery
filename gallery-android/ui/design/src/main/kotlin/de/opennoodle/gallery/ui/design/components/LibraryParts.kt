@@ -142,9 +142,13 @@ fun Skeleton(modifier: Modifier = Modifier, shape: Shape = MaterialTheme.shapes.
 @Composable
 fun TagChip(
   text: String, tag: String, modifier: Modifier = Modifier, removeLabel: String? = null, removeTag: String = "un$tag", enabled: Boolean = true, onRemove: (() -> Unit)? = null,
+  /** A tap on the chip itself, read as [clickLabel]. */
+  onClick: (() -> Unit)? = null, clickLabel: String? = null,
 ) {
   Row(
-    modifier.clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer).heightIn(min = 40.dp)
+    modifier.clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer)
+      .then(if (onClick != null) Modifier.clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = clickLabel, onClick = onClick) else Modifier)
+      .heightIn(min = 40.dp)
       .padding(start = 14.dp, end = if (onRemove != null) 2.dp else 14.dp).testTag(tag),
     verticalAlignment = Alignment.CenterVertically,
   ) {

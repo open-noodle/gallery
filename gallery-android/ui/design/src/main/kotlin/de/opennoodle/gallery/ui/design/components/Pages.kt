@@ -140,7 +140,8 @@ private fun ConfirmDialog(
     // A dialog is a window of its own and does not inherit it.
     modifier = Modifier.semantics { testTagsAsResourceId = true },
     title = title?.let { { Text(it) } },
-    text = { Text(text) },
+    // A question that says it all in its title has no text.
+    text = text.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
     confirmButton = { TextButton(onConfirm, Modifier.testTag("confirm"), colors = verb) { Text(confirm) } },
     dismissButton = {
       Row {

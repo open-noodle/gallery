@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
@@ -40,8 +41,19 @@ class SearchSession(
   private val save: (String) -> Unit = {},
   /** Typing in the field, one for the account's searches: its text, and the recents it keeps when a search ends or moves (4.4). */
   val typing: TypingModel = TypingModel(work),
+  /** How many of a page's photos are selected, and clearing them (4.5): App's, from the page's selection bar. */
+  private val selected: (page: Int) -> Int = { 0 },
+  private val clearSelection: (page: Int) -> Unit = {},
 ) {
-  private class Open(val at: SearchAt, val scope: SearchScope, val model: SearchModel, val job: Job)
+  /** The spaces the timeline shows, as App reads them: who a person moving into the Library can be (11.3). */
+  var spaces: () -> de.opennoodle.gallery.core.rest.search.SearchSpaces = { de.opennoodle.gallery.core.rest.search.SearchSpaces() }
+
+  /**
+   * [keepsPage]: photos were selected on the page before the search opened (4.5). Its own photos stay with them until a filter or a
+   * text asks for results, which would leave out what they do not find; such a selection survives the end of the search, while one
+   * made among results goes with them.
+   */
+  private class Open(var at: SearchAt, val scope: SearchScope, val model: SearchModel, val job: Job, var keepsPage: Boolean = false)
 
   private var now: Open? = null
   private val _model = MutableStateFlow<SearchModel?>(null)
@@ -66,7 +78,7 @@ class SearchSession(
       return typing.follow(was, null)
     }
     if (before != null && before.at.page == at.page && before.at.scope == at.scope && before.at.tab == at.tab) {
-      now = Open(at, before.scope, before.model, before.job)
+      before.at = at
       _at.value = at
       val state = PageSearch.stateOf(at)
       if (state != before.model.state.value) before.model.update { state }
@@ -83,9 +95,16 @@ class SearchSession(
       return
     }
     val anchor = at.anchor?.let { TimelineAnchor(RowKey(it.high, it.low), it.day, it.offset) }
-    inside.launch { model.index.collect { index -> if (index != null) pages.show(at.page, index, anchor) } }
+    val opened = Open(at, scope, model, job, keepsPage = before == null && PageSearch.stateOf(at).isEmpty && selected(at.page) > 0)
+    inside.launch {
+      combine(model.index, model.state) { index, state -> index to state }.collect { (index, state) ->
+        if (opened.keepsPage && state.isEmpty) return@collect
+        opened.keepsPage = false
+        if (index != null) pages.show(at.page, index, anchor)
+      }
+    }
     inside.launch { model.state.drop(1).collect { save(PageSearch.encode(it)) } }
-    now = Open(at, scope, model, job)
+    now = opened
     _at.value = at
     _model.value = model
   }
@@ -100,12 +119,41 @@ class SearchSession(
     if (filters.people.isNotEmpty()) _dropped.trySend(SearchDropped(filters.people.map { it.name }, into))
   }
 
+  private val _said = Channel<String>(Channel.BUFFERED)
+
+  /** What an action from the field came to (4.4): the chrome's toast says it, each once. */
+  val said: Flow<String> = _said.receiveAsFlow()
+
+  fun say(text: String) {
+    _said.trySend(text)
+  }
+
+  private val _asking = MutableStateFlow<SearchQuestion?>(null)
+
+  /** A question the chrome asks before an action goes on: "Add all 6,000 results?" (4.4). */
+  val asking: StateFlow<SearchQuestion?> = _asking.asStateFlow()
+
+  /** Asks [count]'s question and waits for the answer; another question meanwhile is declined. */
+  suspend fun ask(count: Int): Boolean {
+    val question = SearchQuestion(count)
+    _asking.value?.answer?.complete(false)
+    _asking.value = question
+    return try {
+      question.answer.await()
+    } finally {
+      if (_asking.value === question) _asking.value = null
+    }
+  }
+
   /** Back on the page's own photos, where they stood. */
   private fun end() {
     val was = now ?: return
     now = null
     _at.value = null
     _model.value = null
+    // What was selected among the results goes with them, before they go, so that nobody is told they vanished; a selection that
+    // came in and never met results stays (4.5).
+    if (!was.keepsPage) clearSelection(was.at.page)
     pages.show(was.at.page, null)
     was.job.cancel()
     was.model.close()
@@ -116,6 +164,11 @@ class SearchSession(
     fun anchorOf(pages: PageTimelines, page: Int): SearchAnchor? =
       pages.position(page)?.let { SearchAnchor(it.row.high, it.row.low, it.day, it.offset) }
   }
+}
+
+/** "Add all [count] results?" and its answer. */
+class SearchQuestion(val count: Int) {
+  val answer = kotlinx.coroutines.CompletableDeferred<Boolean>()
 }
 
 /** People a move left behind, by name ("" for one unnamed), and the scope it moved into. */
