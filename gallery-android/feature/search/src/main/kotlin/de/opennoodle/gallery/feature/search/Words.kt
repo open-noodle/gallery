@@ -7,6 +7,7 @@ import de.opennoodle.gallery.core.rest.search.QuickRange
 import de.opennoodle.gallery.core.rest.search.SearchOrder
 import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.rest.search.SearchState
+import de.opennoodle.gallery.core.rest.search.TypingText
 import de.opennoodle.gallery.core.rest.search.WidgetSize
 import de.opennoodle.gallery.core.rest.search.WidgetText
 import de.opennoodle.gallery.core.rest.search.WordsIn
@@ -165,6 +166,31 @@ internal class Words(private val s: Strings) {
     is WidgetText.Date -> date(text.date)
   }
 
+  /** A string key typing names ([TypingText], a prefix's label, a scope's word) in words; one it does not know, as it is. */
+  fun typingKey(key: String): String = TYPING_KEYS[key]?.let { s.get(it) } ?: key(key)
+
+  /** What a row or a section of the typing panel says (search spec 4.4). */
+  fun typing(text: TypingText): String = when (text) {
+    is TypingText.Plain -> typingText(text.text)
+    is TypingText.Joined -> text.texts.joinToString(" · ") { typingText(it) }
+    is TypingText.Counted -> TYPING_KEYS[text.key]?.let { s.get(it, "count" to text.count) } ?: text.key
+    is TypingText.LooksLike -> s.get(S.search_mode_smart_search, "query" to text.text)
+    is TypingText.BackTo -> s.get(S.search_back_to, "name" to typingText(text.name))
+    is TypingText.Named -> TYPING_KEYS[text.key]?.let { s.get(it, "name" to text.name) } ?: text.key
+  }
+
+  internal fun typingText(text: WidgetText): String = if (text is WidgetText.Key) typingKey(text.key) else text(text)
+
+  val returnHint get() = s.get(S.search_return_hint)
+  val hideKeyboard get() = s.get(S.search_hide_keyboard)
+  val searchInIt get() = s.get(S.search_in_it)
+  val searchingHere get() = s.get(S.search_searching_here)
+  val back get() = s.get(S.back)
+  val similarTo get() = s.get(S.search_mode_similar_to)
+  val create get() = s.get(S.create)
+
+  fun addCount(count: Int) = s.get(S.search_add_count, "count" to count)
+
   /** A widget's values, for TalkBack: "Anna and Ben". */
   fun values(values: List<WidgetText>): String =
     if (values.isEmpty()) "" else ListFormatter.getInstance(locale).format(values.map(::text))
@@ -231,5 +257,27 @@ internal val WIDGET_KEYS: Map<String, de.opennoodle.gallery.ui.design.strings.St
     "tags" to S.tags, "camera" to S.camera, "filter_text" to S.filter_text, "albums" to S.albums, "untagged" to S.untagged,
     "filter_sheet_media_videos" to S.filter_sheet_media_videos, "filter_sheet_media_photos" to S.filter_sheet_media_photos,
     "filter_has_no_album" to S.filter_has_no_album, "filter_has_album" to S.filter_has_album,
+  )
+}
+
+/**
+ * The string keys typing names: its sections, rows and actions ([de.opennoodle.gallery.core.rest.search.TypingRegistry],
+ * [de.opennoodle.gallery.core.rest.search.TypingAction]), its prefixes' labels and the scopes' words. The typing words test checks
+ * every one the registry and the actions name is here.
+ */
+internal val TYPING_KEYS: Map<String, de.opennoodle.gallery.ui.design.strings.StringKey> by lazy {
+  mapOf(
+    "selected_count" to S.selected_count, "search_more_actions" to S.search_more_actions, "recent" to S.recent,
+    "search_recently_opened" to S.search_recently_opened, "search_top_hit" to S.search_top_hit, "filters" to S.filters,
+    "search_keeping_filters" to S.search_keeping_filters, "library" to S.library, "search_all_your_photos" to S.search_all_your_photos,
+    "search_albums_and_spaces_title" to S.search_albums_and_spaces_title, "actions" to S.actions, "search_go_to" to S.search_go_to,
+    "search_add_photos_to" to S.search_add_photos_to, "search_new_album" to S.search_new_album, "search_new_album_named" to S.search_new_album_named,
+    "search_with_photos" to S.search_with_photos, "new_album" to S.new_album, "album_name" to S.album_name, "search_album_exists" to S.search_album_exists,
+    "people" to S.people, "tags" to S.tags, "albums" to S.albums, "search_kind_album" to S.search_kind_album, "search_kind_space" to S.search_kind_space,
+    "search_add_to_album" to S.search_add_to_album, "create_album" to S.create_album, "search_add_to_space" to S.search_add_to_space,
+    "search_select_all" to S.search_select_all, "search_add_all_to_album" to S.search_add_all_to_album, "search_new_album_from" to S.search_new_album_from,
+    "search_slideshow_of_these" to S.search_slideshow_of_these, "settings" to S.settings, "trash" to S.trash, "backup" to S.backup, "map" to S.map,
+    "places" to S.places, "favorites" to S.favorites, "archive" to S.archive, "album" to S.album, "spaces_space" to S.spaces_space, "videos" to S.videos,
+    "recently_added" to S.recently_added, "recently_taken" to S.recently_taken,
   )
 }

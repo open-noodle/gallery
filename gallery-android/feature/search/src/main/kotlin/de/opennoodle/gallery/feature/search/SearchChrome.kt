@@ -10,6 +10,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -35,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,7 +64,10 @@ import de.opennoodle.gallery.core.rest.search.Query
 import de.opennoodle.gallery.core.rest.search.SearchOrder
 import de.opennoodle.gallery.core.rest.search.SearchState
 import de.opennoodle.gallery.core.rest.search.SearchWidgetId
+import de.opennoodle.gallery.core.rest.search.TypingModel
 import de.opennoodle.gallery.core.rest.search.withouts
+import de.opennoodle.gallery.ui.design.shell.BackLayer
+import de.opennoodle.gallery.ui.design.shell.OnBack
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -100,64 +109,54 @@ private fun told(model: SearchModel): Told {
 }
 
 /**
- * The bottom of a search (search spec 4.1): the field, 56 dp, with the query's token and the page's placeholder, and the round ✕
- * that ends the search, which hides the keyboard instead while it is up. Return asks for photos that look like the text.
+ * The bottom of a search (search spec 4.1): the field, 56 dp, with the filters' tokens and the page's placeholder, and the round ✕
+ * that ends the search, which hides the keyboard instead while typing is open. Return runs what typing says (6.1). [typing] is the
+ * session's; without it the field has one of its own.
  */
+@Composable
+fun SearchBar(model: SearchModel, onClose: () -> Unit, modifier: Modifier = Modifier, selected: Int = 0, typing: TypingModel? = null) {
+  val work = rememberCoroutineScope()
+  val ui = remember(typing) { TypingUi(typing ?: TypingModel(work)) }
+  SearchBar(model, onClose, ui, modifier, selected)
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SearchBar(model: SearchModel, onClose: () -> Unit, modifier: Modifier = Modifier, selected: Int = 0) {
+internal fun SearchBar(model: SearchModel, onClose: () -> Unit, ui: TypingUi, modifier: Modifier = Modifier, selected: Int = 0) {
   val words = Words(LocalStrings.current)
-  val state by model.state.collectAsStateWithLifecycle()
-  var text by rememberSaveable(model) { mutableStateOf("") }
+  val text by ui.model.text.collectAsStateWithLifecycle()
   val keys = LocalSoftwareKeyboardController.current
   val focus = LocalFocusManager.current
-  val keyboard = WindowInsets.isImeVisible
   val colors = MaterialTheme.colorScheme
+  fun hide() {
+    focus.clearFocus()
+    keys?.hide()
+  }
+  // Back closes the keyboard first, back to the bar with the tokens kept (5.1). The system's own Back hides a soft keyboard by
+  // itself: typing closes with it.
+  OnBack(BackLayer.Typing, ui.isOpen) { hide() }
+  val ime = WindowInsets.isImeVisible
+  var hadIme by remember { mutableStateOf(false) }
+  LaunchedEffect(ime) {
+    if (hadIme && !ime && ui.isOpen) focus.clearFocus()
+    hadIme = ime
+  }
+  LaunchedEffect(ui.isOpen) { if (!ui.isOpen) ui.model.closePanel() }
   Row(
     modifier.navigationBarsPadding().imePadding().padding(horizontal = 16.dp, vertical = 8.dp).widthIn(max = 480.dp).fillMaxWidth().testTag("search-bar"),
     Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
   ) {
     Surface(Modifier.weight(1f).height(56.dp), CircleShape, colors.surfaceContainerHigh, shadowElevation = 9.dp, border = ring()) {
-      Row(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        Icon(Icons.Search, null, tint = colors.onSurfaceVariant)
-        val query = state.query
-        if (query is Query.Text && text.isEmpty()) {
-          InputChip(
-            selected = false, onClick = { model.update { it.clearQuery() } },
-            label = { Text(query.text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            trailingIcon = { Icon(Icons.Close, words.remove(query.text), Modifier.size(18.dp)) },
-            modifier = Modifier.testTag("search-token"),
-          )
-        }
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-          if (text.isEmpty() && !(query is Query.Text)) {
-            Text(words.hint(model.scope, selected = selected), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-          }
-          BasicTextField(
-            text, { text = it }, Modifier.fillMaxWidth().testTag("search-field"), singleLine = true,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface), cursorBrush = SolidColor(colors.primary),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(
-              onSearch = {
-                // Never with empty text (6.1).
-                if (text.isNotBlank()) {
-                  model.submit(text)
-                  text = ""
-                }
-                keys?.hide()
-              },
-            ),
-          )
-        }
-        if (text.isNotEmpty()) RoundButton(Icons.Close, words.clearAll, "search-clear-text", Modifier.size(40.dp)) { text = "" }
+      Row(Modifier.padding(start = 16.dp, end = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Icon(Icons.Search, null, tint = colors.onSurface)
+        TypingField(model, ui, selected, ::hide, Modifier.weight(1f))
+        // Clears the text, never the filters.
+        if (text.isNotEmpty()) RoundButton(Icons.Close, words.clearAll, "search-clear-text") { ui.model.type("") }
       }
     }
     Surface(Modifier.size(56.dp), CircleShape, colors.surfaceContainerHigh, shadowElevation = 9.dp, border = ring()) {
-      if (keyboard) {
-        RoundButton(Icons.KeyboardHide, tr(S.search_hide_keyboard), "search-hide-keyboard", Modifier.size(56.dp)) {
-          focus.clearFocus()
-          keys?.hide()
-        }
+      if (ui.isOpen) {
+        RoundButton(Icons.KeyboardHide, words.hideKeyboard, "search-hide-keyboard", Modifier.size(56.dp), onClick = ::hide)
       } else {
         RoundButton(Icons.Close, words.close, "search-close", Modifier.size(56.dp), onClick = onClose)
       }
@@ -166,9 +165,10 @@ fun SearchBar(model: SearchModel, onClose: () -> Unit, modifier: Modifier = Modi
 }
 
 /**
- * The bottom of a search with its filters (search spec 4.1, 4.2, 4.3): the quick bar above the field and its ✕, the Filters page over
- * everything while it is open, and a widget's picker over both while one is open. The bar gives way while the keyboard is up. An open
- * picker and the Filters page are not kept across process death (5.4).
+ * The bottom of a search with its filters (search spec 4.1, 4.2, 4.3, 4.4): the quick bar above the field and its ✕, while typing the
+ * panel in the bar's place, the Filters page over everything while it is open, and a widget's picker over all of them while one is
+ * open. The bar gives way while the keyboard is up. [typing] is the session's. An open picker, panel or Filters page is not kept across
+ * process death (5.4).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -179,18 +179,31 @@ fun SearchControls(
   /** The Filters page open at first, and in edit mode, for pictures. */
   filtersOpened: Boolean = false,
   filtersEditing: Boolean = false,
+  typing: TypingModel? = null,
 ) {
   var picker by remember(model) { mutableStateOf(opened) }
   var filters by remember(model) { mutableStateOf(filtersOpened) }
   // Opened by a long press on a quick filter: in edit mode.
   var editing by remember(model) { mutableStateOf(filtersEditing) }
   var button by remember { mutableStateOf<Rect?>(null) }
+  val work = rememberCoroutineScope()
+  val ui = remember(typing) { TypingUi(typing ?: TypingModel(work)) }
   val keyboard = WindowInsets.isImeVisible
   val policy = LocalMotionPolicy.current
   Box(modifier.fillMaxSize()) {
-    Column(Modifier.align(Alignment.BottomCenter).widthIn(max = 512.dp).fillMaxWidth()) {
+    Column(
+      // The panel stands at most up to the Header's foot (10.4: y 106).
+      Modifier.align(Alignment.BottomCenter).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).padding(top = 74.dp)
+        .widthIn(max = 512.dp).fillMaxWidth(),
+      Arrangement.Bottom,
+    ) {
       AnimatedVisibility(
-        !keyboard && selected == 0, Modifier.padding(start = 16.dp, top = 2.dp),
+        ui.isOpen, Modifier.weight(1f, fill = false),
+        enter = slideInVertically(policy.movement(Spring.ChromeIn)) { it / 4 } + fadeIn(policy.fade()),
+        exit = slideOutVertically(policy.movement(Spring.ChromeOut)) { it / 4 } + fadeOut(policy.fade()),
+      ) { TypingPanel(model, ui, selected) }
+      AnimatedVisibility(
+        !keyboard && !ui.isOpen && selected == 0, Modifier.padding(start = 16.dp, top = 2.dp),
         enter = slideInVertically(policy.movement(Spring.ChromeIn)) { it / 2 } + fadeIn(policy.fade()),
         exit = slideOutVertically(policy.movement(Spring.ChromeOut)) { it / 2 } + fadeOut(policy.fade()),
       ) {
@@ -198,8 +211,9 @@ fun SearchControls(
           model, { editing = false; filters = true }, { picker = it }, onEdit = { editing = true; filters = true }, onFiltersAt = { button = it },
         )
       }
-      SearchBar(model, onClose, selected = selected)
+      SearchBar(model, onClose, ui, selected = selected)
     }
+    FlightLayer(ui)
     if (filters) key(editing) { FiltersPage(model, button, onClose = { filters = false }, onPicker = { picker = it }, startsEditing = editing) }
     picker?.let { open -> key(open) { SearchPicker(model, open, { if (picker == open) picker = null }) } }
   }

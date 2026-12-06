@@ -131,8 +131,8 @@ val LocalSearchFaces = staticCompositionLocalOf<(PersonFace, Int) -> FacePicture
  */
 val LocalRecentPeople = staticCompositionLocalOf<@Composable () -> List<String>> { { emptyList() } }
 
-/** How the pickers match what is typed in them; 21g's fuzzy matcher replaces [PlainMatcher]. */
-val LocalPickerMatcher = staticCompositionLocalOf<PickerMatcher> { PlainMatcher }
+/** How the pickers match what is typed in them: the fuzzy matcher typing uses. */
+val LocalPickerMatcher = staticCompositionLocalOf<PickerMatcher> { FuzzyMatcher }
 
 /** What a picker draws from. */
 private class PickerContext(val model: SearchModel, val widget: SearchWidget, val state: SearchState, val options: Options, val words: Words, val typed: String, val sheet: PullUpSheetState, val matcher: PickerMatcher) {

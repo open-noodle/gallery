@@ -14,8 +14,9 @@ import kotlinx.coroutines.flow.Flow
 /**
  * What back leaves, last first (4.8). A page's own layers come before the page. [Sheet] is a search's picker (search spec 5.1),
  * which goes before the selection and the search; [Filters] is search's Filters page and [Editing] its edit mode, between the two.
+ * [Typing], the keyboard and its panel, goes before all of them.
  */
-enum class BackLayer { Tab, Page, Search, Selection, Filters, Editing, Sheet, Viewer, Details, Zoom }
+enum class BackLayer { Tab, Page, Search, Selection, Filters, Editing, Sheet, Typing, Viewer, Details, Zoom }
 
 /** A back gesture on its way. [fromRight]: it started at the right edge of the screen. */
 data class BackGesture(val progress: Float, val fromRight: Boolean = false)

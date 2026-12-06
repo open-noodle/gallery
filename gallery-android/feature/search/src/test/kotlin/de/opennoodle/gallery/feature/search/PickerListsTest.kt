@@ -40,7 +40,8 @@ class PickerListsTest {
 
   @Test fun `given a name typed, the best matches win over the chosen sort and the Recent row hides`() {
     val list = choices(typed = "anna", byName = true, recent = listOf("hanna"))
-    assertEquals(listOf("Anna", "Annabel"), list.matches.map { it.name })
+    // Hanna is one letter off: last, as the fuzzy order has it (spec 6.1).
+    assertEquals(listOf("Anna", "Annabel", "Hanna"), list.matches.map { it.name })
     assertTrue(list.recent.isEmpty())
   }
 
@@ -88,9 +89,17 @@ class PickerListsTest {
 
   @Test fun `given a city typed, its country opens at the cities that match`() {
     val list = PlacesChoices(countries, null, emptySet(), byName = false, typed = "kyo")
-    assertEquals(listOf("Japan"), list.rows.map { it.country.country })
+    // Kyrgyzstan is one letter off "kyo".
+    assertEquals(listOf("Japan", "Kyrgyzstan"), list.rows.map { it.country.country })
     assertTrue(list.rows[0].isOpen)
     assertEquals(listOf("Kyoto"), list.rows[0].cities.map { it.city })
+  }
+
+  @Test fun `the pickers match as typing does, forgiving a typo (21g's fuzzy matcher)`() {
+    val list = PlacesChoices(countries, null, emptySet(), byName = false, typed = "kyto")
+    assertEquals("kyto opens Japan at Kyoto", listOf("Kyoto"), list.rows.single().cities.map { it.city })
+    assertEquals(listOf("Ben"), choices(typed = "ebn", options = listOf(person("Ben", 3), person("Hanna", 20))).matches.map { it.name })
+    assertEquals(listOf("Anna", "Annabel", "Hanna"), choices(typed = "anna").matches.map { it.name })
   }
 
   @Test fun `given a country typed, it stays shut with every city`() {
