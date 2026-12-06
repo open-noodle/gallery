@@ -107,11 +107,8 @@ class TypingModelTest {
     typing.change = { state = it(state) }
     val said = mutableListOf<Pair<Filters, SearchScope>>()
     typing.dropped = { f, s -> said += f to s }
-    // 21h's translation stands in: a space keeps its own people by their bare id and drops the rest.
-    typing.translate = { filters, into, _ ->
-      val (kept, dropped) = filters.people.partition { it.profileSpaceId == (into as? SearchScope.Space)?.space }
-      FiltersMove(filters.copy(people = kept.map { it.copy(filterId = it.profileId.orEmpty()) }), Filters(people = dropped))
-    }
+    // As App wires it (21h, `SearchMoving`): the people translation of a move, with fixed filters kept, the Family space shown.
+    typing.translate = { filters, into, isQuery -> filters.moved(null, into, isQuery, SearchSpaces(setOf("family")), keepsFixed = true) }
     val recent = SearchState()
       .togglePerson(PersonPick("person:anna", "Anna", "anna", "user-person"))
       .togglePerson(PersonPick("space-person:pia", "Pia", "pia", "space-person", "family"))

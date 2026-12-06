@@ -4,6 +4,7 @@ import org.junit.Assert.assertNull
 import kotlinx.serialization.json.Json
 import de.opennoodle.gallery.core.model.Page
 import de.opennoodle.gallery.core.model.SearchAt
+import de.opennoodle.gallery.core.model.SearchStopAt
 import androidx.lifecycle.SavedStateHandle
 import de.opennoodle.gallery.core.api.Outcome
 import de.opennoodle.gallery.core.api.SessionPort
@@ -186,6 +187,20 @@ class MainViewModelTest {
     assertNull(model().state.value?.navigation?.search)
     saved["navigation"] = Json.encodeToString(Navigation(Tab.Photos, SearchAt(Tab.Photos, 0, Page.rootOf(Tab.Photos), "{}")))
     assertEquals(Page.rootOf(Tab.Photos), model().state.value?.navigation?.search?.page)
+  }
+
+  @Test
+  fun `each change is followed by what the session's search sets, and the way back it keeps comes back after the process`() {
+    session.state.value = active
+    val model = model()
+    val stop = SearchStopAt(Tab.Photos, 0, Page.rootOf(Tab.Photos), "{}")
+    // As search does it (slice 21h): a page pushed over the search's page takes the search along.
+    model.follows = { before, after -> if (before.search != null && after.search == null) after.search(SearchAt(after.tab, after.pages.size, after.topPage, "{}", trail = listOf(stop)), Policy()) else after }
+    model.navigate { it.search(SearchAt(Tab.Photos, 0, Page.rootOf(Tab.Photos), "{}"), Policy()) }
+    model.navigate { it.push(Route.Album(RemoteId(1, 1))) }
+    val moved = model().state.value!!.navigation
+    assertEquals(moved.pages.single().id, moved.search?.page)
+    assertEquals(listOf(stop), moved.search?.trail)
   }
 
   @Test

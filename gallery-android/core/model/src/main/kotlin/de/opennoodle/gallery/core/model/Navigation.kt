@@ -18,7 +18,8 @@ data class SearchAnchor(val high: Long, val low: Long, val day: Int, val offset:
 /**
  * The search open on a page (search spec 4.7, iOS `SearchSession`): one at a time, saved with the rest of the navigation. It is on
  * [tab]'s page [page], which had [depth] pages under it when it started; [scope] and [state] are the search's own, as JSON, which
- * only search reads. [anchor] is where the page's grid stood before, where ✕ brings it back.
+ * only search reads. [anchor] is where the page's grid stood before, where ✕ brings it back. [trail]: the pages the search moved on
+ * from, the last one first back (slice 21h, search spec 4.5).
  */
 @Serializable
 data class SearchAt(
@@ -28,6 +29,26 @@ data class SearchAt(
   val scope: String,
   val state: String = "",
   val anchor: SearchAnchor? = null,
+  val trail: List<SearchStopAt> = emptyList(),
+) {
+  /** The stop Back returns to: the page under this one in its tab. Null: Back ends the search (iOS `backStop`). */
+  val backStop: SearchStopAt? get() = trail.lastOrNull()?.takeIf { it.tab == tab && it.depth < depth }
+}
+
+/**
+ * A page the search moved on from (iOS `SearchStop`): where it is, what it searched, where its grid stood before the search, and the
+ * filters moving on dropped ([dropped], as JSON), which come back when the search returns there. [pages]: the stack of a tab the
+ * search left for the Library, kept for "Back to …", since Android keeps one stack, the shown tab's (search spec 4.5).
+ */
+@Serializable
+data class SearchStopAt(
+  val tab: Tab,
+  val depth: Int,
+  val page: Int,
+  val scope: String,
+  val anchor: SearchAnchor? = null,
+  val dropped: String = "",
+  val pages: List<Page> = emptyList(),
 )
 
 /** A page as it is shown. [section]: the part of the settings beside their list, which is then one page with it. */
@@ -59,7 +80,10 @@ data class Navigation(
   /** The open search with [change] made to it. */
   fun searched(change: (SearchAt) -> SearchAt): Navigation = search?.let { copy(search = change(it)) } ?: this
 
-  /** A page pushed over the search's page ends the search (until slice 21h), but a photo opened from it. */
+  /**
+   * A page pushed over the search's page ends the search, but a photo opened from it. A page with a scope of its own takes the search
+   * along instead: search does that after this, as it alone reads scopes (slice 21h).
+   */
   fun push(route: Route): Navigation {
     if (pages.lastOrNull()?.route == route) return this
     val ends = search != null && route !is Route.Asset && pages.size <= search.depth
@@ -73,8 +97,9 @@ data class Navigation(
 
   /** One step back, or null to leave the app. [beside]: settings show a section next to their list. */
   fun back(beside: Boolean = false): Navigation? = when {
-    // On the page it started on, back ends the search first, which stays on the page (search spec 5.1).
-    search != null && pages.size <= search.depth -> copy(search = null)
+    // On the page it started on, back ends the search first, which stays on the page (search spec 5.1). On a page the search moved
+    // to, the page leaves, and search walks the search back with it (item 7).
+    search != null && pages.size <= search.depth && search.backStop == null -> copy(search = null)
     pages.isNotEmpty() -> leave((if (beside) sectionsList() else null)?.id ?: pages.last().id)
     search != null -> copy(search = null)
     tab != Tab.Photos -> copy(tab = Tab.Photos)

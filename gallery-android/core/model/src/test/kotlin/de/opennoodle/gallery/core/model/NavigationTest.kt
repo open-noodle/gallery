@@ -60,6 +60,34 @@ class NavigationTest {
     assertEquals(searching.pages, photo.back()!!.pages)
   }
 
+  /** Library → an album the search moved to (slice 21h): the album's page is the search's, with the Library as its way back. */
+  private fun moved(): Navigation {
+    val library = Navigation().searchHere()
+    val album = library.push(Route.Album(id))
+    val stop = SearchStopAt(Tab.Photos, 0, Page.rootOf(Tab.Photos), "{}", dropped = "{\"people\":[]}")
+    return album.search(SearchAt(Tab.Photos, 1, album.topPage, "{\"album\":1}", trail = listOf(stop)), free)
+  }
+
+  @Test
+  fun `on a page the search moved to, back leaves the page, and the search follows it, and on its first page it ends`() {
+    val moved = moved()
+    assertEquals(Page.rootOf(Tab.Photos), moved.search!!.backStop!!.page)
+    val back = moved.back()!!
+    assertEquals("the page leaves, not the search", emptyList<Route>(), back.routes())
+    assertNull("left to the search's walk back (search spec 5.1, item 7)", back.search)
+    assertNull("a stop of another tab is no way back", moved.searched { it.copy(trail = it.trail.map { s -> s.copy(tab = Tab.Albums) }) }.search!!.backStop)
+    assertNull("nor one as deep", moved.searched { it.copy(trail = it.trail.map { s -> s.copy(depth = 1) }) }.search!!.backStop)
+  }
+
+  @Test
+  fun `the way back is kept after process death, and with it the pages of a tab the search left`() {
+    val moved = moved().searched { it.copy(trail = it.trail + SearchStopAt(Tab.Albums, 1, 7, "{}", pages = listOf(Page(7, Route.Album(id))))) }
+    val again = Json.decodeFromString<Navigation>(Json.encodeToString(moved))
+    assertEquals(moved, again)
+    assertEquals(moved, again.restored(free))
+    assertEquals("a search saved before there was a way back has none", emptyList<SearchStopAt>(), Json.decodeFromString<SearchAt>("""{"tab":"Photos","depth":0,"page":-1,"scope":"{}"}""").trail)
+  }
+
   @Test
   fun `the search goes with its page`() {
     val searching = Navigation().push(Route.Settings).push(Route.Album(id)).searchHere()

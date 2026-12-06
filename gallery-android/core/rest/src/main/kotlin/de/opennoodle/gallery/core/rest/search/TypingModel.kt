@@ -42,6 +42,11 @@ class TypingModel(private val work: CoroutineScope) {
   /** The albums and spaces search can move to, as [lists] last said while typing was open. */
   val scopes: StateFlow<List<SearchScopeEntry>> = _scopes.asStateFlow()
 
+  private val _wayBack = MutableStateFlow<SearchScope?>(null)
+
+  /** The page the search moved on from, which `/` offers as "Back to …"; the session keeps it (21h). */
+  val wayBack: StateFlow<SearchScope?> = _wayBack.asStateFlow()
+
   private val _isOpen = MutableStateFlow(false)
   val isOpen: StateFlow<Boolean> = _isOpen.asStateFlow()
 
@@ -126,10 +131,14 @@ class TypingModel(private val work: CoroutineScope) {
     if (_recents.value == SearchRecents()) _recents.value = kept
   }
 
-  /** The session went from [was] to [now]: a search that ended or moved is a recent. The field empties when it ends. */
-  fun follow(was: OpenSearch?, now: OpenSearch?) {
+  /**
+   * The session went from [was] to [now]: a search that ended or moved is a recent. The field empties when it ends or moves (21h);
+   * [back] is the page it moved on from.
+   */
+  fun follow(was: OpenSearch?, now: OpenSearch?, back: SearchScope? = null) {
+    _wayBack.value = back.takeIf { now != null }
     if (was != null) remember(_recents.value.follow(was.scope, was.state, now?.scope))
-    if (now == null) {
+    if (now == null || (was != null && was.scope != now.scope)) {
       _text.value = ""
       _panel.value = null
     }
@@ -167,7 +176,7 @@ class TypingModel(private val work: CoroutineScope) {
     fixed: PersonPick? = null,
     isOffline: Boolean = false,
     isReadOnly: Boolean = false,
-    back: SearchScope? = null,
+    back: SearchScope? = _wayBack.value,
     backName: String? = null,
   ): TypingContext {
     val actions = (if (selected > 0) selectionActions() else emptyList()) + actions

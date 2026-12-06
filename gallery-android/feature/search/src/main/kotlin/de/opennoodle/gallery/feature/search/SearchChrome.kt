@@ -88,7 +88,11 @@ import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import androidx.compose.material3.SnackbarHostState
+import de.opennoodle.gallery.ui.design.components.ToastHost
 
 /** How the open search stands, for its chrome. */
 internal class Told(val busy: Boolean, val failed: Boolean, val nothing: Boolean, val total: Int?, val ranked: Boolean)
@@ -135,6 +139,12 @@ internal fun SearchBar(model: SearchModel, onClose: () -> Unit, ui: TypingUi, mo
   // Back closes the keyboard first, back to the bar with the tokens kept (5.1). The system's own Back hides a soft keyboard by
   // itself: typing closes with it.
   OnBack(BackLayer.Typing, ui.isOpen) { hide() }
+  // The search moved to another page (21h): the keyboard goes, and the page shows what it found.
+  var searched by remember { mutableStateOf(model) }
+  LaunchedEffect(model) {
+    if (searched !== model) hide()
+    searched = model
+  }
   val ime = WindowInsets.isImeVisible
   var hadIme by remember { mutableStateOf(false) }
   LaunchedEffect(ime) {
@@ -180,6 +190,8 @@ fun SearchControls(
   filtersOpened: Boolean = false,
   filtersEditing: Boolean = false,
   typing: TypingModel? = null,
+  /** What moves dropped, said in a toast above the bar (11.3, 10.4). */
+  dropped: Flow<SearchDropped> = emptyFlow(),
 ) {
   var picker by remember(model) { mutableStateOf(opened) }
   var filters by remember(model) { mutableStateOf(filtersOpened) }
@@ -213,6 +225,11 @@ fun SearchControls(
       }
       SearchBar(model, onClose, ui, selected = selected)
     }
+    val toasts = remember { SnackbarHostState() }
+    val strings = LocalStrings.current
+    LaunchedEffect(dropped) { dropped.collect { toasts.showSnackbar(Words(strings).dropped(it)) } }
+    // 8 dp above the quick bar: 166 dp from the screen's foot, with the gesture inset's 24 (10.4).
+    ToastHost(toasts, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 142.dp))
     FlightLayer(ui)
     if (filters) key(editing) { FiltersPage(model, button, onClose = { filters = false }, onPicker = { picker = it }, startsEditing = editing) }
     picker?.let { open -> key(open) { SearchPicker(model, open, { if (picker == open) picker = null }) } }

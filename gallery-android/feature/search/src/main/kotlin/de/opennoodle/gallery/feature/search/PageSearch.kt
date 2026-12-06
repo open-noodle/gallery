@@ -11,16 +11,13 @@ import de.opennoodle.gallery.core.model.SearchAt
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.rest.search.SearchState
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
+import de.opennoodle.gallery.core.rest.search.SearchJson
 
 /**
  * What the dock's Search does on a page (search spec 4.7, iOS `PageSearch`): a search of the page's photos where it has a scope,
  * else a search of the Library on the Photos tab. The lists (Albums, Spaces, People, Places) search the Library until 21j.
  */
 object PageSearch {
-  private val json = Json { ignoreUnknownKeys = true }
-
   /**
    * The scope of [route], a page of the stack, or of a tab's first page when null; null where the page has none. [user] is whose
    * archive and recent lists are.
@@ -64,27 +61,15 @@ object PageSearch {
     return on.search(SearchAt(on.tab, on.pages.size, page, encode(scope), encode(state), place(page)), policy)
   }
 
-  fun encode(scope: SearchScope): String = json.encodeToString(SearchScope.serializer(), scope)
+  fun encode(scope: SearchScope): String = SearchJson.encode(scope)
 
-  fun encode(state: SearchState): String = if (state.isEmpty) "" else json.encodeToString(SearchState.serializer(), state)
+  fun encode(state: SearchState): String = SearchJson.encode(state)
 
   /** Null: a scope this version cannot read, which drops the search (5.4). */
-  fun scopeOf(at: SearchAt): SearchScope? = try {
-    json.decodeFromString(SearchScope.serializer(), at.scope)
-  } catch (_: SerializationException) {
-    null
-  } catch (_: IllegalArgumentException) {
-    null
-  }
+  fun scopeOf(at: SearchAt): SearchScope? = SearchJson.scope(at.scope)
 
   /** Leniently: what cannot be read is no filter. */
-  fun stateOf(at: SearchAt): SearchState = if (at.state.isEmpty()) SearchState() else try {
-    json.decodeFromString(SearchState.serializer(), at.state)
-  } catch (_: SerializationException) {
-    SearchState()
-  } catch (_: IllegalArgumentException) {
-    SearchState()
-  }
+  fun stateOf(at: SearchAt): SearchState = SearchJson.state(at.state)
 
   /** The tab's first page of the Photos tab, where the Library is searched. */
   val photosRoot: Int get() = Page.rootOf(Tab.Photos)
