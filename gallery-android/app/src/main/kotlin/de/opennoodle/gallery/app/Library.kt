@@ -104,12 +104,13 @@ private fun listContext(
 @Composable
 private fun rememberListPage(core: AppCore, scope: TimelineScope): ListPageModel {
   val work = rememberCoroutineScope()
+  val port = pagePort(core)
   val kept = rememberSaveable(scope, saver = Saver<KeptSelection, String>({ it.model?.selection?.save()?.let { saved -> Json.encodeToString(saved) } ?: "" }, { KeptSelection(it) })) {
     KeptSelection("")
   }
   val model = remember(scope) {
     val restored = kept.text.takeIf { it.isNotEmpty() }?.let { runCatching { Json.decodeFromString<SavedSelection>(it) }.getOrNull() }
-    ListPageModel(core.timelines, scope, work, core.accountKey(), core.selections, restored).also { kept.model = it }
+    ListPageModel(port, scope, work, core.accountKey(), core.selections, restored).also { kept.model = it }
   }
   DisposableEffect(model) { onDispose { model.close() } }
   return model

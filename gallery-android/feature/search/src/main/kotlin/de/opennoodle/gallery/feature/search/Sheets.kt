@@ -640,3 +640,12 @@ private fun Texts(model: SearchModel, state: SearchState, words: Words) {
     if (query) Text(tr(S.search_mode_text_query_hint), style = MaterialTheme.typography.bodySmall)
   }
 }
+
+/** Which sheet is open. */
+enum class Sheet { People, When, Places, Tags, Filters }
+
+/** From here the filters stand beside the photos. */
+internal val WIDE = 700.dp
+internal val PANE = 360.dp
+
+internal fun de.opennoodle.gallery.core.rest.search.SearchCapabilities?.smart() = this?.smartSearch == true

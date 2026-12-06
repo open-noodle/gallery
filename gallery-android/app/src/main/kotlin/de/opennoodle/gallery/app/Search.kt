@@ -1,130 +1,119 @@
 package de.opennoodle.gallery.app
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import de.opennoodle.gallery.core.api.LibraryView
-import de.opennoodle.gallery.core.image.ImageError
-import de.opennoodle.gallery.core.image.ImagePurpose
-import de.opennoodle.gallery.core.image.ImageRequest
+import de.opennoodle.gallery.core.api.TimelinePort
+import de.opennoodle.gallery.core.model.Navigation
 import de.opennoodle.gallery.core.model.Policy
-import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.rest.search.LiveSearchServer
 import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.rest.search.SearchState
-import de.opennoodle.gallery.feature.search.LocalSearchFaces
-import de.opennoodle.gallery.feature.search.SearchHooks
+import de.opennoodle.gallery.feature.search.PageSearch
+import de.opennoodle.gallery.feature.search.SearchBar
+import de.opennoodle.gallery.feature.search.SearchCount
+import de.opennoodle.gallery.feature.search.SearchMessages
 import de.opennoodle.gallery.feature.search.SearchModel
-import de.opennoodle.gallery.feature.search.SearchPictures
-import de.opennoodle.gallery.feature.search.SearchScreen
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.ui.unit.dp
-import de.opennoodle.gallery.core.model.Tab
-import de.opennoodle.gallery.ui.design.shell.BackLayer
-import de.opennoodle.gallery.ui.design.shell.DockFold
-import de.opennoodle.gallery.ui.design.shell.OnBack
-import de.opennoodle.gallery.ui.design.shell.ShellRoom
-import de.opennoodle.gallery.ui.design.shell.TabHost
-import kotlinx.coroutines.CancellationException
+import de.opennoodle.gallery.feature.search.SearchSession
+import de.opennoodle.gallery.feature.shell.SearchPage
+import de.opennoodle.gallery.ui.timeline.LocalGridPlace
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
-import de.opennoodle.gallery.core.api.TimelineScope
-import de.opennoodle.gallery.core.api.ViewerOrigin
 
-/** The viewer's list of results is a query of the database by id: enough to swipe through, not all of a large answer. */
-private const val MOST_SHOWN = 2_000
+/** The port a page opens its photos through: its own, so that a search can be shown in their place (slice 21b). */
+val LocalPagePort = compositionLocalOf<TimelinePort?> { null }
+
+/** The port of the page being drawn, else the app's. */
+@Composable
+fun pagePort(core: AppCore): TimelinePort = LocalPagePort.current ?: core.timelines
+
+/** The page [page] is drawn: what it opens and the grid it draws belong to it. */
+@Composable
+fun AsPage(core: AppCore, page: Int, content: @Composable () -> Unit) {
+  val port = remember(core, page) { core.pageTimelines.of(page) }
+  val place = remember(core, page) { { grid: de.opennoodle.gallery.core.api.GridPlace -> core.pageTimelines.attach(page, grid) } }
+  CompositionLocalProvider(LocalPagePort provides port, LocalGridPlace provides place, content = content)
+}
 
 /**
- * Slice 21: search over [scope], with what the app knows: the session's server, pictures and faces, the device's settings and
- * whether the server can be reached. The question is saved, so it is there again after the process was ended.
+ * The search of the signed-in session (slice 21b): one at a time, on the page the navigation says, its answer in that page's grid.
+ * What it asks is kept in the navigation, so it is there again after the process ended.
  */
 @Composable
-fun AppSearch(core: AppCore, model: MainViewModel, host: TabHost, scope: SearchScope, leave: () -> Unit, opening: SearchState = SearchState()) {
-  val session = core.session ?: return
-  val settings by core.appSettings.state.collectAsStateWithLifecycle()
+fun rememberSearchSession(core: AppCore, session: Session, model: MainViewModel): SearchSession {
   val coroutines = rememberCoroutineScope()
-  var saved by rememberSaveable(scope) { mutableStateOf("") }
-  val search = remember(core, session, scope) {
-    val initial = saved.takeIf { it.isNotEmpty() }?.let { runCatching { Json.decodeFromString<SearchState>(it) }.getOrNull() } ?: opening
+  val search = remember(core, session) {
     val online = core.connection.link.map { it?.isAvailable == true }.stateIn(coroutines, SharingStarted.Eagerly, core.connection.link.value?.isAvailable == true)
-    SearchModel(
-      scope, LiveSearchServer(core.connection.transport(session)), coroutines, initial, core.appSettings, session.account.userId.toString(), online, leave,
-      warmed = core.searchWarmUp()?.warmed(scope),
-    )
-  }
-  DisposableEffect(search) { onDispose { search.close() } }
-  val state by search.state.collectAsStateWithLifecycle()
-  saved = Json.encodeToString(state)
-  val pictures = remember(core) { SearchPictures.of(core.images) }
-  DisposableEffect(pictures) { onDispose { pictures.close() } }
-  val hooks = remember(core, model, settings.photoGrid) {
-    SearchHooks(
-      // In the viewer among the results this phone has, in their order by day; one it has not synced yet goes as a link does.
-      open = { id, shown ->
-        coroutines.launch {
-          val row = core.timelines.rowOf(id)
-          val viewer = core.viewer
-          if (row != null && viewer != null) viewer.open(TimelineScope.RemoteAssets(shown.take(MOST_SHOWN)), row, origin = ViewerOrigin.Other)
-          else model.navigate { it.push(Route.Asset(id)) }
-        }
+    val server = LiveSearchServer(core.connection.transport(session))
+    SearchSession(
+      coroutines, core.pageTimelines,
+      open = { scope, state, warmed, inside ->
+        SearchModel(scope, server, inside, state, core.appSettings, session.account.userId.toString(), online, warmed = warmed)
       },
-      dayHeadings = settings.photoGrid.dayHeadings, tilesPerRow = settings.photoGrid.tilesPerRow,
+      warmed = { core.searchWarmUp()?.warmed(it) },
+      save = { state -> model.navigate { it.searched { at -> at.copy(state = state) } } },
     )
   }
-  val faces: suspend (de.opennoodle.gallery.core.image.ImageSubject.Face, Int) -> android.graphics.Bitmap? = remember(core) {
-    { face, side ->
-      try {
-        core.images.loader.load(ImageRequest(face, ImagePurpose.Cell, side)).picture
-      } catch (e: CancellationException) {
-        throw e
-      } catch (_: ImageError) {
-        null
-      }
-    }
-  }
-  CompositionLocalProvider(LocalSearchFaces provides faces) { SearchScreen(host, search, pictures, hooks) }
+  DisposableEffect(search) { onDispose { search.follow(null) } }
+  return search
 }
 
-/** The dock's search: Photos, as its library view shows them while browsing. */
-@Composable
-fun PhotosSearch(core: AppCore, model: MainViewModel, host: TabHost) {
-  val settings by core.appSettings.state.collectAsStateWithLifecycle()
-  // The view counts only while a space is on the timeline, as on the Photos tab.
-  val hasSpace by core.timelines.hasTimelineSpace.collectAsStateWithLifecycle(false)
-  val view = if (hasSpace) settings.photoGrid.libraryView else LibraryView.Both
-  AppSearch(core, model, host, SearchScope.Photos(view), leave = { model.navigate { it.search(false, Policy()) } })
+/** Opens a search on the page shown, as the dock's Search does; [scope] stands for the page's own, to name a person. */
+fun startSearch(core: AppCore, navigation: Navigation, policy: Policy, state: SearchState = SearchState(), scope: SearchScope? = null): Navigation {
+  val user = core.session?.account?.userId?.toString()
+  val view = core.photos.state.value.view
+  val started = PageSearch.start(navigation, policy, view, user, state) { SearchSession.anchorOf(core.pageTimelines, it) }
+  return if (scope == null) started else started.searched { it.copy(scope = PageSearch.encode(scope)) }
 }
 
-/** A page's own search (slice 21): the person, the place. Without the bar, so the photos are All. */
+/** Slice 21b: the dock's Search, its field and ✕, and the count in the searched page's title. */
+fun searchPage(core: () -> AppCore, search: SearchSession): SearchPage = SearchPage(
+  start = { navigation, policy -> startSearch(core(), navigation, policy) },
+  chrome = { close -> SearchChrome(search, close) },
+  count = { grouping -> search.model.collectAsStateWithLifecycle().value?.let { SearchCount(it, grouping) } },
+)
+
 @Composable
-fun SearchDestination(route: Route.Search, core: AppCore, model: MainViewModel, leave: () -> Unit) {
-  val scope = remember(route) { runCatching { Json.decodeFromString(SearchScope.serializer(), route.scope) }.getOrNull() }
-  if (scope == null) {
-    androidx.compose.runtime.LaunchedEffect(route) { leave() }
-    return
+private fun SearchChrome(search: SearchSession, close: () -> Unit) {
+  val model by search.model.collectAsStateWithLifecycle()
+  val open = model ?: return
+  Box(Modifier.fillMaxSize()) {
+    // Under the page's title, which keeps the count; above the field.
+    val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 72.dp
+    SearchMessages(open, Modifier.padding(top = top, bottom = 88.dp))
+    SearchBar(open, close, Modifier.align(Alignment.BottomCenter))
   }
-  val density = androidx.compose.ui.platform.LocalDensity.current.density
-  val bottom = androidx.compose.foundation.layout.WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-  val host = remember(density) { TabHost(Tab.Photos, DockFold(density)) }
-  androidx.compose.runtime.SideEffect {
-    host.room = ShellRoom(0.dp, bottom)
-    host.isShown = true
+}
+
+/**
+ * A search route of an older version, or "Show that day" (slice 39): the Library searched for it, on the Photos tab. The route
+ * itself goes.
+ */
+@Composable
+fun SearchDestination(route: Route.Search, core: AppCore, model: MainViewModel, id: Int) {
+  LaunchedEffect(route, id) {
+    val state = route.state.takeIf { it.isNotEmpty() }?.let { runCatching { Json.decodeFromString<SearchState>(it) }.getOrNull() } ?: SearchState()
+    model.navigate { startSearch(core, it.leave(id).copy(pages = emptyList(), tab = de.opennoodle.gallery.core.model.Tab.Photos), Policy(readOnly = core.appSettings.state.value.readOnly), state) }
   }
-  OnBack(BackLayer.Page) { leave() }
-  val opening = remember(route) { route.state.takeIf { it.isNotEmpty() }?.let { runCatching { Json.decodeFromString<SearchState>(it) }.getOrNull() } ?: SearchState() }
-  AppSearch(core, model, host, scope, leave, opening)
 }
 
 /** Where a page's search goes. */

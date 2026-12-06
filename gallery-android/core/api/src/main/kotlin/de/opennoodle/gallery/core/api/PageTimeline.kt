@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.stateIn
  * Closing it closes [own]; whoever opened a timeline shown here closes that one.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class PageTimeline(val own: TimelineSource, work: CoroutineScope) : TimelineSource {
+class PageTimeline(val own: TimelineSource, work: CoroutineScope, private val closed: () -> Unit = {}) : TimelineSource {
   private val shown = MutableStateFlow(own)
 
   /** The timeline whose photos are drawn. */
@@ -68,5 +68,8 @@ class PageTimeline(val own: TimelineSource, work: CoroutineScope) : TimelineSour
 
   override suspend fun loadMore() = drawn.loadMore()
 
-  override fun close() = own.close()
+  override fun close() {
+    own.close()
+    closed()
+  }
 }

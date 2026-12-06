@@ -47,10 +47,17 @@ import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.rest.search.SearchServer
 import de.opennoodle.gallery.core.rest.search.SearchState
 import de.opennoodle.gallery.core.rest.search.TagOption
-import de.opennoodle.gallery.feature.search.SearchHooks
 import de.opennoodle.gallery.feature.search.SearchModel
-import de.opennoodle.gallery.feature.search.SearchPictures
-import de.opennoodle.gallery.feature.search.SearchScreen
+import de.opennoodle.gallery.feature.search.SearchBar
+import de.opennoodle.gallery.feature.search.SearchMessages
+import de.opennoodle.gallery.core.api.TimelineState
+import de.opennoodle.gallery.ui.timeline.GridPictures
+import de.opennoodle.gallery.ui.timeline.GridRoom
+import de.opennoodle.gallery.ui.timeline.Timeline
+import de.opennoodle.gallery.ui.timeline.TimelineOptions
+import de.opennoodle.gallery.ui.timeline.rememberTimelineState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import de.opennoodle.gallery.ui.design.shell.DockFold
 import de.opennoodle.gallery.ui.design.shell.ShellRoom
 import de.opennoodle.gallery.ui.design.shell.TabHost
@@ -67,15 +74,15 @@ import kotlinx.coroutines.flow.update
 import java.util.UUID
 
 /**
- * Search, in place of the grid while its scenes run: the real screen over a server that answers in a few milliseconds with a
- * library of 20,000 photos, its pictures through the app's own pipeline.
+ * Search, in place of the grid while its scenes run: a page's grid showing the search's answer with the real field over it (slice
+ * 21b), over a server that answers in a few milliseconds with a library of 20,000 photos, its pictures through the app's own pipeline.
  */
 class SearchStage(private val activity: ComponentActivity, private val stage: FrameLayout, private val grid: View, private val images: Images) {
   private var view: ComposeView? = null
   private var scope: CoroutineScope? = null
   private var model: SearchModel? = null
   /** Made for each showing and closed when it ends, as the app does: what it holds is pictures the GPU has copies of. */
-  private var pictures: SearchPictures? = null
+  private var pictures: GridPictures? = null
 
   private object Settings : AppSettingsPort {
     override val state = MutableStateFlow(AppSettings())
@@ -139,7 +146,7 @@ class SearchStage(private val activity: ComponentActivity, private val stage: Fr
   fun show() {
     grid.visibility = View.GONE
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main).also { this.scope = it }
-    pictures = SearchPictures.of(images)
+    pictures = GridPictures(images) { rows -> model?.index?.value?.details(rows).orEmpty() }
     model = SearchModel(SearchScope.Photos(), Server(), scope, SearchState(), Settings, "bench", MutableStateFlow(true))
     view = ComposeView(activity).also {
       stage.addView(it)
@@ -197,19 +204,24 @@ class SearchStage(private val activity: ComponentActivity, private val stage: Fr
   private fun Content(model: SearchModel) {
     ProvideStrings(rememberStringsLoader()) {
       GalleryTheme {
-        val density = LocalDensity.current.density
-        val host = remember { TabHost(Tab.Photos, DockFold(density)) }
-        SideEffect {
-          host.room = ShellRoom(0.dp, 96.dp)
-          host.isShown = true
+        val index by model.index.collectAsState()
+        val shown by (index?.state ?: remember { MutableStateFlow(TimelineState.Loading) }).collectAsState()
+        val timeline = rememberTimelineState()
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+          Timeline(
+            timeline, (shown as? TimelineState.Ready)?.snapshot, pictures!!, index?.results?.round ?: 0, androidx.compose.ui.Modifier.fillMaxSize(),
+            GridRoom(bottomInset = 96.dp), TimelineOptions(isSelectable = false),
+          )
+          SearchMessages(model)
+          SearchBar(model, onClose = {}, modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter))
         }
-        SearchScreen(host, model, pictures!!, remember { SearchHooks() })
       }
     }
   }
 
   fun scenes(to: ScenesBuilder) = with(to) {
-    val field = { Point(stage.width * .5f, stage.resources.displayMetrics.density * 80) }
+    // The field is at the bottom, where the dock was.
+    val field = { Point(stage.width * .4f, stage.height - stage.resources.displayMetrics.density * 72) }
     // Opening: the entrance and the first answer, each time anew.
     scene("search open", Kind.TRANSITION) {
       repeat(3) {
@@ -229,7 +241,7 @@ class SearchStage(private val activity: ComponentActivity, private val stage: Fr
         tap(field())
         pause(900)
         // The focus goes with a tap on the photos, which open nothing here.
-        tap(screen.at(.5f, .85f))
+        tap(screen.at(.5f, .4f))
         pause(900)
       }
     }
@@ -251,7 +263,7 @@ class SearchStage(private val activity: ComponentActivity, private val stage: Fr
       }
     }
     step {
-      tap(screen.at(.5f, .85f))
+      tap(screen.at(.5f, .4f))
       pause(900)
       hide()
       showPlainField()

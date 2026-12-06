@@ -1,5 +1,10 @@
 package de.opennoodle.gallery.app
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.core.model.Page
+import de.opennoodle.gallery.core.api.PageTimelines
 import de.opennoodle.gallery.app.cast.CastClient
 import de.opennoodle.gallery.app.cast.CastNsd
 import de.opennoodle.gallery.app.cast.CastTls
@@ -584,9 +589,12 @@ class AppCore(
     }
   }
 
+  /** The pages' photos, by page: a search is shown in place of a page's own (slice 21b). */
+  val pageTimelines = PageTimelines(timelines, scope)
+
   /** The Photos tab's, kept while the app runs: a window that turns finds them as they were. Nothing is read while it is not shown. */
   val photos = PhotosModel(
-    scope, timelines, appSettings,
+    scope, pageTimelines.of(Page.rootOf(Tab.Photos)), appSettings,
     combine(sessions.state, sync.status) { session, status -> status.takeIf { session is SessionState.Active } }, connection.link,
     { (sessions.state.value as? SessionState.Active)?.session?.account }, selections,
   )
@@ -604,13 +612,19 @@ class AppCore(
 
   /** When the Photos tab first shows: the Library's options, once, so that its first search opens with them. */
   fun warmSearch() {
+    // Read-only mode asks nothing ahead (search spec 5.4).
+    if (appSettings.state.value.readOnly) return
     val warm = searchWarmUp() ?: return
     scope.launch { warm.warm(SearchScope.Photos(photos.state.value.view)) }
   }
   val photosHooks = PhotosHooks(
     open = { row, _ -> viewer?.open(TimelineScope.Main(photos.state.value.view), row, { photoPlaces() }) },
     preload = { row -> viewer?.preload(TimelineScope.Main(photos.state.value.view), row) },
-    uploads = backup.tiles, lane = { LocalMemoryStage.current?.let { MemoryLane(collections.memories, it) } }, show = shownInTimeline, places = { photoPlaces = it },
+    uploads = backup.tiles, lane = {
+      // The memory lane hides while the Photos tab is searched (search spec 4.7).
+      val searched by pageTimelines.searched.collectAsState()
+      if (Page.rootOf(Tab.Photos) !in searched) LocalMemoryStage.current?.let { MemoryLane(collections.memories, it) }
+    }, show = shownInTimeline, places = { photoPlaces = it },
     actions = { selection, host -> PhotoActions(this@AppCore, selection, Surface.Photos(), photos::details, host.room.bottom, host::open) },
   )
 

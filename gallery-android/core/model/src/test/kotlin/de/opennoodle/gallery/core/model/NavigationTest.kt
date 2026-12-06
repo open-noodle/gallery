@@ -14,8 +14,11 @@ class NavigationTest {
 
   private fun Navigation.routes() = pages.map { it.route }
 
+  /** A search on the page on top now. */
+  private fun Navigation.searchHere(policy: Policy = free) = search(SearchAt(tab, pages.size, topPage, "{}"), policy)
+
   @Test
-  fun `it starts on Photos with nothing above it`() = assertEquals(Navigation(Tab.Photos, false, emptyList()), Navigation())
+  fun `it starts on Photos with nothing above it`() = assertEquals(Navigation(Tab.Photos, null, emptyList()), Navigation())
 
   @Test
   fun `back goes from a page to the tab, from a tab to Photos, and from Photos out`() {
@@ -33,18 +36,54 @@ class NavigationTest {
 
   @Test
   fun `back leaves the search before the tab`() {
-    val searching = Navigation().select(Tab.Library, free).search(true, free)
+    val searching = Navigation().select(Tab.Library, free).searchHere()
     assertTrue(searching.searching)
     assertEquals(Navigation(Tab.Library), searching.back())
-    val page = searching.push(Route.Album(id))
-    assertEquals(searching, page.back()?.copy(nextPage = searching.nextPage))
+  }
+
+  @Test
+  fun `a search on a page ends with the first back, which stays on the page, and the next leaves it`() {
+    val album = Navigation().push(Route.Album(id))
+    val searching = album.searchHere()
+    assertEquals(SearchAt(Tab.Photos, 1, album.pages.single().id, "{}"), searching.search)
+    assertEquals(album, searching.back())
+    assertEquals(Navigation(nextPage = 1), searching.back()!!.back())
+  }
+
+  @Test
+  fun `a page pushed over the search's page ends it, but a photo opened from it does not`() {
+    val searching = Navigation().push(Route.Album(id)).searchHere()
+    assertNull(searching.push(Route.Settings).search)
+    val photo = searching.push(Route.Asset(id))
+    assertEquals(searching.search, photo.search)
+    assertEquals("back leaves the photo first", searching.search, photo.back()!!.search)
+    assertEquals(searching.pages, photo.back()!!.pages)
+  }
+
+  @Test
+  fun `the search goes with its page`() {
+    val searching = Navigation().push(Route.Settings).push(Route.Album(id)).searchHere()
+    assertNull(searching.leave(searching.pages.last().id).search)
+    assertNull(searching.leave(searching.pages.first().id).search)
+    assertEquals("a page above it leaves alone", searching.search, searching.push(Route.Asset(id)).let { it.leave(it.pages.last().id) }.search)
   }
 
   @Test
   fun `another place leaves the search`() {
-    val searching = Navigation().search(true, free)
+    val searching = Navigation().searchHere()
     assertEquals(Navigation(Tab.Library), searching.select(Tab.Library, free))
     assertEquals(Navigation(Tab.Photos), searching.select(Tab.Photos, free))
+  }
+
+  @Test
+  fun `a restored search stays only on its own page, at its depth, and not in read-only mode`() {
+    val searching = Navigation().push(Route.Album(id)).searchHere()
+    assertEquals(searching, searching.restored(free))
+    assertNull(searching.restored(readOnly).search)
+    assertNull("another tab", searching.copy(tab = Tab.Library).restored(free).search)
+    assertNull("another depth", searching.copy(pages = emptyList()).restored(free).search)
+    assertNull("another page", searching.searched { it.copy(page = 99) }.restored(free).search)
+    assertEquals("the tab's first page", Page.rootOf(Tab.Photos), Navigation().searchHere().search!!.page)
   }
 
   @Test
@@ -86,17 +125,17 @@ class NavigationTest {
 
   @Test
   fun `read-only mode shows Photos and nothing else`() {
-    val locked = Navigation().select(Tab.Library, free).search(true, free).push(Route.Settings).readOnly()
+    val locked = Navigation().select(Tab.Library, free).searchHere().push(Route.Settings).readOnly()
     assertEquals(Navigation(), locked.copy(nextPage = 0))
     assertEquals("and a later page is a new one", 1, locked.push(Route.Settings).pages.single().id)
     assertEquals(Tab.Photos, Navigation().select(Tab.Library, readOnly).tab)
-    assertEquals(false, Navigation().search(true, readOnly).searching)
+    assertEquals(false, Navigation().searchHere(readOnly).searching)
     assertEquals("settings stay open to it, to leave the mode", listOf(Route.Settings), Navigation().push(Route.Settings).routes())
   }
 
   @Test
   fun `everything is there again after process death`() {
-    val before = Navigation().select(Tab.Spaces, free).search(true, free).push(Route.Space(id)).push(Route.Memory()).push(Route.HeaderSettings("https://a"))
+    val before = Navigation().select(Tab.Spaces, free).push(Route.Space(id)).searchHere().searched { it.copy(state = "{\"q\":1}", anchor = SearchAnchor(1, 2, 3, 4)) }.push(Route.Asset(id)).push(Route.Memory()).push(Route.HeaderSettings("https://a"))
     assertEquals(before, Json.decodeFromString<Navigation>(Json.encodeToString(before)))
     assertNotEquals("and new pages are still new", before.pages.last().id, Json.decodeFromString<Navigation>(Json.encodeToString(before)).push(Route.Logs).pages.last().id)
   }

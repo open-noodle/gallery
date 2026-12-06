@@ -61,8 +61,10 @@ fun PlacesDestination(page: Int, route: Route, core: AppCore, model: MainViewMod
   when (route) {
     Route.Places -> PlacesPage(rememberPlaces(core), core.mapEngine, pictures, { open(Route.Place(it)) }, { open(Route.Map()) }, leave)
     is Route.Place -> {
-      val place = remember(core, route) { PlaceModel(scope, core.collections, core.timelines, core.mapServer, route.city) }
-      PlacePage(place, host, { at: GeoPoint -> open(Route.Map(at)) }, leave, onSearch = { open(searchRoute(SearchScope.Place(route.city))) })
+      val port = pagePort(core)
+      val place = remember(core, route) { PlaceModel(scope, core.collections, port, core.mapServer, route.city) }
+      // The dock's Search searches the place (slice 21b).
+      PlacePage(place, host, { at: GeoPoint -> open(Route.Map(at)) }, leave)
     }
     is Route.Map -> {
       val map = remember(core) { MapModel(scope, core.collections, core.timelines, core.appSettings, core.mapServer) }

@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.app
 
+import de.opennoodle.gallery.core.model.SearchAt
 import de.opennoodle.gallery.app.platform.AndroidWifi
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.model.AccountKey
@@ -29,7 +30,7 @@ class NewsTest {
     assertEquals(NewsStep.Show, step())
     assertEquals(NewsStep.Nothing, step(settings = AppSettings(seenRelease = WhatsNew.RELEASE)))
     assertEquals(NewsStep.Nothing, step(navigation = Navigation(Tab.Library)))
-    assertEquals(NewsStep.Nothing, step(navigation = Navigation(searching = true)))
+    assertEquals(NewsStep.Nothing, step(navigation = Navigation(search = SearchAt(Tab.Photos, 0, Page.rootOf(Tab.Photos), "{}"))))
     assertEquals("a link that was opened", NewsStep.Nothing, step(navigation = Navigation(pages = listOf(Page(0, Route.People)))))
     assertEquals(NewsStep.Nothing, step(settings = AppSettings(readOnly = true)))
     assertEquals("not known yet", NewsStep.Nothing, step(server = Capabilities.Unknown))

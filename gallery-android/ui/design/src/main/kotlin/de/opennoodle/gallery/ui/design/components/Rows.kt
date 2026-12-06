@@ -38,6 +38,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import de.opennoodle.gallery.ui.design.shell.LocalTabRoot
+import de.opennoodle.gallery.ui.design.shell.LocalTitleSlot
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -200,7 +201,10 @@ fun LargePage(
         if (onBack != null) RoundButton(Icons.Back, tr(S.back), "back", onClick = onBack) else Spacer(Modifier.size(12.dp))
         // The bar has one height at every font size.
         val density = LocalDensity.current
-        if (subtitle == null) {
+        val slot = LocalTitleSlot.current
+        if (slot != null) {
+          Box(Modifier.weight(1f).testTag("page-title"), contentAlignment = Alignment.CenterStart) { slot() }
+        } else if (subtitle == null) {
           val size = with(density) { minOf(28.sp.toPx(), 31.dp.toPx()).toSp() }
           Text(
             title, Modifier.weight(1f).semantics { heading() }.testTag("page-title"),

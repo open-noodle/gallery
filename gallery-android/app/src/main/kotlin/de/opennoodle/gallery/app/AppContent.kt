@@ -209,9 +209,12 @@ private fun SignedIn(
   val editor = rememberEditor(core, activity)
   val details = rememberDetails(core, model, activity)
   val covering = remember { Covering() }
-  val content = remember(page, stage, viewer, details, editor) {
+  val search = rememberSearchSession(core, session, model)
+  // The navigation says where a search is open; read-only mode ends it (search spec 5.4).
+  LaunchedEffect(search, navigation.search, settings.readOnly) { search.follow(navigation.search.takeIf { !settings.readOnly }) }
+  val content = remember(page, stage, viewer, details, editor, search) {
     ShellContent(
-      Registry.tabs({ core }, page), Registry.search({ core }, model),
+      Registry.tabs({ core }, page), Registry.search({ core }, search),
       over = { host ->
         MemoryPlayer(stage, covered = isAccountOpen) { host.covers = covering.memory(it) }
         // Above a memory, whose photos it may show.
@@ -418,6 +421,22 @@ private fun Destination(
   activity: Activity,
 ) {
   val id = shown.page.id
+  // What the page opens and the grid it draws are its own, for a search shown in their place (slice 21b).
+  AsPage(core, id) { PageContent(shown, beside, graph, core, model, connect, settings, activity) }
+}
+
+@Composable
+private fun PageContent(
+  shown: ShownPage,
+  beside: Boolean,
+  graph: AppGraph,
+  core: AppCore,
+  model: MainViewModel,
+  connect: ConnectModel,
+  settings: AppSettings,
+  activity: Activity,
+) {
+  val id = shown.page.id
   val leave = { model.navigate { it.leave(id) } }
   when (val route = shown.page.route) {
     Route.Settings -> SettingsScreen(
@@ -449,20 +468,17 @@ private fun Destination(
     }
     is Route.Person -> {
       val scope = rememberCoroutineScope()
-      val person = remember(core, route) { PersonModel(scope, core.collections, core.timelines, core.collectionContext, PersonRef(route.id, route.space)) }
+      val port = pagePort(core)
+      val person = remember(core, route) { PersonModel(scope, core.collections, port, core.collectionContext, PersonRef(route.id, route.space)) }
+      // Until 21i, the person's button searches the page as the dock's Search does, with the person's name for the field.
       val search = { found: de.opennoodle.gallery.core.api.Person ->
         val ref = found.ref
-        model.navigate {
-          it.push(
-            searchRoute(
-              ref.space?.let { space -> SearchScope.SpacePerson("$space", "${ref.id}", found.name) } ?: SearchScope.PersonalPerson("${ref.id}", found.name),
-            ),
-          )
-        }
+        val named = ref.space?.let { space -> SearchScope.SpacePerson("$space", "${ref.id}", found.name) } ?: SearchScope.PersonalPerson("${ref.id}", found.name)
+        model.navigate { startSearch(core, it, Policy(readOnly = settings.readOnly), scope = named) }
       }
       if (settings.readOnly) LaunchedEffect(id) { leave() } else PersonPage(person, core.faces, remember(core) { PlainGrid(core.images.loader) }, leave, onSearch = search, videos = rememberPersonVideos(core))
     }
-    is Route.Search -> if (settings.readOnly) LaunchedEffect(id) { leave() } else SearchDestination(route, core, model, leave)
+    is Route.Search -> if (settings.readOnly) LaunchedEffect(id) { leave() } else SearchDestination(route, core, model, id)
     is Route.Photos, Route.DeviceAlbums, is Route.DeviceAlbum ->
       LibraryDestination(route, core, settings.readOnly, { to -> model.navigate { it.push(to) } }, leave)
     Route.LockedFolder -> {

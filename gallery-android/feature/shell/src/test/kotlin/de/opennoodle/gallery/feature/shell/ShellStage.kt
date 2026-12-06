@@ -1,5 +1,7 @@
 package de.opennoodle.gallery.feature.shell
 
+import androidx.compose.ui.Alignment
+import de.opennoodle.gallery.core.model.SearchAt
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
 import de.opennoodle.gallery.ui.design.shell.LocalPageDock
@@ -139,8 +141,8 @@ class ShellStage {
   var hasSearch by mutableStateOf(false)
   var selecting by mutableStateOf(false)
   var grouping by mutableStateOf<FakeGrouping?>(FakeGrouping())
-  /** Search's own Years, Months and All. */
-  var searchGrouping by mutableStateOf<FakeGrouping?>(null)
+  /** The grouping the search's count was handed last. */
+  var countGrouping: GroupingControl? = null
   var display by mutableStateOf<DisplayOptions?>(null)
   var accounts = 0
   var castingTo by mutableStateOf<String?>(null)
@@ -238,10 +240,18 @@ class ShellStage {
     ),
     ShellContent(
       pages,
-      if (hasSearch) SearchPage { host ->
-        LaunchedEffect(host, searchGrouping) { host.grouping = searchGrouping }
-        Box(Modifier.fillMaxSize().testTag("search").background(MaterialTheme.colorScheme.surface))
-      } else null,
+      if (hasSearch) SearchPage(
+        start = { now, policy -> now.search(SearchAt(now.tab, now.pages.size, now.topPage, "{}"), policy) },
+        chrome = { close ->
+          Box(Modifier.fillMaxSize().testTag("search")) {
+            RoundButton(Icons.Close, "Close", "search-close", Modifier.align(Alignment.BottomCenter), onClick = close)
+          }
+        },
+        count = { grouping ->
+          countGrouping = grouping
+          Text("12 photos", Modifier.testTag("search-count"))
+        },
+      ) else null,
       over = { host ->
         over = host
         if (hasOver) {

@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.ui.timeline
 
 import de.opennoodle.gallery.core.api.IndexSnapshot
+import de.opennoodle.gallery.core.api.TimelineOrder
 import de.opennoodle.gallery.core.api.TimelineAnchor
 import de.opennoodle.gallery.core.api.anchorAt
 import de.opennoodle.gallery.core.api.positionOf
@@ -131,6 +132,8 @@ class GridModel(
   }
 
   fun arrangement(level: Int): Arrangement = when {
+    // Ranked: no dates at all.
+    snapshot?.order == TimelineOrder.Ranked -> Arrangement.Flow
     // As on iOS (`Density.flows`, `gaps`): without day headings every level is one filled grid, with months and then years as
     // chips down the edge; with them, the two furthest show years, as a flow with chips and then as blocks with a gap between them.
     level == Levels.last && style.dayHeadings -> Arrangement.Gaps
@@ -142,7 +145,7 @@ class GridModel(
     if (style.dayHeadings && style.sparse && level < Levels.PAGED) Period.Month else Levels.period(level)
 
   private fun periods(period: Period): IntArray =
-    starts[period.ordinal] ?: (snapshot?.let { periodStarts(it, period) } ?: IntArray(0)).also { starts[period.ordinal] = it }
+    starts[period.ordinal] ?: (snapshot?.takeIf { it.order != TimelineOrder.Ranked }?.let { periodStarts(it, period) } ?: IntArray(0)).also { starts[period.ordinal] = it }
 
   fun maxScroll(level: Int = settled): Double = max(0.0, layout(level).height - metrics.height)
 
