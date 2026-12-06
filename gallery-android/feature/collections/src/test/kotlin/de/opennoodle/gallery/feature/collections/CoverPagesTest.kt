@@ -75,20 +75,23 @@ class CoverPagesTest {
     }
   }
 
-  private fun covered(space: Space, cover: AssetDetails?) = Space(
+  private fun covered(space: Space, cover: AssetDetails?, recent: List<AssetDetails> = space.recent) = Space(
     space.id, space.name, space.description, space.color, space.createdBy, cover, space.coverCropY, space.hasPeople, space.hasPets, space.lastActivityAt,
-    space.createdAt, space.updatedAt, space.members, space.photos, space.albums, space.recent, space.role, space.showsInTimeline, space.newPhotos,
+    space.createdAt, space.updatedAt, space.members, space.photos, space.albums, recent, space.role, space.showsInTimeline, space.newPhotos,
     space.lastContributor, space.management,
   )
 
-  private fun spacePage(role: SpaceRole = SpaceRole.Owner, cover: AssetDetails? = photo, dock: PageDock? = null) {
-    collections.showSpace(covered(space("Family", role, description = "Our photos"), cover))
+  private fun spacePage(
+    role: SpaceRole = SpaceRole.Owner, cover: AssetDetails? = photo, dock: PageDock? = null, recent: List<AssetDetails> = emptyList(),
+    pictures: CollectionPictures = NoPictures,
+  ) {
+    collections.showSpace(covered(space("Family", role, description = "Our photos"), cover, recent))
     compose.setContent {
       Window {
         CompositionLocalProvider(LocalPageDock provides dock) {
         val scope = rememberCoroutineScope()
         val model = remember { SpaceModel(scope, collections, timelines, MutableStateFlow(context()), syncDone(), family) }
-        SpacePage(model, collections, grid, NoPictures, CollectionHooks({})) { }
+        SpacePage(model, collections, grid, pictures, CollectionHooks({})) { }
         }
       }
     }
@@ -198,6 +201,23 @@ class CoverPagesTest {
     spacePage(cover = null)
     compose.onNodeWithTag("cover-ground").assertExists()
     compose.onAllNodesWithTag("cover-photo").assertCountEquals(0)
+  }
+
+  @Test
+  fun `a space without a chosen cover opens on its newest photo, as its card shows it`() {
+    // Given a space whose owner chose no cover, with recent photos as the Spaces list has them.
+    val newest = FakeTimelines.details(RowKey(0, 9), id("me"))
+    val asked = java.util.concurrent.CopyOnWriteArrayList<RemoteId>()
+    val recording = object : CollectionPictures by NoPictures {
+      override suspend fun photo(asset: RemoteId, side: Int): androidx.compose.ui.graphics.ImageBitmap? = null.also { asked += asset }
+    }
+    // When its page opens.
+    spacePage(cover = null, recent = listOf(newest, photo), pictures = recording)
+    // Then the cover is the newest of them, not the space's colour.
+    compose.onNodeWithTag("cover-photo").assertExists()
+    compose.onAllNodesWithTag("cover-ground").assertCountEquals(0)
+    compose.waitForIdle()
+    assertTrue(asked.toString(), newest.ref.remote!! in asked)
   }
 
   @Test
