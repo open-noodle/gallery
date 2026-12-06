@@ -4,6 +4,7 @@ import android.content.ContentUris
 import android.content.Context
 import android.content.IntentSender
 import android.net.Uri
+import android.os.Bundle
 import android.provider.MediaStore
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
@@ -40,16 +41,21 @@ class MediaStoreDeleter(private val context: Context, private val questions: Sys
     val uris = here.map { it.second }
     val request = if (trash) MediaStore.createTrashRequest(context.contentResolver, uris, true) else MediaStore.createDeleteRequest(context.contentResolver, uris)
     if (!questions.ask(request.intentSender)) return@withContext emptySet()
-    here.filterNot { exists(it.second) }.mapTo(HashSet()) { it.first }
+    here.filterNot { isOnPhone(it.second) }.mapTo(HashSet()) { it.first }
   }
 
   /** Of its own collection, as the media store's requests want it; null when it is in neither. */
   private fun uriOf(key: DeviceKey): Uri? = listOf(MediaStore.Images.Media.getContentUri(key.volume), MediaStore.Video.Media.getContentUri(key.volume))
-    .map { ContentUris.withAppendedId(it, key.id) }.firstOrNull(::exists)
+    .map { ContentUris.withAppendedId(it, key.id) }.firstOrNull(::isOnPhone)
 
-  /** Trashed rows are not among those a query finds. */
-  private fun exists(uri: Uri): Boolean = runCatching {
-    context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns._ID), null, null)?.use { it.moveToFirst() } ?: false
+  /**
+   * Whether the file is still on the phone, out of its trash. A query of one photo's own address can still find it after it went to
+   * the phone's trash (a Samsung A52 on Android 14 does), so the trashed mark is read rather than trusted to hide the row.
+   */
+  internal fun isOnPhone(uri: Uri): Boolean = runCatching {
+    val args = Bundle().apply { putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE) }
+    context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.IS_TRASHED), args, null)
+      ?.use { it.moveToFirst() && it.getInt(1) == 0 } ?: false
   }.getOrDefault(false)
 }
 
