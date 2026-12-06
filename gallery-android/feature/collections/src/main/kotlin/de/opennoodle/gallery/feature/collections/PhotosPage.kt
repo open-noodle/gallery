@@ -64,6 +64,7 @@ import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
+import de.opennoodle.gallery.ui.timeline.GridSkeleton
 import de.opennoodle.gallery.ui.timeline.overview.OverviewState
 import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -78,7 +79,8 @@ fun interface SelectionBar {
 /**
  * A page of an album or a space: its bar, Years, Months and All of its photos under [header], and what is said where there are none.
  * [canSelect] where the viewer may act on some; [onOpen] null where photos do not open yet. With [cover] its photos open on it, under
- * the bar, which stays empty until the cover has scrolled by; [header] is then for while there are no photos.
+ * the bar, which stays empty until the cover has scrolled by; [header] is then for while there are no photos. The cover stands
+ * while they load too: a page that does not know yet that there are any passes none.
  */
 @Composable
 internal fun PhotosPage(
@@ -128,8 +130,9 @@ internal fun PhotosPage(
   // In the dock, or over the photos.
   val hasGrouping = shown is PagePhotos.Shown && count == 0 && !inDock
   val head = largePageTop()
-  // On its cover: as tall as iOS's, less of a short window. It scrolls away with the photos, or with the years or months.
-  val hero: Dp? = if (cover != null && shown is PagePhotos.Shown) minOf(COVER, with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * .62f) else null
+  // On its cover: as tall as iOS's, less of a short window. It scrolls away with the photos, or with the years or months. While
+  // they load it stands already, where it will stay.
+  val hero: Dp? = if (cover != null && (shown is PagePhotos.Shown || shown == PagePhotos.Loading)) minOf(COVER, with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * .62f) else null
   val scroll = remember { PageScroll() }
   val scrolled = { if (overview.current == Grouping.All) scroll.y else overview.offsetOf(overview.current) }
   val density = LocalDensity.current
@@ -159,9 +162,10 @@ internal fun PhotosPage(
   ) {
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
       when (val now = shown) {
+        // Squares at the density the photos will come at, under what comes above them.
         PagePhotos.Loading -> Column(Modifier.fillMaxSize().padding(top = top)) {
-          header()
-          SkeletonRows(96.dp, Modifier.testTag("photos-loading"), rows = 4)
+          if (hero != null) cover!!.lane() else header()
+          GridSkeleton(grid.level(), Modifier.weight(1f).testTag("photos-loading"))
         }
         PagePhotos.Empty -> Column(Modifier.fillMaxSize().padding(top = top, bottom = bottom)) {
           header()

@@ -76,6 +76,9 @@ const val SWIRL_MILLIS = 1_100
 /** The Gallery mark coming back at the top of the Library, as on iOS (`Motion.swirlIn`). */
 const val SWIRL_HOME_MILLIS = 650
 
+/** A band of light passing over a loading grid, eased, then again (iOS `Motion.shimmer`). Never under reduced motion. */
+const val SHIMMER_MILLIS = 1_600
+
 /** A photo of a memory stays this long, and then it is the next one's turn. */
 const val MEMORY_STAY_MILLIS = 5_000
 

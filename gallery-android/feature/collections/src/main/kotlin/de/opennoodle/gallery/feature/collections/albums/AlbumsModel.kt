@@ -77,6 +77,9 @@ class AlbumsModel(
   ) { albums, (list, density), context, first -> AlbumsState(albums, list, context, first, density) }
     .stateIn(scope, SharingStarted.WhileSubscribed(KEPT_MS), AlbumsState())
 
+  /** The album as the list has it now, for its page to open on. */
+  fun known(album: RemoteId): Album? = state.value.albums?.firstOrNull { it.id == album }
+
   fun sort(mode: AlbumSortMode) = settings.change { it.copy(albums = it.albums.choose(mode)) }
 
   /** Pinched, or chosen in the sort sheet. */
