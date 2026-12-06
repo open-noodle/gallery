@@ -96,8 +96,9 @@ class ManifestTest {
       .associate { it.getAttribute("android:name") to it.getAttribute("android:maxSdkVersion") }
     for (sdk in 30..37) for (permission in mediaPermissions(sdk)) assertTrue("$permission on $sdk", declared[permission]?.let { it.isEmpty() || it.toInt() >= sdk } == true)
     assertEquals("32", declared["android.permission.READ_EXTERNAL_STORAGE"])
-    // Nothing may be deleted or changed on this phone before slice 11 (spec 10).
-    assertEquals(emptyList<String>(), declared.keys.filter { "WRITE" in it || "MANAGE" in it })
+    // Nothing is written; media management is device trash mirroring's alone (slice 33), asked from its setting, and only from Android 12.
+    assertEquals(listOf("android.permission.MANAGE_MEDIA"), declared.keys.filter { "WRITE" in it || "MANAGE" in it })
+    assertEquals("", declared["android.permission.MANAGE_MEDIA"])
   }
 
   @Test

@@ -17,6 +17,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.BackHandler
+import de.opennoodle.gallery.core.api.DeviceDeletionSwitch
+import de.opennoodle.gallery.core.api.FreeUpKeep
+import de.opennoodle.gallery.feature.backup.FreeUpActions
+import de.opennoodle.gallery.feature.backup.FreeUpPageState
+import de.opennoodle.gallery.feature.backup.FreeUpPreviewScreen
+import de.opennoodle.gallery.feature.backup.FreeUpScreen
+import de.opennoodle.gallery.feature.backup.FreeUpStage
+import de.opennoodle.gallery.ui.design.components.StatusIcons
 import de.opennoodle.gallery.feature.backup.DeletedOnServerActions
 import de.opennoodle.gallery.feature.backup.DeletedOnServerScreen
 import de.opennoodle.gallery.feature.backup.DeletedOnServerState
@@ -152,6 +161,58 @@ fun rememberBackupRow(core: AppCore, slot: BackupSlot?): AccountRow? {
   val situation by core.screens.situation.collectAsStateWithLifecycle()
   val sign = remember(situation) { say(situation).sign }
   return slot?.let { AccountRow(sign, tr(S.backup), "backup", it.sentence, it.onOpen) }
+}
+
+/**
+ * Free up space in the account sheet, as Flutter has it (slice 33): only while device deletion is on, someone is signed in, and not
+ * in read-only mode, where somebody else may have the phone.
+ */
+@Composable
+fun rememberFreeUpRow(core: AppCore, readOnly: Boolean, open: () -> Unit): AccountRow? {
+  val signedIn = core.sessions.state.collectAsStateWithLifecycle().value is SessionState.Active
+  if (!DeviceDeletionSwitch.isOn || !signedIn || readOnly) return null
+  val current by rememberUpdatedState(open)
+  return AccountRow(StatusIcons.Storage, tr(S.free_up_space), "free-up-space", tr(S.free_up_space_settings_subtitle)) { current() }
+}
+
+/** Free up space and, over it, the preview of what would go. The screen stays on while it is shown (appendix A). */
+@Composable
+private fun FreeUp(core: AppCore, situation: Situation, leave: () -> Unit) {
+  val model = core.freeUpPage.collectAsStateWithLifecycle().value
+  if (model == null || !model.isOffered) {
+    LaunchedEffect(Unit) { leave() }
+    return
+  }
+  val settings by model.settings.collectAsStateWithLifecycle()
+  val stage by model.stage.collectAsStateWithLifecycle()
+  val albums = situation.albums
+  LaunchedEffect(model, albums) { albums?.let(model::albumsKnown) }
+  KeepScreenOn(true)
+  var previewing by rememberSaveable { mutableStateOf(false) }
+  val found = (stage as? FreeUpStage.Found)?.scan
+  if (previewing && found != null) {
+    BackHandler { previewing = false }
+    FreeUpPreviewScreen(found.photos, { previewing = false })
+    return
+  }
+  val actions = remember(model, leave) {
+    object : FreeUpActions {
+      override fun keep(days: Int) = model.keep(days)
+      override fun pick(date: Long) = model.pick(date)
+      override fun keepFavorites(on: Boolean) = model.keepFavorites(on)
+      override fun keepType(type: FreeUpKeep) = model.keepType(type)
+      override fun toggleAlbum(album: DeviceAlbum) = model.toggleAlbum(album.id)
+      override fun scan() = model.scan()
+      override fun remove() = model.remove()
+      override fun again() = model.again()
+      override fun preview() {
+        previewing = true
+      }
+
+      override fun back() = leave()
+    }
+  }
+  FreeUpScreen(FreeUpPageState(settings, model.preset, stage, albums, situation.link?.isAvailable == false), actions)
 }
 
 /** Asks Android. Where it does not ask any more, it answers at once, and only its settings help. */
@@ -412,6 +473,7 @@ fun BackupDestination(route: Route, leave: () -> Unit, graph: AppGraph, core: Ap
       }
     }
     Route.BackupAlbums -> Albums(situation, work, leave)
+    Route.FreeUpSpace -> FreeUp(core, situation, leave)
     Route.BackupVerify -> Verify(core, situation, work, graph, leave)
     is Route.BackupPhotos -> if (route.group == DELETED_ON_SERVER) {
       val toasts = remember { SnackbarHostState() }

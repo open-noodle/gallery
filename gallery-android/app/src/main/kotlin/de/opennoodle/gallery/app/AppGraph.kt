@@ -84,6 +84,8 @@ import de.opennoodle.gallery.core.backup.UploadsIntoCollections
 import de.opennoodle.gallery.core.backup.endBackup
 import de.opennoodle.gallery.core.db.CoreDatabase
 import de.opennoodle.gallery.core.db.DatabaseBackupFacts
+import de.opennoodle.gallery.core.db.DatabaseFreeUp
+import de.opennoodle.gallery.core.db.DatabaseTrashMirror
 import de.opennoodle.gallery.core.db.DatabaseLockedPhotos
 import de.opennoodle.gallery.core.db.DatabaseServerCache
 import de.opennoodle.gallery.core.db.DatabaseTimelines
@@ -92,6 +94,11 @@ import de.opennoodle.gallery.core.device.CheckedDeletion
 import de.opennoodle.gallery.core.device.DeletedOnServerCopies
 import de.opennoodle.gallery.core.device.DeviceFileTypes
 import de.opennoodle.gallery.core.device.DeviceIndex
+import de.opennoodle.gallery.core.device.TrashMirrorCopies
+import de.opennoodle.gallery.core.api.FreeUpSource
+import de.opennoodle.gallery.core.backup.TrashMirror
+import de.opennoodle.gallery.feature.backup.FreeUpModel
+import de.opennoodle.gallery.app.platform.MediaManagement
 import de.opennoodle.gallery.app.platform.MediaStoreDeleter
 import de.opennoodle.gallery.app.platform.SystemQuestions
 import de.opennoodle.gallery.core.api.DeletedOnServerRemoval
@@ -451,6 +458,29 @@ class AppCore(
 
   /** Photos the server deleted, deleted here too when the user asks (owner, 2026-12-06): whatever the switch says. */
   val deletedOnServer: DeletedOnServerRemoval = DeletedOnServerCopies(fileTypes, originals, deleter)
+
+  /** Slice 33: what Free up space may take, and the 16d deletion it takes it with, each copy checked live first. */
+  val freeUp: FreeUpSource = DatabaseFreeUp(database) { session }
+  val freeUpDeletion: DeviceDeletion get() = deviceDeletion
+
+  /** Free up space's choices and steps, one per signed-in session, kept while the app runs (a rotation keeps a scan). */
+  val freeUpPage: StateFlow<FreeUpModel?> = sessions.state.map { (it as? SessionState.Active)?.session }.distinctUntilChanged().map { now ->
+    now?.let {
+      FreeUpModel(
+        scope, freeUp, deviceDeletion, { appSettings.state.value.freeUp }, { saved -> appSettings.change { it.copy(freeUp = saved) } }, System::currentTimeMillis,
+      )
+    }
+  }.stateIn(scope, SharingStarted.Eagerly, null)
+
+  /** Slice 33: device trash mirroring, once the user turned it on and allowed media management. */
+  val mediaManagement = MediaManagement(app, appSettings, foreground.state, questions)
+  private val mirrorFacts = DatabaseTrashMirror(database)
+  val trashMirror = TrashMirror({ session }, mirrorFacts, TrashMirrorCopies(fileTypes, originals, deleter, deleter), mediaManagement) {
+    log.write(LogLevel.Info, "mirror", it)
+  }.also { mirror ->
+    // What it does is derived each time: a change, the app back in front, or the setting, and it looks again.
+    mirror.follow(scope, merge(mirrorFacts.changes, foreground.resumes, appSettings.state.map { it.mirrorServerTrash }.distinctUntilChanged().map { }))
+  }
 
   val mutations: AssetMutationsPort = AssetMutations(
     scope, sessions, connection, database, { facts.state.value.capabilities() }, tasks, device = deviceDeletion, onChanged = sync::request,

@@ -2,6 +2,7 @@ package de.opennoodle.gallery.app
 
 import de.opennoodle.gallery.feature.search.SearchSession
 import de.opennoodle.gallery.core.model.Page
+import de.opennoodle.gallery.core.api.DeviceDeletionSwitch
 import androidx.compose.runtime.LaunchedEffect
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.Tab
@@ -85,6 +86,7 @@ object Registry {
   fun canOpen(route: Route): Boolean = when (route) {
     Route.Settings, Route.PreferenceSettings, Route.BarSettings, Route.Collections, Route.PhotoGridSettings, Route.ViewerSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.Licenses -> true
     Route.Backup, Route.BackupAlbums, Route.BackupOptions, Route.BackupVerify, is Route.BackupPhotos, is Route.BackupChecked, Route.NotificationSettings, is Route.DeviceAlbum -> true
+    Route.FreeUpSpace -> DeviceDeletionSwitch.isOn
     Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew, is Route.Troubleshoot -> true
     is Route.HeaderSettings -> true
     Route.SharedLinks, is Route.SharedLink, is Route.NewLink, Route.Partners, is Route.Partner, is Route.AlbumActivity -> true

@@ -71,4 +71,14 @@ class MediaStoreDeleterTest {
     assertTrue(deleter.isOnPhone(photo(8)))
     assertFalse(deleter.isOnPhone(photo(9)))
   }
+
+  /** Slice 33: what the trash mirror brings back is looked for in the phone's trash, read by the same mark. */
+  @Test
+  fun `only a trashed photo is in the phone's trash`() {
+    store.rows[7] = 1
+    store.rows[8] = 0
+    assertTrue(deleter.isInTrash(photo(7)))
+    assertFalse(deleter.isInTrash(photo(8)))
+    assertFalse(deleter.isInTrash(photo(9)))
+  }
 }

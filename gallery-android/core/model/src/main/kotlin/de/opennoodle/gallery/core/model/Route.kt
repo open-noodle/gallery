@@ -74,6 +74,10 @@ sealed interface Route {
   @Serializable
   data object BackupVerify : Route
 
+  /** Photos of this phone that the server has, to the phone's trash to make room (slice 33). */
+  @Serializable
+  data object FreeUpSpace : Route
+
   /** A part of what is not simply backed up, by its name; one this version does not have leads nowhere. */
   @Serializable
   data class BackupPhotos(val group: String) : Route

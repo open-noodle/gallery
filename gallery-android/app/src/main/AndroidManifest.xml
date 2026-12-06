@@ -18,6 +18,11 @@
   <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
   <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
   <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+  <!--
+    Device trash mirroring (slice 33): moves copies to the phone's trash and back without a question each time. The user allows it on
+    Android's own page, opened from the setting; Android 12 and later only, and nothing moves without it.
+  -->
+  <uses-permission android:name="android.permission.MANAGE_MEDIA" />
 
   <!-- Opens the locked folder. -->
   <uses-permission android:name="android.permission.USE_BIOMETRIC" />

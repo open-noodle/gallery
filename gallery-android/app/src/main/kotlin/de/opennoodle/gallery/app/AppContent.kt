@@ -79,6 +79,9 @@ import de.opennoodle.gallery.feature.people.PersonModel
 import de.opennoodle.gallery.feature.people.PersonPage
 import de.opennoodle.gallery.feature.people.PlainGrid
 import de.opennoodle.gallery.feature.settings.AdvancedActions
+import de.opennoodle.gallery.feature.settings.MirrorSetting
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.compose.runtime.mutableIntStateOf
 import de.opennoodle.gallery.feature.settings.AdvancedScreen
 import de.opennoodle.gallery.feature.settings.AdvancedState
 import de.opennoodle.gallery.feature.settings.CertificateMessage
@@ -199,6 +202,7 @@ private fun SignedIn(
   val cast by core.casting.state.collectAsStateWithLifecycle()
   val backup = rememberBackupSlot(core) { model.navigate { it.push(Route.Backup) } }
   val backupRow = rememberBackupRow(core, backup)
+  val freeUpRow = rememberFreeUpRow(core, settings.readOnly) { model.navigate { it.push(Route.FreeUpSpace) } }
   val isAccountOpen by rememberUpdatedState(account)
   val picture = rememberAvatar(file)
   val user = core.sessions.secret?.user
@@ -282,7 +286,7 @@ private fun SignedIn(
     AccountSheet(
       AccountState(
         name, known.user?.email?.ifEmpty { null } ?: user?.email.orEmpty(), color, picture, policy, link, known.usage,
-        "${BuildConfig.VERSION_NAME} build.${BuildConfig.VERSION_CODE}", facts.version?.toString(), facts.latest?.toString(), notice, rows = listOfNotNull(backupRow),
+        "${BuildConfig.VERSION_NAME} build.${BuildConfig.VERSION_CODE}", facts.version?.toString(), facts.latest?.toString(), notice, rows = listOfNotNull(backupRow, freeUpRow),
         pictureBusy = sheet.pictureBusy, pictureFailed = sheet.pictureFailed, approving = sheet.approving,
         signingOut = sheet.signingOut, signOutFailed = sheet.signOutFailed,
         // Somebody else has the phone: Photos is all there is.
@@ -470,7 +474,7 @@ private fun PageContent(
       }
       LicensesScreen(licenses, activity::view, leave)
     }
-    Route.Backup, Route.BackupAlbums, Route.BackupVerify, is Route.BackupPhotos, is Route.BackupChecked ->
+    Route.Backup, Route.BackupAlbums, Route.BackupVerify, is Route.BackupPhotos, is Route.BackupChecked, Route.FreeUpSpace ->
       // A notice opens it too, and somebody else may have the phone.
       if (settings.readOnly) LaunchedEffect(id) { leave() } else BackupDestination(route, leave, graph, core, model, activity)
     Route.SharedLinks, is Route.SharedLink, is Route.NewLink, Route.Partners, is Route.Partner, is Route.AlbumActivity -> SharingDestination(route, core, model, activity, leave)
@@ -619,6 +623,15 @@ private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, conne
   val preferRemote by core.imageSettings.preferRemote.collectAsStateWithLifecycle()
   val thumbnails by core.imageSettings.thumbnailBytes.collectAsStateWithLifecycle()
   val previews by core.imageSettings.previewBytes.collectAsStateWithLifecycle()
+  // Android says nothing when media management is allowed on its page: it is read again with every return.
+  var returns by remember { mutableIntStateOf(0) }
+  LifecycleResumeEffect(Unit) {
+    returns++
+    onPauseOrDispose { }
+  }
+  val mirror = remember(settings.mirrorServerTrash, returns) {
+    core.mediaManagement.takeIf { it.isSupported }?.let { MirrorSetting(settings.mirrorServerTrash, it.mayManageMedia()) }
+  }
   val actions = remember(core) {
     object : AdvancedActions {
       override fun setLevel(level: LogLevel) {
@@ -662,6 +675,16 @@ private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, conne
       override fun clearImageCache() = cache.clear()
       override fun sizeOf(bytes: Long) = ImageCache.sizeOf(bytes)
 
+      // Turned on, it asks for what it needs at once, as Flutter does.
+      override fun setMirror(on: Boolean) {
+        core.appSettings.change { it.copy(mirrorServerTrash = on) }
+        if (on && !core.mediaManagement.mayManageMedia()) allowMediaManagement()
+      }
+
+      override fun allowMediaManagement() {
+        core.mediaManagement.settingsPage()?.let { page -> runCatching { activity.startActivity(page) } }
+      }
+
       override fun removeCertificate() {
         graph.scope.launch {
           core.settings.removeCertificate()
@@ -673,6 +696,7 @@ private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, conne
   AdvancedScreen(
     AdvancedState(
       level, server, headers, certificate, message, settings.readOnly, settings.troubleshooting, preferRemote, cache.state.copy(thumbnails = thumbnails, previews = previews),
+      mirror,
     ),
     actions, onBack,
   )
