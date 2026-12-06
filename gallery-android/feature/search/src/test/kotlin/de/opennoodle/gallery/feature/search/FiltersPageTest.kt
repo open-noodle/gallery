@@ -46,6 +46,10 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.consumeAsFlow
+import kotlinx.coroutines.launch
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -83,16 +87,16 @@ class FiltersPageTest {
     SearchModel(scope, LibraryServer(), this.scope, state, Settings(), "me", MutableStateFlow(true), today = { LocalDate.of(2026, 12, 6) }, timing = SearchTiming(0, 0))
 
   @Composable
-  private fun Window(content: @Composable () -> Unit) = ProvideStrings(rememberStringsLoader()) {
-    CompositionLocalProvider(LocalMotionPolicy provides MotionPolicy.Reduced, LocalHaptics provides Haptics(LocalView.current), LocalBackOrder provides back) {
+  private fun Window(policy: MotionPolicy = MotionPolicy.Reduced, content: @Composable () -> Unit) = ProvideStrings(rememberStringsLoader()) {
+    CompositionLocalProvider(LocalMotionPolicy provides policy, LocalHaptics provides Haptics(LocalView.current), LocalBackOrder provides back) {
       GalleryTheme { content() }
     }
   }
 
   /** The search's controls, the Filters page opened from its button, its lists loaded and its count known. */
-  private fun open(model: SearchModel, fontScale: Float = 1f) {
+  private fun open(model: SearchModel, fontScale: Float = 1f, policy: MotionPolicy = MotionPolicy.Reduced) {
     compose.setContent {
-      DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(fontScale)) { Window { SearchControls(model, {}) } }
+      DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(fontScale)) { Window(policy) { SearchControls(model, {}) } }
     }
     compose.waitUntil(5_000) { model.options.value.isSettled && model.answer.value != Answer.Searching }
     compose.onNodeWithTag("search-filters").performClick()
@@ -177,6 +181,48 @@ class FiltersPageTest {
     show(40)
     compose.onNodeWithTag("filters-clear").assertDoesNotExist()
     compose.onNodeWithTag("widget-archived").assertIsNotSelected()
+  }
+
+  /**
+   * Given a back gesture under way on the page, when the arrow closes it and the gesture then moves and is cancelled (the app went
+   * away meanwhile, or the finger came back), then the page still closes: nothing undoes a close once it started, so the page is
+   * never left open with its arrow and its Back layer both spent (the owner's phone, 2026-12-06).
+   */
+  @Test
+  fun `a close that started ends closed, whatever a back gesture does after it`() {
+    // With motion: the close takes frames, in which the gesture moves and is cancelled.
+    open(model(), policy = MotionPolicy.Full)
+    val moves = kotlinx.coroutines.channels.Channel<BackGesture>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+    moves.trySend(BackGesture(.3f))
+    val gesture = scope.launch { back.go(moves.consumeAsFlow()) }
+    compose.waitForIdle()
+    compose.mainClock.autoAdvance = false
+    compose.onNodeWithTag("back").performClick()
+    compose.mainClock.advanceTimeByFrame()
+    moves.trySend(BackGesture(.4f))
+    runBlocking { gesture.cancelAndJoin() }
+    compose.mainClock.autoAdvance = true
+    compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("filters-page").assertDoesNotExist() }.isSuccess }
+  }
+
+  /**
+   * Given the Filters page open over a search, when the activity is recreated (a rotation, or the process ended and came back), then the
+   * page is not restored (5.4), and the search's controls work: the Filters button opens it again, and its arrow closes it.
+   */
+  @Test
+  fun `the Filters page is not restored, and the search works after it`() {
+    val model = model()
+    val restoring = StateRestorationTester(compose)
+    restoring.setContent { Window { SearchControls(model, {}) } }
+    compose.waitUntil(5_000) { model.options.value.isSettled && model.answer.value != Answer.Searching }
+    compose.onNodeWithTag("search-filters").performClick()
+    compose.onNodeWithTag("filters-page").assertExists()
+    restoring.emulateSavedInstanceStateRestore()
+    compose.onNodeWithTag("filters-page").assertDoesNotExist()
+    compose.onNodeWithTag("search-filters").performClick()
+    compose.onNodeWithTag("filters-page").assertExists()
+    compose.onNodeWithTag("back").performClick()
+    compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("filters-page").assertDoesNotExist() }.isSuccess }
   }
 
   @Test

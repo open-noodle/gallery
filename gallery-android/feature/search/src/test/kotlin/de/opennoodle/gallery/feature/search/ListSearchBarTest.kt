@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.DarkMode
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.FontScale
@@ -131,10 +132,14 @@ class ListSearchBarTest {
   }
 
   @Test
-  fun `Backspace in empty text takes the last token, and the x ends the search`() {
+  fun `Backspace in empty text selects the last token, a second takes it, and the x ends the search`() {
     show(SearchedList.Spaces, query = ListQuery(tokens = listOf(ListToken("1", "Anna"), ListToken("3", "Ben"))))
     compose.onNodeWithText("with Ben").assertExists()
     // The field holds its mark alone: its deletion is Backspace at the start (5.2, D6).
+    compose.onNodeWithTag("list-search-field").performTextReplacement("")
+    compose.waitForIdle()
+    compose.onNodeWithTag("list-token-3").assertIsSelected()
+    assertEquals("the first Backspace only selects", 2, query()?.tokens?.size)
     compose.onNodeWithTag("list-search-field").performTextReplacement("")
     assertEquals(listOf(ListToken("1", "Anna")), query()?.tokens)
     compose.onNodeWithTag("list-search-close").performClick()

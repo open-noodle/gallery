@@ -127,11 +127,11 @@ class SearchSessionTest {
     val at = SearchAt(Tab.Photos, 1, 4, PageSearch.encode(SearchScope.Album("${RemoteId(1, 1)}")), anchor = SearchAnchor(0, 2, 5, 0))
     session.follow(at)
     advanceUntilIdle()
-    assertEquals("the album's own photos are replaced by the answer", 2, album.size())
+    assertEquals("asking nothing, the album keeps its own photos (A11)", 3, album.size())
 
     session.model.value!!.update { it.place(PlacePick("Japan")) }
     advanceUntilIdle()
-    assertEquals(1, album.size())
+    assertEquals("the first filter swaps the answer in", 1, album.size())
     assertEquals("the navigation keeps it", SearchState().place(PlacePick("Japan")), PageSearch.stateOf(at.copy(state = saved.last())))
 
     // The navigation, saved and restored, says the same: nothing is asked again.
@@ -149,9 +149,91 @@ class SearchSessionTest {
     session.follow(null)
     advanceUntilIdle()
     assertEquals("the page's own photos", 3, album.size())
-    assertEquals("where its grid stood when the search began", TimelineAnchor(RowKey(0, 2), 5, 0), grid.shown.last())
-    assertEquals("each answer from its top: all, Japan, Chile", 3, grid.shown.size - 1)
+    assertEquals("where its grid stood when the first filter took its place", TimelineAnchor(RowKey(0, 3), 7, 0), grid.shown.last())
+    assertEquals("each answer from its top: Japan, Chile", 2, grid.shown.size - 1)
     assertNull(session.model.value)
+    work.cancel()
+  }
+
+  /** Answers Japan only once let through, so that what shows in between is seen. */
+  private class Held(private val of: Server) : SearchServer by of {
+    val japan = kotlinx.coroutines.CompletableDeferred<Unit>()
+    override suspend fun timeBuckets(params: SearchParams, order: SearchOrder, byUpload: Boolean): List<SearchBucket> {
+      if (params.country != null) japan.await()
+      return of.timeBuckets(params, order, byUpload)
+    }
+  }
+
+  /**
+   * Given an album page with three photos of its own, when search opens on it asking nothing (A11), then the page keeps its photos, its
+   * grid is not moved, and the count is the page's; the search's answer to nothing never takes their place, also while the first filter
+   * is asked; the filter's answer swaps in; clearing everything gives the page's photos back where they stood; a new sort asks too; and a
+   * selection that never met results stays when the search ends, while one made among results goes with them.
+   */
+  @Test
+  fun `opening search asks nothing, the page keeps its photos until something is asked, and gets them back when it is cleared`() = runTest {
+    val work = CoroutineScope(StandardTestDispatcher(testScheduler) + Job())
+    val pages = PageTimelines(Port(), work)
+    val album = pages.of(4).open(TimelineScope.Album(RemoteId(1, 1)))!!
+    work.launch { album.state.collect {} }
+    val grid = Grid()
+    pages.attach(4, grid)
+    val server = Held(Server())
+    var cleared = 0
+    val session = SearchSession(
+      work, pages,
+      open = { scope, state, warmed, inside ->
+        SearchModel(scope, server, inside, state, Settings(), "me", MutableStateFlow(true), today = { LocalDate.of(2026, 12, 6) }, timing = SearchTiming(0, 0), warmed = warmed)
+      },
+      clearSelection = { cleared++ },
+    )
+    val at = SearchAt(Tab.Photos, 1, 4, PageSearch.encode(SearchScope.Album("${RemoteId(1, 1)}")))
+    session.follow(at)
+    advanceUntilIdle()
+    assertEquals("the page's own photos", 3, album.size())
+    assertEquals("nothing is shown in their place", null, pages.shownOn(4))
+    assertEquals("the grid stays where it stands", emptyList<TimelineAnchor>(), grid.shown)
+    assertEquals(true, session.showsPage.value)
+    assertEquals("the page's own count", 3, pages.ownOn(4)!!.size())
+
+    // The first filter: the page's photos stay until its answer; the answer to nothing never shows.
+    val model = session.model.value!!
+    model.update { it.place(PlacePick("Japan")) }
+    advanceUntilIdle()
+    assertEquals(false, session.showsPage.value)
+    assertEquals("asked, not answered: the page's photos stay", 3, album.size())
+    server.japan.complete(Unit)
+    advanceUntilIdle()
+    assertEquals("Japan's answer", 1, album.size())
+    assertEquals(1, grid.shown.size)
+
+    // Everything cleared: the page's photos, where the grid stood when the filter came.
+    model.update { SearchState() }
+    advanceUntilIdle()
+    assertEquals(3, album.size())
+    assertEquals(null, pages.shownOn(4))
+    assertEquals(TimelineAnchor(RowKey(0, 3), 7, 0), grid.shown.last())
+    assertEquals(true, session.showsPage.value)
+
+    // A sort is asked too.
+    model.update { it.order(SearchOrder.Oldest) }
+    advanceUntilIdle()
+    assertEquals(2, album.size())
+    assertEquals(false, session.showsPage.value)
+
+    session.follow(null)
+    advanceUntilIdle()
+    assertEquals("results were shown: what was selected among them goes", 1, cleared)
+    assertEquals(3, album.size())
+
+    // Opened and ended asking nothing: a selection on the page's photos stays, and the grid never moved.
+    val before = grid.shown.size
+    session.follow(at)
+    advanceUntilIdle()
+    session.follow(null)
+    advanceUntilIdle()
+    assertEquals(1, cleared)
+    assertEquals(before, grid.shown.size)
     work.cancel()
   }
 

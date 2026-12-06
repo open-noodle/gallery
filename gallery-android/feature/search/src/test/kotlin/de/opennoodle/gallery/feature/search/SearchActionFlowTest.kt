@@ -131,7 +131,7 @@ class SearchActionFlowTest {
       open = { scope, state, warmed, inside ->
         SearchModel(scope, server, inside, state, settings, "me", MutableStateFlow(true), today = { LocalDate.of(2026, 12, 6) }, timing = SearchTiming(0, 0), beside = TimelineScope.Other("library", "lib"), warmed = warmed)
       },
-      typing = typing, selected = { selection.state.value.size }, clearSelection = { selection.clear() },
+      typing = typing, clearSelection = { selection.clear() },
     ).also { session ->
       // As App wires them: the selection's photos, a create through the collections, the session's toast, the bar's clearing.
       typing.acts = SearchActs(
@@ -142,6 +142,12 @@ class SearchActionFlowTest {
       )
     }
     val at = SearchAt(Tab.Photos, 0, page, PageSearch.encode(SearchScope.Photos()))
+
+    /** Opens the Library's search and asks for the oldest first: something asked, so its results show (A11). */
+    fun searchOldest() {
+      session.follow(at)
+      session.model.value!!.update { it.order(de.opennoodle.gallery.core.rest.search.SearchOrder.Oldest) }
+    }
 
     fun rows() = (timeline.state.value as? TimelineState.Ready)?.snapshot
   }
@@ -180,7 +186,8 @@ class SearchActionFlowTest {
     val world = World(work)
     show(world)
     compose.waitUntil(5_000) { world.rows()?.size == 3 }
-    compose.runOnIdle { world.session.follow(world.at) }
+    // The oldest first: something asked, so the results stand in the page's grid (A11).
+    compose.runOnIdle { world.searchOldest() }
     compose.waitUntil(5_000) { world.rows()?.size == 40 }
     // The month read, not its stand-ins: the photos' facts are there to act on.
     compose.waitUntil(5_000) { world.rows()!!.let { rows -> (0 until 12).all { rows.key(it).high != ResultsIndex.STAND_IN } } }
@@ -247,7 +254,7 @@ class SearchActionFlowTest {
 
     // Among results: cleared when the search ends.
     compose.runOnIdle { world.selection.clear() }
-    compose.runOnIdle { world.session.follow(world.at) }
+    compose.runOnIdle { world.searchOldest() }
     compose.waitUntil(5_000) { world.rows()?.size == 40 }
     compose.runOnIdle { world.selection.set(world.rows()!!, 0 until 5, true) }
     compose.waitUntil(5_000) { world.selection.state.value.size == 5 }

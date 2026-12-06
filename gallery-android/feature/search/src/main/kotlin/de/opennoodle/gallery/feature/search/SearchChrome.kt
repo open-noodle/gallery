@@ -313,7 +313,11 @@ fun SearchMessages(model: SearchModel, modifier: Modifier = Modifier) {
  * (4.5).
  */
 @Composable
-fun SearchCount(model: SearchModel, grouping: GroupingControl?, modifier: Modifier = Modifier, selected: Int = 0) {
+fun SearchCount(
+  model: SearchModel, grouping: GroupingControl?, modifier: Modifier = Modifier, selected: Int = 0,
+  /** The page's own count while it shows its own photos, the search asking nothing yet (A11); null: the search's. */
+  ownCount: Int? = null,
+) {
   val words = Words(LocalStrings.current)
   val haptics = LocalHaptics.current
   val told = told(model)
@@ -339,7 +343,12 @@ fun SearchCount(model: SearchModel, grouping: GroupingControl?, modifier: Modifi
     ) {
       Text(
         // While photos are selected it counts them (4.5).
-        if (selected > 0) words.selected(selected) else words.count(told.busy, told.total, model.scope, state, shown), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        when {
+          selected > 0 -> words.selected(selected)
+          ownCount != null -> words.count(false, ownCount, model.scope, state, shown)
+          else -> words.count(told.busy, told.total, model.scope, state, shown)
+        },
+        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"), maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )

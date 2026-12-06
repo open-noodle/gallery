@@ -128,9 +128,22 @@ fun ListSearchBar(search: ListSearch, people: List<ListPerson>?, onClose: () -> 
   fun set(next: ListQuery) {
     if (next != search.open.value?.query) search.set(next)
   }
+  // The token Backspace or a tap has selected: the next Backspace, or a second tap, takes it (owner, 2026-12-06).
+  var chosen by remember { mutableStateOf<String?>(null) }
   val mark = remember(search) {
-    StartMark(typed = { text -> search.open.value?.query?.let { if (it.text != text) set(it.copy(text = text)) } }, backspaced = {
-      search.open.value?.query?.let { q -> q.tokens.lastOrNull()?.let { set(q.remove(it.id)) } }
+    StartMark(typed = { text ->
+      if (text.isNotEmpty()) chosen = null
+      search.open.value?.query?.let { if (it.text != text) set(it.copy(text = text)) }
+    }, backspaced = {
+      search.open.value?.query?.let { q ->
+        val picked = q.tokens.firstOrNull { it.id == chosen }
+        if (picked != null) {
+          chosen = null
+          set(q.remove(picked.id))
+        } else {
+          q.tokens.lastOrNull()?.let { chosen = it.id }
+        }
+      }
     })
   }
   // A person picked, or the list's "All albums": the field shows the text it holds now.
@@ -206,8 +219,9 @@ fun ListSearchBar(search: ListSearch, people: List<ListPerson>?, onClose: () -> 
                   for (token in now.query.tokens) {
                     val text = said.token?.let { strings.get(it, "name" to token.name) } ?: token.name
                     TokenChip(
-                      ShownToken(token.id, text, null, "list-token-${token.id}", Icons.Person, null), false, words,
-                      { set(query.remove(token.id)) }, { set(query.remove(token.id)) },
+                      ShownToken(token.id, text, null, "list-token-${token.id}", Icons.Person, null), token.id == chosen, words,
+                      { if (chosen == token.id) { chosen = null; set(query.remove(token.id)) } else chosen = token.id },
+                      { chosen = null; set(query.remove(token.id)) },
                     )
                   }
                   Box(contentAlignment = Alignment.CenterStart) {

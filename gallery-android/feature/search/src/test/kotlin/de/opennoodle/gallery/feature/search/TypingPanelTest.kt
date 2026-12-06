@@ -138,6 +138,11 @@ class TypingPanelTest {
     assertEquals("", typing.text.value)
     compose.onNodeWithTag("search-typing").assertExists()
     compose.onNodeWithTag("search-token-people-person:a1").assertExists()
+    // The first Backspace selects the last token and takes nothing; the second takes it away (owner, 2026-12-06).
+    compose.onNodeWithTag("search-field").performKeyInput { pressKey(Key.Backspace) }
+    compose.waitForIdle()
+    compose.onNodeWithTag("search-token-people-person:a1").assertIsSelected()
+    assertEquals(listOf("Anna"), model.state.value.filters.people.map { it.name })
     compose.onNodeWithTag("search-field").performKeyInput { pressKey(Key.Backspace) }
     compose.waitUntil(5_000) { model.state.value.filters.people.isEmpty() }
     compose.onNodeWithTag("search-token-people-person:a1").assertDoesNotExist()

@@ -417,17 +417,17 @@ class ShellTest {
   }
 
   @Test
-  fun `on a tablet another tab or its own ends a list's search`() {
+  fun `on a tablet a list's search takes the bar away too, and its close gives it back`() {
     stage.hasSearch = true
     show(Tablet)
     tab(Tab.Albums).performClick()
     tab("Search").performClick()
     assertTrue(stage.navigation.listShown)
-    tab(Tab.Albums).performClick()
+    // As on phones (D2, the owner, 2026-12-06).
+    assertGone("dock")
+    compose.onNodeWithTag("list-search-close").performClick()
     assertEquals(null, stage.navigation.list)
-    tab("Search").performClick()
-    tab(Tab.Spaces).performClick()
-    assertEquals(null, stage.navigation.list)
+    compose.onNodeWithTag("dock").assertIsDisplayed()
   }
 
   @Test
@@ -594,16 +594,20 @@ class ShellTest {
     assertGone("rail")
   }
 
+  /** As on phones, the steady bar leaves for the field while searching, so that nothing is drawn under it (D2, the owner, 2026-12-06). */
   @Test
-  fun `on a tablet the steady bar stays while searching, Search lit, and another tab ends it`() {
+  fun `on a tablet the steady bar leaves while searching, and comes back when the search ends`() {
     stage.hasSearch = true
     show(Tablet)
     tab("Search").performClick()
-    tab("Search").assertIsSelected()
-    tab(Tab.Photos).assertIsNotSelected()
+    assertTrue(stage.navigation.searching)
     compose.onNodeWithTag("search").assertIsDisplayed()
-    tab(Tab.Library).performClick()
+    assertGone("dock")
+    assertGone("tab:Library")
+    compose.onNodeWithTag("search-close").performClick()
     assertFalse(stage.navigation.searching)
+    compose.onNodeWithTag("dock").assertIsDisplayed()
+    tab(Tab.Library).performClick()
     compose.onNodeWithTag("list:Library").assertIsDisplayed()
   }
 

@@ -275,8 +275,8 @@ internal fun rememberTypingContext(model: SearchModel, typing: TypingModel, sele
 
 /**
  * The field's insides (4.1, 4.4): the tokens and the text in one row that scrolls sideways when full, the placeholder while both are
- * empty. A tap on a token selects it; a second tap or its ✕ takes it away, and so does Backspace in empty text, the selected one
- * first, else the last. Return runs the one exact row, else photos that look like the text (6.1).
+ * empty. A tap on a token selects it; a second tap or its ✕ takes it away. Backspace in empty text selects the last token, and a
+ * second Backspace takes the selected one away. Return runs the one exact row, else photos that look like the text (6.1).
  */
 @Composable
 internal fun TypingField(model: SearchModel, ui: TypingUi, selected: Int, hide: () -> Unit, modifier: Modifier = Modifier) {
@@ -298,9 +298,11 @@ internal fun TypingField(model: SearchModel, ui: TypingUi, selected: Int, hide: 
     model.update { it.without(token) }
   }
   val keep = remember(ui) {
-    StartMark(typed = { typing.type(it) }, backspaced = {
+    StartMark(typed = { if (it.isNotEmpty()) chosen = null; typing.type(it) }, backspaced = {
+      // Backspace in empty text selects the last token first, and takes it on the next press (owner, 2026-12-06).
       val all = latest
-      (all.firstOrNull { it.key == chosen } ?: all.lastOrNull())?.let(::take)
+      val picked = all.firstOrNull { it.key == chosen }
+      if (picked != null) take(picked) else all.lastOrNull()?.let { haptics.play(Haptic.Tick); chosen = it.key }
     })
   }
   val colors = MaterialTheme.colorScheme

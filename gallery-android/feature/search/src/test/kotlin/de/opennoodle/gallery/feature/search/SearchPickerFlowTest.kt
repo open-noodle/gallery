@@ -134,9 +134,10 @@ class SearchPickerFlowTest {
     fun rows() = (timeline.state.value as? TimelineState.Ready)?.snapshot?.size
     compose.waitUntil(5_000) { rows() == 5 }
 
-    // Search opens on the album: its answer stands in the page's grid.
+    // Search opens on the album, asking nothing: the album keeps its own five (A11).
     compose.runOnIdle { session.follow(SearchAt(Tab.Photos, 1, page, PageSearch.encode(SearchScope.Album("al")))) }
-    compose.waitUntil(5_000) { rows() == 40 }
+    compose.waitUntil(5_000) { session.model.value?.index?.value != null }
+    assertEquals(5, rows())
     val model = session.model.value!!
     compose.waitUntil(5_000) { model.options.value.people != null }
 

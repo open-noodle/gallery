@@ -161,7 +161,9 @@ class SearchTypingFlowTest {
 
     val at = SearchAt(Tab.Photos, 0, page, PageSearch.encode(SearchScope.Photos()))
     compose.runOnIdle { session.follow(at) }
-    compose.waitUntil(5_000) { rows() == 40 }
+    // Asking nothing, the Library keeps its own three (A11).
+    compose.waitUntil(5_000) { session.model.value?.index?.value != null }
+    assertEquals(3, rows())
     val model = session.model.value!!
     compose.waitUntil(5_000) { model.options.value.countries != null }
 
@@ -182,10 +184,14 @@ class SearchTypingFlowTest {
     compose.onNodeWithTag("search-token-places-place").assertExists()
     compose.onNodeWithTag("search-typing").assertDoesNotExist()
 
-    // Backspace in the empty field takes the token away.
+    // Backspace in the empty field selects the token, a second Backspace takes it away.
     compose.onNodeWithTag("search-field").performClick()
     compose.onNodeWithTag("search-field").performKeyInput { pressKey(Key.Backspace) }
-    compose.waitUntil(5_000) { rows() == 40 }
+    compose.waitForIdle()
+    assertEquals(PlacePick("Japan", city = "Kyoto"), model.state.value.filters.place)
+    compose.onNodeWithTag("search-field").performKeyInput { pressKey(Key.Backspace) }
+    // Nothing asked again: the page's own photos.
+    compose.waitUntil(5_000) { rows() == 3 }
     compose.onNodeWithTag("search-token-places-place").assertDoesNotExist()
 
     // Closed and opened three times: one reader at most while open, none once closed.
@@ -206,7 +212,7 @@ class SearchTypingFlowTest {
     compose.waitUntil(5_000) { rows() == 3 }
     assertEquals(PlacePick("Japan", city = "Kyoto"), settings.state.value.search.recentsOf("me").searches.single().filters.place)
     compose.runOnIdle { session.follow(at) }
-    compose.waitUntil(5_000) { rows() == 40 }
+    compose.waitUntil(5_000) { session.model.value?.index?.value != null }
     compose.onNodeWithTag("search-field").performClick()
     compose.waitUntil(5_000) { exists("typing-recent-0") }
     compose.onNodeWithTag("typing-recent-0").performClick()

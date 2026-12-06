@@ -5,6 +5,7 @@ import de.opennoodle.gallery.core.api.AssetKind
 import de.opennoodle.gallery.core.api.AssetVisibility
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.RowChange
+import de.opennoodle.gallery.core.api.RowSuccessors
 import de.opennoodle.gallery.core.api.TileFlags
 import de.opennoodle.gallery.core.api.TimelineCapability
 import de.opennoodle.gallery.core.api.TimelineOrder
@@ -82,7 +83,10 @@ class ResultsIndex(
   /** The answer this index shows. */
   val results: Results = results
 
-  private class Month(val month: String, val count: Int, var hits: List<SearchHit>? = null, var asked: Boolean = false, var readAt: Long = 0)
+  /** [shown]: the rows the last snapshot had of it, stand-ins or photos; what takes their places next succeeds them. */
+  private class Month(
+    val month: String, val count: Int, var hits: List<SearchHit>? = null, var asked: Boolean = false, var readAt: Long = 0, var shown: List<RowKey> = emptyList(),
+  )
 
   /** The rows of a paged answer so far, in their order: one per photo. */
   private val paged = ArrayList<SearchHit>()
@@ -301,6 +305,7 @@ class ResultsIndex(
     val all = ArrayList<Pair<RowKey, SearchHit?>>()
     val days = ArrayList<Int>()
     val placed = HashSet<RowKey>()
+    val successors = ArrayList<Pair<RowKey, RowKey>>()
     if (isPaged) {
       for (hit in paged) {
         val key = keyOf(hit) ?: continue
@@ -309,6 +314,7 @@ class ResultsIndex(
       }
     } else {
       months.forEachIndexed { m, at ->
+        val from = all.size
         val read = at.hits
         if (read != null) {
           for (hit in read) {
@@ -325,6 +331,14 @@ class ResultsIndex(
             days += first
           }
         }
+        // A month read (or forgotten) since the last snapshot: each of its rows is succeeded by the one in its place, so that whatever
+        // held a stand-in, the grid's anchor above all, goes on with the photo that took its place, not with the next month.
+        val now = (from until all.size).map { all[it].first }
+        val before = at.shown
+        if (before.isNotEmpty() && now.isNotEmpty() && before.first() != now.first()) {
+          before.forEachIndexed { i, key -> successors += key to now[minOf(i, now.size - 1)] }
+        }
+        at.shown = now
       }
     }
     val size = all.size
@@ -345,7 +359,14 @@ class ResultsIndex(
     positions = HashMap<RowKey, Int>(size).also { map -> all.forEachIndexed { i, (key, hit) -> if (hit != null) map[key] = i } }
     shownSize = size
     _state.value = TimelineState.Ready(
-      IndexSnapshot(++version, size, high, low, day, colors, flags, sections.toIntArray(), order, shapes = shapes.takeIf { s -> s.any { it != 0.toShort() } }),
+      IndexSnapshot(
+        ++version, size, high, low, day, colors, flags, sections.toIntArray(), order,
+        successors = if (successors.isEmpty()) RowSuccessors.None else RowSuccessors(
+          LongArray(successors.size) { successors[it].first.low }, LongArray(successors.size) { successors[it].second.low },
+          LongArray(successors.size) { successors[it].first.high }, LongArray(successors.size) { successors[it].second.high },
+        ),
+        shapes = shapes.takeIf { s -> s.any { it != 0.toShort() } },
+      ),
     )
   }
 

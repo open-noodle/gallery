@@ -463,21 +463,27 @@ private fun Grown(
     runCatching { focus.requestFocus() }
     policy.fading { grown.animateTo(1f, policy.movement(Spring.Photo)) }
   }
+  // A close that started ends closed. Its shrink can be cut short (a back gesture that was under way moves or is cancelled after the
+  // arrow closed the page), and the page then goes at once: left open with [leaving] set, neither its arrow nor Back would close it.
   fun close() {
     if (leaving) return
     leaving = true
     scope.launch {
-      policy.fading { grown.animateTo(0f, policy.movement(Spring.Photo)) }
-      closed()
+      try {
+        policy.fading { grown.animateTo(0f, policy.movement(Spring.Photo)) }
+      } finally {
+        closed()
+      }
     }
   }
   val escape by rememberUpdatedState(onEscape)
   OnBackGesture(BackLayer.Filters, !leaving && canClose) { gesture ->
     val from = grown.value
     try {
-      gesture.collect { grown.snapTo(from * (1f - it.progress * BACK_SHRINK)) }
+      gesture.collect { if (!leaving) grown.snapTo(from * (1f - it.progress * BACK_SHRINK)) }
     } catch (e: CancellationException) {
-      scope.launch { grown.animateTo(1f, policy.movement(Spring.Photo)) }
+      // Back to full size, unless the page is closing by now.
+      if (!leaving) scope.launch { grown.animateTo(1f, policy.movement(Spring.Photo)) }
       throw e
     }
     close()

@@ -30,25 +30,43 @@ object TileFlags {
 }
 
 /**
- * Rows that another row of the timeline stands for: device files whose photo, as their checksum tells, is already there.
- * Pairs, in no order. A selection, an anchor or a viewer that holds such a row goes on with the other one.
+ * Rows that another row of the timeline stands for: device files whose photo, as their checksum tells, is already there; in a
+ * search's answer, the stand-ins of a month just read and the photos that took their places ([fromHigh], [toHigh]: whole keys, where
+ * rows have high halves). Pairs, in no order. A selection, an anchor or a viewer that holds such a row goes on with the other one.
  */
-class RowSuccessors(private val from: LongArray, private val to: LongArray) {
+class RowSuccessors(
+  private val from: LongArray,
+  private val to: LongArray,
+  private val fromHigh: LongArray? = null,
+  private val toHigh: LongArray? = null,
+) {
+  init {
+    require(fromHigh == null || fromHigh.size == from.size && toHigh?.size == to.size)
+  }
+
   val size: Int get() = from.size
+
+  private fun fromAt(i: Int) = RowKey(fromHigh?.get(i) ?: 0, from[i])
+
+  private fun toAt(i: Int) = RowKey(toHigh?.get(i) ?: 0, to[i])
 
   /** A scan. */
   fun of(key: RowKey): RowKey? {
-    if (key.high != 0L) return null
-    val i = from.indexOf(key.low)
-    return if (i < 0) null else RowKey(0, to[i])
+    if (fromHigh == null) {
+      if (key.high != 0L) return null
+      val i = from.indexOf(key.low)
+      return if (i < 0) null else RowKey(0, to[i])
+    }
+    for (i in from.indices) if (from[i] == key.low && fromHigh[i] == key.high) return toAt(i)
+    return null
   }
 
   /** One scan for all of [keys]. */
   fun of(keys: Set<RowKey>): Map<RowKey, RowKey> {
     val out = HashMap<RowKey, RowKey>()
     if (keys.isNotEmpty()) for (i in from.indices) {
-      val key = RowKey(0, from[i])
-      if (key in keys) out.putIfAbsent(key, RowKey(0, to[i]))
+      val key = fromAt(i)
+      if (key in keys) out.putIfAbsent(key, toAt(i))
     }
     return out
   }
