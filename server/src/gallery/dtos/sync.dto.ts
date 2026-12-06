@@ -16,6 +16,7 @@ type SyncAlbumToAssetV1 = SyncItem[SyncEntityType.AlbumToAssetV1];
 type SyncStackV1 = SyncItem[SyncEntityType.StackV1];
 type SyncStackDeleteV1 = SyncItem[SyncEntityType.StackDeleteV1];
 type SyncAlbumToAssetDeleteV1 = SyncItem[SyncEntityType.AlbumToAssetDeleteV1];
+type SyncAssetFaceV3 = SyncItem[SyncEntityType.AssetFaceV3];
 
 // #763: asset_favorite is its own synced entity (design doc §4.3) — caller-scoped (no userId in
 // the payload; the stream is already filtered to the syncing user), mirroring SyncAssetEditV1.
@@ -236,7 +237,116 @@ export class SyncSharedSpaceAlbumFolderV1 extends createZodDto(SyncSharedSpaceAl
 
 @ExtraModel()
 export class SyncSharedSpaceAlbumFolderDeleteV1 extends createZodDto(SyncSharedSpaceAlbumFolderDeleteV1Schema) {}
+// --- gallery-fork: space people for the native apps (specs/2026-12-04-space-people-sync-design.md) ---
+
+const SyncSharedSpacePersonV1Schema = z
+  .object({
+    id: z.string().describe('Space person ID'),
+    spaceId: z.string().describe('Shared space ID'),
+    name: z.string().describe('Name shared with the space (empty when unnamed)'),
+    birthDate: z.string().nullable().describe('Birth date (YYYY-MM-DD)').meta({ format: 'date' }),
+    isHidden: z.boolean().describe('Hidden in the space'),
+    type: z.string().describe('person or pet'),
+    identityId: z.string().nullable().describe('Face identity ID, for the viewer favorite rule'),
+    representativeFaceId: z.string().nullable().describe('Cover face ID'),
+    faceCount: z.int().describe('Stored face count'),
+    assetCount: z.int().describe('Stored photo count: the server list uses it for minFaces and the order'),
+    createdAt: isoDatetimeToDate.describe('Created at'),
+    updatedAt: isoDatetimeToDate.describe('Updated at'),
+  })
+  .meta({ id: 'SyncSharedSpacePersonV1' });
+
+const SyncSharedSpacePersonDeleteV1Schema = z
+  .object({
+    personId: z.string().describe('Space person ID'),
+    spaceId: z.string().describe('Shared space ID'),
+  })
+  .meta({ id: 'SyncSharedSpacePersonDeleteV1' });
+
+@ExtraModel()
+export class SyncSharedSpacePersonV1 extends createZodDto(SyncSharedSpacePersonV1Schema) {}
+
+@ExtraModel()
+export class SyncSharedSpacePersonDeleteV1 extends createZodDto(SyncSharedSpacePersonDeleteV1Schema) {}
+
+const SyncSharedSpacePersonFaceV1Schema = z
+  .object({
+    spaceId: z.string().describe('Shared space ID'),
+    personId: z.string().describe('Space person ID'),
+    assetFaceId: z.string().describe('Asset face ID'),
+  })
+  .meta({ id: 'SyncSharedSpacePersonFaceV1' });
+
+const SyncSharedSpacePersonFaceDeleteV1Schema = z
+  .object({
+    personId: z.string().describe('Space person ID'),
+    assetFaceId: z.string().describe('Asset face ID'),
+  })
+  .meta({ id: 'SyncSharedSpacePersonFaceDeleteV1' });
+
+@ExtraModel()
+export class SyncSharedSpacePersonFaceV1 extends createZodDto(SyncSharedSpacePersonFaceV1Schema) {}
+
+@ExtraModel()
+export class SyncSharedSpacePersonFaceDeleteV1 extends createZodDto(SyncSharedSpacePersonFaceDeleteV1Schema) {}
+
+const SyncSharedSpacePersonAliasV1Schema = z
+  .object({
+    personId: z.string().describe('Space person ID'),
+    userId: z.string().describe('User ID (always the syncing user)'),
+    alias: z.string().describe("The user's own name for the person"),
+  })
+  .meta({ id: 'SyncSharedSpacePersonAliasV1' });
+
+const SyncSharedSpacePersonAliasDeleteV1Schema = z
+  .object({
+    personId: z.string().describe('Space person ID'),
+  })
+  .meta({ id: 'SyncSharedSpacePersonAliasDeleteV1' });
+
+@ExtraModel()
+export class SyncSharedSpacePersonAliasV1 extends createZodDto(SyncSharedSpacePersonAliasV1Schema) {}
+
+@ExtraModel()
+export class SyncSharedSpacePersonAliasDeleteV1 extends createZodDto(SyncSharedSpacePersonAliasDeleteV1Schema) {}
+
+// The two homes of a user's favorite on a face identity (src/gallery/utils/identity-favorite.ts): the app reads the
+// owned person's isFavorite (PersonV1) through PersonIdentityV1, else a FaceIdentityFavoriteV1 row.
+const SyncFaceIdentityFavoriteV1Schema = z
+  .object({
+    identityId: z.string().describe('Face identity ID the syncing user favorited'),
+  })
+  .meta({ id: 'SyncFaceIdentityFavoriteV1' });
+
+const SyncPersonIdentityV1Schema = z
+  .object({
+    personId: z.string().describe('The PersonV1 ID of a person the syncing user owns'),
+    identityId: z.string().describe('Face identity ID the person is linked to'),
+  })
+  .meta({ id: 'SyncPersonIdentityV1' });
+
+@ExtraModel()
+export class SyncFaceIdentityFavoriteV1 extends createZodDto(SyncFaceIdentityFavoriteV1Schema) {}
+
+@ExtraModel()
+export class SyncPersonIdentityV1 extends createZodDto(SyncPersonIdentityV1Schema) {}
+
 export type GallerySyncItem = {
+  [SyncEntityType.SharedSpacePersonV1]: SyncSharedSpacePersonV1;
+  [SyncEntityType.SharedSpacePersonBackfillV1]: SyncSharedSpacePersonV1;
+  [SyncEntityType.SharedSpacePersonDeleteV1]: SyncSharedSpacePersonDeleteV1;
+  [SyncEntityType.SharedSpaceAssetFaceCreateV1]: SyncAssetFaceV3;
+  [SyncEntityType.SharedSpaceAssetFaceUpdateV1]: SyncAssetFaceV3;
+  [SyncEntityType.SharedSpaceAssetFaceBackfillV1]: SyncAssetFaceV3;
+  [SyncEntityType.SharedSpacePersonFaceV1]: SyncSharedSpacePersonFaceV1;
+  [SyncEntityType.SharedSpacePersonFaceBackfillV1]: SyncSharedSpacePersonFaceV1;
+  [SyncEntityType.SharedSpacePersonFaceDeleteV1]: SyncSharedSpacePersonFaceDeleteV1;
+  [SyncEntityType.SharedSpacePersonAliasV1]: SyncSharedSpacePersonAliasV1;
+  [SyncEntityType.SharedSpacePersonAliasDeleteV1]: SyncSharedSpacePersonAliasDeleteV1;
+  [SyncEntityType.FaceIdentityFavoriteV1]: SyncFaceIdentityFavoriteV1;
+  [SyncEntityType.FaceIdentityFavoriteDeleteV1]: SyncFaceIdentityFavoriteV1;
+  [SyncEntityType.PersonIdentityV1]: SyncPersonIdentityV1;
+  [SyncEntityType.PersonIdentityDeleteV1]: SyncPersonIdentityV1;
   [SyncEntityType.AssetFavoriteV1]: SyncAssetFavoriteV1;
   [SyncEntityType.AssetFavoriteDeleteV1]: SyncAssetFavoriteDeleteV1;
   // gallery-fork shared-space sync types
