@@ -9,9 +9,12 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -248,5 +251,26 @@ class FiltersPageTest {
     assertEquals(312.dp, people.right - people.left)
     assertEquals(312.dp, places.right - places.left)
     assertTrue(places.top > people.bottom)
+  }
+
+  /**
+   * Given a search by words, when the Text widget's menu opens, then File name and Description are greyed and the menu says why, in
+   * the picker's words; without a search by words, then all three can be chosen and nothing is said.
+   */
+  @Test
+  fun `during a search by words the Text widget's menu says why file name and description are greyed`() {
+    val model = model(state = SearchState().submit("bike"))
+    open(model)
+    compose.onNodeWithTag("widget-text").performScrollTo()
+    compose.onNodeWithTag("widget-text-input", useUnmergedTree = true).performClick()
+    compose.onNodeWithTag("text-input-FileName").assertIsNotEnabled()
+    compose.onNodeWithTag("text-input-Description").assertIsNotEnabled()
+    compose.onNodeWithTag("text-input-Photo").assertIsEnabled()
+    compose.onNodeWithTag("text-input-hint").assertTextEquals("With a search active, file name and description don't apply")
+
+    compose.runOnIdle { model.update { it.clearQuery() } }
+    compose.waitForIdle()
+    compose.onNodeWithTag("text-input-FileName").assertIsEnabled()
+    compose.onNodeWithTag("text-input-hint").assertDoesNotExist()
   }
 }

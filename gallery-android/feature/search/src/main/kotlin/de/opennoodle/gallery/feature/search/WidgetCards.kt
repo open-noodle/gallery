@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -669,6 +670,13 @@ private fun TextContent(c: WidgetContext) {
                 menu = false
               },
               Modifier.testTag("text-input-${where.name}"), enabled = enabled, leadingIcon = { RadioButton(input == where, null, enabled = enabled) },
+            )
+          }
+          // Why two of them are greyed, in the picker's words (iOS `TextPicker`).
+          if (!canEdit) {
+            Text(
+              tr(S.search_mode_text_query_hint), Modifier.widthIn(max = 280.dp).padding(horizontal = 16.dp, vertical = 8.dp).testTag("text-input-hint"),
+              color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
             )
           }
         }
