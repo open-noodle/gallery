@@ -882,7 +882,7 @@ select
           WHEN "asset"."width" <= 0
           OR "asset"."height" <= 0 THEN NULL
           WHEN 50 * GREATEST("asset"."width"::bigint, "asset"."height"::bigint) <= 51 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN 'square'
-          WHEN GREATEST("asset"."width"::bigint, "asset"."height"::bigint) >= 2 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN CASE
+          WHEN 2 * GREATEST("asset"."width"::bigint, "asset"."height"::bigint) >= 5 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN CASE
             WHEN "asset"."width" > "asset"."height" THEN 'panorama-wide'
             ELSE 'panorama-tall'
           END
@@ -938,7 +938,7 @@ select
           WHEN "asset"."width" <= 0
           OR "asset"."height" <= 0 THEN NULL
           WHEN 50 * GREATEST("asset"."width"::bigint, "asset"."height"::bigint) <= 51 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN 'square'
-          WHEN GREATEST("asset"."width"::bigint, "asset"."height"::bigint) >= 2 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN CASE
+          WHEN 2 * GREATEST("asset"."width"::bigint, "asset"."height"::bigint) >= 5 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN CASE
             WHEN "asset"."width" > "asset"."height" THEN 'panorama-wide'
             ELSE 'panorama-tall'
           END
@@ -994,7 +994,7 @@ select
           WHEN "asset"."width" <= 0
           OR "asset"."height" <= 0 THEN NULL
           WHEN 50 * GREATEST("asset"."width"::bigint, "asset"."height"::bigint) <= 51 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN 'square'
-          WHEN GREATEST("asset"."width"::bigint, "asset"."height"::bigint) >= 2 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN CASE
+          WHEN 2 * GREATEST("asset"."width"::bigint, "asset"."height"::bigint) >= 5 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN CASE
             WHEN "asset"."width" > "asset"."height" THEN 'panorama-wide'
             ELSE 'panorama-tall'
           END
@@ -1050,7 +1050,7 @@ select
           WHEN "asset"."width" <= 0
           OR "asset"."height" <= 0 THEN NULL
           WHEN 50 * GREATEST("asset"."width"::bigint, "asset"."height"::bigint) <= 51 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN 'square'
-          WHEN GREATEST("asset"."width"::bigint, "asset"."height"::bigint) >= 2 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN CASE
+          WHEN 2 * GREATEST("asset"."width"::bigint, "asset"."height"::bigint) >= 5 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN CASE
             WHEN "asset"."width" > "asset"."height" THEN 'panorama-wide'
             ELSE 'panorama-tall'
           END
@@ -1106,7 +1106,7 @@ select
           WHEN "asset"."width" <= 0
           OR "asset"."height" <= 0 THEN NULL
           WHEN 50 * GREATEST("asset"."width"::bigint, "asset"."height"::bigint) <= 51 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN 'square'
-          WHEN GREATEST("asset"."width"::bigint, "asset"."height"::bigint) >= 2 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN CASE
+          WHEN 2 * GREATEST("asset"."width"::bigint, "asset"."height"::bigint) >= 5 * LEAST("asset"."width"::bigint, "asset"."height"::bigint) THEN CASE
             WHEN "asset"."width" > "asset"."height" THEN 'panorama-wide'
             ELSE 'panorama-tall'
           END
