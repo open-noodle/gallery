@@ -231,7 +231,7 @@ private fun InBar(bar: BarArrangement, change: (BarArrangement?) -> Unit) {
         tr(tab.label), Modifier.weight(1f).padding(start = 18.dp, end = 8.dp), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium,
         maxLines = 1, overflow = TextOverflow.Ellipsis,
       )
-      RoundButton(SettingsIcons.RemoveCircle, "${tr(S.remove)} ${tr(tab.label)}", "bar-remove:$tab", tint = MaterialTheme.colorScheme.error) { change(bar.remove(tab)) }
+      RoundButton(Icons.RemoveCircle, "${tr(S.remove)} ${tr(tab.label)}", "bar-remove:$tab", tint = MaterialTheme.colorScheme.error) { change(bar.remove(tab)) }
     }
   }
   LaunchedEffect(bar.places) { dragged = null }
@@ -260,7 +260,7 @@ private fun Other(tab: Tab, dim: Boolean, onAdd: () -> Unit) {
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Icon(
-      SettingsIcons.AddCircle, null, Modifier.size(26.dp),
+      Icons.AddCircle, null, Modifier.size(26.dp),
       tint = if (dim) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary,
     )
     Icon(tab.icon, null, Modifier.padding(start = 16.dp).size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)

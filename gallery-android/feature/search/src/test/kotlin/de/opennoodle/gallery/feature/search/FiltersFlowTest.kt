@@ -17,6 +17,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -36,6 +38,8 @@ import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.SearchAt
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.core.rest.search.SearchScope
+import de.opennoodle.gallery.core.rest.search.SearchWidgetId
+import de.opennoodle.gallery.core.rest.search.WidgetSize
 import de.opennoodle.gallery.core.rest.search.SearchTiming
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
 import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
@@ -155,5 +159,37 @@ class FiltersFlowTest {
     gone("filters-page")
     assertEquals(30, rows())
     compose.onNodeWithTag("quick-people").assertIsSelected()
+  }
+
+  @Test
+  fun `from an album's search, edit mode hides a widget and its Undo brings it back, a resize is kept, and the next search draws it so`() {
+    showPage()
+    searchAlbum()
+    compose.onNodeWithTag("search-filters").performClick()
+    compose.onNodeWithTag("filters-edit").performClick()
+    compose.onNodeWithTag("hide-tags").performClick()
+    gone("widget-tags")
+    compose.onNodeWithText("Tags hidden").assertExists()
+    compose.onNodeWithTag("toast-action").performClick()
+    compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("widget-tags").assertExists() }.isSuccess }
+    // When steps from Small to Medium.
+    compose.onNodeWithTag("resize-when").performClick()
+    compose.waitUntil(5_000) { settings.state.value.search.searchLayout != null }
+    compose.onNodeWithTag("filters-done").performClick()
+    compose.onNodeWithTag("filters-show").performClick()
+    gone("filters-page")
+
+    // As after a relaunch: the search ends, and a new one is read from the settings kept.
+    compose.runOnIdle { session.follow(null) }
+    compose.waitUntil(5_000) { rows() == 5 }
+    val again = searchAlbum()
+    assertEquals(WidgetSize.Medium, again.layout.value.drawn { true }.first { it.id == SearchWidgetId.When }.size)
+    assertEquals(emptyList<SearchWidgetId>(), again.layout.value.hiddenIds { true })
+    compose.onNodeWithTag("search-filters").performClick()
+    val people = compose.onNodeWithTag("widget-people").getBoundsInRoot()
+    val `when` = compose.onNodeWithTag("widget-when").getBoundsInRoot()
+    assertEquals("When is Medium: the whole width, under People", 312.dp, `when`.right - `when`.left)
+    assertEquals(people.bottom + 8.dp, `when`.top)
+    compose.onNodeWithTag("widget-tags").assertExists()
   }
 }

@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
@@ -127,6 +128,8 @@ internal class WidgetContext(
 internal fun WidgetCard(
   model: SearchModel, entry: WidgetEntry, shown: SearchWidgetState, state: SearchState, options: Options, words: Words, isEditing: Boolean,
   onOpen: () -> Unit, modifier: Modifier = Modifier,
+  /** In edit mode, what TalkBack has of it: its size, the moves and Hide (5.3). */
+  editing: EditWords? = null,
 ) {
   val colors = MaterialTheme.colorScheme
   val haptics = LocalHaptics.current
@@ -156,8 +159,9 @@ internal fun WidgetCard(
       .clickable(enabled = shown.isEnabled && !isEditing, role = Role.Button, onClickLabel = name, onClick = c.open)
       .semantics {
         contentDescription = name
-        stateDescription = value
+        stateDescription = editing?.size ?: value
         selected = on
+        if (editing != null) customActions = editing.actions
       }
       .testTag("widget-${widget.id.wire}"),
   ) {
@@ -193,8 +197,11 @@ private fun Header(c: WidgetContext, value: String? = null, end: (@Composable ()
     Icon(c.widget.symbol(c.filters).icon(), null, Modifier.size(18.dp), tint = c.soft)
     // The name first; what it is set to takes what is left at the end.
     Text(c.name, style = NAME, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    Spacer(Modifier.weight(1f))
-    if (value != null) Text(value, Modifier.weight(1f, fill = false), color = c.soft, style = VALUE, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)
+    if (value != null) {
+      Text(value, Modifier.weight(1f), color = c.soft, style = VALUE, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)
+    } else {
+      Spacer(Modifier.weight(1f))
+    }
     end?.invoke()
   }
 }

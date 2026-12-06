@@ -49,6 +49,7 @@ import de.opennoodle.gallery.core.rest.search.SearchState
 import de.opennoodle.gallery.core.rest.search.TagOption
 import de.opennoodle.gallery.feature.search.SearchModel
 import de.opennoodle.gallery.feature.search.SearchBar
+import de.opennoodle.gallery.feature.search.SearchControls
 import de.opennoodle.gallery.feature.search.SearchMessages
 import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.ui.timeline.GridPictures
@@ -151,6 +152,21 @@ class SearchStage(private val activity: ComponentActivity, private val stage: Fr
     view = ComposeView(activity).also {
       stage.addView(it)
       it.setContent { Content(model!!) }
+    }
+  }
+
+  /** The Filters page over the results, in edit mode (slice 21f), for a widget carried about it. */
+  private fun showFilters() {
+    grid.visibility = View.GONE
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main).also { this.scope = it }
+    val model = SearchModel(SearchScope.Photos(), Server(), scope, SearchState(), Settings, "bench", MutableStateFlow(true)).also { this.model = it }
+    view = ComposeView(activity).also {
+      stage.addView(it)
+      it.setContent {
+        ProvideStrings(rememberStringsLoader()) {
+          GalleryTheme { SearchControls(model, {}, androidx.compose.ui.Modifier.fillMaxSize(), filtersOpened = true, filtersEditing = true) }
+        }
+      }
     }
   }
 
@@ -301,6 +317,25 @@ class SearchStage(private val activity: ComponentActivity, private val stage: Fr
       pause(1500)
     }
     scene("search fling", Kind.GRID) { flings(5) }
+    step {
+      hide()
+      // The layout the scene starts from, each time.
+      Settings.change { it.copy(search = it.search.copy(searchLayout = null)) }
+      showFilters()
+      pause(1500)
+    }
+    // Edit mode (21f): a widget held, carried down across the others and back, the gap moving and the grid reflowing under it.
+    scene("filters edit drag", Kind.TRANSITION) {
+      // People in the first-run layout, under the quick filters of edit mode, and a place in Places below it.
+      val people = Point(dp(100f), dp(420f))
+      val below = Point(dp(100f), dp(600f))
+      repeat(3) {
+        longPressDrag(people, below, 900)
+        pause(700)
+        longPressDrag(below, people, 900)
+        pause(700)
+      }
+    }
     step { hide() }
   }
 

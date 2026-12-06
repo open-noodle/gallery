@@ -176,11 +176,14 @@ fun SearchControls(
   model: SearchModel, onClose: () -> Unit, modifier: Modifier = Modifier, selected: Int = 0,
   /** The picker open at first, for pictures. */
   opened: SearchWidgetId? = null,
-  /** The Filters page open at first, for pictures. */
+  /** The Filters page open at first, and in edit mode, for pictures. */
   filtersOpened: Boolean = false,
+  filtersEditing: Boolean = false,
 ) {
   var picker by remember(model) { mutableStateOf(opened) }
   var filters by remember(model) { mutableStateOf(filtersOpened) }
+  // Opened by a long press on a quick filter: in edit mode.
+  var editing by remember(model) { mutableStateOf(filtersEditing) }
   var button by remember { mutableStateOf<Rect?>(null) }
   val keyboard = WindowInsets.isImeVisible
   val policy = LocalMotionPolicy.current
@@ -190,10 +193,14 @@ fun SearchControls(
         !keyboard && selected == 0, Modifier.padding(start = 16.dp, top = 2.dp),
         enter = slideInVertically(policy.movement(Spring.ChromeIn)) { it / 2 } + fadeIn(policy.fade()),
         exit = slideOutVertically(policy.movement(Spring.ChromeOut)) { it / 2 } + fadeOut(policy.fade()),
-      ) { QuickBar(model, { filters = true }, { picker = it }, onEdit = { filters = true }, onFiltersAt = { button = it }) }
+      ) {
+        QuickBar(
+          model, { editing = false; filters = true }, { picker = it }, onEdit = { editing = true; filters = true }, onFiltersAt = { button = it },
+        )
+      }
       SearchBar(model, onClose, selected = selected)
     }
-    if (filters) FiltersPage(model, button, onClose = { filters = false }, onPicker = { picker = it })
+    if (filters) key(editing) { FiltersPage(model, button, onClose = { filters = false }, onPicker = { picker = it }, startsEditing = editing) }
     picker?.let { open -> key(open) { SearchPicker(model, open, { if (picker == open) picker = null }) } }
   }
 }
