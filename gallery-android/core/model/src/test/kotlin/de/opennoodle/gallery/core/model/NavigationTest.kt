@@ -168,6 +168,70 @@ class NavigationTest {
     assertNotEquals("and new pages are still new", before.pages.last().id, Json.decodeFromString<Navigation>(Json.encodeToString(before)).push(Route.Logs).pages.last().id)
   }
 
+  // A list's search (search spec 4.7, table 2; iOS `ShellListSearchTests`)
+
+  @Test
+  fun `a list is searched where it is, and ends with its x`() {
+    val open = Navigation().select(Tab.Spaces, free).searchList(free)
+    assertEquals(ListSearchAt(Tab.Spaces, 0, Page.rootOf(Tab.Spaces)), open.listSearch)
+    assertTrue(open.listShown)
+    assertEquals("no session, no other tab", Tab.Spaces to false, open.tab to open.searching)
+    assertNull(open.endList().listSearch)
+    val people = Navigation().select(Tab.Library, free).push(Route.People).searchList(free)
+    assertEquals(ListSearchAt(Tab.Library, 1, people.pages.single().id), people.listSearch)
+    assertNull("not in read-only mode", Navigation().select(Tab.Albums, free).searchList(readOnly).listSearch)
+  }
+
+  @Test
+  fun `an item opened covers the list's search, and back brings it back as it was`() {
+    val open = Navigation().select(Tab.Albums, free).searchList(free)
+    val covered = open.push(Route.Album(id))
+    assertTrue(covered.listSearch != null && !covered.listShown)
+    val back = checkNotNull(covered.back())
+    assertTrue(back.listShown)
+    assertEquals(open.listSearch, back.listSearch)
+  }
+
+  @Test
+  fun `a session on the item waits over the list's search`() {
+    val covered = Navigation().select(Tab.Albums, free).searchList(free).push(Route.Album(id)).searchHere()
+    assertTrue(covered.searching && covered.listSearch != null)
+    val ended = checkNotNull(covered.back())
+    assertTrue("the session first", !ended.searching && ended.listSearch != null && !ended.listShown)
+    assertTrue(checkNotNull(ended.back()).listShown)
+  }
+
+  @Test
+  fun `back on the list ends its search first, and the next back leaves the page`() {
+    val open = Navigation().select(Tab.Library, free).push(Route.People).searchList(free)
+    val ended = checkNotNull(open.back())
+    assertEquals(listOf(Route.People), ended.routes())
+    assertNull(ended.listSearch)
+    assertEquals(emptyList<Route>(), checkNotNull(ended.back()).routes())
+    val tab = Navigation().select(Tab.Albums, free).searchList(free)
+    assertEquals("on a tab's own page too", Tab.Albums to null, checkNotNull(tab.back()).let { it.tab to it.list })
+  }
+
+  @Test
+  fun `leaving the list's page, another tab, its own tab, or read-only mode ends its search`() {
+    val places = Navigation().select(Tab.Library, free).push(Route.Places).searchList(free)
+    assertNull("the page left", places.leave(places.pages.single().id).list)
+    assertNull("the pages closed under it", places.copy(pages = emptyList()).listSearch)
+    assertNull("and the same page opened again is not it", places.copy(pages = emptyList()).push(Route.Places).listSearch)
+    val albums = Navigation().select(Tab.Albums, free).searchList(free)
+    assertNull("another tab", albums.select(Tab.Spaces, free).list)
+    assertNull("its own tab", albums.select(Tab.Albums, free).list)
+    assertNull("read-only", albums.readOnly().list)
+  }
+
+  @Test
+  fun `a list's search is kept when the window turns, not after the process ended`() {
+    val open = Navigation().select(Tab.Albums, free).searchList(free).push(Route.Album(id))
+    val saved = Json.decodeFromString<Navigation>(Json.encodeToString(open))
+    assertEquals(open, saved)
+    assertNull(saved.restored(free).list)
+  }
+
   // Settings in two panes
 
   @Test

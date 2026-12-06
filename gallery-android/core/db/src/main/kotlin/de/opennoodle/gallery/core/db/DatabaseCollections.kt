@@ -101,13 +101,13 @@ class DatabaseCollections internal constructor(private val db: CoreDatabase, pri
   /** The cities of the viewer's own photos (`getPlaces`), in no order. */
   fun places(account: AccountKey): Flow<List<Place>> = lastPlaces.before(listOf(PLACES, CITY_PHOTOS, HOLDS), account) {
     if (!holds(account)) return@before emptyList()
-    class Found(val row: RowKey, val at: GeoPoint?)
+    class Found(val row: RowKey, val at: GeoPoint?, val country: String?)
     val photos = HashMap<String, Int>()
     query(CITY_PHOTOS, account.userId) { photos[it.text(0)] = it.int(1) }
     val cities = LinkedHashMap<String, Found>()
-    query(PLACES, account.userId) { cities[it.text(0)] = Found(RowKey(0, it.long(1)), it.point(3)) }
+    query(PLACES, account.userId) { cities[it.text(0)] = Found(RowKey(0, it.long(1)), it.point(3), it.textOrNull(5)?.let(ServerText::line)?.trim()?.ifEmpty { null }) }
     val covers = cities.values.map { it.row }.chunked(COVERS).flatMap { assetDetails(it, account) }.associateBy { it.ref.row }
-    cities.mapNotNull { (city, found) -> covers[found.row]?.let { Place(city, photos[city] ?: 0, it, found.at) } }
+    cities.mapNotNull { (city, found) -> covers[found.row]?.let { Place(city, photos[city] ?: 0, it, found.at, found.country) } }
   }
 
   fun markers(account: AccountKey, filter: MapFilter, now: () -> Long): Flow<MapMarkers> = observe(listOf(MARKERS, HOLDS)) {
@@ -476,7 +476,7 @@ WHERE ?1 IN (p.shared_by_id, p.shared_with_id) AND u.id <> ?1"""
 
 // The columns beside max() are of the row that has it.
 private const val PLACES = """
-SELECT e.city, r.row_key, max(r.created_at), e.latitude, e.longitude FROM remote_exif e CROSS JOIN remote_asset r ON r.id = e.asset_id
+SELECT e.city, r.row_key, max(r.created_at), e.latitude, e.longitude, e.country FROM remote_exif e CROSS JOIN remote_asset r ON r.id = e.asset_id
 WHERE e.city IS NOT NULL AND r.owner_id = ?1 AND $IN_TIMELINE
 GROUP BY e.city"""
 

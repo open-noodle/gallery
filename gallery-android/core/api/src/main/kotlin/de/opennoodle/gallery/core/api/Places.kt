@@ -15,13 +15,9 @@ class Place(
   val cover: AssetDetails,
   /** Where the cover was taken, when that is known. */
   val at: GeoPoint?,
+  /** The country of the city, as the photos say it; null where none does. List search finds a city by it (search spec 4.7). */
+  val country: String? = null,
 )
-
-/** Those of [places] whose name holds [query], whatever its accents and case. */
-fun placesLike(places: List<Place>, query: String): List<Place> {
-  val words = plain(query.trim())
-  return if (words.isEmpty()) places else places.filter { words in plain(it.city) }
-}
 
 /** Which photos a map shows. Photos of spaces in the viewer's timeline always are among them (`viewer_visibility.dart`). */
 @Serializable

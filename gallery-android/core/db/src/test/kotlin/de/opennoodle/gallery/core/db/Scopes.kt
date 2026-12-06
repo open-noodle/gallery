@@ -14,9 +14,9 @@ suspend fun World.remoteAlbum(name: String, vararg assets: String, order: String
   for (asset in assets) upsert(RemoteTable.RemoteAlbumAsset, id(name), id(asset))
 }
 
-suspend fun World.city(asset: String, city: String?, at: GeoPoint? = null) = db.write {
+suspend fun World.city(asset: String, city: String?, at: GeoPoint? = null, country: String? = null) = db.write {
   upsert(
-    RemoteTable.RemoteExif, id(asset), city, null, null, null, null, null, null, null, null, null, null, at?.latitude, at?.longitude, null, null, null,
+    RemoteTable.RemoteExif, id(asset), city, null, country, null, null, null, null, null, null, null, null, at?.latitude, at?.longitude, null, null, null,
     null, null, null, null, null,
   )
 }

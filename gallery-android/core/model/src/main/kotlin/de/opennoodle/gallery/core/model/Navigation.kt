@@ -51,6 +51,14 @@ data class SearchStopAt(
   val pages: List<Page> = emptyList(),
 )
 
+/**
+ * A list searched where it is (search spec 4.7, table 2; iOS `ListSearchOpen`): the list on [tab]'s page [page], which had [depth]
+ * pages under it. Not a session: what is typed is the list's, and only App holds it. Kept while the app runs and when the window
+ * turns, never after the process ended (5.4).
+ */
+@Serializable
+data class ListSearchAt(val tab: Tab, val depth: Int, val page: Int)
+
 /** A page as it is shown. [section]: the part of the settings beside their list, which is then one page with it. */
 data class ShownPage(val page: Page, val section: Page? = null)
 
@@ -64,7 +72,24 @@ data class Navigation(
   val search: SearchAt? = null,
   val pages: List<Page> = emptyList(),
   val nextPage: Int = 0,
+  /** Where a list is searched, as said, though its page may have gone: [listSearch] is what holds. */
+  val list: ListSearchAt? = null,
 ) {
+  /** The list searched, while its page is still where it was in the tab shown. Pages opened over it only cover it. */
+  val listSearch: ListSearchAt? get() = list?.takeIf { at ->
+    at.tab == tab && pages.size >= at.depth && (if (at.depth == 0) at.page == Page.rootOf(tab) else pages[at.depth - 1].id == at.page)
+  }
+
+  /** The list searched is on top: its field shows, and the dock gives way to it. */
+  val listShown: Boolean get() = listSearch?.let { pages.size == it.depth } == true
+
+  /** A list's search on the page on top, the list it shows; nothing in read-only mode. */
+  fun searchList(policy: Policy): Navigation =
+    if (!policy.canSearch) this else copy(list = ListSearchAt(tab, pages.size, topPage))
+
+  /** ✕ on a list's search: the list is as it was. */
+  fun endList(): Navigation = if (list == null) this else copy(list = null)
+
   /** A search is open. */
   val searching: Boolean get() = search != null
 
@@ -72,7 +97,7 @@ data class Navigation(
   val topPage: Int get() = pages.lastOrNull()?.id ?: Page.rootOf(tab)
 
   /** Another place of the bar, which also ends the search. */
-  fun select(tab: Tab, policy: Policy): Navigation = if (policy.canOpen(tab)) copy(tab = tab, search = null) else this
+  fun select(tab: Tab, policy: Policy): Navigation = if (policy.canOpen(tab)) copy(tab = tab, search = null, list = null) else this
 
   /** Opens [at], or closes the search with null. Nothing opens in read-only mode. */
   fun search(at: SearchAt?, policy: Policy): Navigation = if (at != null && !policy.canSearch) this else copy(search = at)
@@ -92,14 +117,19 @@ data class Navigation(
 
   /** The page with [id] and what lies above it. Nothing when it has already gone. The search goes with its page. */
   fun leave(id: Int): Navigation = pages.indexOfFirst { it.id == id }.let {
-    if (it < 0) this else copy(pages = pages.take(it), search = search?.takeIf { at -> at.depth <= it })
+    if (it < 0) this else copy(pages = pages.take(it), search = search?.takeIf { at -> at.depth <= it }).followList()
   }
+
+  /** A list's search that lost its page ends. */
+  private fun followList(): Navigation = if (list != null && listSearch == null) copy(list = null) else this
 
   /** One step back, or null to leave the app. [beside]: settings show a section next to their list. */
   fun back(beside: Boolean = false): Navigation? = when {
     // On the page it started on, back ends the search first, which stays on the page (search spec 5.1). On a page the search moved
     // to, the page leaves, and search walks the search back with it (item 7).
     search != null && pages.size <= search.depth && search.backStop == null -> copy(search = null)
+    // A list's search the same: it ends first, and the list stays (iOS 6.9).
+    listShown -> copy(list = null)
     pages.isNotEmpty() -> leave((if (beside) sectionsList() else null)?.id ?: pages.last().id)
     search != null -> copy(search = null)
     tab != Tab.Photos -> copy(tab = Tab.Photos)
@@ -124,7 +154,7 @@ data class Navigation(
   }
 
   /** Without the locked folder, and what lies on top of it. */
-  fun withoutLocked(): Navigation = pages.indexOfFirst { it.route == Route.LockedFolder }.let { if (it < 0) this else copy(pages = pages.take(it)) }
+  fun withoutLocked(): Navigation = pages.indexOfFirst { it.route == Route.LockedFolder }.let { if (it < 0) this else copy(pages = pages.take(it)).followList() }
 
   /** The locked folder is what is seen. */
   val isInLocked: Boolean get() = pages.lastOrNull()?.route == Route.LockedFolder
@@ -137,6 +167,8 @@ data class Navigation(
    * depth, and not in read-only mode (search spec 5.4).
    */
   fun restored(policy: Policy): Navigation {
+    // A list's search is not kept for a relaunch.
+    if (list != null) return copy(list = null).restored(policy)
     val at = search ?: return this
     val kept = policy.canSearch && at.tab == tab && at.depth == pages.size && at.page == topPage
     return if (kept) this else copy(search = null)

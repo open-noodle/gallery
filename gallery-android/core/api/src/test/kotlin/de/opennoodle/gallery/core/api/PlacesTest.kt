@@ -18,18 +18,6 @@ class PlacesTest {
   )
 
   @Test
-  fun `places are found whatever their accents and case`() {
-    val places = listOf("Zürich", "São Paulo", "Łódź", "Paris").map(::place)
-    fun like(query: String) = placesLike(places, query).map { it.city }
-    assertEquals(listOf("Zürich"), like("ZUR"))
-    assertEquals(listOf("São Paulo"), like(" paulo "))
-    assertEquals(listOf("Łódź"), like("lodz"))
-    assertEquals(listOf("São Paulo", "Paris"), like("pa"))
-    assertEquals(4, like(" ").size)
-    assertEquals(emptyList<String>(), like("berlin"))
-  }
-
-  @Test
   fun `a filter is of days, or of a range, whose ends are its own`() {
     val now = 100L * 24 * 60 * 60 * 1000
     assertNull(MapFilter().since(now))
