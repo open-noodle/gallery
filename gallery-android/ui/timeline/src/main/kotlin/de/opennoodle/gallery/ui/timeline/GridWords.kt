@@ -25,6 +25,9 @@ interface GridWords : DateWords {
   fun spaces(count: Int): String
   fun selectPeriod(period: String): String
   fun photos(count: Int): String
+
+  /** Where a list without dates is: the [index]th of [total], from 1. */
+  fun position(index: Int, total: Int): String = "$index / $total"
 }
 
 class AppGridWords(private val strings: Strings, private val dates: DateWords = AndroidDateWords(strings.locale.locale)) : GridWords, DateWords by dates {
@@ -47,6 +50,8 @@ class AppGridWords(private val strings: Strings, private val dates: DateWords = 
   override fun spaces(count: Int) = strings.get(S.timeline_tile_in_spaces, "count" to count)
   override fun selectPeriod(period: String) = strings.get(S.timeline_select_period, "period" to period)
   override fun photos(count: Int) = strings.get(S.timeline_overview_photo_count, "count" to count)
+  private val numbers = java.text.NumberFormat.getIntegerInstance(strings.locale.locale)
+  override fun position(index: Int, total: Int) = strings.get(S.search_relevance_position, "index" to numbers.format(index), "total" to numbers.format(total))
 }
 
 /** What a tile is, for who cannot see it: what it is, when it was taken, and what is unusual about it. */

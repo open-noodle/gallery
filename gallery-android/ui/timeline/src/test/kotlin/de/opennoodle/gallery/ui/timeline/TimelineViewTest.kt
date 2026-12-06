@@ -17,6 +17,7 @@ import android.view.accessibility.AccessibilityNodeProvider
 import android.widget.FrameLayout
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.IndexSnapshot
+import de.opennoodle.gallery.core.api.TimelineOrder
 import de.opennoodle.gallery.core.api.RowSuccessors
 import de.opennoodle.gallery.core.api.TileFlags
 import de.opennoodle.gallery.core.image.TileTier
@@ -1002,6 +1003,19 @@ class TimelineViewTest {
     assertTrue(provider.performAction(0, android.R.id.accessibilityActionSetProgress, Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, 50f) }))
     assertEquals(50f, node(0).rangeInfo.current, 5f)
     assertTrue(provider.performAction(0, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD, null))
+  }
+
+  @Test fun `a list ranked by relevance has a scrubber that says where in it it is, not when`() {
+    val dated = photos(2_000)
+    // Ranked (search spec 21d): one group, no days.
+    val ranked = IndexSnapshot(1, dated.size, null, LongArray(dated.size) { it + 1L }, IntArray(dated.size), IntArray(dated.size), IntArray(dated.size), intArrayOf(0), TimelineOrder.Ranked)
+    show(ranked)
+    assertTrue("a ranked list is scrubbed too", view.scrubber.isUseful)
+    assertEquals("1 / 2000", node(0).stateDescription.toString())
+    assertTrue(provider.performAction(0, AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null))
+    frames(2)
+    val said = node(0).stateDescription.toString()
+    assertTrue(said, Regex("\\d+ / 2000").matches(said) && said != "1 / 2000")
   }
 
   @Test fun `the focus stays on its photo when the list changes around it`() {
