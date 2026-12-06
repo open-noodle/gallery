@@ -17,12 +17,15 @@ import de.opennoodle.gallery.feature.collections.FakeSettings
 import de.opennoodle.gallery.feature.collections.NOW
 import de.opennoodle.gallery.feature.collections.album
 import de.opennoodle.gallery.feature.collections.context
+import de.opennoodle.gallery.feature.collections.id
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import de.opennoodle.gallery.core.rest.search.ListQuery
+import de.opennoodle.gallery.core.rest.search.ListToken
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -55,7 +58,7 @@ class AlbumsModelTest {
   @Test
   fun `the first visit shows the newest albums first`() {
     val state = AlbumsState(listOf(album("old", lastAt = NOW - 9 * DAY), album("new", lastAt = NOW), album("empty", photos = 0, lastAt = null, firstAt = null)), AppSettings().albums, context())
-    assertEquals(listOf("new", "old", "empty"), state.shown("", AlbumFilter.All).map { it.name })
+    assertEquals(listOf("new", "old", "empty"), state.shown(ListQuery(), AlbumFilter.All).map { it.name })
   }
 
   @Test
@@ -63,9 +66,19 @@ class AlbumsModelTest {
     val state = AlbumsState(
       listOf(album("Alps", description = "skiing"), album("Beach", owner = "ben"), album("Ski club", owner = "ben"), album("City")), AlbumListSettings(AlbumSortMode.Title), context(),
     )
-    assertEquals(listOf("Alps", "Ski club"), state.shown("ski", AlbumFilter.All).map { it.name })
-    assertEquals(listOf("Alps", "City"), state.shown("", AlbumFilter.Mine).map { it.name })
-    assertEquals(listOf("Beach", "Ski club"), state.shown("", AlbumFilter.SharedWithMe).map { it.name })
+    assertEquals(listOf("Alps", "Ski club"), state.shown(ListQuery("ski"), AlbumFilter.All).map { it.name })
+    assertEquals("the filter row first, then the search", listOf("Ski club"), state.shown(ListQuery("ski"), AlbumFilter.SharedWithMe).map { it.name })
+    assertEquals("by owner", listOf("Beach", "Ski club"), state.shown(ListQuery(tokens = listOf(ListToken("${id("ben")}", "Ben"))), AlbumFilter.All).map { it.name })
+    assertEquals(listOf("Alps", "City"), state.shown(ListQuery(), AlbumFilter.Mine).map { it.name })
+    assertEquals(listOf("Beach", "Ski club"), state.shown(ListQuery(), AlbumFilter.SharedWithMe).map { it.name })
+  }
+
+  @Test
+  fun `the list's search keeps the list's sort, and follows it when it changes`() {
+    val albums = listOf(album("Summer 2024", lastAt = NOW), album("Lisbon", lastAt = NOW - DAY), album("Summer in Portugal", lastAt = NOW - 2 * DAY))
+    fun shown(list: AlbumListSettings) = AlbumsState(albums, list, context()).shown(ListQuery("sumer"), AlbumFilter.All).map { it.name }
+    assertEquals(listOf("Summer 2024", "Summer in Portugal"), shown(AlbumListSettings(AlbumSortMode.MostRecent)))
+    assertEquals(listOf("Summer in Portugal", "Summer 2024"), shown(AlbumListSettings(AlbumSortMode.Title).choose(AlbumSortMode.Title)))
   }
 
   @Test

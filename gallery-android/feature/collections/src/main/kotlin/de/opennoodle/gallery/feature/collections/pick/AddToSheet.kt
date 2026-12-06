@@ -48,6 +48,7 @@ import de.opennoodle.gallery.core.api.albumsToAddTo
 import de.opennoodle.gallery.core.api.spaceAccess
 import de.opennoodle.gallery.core.api.spaceTargets
 import de.opennoodle.gallery.core.api.spacesToAddTo
+import de.opennoodle.gallery.core.rest.search.ListMatch
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.feature.collections.CollectionIcons
@@ -86,14 +87,14 @@ class AddToChoices(
       selection: List<AssetFacts>, albums: List<Album>, spaces: List<Space>, context: CollectionContext, pick: SpacePick, query: String = "",
       except: RemoteId? = null,
     ): AddToChoices {
-      val words = query.trim().lowercase()
       val offered = Capability.SharedSpaces in context.capabilities && context.isOnline && !context.policy.readOnly
       val targets = spaceTargets(selection, context.viewer, pick)
       return AddToChoices(
-        if (offered) spacesToAddTo(spaces, context, query, except) else null,
+        // The fuzzy matcher, as typing's (search spec 4.7, table 4), in the picker's order.
+        if (offered) ListMatch.kept(spacesToAddTo(spaces, context, except = except), query) { listOf(it.name) } else null,
         (targets as? SpaceTargets.Blocked)?.problem,
         (targets as? SpaceTargets.Open)?.leftOut ?: 0,
-        if (context.policy.readOnly) emptyList() else albumsToAddTo(albums).filter { words in it.name.lowercase() },
+        if (context.policy.readOnly) emptyList() else ListMatch.kept(albumsToAddTo(albums), query) { listOf(it.name) },
         !context.policy.readOnly && context.viewer != null,
       )
     }

@@ -111,8 +111,11 @@ class PeopleScreenTest {
 
   private fun show(list: PeopleList = people(ann, ben, unnamed, mine), role: SpaceRole? = SpaceRole.Editor, online: Boolean = true, ofSpace: Boolean = false, query: PeopleQuery = PeopleQuery()) {
     state = peopleState(list, query, online, spaces = listOf(space("space", role)), only = if (ofSpace) id("space") else null)
-    compose.setContent { Window { PeopleScreen(state, faces, actions, ofSpace) } }
+    compose.setContent { Window { PeopleScreen(state, faces, actions, ofSpace, searched = searched) } }
   }
+
+  /** What the list's search holds, as App lends it while open (search spec 4.7); null: not searching. */
+  private var searched by mutableStateOf<String?>(null)
 
   private fun face(person: Person) = compose.onNodeWithTag("person:${person.ref.id}")
   private fun name(person: Person) = compose.onAllNodesWithTag("person-name:${person.ref.id}", useUnmergedTree = true)
@@ -266,12 +269,10 @@ class PeopleScreenTest {
   }
 
   @Test
-  fun `a process that ended comes back to the search and to the name that was typed`() {
+  fun `a process that ended comes back to the name that was typed`() {
     val tester = StateRestorationTester(compose)
     state = peopleState(people(ann, ben), spaces = listOf(space("space", SpaceRole.Editor)))
-    tester.setContent { Window { PeopleScreen(state, faces, actions, false) } }
-    compose.onNodeWithTag("people-search").performClick()
-    compose.onNodeWithTag("people-query").performTextInput("be")
+    tester.setContent { Window { PeopleScreen(state, faces, actions, false, searched = "be") } }
     edit(ben)
     compose.onNodeWithTag("person-name-field").performTextReplacement("Benjamin")
     tester.emulateSavedInstanceStateRestore()
@@ -279,31 +280,41 @@ class PeopleScreenTest {
     compose.onNodeWithTag("save").performClick()
     compose.waitForIdle()
     assertEquals(listOf(ben.ref to "Benjamin"), named)
-    compose.onNodeWithTag("people-query").assertTextEquals("be")
     compose.onAllNodesWithTag("person:${ann.ref.id}").assertCountEquals(0)
   }
 
   // Search, order, filter
 
   @Test
-  fun `a search leaves those whose name holds it in their order, says when there are none, and ends`() {
-    show(people(person("José"), person("Ann"), person("Josefine")))
-    compose.onNodeWithTag("people-search").performClick()
-    compose.onNodeWithTag("people-query").performTextInput("jose")
+  fun `the list's search leaves those whose name matches in the page's order, the unnamed only while nothing is typed, and says when none`() {
+    show(people(person("Josefine"), person("Ann"), person("José"), person("unnamed", "")))
+    compose.onAllNodesWithTag("people-search").assertCountEquals(0)
+    searched = ""
+    compose.onNodeWithTag("person:${id("unnamed")}").assertIsDisplayed()
+    searched = "jose"
     compose.onAllNodesWithTag("person:${id("Ann")}").assertCountEquals(0)
-    val left = listOf("José", "Josefine").map { compose.onNodeWithTag("person:${id(it)}").fetchSemanticsNode().positionInRoot.x }
-    assertEquals(left.sorted(), left)
-    compose.onNodeWithTag("people-query").performTextReplacement(" nobody ")
+    compose.onAllNodesWithTag("person:${id("unnamed")}").assertCountEquals(0)
+    val left = listOf("Josefine", "José").map { compose.onNodeWithTag("person:${id(it)}").fetchSemanticsNode().positionInRoot.x }
+    assertEquals("as the page sorts, never best match first", left.sorted(), left)
+    searched = "jsoe"
+    compose.onAllNodesWithTag("person:${id("José")}").assertCountEquals(1)
+    searched = " nobody "
     compose.onNodeWithText("No people named \"nobody\"").assertIsDisplayed()
-    compose.onNodeWithTag("people-search").performClick()
+    searched = null
     compose.onNodeWithTag("person:${id("Ann")}").assertIsDisplayed()
-    compose.onNodeWithText("People").assertIsDisplayed()
-    compose.onNodeWithTag("people-search").performClick()
-    compose.onNodeWithTag("people-query").performTextInput("x")
     compose.onNodeWithTag("back").performClick()
-    assertEquals("back ends the search first", 0, backs)
-    compose.onNodeWithTag("back").performClick()
-    assertEquals(1, backs)
+    assertEquals("the page's back is the page's: Back on a search is the shell's", 1, backs)
+  }
+
+  @Test
+  fun `while searching, people and pets have a row of their own where the server tells them apart, and the choice stays`() {
+    show()
+    compose.onAllNodesWithTag("people-filter-row").assertCountEquals(0)
+    searched = ""
+    compose.onNodeWithTag("people-filter-row:Pets").performClick()
+    assertEquals(listOf(PeopleFilter.Pets), filtered)
+    searched = null
+    compose.onAllNodesWithTag("people-filter-row").assertCountEquals(0)
   }
 
   @Test

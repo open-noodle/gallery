@@ -13,6 +13,7 @@ import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.core.rest.search.PlacePick
 import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.rest.search.SearchState
+import de.opennoodle.gallery.core.rest.search.SearchedList
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -45,11 +46,36 @@ class PageSearchTest {
   }
 
   @Test
-  fun `pages without a scope, the lists until 21j and Trash have none`() {
+  fun `pages without a scope, the lists and Trash have none`() {
     for (route in listOf(Route.Photos(PhotoList.Trash), Route.Settings, Route.Map(), Route.Memories, Route.People, Route.Places, Route.Collections, Route.LockedFolder, Route.SpaceMembers(a))) {
       assertNull("$route", scope(route))
     }
     for (tab in listOf(Tab.Albums, Tab.Spaces, Tab.Library, Tab.People, Tab.Places, Tab.Map, Tab.Trash, Tab.Folders)) assertNull("$tab", scope(null, tab))
+  }
+
+  @Test
+  fun `the four lists of table 2 search themselves where they are, and nothing else does`() {
+    assertEquals(SearchedList.Albums, PageSearch.listOf(null, Tab.Albums))
+    assertEquals(SearchedList.Spaces, PageSearch.listOf(null, Tab.Spaces))
+    assertEquals(SearchedList.People(), PageSearch.listOf(Route.People, Tab.Library))
+    assertEquals("a space's people", SearchedList.People("$a"), PageSearch.listOf(Route.SpacePeople(a), Tab.Spaces))
+    assertEquals(SearchedList.Places, PageSearch.listOf(Route.Places, Tab.Library))
+    assertEquals("a page put in the bar is the same page", SearchedList.People(), PageSearch.listOf(null, Tab.People))
+    assertEquals(SearchedList.Places, PageSearch.listOf(null, Tab.Places))
+    for (route in listOf(Route.Collections, Route.SpaceAlbums(a), Route.SpaceMembers(a), Route.Album(a), Route.Memories)) assertNull("$route", PageSearch.listOf(route, Tab.Library))
+    for (tab in listOf(Tab.Photos, Tab.Library, Tab.Map, Tab.Memories)) assertNull("$tab", PageSearch.listOf(null, tab))
+
+    val albums = PageSearch.start(Navigation().select(Tab.Albums, free), free, LibraryView.Both, me)
+    assertEquals(Tab.Albums to null, albums.tab to albums.search)
+    assertEquals(SearchedList.Albums, PageSearch.listOf(albums))
+    assertSame("tapped again it is the same search", albums, PageSearch.start(albums, free, LibraryView.Both, me))
+    val people = PageSearch.start(Navigation(Tab.Spaces).push(Route.Space(a)).push(Route.SpacePeople(a)), free, LibraryView.Both, me)
+    assertEquals(SearchedList.People("$a"), PageSearch.listOf(people))
+    // An item opened from it: Search there is the item's own session, and the list's search waits under it.
+    val covered = PageSearch.start(albums.push(Route.Album(a)), free, LibraryView.Both, me)
+    assertEquals(SearchScope.Album("$a"), PageSearch.scopeOf(covered.search!!))
+    assertEquals(SearchedList.Albums, PageSearch.listOf(covered))
+    assertNull("not in read-only mode", PageSearch.start(Navigation(Tab.Albums), Policy(readOnly = true), LibraryView.Both, me).list)
   }
 
   @Test

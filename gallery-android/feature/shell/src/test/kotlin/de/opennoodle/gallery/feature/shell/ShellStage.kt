@@ -241,7 +241,14 @@ class ShellStage {
     ShellContent(
       pages,
       if (hasSearch) SearchPage(
-        start = { now, policy -> now.search(SearchAt(now.tab, now.pages.size, now.topPage, "{}"), policy) },
+        // The Albums and Spaces lists search themselves (search spec 4.7, table 2), as PageSearch says.
+        start = { now, policy ->
+          when {
+            now.listShown -> now
+            (now.tab == Tab.Albums || now.tab == Tab.Spaces) && now.pages.isEmpty() -> now.searchList(policy)
+            else -> now.search(SearchAt(now.tab, now.pages.size, now.topPage, "{}"), policy)
+          }
+        },
         chrome = { close ->
           Box(Modifier.fillMaxSize().testTag("search")) {
             RoundButton(Icons.Close, "Close", "search-close", Modifier.align(Alignment.BottomCenter), onClick = close)
@@ -250,6 +257,11 @@ class ShellStage {
         count = { grouping ->
           countGrouping = grouping
           Text("12 photos", Modifier.testTag("search-count"))
+        },
+        list = { close ->
+          Box(Modifier.fillMaxSize().testTag("list-search")) {
+            RoundButton(Icons.Close, "Close", "list-search-close", Modifier.align(Alignment.BottomCenter), onClick = close)
+          }
         },
       ) else null,
       over = { host ->

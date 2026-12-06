@@ -76,7 +76,6 @@ import de.opennoodle.gallery.core.api.PeopleSort
 import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.api.PersonOperation
 import de.opennoodle.gallery.core.api.PersonRef
-import de.opennoodle.gallery.core.api.namedLike
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.collections.CardDensity
 import de.opennoodle.gallery.ui.design.components.ChoiceSheet
@@ -95,13 +94,23 @@ import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import java.time.Instant
+import de.opennoodle.gallery.core.rest.search.ListSearch
+import de.opennoodle.gallery.core.rest.search.SearchedList
+import de.opennoodle.gallery.core.rest.search.peopleMatching
+import de.opennoodle.gallery.ui.design.components.KeepsPlaceWhileSearched
+import de.opennoodle.gallery.ui.design.components.listSearchRoom
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 /** Everybody, or the people of one space. */
 @Composable
-fun PeoplePage(model: PeopleModel, faces: FacePictures, onOpen: (PersonRef) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun PeoplePage(model: PeopleModel, faces: FacePictures, onOpen: (PersonRef) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier, search: ListSearch? = null) {
   val state by model.state.collectAsStateWithLifecycle()
   PeopleScreen(
     state, faces,
@@ -117,6 +126,7 @@ fun PeoplePage(model: PeopleModel, faces: FacePictures, onOpen: (PersonRef) -> U
       }
     },
     ofSpace = model.space != null, modifier,
+    searched = search?.open?.collectAsStateWithLifecycle()?.value?.takeIf { it.list == SearchedList.People(model.space?.toString()) }?.query?.text,
   )
 }
 
@@ -135,29 +145,29 @@ interface PeopleActions {
 }
 
 @Composable
-fun PeopleScreen(state: PeopleState, faces: FacePictures, actions: PeopleActions, ofSpace: Boolean, modifier: Modifier = Modifier) {
-  // Null: not searching.
-  var search by rememberSaveable { mutableStateOf<String?>(null) }
+/**
+ * [searched]: what the list's search holds while it is open (search spec 4.7, table 2), else null. Its field is the dock's Search, at
+ * the bottom (D13); while it is open the page has the filter row of people and pets, where the server tells them apart.
+ */
+fun PeopleScreen(state: PeopleState, faces: FacePictures, actions: PeopleActions, ofSpace: Boolean, modifier: Modifier = Modifier, searched: String? = null) {
   var naming by rememberSaveable(stateSaver = PersonRefSaver) { mutableStateOf<PersonRef?>(null) }
   val grid = rememberLazyGridState()
-  OnBack(BackLayer.Search, search != null) { search = null }
+  KeepsPlaceWhileSearched(searched != null, grid)
   LargePage(
-    tr(S.people), { if (search != null) search = null else actions.back() }, modifier,
+    tr(S.people), actions::back, modifier,
     actions = {
       if (state.isStale || state.list.isMissing) OfflineMark()
       if (state.canFilter) FilterButton(state.query.filter, actions::filter)
       SortButton(state.query.sort, actions::sort) { CardSizeChoice(state.density, actions::density) }
-      if (search == null) RoundButton(Icons.Search, tr(S.filter_people), "people-search") { search = "" }
-      else RoundButton(Icons.Close, tr(S.close), "people-search") { search = null }
     },
   ) {
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
       val top = largePageTop()
-      search?.let { text ->
+      if (searched != null && state.canFilter) {
         Spacer(Modifier.height(top))
-        SearchField(text) { search = it }
+        FilterRow(state.query.filter, actions::filter)
       }
-      People(state, search.orEmpty(), faces, grid, actions, ofSpace, if (search != null) 8.dp else top) { naming = it }
+      People(state, searched, faces, grid, actions, ofSpace, if (searched != null && state.canFilter) 8.dp else top) { naming = it }
     }
   }
   naming?.let { ref ->
@@ -166,29 +176,34 @@ fun PeopleScreen(state: PeopleState, faces: FacePictures, actions: PeopleActions
   }
 }
 
+/** People, pets or both, while the list is searched (search spec 4.7), as the Albums list's row looks; kept after the search. */
 @Composable
-private fun SearchField(text: String, onChange: (String) -> Unit) {
-  val focus = remember { FocusRequester() }
-  // Not again when the window turns: the keyboard may have been put away.
-  var wasAsked by rememberSaveable { mutableStateOf(false) }
-  LaunchedEffect(Unit) {
-    if (!wasAsked) focus.requestFocus()
-    wasAsked = true
+private fun FilterRow(selected: PeopleFilter, onChoose: (PeopleFilter) -> Unit) {
+  val haptics = LocalHaptics.current
+  val words = mapOf(PeopleFilter.All to tr(S.all), PeopleFilter.People to tr(S.people), PeopleFilter.Pets to tr(S.pets))
+  SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("people-filter-row")) {
+    PeopleFilter.entries.forEachIndexed { i, one ->
+      SegmentedButton(
+        one == selected,
+        {
+          if (one != selected) haptics.play(Haptic.Tick)
+          onChoose(one)
+        },
+        SegmentedButtonDefaults.itemShape(i, PeopleFilter.entries.size), Modifier.heightIn(min = 48.dp).testTag("people-filter-row:${one.name}"), icon = {},
+      ) { Text(words.getValue(one), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    }
   }
-  OutlinedTextField(
-    text, onChange, Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus).testTag("people-query"), singleLine = true,
-    placeholder = { Text(tr(S.filter_people)) }, leadingIcon = { Icon(Icons.Search, null) }, shape = CircleShape,
-    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-  )
 }
 
 @Composable
 private fun People(
-  state: PeopleState, search: String, faces: FacePictures, grid: LazyGridState, actions: PeopleActions, ofSpace: Boolean, top: Dp, onName: (PersonRef) -> Unit,
+  state: PeopleState, searched: String?, faces: FacePictures, grid: LazyGridState, actions: PeopleActions, ofSpace: Boolean, top: Dp, onName: (PersonRef) -> Unit,
 ) {
   val room = Modifier.padding(top = top)
   val list = state.list
-  val found = remember(list.people, search) { namedLike(list.people, search) }
+  val search = searched.orEmpty()
+  // In the page's own order: matching never re-sorts it (4.7).
+  val found = remember(list.people, search) { peopleMatching(list.people, search) }
   when {
     list.isMissing -> Note(
       Icons.Person, tr(S.spaces_error_loading_people),
@@ -206,7 +221,7 @@ private fun People(
       val density = state.density
       LazyVerticalGrid(
         GridCells.Adaptive(cell(density)), Modifier.fillMaxSize().testTag("people").pinchesCards(density, actions::density, grid) { it != "stale" }, grid,
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = top, bottom = 24.dp + bottom.calculateBottomPadding()),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = top, bottom = 24.dp + bottom.calculateBottomPadding() + listSearchRoom(searched != null)),
         horizontalArrangement = Arrangement.spacedBy(if (density == CardDensity.Large) 12.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(if (density == CardDensity.Small) 12.dp else 18.dp),
       ) {

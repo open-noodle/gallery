@@ -132,6 +132,8 @@ class SearchPage(
   val chrome: @Composable (close: () -> Unit) -> Unit,
   /** The count and its menu, with the page's Years, Months and All where it has them. */
   val count: @Composable (GroupingControl?) -> Unit,
+  /** A list's search (4.7, table 2): its field and ✕ where the dock was, while its list is on top. [close] ends it. */
+  val list: @Composable (close: () -> Unit) -> Unit = {},
 )
 
 /** Draws a page of the stack. The second argument: settings show a section beside their list. */
@@ -280,7 +282,8 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
 
   fun tapped(target: Tab) {
     fold.unfold()
-    val again = target == tab && !navigation.searching
+    // Ending a list's search gives the list back where it stood: no scroll to the top.
+    val again = target == tab && !navigation.searching && !navigation.listShown
     if (!state.policy.canOpen(target)) return
     if (!again) haptics.play(Haptic.Tick)
     actions.navigate { it.select(target, state.policy) }
@@ -309,14 +312,20 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
 
   fun endSearch() = actions.navigate { it.search(null, state.policy) }
 
+  fun endList() = actions.navigate { it.endList() }
+
   // Back ends the search before it leaves the page it is on (5.1): its layer stands at that page's depth. On a page the search moved
   // to, Back leaves the page instead, and the search goes back with it (item 7).
   CompositionLocalProvider(LocalBackDepth provides (navigation.search?.depth ?: 0)) {
     OnBack(BackLayer.Search, navigation.searching && navigation.search?.backStop == null) { endSearch() }
   }
+  // A list's search the same: Back ends it first, and the list stays (4.7).
+  CompositionLocalProvider(LocalBackDepth provides (navigation.listSearch?.depth ?: 0)) {
+    OnBack(BackLayer.Search, navigation.listShown && content.search != null) { endList() }
+  }
   val pull = remember { BackPull() }
   val scope = rememberCoroutineScope()
-  OnBackGesture(BackLayer.Tab, tab != Tab.Photos && !navigation.searching) { gesture ->
+  OnBackGesture(BackLayer.Tab, tab != Tab.Photos && !navigation.searching && !navigation.listShown) { gesture ->
     try {
       gesture.collect { pull.follow(it.progress, it.fromRight) }
     } catch (e: CancellationException) {
@@ -353,6 +362,7 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
     val pageDock = navigation.pages.lastOrNull()?.let { docks[it.id] }?.takeIf { hasPages && it.isShown }
     val searchPage = content.search
     val searchShown = navigation.searching && searchPage != null
+    val listShown = navigation.listShown && searchPage != null
     // While the page's photos are selected its selection bar stands at the bottom alone (until 21i puts the field above it).
     val searchedSelecting = navigation.search?.let { at -> if (at.depth == 0) host.selecting else docks[at.page]?.selecting == true } == true
     SideEffect {
@@ -361,6 +371,9 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
       } else if (searchShown) {
         // While searching the field and its ✕ stand where the dock was, over the tab and the pages alike (4.1).
         { Box(Modifier.fillMaxSize()) { searchPage.chrome(::endSearch) } }
+      } else if (listShown) {
+        val depth = navigation.listSearch?.depth ?: 0
+        { CompositionLocalProvider(LocalBackDepth provides depth) { Box(Modifier.fillMaxSize()) { searchPage.list(::endList) } } }
       } else pageDock?.let { dock ->
         {
           Box(Modifier.fillMaxSize()) {
@@ -377,11 +390,11 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
     }
     if (window.rail) {
       // A phone lying down: the rail hides while searching (5.4).
-      if (!searchShown || window.both) Rail(bar, host.grouping, host.display, ::tapped, ::search, Modifier.align(Alignment.CenterStart))
+      if (!(searchShown || listShown) || window.both) Rail(bar, host.grouping, host.display, ::tapped, ::search, Modifier.align(Alignment.CenterStart))
     } else {
       val shown = host
       // On phones the dock leaves for the field; a tablet's steady bar stays, with Search lit (D2).
-      val hidden = shown.selecting || keyboard || (searchShown && !window.both)
+      val hidden = shown.selecting || keyboard || ((searchShown || listShown) && !window.both)
       AnimatedVisibility(
         !hidden, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom).zIndex(5f),
         enter = slideInVertically(policy.movement(Spring.ChromeIn)) { it + 120 } + fadeIn(policy.fade()),

@@ -42,6 +42,10 @@ import de.opennoodle.gallery.feature.collections.space
 import de.opennoodle.gallery.ui.design.shell.DockFold
 import de.opennoodle.gallery.ui.design.shell.ShellRoom
 import de.opennoodle.gallery.ui.design.shell.TabHost
+import de.opennoodle.gallery.core.rest.search.ListQuery
+import de.opennoodle.gallery.core.rest.search.ListSearch
+import de.opennoodle.gallery.core.rest.search.SearchedList
+import androidx.compose.ui.test.assertIsSelected
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -92,12 +96,15 @@ class SpacesScreenTest {
     }
   }
 
+  /** The list's search, as App holds it: the field at the bottom writes it (search spec 4.7). */
+  private val search = ListSearch()
+
   private fun show() = compose.setContent {
     Window(size = de.opennoodle.gallery.feature.collections.Tablet) {
       // The bar's buttons over the page, as the shell shows them.
       Column {
         Row { host.actions?.invoke(this) }
-        SpacesScreen(state, NoPictures, host, actions)
+        SpacesScreen(state, NoPictures, host, actions, search = search)
       }
     }
   }
@@ -132,13 +139,34 @@ class SpacesScreenTest {
   }
 
   @Test
-  fun `search counts what it finds, and says when nothing`() {
+  fun `search counts what it finds, and says when nothing, with Clear that keeps it open`() {
     show()
     compose.onNodeWithText("3 spaces").assertIsDisplayed()
-    compose.onNodeWithTag("spaces-query").performTextInput("fam")
+    compose.onAllNodesWithTag("spaces-filter").assertCountEquals(0)
+    compose.runOnIdle {
+      search.follow(SearchedList.Spaces)
+      search.set(ListQuery("fam"))
+    }
     compose.onNodeWithText("1 of 3 · matches \"fam\"").assertIsDisplayed()
-    compose.onNodeWithTag("spaces-query").performTextInput("zz")
+    compose.runOnIdle { search.set(ListQuery("famzz")) }
     compose.onNodeWithTag("spaces-none").assertIsDisplayed()
+    compose.onNodeWithTag("spaces-clear").performClick()
+    compose.onNodeWithText("3 spaces").assertIsDisplayed()
+    assertEquals(ListQuery(), search.open.value?.query)
+  }
+
+  @Test
+  fun `while searching the filter row narrows it, the count says of how many, and ending the search resets it`() {
+    show()
+    compose.runOnIdle { search.follow(SearchedList.Spaces) }
+    compose.onNodeWithTag("spaces-filter:Mine").performClick()
+    compose.onNodeWithText("1 of 3").assertIsDisplayed()
+    compose.onAllNodesWithTag("space:${id("Club")}").assertCountEquals(0)
+    compose.runOnIdle { search.follow(null) }
+    compose.onAllNodesWithTag("spaces-filter").assertCountEquals(0)
+    compose.onNodeWithText("3 spaces").assertIsDisplayed()
+    compose.runOnIdle { search.follow(SearchedList.Spaces) }
+    compose.onNodeWithTag("spaces-filter:All").assertIsSelected()
   }
 
   @Test
@@ -153,8 +181,8 @@ class SpacesScreenTest {
   fun `the order is in the options at the top, beside the plus, and the count has its line`() {
     show()
     val options = compose.onNodeWithTag("spaces-sort").getBoundsInRoot()
-    val search = compose.onNodeWithTag("spaces-query").getBoundsInRoot()
-    assertTrue("options above the search", options.bottom <= search.top)
+    val count = compose.onNodeWithTag("spaces-count").getBoundsInRoot()
+    assertTrue("options above the count", options.bottom <= count.top)
     compose.onNodeWithTag("spaces-count").assertIsDisplayed()
   }
 

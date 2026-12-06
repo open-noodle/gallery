@@ -53,7 +53,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.Place
-import de.opennoodle.gallery.core.api.placesLike
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.LargePage
 import de.opennoodle.gallery.ui.design.components.RoundButton
@@ -66,29 +65,33 @@ import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.map.MapEngine
+import de.opennoodle.gallery.core.rest.search.ListSearch
+import de.opennoodle.gallery.core.rest.search.SearchedList
+import de.opennoodle.gallery.core.rest.search.placesMatching
+import de.opennoodle.gallery.ui.design.components.KeepsPlaceWhileSearched
 
 @Composable
-fun PlacesPage(model: PlacesModel, engine: MapEngine, pictures: PlacePictures, onOpen: (String) -> Unit, onMap: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun PlacesPage(
+  model: PlacesModel, engine: MapEngine, pictures: PlacePictures, onOpen: (String) -> Unit, onMap: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier,
+  search: ListSearch? = null,
+) {
   val state by model.state.collectAsStateWithLifecycle()
-  PlacesScreen(state, engine, pictures, onOpen, onMap, onBack, modifier)
+  val searched = search?.open?.collectAsStateWithLifecycle()?.value?.takeIf { it.list == SearchedList.Places }?.query?.text
+  PlacesScreen(state, engine, pictures, onOpen, onMap, onBack, modifier, searched)
 }
 
-/** The cities of the viewer's photos. All of it is on the phone: the server is not needed. */
+/**
+ * The cities of the viewer's photos. All of it is on the phone: the server is not needed. [searched]: what the list's search holds
+ * while it is open (search spec 4.7, table 2), else null; its field is the dock's Search, at the bottom (D13).
+ */
 @Composable
-fun PlacesScreen(state: PlacesState, engine: MapEngine, pictures: PlacePictures, onOpen: (String) -> Unit, onMap: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
-  // Null: not searching.
-  var search by rememberSaveable { mutableStateOf<String?>(null) }
-  OnBack(BackLayer.Search, search != null) { search = null }
-  LargePage(
-    tr(S.places), { if (search != null) search = null else onBack() }, modifier,
-    actions = {
-      if (search == null) RoundButton(Icons.Search, tr(S.filter_places), "places-search") { search = "" }
-      else RoundButton(Icons.Close, tr(S.close), "places-search") { search = null }
-    },
-  ) {
+fun PlacesScreen(
+  state: PlacesState, engine: MapEngine, pictures: PlacePictures, onOpen: (String) -> Unit, onMap: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier,
+  searched: String? = null,
+) {
+  LargePage(tr(S.places), onBack, modifier) {
     Column(Modifier.padding(top = largePageTop()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
-      search?.let { text -> SearchField(text) { search = it } }
-      List(state, search, engine, pictures, onOpen, onMap)
+      List(state, searched, engine, pictures, onOpen, onMap)
     }
   }
 }
@@ -96,25 +99,30 @@ fun PlacesScreen(state: PlacesState, engine: MapEngine, pictures: PlacePictures,
 @Composable
 private fun List(state: PlacesState, search: String?, engine: MapEngine, pictures: PlacePictures, onOpen: (String) -> Unit, onMap: () -> Unit) {
   val places = state.places
-  val found = remember(places, search) { placesLike(places.orEmpty(), search.orEmpty()) }
+  // By the city or its country, in the list's order (4.7).
+  val found = remember(places, search) { placesMatching(places.orEmpty(), search.orEmpty()) }
   val bottom = WindowInsets.safeDrawing.union(WindowInsets.ime).only(WindowInsetsSides.Bottom).asPaddingValues()
-  val hasMap = search == null && !state.server.isOff && (state.home != null || places?.isNotEmpty() == true)
+  // The map is no place: it gives way while text is typed.
+  val hasMap = search.isNullOrEmpty() && !state.server.isOff && (state.home != null || places?.isNotEmpty() == true)
+  val grid = rememberLazyGridState()
+  KeepsPlaceWhileSearched(search != null, grid)
   when {
     places == null -> Skeleton()
     places.isEmpty() && !hasMap -> Note(PlacesIcons.Place, tr(S.no_places), "places-empty", text = tr(S.places_empty_description))
-    found.isEmpty() && search != null -> Note(Icons.Search, tr(S.search_mode_places_none), "places-none")
+    found.isEmpty() && search != null -> Note(Icons.Search, tr(S.no_places), "places-none")
     else -> LazyVerticalGrid(
-      GridCells.Adaptive(300.dp), Modifier.fillMaxSize().testTag("places"), rememberLazyGridState(),
-      PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 24.dp + bottom.calculateBottomPadding()), horizontalArrangement = Arrangement.spacedBy(8.dp),
+      GridCells.Adaptive(300.dp), Modifier.fillMaxSize().testTag("places"), grid,
+      PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 24.dp + bottom.calculateBottomPadding() + if (search != null) LIST_ROOM else 0.dp),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       if (hasMap) item("map", { GridItemSpan(maxLineSpan) }) { MapCard(state.home, state.server, engine, tr(S.map), onMap, Modifier.padding(bottom = 12.dp)) }
-      items(found, { it.city }, contentType = { "place" }) { Row(it, pictures) { onOpen(it.city) } }
+      items(found, { it.city }, contentType = { "place" }) { Row(it, pictures, search != null) { onOpen(it.city) } }
     }
   }
 }
 
 @Composable
-private fun Row(place: Place, pictures: PlacePictures, onOpen: () -> Unit) {
+private fun Row(place: Place, pictures: PlacePictures, isSearching: Boolean, onOpen: () -> Unit) {
   val source = remember { MutableInteractionSource() }
   Row(
     Modifier.fillMaxWidth().testTag("place:${place.city}").clickable(source, null, role = Role.Button, onClick = onOpen).semantics(mergeDescendants = true) { }
@@ -124,25 +132,17 @@ private fun Row(place: Place, pictures: PlacePictures, onOpen: () -> Unit) {
     Photo(place.cover, 0, pictures, Modifier.size(80.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerHigh))
     Column(Modifier.weight(1f)) {
       Text(place.city, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      // While searching, the country a city may have been found by (4.7).
+      if (isSearching) place.country?.let {
+        Text(it, Modifier.testTag("place-country:${place.city}"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+      }
       Text(tr(S.items_count, "count" to place.photos), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }
   }
 }
 
-@Composable
-private fun SearchField(text: String, onChange: (String) -> Unit) {
-  val focus = remember { FocusRequester() }
-  // Not again when the window turns: the keyboard may have been put away.
-  var wasAsked by rememberSaveable { mutableStateOf(false) }
-  LaunchedEffect(Unit) {
-    if (!wasAsked) focus.requestFocus()
-    wasAsked = true
-  }
-  OutlinedTextField(
-    text, onChange, Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp).fillMaxWidth().focusRequester(focus).testTag("places-query"), singleLine = true, placeholder = { Text(tr(S.filter_places)) },
-    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-  )
-}
+/** The field's room below a list searched (search spec 4.7); the keyboard's is in the list's padding already. */
+private val LIST_ROOM = 72.dp
 
 /** The shape of the list to come, at rest. */
 @Composable

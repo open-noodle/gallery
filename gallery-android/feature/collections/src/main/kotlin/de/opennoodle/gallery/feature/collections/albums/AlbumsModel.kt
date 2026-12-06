@@ -17,6 +17,8 @@ import de.opennoodle.gallery.core.api.albumAccess
 import de.opennoodle.gallery.core.api.filterAlbums
 import de.opennoodle.gallery.core.api.sortAlbums
 import de.opennoodle.gallery.core.model.Capability
+import de.opennoodle.gallery.core.rest.search.ListQuery
+import de.opennoodle.gallery.core.rest.search.searchAlbums
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.collections.CardDensity
 import kotlinx.coroutines.CoroutineScope
@@ -41,8 +43,12 @@ class AlbumsState(
   /** How big the cards are, as last pinched or chosen. */
   val density: CardDensity = CardDensity.Medium,
 ) {
-  fun shown(query: String, filter: AlbumFilter): List<Album> =
-    sortAlbums(filterAlbums(albums.orEmpty(), query, filter, context.viewer), list.sort, list.reverse)
+  /**
+   * Whose [filter] says, in the list's sort, then what the list's search keeps of them (search spec 4.7): matching never re-sorts,
+   * and the filter row applies before it.
+   */
+  fun shown(query: ListQuery, filter: AlbumFilter): List<Album> =
+    searchAlbums(sortAlbums(filterAlbums(albums.orEmpty(), "", filter, context.viewer), list.sort, list.reverse), query)
 
   fun access(operation: AlbumOperation, album: Album): CollectionAccess = albumAccess(operation, album.role, context)
 
