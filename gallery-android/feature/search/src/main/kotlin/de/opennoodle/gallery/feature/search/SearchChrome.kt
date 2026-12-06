@@ -346,7 +346,7 @@ fun SearchCount(
         when {
           selected > 0 -> words.selected(selected)
           ownCount != null -> words.count(false, ownCount, model.scope, state, shown)
-          else -> words.count(told.busy, told.total, model.scope, state, shown)
+          else -> words.count(told.busy, told.total, model.scope, state, shown, failed = told.failed)
         },
         Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"), maxLines = 1,

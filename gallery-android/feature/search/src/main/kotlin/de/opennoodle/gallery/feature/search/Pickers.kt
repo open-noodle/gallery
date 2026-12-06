@@ -163,7 +163,7 @@ fun SearchPicker(model: SearchModel, widget: SearchWidgetId, onClose: () -> Unit
   val c = PickerContext(model, descriptor, state, options, words, typed, sheet, matcher)
   PullUpSheet(
     words.key(descriptor.name), onClose, modifier, sheet,
-    subtitle = words.count(answer == Answer.Searching, total, model.scope, state, null), tag = "picker-${widget.wire}",
+    subtitle = words.count(answer == Answer.Searching, total, model.scope, state, null, failed = answer == Answer.Failed), tag = "picker-${widget.wire}",
     actions = {
       if (descriptor.isActive(state.filters)) {
         QuietButton(words.clear, "picker-clear") {

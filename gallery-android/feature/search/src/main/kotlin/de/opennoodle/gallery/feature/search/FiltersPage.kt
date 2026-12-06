@@ -376,8 +376,13 @@ fun FiltersPage(
               .background(Brush.verticalGradient(0f to surface.copy(alpha = 0f), .4f to surface)),
           )
           val busy = answer == Answer.Searching || total == null
+          // A failed answer is no wait: the button reads Show, and the page beneath says what failed and offers Retry.
           MainButton(
-            if (busy) words.searching else tr(S.search_mode_show_photos, "count" to (total ?: 0)),
+            when {
+              answer == Answer.Failed -> words.show
+              busy -> words.searching
+              else -> tr(S.search_mode_show_photos, "count" to (total ?: 0))
+            },
             {
               haptics.play(Haptic.Tick)
               close()

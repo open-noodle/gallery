@@ -65,9 +65,11 @@ internal class Words(private val s: Strings) {
 
   /**
    * What the count in the header says (iOS 21b): "Searching…" while busy; "412 photos" in the Library or with nothing set, else
-   * "38 matches"; with " · Months" outside All. Null total: not known yet.
+   * "38 matches"; with " · Months" outside All. Null total: not known yet. [failed]: the answer failed, which no word of waiting
+   * hides: "Couldn't search".
    */
-  fun count(busy: Boolean, total: Int?, scope: SearchScope, state: SearchState, grouping: String?): String {
+  fun count(busy: Boolean, total: Int?, scope: SearchScope, state: SearchState, grouping: String?, failed: Boolean = false): String {
+    if (failed) return s.get(S.search_mode_failed)
     if (busy || total == null) return searching
     val count = if (scope is SearchScope.Photos || state.isEmpty) s.get(S.memory_assets_count, "count" to total) else s.get(S.search_mode_total_matches, "count" to total)
     return grouping?.let { s.get(S.search_count_grouping, "count" to count, "grouping" to it) } ?: count
