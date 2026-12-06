@@ -2,17 +2,20 @@ package de.opennoodle.gallery.core.api
 
 import de.opennoodle.gallery.core.model.RemoteId
 
-/** The menu of the viewer, in its order (`action_button.utils.dart`); [SetSpaceCover] is Gallery's own. */
+/**
+ * The menu of the viewer, in its order (`action_button.utils.dart`); [SetSpaceCover] is Gallery's own. [AddTo] is the picker of albums
+ * and spaces under Add (`add_action_button.widget.dart`), never in the menu.
+ */
 enum class ViewerAction {
   OpenInfo, LikeActivity, Share, ShareLink, Cast, SetAlbumCover, SetSpaceCover, SimilarPhotos, SetProfilePicture, ViewInTimeline, Slideshow, Download,
   Upload, OpenInBrowser, Unstack, Archive, Unarchive, MoveToLockedFolder, RemoveFromLockedFolder, RemoveFromAlbum, RestoreFromTrash,
-  RemoveDeviceCopy, Delete, Troubleshoot;
+  RemoveDeviceCopy, Delete, Troubleshoot, AddTo;
 
   /** Some have a button of their own in the bar, or are under Add. */
   val isInMenu: Boolean get() = this !in IN_BAR
 
   private companion object {
-    val IN_BAR = setOf(Share, MoveToLockedFolder, Upload, Delete, Archive, Unarchive, RestoreFromTrash)
+    val IN_BAR = setOf(Share, MoveToLockedFolder, Upload, Delete, Archive, Unarchive, RestoreFromTrash, AddTo)
   }
 }
 
@@ -62,6 +65,8 @@ fun isShown(action: ViewerAction, context: ViewerContext): Boolean {
     ViewerAction.ViewInTimeline -> context.isOwner && context.origin !in NOT_IN_TIMELINE
     ViewerAction.Download -> open && hasRemote && asset.ref.device == null
     ViewerAction.Upload -> open && !hasRemote
+    // Anybody's photo on the server goes into an album; the picker says which spaces take it.
+    ViewerAction.AddTo -> open && hasRemote && context.origin != ViewerOrigin.Trash
     ViewerAction.Unstack -> context.isOwner && open && context.isStacked && context.origin != ViewerOrigin.Trash
     ViewerAction.Archive -> context.isOwner && open && hasRemote && !context.isArchived
     ViewerAction.Unarchive -> context.isOwner && open && hasRemote && context.isArchived

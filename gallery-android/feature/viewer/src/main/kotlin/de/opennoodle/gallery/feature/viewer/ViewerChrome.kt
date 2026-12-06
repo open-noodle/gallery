@@ -377,6 +377,7 @@ internal fun iconOf(action: ViewerAction): ImageVector = when (action) {
   ViewerAction.RemoveDeviceCopy -> ViewerIcons.PhoneErase
   ViewerAction.Delete -> ViewerIcons.Delete
   ViewerAction.Troubleshoot -> ViewerIcons.Bug
+  ViewerAction.AddTo -> ViewerIcons.Add
 }
 
 @Composable
@@ -518,6 +519,7 @@ internal fun labelOf(action: ViewerAction): StringKey = when (action) {
   ViewerAction.RemoveDeviceCopy -> S.control_bottom_app_bar_delete_from_local
   ViewerAction.Delete -> S.delete
   ViewerAction.Troubleshoot -> S.troubleshoot
+  ViewerAction.AddTo -> S.add_to_album_or_space
 }
 
 private fun labelOf(button: ViewerButton): StringKey = when (button) {

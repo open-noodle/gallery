@@ -199,7 +199,7 @@ class ViewerScreenTest {
   }
 
   @Test
-  fun `the owner shares, adds and deletes, and somebody else only shares`() {
+  fun `the owner shares, adds and deletes, and somebody else shares and adds to an album`() {
     show(photo(1), photo(2, owner = id("anna")))
     compose.onNodeWithTag("bar:Share").assertIsDisplayed()
     compose.onNodeWithTag("bar:Add").assertIsDisplayed()
@@ -210,7 +210,11 @@ class ViewerScreenTest {
     compose.waitForIdle()
     compose.onNodeWithTag("bar:Share").assertIsDisplayed()
     compose.onNodeWithTag("bar:Delete").assertDoesNotExist()
-    compose.onNodeWithTag("bar:Add").assertDoesNotExist()
+    // `add_action_button.widget.dart`: Add is there for any photo on the server; archive and lock only for the owner.
+    compose.onNodeWithTag("bar:Add").performClick()
+    compose.onNodeWithTag("add:AddTo").assertIsDisplayed()
+    compose.onNodeWithTag("add:Archive").assertDoesNotExist()
+    compose.onNodeWithTag("add:MoveToLockedFolder").assertDoesNotExist()
   }
 
   @Test
@@ -220,6 +224,22 @@ class ViewerScreenTest {
     compose.onNodeWithTag("add:Archive").performClick()
     compose.waitForIdle()
     assertEquals(ViewerAct.Menu(ViewerAction.Archive), scene.actions.acts.single().first)
+  }
+
+  /**
+   * Given the viewer's own photo on the server, when Add is tapped, then it offers the album-or-space picker, archive and the locked
+   * folder, in that order (`add_action_button.widget.dart`); somebody else's photo has Add with the picker alone.
+   */
+  @Test
+  fun `Add offers the album or space picker, archive and the locked folder`() {
+    show(photo(1), photo(2, owner = id("anna")))
+    compose.onNodeWithTag("bar:Add").performClick()
+    val tags = compose.onAllNodes(androidx.compose.ui.test.hasTestTag("viewer-add-list").not().and(androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("viewer-add-list"))))
+      .fetchSemanticsNodes().mapNotNull { it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.TestTag) { null } }.filter { it.startsWith("add:") }
+    assertEquals(listOf("add:AddTo", "add:Archive", "add:MoveToLockedFolder"), tags)
+    compose.onNodeWithTag("add:AddTo").performClick()
+    compose.waitForIdle()
+    assertEquals(ViewerAct.Menu(ViewerAction.AddTo), scene.actions.acts.single().first)
   }
 
   @Test

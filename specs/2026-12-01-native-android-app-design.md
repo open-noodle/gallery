@@ -283,7 +283,7 @@ No automatic foreground service. Every job stop reason is stored and shown where
 | --- | --- |
 | New app, older Gallery | Undeclared types not requested (or today's version rule), features hidden |
 | New app, stock Immich | Fork features hidden, everything else works. Its version is compared with the Immich this app is based on and not with Gallery's, so it is not called too old (the Flutter app does) |
-| Older native app, newer server | Servers only add (`CLAUDE.md`, rule 6): unknown fields and features ignored |
+| Older native app, newer server | Servers only add (`CLAUDE.md`, rule 6): unknown fields and features ignored. A server newer than the newest release (a build of its own, an RC) does not make the account sheet offer an app update, as there is no released app to get; the Flutter app offers one (changed, owner, 2026-12-06) |
 | Flutter and native on one phone | Separate sessions. Both could back up; the check and checksum prevent duplicates. The app says so and testers keep one off |
 
 ### 4.10 Keeping the core replaceable
@@ -897,7 +897,7 @@ S share, L link, D download, X trash/delete, F favorite, A archive, T tag, E dat
 
 E, T, K, G and A apply only to owned photos in a mixed selection; F to any remote photo. Troubleshoot everywhere when enabled, with one photo. The selection bar (changed, owner, 2026-12-06) puts Share and the add-to picker first and its Search after them, then favorite, restore, unlock and trash: a button's place does not move with who owns the selection. The sheet keeps this table's order.
 
-Viewer: archive and lock sit under Add; locked shows share and the menu only; trash has no upload, edit, add or stack strip; view in timeline is owner-only and not from trash, archive, locked or device albums.
+Viewer: Add, on any photo on the server, opens the add-to picker of albums and spaces the selection bar uses, and for the owner also archive and lock (`add_action_button.widget.dart`; owner, 2026-12-06); a photo only on this phone has Upload in the bar, the upload the selection bar asks for, and no Delete while device deletion is off (slice 11; Flutter deletes it from the phone); locked shows share and the menu only; trash has no upload, edit, add or stack strip; view in timeline is owner-only and not from trash, archive, locked or device albums.
 
 ## Appendix C: settings and defaults
 

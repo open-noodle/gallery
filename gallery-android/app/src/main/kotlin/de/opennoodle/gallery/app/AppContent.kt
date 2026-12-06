@@ -208,7 +208,8 @@ private fun SignedIn(
   val capabilities = remember(facts) { facts.capabilities() }
   val notice = VersionNotice.of(facts, APP_VERSIONS, known.user?.isAdmin ?: user?.isAdmin ?: false)
   val stage = rememberMemories(core, session, model, activity)
-  val viewer = rememberViewer(core, model, activity)
+  val viewerAdds = rememberViewerAdds(core)
+  val viewer = rememberViewer(core, model, activity, viewerAdds)
   val editor = rememberEditor(core, activity)
   val details = rememberDetails(core, model, activity)
   val covering = remember { Covering() }
@@ -223,13 +224,15 @@ private fun SignedIn(
   // A list's search the same: what is typed belongs to the list the navigation searches, and goes with it (4.7, table 2).
   val listed = PageSearch.listOf(navigation).takeIf { !settings.readOnly }
   LaunchedEffect(core, listed) { core.listSearch.follow(listed) }
-  val content = remember(page, stage, viewer, details, editor, search) {
+  val content = remember(page, stage, viewer, viewerAdds, details, editor, search) {
     ShellContent(
       Registry.tabs({ core }, page), Registry.search({ core }, search),
       over = { host ->
         MemoryPlayer(stage, covered = isAccountOpen) { host.covers = covering.memory(it) }
         // Above a memory, whose photos it may show.
         ViewerOverlay(viewer, { host.covers = covering.viewer(it) }, details = { PhotoDetails(it, details) })
+        // Add's picker and the locked folder's question, over the viewer.
+        ViewerAddsLayer(viewerAdds, core)
         // Above the viewer, which stays open beneath it and shows the edited photo once it is saved.
         EditorOverlay(editor, { host.covers = covering.editor(it) })
         // Above the viewer it may be started from.

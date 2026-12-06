@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import de.opennoodle.gallery.core.api.AssetMutationsPort
 import de.opennoodle.gallery.core.api.Eligibility
@@ -16,6 +17,7 @@ import de.opennoodle.gallery.core.api.MutationResult
 import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.strings.Strings
 import de.opennoodle.gallery.ui.design.strings.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -27,25 +29,25 @@ class LockPhotos internal constructor(
   private val scope: CoroutineScope,
   private val say: suspend (MutationResult) -> Unit,
 ) {
-  internal class Asked(val locking: Locking, val onBegin: (Locking) -> Unit, val onEnd: (MutationResult) -> Unit)
+  internal class Asked(val locking: Locking, val onBegin: (Locking) -> Unit, val onEnd: (MutationResult) -> Unit, val onDeclined: () -> Unit)
 
   internal var asked by mutableStateOf<Asked?>(null)
     private set
 
   /**
    * What `eligibility` says of `AssetAction.Lock`. [onBegin] comes when it is certain, so that a selection can be told that its photos
-   * leave; [onEnd] with what the server did.
+   * leave; [onEnd] with what the server did; [onDeclined] when the question was answered no, and nothing happens.
    */
-  fun start(eligible: Eligibility.Enabled, onBegin: (Locking) -> Unit = {}, onEnd: (MutationResult) -> Unit = {}) {
+  fun start(eligible: Eligibility.Enabled, onBegin: (Locking) -> Unit = {}, onDeclined: () -> Unit = {}, onEnd: (MutationResult) -> Unit = {}) {
     val locking = Locking.of(eligible) ?: return
-    val next = Asked(locking, onBegin, onEnd)
+    val next = Asked(locking, onBegin, onEnd, onDeclined)
     if (locking.question == null) perform(next) else asked = next
   }
 
   internal fun answer(yes: Boolean) {
     val known = asked ?: return
     asked = null
-    if (yes) perform(known)
+    if (yes) perform(known) else known.onDeclined()
   }
 
   private fun perform(what: Asked) {
@@ -59,17 +61,30 @@ class LockPhotos internal constructor(
   }
 }
 
+/** What is said after locking: how many went, and how many did not. */
+fun lockedTexts(result: MutationResult, strings: Strings): List<String> = listOfNotNull(
+  result.done.size.takeIf { it > 0 }?.let { strings.get(S.move_to_lock_folder_action_prompt, "count" to it) },
+  result.failed.size.takeIf { it > 0 }?.let { strings.get(S.locked_folder_action_failed, "count" to it) },
+)
+
 /** With its question and what it says afterwards, in [messages]. Locking cannot be taken back here: that takes the PIN. */
 @Composable
-fun rememberLockPhotos(mutations: AssetMutationsPort, messages: SnackbarHostState): LockPhotos {
+fun rememberLockPhotos(mutations: AssetMutationsPort, messages: SnackbarHostState): LockPhotos =
+  rememberLockPhotos(
+    mutations,
+    remember(messages) {
+      val say: suspend (MutationResult, Strings) -> Unit = { result, strings -> for (text in lockedTexts(result, strings)) messages.showSnackbar(text) }
+      say
+    },
+  )
+
+/** The same, where [say] tells what came of it (the viewer, with its own messages). */
+@Composable
+fun rememberLockPhotos(mutations: AssetMutationsPort, say: suspend (MutationResult, Strings) -> Unit): LockPhotos {
   val scope = rememberCoroutineScope()
   val strings = LocalStrings.current
-  val lock = remember(mutations, messages, strings) {
-    LockPhotos(mutations, scope) { result ->
-      if (result.done.isNotEmpty()) messages.showSnackbar(strings.get(S.move_to_lock_folder_action_prompt, "count" to result.done.size))
-      if (result.failed.isNotEmpty()) messages.showSnackbar(strings.get(S.locked_folder_action_failed, "count" to result.failed.size))
-    }
-  }
+  val saying by rememberUpdatedState(say)
+  val lock = remember(mutations, strings) { LockPhotos(mutations, scope) { result -> saying(result, strings) } }
   lock.asked?.let { asked ->
     val copies = (asked.locking.mutation as? de.opennoodle.gallery.core.api.Mutation.Lock)?.deviceCopies?.size ?: 0
     Confirm(

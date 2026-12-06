@@ -76,9 +76,10 @@ interface ViewerActions {
 
   suspend fun act(act: ViewerAct, photo: AssetDetails, origin: ViewerOrigin): ActOutcome
 
-  /** Entries under Add (appendix B: archive and lock sit there in the viewer). */
+  /** Entries under Add: the picker of albums and spaces, then archive and lock (appendix B, `add_action_button.widget.dart`). */
   fun addEntries(context: ViewerContext): List<ViewerAction> =
-    listOf(ViewerAction.Archive, ViewerAction.Unarchive, ViewerAction.MoveToLockedFolder).filter { handles(it) && de.opennoodle.gallery.core.api.isShown(it, context) }
+    listOf(ViewerAction.AddTo, ViewerAction.Archive, ViewerAction.Unarchive, ViewerAction.MoveToLockedFolder)
+      .filter { handles(it) && de.opennoodle.gallery.core.api.isShown(it, context) }
 
   object None : ViewerActions {
     override fun context(photo: AssetDetails, origin: ViewerOrigin) = ViewerContext(de.opennoodle.gallery.core.api.AssetFacts(photo.ref, photo.owner), null, origin)

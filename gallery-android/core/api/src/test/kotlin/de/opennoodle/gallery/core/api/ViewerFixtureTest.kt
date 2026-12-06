@@ -68,7 +68,7 @@ class ViewerFixtureTest {
       .map { it.getValue("name").jsonPrimitive.content to it.getValue("values").jsonArray.map { value -> value.jsonPrimitive.content } }
     val buttons = root.getValue("buttons").jsonArray.map { action(it.jsonPrimitive.content) }
     // What only Gallery offers is not Flutter's.
-    assertEquals("the menu's order", ViewerAction.entries - ViewerAction.SetSpaceCover, buttons)
+    assertEquals("the menu's order", ViewerAction.entries - ViewerAction.SetSpaceCover - ViewerAction.AddTo, buttons)
     val masks = root.getValue("masks").jsonArray.map { it.jsonPrimitive.int }
     assertEquals(17_920, masks.size)
     assertEquals(masks.size, inputs.fold(1) { count, (_, values) -> count * values.size })

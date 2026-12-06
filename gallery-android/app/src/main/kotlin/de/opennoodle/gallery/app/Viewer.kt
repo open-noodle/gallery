@@ -108,16 +108,16 @@ import kotlin.math.min
 
 /** The viewer of this session, over everything; it comes back after the process was ended. */
 @Composable
-fun rememberViewer(core: AppCore, model: MainViewModel, activity: Activity): ViewerStage {
+fun rememberViewer(core: AppCore, model: MainViewModel, activity: Activity, adds: ViewerAdds): ViewerStage {
   val scope = rememberCoroutineScope()
   val strings by rememberUpdatedState(LocalStrings.current)
-  val stage = remember(core) {
+  val stage = remember(core, adds) {
     val online = core.connection.link.map { it?.isAvailable == true }.stateIn(scope, SharingStarted.Eagerly, core.connection.link.value?.isAvailable == true)
     val settings = core.appSettings.state.map { it.viewer }.stateIn(scope, SharingStarted.Eagerly, core.appSettings.state.value.viewer)
     val metrics = activity.resources.displayMetrics
     ViewerStage(
       scope, core.pageTimelines.viewing(), AppViewerPictures(core), ExoClips(activity.applicationContext, SessionClips(activity.applicationContext, core)::sourceOf),
-      AppViewerActions(core, model, activity) { strings }, online, settings, { min(metrics.widthPixels, metrics.heightPixels) },
+      AddingViewerActions(AppViewerActions(core, model, activity) { strings }, adds), online, settings, { min(metrics.widthPixels, metrics.heightPixels) },
       core.casting, { edit -> core.appSettings.change { it.copy(viewer = edit(it.viewer)) } }, AppViewerExtras(core),
     )
   }
@@ -288,6 +288,7 @@ private class AppViewerActions(
         ViewerButton.Delete -> delete(photo, origin)
         ViewerButton.Restore -> mutate(Mutation.Restore(listOfNotNull(id)), null)
         ViewerButton.Edit -> edit(photo)
+        // Upload, and what Add lists beyond archive, are the viewer's [ViewerAdds].
         ViewerButton.Upload, ViewerButton.Add -> ActOutcome.Done
       }
       is ViewerAct.Menu -> when (act.action) {
