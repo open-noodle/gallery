@@ -11,7 +11,12 @@ enum class LibraryView { Both, Personal, Spaces }
  * [days] of a snapshot fall, except in [OldestFirst]. In [LastAddedFirst] they are the days of the upload, in [LastTrashedFirst]
  * those it went to the trash.
  */
-enum class TimelineOrder { NewestFirst, OldestFirst, LastAddedFirst, LastTrashedFirst }
+enum class TimelineOrder {
+  NewestFirst, OldestFirst, LastAddedFirst, LastTrashedFirst,
+
+  /** A search's answer by relevance (search spec 21b): one group in the server's order, without dates, headings or scrubber. */
+  Ranked,
+}
 
 /** What a tile draws without asking for details. Stored in the database: a bit never changes its meaning. */
 object TileFlags {

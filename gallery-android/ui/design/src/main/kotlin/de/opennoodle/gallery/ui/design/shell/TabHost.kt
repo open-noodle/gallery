@@ -87,5 +87,11 @@ class TabHost(val tab: Tab, val dock: DockFold, private val onOpen: (Route) -> U
  */
 val LocalTabRoot = compositionLocalOf<TabHost?> { null }
 
+/**
+ * What stands in a page's title while it is searched (search spec O1): the search's count and its menu. Null: the page's own
+ * title.
+ */
+val LocalTitleSlot = compositionLocalOf<(@Composable () -> Unit)?> { null }
+
 /** What may be done here. Denied until somebody says otherwise. */
 val LocalPolicy = compositionLocalOf { Policy.Denied }

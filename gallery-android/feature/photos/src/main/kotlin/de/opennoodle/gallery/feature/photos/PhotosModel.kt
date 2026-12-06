@@ -5,7 +5,6 @@ import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.EmptyTimeline
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.LibraryView
-import de.opennoodle.gallery.core.api.PageTimeline
 import de.opennoodle.gallery.core.api.PhotoGridSettings
 import de.opennoodle.gallery.core.api.SavedSelection
 import de.opennoodle.gallery.core.api.Selection
@@ -80,16 +79,7 @@ class PhotosModel(
   private val view: Flow<LibraryView> =
     combine(settings.state.map { it.photoGrid.libraryView }, hasSpace) { chosen, has -> shownLibraryView(chosen, has) }.distinctUntilChanged()
 
-  private val source = MutableStateFlow<PageTimeline?>(null)
-
-  /** Shown in place of the photos, whichever library view is chosen meanwhile. */
-  @Volatile private var instead: TimelineSource? = null
-
-  /** Shows [other], a search of these photos, in their place in the grid; null shows them again. Its opener closes it. */
-  fun show(other: TimelineSource?) {
-    instead = other
-    source.value?.show(other)
-  }
+  private val source = MutableStateFlow<TimelineSource?>(null)
   private val selected = MutableStateFlow<Selection?>(null)
   private val parent = scope
   private var saved: SavedSelection? = null
@@ -108,21 +98,19 @@ class PhotosModel(
   private val shown: Flow<Pair<LibraryView, TimelineState>> = view.flatMapLatest { now ->
     flow {
       val opened = timelines.open(TimelineScope.Main(now)) ?: return@flow emit(now to TimelineState.Loading)
-      // The grid draws the page's photos, or a search of them in their place (slice 21b).
-      val page = PageTimeline(opened, parent).also { it.show(instead) }
-      source.value = page
+      source.value = opened
       val job = SupervisorJob(parent.coroutineContext[Job])
       selected.value = Selection(CoroutineScope(parent.coroutineContext + job), opened, account(), selections, restored = saved)
       saved = null
       try {
-        emitAll(page.state.map { now to it })
+        emitAll(opened.state.map { now to it })
         awaitCancellation()
       } finally {
-        source.compareAndSet(page, null)
+        source.compareAndSet(opened, null)
         selected.value?.let { if (it.state.value.size > 0) saved = it.save() }
         selected.value = null
         job.cancel()
-        page.close()
+        opened.close()
       }
     }
   }

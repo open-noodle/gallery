@@ -1,5 +1,8 @@
 package de.opennoodle.gallery.ui.timeline
 
+import androidx.compose.runtime.compositionLocalOf
+import de.opennoodle.gallery.core.api.GridPlace
+import de.opennoodle.gallery.core.api.TimelineOrder
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -36,6 +39,9 @@ import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.timeline.overview.AllPhotos
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+
+/** Where a page's grid tells where it stands; what it returns lets go of it. Null: nobody asks. */
+val LocalGridPlace = compositionLocalOf<((GridPlace) -> AutoCloseable)?> { null }
 
 /** What lies over a grid. [head] is room for the page's header, below [topInset]; [foot] for the bar, above [bottomInset]. */
 data class GridRoom(val topInset: Dp = 0.dp, val bottomInset: Dp = 0.dp, val head: Dp = 0.dp, val foot: Dp = 0.dp)
@@ -115,6 +121,22 @@ class TimelineState internal constructor(level: Int?, private var anchor: Timeli
 
   /** Where it goes once there are photos. */
   private var wanted: TimelineAnchor? = null
+
+  /** Puts [row] at the top once the next list is shown, not in this one: a search shown in the grid's place, or ended. */
+  fun showNext(row: RowKey, day: Int) {
+    wanted = TimelineAnchor(row, day, GridModel.UNDER_HEADER)
+  }
+
+  /** Goes where it was asked to while another list was shown, now that its photos are there. */
+  internal fun landWanted() {
+    val to = wanted ?: return
+    val grid = view ?: return
+    val position = grid.model.takeIf { it.hasPhotos }?.snapshot?.positionOf(to) ?: -1
+    if (position >= 0) {
+      grid.jumpTo(position)
+      wanted = null
+    }
+  }
 
   internal fun attach(view: TimelineView) {
     anchor = anchorNow()
@@ -241,7 +263,7 @@ fun Timeline(
         grid.rules = options.rules
         grid.isSelectable = options.isSelectable
         grid.isSmoothScrubbing = options.smoothScrubbing
-        grid.hasScrubber = options.hasScrubber
+        grid.hasScrubber = options.hasScrubber && snapshot?.order != TimelineOrder.Ranked
         grid.hold = hold
         grid.seeThroughTop = seeThroughTop
         with(density) { grid.setRoom(room.topInset.toPx(), room.bottomInset.toPx(), room.head.toPx(), room.foot.toPx(), laneHeight.toFloat()) }
@@ -254,9 +276,22 @@ fun Timeline(
           if (snapshot != null) shown.list = list
           shown.snapshot = snapshot
           if (isFirst) state.wasSeen = true
+          // A search ended or answered anew (search spec 4.1): the place asked for, in the photos now shown.
+          if (!afresh) state.landWanted()
         }
       },
     )
+  }
+  // The page's grid, for a search shown in its place to put it back where it stood (search spec 4.1).
+  val sink = LocalGridPlace.current
+  if (sink != null) DisposableEffect(state, sink) {
+    val held = sink(
+      object : GridPlace {
+        override fun position() = state.position()
+        override fun show(anchor: TimelineAnchor) = state.showNext(anchor.row, anchor.day)
+      },
+    )
+    onDispose { held.close() }
   }
   LaunchedEffect(host, selectionVersion) { host?.grid?.selectionMoved() }
   LaunchedEffect(host, uploadsVersion) { host?.grid?.invalidate() }
@@ -304,7 +339,7 @@ fun rememberTimeOnScreen(state: TimelineState, snapshot: IndexSnapshot?, dayHead
   val words = remember(strings) { AndroidDateWords(strings.locale.locale) }
   var told by remember(words) { mutableStateOf<TimeOnScreen?>(null) }
   LaunchedEffect(state, snapshot, words, dayHeadings) {
-    val list = snapshot?.takeIf { it.size > 0 }
+    val list = snapshot?.takeIf { it.size > 0 && it.order != TimelineOrder.Ranked }
     if (list == null) {
       told = null
       return@LaunchedEffect
