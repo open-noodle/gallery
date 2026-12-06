@@ -13,8 +13,8 @@ import de.opennoodle.gallery.core.api.SyncStatus
 import de.opennoodle.gallery.core.model.Session
 
 /**
- * Files of the albums selected for backup, by [Standing]. [total] is the sum of all but [notSupported], [leftOut], [hashing] and
- * [failing]; the last two are some of [waiting].
+ * Files of the albums selected for backup, by [Standing]. [total] is the sum of all but [notSupported], [leftOut], [keptOff], [hashing]
+ * and [failing]; the last two are some of [waiting].
  */
 data class BackupTotals(
   val total: Int,
@@ -31,6 +31,8 @@ data class BackupTotals(
   val failing: Map<AttemptError, Int>,
   /** The user said so. */
   val leftOut: Int = 0,
+  /** Kept on this phone after the server deleted them for good: the user said so, and they count as [leftOut] does, apart from it. */
+  val keptOff: Int = 0,
   /** Deleted on the server and still on this phone, offered to be deleted here too; some in [inServerTrash] or [heldForAnswer] too. */
   val deletedOnServer: Int = 0,
   /** Of [deletedOnServer], those the server deleted for good: in [total], not uploaded until the user answers, and in no other count. */
@@ -80,6 +82,8 @@ internal suspend fun backupTotals(session: Session, facts: BackupFacts, journal:
   val leftOut = attempts.indices.filter { attempts[it].ignored }.groupingBy { marked.byFile[it] }.eachCount()
   val leftWaiting = leftOut[FileMark.Waiting] ?: 0
   val leftUnreadable = leftOut[FileMark.Unreadable] ?: 0
+  // Of those, what was kept off the server; one in the server's trash is counted there still.
+  val keptOff = attempts.indices.count { attempts[it].keptOff && marked.byFile[it] != FileMark.Other }
   val offered = offeredDeletedOnServer(session, facts, journal)
   // What waits for the user's answer about the server's deletion is not uploaded meanwhile: it leaves those that wait.
   val heldKeys = offered.filterNot { it.isInTrash }.map { it.device }
@@ -93,7 +97,7 @@ internal suspend fun backupTotals(session: Session, facts: BackupFacts, journal:
     // Never below zero (immich-26215): both come from one moment of the core.
     waiting = counts.waiting - known.values.sum() - leftWaiting - held, unreadable = counts.unreadable - leftUnreadable, notSupported = counts.unsupported, hashing = counts.hashing,
     failing = attempts.filterIndexed { i, attempt -> !attempt.ignored && marked.byFile[i] == FileMark.Waiting }.groupingBy { it.error!! }.eachCount(),
-    leftOut = leftWaiting + leftUnreadable, deletedOnServer = offered.size, heldForAnswer = held,
+    leftOut = leftWaiting + leftUnreadable - keptOff, keptOff = keptOff, deletedOnServer = offered.size, heldForAnswer = held,
   )
 }
 

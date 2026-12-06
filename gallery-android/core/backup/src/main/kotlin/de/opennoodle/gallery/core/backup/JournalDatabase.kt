@@ -65,7 +65,7 @@ internal class JournalDatabase private constructor(private val connection: SQLit
   suspend fun close() = withContext(NonCancellable + context) { turn.withLock { connection.close() } }
 
   companion object {
-    private const val LATEST = 4
+    private const val LATEST = 5
 
     suspend fun open(driver: SQLiteDriver, path: String, context: CoroutineContext = Dispatchers.IO): JournalDatabase = withContext(context) {
       val connection = driver.open(path)

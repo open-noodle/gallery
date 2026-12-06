@@ -884,9 +884,13 @@ class BackupEngine(
   /** What the backup screen offers to delete from this phone too, newest first. Empty while checking. */
   suspend fun deletedOnServer(): List<DeletedOnServer> = active?.let { offeredDeletedOnServer(it, facts, journal) }.orEmpty()
 
-  /** Kept on this phone and off the server: left out, as [leaveOut] does, and [retry] takes back. */
+  /**
+   * Kept on this phone and off the server: left out as [leaveOut] does, without a failure, and counted as kept off once the server
+   * deleted it for good. [retry] takes it back.
+   */
   suspend fun keepOnDevice(files: Collection<DeviceKey>) {
-    leaveOut(files.mapNotNull { facts.find(it) })
+    val items = files.mapNotNull { facts.find(it) }
+    active?.let { journal.ignore(it.account, items.map { file -> Source.Device(file.device) to file.version }, clock(), keptOff = true) }
   }
 
   /** Leaves these versions of them out: they are not tried again, and are no failures any more. [retry] takes it back. */

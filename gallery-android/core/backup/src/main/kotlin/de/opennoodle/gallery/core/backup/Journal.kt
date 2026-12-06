@@ -228,9 +228,9 @@ class Journal private constructor(private val db: JournalDatabase, private val s
   suspend fun sending(account: AccountKey, source: Source, version: FileVersion, sha1: Sha1, requestId: String) = write("sending") {
     val (volume, store, media) = source.columns()
     execute(
-      "INSERT INTO attempt VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'sending', 0, 0, 0, 0, NULL, NULL, 0) " +
+      "INSERT INTO attempt VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'sending', 0, 0, 0, 0, NULL, NULL, 0, 0) " +
         "ON CONFLICT (account, volume, store_version, media_id) DO UPDATE SET size = ?5, modified_at = ?6, sha1 = ?7, request_id = ?8, " +
-        "phase = 'sending', ignored = 0, tries = CASE WHEN $SAME_VERSION THEN tries ELSE 0 END",
+        "phase = 'sending', ignored = 0, kept_off = 0, tries = CASE WHEN $SAME_VERSION THEN tries ELSE 0 END",
       account(account), volume, store, media, version.size, version.modifiedAt, sha1, requestId,
     )
   }
@@ -247,7 +247,7 @@ class Journal private constructor(private val db: JournalDatabase, private val s
     val changes = (before?.changes ?: 0) + if (error == AttemptError.Changed) 1 else 0
     val attempt = Attempt(source, version, sha1, before?.requestId.orEmpty(), phase, tries, changes, now, now + wait(tries, changes), error, detail)
     execute(
-      "INSERT INTO attempt VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, 0) " +
+      "INSERT INTO attempt VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, 0, 0) " +
         "ON CONFLICT (account, volume, store_version, media_id) DO UPDATE SET size = ?5, modified_at = ?6, sha1 = ?7, phase = ?9, tries = ?10, " +
         "changes = ?11, failed_at = ?12, next_at = ?13, error = ?14, detail = ?15",
       id, volume, store, media, version.size, version.modifiedAt, sha1, attempt.requestId, phase, tries, changes, now, attempt.nextAt, error,
@@ -286,24 +286,28 @@ class Journal private constructor(private val db: JournalDatabase, private val s
     for (source in sources) {
       val (volume, store, media) = source.columns()
       execute(
-        "UPDATE attempt SET next_at = 0, failed_at = 0, tries = 0, changes = 0, ignored = 0 " +
+        "UPDATE attempt SET next_at = 0, failed_at = 0, tries = 0, changes = 0, ignored = 0, kept_off = 0 " +
           "WHERE account = ?1 AND volume = ?2 AND store_version = ?3 AND media_id = ?4",
         id, volume, store, media,
       )
     }
   }
 
-  /** The user leaves these versions out. Another version is a photo like any other, and so is one that is asked for. */
-  suspend fun ignore(account: AccountKey, files: List<Pair<Source, FileVersion>>, now: Long) = write("ignore") {
+  /**
+   * The user leaves these versions out. Another version is a photo like any other, and so is one that is asked for. One that was
+   * never tried has no failure. [keptOff]: kept on this phone after the server deleted it (owner, 2026-12-06), whatever was tried.
+   */
+  suspend fun ignore(account: AccountKey, files: List<Pair<Source, FileVersion>>, now: Long, keptOff: Boolean = false) = write("ignore") {
     val id = account(account)
     for ((source, version) in files) {
       val (volume, store, media) = source.columns()
       execute(
-        "INSERT INTO attempt VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL, '', 'failed', 1, 0, ?7, ?7, 'Unreadable', NULL, 1) " +
-          "ON CONFLICT (account, volume, store_version, media_id) DO UPDATE SET ignored = 1, " +
-          // Nobody else tries another version of it for this.
-          "tries = CASE WHEN $SAME_VERSION THEN tries ELSE 0 END, size = ?5, modified_at = ?6",
-        id, volume, store, media, version.size, version.modifiedAt, now,
+        "INSERT INTO attempt VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL, '', 'failed', 0, 0, ?7, ?7, NULL, NULL, 1, ?8) " +
+          "ON CONFLICT (account, volume, store_version, media_id) DO UPDATE SET ignored = 1, kept_off = ?8, " +
+          // Nobody else tries another version of it for this, nor says why that one failed.
+          "tries = CASE WHEN $SAME_VERSION THEN tries ELSE 0 END, error = CASE WHEN $SAME_VERSION AND NOT ?8 THEN error END, " +
+          "detail = CASE WHEN $SAME_VERSION AND NOT ?8 THEN detail END, size = ?5, modified_at = ?6",
+        id, volume, store, media, version.size, version.modifiedAt, now, keptOff,
       )
     }
   }
@@ -466,7 +470,7 @@ class Journal private constructor(private val db: JournalDatabase, private val s
       }
       if (key == null) execute("UPDATE manual SET media_id = id WHERE id = ?1", row)
       // A photo that waits for another try is tried now.
-      key?.let { execute("UPDATE attempt SET next_at = 0, failed_at = 0, ignored = 0 WHERE account = ?1 AND volume = ?2 AND store_version = ?3 AND media_id = ?4", id, it.volume, it.storeVersion, it.id) }
+      key?.let { execute("UPDATE attempt SET next_at = 0, failed_at = 0, ignored = 0, kept_off = 0 WHERE account = ?1 AND volume = ?2 AND store_version = ?3 AND media_id = ?4", id, it.volume, it.storeVersion, it.id) }
       single("$MANUAL WHERE id = ?1", row) { manual(it) }!!
     }
   }
@@ -507,6 +511,7 @@ class Journal private constructor(private val db: JournalDatabase, private val s
   private fun attempt(row: SQLiteStatement) = Attempt(
     source(row, 0), FileVersion(row.getLong(3), row.getLong(4), 0), if (row.isNull(5)) null else row.sha1(5), row.getText(6), enumNamed(row.getText(7)), row.int(8), row.int(9),
     row.getLong(10), row.getLong(11), row.textOrNull(12)?.let { enumNamed<AttemptError>(it) }, row.textOrNull(13), row.boolean(14),
+    row.boolean(15),
   )
 
   private fun accepted(row: SQLiteStatement) = Accepted(
@@ -529,7 +534,7 @@ class Journal private constructor(private val db: JournalDatabase, private val s
     private const val KEEP_RUNS = 500
 
     private const val ATTEMPT = "SELECT volume, store_version, media_id, size, modified_at, sha1, request_id, phase, tries, changes, failed_at, " +
-      "next_at, error, detail, ignored FROM attempt"
+      "next_at, error, detail, ignored, kept_off FROM attempt"
     private const val ACCEPTED = "SELECT sha1, remote_id, relation, trashed, accepted_at, synced_at, absent_at FROM accepted"
     private const val MANUAL = "SELECT id, volume, store_version, media_id, path, name, video, created_at, destinations, state, error, detail FROM manual"
 

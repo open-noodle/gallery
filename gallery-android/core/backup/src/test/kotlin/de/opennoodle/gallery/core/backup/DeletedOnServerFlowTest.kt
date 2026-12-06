@@ -95,11 +95,11 @@ class DeletedOnServerFlowTest : BackupTest() {
   }
 
   @Test
-  fun `keep on device leaves them out for good, and trying again uploads the one deleted for good`() = app {
+  fun `keep on device keeps them off the server for good, and trying again uploads the one deleted for good`() = app {
     val files = deletedOnTheWeb()
     engine.keepOnDevice(engine.deletedOnServer().map { it.device })
     assertEquals(emptyMap<String, Boolean>(), offered())
-    assertEquals(1, totals().leftOut)
+    assertEquals(1 to 0, totals().run { keptOff to leftOut })
     assertDone(0, run())
     install.clock += 30L * 86_400_000
     assertDone(0, run())
@@ -109,6 +109,30 @@ class DeletedOnServerFlowTest : BackupTest() {
     syncs()
     // The server has a.jpg again; b.jpg is still kept.
     assertEquals(emptyMap<String, Boolean>(), offered())
+  }
+
+  /** The owner's phone, 2026-12-06: kept, then deleted for good, it was "Left out by you" as a photo this phone could not read. */
+  @Test
+  fun `one kept on the device is kept off the server once deleted for good, says no failure, and uploads once when wanted again`() = app {
+    deletedOnTheWeb()
+    engine.keepOnDevice(engine.deletedOnServer().map { it.device })
+    // b.jpg is still in the server's trash: it stays there, and is offered no more.
+    assertEquals(mapOf(BackupGroup.KeptOff to listOf("a.jpg"), BackupGroup.InServerTrash to listOf("b.jpg")), lists())
+    cloud.delete(cloud.of(me).single { it.name == "b.jpg" })
+    syncs()
+    assertEquals(mapOf(BackupGroup.KeptOff to listOf("a.jpg", "b.jpg")), lists().mapValues { it.value.sorted() })
+    assertEquals(listOf(null, null), all(BackupGroup.KeptOff).map { it.reason })
+    assertEquals(2 to 0, totals().run { keptOff to leftOut })
+    assertEquals(emptyMap<String, Boolean>(), offered())
+    assertDone(0, run())
+    val b = all(BackupGroup.KeptOff).single { it.item.name == "b.jpg" }.item.device
+    engine.retry(listOf(b))
+    assertDone(1, run())
+    assertDone(0, run())
+    assertEquals(4, uploads().size)
+    assertEquals("b.jpg", uploads().last().name)
+    syncs()
+    assertEquals(mapOf(BackupGroup.KeptOff to listOf("a.jpg")), lists())
   }
 
   @Test

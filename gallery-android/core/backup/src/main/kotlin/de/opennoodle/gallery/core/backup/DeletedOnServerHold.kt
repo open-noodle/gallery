@@ -7,7 +7,7 @@ import de.opennoodle.gallery.core.model.Session
 
 // Photos deleted on the server that are still on this phone wait for the user's answer (owner, 2026-12-06, as on iOS): the user
 // deleted them on purpose, so backup does not upload them again while they are offered. Delete takes them off the phone; Keep leaves
-// them out (the "Left out" group, where Try again undoes it). Until then they count in no group of the backup screen, only on its card.
+// them out as kept off the server (the "Kept off the server" group once deleted for good, where Upload again undoes it). Until then they count in no group of the backup screen, only on its card.
 
 /**
  * What [BackupFacts.deletedOnServer] lists, less what the user left out and what is on its way to the server again: the journal knows

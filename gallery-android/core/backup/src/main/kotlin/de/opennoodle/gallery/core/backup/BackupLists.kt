@@ -22,7 +22,11 @@ enum class BackupGroup {
   NeedsAttention,
   InServerTrash,
   NotSupported,
+  /** Without those of [KeptOff]. */
   LeftOut,
+
+  /** Kept on this phone after the server deleted them for good (owner, 2026-12-06). */
+  KeptOff,
 }
 
 /** [reason] is why it is not uploaded, where that is a question. [remote] is what the server has of it, or instead of it. */
@@ -59,17 +63,25 @@ internal class BackupLists(
       val page = facts.selected(session, after, limit, SelectedPart.Unsupported)
       BackupPhotos(page.map { BackupPhoto(it.item, null) }, next(page, limit))
     }
-    BackupGroup.LeftOut -> {
-      val left = journal.attempts(session.account).filter { it.ignored }
-      val files = facts.files(session, left.mapNotNull { (it.source as? Source.Device)?.key }).filter { it.isOpen }
-      BackupPhotos(
-        files.mapNotNull { file ->
-          val attempt = left.single { (it.source as? Source.Device)?.key == file.item.device }
-          if (attempt.isOf(file.item.version)) BackupPhoto(file.item, photoReason(file.hash, attempt, noRoom = false)) else null
-        },
-        null,
-      )
-    }
+    BackupGroup.LeftOut -> left(session, keptOff = false)
+    BackupGroup.KeptOff -> left(session, keptOff = true)
+  }
+
+  /**
+   * What the user left out, or kept off the server, at the version there is now. Why it failed where it did, or could not be read;
+   * nothing where it never failed: it is there because the user said so.
+   */
+  private suspend fun left(session: Session, keptOff: Boolean): BackupPhotos {
+    val left = journal.attempts(session.account).filter { it.ignored && it.keptOff == keptOff }
+    val files = facts.files(session, left.mapNotNull { (it.source as? Source.Device)?.key }).filter { it.isOpen }
+    return BackupPhotos(
+      files.mapNotNull { file ->
+        val attempt = left.single { (it.source as? Source.Device)?.key == file.item.device }
+        val failed = !keptOff && (attempt.error != null || file.hash == FileHash.Unreadable)
+        if (attempt.isOf(file.item.version)) BackupPhoto(file.item, if (failed) photoReason(file.hash, attempt, noRoom = false) else null) else null
+      },
+      null,
+    )
   }
 
   /** The server has none of it and would take it. */

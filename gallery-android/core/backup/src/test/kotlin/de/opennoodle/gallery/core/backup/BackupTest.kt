@@ -89,6 +89,7 @@ abstract class BackupTest {
         BackupGroup.Waiting to totals.waiting - failing, BackupGroup.Failed to failing + totals.unreadable, BackupGroup.Confirming to totals.confirming,
         BackupGroup.KeptAsDuplicate to totals.keptAsDuplicate, BackupGroup.NeedsAttention to totals.needsAttention,
         BackupGroup.InServerTrash to totals.inServerTrash, BackupGroup.NotSupported to totals.notSupported, BackupGroup.LeftOut to totals.leftOut,
+        BackupGroup.KeptOff to totals.keptOff,
       ),
       lists.mapValues { it.value.size },
     )

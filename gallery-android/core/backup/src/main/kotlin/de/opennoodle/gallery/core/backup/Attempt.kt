@@ -42,6 +42,8 @@ data class Attempt(
   val detail: String?,
   /** The user leaves this version out. */
   val ignored: Boolean = false,
+  /** Of those [ignored]: kept on this phone after the server deleted it, never failed (owner, 2026-12-06). */
+  val keptOff: Boolean = false,
 ) {
   fun isOf(other: FileVersion) = version.size == other.size && version.modifiedAt == other.modifiedAt
 }

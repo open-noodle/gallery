@@ -97,6 +97,7 @@ class ListsTest : BackupTest() {
     cloud.before = { null }
     assertDone(0, run())
     assertEquals(mapOf(BackupGroup.LeftOut to listOf("large.jpg")), lists())
+    assertEquals("why it failed stays said", "TooLarge", all(BackupGroup.LeftOut).single().reason!!::class.simpleName)
     assertEquals(listOf(1, 1, 0, 1), totals().run { listOf(total, backedUp, waiting, leftOut) })
     // Nor with everything that failed, nor in another process.
     engine.retryFailed()
@@ -115,6 +116,21 @@ class ListsTest : BackupTest() {
   }
 
   @Test
+  fun `one left out that never failed is said to be left out, not to have failed`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    index()
+    syncs()
+    engine.leaveOut(listOf(item("a.jpg")))
+    assertEquals(mapOf(BackupGroup.LeftOut to listOf("a.jpg")), lists())
+    assertNull(all(BackupGroup.LeftOut).single().reason)
+    assertEquals(0 to 1, totals().run { keptOff to leftOut })
+    assertDone(0, run())
+    engine.retry(listOf(item("a.jpg").device))
+    assertDone(1, run())
+  }
+
+  @Test
   fun `one that cannot be read can be left out too`() = app {
     phone.add("broken.jpg")
     setUp(me)
@@ -124,6 +140,7 @@ class ListsTest : BackupTest() {
     assertEquals(mapOf(BackupGroup.Failed to listOf("broken.jpg")), lists())
     engine.leaveOut(listOf(item("broken.jpg")))
     assertEquals(mapOf(BackupGroup.LeftOut to listOf("broken.jpg")), lists())
+    assertEquals("this one could not be read", PhotoReason.Unreadable, all(BackupGroup.LeftOut).single().reason)
     assertEquals(0, totals().total)
     engine.retry(listOf(item("broken.jpg").device))
     assertEquals(mapOf(BackupGroup.Waiting to listOf("broken.jpg")), lists())

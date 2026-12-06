@@ -51,10 +51,10 @@ class JournalTest {
     val connection = driver.open(file.path)
     val sql = connection.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").use { buildList { while (it.step()) add(it.getText(0)) } }
     assertEquals(listOf("accepted", "account", "album_added", "album_link", "attempt", "followup", "install", "manual", "run", "watch"), sql)
-    assertEquals(4L, connection.prepare("PRAGMA user_version").use { it.step(); it.getLong(0) })
+    assertEquals(5L, connection.prepare("PRAGMA user_version").use { it.step(); it.getLong(0) })
     connection.close()
     // Editing a script that has shipped leaves installations behind: add another one.
-    for ((i, shipped) in listOf(SCHEMA_1, SCHEMA_2, SCHEMA_3, SCHEMA_4).withIndex()) {
+    for ((i, shipped) in listOf(SCHEMA_1, SCHEMA_2, SCHEMA_3, SCHEMA_4, SCHEMA_5).withIndex()) {
       val digest = Sha1(Sha1.digest().digest(JournalDatabase.script(i + 1).encodeToByteArray())).hex
       assertEquals("schema/${i + 1}.sql was changed", shipped, digest)
     }
@@ -77,6 +77,47 @@ class JournalTest {
       assertEquals(Watch(), watch())
       assertEquals(emptyList<BackgroundRun>(), runs(me, 10))
     }
+  }
+
+  /**
+   * Version 4 wrote what the user left out without a try as a failure the phone could not read, also when they kept a photo the
+   * server deleted (owner, 2026-12-06). Those say nothing failed now; real failures stay as they were.
+   */
+  @Test
+  fun `a journal of version 4 no longer says a photo left out without a try could not be read`() {
+    driver.open(file.path).apply {
+      val scripts = (1..4).joinToString("\n") { JournalDatabase.script(it) }
+      val statements = scripts.lineSequence().map { it.substringBefore("--").trimEnd() }.filter { it.isNotBlank() }.joinToString("\n")
+      for (sql in statements.split(";").map { it.trim() }.filter { it.isNotEmpty() } + listOf(
+        "INSERT INTO account (id, user_id, local) VALUES (1, x'00000000000000010000000000000001', 'here')",
+        // As ignore() wrote it, left out at 5, and once more after a try again.
+        "INSERT INTO attempt VALUES (1, 'external', 'v1', 7, 10, 20, NULL, '', 'failed', 1, 0, 5, 5, 'Unreadable', NULL, 1)",
+        "INSERT INTO attempt VALUES (1, 'external', 'v1', 8, 10, 20, NULL, '', 'failed', 1, 0, 0, 0, 'Unreadable', NULL, 1)",
+        // Failures that were real, one of them left out, and one that could not be read, tried again by the user.
+        "INSERT INTO attempt VALUES (1, 'external', 'v1', 9, 10, 20, NULL, 'r', 'failed', 2, 0, 5, 6000, 'toolarge', '413', 1)",
+        "INSERT INTO attempt VALUES (1, 'external', 'v1', 10, 10, 20, NULL, '', 'failed', 1, 0, 0, 0, 'unreadable', NULL, 0)",
+        "PRAGMA user_version = 4",
+      )) prepare(sql).use { while (it.step()) continue }
+      close()
+    }
+    journal {
+      val byId = attempts(me).associateBy { (it.source as Source.Device).key.id }
+      assertEquals(listOf(null, null, AttemptError.TooLarge, AttemptError.Unreadable), listOf(7L, 8L, 9L, 10L).map { byId.getValue(it).error })
+      assertEquals(listOf(true, true, true, false), listOf(7L, 8L, 9L, 10L).map { byId.getValue(it).ignored })
+      assertEquals("nothing was kept off by version 4", false, byId.values.any { it.keptOff })
+    }
+  }
+
+  @Test
+  fun `a photo kept off the server is left out without a failure, and is not any more once tried again`() = journal {
+    val left = Source.Device(DeviceKey("external", "v1", 8))
+    ignore(me, listOf(photo to ofFile), 5, keptOff = true)
+    ignore(me, listOf(left to ofFile), 5)
+    val (kept, plain) = attempts(me, listOf(photo, left)).map { it!! }
+    assertEquals(listOf(true, true, null), listOf(kept.ignored, kept.keptOff, kept.error))
+    assertEquals(listOf(true, false, null), listOf(plain.ignored, plain.keptOff, plain.error))
+    retry(me, listOf(photo))
+    assertEquals(false to false, attempts(me, listOf(photo)).single()!!.let { it.ignored to it.keptOff })
   }
 
   @Test
@@ -397,5 +438,6 @@ class JournalTest {
     const val SCHEMA_2 = "ff0088dde1d11b5964490c00cf1d48d15c90484f"
     const val SCHEMA_3 = "865a26de785c3135d76a98db3184acde62f9654e"
     const val SCHEMA_4 = "4f739b302291ed45b62ed8184ccd98159dde4fdf"
+    const val SCHEMA_5 = "28b94db7b62f11b4ed40677da4de5aeb63d5ad25"
   }
 }
