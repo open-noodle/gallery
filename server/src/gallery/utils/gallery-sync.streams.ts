@@ -4,6 +4,7 @@ import { MemoryType, SyncEntityType, SyncRequestType } from 'src/enum.js';
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
 import { SyncBackfillOptions, SyncQueryOptions } from 'src/repositories/sync.repository.js';
 import { SyncAck } from 'src/types.js';
+import { asDateString } from 'src/utils/date.js';
 import {
   CheckpointMap,
   getStartId,
@@ -16,6 +17,13 @@ import {
 
 // Gallery's sync request types, in stream order. SyncService streams them after upstream's types and
 // before the memory types (see `order`).
+// shared_space_person.birthDate is a Postgres `date`, which the driver reads as a midnight-UTC Date; the payload
+// promises YYYY-MM-DD, as the REST response does (asDateString).
+const withDateOnlyBirthDate = <T extends { birthDate: string | Date | null }>(data: T) => ({
+  ...data,
+  birthDate: asDateString(data.birthDate),
+});
+
 const GALLERY_SYNC_ORDER = [
   // Shared spaces — wired in Task 10. Order: parent metadata before assets, exifs after assets.
   SyncRequestType.SharedSpacesV1,
@@ -52,6 +60,13 @@ const GALLERY_SYNC_ORDER = [
   SyncRequestType.SharedSpaceAlbumAssetExifsV1,
   // After every stream that delivers the stacked photos (mobile needs no order: stack_id has no foreign key).
   SyncRequestType.SharedSpaceStacksV1,
+  // Space people for the native apps (specs/2026-12-04-space-people-sync-design.md): after every stream that
+  // delivers the photos their faces sit on, before the favorites overlay and the memory types.
+  SyncRequestType.SharedSpacePeopleV1,
+  SyncRequestType.SharedSpaceAssetFacesV1,
+  SyncRequestType.SharedSpacePersonFacesV1,
+  SyncRequestType.SharedSpacePersonAliasesV1,
+  SyncRequestType.SpacePersonFavoritesV1,
   // #763: favorites reference assets a viewer does not own, so this overlay stream sits after
   // EVERY asset-delivering stream (own, partner, album, library, shared-space, space-album) —
   // same delivering-stream-first pattern as PartnerAssetExifsV1. It stays BEFORE the memory types
@@ -159,6 +174,65 @@ class GallerySyncHandlers {
     }
   }
 
+  // The viewer's own names for space people (specs/2026-12-04-space-people-sync-design.md): deletes then upserts,
+  // like syncAssetFavoritesV1.
+  async syncSharedSpacePersonAliasesV1(options: SyncQueryOptions, response: Writable, checkpointMap: CheckpointMap) {
+    const deleteType = SyncEntityType.SharedSpacePersonAliasDeleteV1;
+    const deletes = this.syncRepository.sharedSpacePersonAlias.getDeletes({
+      ...options,
+      ack: checkpointMap[deleteType],
+    });
+    for await (const { id, ...data } of deletes) {
+      await send(response, { type: deleteType, ids: [id], data });
+    }
+
+    const upsertType = SyncEntityType.SharedSpacePersonAliasV1;
+    const upserts = this.syncRepository.sharedSpacePersonAlias.getUpserts({
+      ...options,
+      ack: checkpointMap[upsertType],
+    });
+    for await (const { updateId, ...data } of upserts) {
+      await send(response, { type: upsertType, ids: [updateId], data });
+    }
+  }
+
+  // The viewer's favorites on space people (specs/2026-12-04-space-people-sync-design.md): the two tables behind
+  // identityFavorite, each as deletes then upserts like syncAssetFavoritesV1.
+  async syncSpacePersonFavoritesV1(options: SyncQueryOptions, response: Writable, checkpointMap: CheckpointMap) {
+    const favoriteDeleteType = SyncEntityType.FaceIdentityFavoriteDeleteV1;
+    const favoriteDeletes = this.syncRepository.faceIdentityFavorite.getDeletes({
+      ...options,
+      ack: checkpointMap[favoriteDeleteType],
+    });
+    for await (const { id, ...data } of favoriteDeletes) {
+      await send(response, { type: favoriteDeleteType, ids: [id], data });
+    }
+
+    const favoriteType = SyncEntityType.FaceIdentityFavoriteV1;
+    const favorites = this.syncRepository.faceIdentityFavorite.getUpserts({
+      ...options,
+      ack: checkpointMap[favoriteType],
+    });
+    for await (const { updateId, ...data } of favorites) {
+      await send(response, { type: favoriteType, ids: [updateId], data });
+    }
+
+    const linkDeleteType = SyncEntityType.PersonIdentityDeleteV1;
+    const linkDeletes = this.syncRepository.personIdentity.getDeletes({
+      ...options,
+      ack: checkpointMap[linkDeleteType],
+    });
+    for await (const { id, ...data } of linkDeletes) {
+      await send(response, { type: linkDeleteType, ids: [id], data });
+    }
+
+    const linkType = SyncEntityType.PersonIdentityV1;
+    const links = this.syncRepository.personIdentity.getUpserts({ ...options, ack: checkpointMap[linkType] });
+    for await (const { updateId, ...data } of links) {
+      await send(response, { type: linkType, ids: [updateId], data });
+    }
+  }
+
   async syncSharedSpacesV1(options: SyncQueryOptions, response: Writable, checkpointMap: CheckpointMap) {
     const deleteType = SyncEntityType.SharedSpaceDeleteV1;
     const deletes = this.syncRepository.sharedSpace.getDeletes({ ...options, ack: checkpointMap[deleteType] });
@@ -225,6 +299,198 @@ class GallerySyncHandlers {
     const upserts = this.syncRepository.sharedSpaceMember.getUpserts({ ...options, ack: checkpointMap[upsertType] });
     for await (const { updateId, ...data } of upserts) {
       await send(response, { type: upsertType, ids: [updateId], data });
+    }
+  }
+
+  // Space people (specs/2026-12-04-space-people-sync-design.md): the same deletes, backfill-on-join and upserts as
+  // syncSharedSpaceMembersV1.
+  async syncSharedSpacePeopleV1(
+    options: SyncQueryOptions,
+    response: Writable,
+    checkpointMap: CheckpointMap,
+    sessionId: string,
+  ) {
+    const deleteType = SyncEntityType.SharedSpacePersonDeleteV1;
+    const deletes = this.syncRepository.sharedSpacePerson.getDeletes({ ...options, ack: checkpointMap[deleteType] });
+    for await (const { id, ...data } of deletes) {
+      await send(response, { type: deleteType, ids: [id], data });
+    }
+
+    const backfillType = SyncEntityType.SharedSpacePersonBackfillV1;
+    const backfillCheckpoint = checkpointMap[backfillType];
+    const spaces = await this.syncRepository.sharedSpace.getCreatedAfter({
+      ...options,
+      afterCreateId: backfillCheckpoint?.updateId,
+    });
+    const upsertType = SyncEntityType.SharedSpacePersonV1;
+    const upsertCheckpoint = checkpointMap[upsertType];
+    if (upsertCheckpoint) {
+      const endId = upsertCheckpoint.updateId;
+
+      for (const space of spaces) {
+        const createId = space.createId;
+        if (isEntityBackfillComplete(createId, backfillCheckpoint)) {
+          continue;
+        }
+
+        const startId = getStartId(createId, backfillCheckpoint);
+        const backfill = this.syncRepository.sharedSpacePerson.getBackfill(
+          { ...options, afterUpdateId: startId, beforeUpdateId: endId },
+          space.id,
+        );
+
+        for await (const { updateId, ...data } of backfill) {
+          await send(response, { type: backfillType, ids: [createId, updateId], data: withDateOnlyBirthDate(data) });
+        }
+
+        await sendEntityBackfillCompleteAck(response, backfillType, createId);
+      }
+    } else if (spaces.length > 0) {
+      await this.upsertBackfillCheckpoint({
+        type: backfillType,
+        sessionId,
+        createId: spaces.at(-1)!.createId,
+      });
+    }
+
+    const upserts = this.syncRepository.sharedSpacePerson.getUpserts({ ...options, ack: upsertCheckpoint });
+    for await (const { updateId, ...data } of upserts) {
+      await send(response, { type: upsertType, ids: [updateId], data: withDateOnlyBirthDate(data) });
+    }
+  }
+
+  // Which face belongs to which space person (specs/2026-12-04-space-people-sync-design.md): the same deletes,
+  // backfill-on-join and upserts as syncSharedSpaceToAssetsV1. A merge arrives as a delete of the old link, then an
+  // upsert of the new one.
+  async syncSharedSpacePersonFacesV1(
+    options: SyncQueryOptions,
+    response: Writable,
+    checkpointMap: CheckpointMap,
+    sessionId: string,
+  ) {
+    const deleteType = SyncEntityType.SharedSpacePersonFaceDeleteV1;
+    const deletes = this.syncRepository.sharedSpacePersonFace.getDeletes({
+      ...options,
+      ack: checkpointMap[deleteType],
+    });
+    for await (const { id, ...data } of deletes) {
+      await send(response, { type: deleteType, ids: [id], data });
+    }
+
+    const backfillType = SyncEntityType.SharedSpacePersonFaceBackfillV1;
+    const backfillCheckpoint = checkpointMap[backfillType];
+    const spaces = await this.syncRepository.sharedSpace.getCreatedAfter({
+      ...options,
+      afterCreateId: backfillCheckpoint?.updateId,
+    });
+    const upsertType = SyncEntityType.SharedSpacePersonFaceV1;
+    const upsertCheckpoint = checkpointMap[upsertType];
+    if (upsertCheckpoint) {
+      const endId = upsertCheckpoint.updateId;
+
+      for (const space of spaces) {
+        const createId = space.createId;
+        if (isEntityBackfillComplete(createId, backfillCheckpoint)) {
+          continue;
+        }
+
+        const startId = getStartId(createId, backfillCheckpoint);
+        const backfill = this.syncRepository.sharedSpacePersonFace.getBackfill(
+          { ...options, afterUpdateId: startId, beforeUpdateId: endId },
+          space.id,
+        );
+
+        for await (const { updateId, ...data } of backfill) {
+          await send(response, { type: backfillType, ids: [createId, updateId], data });
+        }
+
+        await sendEntityBackfillCompleteAck(response, backfillType, createId);
+      }
+    } else if (spaces.length > 0) {
+      await this.upsertBackfillCheckpoint({
+        type: backfillType,
+        sessionId,
+        createId: spaces.at(-1)!.createId,
+      });
+    }
+
+    const upserts = this.syncRepository.sharedSpacePersonFace.getUpserts({ ...options, ack: upsertCheckpoint });
+    for await (const { updateId, ...data } of upserts) {
+      await send(response, { type: upsertType, ids: [updateId], data });
+    }
+  }
+
+  // The faces on space photos (specs/2026-12-04-space-people-sync-design.md): the same backfill, update and create
+  // passes as syncSharedSpaceAssetsV1, keyed on the person-face link instead of the space-asset row.
+  async syncSharedSpaceAssetFacesV1(
+    options: SyncQueryOptions,
+    response: Writable,
+    checkpointMap: CheckpointMap,
+    sessionId: string,
+  ) {
+    const backfillType = SyncEntityType.SharedSpaceAssetFaceBackfillV1;
+    const backfillCheckpoint = checkpointMap[backfillType];
+    const spaces = await this.syncRepository.sharedSpace.getCreatedAfter({
+      ...options,
+      afterCreateId: backfillCheckpoint?.updateId,
+    });
+    const updateType = SyncEntityType.SharedSpaceAssetFaceUpdateV1;
+    const createType = SyncEntityType.SharedSpaceAssetFaceCreateV1;
+    const updateCheckpoint = checkpointMap[updateType];
+    const createCheckpoint = checkpointMap[createType];
+    if (createCheckpoint) {
+      const endId = createCheckpoint.updateId;
+
+      for (const space of spaces) {
+        const createId = space.createId;
+        if (isEntityBackfillComplete(createId, backfillCheckpoint)) {
+          continue;
+        }
+
+        const startId = getStartId(createId, backfillCheckpoint);
+        const backfill = this.syncRepository.sharedSpaceAssetFace.getBackfill(
+          { ...options, afterUpdateId: startId, beforeUpdateId: endId },
+          space.id,
+        );
+
+        for await (const { updateId, ...data } of backfill) {
+          await send(response, { type: backfillType, ids: [createId, updateId], data });
+        }
+
+        await sendEntityBackfillCompleteAck(response, backfillType, createId);
+      }
+    } else if (spaces.length > 0) {
+      await this.upsertBackfillCheckpoint({
+        type: backfillType,
+        sessionId,
+        createId: spaces.at(-1)!.createId,
+      });
+    }
+
+    if (createCheckpoint) {
+      const updates = this.syncRepository.sharedSpaceAssetFace.getUpdates(
+        { ...options, ack: updateCheckpoint },
+        createCheckpoint,
+      );
+      for await (const { updateId, ...data } of updates) {
+        // The face id breaks ties between faces of one photo (SharedSpaceAssetFaceSync.getUpdates).
+        await send(response, { type: updateType, ids: [updateId, data.id], data });
+      }
+    }
+
+    const creates = this.syncRepository.sharedSpaceAssetFace.getCreates({ ...options, ack: createCheckpoint });
+    let first = true;
+    for await (const { updateId, ...data } of creates) {
+      if (first) {
+        await send(response, {
+          type: SyncEntityType.SyncAckV1,
+          data: {},
+          ackType: SyncEntityType.SharedSpaceAssetFaceUpdateV1,
+          ids: [options.nowId],
+        });
+        first = false;
+      }
+      await send(response, { type: createType, ids: [updateId], data });
     }
   }
 
@@ -1189,6 +1455,15 @@ const handlers = ({
     [SyncRequestType.SharedSpaceToAssetsV1]: () =>
       h.syncSharedSpaceToAssetsV1(options, response, checkpointMap, sessionId),
     [SyncRequestType.SharedSpaceStacksV1]: () => h.syncSharedSpaceStacksV1(options, response, checkpointMap, sessionId),
+    // Space people handlers (specs/2026-12-04-space-people-sync-design.md).
+    [SyncRequestType.SharedSpacePeopleV1]: () => h.syncSharedSpacePeopleV1(options, response, checkpointMap, sessionId),
+    [SyncRequestType.SharedSpaceAssetFacesV1]: () =>
+      h.syncSharedSpaceAssetFacesV1(options, response, checkpointMap, sessionId),
+    [SyncRequestType.SharedSpacePersonFacesV1]: () =>
+      h.syncSharedSpacePersonFacesV1(options, response, checkpointMap, sessionId),
+    [SyncRequestType.SharedSpacePersonAliasesV1]: () =>
+      h.syncSharedSpacePersonAliasesV1(options, response, checkpointMap),
+    [SyncRequestType.SpacePersonFavoritesV1]: () => h.syncSpacePersonFavoritesV1(options, response, checkpointMap),
     // Library sync handlers.
     [SyncRequestType.LibrariesV1]: () => h.syncLibrariesV1(options, response, checkpointMap),
     [SyncRequestType.LibraryAssetsV1]: () => h.syncLibraryAssetsV1(options, response, checkpointMap, sessionId),
@@ -1225,6 +1500,11 @@ const cleanupAuditTables = async (repository: GallerySyncRepository, daysAgo: nu
   await repository.sharedSpaceAlbumHidden.cleanupAuditTable(daysAgo);
   await repository.sharedSpaceAlbumFolder.cleanupAuditTable(daysAgo);
   await repository.sharedSpaceAlbumToAsset.cleanupAuditTable(daysAgo);
+  await repository.sharedSpacePerson.cleanupAuditTable(daysAgo);
+  await repository.sharedSpacePersonFace.cleanupAuditTable(daysAgo);
+  await repository.sharedSpacePersonAlias.cleanupAuditTable(daysAgo);
+  await repository.faceIdentityFavorite.cleanupAuditTable(daysAgo);
+  await repository.personIdentity.cleanupAuditTable(daysAgo);
 };
 
 /** Gallery's sync streams, hooked into SyncService at one spread, one order call and one cleanup call. */

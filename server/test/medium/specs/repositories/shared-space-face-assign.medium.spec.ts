@@ -218,7 +218,7 @@ describe('attach idempotence (F-14)', () => {
 
     const rows = await defaultDatabase
       .selectFrom('shared_space_person_face')
-      .selectAll()
+      .select(['personId', 'assetFaceId'])
       .where('assetFaceId', '=', faceId)
       .execute();
     expect(rows).toHaveLength(1);
@@ -281,7 +281,7 @@ describe('the owner-named override re-points the face for everyone (F-36 revised
     // The space's own projection shows the face under Anna's person.
     const projectionRows = await defaultDatabase
       .selectFrom('shared_space_person_face')
-      .selectAll()
+      .select(['personId', 'assetFaceId'])
       .where('assetFaceId', '=', faceId)
       .execute();
     expect(projectionRows).toEqual([{ personId: spacePerson.id, assetFaceId: faceId }]);
@@ -386,7 +386,7 @@ describe('an owner outside the space keeps their library untouched (§3, F-6)', 
     // The space shows the face under Anna's person...
     const projectionRows = await defaultDatabase
       .selectFrom('shared_space_person_face')
-      .selectAll()
+      .select(['personId', 'assetFaceId'])
       .where('assetFaceId', '=', faceId)
       .execute();
     expect(projectionRows).toEqual([{ personId: spacePerson.id, assetFaceId: faceId }]);
@@ -566,7 +566,7 @@ describe('concurrent attach to the same face (F-37)', () => {
 
     const rows = await defaultDatabase
       .selectFrom('shared_space_person_face')
-      .selectAll()
+      .select(['personId', 'assetFaceId'])
       .where('assetFaceId', '=', faceId)
       .execute();
     expect(rows).toHaveLength(1);
@@ -951,7 +951,7 @@ describe('createSpacePerson', () => {
 
     const projectionRows = await defaultDatabase
       .selectFrom('shared_space_person_face')
-      .selectAll()
+      .select(['personId', 'assetFaceId'])
       .where('assetFaceId', '=', faceId)
       .execute();
     expect(projectionRows).toEqual([{ personId: person.id, assetFaceId: faceId }]);
@@ -1044,7 +1044,7 @@ describe('createSpacePerson', () => {
 
     const projectionRows = await defaultDatabase
       .selectFrom('shared_space_person_face')
-      .selectAll()
+      .select(['personId', 'assetFaceId'])
       .where('assetFaceId', '=', faceId)
       .execute();
     expect(projectionRows).toEqual([{ personId: existingPerson.id, assetFaceId: faceId }]);
@@ -1394,7 +1394,7 @@ describe('createSpaceAssetFace', () => {
 
     const projectionRows = await defaultDatabase
       .selectFrom('shared_space_person_face')
-      .selectAll()
+      .select(['personId', 'assetFaceId'])
       .where('assetFaceId', '=', result.id)
       .execute();
     expect(projectionRows).toEqual([{ personId: person.id, assetFaceId: result.id }]);
@@ -1654,7 +1654,7 @@ describe('deleteSpaceAssetFace', () => {
 
     const projectionRows = await defaultDatabase
       .selectFrom('shared_space_person_face')
-      .selectAll()
+      .select(['personId', 'assetFaceId'])
       .where('assetFaceId', '=', drawn.id)
       .execute();
     expect(projectionRows).toEqual([]);
@@ -1703,7 +1703,7 @@ describe('deleteSpaceAssetFace', () => {
     expect(face).toBeDefined();
     const projectionRows = await defaultDatabase
       .selectFrom('shared_space_person_face')
-      .selectAll()
+      .select(['personId', 'assetFaceId'])
       .where('assetFaceId', '=', faceId)
       .execute();
     expect(projectionRows).toEqual([{ personId: person.id, assetFaceId: faceId }]);
