@@ -49,6 +49,11 @@ interface DetailsSource {
 
   fun canOpen(route: Route): Boolean
 
+  /** The Library searched for [tag] alone (search spec 4.5, D14); the viewer makes way. Only where [canSearchTags]. */
+  fun searchTag(tag: Tag) = Unit
+
+  val canSearchTags: Boolean get() = false
+
   /** In another app that shows maps. */
   fun viewPlace(at: GeoPoint)
 
