@@ -73,6 +73,16 @@ class TypingTest {
     assertTrue(greyed.all { it.isGreyed && it.primary == null })
   }
 
+  /** The selection's own actions come first, then the bar's, Share first wherever the bar has it, each run by `selection:<id>`. */
+  @Test
+  fun `the selection's actions put Share first`() {
+    val bar = listOf("favorite", "delete", "share").map { SelectionActionEntry(it, WidgetText.Key(it), "Symbol") }
+    assertEquals(
+      listOf("addToAlbum", "createAlbum", "addToSpace", "selection:share", "selection:favorite", "selection:delete"),
+      TypingAction.selection(bar).map { it.id },
+    )
+  }
+
   /** The earlier field still offers names, now by the fuzzy rule with iOS's limits, and months in the language shown. */
   @Test
   fun `the earlier field's matcher answers on the fuzzy rule`() {

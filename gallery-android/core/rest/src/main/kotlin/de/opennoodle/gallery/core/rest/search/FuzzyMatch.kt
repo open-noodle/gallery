@@ -33,7 +33,7 @@ object Fuzzy {
   fun fold(text: String): String {
     val plain = StringBuilder(text.length)
     for (c in text) {
-      if (c in '̀'..'ͯ') continue
+      if (c in '\u0300'..'\u036F') continue
       val letters = plainByLetter[c]
       if (letters != null) plain.append(letters) else plain.append(c)
     }
@@ -168,4 +168,4 @@ object Fuzzy {
 }
 
 /** Dart's `String.trim`: Unicode White_Space and the byte order mark. */
-internal fun dartTrim(text: String): String = text.trim { it.isWhitespace() || it == '﻿' || it == '\u0085' }
+internal fun dartTrim(text: String): String = text.trim { it.isWhitespace() || it == '\uFEFF' || it == '\u0085' }

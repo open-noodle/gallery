@@ -473,6 +473,61 @@
       ]
     },
     {
+      "id": "[fixture-only] Android search spec 6.1, O4 > the whole name typed is the most exact",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "ranked",
+          "input": {
+            "items": [
+              [
+                "Anna Lee",
+                9
+              ],
+              [
+                "Anna",
+                2
+              ]
+            ],
+            "typed": "anna"
+          },
+          "expected": {
+            "names": [
+              "Anna",
+              "Anna Lee"
+            ]
+          }
+        },
+        {
+          "fn": "ranked",
+          "input": {
+            "items": [
+              [
+                "Trip to Kyoto",
+                50
+              ],
+              [
+                "Kyoto trip",
+                9
+              ],
+              [
+                "Kyoto",
+                1
+              ]
+            ],
+            "typed": "kyoto trip"
+          },
+          "expected": {
+            "names": [
+              "Kyoto trip",
+              "Trip to Kyoto"
+            ]
+          }
+        }
+      ],
+      "note": "Exactness counts the typed words matched whole, plus one when the typed words are the name's words (B7). Equal exactness falls to the count."
+    },
+    {
       "id": "gallery-ios/Tests/CoreModelTests/FuzzyMatchTests.swift > theSameName",
       "tags": [],
       "steps": [
