@@ -45,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -64,6 +65,7 @@ import de.opennoodle.gallery.core.rest.search.SearchOrder
 import de.opennoodle.gallery.core.rest.search.SearchState
 import de.opennoodle.gallery.core.rest.search.SearchWidgetId
 import de.opennoodle.gallery.core.rest.search.TypingModel
+import de.opennoodle.gallery.core.rest.search.withouts
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.OnBack
 import androidx.compose.animation.AnimatedVisibility
@@ -163,19 +165,27 @@ internal fun SearchBar(model: SearchModel, onClose: () -> Unit, ui: TypingUi, mo
 }
 
 /**
- * The bottom of a search with its filters (search spec 4.1, 4.2, 4.4): the quick bar above the field and its ✕, a widget's picker
- * over both while one is open, and while typing the panel in the bar's place. [onFilters] opens the Filters page, [onEdit] it in edit
- * mode (21e). [typing] is the session's. An open picker or panel is not kept across process death (5.4).
+ * The bottom of a search with its filters (search spec 4.1, 4.2, 4.3, 4.4): the quick bar above the field and its ✕, while typing the
+ * panel in the bar's place, the Filters page over everything while it is open, and a widget's picker over all of them while one is
+ * open. The bar gives way while the keyboard is up. [typing] is the session's. An open picker, panel or Filters page is not kept across
+ * process death (5.4).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchControls(
-  model: SearchModel, onClose: () -> Unit, onFilters: () -> Unit, onEdit: () -> Unit, modifier: Modifier = Modifier, selected: Int = 0,
+  model: SearchModel, onClose: () -> Unit, modifier: Modifier = Modifier, selected: Int = 0,
   /** The picker open at first, for pictures. */
   opened: SearchWidgetId? = null,
+  /** The Filters page open at first, and in edit mode, for pictures. */
+  filtersOpened: Boolean = false,
+  filtersEditing: Boolean = false,
   typing: TypingModel? = null,
 ) {
   var picker by remember(model) { mutableStateOf(opened) }
+  var filters by remember(model) { mutableStateOf(filtersOpened) }
+  // Opened by a long press on a quick filter: in edit mode.
+  var editing by remember(model) { mutableStateOf(filtersEditing) }
+  var button by remember { mutableStateOf<Rect?>(null) }
   val work = rememberCoroutineScope()
   val ui = remember(typing) { TypingUi(typing ?: TypingModel(work)) }
   val keyboard = WindowInsets.isImeVisible
@@ -196,10 +206,15 @@ fun SearchControls(
         !keyboard && !ui.isOpen && selected == 0, Modifier.padding(start = 16.dp, top = 2.dp),
         enter = slideInVertically(policy.movement(Spring.ChromeIn)) { it / 2 } + fadeIn(policy.fade()),
         exit = slideOutVertically(policy.movement(Spring.ChromeOut)) { it / 2 } + fadeOut(policy.fade()),
-      ) { QuickBar(model, onFilters, { picker = it }, onEdit) }
+      ) {
+        QuickBar(
+          model, { editing = false; filters = true }, { picker = it }, onEdit = { editing = true; filters = true }, onFiltersAt = { button = it },
+        )
+      }
       SearchBar(model, onClose, ui, selected = selected)
     }
     FlightLayer(ui)
+    if (filters) key(editing) { FiltersPage(model, button, onClose = { filters = false }, onPicker = { picker = it }, startsEditing = editing) }
     picker?.let { open -> key(open) { SearchPicker(model, open, { if (picker == open) picker = null }) } }
   }
 }
@@ -222,10 +237,22 @@ fun SearchMessages(model: SearchModel, modifier: Modifier = Modifier) {
       }
     }
     told.nothing -> Box(modifier.fillMaxSize().background(colors.surface).testTag("search-nothing")) {
-      EmptyState(
-        Icons.Search, words.noMatches, words.zeroResults, action = words.clearFilters.takeIf { !state.isEmpty }, actionTag = "search-clear",
-        onAction = { model.update { SearchState() } },
-      )
+      // One button (A5): the filter to drop that brings back the most photos, where the loaded options can count it; else Clear filters.
+      val options by model.options.collectAsStateWithLifecycle()
+      val without = state.withouts(model.scope, options).firstOrNull()
+      if (without != null) {
+        val widget = without.widget.descriptor
+        EmptyState(
+          Icons.Search, words.noMatches, words.zeroResults, actionTag = "search-without-${widget.id.wire}",
+          action = tr(S.search_without_filter, "name" to words.values(widget.accessibilityValue(state.filters)), "count" to without.count),
+          onAction = { model.clear(widget.id) },
+        )
+      } else {
+        EmptyState(
+          Icons.Search, words.noMatches, words.zeroResults, action = words.clearFilters.takeIf { !state.isEmpty }, actionTag = "search-clear",
+          onAction = { model.update { SearchState() } },
+        )
+      }
     }
     // The last answer stays, dimmed to 0.45, under what is asked now.
     told.busy -> Box(modifier.fillMaxSize().background(colors.surface.copy(alpha = DIMMED)).testTag("search-busy").semantics { liveRegion = LiveRegionMode.Polite })

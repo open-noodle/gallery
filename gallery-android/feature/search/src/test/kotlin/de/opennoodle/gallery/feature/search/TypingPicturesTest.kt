@@ -114,7 +114,7 @@ class TypingPicturesTest {
             GalleryTheme {
               val colors = MaterialTheme.colorScheme
               Box(Modifier.size(360.dp, 800.dp).background(Brush.verticalGradient(listOf(colors.tertiaryContainer, colors.primaryContainer))).testTag("window")) {
-                SearchControls(model, {}, {}, {}, Modifier.fillMaxSize(), typing = typing)
+                SearchControls(model, {}, Modifier.fillMaxSize(), typing = typing)
               }
             }
           }

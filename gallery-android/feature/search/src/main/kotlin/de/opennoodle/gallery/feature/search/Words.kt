@@ -8,6 +8,7 @@ import de.opennoodle.gallery.core.rest.search.SearchOrder
 import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.rest.search.SearchState
 import de.opennoodle.gallery.core.rest.search.TypingText
+import de.opennoodle.gallery.core.rest.search.WidgetSize
 import de.opennoodle.gallery.core.rest.search.WidgetText
 import de.opennoodle.gallery.core.rest.search.WordsIn
 import android.icu.text.ListFormatter
@@ -200,6 +201,35 @@ internal class Words(private val s: Strings) {
   fun person(name: String) = name.ifBlank { s.get(S.cmdk_unnamed_person) }
 
   val activeCount: (Int) -> String get() = { s.get(S.active_count, "count" to it) }
+  val moveEarlier get() = s.get(S.library_move_earlier)
+  val moveLater get() = s.get(S.library_move_later)
+  val moveToStart get() = s.get(S.search_edit_move_to_start)
+  val moveToEnd get() = s.get(S.search_edit_move_to_end)
+  val removeWord get() = s.get(S.remove)
+
+  /** "Medium · 4×2", on the columns it is drawn on (edit mode's size label and the Size menu). */
+  fun sizeLabel(size: WidgetSize, columns: Int): String = sized(S.search_edit_size_label, size, columns)
+
+  /** "Medium, 4 by 2", for TalkBack. */
+  fun sizeSpoken(size: WidgetSize, columns: Int): String = sized(S.search_edit_size_value, size, columns)
+
+  private fun sized(key: de.opennoodle.gallery.ui.design.strings.StringKey, size: WidgetSize, columns: Int): String {
+    val (c, r) = size.span(columns)
+    return s.get(key, "size" to s.get(sizeName(size)), "columns" to c, "rows" to r)
+  }
+
+  private fun sizeName(size: WidgetSize) = when (size) {
+    WidgetSize.Tile -> S.search_widget_size_tile
+    WidgetSize.Strip -> S.search_widget_size_strip
+    WidgetSize.Small -> S.search_widget_size_small
+    WidgetSize.Row -> S.search_widget_size_row
+    WidgetSize.Medium -> S.search_widget_size_medium
+    WidgetSize.Large -> S.search_widget_size_large
+  }
+
+  /** "People, position 3 of 11", after a move (5.3). */
+  fun position(name: String, at: de.opennoodle.gallery.core.rest.search.SearchLayout.Position) =
+    s.get(S.search_edit_position, "name" to name, "index" to at.index, "count" to at.count)
   val editFilters get() = s.get(S.search_edit_filters)
   val clear get() = s.get(S.clear)
   val recent get() = s.get(S.recent)

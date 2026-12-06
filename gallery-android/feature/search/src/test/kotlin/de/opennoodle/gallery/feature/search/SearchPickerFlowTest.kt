@@ -125,7 +125,7 @@ class SearchPickerFlowTest {
               LazyColumn(Modifier.fillMaxSize().testTag("grid"), list) {
                 items(rows) { i -> Text("photo $i", Modifier.fillMaxWidth().height(56.dp).clickable { tapped = i }.testTag("photo-$i")) }
               }
-              model?.let { SearchControls(it, {}, {}, {}) }
+              model?.let { SearchControls(it, {}) }
             }
           }
         }

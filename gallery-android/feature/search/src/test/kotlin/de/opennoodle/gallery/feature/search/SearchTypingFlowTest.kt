@@ -149,7 +149,7 @@ class SearchTypingFlowTest {
               LazyColumn(Modifier.fillMaxSize().testTag("grid")) {
                 items(rows) { i -> Text("photo $i", Modifier.fillMaxWidth().height(56.dp).testTag("photo-$i")) }
               }
-              model?.let { SearchControls(it, {}, {}, {}, typing = session.typing) }
+              model?.let { SearchControls(it, {}, typing = session.typing) }
             }
           }
         }

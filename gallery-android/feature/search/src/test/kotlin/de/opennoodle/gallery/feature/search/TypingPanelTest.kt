@@ -97,7 +97,7 @@ class TypingPanelTest {
   }
 
   private fun show(model: SearchModel, typing: TypingModel) {
-    compose.setContent { Window { SearchControls(model, {}, {}, {}, typing = typing) } }
+    compose.setContent { Window { SearchControls(model, {}, typing = typing) } }
     compose.waitUntil(5_000) { model.options.value.people != null && model.options.value.countries != null }
   }
 
@@ -214,7 +214,7 @@ class TypingPanelTest {
   @Test fun `an album page's own album is no token, the filters set on it are`() {
     val filters = SearchState().filters.copy(album = AlbumFilter.InAlbum, favoritesOnly = true)
     val album = model(scope = SearchScope.Album("al"), state = SearchState().copy(filters = filters))
-    compose.setContent { Window { SearchControls(album, {}, {}, {}, typing = TypingModel(work)) } }
+    compose.setContent { Window { SearchControls(album, {}, typing = TypingModel(work)) } }
     compose.onNodeWithTag("search-token-favorites-on").assertExists()
     compose.onNodeWithTag("search-token-albums-album").assertDoesNotExist()
   }

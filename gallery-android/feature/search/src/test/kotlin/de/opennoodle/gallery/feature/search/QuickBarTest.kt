@@ -69,8 +69,6 @@ class QuickBarTest {
 
   private val server = LibraryServer()
   private var settings = Settings()
-  private var edits = 0
-  private var filters = 0
 
   private fun model(scope: SearchScope = SearchScope.Photos(), state: SearchState = SearchState()) =
     SearchModel(scope, server, this.scope, state, settings, "me", MutableStateFlow(true), today = { LocalDate.of(2026, 12, 6) }, timing = SearchTiming(0, 0))
@@ -83,7 +81,7 @@ class QuickBarTest {
   }
 
   private fun show(model: SearchModel, recent: List<String> = emptyList()) {
-    compose.setContent { Window(recent) { SearchControls(model, {}, { filters++ }, { edits++ }) } }
+    compose.setContent { Window(recent) { SearchControls(model, {}) } }
     compose.waitUntil(5_000) { model.options.value.people != null }
   }
 
@@ -112,7 +110,7 @@ class QuickBarTest {
     show(model())
     compose.onNodeWithTag("quick-people").performTouchInput { longClick() }
     compose.waitForIdle()
-    assertEquals(1, edits)
+    compose.onNodeWithTag("filters-page").assertExists()
     compose.onNodeWithTag("picker-people").assertDoesNotExist()
     compose.onNodeWithTag("quick-people").assert(SemanticsMatcher("has Edit filters") { node ->
       node.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.CustomActions)?.any { it.label == "Edit Filters" } == true
@@ -123,8 +121,9 @@ class QuickBarTest {
     val model = model(state = SearchState().minRating(3).submit("dogs"))
     show(model)
     compose.waitUntil(5_000) { value("search-filters") == "Active: 1" }
+    compose.onNodeWithTag("filters-page").assertDoesNotExist()
     compose.onNodeWithTag("search-filters").performClick()
-    assertEquals(1, filters)
+    compose.onNodeWithTag("filters-page").assertExists()
     // On the Favorites page, Favorites is the page's.
     val favorites = model(SearchScope.Favorites, SearchState().favoritesOnly(true))
     assertEquals(0, favorites.quickBar.value.elsewhere)
@@ -175,7 +174,7 @@ class QuickBarTest {
   @Test fun `a list still on its way is a skeleton, never a spinner`() {
     server.lists = CompletableDeferred()
     val model = model()
-    compose.setContent { Window { SearchControls(model, {}, {}, {}) } }
+    compose.setContent { Window { SearchControls(model, {}) } }
     compose.onNodeWithTag("quick-places").performClick()
     compose.onNodeWithTag("skeleton").assertExists()
     server.lists!!.complete(Unit)

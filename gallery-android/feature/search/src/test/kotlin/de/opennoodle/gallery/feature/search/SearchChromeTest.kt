@@ -200,4 +200,39 @@ class SearchChromeTest {
     compose.waitUntil(5_000) { model.answer.value == Answer.Failed }
     compose.onNodeWithTag("search-retry").assertExists()
   }
+
+  /** Videos of 1999: none. Seven videos at other times; no photo of 1999 either. */
+  private class Nothing1999 : SearchServer {
+    override suspend fun capabilities() = SearchCapabilities(isGallery = true, searchOptions = true, localTakenRange = true)
+    override suspend fun options(params: SearchParams, dimensions: Set<SearchDimension>): OptionsPart = when (dimensions.singleOrNull()) {
+      null -> OptionsPart(availability = de.opennoodle.gallery.core.rest.search.SearchAvailability(true, true, true, true, true, true, true, true, true, true, true))
+      SearchDimension.Time -> OptionsPart(months = listOf(de.opennoodle.gallery.core.rest.search.MonthCount(2024, 6, 7)))
+      SearchDimension.MediaTypes -> OptionsPart(
+        mediaTypes = listOf(de.opennoodle.gallery.core.rest.search.MediaTypeOption(de.opennoodle.gallery.core.rest.search.SearchKind.Image, 0), de.opennoodle.gallery.core.rest.search.MediaTypeOption(de.opennoodle.gallery.core.rest.search.SearchKind.Video, 0)),
+      )
+      else -> OptionsPart()
+    }
+    override suspend fun fallbackOptions(params: SearchParams) = OptionsPart()
+    override suspend fun fallbackCities(params: SearchParams, country: String) = emptyList<CityOption>()
+    override suspend fun timeBuckets(params: SearchParams, order: SearchOrder, byUpload: Boolean) =
+      if (params.takenAfter != null) emptyList() else listOf(SearchBucket("2024-06-01", 7))
+    override suspend fun timeBucket(params: SearchParams, month: String, order: SearchOrder, byUpload: Boolean) = emptyList<SearchHit>()
+    override suspend fun smart(params: SearchParams, page: Int, order: SearchOrder, size: Int) = SearchPage(emptyList(), null)
+    override suspend fun metadata(params: SearchParams, page: Int, order: SearchOrder, size: Int) = SearchPage(emptyList(), null)
+    override suspend fun statistics(params: SearchParams): Int? = null
+  }
+
+  @Test
+  fun `nothing matches offers the one filter to drop that brings photos back, from the options loaded, not one that brings none`() {
+    val start = SearchState().media(de.opennoodle.gallery.core.rest.search.MediaFilter.Videos).date(de.opennoodle.gallery.core.rest.search.DateFilter.Year(1999))
+    val model = SearchModel(SearchScope.Photos(), Nothing1999(), scope, start, Settings(), "me", MutableStateFlow(true), today = { LocalDate.of(2026, 12, 6) }, timing = SearchTiming(0, 0))
+    compose.setContent { Window { SearchMessages(model) } }
+    compose.waitUntil(5_000) { model.answer.value == Answer.Nothing && model.options.value.isSettled }
+    compose.onNodeWithTag("search-without-when").assertTextContains("Without 1999 · 7 photos")
+    compose.onNodeWithTag("search-without-mediaType").assertDoesNotExist()
+    compose.onNodeWithTag("search-clear").assertDoesNotExist()
+    compose.onNodeWithTag("search-without-when").performClick()
+    compose.waitUntil(5_000) { model.state.value.filters.date == null }
+    assertEquals(de.opennoodle.gallery.core.rest.search.MediaFilter.Videos, model.state.value.filters.media)
+  }
 }
