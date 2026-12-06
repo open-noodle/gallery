@@ -285,6 +285,16 @@ fun SearchDestination(route: Route.Search, core: AppCore, model: MainViewModel, 
 fun searchRoute(scope: SearchScope, state: SearchState = SearchState()) =
   Route.Search(Json.encodeToString(SearchScope.serializer(), scope), if (state.isEmpty) "" else Json.encodeToString(state))
 
-/** Photos of one day, as cleanup's "Show that day" opens them (`cleanup_day_photos.dart`); slice 39 offers it. */
-fun searchDay(day: java.time.LocalDate) =
-  searchRoute(SearchScope.Photos(), SearchState().date(de.opennoodle.gallery.core.rest.search.DateFilter.Custom(day.toEpochDay(), day.toEpochDay())))
+/** Photos of one day, as cleanup's "Show that day" opens them (`cleanup_day_photos.dart`), as a route of an older version would. */
+fun searchDay(day: java.time.LocalDate) = searchRoute(SearchScope.Photos(), dayState(day))
+
+/** When set to [day] alone, and nothing else. */
+fun dayState(day: java.time.LocalDate) = SearchState().date(de.opennoodle.gallery.core.rest.search.DateFilter.Custom(day.toEpochDay(), day.toEpochDay()))
+
+/**
+ * Cleanup's "Show that day" (search spec 4.5 "Entry points", D14): a Library search on the Photos tab with When set to the day, in
+ * place of any search open, as [library] opens it ([searchLibrary]); nothing where it opens none.
+ */
+fun showDayOf(navigate: ((Navigation) -> Navigation) -> Unit, library: (Navigation, SearchStart) -> Navigation?): (java.time.LocalDate) -> Unit = { day ->
+  navigate { now -> library(now, SearchStart(dayState(day))) ?: now }
+}

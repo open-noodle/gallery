@@ -154,7 +154,7 @@ fun SeriesPage(
         else -> {
           val top = state.undecided.firstOrNull()
           LaunchedEffect(top == null) { if (top == null) finishing = true }
-          if (top != null) SeriesCard(session, hub, state, top, pictures)
+          if (top != null) SeriesCard(session, hub, state, top, pictures, nav.showDay)
           if (lesson.value && top != null) {
             Lesson(
               listOfNotNull(
@@ -173,7 +173,9 @@ fun SeriesPage(
 
 /** The series on top: big frame, filmstrip, chips, Undo · the button · Skip. */
 @Composable
-private fun SeriesCard(session: SeriesSession, hub: CleanupHub, state: SeriesState, series: CleanupSeries, pictures: CleanupPictures) {
+private fun SeriesCard(
+  session: SeriesSession, hub: CleanupHub, state: SeriesState, series: CleanupSeries, pictures: CleanupPictures, showDay: ((java.time.LocalDate) -> Unit)?,
+) {
   val marks = state.marks
   val policy = LocalMotionPolicy.current
   val haptics = LocalHaptics.current
@@ -292,7 +294,7 @@ private fun SeriesCard(session: SeriesSession, hub: CleanupHub, state: SeriesSta
   }
   details?.let { id ->
     val photo = series.photos.firstOrNull { it.id == id } ?: return@let
-    DetailsSheet(photo, hub, session.queue, pictures, null, { details = null }) { mark ->
+    DetailsSheet(photo, hub, session.queue, pictures, null, { details = null }, showDay) { mark ->
       details = null
       session.setFrame(photo.id, mark != Mark.Trash)
     }
