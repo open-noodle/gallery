@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.feature.collections.albums
 
 import androidx.compose.runtime.Immutable
+import de.opennoodle.gallery.core.api.Album
 import de.opennoodle.gallery.core.api.AlbumDetails
 import de.opennoodle.gallery.core.api.AlbumLink
 import de.opennoodle.gallery.core.api.AlbumOperation
@@ -72,6 +73,8 @@ class AlbumModel(
   files: SelectionFiles? = null,
   /** A whole sync has come since the page was opened: an album that is not here now is gone, and not only on its way. */
   synced: Flow<Boolean> = flowOf(true),
+  /** The album as its list had it, for its cover to stand at once while the page's own reads are still to come. */
+  val known: Album? = null,
 ) {
   val photos = ScopePhotos(scope, timelines, TimelineScope.Album(album), account, files)
 

@@ -43,6 +43,7 @@ import de.opennoodle.gallery.ui.timeline.GridSelection
 import de.opennoodle.gallery.ui.timeline.GridStyle
 import de.opennoodle.gallery.ui.timeline.Levels
 import de.opennoodle.gallery.ui.timeline.MarkRules
+import de.opennoodle.gallery.ui.timeline.OpeningLevel
 import de.opennoodle.gallery.ui.timeline.SelectionOnGrid
 import de.opennoodle.gallery.ui.timeline.Timeline
 import de.opennoodle.gallery.ui.timeline.TimelineOptions
@@ -84,10 +85,25 @@ class PageScroll {
 fun interface PhotoGrid {
   @Composable
   fun Photos(page: GridPage, header: @Composable () -> Unit)
+
+  /** The density the photos will come at: what a page draws its squares at while they load. */
+  fun level(): Int = OpeningLevel.of(null) ?: Levels.START
 }
 
-/** The grid of the Photos tab, with Years and Months, for one page. Its pictures live as long as the page. */
-class TimelineGrid(private val images: Images, private val settings: StateFlow<PhotoGridSettings>) : PhotoGrid {
+/**
+ * The density a page's grid opens at: the one last settled on in any grid while the app runs, or else the one kept in the
+ * settings, or else what "tiles per row" means (owner, 2026-12-06: albums and spaces opened at that one, far out, after Photos
+ * had been zoomed in since).
+ */
+fun openingLevel(settings: PhotoGridSettings): Int = OpeningLevel.of(settings.density)?.coerceIn(0, Levels.last) ?: Levels.of(settings.tilesPerRow)
+
+/**
+ * The grid of the Photos tab, with Years and Months, for one page. Its pictures live as long as the page. [onLevel] keeps a
+ * density settled on here for the next start, as the Photos tab keeps its own.
+ */
+class TimelineGrid(private val images: Images, private val settings: StateFlow<PhotoGridSettings>, private val onLevel: (Int) -> Unit = {}) : PhotoGrid {
+  override fun level(): Int = openingLevel(settings.value)
+
   @Composable
   override fun Photos(page: GridPage, header: @Composable () -> Unit) {
     val grid by settings.collectAsStateWithLifecycle()
@@ -121,6 +137,8 @@ class TimelineGrid(private val images: Images, private val settings: StateFlow<P
           val shown = current.snapshot
           if (position < shown.size) current.onOpen(shown.key(position))
         }
+
+        override fun onLevel(level: Int) = this@TimelineGrid.onLevel(level)
       }
     }
     val selection = page.selection
@@ -148,7 +166,7 @@ class TimelineGrid(private val images: Images, private val settings: StateFlow<P
         Timeline(
           timeline, page.snapshot, pictures.first, list = source.scope, modifier = Modifier.fillMaxSize().testTag("grid"), room = room,
           options = TimelineOptions(
-            level = Levels.of(grid.tilesPerRow),
+            level = openingLevel(grid),
             style = GridStyle(dayHeadings = grid.dayHeadings),
             rules = MarkRules.of(source.scope, grid.storageIndicator, grid.spaceBadges),
             smoothScrubbing = grid.smoothScrubbing,

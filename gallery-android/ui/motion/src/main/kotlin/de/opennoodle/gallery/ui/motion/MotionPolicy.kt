@@ -17,6 +17,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.CoroutineScope
+import androidx.compose.animation.core.InfiniteRepeatableSpec
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.infiniteRepeatable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
@@ -48,6 +51,12 @@ class MotionPolicy(val reduced: Boolean) {
    * before a petal showed): shorter, and fast at the start. With less motion the same fade.
    */
   fun <T> swirlHome(): FiniteAnimationSpec<T> = if (reduced) Duration.Quick.spec() else tween(SWIRL_HOME_MILLIS, easing = EaseOutCubic)
+
+  /**
+   * A band of light passing over a loading grid, again and again ([SHIMMER_MILLIS], linear: the grid eases it). None under
+   * reduced motion.
+   */
+  fun <T> shimmer(): InfiniteRepeatableSpec<T>? = if (reduced) null else infiniteRepeatable(tween(SHIMMER_MILLIS, easing = LinearEasing))
 
   /** Compose multiplies every duration by the system's animation scale, which is 0 here; this puts it back to 1. */
   suspend fun <T> fading(block: suspend CoroutineScope.() -> T): T =

@@ -36,7 +36,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.opennoodle.gallery.core.api.Album
 import de.opennoodle.gallery.core.api.AlbumDetails
+import de.opennoodle.gallery.core.api.AlbumMember
 import de.opennoodle.gallery.core.api.AlbumOperation
 import de.opennoodle.gallery.core.api.AlbumOrder
 import de.opennoodle.gallery.core.api.AssetFacts
@@ -65,6 +67,7 @@ import de.opennoodle.gallery.feature.collections.PhotoGrid
 import de.opennoodle.gallery.feature.collections.coverRing
 import de.opennoodle.gallery.feature.collections.coverShade
 import de.opennoodle.gallery.feature.collections.PhotosPage
+import de.opennoodle.gallery.feature.collections.shownCount
 import de.opennoodle.gallery.feature.collections.PickRow
 import de.opennoodle.gallery.feature.collections.ResourceIds
 import de.opennoodle.gallery.feature.collections.SelectionBar
@@ -147,8 +150,11 @@ fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, 
     }
     return
   }
+  // The cover stands at once with what the list had, and counts the album's own photos once they came.
+  val shownAlbum = album ?: model.known
+  val count = shownCount(photos, shownAlbum?.photos)
   PhotosPage(
-    album?.name.orEmpty(), model.photos, grid, onBack, messages,
+    shownAlbum?.name.orEmpty(), model.photos, grid, onBack, messages,
     docked = true,
     canSelect = album != null && !state.context.policy.readOnly,
     onOpen = hooks.openPhoto?.let { open -> { id: RemoteId -> open(id, model.album) } },
@@ -236,9 +242,9 @@ fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, 
         )
       }
     },
-    cover = details?.let { shown ->
-      PageCover(shown.album.cover?.ref?.remote, coverShade(shown.album.cover), MaterialTheme.colorScheme.primaryContainer, pictures) {
-        Words(shown, pictures) { options = true }
+    cover = shownAlbum?.takeIf { count > 0 }?.let { shown ->
+      PageCover(shown.cover?.ref?.remote, coverShade(shown.cover), MaterialTheme.colorScheme.primaryContainer, pictures) {
+        Words(shown, details?.members.orEmpty(), count, pictures) { options = true }
       }
     },
   ) { if (details != null) Header(details, pictures) { options = true } }
@@ -297,24 +303,23 @@ enum class AlbumDialog { Edit, Delete, Leave, Invite, LinkSpace }
 
 /** What the album is, in white on its cover (`AlbumPage.swift` `words`). */
 @Composable
-private fun Words(details: AlbumDetails, pictures: CollectionPictures, onPeople: () -> Unit) {
-  val album = details.album
+private fun Words(album: Album, members: List<AlbumMember>, count: Int, pictures: CollectionPictures, onPeople: () -> Unit) {
   val locale = LocalStrings.current.locale.locale
   val range = remember(album.firstAt, album.lastAt, locale) { dateRange(album.firstAt, album.lastAt, locale) }
   Column(Modifier.testTag("album-header"), Arrangement.spacedBy(3.dp)) {
     CoverName(album.name)
-    CoverLine(listOfNotNull(tr(S.items_count, "count" to album.photos), range).joinToString(" · "))
+    CoverLine(listOfNotNull(tr(S.items_count, "count" to count), range).joinToString(" · "))
     if (album.description.isNotBlank()) CoverLine(album.description, Modifier.testTag("album-description"), strength = .75f, lines = 2)
-    if (details.members.size > 1) {
+    if (members.size > 1) {
       CoverFaces(
         {
-          for (member in details.members.take(MEMBERS)) {
+          for (member in members.take(MEMBERS)) {
             UserAvatar(member.user.id, member.user.name, member.user.avatarColor, member.user.hasPicture, member.user.pictureChangedAt, pictures, 30.dp, Modifier.clip(CircleShape).coverRing())
           }
-          if (details.members.size > MEMBERS) Text("+${details.members.size - MEMBERS}", Modifier.padding(start = 14.dp), style = MaterialTheme.typography.labelLarge)
+          if (members.size > MEMBERS) Text("+${members.size - MEMBERS}", Modifier.padding(start = 14.dp), style = MaterialTheme.typography.labelLarge)
         },
         Modifier.padding(top = 8.dp).clip(CircleShape).heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = tr(S.options), onClick = onPeople)
-          .semantics(mergeDescendants = true) { contentDescription = details.members.joinToString { it.user.name } }.testTag("album-people"),
+          .semantics(mergeDescendants = true) { contentDescription = members.joinToString { it.user.name } }.testTag("album-people"),
       )
     }
   }
