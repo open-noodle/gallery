@@ -330,6 +330,8 @@ From `i18n/` plus the overlay, branded by `branding/i18n/`, formatted at runtime
 | Surface | Offline |
 | --- | --- |
 | Timeline, Years, Months, scrubber | Fully. Photos not cached show their color, then thumbhash |
+
+**Known gap: photos only on this phone have no color** (seen on the A52, 2026-12-06; iOS has the same gap). A tile's color comes only from the server's thumbhash; `device_asset.color` is written as 0 and never computed. So on a phone with backup off, the scrubber's ribbon is almost all gray and uncached tiles are gray squares while scrolling or scrubbing. The fix, if taken: an average color from a tiny media-store thumbnail, worked out in the background, with the server's color winning once the photo is uploaded. The owner chose to leave it for now (2026-12-06).
 | Viewer | Device copy at full quality; else the cached preview; else the thumbnail, with "full size not on this device". Videos play from the device or cache; otherwise the poster and that note |
 | Albums, spaces, space albums, favorites, archive, trash, places, partner photos | Fully to browse, from synced data |
 | Space members and roles, shared links, activity | Last known content, or "needs the server". Editing hidden |
