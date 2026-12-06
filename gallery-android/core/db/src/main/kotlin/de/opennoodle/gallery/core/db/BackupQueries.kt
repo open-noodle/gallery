@@ -186,14 +186,14 @@ class DatabaseBackupFacts(private val db: CoreDatabase) : BackupFacts {
   override suspend fun deletedOnServer(session: Session) = db.read { deletedOnServer(session) }
 }
 
-private fun Sql.account(session: Session) =
+internal fun Sql.account(session: Session) =
   long("SELECT id FROM account WHERE user_id = ?1 AND local = ?2", session.account.userId, session.account.local)
 
 /**
  * A MediaStore row is in one bucket, so a file is in scope when its album is. An excluded album is simply not selected, and one
  * on a card that is out waits for it.
  */
-private const val SELECTED = """(
+internal const val SELECTED = """(
     SELECT a.album_key FROM device_album a JOIN device_album_choice c ON c.volume = a.volume AND c.bucket_id = a.bucket_id
     WHERE c.account = ?2 AND c.selection = 'selected' AND a.volume NOT IN (SELECT volume FROM device_missing_volume)
   )"""
@@ -284,7 +284,7 @@ internal const val WORK = """
 """
 
 /** An asset of the user's own, not of a library, in the server's trash as of this sync. */
-private const val OWN_TRASHED = "r.owner_id = ?1 AND r.deleted_at IS NOT NULL AND r.library_id IS NULL AND r.visibility <> 'locked' AND r.mark = $MARK"
+internal const val OWN_TRASHED = "r.owner_id = ?1 AND r.deleted_at IS NOT NULL AND r.library_id IS NULL AND r.visibility <> 'locked' AND r.mark = $MARK"
 
 /**
  * The bytes the user's server had and keeps no more, from both ends: an asset of theirs in the trash as of this sync, or one a sync

@@ -104,15 +104,17 @@ class World(val db: CoreDatabase, val path: String) {
     type: String = "image",
     style: String = "image",
     extension: String = ".jpg",
+    favorite: Boolean = false,
+    size: Long = 1_000,
   ): Long = db.write {
     val key = single("SELECT album_key FROM device_album WHERE bucket_id = ?1", album) { it.long(0) }!!
     val row = putDeviceAsset(
       DeviceAssetRow(
-        DeviceKey("external_primary", "v1", mediaId++), key, name, extension, type, style, 1_000, millis(at), 1, millis(at),
+        DeviceKey("external_primary", "v1", mediaId++), key, name, extension, type, style, size, millis(at), 1, millis(at), isFavorite = favorite,
       ),
       zone,
     )!!
-    if (checksum != null) setChecksum(row, 1_000, millis(at), sha1(checksum))
+    if (checksum != null) setChecksum(row, size, millis(at), sha1(checksum))
     files[row] = name
     row
   }

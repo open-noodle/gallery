@@ -171,7 +171,8 @@ class LockedRuleTest {
     Reads.Locked to setOf("ScopeTimelines.LOCKED"),
     Reads.Matches to setOf(
       "BackupQueries.COPY", "BackupQueries.COUNTS", "BackupQueries.DELETED_ON_SERVER", "BackupQueries.FILES", "BackupQueries.ON_SERVER", "BackupQueries.UNTRASHED_ON_SERVER", "BackupQueries.WAITING", "BackupQueries.WORK", "BackupQueries.syncedAsset",
-      "DatabaseLockedPhotos.IS_LOCKED", "DatabaseLockedPhotos.ROWS", "ScopeTimelines.DEVICE_ALBUM", "Timeline.COPIES",
+      "DatabaseLockedPhotos.IS_LOCKED", "DatabaseLockedPhotos.ROWS", "FreeUpQueries.FREE_UP", "FreeUpQueries.MIRROR_TO_RESTORE", "FreeUpQueries.MIRROR_TO_TRASH",
+      "ScopeTimelines.DEVICE_ALBUM", "Timeline.COPIES",
     ),
     Reads.Keeps to setOf(
       // Which tables memories are watched by; it reads nothing.
