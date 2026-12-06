@@ -2,6 +2,8 @@ package de.opennoodle.gallery.feature.collections
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,7 +60,9 @@ import de.opennoodle.gallery.ui.design.components.largePageTop
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.Grouping
 import de.opennoodle.gallery.ui.design.shell.GroupingRow
+import de.opennoodle.gallery.ui.design.shell.LocalBarAboveField
 import de.opennoodle.gallery.ui.design.shell.LocalPageDock
+import de.opennoodle.gallery.ui.design.shell.LocalSelectionSearch
 import de.opennoodle.gallery.ui.motion.Duration
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.design.shell.OnBack
@@ -110,6 +114,11 @@ internal fun PhotosPage(
   val selected by remember(chosen) { chosen?.state ?: Nothing }.collectAsStateWithLifecycle()
   val count = selected.size
   OnBack(BackLayer.Selection, count > 0) { chosen?.clear() }
+  // The selection bar's Search (search spec 4.5): lent by App, also to the pages drawing a bar of their own. While the page is searched
+  // its bar gives way to the one the search stands above its field, and the photos keep the room the search's chrome leaves them.
+  val search = LocalSelectionSearch.current
+  val aboveField = LocalBarAboveField.current
+  val barShown = count > 0 && !aboveField
   val scope = rememberCoroutineScope()
   val open by rememberUpdatedState(onOpen)
   val system = WindowInsets.safeDrawing.asPaddingValues()
@@ -143,7 +152,7 @@ internal fun PhotosPage(
   LightStatusIcons(underBar)
   val top: Dp = (hero ?: head) + if (hasGrouping) GROUPING else 0.dp
   val bottom: Dp = when {
-    count > 0 -> system.calculateBottomPadding() + BAR
+    barShown -> system.calculateBottomPadding() + BAR
     inDock -> dock.room
     else -> system.calculateBottomPadding()
   }
@@ -197,15 +206,21 @@ internal fun PhotosPage(
           GroupingRow(overview, Modifier.padding(horizontal = 14.dp).widthIn(max = 420.dp).fillMaxWidth().height(GROUPING - 8.dp).testTag("grouping"))
         }
       }
-      if (count > 0 && chosen != null && bar != null) {
-        Row(
+      if (barShown && chosen != null && bar != null) {
+        Box(
           Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
             .height(BAR).padding(horizontal = 8.dp).testTag("selection-bar"),
-          Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
-        ) { with(bar) { Buttons(selected, chosen) } }
+          Alignment.Center,
+        ) {
+          // Centred; on a narrow phone, with the Search item after the page's own, it scrolls sideways.
+          Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+            with(bar) { Buttons(selected, chosen) }
+            if (search != null) BarButton(Icons.Search, tr(S.search), "selection-search", onClick = search)
+          }
+        }
       }
-      Messages(messages, Modifier.align(Alignment.BottomCenter).padding(bottom = if (count > 0) BAR else if (inDock) (bottom - system.calculateBottomPadding()).coerceAtLeast(0.dp) else 0.dp))
+      Messages(messages, Modifier.align(Alignment.BottomCenter).padding(bottom = if (barShown) BAR else if (inDock) (bottom - system.calculateBottomPadding()).coerceAtLeast(0.dp) else 0.dp))
     }
     // Edge to edge, over the photos and under the bar.
     if (hero != null) CoverHeader(cover!!, hero, scrolled)

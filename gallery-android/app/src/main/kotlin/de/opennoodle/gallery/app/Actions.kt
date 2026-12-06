@@ -68,11 +68,13 @@ import kotlinx.coroutines.launch
 /**
  * The bar of a selection on any page: [surface] says what it offers. The actions of other slices that are there join it here:
  * the locked folder (30), locations (24), links (26), albums and spaces (17 to 19), dates and tags (23), turns (34) and
- * troubleshooting.
+ * troubleshooting. [ownBar]: the page draws a bar of its own (an album, a space, a space's album); this one stands only above the
+ * search's field while the page is searched, and runs what typing offers (search spec 4.5).
  */
 @Composable
 fun BoxScope.PhotoActions(
   core: AppCore, selection: Selection, surface: Surface, details: suspend (List<RowKey>) -> List<AssetDetails>, bottom: Dp, open: (Route) -> Unit,
+  ownBar: Boolean = false,
 ) {
   val scope = rememberCoroutineScope()
   val messages = remember { SnackbarHostState() }
@@ -115,7 +117,7 @@ fun BoxScope.PhotoActions(
     core.pageSelections.put(page, actions)
     onDispose { core.pageSelections.remove(page, actions) }
   }
-  SelectionActionsLayer(actions, bottom, messages = messages, showBar = page == null || core.pageSelections.searched != page)
+  SelectionActionsLayer(actions, bottom, messages = messages, showBar = !ownBar && (page == null || core.pageSelections.searched != page))
   dating?.mapNotNull(RemoteId::parse)?.let { assets ->
     EditDateTimeOf(assets, core, onDismiss = { dating = null }) { at ->
       dating = null

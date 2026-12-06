@@ -1,7 +1,9 @@
 package de.opennoodle.gallery.feature.collections.albums
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -34,6 +36,8 @@ import de.opennoodle.gallery.feature.collections.album
 import de.opennoodle.gallery.feature.collections.context
 import de.opennoodle.gallery.feature.collections.details
 import de.opennoodle.gallery.feature.collections.id
+import de.opennoodle.gallery.ui.design.shell.LocalBarAboveField
+import de.opennoodle.gallery.ui.design.shell.LocalSelectionSearch
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -60,7 +64,10 @@ class AlbumPageTest {
   private val searched = ArrayList<Triple<RemoteId?, RemoteId?, String?>>()
   private val alps = id("Alps")
 
-  private fun show(role: AlbumRole? = AlbumRole.Owner, online: Boolean = true, activity: Boolean = true, viewer: Boolean = true, capabilities: Capabilities = de.opennoodle.gallery.feature.collections.everything) {
+  private fun show(
+    role: AlbumRole? = AlbumRole.Owner, online: Boolean = true, activity: Boolean = true, viewer: Boolean = true, capabilities: Capabilities = de.opennoodle.gallery.feature.collections.everything,
+    selectionSearch: (() -> Unit)? = null, aboveField: () -> Boolean = { false },
+  ) {
     val owner = if (role == AlbumRole.Owner) "me" else "ann"
     collections.showAlbum(details(album("Alps", owner = owner, role = role, shared = true, activity = activity), owner to AlbumRole.Owner, "ben" to AlbumRole.Editor, "me" to role))
     compose.setContent {
@@ -68,7 +75,9 @@ class AlbumPageTest {
         val scope = rememberCoroutineScope()
         val model = androidx.compose.runtime.remember { AlbumModel(scope, collections, mutations, timelines, MutableStateFlow(context(online, capabilities = capabilities)), alps) }
         val hooks = CollectionHooks({ opened += it }, if (viewer) ({ id, album -> photos += id to album }) else null, search = { a, sp, name -> searched += Triple(a, sp, name) })
-        AlbumPage(model, collections, PlainGrid, NoPictures, hooks) { left++ }
+        androidx.compose.runtime.CompositionLocalProvider(LocalSelectionSearch provides selectionSearch, LocalBarAboveField provides aboveField()) {
+          AlbumPage(model, collections, PlainGrid, NoPictures, hooks) { left++ }
+        }
       }
     }
     compose.waitForIdle()
@@ -216,6 +225,35 @@ class AlbumPageTest {
     compose.onNodeWithTag("bar-remove").performClick()
     compose.waitForIdle()
     assertEquals(Mutation.RemoveFromAlbum(alps, listOf(RemoteId(1, 1), RemoteId(1, 3))), mutations.asked.last())
+  }
+
+  /**
+   * Search spec 4.5, 11.1 B2: the album's own selection bar has the Search item App lends, which keeps the selection; while the album
+   * is searched the bar gives way to the one the search stands above its field. Without the item lent (read-only, a picker) none.
+   */
+  @Test
+  fun `the album's selection bar searches with the selection, and gives way while the album is searched`() {
+    var searches = 0
+    var above by androidx.compose.runtime.mutableStateOf(false)
+    show(selectionSearch = { searches++ }, aboveField = { above })
+    compose.onNodeWithTag("tile:0").performTouchInput { longClick() }
+    compose.onNodeWithTag("tile:1").performClick()
+    compose.onNodeWithTag("selection-search").performClick()
+    assertEquals(1, searches)
+    compose.onNodeWithText("2 selected").assertIsDisplayed()
+    compose.runOnIdle { above = true }
+    compose.onAllNodesWithTag("selection-bar").assertCountEquals(0)
+    compose.onNodeWithText("2 selected").assertIsDisplayed()
+    compose.runOnIdle { above = false }
+    compose.onNodeWithTag("selection-bar").assertIsDisplayed()
+  }
+
+  @Test
+  fun `without the search's item lent the album's bar has none`() {
+    show()
+    compose.onNodeWithTag("tile:0").performTouchInput { longClick() }
+    compose.onNodeWithTag("selection-bar").assertIsDisplayed()
+    compose.onAllNodesWithTag("selection-search").assertCountEquals(0)
   }
 
   @Test

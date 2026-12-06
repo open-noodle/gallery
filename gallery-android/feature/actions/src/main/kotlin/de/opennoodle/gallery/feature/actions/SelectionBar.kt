@@ -34,7 +34,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +70,7 @@ import de.opennoodle.gallery.ui.design.components.pressed
 import de.opennoodle.gallery.ui.design.shell.LocalTabRoot
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
+import de.opennoodle.gallery.ui.design.shell.LocalSelectionSearch
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
@@ -79,12 +79,6 @@ import de.opennoodle.gallery.ui.motion.Spring
 
 /** At most this many on the bar; the rest, and all of them with their names, in the sheet. */
 private const val ON_BAR = 4
-
-/**
- * The selection bar's Search (search spec 4.5, 11.1 B2), lent by App to every page with a selection bar: it starts the search on the
- * page if none is open, and opens typing with the selection kept. Null: no Search item (read-only mode, or no search here).
- */
-val LocalSelectionSearch = compositionLocalOf<(() -> Unit)?> { null }
 
 /** A selection's action as other surfaces offer it (search's typing, 21i): what the bar runs, its name, symbol and whether it removes. */
 class OfferedAction(val action: AssetAction, val label: StringKey, val icon: ImageVector, val removes: Boolean, val offline: Boolean)

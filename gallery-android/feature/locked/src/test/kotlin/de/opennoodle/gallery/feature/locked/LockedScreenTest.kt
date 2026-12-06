@@ -29,6 +29,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -353,6 +354,40 @@ class LockedScreenTest {
     compose.onNodeWithText("Undo").performClick()
     compose.waitForIdle()
     assertEquals(Mutation.Lock(listOf(RemoteId(1, 1))), locked.mutations.started.last())
+  }
+
+  /**
+   * Search spec 4.5, 4.7 table 3: the locked folder's bar has the search's Search item, which leaves the folder for the Library search,
+   * so the selection there is let go: its photos are not among the Library's. Without the item lent there is none.
+   */
+  @Test
+  fun `its bar's Search lets the selection go and searches the Library`() {
+    var searches = 0
+    val locked = FakeLocked(scope)
+    compose.setContent {
+      Stage {
+        CompositionLocalProvider(de.opennoodle.gallery.ui.design.shell.LocalSelectionSearch provides { searches++ }) {
+          LockedScreen(locked.model, PlainLockedGrid(PaintedPictures, locked.model::check), { left++ })
+        }
+      }
+    }
+    compose.waitForIdle()
+    keys("123456")
+    compose.onAllNodesWithTag("tile").onFirst().performTouchInput { longClick() }
+    // Last on the bar, which scrolls sideways on a phone.
+    node("selection-search").assertHasClickAction().performScrollTo().performClick()
+    assertEquals(1, searches)
+    compose.onAllNodesWithText("1 selected").assertCountEquals(0)
+    gone("actions")
+  }
+
+  @Test
+  fun `without the search's item lent its bar has none`() {
+    show()
+    keys("123456")
+    compose.onAllNodesWithTag("tile").onFirst().performClick()
+    node("actions").assertIsDisplayed()
+    gone("selection-search")
   }
 
   @Test

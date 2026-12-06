@@ -70,6 +70,7 @@ import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.shell.LocalSelectionSearch
 import de.opennoodle.gallery.ui.design.components.LoadingSpinner
 import de.opennoodle.gallery.ui.design.components.QuietButton
 import de.opennoodle.gallery.ui.design.components.Press
@@ -119,7 +120,10 @@ internal fun FolderPage(photos: LockedPhotos, model: LockedModel, grid: LockedGr
         if (shown.snapshot.size == 0) LockedNote(LockedIcons.Lock, tr(S.nothing_here_yet), tr(S.no_locked_photos_message), "empty")
         else grid.Photos(photos.source, shown.snapshot, photos.selection, if (selecting) 104.dp else 24.dp)
     }
-    if (selecting) ActionBar(offered.orEmpty(), busy, Modifier.align(Alignment.BottomCenter)) { action ->
+    // The selection bar's Search (search spec 4.5): the locked folder has no scope, so the search is the Library's on the Photos tab
+    // (4.7, table 3), which shows none of these photos. What was selected here is let go, as iOS's jump leaves it behind.
+    val search = LocalSelectionSearch.current?.let { start -> { photos.selection.clear(); start() } }
+    if (selecting) ActionBar(offered.orEmpty(), busy, Modifier.align(Alignment.BottomCenter), search) { action ->
       when (action) {
         AssetAction.Share -> photos.share()
         AssetAction.Download -> photos.download()
@@ -136,7 +140,7 @@ internal fun FolderPage(photos: LockedPhotos, model: LockedModel, grid: LockedGr
 }
 
 @Composable
-private fun ActionBar(offered: List<Pair<AssetAction, Eligibility>>, busy: Boolean, modifier: Modifier, onAction: (AssetAction) -> Unit) {
+private fun ActionBar(offered: List<Pair<AssetAction, Eligibility>>, busy: Boolean, modifier: Modifier, onSearch: (() -> Unit)?, onAction: (AssetAction) -> Unit) {
   Surface(modifier.padding(12.dp).testTag("actions"), MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainerHighest, shadowElevation = 4.dp) {
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp).heightIn(min = 64.dp), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
       for ((action, eligibility) in offered) {
@@ -145,6 +149,7 @@ private fun ActionBar(offered: List<Pair<AssetAction, Eligibility>>, busy: Boole
           icon, label, "action:$action", eligibility is Eligibility.Enabled && !busy, (eligibility as? Eligibility.Disabled)?.let { tr(S.offline) }, danger = action == AssetAction.Delete,
         ) { onAction(action) }
       }
+      if (onSearch != null) ActionButton(Icons.Search, tr(S.search), "selection-search", enabled = true, why = null, onClick = onSearch)
     }
   }
 }

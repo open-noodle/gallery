@@ -3,6 +3,8 @@ package de.opennoodle.gallery.feature.collections.spaces
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -121,6 +123,44 @@ class SpacePagesTest {
     compose.waitForIdle()
     assertEquals(listOf(family to listOf(RemoteId(1, 1), RemoteId(1, 2))), collections.removed)
     compose.onNodeWithText("This photo is in the album \"Summer\"", substring = true).assertIsDisplayed()
+  }
+
+  /** Search spec 4.5, 11.1 B2: the space's bar searches with the selection, and gives way while the space is searched. */
+  @Test
+  fun `a space's selection bar searches with the selection, and gives way while the space is searched`() {
+    var searches = 0
+    var above by androidx.compose.runtime.mutableStateOf(false)
+    collections.showSpace(space("Family", SpaceRole.Editor))
+    page(SpaceRole.Editor) {
+      androidx.compose.runtime.CompositionLocalProvider(
+        de.opennoodle.gallery.ui.design.shell.LocalSelectionSearch provides { searches++ },
+        de.opennoodle.gallery.ui.design.shell.LocalBarAboveField provides above,
+      ) { SpacePage(it, collections, PlainGrid, NoPictures, hooks()) { left++ } }
+    }
+    compose.onNodeWithTag("tile:0").performTouchInput { longClick() }
+    compose.onNodeWithTag("selection-search").performClick()
+    assertEquals(1, searches)
+    compose.runOnIdle { above = true }
+    compose.onAllNodesWithTag("selection-bar").assertCountEquals(0)
+    compose.onNodeWithText("1 selected").assertIsDisplayed()
+  }
+
+  /** And so does a space's album's. */
+  @Test
+  fun `a space album's selection bar searches with the selection`() {
+    var searches = 0
+    collections.showSpace(space("Family", SpaceRole.Editor))
+    collections.spaceAlbumList[family] = MutableStateFlow(SpaceAlbums(listOf(spaceAlbum("Summer", "Family")), emptyList()))
+    page(SpaceRole.Editor) {
+      val scope = androidx.compose.runtime.rememberCoroutineScope()
+      val photos = remember { spaceAlbumPhotos(scope, timelines, family, id("Summer")) }
+      androidx.compose.runtime.CompositionLocalProvider(de.opennoodle.gallery.ui.design.shell.LocalSelectionSearch provides { searches++ }) {
+        SpaceAlbumPage(it, id("Summer"), photos, collections, FakeMutations(), PlainGrid, NoPictures, hooks()) { left++ }
+      }
+    }
+    compose.onNodeWithTag("tile:0").performTouchInput { longClick() }
+    compose.onNodeWithTag("selection-search").performClick()
+    assertEquals(1, searches)
   }
 
   @Test

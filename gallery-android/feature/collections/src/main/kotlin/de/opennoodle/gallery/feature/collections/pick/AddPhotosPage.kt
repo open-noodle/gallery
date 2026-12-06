@@ -86,34 +86,37 @@ fun AddPhotosPage(model: AddPhotosModel, grid: PhotoGrid, context: CollectionCon
   val strings = LocalStrings.current
   val haptics = LocalHaptics.current
   var busy by remember { mutableStateOf(false) }
-  PhotosPage(
-    tr(S.select_photos), model.photos, grid, onBack, messages, tapSelects = true,
-    bar = SelectionBar { selected, selection ->
-      val (going, problem) = model.going(selected.facts, context, pick)
-      // The one main action of the page.
-      MainButton(
-        tr(S.add) + if (going.isEmpty()) "" else " (${going.size})",
-        {
-          busy = true
-          scope.launch {
-            val result = model.add(going)
-            busy = false
-            haptics.play(if (result.isSuccess) Haptic.Confirm else Haptic.Reject)
-            val text = addedText(model.target, result, going.size, strings)
-            if (result.isSuccess) {
-              selection.clear()
-              onDone(text)
-            } else {
-              selection.settled(result.added + result.already)
-              messages.showSnackbar(text)
+  // A picking flow, not a page of the library: no search from its bar (search spec 4.7, table 4).
+  androidx.compose.runtime.CompositionLocalProvider(de.opennoodle.gallery.ui.design.shell.LocalSelectionSearch provides null) {
+    PhotosPage(
+      tr(S.select_photos), model.photos, grid, onBack, messages, tapSelects = true,
+      bar = SelectionBar { selected, selection ->
+        val (going, problem) = model.going(selected.facts, context, pick)
+        // The one main action of the page.
+        MainButton(
+          tr(S.add) + if (going.isEmpty()) "" else " (${going.size})",
+          {
+            busy = true
+            scope.launch {
+              val result = model.add(going)
+              busy = false
+              haptics.play(if (result.isSuccess) Haptic.Confirm else Haptic.Reject)
+              val text = addedText(model.target, result, going.size, strings)
+              if (result.isSuccess) {
+                selection.clear()
+                onDone(text)
+              } else {
+                selection.settled(result.added + result.already)
+                messages.showSnackbar(text)
+              }
             }
-          }
-        },
-        Modifier.testTag("add-photos-done"), going.isNotEmpty() && context.isOnline, busy, CollectionIcons.Add, fill = false,
-      )
-      LaunchedEffect(problem) {
-        if (problem != null) messages.showSnackbar(strings.get(if (problem == SpacePickProblem.TooMany) S.spaces_hidden_too_many_assets else S.spaces_hidden_non_owned_selection, "count" to MAX_SPACE_ASSETS))
-      }
-    },
-  ) { }
+          },
+          Modifier.testTag("add-photos-done"), going.isNotEmpty() && context.isOnline, busy, CollectionIcons.Add, fill = false,
+        )
+        LaunchedEffect(problem) {
+          if (problem != null) messages.showSnackbar(strings.get(if (problem == SpacePickProblem.TooMany) S.spaces_hidden_too_many_assets else S.spaces_hidden_non_owned_selection, "count" to MAX_SPACE_ASSETS))
+        }
+      },
+    ) { }
+  }
 }
