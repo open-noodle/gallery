@@ -1709,6 +1709,7 @@
   "search_sort_relevance": "Trafność",
   "search_sort_title": "Sortuj wyniki",
   "search_sorted_by_relevance": "Posortowane według trafności",
+  "search_without_filter": "Bez {name} · {count, plural, one {# zdjęcie} few {# zdjęcia} many {# zdjęć} other {# zdjęcia}}",
   "select_representative_face": "Wybierz reprezentatywną twarz",
   "separate_from_grouped_person": "Oddziel od pogrupowanej osoby",
   "separate_from_grouped_person_prompt": "Oddzielić ten profil od pogrupowanej osoby?",

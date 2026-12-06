@@ -1706,6 +1706,7 @@
   "search_sort_relevance": "По релевантности",
   "search_sort_title": "Сортировка результатов",
   "search_sorted_by_relevance": "Отсортировано по релевантности",
+  "search_without_filter": "Без {name} · {count, plural, one {# фото} few {# фото} many {# фото} other {# фото}}",
   "select_representative_face": "Выбрать основное лицо",
   "separate_from_grouped_person": "Отделить от сгруппированного человека",
   "separate_from_grouped_person_prompt": "Отделить этот профиль от сгруппированного человека?",

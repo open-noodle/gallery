@@ -1719,6 +1719,7 @@
   "search_sort_relevance": "相關性",
   "search_sort_title": "結果排序",
   "search_sorted_by_relevance": "依相關性排序",
+  "search_without_filter": "去掉{name} · {count, plural, one {# 張相片} other {# 張相片}}",
   "select_representative_face": "選擇代表臉孔",
   "separate_from_grouped_person": "從合併的人物中分離",
   "separate_from_grouped_person_prompt": "要將此檔案從合併的人物中分離嗎？",

@@ -1705,6 +1705,7 @@
   "search_sort_relevance": "Relevantie",
   "search_sort_title": "Resultaten sorteren",
   "search_sorted_by_relevance": "Gesorteerd op relevantie",
+  "search_without_filter": "Zonder {name} · {count, plural, one {# foto} other {# foto's}}",
   "select_representative_face": "Representatief gezicht selecteren",
   "separate_from_grouped_person": "Losmaken van gegroepeerde persoon",
   "separate_from_grouped_person_prompt": "Dit profiel losmaken van de gegroepeerde persoon?",

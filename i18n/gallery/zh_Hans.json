@@ -1723,6 +1723,7 @@
   "search_sort_relevance": "相关度",
   "search_sort_title": "结果排序",
   "search_sorted_by_relevance": "按相关度排序",
+  "search_without_filter": "去掉{name} · {count, plural, one {# 张照片} other {# 张照片}}",
   "select_representative_face": "选择代表人脸",
   "separate_from_grouped_person": "从合并的人物中分离",
   "separate_from_grouped_person_prompt": "要将此档案从合并的人物中分离吗？",

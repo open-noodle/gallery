@@ -48,10 +48,10 @@ class BackOrderTest {
   private fun back() = compose.runOnIdle { runBlocking { order.go(emptyFlow()) } }
 
   @Test
-  fun `zoom, details, viewer, sheet, selection, search, page, tab, and out`() {
+  fun `zoom, details, viewer, sheet, edit mode, the Filters page, selection, search, page, tab, and out`() {
     open = BackLayer.entries.toSet()
     show()
-    val expected = listOf("Zoom", "Details", "Viewer", "Sheet", "Selection", "Search", "Page", "Tab")
+    val expected = listOf("Zoom", "Details", "Viewer", "Sheet", "Editing", "Filters", "Selection", "Search", "Page", "Tab")
     for (layer in expected) {
       compose.runOnIdle { assertEquals(layer, "${order.next}") }
       back()

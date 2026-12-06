@@ -32,7 +32,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -92,7 +95,11 @@ internal fun SearchSymbol.icon(): ImageVector = when (this) {
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun QuickBar(model: SearchModel, onFilters: () -> Unit, onPicker: (SearchWidgetId) -> Unit, onEdit: () -> Unit, modifier: Modifier = Modifier) {
+fun QuickBar(
+  model: SearchModel, onFilters: () -> Unit, onPicker: (SearchWidgetId) -> Unit, onEdit: () -> Unit, modifier: Modifier = Modifier,
+  /** Where the Filters button is in the window, for the Filters page to grow out of it. */
+  onFiltersAt: (Rect) -> Unit = {},
+) {
   val words = Words(LocalStrings.current)
   val bar by model.quickBar.collectAsStateWithLifecycle()
   val state by model.state.collectAsStateWithLifecycle()
@@ -103,7 +110,7 @@ fun QuickBar(model: SearchModel, onFilters: () -> Unit, onPicker: (SearchWidgetI
     border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .35f)),
   ) {
     Row(Modifier.padding(horizontal = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-      Arriving(0) { FiltersButton(bar, words) { haptics.play(Haptic.Tick); onFilters() } }
+      Arriving(0) { FiltersButton(bar, words, Modifier.onGloballyPositioned { onFiltersAt(it.boundsInRoot()) }) { haptics.play(Haptic.Tick); onFilters() } }
       Spacer(Modifier.padding(horizontal = 4.dp).size(1.dp, 24.dp).background(colors.outlineVariant))
       bar.filters.forEachIndexed { i, shown ->
         Arriving(i + 1) {
@@ -134,13 +141,13 @@ private fun Arriving(index: Int, content: @Composable () -> Unit) {
 
 /** The narrowed symbol; a tonal circle with a count while filters outside the bar are on (D7). */
 @Composable
-private fun FiltersButton(bar: SearchQuickBar, words: Words, onClick: () -> Unit) {
+private fun FiltersButton(bar: SearchQuickBar, words: Words, modifier: Modifier, onClick: () -> Unit) {
   val colors = MaterialTheme.colorScheme
   val on = bar.elsewhere > 0
   val policy = LocalMotionPolicy.current
   val fill by animateColorAsState(if (on) colors.secondaryContainer else colors.secondaryContainer.copy(alpha = 0f), policy.fade(Duration.Quick), label = "filters")
   Box(
-    Modifier.size(48.dp).clip(CircleShape).background(fill).combinedClickable(role = Role.Button, onClick = onClick)
+    modifier.size(48.dp).clip(CircleShape).background(fill).combinedClickable(role = Role.Button, onClick = onClick)
       .semantics {
         contentDescription = words.filters
         stateDescription = if (on) words.activeCount(bar.elsewhere) else ""

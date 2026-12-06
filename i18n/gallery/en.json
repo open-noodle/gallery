@@ -1708,6 +1708,7 @@
   "search_sort_relevance": "Relevance",
   "search_sort_title": "Sort results",
   "search_sorted_by_relevance": "Sorted by relevance",
+  "search_without_filter": "Without {name} · {count, plural, one {# photo} other {# photos}}",
   "select_representative_face": "Select representative face",
   "separate_from_grouped_person": "Separate from grouped person",
   "separate_from_grouped_person_prompt": "Separate this profile from the grouped person?",

@@ -85,7 +85,7 @@ class PickerPicturesTest {
               val colors = MaterialTheme.colorScheme
               // The photos stand in as a soft wash, as the mockup's coloured squares do.
               Box(Modifier.size(360.dp, 800.dp).background(Brush.verticalGradient(listOf(colors.tertiaryContainer, colors.primaryContainer))).testTag("window")) {
-                SearchControls(model, {}, {}, {}, Modifier.fillMaxSize(), opened = opened)
+                SearchControls(model, {}, Modifier.fillMaxSize(), opened = opened)
               }
             }
           }

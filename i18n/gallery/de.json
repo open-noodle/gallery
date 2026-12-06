@@ -1708,6 +1708,7 @@
   "search_sort_relevance": "Relevanz",
   "search_sort_title": "Ergebnisse sortieren",
   "search_sorted_by_relevance": "Nach Relevanz sortiert",
+  "search_without_filter": "Ohne {name} · {count, plural, one {# Foto} other {# Fotos}}",
   "select_representative_face": "Repräsentatives Gesicht auswählen",
   "separate_from_grouped_person": "Von gruppierter Person trennen",
   "separate_from_grouped_person_prompt": "Dieses Profil von der gruppierten Person trennen?",

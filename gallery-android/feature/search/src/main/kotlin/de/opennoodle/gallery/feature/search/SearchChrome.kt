@@ -39,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -57,6 +58,7 @@ import de.opennoodle.gallery.core.rest.search.Query
 import de.opennoodle.gallery.core.rest.search.SearchOrder
 import de.opennoodle.gallery.core.rest.search.SearchState
 import de.opennoodle.gallery.core.rest.search.SearchWidgetId
+import de.opennoodle.gallery.core.rest.search.withouts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -164,18 +166,22 @@ fun SearchBar(model: SearchModel, onClose: () -> Unit, modifier: Modifier = Modi
 }
 
 /**
- * The bottom of a search with its filters (search spec 4.1, 4.2): the quick bar above the field and its ✕, and a widget's picker over
- * both while one is open. The bar gives way while the keyboard is up. [onFilters] opens the Filters page, [onEdit] it in edit mode
- * (21e). An open picker is not kept across process death (5.4).
+ * The bottom of a search with its filters (search spec 4.1, 4.2, 4.3): the quick bar above the field and its ✕, the Filters page over
+ * everything while it is open, and a widget's picker over both while one is open. The bar gives way while the keyboard is up. An open
+ * picker and the Filters page are not kept across process death (5.4).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SearchControls(
-  model: SearchModel, onClose: () -> Unit, onFilters: () -> Unit, onEdit: () -> Unit, modifier: Modifier = Modifier, selected: Int = 0,
+  model: SearchModel, onClose: () -> Unit, modifier: Modifier = Modifier, selected: Int = 0,
   /** The picker open at first, for pictures. */
   opened: SearchWidgetId? = null,
+  /** The Filters page open at first, for pictures. */
+  filtersOpened: Boolean = false,
 ) {
   var picker by remember(model) { mutableStateOf(opened) }
+  var filters by remember(model) { mutableStateOf(filtersOpened) }
+  var button by remember { mutableStateOf<Rect?>(null) }
   val keyboard = WindowInsets.isImeVisible
   val policy = LocalMotionPolicy.current
   Box(modifier.fillMaxSize()) {
@@ -184,9 +190,10 @@ fun SearchControls(
         !keyboard && selected == 0, Modifier.padding(start = 16.dp, top = 2.dp),
         enter = slideInVertically(policy.movement(Spring.ChromeIn)) { it / 2 } + fadeIn(policy.fade()),
         exit = slideOutVertically(policy.movement(Spring.ChromeOut)) { it / 2 } + fadeOut(policy.fade()),
-      ) { QuickBar(model, onFilters, { picker = it }, onEdit) }
+      ) { QuickBar(model, { filters = true }, { picker = it }, onEdit = { filters = true }, onFiltersAt = { button = it }) }
       SearchBar(model, onClose, selected = selected)
     }
+    if (filters) FiltersPage(model, button, onClose = { filters = false }, onPicker = { picker = it })
     picker?.let { open -> key(open) { SearchPicker(model, open, { if (picker == open) picker = null }) } }
   }
 }
@@ -209,10 +216,22 @@ fun SearchMessages(model: SearchModel, modifier: Modifier = Modifier) {
       }
     }
     told.nothing -> Box(modifier.fillMaxSize().background(colors.surface).testTag("search-nothing")) {
-      EmptyState(
-        Icons.Search, words.noMatches, words.zeroResults, action = words.clearFilters.takeIf { !state.isEmpty }, actionTag = "search-clear",
-        onAction = { model.update { SearchState() } },
-      )
+      // One button (A5): the filter to drop that brings back the most photos, where the loaded options can count it; else Clear filters.
+      val options by model.options.collectAsStateWithLifecycle()
+      val without = state.withouts(model.scope, options).firstOrNull()
+      if (without != null) {
+        val widget = without.widget.descriptor
+        EmptyState(
+          Icons.Search, words.noMatches, words.zeroResults, actionTag = "search-without-${widget.id.wire}",
+          action = tr(S.search_without_filter, "name" to words.values(widget.accessibilityValue(state.filters)), "count" to without.count),
+          onAction = { model.clear(widget.id) },
+        )
+      } else {
+        EmptyState(
+          Icons.Search, words.noMatches, words.zeroResults, action = words.clearFilters.takeIf { !state.isEmpty }, actionTag = "search-clear",
+          onAction = { model.update { SearchState() } },
+        )
+      }
     }
     // The last answer stays, dimmed to 0.45, under what is asked now.
     told.busy -> Box(modifier.fillMaxSize().background(colors.surface.copy(alpha = DIMMED)).testTag("search-busy").semantics { liveRegion = LiveRegionMode.Polite })

@@ -11,7 +11,9 @@ import de.opennoodle.gallery.core.rest.search.SearchLayout
 import de.opennoodle.gallery.core.rest.search.SearchQuickBar
 import de.opennoodle.gallery.core.rest.search.SearchWidget
 import de.opennoodle.gallery.core.rest.search.SearchWidgetId
+import de.opennoodle.gallery.core.rest.search.SearchWidgetState
 import de.opennoodle.gallery.core.rest.search.WidgetOption
+import de.opennoodle.gallery.core.rest.search.widgets
 import de.opennoodle.gallery.core.rest.search.clear
 import de.opennoodle.gallery.core.rest.search.SearchRecents
 import de.opennoodle.gallery.core.rest.search.SearchScope
@@ -121,6 +123,17 @@ class SearchModel(
   val quickBar: StateFlow<SearchQuickBar> = combine(core.state, core.options, core.capabilities, core.scopeAvailability, prefs) { state, options, capabilities, whole, prefs ->
     SearchQuickBar(SearchLayout.read(prefs.searchLayout).quickIds, state, scope, capabilities ?: UNREAD, options, whole)
   }.stateIn(work, SharingStarted.Eagerly, SearchQuickBar(SearchWidget.defaultQuick, core.state.value, scope, UNREAD, core.options.value, null))
+
+  /**
+   * Every widget as this page shows it (the Filters page, search spec 4.3): those hidden here (fixed by the page, unsupported, empty for
+   * the whole scope) are left out; greyed ones are not enabled.
+   */
+  val widgetStates: StateFlow<Map<SearchWidgetId, SearchWidgetState>> = combine(core.state, core.options, core.capabilities, core.scopeAvailability) { state, options, capabilities, whole ->
+    state.widgets(SearchWidgetId.entries, scope, capabilities ?: UNREAD, options, whole).associateBy { it.id }
+  }.stateIn(work, SharingStarted.Eagerly, core.state.value.widgets(SearchWidgetId.entries, scope, UNREAD, core.options.value, null).associateBy { it.id })
+
+  /** The Filters page's arrangement as the settings keep it (`searchLayout`, 11.2). */
+  val layout: StateFlow<SearchLayout> = prefs.map { SearchLayout.read(it.searchLayout) }.stateIn(work, SharingStarted.Eagerly, SearchLayout.read(prefs.value.searchLayout))
 
   /** The server as far as it is known, for what shows here; unread, nothing is hidden for it. */
   val capabilities: SearchCapabilities get() = core.capabilities.value ?: UNREAD

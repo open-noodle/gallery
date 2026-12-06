@@ -126,8 +126,7 @@ private fun SearchChrome(core: AppCore, search: SearchSession, close: () -> Unit
       // Under the page's title, which keeps the count; above the field.
       val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 72.dp
       SearchMessages(open, Modifier.padding(top = top, bottom = 88.dp))
-      // The Filters page and its edit mode are slice 21e's.
-      SearchControls(open, close, onFilters = {}, onEdit = {})
+      SearchControls(open, close)
     }
   }
 }
