@@ -63,6 +63,7 @@ import de.opennoodle.gallery.ui.design.shell.GroupingRow
 import de.opennoodle.gallery.ui.design.shell.LocalBarAboveField
 import de.opennoodle.gallery.ui.design.shell.LocalPageDock
 import de.opennoodle.gallery.ui.design.shell.LocalSelectionSearch
+import de.opennoodle.gallery.ui.design.shell.LocalTitleSlot
 import de.opennoodle.gallery.ui.motion.Duration
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.design.shell.OnBack
@@ -140,9 +141,13 @@ internal fun PhotosPage(
   // In the dock, or over the photos.
   val hasGrouping = shown is PagePhotos.Shown && count == 0 && !inDock
   val head = largePageTop()
+  // While the page is searched its title holds the search's count (search spec O1): the cover, the words on it and what stands under
+  // it give way, so that the results start under the bar and the count is said once (the owner, 2026-12-06).
+  val searched = LocalTitleSlot.current != null
+  val shownHeader: @Composable () -> Unit = if (searched) ({}) else header
   // On its cover: as tall as iOS's, less of a short window. It scrolls away with the photos, or with the years or months. While
   // they load it stands already, where it will stay.
-  val hero: Dp? = if (cover != null && (shown is PagePhotos.Shown || shown == PagePhotos.Loading)) minOf(COVER, with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * .62f) else null
+  val hero: Dp? = if (!searched && cover != null && (shown is PagePhotos.Shown || shown == PagePhotos.Loading)) minOf(COVER, with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * .62f) else null
   val scroll = remember { PageScroll() }
   val scrolled = { if (overview.current == Grouping.All) scroll.y else overview.offsetOf(overview.current) }
   val density = LocalDensity.current
@@ -174,11 +179,11 @@ internal fun PhotosPage(
       when (val now = shown) {
         // Squares at the density the photos will come at, under what comes above them.
         PagePhotos.Loading -> Column(Modifier.fillMaxSize().padding(top = top)) {
-          if (hero != null) cover!!.lane() else header()
+          if (hero != null) cover!!.lane() else shownHeader()
           GridSkeleton(grid.level(), Modifier.weight(1f).testTag("photos-loading"))
         }
         PagePhotos.Empty -> Column(Modifier.fillMaxSize().padding(top = top, bottom = bottom)) {
-          header()
+          shownHeader()
           // The note scrolls by itself where it does not fit.
           Box(Modifier.fillMaxWidth().weight(1f), Alignment.Center) { empty() }
         }
@@ -194,7 +199,7 @@ internal fun PhotosPage(
             },
             top = top, bottom = bottom, scroll = scroll.takeIf { hero != null },
           ),
-          if (hero != null) cover!!.lane else header,
+          if (hero != null) cover!!.lane else shownHeader,
         )
       }
       // Under the header, over the photos, which scroll under both; under the cover, with it.

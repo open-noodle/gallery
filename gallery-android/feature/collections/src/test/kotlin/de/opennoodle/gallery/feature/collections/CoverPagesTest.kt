@@ -10,6 +10,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -65,12 +67,14 @@ class CoverPagesTest {
   private var scroll: PageScroll? = null
   private var overview: OverviewState? = null
   private var bottom: androidx.compose.ui.unit.Dp? = null
+  private var top: androidx.compose.ui.unit.Dp? = null
   private val grid = object : PhotoGrid {
     @Composable
     override fun Photos(page: GridPage, header: @Composable () -> Unit) {
       scroll = page.scroll
       overview = page.overview
       bottom = page.bottom
+      top = page.top
       PlainGrid.Photos(page, header)
     }
   }
@@ -81,14 +85,19 @@ class CoverPagesTest {
     space.lastContributor, space.management,
   )
 
+  /** What the shell puts in a searched page's title: the search's count. */
+  private val count: @Composable () -> Unit = {
+    androidx.compose.material3.Text("3 matches", Modifier.testTag("search-count"))
+  }
+
   private fun spacePage(
     role: SpaceRole = SpaceRole.Owner, cover: AssetDetails? = photo, dock: PageDock? = null, recent: List<AssetDetails> = emptyList(),
-    pictures: CollectionPictures = NoPictures,
+    pictures: CollectionPictures = NoPictures, searched: Boolean = false,
   ) {
     collections.showSpace(covered(space("Family", role, description = "Our photos"), cover, recent))
     compose.setContent {
       Window {
-        CompositionLocalProvider(LocalPageDock provides dock) {
+        CompositionLocalProvider(LocalPageDock provides dock, de.opennoodle.gallery.ui.design.shell.LocalTitleSlot provides count.takeIf { searched }) {
         val scope = rememberCoroutineScope()
         val model = remember { SpaceModel(scope, collections, timelines, MutableStateFlow(context()), syncDone(), family) }
         SpacePage(model, collections, grid, pictures, CollectionHooks({})) { }
@@ -98,7 +107,7 @@ class CoverPagesTest {
     compose.waitForIdle()
   }
 
-  private fun albumPage(role: AlbumRole = AlbumRole.Owner) {
+  private fun albumPage(role: AlbumRole = AlbumRole.Owner, searched: Boolean = false) {
     val owner = if (role == AlbumRole.Owner) "me" else "ann"
     val made = album("Alps", owner = owner, role = role, shared = true)
     val shown = Album(
@@ -110,7 +119,9 @@ class CoverPagesTest {
       Window {
         val scope = rememberCoroutineScope()
         val model = remember { AlbumModel(scope, collections, mutations, timelines, MutableStateFlow(context()), alps) }
-        AlbumPage(model, collections, grid, NoPictures, CollectionHooks({})) { }
+        CompositionLocalProvider(de.opennoodle.gallery.ui.design.shell.LocalTitleSlot provides count.takeIf { searched }) {
+          AlbumPage(model, collections, grid, NoPictures, CollectionHooks({})) { }
+        }
       }
     }
     compose.waitForIdle()
@@ -278,5 +289,29 @@ class CoverPagesTest {
     assertTrue(red.red > red.green && abs(red.red - .2f) < .01f)
     assertEquals(androidx.compose.ui.graphics.Color(.1f, .1f, .1f), shadeOf(androidx.compose.ui.graphics.Color(.1f, .1f, .1f)))
     assertEquals(shadeOf(null), coverShade(null))
+  }
+
+  /**
+   * Given a space searched (the shell puts the search's count in its title), then its cover, its words (name, photos and members)
+   * and its albums row give way: the results start under the bar, and the count is said once, in the title. Not searched, they stand.
+   */
+  @Test
+  fun `a searched space gives its cover, words and albums row way to the results`() {
+    spacePage(searched = true)
+    compose.onAllNodesWithTag("cover").assertCountEquals(0)
+    compose.onAllNodesWithTag("space-header").assertCountEquals(0)
+    compose.onAllNodesWithTag("albums-shelf").assertCountEquals(0)
+    compose.onNodeWithTag("search-count").assertIsDisplayed()
+    // Under the bar and the Years, Months and All row, not under a cover 320 high.
+    assertTrue("the results start under the bar: $top", top!! < COVER)
+  }
+
+  /** The same for an album: its cover and its words give way while it is searched. */
+  @Test
+  fun `a searched album gives its cover and words way to the results`() {
+    albumPage(searched = true)
+    compose.onAllNodesWithTag("cover").assertCountEquals(0)
+    compose.onAllNodesWithTag("album-header").assertCountEquals(0)
+    compose.onNodeWithTag("search-count").assertIsDisplayed()
   }
 }
