@@ -99,6 +99,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import java.lang.reflect.Proxy
 import java.time.Instant
 import java.util.UUID
@@ -205,11 +208,18 @@ class FakeCollections : CollectionsPort {
 
   override val people: PeopleCollection get() = nothing()
   override val albums: Flow<List<Album>> = kotlinx.coroutines.flow.flow { albumList.collect { if (it != null) emit(it) } }
-  override fun album(id: RemoteId): Flow<AlbumDetails?> = albumDetails.getOrPut(id) { MutableStateFlow(null) }
+  /** Albums and spaces whose own read has not come yet: their pages have only what their lists had. */
+  val unread = MutableStateFlow<Set<RemoteId>>(emptySet())
+
+  @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+  private fun <T> read(id: RemoteId, flow: Flow<T>): Flow<T> =
+    unread.map { id in it }.distinctUntilChanged().flatMapLatest { if (it) kotlinx.coroutines.flow.flow { kotlinx.coroutines.awaitCancellation() } else flow }
+
+  override fun album(id: RemoteId): Flow<AlbumDetails?> = read(id, albumDetails.getOrPut(id) { MutableStateFlow(null) })
   override suspend fun rowsOf(album: RemoteId): Set<RowKey> = locked
   override suspend fun albumsWith(asset: RemoteId): List<Album> = emptyList()
   override val spaces: Flow<List<Space>> = kotlinx.coroutines.flow.flow { spaceList.collect { if (it != null) emit(it) } }
-  override fun space(id: RemoteId): Flow<Space?> = spaceDetails.getOrPut(id) { MutableStateFlow(null) }
+  override fun space(id: RemoteId): Flow<Space?> = read(id, spaceDetails.getOrPut(id) { MutableStateFlow(null) })
   override fun spaceAlbums(space: RemoteId): Flow<SpaceAlbums> = spaceAlbumList.getOrPut(space) { MutableStateFlow(SpaceAlbums.None) }
   override suspend fun removableSpaces(assets: Collection<RemoteId>): List<RemovableSpace> = emptyList()
   override suspend fun spaceOf(asset: RemoteId): RemoteId? = null

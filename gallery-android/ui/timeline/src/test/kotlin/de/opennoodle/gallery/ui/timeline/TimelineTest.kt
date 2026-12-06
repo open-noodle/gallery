@@ -118,6 +118,28 @@ class TimelineTest {
     assertEquals("a grid that is open stays as it is", 1, stage.state.level)
   }
 
+  /**
+   * A grid opens at the density last settled on in any grid while the app runs, before the one kept in the settings (iOS
+   * `openingDensity`, owner 2026-12-06: albums and spaces opened far out after Photos had been zoomed in).
+   */
+  @Test fun `a grid opens at the density last settled on in any grid`() {
+    OpeningLevel.forget()
+    assertEquals("nothing settled yet: the kept one", 1, OpeningLevel.of(kept = 1))
+    stage.snapshot = photos(5000)
+    stage.options = TimelineOptions(level = 2)
+    compose.setContent { stage.Show() }
+    compose.waitForIdle()
+    assertEquals("opening where it was told settles nothing", 1, OpeningLevel.of(kept = 1))
+    compose.runOnIdle { view.zoomTo(4) }
+    frames()
+    assertEquals(4, view.model.settled)
+    assertEquals("the density just settled on, not the kept one", 4, OpeningLevel.of(kept = 1))
+    compose.runOnIdle { view.zoomTo(1) }
+    frames()
+    assertEquals("zooming back in counts too", 1, OpeningLevel.of(kept = 4))
+    OpeningLevel.forget()
+  }
+
   @Test fun `place and density survive the process`() {
     stage.snapshot = photos(5000)
     val tester = StateRestorationTester(compose)

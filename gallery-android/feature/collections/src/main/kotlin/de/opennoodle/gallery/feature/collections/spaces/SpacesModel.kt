@@ -77,6 +77,9 @@ class SpacesModel(
   }.stateIn(scope, SharingStarted.WhileSubscribed(KEPT_MS), SpacesState())
 
   /** The one that is chosen turns round; another starts the right way round. */
+  /** The space as the list has it now, for its page to open on. */
+  fun known(space: RemoteId): Space? = state.value.spaces?.firstOrNull { it.id == space }
+
   fun sort(mode: SpaceSortMode) = settings.change {
     if (it.spaceSort == mode) it.copy(spaceSortReverse = !it.spaceSortReverse) else it.copy(spaceSort = mode, spaceSortReverse = false)
   }

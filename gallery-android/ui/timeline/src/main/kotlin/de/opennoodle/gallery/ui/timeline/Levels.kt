@@ -53,6 +53,9 @@ object Levels {
 
   fun gap(level: Int, dp: Float): Float = if (level >= 4) dp else 2.5f * dp
 
+  /** The corners of a photo [cell] pixels wide: square when small, 8 dp from 108 dp. */
+  fun radius(cell: Float, dp: Float): Float = ((cell / dp - 48f) / 60f).coerceIn(0f, 1f) * 8 * dp
+
   fun period(level: Int): Period = periods[level]
 
   fun headingHeight(level: Int, period: Period, dp: Float): Float = when (period) {
@@ -70,6 +73,26 @@ object Levels {
   }
 
   private const val PHONE_DP = 400f
+}
+
+/**
+ * The density a grid opens at (iOS `TimelineModel.openingDensity`): the one last settled on in any grid while the app runs, or
+ * before any, the one kept in the settings (owner, 2026-12-06: albums and spaces opened far out after Photos had been zoomed in).
+ */
+object OpeningLevel {
+  @Volatile private var last: Int? = null
+
+  fun of(kept: Int?): Int? = last ?: kept
+
+  /** A grid came to rest at [level] after a zoom. */
+  fun settled(level: Int) {
+    last = level
+  }
+
+  /** As at the start of the app. For tests. */
+  fun forget() {
+    last = null
+  }
 }
 
 /** What the user chose about the grid. */

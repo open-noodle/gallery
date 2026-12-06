@@ -39,6 +39,16 @@ sealed interface PagePhotos {
 }
 
 /**
+ * The photos a page's cover counts (iOS `shownCount`): its own once they are read; while they load, [listed], what the album or
+ * the space said, its list's until its own read comes, so that the cover stands at once and where it will stay (owner, 2026-12-06).
+ */
+internal fun shownCount(photos: PagePhotos, listed: Int?): Int = when (photos) {
+  is PagePhotos.Shown -> photos.snapshot.size
+  PagePhotos.Loading -> listed ?: 0
+  PagePhotos.Empty, PagePhotos.Failed -> 0
+}
+
+/**
  * The photos of one [TimelineScope] and what is selected of them, read while somebody collects [state]. [locked] are rows that stay
  * selected and cannot be taken out: those already in an album, in its photo picker.
  */

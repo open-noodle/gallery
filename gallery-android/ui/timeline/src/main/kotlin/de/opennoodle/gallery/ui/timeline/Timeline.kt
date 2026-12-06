@@ -314,6 +314,7 @@ private class Relay(private val to: GridListener, private val state: TimelineSta
 
   override fun onLevel(level: Int) {
     state.level = level
+    OpeningLevel.settled(level)
     to.onLevel(level)
   }
 

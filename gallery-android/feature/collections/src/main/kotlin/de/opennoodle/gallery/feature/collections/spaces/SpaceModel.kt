@@ -69,6 +69,8 @@ class SpaceModel(
   val space: RemoteId,
   account: () -> AccountKey? = { null },
   files: SelectionFiles? = null,
+  /** The space as its list had it, for its cover to stand at once while the page's own reads are still to come. */
+  val known: Space? = null,
 ) {
   val photos = ScopePhotos(scope, timelines, TimelineScope.Space(space), account, files)
 

@@ -72,6 +72,7 @@ import de.opennoodle.gallery.feature.collections.coverShade
 import de.opennoodle.gallery.feature.collections.shadeOf
 import de.opennoodle.gallery.ui.design.components.avatarColor
 import de.opennoodle.gallery.feature.collections.PhotosPage
+import de.opennoodle.gallery.feature.collections.shownCount
 import de.opennoodle.gallery.feature.collections.ResourceIds
 import de.opennoodle.gallery.feature.collections.SelectionBar
 import de.opennoodle.gallery.feature.collections.Thumbnail
@@ -126,8 +127,11 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
     }
     return
   }
+  // The cover stands at once with what the list had, and counts the space's own photos once they came.
+  val shownSpace = space ?: model.known
+  val count = shownCount(photos, shownSpace?.photos)
   PhotosPage(
-    space?.name.orEmpty(), model.photos, grid, onBack, messages,
+    shownSpace?.name.orEmpty(), model.photos, grid, onBack, messages,
     docked = true,
     canSelect = space != null && !state.context.policy.readOnly,
     onOpen = space?.let { shown -> hooks.openSpacePhoto?.let { open -> { id: RemoteId -> open(id, shown.id) } } } ?: hooks.openPhoto?.let { open -> { id: RemoteId -> open(id, null) } },
@@ -215,12 +219,12 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
         }
       }
     },
-    cover = space?.let { shown ->
+    cover = shownSpace?.takeIf { count > 0 }?.let { shown ->
       val ground = shown.color?.let(::avatarColor) ?: MaterialTheme.colorScheme.primaryContainer
       PageCover(
         shown.cover?.ref?.remote, if (shown.cover != null) coverShade(shown.cover) else shadeOf(ground), ground, pictures,
         lane = { Under(shown, state, pictures, hooks) },
-      ) { Words(shown, state, pictures, hooks) }
+      ) { Words(shown, count, state, pictures, hooks) }
     },
   ) {
     if (space != null) Header(space, state, pictures, hooks)
@@ -266,10 +270,10 @@ internal fun SyncBanner() {
 
 /** What the space is, in white on its cover (`SpacePage.swift` `words`). */
 @Composable
-private fun Words(space: Space, state: SpaceState, pictures: CollectionPictures, hooks: CollectionHooks) {
+private fun Words(space: Space, count: Int, state: SpaceState, pictures: CollectionPictures, hooks: CollectionHooks) {
   Column(Modifier.testTag("space-header"), Arrangement.spacedBy(3.dp)) {
     CoverName(space.name)
-    CoverLine(tr(S.space_album_photo_count, "count" to space.photos) + " · " + tr(S.group_member_count, "count" to space.members.size))
+    CoverLine(tr(S.space_album_photo_count, "count" to count) + " · " + tr(S.group_member_count, "count" to space.members.size))
     space.description?.takeIf { it.isNotBlank() }?.let { CoverLine(it, Modifier.testTag("space-description"), strength = .75f, lines = 2) }
     if (!space.showsInTimeline) CoverLine(tr(S.space_albums_hidden_from_timeline), strength = .8f)
     val members = state.access(SpaceOperation.ViewMembers) != CollectionAccess.Hidden

@@ -764,7 +764,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
   private var lines = FloatArray(512)
 
   /** Of photos this large. */
-  fun radius(cell: Float): Float = ((cell / dp - 48f) / 60f).coerceIn(0f, 1f) * 8 * dp
+  fun radius(cell: Float): Float = Levels.radius(cell, dp)
 
   fun paint(c: Canvas, now: Long) {
     val snapshot = model.snapshot ?: return

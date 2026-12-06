@@ -65,7 +65,8 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
   val pictures = core.collectionPictures
   @Composable
   fun space(space: RemoteId) = remember(core, space) {
-    SpaceModel(scope, core.collections, port, core.collectionContext, core.sync.status, space, core.accountKey, core.selections)
+    // Its cover stands at once with what the list had (owner, 2026-12-06).
+    SpaceModel(scope, core.collections, port, core.collectionContext, core.sync.status, space, core.accountKey, core.selections, known = core.spacesModel.known(space))
   }
   when (route) {
     is Route.Album -> {
@@ -74,7 +75,11 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
         val opened = System.currentTimeMillis()
         core.sync.request()
         val synced = core.sync.status.map { (it.completedAt ?: 0) >= opened }
-        AlbumModel(scope, core.collections, core.mutations, port, core.collectionContext, route.id, core.accountKey, core.selections, synced)
+        AlbumModel(
+          scope, core.collections, core.mutations, port, core.collectionContext, route.id, core.accountKey, core.selections, synced,
+          // Its cover stands at once with what the list had (owner, 2026-12-06).
+          known = core.albumsModel.known(route.id),
+        )
       }
       AlbumPage(album, core.collections, core.photoGrid, pictures, hooks, leave)
     }

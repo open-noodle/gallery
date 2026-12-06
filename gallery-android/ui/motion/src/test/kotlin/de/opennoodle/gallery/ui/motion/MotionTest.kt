@@ -14,6 +14,13 @@ import org.junit.Test
 
 class MotionTest {
   @Test
+  fun `light passes over a loading grid every 1600 ms, and never under reduced motion`() {
+    assertEquals(null, MotionPolicy.Reduced.shimmer<Float>())
+    val light = MotionPolicy.Full.shimmer<Float>()!!
+    assertEquals(SHIMMER_MILLIS, (light.animation as TweenSpec<Float>).durationMillis)
+  }
+
+  @Test
   fun `the springs are the table of spec 6_2`() {
     assertEquals(
       mapOf(

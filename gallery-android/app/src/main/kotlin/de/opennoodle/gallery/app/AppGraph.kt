@@ -635,7 +635,8 @@ class AppCore(
     override suspend fun photo(asset: RemoteId, side: Int) = sharingPictures.photo(asset, side)
     override suspend fun avatar(user: RemoteId, version: Long) = sharingPictures.avatar(user, version)
   }
-  val photoGrid: PhotoGrid by lazy { TimelineGrid(images, photos.grid) }
+  /** A density settled on in an album or a space is where the next start opens, as on iOS. */
+  val photoGrid: PhotoGrid by lazy { TimelineGrid(images, photos.grid) { level -> photos.change { it.copy(density = level) } } }
   val accountKey: () -> AccountKey? = { (sessions.state.value as? SessionState.Active)?.session?.account }
 
   val widgets = Widgets(
