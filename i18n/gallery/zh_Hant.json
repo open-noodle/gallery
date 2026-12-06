@@ -929,7 +929,7 @@
   "failed_to_load_spaces": "載入 Spaces 失敗",
   "filter_aspect_landscape": "橫向",
   "filter_aspect_panorama_tall": "直向全景",
-  "filter_aspect_panorama_wide": "全景",
+  "filter_aspect_panorama_wide": "橫向全景",
   "filter_aspect_portrait": "直向",
   "filter_aspect_ratio": "長寬比",
   "filter_aspect_square": "方形",

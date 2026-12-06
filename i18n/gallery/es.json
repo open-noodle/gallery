@@ -916,7 +916,7 @@
   "failed_to_load_spaces": "Error al cargar los Spaces",
   "filter_aspect_landscape": "Horizontal",
   "filter_aspect_panorama_tall": "Panorámica vertical",
-  "filter_aspect_panorama_wide": "Panorámica",
+  "filter_aspect_panorama_wide": "Panorámica horizontal",
   "filter_aspect_portrait": "Vertical",
   "filter_aspect_ratio": "Relación de aspecto",
   "filter_aspect_square": "Cuadrado",
