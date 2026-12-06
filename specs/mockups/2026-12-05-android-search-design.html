@@ -1,0 +1,896 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Android search design</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=block">
+<style>
+/* VOICE work: a design review for the app's owner, the Android drawing of the agreed search design
+   IDEA Android's home screen: filters are widgets you resize and rearrange; a floating bar of icon quick filters sits over the field
+   PICTURE a working phone: icon bar over the photos, standard bottom sheets, a LargePage Filters page, edit mode with outlines and handles (no jiggle)
+   COLOUR Material 3 roles from the app's default Indigo preset (ColorPreset.Indigo), light and dark; primary leads, error only for removal
+   SCALE every phone is 360 x 800 px = 360 x 800 dp: 1 px is 1 dp, type at its Material role sizes (titleLarge 22, bodyLarge 16, labelLarge 14...)
+   SHAPE solid surfaces with elevation, no glass or blur except the see-through band: 8 chips, 16 cards and widgets, 28 sheets, panel and dialogs, pills
+   LAYOUT title + working phone first with its parts beside it; then the phones opened at the key moments */
+:root{color-scheme:light dark;
+ --primary:light-dark(#4150af,#accbfa);--onPrimary:light-dark(#ffffff,#00315d);--primaryContainer:light-dark(#dfe0ff,#204876);--onPrimaryContainer:light-dark(#3a4379,#d4e3ff);--inversePrimary:light-dark(#bbc3ff,#3b608f);
+ --secondaryContainer:light-dark(#e0e1f9,#3d4758);--onSecondaryContainer:light-dark(#434559,#d8e3f8);
+ --surface:light-dark(#fbf8ff,#111318);--onSurface:light-dark(#221f20,#e1e2e9);--onSurfaceVariant:light-dark(#46464f,#c3c6cf);
+ --outline:light-dark(#767680,#8d9199);--outlineVariant:light-dark(#c7c5d0,#43474e);--error:light-dark(#ba1a1a,#ffb4ab);
+ --sc0:light-dark(#ffffff,#0c0e13);--sc1:light-dark(#f5f2fa,#191c20);--sc:light-dark(#efedf4,#1d2024);--sch:light-dark(#e9e7ef,#272a2f);--sc4:light-dark(#e4e1e9,#32353a);
+ --inverseSurface:light-dark(#303036,#e1e2e9);--inverseOnSurface:light-dark(#f2eff7,#2e3035);
+ --key:light-dark(#ffffff,#4a4d53);--keyf:light-dark(#cfd0dc,#3c3f45);
+ /* the dock's Glass: 9 dp shadow and a 1 dp outlineVariant ring at .35 (feature/shell/Dock.kt) */
+ --ring:color-mix(in srgb,var(--outlineVariant) 35%,transparent);--dock:0 2px 4px rgba(0,0,0,.16),0 5px 12px rgba(0,0,0,.14);
+ --e2:0 1px 2px rgba(0,0,0,.3),0 2px 6px 2px rgba(0,0,0,.15);--e3:0 1px 3px rgba(0,0,0,.3),0 4px 8px 3px rgba(0,0,0,.15);--e4:0 2px 3px rgba(0,0,0,.3),0 6px 10px 4px rgba(0,0,0,.15);
+ --bg:var(--surface);--ink:var(--onSurface);--ink2:var(--onSurfaceVariant);--rule:var(--outlineVariant);--panel:var(--sc1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:700 clamp(32px,5vw,46px)/1.08 Roboto,system-ui,sans-serif;letter-spacing:-.01em;margin:0 0 14px}
+h2{font:700 clamp(24px,3vw,30px)/1.15 Roboto,system-ui,sans-serif;margin:0 0 10px}
+h3{font-size:17px;font-weight:500;margin:0 0 4px}
+p{margin:0 0 12px;max-width:68ch}
+.lede{font-size:19px;color:var(--ink2);max-width:66ch}
+.idea{border-top:1px solid var(--rule)}
+.row{display:grid;grid-template-columns:376px minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.parts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 28px;margin-top:18px}
+.parts div{border-top:1px solid var(--rule);padding-top:10px}
+.parts p{font-size:15px;margin:0}
+.try{background:var(--panel);border-radius:16px;padding:12px 16px;font-size:15px}
+.try ul{margin:4px 0 0;padding-left:18px}
+.shots{display:flex;gap:32px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
+.shots>div{flex:none;scroll-snap-align:start}
+.cap{font-size:14px;color:var(--ink2);text-align:center;margin:10px auto 0;max-width:366px}
+.q{background:var(--panel);border-radius:28px;padding:22px 24px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.q p{font-size:15px}
+code{font:13px/1.4 "Roboto Mono",ui-monospace,Menlo,monospace;background:var(--sch);border-radius:6px;padding:1px 5px}
+/* Material Symbols */
+.ms{font-family:'Material Symbols Outlined';font-weight:normal;font-style:normal;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;direction:ltr;font-feature-settings:'liga';-webkit-font-smoothing:antialiased;font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24;flex:none;overflow:hidden;width:1em;height:1em;user-select:none;vertical-align:middle}
+.ms.f,.on .ms{font-variation-settings:'FILL' 1,'wght' 400,'GRAD' 0,'opsz' 24}
+/* phone: a 360 x 800 dp screen, drawn 1 px = 1 dp */
+.phone{width:376px;height:816px;border-radius:44px;background:#1f1f22;padding:8px;box-shadow:0 0 0 1px #3c3c40 inset,0 12px 30px rgba(0,0,0,.16);position:relative;margin:0 auto;user-select:none;-webkit-user-select:none}
+.phone::before{content:"";position:absolute;right:-3px;top:150px;width:3px;height:56px;border-radius:0 2px 2px 0;background:#3a3a3e}
+.phone::after{content:"";position:absolute;right:-3px;top:234px;width:3px;height:92px;border-radius:0 2px 2px 0;background:#3a3a3e}
+.scr{position:absolute;inset:8px;border-radius:36px;overflow:hidden;background:var(--surface);font-family:Roboto,system-ui,sans-serif;color:var(--onSurface);font-size:14px;line-height:20px}
+.punch{position:absolute;top:10px;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#050505;box-shadow:0 0 0 1.5px #2a2a2a;z-index:90}
+.sb{position:absolute;top:0;left:0;right:0;height:32px;display:flex;justify-content:space-between;align-items:center;padding:0 22px 0 26px;font-size:14px;font-weight:500;z-index:85;color:var(--onSurface);pointer-events:none}
+.sb.wh{color:#fff}
+.sb .ic{display:flex;gap:3px;align-items:center}
+.gh{position:absolute;bottom:10px;left:50%;width:108px;margin-left:-54px;height:4px;border-radius:2px;background:var(--onSurface);opacity:.55;z-index:95;pointer-events:none}
+.grid{position:absolute;left:0;right:0;top:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+.grid span{aspect-ratio:1;display:block}
+/* the search chrome: solid surfaceContainerHigh with the dock's shadow and ring */
+.elev{background:var(--sch);box-shadow:var(--dock);border:1px solid var(--ring)}
+/* the shared Header over the Library's see-through band (follows-iOS 2, 3): the count stands in the title slot */
+.hband{position:absolute;top:0;left:0;right:0;height:94px;z-index:19;pointer-events:none;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);background:linear-gradient(rgba(0,0,0,.36),rgba(0,0,0,.22) 57%,rgba(0,0,0,0));-webkit-mask-image:linear-gradient(#000 57%,transparent);mask-image:linear-gradient(#000 57%,transparent)}
+.hdr{position:absolute;top:40px;left:18px;right:14px;height:58px;display:flex;align-items:center;z-index:20;color:#fff}
+/* with nothing under it (no photos), the Header is on the page colour, as at the top of the Library */
+.hdr.ink{color:var(--onSurface)}
+.htitle{flex:1;display:flex;align-items:center;min-width:0;font:700 22px/28px Roboto,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.htitle .tx{overflow:hidden;text-overflow:ellipsis}
+.htitle[data-a]{cursor:pointer}
+.htitle .gp{font-weight:400;opacity:.8}
+.acct{width:48px;height:48px;display:grid;place-items:center;flex:none}
+.acct span{width:32px;height:32px;border-radius:50%;background:var(--primaryContainer);color:var(--onPrimaryContainer);display:grid;place-items:center;font:500 14px Roboto,sans-serif}
+/* a DropdownMenu: the count's Show / Sort, a widget's long-press menu */
+.cmenu{position:absolute;z-index:58;border-radius:4px;min-width:212px;max-width:280px;padding:8px 0;background:var(--sc);box-shadow:var(--e2);color:var(--onSurface)}
+.cmenu .h{font:500 12px/16px Roboto,sans-serif;letter-spacing:.5px;color:var(--onSurfaceVariant);padding:8px 16px 4px}
+.cmenu .r{display:flex;align-items:center;gap:12px;height:48px;padding:0 12px;cursor:pointer;white-space:nowrap;font:500 14px/20px Roboto,sans-serif}
+.cmenu .r:hover{background:color-mix(in srgb,var(--onSurface) 8%,transparent)}
+.cmenu .r .ms{color:var(--onSurfaceVariant)}.cmenu .r .tr{margin-left:auto}
+.cmenu .r.sub{padding-left:24px}
+.cmenu .r.off{opacity:.38;cursor:default}.cmenu .r.off:hover{background:none}
+.cmenu .sep{height:1px;background:var(--outlineVariant);margin:8px 0}
+.rad{width:20px;height:20px;border-radius:50%;border:2px solid var(--onSurfaceVariant);flex:none}
+.rad.on{border-color:var(--primary);background:radial-gradient(circle,var(--primary) 0 5px,transparent 5.6px)}
+/* the field, the round close button, the quick bar */
+.field{position:absolute;left:16px;right:80px;bottom:36px;height:56px;border-radius:28px;display:flex;align-items:center;gap:8px;padding:0 14px 0 15px;z-index:20;font:16px/24px Roboto,sans-serif;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap}
+.field>.ms:first-child{color:var(--onSurface)}
+.field .ph{color:var(--onSurfaceVariant)}
+.field .xb{color:var(--onSurfaceVariant);cursor:pointer;display:grid;margin-left:auto}
+.closeb{position:absolute;right:16px;bottom:36px;width:56px;height:56px;border-radius:28px;display:grid;place-items:center;z-index:20;cursor:pointer;color:var(--onSurface)}
+.tok{display:inline-flex;align-items:center;gap:6px;height:32px;border:1px solid var(--outlineVariant);border-radius:8px;padding:0 6px 0 8px;font:500 14px/20px Roboto,sans-serif;color:var(--onSurface);flex:none;cursor:pointer}
+.tok>.ms{color:var(--onSurfaceVariant)}
+.qbar{position:absolute;left:16px;bottom:102px;height:56px;border-radius:28px;display:flex;align-items:center;padding:0 3px;z-index:20}
+.qb{width:48px;height:48px;border-radius:24px;display:grid;place-items:center;cursor:pointer;position:relative;transition:transform .12s;color:var(--onSurfaceVariant)}
+.qb:active{transform:scale(.88)}
+.qb.on{background:var(--primary);color:var(--onPrimary)}
+.qb.fb.on{background:var(--secondaryContainer);color:var(--onSecondaryContainer)}
+.qb .face{width:32px;height:32px;font-size:14px;box-shadow:0 0 0 2px var(--primary)}
+.qb .n{position:absolute;top:2px;right:2px;min-width:16px;height:16px;border-radius:8px;background:var(--primary);color:var(--onPrimary);font:500 11px/16px Roboto,sans-serif;text-align:center;padding:0 4px;font-variant-numeric:tabular-nums;box-shadow:0 0 0 2px var(--sch)}
+.qbar .sep{width:1px;height:24px;background:var(--outlineVariant);margin:0 4px}
+.face{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:500;font-size:16px;flex:none}
+/* EmptyState: icon, title, one line, at most one SecondButton */
+.estate{position:absolute;left:24px;right:24px;top:98px;bottom:166px;z-index:18;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center}
+.estate>.ms{color:var(--onSurfaceVariant);margin-bottom:8px}
+.estate b{font:600 22px/28px Roboto,sans-serif}
+.estate p{font:14px/20px Roboto,sans-serif;color:var(--onSurfaceVariant);margin:0}
+.btn2{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 24px;border:0;border-radius:26px;font:500 16px/24px Roboto,sans-serif;background:var(--secondaryContainer);color:var(--onSecondaryContainer);cursor:pointer;margin-top:8px;font-variant-numeric:tabular-nums}
+/* PullUpSheet: a standard, non-modal bottom sheet with two stops; it covers the field and the quick bar */
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:60;background:var(--sc1);border-radius:28px 28px 0 0;box-shadow:0 -1px 3px rgba(0,0,0,.12),0 -4px 14px rgba(0,0,0,.14);display:flex;flex-direction:column;transition:height .3s cubic-bezier(.2,0,0,1)}
+.grab{width:32px;height:4px;border-radius:2px;background:var(--onSurfaceVariant);opacity:.4;margin:16px auto 10px;cursor:grab;position:relative;touch-action:none;flex:none}
+.grab::after{content:"";position:absolute;inset:-16px -40px}
+.sh{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:0 12px 12px 24px;touch-action:none;flex:none}
+.sh .t{font:600 22px/28px Roboto,sans-serif}
+.sh .t small{display:block;font:400 14px/20px Roboto,sans-serif;color:var(--onSurfaceVariant);font-variant-numeric:tabular-nums}
+.clr,.tbtn{height:48px;padding:0 12px;border-radius:24px;display:inline-grid;place-items:center;font:600 14px/20px Roboto,sans-serif;color:var(--primary);cursor:pointer;white-space:nowrap}
+.tbtn.err{color:var(--error)}
+.spin{flex:none;padding:0 24px 12px}
+.sbody{overflow-y:auto;padding:0 24px 32px;flex:1}
+.srch{display:flex;align-items:center;gap:12px;background:var(--sch);border-radius:28px;height:56px;padding:0 16px;color:var(--onSurfaceVariant)}
+.srch input{border:0;background:transparent;font:16px/24px Roboto,sans-serif;color:var(--onSurface);flex:1;outline:none;width:100%}
+.srch input::placeholder{color:var(--onSurfaceVariant)}
+.seg,.ranges,.segw{display:flex;border:1px solid var(--outline);border-radius:20px;height:40px;overflow:hidden;margin:0 0 16px;font:500 14px/20px Roboto,sans-serif}
+.seg>span,.ranges>span,.segw>span{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:6px;border-left:1px solid var(--outline);cursor:pointer;white-space:nowrap;padding:0 6px}
+.seg>span:first-child,.ranges>span:first-child,.segw>span:first-child{border-left:0}
+/* When's four ranges size to their words (no check mark), so "This month" fits a 312 dp row */
+.ranges>span{flex:1 1 auto;padding:0 4px}
+.seg>span.on,.ranges>span.on,.segw>span.on{background:var(--secondaryContainer);color:var(--onSecondaryContainer)}
+.pgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 8px}
+.pp{display:flex;flex-direction:column;align-items:center;gap:4px;font:14px/20px Roboto,sans-serif;cursor:pointer;position:relative}
+.pp .face{width:64px;height:64px;font-size:24px}
+.pp em{font:12px/16px Roboto,sans-serif;font-style:normal;color:var(--onSurfaceVariant);font-variant-numeric:tabular-nums;margin-top:-4px}
+.pp.on .face{box-shadow:0 0 0 3px var(--sc1),0 0 0 6px var(--primary)}
+.pp.on::after{content:"check";font-family:'Material Symbols Outlined';font-feature-settings:'liga';position:absolute;top:44px;left:calc(50% + 16px);width:24px;height:24px;border-radius:12px;background:var(--primary);color:var(--onPrimary);font-size:16px;display:grid;place-items:center;border:2px solid var(--sc1)}
+.dim{opacity:.38}
+/* rows in a Group: surfaceContainerHigh, shapes.large (ChoiceSheet, BarScreen) */
+.list,.grp{border-radius:28px;overflow:hidden;background:var(--sch);margin-bottom:8px}
+.li{display:flex;align-items:center;gap:18px;min-height:56px;padding:0 14px 0 18px;font:500 16px/24px Roboto,sans-serif;cursor:pointer}
+.li:hover{background:color-mix(in srgb,var(--onSurface) 6%,transparent)}
+.li>.ms{color:var(--onSurfaceVariant)}
+.li .nm{flex:1}
+.li em{font:400 14px/20px Roboto,sans-serif;font-style:normal;color:var(--onSurfaceVariant);font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:2px}
+.li .ck{color:var(--primary);width:24px;display:grid;place-items:center;flex:none}
+.li .add{color:var(--primary);display:grid}
+.li .add.lead{margin-right:-2px}
+.li.sub{padding-left:40px}
+.li.red,.li.red>.ms{color:var(--error)}
+.car{color:var(--onSurfaceVariant);font:500 14px/20px Roboto,sans-serif;display:flex;align-items:center;padding:8px 0 8px 4px;cursor:pointer;white-space:nowrap}
+.mgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:4px 16px 16px}
+.mgrid>span{border-radius:8px;background:var(--sc4);text-align:center;padding:8px 0;font:14px/20px Roboto,sans-serif;cursor:pointer}
+.mgrid>span em{display:block;font-style:normal;font-size:12px;line-height:16px;color:var(--onSurfaceVariant);font-variant-numeric:tabular-nums}
+.mgrid>span.on{background:var(--primary);color:var(--onPrimary)}.mgrid>span.on em{color:var(--onPrimary)}
+.hint{font:12px/16px Roboto,sans-serif;color:var(--onSurfaceVariant);margin:12px 6px 0}
+/* the Filters page: LargePage, built as ui/design/components/Rows.kt builds it */
+.center{position:absolute;inset:0;z-index:40;background:var(--surface)}
+.cbody{position:absolute;inset:0;overflow-y:auto;padding:116px 24px 120px}
+.center.ed .cbody{padding-bottom:48px}
+.lpband{position:absolute;top:0;left:0;right:0;height:126px;z-index:41;pointer-events:none;background:linear-gradient(var(--surface) 0,var(--surface) 80%,transparent)}
+.lpbar{position:absolute;top:40px;left:6px;right:10px;min-height:56px;display:flex;align-items:center;gap:8px;z-index:42;color:var(--onSurface)}
+.lpbar .lt{flex:1;font:700 28px/36px Roboto,sans-serif;letter-spacing:-.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lpbar .lt2{flex:1;display:flex;flex-direction:column;min-width:0}
+.lpbar .lt2 b{font:700 18px/24px Roboto,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lpbar .lt2>span{font:600 13px/18px Roboto,sans-serif;opacity:.78;display:flex;align-items:center;cursor:pointer;font-variant-numeric:tabular-nums}
+.rb{width:48px;height:48px;border-radius:24px;display:grid;place-items:center;cursor:pointer;color:inherit;flex:none}
+.rb:hover{background:color-mix(in srgb,currentColor 8%,transparent)}
+.rb.pri{color:var(--primary)}
+.wg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:64px;gap:8px}
+.w{background:var(--sc);border-radius:16px;padding:8px 12px;position:relative;cursor:pointer;display:flex;flex-direction:column;overflow:visible}
+.w .in{overflow:hidden;flex:1;display:flex;flex-direction:column;gap:4px}
+.w h6{margin:0;font:500 14px/18px Roboto,sans-serif;display:flex;align-items:center;gap:6px;white-space:nowrap;letter-spacing:.1px}
+.w h6>.ms{color:var(--onSurfaceVariant)}
+.w h6 em{font:400 12px/16px Roboto,sans-serif;font-style:normal;margin-left:auto;color:var(--onSurfaceVariant)}
+.w .sub{font:12px/16px Roboto,sans-serif;color:var(--onSurfaceVariant)}
+.w.on{background:var(--primary);color:var(--onPrimary)}
+.w.on h6>.ms,.w.on h6 em,.w.on .sub{color:color-mix(in srgb,var(--onPrimary) 85%,transparent)}
+.w.c{align-items:center;justify-content:center;padding:6px}
+.w.c .in{align-items:center;justify-content:center;gap:2px;font:500 12px/16px Roboto,sans-serif;text-align:center}
+.w.c .in>.ms{color:var(--onSurfaceVariant)}.w.c.on .in>.ms{color:var(--onPrimary)}
+.jig,.bdg.size{touch-action:none}
+/* edit mode: no jiggle, an outline and a slight inset, as Android's home screen */
+.jig{outline:1px solid var(--outlineVariant);outline-offset:0;scale:.97;transition:scale .15s}
+.w.ph,.qb.ph{background:transparent!important;box-shadow:none;outline:1.5px dashed var(--outline);outline-offset:-1.5px;border-radius:16px;scale:1}
+.qb.ph{border-radius:20px}
+.w.ph>*,.qb.ph>*{visibility:hidden}
+/* the lifted copy: 1.05x, an 8 dp shadow, its own surface */
+.ghost{position:absolute;z-index:75;pointer-events:none;transform:scale(1.05)}
+.ghost>*{width:100%!important;height:100%!important;scale:1!important;outline:0!important;box-shadow:var(--e4)}.ghost>.qb{background:var(--sch)}
+.ghost{transition:left .18s cubic-bezier(.2,0,0,1),top .18s cubic-bezier(.2,0,0,1)}.ghost.live{transition:none}
+.w.rzon{outline:2px solid var(--primary);outline-offset:2px}
+.rzpill{position:absolute;bottom:32px;left:50%;transform:translateX(-50%);z-index:76;background:var(--inverseSurface);color:var(--inverseOnSurface);border-radius:20px;padding:8px 14px;font:500 14px/20px Roboto,sans-serif;white-space:nowrap;pointer-events:none;box-shadow:var(--e3)}
+@media(prefers-reduced-motion:reduce){.sheet,.jig{transition:none}}
+.bdg{position:absolute;width:24px;height:24px;display:grid;place-items:center;z-index:3;cursor:pointer}
+.bdg.minus{top:-8px;left:-8px;color:var(--error);background:var(--surface);border-radius:50%}
+.bdg.size{bottom:-8px;right:-8px;z-index:4}
+.bdg.size::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--primary);box-shadow:0 0 0 2.5px var(--surface),var(--e2)}
+.bdg::after{content:"";position:absolute;inset:-12px;border-radius:50%}
+.vf{display:flex;gap:4px;flex-wrap:wrap}
+.vf>span{cursor:pointer}
+.vc{border:1px solid var(--outlineVariant);border-radius:8px;padding:2px 8px;font:12px/16px Roboto,sans-serif;white-space:nowrap}
+.vc.on{background:var(--secondaryContainer);border-color:transparent;color:var(--onSecondaryContainer)}
+.w.on .vc{border-color:color-mix(in srgb,var(--onPrimary) 45%,transparent)}.w.on .vc.on{background:var(--onPrimary);color:var(--primary)}
+.bars{display:flex;align-items:flex-end;gap:4px;flex:1}
+.bars>span{flex:1;border-radius:4px;background:color-mix(in srgb,var(--onSurface) 20%,transparent);cursor:pointer;min-height:4px}
+.bars>span.on{background:var(--primary)}
+.w.on .bars>span{background:color-mix(in srgb,var(--onPrimary) 40%,transparent)}.w.on .bars>span.on{background:var(--onPrimary)}
+.stars{display:flex;gap:6px;color:var(--outlineVariant)}
+.stars>span{cursor:pointer;display:grid}.stars>span.on{color:var(--primary)}
+.w.on .stars>span{color:color-mix(in srgb,var(--onPrimary) 40%,transparent)}.w.on .stars>span.on{color:var(--onPrimary)}
+.segw{height:24px;margin:0;font-size:12px;line-height:16px}
+.w.on .segw,.w.on .segw>span{border-color:color-mix(in srgb,var(--onPrimary) 45%,transparent)}.w.on .segw>span.on{background:var(--onPrimary);color:var(--primary)}
+.sw{width:36px;height:20px;border-radius:10px;border:2px solid var(--outline);background:var(--sc4);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:10px;height:10px;border-radius:5px;background:var(--outline)}
+.w.on .sw{background:var(--onPrimary);border-color:var(--onPrimary)}.w.on .sw::after{left:17px;top:1px;width:14px;height:14px;border-radius:7px;background:var(--primary)}
+.lr{display:flex;justify-content:space-between;font:14px/20px Roboto,sans-serif;padding:1px 0;cursor:pointer}
+.lr em{font-style:normal;color:var(--onSurfaceVariant);font-variant-numeric:tabular-nums}.w.on .lr em{color:color-mix(in srgb,var(--onPrimary) 80%,transparent)}
+.lr.on{font-weight:700}
+.wtext{background:var(--sch);border-radius:12px;height:24px;display:flex;align-items:center;gap:6px;padding:0 10px;font:12px/16px Roboto,sans-serif}
+.wtext.ph0{color:var(--onSurfaceVariant)}
+.w.on .wtext{background:color-mix(in srgb,var(--onPrimary) 18%,transparent)}
+/* GroupHeading: titleMedium 18 bold, 6 in, 22 above, 8 below */
+.gh2{font:700 18px/24px Roboto,sans-serif;margin:22px 0 8px 6px}
+.gh2.first{margin-top:4px}
+.note{font:12px/16px Roboto,sans-serif;color:var(--onSurfaceVariant);margin:8px 6px 0}
+.note.err{color:var(--error)}
+.qedit{display:flex;align-items:center;gap:4px;background:var(--sc);border-radius:16px;padding:12px 8px;min-height:64px;margin-bottom:8px}
+.qedit .qb{background:var(--sch);color:var(--onSurfaceVariant);flex:none;width:40px;height:40px;border-radius:20px}
+.qedit .bdg{top:-6px;left:-6px;width:20px;height:20px}
+.qaddrow{color:var(--primary)}.qaddrow.full{color:var(--onSurfaceVariant)}.qaddrow.full .add{color:var(--outline)}
+.divider{height:1px;background:var(--outlineVariant);margin:16px 0}
+/* Confirm: a modal dialog with a scrim; danger = true makes the verb red */
+.scrim{position:absolute;inset:0;z-index:70;background:rgba(0,0,0,.32);display:grid;place-items:center;padding:24px}
+.dlg{background:var(--sch);border-radius:28px;padding:24px 24px 16px;width:100%;max-width:312px;box-shadow:var(--e3)}
+.dlg b{display:block;font:400 24px/32px Roboto,sans-serif;margin-bottom:16px}
+.dlg p{font:14px/20px Roboto,sans-serif;color:var(--onSurfaceVariant);margin:0 0 20px}
+.dlg .acts{display:flex;justify-content:flex-end;gap:8px}
+.dlg .tbtn{height:40px}
+.showb{position:absolute;left:24px;right:24px;bottom:40px;height:52px;border-radius:26px;display:flex;align-items:center;justify-content:center;font:500 16px/24px Roboto,sans-serif;z-index:45;white-space:nowrap;cursor:pointer;background:var(--primary);color:var(--onPrimary);font-variant-numeric:tabular-nums}
+.center::after{content:"";position:absolute;left:0;right:0;bottom:0;height:112px;background:linear-gradient(transparent,var(--surface) 40%);pointer-events:none;z-index:44}
+.center.ed::after{display:none}
+/* typing */
+.tstack{position:absolute;left:12px;right:12px;top:106px;bottom:344px;z-index:30;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;pointer-events:none}
+.tstack>*{pointer-events:auto}
+.cmd{border-radius:28px;display:flex;flex-direction:column;overflow:hidden;flex:0 1 auto;min-height:0}
+.cmdl{overflow-y:auto;padding:4px 8px 8px;flex:1 1 auto;min-height:0}
+.qt{display:flex;gap:8px;padding:10px 12px 12px;flex:none;border-top:1px solid var(--outlineVariant);justify-content:space-between}
+.qt>span{height:32px;border:1px solid var(--outlineVariant);border-radius:8px;padding:0 8px;display:flex;align-items:center;gap:2px;font:500 14px/20px Roboto,sans-serif;white-space:nowrap;cursor:pointer;color:var(--onSurfaceVariant)}
+.qt>span b{color:var(--primary);font-weight:700}
+.scope{display:inline-flex;align-items:center;gap:4px;background:var(--secondaryContainer);color:var(--onSecondaryContainer);border-radius:16px;height:32px;padding:0 4px 0 10px;font:500 14px/20px Roboto,sans-serif;flex:none;cursor:pointer;max-width:140px;overflow:hidden;white-space:nowrap}
+.scope .sn{overflow:hidden;text-overflow:ellipsis}
+.top{background:var(--sc0);border-radius:16px;padding:12px;margin:0 4px}
+.top .r{display:flex;gap:16px;align-items:center}
+.top .th{width:56px;height:56px;border-radius:8px;flex:none}
+.top b{display:block;font:500 16px/24px Roboto,sans-serif}
+.top small{color:var(--onSurfaceVariant);font:14px/20px Roboto,sans-serif;font-variant-numeric:tabular-nums}
+.top .btns{display:flex;gap:8px;margin-top:12px}
+.top .btns>span{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:40px;border-radius:20px;background:var(--secondaryContainer);color:var(--onSecondaryContainer);font:500 14px/20px Roboto,sans-serif;cursor:pointer;white-space:nowrap}
+.top .btns>span.pri{background:var(--primary);color:var(--onPrimary)}
+.top .btns>span.here{background:none;color:var(--onSurfaceVariant);cursor:default}
+.mini{flex:none;height:32px;border-radius:16px;padding:0 12px 0 8px;background:var(--secondaryContainer);color:var(--onSecondaryContainer);font:500 14px/20px Roboto,sans-serif;display:flex;align-items:center;gap:2px;cursor:pointer}
+.cov{width:40px;height:40px;border-radius:8px;flex:none}
+.cov.sp{border-radius:50%}
+.cmd .sec{margin:12px 16px 4px;display:flex;justify-content:space-between;align-items:center;color:var(--primary);font:500 12px/16px Roboto,sans-serif;letter-spacing:.5px}
+.cmd .sec b{color:var(--primary);font:600 14px/20px Roboto,sans-serif;cursor:pointer;letter-spacing:0}
+.cmd .list{margin-bottom:0;background:none;border-radius:0}
+.cmd .li{min-height:60px;gap:16px;padding:0 16px;font-weight:400}
+.cmd .li>.ms{font-size:24px!important}
+.cmd .li .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmd .li em .ms{color:var(--primary)}
+.cmd .hd{display:flex;align-items:center;gap:8px;font:500 16px/24px Roboto,sans-serif;padding:8px 4px}
+.newal{background:var(--sc0);border-radius:16px;padding:16px;text-align:center;margin:0 4px 4px}
+.newal .nm{font:400 22px/28px Roboto,sans-serif;border-bottom:2px solid var(--primary);display:inline-block;padding:0 4px 2px;margin:8px 0}
+.newal .nm.ph0{color:var(--onSurfaceVariant)}
+.newal button{display:block;width:100%;height:52px;margin-top:12px;border:0;border-radius:26px;font:500 16px/24px Roboto,sans-serif;background:var(--primary);color:var(--onPrimary);cursor:pointer}
+.tfield{bottom:280px!important}
+.tfield input{border:0;background:transparent;font:16px/24px Roboto,sans-serif;color:var(--onSurface);outline:none;flex:1;min-width:40px;caret-color:var(--primary)}
+.tfield input::placeholder{color:var(--onSurfaceVariant)}
+.tclose{bottom:280px!important}
+.kbd{position:absolute;left:0;right:0;bottom:0;height:272px;background:var(--sc4);z-index:22;padding:0 4px}
+.kstrip{height:44px;display:flex;align-items:center;justify-content:space-around;color:var(--onSurfaceVariant);font-size:16px}
+.kstrip>span{flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:1px solid var(--outlineVariant);padding:0 4px}
+.kstrip>span:first-child{border-left:0}.kstrip>span.b{color:var(--onSurface);font-weight:500}
+.kstrip.tools>span{border-left:0;display:grid;place-items:center}
+.kr{display:flex;gap:5px;justify-content:center;margin-bottom:10px}
+.kr b{height:42px;flex:0 0 30px;border-radius:8px;background:var(--key);font:400 20px/42px Roboto,sans-serif;text-align:center;cursor:pointer;color:var(--onSurface);display:grid;place-items:center}
+.kr b.fn{background:var(--keyf);font-size:15px}
+.kr b.go{flex:0 0 64px;border-radius:21px;background:var(--primary);color:var(--onPrimary)}
+.kr b:active{filter:brightness(.92)}
+/* Toast (ui/design Messages.kt): inverseSurface, shapes.medium, Undo in inversePrimary */
+.toast{position:absolute;left:16px;right:16px;bottom:166px;z-index:80;border-radius:16px;min-height:48px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:8px;font:14px/20px Roboto,sans-serif;background:var(--inverseSurface);color:var(--inverseOnSurface);box-shadow:var(--e3)}
+.toast .tm{flex:1;padding:8px 0}
+.toast .ta{font:600 14px/20px Roboto,sans-serif;color:var(--inversePrimary);height:36px;padding:0 12px;border-radius:18px;display:grid;place-items:center;cursor:pointer}
+.toast.pg{bottom:100px}.toast.pg.ed{bottom:40px}
+.tstack .toast{position:static}
+/* an album or space page: the cover, and LargePage's bar once it has scrolled by */
+.pgs{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none}
+.cover{position:relative;height:320px}
+.cover .shade{position:absolute;inset:0;background:linear-gradient(transparent 40%,rgba(0,0,0,.55))}
+.cover .ct{position:absolute;left:24px;right:24px;bottom:20px;color:#fff}
+.cover .ct b{display:block;font:700 28px/36px Roboto,sans-serif}
+.cover .ct>span{font:14px/20px Roboto,sans-serif;opacity:.92;display:inline-flex;align-items:center;cursor:pointer;font-variant-numeric:tabular-nums}
+.pgbar{color:#fff}.pgbar.col{color:var(--onSurface)}
+.pgband{display:none}.pgband.col{display:block}
+.selctl{display:inline-flex;border:1px solid var(--outline);border-radius:20px;overflow:hidden;margin:0 0 14px;font:500 14px Roboto,sans-serif}
+.selctl button{border:0;background:transparent;font:inherit;color:var(--ink);padding:8px 14px;cursor:pointer}
+.selctl button+button{border-left:1px solid var(--outline)}
+.selctl button.on{background:var(--secondaryContainer);color:var(--onSecondaryContainer)}
+@media(max-width:960px){.row{grid-template-columns:minmax(0,1fr)}.q{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.parts{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.phone{transform:scale(.86);transform-origin:top left;margin:0 0 -114px}}
+</style>
+</head>
+<body>
+
+<section class="band" style="background:var(--panel)"><div class="wrap">
+  <p style="font-size:14px;color:var(--ink2);margin-bottom:6px">Native Android app (<code>gallery-android/</code>) · drawn 2026-12-05 · not built yet · no server work</p>
+  <h2 style="margin-bottom:6px">Android search design</h2>
+  <p style="font-size:15px;color:var(--ink2);margin-bottom:12px">The same system as the iOS search design (2026-12-05), drawn with Android's own components.</p>
+  <div class="parts" style="margin-top:0">
+    <div><h3>Search where you are</h3><p>The Search tab never switches tabs: it turns into a field at the bottom of the page you're on, scoped to that page (Library, an album, a space…). On the Spaces and Albums lists it searches the list itself.</p></div>
+    <div><h3>Decided</h3><p>Quick filters are icons only. One layout of quick filters and widgets for every page; a widget for a filter the page already fixes hides there. An album or space is where you search, never a filter (the server refuses <code>albumId</code> with <code>withSharedSpaces</code>).</p></div>
+    <div><h3>Already in the app</h3><p>The data side exists in <code>core/rest/search</code>: <code>SearchCore</code> (<code>POST /search/options</code>, <code>/search/smart</code>, timeline buckets), <code>SearchScope</code>, <code>SearchOptions</code>, <code>SearchState</code>. The parts are the app's own: <code>RoundButton</code>, <code>MainButton</code>, <code>LargePage</code>. The layout, recents and saved state would live on the phone.</p></div>
+    <div><h3>Drawn to size</h3><p>Every phone is a 360 × 800 dp screen drawn at 1 px = 1 dp, with type at its Material role sizes, so what you measure here is what gets built. The colours are the app's Indigo preset in light and dark.</p></div>
+  </div>
+  <p style="font-size:14px;color:var(--ink2);margin:14px 0 0">The phones below are clickable prototypes with sample data: the counts and photos are fake, and coloured squares stand in for photos. Escape stands in for Back.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h1>Quick filters and a Filters page made of widgets</h1>
+  <p class="lede">Above the search field floats one bar of icons. The first opens the Filters page, and the rest are your quick filters, each opening a bottom sheet over the photos. The Filters page is laid out like the home screen: every filter is a widget you can resize, reorder and hide. The phone is clickable.</p>
+  <div class="row" style="margin-top:26px">
+    <div><div class="phone" id="live"></div></div>
+    <div>
+      <div class="try"><b>Try it</b>
+        <ul>
+          <li>Tap the <b>person</b>, <b>calendar</b> or <b>pin</b> icon: a bottom sheet comes up while the photos stay above it. Drag its handle up to pull it higher, down to close it (or press Back).</li>
+          <li>Tap the <b>filter</b> icon for the Filters page. Tap values right inside the widgets, then <b>Show N photos</b>.</li>
+          <li>Long-press a widget for its menu (Edit filters, Size, Add to search bar, Hide), or tap the <b>pencil</b> (or long-press an icon in the bar) for edit mode:
+            <ul>
+              <li>Drag a widget: a lifted copy follows your finger and the others make room.</li>
+              <li>Drag the corner handle to resize it, or tap the red "−" to hide it.</li>
+              <li>Arrange the quick filters at the top.</li>
+            </ul>
+          </li>
+          <li>Tap the <b>count</b> at the top for Years, Months or All and the sort. Hiding a widget, or Reset layout, shows a toast with Undo.</li>
+          <li>Tap the <b>search field</b> itself to type (see the next section).</li>
+        </ul>
+      </div>
+      <div class="parts">
+        <div><h3>The bar: icons only</h3><p>The filter icon opens the Filters page and always stays first. Up to five quick filters follow, in your order. An active one fills with the primary colour; People shows the face you picked, with a badge when there are more. The filter icon turns tonal and carries a badge counting the filters set outside the bar.</p></div>
+        <div><h3>Bottom sheets</h3><p>A quick filter opens a standard bottom sheet at half height, so the results stay visible above it, with the count under the sheet's title. It drags up to full height for long lists, and closes by dragging down or with Back. It covers the field and the bar while it is open. People has search, All / People / Pets, and faces with counts. When has Today, This week, This month and This year, then years that open into months. Places folds cities under countries.</p></div>
+        <div><h3>The Filters page, as widgets</h3><p>Every filter the web has. Sizes follow the home screen: a 1×1 toggle, a strip, a small square, a medium and a large widget. A bigger widget shows more and lets you pick right in it, so a large People widget is a whole face picker. Tapping a widget's title opens its bottom sheet.</p></div>
+        <div><h3>Edit mode (no jiggle: outlines and handles, as Android's home screen)</h3><p>Every widget gets a thin outline, a red "−" at its top corner and a resize handle at the opposite one. Drag one and a lifted copy follows your finger while the others make room; drag the handle and the widget grows or shrinks through its sizes; "−" hides it. Hidden filters wait in a list to come back. The quick filter row at the top of the page is the same bar as above the field, so its order is set here too.</p></div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band idea"><div class="wrap">
+  <h2>Typing in the search field: search, recents and actions in one list</h2>
+  <p>Tapping the field brings up the keyboard, and the bar of icons gives way to one floating panel that changes as you type, like ⌘K on the web. It finds filters, opens albums and spaces, and runs actions on the photos you've selected. Nothing is dimmed behind it; the round button beside the field becomes "hide keyboard".</p>
+  <div class="row" style="margin-top:22px">
+    <div>
+      <div class="selctl" id="selctl"><button class="on" data-s="0">Nothing selected</button><button data-s="12">12 photos selected</button></div>
+      <div class="phone" id="type"></div>
+    </div>
+    <div>
+      <div class="try"><b>Try it</b> (type on your keyboard or tap the keys)
+        <ul>
+          <li>Before typing: recent searches, and recently opened albums and spaces.</li>
+          <li>Type <b>kyo</b>, <b>anna</b>, <b>2024</b> or <b>jun</b>. A filter becomes a chip in the field, and the search key searches for what the photo shows.</li>
+          <li>Tap the <b>@</b> <b>#</b> <b>/</b> or <b>&gt;</b> chips at the bottom of the panel to look only at people, tags, albums and spaces, or actions.</li>
+          <li>Switch to <b>12 photos selected</b>: actions come first. Try <b>Add to album…</b>, then type to narrow the albums.</li>
+        </ul>
+      </div>
+      <div class="parts">
+        <div><h3>Before you type</h3><p>Your recent searches, each a whole combination ("Anna · Kyoto") that comes back in one tap, with Clear beside the heading. Below them, the albums and spaces you opened last. With photos selected, the actions for them come first.</p></div>
+        <div><h3>As you type</h3><p>One list in a fixed order: the <b>Top hit</b> (the best album or space, with its actions), <b>Filters</b> (people, places, tags, dates, camera, each with a count; tapping one adds a chip), <b>Albums &amp; spaces</b> (tapping opens one), <b>Actions</b>, and last <b>Photos that look like "…"</b>, which is also what the search key does.</p></div>
+        <div><h3>The same prefixes as the web</h3><p><code>@</code> people, <code>#</code> tags, <code>/</code> albums and spaces, <code>&gt;</code> actions and places to go. Android keyboards have no accessory strip and bury symbols behind "?123", so the four prefixes are suggestion chips at the bottom of the panel, just above the field.</p></div>
+        <div><h3>Actions</h3><p>With photos selected: add to album or space, create an album, share, favorite, download, change date or location, archive, delete. With nothing selected, they act on the results: "Add all 412 to an album", "New album from these", "Select all", a slideshow. Then "Go to" Settings, Trash, Backup, Map.</p></div>
+        <div><h3>Actions that ask for more</h3><p>"Add to album…" turns the list into an album picker, which your typing narrows. "Create album" uses what you've typed as the name. Delete still asks first, as it does from the selection bar. The outcome shows in a toast, the selection clears, and the search stays.</p></div>
+        <div><h3>What it needs</h3><p>No server work. Actions are the app's existing selection actions, albums and spaces are on the phone, and recents are stored on the phone too (ten, one list for every page). An action you aren't allowed to take, such as adding to a space where you're a viewer, isn't listed.</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="shots" style="margin-top:30px">
+    <div><div class="phone" id="t1"></div><p class="cap">Tapped the field: recent searches and recently opened places.</p></div>
+    <div><div class="phone" id="t2"></div><p class="cap">Typed "kyo": the top hit, the place, the other albums, and a "looks like" search, in that order.</p></div>
+    <div><div class="phone" id="t3"></div><p class="cap">12 photos selected: their actions lead, then recents.</p></div>
+    <div><div class="phone" id="t4"></div><p class="cap">"&gt;" with nothing selected: actions on the 412 results, then places to go.</p></div>
+  </div>
+</div></section>
+
+<section class="band idea"><div class="wrap">
+  <h2>Albums and spaces in search: where you search, not a filter</h2>
+  <p>Picking an album or space takes the search there. Its page opens, the search stays open, and your filters come along: "Anna, 2024" in your Library becomes "Anna, 2024" in Summer 2024. The field always says where you're searching, with a tonal scope pill at its start ("Summer 2024 ▾").</p>
+  <div class="shots" style="margin-top:22px">
+    <div><div class="phone" id="n1"></div><p class="cap">"2024 sumer" with 12 selected: the album is the top hit, with "Search in it" and "Add 12" one tap away.</p></div>
+    <div><div class="phone" id="n2"></div><p class="cap">In Summer 2024 with Anna still set. Back returns to the Library with Anna kept.</p></div>
+    <div><div class="phone" id="n3"></div><p class="cap">Tap the scope pill (or type /): the Library and the page you came from come first, then every album and space.</p></div>
+  </div>
+  <div class="parts">
+    <div><h3>Why not a filter</h3><p>Without server work an album can only be <i>where</i> you search. The server refuses an album together with the Library's spaces and partners ("Cannot use albumId with withSharedSpaces"), and it takes one album at a time when browsing. So "Library photos that are in Summer 2024" is the same as searching in Summer 2024. "In any of these three albums" across the Library is possible later, but it needs a server change.</p></div>
+    <div><h3>Moving around without losing filters</h3><p>Filters belong to the search, not the page. Back (the gesture or the round back button) returns to the previous page with them. The scope pill, or <code>/</code>, lists "Library", "Back to …", then every album and space, so you can hop from an album to a space to the Library. The round close button next to the field ends the search and clears it, staying on whichever page you're on.</p></div>
+    <div><h3>Fuzzy, in any order</h3><p>Every word you type has to match a word of the name in any order: as a prefix, as the end of a year ("24" for 2024), or with one typo (a letter missing, extra or swapped) in words of three letters or more. "2024 summer", "sumer 24" and "kyto" all work. The same matching covers people, places, tags, cameras, albums, spaces and actions, best matches first.</p></div>
+    <div><h3>The top hit carries its actions</h3><p>The best album or space match gets a card: "Search in it", and with photos selected, "Add 12". Other album rows get a small "+ 12" button. Adding your selection to an album from the main timeline is type, tap, done. The album picker under "Add to album…" uses the same fuzzy matching.</p></div>
+  </div>
+</div></section>
+
+<section class="band idea"><div class="wrap">
+  <h2>The three moments</h2>
+  <p>The same prototype, opened at each step. Each phone works on its own.</p>
+  <div class="shots">
+    <div><div class="phone" id="s1"></div><p class="cap">People in the bottom sheet, Anna picked. The results above already show her photos.</p></div>
+    <div><div class="phone" id="s2"></div><p class="cap">The Filters page with Videos and ★4+ set. Show N photos returns, and the filter icon in the bar shows 2.</p></div>
+    <div><div class="phone" id="s3"></div><p class="cap">Edit mode: no jiggle, outlines and handles as on the home screen; the quick filter row sits on top, and hidden filters wait below.</p></div>
+  </div>
+</div></section>
+
+<section class="band idea"><div class="wrap">
+  <div class="q">
+    <div><h3>Decided</h3><p>The quick filters are icons only, from the start; TalkBack reads their names and values. There's one layout for every page: a widget for something the page already fixes (Albums inside an album) just hides there.</p></div>
+    <div><h3>Decided, for typing</h3><p>Recent searches are one list for every page. When exactly one suggestion matches what you typed ("Kyoto"), the search key picks it; "Photos that look like" stays listed, one tap away.</p></div>
+    <div><h3>What it needs</h3><p>No server work. Counts in every widget come from <code>POST /search/options</code>, and results from <code>/timeline/buckets</code> or <code>/search/smart</code>. The layout is stored on the phone, in the app settings (<code>searchLayout</code>).</p></div>
+  </div>
+</div></section>
+
+<script>
+{
+/* Icons are Material Symbols Outlined; an active state draws the filled variant. */
+const ms=(n,s,f)=>`<span class="ms${f?' f':''}" style="font-size:${s||20}px">${n}</span>`;
+const IN={mag:'search',x:'close',check:'check',people:'person',places:'location_on',when:'calendar_today',tags:'sell',camera:'photo_camera',rating:'star',media:'image',albums:'photo_album',text:'document_scanner',favorites:'favorite',archive:'archive',untagged:'label_off',sliders:'filter_list',smart:'search',plus:'add',share:'share',down:'download',trash:'delete',gear:'settings',cloud:'backup',clock:'history',spaces:'group',kbdown:'keyboard_hide',resize:'open_in_full',back:'arrow_back',edit:'edit',pets:'pets',video:'videocam',library:'photo_library',slides:'slideshow',select:'select_all'};
+const I=Object.fromEntries(Object.entries(IN).map(([k,n])=>[k,ms(n,20)]));
+const sm=(k,s)=>ms(IN[k]||k,s);
+const pal=[["#9cc6e4","#3b78a6"],["#86a85a","#2f4a1c"],["#f6b26b","#b8475b"],["#ead7b0","#b08d5f"],["#cfa883","#6b4a35"],["#eef2f5","#9fb2c4"],["#5fc0d2","#1c5d7a"],["#3a3d58","#8d99ae"],["#d98f6f","#7a3b2c"],["#a8c686","#4f6b3a"]];
+const FACE={Anna:"#e2557a",Ben:"#2e9e5b",Mia:"#3b82f6",Zoe:"#e07a12",Leo:"#7c5cd6",Kai:"#0f9fa8",Noah:"#b5487e",Ella:"#4a7f9e",Luna:"#8a6d4b",Max:"#5d6b7a"};
+const face=(n,sz)=>`<span class="face" style="background:${FACE[n]};${sz?`width:${sz}px;height:${sz}px;font-size:${Math.round(sz*.4)}px`:''}">${n[0]}</span>`;
+function tiles(seed,n){let s=seed,h='';const r=()=>(s=s*16807%2147483647)/2147483647;
+ for(let i=0;i<n;i++){const p=pal[Math.floor(r()*pal.length)],a=Math.floor(r()*360),x=Math.floor(r()*80+10),y=Math.floor(r()*70+15);
+  h+=`<span style="background:radial-gradient(circle at ${x}% ${y}%,rgba(255,255,255,.35),transparent 38%),linear-gradient(${a}deg,${p[0]},${p[1]})"></span>`}
+ return h}
+/* The status bar (32 dp) and the gesture bar; white over photos. */
+function chrome(white){return `<div class="punch"></div><div class="sb${white?' wh':''}"><span>12:30</span><span class="ic">${ms('signal_cellular_alt',16,1)}${ms('wifi',16,1)}${ms('battery_full',16,1)}</span></div><div class="gh"></div>`}
+
+/* data */
+const TOTAL=12480;
+/* The widget catalogue: one entry per filter. sizes in order of area (the handle's tap steps through them), def = the size it is added or brought back at. */
+const F={people:{n:'People',kind:'pick',multi:1,searchable:1,sizes:['c','s','m','l'],def:'s'},when:{n:'When',kind:'pick',sizes:['c','s','m','l'],def:'s'},places:{n:'Places',kind:'pick',searchable:1,sizes:['c','s','m','l'],def:'m'},
+ media:{n:'Photo or video',sh:'Media',kind:'pick',sizes:['c','w','f'],def:'w'},rating:{n:'Rating',kind:'pick',sizes:['c','w','f'],def:'f'},favorites:{n:'Favorites',kind:'tog',sizes:['c','w'],def:'c'},
+ tags:{n:'Tags',kind:'pick',multi:1,searchable:1,sizes:['c','w','s','m'],def:'w'},camera:{n:'Camera',kind:'pick',searchable:1,sizes:['c','w','s'],def:'w'},albums:{n:'Albums',kind:'pick',sizes:['c','w'],def:'c'},
+ text:{n:'Text in photo',sh:'Text',kind:'pick',searchable:1,sizes:['c','w','f'],def:'f'},archive:{n:'Archived',kind:'tog',sizes:['c','w'],def:'c'},untagged:{n:'Untagged',kind:'tog',sizes:['c','w'],def:'c'}};
+/* The first-run layout and quick bar; Reset layout returns to these. */
+const DEF_TILES=[['people','s'],['when','s'],['places','m'],['favorites','c'],['media','w'],['archive','c'],['rating','f'],['tags','w'],['camera','w'],['text','f'],['albums','c'],['untagged','c']];
+const DEF_QUICK=['people','when','places'];
+/* The packer: each widget, in list order, takes the first cell in reading order where it fits (4 columns). No CSS auto-flow: positions are explicit. */
+function pack(tiles){const occ=[],free=(r,c,w,h)=>{for(let y=r;y<r+h;y++)for(let x=c;x<c+w;x++)if(occ[y]&&occ[y][x])return false;return true};
+ return tiles.map(([k,s])=>{const [w,h]=SPAN[s];for(let r=0;r<200;r++)for(let c=0;c<=4-w;c++)if(free(r,c,w,h)){for(let y=r;y<r+h;y++){occ[y]=occ[y]||[];for(let x=c;x<c+w;x++)occ[y][x]=1}return {k,s,r,c,w,h}}})}
+/* After every edit the list is put in packed reading order, so list order = screen order = TalkBack order. */
+const packedOrder=tiles=>pack(tiles).map((p,i)=>[p,i]).sort((a,b)=>a[0].r-b[0].r||a[0].c-b[0].c).map(x=>tiles[x[1]]);
+const SPAN={c:[1,1],w:[2,1],s:[2,2],f:[4,1],m:[4,2],l:[4,4]};
+const SZN={c:'Tile',w:'Strip',s:'Small',f:'Row',m:'Medium',l:'Large'};
+const PEOPLE=[['Anna',412],['Ben',388],['Mia',201],['Luna',120,1],['Zoe',96],['Leo',64],['Max',64,1],['Kai',31],['Noah',22],['Ella',18]];
+const PLACES=[['Japan',260,[['Kyoto',212],['Tokyo',48]]],['Portugal',140,[['Lisbon',98],['Porto',42]]],['South Africa',61,[['Cape Town',61]]],['Italy',44,[['Dolomites',44]]],['Germany',30,[['Berlin',30]]]];
+const YEARS=[[2026,1400],[2025,1200],[2024,2400],[2023,2900],[2022,2100],[2021,1500],[2020,900],[2019,800]];
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],MW=[.6,.5,.7,.8,1,1.3,1.6,1.5,1,.8,.6,1.6];
+/* When's quick ranges, as the spec has them. "This month" and "This year" are stored as the period they name. */
+const RANGES=[['Today','Today'],['This week','This week'],['This month','Dec 2026'],['This year','2026']],RANGE_N={'Today':9,'This week':64};
+const LISTS={tags:[['#beach',540],['#food',410],['#hike',220],['#birthday',130],['#snow',90],['#sunset',84],['#family',77],['#kyoto-trip',61],['#wedding',48],['#receipts',35],['#snowboarding',22],['#street-food',19]],camera:[['Apple iPhone 15 Pro',6100],['Fujifilm X100V',1400],['Google Pixel 8',900],['Apple iPhone 12',820],['Sony A7 IV',540],['GoPro HERO11',310],['Canon EOS R6',260],['DJI Mini 3',120]],rating:[['★1+',2600],['★2+',2100],['★3+',1500],['★4+',820],['★5',240]],media:[['Photos',11300],['Videos',1180]],albums:[['In an album',5200],['Not in one',7280]],text:[['receipt',38],['menu',52],['sign',140],['ticket',27]]};
+const TOG={favorites:640,archive:210,untagged:3100};
+const mc=(y,m)=>{if(y===2019&&m<3||y===2020&&(m===3||m===4))return 0;const yc=YEARS.find(x=>x[0]===y)[1];return Math.round(yc/12*MW[m])};
+function vc(k,v){if(k in TOG)return TOG[k];if(k==='smart')return 140;
+ if(k==='people')return PEOPLE.find(p=>p[0]===v)[1];
+ if(k==='places'){for(const c of PLACES){if(c[0]===v)return c[1];const t=c[2].find(x=>x[0]===v);if(t)return t[1]}}
+ if(k==='when'){if(v in RANGE_N)return RANGE_N[v];const y=+v.slice(-4);if(v.length===4)return YEARS.find(x=>x[0]===y)[1];return mc(y,MON.indexOf(v.slice(0,3)))}
+ return (LISTS[k].find(x=>x[0]===v)||[0,0])[1]}
+let PAGE=null;
+function count(a){const f=[];for(const k in a)for(const v of a[k])f.push(vc(k,v)/TOTAL);let n=f.length?TOTAL*f.reduce((p,x)=>p*x,1)*5**(f.length-1):TOTAL;n=n<1?0:Math.round(n);
+ if(PAGE){const pc=PAGE.c;n=f.length?Math.min(pc,Math.round(n*pc/TOTAL*3)):pc}return n}
+/* fuzzy: every typed word matches some word of the name, in any order, by prefix, a year's end ("24"), or one typo */
+const words=s=>s.toLowerCase().replace(/[^a-z0-9à-ÿ ]/g,' ').split(/\s+/).filter(Boolean);
+function ed1(a,b){if(a===b)return true;const la=a.length,lb=b.length;if(Math.abs(la-lb)>1)return false;let i=0;while(i<la&&i<lb&&a[i]===b[i])i++;
+ if(la===lb)return a.slice(i+1)===b.slice(i+1)||(a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2));return la>lb?a.slice(i+1)===b.slice(i):a.slice(i)===b.slice(i+1)}
+function wordHit(q,w){if(w.startsWith(q))return 3;if(/^\d{2,}$/.test(q)&&w.endsWith(q))return 2;
+ if(q.length>=3)for(const d of [0,1,-1]){const pre=w.slice(0,q.length+d);if(pre.length>=q.length-1&&ed1(q,pre))return 1}return 0}
+/* Ranking follows the iOS spec (6.7): the number of typed words matched by prefix first, then exactness (typed words that are a whole
+   word of the name, then the whole name typed), then the count, which the callers compare on a tie. 0 means no match. */
+const plain=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/^#/,'').toLowerCase().trim();
+function fuzzy(name,query){const qs=words(query),ws=words(name);if(!qs.length)return 1;let pre=0,ex=0;
+ for(const q of qs){let b=0,e=0;for(const w of ws){b=Math.max(b,wordHit(q,w));if(w===q)e=1}if(!b)return 0;if(b===3)pre++;ex+=e}
+ return 1+pre*1000+ex*20+(plain(name)===plain(query)?10:0)}
+const withV=(a,k,v)=>({...a,[k]:F[k].multi?[...(a[k]||[]).filter(x=>x!==v),v]:[v]});
+const fmt=n=>n.toLocaleString('en-US');
+F.smart={n:'Looks like',kind:'smart',sizes:[]};
+const short=(st,k)=>{const a=st.act[k];if(k==='smart')return `“${a[0]}”`;if(!a)return F[k].sh||F[k].n;if(k in TOG)return F[k].n;return k==='people'||k==='tags'?(a.length>1?`${a[0]} +${a.length-1}`:a[0]):a[0]};
+/* Photo or video draws videocam once Videos is chosen. */
+const icn=(st,k)=>k==='media'&&(st.act.media||[])[0]==='Videos'?'videocam':IN[k];
+
+function mk(o){return Object.assign({quick:DEF_QUICK.slice(),tiles:DEF_TILES.map(t=>t.slice()),hidden:[],act:{},sheet:null,tall:false,center:false,editing:false,qmenu:false,q:'',ptype:'all',openY:null,openC:null,typing:false,text:'',sel:0,mode:null,modeN:0,toast:'',noRecent:false,page:null,stack:[],grp:'all',sort:'newest',cmenu:false,cmAt:null,wmenu:null,qRefused:false,resetAsk:false,collapsed:false},o)}
+
+/* bar */
+function bar(st){const extra=Object.keys(st.act).filter(k=>k!=='smart'&&!st.quick.includes(k)).length;
+ let h=`<div class="qbar elev"><span class="qb fb${extra?' on':''}" data-a="center" title="Filters">${sm('sliders',24)}${extra?`<span class="n">${extra}</span>`:''}</span><span class="sep"></span>`;
+ st.quick.forEach(k=>{const a=st.act[k];let inner=ms(icn(st,k),24);if(k==='people'&&a)inner=face(a[0],32)+(a.length>1?`<span class="n">${a.length}</span>`:'');
+  h+=`<span class="qb${a&&k!=='people'?' on':''}" data-a="quick" data-k="${k}" title="${F[k].n}">${inner}</span>`});
+ return h+'</div>'}
+/* PullUpSheet pickers: a standard (non-modal) bottom sheet over the field and the bar. No confirm button: it closes by dragging down or Back.
+   A list that grows with the library gets a search field, pinned under the header. Rows that would leave nothing are greyed (#910). */
+function picker(st){const k=st.sheet,a=st.act[k]||[],q=st.q.toLowerCase(),would=v=>a.includes(v)?count(st.act):count(withV(st.act,k,v));let b='',pin='';
+ const ck=on=>`<span class="ck">${on?ms('check',24):''}</span>`;
+ const search=ph=>`<div class="srch">${ms('search',24)}<input data-q placeholder="${ph}" value="${st.q.replace(/"/g,'&quot;')}"></div>`;
+ if(k==='people'){
+  pin=search('Search people');
+  b+=`<div class="seg">${['all','people','pets'].map(t=>`<span class="${st.ptype===t?'on':''}" data-a="ptype" data-v="${t}">${st.ptype===t?ms('check',18):''}${t==='all'?'All':t==='people'?'People':'Pets'}</span>`).join('')}</div>`;
+  const list=PEOPLE.filter(p=>(st.ptype==='all'||(st.ptype==='pets')===!!p[2])&&(!q.trim()||fuzzy(p[0],q)>0));
+  b+=`<div class="pgrid">${list.map(([n])=>{const on=a.includes(n),w=would(n);return `<div class="pp${on?' on':''}${!on&&!w?' dim':''}" data-a="val" data-k="people" data-v="${n}">${face(n)}<span>${n}</span><em>${fmt(on?vc('people',n):w)}</em></div>`}).join('')}</div>`;
+  if(a.length>1)b+=`<p class="hint">Showing photos with all of them.</p>`}
+ else if(k==='when'){const cur=a[0]||'';
+  b+=`<div class="ranges">${RANGES.map(([l,v])=>`<span class="${cur===v?'on':''}" data-a="val" data-k="when" data-v="${v}">${l}</span>`).join('')}</div><div class="list">`;
+  YEARS.forEach(([y])=>{const ys=String(y),on=cur===ys,w=on?count(st.act):would(ys);b+=`<div class="li${!on&&!w?' dim':''}" data-a="val" data-k="when" data-v="${ys}"><span class="nm">${y}</span><em>${fmt(w)}</em><span class="car" data-a="openY" data-v="${y}">months${ms(st.openY===y?'arrow_drop_up':'arrow_drop_down',24)}</span>${ck(on)}</div>`;
+   if(st.openY===y)b+=`<div class="mgrid">${MON.map((m,i)=>{const v=`${m} ${y}`,n=mc(y,i)?(cur===v?count(st.act):would(v)):0;return `<span class="${cur===v?'on':''}${n?'':' dim'}" ${n||cur===v?`data-a="val" data-k="when" data-v="${v}"`:''}>${m}<em>${n?fmt(n):'–'}</em></span>`}).join('')}</div>`});
+  b+='</div>'}
+ else if(k==='places'){pin=search('City or country');b+=`<div class="list">`;
+  PLACES.forEach(([c,n,cities])=>{const fm=s=>!q.trim()||fuzzy(s,q)>0,hit=fm(c)||cities.some(t=>fm(t[0]));if(!hit)return;const cityHit=q.trim()&&cities.some(t=>fuzzy(t[0],q)>0);
+   const on=a[0]===c,openC=st.openC===c||cityHit||cities.some(t=>t[0]===a[0]),w=on?count(st.act):would(c);
+   b+=`<div class="li${!on&&!w?' dim':''}" data-a="val" data-k="places" data-v="${c}"><span class="nm">${c}</span><em>${fmt(w)}</em><span class="car" data-a="openC" data-v="${c}">cities${ms(openC?'arrow_drop_up':'arrow_drop_down',24)}</span>${ck(on)}</div>`;
+   if(openC)cities.forEach(([t])=>{const o=a[0]===t,wt=o?count(st.act):would(t);b+=`<div class="li sub${!o&&!wt?' dim':''}" data-a="val" data-k="places" data-v="${t}"><span class="nm">${t}</span><em>${fmt(wt)}</em>${ck(o)}</div>`})});
+  b+='</div>'}
+ else{/* matched like typing: fuzzy, any word order; best match first, then the larger count */
+  const srch=F[k].searchable,list=LISTS[k].filter(([v])=>!srch||!st.q.trim()||fuzzy(v,st.q)>0).sort((x,y)=>st.q.trim()?fuzzy(y[0],st.q)-fuzzy(x[0],st.q)||y[1]-x[1]:0);
+  if(srch)pin=search(`Search ${F[k].sh?F[k].sh.toLowerCase():F[k].n.toLowerCase()}`);
+  b+=`<div class="list">${list.map(([v])=>{const on=a.includes(v),w=would(v);return `<div class="li${!on&&!w?' dim':''}" data-a="val" data-k="${k}" data-v="${v}"><span class="nm">${v}</span><em>${fmt(on?vc(k,v):w)}</em>${ck(on)}</div>`}).join('')||'<div class="li" style="cursor:default"><span class="nm" style="color:var(--onSurfaceVariant)">No matches</span></div>'}</div>`;
+  if(F[k].multi)b+=`<p class="hint" style="margin-top:0">Any of the chosen tags.</p>`}
+ return `<div class="sheet" style="height:${st.tall?88:56}%"><div class="grab" data-a="tall" title="Drag up or down"></div><div class="sh"><span class="t">${F[k].n}<small>${fmt(count(st.act))} photos</small></span>${a.length?'<span class="clr" data-a="clearK">Clear</span>':''}</div>${pin?`<div class="spin">${pin}</div>`:''}<div class="sbody">${b}</div></div>`}
+/* widgets */
+function widget(st,k,size,i,p){const a=st.act[k]||[],on=a.length>0,ed=st.editing;let body='';const t=F[k].n;
+ const head=(extra)=>`<h6>${sm(k,18)}${t}${size==='s'?'':extra||''}</h6>`;
+ const vchip=(v,lab)=>`<span class="vc${a.includes(v)?' on':''}" data-a="val" data-k="${k}" data-v="${v}">${lab||v}</span>`;
+ if(size==='c')body=`${ms(icn(st,k),24)}<span>${on?short(st,k):(F[k].sh||t)}</span>`;
+ else if(F[k].kind==='tog')body=`<h6>${sm(k,18)}${t}<span style="margin-left:auto" class="sw"></span></h6><span class="sub">${fmt(TOG[k])} photos</span>`;
+ else if(k==='people'){const n=size==='s'?4:size==='m'?5:12,cols=size==='m'?5:size==='l'?4:2,fz=size==='s'?40:size==='m'?44:48;
+  body=head(`<em>${on?a.length+' picked':''}</em>`)+`<div style="display:grid;grid-template-columns:repeat(${cols},1fr);gap:${size==='l'?12:6}px 4px;justify-items:center;flex:1;align-content:center">${PEOPLE.slice(0,n).map(([p])=>`<span data-a="val" data-k="people" data-v="${p}" style="display:flex;flex-direction:column;align-items:center;font:12px/16px Roboto,sans-serif;gap:2px;opacity:${!a.includes(p)&&!count(withV(st.act,'people',p))?.38:1}">${a.includes(p)?face(p,fz).replace('style="','style="box-shadow:0 0 0 2px var(--primary),0 0 0 4px var(--onPrimary);'):face(p,fz)}${size!=='s'?`<span>${p}</span>`:''}</span>`).join('')}</div>`}
+ else if(k==='when'){const cur=a[0]||'';const ys=YEARS.slice().reverse();
+  body=head(`<em>${on?cur:'Any time'}</em>`)+`<div class="bars">${ys.map(([y,c])=>`<span class="${cur.endsWith(String(y))?'on':''}" style="height:${c/29}%" data-a="val" data-k="when" data-v="${y}" title="${y}"></span>`).join('')}</div><div style="display:flex;justify-content:space-between;font:11px/16px Roboto,sans-serif;opacity:.7"><span>2019</span><span>2026</span></div>`;
+  if(size==='l'){const y=/\d{4}$/.test(cur)?+cur.slice(-4):2026;body+=`<div style="font:500 14px/20px Roboto,sans-serif;margin-top:4px">${y}</div><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:4px">${MON.map((m,i)=>`<span class="vc${cur===m+' '+y?' on':''}" style="text-align:center;padding:4px 0;${mc(y,i)?'':'opacity:.38'}" ${mc(y,i)?`data-a="val" data-k="when" data-v="${m} ${y}"`:''}>${m}</span>`).join('')}</div>`}}
+ else if(k==='places'){const rows=size==='s'?3:size==='m'?3:8;const list=PLACES.flatMap(c=>[[c[0],c[1]],...(size==='l'?c[2]:[])]).slice(0,rows);
+  if(size==='m')body=head(`<em>${on?a[0]:''}</em>`)+`<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 16px">${PLACES.flatMap(c=>[[c[0],c[1]],...c[2]]).sort((x,y)=>y[1]-x[1]).slice(0,6).map(([p,n])=>`<span class="lr${a[0]===p?' on':''}" data-a="val" data-k="places" data-v="${p}">${p}<em>${fmt(n)}</em></span>`).join('')}</div>`;
+  else body=head()+list.map(([p,n])=>`<span class="lr${a[0]===p?' on':''}" data-a="val" data-k="places" data-v="${p}" style="${PLACES.some(c=>c[0]===p)?'':'padding-left:12px'}">${p}<em>${fmt(n)}</em></span>`).join('')}
+ else if(k==='rating'){if(size==='f'){const cur=a[0]?+a[0][1]:0;body=head(`<em>${on?'at least '+cur:''}</em>`)+`<div class="stars">${[1,2,3,4,5].map(s=>`<span class="${s<=cur?'on':''}" data-a="val" data-k="rating" data-v="${s===5?'★5':'★'+s+'+'}">${ms('star',24,s<=cur)}</span>`).join('')}</div>`}else body=head(`<em>${on?a[0]:'Any'}</em>`)}
+ else if(k==='media'){const cur=a[0]||'All';body=size==='f'?head()+`<div class="segw">${['All','Photos','Videos'].map(v=>`<span class="${cur===v?'on':''}" data-a="${v==='All'?'clearW':'val'}" data-k="media" data-v="${v}">${v}</span>`).join('')}</div>`:`<h6>${ms(icn(st,k),18)}Media</h6><span class="sub">${cur==='All'?'Photos and videos':cur}</span>`}
+ else if(k==='text')body=head()+`<div class="wtext${on?'':' ph0'}">${ms('search',16)}${on?'“'+a[0]+'”':'receipt, menu, a sign…'}</div>`;
+ else{const list=LISTS[k].slice(0,size==='w'?2:size==='s'?4:5);body=head()+`<div class="vf">${list.map(([v])=>vchip(v)).join('')}</div>`}
+ const act=ed?'':F[k].kind==='tog'?'data-a="tog"':'data-a="pick"';
+ return `<div class="w ${size==='c'?'c':''}${on?' on':''}${ed?' jig':''}${ed&&st.dragTi===i?' ph':''}${ed&&st.rzI===i?' rzon':''}" style="grid-column:${p.c+1}/span ${p.w};grid-row:${p.r+1}/span ${p.h}" data-k="${k}" ${act} ${ed?`data-ti="${i}"`:''}>${ed?`<span class="bdg minus" data-a="hide" data-i="${i}" title="Hide">${ms('remove_circle',24,1)}</span>${F[k].sizes.length>1?`<span class="bdg size" data-a="resize" data-i="${i}" title="Resize"></span>`:''}`:''}<div class="in">${body}</div></div>`}
+/* The long-press menu on a widget outside edit mode (a Material DropdownMenu anchored to the widget). Size opens in place as radio rows.
+   "Add to search bar" is greyed while the bar holds five. */
+function wmenu(st){const m=st.wmenu;if(!m)return '';const [k,size]=st.tiles[m.i],inQ=st.quick.includes(k),full=!inQ&&st.quick.length>=5;
+ let h=`<div class="cmenu" style="top:${m.top}px;left:${m.left}px"><div class="r" data-a="wEdit">${ms('edit',24)}<span>Edit filters</span></div>`;
+ if(F[k].sizes.length>1){h+=`<div class="r" data-a="wSize">${ms('aspect_ratio',24)}<span>Size</span>${ms(m.sz?'arrow_drop_up':'arrow_right',24).replace('class="ms"','class="ms tr"')}</div>`;
+  if(m.sz)h+=F[k].sizes.map(s=>`<div class="r sub" data-a="wSz" data-v="${s}"><span class="rad${s===size?' on':''}"></span><span>${SZN[s]} · ${SPAN[s][0]}×${SPAN[s][1]}</span></div>`).join('')}
+ h+=`<div class="r${full?' off':''}" data-a="${full?'wOff':'wQuick'}" ${full?'aria-disabled="true"':''}>${ms(inQ?'remove':'add',24)}<span>${inQ?'Remove from search bar':'Add to search bar'}</span></div><div class="r" data-a="wHide">${ms('visibility_off',24)}<span>Hide</span></div></div>`;
+ return h}
+const toastHtml=(st,cls)=>st.toast?`<div class="toast ${cls||''}"><span class="tm">${st.toast.m}</span>${st.toast.undo?'<span class="ta" data-a="undo">Undo</span>':''}</div>`:'';
+/* The Filters page: LargePage (ui/design Rows.kt) — back RoundButton, the title in the bar, actions at the end, content scrolling under a
+   surface band. In edit mode the lists are BarScreen's: Groups under GroupHeadings, a leading add icon on each row. */
+function center(st){const n=count(st.act),any=Object.keys(st.act).length;
+ let h=`<div class="center${st.editing?' ed':''}"><div class="cbody">`;
+ if(st.editing){const full=st.quick.length>=5;
+  h+=`<div class="gh2 first">Quick filters in the search bar</div><div class="qedit"><span class="qb" style="opacity:.5">${sm('sliders',24)}</span>${st.quick.map((k,i)=>`<span class="qb jig${st.dragQi===i?' ph':''}" data-qi="${i}" title="${F[k].n}">${sm(k,24)}<span class="bdg minus" data-a="qrm" data-i="${i}" title="Remove">${ms('remove_circle',20,1)}</span></span>`).join('')}</div>`;
+  h+=`<div class="grp"><div class="li qaddrow${full?' full':''}" data-a="qmenu"><span class="add lead">${ms('add_circle',26,1)}</span><span class="nm">Add a quick filter</span></div>`;
+  if(st.qmenu)h+=Object.keys(F).filter(k=>k!=='smart'&&!st.quick.includes(k)).map(k=>`<div class="li" data-a="qadd" data-k="${k}"><span class="add lead">${ms('add_circle',26,1)}</span>${sm(k,24)}<span class="nm">${F[k].n}</span></div>`).join('');
+  h+=`</div><p class="note${st.qRefused?' err':''}" aria-live="polite">${st.qRefused?'Up to five. Remove one to add another.':`Up to five quick filters · ${st.quick.length} of 5`}</p>`;
+  h+=`<div class="gh2">Widgets · drag to move</div>`}
+ const P=pack(st.tiles);
+ h+=`<div class="wg">${st.tiles.map(([k,s],i)=>widget(st,k,s,i,P[i])).join('')}</div>`;
+ if(st.editing&&st.hidden.length)h+=`<div class="gh2">Hidden</div><div class="grp">${st.hidden.map(k=>`<div class="li" data-a="unhide" data-k="${k}"><span class="add lead">${ms('add_circle',26,1)}</span>${sm(k,24)}<span class="nm">${F[k].n}</span></div>`).join('')}</div>`;
+ if(st.editing)h+=`<div class="divider"></div><div class="grp"><div class="li red" data-a="resetAsk">${ms('restart_alt',24)}<span class="nm">Reset layout…</span></div></div>`;
+ h+=`</div><div class="lpband"></div><div class="lpbar"><span class="rb" data-a="closecenter" title="Back">${ms('arrow_back',24)}</span><span class="lt">Filters</span>${!st.editing&&any?'<span class="tbtn" data-a="clearAll">Clear</span>':''}<span class="rb${st.editing?' pri':''}" data-a="${st.editing?'done':'edit'}" title="${st.editing?'Done':'Edit'}">${ms(st.editing?'check':'edit',24)}</span></div>`;
+ h+=`${st.editing?'':`<span class="showb" data-a="closecenter">Show ${fmt(n)} photos</span>`}${st.rzLabel?`<div class="rzpill">${st.rzLabel}</div>`:''}${wmenu(st)}${toastHtml(st,'pg'+(st.editing?' ed':''))}`;
+ if(st.resetAsk)h+=`<div class="scrim" data-a="resetNo"><div class="dlg" data-a="dlg" role="alertdialog"><b>Reset layout?</b><p>The default widgets, sizes and quick filters come back.</p><div class="acts"><span class="tbtn" data-a="resetNo">Cancel</span><span class="tbtn err" data-a="reset">Reset</span></div></div></div>`;
+ return h+'</div>'}
+/* typing */
+const ALB=[['Kyoto 2023','album',212,2],['Japan trip','album',260,6],['Dolomites','album',96,1],['Summer 2024','album',388,0],['Christmas','album',140,8],['Summer in Lisbon','album',98,3],['Family','space',2642,2],['Family recipes','space',318,4],['Hiking club','space',540,9]];
+const pageOf=n=>{const a=ALB.find(x=>x[0]===n);return {n:a[0],t:a[1],c:a[2],p:a[3]}};
+const albHits=(p,lim)=>ALB.map(a=>[a,fuzzy(a[0],p)]).filter(x=>x[1]).sort((x,y)=>y[1]-x[1]||y[0][2]-x[0][2]).slice(0,lim).map(x=>x[0]);
+const RECENT=[['Anna · Kyoto',{people:['Anna'],places:['Kyoto']}],['“receipt”',{smart:['receipt']}],['Videos · 2024',{media:['Videos'],when:['2024']}],['#beach · ★4+',{tags:['#beach'],rating:['★4+']}]];
+const ACT_SEL=[['addAlbum','Add to album…','albums'],['createAlbum','Create album','plus'],['addSpace','Add to space…','spaces'],['share','Share','share'],['favorite','Favorite','favorites'],['download','Download','down'],['date','Change date & time','when'],['location','Change location','places'],['archive','Archive','archive'],['delete','Delete','trash']];
+const actRes=n=>[['selectAll',`Select all ${fmt(n)}`,'select'],['addAlbumAll',`Add all ${fmt(n)} to an album…`,'albums'],['createAll',`New album from these ${fmt(n)}`,'plus'],['slideshow','Slideshow of these','slides']];
+const NAV=[['Settings','gear'],['Trash','trash'],['Backup','cloud'],['Map','places'],['People','people']];
+const allActs=st=>st.sel?ACT_SEL:[...actRes(count(st.act)),...NAV.map(([n,i])=>['nav:'+n,'Go to '+n,i])];
+const li=(attrs,ic,label,right,cls)=>`<div class="li ${cls||''}" ${attrs}>${ic}<span class="nm">${label}</span>${right||''}</div>`;
+const sec=(t,extra)=>`<div class="sec"><span>${t}</span>${extra||''}</div>`;
+function filterHits(st,p){const o=[],add=(k,v,name)=>{const s=fuzzy(name||v,p);if(s)o.push([k,v,s])},lp=p.toLowerCase().trim();
+ PEOPLE.forEach(([n])=>add('people',n));
+ PLACES.forEach(([c,,cs])=>{add('places',c);cs.forEach(([t])=>add('places',t))});
+ LISTS.tags.forEach(([t])=>add('tags',t));
+ YEARS.forEach(([y])=>add('when',String(y)));
+ if(lp.length>=2&&!/\d/.test(lp))MON.forEach(m=>{if(m.toLowerCase().startsWith(lp.slice(0,3))&&m.toLowerCase().startsWith(lp.slice(0,m.length)))o.push(['when',m+' 2025',1001])});
+ LISTS.camera.forEach(([c])=>add('camera',c));
+ if(lp.length>=3){add('media','Videos');add('media','Photos');add('favorites','on','Favorites')}
+ return o.sort((a,b)=>b[2]-a[2]||vc(b[0],b[1])-vc(a[0],a[1])).slice(0,4)}
+function sugRow(st,k,v,isReturn){const on=(st.act[k]||[]).includes(v),n=on?count(st.act):count(withV(st.act,k,v)),ic=k==='people'?face(v,40):sm(k==='media'&&v==='Videos'?'video':k,24);
+ return li(`data-a="sug" data-k="${k}" data-v="${v}"`,ic,k==='favorites'?'Favorites':v,`<em>${on?ms('check',18):''}${fmt(n)}${isReturn?` ${ms('keyboard_return',18)}`:''}</em>`,!on&&!n?'dim':'')}
+/* The search key applies a suggestion only when exactly one suggestion's name equals the typed text; otherwise it runs "Photos that look like". */
+function exactHit(st,p){const ex=filterHits(st,p).filter(([k,v])=>plain(k==='favorites'?'Favorites':v)===plain(p));return ex.length===1?ex[0]:null}
+const thumb=i=>`background:linear-gradient(140deg,${pal[i][0]},${pal[i][1]})`;
+/* Album covers take shapes.small; spaces are round. */
+const cover=a=>`<span class="cov${a[1]==='space'?' sp':''}" style="${thumb(a[3])}"></span>`;
+const albRow=(a,st)=>li(`data-a="goto" data-v="${a[0]}"`,cover(a),a[0],st&&st.sel?`<span class="mini" data-a="toAlbum" data-v="${a[0]}">${ms('add',18)}${st.sel}</span>`:`<em>${a[1]==='space'?'Space':'Album'}</em>`);
+function topHit(st,a){const here=st.page&&st.page.n===a[0],kind=a[1]==='space'?'Space':'Album';
+ return sec('Top hit')+`<div class="top"><div class="r"><span class="th" style="${thumb(a[3])}${a[1]==='space'?';border-radius:50%':''}"></span><span><b>${a[0]}</b><small>${kind} · ${fmt(a[2])} photos</small></span></div><div class="btns">${here?'<span class="here">You’re searching here</span>':`<span class="pri" data-a="goto" data-v="${a[0]}">${ms('search',18)}Search in it</span>`}${st.sel?`<span data-a="toAlbum" data-v="${a[0]}">${ms('add',18)}Add ${st.sel}</span>`:''}</div></div>`}
+const actRow=([id,l,ic])=>li(`data-a="cmd" data-v="${id}"`,sm(ic,24),l,'',id==='delete'?'red':'');
+function cmdPanel(st){const t=st.text,pre='@#/>'.includes(t[0]||'§')?t[0]:'',p=(pre?t.slice(1):t).trim(),lp=p.toLowerCase(),has=s=>!lp||fuzzy(s,p)>0;let h='';
+ if(st.mode==='album'){h+=`<div class="hd"><span class="rb" data-a="mback" title="Back">${ms('arrow_back',24)}</span>Add ${fmt(st.modeN)} photos to</div><div class="list">${li('data-a="cmd" data-v="createAlbum"',sm('plus',24),'New album…','')}${albHits(p,9).filter(a=>a[1]==='album').map(a=>li(`data-a="toAlbum" data-v="${a[0]}"`,cover(a),a[0],`<em>${ms('chevron_right',24)}</em>`)).join('')}</div>`;return h}
+ if(st.mode==='create'){const nm=t.trim();return `<div class="hd"><span class="rb" data-a="mback" title="Back">${ms('arrow_back',24)}</span>New album</div><div class="newal"><div style="font:12px/16px Roboto,sans-serif;color:var(--onSurfaceVariant)">${nm?'Named from what you typed':'Type to name it'}</div><div class="nm${nm?'':' ph0'}">${(nm||'Untitled album').replace(/</g,'&lt;')}</div><div style="font:14px/20px Roboto,sans-serif;color:var(--onSurfaceVariant)">with ${fmt(st.modeN)} photos</div><button data-a="doCreate">Create</button></div>`}
+ if(!t){
+  if(st.sel)h+=sec(`${st.sel} selected`)+`<div class="list">${ACT_SEL.slice(0,4).map(actRow).join('')}${li('data-a="pfx" data-v=">"',ms('more_horiz',24),'More actions',`<em>${ms('chevron_right',24)}</em>`)}</div>`;
+  if(!st.noRecent)h+=sec('Recent','<b data-a="clearRecent">Clear</b>')+`<div class="list">${RECENT.map(([l],i)=>li(`data-a="recent" data-i="${i}"`,sm('clock',24),l,'')).join('')}</div>`;
+  h+=sec('Recently opened')+`<div class="list">${[ALB[2],ALB[6]].map(a=>albRow(a,st)).join('')}</div>`;return h}
+ if(pre==='@'){const l=PEOPLE.filter(([n])=>has(n));return sec('People')+`<div class="list">${l.map(([n])=>sugRow(st,'people',n)).join('')||li('',sm('people',24),'No one by that name','')}</div>`}
+ if(pre==='#'){return sec('Tags')+`<div class="list">${LISTS.tags.filter(([x])=>has(x.slice(1))).map(([x])=>sugRow(st,'tags',x)).join('')}</div>`}
+ if(pre==='/'){const back=st.stack.length?st.stack[st.stack.length-1]:null,here=[];
+  if(st.page)here.push(li('data-a="toLibrary"',sm('library',24),'Library','<em>all your photos</em>'));
+  if(st.page&&back)here.push(li('data-a="back"',ms('arrow_back',24),'Back to '+back.n,''));
+  const l=albHits(p,9).filter(a=>!st.page||a[0]!==st.page.n);
+  return (here.length?sec('Search in, keeping your filters')+`<div class="list">${here.join('')}</div>`:'')+sec('Albums & spaces')+`<div class="list">${l.map(a=>albRow(a,st)).join('')||li('',sm('albums',24),'Nothing by that name','')}</div>`}
+ const acts=allActs(st).filter(a=>has(a[1]));
+ if(pre==='>'){return sec(st.sel?`Actions for ${st.sel} selected`:`Actions for these ${fmt(count(st.act))}`)+`<div class="list">${acts.filter(a=>!a[0].startsWith('nav:')).map(actRow).join('')}</div>`+(acts.some(a=>a[0].startsWith('nav:'))?sec('Go to')+`<div class="list">${acts.filter(a=>a[0].startsWith('nav:')).map(actRow).join('')}</div>`:'')}
+ const fh=filterHits(st,p),all=albHits(p,4),top=lp.length>=3&&all.length?all[0]:null,ah=top?all.slice(1):all,xh=lp.length>=2?acts.slice(0,3):[];
+ if(top)h+=topHit(st,top);
+ const ex=exactHit(st,p);
+ if(fh.length)h+=sec('Filters')+`<div class="list">${fh.map(([k,v])=>sugRow(st,k,v,ex&&ex[0]===k&&ex[1]===v)).join('')}</div>`;
+ if(ah.length)h+=sec('Albums & spaces')+`<div class="list">${ah.map(a=>albRow(a,st)).join('')}</div>`;
+ if(xh.length)h+=sec(st.sel?`Actions for ${st.sel} selected`:'Actions')+`<div class="list">${xh.map(actRow).join('')}</div>`;
+ h+=`<div class="list" style="margin-top:4px">${li('data-a="smart"',sm('smart',24),`Photos that look like “${p.replace(/</g,'&lt;')}”`,ex?'':`<em>${ms('keyboard_return',18)}</em>`)}</div>`;
+ return h}
+/* The prefixes are suggestion chips at the bottom of the panel: an Android keyboard has no accessory strip. */
+const PFX=[['@','People'],['#','Tags'],['/','Albums'],['>','Actions']];
+/* A drawn Gboard-like keyboard: a suggestion strip, rounded keys, a round search key. */
+function keyboard(st){const rows=['qwertyuiop','asdfghjkl','zxcvbnm'],w=st&&st.text&&!'@#/>'.includes(st.text[0])&&st.mode!=='create'?st.text.trim().split(/\s+/).pop():'';
+ const strip=w?`<div class="kstrip"><span>${w.replace(/</g,'&lt;')}s</span><span class="b">${w.replace(/</g,'&lt;')}</span><span>${w.replace(/</g,'&lt;')}'s</span></div>`:`<div class="kstrip tools">${['apps','sentiment_satisfied','gif_box','content_paste','settings','mic'].map(n=>`<span>${ms(n,24)}</span>`).join('')}</div>`;
+ return `<div class="kbd">${strip}
+ ${rows.map((r,i)=>`<div class="kr">${i===2?`<b class="fn" style="flex:0 0 44px">${ms('shift',24)}</b>`:''}${[...r].map(c=>`<b data-a="key" data-v="${c}">${c}</b>`).join('')}${i===2?`<b class="fn" data-a="key" data-v="⌫" style="flex:0 0 44px">${ms('backspace',24)}</b>`:''}</div>`).join('')}
+ <div class="kr"><b class="fn" style="flex:0 0 52px">?123</b><b class="fn" style="flex:0 0 32px">,</b><b data-a="key" data-v=" " style="flex:1 1 auto"></b><b class="fn" style="flex:0 0 32px">.</b><b class="go" data-a="key" data-v="go" title="Search">${ms('search',24)}</b></div></div>`}
+const toksOf=st=>Object.keys(st.act).map(k=>`<span class="tok" data-a="rm" data-k="${k}">${ms(icn(st,k),18)}<span>${short(st,k)}</span>${ms('close',18)}</span>`).join('');
+/* While typing, a toast stands above the panel, never over its prefix chips. */
+function typedView(st){const toks=toksOf(st);
+ return `<div class="tstack">${toastHtml(st,'')}<div class="cmd elev"><div class="cmdl">${cmdPanel(st)}</div><div class="qt">${PFX.map(([c,l])=>`<span data-a="pfx" data-v="${c}"><b>${c.replace('>','&gt;')}</b>${l}</span>`).join('')}</div></div></div>
+ <div class="field elev tfield">${sm('mag',24)}${scopePill(st)}${toks}<input data-t value="${st.text.replace(/"/g,'&quot;')}" placeholder="${toks?'':st.mode==='create'?'Album name':st.sel?'Search or act on '+st.sel:st.page?'Search here':'Search in Library'}" autocomplete="off" spellcheck="false">${st.text?`<span data-a="cleartext" class="xb">${ms('close',24)}</span>`:''}</div>
+ <div class="closeb elev tclose" data-a="kbdone" title="Hide keyboard">${sm('kbdown',24)}</div>${keyboard(st)}`}
+const selTxt=st=>st.sel?`${st.sel} selected`:'';
+/* While searching there is no Years/Months/All row: the choice lives in the count's dropdown menu, with the sort (owner, 2026-12-05). */
+const GRP={years:'Years',months:'Months',all:'All'};
+function overview(st,seed,n,top){const sc=n/TOTAL,bg=i=>{const p=pal[(seed+i*7)%pal.length];return `background:radial-gradient(circle at 60% 35%,rgba(255,255,255,.3),transparent 45%),linear-gradient(${(seed*13+i*47)%360}deg,${p[0]},${p[1]})`};
+ const lab=(t,c)=>`<span style="position:absolute;left:12px;bottom:10px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.5)"><b style="display:block;font:700 ${st.grp==='years'?'24px/32px':'16px/24px'} Roboto,sans-serif">${t}</b><span style="font:14px/20px Roboto,sans-serif;opacity:.9">${fmt(c)} ${c===1?'photo':'photos'}</span></span>`;
+ let items=[];const only=st.page&&(st.page.n.match(/\d{4}/)||[])[0];
+ if(st.grp==='years')items=YEARS.map(([y,c])=>[String(y),Math.round(c*sc)]).filter(x=>x[1]>0);
+ else for(const [y] of YEARS.filter(([yy])=>!only||String(yy)===only))for(let m=11;m>=0;m--){const c=Math.round(mc(y,m)*sc);if(c>0)items.push([`${MON[m]} ${y}`,c]);if(items.length>=14)break}
+ const cols=st.grp==='years'?1:2,ar=st.grp==='years'?'2/1':'1/1';
+ return `<div style="position:absolute;left:0;right:0;top:${top}px;display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:8px;padding:${top?8:106}px 12px 180px">${items.map(([t,c],i)=>`<div style="position:relative;aspect-ratio:${ar};border-radius:16px;overflow:hidden;${bg(i)}">${lab(t,c)}</div>`).join('')}</div>`}
+const capLabel=(st,n,word)=>`<span class="tx">${fmt(n)} ${word}${st.grp!=='all'?`<span class="gp"> · ${GRP[st.grp]}</span>`:''}</span>${ms('arrow_drop_down',24)}`;
+function countMenu(st){if(!st.cmenu)return '';const at=st.cmAt||{top:98,left:12},row=(a,v,t,on)=>`<div class="r" data-a="${a}" data-v="${v}"><span class="rad${on?' on':''}"></span><span>${t}</span></div>`;
+ return `<div class="cmenu" style="top:${at.top}px;left:${at.left}px"><div class="h">Show</div>${Object.entries(GRP).map(([k,t])=>row('grp',k,t,st.grp===k)).join('')}<div class="sep"></div><div class="h">Sort</div>${row('sortv','newest','Newest first',st.sort==='newest')}${row('sortv','oldest','Oldest first',st.sort==='oldest')}${st.act.smart?row('sortv','relevance','Most relevant',st.sort==='relevance'):''}</div>`}
+/* The count stands in the shared Header's title slot on the Library, over the see-through band while photos lie under it; on an album or space page it is the cover's
+   count line and, once the cover has scrolled by, the line under LargePage's title. While photos are selected it reads "12 selected". */
+function backdrop(st,n){const seed=(JSON.stringify([st.act,st.page&&st.page.n,st.sort]).split('').reduce((h,c)=>h*31+c.charCodeAt(0)>>>0,7)%2147483646)+1;
+ if(!st.page){const title=st.sel?`<span class="htitle"><span class="tx">${selTxt(st)}</span></span>`:`<span class="htitle" data-a="cmenu">${capLabel(st,n,n===1?'photo':'photos')}</span>`;
+  return `${st.grp==='all'?`<div class="grid">${tiles(seed,Math.min(40,n))}</div>`:overview(st,seed,n,0)}${n?'<div class="hband"></div>':''}${chrome(!st.center&&n>0)}<div class="hdr${n?'':' ink'}">${title}<span class="acct" title="Account"><span>P</span></span></div>${countMenu(st)}`}
+ const pg=st.page,col=st.collapsed,word=Object.keys(st.act).length?(n===1?'match':'matches'):'photos';
+ const line=st.sel?`<span>${selTxt(st)}</span>`:`<span data-a="cmenu">${capLabel(st,n,word)}</span>`;
+ return `<div class="pgs"><div class="cover" style="${thumb(pg.p)}"><div class="shade"></div><div class="ct"><b>${pg.n}</b>${line}</div></div>${st.grp==='all'?`<div class="grid" style="position:relative">${tiles(seed,Math.min(40,n))}</div><div style="height:180px"></div>`:overview(st,seed,n,320)}</div>
+ <div class="lpband pgband${col?' col':''}"></div>${chrome(!col&&!st.center)}<div class="lpbar pgbar${col?' col':''}"><span class="rb backb" data-a="back" title="Back">${ms('arrow_back',24)}</span>${col?`<span class="lt2"><b>${pg.n}</b>${line}</span>`:''}</div>${countMenu(st)}`}
+const scopePill=st=>st.page?`<span class="scope" data-a="scope">${sm(st.page.t==='space'?'spaces':'albums',18)}<span class="sn">${st.page.n}</span>${ms('arrow_drop_down',18)}</span>`:'';
+function view(st){PAGE=st.page;const n=count(st.act);
+ if(st.typing)return `${backdrop(st,n)}${typedView(st)}`;
+ let h=backdrop(st,n);
+ // Nothing matches: EmptyState, with one SecondButton dropping the filter that brings back the most photos.
+ if(n===0){const best=Object.keys(st.act).map(k=>{const b={...st.act};delete b[k];return [k,count(b)]}).filter(x=>x[1]).sort((x,y)=>y[1]-x[1]).slice(0,1);
+  h+=`<div class="estate" style="top:${st.page?336:98}px">${ms('search_off',48)}<b>No photos match all of these</b><p>Each filter narrows the search further.</p>${best.map(([k,c])=>`<button class="btn2" data-a="rm" data-k="${k}">Without ${short(st,k)} · ${fmt(c)} photos</button>`).join('')}</div>`}
+ h+=bar(st);
+ const toks=toksOf(st);
+ h+=`<div class="field elev" data-a="type" style="cursor:text">${sm('mag',24)}${scopePill(st)}${toks||`<span class="ph">${st.page?'Search here':'Search in Library'}</span>`}</div><div class="closeb elev" data-a="clearAll" title="Close search">${sm('x',24)}</div>`;
+ if(st.center)h+=center(st);
+ if(st.sheet)h+=picker(st);
+ if(!st.center)h+=toastHtml(st,'');
+ return h}
+
+let ACTIVE=null;
+function mount(id,st){const el=document.getElementById(id);let shownPage=st.page&&st.page.n;
+ const render=()=>{const s=el.querySelector('.sbody'),c=el.querySelector('.cbody'),g=el.querySelector('.pgs'),sy=s?s.scrollTop:0,cy=c?c.scrollTop:0,samePage=(st.page&&st.page.n)===shownPage,gy=g&&samePage?g.scrollTop:0,ae=document.activeElement,focus=ae&&el.contains(ae)?(ae.matches('[data-q]')?'[data-q]':ae.matches('[data-t]')?'[data-t]':null):null;
+  if(!samePage){st.collapsed=false;shownPage=st.page&&st.page.n}
+  // In edit mode the other widgets glide to their new places (FLIP), so the user sees the layout change rather than jump.
+  const flip=st.center&&st.editing&&!matchMedia('(prefers-reduced-motion: reduce)').matches,before={};
+  if(flip)el.querySelectorAll('.wg .w[data-k]').forEach(w=>{before[w.dataset.k]=w.getBoundingClientRect()});
+  el.innerHTML=`<div class="scr">${view(st)}</div>`;const s2=el.querySelector('.sbody'),c2=el.querySelector('.cbody'),g2=el.querySelector('.pgs');if(s2)s2.scrollTop=sy;if(c2)c2.scrollTop=cy;if(g2)g2.scrollTop=gy;
+  // The title shrinks to 0.7 of titleLarge before it is cut, as the Header's does.
+  el.querySelectorAll('.htitle').forEach(t=>{let f=22;while(t.scrollWidth>t.clientWidth+1&&f>15.4){f-=.5;t.style.fontSize=f+'px'}});
+  if(flip)el.querySelectorAll('.wg .w[data-k]').forEach(w=>{const b=before[w.dataset.k];if(!b||w.classList.contains('ph'))return;const a=w.getBoundingClientRect(),dx=b.left-a.left,dy=b.top-a.top;
+   if(Math.abs(dx)+Math.abs(dy)<1)return;w.style.translate=`${dx}px ${dy}px`;w.getBoundingClientRect();w.style.transition='translate .24s cubic-bezier(.2,0,0,1),scale .15s';w.style.translate='0px 0px'});
+  if(focus){const i=el.querySelector(focus);if(i){i.focus({preventScroll:true});i.setSelectionRange(i.value.length,i.value.length)}}};
+ const toast=(m,undo)=>{st.toast={m,undo};clearTimeout(st._tt);st._tt=setTimeout(()=>{st.toast='';render()},4000)};
+ const snap=()=>({tiles:st.tiles.map(t=>t.slice()),hidden:st.hidden.slice(),quick:st.quick.slice()});
+ const restore=s=>()=>{st.tiles=s.tiles;st.hidden=s.hidden;st.quick=s.quick};
+ const exitTyping=()=>{st.typing=false;st.mode=null;st.text=''};
+ const ret=()=>{if(st.mode==='create'){doCreate();return}const p=st.text.trim();if(!p||'@#/>'.includes(p[0]))return;
+  const ex=exactHit(st,p);if(ex){const [k,v]=ex;if(!(st.act[k]||[]).includes(k in TOG?'on':v)){if(k in TOG)tog(k);else tog(k,v)}}else st.act.smart=[p];st.text=''};
+ const doCreate=()=>{toast(`Created “${(st.text.trim()||'Untitled album').replace(/</g,'&lt;')}” with ${fmt(st.modeN)} photos`);exitTyping();st.sel=0};
+ const runCmd=id=>{const n=count(st.act);
+  if(id==='addAlbum'||id==='addAlbumAll'){st.mode='album';st.modeN=id==='addAlbum'?st.sel:n;st.text=''}
+  // Create album names the album with what is typed (iOS 6.7.1); a prefix is not part of the name.
+  else if(id==='createAlbum'||id==='createAll'){st.modeN=st.mode==='album'?st.modeN:id==='createAlbum'&&st.sel?st.sel:n;st.mode='create';st.text='@#/>'.includes(st.text[0]||'§')?st.text.slice(1).trim():st.text.trim()}
+  else if(id==='selectAll'){st.sel=n;st.text='';toast(`Selected ${fmt(n)} photos`)}
+  else if(id==='slideshow'){toast('Starts a slideshow of the results');exitTyping()}
+  else if(id.startsWith('nav:')){toast(`Opens ${id.slice(4)}`);exitTyping()}
+  else if(id==='delete')toast(`Asks first, then deletes ${st.sel} photos`);
+  // Any other action runs, says so, and the selection clears; the search stays.
+  else{const a=ACT_SEL.find(x=>x[0]===id);toast(`${a[1].replace('…','')}: ${st.sel} photos`);st.text='';st.sel=0}};
+ const tog=(k,v)=>{const a=st.act[k]||[];if(k in TOG){if(a.length)delete st.act[k];else st.act[k]=['on'];return}
+  if(a.includes(v)){const r=a.filter(x=>x!==v);if(r.length)st.act[k]=r;else delete st.act[k]}else st.act[k]=F[k].multi?[...a,v]:[v]};
+ let lp=null,long=false,drag=null,pend=null,shd=null;
+ el.addEventListener('click',e=>{if(long||sup)return;PAGE=st.page;const t=e.target.closest('[data-a]');
+  // The widget menu: its own rows act, any other tap only closes it.
+  if(st.wmenu&&!(t&&/^w[A-Z]/.test(t.dataset.a))){st.wmenu=null;render();return}
+  // In edit mode a tap on empty space leaves it, and widget contents do nothing.
+  if(!t){if(st.cmenu){st.cmenu=false;render();return}if(st.editing&&!st.resetAsk&&e.target.closest('.cbody')&&!e.target.closest('.w,.qedit,.list,.grp,.note'))
+   {st.editing=false;st.qmenu=false;render()}return}
+  // The count's dropdown menu: Show (Years / Months / All) and Sort, anchored under what was tapped. Any other tap closes it.
+  if(t.dataset.a==='cmenu'){if(!st.cmenu){const s=el.querySelector('.scr').getBoundingClientRect(),r=t.getBoundingClientRect();let top=r.bottom-s.top+4;if(top+330>s.height-16)top=Math.max(40,r.top-s.top-334);
+    st.cmAt={top:Math.round(top),left:Math.round(Math.max(8,Math.min(r.left-s.left,s.width-228)))}}st.cmenu=!st.cmenu;render();return}
+  if(t.dataset.a==='grp'){st.grp=t.dataset.v;st.cmenu=false;render();return}
+  if(t.dataset.a==='sortv'){st.sort=t.dataset.v;st.cmenu=false;render();return}
+  if(st.cmenu)st.cmenu=false;
+  if(st.editing&&['val','pick','tog','clearW','openY','openC'].includes(t.dataset.a))return;
+  const a=t.dataset.a,k=t.dataset.k,v=t.dataset.v,i=+t.dataset.i;
+  if(a==='undo'){const u=st.toast&&st.toast.undo;st.toast='';clearTimeout(st._tt);if(u)u()}
+  else if(a==='type'){st.typing=true;st.sheet=null;st.center=false;render();const i=el.querySelector('[data-t]');if(i&&matchMedia('(pointer:fine)').matches)i.focus({preventScroll:true});return}
+  else if(a==='key'){if(v==='⌫')st.text=st.text.slice(0,-1);else if(v==='go')ret();else st.text+=v}
+  else if(a==='pfx'){st.text=v;st.mode=null}
+  else if(a==='sug'){if(k in TOG)tog(k);else tog(k,v);st.text=''}
+  else if(a==='smart'){const p=st.text.trim();if(p)st.act.smart=[p];st.text=''}
+  else if(a==='recent'){st.act=JSON.parse(JSON.stringify(RECENT[i][1]));st.text=''}
+  else if(a==='clearRecent')st.noRecent=true;
+  else if(a==='goto'){e.stopPropagation();if(!st.page||st.page.n!==v){st.stack.push(st.page);st.page=pageOf(v)}PAGE=st.page;exitTyping()}
+  else if(a==='back'){st.page=st.stack.length?st.stack.pop():null;st.mode=null;if(st.typing)st.text=''}
+  else if(a==='toLibrary'){st.page=null;st.stack=[];st.text=''}
+  else if(a==='scope'){e.stopPropagation();st.typing=true;st.text='/';st.mode=null}
+  else if(a==='cmd')runCmd(v);
+  else if(a==='toAlbum'){e.stopPropagation();toast(`Added ${fmt(st.mode==='album'?st.modeN:st.sel)} photos to ${v}`);exitTyping();st.sel=0}
+  else if(a==='doCreate')doCreate();
+  else if(a==='mback'){st.mode=null;st.text=''}
+  else if(a==='kbdone')exitTyping();
+  else if(a==='cleartext')st.text='';
+  else if(a==='center'){st.center=true;st.sheet=null}
+  else if(a==='quick'){if(F[k].kind==='tog')tog(k);else{st.sheet=k;st.tall=false;st.q='';st.openY=null;st.openC=null}}
+  else if(a==='pick'){st.sheet=k;st.tall=false;st.q=''}
+  else if(a==='tog')tog(k);
+  else if(a==='val'){e.stopPropagation();tog(k,v)}
+  else if(a==='clearW')delete st.act[k];
+  else if(a==='rm')delete st.act[k];
+  else if(a==='clearAll'){st.act={};st.sheet=null}
+  else if(a==='closesheet')st.sheet=null;
+  else if(a==='tall')st.tall=!st.tall;
+  else if(a==='clearK')delete st.act[st.sheet];
+  else if(a==='ptype')st.ptype=v;
+  else if(a==='openY'){e.stopPropagation();st.openY=st.openY===+v?null:+v}
+  else if(a==='openC'){e.stopPropagation();st.openC=st.openC===v?null:v}
+  else if(a==='closecenter'){st.center=false;st.editing=false}
+  else if(a==='edit')st.editing=true;
+  else if(a==='done'){st.editing=false;st.qmenu=false}
+  // Hide and Reset can be undone from their toast (A6).
+  else if(a==='hide'){const s=snap(),hk=st.tiles[i][0];st.hidden.push(hk);st.tiles.splice(i,1);st.tiles=packedOrder(st.tiles);toast(`${F[hk].n} hidden`,restore(s))}
+  else if(a==='resize'){const w=st.tiles[i],sz=F[w[0]].sizes;w[1]=sz[(sz.indexOf(w[1])+1)%sz.length];st.tiles=packedOrder(st.tiles)}
+  else if(a==='unhide'){st.tiles.push([k,F[k].def]);st.hidden=st.hidden.filter(x=>x!==k);st.tiles=packedOrder(st.tiles)}
+  else if(a==='resetAsk')st.resetAsk=true;
+  else if(a==='resetNo')st.resetAsk=false;
+  else if(a==='dlg')return;
+  else if(a==='reset'){const s=snap();st.tiles=DEF_TILES.map(t=>t.slice());st.quick=DEF_QUICK.slice();st.hidden=[];st.resetAsk=false;st.qRefused=false;toast('Layout reset',restore(s))}
+  else if(a==='qrm'){st.quick.splice(i,1);st.qRefused=false}
+  // A sixth quick filter is refused: the supporting text turns to the error colour.
+  else if(a==='qmenu'){if(st.quick.length>=5){st.qRefused=true;st.qmenu=false}else st.qmenu=!st.qmenu}
+  else if(a==='qadd'){st.quick.push(k);st.qmenu=false}
+  // The widget menu (long-press outside edit mode).
+  else if(a==='wEdit'){st.wmenu=null;st.editing=true}
+  else if(a==='wSize'){st.wmenu.sz=!st.wmenu.sz}
+  else if(a==='wSz'){st.tiles[st.wmenu.i][1]=v;st.tiles=packedOrder(st.tiles);st.wmenu=null}
+  else if(a==='wOff')return;
+  else if(a==='wQuick'){const wk=st.tiles[st.wmenu.i][0];if(st.quick.includes(wk)){st.quick=st.quick.filter(x=>x!==wk);toast(`Removed ${F[wk].n} from the search bar`)}else{st.quick.push(wk);toast(`Added ${F[wk].n} to the search bar`)}st.wmenu=null}
+  else if(a==='wHide'){const s=snap(),wi=st.wmenu.i,hk=st.tiles[wi][0];st.hidden.push(hk);st.tiles.splice(wi,1);st.tiles=packedOrder(st.tiles);st.wmenu=null;toast(`${F[hk].n} hidden`,restore(s))}
+  render()});
+  // Focusing a picker's search field pulls the sheet to full height, so the list stays above the keyboard.
+ el.addEventListener('focusin',e=>{if(e.target.matches('[data-q]')&&st.sheet&&!st.tall){st.tall=true;render()}});
+ el.addEventListener('input',e=>{if(e.target.matches('[data-q]')){st.q=e.target.value;render()}else if(e.target.matches('[data-t]')){st.text=e.target.value;render()}});
+ el.addEventListener('keydown',e=>{if(e.target.matches('[data-t]')){if(e.key==='Enter'){e.preventDefault();ret();render()}else if(e.key==='Backspace'&&!st.text){const ks=Object.keys(st.act);if(ks.length){delete st.act[ks[ks.length-1]];render()}}}});
+ // An album or space page: once the cover has scrolled under the bar, the bar takes the title and the count line.
+ el.addEventListener('scroll',e=>{const g=e.target;if(!g.classList||!g.classList.contains('pgs'))return;const c=g.scrollTop>222;if(c!==st.collapsed){st.collapsed=c;render()}},true);
+ /* Edit mode, following iOS 6.6 and Android 4.3 (px are dp here).
+    Move: hold 0.15 s on a widget to lift it (moving 10 px first scrolls the page instead); a lifted copy follows the finger; the gap goes
+    to the insertion whose packed frame centre is nearest the copy's centre, once that is 16 px nearer than the current one and has stayed
+    nearest for 100 ms; autoscroll near the edges, also with the finger still; letting go flies the copy into the gap; a cancel restores.
+    Resize: wanted size = start size + movement in cells, the right edge counting as 4 wide; the nearest offered size wins, with the
+    current one favoured by 0.45 cell so it does not flicker; the packer wraps a widget that no longer fits its row. */
+ let rz=null,sup=false,raf=null;
+ const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const slot=t=>t==='ti'?'dragTi':'dragQi';
+ const placeGhost=()=>{if(!drag||!drag.lifted)return;const s=el.querySelector('.scr');if(!s)return;const r=s.getBoundingClientRect();let g=s.querySelector('.ghost');
+  if(!g){g=document.createElement('div');g.className='ghost live';g.innerHTML=drag.html;s.appendChild(g)}
+  g.style.cssText=`left:${drag.px-r.left-drag.ox}px;top:${drag.py-r.top-drag.oy}px;width:${drag.w}px;height:${drag.h}px`};
+ const gridBox=()=>{const r=el.querySelector('.wg').getBoundingClientRect();return {r,cw:(r.width+8)/4,rh:64+8}};
+ const centreOf=(p,b)=>[b.r.left+p.c*b.cw+p.w*b.cw/2-4,b.r.top+p.r*b.rh+p.h*b.rh/2-4];
+ const area=s=>SPAN[s][0]*SPAN[s][1];
+ function lift(){drag.lifted=true;st[slot(drag.type)]=drag.i;render();placeGhost();if(!raf)loop()}
+ function begin(w,x,y,now){const r=w.getBoundingClientRect(),type=w.dataset.ti!==undefined?'ti':'qi',c=w.cloneNode(true);c.classList.remove('jig');c.querySelectorAll('.bdg').forEach(b=>b.remove());c.style.translate='';
+  drag={type,i:+w.dataset[type],lifted:false,sx:x,sy:y,px:x,py:y,ox:x-r.left,oy:y-r.top,w:r.width,h:r.height,html:c.outerHTML,orig:st.tiles.map(t=>t.slice()),origQ:st.quick.slice()};
+  if(now)lift();else drag.hold=setTimeout(()=>{if(drag&&!drag.lifted&&!drag.scrolling)lift()},150)}
+ function updateGap(){if(!drag||drag.type!=='ti'||!drag.lifted)return;const b=gridBox(),me=st.tiles[drag.i],others=st.tiles.filter((_,j)=>j!==drag.i);
+  const gx=drag.px-drag.ox+drag.w/2,gy=drag.py-drag.oy+drag.h/2;let best=null,cur=0;
+  for(let k=0;k<=others.length;k++){const list=[...others.slice(0,k),me,...others.slice(k)],[cx,cy]=centreOf(pack(list)[k],b),d=Math.hypot(cx-gx,cy-gy);if(k===drag.i)cur=d;if(!best||d<best.d)best={k,d}}
+  if(best.k===drag.i||best.d+16>cur){drag.pend=null;return}
+  const now=performance.now();if(!drag.pend||drag.pend.k!==best.k){drag.pend={k:best.k,t:now};return}
+  if(now-drag.pend.t<100)return;
+  st.tiles=[...others.slice(0,best.k),me,...others.slice(best.k)];drag.i=best.k;st.dragTi=best.k;drag.pend=null;render();placeGhost()}
+ function resizeStep(){const b=gridBox(),w=st.tiles[rz.i];let wc=rz.base[0]+(rz.px-rz.x)/b.cw,wr=rz.base[1]+((rz.py-b.r.top)-rz.gy)/b.rh;
+  if(rz.px-rz.x>=b.cw/2&&rz.px>=b.r.right-24)wc=4;wc=Math.max(1,Math.min(4,wc));wr=Math.max(1,Math.min(4,wr));const out=(rz.px-rz.x)+(rz.py-rz.y)>0;
+  const score=s=>Math.hypot(SPAN[s][0]-wc,SPAN[s][1]-wr)-(s===w[1]?.45:0);
+  const best=F[w[0]].sizes.slice().sort((a,c)=>score(a)-score(c)||(out?area(c)-area(a):area(a)-area(c)))[0];
+  const lab=`${SZN[best]} · ${SPAN[best][0]}×${SPAN[best][1]}`;if(best!==w[1]||st.rzLabel!==lab){w[1]=best;st.rzI=rz.i;st.rzLabel=lab;render()}}
+ function loop(){if(!(drag&&drag.lifted)&&!(rz&&rz.moved)){raf=null;return}
+  const cb=el.querySelector('.cbody'),py=drag?drag.py:rz.py;
+  if(cb){const r=cb.getBoundingClientRect();let v=0;if(py<r.top+60)v=-Math.min(10,(r.top+60-py)/6);else if(py>r.bottom-60)v=Math.min(10,(py-(r.bottom-60))/6);if(v)cb.scrollTop+=v}
+  if(drag)updateGap();if(rz)resizeStep();raf=requestAnimationFrame(loop)}
+ el.addEventListener('pointerdown',e=>{long=false;ACTIVE=el;
+  // The sheet's handle and header drag it: up to full height, down to close.
+  if(st.sheet&&e.target.closest('.grab,.sh')&&!e.target.closest('.clr')){shd={y:e.clientY};return}
+  const q=e.target.closest('[data-a="quick"]');if(q)lp=setTimeout(()=>{long=true;st.center=true;st.editing=true;st.sheet=null;render()},400);
+  const wEl=e.target.closest('.wg .w[data-k]');
+  // Outside edit mode a long press on a widget opens its menu; moving the finger on from there enters edit mode with the widget lifted.
+  if(!st.editing&&st.center&&wEl){const k=wEl.dataset.k,x=e.clientX,y=e.clientY,i=[...el.querySelectorAll('.wg .w[data-k]')].indexOf(wEl);
+   lp=setTimeout(()=>{long=true;const s=el.querySelector('.scr').getBoundingClientRect(),r=wEl.getBoundingClientRect(),mh=F[k].sizes.length>1?224:176;
+    let top=r.bottom-s.top+4;if(top+mh>s.height-20)top=Math.max(40,r.top-s.top-mh-4);
+    st.wmenu={i,sz:false,left:Math.round(Math.max(8,Math.min(r.left-s.left,s.width-228))),top:Math.round(top)};pend={k,x,y};render()},400);return}
+  if(!st.editing)return;
+  const h=e.target.closest('.bdg.size');
+  if(h){e.preventDefault();const b=gridBox();rz={i:+h.dataset.i,x:e.clientX,y:e.clientY,px:e.clientX,py:e.clientY,gy:e.clientY-b.r.top,base:SPAN[st.tiles[+h.dataset.i][1]].slice(),moved:false};return}
+  if(e.target.closest('.bdg'))return;const w=e.target.closest('[data-ti],[data-qi]');if(!w)return;e.preventDefault();begin(w,e.clientX,e.clientY,false)});
+ window.addEventListener('pointermove',e=>{if(lp&&(Math.abs(e.movementX)+Math.abs(e.movementY)>4)){clearTimeout(lp);lp=null}
+  if(shd){const sh=el.querySelector('.sheet');if(sh){const dy=e.clientY-shd.y;sh.style.transition='none';sh.style.transform=`translateY(${Math.max(0,dy)}px)`}return}
+  if(pend&&Math.hypot(e.clientX-pend.x,e.clientY-pend.y)>10){const p=pend;pend=null;st.wmenu=null;st.editing=true;render();const n=el.querySelector(`.wg [data-ti][data-k="${p.k}"]`);if(n){begin(n,p.x,p.y,true);drag.px=e.clientX;drag.py=e.clientY;placeGhost()}return}
+  if(rz){rz.px=e.clientX;rz.py=e.clientY;if(!rz.moved){if(Math.hypot(e.clientX-rz.x,e.clientY-rz.y)<10)return;rz.moved=true;if(!raf)loop()}resizeStep();return}
+  if(!drag)return;drag.px=e.clientX;drag.py=e.clientY;
+  if(!drag.lifted){if(drag.scrolling||Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>10){clearTimeout(drag.hold);drag.scrolling=true;const cb=el.querySelector('.cbody');if(cb&&drag.lastY!=null)cb.scrollTop-=e.clientY-drag.lastY;drag.lastY=e.clientY}return}
+  placeGhost();
+  if(drag.type==='ti'){updateGap();return}
+  const over=document.elementFromPoint(e.clientX,e.clientY),t=over&&over.closest('[data-qi]');
+  if(!t||!el.contains(t))return;const j=+t.dataset.qi;if(j===drag.i)return;const [x]=st.quick.splice(drag.i,1);st.quick.splice(j,0,x);drag.i=j;st.dragQi=j;render();placeGhost()});
+ const end=(cancel,ev)=>{clearTimeout(lp);lp=null;pend=null;
+  if(shd){const dy=ev&&ev.clientY!=null?ev.clientY-shd.y:0;shd=null;if(Math.abs(dy)>40){sup=true;if(dy>0)st.sheet=null;else st.tall=true;render()}else{const sh=el.querySelector('.sheet');if(sh){sh.style.transform='';sh.style.transition=''}}}
+  if(rz){sup=rz.moved;const was=rz.moved;rz=null;st.rzI=null;st.rzLabel='';if(was)st.tiles=packedOrder(st.tiles);render()}
+  if(drag){clearTimeout(drag.hold);sup=sup||drag.lifted||!!drag.scrolling;const d=drag;drag=null;
+   if(d.lifted){if(cancel){st.tiles=d.orig;st.quick=d.origQ}
+    const finish=()=>{st.dragTi=null;st.dragQi=null;if(d.type==='ti')st.tiles=packedOrder(st.tiles);render()};
+    const s=el.querySelector('.scr'),ph=el.querySelector('.ph'),g=s&&s.querySelector('.ghost');
+    if(ph&&g&&!RM&&!cancel){const r=ph.getBoundingClientRect(),sr=s.getBoundingClientRect();g.classList.remove('live');g.style.left=(r.left-sr.left)+'px';g.style.top=(r.top-sr.top)+'px';setTimeout(finish,180)}else finish()}}
+  setTimeout(()=>{long=false;sup=false},0)};
+ window.addEventListener('pointerup',e=>end(false,e));
+ window.addEventListener('pointercancel',e=>end(true,e));
+ // Escape stands in for Back on the phone last touched: it closes the innermost thing open.
+ window.addEventListener('keydown',e=>{if(e.key!=='Escape'||ACTIVE!==el)return;
+  if(st.wmenu)st.wmenu=null;else if(st.cmenu)st.cmenu=false;else if(st.resetAsk)st.resetAsk=false;else if(st.typing){if(st.mode){st.mode=null;st.text=''}else exitTyping()}
+  else if(st.editing){st.editing=false;st.qmenu=false}else if(st.sheet)st.sheet=null;else if(st.center)st.center=false;
+  else if(st.page)st.page=st.stack.length?st.stack.pop():null;else return;
+  render()});
+ render();return {st,render}}
+
+mount('live',mk());
+const T=mount('type',mk({typing:true}));
+document.getElementById('selctl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ document.querySelectorAll('#selctl button').forEach(x=>x.classList.toggle('on',x===b));T.st.sel=+b.dataset.s;T.st.typing=true;T.st.mode=null;T.st.text='';T.render()});
+mount('t1',mk({typing:true}));
+mount('t2',mk({typing:true,text:'kyo'}));
+mount('t3',mk({typing:true,sel:12}));
+mount('t4',mk({typing:true,text:'>',act:{people:['Anna']}}));
+mount('n1',mk({typing:true,text:'2024 sumer',sel:12}));
+mount('n2',mk({page:pageOf('Summer 2024'),stack:[null],act:{people:['Anna']}}));
+mount('n3',mk({page:pageOf('Summer 2024'),stack:[null,pageOf('Kyoto 2023')],act:{people:['Anna']},typing:true,text:'/'}));
+mount('s1',mk({act:{people:['Anna']},sheet:'people'}));
+mount('s2',mk({act:{media:['Videos'],rating:['★4+']},center:true}));
+mount('s3',mk({center:true,editing:true,hidden:['untagged'],tiles:[['people','m'],['when','s'],['places','s'],['favorites','c'],['media','w'],['archive','c'],['rating','f'],['tags','w'],['camera','w'],['text','f'],['albums','c']],quick:['people','when','places','favorites']}));
+}
+</script>
+</body>
+</html>
