@@ -1,0 +1,1838 @@
+{
+  "format": 1,
+  "suite": "search_fuzzy",
+  "source": "gallery-ios/Tests/CoreModelTests/{FuzzyMatchTests,ListSearchTests}.swift",
+  "notes": "Written from the iOS build's test assertions (Android search spec 6, 'Shared fixtures with iOS'); there is no exporter. Fuzzy matching and list search (spec 6.1, 4.7 table 2). `kept` answers the indexes of the items kept, each item being its list of names. See fixtures/README.md.",
+  "cases": [
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/FuzzyMatchTests.swift > theSpecsExamplesAreFound",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Summer 2024",
+            "typed": "2024 summer"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Summer 2024",
+            "typed": "summer 2024"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Summer 2024",
+            "typed": "sumer 24"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Kyoto",
+            "typed": "kyto"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "#kyoto-trip",
+            "typed": "kyto"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Fujifilm X100V",
+            "typed": "x100"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Apple iPhone 15 Pro",
+            "typed": "pro iphone"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Lisbon",
+            "typed": "lisbn"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "#kyoto-trip",
+            "typed": "trip kyoto"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Summer 2024",
+            "typed": "24"
+          },
+          "expected": {
+            "matches": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/FuzzyMatchTests.swift > oneTypoOfEachKind",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Kyoto",
+            "typed": "kyoo"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Kyoto",
+            "typed": "kyotto"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Kyoto",
+            "typed": "kxoto"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Kyoto",
+            "typed": "ykoto"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Kyoto",
+            "typed": "kyoot"
+          },
+          "expected": {
+            "matches": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/FuzzyMatchTests.swift > whatDoesNotMatch",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Kyoto",
+            "typed": "kxotx"
+          },
+          "expected": {
+            "matches": false
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Kyoto",
+            "typed": "kx"
+          },
+          "expected": {
+            "matches": false
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Kyoto",
+            "typed": "yo"
+          },
+          "expected": {
+            "matches": false
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Summer 2024",
+            "typed": "02"
+          },
+          "expected": {
+            "matches": false
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Kyoto",
+            "typed": "kyoto zz"
+          },
+          "expected": {
+            "matches": false
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Ben",
+            "typed": "a"
+          },
+          "expected": {
+            "matches": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/FuzzyMatchTests.swift > diacriticsAndCaseAreFolded",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Émile",
+            "typed": "emile"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Avila",
+            "typed": "ÁVILA"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Zürich",
+            "typed": "ZURICH"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "São Paulo",
+            "typed": "paulo sao"
+          },
+          "expected": {
+            "matches": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/FuzzyMatchTests.swift > ranking",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "ranked",
+          "input": {
+            "items": [
+              [
+                "Hanna",
+                20
+              ],
+              [
+                "Annabel",
+                9
+              ],
+              [
+                "Anna",
+                2
+              ],
+              [
+                "Ben",
+                50
+              ]
+            ],
+            "typed": "anna"
+          },
+          "expected": {
+            "names": [
+              "Anna",
+              "Annabel",
+              "Hanna"
+            ]
+          }
+        },
+        {
+          "fn": "ranked",
+          "input": {
+            "items": [
+              [
+                "Hanna",
+                20
+              ],
+              [
+                "Annabel",
+                9
+              ],
+              [
+                "Anna",
+                2
+              ],
+              [
+                "Ben",
+                50
+              ]
+            ],
+            "typed": ""
+          },
+          "expected": {
+            "names": [
+              "Hanna",
+              "Annabel",
+              "Anna",
+              "Ben"
+            ]
+          }
+        },
+        {
+          "fn": "ranked",
+          "input": {
+            "items": [
+              [
+                "Hanna",
+                20
+              ],
+              [
+                "Annabel",
+                9
+              ],
+              [
+                "Anna",
+                2
+              ],
+              [
+                "Ben",
+                50
+              ]
+            ],
+            "typed": "  "
+          },
+          "expected": {
+            "names": [
+              "Hanna",
+              "Annabel",
+              "Anna",
+              "Ben"
+            ]
+          }
+        },
+        {
+          "fn": "ranked",
+          "input": {
+            "items": [
+              [
+                "Anna B",
+                1
+              ],
+              [
+                "Anna C",
+                5
+              ],
+              [
+                "Anna D",
+                null
+              ]
+            ],
+            "typed": "anna"
+          },
+          "expected": {
+            "names": [
+              "Anna C",
+              "Anna B",
+              "Anna D"
+            ]
+          }
+        },
+        {
+          "fn": "ranked",
+          "input": {
+            "items": [
+              [
+                "Anna D",
+                null
+              ],
+              [
+                "Anna E",
+                null
+              ]
+            ],
+            "typed": "anna"
+          },
+          "expected": {
+            "names": [
+              "Anna D",
+              "Anna E"
+            ]
+          }
+        },
+        {
+          "fn": "ranked",
+          "input": {
+            "items": [
+              [
+                "Sumer 2024",
+                1
+              ],
+              [
+                "Summer 2024",
+                1
+              ]
+            ],
+            "typed": "sum 20"
+          },
+          "expected": {
+            "names": [
+              "Sumer 2024",
+              "Summer 2024"
+            ]
+          }
+        },
+        {
+          "fn": "ranked",
+          "input": {
+            "items": [
+              [
+                "Summer 2024",
+                9
+              ],
+              [
+                "Sumer 2024",
+                1
+              ]
+            ],
+            "typed": "sumer 2024"
+          },
+          "expected": {
+            "names": [
+              "Sumer 2024",
+              "Summer 2024"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/FuzzyMatchTests.swift > theSameName",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "isSame",
+          "input": {
+            "name": "Kyoto",
+            "typed": "KYOTO"
+          },
+          "expected": {
+            "same": true
+          }
+        },
+        {
+          "fn": "isSame",
+          "input": {
+            "name": "Zürich",
+            "typed": "zurich"
+          },
+          "expected": {
+            "same": true
+          }
+        },
+        {
+          "fn": "isSame",
+          "input": {
+            "name": "kyoto-trip",
+            "typed": "#Kyoto-Trip"
+          },
+          "expected": {
+            "same": true
+          }
+        },
+        {
+          "fn": "isSame",
+          "input": {
+            "name": "São Paulo",
+            "typed": " sao  paulo "
+          },
+          "expected": {
+            "same": true
+          }
+        },
+        {
+          "fn": "isSame",
+          "input": {
+            "name": "Kyoto",
+            "typed": "kyo"
+          },
+          "expected": {
+            "same": false
+          }
+        },
+        {
+          "fn": "isSame",
+          "input": {
+            "name": "Kyoto 2023",
+            "typed": "kyoto"
+          },
+          "expected": {
+            "same": false
+          }
+        },
+        {
+          "fn": "isSame",
+          "input": {
+            "name": "Kyoto",
+            "typed": "kyto"
+          },
+          "expected": {
+            "same": false
+          }
+        },
+        {
+          "fn": "isSame",
+          "input": {
+            "name": "",
+            "typed": ""
+          },
+          "expected": {
+            "same": false
+          }
+        },
+        {
+          "fn": "isSame",
+          "input": {
+            "name": "Kyoto",
+            "typed": " "
+          },
+          "expected": {
+            "same": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/FuzzyMatchTests.swift > theThreeLetterFloor",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Ben",
+            "typed": "bn"
+          },
+          "expected": {
+            "matches": false
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Ben",
+            "typed": "eb"
+          },
+          "expected": {
+            "matches": false
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Ben",
+            "typed": "be"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Ben",
+            "typed": "bne"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Bend",
+            "typed": "bnd"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Untagged",
+            "typed": "jun"
+          },
+          "expected": {
+            "matches": false
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Hanna",
+            "typed": "anna"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Ben",
+            "typed": "ebn"
+          },
+          "expected": {
+            "matches": true
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "2023",
+            "typed": "2022"
+          },
+          "expected": {
+            "matches": false
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "Summer 2024",
+            "typed": "2025"
+          },
+          "expected": {
+            "matches": false
+          }
+        },
+        {
+          "fn": "matches",
+          "input": {
+            "name": "2024",
+            "typed": "024"
+          },
+          "expected": {
+            "matches": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/FuzzyMatchTests.swift > words",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "words",
+          "input": {
+            "text": "#Kyoto-trip 2024!"
+          },
+          "expected": {
+            "words": [
+              "kyoto",
+              "trip",
+              "2024"
+            ]
+          }
+        },
+        {
+          "fn": "words",
+          "input": {
+            "text": "  "
+          },
+          "expected": {
+            "words": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] Flutter removeDiacritics table > letters Unicode does not take apart",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "words",
+          "input": {
+            "text": "Łukasz Øster Straße Æsir Œuvre Đorđe Þór"
+          },
+          "expected": {
+            "words": [
+              "lukasz",
+              "oster",
+              "strase",
+              "aesir",
+              "oeuvre",
+              "dorde",
+              "thor"
+            ]
+          }
+        },
+        {
+          "fn": "words",
+          "input": {
+            "text": "école"
+          },
+          "expected": {
+            "words": [
+              "ecole"
+            ]
+          }
+        }
+      ],
+      "note": "Android search spec 6.1: the letters Flutter's removeDiacritics maps, as it maps them (ß is s there), and combining marks U+0300-U+036F removed."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/ListSearchTests.swift > theListKeepsItsOwnOrder",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Lisbon 2023"
+              ],
+              [
+                "Summer 2024"
+              ],
+              [
+                "Summer in Portugal"
+              ],
+              [
+                "Sumo"
+              ]
+            ],
+            "typed": "summer"
+          },
+          "expected": {
+            "kept": [
+              1,
+              2
+            ]
+          }
+        },
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Summer in Portugal"
+              ],
+              [
+                "Summer 2024"
+              ]
+            ],
+            "typed": "summer"
+          },
+          "expected": {
+            "kept": [
+              0,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/ListSearchTests.swift > nothingTypedKeepsEverything",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "b"
+              ],
+              [
+                "a"
+              ],
+              [
+                "c"
+              ]
+            ],
+            "typed": ""
+          },
+          "expected": {
+            "kept": [
+              0,
+              1,
+              2
+            ]
+          }
+        },
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "b"
+              ],
+              [
+                "a"
+              ],
+              [
+                "c"
+              ]
+            ],
+            "typed": "   "
+          },
+          "expected": {
+            "kept": [
+              0,
+              1,
+              2
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/ListSearchTests.swift > fuzzyRulesFindTheName",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Summer 2024"
+              ],
+              [
+                "Other"
+              ]
+            ],
+            "typed": "2024 summer"
+          },
+          "expected": {
+            "kept": [
+              0
+            ]
+          }
+        },
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Summer 2024"
+              ],
+              [
+                "Other"
+              ]
+            ],
+            "typed": "24"
+          },
+          "expected": {
+            "kept": [
+              0
+            ]
+          }
+        },
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Summer 2024"
+              ],
+              [
+                "Other"
+              ]
+            ],
+            "typed": "sumer"
+          },
+          "expected": {
+            "kept": [
+              0
+            ]
+          }
+        },
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Lisbon"
+              ],
+              [
+                "Other"
+              ]
+            ],
+            "typed": "lisbn"
+          },
+          "expected": {
+            "kept": [
+              0
+            ]
+          }
+        },
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Zürich"
+              ],
+              [
+                "Other"
+              ]
+            ],
+            "typed": "zurich"
+          },
+          "expected": {
+            "kept": [
+              0
+            ]
+          }
+        },
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "São Paulo"
+              ],
+              [
+                "Other"
+              ]
+            ],
+            "typed": "SAO PAULO"
+          },
+          "expected": {
+            "kept": [
+              0
+            ]
+          }
+        },
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Émile"
+              ],
+              [
+                "Other"
+              ]
+            ],
+            "typed": "emile"
+          },
+          "expected": {
+            "kept": [
+              0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/ListSearchTests.swift > aNumberIsNeverGuessed",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Summer 2023"
+              ]
+            ],
+            "typed": "2022"
+          },
+          "expected": {
+            "kept": []
+          }
+        },
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Lisbon"
+              ]
+            ],
+            "typed": "lxsbxn"
+          },
+          "expected": {
+            "kept": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/ListSearchTests.swift > anyOfTheNamesMatches",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Dolomites",
+                "Three days from hut to hut"
+              ],
+              [
+                "Kyoto",
+                "Japan"
+              ]
+            ],
+            "typed": "hut"
+          },
+          "expected": {
+            "kept": [
+              0
+            ]
+          }
+        },
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Dolomites",
+                "Three days from hut to hut"
+              ],
+              [
+                "Kyoto",
+                "Japan"
+              ]
+            ],
+            "typed": "japan"
+          },
+          "expected": {
+            "kept": [
+              1
+            ]
+          }
+        },
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Dolomites",
+                "Three days from hut to hut"
+              ],
+              [
+                "Kyoto",
+                "Japan"
+              ]
+            ],
+            "typed": "kyoto japan"
+          },
+          "expected": {
+            "kept": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/ListSearchTests.swift > anItemWithoutANameMatchesNoText",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Anna"
+              ],
+              []
+            ],
+            "typed": ""
+          },
+          "expected": {
+            "kept": [
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Anna"
+              ],
+              []
+            ],
+            "typed": "an"
+          },
+          "expected": {
+            "kept": [
+              0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/ListSearchTests.swift > anAtNamesPeopleNotTheList",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "listQuery",
+          "input": {
+            "text": "@an"
+          },
+          "expected": {
+            "people": "an",
+            "words": "",
+            "isEmpty": true
+          }
+        },
+        {
+          "fn": "listQuery",
+          "input": {
+            "text": "@"
+          },
+          "expected": {
+            "people": "",
+            "words": "",
+            "isEmpty": true
+          }
+        },
+        {
+          "fn": "listQuery",
+          "input": {
+            "text": "an"
+          },
+          "expected": {
+            "people": null,
+            "words": "an",
+            "isEmpty": false
+          }
+        },
+        {
+          "fn": "listQuery",
+          "input": {
+            "text": " a@b"
+          },
+          "expected": {
+            "people": null,
+            "words": " a@b",
+            "isEmpty": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/ListSearchTests.swift > pickingAPersonAddsATokenOnce",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "listQuery",
+          "input": {
+            "text": "@an",
+            "ops": [
+              {
+                "add": {
+                  "id": "1",
+                  "name": "Anna",
+                  "count": 3
+                }
+              }
+            ]
+          },
+          "expected": {
+            "text": "",
+            "tokens": [
+              [
+                "1",
+                "Anna"
+              ]
+            ],
+            "isEmpty": false
+          }
+        },
+        {
+          "fn": "listQuery",
+          "input": {
+            "text": "@an",
+            "ops": [
+              {
+                "add": {
+                  "id": "1",
+                  "name": "Anna",
+                  "count": 3
+                }
+              },
+              {
+                "type": "@an"
+              },
+              {
+                "add": {
+                  "id": "1",
+                  "name": "Anna",
+                  "count": 3
+                }
+              }
+            ]
+          },
+          "expected": {
+            "text": "",
+            "tokens": [
+              [
+                "1",
+                "Anna"
+              ]
+            ],
+            "isEmpty": false
+          }
+        },
+        {
+          "fn": "listQuery",
+          "input": {
+            "text": "@an",
+            "ops": [
+              {
+                "add": {
+                  "id": "1",
+                  "name": "Anna",
+                  "count": 3
+                }
+              },
+              {
+                "remove": "1"
+              }
+            ]
+          },
+          "expected": {
+            "text": "",
+            "tokens": [],
+            "isEmpty": true
+          }
+        },
+        {
+          "fn": "listQuery",
+          "input": {
+            "text": "x"
+          },
+          "expected": {
+            "people": null,
+            "words": "x",
+            "isEmpty": false
+          }
+        },
+        {
+          "fn": "listQuery",
+          "input": {
+            "text": "",
+            "tokens": [
+              [
+                "1",
+                "A"
+              ]
+            ]
+          },
+          "expected": {
+            "people": null,
+            "words": "",
+            "isEmpty": false
+          }
+        },
+        {
+          "fn": "listQuery",
+          "input": {
+            "text": "  "
+          },
+          "expected": {
+            "people": null,
+            "words": "  ",
+            "isEmpty": true
+          }
+        }
+      ],
+      "note": "With ops, the query after them: its text, tokens as [id, name], and isEmpty."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/ListSearchTests.swift > atListsThePeopleNotChosenYet",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "listPeople",
+          "input": {
+            "people": [
+              {
+                "id": "1",
+                "name": "Annabel",
+                "count": 9
+              },
+              {
+                "id": "2",
+                "name": "Anna",
+                "count": 2
+              },
+              {
+                "id": "3",
+                "name": "Ben",
+                "count": 5
+              }
+            ],
+            "text": "@"
+          },
+          "expected": {
+            "names": [
+              "Annabel",
+              "Ben",
+              "Anna"
+            ]
+          }
+        },
+        {
+          "fn": "listPeople",
+          "input": {
+            "people": [
+              {
+                "id": "1",
+                "name": "Annabel",
+                "count": 9
+              },
+              {
+                "id": "2",
+                "name": "Anna",
+                "count": 2
+              },
+              {
+                "id": "3",
+                "name": "Ben",
+                "count": 5
+              }
+            ],
+            "text": "@ann"
+          },
+          "expected": {
+            "names": [
+              "Annabel",
+              "Anna"
+            ]
+          }
+        },
+        {
+          "fn": "listPeople",
+          "input": {
+            "people": [
+              {
+                "id": "1",
+                "name": "Annabel",
+                "count": 9
+              },
+              {
+                "id": "2",
+                "name": "Anna",
+                "count": 2
+              },
+              {
+                "id": "3",
+                "name": "Ben",
+                "count": 5
+              }
+            ],
+            "text": "@anna"
+          },
+          "expected": {
+            "names": [
+              "Anna",
+              "Annabel"
+            ]
+          }
+        },
+        {
+          "fn": "listPeople",
+          "input": {
+            "people": [
+              {
+                "id": "1",
+                "name": "Annabel",
+                "count": 9
+              },
+              {
+                "id": "2",
+                "name": "Anna",
+                "count": 2
+              },
+              {
+                "id": "3",
+                "name": "Ben",
+                "count": 5
+              }
+            ],
+            "text": "@",
+            "tokens": [
+              [
+                "3",
+                "Ben"
+              ]
+            ]
+          },
+          "expected": {
+            "names": [
+              "Annabel",
+              "Anna"
+            ]
+          }
+        },
+        {
+          "fn": "listPeople",
+          "input": {
+            "people": [
+              {
+                "id": "1",
+                "name": "Annabel",
+                "count": 9
+              },
+              {
+                "id": "2",
+                "name": "Anna",
+                "count": 2
+              },
+              {
+                "id": "3",
+                "name": "Ben",
+                "count": 5
+              }
+            ],
+            "text": "ann"
+          },
+          "expected": {
+            "names": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/ListSearchTests.swift > peopleAreCountedOverTheList",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "peopleOf",
+          "input": {
+            "items": [
+              [
+                [
+                  "1",
+                  "Anna"
+                ]
+              ],
+              [
+                [
+                  "1",
+                  "Anna"
+                ],
+                [
+                  "2",
+                  "Ben"
+                ]
+              ],
+              []
+            ]
+          },
+          "expected": {
+            "people": [
+              {
+                "id": "1",
+                "name": "Anna",
+                "count": 2
+              },
+              {
+                "id": "2",
+                "name": "Ben",
+                "count": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/ListSearchTests.swift > atShowsPeopleAsTypingRows",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "listSections",
+          "input": {
+            "people": [
+              {
+                "id": "1",
+                "name": "Anna",
+                "count": 2
+              }
+            ],
+            "text": "@a",
+            "counted": "albums_count"
+          },
+          "expected": {
+            "sections": [
+              {
+                "id": "list-people",
+                "title": "key people",
+                "rows": [
+                  {
+                    "title": "Anna",
+                    "subtitle": "counted albums_count 2",
+                    "primary": "addFilter people 1"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "fn": "listSections",
+          "input": {
+            "people": [
+              {
+                "id": "1",
+                "name": "Anna",
+                "count": 2
+              }
+            ],
+            "text": "a",
+            "counted": "albums_count"
+          },
+          "expected": {
+            "sections": []
+          }
+        },
+        {
+          "fn": "listSections",
+          "input": {
+            "people": [
+              {
+                "id": "1",
+                "name": "Anna",
+                "count": 2
+              }
+            ],
+            "text": "@",
+            "counted": "albums_count",
+            "tokens": [
+              [
+                "1",
+                "Anna"
+              ]
+            ]
+          },
+          "expected": {
+            "sections": []
+          }
+        }
+      ],
+      "note": "Texts are written as `key k`, `verbatim v`, `counted k n`; an effect as in search_typing."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/ListSearchTests.swift > peopleByName",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Zoë"
+              ],
+              [],
+              [
+                "Łukasz"
+              ],
+              [
+                "Anna"
+              ]
+            ],
+            "typed": ""
+          },
+          "expected": {
+            "kept": [
+              0,
+              1,
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Zoë"
+              ],
+              [],
+              [
+                "Łukasz"
+              ],
+              [
+                "Anna"
+              ]
+            ],
+            "typed": "zoe"
+          },
+          "expected": {
+            "kept": [
+              0
+            ]
+          }
+        },
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Zoë"
+              ],
+              [],
+              [
+                "Łukasz"
+              ],
+              [
+                "Anna"
+              ]
+            ],
+            "typed": "lukas"
+          },
+          "expected": {
+            "kept": [
+              2
+            ]
+          }
+        },
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Zoë"
+              ],
+              [],
+              [
+                "Łukasz"
+              ],
+              [
+                "Anna"
+              ]
+            ],
+            "typed": "ana"
+          },
+          "expected": {
+            "kept": [
+              3
+            ]
+          }
+        },
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Zoë"
+              ],
+              [],
+              [
+                "Łukasz"
+              ],
+              [
+                "Anna"
+              ]
+            ],
+            "typed": "x"
+          },
+          "expected": {
+            "kept": []
+          }
+        }
+      ],
+      "note": "An unnamed person has no names: kept while nothing is typed."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/ListSearchTests.swift > placesByCityOrCountry",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Kyoto",
+                "Japan"
+              ],
+              [
+                "Lisbon",
+                "Portugal"
+              ],
+              [
+                "Porto",
+                "Portugal"
+              ],
+              [
+                "Zürich"
+              ]
+            ],
+            "typed": "portugal"
+          },
+          "expected": {
+            "kept": [
+              1,
+              2
+            ]
+          }
+        },
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Kyoto",
+                "Japan"
+              ],
+              [
+                "Lisbon",
+                "Portugal"
+              ],
+              [
+                "Porto",
+                "Portugal"
+              ],
+              [
+                "Zürich"
+              ]
+            ],
+            "typed": "kyto"
+          },
+          "expected": {
+            "kept": [
+              0
+            ]
+          }
+        },
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Kyoto",
+                "Japan"
+              ],
+              [
+                "Lisbon",
+                "Portugal"
+              ],
+              [
+                "Porto",
+                "Portugal"
+              ],
+              [
+                "Zürich"
+              ]
+            ],
+            "typed": "zurich"
+          },
+          "expected": {
+            "kept": [
+              3
+            ]
+          }
+        },
+        {
+          "fn": "kept",
+          "input": {
+            "items": [
+              [
+                "Kyoto",
+                "Japan"
+              ],
+              [
+                "Lisbon",
+                "Portugal"
+              ],
+              [
+                "Porto",
+                "Portugal"
+              ],
+              [
+                "Zürich"
+              ]
+            ],
+            "typed": ""
+          },
+          "expected": {
+            "kept": [
+              0,
+              1,
+              2,
+              3
+            ]
+          }
+        }
+      ],
+      "note": "A place's names are its city, then its country."
+    }
+  ]
+}

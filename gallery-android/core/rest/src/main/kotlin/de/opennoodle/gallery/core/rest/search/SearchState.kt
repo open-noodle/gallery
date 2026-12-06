@@ -126,10 +126,14 @@ data class SearchState(val filters: Filters = Filters(), val query: Query = Quer
 
   private fun with(filters: Filters) = copy(filters = filters)
 
-  /** Enter on plain text. Another query starts over at Relevance; an empty one clears the query. */
+  /**
+   * Enter on plain text. Another query starts over at Relevance; an empty one clears the query. Text that starts with one of typing's
+   * prefixes (`@ # / >`, Android search spec 6.1) is not a query: nothing changes.
+   */
   fun submit(text: String): SearchState {
     val trimmed = text.trim()
     if (trimmed.isEmpty()) return clearQuery()
+    if (trimmed[0] in PREFIXES) return this
     if (query == Query.Text(trimmed)) return this
     return copy(query = Query.Text(trimmed), order = SearchOrder.Relevance)
   }
@@ -181,4 +185,9 @@ data class SearchState(val filters: Filters = Filters(), val query: Query = Quer
 
   /** Clear all: every filter and the query. */
   fun cleared() = SearchState()
+
+  companion object {
+    /** What typing reads as a prefix, never as a query. */
+    const val PREFIXES = "@#/>"
+  }
 }

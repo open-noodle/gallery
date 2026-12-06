@@ -1,0 +1,251 @@
+package de.opennoodle.gallery.core.rest.search
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
+
+// Typing in the field (Android search spec 4.4, 6.1; iOS 6.7): what is typed, the panel's list over what is already loaded, the
+// recent searches, and what a row does. The open search's filters belong to the session; a row changes them through `change`. Ported
+// from the iOS build's `FeatureSearch/TypingModel.swift`; the UI (21g) draws it, App (21h, 21i) wires its hooks.
+
+/** A search as it stands: where it is open and what it asks. */
+data class OpenSearch(val scope: SearchScope, val state: SearchState)
+
+/** What moving filters into a scope kept and dropped (the people translation, 21h; Android search spec 11.3). */
+data class FiltersMove(val kept: Filters, val dropped: Filters = Filters())
+
+/**
+ * [work] runs what typing follows while it is open. One model per account's search; the UI calls [open] when the panel shows and
+ * [close] when it goes, and nothing else starts or stops a collector.
+ */
+class TypingModel(private val work: CoroutineScope) {
+  private val _text = MutableStateFlow("")
+
+  /** What is in the field, after its tokens. */
+  val text: StateFlow<String> = _text.asStateFlow()
+
+  private val _recents = MutableStateFlow(SearchRecents())
+  val recents: StateFlow<SearchRecents> = _recents.asStateFlow()
+
+  private val _panel = MutableStateFlow<TypingSubpanel?>(null)
+
+  /** A picker or the new album's name stands in for the list. */
+  val panel: StateFlow<TypingSubpanel?> = _panel.asStateFlow()
+
+  private val _scopes = MutableStateFlow<List<SearchScopeEntry>>(emptyList())
+
+  /** The albums and spaces search can move to, as [lists] last said while typing was open. */
+  val scopes: StateFlow<List<SearchScopeEntry>> = _scopes.asStateFlow()
+
+  private val _isOpen = MutableStateFlow(false)
+  val isOpen: StateFlow<Boolean> = _isOpen.asStateFlow()
+
+  /** Where the sources and prefixes come from; features add theirs here. */
+  var registry: TypingRegistry = TypingRegistry.standard
+
+  /** The actions offered with nothing selected: App registers the results actions and Go to (`TypingAction.standard`). */
+  var actions: List<TypingAction> = emptyList()
+
+  /**
+   * The albums and spaces search can move to, as App lists them: followed only while typing is open, by one collector at a time, so
+   * that an album made meanwhile is there to find. Each opening on iOS used to leave both lists followed for good, and every leftover
+   * read each album and space again at every change of the database, slowing every page opened after it (owner, 2026-12-06).
+   */
+  var lists: Flow<List<SearchScopeEntry>> = emptyFlow()
+
+  /** The reader's names of string keys and months, for matching. */
+  var words: TypingWords = TypingWords.Plain
+
+  /** Writes the recents to the user's settings (`SearchSettings.withRecents`). */
+  var keep: (SearchRecents) -> Unit = {}
+
+  /** The session's: what a row changes in the search. */
+  var change: ((SearchState) -> SearchState) -> Unit = {}
+
+  /** The people of a recent, translated into the scope as a move would (21h); by default kept as they are. */
+  var translate: (filters: Filters, into: SearchScope, isQuery: Boolean) -> FiltersMove = { filters, _, _ -> FiltersMove(filters) }
+
+  /** A recent's people this scope cannot take were dropped: App says so in a toast, as on a move. */
+  var dropped: (Filters, SearchScope) -> Unit = { _, _ -> }
+
+  // The effects a row asks of App. Null: not wired yet, and the row is greyed.
+
+  /** Moves the search into an album or a space, or to the Library. */
+  var moveScope: ((SearchScope) -> Unit)? = null
+
+  /** Back to the page the search moved on from ("Back to …"). */
+  var back: (() -> Unit)? = null
+
+  /** Goes to a page; the search ends. */
+  var open: ((GoToPage) -> Unit)? = null
+
+  /** Runs an action or opens its subpanel, by id. */
+  var runs: Map<String, () -> Unit> = emptyMap()
+
+  /** The selection's actions, as its bar offers them now (`TypingAction.selection`). */
+  var selectionActions: () -> List<TypingAction> = { emptyList() }
+
+  /** Runs one of the selection's actions by its entry's id, as its bar does. */
+  var runSelection: ((String) -> Unit)? = null
+
+  /** Where the selection may go. */
+  var adds: () -> AddsTo = { AddsTo.None }
+
+  /** Puts the photos of a target into an album, a space; creates an album with a name (21i). Each one wired makes its picker run. */
+  var addToAlbum: ((album: String, TypingTarget) -> Unit)? = null
+  var addToSpace: ((space: String, TypingTarget) -> Unit)? = null
+  var createAlbum: ((name: String, TypingTarget) -> Unit)? = null
+
+  private var following: Job? = null
+
+  fun type(text: String) {
+    _text.value = text
+  }
+
+  /** Typing opened: the lists it moves to are followed until it closes. Opening again while open follows nothing more. */
+  fun open() {
+    _isOpen.value = true
+    if (following?.isActive == true) return
+    following = work.launch { lists.collect { _scopes.value = it } }
+  }
+
+  /** Typing closed: the lists are let go. */
+  fun close() {
+    _isOpen.value = false
+    following?.cancel()
+    following = null
+  }
+
+  /** The recents kept for the user, read when they sign in. Recents recorded before they came are newer, and stand. */
+  fun restore(kept: SearchRecents) {
+    if (_recents.value == SearchRecents()) _recents.value = kept
+  }
+
+  /** The session went from [was] to [now]: a search that ended or moved is a recent. The field empties when it ends. */
+  fun follow(was: OpenSearch?, now: OpenSearch?) {
+    if (was != null) remember(_recents.value.follow(was.scope, was.state, now?.scope))
+    if (now == null) {
+      _text.value = ""
+      _panel.value = null
+    }
+  }
+
+  /** An album or a space was opened: "Recently opened". */
+  fun opened(scope: SearchScope) = remember(_recents.value.opened(scope))
+
+  fun clearRecents() = remember(_recents.value.clear(), always = true)
+
+  private fun remember(recents: SearchRecents, always: Boolean = false) {
+    if (!always && recents == _recents.value) return
+    _recents.value = recents
+    keep(recents)
+  }
+
+  /** The keyboard went: a picker gives way to the list for next time. */
+  fun closePanel() {
+    _panel.value = null
+  }
+
+  /** An action is done: the picker closes and the field empties (21i calls it on success). */
+  fun done() {
+    _panel.value = null
+    _text.value = ""
+  }
+
+  /** What the sources match against now. */
+  fun context(
+    search: OpenSearch,
+    options: Options,
+    server: SearchCapabilities?,
+    selected: Int = 0,
+    total: Int? = null,
+    fixed: PersonPick? = null,
+    isOffline: Boolean = false,
+    isReadOnly: Boolean = false,
+    back: SearchScope? = null,
+    backName: String? = null,
+  ): TypingContext {
+    val actions = (if (selected > 0) selectionActions() else emptyList()) + actions
+    val hooks = listOfNotNull(
+      moveScope?.let { "moveScope" }, this.back?.let { "back" }, open?.let { "open" },
+      addToAlbum?.let { TypingSubpanel.PICK_ALBUM }, addToSpace?.let { TypingSubpanel.PICK_SPACE }, createAlbum?.let { TypingSubpanel.CREATE_ALBUM },
+    )
+    val selection = if (runSelection != null) actions.map { it.id }.filter { it.startsWith(SELECTION_ACTION) } else emptyList()
+    return TypingContext(
+      scope = search.scope, words = words, state = search.state, server = server, options = options, scopes = _scopes.value,
+      recents = _recents.value, selected = selected, adds = if (selected > 0) adds() else AddsTo.None, panel = _panel.value, total = total,
+      isOffline = isOffline, isReadOnly = isReadOnly, fixed = fixed, actions = actions, runnable = runs.keys + hooks + selection,
+      back = back, backName = backName,
+    )
+  }
+
+  fun sections(context: TypingContext): List<TypingSection> = registry.sections(_text.value, context)
+
+  /**
+   * A row was tapped. A filter, a recent or "Photos that look like" changes the search and empties the field; the keyboard stays for
+   * more. A picker opens on the photos [context] acts on.
+   */
+  fun perform(effect: TypingEffect, context: TypingContext) {
+    val target = _panel.value?.target ?: context.target
+    when (effect) {
+      is TypingEffect.AddFilter, is TypingEffect.LookLike -> {
+        change { it.apply(effect, context.fixed) ?: it }
+        _text.value = ""
+      }
+      is TypingEffect.Recall -> {
+        // A recent keeps no scope: its people are translated to this one, as a move would.
+        var lost = Filters()
+        change { state ->
+          val recalled = state.apply(effect, context.fixed) ?: state
+          val move = translate(recalled.filters, context.scope, recalled.isQueryMode)
+          lost = move.dropped
+          recalled.copy(filters = move.kept)
+        }
+        _text.value = ""
+        if (lost.people.isNotEmpty()) dropped(lost, context.scope)
+      }
+      is TypingEffect.Type -> _text.value = effect.text
+      is TypingEffect.MoveScope -> moveScope?.invoke(effect.scope)
+      TypingEffect.Back -> back?.invoke()
+      is TypingEffect.Open -> open?.invoke(effect.page)
+      is TypingEffect.Action -> {
+        _text.value = ""
+        val run = runSelection
+        if (effect.id.startsWith(SELECTION_ACTION) && run != null) run(effect.id.removePrefix(SELECTION_ACTION)) else runs[effect.id]?.invoke()
+      }
+      is TypingEffect.Subpanel -> {
+        if (effect.id !in TypingSubpanel.all) {
+          runs[effect.id]?.invoke()
+          return
+        }
+        // From the album picker, "New album…" keeps what was typed as the name; from the list, the text found the action.
+        if (_panel.value == null) _text.value = ""
+        _panel.value = TypingSubpanel(effect.id, target)
+      }
+      TypingEffect.ClosePanel -> {
+        _panel.value = null
+        _text.value = ""
+      }
+      is TypingEffect.AddTo -> {
+        val id = effect.scope.addId ?: return
+        (if (effect.scope is SearchScope.Space) addToSpace else addToAlbum)?.invoke(id, target)
+      }
+      is TypingEffect.Create -> createAlbum?.invoke(effect.name, target)
+    }
+  }
+
+  /**
+   * Return (6.1): the one exact suggestion, else "Photos that look like". True when something ran, so that the keyboard goes and the
+   * results show; on a prefix with nothing exact, nothing runs. Adding and creating keep the keyboard until they are done.
+   */
+  fun returnKey(context: TypingContext): Boolean {
+    val effect = registry.returnEffect(_text.value, context) ?: return false
+    perform(effect, context)
+    return effect !is TypingEffect.AddTo && effect !is TypingEffect.Create
+  }
+}
