@@ -79,7 +79,9 @@ import de.opennoodle.gallery.core.rest.search.PlacePick
 import de.opennoodle.gallery.core.rest.search.QuickRange
 import de.opennoodle.gallery.core.rest.search.SearchDimension
 import de.opennoodle.gallery.core.rest.search.SearchKind
+import de.opennoodle.gallery.core.rest.search.SearchLayout
 import de.opennoodle.gallery.core.rest.search.SearchState
+import de.opennoodle.gallery.core.rest.search.SearchWidgetId
 import de.opennoodle.gallery.core.rest.search.Section
 import de.opennoodle.gallery.core.rest.search.SuggestionMatcher
 import de.opennoodle.gallery.core.rest.search.TagPick
@@ -484,13 +486,21 @@ private fun FiltersSection(model: SearchModel, state: SearchState, options: Opti
   val prefs by model.prefs.collectAsStateWithLifecycle()
   val f = state.filters
   var managing by rememberSaveable { mutableStateOf(false) }
+  // Hidden sections are the Filters page's Hidden widgets now, and folding is no longer kept (Android search spec D10).
+  val layout = remember(prefs.searchLayout) { SearchLayout.read(prefs.searchLayout) }
+  val hidden = layout.hidden.toSet()
+  var foldedNow by rememberSaveable { mutableStateOf(emptyList<String>()) }
+  fun Section.wire() = SearchWidgetId.entries.first { it.descriptor.section == this }.wire
   Column(Modifier.testTag("filters-section")) {
     Title(words.filters) { IconButton({ managing = !managing }) { Icon(Icons.Settings, tr(S.search_mode_manage_sections)) } }
     if (managing) {
       for (name in FILTER_SECTIONS) {
         val section = Section.valueOf(name)
         if (section in model.scope.fixed) continue
-        Toggle(sectionTitle(section, words), name !in prefs.hidden, true) { shown -> model.prefs { p -> p.copy(hidden = if (shown) p.hidden - name else p.hidden + name) } }
+        val id = SearchWidgetId.entries.first { it.descriptor.section == section }
+        Toggle(sectionTitle(section, words), id.wire !in hidden, true) { shown ->
+          model.prefs { p -> SearchLayout.read(p.searchLayout).let { if (shown) it.restore(id) { true } else it.hide(id) { true } }.let { p.copy(searchLayout = it.toStore) } }
+        }
       }
       HorizontalDivider()
     }
@@ -498,11 +508,11 @@ private fun FiltersSection(model: SearchModel, state: SearchState, options: Opti
       val section = Section.valueOf(name)
       val shown = model.sectionState(section, state, options)
       // A section hidden by choice still shows while it holds a filter.
-      if (shown == SectionState.Hidden || (name in prefs.hidden && !isSet(section, state))) continue
+      if (shown == SectionState.Hidden || (section.wire() in hidden && !isSet(section, state))) continue
       val enabled = shown == SectionState.Available
-      val folded = name in prefs.folded
+      val folded = name in foldedNow
       Row(
-        Modifier.fillMaxWidth().clickable { model.prefs { p -> p.copy(folded = if (folded) p.folded - name else p.folded + name) } }.heightIn(min = 48.dp).padding(horizontal = 20.dp)
+        Modifier.fillMaxWidth().clickable { foldedNow = if (folded) foldedNow - name else foldedNow + name }.heightIn(min = 48.dp).padding(horizontal = 20.dp)
           .semantics { stateDescription = if (folded) "▸" else "▾" },
         verticalAlignment = Alignment.CenterVertically,
       ) {
@@ -551,7 +561,7 @@ private fun FiltersSection(model: SearchModel, state: SearchState, options: Opti
         }
       }
     }
-    if (DATE_RANGE !in prefs.hidden || state.filters.date is DateFilter.Custom) {
+    if (SearchWidgetId.When.wire !in hidden || state.filters.date is DateFilter.Custom) {
       Text(tr(S.date_range), Modifier.padding(horizontal = 20.dp, vertical = 12.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall)
       Ends(model, state, words)
     }
@@ -559,7 +569,6 @@ private fun FiltersSection(model: SearchModel, state: SearchState, options: Opti
   }
 }
 
-private const val DATE_RANGE = "dateRange"
 
 /** In the order of the sheet. */
 private val FILTER_SECTIONS = listOf(Section.Favorites, Section.MediaType, Section.Rating, Section.Camera, Section.Albums, Section.Text, Section.Archived, Section.Untagged).map { it.name }

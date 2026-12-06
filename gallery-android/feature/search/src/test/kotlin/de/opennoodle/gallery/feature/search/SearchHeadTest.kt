@@ -60,6 +60,7 @@ import de.opennoodle.gallery.core.rest.search.SearchServer
 import de.opennoodle.gallery.core.rest.search.SearchState
 import de.opennoodle.gallery.core.rest.search.SearchTiming
 import de.opennoodle.gallery.core.rest.search.TagOption
+import de.opennoodle.gallery.core.rest.search.recentsOf
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
 import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
 import de.opennoodle.gallery.ui.design.theme.GalleryTheme
@@ -207,7 +208,7 @@ class SearchHeadTest {
     compose.onNodeWithTag("search-field").performImeAction()
     compose.waitUntil(5_000) { model.state.value.query == Query.Text("red car") }
     assertEquals(SearchOrder.Relevance, model.state.value.order)
-    assertEquals(listOf("red car"), settings.state.value.search.recentOf("me"))
+    assertEquals(listOf("red car"), settings.state.value.search.recentsOf("me").texts)
     compose.onNodeWithTag("search-token").assertTextContains("red car")
   }
 

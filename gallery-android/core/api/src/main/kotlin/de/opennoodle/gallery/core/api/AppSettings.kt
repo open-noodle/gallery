@@ -4,7 +4,9 @@ import de.opennoodle.gallery.core.model.collections.CardDensity
 import de.opennoodle.gallery.core.model.collections.SpaceAlbumSortMode
 import de.opennoodle.gallery.core.model.collections.SpaceSortMode
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 /** What the user chose on this device (appendix C). Survives sign-out. Each slice adds its own, with the default. */
 @Serializable
@@ -145,37 +147,25 @@ enum class SlideshowLook { Contain, Cover, Blurred }
 enum class SlideshowOrder { Forward, Backward, Shuffle }
 
 /**
- * What search remembers (`search_filter_prefs.dart`): sections of the filters folded or hidden, by name, the orders of the people
- * and places lists, the people type, and whether a wide window shows the filters beside the results. [recent] are the last texts
- * searched for, newest first, of each account by its user id: nobody else's turn up after a sign-in.
+ * What search remembers (Android search spec D10, 11.2). [searchLayout] is the Filters page and the quick bar as the user arranged
+ * them, iOS's JSON text (`SearchLayout` in `core:rest` reads and writes it); null while never arranged. The orders of the people and
+ * places lists and the people type stay as Flutter's `search_filter_prefs.dart` had them. [recent] holds each account's recent
+ * searches and opened albums and spaces, by its user id, so nobody else's turn up after a sign-in: `{"searches":[…],"opened":[…]}`,
+ * which `SearchRecents` reads; a list of texts, as earlier versions kept them, reads as searches of those texts alone.
+ *
+ * Earlier versions also kept `folded` (gone with the sections it folded) and `pane` (gone with the pane): they are dropped when read.
+ * Their `hidden` sections are [oldHidden], which `SearchSettings.migrated` moves into [searchLayout] once.
  */
 @Serializable
 data class SearchSettings(
-  val folded: Set<String> = emptySet(),
-  val hidden: Set<String> = emptySet(),
+  val searchLayout: String? = null,
   val peopleByName: Boolean = false,
   val placesByName: Boolean = false,
   val peopleType: PeopleFilter = PeopleFilter.All,
-  val pane: Boolean? = null,
-  val recent: Map<String, List<String>> = emptyMap(),
-) {
-  fun recentOf(user: String?): List<String> = user?.let { recent[it] }.orEmpty()
-
-  /** [text] first; at most [MOST], none twice whatever its case. */
-  fun searched(user: String, text: String): SearchSettings {
-    val trimmed = text.trim().take(LONGEST)
-    if (trimmed.isEmpty()) return this
-    val list = (listOf(trimmed) + recentOf(user).filterNot { it.equals(trimmed, ignoreCase = true) }).take(MOST)
-    return copy(recent = recent + (user to list))
-  }
-
-  fun forget(user: String, text: String?) = copy(recent = if (text == null) recent - user else recent + (user to recentOf(user).filterNot { it == text }))
-
-  companion object {
-    const val MOST = 8
-    private const val LONGEST = 200
-  }
-}
+  val recent: Map<String, JsonElement> = emptyMap(),
+  /** The sections hidden by name (`People`, `MediaType`, ..., `dateRange`) before [searchLayout]; empty once moved there. */
+  @SerialName("hidden") val oldHidden: Set<String> = emptySet(),
+)
 
 /**
  * How the Albums tab lists them. Newest first: the Flutter app's stored default (`mostRecent`, reversed) shows the albums whose

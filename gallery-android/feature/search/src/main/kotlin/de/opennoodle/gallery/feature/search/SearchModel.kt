@@ -5,11 +5,14 @@ import de.opennoodle.gallery.core.api.SearchSettings
 import de.opennoodle.gallery.core.rest.search.Options
 import de.opennoodle.gallery.core.rest.search.Results
 import de.opennoodle.gallery.core.rest.search.SearchCore
+import de.opennoodle.gallery.core.rest.search.SearchRecents
 import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.rest.search.SearchServer
 import de.opennoodle.gallery.core.rest.search.SearchState
 import de.opennoodle.gallery.core.rest.search.SearchTiming
 import de.opennoodle.gallery.core.rest.search.Section
+import de.opennoodle.gallery.core.rest.search.recentsOf
+import de.opennoodle.gallery.core.rest.search.withRecents
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -82,7 +85,8 @@ class SearchModel(
 
   val prefs: StateFlow<SearchSettings> = settings.state.map { it.search }.stateIn(work, SharingStarted.Eagerly, settings.state.value.search)
 
-  val recent: StateFlow<List<String>> = prefs.map { it.recentOf(user) }.stateIn(work, SharingStarted.Eagerly, prefs.value.recentOf(user))
+  /** The texts of the recent searches (`SearchRecents`); typing shows whole recents from slice 21g. */
+  val recent: StateFlow<List<String>> = prefs.map { it.recentsOf(user).texts }.stateIn(work, SharingStarted.Eagerly, prefs.value.recentsOf(user).texts)
 
   init {
     work.launch {
@@ -105,12 +109,15 @@ class SearchModel(
   fun submit(text: String) {
     val trimmed = text.trim()
     core.update { it.submit(trimmed) }
-    if (trimmed.isNotEmpty() && user != null) settings.change { it.copy(search = it.search.searched(user, trimmed)) }
+    if (trimmed.isNotEmpty() && user != null) recents(user) { it.record(SearchState().submit(trimmed)) }
   }
 
   fun forget(text: String?) {
-    if (user != null) settings.change { it.copy(search = it.search.forget(user, text)) }
+    if (user != null) recents(user) { if (text == null) it.clear() else it.forget(text) }
   }
+
+  private fun recents(user: String, change: (SearchRecents) -> SearchRecents) =
+    settings.change { it.copy(search = it.search.withRecents(user, change(it.search.recentsOf(user)))) }
 
   fun prefs(change: (SearchSettings) -> SearchSettings) = settings.change { it.copy(search = change(it.search)) }
 
