@@ -6,6 +6,7 @@ import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -43,14 +44,15 @@ import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 
 /**
  * The one main action of a screen. While [busy] it shows its progress, keeps its size and takes no taps. [colors] is for a page
- * that is not the theme's, the brand's sign-in ([de.opennoodle.gallery.ui.design.theme.Brand.button]).
+ * that is not the theme's, the brand's sign-in ([de.opennoodle.gallery.ui.design.theme.Brand.button]). [small]: 40 dp high, in a
+ * card or a row rather than at the foot of a screen (search's top hit).
  */
 @Composable
 fun MainButton(
   text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false, icon: ImageVector? = null, fill: Boolean = true,
-  colors: MainColors? = null,
+  colors: MainColors? = null, small: Boolean = false,
 ) {
-  if (colors == null) return LargeButton(text, onClick, modifier, enabled, busy, icon, fill, ButtonDefaults.buttonColors())
+  if (colors == null) return LargeButton(text, onClick, modifier, enabled, busy, icon, fill, ButtonDefaults.buttonColors(), small)
   val policy = LocalMotionPolicy.current
   // A light passing across now and then, drawn without recomposing; none with reduced motion.
   var at by remember { mutableFloatStateOf(-1f) }
@@ -72,7 +74,7 @@ fun MainButton(
     }
   }
   val buttonColors = ButtonDefaults.buttonColors(Color.Transparent, colors.content, Color.Transparent, colors.content.copy(alpha = .5f))
-  LargeButton(text, onClick, modifier.then(look), enabled, busy, icon, fill, buttonColors)
+  LargeButton(text, onClick, modifier.then(look), enabled, busy, icon, fill, buttonColors, small)
 }
 
 /** A [MainButton] that is not the theme's: [container] under [content], and a [sheen] passing every few seconds. */
@@ -85,11 +87,12 @@ private val SheenCurve = CubicBezierEasing(.25f, .1f, .25f, 1f)
 // design: the sheen is white light on any container
 private val SheenLight = Color(0x66FFFFFF)
 
-/** The second choice beside a [MainButton]. */
+/** The second choice beside a [MainButton]. [small] as the [MainButton]'s; a row's "+ N" sets its own 32 dp height. */
 @Composable
 fun SecondButton(
   text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false, icon: ImageVector? = null, fill: Boolean = true,
-) = LargeButton(text, onClick, modifier, enabled, busy, icon, fill, ButtonDefaults.filledTonalButtonColors())
+  small: Boolean = false,
+) = LargeButton(text, onClick, modifier, enabled, busy, icon, fill, ButtonDefaults.filledTonalButtonColors(), small)
 
 /** The final step of an action that removes something. */
 @Composable
@@ -109,14 +112,18 @@ fun QuietButton(text: String, tag: String, modifier: Modifier = Modifier, enable
 @Composable
 private fun LargeButton(
   text: String, onClick: () -> Unit, modifier: Modifier, enabled: Boolean, busy: Boolean, icon: ImageVector?, fill: Boolean, colors: ButtonColors,
+  small: Boolean = false,
 ) {
   val shown by animateFloatAsState(if (busy) 0f else 1f, LocalMotionPolicy.current.fade(), label = "busy")
-  Button({ if (!busy) onClick() }, (if (fill) modifier.fillMaxWidth() else modifier).heightIn(min = 52.dp), enabled || busy, colors = colors) {
+  Button(
+    { if (!busy) onClick() }, (if (fill) modifier.fillMaxWidth() else modifier).heightIn(min = if (small) 40.dp else 52.dp), enabled || busy, colors = colors,
+    contentPadding = if (small) PaddingValues(start = 12.dp, end = 16.dp) else ButtonDefaults.ContentPadding,
+  ) {
     // The label stays laid out under the progress, so the button keeps its size and its name.
     Box(contentAlignment = Alignment.Center) {
       Row(Modifier.graphicsLayer { alpha = shown }, verticalAlignment = Alignment.CenterVertically) {
-        if (icon != null) Icon(icon, null, Modifier.padding(end = 10.dp).size(20.dp))
-        Text(text, style = MaterialTheme.typography.titleMedium)
+        if (icon != null) Icon(icon, null, Modifier.padding(end = if (small) 6.dp else 10.dp).size(if (small) 18.dp else 20.dp))
+        Text(text, style = if (small) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium, maxLines = if (small) 1 else Int.MAX_VALUE)
       }
       if (busy) CircularProgressIndicator(Modifier.size(24.dp), LocalContentColor.current, 2.5.dp)
     }

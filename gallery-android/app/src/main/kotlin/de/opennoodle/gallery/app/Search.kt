@@ -32,6 +32,17 @@ import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.rest.search.PersonFace
 import de.opennoodle.gallery.feature.people.FaceKey
 import de.opennoodle.gallery.feature.search.LocalRecentPeople
+import de.opennoodle.gallery.feature.search.LocalSearchCovers
+import de.opennoodle.gallery.core.model.AlbumRole
+import de.opennoodle.gallery.core.model.SpaceRole
+import de.opennoodle.gallery.core.rest.search.SearchScopeEntry
+import de.opennoodle.gallery.core.rest.search.TypingAction
+import de.opennoodle.gallery.core.rest.search.TypingModel
+import de.opennoodle.gallery.core.rest.search.recentsOf
+import de.opennoodle.gallery.core.rest.search.standard
+import de.opennoodle.gallery.core.rest.search.withRecents
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import de.opennoodle.gallery.feature.search.LocalSearchFaces
 import de.opennoodle.gallery.feature.search.PeopleChoices
 import de.opennoodle.gallery.feature.search.SearchControls
@@ -73,6 +84,7 @@ fun rememberSearchSession(core: AppCore, session: Session, model: MainViewModel)
   val search = remember(core, session) {
     val online = core.connection.link.map { it?.isAvailable == true }.stateIn(coroutines, SharingStarted.Eagerly, core.connection.link.value?.isAvailable == true)
     val server = LiveSearchServer(core.connection.transport(session))
+    val user = session.account.userId.toString()
     SearchSession(
       coroutines, core.pageTimelines,
       open = { scope, state, warmed, inside ->
@@ -80,11 +92,50 @@ fun rememberSearchSession(core: AppCore, session: Session, model: MainViewModel)
       },
       warmed = { core.searchWarmUp()?.warmed(it) },
       save = { state -> model.navigate { it.searched { at -> at.copy(state = state) } } },
+      typing = typingOf(core, user, coroutines),
     )
   }
   DisposableEffect(search) { onDispose { search.follow(null) } }
+  // An album or a space opened is one of "Recently opened" (search spec 4.4).
+  LaunchedEffect(search) {
+    model.state.map { it?.navigation?.pages?.lastOrNull()?.route }.distinctUntilChanged().collect { route ->
+      val scope = when (route) {
+        is Route.Album -> SearchScope.Album("${route.id}")
+        is Route.Space -> SearchScope.Space("${route.id}")
+        is Route.SpaceAlbum -> SearchScope.SpaceAlbum("${route.album}")
+        else -> null
+      }
+      scope?.let(search.typing::opened)
+    }
+  }
   return search
 }
+
+/**
+ * Typing for [user]'s searches (slice 21g): its recents kept in their settings, and the albums and spaces it moves to, followed only
+ * while its panel shows. Actions, moves and the add-to pickers are wired by slices 21h and 21i; until then their rows are greyed.
+ */
+private fun typingOf(core: AppCore, user: String, work: kotlinx.coroutines.CoroutineScope) = TypingModel(work).apply {
+  keep = { recents -> core.appSettings.change { it.copy(search = it.search.withRecents(user, recents)) } }
+  restore(core.appSettings.state.value.search.recentsOf(user))
+  actions = TypingAction.standard
+  lists = combine(core.collections.albums, core.collections.spaces) { albums, spaces ->
+    albums.map { album ->
+      SearchScopeEntry(
+        SearchScope.Album("${album.id}", album.name), album.name, album.photos, album.cover?.ref?.remote?.toString(),
+        canAdd = album.role == AlbumRole.Owner || album.role == AlbumRole.Editor,
+      )
+    } + spaces.map { space ->
+      SearchScopeEntry(
+        SearchScope.Space("${space.id}", space.name), space.name, space.photos, space.cover?.ref?.remote?.toString(), spaceColor(space.color),
+        canAdd = space.role == SpaceRole.Owner || space.role == SpaceRole.Editor,
+      )
+    }
+  }
+}
+
+/** A space's colour, "#rrggbb", as typing's covers take it; none is 0. */
+private fun spaceColor(color: String?): Long = color?.removePrefix("#")?.takeIf { it.length == 6 }?.toLongOrNull(16) ?: 0L
 
 /** Opens a search on the page shown, as the dock's Search does; [scope] stands for the page's own, to name a person. */
 fun startSearch(core: AppCore, navigation: Navigation, policy: Policy, state: SearchState = SearchState(), scope: SearchScope? = null): Navigation {
@@ -121,13 +172,21 @@ private fun SearchChrome(core: AppCore, search: SearchSession, close: () -> Unit
     val people by remember(core) { core.collections.people.list(PeopleQuery()) }.collectAsStateWithLifecycle(null)
     remember(people) { PeopleChoices.recentIds(people?.people.orEmpty().map { "${it.ref.id}" to it.updatedAt }) }
   }
-  CompositionLocalProvider(LocalSearchFaces provides faces, LocalRecentPeople provides recent, LocalBackDepth provides (at?.depth ?: 0)) {
+  // Albums' and spaces' covers in typing's rows (search spec 4.4).
+  val covers = remember(core) {
+    { cover: String, side: Int ->
+      RemoteId.parse(cover)?.let { id -> FacePicture("cover:$cover:$side", { null }, { core.collectionPictures.photo(id, side) }) }
+    }
+  }
+  CompositionLocalProvider(
+    LocalSearchFaces provides faces, LocalRecentPeople provides recent, LocalBackDepth provides (at?.depth ?: 0), LocalSearchCovers provides covers,
+  ) {
     Box(Modifier.fillMaxSize()) {
       // Under the page's title, which keeps the count; above the field.
       val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 72.dp
       SearchMessages(open, Modifier.padding(top = top, bottom = 88.dp))
       // The Filters page and its edit mode are slice 21e's.
-      SearchControls(open, close, onFilters = {}, onEdit = {})
+      SearchControls(open, close, onFilters = {}, onEdit = {}, typing = search.typing)
     }
   }
 }
