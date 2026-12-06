@@ -64,7 +64,8 @@ class ActionFixtureTest {
         troubleshooting = env["troubleshoot"]?.jsonPrimitive?.boolean ?: false, spaces = env["spaces"]?.jsonPrimitive?.int ?: 0,
       )
       val offered = offeredActions(selection, surface, context)
-      val actions = offered.map { it.first }.filter { it != AssetAction.AddTo }.map(::wire)
+      // The album page's Slideshow of what is chosen is this app's (search spec 4.5): the Flutter app has none.
+      val actions = offered.map { it.first }.filter { it != AssetAction.AddTo && it != AssetAction.Slideshow }.map(::wire)
       val picker = offered.any { (_, it) -> it is Eligibility.Enabled && it.verb == ActionVerb.AddTo }
       val expected = row.getValue("offers").jsonArray.map { it.jsonPrimitive.content } to row.getValue("picker").jsonPrimitive.boolean
       if (actions to picker == expected) null else "$row\n  here: $actions $picker"
@@ -90,8 +91,9 @@ class ActionFixtureTest {
 
   @Test
   fun `the fixture's letters and names are the ones known here`() {
-    // A turn of a selection is the web's (slice 34): the Flutter app has none, and its fixture never offers one.
-    val known = AssetAction.entries.map(::wire).toSet() - "addTo" - "rotate"
+    // A turn of a selection is the web's (slice 34), an album's slideshow of it this app's (search spec 4.5): the Flutter app has
+    // neither, and its fixture never offers one.
+    val known = AssetAction.entries.map(::wire).toSet() - "addTo" - "rotate" - "slideshow"
     val named = root.getValue("rows").jsonArray.flatMap { row -> (row.jsonObject.getValue("offers") as JsonArray).map { it.jsonPrimitive.content } }.toSet()
     assertEquals(known, named)
   }

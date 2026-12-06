@@ -1,5 +1,9 @@
 package de.opennoodle.gallery.app
 
+import de.opennoodle.gallery.core.rest.search.SearchSpaces
+
+import de.opennoodle.gallery.core.model.Policy
+
 import android.graphics.Bitmap
 import android.util.LruCache
 import androidx.compose.runtime.Composable
@@ -115,6 +119,12 @@ fun CleanupDestination(route: Route, core: AppCore, model: MainViewModel, leave:
   val change: ((de.opennoodle.gallery.core.api.CleanupSettings) -> de.opennoodle.gallery.core.api.CleanupSettings) -> Unit =
     remember(core) { { edit -> core.appSettings.change { it.copy(cleanup = edit(it.cleanup)) } } }
   val openPhoto = { id: RemoteId -> model.navigate { it.push(Route.Asset(id)) } }.takeIf { Registry.canOpen(Route.Asset(RemoteId(0, 0))) }
+  // A photo's details: "Show that day" (search spec 4.5, D14).
+  // Read-only mode opens no search (search spec 5.4): the row is not offered.
+  val showDay = remember(core, model, settings.readOnly) {
+    if (settings.readOnly) null
+    else showDayOf(model::navigate) { now, start -> searchLibrary(core, now, Policy(readOnly = core.appSettings.state.value.readOnly), start, SearchSpaces()) }
+  }
   val today = { cleanupToday(ZoneId.systemDefault()) }
   val scope = rememberCoroutineScope()
   when (route) {
@@ -134,7 +144,7 @@ fun CleanupDestination(route: Route, core: AppCore, model: MainViewModel, leave:
     is Route.CleanupRewind -> {
       val session = remember(h, route) { h.session(SessionKey(CleanupQueue.Rewind, route.monthDay), core.cleanupActions, null, {}, on = scope) }
       // "Next day" replaces the session, so back never walks through a chain of days.
-      SessionPage(session, h, settings.cleanup, change, pictures, SessionNav(leave, { md -> model.navigate { leaveAndPush(it, route, Route.CleanupRewind(md)) } }, openPhoto))
+      SessionPage(session, h, settings.cleanup, change, pictures, SessionNav(leave, { md -> model.navigate { leaveAndPush(it, route, Route.CleanupRewind(md)) } }, openPhoto, showDay))
     }
     is Route.CleanupQueue -> {
       val queue = CleanupQueue.of(route.queue)?.takeIf { it != CleanupQueue.Rewind }
@@ -142,12 +152,12 @@ fun CleanupDestination(route: Route, core: AppCore, model: MainViewModel, leave:
         androidx.compose.runtime.LaunchedEffect(route) { leave() }
       } else if (queue.isSeries) {
         val session = remember(h, queue) { h.series(queue, core.cleanupActions, on = scope) }
-        SeriesPage(session, h, settings.cleanup, change, pictures, SessionNav(leave, {}, openPhoto))
+        SeriesPage(session, h, settings.cleanup, change, pictures, SessionNav(leave, {}, openPhoto, showDay))
       } else {
         val session = remember(h, queue) {
           h.session(SessionKey(queue), core.cleanupActions, core.appSettings.state.value.cleanup.filtersOf(queue), { f -> change { it.withFilters(queue, f) } }, on = scope)
         }
-        SessionPage(session, h, settings.cleanup, change, pictures, SessionNav(leave, {}, openPhoto))
+        SessionPage(session, h, settings.cleanup, change, pictures, SessionNav(leave, {}, openPhoto, showDay))
       }
     }
     is Route.CleanupYear -> YearPage(

@@ -102,9 +102,15 @@ import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
 import kotlinx.coroutines.launch
 
-/** Where a session leads. [openPhoto] is null while there is no viewer (slice 15); [nextDay] replaces the session with another day's. */
+/**
+ * Where a session leads. [openPhoto] is null while there is no viewer (slice 15); [nextDay] replaces the session with another day's.
+ * [showDay]: a photo's details offer "Show that day", the Library searched for the day it was taken (search spec 4.5, D14); null
+ * where no search opens (read-only mode).
+ */
 @Stable
-class SessionNav(val leave: () -> Unit, val nextDay: (monthDay: Int) -> Unit, val openPhoto: ((RemoteId) -> Unit)? = null)
+class SessionNav(
+  val leave: () -> Unit, val nextDay: (monthDay: Int) -> Unit, val openPhoto: ((RemoteId) -> Unit)? = null, val showDay: ((java.time.LocalDate) -> Unit)? = null,
+)
 
 /** The phases of a session page. Kept across a process death, as the marks are. */
 internal enum class Phase { Cards, Finish, Review, Done }
@@ -192,7 +198,7 @@ fun SessionPage(
         !state.isReady -> Skeleton(grid)
         phase == Phase.Finish -> Finish(state, rewind, { apply(it.first, it.second) }, { phase = Phase.Review }, { phase = Phase.Cards })
         phase == Phase.Review -> Review(state, pictures, session::rescue)
-        grid -> PhotoGrid(session, state, pictures, settings, changeSettings, hub)
+        grid -> PhotoGrid(session, state, pictures, settings, changeSettings, hub, nav.showDay)
         state.undecided.isEmpty() && state.photos.isEmpty() && !state.hasMore ->
           Note(CleanupIcons.Keep, tr(S.cleanup_all_clear), "all-clear", tr(S.cleanup_queue_empty))
         else -> Cards(session, state, pictures, settings, hub, nav, lesson, { lesson = false }) { phase = Phase.Finish }
@@ -269,7 +275,7 @@ private fun Cards(
     }
   }
   details?.let { photo ->
-    DetailsSheet(photo, hub, session.key.queue, pictures, nav.openPhoto, { details = null }) { mark -> details = null; session.mark(photo.id, mark) }
+    DetailsSheet(photo, hub, session.key.queue, pictures, nav.openPhoto, { details = null }, nav.showDay) { mark -> details = null; session.mark(photo.id, mark) }
   }
 }
 
@@ -363,6 +369,7 @@ private fun HogType.key() = when (this) {
 @Composable
 private fun PhotoGrid(
   session: PhotoSession, state: SessionState, pictures: CleanupPictures, settings: CleanupSettings, changeSettings: ((CleanupSettings) -> CleanupSettings) -> Unit, hub: CleanupHub,
+  showDay: ((java.time.LocalDate) -> Unit)?,
 ) {
   val rewind = session.key.queue == CleanupQueue.Rewind
   var picked by remember { mutableStateOf(emptySet<RemoteId>()) }
@@ -415,7 +422,7 @@ private fun PhotoGrid(
     }
   }
   details?.let { photo ->
-    DetailsSheet(photo, hub, session.key.queue, pictures, null, { details = null }) { mark -> details = null; session.mark(photo.id, mark) }
+    DetailsSheet(photo, hub, session.key.queue, pictures, null, { details = null }, showDay) { mark -> details = null; session.mark(photo.id, mark) }
   }
 }
 
@@ -577,13 +584,16 @@ private fun DayDone(state: SessionState, support: Support, result: ApplyResult?,
 
 /**
  * The details of a photo: what its card knows at once, then what the server adds (`GET /assets/{id}`, `GET /albums?assetId=`). A
- * failure there leaves what the card had. Keep, Favourite and Trash close it and mark the photo.
+ * failure there leaves what the card had. Keep, Favourite and Trash close it and mark the photo. [showDay]: "Show that day", the day it
+ * was taken by its own clock (`cleanup_details_sheet.dart`), where a search opens.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DetailsSheet(
-  photo: CleanupPhoto, hub: CleanupHub, queue: CleanupQueue, pictures: CleanupPictures, openPhoto: ((RemoteId) -> Unit)?, onClose: () -> Unit, onMark: ((Mark) -> Unit)?,
+  photo: CleanupPhoto, hub: CleanupHub, queue: CleanupQueue, pictures: CleanupPictures, openPhoto: ((RemoteId) -> Unit)?, onClose: () -> Unit,
+  showDay: ((java.time.LocalDate) -> Unit)? = null, onMark: ((Mark) -> Unit)?,
 ) {
+  val day = showDay?.let { runCatching { java.time.LocalDate.parse(photo.localDateTime.take(10)) }.getOrNull() }
   val details by produceState<PhotoDetails?>(null, photo.id) { value = runCatching { hub.server.details(photo.id) }.getOrNull() }
   val albums by produceState<List<String>?>(null, photo.id) { value = runCatching { hub.server.albumsOf(photo.id) }.getOrNull() }
   Sheet(takenLine(photo), onClose, Modifier.testTag("details")) {
@@ -598,9 +608,10 @@ internal fun DetailsSheet(
       d?.people?.takeIf { it.isNotEmpty() }?.let { Text(it.joinToString(", ")) }
       albums?.takeIf { it.isNotEmpty() }?.let { Text(tr(S.cleanup_in_album) + ": " + it.joinToString(", "), Modifier.testTag("details-albums")) }
       if (queue == CleanupQueue.Blurry) photo.reason?.let { r -> Text(tr(r.key()) + (photo.sharpness?.let { " · " + tr(S.cleanup_sharpness) + " ${Math.round(it)}" } ?: "")) }
-      if (openPhoto != null || onMark != null) {
+      if (openPhoto != null || day != null || onMark != null) {
         Group(Modifier.padding(top = 8.dp)) {
           if (openPhoto != null) ActionRow(CleanupIcons.Open, tr(S.cleanup_open_in_library), "details-open") { onClose(); openPhoto(photo.id) }
+          if (day != null) ActionRow(CleanupIcons.Calendar, tr(S.cleanup_details_show_that_day), "details-show-day") { onClose(); showDay(day) }
           if (onMark != null) {
             ActionRow(CleanupIcons.Keep, tr(S.cleanup_shortcut_keep), "details-keep", tint = Mark.Keep.tone()) { onMark(Mark.Keep) }
             ActionRow(CleanupIcons.Favorite, tr(S.favorite), "details-favorite", tint = Mark.Favorite.tone()) { onMark(Mark.Favorite) }

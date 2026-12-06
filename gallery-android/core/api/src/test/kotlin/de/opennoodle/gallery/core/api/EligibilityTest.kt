@@ -154,6 +154,27 @@ class EligibilityTest {
     says("hidden", AssetAction.Share)
   }
 
+  /**
+   * The album page's own bar (search spec 4.5): a slideshow of what is chosen, in the album's order, on any album, also without the
+   * server; the cover of one photo.
+   */
+  @Test
+  fun `an album's slideshow and cover`() {
+    for (album in listOf(Surface.Album(true), Surface.Album(false))) {
+      says("Slideshow 0 1", AssetAction.Slideshow, mine, theirs, local, on = album)
+      says("hidden", AssetAction.Slideshow, local, on = album)
+      says("Slideshow 0", AssetAction.Slideshow, mine, on = album, context = flutter(online = false))
+    }
+    for (elsewhere in listOf(photos, Surface.Favorites, Surface.Space(SpaceRole.Owner), Surface.SpaceAlbum(SpaceRole.Owner))) {
+      says("hidden", AssetAction.Slideshow, mine, on = elsewhere)
+    }
+    says("SetAlbumCover 0", AssetAction.SetAlbumCover, mine, on = Surface.Album(true))
+    // Flutter's rule (its fixture): the one of the server's among the phone's. The album page's own bar asks for one chosen alone.
+    says("SetAlbumCover 0", AssetAction.SetAlbumCover, mine, local, on = Surface.Album(true))
+    says("hidden", AssetAction.SetAlbumCover, mine, another, on = Surface.Album(true))
+    says("hidden", AssetAction.SetAlbumCover, mine, on = Surface.Album(false))
+  }
+
   @Test
   fun `a role that is not known grants nothing`() {
     for (action in listOf(AssetAction.RemoveFromSpace, AssetAction.ShareLink)) {

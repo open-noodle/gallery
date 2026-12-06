@@ -69,12 +69,16 @@ import kotlinx.coroutines.launch
  * The bar of a selection on any page: [surface] says what it offers. The actions of other slices that are there join it here:
  * the locked folder (30), locations (24), links (26), albums and spaces (17 to 19), dates and tags (23), turns (34) and
  * troubleshooting. [ownBar]: the page draws a bar of its own (an album, a space, a space's album); this one stands only above the
- * search's field while the page is searched, and runs what typing offers (search spec 4.5).
+ * search's field while the page is searched, and runs what typing offers (search spec 4.5). [pageActions]: what that page's own bar
+ * runs beyond these, given how to say what came of it ([albumPageActions] and the like). [addExcept]: the space the page shows, which
+ * its add-to picker leaves out.
  */
 @Composable
 fun BoxScope.PhotoActions(
   core: AppCore, selection: Selection, surface: Surface, details: suspend (List<RowKey>) -> List<AssetDetails>, bottom: Dp, open: (Route) -> Unit,
   ownBar: Boolean = false,
+  pageActions: ((say: (String) -> Unit) -> Map<AssetAction, ActionHandler>)? = null,
+  addExcept: RemoteId? = null,
 ) {
   val scope = rememberCoroutineScope()
   val messages = remember { SnackbarHostState() }
@@ -86,7 +90,8 @@ fun BoxScope.PhotoActions(
   var dating by rememberSaveable { mutableStateOf<List<String>?>(null) }
   var tagging by rememberSaveable { mutableStateOf<List<String>?>(null) }
   val strings = LocalStrings.current
-  val handlers = remember(core, lock, open) {
+  val handlers = remember(core, lock, open, pageActions) {
+    val say: (String) -> Unit = { text -> scope.launch { messages.showSnackbar(text) } }
     mapOf(
       AssetAction.Lock to ActionHandler { eligible, selected ->
         lock.start(eligible, onBegin = { selected.leaves(it.mutation.assets) }, onEnd = { if (it.isSuccess) selected.clear() else selected.settled(it.done) })
@@ -103,7 +108,7 @@ fun BoxScope.PhotoActions(
         }
       },
       AssetAction.Troubleshoot to ActionHandler { eligible, _ -> open(Route.Troubleshoot(eligible.targets.single().ref.row)) },
-    )
+    ) + pageActions?.invoke(say).orEmpty()
   }
   val actions = remember(selection, surface, handlers) {
     SelectionActions(
@@ -172,6 +177,7 @@ fun BoxScope.PhotoActions(
           added.opened?.let { album -> open(Route.Album(album)) }
         },
         onDismiss = { adding = null },
+        except = addExcept,
       )
     }
   }

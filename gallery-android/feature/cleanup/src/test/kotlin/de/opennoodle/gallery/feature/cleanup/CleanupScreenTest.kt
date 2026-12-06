@@ -1,5 +1,9 @@
 package de.opennoodle.gallery.feature.cleanup
 
+import androidx.compose.ui.test.onFirst
+
+import androidx.compose.ui.test.hasClickAction
+
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.material3.ColorScheme
@@ -114,6 +118,37 @@ class CleanupScreenTest {
     check(hub.support.value is de.opennoodle.gallery.core.rest.cleanup.Support.Supported)
     compose.setContent { Window { Rewind() } }
     compose.waitForIdle()
+  }
+
+  /**
+   * Given a rewind's photo taken on 15 August 2022 (its wall clock), when its details are opened and Show that day is tapped, then the
+   * sheet closes and the day goes to the search (`cleanup_details_sheet.dart` onShowDay); without a search there is no such row.
+   */
+  @Test
+  fun `a photo's details show the day it was taken in the search`() {
+    day()
+    hub.probe()
+    val days = mutableListOf<java.time.LocalDate>()
+    var searching by mutableStateOf(true)
+    compose.setContent {
+      Window {
+        val pageScope = rememberCoroutineScope()
+        val session = remember { hub.session(SessionKey(CleanupQueue.Rewind, 815), actions, null, {}, on = pageScope) }
+        SessionPage(session, hub, settings, { edit -> settings = edit(settings) }, CleanupPictures.None, SessionNav({ left++ }, {}, showDay = if (searching) ({ day -> days += day }) else null))
+      }
+    }
+    compose.waitForIdle()
+    compose.onAllNodes(hasTestTag("card") and hasClickAction()).onFirst().performClick()
+    compose.onNodeWithTag("details").assertExists()
+    compose.onNodeWithTag("details-show-day").assertTextContains("Show that day", substring = true).performClick()
+    compose.waitForIdle()
+    assertEquals(listOf(java.time.LocalDate.of(2022, 8, 15)), days)
+    compose.onNodeWithTag("details").assertDoesNotExist()
+
+    searching = false
+    compose.onAllNodes(hasTestTag("card") and hasClickAction()).onFirst().performClick()
+    compose.onNodeWithTag("details").assertExists()
+    compose.onNodeWithTag("details-show-day").assertDoesNotExist()
   }
 
   @Test
