@@ -355,7 +355,7 @@ class ResultsIndex(
     return hit.takenAt?.let(::inZone) ?: 0
   }
 
-  private fun inZone(ms: Long): Int = LocalDate.ofInstant(Instant.ofEpochMilli(ms), zone).toEpochDay().toInt()
+  private fun inZone(ms: Long): Int = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate().toEpochDay().toInt()
 
   override fun close() = own.cancel()
 
