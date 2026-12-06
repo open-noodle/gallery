@@ -172,12 +172,14 @@ private fun Bar(
       Row(Modifier.heightIn(min = 66.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Count(selected.size, busy || reading) { actions.selection.clear() }
         Row(Modifier.padding(start = 8.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+          // Search with the selection (4.5): typing opens with these photos' actions first. It stands after what everybody may do.
+          val searchBefore = quick.firstOrNull { it.first !in FOR_EVERYBODY }?.first
           for ((action, eligibility) in quick) {
             val face = faceOf(eligibility.verb ?: continue)
+            if (search != null && action == searchBefore) SearchButton(search)
             BarButton(action, face.icon, tr(face.label), eligibility, busy, actions)
           }
-          // Search with the selection (4.5): typing opens with these photos' actions first.
-          if (search != null) Plain(Icons.Search, tr(S.search), "selection-search", enabled = true, why = null, onClick = search)
+          if (search != null && searchBefore == null) SearchButton(search)
           if (offered.size > quick.size) Plain(ActionIcons.More, tr(S.more), "action:more", enabled = true, why = null, onClick = onMore)
         }
       }
@@ -185,9 +187,21 @@ private fun Bar(
   }
 }
 
-/** The first of the bar's group, in appendix B's order. */
-private fun quickOf(offered: List<Pair<AssetAction, Eligibility>>) =
-  offered.filter { (_, it) -> it.verb?.let(::faceOf)?.group == 0 }.take(ON_BAR)
+@Composable
+private fun SearchButton(search: () -> Unit) = Plain(Icons.Search, tr(S.search), "selection-search", enabled = true, why = null, onClick = search)
+
+/** What any photo takes, whoever owns it: first on the bar, in this order, so that their places do not move with the selection. */
+private val FOR_EVERYBODY = listOf(AssetAction.Share, AssetAction.AddTo)
+
+/** Then what only some take, the one that removes last. */
+private val BAR_ORDER = FOR_EVERYBODY + listOf(AssetAction.Favorite, AssetAction.Restore, AssetAction.Lock, AssetAction.Delete)
+
+/**
+ * The first of the bar's group, in [BAR_ORDER]: Share and Add to keep their places whoever owns what is selected, and what only an
+ * owner may do follows them (owner, 2026-12-06). The sheet keeps appendix B's order.
+ */
+private fun quickOf(offered: List<Pair<AssetAction, Eligibility>>) = offered.filter { (_, it) -> it.verb?.let(::faceOf)?.group == 0 }
+  .sortedBy { (action, _) -> BAR_ORDER.indexOf(action).let { if (it < 0) BAR_ORDER.size else it } }.take(ON_BAR)
 
 @Composable
 private fun Count(count: Int, working: Boolean, onClear: () -> Unit) {

@@ -107,6 +107,47 @@ class SelectionBarTest {
     assertTrue(offered.any { it.action == AssetAction.Delete && it.removes })
   }
 
+  /** The bar's buttons, left to right. */
+  private fun barOrder(): List<String> = compose.onAllNodes(
+    androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("selection-bar")).and(
+      SemanticsMatcher("an action") { node -> node.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.TestTag) { null }?.let { it.startsWith("action:") || it == "selection-search" } == true },
+    ),
+    useUnmergedTree = true,
+  ).fetchSemanticsNodes().sortedBy { it.boundsInRoot.left }.map { it.config[androidx.compose.ui.semantics.SemanticsProperties.TestTag] }
+
+  private fun bar(photos: List<Photo>, capabilities: Set<de.opennoodle.gallery.core.model.Capability>): List<String> {
+    val stage = Stage(scope, photos, Surface.Photos(), context(capabilities = capabilities), mapOf(AssetAction.AddTo to ActionHandler { _, _ -> }))
+    compose.setContent {
+      Themed {
+        androidx.compose.runtime.CompositionLocalProvider(LocalSelectionSearch provides { }) {
+          Box(Modifier.fillMaxSize()) { SelectionActionsLayer(stage.actions, bottom = androidx.compose.ui.unit.Dp(80f)) }
+        }
+      }
+    }
+    return barOrder()
+  }
+
+  private val everybody = listOf("action:${AssetAction.Share}", "action:${AssetAction.AddTo}", "selection-search")
+
+  /**
+   * Given photos of others on a server where favorites are the owner's (no favorite, no trash for them), when the bar shows, then
+   * Share, Add to and Search keep the places they have for the viewer's own photos, and what only some photos take follows them: the
+   * slot under the thumb does not turn into another action (owner, 2026-12-06).
+   */
+  @Test
+  fun `what everybody may do keeps its place, and what only owners may do follows`() {
+    val ownersFavorites = de.opennoodle.gallery.core.model.Capability.entries.toSet() - de.opennoodle.gallery.core.model.Capability.ViewerFavorites
+    assertEquals(everybody + "action:more", bar(listOf(Photo(owner = OTHER)), ownersFavorites))
+  }
+
+  @Test
+  fun `the viewer's own add their owner's actions after what everybody may do`() {
+    assertEquals(
+      everybody + listOf("action:${AssetAction.Favorite}", "action:${AssetAction.Delete}", "action:more"),
+      bar(listOf(Photo()), de.opennoodle.gallery.core.model.Capability.entries.toSet()),
+    )
+  }
+
   @Test
   fun `without the search's item lent there is none`() {
     show(stage(Photo()))

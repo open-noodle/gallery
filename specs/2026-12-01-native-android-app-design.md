@@ -895,7 +895,9 @@ S share, L link, D download, X trash/delete, F favorite, A archive, T tag, E dat
 | Trash | X, restore |
 | Locked | S D X, unlock |
 
-E, T, K, G and A apply only to owned photos in a mixed selection; F to any remote photo. Troubleshoot everywhere when enabled, with one photo. Viewer: archive and lock sit under Add; locked shows share and the menu only; trash has no upload, edit, add or stack strip; view in timeline is owner-only and not from trash, archive, locked or device albums.
+E, T, K, G and A apply only to owned photos in a mixed selection; F to any remote photo. Troubleshoot everywhere when enabled, with one photo. The selection bar (changed, owner, 2026-12-06) puts Share and the add-to picker first and its Search after them, then favorite, restore, unlock and trash: a button's place does not move with who owns the selection. The sheet keeps this table's order.
+
+Viewer: archive and lock sit under Add; locked shows share and the menu only; trash has no upload, edit, add or stack strip; view in timeline is owner-only and not from trash, archive, locked or device albums.
 
 ## Appendix C: settings and defaults
 
