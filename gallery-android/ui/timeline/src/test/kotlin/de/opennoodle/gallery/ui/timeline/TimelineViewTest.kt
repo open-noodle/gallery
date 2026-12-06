@@ -285,6 +285,40 @@ class TimelineViewTest {
     touch(MotionEvent.ACTION_UP, 0f, 0f)
   }
 
+  /** Months (or years) of [sizes] photos each, newest first, all on the 1st, from 2026-04 back. */
+  private fun months(vararg sizes: Int, year: Boolean = false): IndexSnapshot {
+    val days = ArrayList<Int>()
+    sizes.forEachIndexed { m, size ->
+      val start = if (year) java.time.LocalDate.of(2026 - m, 4, 1) else java.time.LocalDate.of(2026, 4, 1).minusMonths(m.toLong())
+      repeat(size) { days += start.toEpochDay().toInt() }
+    }
+    return snapshotOf(LongArray(days.size) { days.size - it.toLong() }) { days[it] }
+  }
+
+  private fun chipDays(): List<Pair<Int, java.time.LocalDate>> {
+    val layout = view.model.layout()
+    val snapshot = view.model.snapshot!!
+    return view.painter.chips(layout, snapshot).map { it.row to java.time.LocalDate.ofEpochDay(snapshot.days[layout.marks[it.mark]].toLong()) }
+  }
+
+  @Test fun `a row where several months start is named after the first of them, the photo it is read from`() {
+    // Seven a row at level 3: row 0 is all of April and three of March; row 1 the rest of March, then February, January and December.
+    show(months(4, 6, 1, 1, 30), level = 3)
+    assertEquals(7, view.model.layout().cols)
+    assertEquals(listOf(0 to java.time.LocalDate.of(2026, 4, 1), 1 to java.time.LocalDate.of(2026, 2, 1)), chipDays())
+  }
+
+  @Test fun `a small set has the chip of its first photo's month, not of the last month in the row`() {
+    // A person found in five photos of five months: one row, read from the newest.
+    show(months(1, 1, 1, 1, 1), level = 3)
+    assertEquals(listOf(0 to java.time.LocalDate.of(2026, 4, 1)), chipDays())
+  }
+
+  @Test fun `year chips too name the first year that starts in the row`() {
+    show(months(2, 3, 1, 200, year = true), level = 5)
+    assertEquals(0 to java.time.LocalDate.of(2026, 4, 1), chipDays().first())
+  }
+
   private val dp get() = view.resources.displayMetrics.density
 
   /** 8 dp below where the photos begin: 80 of the system's bar and 220 of the header. */
