@@ -2865,3 +2865,415 @@ where
   and "asset"."deletedAt" is null
 order by
   "updateId" asc
+
+-- GallerySyncRepository.sharedSpacePerson.getBackfill
+select
+  "shared_space_person"."id",
+  "shared_space_person"."spaceId",
+  "shared_space_person"."name",
+  "shared_space_person"."birthDate",
+  "shared_space_person"."isHidden",
+  "shared_space_person"."type",
+  "shared_space_person"."identityId",
+  "shared_space_person"."representativeFaceId",
+  "shared_space_person"."faceCount",
+  "shared_space_person"."assetCount",
+  "shared_space_person"."createdAt",
+  "shared_space_person"."updatedAt",
+  "shared_space_person"."updateId"
+from
+  "shared_space_person" as "shared_space_person"
+where
+  "shared_space_person"."updateId" < $1
+  and "shared_space_person"."updateId" <= $2
+  and "shared_space_person"."updateId" > $3
+  and "shared_space_person"."spaceId" = $4
+order by
+  "shared_space_person"."updateId" asc
+
+-- GallerySyncRepository.sharedSpacePerson.getDeletes
+select
+  "id",
+  "personId",
+  "spaceId"
+from
+  "shared_space_person_audit" as "shared_space_person_audit"
+where
+  "shared_space_person_audit"."id" < $1
+  and "shared_space_person_audit"."id" > $2
+  and "spaceId" in (
+    select
+      "shared_space"."id"
+    from
+      "shared_space"
+    where
+      "shared_space"."createdById" = $3
+    union
+    select
+      "shared_space_member"."spaceId" as "id"
+    from
+      "shared_space_member"
+    where
+      "shared_space_member"."userId" = $4
+  )
+order by
+  "shared_space_person_audit"."id" asc
+
+-- GallerySyncRepository.sharedSpacePerson.getUpserts
+select
+  "shared_space_person"."id",
+  "shared_space_person"."spaceId",
+  "shared_space_person"."name",
+  "shared_space_person"."birthDate",
+  "shared_space_person"."isHidden",
+  "shared_space_person"."type",
+  "shared_space_person"."identityId",
+  "shared_space_person"."representativeFaceId",
+  "shared_space_person"."faceCount",
+  "shared_space_person"."assetCount",
+  "shared_space_person"."createdAt",
+  "shared_space_person"."updatedAt",
+  "shared_space_person"."updateId"
+from
+  "shared_space_person" as "shared_space_person"
+where
+  "shared_space_person"."updateId" < $1
+  and "shared_space_person"."updateId" > $2
+  and "shared_space_person"."spaceId" in (
+    select
+      "shared_space"."id"
+    from
+      "shared_space"
+    where
+      "shared_space"."createdById" = $3
+    union
+    select
+      "shared_space_member"."spaceId" as "id"
+    from
+      "shared_space_member"
+    where
+      "shared_space_member"."userId" = $4
+  )
+order by
+  "shared_space_person"."updateId" asc
+
+-- GallerySyncRepository.sharedSpaceAssetFace.getBackfill
+select
+  "asset_face"."id",
+  "asset_face"."assetId",
+  "asset_face"."personGroupId" as "personId",
+  "asset_face"."imageWidth",
+  "asset_face"."imageHeight",
+  "asset_face"."boundingBoxX1",
+  "asset_face"."boundingBoxY1",
+  "asset_face"."boundingBoxX2",
+  "asset_face"."boundingBoxY2",
+  "asset_face"."sourceType",
+  "asset_face"."isVisible",
+  "asset_face"."deletedAt",
+  "shared_space_person_face"."updateId"
+from
+  "shared_space_person_face" as "shared_space_person_face"
+  inner join "shared_space_person" on "shared_space_person"."id" = "shared_space_person_face"."personId"
+  inner join "asset_face" on "asset_face"."id" = "shared_space_person_face"."assetFaceId"
+  inner join "asset" on "asset"."id" = "asset_face"."assetId"
+where
+  "shared_space_person_face"."updateId" < $1
+  and "shared_space_person_face"."updateId" <= $2
+  and "shared_space_person_face"."updateId" > $3
+  and "shared_space_person"."spaceId" = $4
+  and "asset"."visibility" in ($5, $6)
+  and "asset"."deletedAt" is null
+order by
+  "shared_space_person_face"."updateId" asc
+
+-- GallerySyncRepository.sharedSpaceAssetFace.getCreates
+select
+  "asset_face"."id",
+  "asset_face"."assetId",
+  "asset_face"."personGroupId" as "personId",
+  "asset_face"."imageWidth",
+  "asset_face"."imageHeight",
+  "asset_face"."boundingBoxX1",
+  "asset_face"."boundingBoxY1",
+  "asset_face"."boundingBoxX2",
+  "asset_face"."boundingBoxY2",
+  "asset_face"."sourceType",
+  "asset_face"."isVisible",
+  "asset_face"."deletedAt",
+  "shared_space_person_face"."updateId"
+from
+  "shared_space_person_face" as "shared_space_person_face"
+  inner join "shared_space_person" on "shared_space_person"."id" = "shared_space_person_face"."personId"
+  inner join "asset_face" on "asset_face"."id" = "shared_space_person_face"."assetFaceId"
+  inner join "asset" on "asset"."id" = "asset_face"."assetId"
+where
+  "shared_space_person_face"."updateId" < $1
+  and "shared_space_person_face"."updateId" > $2
+  and "shared_space_person"."spaceId" in (
+    select
+      "shared_space"."id"
+    from
+      "shared_space"
+    where
+      "shared_space"."createdById" = $3
+    union
+    select
+      "shared_space_member"."spaceId" as "id"
+    from
+      "shared_space_member"
+    where
+      "shared_space_member"."userId" = $4
+  )
+  and "asset"."visibility" in ($5, $6)
+  and "asset"."deletedAt" is null
+order by
+  "shared_space_person_face"."updateId" asc
+
+-- GallerySyncRepository.sharedSpaceAssetFace.getUpdates
+select
+  *
+from
+  (
+    select
+      "asset_face"."id",
+      "asset_face"."assetId",
+      "asset_face"."personGroupId" as "personId",
+      "asset_face"."imageWidth",
+      "asset_face"."imageHeight",
+      "asset_face"."boundingBoxX1",
+      "asset_face"."boundingBoxY1",
+      "asset_face"."boundingBoxX2",
+      "asset_face"."boundingBoxY2",
+      "asset_face"."sourceType",
+      "asset_face"."isVisible",
+      "asset_face"."deletedAt",
+      greatest("asset_face"."updateId", "asset"."updateId") as "updateId"
+    from
+      "asset_face"
+      inner join "shared_space_person_face" on "shared_space_person_face"."assetFaceId" = "asset_face"."id"
+      inner join "shared_space_person" on "shared_space_person"."id" = "shared_space_person_face"."personId"
+      inner join "asset" on "asset"."id" = "asset_face"."assetId"
+    where
+      "asset_face"."updateId" < $1
+      and "asset"."updateId" < $2
+      and "shared_space_person_face"."updateId" <= $3
+      and "shared_space_person"."spaceId" in (
+        select
+          "shared_space"."id"
+        from
+          "shared_space"
+        where
+          "shared_space"."createdById" = $4
+        union
+        select
+          "shared_space_member"."spaceId" as "id"
+        from
+          "shared_space_member"
+        where
+          "shared_space_member"."userId" = $5
+      )
+      and "asset"."visibility" in ($6, $7)
+      and "asset_face"."updateId" > $8
+    union
+    select
+      "asset_face"."id",
+      "asset_face"."assetId",
+      "asset_face"."personGroupId" as "personId",
+      "asset_face"."imageWidth",
+      "asset_face"."imageHeight",
+      "asset_face"."boundingBoxX1",
+      "asset_face"."boundingBoxY1",
+      "asset_face"."boundingBoxX2",
+      "asset_face"."boundingBoxY2",
+      "asset_face"."sourceType",
+      "asset_face"."isVisible",
+      "asset_face"."deletedAt",
+      greatest("asset_face"."updateId", "asset"."updateId") as "updateId"
+    from
+      "asset_face"
+      inner join "shared_space_person_face" on "shared_space_person_face"."assetFaceId" = "asset_face"."id"
+      inner join "shared_space_person" on "shared_space_person"."id" = "shared_space_person_face"."personId"
+      inner join "asset" on "asset"."id" = "asset_face"."assetId"
+    where
+      "asset_face"."updateId" < $9
+      and "asset"."updateId" < $10
+      and "shared_space_person_face"."updateId" <= $11
+      and "shared_space_person"."spaceId" in (
+        select
+          "shared_space"."id"
+        from
+          "shared_space"
+        where
+          "shared_space"."createdById" = $12
+        union
+        select
+          "shared_space_member"."spaceId" as "id"
+        from
+          "shared_space_member"
+        where
+          "shared_space_member"."userId" = $13
+      )
+      and "asset"."visibility" in ($14, $15)
+      and "asset"."updateId" > $16
+  ) as "changed"
+order by
+  "changed"."updateId" asc,
+  "changed"."id" asc
+
+-- GallerySyncRepository.sharedSpacePersonFace.getBackfill
+select
+  "shared_space_person"."spaceId",
+  "shared_space_person_face"."personId",
+  "shared_space_person_face"."assetFaceId",
+  "shared_space_person_face"."updateId"
+from
+  "shared_space_person_face" as "shared_space_person_face"
+  inner join "shared_space_person" on "shared_space_person"."id" = "shared_space_person_face"."personId"
+where
+  "shared_space_person_face"."updateId" < $1
+  and "shared_space_person_face"."updateId" <= $2
+  and "shared_space_person_face"."updateId" > $3
+  and "shared_space_person"."spaceId" = $4
+order by
+  "shared_space_person_face"."updateId" asc
+
+-- GallerySyncRepository.sharedSpacePersonFace.getDeletes
+select
+  "id",
+  "personId",
+  "assetFaceId"
+from
+  "shared_space_person_face_audit" as "shared_space_person_face_audit"
+where
+  "shared_space_person_face_audit"."id" < $1
+  and "shared_space_person_face_audit"."id" > $2
+  and "spaceId" in (
+    select
+      "shared_space"."id"
+    from
+      "shared_space"
+    where
+      "shared_space"."createdById" = $3
+    union
+    select
+      "shared_space_member"."spaceId" as "id"
+    from
+      "shared_space_member"
+    where
+      "shared_space_member"."userId" = $4
+  )
+order by
+  "shared_space_person_face_audit"."id" asc
+
+-- GallerySyncRepository.sharedSpacePersonFace.getUpserts
+select
+  "shared_space_person"."spaceId",
+  "shared_space_person_face"."personId",
+  "shared_space_person_face"."assetFaceId",
+  "shared_space_person_face"."updateId"
+from
+  "shared_space_person_face" as "shared_space_person_face"
+  inner join "shared_space_person" on "shared_space_person"."id" = "shared_space_person_face"."personId"
+where
+  "shared_space_person_face"."updateId" < $1
+  and "shared_space_person_face"."updateId" > $2
+  and "shared_space_person"."spaceId" in (
+    select
+      "shared_space"."id"
+    from
+      "shared_space"
+    where
+      "shared_space"."createdById" = $3
+    union
+    select
+      "shared_space_member"."spaceId" as "id"
+    from
+      "shared_space_member"
+    where
+      "shared_space_member"."userId" = $4
+  )
+order by
+  "shared_space_person_face"."updateId" asc
+
+-- GallerySyncRepository.sharedSpacePersonAlias.getDeletes
+select
+  "id",
+  "personId"
+from
+  "shared_space_person_alias_audit" as "shared_space_person_alias_audit"
+where
+  "shared_space_person_alias_audit"."id" < $1
+  and "shared_space_person_alias_audit"."id" > $2
+  and "userId" = $3
+order by
+  "shared_space_person_alias_audit"."id" asc
+
+-- GallerySyncRepository.sharedSpacePersonAlias.getUpserts
+select
+  "shared_space_person_alias"."personId",
+  "shared_space_person_alias"."userId",
+  "shared_space_person_alias"."alias",
+  "shared_space_person_alias"."updateId"
+from
+  "shared_space_person_alias" as "shared_space_person_alias"
+where
+  "shared_space_person_alias"."updateId" < $1
+  and "shared_space_person_alias"."updateId" > $2
+  and "shared_space_person_alias"."userId" = $3
+order by
+  "shared_space_person_alias"."updateId" asc
+
+-- GallerySyncRepository.faceIdentityFavorite.getDeletes
+select
+  "id",
+  "identityId"
+from
+  "face_identity_favorite_audit" as "face_identity_favorite_audit"
+where
+  "face_identity_favorite_audit"."id" < $1
+  and "face_identity_favorite_audit"."id" > $2
+  and "userId" = $3
+order by
+  "face_identity_favorite_audit"."id" asc
+
+-- GallerySyncRepository.faceIdentityFavorite.getUpserts
+select
+  "face_identity_favorite"."identityId",
+  "face_identity_favorite"."updateId"
+from
+  "face_identity_favorite" as "face_identity_favorite"
+where
+  "face_identity_favorite"."updateId" < $1
+  and "face_identity_favorite"."updateId" > $2
+  and "face_identity_favorite"."userId" = $3
+order by
+  "face_identity_favorite"."updateId" asc
+
+-- GallerySyncRepository.personIdentity.getDeletes
+select
+  "id",
+  "personGroupId" as "personId",
+  "identityId"
+from
+  "person_identity_audit" as "person_identity_audit"
+where
+  "person_identity_audit"."id" < $1
+  and "person_identity_audit"."id" > $2
+  and "ownerId" = $3
+order by
+  "person_identity_audit"."id" asc
+
+-- GallerySyncRepository.personIdentity.getUpserts
+select
+  "person_identity"."personGroupId" as "personId",
+  "person_identity"."identityId",
+  "person_identity"."updateId"
+from
+  "person_identity" as "person_identity"
+where
+  "person_identity"."updateId" < $1
+  and "person_identity"."updateId" > $2
+  and "person_identity"."ownerId" = $3
+order by
+  "person_identity"."updateId" asc

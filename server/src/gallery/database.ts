@@ -94,6 +94,7 @@ export type SharedSpacePersonAlias = {
   personId: string;
   userId: string;
   alias: string;
+  updateId: string;
 };
 
 export type SharedSpaceLibrary = {
