@@ -19,6 +19,7 @@ object Suites {
     "search_layout" to "core:rest, SearchLayoutFixtureTest",
     "search_fuzzy" to "core:rest, SearchFuzzyFixtureTest",
     "search_typing" to "core:rest, SearchTypingFixtureTest",
+    "search_scope" to "core:rest, SearchScopeFixtureTest",
   )
 
   val fixturesDir: File = File(requireNotNull(System.getProperty("gallery.fixtures.dir")) { "gallery.fixtures.dir is not set" })

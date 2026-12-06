@@ -16,6 +16,7 @@ gallery-android/fixtures/
   search_layout/search_layout.json       search's widget layout and catalogue, from the iOS build's tests (below)
   search_fuzzy/search_fuzzy.json         fuzzy matching and list search, from the iOS build's tests (below)
   search_typing/search_typing.json       the typing panel's list, Return and the widgets' suggestions, from the iOS build's tests
+  search_scope/search_scope.json         the people translation and the scope stack (move, back, Library), from the iOS build's tests
 mobile/test/gallery/native_fixtures/     the Dart exporters (they are tests)
 ```
 
@@ -206,6 +207,33 @@ written bare; several as an object without the empty ones (null, false, `[]`). *
 [[filterId, name, profile]]`, `tags: [[id, value]]`, `place: [country, city]`, `favoritesOnly`, `query`; written back without their
 defaults, with `date` and `order`.
 
+## Search scopes (`search_scope`, shared with iOS)
+
+Android search spec 4.5, 11.3 and section 6 ("Shared fixtures with iOS"). Written, like the other search files, from the assertions of
+the iOS build's `SearchMovesTests.swift`, one case per Swift test, with no exporter. What iOS tests through its shell
+(`ShellSearchMoveTests`: pages pushed and popped, the Library jump across tabs) needs each app's own navigation, so it stays a test in
+each app (`SearchMovesTest` here).
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `moved` | `person`, `from` (a scope, or null), `to`, optional `isQuery`, `spaces` | `{filterId}` the scope sends for that person, or null: dropped |
+| `filtersMoved` | `filters`, `from`, `to`, optional `isQuery`, `spaces` | `{kept, dropped}` |
+| `session` | `start: {place, depth, scope, anchor, filters}`, `spaces`, `ops` | `{results}`, one per op |
+
+**People** are `[filterId, name, profile id, person or spacePerson, space]`, the last three only when the server named them. **Spaces**
+are `{timeline: [space ids]}`, the spaces the viewer's timeline shows; `{}` is a list not read yet. **Scopes** are written as in
+`search_typing`, plus `spaceAlbum:<id>`, `spacePerson:<space>:<person>`, `place:<city>`, `recentlyAdded` and `recentlyTaken`; the owner
+of `archive` and the recent lists is the viewer. **Places** are tabs: `photos`, `spaces`, `albums`. **Anchors** are labels: `a` is where
+the start page's grid stood. **Filters** are written without their defaults: `people` (filter ids), `place: [country, city]`,
+`album` (`inAlbum`, `notInAlbum`), `minRating`, `date` (`year 2024`), `favoritesOnly`, `archivedOnly`, `media`.
+
+**Ops.** `move` (a scope, with `place` and `depth`: a page with that scope pushed there) and `back` answer `{dropped}`; `library` (the
+Library's scope, with `anchor`, where its grid stands) answers `{dropped}` too, and from another tab keeps that tab's pages for the
+way back. `set` edits the filters (`addPerson`, `minRating`, `date`) and answers null. `check` answers the session: `place`, `depth`,
+`scope`, `anchor`, `backStop` (the scope Back returns to, or null), `trail` (the scopes of the way back, oldest first), `filters`.
+`stop` answers the last stop of the way back (`place`, `depth`, `scope`, `anchor`, `dropped`). `roundTrip` saves the session and reads
+it back: `{same, trail}`.
+
 ## Kotlin runner
 
 `gallery-android/testing/fixtures` (`:testing:fixtures`, test support, plain JVM, seen by other modules only through `testImplementation`):
@@ -225,8 +253,9 @@ defaults, with `date` and `order`.
 - The sync scenarios run in `core:sync` (`SyncFixtureTest`): the engine against a server that answers as recorded, compared
   after every sync call. What it does instead where a scenario is tagged `native-differs` or `native-undefined` is written there.
 
-- `search_layout`, `search_fuzzy` and `search_typing` run in `core:rest` (`SearchLayoutFixtureTest`, `SearchFuzzyFixtureTest`,
-  `SearchTypingFixtureTest`, one JUnit test per case), beside the search code they exercise.
+- `search_layout`, `search_fuzzy`, `search_typing` and `search_scope` run in `core:rest` (`SearchLayoutFixtureTest`,
+  `SearchFuzzyFixtureTest`, `SearchTypingFixtureTest`, `SearchScopeFixtureTest`, one JUnit test per case), beside the search code they
+  exercise.
 
 - The action matrix and the viewer's table run in `core:api` (`ActionFixtureTest`, `ViewerFixtureTest`), row by row, with device deletion
   allowed, as the Flutter app has it. What differs while it is off is `EligibilityTest`'s.
