@@ -93,6 +93,7 @@ object TypingRender {
     null -> null
     is TypingEffect.AddFilter -> "addFilter ${effect.widget.wire} ${effect.option.id}"
     is TypingEffect.LookLike -> "lookLike ${effect.text}"
+    is TypingEffect.FileName -> "fileName ${effect.text}"
     is TypingEffect.Recall -> "recall"
     is TypingEffect.MoveScope -> "moveScope ${scope(effect.scope)}"
     TypingEffect.Back -> "back"
@@ -281,7 +282,9 @@ object SearchTypingRunner : SuiteRunner {
       scope = scope,
       words = words(c["words"]),
       state = c["state"]?.let { TypingRender.state(it.jsonObject) } ?: SearchState(),
-      server = if (c["server"]?.text() == "none") null else SearchCapabilities(isGallery = true, searchOptions = true, localTakenRange = true),
+      // The fixture's server has smart search, as iOS assumes; Android offers the look-alike only where the server says so
+      // (TypingSmartOffTest).
+      server = if (c["server"]?.text() == "none") null else SearchCapabilities(isGallery = true, searchOptions = true, localTakenRange = true, smartSearch = true),
       options = options(c["options"], c["merge"]),
       scopes = c["scopes"]?.jsonArray?.map { s ->
         val o = s.jsonObject

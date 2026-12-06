@@ -47,7 +47,8 @@ val englishMonths = listOf("January", "February", "March", "April", "May", "June
 class SuggestionMatcher(
   private val months: List<String> = englishMonths,
   private val quick: Map<QuickRange, String> = emptyMap(),
-  private val smartSearch: Boolean = true,
+  /** False until the server said it has it: a look-alike on a server without it only fails. */
+  private val smartSearch: Boolean = false,
   private val ocr: Boolean = true,
 ) {
   fun match(raw: String, options: Options, query: Boolean = false): Suggestions {

@@ -208,7 +208,9 @@ class TypingModelTest {
     typing.type("dogs")
     var state = SearchState()
     typing.change = { state = it(state) }
-    assertTrue(typing.returnKey(typing.context(library, Options(), null)))
+    // A look-alike where the server has smart search (TypingSmartOffTest has the file name elsewhere).
+    val smart = SearchCapabilities(isGallery = true, searchOptions = true, localTakenRange = true, smartSearch = true)
+    assertTrue(typing.returnKey(typing.context(library, Options(), smart)))
     assertEquals(Query.Text("dogs"), state.query)
     typing.type("@zz")
     assertFalse("a prefix with nothing exact runs nothing", typing.returnKey(typing.context(library, Options(), null)))

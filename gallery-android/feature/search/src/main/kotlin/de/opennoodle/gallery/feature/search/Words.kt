@@ -307,6 +307,6 @@ internal val TYPING_KEYS: Map<String, de.opennoodle.gallery.ui.design.strings.St
     "search_select_all" to S.search_select_all, "search_add_all_to_album" to S.search_add_all_to_album, "search_new_album_from" to S.search_new_album_from,
     "search_slideshow_of_these" to S.search_slideshow_of_these, "settings" to S.settings, "trash" to S.trash, "backup" to S.backup, "map" to S.map,
     "places" to S.places, "favorites" to S.favorites, "archive" to S.archive, "album" to S.album, "spaces_space" to S.spaces_space, "videos" to S.videos,
-    "recently_added" to S.recently_added, "recently_taken" to S.recently_taken,
+    "recently_added" to S.recently_added, "recently_taken" to S.recently_taken, "search_mode_file_name_search" to S.search_mode_file_name_search,
   )
 }

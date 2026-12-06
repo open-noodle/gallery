@@ -260,7 +260,7 @@ class TypingModel(private val work: CoroutineScope) {
   fun perform(effect: TypingEffect, context: TypingContext): Job? {
     val target = _panel.value?.target ?: context.target
     when (effect) {
-      is TypingEffect.AddFilter, is TypingEffect.LookLike -> {
+      is TypingEffect.AddFilter, is TypingEffect.LookLike, is TypingEffect.FileName -> {
         change { it.apply(effect, context.fixed) ?: it }
         _text.value = ""
       }

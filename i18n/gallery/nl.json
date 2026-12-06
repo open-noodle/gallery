@@ -1698,6 +1698,7 @@
   "search_mode_field_hint_recently_added": "Onlangs toegevoegd doorzoeken",
   "search_mode_field_hint_recently_taken": "Recent genomen doorzoeken",
   "search_mode_field_hint_videos": "Video's doorzoeken",
+  "search_mode_file_name_search": "Bestandsnamen met ‘{name}’",
   "search_mode_forget_recent": "“{text}” uit recente zoekopdrachten verwijderen",
   "search_mode_manage_sections": "Secties tonen of verbergen",
   "search_mode_matches": "Overeenkomsten",

@@ -30,9 +30,17 @@ import java.util.concurrent.atomic.AtomicInteger
  * of a space shown in the timeline: on 8, 3 of them with Anna; inside her space she is its own bare id. As Gallery does, a space's
  * search refuses people, albums, shared spaces or partners beside its `spaceId`, and any but its own bare person ids.
  */
-internal class LibraryServer : SearchServer {
+internal class LibraryServer(
+  /** Without it `/search/smart` answers 400, as a server with smart search off does. */
+  private val smartSearch: Boolean = true,
+  /** What `/search/smart` answers while asked: false fails it, as the server's 400 does. */
+  var answers: Boolean = true,
+) : SearchServer {
   /** Every request, counted: the pickers must add none. */
   val requests = AtomicInteger()
+
+  /** Every `/search/smart` request's query, in order. */
+  val smartAsked = java.util.concurrent.CopyOnWriteArrayList<String?>()
 
   /** Every request for results' parameters, in order: what a grid asked. */
   val asked = java.util.concurrent.CopyOnWriteArrayList<SearchParams>()
@@ -42,7 +50,7 @@ internal class LibraryServer : SearchServer {
 
   override suspend fun capabilities(): SearchCapabilities {
     requests.incrementAndGet()
-    return SearchCapabilities(isGallery = true, searchOptions = true, localTakenRange = true, smartSearch = true)
+    return SearchCapabilities(isGallery = true, searchOptions = true, localTakenRange = true, smartSearch = smartSearch)
   }
 
   private fun people(params: SearchParams) = params.personIds.orEmpty().toSet() + params.spacePersonIds.orEmpty()
@@ -130,7 +138,12 @@ internal class LibraryServer : SearchServer {
     return List(count(params)) { SearchHit(UUID(0x5000L, it.toLong()).toString(), null, false, noon, false, null, null, null, "timeline", 1f, takenAt = noon) }
   }
 
-  override suspend fun smart(params: SearchParams, page: Int, order: SearchOrder, size: Int) = SearchPage(emptyList(), null)
+  override suspend fun smart(params: SearchParams, page: Int, order: SearchOrder, size: Int): SearchPage {
+    requests.incrementAndGet()
+    smartAsked += params.query
+    if (!smartSearch || !answers) throw de.opennoodle.gallery.core.model.AppException(de.opennoodle.gallery.core.model.AppError.Validation("Smart search is not enabled"))
+    return SearchPage(emptyList(), null)
+  }
   override suspend fun metadata(params: SearchParams, page: Int, order: SearchOrder, size: Int) = SearchPage(emptyList(), null)
   override suspend fun statistics(params: SearchParams): Int? = null
 }

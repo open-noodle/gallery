@@ -1702,6 +1702,7 @@
   "search_mode_field_hint_recently_added": "Szukaj w ostatnio dodanych",
   "search_mode_field_hint_recently_taken": "Szukaj w ostatnio wykonanych",
   "search_mode_field_hint_videos": "Szukaj w filmach",
+  "search_mode_file_name_search": "Nazwy plików zawierające „{name}”",
   "search_mode_forget_recent": "Usuń „{text}” z ostatnich wyszukiwań",
   "search_mode_manage_sections": "Pokaż lub ukryj sekcje",
   "search_mode_matches": "Dopasowania",

@@ -1701,6 +1701,7 @@
   "search_mode_field_hint_recently_added": "Search recently added",
   "search_mode_field_hint_recently_taken": "Search recently taken",
   "search_mode_field_hint_videos": "Search videos",
+  "search_mode_file_name_search": "File names containing “{name}”",
   "search_mode_forget_recent": "Remove “{text}” from recent searches",
   "search_mode_manage_sections": "Show or hide sections",
   "search_mode_matches": "Matches",

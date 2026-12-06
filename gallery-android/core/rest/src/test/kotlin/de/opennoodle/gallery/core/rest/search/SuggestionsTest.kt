@@ -13,7 +13,7 @@ import java.io.File
 
 /** `search_suggestion_matcher_test.dart`: from the options recorded for Kyoto, decoded as the app decodes them. */
 class SuggestionsTest {
-  private val matcher = SuggestionMatcher()
+  private val matcher = SuggestionMatcher(smartSearch = true)
 
   private fun recorded(prefix: String): Options {
     val dir = File(System.getProperty("gallery.contracts.dir"), "search_contract")

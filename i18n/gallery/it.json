@@ -1698,6 +1698,7 @@
   "search_mode_field_hint_recently_added": "Cerca tra gli aggiunti di recente",
   "search_mode_field_hint_recently_taken": "Cerca tra le foto scattate di recente",
   "search_mode_field_hint_videos": "Cerca nei video",
+  "search_mode_file_name_search": "Nomi di file che contengono «{name}»",
   "search_mode_forget_recent": "Rimuovi “{text}” dalle ricerche recenti",
   "search_mode_manage_sections": "Mostra o nascondi le sezioni",
   "search_mode_matches": "Corrispondenze",

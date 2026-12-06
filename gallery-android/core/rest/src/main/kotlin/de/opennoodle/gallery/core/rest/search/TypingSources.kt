@@ -133,9 +133,21 @@ private object Sources {
     actionMatches(context.actions.filter { it.target == TypingAction.Target.None && it.offered(context) }, query.text, context)
   }
 
-  /** "Photos that look like …", always, once text is typed. */
-  val smart = TypingSource("smart", 90, { null }, Typed) { query, _ ->
-    listOf(TypingItem("smart", TypingText.LooksLike(query.text), icon = TypingIcon.Symbol("Search"), primary = TypingEffect.LookLike(query.text)))
+  /**
+   * "Photos that look like …" once text is typed, where the server said it has smart search. Elsewhere, and before the server is
+   * read, the text as a file name, which every server searches: a look-alike there only fails (fail closed, CLAUDE.md rule 6).
+   */
+  val smart = TypingSource("smart", 90, { null }, Typed) { query, context ->
+    if (context.server?.smartSearch == true) {
+      listOf(TypingItem("smart", TypingText.LooksLike(query.text), icon = TypingIcon.Symbol("Search"), primary = TypingEffect.LookLike(query.text)))
+    } else {
+      listOf(
+        TypingItem(
+          "fileName", TypingText.Named("search_mode_file_name_search", query.text), icon = TypingIcon.Symbol("Search"),
+          primary = TypingEffect.FileName(query.text),
+        ),
+      )
+    }
   }
 
   // ---- Pickers

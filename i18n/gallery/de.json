@@ -1701,6 +1701,7 @@
   "search_mode_field_hint_recently_added": "Kürzlich Hinzugefügte durchsuchen",
   "search_mode_field_hint_recently_taken": "Kürzlich Aufgenommene durchsuchen",
   "search_mode_field_hint_videos": "Videos durchsuchen",
+  "search_mode_file_name_search": "Dateinamen mit „{name}“",
   "search_mode_forget_recent": "„{text}“ aus den letzten Suchen entfernen",
   "search_mode_manage_sections": "Bereiche ein- oder ausblenden",
   "search_mode_matches": "Treffer",

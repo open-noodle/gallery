@@ -1716,6 +1716,7 @@
   "search_mode_field_hint_recently_added": "搜索近期添加",
   "search_mode_field_hint_recently_taken": "搜索近期拍摄",
   "search_mode_field_hint_videos": "搜索视频",
+  "search_mode_file_name_search": "文件名包含“{name}”",
   "search_mode_forget_recent": "从最近搜索中移除“{text}”",
   "search_mode_manage_sections": "显示或隐藏筛选分区",
   "search_mode_matches": "匹配项",

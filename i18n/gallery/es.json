@@ -1699,6 +1699,7 @@
   "search_mode_field_hint_recently_added": "Buscar en añadidos recientemente",
   "search_mode_field_hint_recently_taken": "Buscar en tomadas recientemente",
   "search_mode_field_hint_videos": "Buscar en vídeos",
+  "search_mode_file_name_search": "Nombres de archivo que contienen «{name}»",
   "search_mode_forget_recent": "Quitar “{text}” de las búsquedas recientes",
   "search_mode_manage_sections": "Mostrar u ocultar secciones",
   "search_mode_matches": "Coincidencias",

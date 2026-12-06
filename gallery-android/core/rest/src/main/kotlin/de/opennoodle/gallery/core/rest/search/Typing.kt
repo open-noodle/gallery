@@ -13,6 +13,9 @@ sealed interface TypingEffect {
   /** "Photos that look like …": a smart search with the text. */
   data class LookLike(val text: String) : TypingEffect
 
+  /** The text as a file name, where the server can't search by look-alike: the file name filter set to it, any text search ended. */
+  data class FileName(val text: String) : TypingEffect
+
   /** A recent search replaces the filters and the text; its people are translated to the scope (4.4). */
   data class Recall(val recent: SearchRecent) : TypingEffect
 
@@ -219,7 +222,7 @@ data class TypingContext(
 ) {
   /** The effect has someone to run it. */
   fun canRun(effect: TypingEffect): Boolean = when (effect) {
-    is TypingEffect.AddFilter, is TypingEffect.LookLike, is TypingEffect.Recall, is TypingEffect.Type, TypingEffect.ClosePanel -> true
+    is TypingEffect.AddFilter, is TypingEffect.LookLike, is TypingEffect.FileName, is TypingEffect.Recall, is TypingEffect.Type, TypingEffect.ClosePanel -> true
     is TypingEffect.AddTo -> (if (effect.scope is SearchScope.Space) TypingSubpanel.PICK_SPACE else TypingSubpanel.PICK_ALBUM) in runnable
     is TypingEffect.Create -> TypingSubpanel.CREATE_ALBUM in runnable
     is TypingEffect.MoveScope -> "moveScope" in runnable
@@ -365,7 +368,7 @@ data class TypingRegistry(val sources: List<TypingSource>, val prefixes: List<Ty
 
   /**
    * What Return does with [raw] typed (6.1): the one row whose name is the text, case and diacritics ignored; otherwise "Photos that
-   * look like". Never a smart search on a prefix, nor on nothing.
+   * look like", or the file name where the server has no smart search. Never a search on a prefix, nor on nothing.
    */
   fun returnEffect(raw: String, context: TypingContext): TypingEffect? = sections(raw, context).asSequence().flatMap { it.items }.firstOrNull { it.isReturn }?.primary
 
@@ -374,8 +377,8 @@ data class TypingRegistry(val sources: List<TypingSource>, val prefixes: List<Ty
     val items = list.flatMap { it.items }
     val exact = items.filter { it.primary != null && it.name?.let { name -> Fuzzy.isSame(name, query.text) } == true }
     if (exact.size == 1) return exact[0].id
-    // "Photos that look like" is listed only without a prefix, so a prefix never runs it.
-    return items.firstOrNull { it.primary is TypingEffect.LookLike }?.id
+    // "Photos that look like", or the file name, is listed only without a prefix, so a prefix never runs it.
+    return items.firstOrNull { it.primary is TypingEffect.LookLike || it.primary is TypingEffect.FileName }?.id
   }
 }
 
@@ -386,6 +389,7 @@ data class TypingRegistry(val sources: List<TypingSource>, val prefixes: List<Ty
 fun SearchState.apply(effect: TypingEffect, fixed: PersonPick? = null): SearchState? = when (effect) {
   is TypingEffect.AddFilter -> add(effect.option, effect.widget, fixed)
   is TypingEffect.LookLike -> submit(effect.text)
+  is TypingEffect.FileName -> clearQuery().text(filters.text.copy(fileName = effect.text.trim()))
   is TypingEffect.Recall -> copy(filters = effect.recent.filters).let { s ->
     when (val query = effect.recent.query) {
       is Query.Text -> s.submit(query.text)
