@@ -206,7 +206,7 @@ class CleanupShowDayFlowTest {
         SearchModel(scope, library, inside, state, settings, "$me", MutableStateFlow(true), today = { LocalDate.of(2026, 12, 6) }, zone = zone, timing = SearchTiming(0, 0), warmed = warmed)
       },
       typing = TypingModel(work).apply { actions = TypingAction.standard },
-      selected = { 0 }, clearSelection = {},
+      clearSelection = {},
     )
     // A search open already, of something else; Cleanup on the Library tab.
     val open = PageSearch.library(Navigation(), Policy(), LibraryView.Both, "$me", de.opennoodle.gallery.core.rest.search.SearchStart(SearchState().submit("beach")), SearchSpaces())!!

@@ -320,7 +320,6 @@ class SearchedAlbumActionsFlowTest {
         SearchModel(scope, server, inside, state, settings, "${me.id}", MutableStateFlow(true), today = { LocalDate.of(2026, 12, 6) }, timing = SearchTiming(0, 0), warmed = warmed)
       },
       typing = typing,
-      selected = { at -> if (at == page && ::actions.isInitialized) actions.selection.state.value.size else 0 },
       clearSelection = { at -> if (at == page) actions.selection.clear() },
     ).also { this.session = it }
     val search = searchWithSelection({ change -> navigation = change(navigation) }, { now -> PageSearch.start(now, Policy(), LibraryView.Both, "${me.id}") }, typing)
