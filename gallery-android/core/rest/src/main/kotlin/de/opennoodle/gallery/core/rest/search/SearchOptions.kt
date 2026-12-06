@@ -87,6 +87,11 @@ data class SearchCapabilities(
   val ocr: Boolean = false,
   /** A favorite is the viewer's own, so it may be asked for among partners' photos too. Before that a server refuses the two together. */
   val viewerFavorites: Boolean = true,
+  /**
+   * The `/server/features` answer's keys whose value is true, by their names there: what a widget's `requires` may test, so that a
+   * later widget can wait for its server without a field here (Android search spec 7). Empty when it could not be read.
+   */
+  val features: Set<String> = emptySet(),
 ) {
   companion object {
     val Stock = SearchCapabilities(isGallery = false, searchOptions = false, localTakenRange = false, viewerFavorites = false)
