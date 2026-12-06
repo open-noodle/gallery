@@ -140,6 +140,101 @@ class TimelineTest {
     OpeningLevel.forget()
   }
 
+  /**
+   * A set that fits on one screen at the densest level with days opens there, not under month chips that would cover its few photos
+   * (owner, 2026-12-06). Nothing is settled by it: the next grid opens where it would have.
+   */
+  @Test fun `a set that fits on a screen opens at a day level instead of under month chips`() {
+    OpeningLevel.forget()
+    val levels = ArrayList<Int>()
+    stage.listener = object : GridListener { override fun onLevel(level: Int) { levels += level } }
+    stage.snapshot = photos(1)
+    stage.options = TimelineOptions(level = 3)
+    compose.setContent { stage.Show() }
+    compose.waitForIdle()
+    assertEquals(Levels.START, view.model.settled)
+    assertEquals(Levels.START, stage.state.level)
+    assertFalse(stage.state.datesOnPhotos)
+    assertEquals(emptyList<Int>(), levels)
+    assertEquals("nothing settled: the kept one", 3, OpeningLevel.of(kept = 3))
+    // Zoomed out by the user, it stays there, also when the list changes.
+    compose.runOnIdle { view.zoomTo(3) }
+    frames()
+    stage.snapshot = photos(2)
+    compose.waitForIdle()
+    assertEquals(3, view.model.settled)
+    OpeningLevel.forget()
+  }
+
+  @Test fun `a set larger than a screen at that level opens at the level it is told`() {
+    stage.snapshot = photos(2000)
+    stage.options = TimelineOptions(level = 3)
+    compose.setContent { stage.Show() }
+    compose.waitForIdle()
+    assertEquals(3, view.model.settled)
+  }
+
+  @Test fun `a small set that comes after the grid was laid out opens at a day level too`() {
+    stage.options = TimelineOptions(level = 4)
+    compose.setContent { stage.Show() }
+    compose.waitForIdle()
+    stage.snapshot = photos(3)
+    compose.waitForIdle()
+    assertEquals(Levels.START, view.model.settled)
+    assertEquals(Levels.START, stage.state.level)
+  }
+
+  @Test fun `a small set told to open nearer stays there`() {
+    stage.snapshot = photos(3)
+    stage.options = TimelineOptions(level = 1)
+    compose.setContent { stage.Show() }
+    compose.waitForIdle()
+    assertEquals(1, view.model.settled)
+  }
+
+  /**
+   * Day headings turned on where days have none (months and years are chips) take the grid to the nearest level that has them, so
+   * that the switch shows what it did (owner, 2026-12-06).
+   */
+  @Test fun `turning day headings on at a month level zooms in to the nearest level with them`() {
+    val levels = ArrayList<Int>()
+    stage.listener = object : GridListener { override fun onLevel(level: Int) { levels += level } }
+    stage.snapshot = photos(2000)
+    stage.options = TimelineOptions(level = 3)
+    compose.setContent { stage.Show() }
+    compose.waitForIdle()
+    assertEquals(3, view.model.settled)
+    stage.options = TimelineOptions(level = 3, style = GridStyle(dayHeadings = true))
+    compose.waitForIdle()
+    frames()
+    assertEquals(Levels.START, view.model.settled)
+    assertEquals(Levels.START, stage.state.level)
+    assertEquals(Arrangement.Headings, view.model.arrangement(view.model.settled))
+    assertEquals("as any zoom, it is the level kept", listOf(Levels.START), levels)
+    // Turned off, it stays where it is.
+    stage.options = TimelineOptions(level = 3)
+    compose.waitForIdle()
+    frames()
+    assertEquals(Levels.START, view.model.settled)
+  }
+
+  @Test fun `a grid opened with day headings on stays at the level it is told, and one turned on at a day level stays too`() {
+    stage.snapshot = photos(2000)
+    stage.options = TimelineOptions(level = 4, style = GridStyle(dayHeadings = true))
+    compose.setContent { stage.Show() }
+    compose.waitForIdle()
+    frames()
+    assertEquals(4, view.model.settled)
+    compose.runOnIdle { view.zoomTo(1) }
+    frames()
+    stage.options = TimelineOptions(level = 4)
+    compose.waitForIdle()
+    stage.options = TimelineOptions(level = 4, style = GridStyle(dayHeadings = true))
+    compose.waitForIdle()
+    frames()
+    assertEquals(1, view.model.settled)
+  }
+
   @Test fun `place and density survive the process`() {
     stage.snapshot = photos(5000)
     val tester = StateRestorationTester(compose)
