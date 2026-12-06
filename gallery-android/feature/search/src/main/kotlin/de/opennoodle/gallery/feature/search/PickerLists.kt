@@ -5,6 +5,7 @@ import de.opennoodle.gallery.core.rest.search.CountryOption
 import de.opennoodle.gallery.core.rest.search.CityOption
 import de.opennoodle.gallery.core.rest.search.DateFilter
 import de.opennoodle.gallery.core.rest.search.Filters
+import de.opennoodle.gallery.core.rest.search.Fuzzy
 import de.opennoodle.gallery.core.rest.search.MonthCount
 import de.opennoodle.gallery.core.rest.search.PersonOption
 import de.opennoodle.gallery.core.rest.search.PersonPick
@@ -15,10 +16,7 @@ import de.opennoodle.gallery.core.rest.search.WidgetOption
 // What the pickers list (Android search spec 4.2, iOS `SearchSheets.swift`), from the options already loaded: nothing here asks the
 // server. Pure, so it runs on the JVM.
 
-/**
- * How a picker's list matches what is typed in its search field (spec 6.1). Slice 21g's fuzzy matcher takes this place; until then
- * [PlainMatcher] stands in.
- */
+/** How a picker's list matches what is typed in its search field (spec 6.1): [FuzzyMatcher], or another for a test. */
 interface PickerMatcher {
   /** The words of [text], folded; none: nothing is typed. */
   fun words(text: String): List<String>
@@ -31,34 +29,15 @@ interface PickerMatcher {
 }
 
 /**
- * A matcher without typos, for until 21g's fuzzy one: every typed word begins a word of the name, in any order. The best has the most
- * words matched whole, then the name's own words exactly, then the larger count, then the list's own order.
+ * The fuzzy matcher typing uses ([Fuzzy], spec 6.1, O4), in the pickers too: whole, by prefix, as a number's ending, or with one typo;
+ * words matched by prefix first, then exactness, then the count, then the list's own order.
  */
-object PlainMatcher : PickerMatcher {
-  private val split = Regex("[^\\p{L}\\p{N}]+")
+object FuzzyMatcher : PickerMatcher {
+  override fun words(text: String): List<String> = Fuzzy.words(text)
 
-  override fun words(text: String): List<String> = SuggestionMatcher.fold(text).split(split).filter { it.isNotEmpty() }
+  override fun matches(name: String, typed: String) = Fuzzy.score(name, typed) != null
 
-  private fun score(name: String, typed: List<String>): Int? {
-    if (typed.isEmpty()) return 0
-    val words = words(name)
-    var whole = 0
-    for (word in typed) {
-      if (words.none { it.startsWith(word) }) return null
-      if (word in words) whole++
-    }
-    return whole * 2 + if (typed.sorted() == words.sorted()) 1 else 0
-  }
-
-  override fun matches(name: String, typed: String) = score(name, words(typed)) != null
-
-  override fun <T> ranked(items: List<T>, typed: String, name: (T) -> String, count: (T) -> Int?): List<T> {
-    val words = words(typed)
-    if (words.isEmpty()) return items
-    return items.mapIndexedNotNull { i, item -> score(name(item), words)?.let { Triple(item, it, i) } }
-      .sortedWith(compareByDescending<Triple<T, Int, Int>> { it.second }.thenByDescending { count(it.first) ?: 0 }.thenBy { it.third })
-      .map { it.first }
-  }
+  override fun <T> ranked(items: List<T>, typed: String, name: (T) -> String, count: (T) -> Int?): List<T> = Fuzzy.ranked(items, typed, name, count)
 }
 
 /** Folded, those without a name last, else as listed. */
@@ -78,7 +57,7 @@ class PeopleChoices(
   byName: Boolean,
   type: PeopleFilter,
   typed: String,
-  matcher: PickerMatcher = PlainMatcher,
+  matcher: PickerMatcher = FuzzyMatcher,
 ) {
   val selected: List<PersonPick> = filters.people.filter { it.filterId != fixed?.filterId }
   val showsType: Boolean
@@ -133,7 +112,7 @@ class PeopleChoices(
  * The Places picker (4.2): countries with counts, each opening its cities. What is typed opens a country at the cities it matches
  * ("kyo" opens Japan at Kyoto), or keeps a country that matches itself. Tapping the chosen place again clears it.
  */
-class PlacesChoices(countries: List<CountryOption>?, place: PlacePick?, open: Set<String>, byName: Boolean, typed: String, matcher: PickerMatcher = PlainMatcher) {
+class PlacesChoices(countries: List<CountryOption>?, place: PlacePick?, open: Set<String>, byName: Boolean, typed: String, matcher: PickerMatcher = FuzzyMatcher) {
   class Row(val country: CountryOption, val cities: List<CityOption>, val isOpen: Boolean, val isSelected: Boolean, val canOpen: Boolean)
 
   val isLoading = countries == null
@@ -199,7 +178,7 @@ class WhenChoices(months: List<MonthCount>?) {
  * A generic picker's rows (4.2): a tree while nothing is typed (cities under countries, models under makes, indented); ranked on
  * "parent + name" while something is.
  */
-internal fun genericRows(all: List<WidgetOption>, typed: String, searchable: Boolean, label: (WidgetOption) -> String, matcher: PickerMatcher = PlainMatcher): List<WidgetOption> {
+internal fun genericRows(all: List<WidgetOption>, typed: String, searchable: Boolean, label: (WidgetOption) -> String, matcher: PickerMatcher = FuzzyMatcher): List<WidgetOption> {
   if (!searchable || matcher.words(typed).isEmpty()) return all
   val names = all.associate { it.id to label(it) }
   return matcher.ranked(all, typed, { o -> listOfNotNull(o.parent?.let(names::get), names[o.id]).joinToString(" ") }, { it.count })

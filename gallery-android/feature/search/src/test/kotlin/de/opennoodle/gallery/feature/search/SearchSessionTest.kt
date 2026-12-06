@@ -21,6 +21,10 @@ import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.core.rest.search.CityOption
 import de.opennoodle.gallery.core.rest.search.OptionsPart
 import de.opennoodle.gallery.core.rest.search.PlacePick
+import de.opennoodle.gallery.core.rest.search.Query
+import de.opennoodle.gallery.core.rest.search.SearchRecent
+import de.opennoodle.gallery.core.rest.search.SearchRecents
+import de.opennoodle.gallery.core.rest.search.TypingModel
 import de.opennoodle.gallery.core.rest.search.SearchBucket
 import de.opennoodle.gallery.core.rest.search.SearchCapabilities
 import de.opennoodle.gallery.core.rest.search.SearchDimension
@@ -148,6 +152,40 @@ class SearchSessionTest {
     assertEquals("where its grid stood when the search began", TimelineAnchor(RowKey(0, 2), 5, 0), grid.shown.last())
     assertEquals("each answer from its top: all, Japan, Chile", 3, grid.shown.size - 1)
     assertNull(session.model.value)
+    work.cancel()
+  }
+
+  @Test
+  fun `a search is kept among the recents when it ends or moves, once, and the field empties when it ends`() = runTest {
+    val work = CoroutineScope(StandardTestDispatcher(testScheduler) + Job())
+    val kept = mutableListOf<SearchRecents>()
+    val typing = TypingModel(work).apply { keep = { kept += it } }
+    val session = SearchSession(
+      work, PageTimelines(Port(), work),
+      open = { scope, state, warmed, inside ->
+        SearchModel(scope, Server(), inside, state, Settings(), "me", MutableStateFlow(true), today = { LocalDate.of(2026, 12, 6) }, timing = SearchTiming(0, 0), warmed = warmed)
+      },
+      typing = typing,
+    )
+    val album = SearchAt(Tab.Photos, 1, 4, PageSearch.encode(SearchScope.Album("al")))
+    val japan = SearchState().place(PlacePick("Japan"))
+    session.follow(album)
+    session.follow(album.copy(state = PageSearch.encode(japan)))
+    advanceUntilIdle()
+    assertEquals("a change on its page keeps nothing", emptyList<SearchRecents>(), kept)
+
+    // Moved to the Library: the album's search is a recent.
+    val library = SearchAt(Tab.Photos, 0, PageSearch.photosRoot, PageSearch.encode(SearchScope.Photos()), PageSearch.encode(japan.submit("dogs")))
+    session.follow(library)
+    advanceUntilIdle()
+    assertEquals(listOf(SearchRecent(japan.filters)), kept.single().searches)
+
+    typing.type("ca")
+    session.follow(null)
+    advanceUntilIdle()
+    assertEquals(listOf(SearchRecent(japan.filters, Query.Text("dogs")), SearchRecent(japan.filters)), kept.last().searches)
+    assertEquals(2, kept.size)
+    assertEquals("the field empties when the search ends", "", typing.text.value)
     work.cancel()
   }
 

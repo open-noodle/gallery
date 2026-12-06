@@ -171,7 +171,7 @@ class SearchChromeTest {
   }
 
   @Test
-  fun `Return asks for photos that look like the text, which stands as a token the close takes away`() {
+  fun `Return asks for photos that look like the text, which stands as a token two taps take away`() {
     val model = model(SearchScope.Album("a"))
     var closed = 0
     compose.setContent { Window { SearchBar(model, { closed++ }) } }
@@ -179,7 +179,9 @@ class SearchChromeTest {
     compose.onNodeWithTag("search-field").performTextInput("dog on the beach")
     compose.onNodeWithTag("search-field").performImeAction()
     compose.waitUntil(5_000) { model.state.value.query == Query.Text("dog on the beach") }
-    compose.onNodeWithTag("search-token").assertTextContains("dog on the beach").performClick()
+    // A tap selects the token, a second takes it away (4.1).
+    compose.onNodeWithTag("search-token").assertTextContains("“dog on the beach”").performClick()
+    compose.onNodeWithTag("search-token").performClick()
     compose.waitUntil(5_000) { model.state.value.query == Query.None }
     compose.onNodeWithTag("search-close").performClick()
     assertEquals(1, closed)

@@ -5,9 +5,11 @@ import de.opennoodle.gallery.core.api.TimelineAnchor
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.SearchAnchor
 import de.opennoodle.gallery.core.model.SearchAt
+import de.opennoodle.gallery.core.rest.search.OpenSearch
 import de.opennoodle.gallery.core.rest.search.Options
 import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.rest.search.SearchState
+import de.opennoodle.gallery.core.rest.search.TypingModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -31,6 +33,8 @@ class SearchSession(
   private val warmed: (SearchScope) -> Options? = { null },
   /** What the user asked changed: the navigation keeps it, for after the process ended. */
   private val save: (String) -> Unit = {},
+  /** Typing in the field, one for the account's searches: its text, and the recents it keeps when a search ends or moves (4.4). */
+  val typing: TypingModel = TypingModel(work),
 ) {
   private class Open(val at: SearchAt, val scope: SearchScope, val model: SearchModel, val job: Job)
 
@@ -48,16 +52,22 @@ class SearchSession(
   /** The navigation's search now. A scope this version cannot read is no search. */
   fun follow(at: SearchAt?) {
     val before = now
+    val was = before?.let { OpenSearch(it.scope, it.model.state.value) }
     val scope = at?.let(PageSearch::scopeOf)
-    if (at == null || scope == null) return end()
+    if (at == null || scope == null) {
+      end()
+      return typing.follow(was, null)
+    }
     if (before != null && before.at.page == at.page && before.at.scope == at.scope && before.at.tab == at.tab) {
       now = Open(at, before.scope, before.model, before.job)
       _at.value = at
       val state = PageSearch.stateOf(at)
       if (state != before.model.state.value) before.model.update { state }
-      return
+      return typing.follow(was, OpenSearch(scope, state))
     }
     end()
+    // A search that ended or moved to another page is a recent; one that changed on its page is not.
+    typing.follow(was, OpenSearch(scope, PageSearch.stateOf(at)))
     val job = SupervisorJob(work.coroutineContext[Job])
     val inside = CoroutineScope(work.coroutineContext + job)
     val model = open(scope, PageSearch.stateOf(at), warmed(scope), inside)
