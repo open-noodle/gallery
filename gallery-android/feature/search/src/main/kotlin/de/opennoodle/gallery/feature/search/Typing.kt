@@ -127,6 +127,9 @@ import de.opennoodle.gallery.ui.motion.Spring
 /** The name of an album's or a space's page, lent by App for the scope pill (4.7); null while it is not known. */
 val LocalSearchScopeName = staticCompositionLocalOf<@Composable (SearchScope) -> String?> { { it.name } }
 
+/** Symbols typing's rows name that are not search's own: the selection's actions, lent by App from their bar (21i). */
+val LocalTypingSymbols = staticCompositionLocalOf<(String) -> ImageVector?> { { null } }
+
 /** Albums' and spaces' covers, lent by App: a cover photo's id and the side in pixels. Without them a cover is its colour. */
 val LocalSearchCovers = staticCompositionLocalOf<(String, Int) -> FacePicture?> { { _, _ -> null } }
 
@@ -408,8 +411,11 @@ internal fun TypingPanel(model: SearchModel, ui: TypingUi, selected: Int, modifi
   val context = rememberTypingContext(model, typing, selected)
   val text by typing.text.collectAsStateWithLifecycle()
   val sections = remember(context, text) { typing.sections(context) }
+  // An add or a create on its way: the panel waits for it (4.4).
+  val acting by typing.isActing.collectAsStateWithLifecycle()
   val colors = MaterialTheme.colorScheme
   fun perform(item: TypingItem, effect: TypingEffect, from: Rect?) {
+    if (acting) return
     haptics.play(Haptic.Tick)
     // A filter or a recent flies into the field (4.6).
     if (from != null && (effect is TypingEffect.AddFilter || effect is TypingEffect.Recall)) ui.flight = Flight(words.typing(item.title), item.icon, from)
@@ -426,7 +432,7 @@ internal fun TypingPanel(model: SearchModel, ui: TypingUi, selected: Int, modifi
         label = "sections",
       ) { shown ->
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 8.dp)) {
-          for (section in shown) Section(section, words, context, typing, ::perform)
+          for (section in shown) Section(section, words, context, typing, acting, ::perform)
         }
       }
       HorizontalDivider(color = colors.outlineVariant)
@@ -436,7 +442,9 @@ internal fun TypingPanel(model: SearchModel, ui: TypingUi, selected: Int, modifi
 }
 
 @Composable
-private fun Section(section: TypingSection, words: Words, context: TypingContext, typing: TypingModel, perform: (TypingItem, TypingEffect, Rect?) -> Unit) {
+private fun Section(
+  section: TypingSection, words: Words, context: TypingContext, typing: TypingModel, acting: Boolean, perform: (TypingItem, TypingEffect, Rect?) -> Unit,
+) {
   val selected = context.selected
   val colors = MaterialTheme.colorScheme
   val title = section.title
@@ -444,8 +452,12 @@ private fun Section(section: TypingSection, words: Words, context: TypingContext
     Row(Modifier.fillMaxWidth().padding(start = if (section.canClose) 4.dp else 16.dp, end = 4.dp, top = 8.dp).heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
       if (section.canClose) {
         // A picker's way back to the list ("‹ Add 12 photos to").
-        RoundButton(Icons.Back, words.back, "search-panel-back") { typing.perform(TypingEffect.ClosePanel, context) }
+        RoundButton(Icons.Back, words.back, "search-panel-back") { if (!acting) typing.perform(TypingEffect.ClosePanel, context) }
         Text(words.typing(title), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium))
+        if (acting) {
+          Spacer(Modifier.size(8.dp))
+          androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp).testTag("search-acting"), strokeWidth = 2.dp)
+        }
       } else {
         Text(
           words.typing(title), Modifier.padding(vertical = 4.dp).semantics { heading() }, color = colors.primary,
@@ -537,7 +549,7 @@ private fun TopHit(item: TypingItem, words: Words, selected: Int, perform: (Typi
 private fun TypingIconView(icon: TypingIcon, name: String, side: Dp) {
   val colors = MaterialTheme.colorScheme
   when (icon) {
-    is TypingIcon.Symbol -> Box(Modifier.size(24.dp), Alignment.Center) { typingSymbol(icon.name)?.let { Icon(it, null, Modifier.size(24.dp), tint = colors.onSurfaceVariant) } }
+    is TypingIcon.Symbol -> Box(Modifier.size(24.dp), Alignment.Center) { (typingSymbol(icon.name) ?: LocalTypingSymbols.current(icon.name))?.let { Icon(it, null, Modifier.size(24.dp), tint = colors.onSurfaceVariant) } }
     is TypingIcon.Widget -> Icon(icon.symbol.icon(), null, Modifier.size(24.dp), tint = colors.onSurfaceVariant)
     is TypingIcon.Face -> {
       val px = with(LocalDensity.current) { side.roundToPx() }

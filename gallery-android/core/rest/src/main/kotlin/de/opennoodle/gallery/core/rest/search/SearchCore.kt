@@ -285,6 +285,31 @@ class SearchCore(
     }
   }
 
+  /**
+   * Every photo of [of], each month or page read as its first was, each photo once ("Add all N to an album…", search spec 4.4). Null
+   * where it has no answer to read.
+   */
+  suspend fun all(of: Results = _results.value): List<SearchHit>? {
+    if (of.params == null || of.loading || of.error != null) return null
+    val seen = HashSet<String>()
+    val found = ArrayList<SearchHit>()
+    fun add(hits: List<SearchHit>) = hits.forEach { if (seen.add(it.id)) found += it }
+    when (of.source) {
+      ResultsSource.Timeline -> of.buckets.orEmpty().forEach { add(bucket(it.month, of)) }
+      ResultsSource.Smart, ResultsSource.Metadata -> {
+        add(of.hits.orEmpty())
+        var next = of.nextPage
+        while (next != null) {
+          val page = page(next, of)
+          add(page.hits)
+          next = page.nextPage.takeIf { page.hits.isNotEmpty() && it != next }
+        }
+      }
+      null -> return null
+    }
+    return found
+  }
+
   override fun close() = work.cancel()
 }
 

@@ -20,6 +20,8 @@ class TypingModelTest {
 
   private fun TestScope.model() = TypingModel(backgroundScope)
 
+  private val photo = de.opennoodle.gallery.core.model.AssetRef(de.opennoodle.gallery.core.model.RowKey(1, 1), de.opennoodle.gallery.core.model.RemoteId(1, 1))
+
   /**
    * Given the field opened and closed again and again, then the albums and spaces typing moves to are followed while it is open, once,
    * and let go when it closes (iOS fix, 2026-12-06: each opening left both lists followed for good, and every leftover read each album
@@ -154,11 +156,14 @@ class TypingModelTest {
    * picking an album asks App's hook with the photos; done, the picker closes. "New album…" keeps the name typed; the way back empties it.
    */
   @Test
-  fun `pickers open on the photos acted on`() = runTest {
+  fun `pickers open on the photos acted on`() = runTest(UnconfinedTestDispatcher()) {
     val typing = model()
-    val added = mutableListOf<Pair<String, TypingTarget>>()
-    typing.addToAlbum = { id, target -> added += id to target }
-    typing.createAlbum = { _, _ -> }
+    val added = mutableListOf<String>()
+    typing.acts = SearchActs(
+      photos = { listOf(photo) },
+      addToAlbum = { _, id -> added += id; SearchActOutcome("", true) },
+      createAlbum = { _, _ -> SearchActOutcome("", true) },
+    )
     typing.adds = { AddsTo.AlbumsAndSpaces }
     typing.selectionActions = { TypingAction.selection(emptyList()) }
     typing.type(">add")
@@ -168,9 +173,8 @@ class TypingModelTest {
     typing.perform(TypingEffect.Subpanel(TypingSubpanel.PICK_ALBUM), c)
     assertEquals(TypingSubpanel(TypingSubpanel.PICK_ALBUM, TypingTarget.Selection(12)), typing.panel.value)
     assertEquals("", typing.text.value)
-    typing.perform(TypingEffect.AddTo(SearchScope.Album("summer")), typing.context(library, Options(), null, selected = 12))
-    assertEquals(listOf("summer" to TypingTarget.Selection(12)), added)
-    typing.done()
+    typing.perform(TypingEffect.AddTo(SearchScope.Album("summer")), typing.context(library, Options(), null, selected = 12))?.join()
+    assertEquals(listOf("summer"), added)
     assertNull(typing.panel.value)
 
     typing.perform(TypingEffect.Subpanel(TypingSubpanel.PICK_ALBUM), c)
@@ -185,16 +189,20 @@ class TypingModelTest {
 
   /** Given Create album and a name typed, then Return creates it and the keyboard stays until it is made; nothing else does. */
   @Test
-  fun `return creates the named album and keeps the keyboard`() = runTest {
+  fun `return creates the named album and keeps the keyboard`() = runTest(UnconfinedTestDispatcher()) {
     val typing = model()
     val created = mutableListOf<String>()
-    typing.createAlbum = { name, _ -> created += name }
-    typing.addToAlbum = { _, _ -> }
+    typing.acts = SearchActs(
+      photos = { listOf(photo) },
+      createAlbum = { _, name -> created += name; SearchActOutcome("", true) },
+      addToAlbum = { _, _ -> SearchActOutcome("", true) },
+    )
     typing.adds = { AddsTo.AlbumsAndSpaces }
     typing.selectionActions = { TypingAction.selection(emptyList()) }
     typing.perform(TypingEffect.Subpanel(TypingSubpanel.CREATE_ALBUM), typing.context(library, Options(), null, selected = 2))
     typing.type("Road trip")
     assertFalse("the keyboard stays until it is made", typing.returnKey(typing.context(library, Options(), null, selected = 2)))
+    runCurrent()
     assertEquals(listOf("Road trip"), created)
     typing.closePanel()
     typing.type("dogs")

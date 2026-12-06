@@ -292,6 +292,8 @@ class TypingAction(
   /** More words it is found by, in English. */
   val keywords: List<String> = emptyList(),
   val isOffered: (TypingContext) -> Boolean = { true },
+  /** Offered, but it can't run here now: listed greyed ("nothing to add to"). */
+  val isRunnable: (TypingContext) -> Boolean = { true },
   effect: TypingEffect? = null,
 ) {
   val effect: TypingEffect = effect ?: TypingEffect.Action(id)

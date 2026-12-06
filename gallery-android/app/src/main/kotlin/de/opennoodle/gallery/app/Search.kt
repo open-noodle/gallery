@@ -55,6 +55,10 @@ import de.opennoodle.gallery.feature.search.SearchSession
 import de.opennoodle.gallery.feature.search.SearchMoving
 import de.opennoodle.gallery.feature.search.LocalSearchScopeName
 import de.opennoodle.gallery.core.rest.search.SearchSpaces
+import de.opennoodle.gallery.core.rest.search.SearchStart
+import de.opennoodle.gallery.feature.actions.SelectionBar
+import de.opennoodle.gallery.feature.actions.offeredNow
+import de.opennoodle.gallery.feature.search.LocalTypingSymbols
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.feature.shell.SearchPage
 import de.opennoodle.gallery.ui.timeline.LocalGridPlace
@@ -62,6 +66,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.json.Json
+
+/** The signed-in session's search, for pages that start one from elsewhere (search spec 4.5, entry points). */
+val LocalSearchSession = compositionLocalOf<SearchSession?> { null }
 
 /** The port a page opens its photos through: its own, so that a search can be shown in their place (slice 21b). */
 val LocalPagePort = compositionLocalOf<TimelinePort?> { null }
@@ -75,7 +82,7 @@ fun pagePort(core: AppCore): TimelinePort = LocalPagePort.current ?: core.timeli
 fun AsPage(core: AppCore, page: Int, content: @Composable () -> Unit) {
   val port = remember(core, page) { core.pageTimelines.of(page) }
   val place = remember(core, page) { { grid: de.opennoodle.gallery.core.api.GridPlace -> core.pageTimelines.attach(page, grid) } }
-  CompositionLocalProvider(LocalPagePort provides port, LocalGridPlace provides place, content = content)
+  CompositionLocalProvider(LocalPagePort provides port, LocalGridPlace provides place, LocalPageNumber provides page, content = content)
 }
 
 /**
@@ -97,6 +104,8 @@ fun rememberSearchSession(core: AppCore, session: Session, model: MainViewModel)
       warmed = { core.searchWarmUp()?.warmed(it) },
       save = { state -> model.navigate { it.searched { at -> at.copy(state = state) } } },
       typing = typingOf(core, user, coroutines),
+      selected = core.pageSelections::count,
+      clearSelection = { page -> core.pageSelections[page]?.selection?.clear() },
     )
   }
   // Albums and spaces as where it looks (21h): the search follows the pages, and typing's `/` rows move it.
@@ -111,7 +120,10 @@ fun rememberSearchSession(core: AppCore, session: Session, model: MainViewModel)
       library = { SearchScope.Photos(core.photos.state.value.view) },
       libraryAnchor = { SearchSession.anchorOf(core.pageTimelines, PageSearch.photosRoot) },
       spaces = { spaces.value },
-    ).also { it.wire(search.typing) }
+    ).also {
+      it.wire(search.typing)
+      search.spaces = { spaces.value }
+    }
   }
   DisposableEffect(model, moving) {
     model.follows = moving::follow
@@ -171,9 +183,21 @@ fun startSearch(core: AppCore, navigation: Navigation, policy: Policy, state: Se
 fun searchPage(core: () -> AppCore, search: SearchSession): SearchPage = SearchPage(
   start = { navigation, policy -> startSearch(core(), navigation, policy) },
   chrome = { close -> SearchChrome(core(), search, close) },
-  count = { grouping -> search.model.collectAsStateWithLifecycle().value?.let { SearchCount(it, grouping) } },
+  count = { grouping ->
+    val at by search.at.collectAsStateWithLifecycle()
+    search.model.collectAsStateWithLifecycle().value?.let { SearchCount(it, grouping, selected = selectedOn(core(), at?.page)) }
+  },
+  holdsSelection = { page -> core().pageSelections[page] != null },
   list = { close -> ListSearchChrome(core(), close) },
 )
+
+/** How many photos are selected on [page], as its bar has them. */
+@Composable
+private fun selectedOn(core: AppCore, page: Int?): Int {
+  val actions = core.pageSelections[page]
+  val state = remember(actions) { actions?.selection?.state ?: kotlinx.coroutines.flow.MutableStateFlow(de.opennoodle.gallery.core.api.SelectionState.Empty) }
+  return state.collectAsStateWithLifecycle().value.size
+}
 
 @Composable
 private fun SearchChrome(core: AppCore, search: SearchSession, close: () -> Unit) {
@@ -209,7 +233,23 @@ private fun SearchChrome(core: AppCore, search: SearchSession, close: () -> Unit
       // Under the page's title, which keeps the count; above the field.
       val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 72.dp
       SearchMessages(open, Modifier.padding(top = top, bottom = 88.dp))
-      SearchControls(open, close, typing = search.typing, dropped = search.dropped)
+      // The searched page's selection (4.5): its bar stands where the quick bar was, the field reads "Search or act on 12".
+      val page = at?.page
+      DisposableEffect(core, page) {
+        core.pageSelections.searched = page
+        onDispose { if (core.pageSelections.searched == page) core.pageSelections.searched = null }
+      }
+      val actions = core.pageSelections[page]
+      val selected = selectedOn(core, page)
+      val asking by search.asking.collectAsStateWithLifecycle()
+      CompositionLocalProvider(
+        LocalTypingSymbols provides { name -> actions?.offeredNow()?.firstOrNull { actionSymbol(it.action) == name }?.icon },
+      ) {
+        SearchControls(
+          open, close, selected = selected, typing = search.typing, dropped = search.dropped, said = search.said, asking = asking,
+          selectionBar = actions?.let { bar -> { SelectionBar(bar, inline = true) } },
+        )
+      }
     }
   }
 }
@@ -229,14 +269,15 @@ private fun scopeName(core: AppCore, scope: SearchScope): String? {
 }
 
 /**
- * A search route of an older version, or "Show that day" (slice 39): the Library searched for it, on the Photos tab. The route
- * itself goes.
+ * A search route of an older version, or Cleanup's "Show that day" ([searchDay]; search spec 4.5, D14): the Library searched for it,
+ * on the Photos tab, as every entry point opens it. The route itself goes.
  */
 @Composable
 fun SearchDestination(route: Route.Search, core: AppCore, model: MainViewModel, id: Int) {
   LaunchedEffect(route, id) {
     val state = route.state.takeIf { it.isNotEmpty() }?.let { runCatching { Json.decodeFromString<SearchState>(it) }.getOrNull() } ?: SearchState()
-    model.navigate { startSearch(core, it.leave(id).copy(pages = emptyList(), tab = de.opennoodle.gallery.core.model.Tab.Photos), Policy(readOnly = core.appSettings.state.value.readOnly), state) }
+    val policy = Policy(readOnly = core.appSettings.state.value.readOnly)
+    model.navigate { now -> searchLibrary(core, now.leave(id), policy, SearchStart(state), SearchSpaces()) ?: now.leave(id) }
   }
 }
 

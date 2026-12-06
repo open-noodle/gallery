@@ -592,6 +592,9 @@ class AppCore(
   /** The pages' photos, by page: a search is shown in place of a page's own (slice 21b). */
   val pageTimelines = PageTimelines(timelines, scope)
 
+  /** The selection of each page with a selection bar, for the search on it (slice 21i). */
+  val pageSelections = PageSelections()
+
   /** The Photos tab's, kept while the app runs: a window that turns finds them as they were. Nothing is read while it is not shown. */
   val photos = PhotosModel(
     scope, pageTimelines.of(Page.rootOf(Tab.Photos)), appSettings,

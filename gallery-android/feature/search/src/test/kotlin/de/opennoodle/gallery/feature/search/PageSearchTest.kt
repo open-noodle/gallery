@@ -112,4 +112,37 @@ class PageSearchTest {
     assertNull(PageSearch.scopeOf(at.copy(scope = """{"type":"Elsewhere"}""")))
     assertEquals("a state that cannot be read is no filter", SearchState(), PageSearch.stateOf(at.copy(state = "{")))
   }
+
+  /**
+   * The entry points (4.5, D14): from an album open in the Library tab with a search on it, the viewer's Similar photos opens the
+   * Library on the Photos tab's first page, in place of that search, with the photo, Photos only and relevance; a tag chip with that
+   * tag alone; a person's Search with their token. A space's person whose space isn't in the timeline opens nothing, nor does anything
+   * in read-only mode.
+   */
+  @Test
+  fun `entry points open the Library in place of any search`() {
+    val spaces = de.opennoodle.gallery.core.rest.search.SearchSpaces(emptySet())
+    val now = PageSearch.start(Navigation(Tab.Library).push(Route.Album(a)), free, LibraryView.Both, me, SearchState().place(PlacePick("Japan")))
+    fun open(start: de.opennoodle.gallery.core.rest.search.SearchStart) = PageSearch.library(now, free, LibraryView.Both, me, start, spaces)
+
+    val similar = open(de.opennoodle.gallery.core.rest.search.SearchStart.similar("$b"))!!
+    assertEquals(Tab.Photos, similar.tab)
+    assertEquals(emptyList<Page>(), similar.pages)
+    val at = similar.search!!
+    assertEquals(0, at.depth)
+    assertEquals(Page.rootOf(Tab.Photos), at.page)
+    assertEquals(SearchScope.Photos(), PageSearch.scopeOf(at))
+    assertEquals(SearchState().similarTo("$b"), PageSearch.stateOf(at))
+
+    val tag = open(de.opennoodle.gallery.core.rest.search.SearchStart.tag("t1", "Kyoto"))!!
+    assertEquals(
+      "that tag alone",
+      de.opennoodle.gallery.core.rest.search.Filters(tags = listOf(de.opennoodle.gallery.core.rest.search.TagPick("t1", "Kyoto"))),
+      PageSearch.stateOf(tag.search!!).filters,
+    )
+    val person = open(de.opennoodle.gallery.core.rest.search.SearchStart.person(SearchScope.PersonalPerson("$a", "Anna")))!!
+    assertEquals("bare, with no space in the timeline (11.3)", listOf("$a"), PageSearch.stateOf(person.search!!).filters.people.map { it.filterId })
+    assertNull(open(de.opennoodle.gallery.core.rest.search.SearchStart.person(SearchScope.SpacePerson("$b", "$a", "Ben"))))
+    assertNull(PageSearch.library(now, Policy(readOnly = true), LibraryView.Both, me, de.opennoodle.gallery.core.rest.search.SearchStart.tag("t1", "Kyoto"), spaces))
+  }
 }

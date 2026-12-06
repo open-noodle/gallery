@@ -34,6 +34,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +70,7 @@ import de.opennoodle.gallery.ui.design.components.focusRing
 import de.opennoodle.gallery.ui.design.components.pressed
 import de.opennoodle.gallery.ui.design.shell.LocalTabRoot
 import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.strings.StringKey
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
@@ -79,6 +81,24 @@ import de.opennoodle.gallery.ui.motion.Spring
 private const val ON_BAR = 4
 
 /**
+ * The selection bar's Search (search spec 4.5, 11.1 B2), lent by App to every page with a selection bar: it starts the search on the
+ * page if none is open, and opens typing with the selection kept. Null: no Search item (read-only mode, or no search here).
+ */
+val LocalSelectionSearch = compositionLocalOf<(() -> Unit)?> { null }
+
+/** A selection's action as other surfaces offer it (search's typing, 21i): what the bar runs, its name, symbol and whether it removes. */
+class OfferedAction(val action: AssetAction, val label: StringKey, val icon: ImageVector, val removes: Boolean, val offline: Boolean)
+
+/** What the bar and its sheet offer now, in their order: enabled ones, and those only offline keeps from running. */
+fun SelectionActions.offeredNow(): List<OfferedAction> = offered.value.orEmpty().mapNotNull { (action, eligibility) ->
+  val verb = eligibility.verb ?: return@mapNotNull null
+  val offline = (eligibility as? Eligibility.Disabled)?.reason == DisabledReason.Offline
+  if (eligibility !is Eligibility.Enabled && !offline) return@mapNotNull null
+  val face = faceOf(verb)
+  OfferedAction(action, face.label, face.icon, verb in removing, offline)
+}
+
+/**
  * Everything of a selection's actions on a page: the bar in place of the dock, its sheet, its questions and what is said afterwards. A
  * page puts it into a box over its photos. [bottom]: what the dock covers when it comes back, so that messages stay above it. [messages]
  * may be shared with what other slices say.
@@ -87,22 +107,31 @@ private const val ON_BAR = 4
 fun BoxScope.SelectionActionsLayer(
   actions: SelectionActions, bottom: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier,
   messages: androidx.compose.material3.SnackbarHostState = remember { androidx.compose.material3.SnackbarHostState() },
+  /** False while the page is searched: the search's chrome draws the bar above its field (search spec 4.5). */
+  showBar: Boolean = true,
 ) {
   val selected by actions.selection.state.collectAsStateWithLifecycle()
   ActionMessages(actions, messages)
-  SelectionBar(actions, Modifier.align(Alignment.BottomCenter).then(modifier))
+  if (showBar) SelectionBar(actions, Modifier.align(Alignment.BottomCenter).then(modifier))
   ActionQuestions(actions)
   ToastHost(
     messages,
-    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (selected.isEmpty) bottom else BAR_HEIGHT).testTag("action-messages"),
+    Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+      .padding(bottom = if (!showBar) SEARCHED_HEIGHT else if (selected.isEmpty) bottom else BAR_HEIGHT).testTag("action-messages"),
   )
 }
 
+/** The search's field and the bar above it (search spec 10.4). */
+private val SEARCHED_HEIGHT = 166.dp
+
 private val BAR_HEIGHT = 96.dp
 
-/** Slides in while something is selected. Holds what it showed while it leaves. */
+/**
+ * Slides in while something is selected. Holds what it showed while it leaves. [inline]: standing in the search's chrome above its
+ * field, which keeps the system bar's room (search spec 4.5).
+ */
 @Composable
-fun SelectionBar(actions: SelectionActions, modifier: Modifier = Modifier) {
+fun SelectionBar(actions: SelectionActions, modifier: Modifier = Modifier, inline: Boolean = false) {
   val selected by actions.selection.state.collectAsStateWithLifecycle()
   val offered by actions.offered.collectAsStateWithLifecycle()
   val busy by actions.busy.collectAsStateWithLifecycle()
@@ -124,7 +153,7 @@ fun SelectionBar(actions: SelectionActions, modifier: Modifier = Modifier) {
     exit = slideOutVertically(policy.movement(Spring.ChromeOut)) { it } + fadeOut(policy.fade()),
   ) {
     val (state, shown) = kept[0] ?: return@AnimatedVisibility
-    Bar(actions, state, shown, offered == null, busy) { sheet = true }
+    Bar(actions, state, shown, offered == null, busy, inline) { sheet = true }
   }
   if (sheet && !selected.isEmpty) ActionSheet(actions, selected, offered.orEmpty(), busy) { sheet = false }
   else if (sheet) sheet = false
@@ -132,13 +161,16 @@ fun SelectionBar(actions: SelectionActions, modifier: Modifier = Modifier) {
 
 @Composable
 private fun Bar(
-  actions: SelectionActions, selected: SelectionState, offered: List<Pair<AssetAction, Eligibility>>, reading: Boolean, busy: Boolean, onMore: () -> Unit,
+  actions: SelectionActions, selected: SelectionState, offered: List<Pair<AssetAction, Eligibility>>, reading: Boolean, busy: Boolean, inline: Boolean,
+  onMore: () -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
   val quick = quickOf(offered)
   val offline = offered.any { (it.second as? Eligibility.Disabled)?.reason == DisabledReason.Offline }
+  val search = LocalSelectionSearch.current
   Surface(
-    Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp).widthIn(max = 480.dp).testTag("selection-bar"),
+    (if (inline) Modifier.padding(horizontal = 16.dp, vertical = 4.dp) else Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp))
+      .widthIn(max = 480.dp).testTag("selection-bar"),
     MaterialTheme.shapes.large, colors.surfaceContainerHigh, shadowElevation = 10.dp, border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .35f)),
   ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -150,6 +182,8 @@ private fun Bar(
             val face = faceOf(eligibility.verb ?: continue)
             BarButton(action, face.icon, tr(face.label), eligibility, busy, actions)
           }
+          // Search with the selection (4.5): typing opens with these photos' actions first.
+          if (search != null) Plain(Icons.Search, tr(S.search), "selection-search", enabled = true, why = null, onClick = search)
           if (offered.size > quick.size) Plain(ActionIcons.More, tr(S.more), "action:more", enabled = true, why = null, onClick = onMore)
         }
       }

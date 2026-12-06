@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import de.opennoodle.gallery.feature.actions.LocalSelectionSearch
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -211,6 +213,14 @@ private fun SignedIn(
   val details = rememberDetails(core, model, activity)
   val covering = remember { Covering() }
   val search = rememberSearchSession(core, session, model)
+  WireSearchActions(core, search, model)
+  // The selection bar's Search (4.5, 11.1 B2), on every page with a selection bar: the search on the page, typing open at once.
+  val selectionSearch = remember(core, model, search, settings.readOnly) {
+    if (settings.readOnly) null else ({
+      model.navigate { now -> if (now.searching) now else startSearch(core, now, Policy(readOnly = core.appSettings.state.value.readOnly)) }
+      search.typing.want()
+    })
+  }
   // The navigation says where a search is open; read-only mode ends it (search spec 5.4).
   LaunchedEffect(search, navigation.search, settings.readOnly) { search.follow(navigation.search.takeIf { !settings.readOnly }) }
   // A list's search the same: what is typed belongs to the list the navigation searches, and goes with it (4.7, table 2).
@@ -251,7 +261,7 @@ private fun SignedIn(
     CompositionLocalProvider(LocalDevicePictures provides pictures) { Arrival(modifier) { Introduction(graph, core, model, activity) } }
     return
   }
-  CompositionLocalProvider(LocalDevicePictures provides pictures, LocalMemoryStage provides stage) { Arrival(modifier) { Shell(
+  CompositionLocalProvider(LocalDevicePictures provides pictures, LocalMemoryStage provides stage, LocalSelectionSearch provides selectionSearch, LocalSearchSession provides search) { Arrival(modifier) { Shell(
     ShellState(
       navigation, capabilities, policy, settings.spacesInDock, Connection.of(link), syncing,
       AccountMark(name, color, picture, backup, hasNotice = notice != null),
@@ -474,13 +484,30 @@ private fun PageContent(
       val scope = rememberCoroutineScope()
       val port = pagePort(core)
       val person = remember(core, route) { PersonModel(scope, core.collections, port, core.collectionContext, PersonRef(route.id, route.space)) }
-      // Until 21i, the person's button searches the page as the dock's Search does, with the person's name for the field.
-      val search = { found: de.opennoodle.gallery.core.api.Person ->
+      // The person's Search (4.5, D14): the Library with that person, not their own page, which the dock's Search searches. A space's
+      // person whose space isn't shown in the timeline can't be searched there: a toast says so and nothing opens.
+      val toasts = remember { androidx.compose.material3.SnackbarHostState() }
+      val strings = de.opennoodle.gallery.ui.design.strings.LocalStrings.current
+      val sessionSearch = LocalSearchSession.current
+      val search: (de.opennoodle.gallery.core.api.Person) -> Unit = { found ->
         val ref = found.ref
         val named = ref.space?.let { space -> SearchScope.SpacePerson("$space", "${ref.id}", found.name) } ?: SearchScope.PersonalPerson("${ref.id}", found.name)
-        model.navigate { startSearch(core, it, Policy(readOnly = settings.readOnly), scope = named) }
+        val start = de.opennoodle.gallery.core.rest.search.SearchStart.person(named)
+        val spaces = sessionSearch?.spaces?.invoke() ?: de.opennoodle.gallery.core.rest.search.SearchSpaces()
+        val policy = Policy(readOnly = settings.readOnly)
+        if (start.into(SearchScope.Photos(), spaces) == null) {
+          val told = de.opennoodle.gallery.feature.search.droppedText(strings, de.opennoodle.gallery.feature.search.SearchDropped(listOf(found.name), SearchScope.Photos()))
+          scope.launch { toasts.showSnackbar(told) }
+        } else {
+          model.navigate { now -> searchLibrary(core, now, policy, start, spaces) ?: now }
+        }
       }
-      if (settings.readOnly) LaunchedEffect(id) { leave() } else PersonPage(person, core.faces, remember(core) { PlainGrid(core.images.loader) }, leave, onSearch = search, videos = rememberPersonVideos(core))
+      if (settings.readOnly) LaunchedEffect(id) { leave() } else androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+        PersonPage(person, core.faces, remember(core) { PlainGrid(core.images.loader) }, leave, onSearch = search, videos = rememberPersonVideos(core))
+        de.opennoodle.gallery.ui.design.components.ToastHost(
+          toasts, Modifier.align(androidx.compose.ui.Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp).testTag("person-toasts"),
+        )
+      }
     }
     is Route.Search -> if (settings.readOnly) LaunchedEffect(id) { leave() } else SearchDestination(route, core, model, id)
     is Route.Photos, Route.DeviceAlbums, is Route.DeviceAlbum ->

@@ -19,6 +19,7 @@ import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -108,7 +109,13 @@ fun BoxScope.PhotoActions(
       handlers,
     )
   }
-  SelectionActionsLayer(actions, bottom, messages = messages)
+  // The search on this page acts on its selection, and draws its bar above the field (search spec 4.5).
+  val page = LocalPageNumber.current
+  if (page != null) DisposableEffect(core, page, actions) {
+    core.pageSelections.put(page, actions)
+    onDispose { core.pageSelections.remove(page, actions) }
+  }
+  SelectionActionsLayer(actions, bottom, messages = messages, showBar = page == null || core.pageSelections.searched != page)
   dating?.mapNotNull(RemoteId::parse)?.let { assets ->
     EditDateTimeOf(assets, core, onDismiss = { dating = null }) { at ->
       dating = null

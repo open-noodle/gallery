@@ -4,6 +4,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -77,6 +79,38 @@ class SelectionBarTest {
     return results.single().layoutInput.style.color
   }
   private fun text(text: String) = compose.onNodeWithText(text, substring = true, useUnmergedTree = true)
+
+  /**
+   * Given App lends a Search to selection bars (search spec 4.5, 11.1 B2), then every bar has it and a tap asks for it; without it there
+   * is none. While the page is searched its own bar gives way to the one the search draws above its field. What the bar offers is
+   * what typing lists, those offline keeps from running marked.
+   */
+  @Test
+  fun `the bar has the search's item, gives way while searched, and offers typing its actions`() {
+    var searched = 0
+    var shown by androidx.compose.runtime.mutableStateOf(true)
+    val stage = stage(Photo(), Photo())
+    compose.setContent {
+      Themed {
+        androidx.compose.runtime.CompositionLocalProvider(LocalSelectionSearch provides { searched += 1 }) {
+          Box(Modifier.fillMaxSize()) { SelectionActionsLayer(stage.actions, bottom = androidx.compose.ui.unit.Dp(80f), showBar = shown) }
+        }
+      }
+    }
+    node("selection-search").assert(hasContentDescription("Search")).performClick()
+    compose.runOnIdle { assertEquals(1, searched) }
+    compose.runOnIdle { shown = false }
+    compose.onAllNodesWithTag("selection-bar").assertCountEquals(0)
+    val offered = stage.actions.offeredNow()
+    assertTrue(offered.any { it.action == AssetAction.Share && !it.offline })
+    assertTrue(offered.any { it.action == AssetAction.Delete && it.removes })
+  }
+
+  @Test
+  fun `without the search's item lent there is none`() {
+    show(stage(Photo()))
+    compose.onAllNodesWithTag("selection-search").assertCountEquals(0)
+  }
 
   @Test
   fun `the bar says how many, names its buttons, and clears`() {

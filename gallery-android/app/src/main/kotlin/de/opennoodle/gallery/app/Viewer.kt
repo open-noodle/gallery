@@ -1,5 +1,8 @@
 package de.opennoodle.gallery.app
 
+import de.opennoodle.gallery.core.rest.search.SearchSpaces
+import de.opennoodle.gallery.core.rest.search.SearchStart
+
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ContentUris
@@ -236,7 +239,9 @@ private class AppViewerActions(
     )
   }
 
-  override fun handles(action: ViewerAction) = action in HANDLED || action == ViewerAction.Cast && core.casting.isAvailable
+  // Somebody else holding the phone has no search, so no Similar photos.
+  override fun handles(action: ViewerAction) =
+    (action in HANDLED && !(action == ViewerAction.SimilarPhotos && core.appSettings.state.value.readOnly)) || action == ViewerAction.Cast && core.casting.isAvailable
 
   // Who may change the cover of the album or space the photos are of; nobody while nothing says (fail closed).
   override fun placeOf(scope: TimelineScope): Flow<ViewerPlace?> = when (scope) {
@@ -296,6 +301,16 @@ private class AppViewerActions(
         ViewerAction.OpenInBrowser -> {
           val server = core.connection.link.value?.address
           if (id != null && server != null) activity.view(webAddressOf(server, id, origin))
+          ActOutcome.Done
+        }
+        // Photos like this one, photos only, by relevance: the Library searched for them (search spec 4.5, D14).
+        ViewerAction.SimilarPhotos -> {
+          val policy = Policy(readOnly = core.appSettings.state.value.readOnly)
+          val start = id?.let { SearchStart.similar("$it") }
+          if (start != null && policy.canSearch) {
+            core.viewer?.close()
+            model.navigate { now -> searchLibrary(core, now, policy, start, SearchSpaces()) ?: now }
+          }
           ActOutcome.Done
         }
         ViewerAction.ViewInTimeline -> {
@@ -370,7 +385,7 @@ private class AppViewerActions(
     val HANDLED = setOf(
       ViewerAction.OpenInfo, ViewerAction.Share, ViewerAction.ShareLink, ViewerAction.Download, ViewerAction.OpenInBrowser, ViewerAction.ViewInTimeline,
       ViewerAction.Archive, ViewerAction.Unarchive, ViewerAction.Unstack, ViewerAction.RestoreFromTrash, ViewerAction.Delete, ViewerAction.Troubleshoot,
-      ViewerAction.Slideshow, ViewerAction.SetAlbumCover, ViewerAction.SetSpaceCover,
+      ViewerAction.Slideshow, ViewerAction.SetAlbumCover, ViewerAction.SetSpaceCover, ViewerAction.SimilarPhotos,
     )
     val BUTTONS = setOf(ViewerButton.Share, ViewerButton.Delete, ViewerButton.Restore, ViewerButton.Add, ViewerButton.Edit)
   }

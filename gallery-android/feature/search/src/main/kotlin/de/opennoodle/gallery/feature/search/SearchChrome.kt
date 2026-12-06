@@ -76,6 +76,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.key
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
+import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.components.EmptyState
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.Notice
@@ -152,6 +153,17 @@ internal fun SearchBar(model: SearchModel, onClose: () -> Unit, ui: TypingUi, mo
     hadIme = ime
   }
   LaunchedEffect(ui.isOpen) { if (!ui.isOpen) ui.model.closePanel() }
+  // An action ran, or an add was done (4.4): the keyboard goes and the results show.
+  LaunchedEffect(ui) { ui.model.finished.collect { hide() } }
+  // The selection bar's Search (4.5): typing opens at once, after the keyboard went for the page the search opened on.
+  val wanted by ui.model.wanted.collectAsStateWithLifecycle()
+  LaunchedEffect(model, wanted) {
+    if (!wanted) return@LaunchedEffect
+    androidx.compose.runtime.withFrameNanos { }
+    ui.focus.requestFocus()
+    keys?.show()
+    ui.model.opened()
+  }
   Row(
     modifier.navigationBarsPadding().imePadding().padding(horizontal = 16.dp, vertical = 8.dp).widthIn(max = 480.dp).fillMaxWidth().testTag("search-bar"),
     Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
@@ -192,6 +204,12 @@ fun SearchControls(
   typing: TypingModel? = null,
   /** What moves dropped, said in a toast above the bar (11.3, 10.4). */
   dropped: Flow<SearchDropped> = emptyFlow(),
+  /** What actions from the field came to (4.4), said the same way. */
+  said: Flow<String> = emptyFlow(),
+  /** "Add all 6,000 results?" while it is asked (4.4). */
+  asking: SearchQuestion? = null,
+  /** The selection's bar, standing where the quick bar was while photos are selected (4.5); null: none, the field stays alone. */
+  selectionBar: (@Composable () -> Unit)? = null,
 ) {
   var picker by remember(model) { mutableStateOf(opened) }
   var filters by remember(model) { mutableStateOf(filtersOpened) }
@@ -215,6 +233,11 @@ fun SearchControls(
         exit = slideOutVertically(policy.movement(Spring.ChromeOut)) { it / 4 } + fadeOut(policy.fade()),
       ) { TypingPanel(model, ui, selected) }
       AnimatedVisibility(
+        !keyboard && !ui.isOpen && selected > 0 && selectionBar != null, Modifier.align(Alignment.CenterHorizontally),
+        enter = slideInVertically(policy.movement(Spring.ChromeIn)) { it / 2 } + fadeIn(policy.fade()),
+        exit = slideOutVertically(policy.movement(Spring.ChromeOut)) { it / 2 } + fadeOut(policy.fade()),
+      ) { selectionBar?.invoke() }
+      AnimatedVisibility(
         !keyboard && !ui.isOpen && selected == 0, Modifier.padding(start = 16.dp, top = 2.dp),
         enter = slideInVertically(policy.movement(Spring.ChromeIn)) { it / 2 } + fadeIn(policy.fade()),
         exit = slideOutVertically(policy.movement(Spring.ChromeOut)) { it / 2 } + fadeOut(policy.fade()),
@@ -228,11 +251,19 @@ fun SearchControls(
     val toasts = remember { SnackbarHostState() }
     val strings = LocalStrings.current
     LaunchedEffect(dropped) { dropped.collect { toasts.showSnackbar(Words(strings).dropped(it)) } }
+    LaunchedEffect(said) { said.collect { toasts.showSnackbar(it) } }
     // 8 dp above the quick bar: 166 dp from the screen's foot, with the gesture inset's 24 (10.4).
     ToastHost(toasts, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 142.dp))
     FlightLayer(ui)
     if (filters) key(editing) { FiltersPage(model, button, onClose = { filters = false }, onPicker = { picker = it }, startsEditing = editing) }
     picker?.let { open -> key(open) { SearchPicker(model, open, { if (picker == open) picker = null }) } }
+    // Declining leaves the panel as it was and adds nothing (4.4).
+    asking?.let { question ->
+      val words = Words(strings)
+      Confirm(
+        words.addAllAsk(question.count), "", words.add, onConfirm = { question.answer.complete(true) }, onDismiss = { question.answer.complete(false) },
+      )
+    }
   }
 }
 
@@ -278,10 +309,11 @@ fun SearchMessages(model: SearchModel, modifier: Modifier = Modifier) {
 
 /**
  * The count in the page's title (search spec O1): "Searching…", "412 photos", "38 matches", "· Months" outside All. Its menu chooses
- * Show (Years, Months, All, where the page has them; only All while sorted by relevance) and Sort.
+ * Show (Years, Months, All, where the page has them; only All while sorted by relevance) and Sort. With photos selected it reads "12 selected"
+ * (4.5).
  */
 @Composable
-fun SearchCount(model: SearchModel, grouping: GroupingControl?, modifier: Modifier = Modifier) {
+fun SearchCount(model: SearchModel, grouping: GroupingControl?, modifier: Modifier = Modifier, selected: Int = 0) {
   val words = Words(LocalStrings.current)
   val haptics = LocalHaptics.current
   val told = told(model)
@@ -306,7 +338,8 @@ fun SearchCount(model: SearchModel, grouping: GroupingControl?, modifier: Modifi
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Text(
-        words.count(told.busy, told.total, model.scope, state, shown), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        // While photos are selected it counts them (4.5).
+        if (selected > 0) words.selected(selected) else words.count(told.busy, told.total, model.scope, state, shown), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"), maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )

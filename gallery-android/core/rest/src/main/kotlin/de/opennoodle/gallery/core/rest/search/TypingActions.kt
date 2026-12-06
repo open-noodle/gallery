@@ -92,16 +92,21 @@ fun TypingAction.Companion.selection(offered: List<SelectionActionEntry>): List<
 
 /**
  * What typing offers with nothing selected (6.1): the results actions on the N results, then the pages to go to. Each is listed
- * greyed until App runs it (21i wires them, and adds the selection's from the selection bar).
+ * greyed until App runs it. "Add all N to an album…" is the album picker on the results, and "New album from these N" the new
+ * album's name on them (Android search spec 11.1 B3: runnable here, through the same hook as Create album); with no results there is
+ * nothing to add, and both are greyed.
  */
 val TypingAction.Companion.standard: List<TypingAction>
   get() = listOf(
     TypingAction("selectAll", { TypingText.Counted("search_select_all", it.total ?: 0) }, "SelectAll", TypingAction.Target.Results),
     TypingAction(
       "addAllToAlbum", { TypingText.Counted("search_add_all_to_album", it.total ?: 0) }, "PhotoAlbum", TypingAction.Target.Results,
-      effect = TypingEffect.Subpanel("addAllToAlbum"),
+      keywords = listOf("album"), isRunnable = { (it.total ?: 0) > 0 }, effect = TypingEffect.Subpanel(TypingSubpanel.PICK_ALBUM),
     ),
-    TypingAction("newAlbumFromResults", { TypingText.Counted("search_new_album_from", it.total ?: 0) }, "AddCircle", TypingAction.Target.Results),
+    TypingAction(
+      "newAlbumFromResults", { TypingText.Counted("search_new_album_from", it.total ?: 0) }, "AddCircle", TypingAction.Target.Results,
+      keywords = listOf("new album"), isRunnable = { (it.total ?: 0) > 0 }, effect = TypingEffect.Subpanel(TypingSubpanel.CREATE_ALBUM),
+    ),
     TypingAction("slideshowResults", { TypingText.key("search_slideshow_of_these") }, "Slideshow", TypingAction.Target.Results),
   ) + listOf(
     GoToPage.Settings to "Settings", GoToPage.Trash to "Delete", GoToPage.Backup to "Backup", GoToPage.Map to "Map",

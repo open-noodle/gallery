@@ -83,6 +83,26 @@ object PageSearch {
     return on.search(SearchAt(on.tab, on.pages.size, page, encode(scope), encode(state), place(page)), policy)
   }
 
+  /**
+   * A search from elsewhere (4.5 "Entry points", D14; iOS `searchLibrary`): the Library on the Photos tab's first page, depth 0, in
+   * place of any search open, the pages above it closed. Null where it opens nothing: read-only mode, or a person the Library can't
+   * take, which the caller says in a toast.
+   */
+  fun library(
+    navigation: Navigation,
+    policy: Policy,
+    view: LibraryView,
+    user: String?,
+    start: de.opennoodle.gallery.core.rest.search.SearchStart,
+    spaces: de.opennoodle.gallery.core.rest.search.SearchSpaces,
+    place: (Int) -> SearchAnchor? = { null },
+  ): Navigation? {
+    if (!policy.canSearch) return null
+    val move = start.into(SearchScope.Photos(view), spaces) ?: return null
+    val base = navigation.copy(tab = Tab.Photos, pages = emptyList(), search = null)
+    return start(base, policy, view, user, start.state.copy(filters = move.kept), place)
+  }
+
   fun encode(scope: SearchScope): String = SearchJson.encode(scope)
 
   fun encode(state: SearchState): String = SearchJson.encode(state)
