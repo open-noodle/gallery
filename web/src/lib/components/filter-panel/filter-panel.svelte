@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AspectFilter from '#lib/gallery/filter-panel/aspect-filter.svelte';
   import { Icon } from '@immich/ui';
   import { mdiClose, mdiTune } from '@mdi/js';
   import { untrack, type Snippet } from 'svelte';
@@ -136,6 +137,7 @@
       isFavorite: filters.isFavorite,
       isNotInAlbum: filters.isNotInAlbum,
       isInAlbum: filters.isInAlbum,
+      aspectClasses: filters.aspectClasses,
       sortOrder: filters.sortOrder,
       dateAfter: filters.dateAfter,
       dateBefore: filters.dateBefore,
@@ -388,6 +390,7 @@
     media: $t('media_type'),
     favorites: $t('favorites'),
     albums: $t('albums'),
+    aspect: $t('filter_aspect_ratio'),
     text: $t('filter_text'),
   });
 
@@ -686,6 +689,9 @@
       case 'albums': {
         return filters.isNotInAlbum === true || filters.isInAlbum === true;
       }
+      case 'aspect': {
+        return (filters.aspectClasses?.length ?? 0) > 0;
+      }
       case 'timeline': {
         return (
           filters.dateAfter !== undefined || filters.dateBefore !== undefined || filters.selectedYear !== undefined
@@ -914,6 +920,14 @@
                         isNotInAlbum: value === 'none' || undefined,
                       });
                     }}
+                  />
+                {:else if section === 'aspect'}
+                  <AspectFilter
+                    selected={filters.aspectClasses ?? []}
+                    available={config.suggestionsProvider && currentSuggestions
+                      ? (currentSuggestions.aspectClasses ?? [])
+                      : undefined}
+                    onChange={(value) => updateFilters({ ...filters, aspectClasses: value })}
                   />
                 {:else if section === 'text'}
                   <TextFilter
