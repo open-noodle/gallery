@@ -140,6 +140,8 @@ fun SearchScreen(host: TabHost, model: SearchModel, pictures: SearchPictures, ho
   SideEffect { pictures.index = index }
 
   var sheet by rememberSaveable { mutableStateOf<Sheet?>(null) }
+  // The pane beside the photos is no longer kept in the settings (Android search spec D10: it goes with the Filters page).
+  var paneChoice by rememberSaveable { mutableStateOf<Boolean?>(null) }
   val ranked = index?.isRanked == true
   val timeline = rememberTimelineState()
   val overview = rememberOverviewState()
@@ -174,7 +176,7 @@ fun SearchScreen(host: TabHost, model: SearchModel, pictures: SearchPictures, ho
 
   BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).testTag("search").graphicsLayer { alpha = enter.value }) {
     val wide = maxWidth >= WIDE
-    val paneOpen = wide && (prefs.pane ?: (maxHeight >= 480.dp))
+    val paneOpen = wide && (paneChoice ?: (maxHeight >= 480.dp))
     Row(Modifier.fillMaxSize()) {
       Box(Modifier.weight(1f).fillMaxHeight()) {
         val shown = snapshot
@@ -187,7 +189,7 @@ fun SearchScreen(host: TabHost, model: SearchModel, pictures: SearchPictures, ho
         Head(
           model, state, options, capabilities, answer, total, online, words, wide, paneOpen,
           onSheet = { haptics.play(Haptic.Tick); sheet = it },
-          onPane = { model.prefs { p -> p.copy(pane = !paneOpen) } },
+          onPane = { paneChoice = !paneOpen },
           modifier = Modifier.fillMaxWidth().onSizeChanged { headHeight = it.height },
         )
         Message(answer, state.isEmpty, words, model::retry, Modifier.align(Alignment.Center).padding(top = head))

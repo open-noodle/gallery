@@ -130,6 +130,8 @@ import de.opennoodle.gallery.core.rest.connect.SignIn
 import de.opennoodle.gallery.core.rest.links.LiveSharedLinks
 import de.opennoodle.gallery.core.rest.links.SharedLinks
 import de.opennoodle.gallery.core.rest.memories.LiveMemoryLists
+import de.opennoodle.gallery.core.rest.search.migrated
+import de.opennoodle.gallery.core.rest.search.needsMigration
 import de.opennoodle.gallery.core.rest.transfer.Downloads
 import de.opennoodle.gallery.core.rest.transfer.OutgoingShares
 import de.opennoodle.gallery.core.sync.AssetMutations
@@ -281,7 +283,10 @@ class AppCore(
   private fun picture(account: AccountKey) = PictureFile(pictures.resolve(account.local))
 
   val appSettings: AppSettingsPort =
-    SettingsFile(app.noBackupFilesDir.resolve("settings.json"), Dispatchers.IO.limitedParallelism(1).asExecutor(), problem("app settings"))
+    SettingsFile(app.noBackupFilesDir.resolve("settings.json"), Dispatchers.IO.limitedParallelism(1).asExecutor(), problem("app settings")).apply {
+      // Search's hidden sections become the Filters page's Hidden widgets, once (Android search spec D10).
+      if (state.value.search.needsMigration) change { it.copy(search = it.search.migrated()) }
+    }
 
   private val shownInWidgets = WidgetStore(app.noBackupFilesDir.resolve("widgets"), onProblem = problem("widgets"))
   private val clearWidgets = shownInWidgets.sessionEnd { scope.launch { Widgets.redraw(app, ::widgetProblem) } }

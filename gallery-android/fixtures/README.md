@@ -13,6 +13,7 @@ gallery-android/fixtures/
   sync/canonical-schema.json             table names, columns, primary keys of the canonical export
   backup/flutter_queries.json            the SQL of BackupRepository as it reaches SQLite, with its tables
   actions/appendix-b.json                the action matrix (spec appendix B)
+  search_layout/search_layout.json       search's widget layout and catalogue, from the iOS build's tests (below)
 mobile/test/gallery/native_fixtures/     the Dart exporters (they are tests)
 ```
 
@@ -119,6 +120,42 @@ combination whose mixed-radix digits over `inputs` (first input most significant
   exporter checks that no two orders are equal, so a comparator reading the wrong field is caught.
 - **Actions**: see above. Fixture-only cases have ids starting `[fixture-only]`; they have no Dart test behind them.
 
+## Search layout (`search_layout`, shared with iOS)
+
+`specs/2026-12-05-android-search-design.md`, section 6 ("Shared fixtures with iOS"). Unlike the Dart suites, this file has no exporter:
+its cases were written from the assertions of the iOS build's tests (`gallery-ios/Tests/CoreModelTests/SearchLayoutTests.swift`,
+`SearchLayoutEditingTests.swift`, `SearchWidgetsTests.swift`, `SearchQuickBarTests.swift`), one case per Swift test, and both apps replay
+it. A case either app changes fails the other until both agree. What a Swift test checks of random layouts (200 packed layouts, 300
+drops) is a property, not an answer, so it stays a test in each app.
+
+- Ids and sizes are `searchLayout`'s stored names (spec 11.2). An entry is `[id, size]`; a placed widget is `"id row,column CxR"`.
+- `gated` lists the ids a page or server does not show (the `isShown` predicate is false for them); `catalogue` narrows the widgets
+  `read` places by their `introduced` rule, and `introducedHidden` marks those introduced as hidden.
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `pack` | `entries`, `columns` | `{placed}` in the order given |
+| `spans` | `columns` | `{spans}`, one `CxR` per size in `tile strip small row medium large` order |
+| `layout` | `text` (the stored `searchLayout`, or null), `catalogue`, `introducedHidden`, `gated`, `ops` | `{results}`, one per op |
+| `landedCentres` | `grid` (`width columns cell gap`), `entries`, `lifted`, optional `only: "x"` | `{centres: [[x, y]]}` or `{x}` |
+| `inserting` | `entries`, `lifted`, `at` | `{ids}` |
+| `gap` | `at`, `lead`, `delay`, `updates: [{distances, now}]` | `{moved, index}` after each update |
+| `gapDrop` | `grid`, `entries`, `lifted`, `copy: [x, y]`, `lead`, `delay`, `times` | `{liftedColumn}`: where the lifted widget packs after the gap settles |
+| `resized` | `id`, `from`, `current`, `dx`, `dy`, `nearRightEdge`, `columns`, `pitch: [x, y]`, `bias`, optional `room` | `{size}` |
+| `autoscroll` | `zone`, `most`, `finger`, `top`, `bottom` | `{speed}` |
+| `catalogue` | `ask`: `ids`, `sizes`, `sizeSpans`, `sizeNameKeys`, `defaultLayout`, `defaultQuick`, `introducedHidden`, `adjustable`, `waitingForLists` | one key per fact asked |
+| `countWithout` | `months: [[year, month, count]]`, `mediaTypes: [[TYPE, count]]` (lists not given are not loaded) | `{counts}`, per widget in catalogue order |
+| `shown` | `server: "stock"`, `scope: "photos"`, optional `ids` | `{ids}` the page shows, with no options |
+| `requires` | `id` | `{stock, gallery}`: whether its server gate passes |
+
+`layout` ops run in order on one layout read from `text`. Queries answer a value: `readable`, `edited`, `drawn` and `drawnIds` (with an
+optional `limit`), `drawnHas`, `drawnFirst`, `drawnLast`, `hiddenIds`, `quickIds`, `quickDrawn`, `storedQuick`, `isQuickFull`, `isNew`
+(catalogue order), `toStore`, `text`, `stored` (`{widgets, hidden, quick}` as stored), `packed` (the drawn widgets placed, optional
+`limit`), `inPackedOrder` (the stored widgets in packed order, without changing the layout), `position` (`[index, count]`), and
+`roundTrips` (reading `toStore` back gives the same lists). Edits answer null: `move` (`id`, `to`), `resize` (`id`, `size`), `hide`,
+`restore`, `reset`, `removeQuick`, `moveQuick` (`id`, `to`), `markEdited`; or a boolean, true when the layout changed: `addQuick`,
+`moveEarlier`, `moveLater`, `moveToStart`, `moveToEnd`. `stepSize` resizes to the handle's next size and answers it.
+
 ## Kotlin runner
 
 `gallery-android/testing/fixtures` (`:testing:fixtures`, test support, plain JVM, seen by other modules only through `testImplementation`):
@@ -137,6 +174,8 @@ combination whose mixed-radix digits over `inputs` (first input most significant
 
 - The sync scenarios run in `core:sync` (`SyncFixtureTest`): the engine against a server that answers as recorded, compared
   after every sync call. What it does instead where a scenario is tagged `native-differs` or `native-undefined` is written there.
+
+- `search_layout` runs in `core:rest` (`SearchLayoutFixtureTest`, one JUnit test per case), beside the search code it exercises.
 
 - The action matrix and the viewer's table run in `core:api` (`ActionFixtureTest`, `ViewerFixtureTest`), row by row, with device deletion
   allowed, as the Flutter app has it. What differs while it is off is `EligibilityTest`'s.

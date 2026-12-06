@@ -22,6 +22,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
@@ -72,10 +73,17 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
   override suspend fun capabilities(): SearchCapabilities {
     val version = read(listOf("server", "version"), ServerVersion.serializer()) ?: return SearchCapabilities.Stock
     // A stock server's features lack keys others have; what cannot be read is unknown, and the version decides.
-    val features = try {
-      read(listOf("server", "features"), ServerFeatures.serializer())
+    val answer = try {
+      read(listOf("server", "features"), JsonObject.serializer())
     } catch (_: AppException) {
       null
+    }
+    val features = answer?.let {
+      try {
+        ApiCaller.json.decodeFromJsonElement(ServerFeatures.serializer(), it)
+      } catch (_: SerializationException) {
+        null
+      }
     }
     val known = ServerFacts(version, features ?: ServerFeatures()).capabilities()
     val isGallery = Capability.SharedSpaces in known
@@ -87,6 +95,7 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
       smartSearch = features?.smartSearch == true,
       ocr = features?.ocr == true,
       viewerFavorites = Capability.ViewerFavorites in known,
+      features = answer?.filterValues { (it as? JsonPrimitive)?.takeIf { p -> !p.isString }?.booleanOrNull == true }?.keys.orEmpty(),
     )
   }
 
