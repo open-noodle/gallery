@@ -191,6 +191,9 @@ class AddResult(
   val error: AppError? = failed.values.firstOrNull(),
 ) {
   val isSuccess: Boolean get() = error == null && left.isEmpty()
+
+  /** Something went in, or is on its way, whatever happened to the rest: a picker closes on it. */
+  val hasAdded: Boolean get() = added.isNotEmpty() || uploading.isNotEmpty()
 }
 
 /** What removing photos from a space did. [albums] hold those [kept]: empty when a library does, null when it is not known. */

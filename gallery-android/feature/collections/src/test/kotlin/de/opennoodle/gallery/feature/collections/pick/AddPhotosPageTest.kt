@@ -13,10 +13,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.opennoodle.gallery.core.api.AddResult
 import de.opennoodle.gallery.core.api.CollectionTarget
 import de.opennoodle.gallery.core.api.LibraryView
 import de.opennoodle.gallery.core.api.SpacePick
 import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.feature.collections.FakeCollections
@@ -68,6 +70,32 @@ class AddPhotosPageTest {
     compose.waitForIdle()
     assertEquals(listOf(RemoteId(1, 3)), collections.added.single().second.map { it.remote })
     assertEquals(listOf("Added 1 asset to the album"), done)
+  }
+
+  @Test
+  fun `some refused by the server still close the picker, and it says how many went`() {
+    // An own photo and one a space shares: the server adds the first and says no_permission for the second.
+    collections.addAnswer = { _, photos ->
+      val ids = photos.mapNotNull { it.remote }
+      AddResult(ids.take(1), emptyList(), emptyList(), ids.drop(1).associateWith { AppError.Forbidden }, emptyList())
+    }
+    show(CollectionTarget.Album(id("Alps")))
+    compose.onNodeWithTag("tile:0").performClick()
+    compose.onNodeWithTag("tile:1").performClick()
+    compose.onNodeWithTag("add-photos-done").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf("Added 1 out of 2 assets to the album"), done)
+  }
+
+  @Test
+  fun `all refused keeps the picker open and says they cannot be added`() {
+    collections.addAnswer = { _, photos -> AddResult(emptyList(), emptyList(), emptyList(), photos.mapNotNull { it.remote }.associateWith { AppError.Forbidden }, emptyList()) }
+    show(CollectionTarget.Album(id("Alps")))
+    compose.onNodeWithTag("tile:0").performClick()
+    compose.onNodeWithTag("add-photos-done").performClick()
+    compose.waitForIdle()
+    assertEquals(emptyList<String>(), done)
+    compose.onNodeWithText("Asset cannot be added to the album").assertExists()
   }
 
   @Test

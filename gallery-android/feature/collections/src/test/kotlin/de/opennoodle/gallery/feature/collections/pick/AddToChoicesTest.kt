@@ -93,5 +93,10 @@ class AddToChoicesTest {
     assertEquals("Already in Alps", albumMessage(AddResult(emptyList(), listOf(one), emptyList(), emptyMap(), emptyList()), "Alps", strings))
     assertEquals("Asset cannot be added to the album", albumMessage(AddResult(emptyList(), emptyList(), emptyList(), mapOf(one to AppError.Forbidden), emptyList()), "Alps", strings))
     assertEquals("Added to Alps", albumMessage(AddResult(emptyList(), emptyList(), listOf(DeviceKey("v", "1", 1)), emptyMap(), emptyList()), "Alps", strings))
+    // Some went, some the server refused (`assets_added_to_album_partial_count`, as the iOS app says it).
+    assertEquals(
+      "Added 1 out of 2 assets to the album",
+      albumMessage(AddResult(listOf(one), emptyList(), emptyList(), mapOf(id("b") to AppError.Forbidden), emptyList()), "Alps", strings),
+    )
   }
 }

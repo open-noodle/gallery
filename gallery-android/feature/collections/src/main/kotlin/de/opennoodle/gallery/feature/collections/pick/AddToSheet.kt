@@ -49,6 +49,7 @@ import de.opennoodle.gallery.core.api.spaceAccess
 import de.opennoodle.gallery.core.api.spaceTargets
 import de.opennoodle.gallery.core.api.spacesToAddTo
 import de.opennoodle.gallery.core.rest.search.ListMatch
+import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.feature.collections.CollectionIcons
@@ -104,13 +105,32 @@ class AddToChoices(
 /** What adding said, for whoever picked. [clear]: all of it went, so nothing stays selected. */
 class AddedMessage(val text: String, val clear: Boolean, val done: List<RemoteId>, val opened: RemoteId? = null)
 
-/** Says what came of adding to an album (`gallery_action.notifier.dart`). */
-fun albumMessage(result: AddResult, album: String, strings: Strings): String = when {
-  result.added.isNotEmpty() || result.uploading.isNotEmpty() -> strings.get(S.add_to_album_bottom_sheet_added, "album" to album)
-  result.error == null && result.already.isNotEmpty() -> strings.get(S.add_to_album_bottom_sheet_already_exists, "album" to album)
-  result.failed.isNotEmpty() && result.added.isEmpty() -> strings.get(S.assets_cannot_be_added_to_album_count, "count" to result.failed.size)
-  else -> strings.get(S.scaffold_body_error_occurred)
+/**
+ * Says what came of adding to an album (`gallery_action.notifier.dart`, `remote_album.page.dart`; the iOS app's `AddMessage`). The
+ * server answers photo by photo: some may go while it refuses others (another's photo a space shares: `no_permission`), and then it
+ * says how many of how many. [album]: null where the page is the album, which then counts.
+ */
+fun albumMessage(result: AddResult, album: String?, strings: Strings): String {
+  val there = result.added.size + result.already.size
+  val named = album ?: strings.get(S.album)
+  return when {
+    there == 0 && result.uploading.isEmpty() -> when {
+      result.failed.isEmpty() && result.left.isEmpty() -> strings.get(S.add_to_album_bottom_sheet_already_exists, "album" to named)
+      result.failed.isEmpty() -> strings.get(S.add_to_album_bottom_sheet_some_local_assets)
+      result.failed.values.all(::isAnswer) -> strings.get(S.assets_cannot_be_added_to_album_count, "count" to result.failed.size)
+      else -> strings.get(S.errors_error_adding_assets_to_album)
+    }
+    result.failed.isNotEmpty() ->
+      strings.get(S.assets_added_to_album_partial_count, "successCount" to there, "totalCount" to there + result.failed.size)
+    result.left.isNotEmpty() && result.uploading.isEmpty() -> strings.get(S.add_to_album_bottom_sheet_some_local_assets)
+    result.added.isEmpty() && result.uploading.isEmpty() -> strings.get(S.add_to_album_bottom_sheet_already_exists, "album" to named)
+    album != null -> strings.get(S.add_to_album_bottom_sheet_added, "album" to album)
+    else -> strings.get(S.assets_added_to_album_count, "count" to result.added.size + result.uploading.size)
+  }
 }
+
+/** The server looked at the photo and said no (rather than not answering). */
+private fun isAnswer(error: AppError): Boolean = error == AppError.Forbidden || error == AppError.Gone || error is AppError.Validation
 
 /** The same for a space, or an album of one. Counts what was asked for, as the Flutter app does. */
 fun spaceMessage(result: AddResult, asked: Int, inAlbum: Boolean, strings: Strings): String = when {
@@ -167,7 +187,7 @@ fun AddToContent(
     scope.launch {
       val going = if (target is CollectionTarget.Album) photos else (spaceTargets(selection, context.viewer, pick) as? SpaceTargets.Open)?.assets?.map { it.ref }.orEmpty()
       val result = collections.add(target, going).await()
-      haptics.play(if (result.isSuccess) Haptic.Confirm else Haptic.Reject)
+      haptics.play(if (result.isSuccess || result.hasAdded) Haptic.Confirm else Haptic.Reject)
       onAdded(AddedMessage(message(result), result.isSuccess, result.added + result.already))
       busy = false
     }

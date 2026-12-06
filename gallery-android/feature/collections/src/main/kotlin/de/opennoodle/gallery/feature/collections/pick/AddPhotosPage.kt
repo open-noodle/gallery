@@ -73,8 +73,7 @@ class AddPhotosModel(
 
 /** Says what came of it, in the words of the page it was opened from. */
 internal fun addedText(target: CollectionTarget, result: AddResult, asked: Int, strings: Strings): String = when (target) {
-  is CollectionTarget.Album ->
-    if (result.isSuccess) strings.get(S.assets_added_to_album_count, "count" to result.added.size + result.uploading.size) else strings.get(S.errors_error_adding_assets_to_album)
+  is CollectionTarget.Album -> albumMessage(result, null, strings)
   is CollectionTarget.Space -> spaceMessage(result, asked, false, strings)
   is CollectionTarget.SpaceAlbum -> spaceMessage(result, asked, true, strings)
 }
@@ -100,9 +99,11 @@ fun AddPhotosPage(model: AddPhotosModel, grid: PhotoGrid, context: CollectionCon
             scope.launch {
               val result = model.add(going)
               busy = false
-              haptics.play(if (result.isSuccess) Haptic.Confirm else Haptic.Reject)
+              // Back to the album once anything went: what the server refused is said, not kept selected (Flutter closes first).
+              val went = result.isSuccess || result.hasAdded
+              haptics.play(if (went) Haptic.Confirm else Haptic.Reject)
               val text = addedText(model.target, result, going.size, strings)
-              if (result.isSuccess) {
+              if (went) {
                 selection.clear()
                 onDone(text)
               } else {
