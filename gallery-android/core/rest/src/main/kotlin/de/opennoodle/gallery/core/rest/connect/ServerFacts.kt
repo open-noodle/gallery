@@ -206,6 +206,9 @@ enum class VersionNotice {
       return when {
         // Only who can update the server is told, and only of a release there is.
         server < app || (latest != null && server < latest) -> ServerOutOfDate.takeIf { isAdmin && latest != null }
+        // A server past the newest release runs a build of its own: no app has been released for it, so none is offered (changed from
+        // `server_info.provider.dart`, which offers one; owner, 2026-12-06).
+        latest != null && latest < server -> null
         // A newer Immich is ahead of the one this app is based on, whatever the user does about it.
         app < server && app.differenceTo(server).let { if (facts.isStockImmich) it == ServerVersion.Part.Major else it != ServerVersion.Part.Patch } -> AppOutOfDate
         else -> null

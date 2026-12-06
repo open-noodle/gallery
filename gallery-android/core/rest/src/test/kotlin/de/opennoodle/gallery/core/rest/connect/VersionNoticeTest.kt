@@ -49,6 +49,17 @@ class VersionNoticeTest {
   }
 
   @Test
+  fun `a server ahead of the newest release says nothing of the app, as there is no newer app to get`() {
+    for (admin in listOf(true, false)) {
+      // The owner's: a 5.12.0 build while 5.11.1 is the newest release, and this app 5.11.1. Flutter's rule calls the app outdated.
+      assertNull(notice("5.12.0", "5.11.1", admin))
+      assertNull(notice("6.0.0-rc.1", "5.11.1", admin))
+      // A release there is still is.
+      assertEquals(VersionNotice.AppOutOfDate, notice("5.12.0", "5.12.0", admin))
+    }
+  }
+
+  @Test
   fun `a stock Immich is compared with the Immich the app is based on`() {
     val stock = ServerFeatures(passwordLogin = true, realtimeTranscoding = false)
     fun notice(server: String, latest: String?) = VersionNotice.of(ServerFacts(v(server), stock, latest = latest?.let(::v)), AppVersions(v("5.11.1"), v("3.4.2")), isAdmin = true)
