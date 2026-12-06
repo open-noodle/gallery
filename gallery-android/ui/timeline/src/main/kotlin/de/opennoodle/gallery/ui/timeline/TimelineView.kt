@@ -668,7 +668,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
 
   private fun paint() {
     val canvas = canvas ?: return
-    if (seeThrough.shown > 0f) seeThrough.paint(canvas, width, height, topInset, paintGrid) else painter.paint(canvas, frameAt)
+    if (seeThrough.shown > 0f) seeThrough.paint(canvas, width, height, topInset, model.metrics.photosFrom, paintGrid) else painter.paint(canvas, frameAt)
     if (scrubberLayer == null) scrubber.paint(canvas)
   }
 

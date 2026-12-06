@@ -14,9 +14,11 @@ import kotlin.math.min
 
 /**
  * Under the title, while photos are scrolled under it: they blur and darken towards the top, and what stands on it turns white, as
- * in the system's Photos app (iOS `Scrim`). Full strength down to [SOLID] dp below the system's bar, then eased out to nothing at
- * [HEIGHT] dp: no line where it stops. The blur is of the grid's own drawing (Android 12 and later); before that, the tint alone.
- * Light and dark alike.
+ * in the system's Photos app (iOS `Scrim`). As iOS's, it covers the whole header: full strength down to where the header's row ends,
+ * [ROW_GAP] dp above where the photos begin, then eased out to nothing [END] dp above them: no line where it stops. Dark enough that
+ * white has 3:1 also where no photo is under it and the page's light ground shows (owner, 2026-12-06: the title was invisible there);
+ * iOS gets that darkness from its dark material, here the tint gives it alone. The blur is of the grid's own drawing (Android 12 and
+ * later); before that, the tint alone. Light and dark alike.
  */
 internal class SeeThroughTop(private val dp: Float) {
   /** 0 to 1: how far it has come in. */
@@ -38,12 +40,13 @@ internal class SeeThroughTop(private val dp: Float) {
     return shown != to
   }
 
-  fun height(topInset: Float) = topInset + HEIGHT * dp
+  /** Where it ends: just above where the photos begin, and never less than the old band below the system's bar. */
+  fun height(topInset: Float, photosFrom: Float) = maxOf(photosFrom - END * dp, topInset + MIN_HEIGHT * dp)
 
   /** [body] draws the grid. Nothing is made while the band stays the same. */
-  fun paint(c: Canvas, width: Int, viewHeight: Int, topInset: Float, body: (Canvas) -> Unit) {
-    val high = height(topInset)
-    prepare(high, topInset)
+  fun paint(c: Canvas, width: Int, viewHeight: Int, topInset: Float, photosFrom: Float, body: (Canvas) -> Unit) {
+    val high = height(topInset, photosFrom)
+    prepare(high, maxOf(topInset, photosFrom - ROW_GAP * dp))
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && c.isHardwareAccelerated) paintBlurred(c, width, viewHeight, high, body) else body(c)
     tint.alpha = (255 * shown).toInt()
     c.drawRect(0f, 0f, width.toFloat(), high, tint)
@@ -73,11 +76,15 @@ internal class SeeThroughTop(private val dp: Float) {
     }
   }
 
-  private fun prepare(high: Float, topInset: Float) {
-    if (high == madeFor) return
+  private var solidFor = Float.NaN
+
+  /** Full strength down to [solid]. */
+  private fun prepare(high: Float, solid: Float) {
+    if (high == madeFor && solid == solidFor) return
     madeFor = high
-    val edge = ((topInset + SOLID * dp) / high).coerceIn(0f, 1f)
-    // Black 0.36 at the top to 0.22 where full strength ends, then eased out.
+    solidFor = solid
+    val edge = (solid / high).coerceIn(0f, 1f)
+    // Black TOP at the top to EDGE where full strength ends, then eased out.
     val stops = FloatArray(STEPS + 2)
     val tints = IntArray(STEPS + 2)
     val masks = IntArray(STEPS + 2)
@@ -96,14 +103,17 @@ internal class SeeThroughTop(private val dp: Float) {
   }
 
   companion object {
-    /** The band and its full-strength part, below the system's bar, in dp. */
-    const val HEIGHT = 62f
-    const val SOLID = 22f
+    /** Where full strength ends and where the band ends, in dp above where the photos begin (iOS: 44 and 4 points). */
+    const val ROW_GAP = 24f
+    const val END = 4f
+
+    /** A header shorter than this still has the band this far below the system's bar, in dp. */
+    const val MIN_HEIGHT = 62f
     const val FADE_MS = 240f
 
-    /** Darkness at the top and where full strength ends. */
-    const val TOP = .36f
-    const val EDGE = .22f
+    /** Darkness at the top and where full strength ends: white has 3:1 on the light ground down to there. */
+    const val TOP = .52f
+    const val EDGE = .46f
 
     /** How much of the blurred photos is over the sharp ones, and how far they blur, in dp. */
     private const val BLURRED = .55f

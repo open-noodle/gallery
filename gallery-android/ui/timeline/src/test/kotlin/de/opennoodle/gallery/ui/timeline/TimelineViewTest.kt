@@ -387,15 +387,16 @@ class TimelineViewTest {
     show()
     view.model.scrollTo(900.0)
     frames(40)
-    // Under the system's bar, at the edge of full strength (80 + 22 dp) and below the band (80 + 62 dp).
-    val ys = listOf(2f, 80 + 22 * dp - 2, 80 + 62 * dp + 4)
+    // Under the system's bar, where full strength ends with the header's row (24 dp above where the photos begin at 80 + 220), and
+    // below the band, which ends 4 dp above them.
+    val ys = listOf(2f, 300 - 24 * dp - 2, 300 - 4 * dp + 4)
     val plain = ys.map(::pixel)
     view.seeThroughTop = true
     frames(1)
-    assertTrue("fades in", Color.red(pixel(2f)) > Color.red(darkened(plain[0], .36f)) + 10 || Color.green(pixel(2f)) > Color.green(darkened(plain[0], .36f)) + 10)
+    assertTrue("fades in", Color.red(pixel(2f)) > Color.red(darkened(plain[0], SeeThroughTop.TOP)) + 10 || Color.green(pixel(2f)) > Color.green(darkened(plain[0], SeeThroughTop.TOP)) + 10)
     frames(20)
-    near(darkened(plain[0], .36f), pixel(ys[0]), "top")
-    near(darkened(plain[1], .22f), pixel(ys[1]), "full strength ends")
+    near(darkened(plain[0], SeeThroughTop.TOP), pixel(ys[0]), "top")
+    near(darkened(plain[1], SeeThroughTop.EDGE), pixel(ys[1]), "full strength ends")
     assertEquals("nothing below the band", plain[2], pixel(ys[2]))
     view.model.scrollTo(0.0)
     frames(1)
