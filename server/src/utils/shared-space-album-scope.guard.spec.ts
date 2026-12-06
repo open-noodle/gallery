@@ -309,6 +309,10 @@ const VIS_ALLOWLIST: Record<string, string> = {
   'shared-space.repository.ts::getLinkedAlbumsContainingAssets':
     "resolves linked-album id/name for the caller's OWN selected assetIds (remove-from-space message); returns album metadata only, no asset content",
   'shared-space.repository.ts::getSpacesLinkedToAlbum': 'returns space-album link metadata (ids/flags), not asset rows',
+  // Space people sync (specs/2026-12-04-space-people-sync-design.md): person rows and person-face links carry ids and
+  // person fields only; the faces themselves go through SharedSpaceAssetFaceSync, which is gated.
+  'space-people-sync.repository.ts::getUpserts':
+    'space person rows and { spaceId, personId, assetFaceId } links; no asset data',
   // #1041: resolves WHICH spaces/albums/libraries the caller has hidden from their own timeline.
   // Returns id lists used to build a subtraction predicate; it never selects from `asset`, so
   // there is no asset content for a visibility gate to protect. The gate belongs on the timeline
