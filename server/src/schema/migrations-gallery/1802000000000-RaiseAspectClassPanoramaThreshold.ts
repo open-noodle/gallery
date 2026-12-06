@@ -23,12 +23,15 @@ const createIndex = (expression: string) => `CREATE INDEX "asset_aspectClass_idx
 const rebuild = async (db: Kysely<any>, expression: string) => {
   await sql`DROP INDEX IF EXISTS "asset_aspectClass_idx";`.execute(db);
   await sql.raw(createIndex(expression)).execute(db);
-  const value = { type: 'index', name: 'asset_aspectClass_idx', sql: createIndex(expression) };
-  await sql`
-    INSERT INTO "migration_overrides" ("name", "value")
-    VALUES ('index_asset_aspectClass_idx', ${JSON.stringify(value)}::jsonb)
-    ON CONFLICT ("name") DO UPDATE SET "value" = EXCLUDED."value";
-  `.execute(db);
+  // A SQL literal, as 1800800000000 writes it: bound as a parameter, the driver encoded the JSON text a second
+  // time and stored a jsonb string instead of the object sql-tools compares against.
+  const value = JSON.stringify({ type: 'index', name: 'asset_aspectClass_idx', sql: createIndex(expression) });
+  await sql
+    .raw(
+      `INSERT INTO "migration_overrides" ("name", "value") VALUES ('index_asset_aspectClass_idx', '${value.replaceAll("'", "''")}'::jsonb) ` +
+        `ON CONFLICT ("name") DO UPDATE SET "value" = EXCLUDED."value";`,
+    )
+    .execute(db);
   await sql`ANALYZE "asset";`.execute(db);
 };
 
