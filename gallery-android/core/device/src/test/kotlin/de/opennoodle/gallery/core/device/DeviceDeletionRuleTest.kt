@@ -7,7 +7,7 @@ import java.io.File
 
 /**
  * Nothing deletes from the media store but one file, and that file nothing but behind [de.opennoodle.gallery.core.api.DeviceDeletionSwitch]
- * or an allowance for photos the server deleted (16d; owner, 2026-12-06). Every file that ships is read: all modules, the app included.
+ * or an allowance for photos the server deleted (16d; owner, 2026-12-06), the trash mirror's moves both ways included (33). Every file that ships is read: all modules, the app included.
  */
 class DeviceDeletionRuleTest {
   private class Rule(val pattern: Regex, val why: String, val files: Set<String> = emptySet())
@@ -46,6 +46,13 @@ class DeviceDeletionRuleTest {
         "  override suspend fun remove(files: List<DeviceKey>, trash: Boolean): Set<DeviceKey> {\n    if (!DeviceDeletionSwitch.isOn) return emptySet()",
       ),
     )
+    // Bringing files back out of the phone's trash (slice 33, mirroring) asks the switch first too.
+    assertTrue(
+      deleter.contains(
+        "  override suspend fun restore(files: List<DeviceKey>): Untrashed {\n    if (!DeviceDeletionSwitch.isOn) return Untrashed()",
+      ),
+    )
+    assertEquals(1, Regex("""override suspend fun restore\(""").findAll(deleter).count())
     // The allowance's own way is the only other one.
     assertEquals(1, Regex("""override suspend fun remove\(allowance: DeletedOnServerAllowance\)""").findAll(deleter).count())
     assertEquals(2, Regex("""override suspend fun remove\(""").findAll(deleter).count())
@@ -53,6 +60,10 @@ class DeviceDeletionRuleTest {
     val checked = source("CheckedDeletion.kt")
     assertTrue(checked.contains("this(types, originals, server, remover, DeviceDeletionSwitch.isOn,"))
     assertTrue(checked.contains("class CheckedDeletion internal constructor("))
+    // So does the trash mirror's.
+    val mirror = source("TrashMirrorCopies.kt")
+    assertTrue(mirror.contains("this(types, originals, remover, restorer, DeviceDeletionSwitch.isOn,"))
+    assertTrue(mirror.contains("class TrashMirrorCopies internal constructor("))
   }
 
   @Test
@@ -62,6 +73,7 @@ class DeviceDeletionRuleTest {
       "resolver.delete(uri, null, null)", "values.put(MediaStore.MediaColumns.IS_TRASHED, 1)", "class Mine : PhotoRemover {",
       "val r = PhotoRemover { _, _ -> emptySet() }", "object X : DeletedOnServerRemover {", "DeletedOnServerAllowance(keys)",
       "MediaStoreDeleter(app, questions)", "class Other : DeviceDeletion {", "RecoverableSecurityException",
+      "class Mine : PhotoRestorer {", "MediaStore.createTrashRequest(resolver, uris, false)", "class Other : DeviceTrashMirroring {",
     )) assertTrue(code, violations("Elsewhere.kt", code).isNotEmpty())
   }
 
@@ -73,10 +85,14 @@ class DeviceDeletionRuleTest {
       // AndroidDeviceLibrary discards its own download that never finished, a pending row no other app has seen.
       Rule(Regex("""(?i)resolver\.delete\("""), "a deletion through the content resolver", setOf("MediaStoreDeleter.kt", "AndroidDeviceLibrary.kt")),
       Rule(Regex("""IS_TRASHED\s*,"""), "a photo put into the phone's trash"),
-      Rule(Regex("""\b(PhotoRemover|DeletedOnServerRemover)\b"""), "another deleter", setOf("MediaStoreDeleter.kt", "CheckedDeletion.kt", "DeletedOnServerCopies.kt")),
+      Rule(
+        Regex("""\b(PhotoRemover|PhotoRestorer|DeletedOnServerRemover)\b"""), "another deleter",
+        setOf("MediaStoreDeleter.kt", "CheckedDeletion.kt", "DeletedOnServerCopies.kt", "TrashMirrorCopies.kt"),
+      ),
       Rule(Regex("""\bDeletedOnServerAllowance\("""), "an allowance made outside the checks", setOf("DeletedOnServerCopies.kt")),
       Rule(Regex("""\bMediaStoreDeleter\("""), "the deleter outside of what checks", setOf("AppGraph.kt", "MediaStoreDeleter.kt")),
       Rule(Regex("""(class|object)\s[^{]*:\s*[^{]*\bDeviceDeletion\b\s*\{"""), "another device deletion", setOf("DeviceDeletion.kt", "CheckedDeletion.kt")),
+      Rule(Regex("""(class|object)\s[^{]*:\s*[^{]*\bDeviceTrashMirroring\b\s*\{"""), "another trash mirror", setOf("TrashMirror.kt", "TrashMirrorCopies.kt")),
     )
   }
 }
