@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.db
 
+import de.opennoodle.gallery.core.api.thumbhashColor
 import de.opennoodle.gallery.core.model.RemoteId
 import java.time.ZoneId
 

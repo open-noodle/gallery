@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.app
 
+import androidx.compose.runtime.LaunchedEffect
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.feature.collections.albums.AlbumsTab
@@ -39,7 +40,10 @@ object Registry {
     val places = placeTabs(page).associateBy { it.tab }
     return Tab.entries.map { tab ->
       when (tab) {
-        Tab.Photos -> TabPage(tab) { PhotosTab(it, core().photos, core().photoPictures, hooks = core().photosHooks) }
+        Tab.Photos -> TabPage(tab) {
+          LaunchedEffect(core().session) { core().warmSearch() }
+          PhotosTab(it, core().photos, core().photoPictures, hooks = core().photosHooks)
+        }
         Tab.Albums -> TabPage(tab) { AlbumsTab(it, core().albumsModel, core().collectionPictures) }
         Tab.Spaces -> TabPage(tab) { SpacesTab(it, core().spacesModel, core().collectionPictures) }
         Tab.Library -> libraryTab({ core().library }, { core().libraryPictures }) { librarySlots(core()) }
