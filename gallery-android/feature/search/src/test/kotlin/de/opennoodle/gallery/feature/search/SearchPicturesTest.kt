@@ -63,14 +63,14 @@ class SearchPicturesTest {
   }
 
   @OptIn(ExperimentalRoborazziApi::class)
-  private fun picture(name: String, dark: Boolean = false, fontScale: Float = 1f) {
+  private fun picture(name: String, dark: Boolean = false, fontScale: Float = 1f, width: androidx.compose.ui.unit.Dp = 360.dp) {
     val model = SearchModel(SearchScope.Album("a"), NoServer, scope, SearchState(), Settings(), "me", MutableStateFlow(true), timing = SearchTiming(0, 0))
     compose.setContent {
       DeviceConfigurationOverride(DeviceConfigurationOverride.DarkMode(dark) then DeviceConfigurationOverride.FontScale(fontScale)) {
         ProvideStrings(rememberStringsLoader()) {
           CompositionLocalProvider(LocalMotionPolicy provides MotionPolicy.Reduced, LocalHaptics provides Haptics(LocalView.current)) {
             GalleryTheme {
-              Surface(Modifier.size(360.dp, 200.dp).testTag("window"), color = MaterialTheme.colorScheme.surface) {
+              Surface(Modifier.size(width, 200.dp).testTag("window"), color = MaterialTheme.colorScheme.surface) {
                 Box(Modifier.fillMaxSize()) {
                   SearchCount(model, null, Modifier.padding(16.dp))
                   SearchBar(model, {}, Modifier.align(Alignment.BottomCenter))
@@ -91,6 +91,10 @@ class SearchPicturesTest {
   @Test fun barDark() = picture("bar-dark", dark = true)
 
   @Test fun barLargeText() = picture("bar-font-150", fontScale = 1.5f)
+
+  /** A tablet's width: the field keeps its 480 dp at the foot's centre, alone there now that the steady bar leaves while searching (D2). */
+  @Test @Config(qualifiers = "w800dp-h1280dp-mdpi")
+  fun barTablet() = picture("bar-tablet", width = 800.dp)
 
   private object NoServer : de.opennoodle.gallery.core.rest.search.SearchServer {
     override suspend fun capabilities() = error("not asked")

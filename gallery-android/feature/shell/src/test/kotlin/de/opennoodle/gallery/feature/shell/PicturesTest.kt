@@ -128,6 +128,12 @@ class PicturesTest {
 
   @Test fun tabletLying() = shell("tablet-lying", DpSize(Tablet.height, Tablet.width), dark = true)
 
+  /** Searching on a tablet: the steady bar has left, as on phones, and nothing stands under the field (D2). */
+  @Test fun tabletSearch() {
+    stage.navigation = Navigation(search = SearchAt(Tab.Photos, 0, Page.rootOf(Tab.Photos), "{}"))
+    shell("tablet-search", Tablet)
+  }
+
   // The account sheet
 
   private val account = AccountState(

@@ -296,7 +296,7 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
     if (target != Tab.Spaces || Capability.SharedSpaces in state.capabilities) hosts.getValue(target).tap(TabTap(again))
   }
 
-  // Search where you are (4.7); read-only mode refuses it. Tapped again on a tablet's steady bar, it ends the search.
+  // Search where you are (4.7); read-only mode refuses it. The bar leaves while searching (D2): the field's ✕ and Back end it.
   fun search() {
     val page = content.search ?: return
     if (!state.policy.canSearch) return haptics.play(Haptic.Reject)
@@ -398,11 +398,11 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
     }
     if (window.rail) {
       // A phone lying down: the rail hides while searching (5.4).
-      if (!(searchShown || listShown) || window.both) Rail(bar, host.grouping, host.display, ::tapped, ::search, Modifier.align(Alignment.CenterStart))
+      if (!(searchShown || listShown)) Rail(bar, host.grouping, host.display, ::tapped, ::search, Modifier.align(Alignment.CenterStart))
     } else {
       val shown = host
-      // On phones the dock leaves for the field; a tablet's steady bar stays, with Search lit (D2).
-      val hidden = shown.selecting || keyboard || ((searchShown || listShown) && !window.both)
+      // The dock leaves for the field on every window, a tablet's steady bar too (D2, the owner, 2026-12-06).
+      val hidden = shown.selecting || keyboard || searchShown || listShown
       AnimatedVisibility(
         !hidden, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom).zIndex(5f),
         enter = slideInVertically(policy.movement(Spring.ChromeIn)) { it + 120 } + fadeIn(policy.fade()),
