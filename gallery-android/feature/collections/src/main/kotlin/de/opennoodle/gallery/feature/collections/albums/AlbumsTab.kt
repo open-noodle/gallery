@@ -81,10 +81,11 @@ import de.opennoodle.gallery.feature.collections.CollectionIcons
 import de.opennoodle.gallery.feature.collections.CollectionPictures
 import de.opennoodle.gallery.feature.collections.Messages
 import de.opennoodle.gallery.feature.collections.Note
-import de.opennoodle.gallery.feature.collections.SkeletonRows
+import de.opennoodle.gallery.ui.design.components.SkeletonRows
 import de.opennoodle.gallery.feature.collections.SwipeToAsk
 import de.opennoodle.gallery.feature.collections.Thumbnail
 import de.opennoodle.gallery.ui.design.components.Confirm
+import de.opennoodle.gallery.ui.design.components.CoverRow
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.Press
 import de.opennoodle.gallery.ui.design.components.RoundButton
@@ -399,23 +400,10 @@ private fun AlbumCard(
 
 @Composable
 private fun AlbumRow(album: Album, state: AlbumsState, pictures: CollectionPictures, delete: CollectionAccess, onOpen: () -> Unit, onDelete: () -> Unit) {
-  val source = remember { MutableInteractionSource() }
   val deleteLabel = tr(S.delete_album)
-  Row(
-    Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag("album:${album.id}").clip(MaterialTheme.shapes.medium)
-      .background(MaterialTheme.colorScheme.surface)
-      .clickable(source, null, role = Role.Button, onClick = onOpen)
-      .semantics(mergeDescendants = true) {
-        if (delete == CollectionAccess.Allowed) customActions = listOf(CustomAccessibilityAction(deleteLabel) { onDelete(); true })
-      }
-      .focusRing(source, MaterialTheme.shapes.medium).pressed(source, Press.Card).padding(6.dp),
-    Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
-  ) {
-    Thumbnail(album.cover?.ref?.remote, pictures, MaterialTheme.shapes.small, Modifier.size(60.dp))
-    Column(Modifier.weight(1f)) {
-      Text(album.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-      Text(albumLine(album, state), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
-    }
+  val actions = if (delete == CollectionAccess.Allowed) listOf(CustomAccessibilityAction(deleteLabel) { onDelete(); true }) else emptyList()
+  CoverRow(album.name, albumLine(album, state), "album:${album.id}", onOpen, actions = actions) { modifier ->
+    Thumbnail(album.cover?.ref?.remote, pictures, MaterialTheme.shapes.small, modifier)
   }
 }
 

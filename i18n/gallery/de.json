@@ -1643,6 +1643,7 @@
   "rotated_count_failed": "{count, plural, one {# konnte nicht gedreht werden} other {# konnten nicht gedreht werden}}",
   "search_albums_and_spaces": "Alben und Spaces durchsuchen",
   "search_count_grouping": "{count} · {grouping}",
+  "search_edit_filters": "Filter bearbeiten",
   "search_everywhere": "Überall suchen",
   "search_filter_date_since": "Ab {date}",
   "search_filter_date_until": "Bis {date}",

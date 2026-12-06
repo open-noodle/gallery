@@ -221,16 +221,6 @@ internal fun OfflineMark() {
   Icon(Icons.CloudOff, tr(S.offline), Modifier.padding(horizontal = 8.dp).size(20.dp).testTag("offline"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** The shape of rows to come, at rest. */
-@Composable
-internal fun SkeletonRows(rowHeight: Dp, modifier: Modifier = Modifier, rows: Int = 6) {
-  Column(modifier.fillMaxWidth().testTag("skeleton").padding(horizontal = 14.dp).semantics { }, Arrangement.spacedBy(12.dp)) {
-    repeat(rows) {
-      Spacer(Modifier.fillMaxWidth().height(rowHeight).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 1f - it * .12f)))
-    }
-  }
-}
-
 /** Why a change was not made, in a sentence; [what] is what was tried. */
 @Composable
 internal fun failure(error: AppError?, what: StringKey): String = when {

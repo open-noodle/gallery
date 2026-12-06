@@ -1654,6 +1654,7 @@
   "rotated_count_failed": "{count, plural, one {# 個無法旋轉} other {# 個無法旋轉}}",
   "search_albums_and_spaces": "搜尋相簿和 Spaces",
   "search_count_grouping": "{count} · {grouping}",
+  "search_edit_filters": "編輯篩選器",
   "search_everywhere": "全域搜尋",
   "search_filter_date_since": "{date} 起",
   "search_filter_date_until": "截至 {date}",

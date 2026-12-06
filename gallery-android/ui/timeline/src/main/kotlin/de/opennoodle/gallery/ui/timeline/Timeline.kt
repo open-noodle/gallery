@@ -263,7 +263,8 @@ fun Timeline(
         grid.rules = options.rules
         grid.isSelectable = options.isSelectable
         grid.isSmoothScrubbing = options.smoothScrubbing
-        grid.hasScrubber = options.hasScrubber && snapshot?.order != TimelineOrder.Ranked
+        // Ranked photos have a scrubber too, which says where in them it is (search spec 21d).
+        grid.hasScrubber = options.hasScrubber
         grid.hold = hold
         grid.seeThroughTop = seeThroughTop
         with(density) { grid.setRoom(room.topInset.toPx(), room.bottomInset.toPx(), room.head.toPx(), room.foot.toPx(), laneHeight.toFloat()) }

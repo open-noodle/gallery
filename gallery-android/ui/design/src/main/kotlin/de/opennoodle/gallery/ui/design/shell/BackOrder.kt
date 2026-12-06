@@ -11,8 +11,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.Flow
 
-/** What back leaves, last first (4.8). A page's own layers come before the page. */
-enum class BackLayer { Tab, Page, Search, Selection, Viewer, Details, Zoom }
+/**
+ * What back leaves, last first (4.8). A page's own layers come before the page. [Sheet] is a search's picker (search spec 5.1),
+ * which goes before the selection and the search.
+ */
+enum class BackLayer { Tab, Page, Search, Selection, Sheet, Viewer, Details, Zoom }
 
 /** A back gesture on its way. [fromRight]: it started at the right edge of the screen. */
 data class BackGesture(val progress: Float, val fromRight: Boolean = false)

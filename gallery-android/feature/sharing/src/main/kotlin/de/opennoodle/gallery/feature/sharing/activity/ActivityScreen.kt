@@ -86,7 +86,7 @@ import de.opennoodle.gallery.feature.sharing.Note
 import de.opennoodle.gallery.feature.sharing.SharingIcons
 import de.opennoodle.gallery.feature.sharing.SharingPage
 import de.opennoodle.gallery.feature.sharing.SharingPictures
-import de.opennoodle.gallery.feature.sharing.SkeletonRows
+import de.opennoodle.gallery.ui.design.components.SkeletonRows
 import de.opennoodle.gallery.feature.sharing.SwipeToAsk
 import de.opennoodle.gallery.feature.sharing.Thumbnail
 import de.opennoodle.gallery.feature.sharing.UserAvatar

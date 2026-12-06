@@ -44,7 +44,7 @@ import de.opennoodle.gallery.feature.collections.CollectionPictures
 import de.opennoodle.gallery.feature.collections.Content
 import de.opennoodle.gallery.feature.collections.MissingNote
 import de.opennoodle.gallery.feature.collections.Note
-import de.opennoodle.gallery.feature.collections.SkeletonRows
+import de.opennoodle.gallery.ui.design.components.SkeletonRows
 import de.opennoodle.gallery.feature.collections.UserAvatar
 import de.opennoodle.gallery.feature.collections.content
 import de.opennoodle.gallery.ui.design.components.MainButton

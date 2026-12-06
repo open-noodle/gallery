@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.ui.timeline
 
 import de.opennoodle.gallery.core.api.IndexSnapshot
+import de.opennoodle.gallery.core.api.TimelineOrder
 import de.opennoodle.gallery.ui.timeline.overview.Shades
 import de.opennoodle.gallery.ui.timeline.scrub.ScrubMark
 import de.opennoodle.gallery.ui.timeline.scrub.ScrubYear
@@ -80,7 +81,10 @@ class ScrubTrack(private val layout: GridLayout, private val snapshot: IndexSnap
 }
 
 /** The grid as something to scrub. */
-internal class GridScrubbed(private val model: GridModel, private val words: () -> DateWords?, private val scrollTo: (Double) -> Unit) : Scrubbed {
+internal class GridScrubbed(private val model: GridModel, private val words: () -> GridWords?, private val scrollTo: (Double) -> Unit) : Scrubbed {
+  /** Photos ranked by relevance (search spec 21d): no dates, so the scrubber says where in them it is, "38 of 412", and moves smoothly. */
+  private val isRanked: Boolean get() = model.snapshot?.order == TimelineOrder.Ranked
+
   /** Photos are ordered by the day they were taken. */
   var isOffered = true
 
@@ -115,6 +119,11 @@ internal class GridScrubbed(private val model: GridModel, private val words: () 
     get() {
       val snapshot = model.snapshot?.takeIf { it.size > 0 } ?: return null
       val words = words() ?: return null
+      if (isRanked) {
+        val at = model.topPosition().coerceIn(0, snapshot.size - 1)
+        said?.let { if (it.key == -1 - at) return it }
+        return ScrubMark(-1 - at, 0, words.position(at + 1, snapshot.size)).also { said = it }
+      }
       val day = snapshot.days[model.monthPosition().coerceIn(0, snapshot.size - 1)]
       val month = periodOf(day, Period.Month)
       said?.let { if (it.key == month) return it }
@@ -124,10 +133,11 @@ internal class GridScrubbed(private val model: GridModel, private val words: () 
 
   override fun scrubTo(fraction: Float) {
     val track = track() ?: return
-    scrollTo(if (isSmooth || !track.snaps) fraction * model.maxScroll() else track.snapped(fraction, model.metrics.readFrom))
+    scrollTo(if (isSmooth || isRanked || !track.snaps) fraction * model.maxScroll() else track.snapped(fraction, model.metrics.readFrom))
   }
 
   override fun step(by: Int) {
+    if (isRanked) return scrollTo((model.scroll + by * model.maxScroll() * RANKED_STEP).coerceIn(0.0, model.maxScroll()))
     scrollTo((track() ?: return).month(model.scroll, model.metrics.readFrom, by))
   }
 
@@ -135,6 +145,9 @@ internal class GridScrubbed(private val model: GridModel, private val words: () 
     for (k in it.indices) if (it[k] != 0) it[k] = Shades.ribbon(it[k])
   } ?: IntArray(parts)
 
-  override fun years(): List<ScrubYear> =
+  override fun years(): List<ScrubYear> = if (isRanked) emptyList() else
     words()?.let { words -> track()?.years()?.map { (year, at) -> ScrubYear(words.year(LocalDate.of(year, 1, 1)), at) } }.orEmpty()
 }
+
+/** A step of a ranked list, for keys and screen readers: a twentieth of it. */
+private const val RANKED_STEP = .05

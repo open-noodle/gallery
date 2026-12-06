@@ -89,6 +89,9 @@ import de.opennoodle.gallery.ui.design.components.GroupHeading
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.Problem
 import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.components.StarGold
+import de.opennoodle.gallery.ui.design.components.StarRow
+import de.opennoodle.gallery.ui.design.components.TagChip
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -386,29 +389,13 @@ private fun Fact(icon: androidx.compose.ui.graphics.vector.ImageVector, title: S
 /** Five stars; the one that is chosen again clears it (the prototype; the Flutter app has a clear button). */
 @Composable
 private fun Rating(rating: Int?, edit: EditState?, onRate: (Int?) -> Unit) {
-  val haptics = LocalHaptics.current
-  val stars = (rating ?: 0).coerceIn(0, 5)
   SectionTitle(tr(S.rating))
-  Row(Modifier.testTag("details-rating"), verticalAlignment = Alignment.CenterVertically) {
-    for (k in 1..5) {
-      val label = tr(S.rating_count, "count" to k)
-      IconButton(
-        {
-          val next = if (stars == k) null else k
-          haptics.play(if (next == null) Haptic.ToggleOff else Haptic.ToggleOn)
-          onRate(next)
-        },
-        Modifier.testTag("details-star-$k").semantics { selected = k == stars },
-        enabled = edit == EditState.Allowed,
-      ) {
-        Icon(if (k <= stars) ViewerIcons.Star else ViewerIcons.StarBorder, label, tint = if (k <= stars) STAR else MaterialTheme.colorScheme.outline)
-      }
-    }
-  }
+  val words = LocalStrings.current
+  StarRow(rating ?: 0, { words.get(S.rating_count, "count" to it) }, "details-rating", starTag = "details-star", enabled = edit == EditState.Allowed, onRate = onRate)
 }
 
 /** A rated star, here and on the moments of a video. */
-internal val STAR = Color(0xFFF2B53A) // design: a rated star is gold in light and dark
+internal val STAR = StarGold
 
 /** The owner's tags, to take off and add to; others' only to read (#796). */
 @OptIn(ExperimentalLayoutApi::class)
@@ -419,16 +406,10 @@ private fun Tags(tags: PhotoTags?, edit: EditState?, onRemove: (Tag) -> Unit, on
     null -> Unit
     is PhotoTags.Failed -> Text(tr(S.details_tags_offline), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     is PhotoTags.Known -> FlowRow(Modifier.testTag("details-tags"), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
-      for (tag in tags.tags) Row(
-        Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer).heightIn(min = 40.dp).padding(start = 14.dp, end = if (edit != null) 2.dp else 14.dp)
-          .copies(tag.value).testTag("tag-${tag.value}"),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Text(tag.value, color = MaterialTheme.colorScheme.onSecondaryContainer, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (edit != null) IconButton({ onRemove(tag) }, Modifier.size(40.dp).testTag("untag-${tag.value}"), enabled = edit == EditState.Allowed) {
-          Icon(Icons.Close, tr(S.remove_tag), Modifier.size(16.dp))
-        }
-      }
+      for (tag in tags.tags) TagChip(
+        tag.value, "tag-${tag.value}", Modifier.copies(tag.value), tr(S.remove_tag), "untag-${tag.value}", edit == EditState.Allowed,
+        onRemove = if (edit != null) ({ onRemove(tag) }) else null,
+      )
       if (edit != null) QuietButton(tr(S.add_tag), "details-add-tag", enabled = edit == EditState.Allowed, onClick = onAdd)
     }
   }

@@ -51,7 +51,7 @@ import de.opennoodle.gallery.feature.collections.CollectionPage
 import de.opennoodle.gallery.feature.collections.CollectionPictures
 import de.opennoodle.gallery.feature.collections.Note
 import de.opennoodle.gallery.feature.collections.OfflineMark
-import de.opennoodle.gallery.feature.collections.SkeletonRows
+import de.opennoodle.gallery.ui.design.components.SkeletonRows
 import de.opennoodle.gallery.feature.collections.UserAvatar
 import de.opennoodle.gallery.feature.collections.bottomRoom
 import de.opennoodle.gallery.feature.collections.pick.UserPicker

@@ -131,14 +131,6 @@ internal fun LastKnown(since: Long, modifier: Modifier = Modifier) {
   }
 }
 
-/** The shape of rows to come, at rest. */
-@Composable
-internal fun SkeletonRows(rowHeight: Dp, modifier: Modifier = Modifier, rows: Int = 6) {
-  Column(modifier.fillMaxWidth().testTag("skeleton").padding(horizontal = 14.dp), Arrangement.spacedBy(12.dp)) {
-    repeat(rows) { Spacer(Modifier.fillMaxWidth().height(rowHeight).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).alpha(1f - it * .1f)) }
-  }
-}
-
 /** The time, as often as it shows. */
 @Composable
 internal fun now(clock: () -> Long = LocalClock.current): Long {

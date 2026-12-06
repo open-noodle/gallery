@@ -56,6 +56,15 @@ import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.core.rest.search.Query
 import de.opennoodle.gallery.core.rest.search.SearchOrder
 import de.opennoodle.gallery.core.rest.search.SearchState
+import de.opennoodle.gallery.core.rest.search.SearchWidgetId
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.runtime.key
+import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
+import de.opennoodle.gallery.ui.motion.Spring
 import de.opennoodle.gallery.ui.design.components.EmptyState
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.Notice
@@ -151,6 +160,34 @@ fun SearchBar(model: SearchModel, onClose: () -> Unit, modifier: Modifier = Modi
         RoundButton(Icons.Close, words.close, "search-close", Modifier.size(56.dp), onClick = onClose)
       }
     }
+  }
+}
+
+/**
+ * The bottom of a search with its filters (search spec 4.1, 4.2): the quick bar above the field and its ✕, and a widget's picker over
+ * both while one is open. The bar gives way while the keyboard is up. [onFilters] opens the Filters page, [onEdit] it in edit mode
+ * (21e). An open picker is not kept across process death (5.4).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SearchControls(
+  model: SearchModel, onClose: () -> Unit, onFilters: () -> Unit, onEdit: () -> Unit, modifier: Modifier = Modifier, selected: Int = 0,
+  /** The picker open at first, for pictures. */
+  opened: SearchWidgetId? = null,
+) {
+  var picker by remember(model) { mutableStateOf(opened) }
+  val keyboard = WindowInsets.isImeVisible
+  val policy = LocalMotionPolicy.current
+  Box(modifier.fillMaxSize()) {
+    Column(Modifier.align(Alignment.BottomCenter).widthIn(max = 512.dp).fillMaxWidth()) {
+      AnimatedVisibility(
+        !keyboard && selected == 0, Modifier.padding(start = 16.dp, top = 2.dp),
+        enter = slideInVertically(policy.movement(Spring.ChromeIn)) { it / 2 } + fadeIn(policy.fade()),
+        exit = slideOutVertically(policy.movement(Spring.ChromeOut)) { it / 2 } + fadeOut(policy.fade()),
+      ) { QuickBar(model, onFilters, { picker = it }, onEdit) }
+      SearchBar(model, onClose, selected = selected)
+    }
+    picker?.let { open -> key(open) { SearchPicker(model, open, { if (picker == open) picker = null }) } }
   }
 }
 
