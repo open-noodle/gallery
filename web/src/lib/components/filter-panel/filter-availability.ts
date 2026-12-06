@@ -1,3 +1,4 @@
+import { hasAspectChoice } from '#lib/gallery/filter-panel/aspect-class.ts';
 import type { FilterSection, FilterSuggestionsResponse } from './filter-panel';
 
 /**
@@ -59,6 +60,10 @@ function isSectionEmpty(section: FilterSection, facets: FilterSuggestionsRespons
       // Needs both sides: with nothing filed "Has album" is empty, with everything filed "Has no
       // album" is, and either way the control cannot discriminate.
       return !(facets.hasAssetsInAlbum && facets.hasAssetsNotInAlbum);
+    }
+    case 'aspect': {
+      // One class cannot discriminate. A response without the field (an older server) counts as none.
+      return !hasAspectChoice(facets.aspectClasses);
     }
     default: {
       return false;

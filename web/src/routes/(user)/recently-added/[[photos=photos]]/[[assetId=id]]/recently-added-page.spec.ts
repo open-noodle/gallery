@@ -307,14 +307,17 @@ describe('Recently Added page filters', () => {
     expect(page.getByTestId('scoped-search-button').query()).toBeNull();
   });
 
-  it('passes all ten sections to the filter panel', async () => {
+  it('passes all eleven sections to the filter panel', async () => {
     await renderPage();
 
     const panel = page.getByTestId('filter-panel-stub');
 
     await expect
       .element(panel)
-      .toHaveAttribute('data-sections', 'timeline,people,location,camera,tags,rating,media,favorites,albums,text');
+      .toHaveAttribute(
+        'data-sections',
+        'timeline,people,location,camera,tags,rating,media,favorites,albums,aspect,text',
+      );
   });
 });
 

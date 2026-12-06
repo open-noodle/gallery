@@ -1,4 +1,4 @@
-import { AssetTypeEnum } from '@immich/sdk';
+import { AssetTypeEnum, type AssetAspectClass } from '@immich/sdk';
 import type { Translations } from 'svelte-i18n';
 import { browser } from '$app/env';
 
@@ -34,7 +34,17 @@ export function saveFilterCollapsed(collapsed: boolean): void {
 }
 
 export type FilterSection =
-  'timeline' | 'people' | 'location' | 'camera' | 'tags' | 'rating' | 'media' | 'favorites' | 'albums' | 'text';
+  | 'timeline'
+  | 'people'
+  | 'location'
+  | 'camera'
+  | 'tags'
+  | 'rating'
+  | 'media'
+  | 'favorites'
+  | 'albums'
+  | 'aspect'
+  | 'text';
 
 /**
 The canonical filter sections, in render order — the single source of truth every surface
@@ -54,6 +64,7 @@ export const ALL_FILTER_SECTIONS: readonly FilterSection[] = [
   'media',
   'favorites',
   'albums',
+  'aspect',
   'text',
 ] as const;
 
@@ -112,6 +123,8 @@ export interface FilterSuggestionsResponse {
   hasFavorites: boolean;
   hasAssetsInAlbum: boolean;
   hasAssetsNotInAlbum: boolean;
+  /** Classes present in the set, own selection excluded. Absent from an older server: the section stays hidden. */
+  aspectClasses?: AssetAspectClass[];
 }
 
 export interface FilterPanelConfig {
@@ -171,6 +184,7 @@ export interface FilterState {
   isFavorite?: boolean;
   isNotInAlbum?: boolean;
   isInAlbum?: boolean;
+  aspectClasses?: AssetAspectClass[];
   sortOrder: 'asc' | 'desc' | 'relevance';
   dateAfter?: string;
   dateBefore?: string;
@@ -183,6 +197,7 @@ export function createFilterState(): FilterState {
     personIds: [],
     tagIds: [],
     mediaType: 'all',
+    aspectClasses: [],
     sortOrder: 'desc',
   };
 }
@@ -204,6 +219,7 @@ export function getActiveFilterCount(state: FilterState): number {
     (state.isFavorite === undefined ? 0 : 1) +
     (state.isNotInAlbum === true ? 1 : 0) +
     (state.isInAlbum === true ? 1 : 0) +
+    ((state.aspectClasses?.length ?? 0) > 0 ? 1 : 0) + // aspect counts once, like tags
     (state.description?.trim() ? 1 : 0) +
     (state.originalFileName?.trim() ? 1 : 0) +
     (state.ocr?.trim() ? 1 : 0) +
@@ -237,6 +253,7 @@ export type FilterContext = {
   isFavorite?: boolean;
   isNotInAlbum?: boolean;
   isInAlbum?: boolean;
+  aspectClasses?: AssetAspectClass[];
   country?: string;
   state?: string;
   city?: string;
@@ -346,6 +363,10 @@ export function buildFilterContext(
     context.isInAlbum = true;
   }
 
+  if (includes('aspectClasses') && state.aspectClasses && state.aspectClasses.length > 0) {
+    context.aspectClasses = state.aspectClasses;
+  }
+
   if (includes('country') && state.country) {
     context.country = state.country;
   }
@@ -422,6 +443,7 @@ export function clearFilters(state: FilterState): FilterState {
     isFavorite: undefined,
     isNotInAlbum: undefined,
     isInAlbum: undefined,
+    aspectClasses: [],
     dateAfter: undefined,
     dateBefore: undefined,
     selectedYear: undefined,

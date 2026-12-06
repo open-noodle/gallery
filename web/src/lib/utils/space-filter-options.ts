@@ -1,4 +1,5 @@
 import { applyTextFilters, buildFilterContext, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
+import { applyAspectClasses } from '#lib/gallery/filter-panel/aspect-class.ts';
 import { handleRemoveFilter } from '#lib/utils/filter-remove.ts';
 import { AssetOrder, AssetTypeEnum } from '@immich/sdk';
 
@@ -48,6 +49,7 @@ export function buildSpaceTimelineOptions(spaceId: string, filters: FilterState)
   if (filters.isInAlbum === true) {
     base.isInAlbum = true;
   }
+  applyAspectClasses(base, filters.aspectClasses);
   if (filters.mediaType !== 'all') {
     base.$type = filters.mediaType === 'image' ? AssetTypeEnum.Image : AssetTypeEnum.Video;
   }
