@@ -61,7 +61,7 @@ jobs:
   screens:
     name: Screen tests (bench grid and UI tests)
     # By hand only for now: the job needs a runner whose Xcode has the iOS 27 SDK and an iOS 27 simulator runtime, and it has
-    # not run on one yet. It also needs the bench's fixtures (below), which are not in git.
+    # not run on one yet.
     if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     # The whole set takes about 45 minutes one class after another on a fast Mac; a hosted runner is slower.
@@ -101,24 +101,13 @@ jobs:
       - name: Generate the API client and the strings
         run: node tools/openapi.mjs && node tools/strings.mjs
 
-      # The bench's photos (prototypes/native-ios/fx, about 72 MB) are made from the public demo server by the Android
-      # prototype's fetch_fixtures.py, which is not in git, and what it makes follows the demo's library of the day. The tests
-      # need the copy they were written against: an archive of it, at the URL and with the SHA-256 the repository variables
-      # name.
+      # The bench's photos (prototypes/native-ios/fx, about 72 MB) are not in git: fixtures.json and map.json, which say what
+      # they are, are. They are fetched from the public demo server by their original file names; the step fails, naming
+      # them, when the demo lacks one.
       - name: Fixtures
-        env:
-          FX_URL: ${{ vars.GALLERY_IOS_FIXTURES_URL }}
-          FX_SHA256: ${{ vars.GALLERY_IOS_FIXTURES_SHA256 }}
         run: |
-          if [ -z "$FX_URL" ] || [ -z "$FX_SHA256" ]; then
-            echo "::error::Set GALLERY_IOS_FIXTURES_URL and GALLERY_IOS_FIXTURES_SHA256 to an archive of prototypes/native-ios/fx"
-            exit 1
-          fi
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/fx.tar.gz" "$FX_URL"
-          echo "$FX_SHA256  $RUNNER_TEMP/fx.tar.gz" | shasum -a 256 -c -
-          mkdir -p ../prototypes/native-ios
-          tar -xzf "$RUNNER_TEMP/fx.tar.gz" -C ../prototypes/native-ios
-          test -f ../prototypes/native-ios/fx/fixtures.json
+          brew install webp
+          node tools/fetch-fixtures.mjs
 
       - name: Simulator
         run: tools/test-sim.sh ios_ci_phone

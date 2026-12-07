@@ -1,4 +1,7 @@
-fx/
+# The photos are fetched from the demo server (gallery-ios/tools/fetch-fixtures.mjs); what they are is in git.
+fx/*
+!fx/fixtures.json
+!fx/map.json
 build/
 *.xcodeproj/
 Info.plist

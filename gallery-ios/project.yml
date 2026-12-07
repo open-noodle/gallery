@@ -128,7 +128,7 @@ targets:
         keychain-access-groups: [$(AppIdentifierPrefix)$(APP_ID)]
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID) } }
   # The grid on the bundled library, its benchmark and the tests that need a screen. Never shipped. Without the photos, which
-  # are not in git (prototypes/native-ios/tools/fixtures.sh), it draws plain ones.
+  # are not in git (tools/fetch-fixtures.mjs fetches them), it draws plain ones.
   GalleryBench:
     type: application
     platform: iOS

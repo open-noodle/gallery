@@ -5,7 +5,7 @@ import Foundation
 import GalleryImages
 import UITimeline
 
-/// One bundled photo. The library repeats these. They are the prototype's, not in git: prototypes/native-ios/fx.
+/// One bundled photo. The library repeats these. They are the prototype's: what they are is in git (prototypes/native-ios/fx/fixtures.json), the pictures are fetched (tools/fetch-fixtures.mjs).
 struct Fx {
   let k: Int, hash: [UInt8]?, minute: Int, city: String?, people: [Int], video: Bool, motion: Bool, ms: Int, burst: [Int]
   let extra: Bool, cluster: Int, ratio: Double

@@ -1,7 +1,7 @@
 #!/bin/sh
 # The same script of touches in the prototype and in the bench app, frames next to each other, prototype on the left:
 #   tools/side.sh SIM OUTDIR "prototype args" "bench args" "steps"
-# NOBUILD=1 reuses the last builds. Needs the prototype's photos (prototypes/native-ios/tools/fixtures.sh).
+# NOBUILD=1 reuses the last builds. Needs the prototype's photos (tools/fetch-fixtures.mjs).
 here=$(cd "$(dirname "$0")" && pwd)
 sim=$1 out=$2
 mkdir -p "$out/proto" "$out/bench"
