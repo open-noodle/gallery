@@ -177,6 +177,30 @@ struct PlannedActionTests {
     #expect(ActionText.done(only, MutationResult(copiesDeleted: 1), english) == "Moved 1 assets to device trash")
   }
 
+  /// Deleting everywhere: the toast says the copy on this device went to Recently Deleted in Photos, which Undo (the server's
+  /// trash only) does not bring back.
+  @Test func deletingEverywhereSaysWhereTheCopyOnThisDeviceWent() throws {
+    let trash = try #require(plan(.delete, [photo(1, device: true)], deletes: true))
+    #expect(trash.verb == .trash)
+    #expect(ActionText.done(trash, MutationResult(done: [id(1)], copiesDeleted: 1), english)
+      == "1 moved to trash. The copy on this device is in Recently Deleted in Photos.")
+    #expect(ActionText.done(trash, MutationResult(done: [id(1)]), english) == "1 moved to trash", "no copy went")
+    let forGood = try #require(plan(.delete, [photo(2, device: true, trashed: true)], deletes: true))
+    #expect(forGood.verb == .deleteForGood)
+    #expect(ActionText.done(forGood, MutationResult(done: [id(2)], copiesDeleted: 2), english)
+      == "1 deleted permanently. The 2 copies on this device are in Recently Deleted in Photos.")
+  }
+
+  /// Locking: when the system was declined the photo is locked on the server and still in Photos here, and the toast says so.
+  @Test func lockingSaysAPhotoStillInPhotosIsLockedOnlyOnTheServer() throws {
+    let lock = try #require(plan(.lock, [photo(1, device: true)], deletes: true))
+    #expect(ActionText.done(lock, MutationResult(done: [id(1)], copiesDeleted: 1), english) == "1 added to the locked folder")
+    #expect(ActionText.done(lock, MutationResult(done: [id(1)], copiesKept: 1), english)
+      == "1 added to the locked folder. It is locked on the server but still in Photos on this device.")
+    #expect(ActionText.done(lock, MutationResult(done: [id(1), id(2)], copiesKept: 2), english)
+      == "2 added to the locked folder. 2 are locked on the server but still in Photos on this device.")
+  }
+
   @Test func whatFailedIsCountedAndTheServersWordsAreItsOwn() {
     let some = MutationResult(done: [id(1)], failed: [id(2): .forbidden, id(3): .forbidden], error: .forbidden)
     #expect(ActionText.failed(some, english) == "2 photos could not be changed")

@@ -127,6 +127,19 @@ final class FakeCatalog: DeviceCatalog {
     }
   }
 
+  /// Select all's mark says how much of what is shown is chosen: ticked only when all of it is (U4).
+  @Test func selectAllsMarkFollowsTheSelection() async throws {
+    try await following([recents, Self.album("a"), Self.album("b", .user, .excluded)]) { model, _ in
+      #expect(model.shownSelection == .none, "nothing chosen is not all chosen")
+      model.toggle(model.shown[1])
+      try await until { model.shownSelection == .some }
+      model.selectAll()
+      try await until { model.shownSelection == .all }
+      model.query = "nothing"
+      #expect(model.shownSelection == .none)
+    }
+  }
+
   @Test func quickTapsAreKeptInTheirOrder() async throws {
     try await following([recents, Self.album("trip")]) { model, catalog in
       for _ in 0..<21 { model.toggle(model.shown[1]) }

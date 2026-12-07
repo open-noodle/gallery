@@ -20,10 +20,12 @@ public enum BloomMotion {
   public static let lettersSpread = 0.715
   public static let letterStagger = 0.055
   public static let letterTakes = 1.0
-  public static let formAt = 3.3
+  /// The form rises at once, not after the logo: it answers a touch from the first moment (the prototype had it at 3.3 s and
+  /// left Next out of reach for four seconds).
+  public static let formAt = 0.15
   public static let formStagger = 0.11
   public static let formTakes = 0.9
-  public static let versionAt = 3.8
+  public static let versionAt = 0.65
   public static let spinAt = 3.6
   /// One turn of the small logo, for as long as the page is open.
   public static let spinTakes = 60.0

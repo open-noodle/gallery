@@ -266,6 +266,7 @@ import UITimeline
     d.capabilities = { facts.value.capabilities }
     d.isOffline = offline
     d.isReadOnly = { settings.value.readOnly }
+    d.spaces = { try await DatabaseViewerLibrary(db).spaces(with: $0, for: user) }
     d.troubleshooting = { settings.value.troubleshooting }
     d.feel = { Haptics.shared.play($0) }
     edits = PhotoEdits(d)
@@ -406,10 +407,15 @@ import UITimeline
       closed: core.extensionUploads.state,
       deletedOnServer: PhotoDeleter.deletedOnServer(),
       thumbnail: { row, side in await devicePictures.picture(row, short: side) },
-      freeUp: DatabaseFreeUp(db, core.sessions.state), deviceDeletion: core.deviceDeletion
+      freeUp: DatabaseFreeUp(db, core.sessions.state), deviceDeletion: core.deviceDeletion, settings: core.appSettings
     ))
     let searchCalls = SearchCalls(caller)
-    search = SearchFeature(SearchPorts(results: searchCalls, options: searchCalls, local: core.library.timelines, rows: core.library.serverRows))
+    var searchPorts = SearchPorts(results: searchCalls, options: searchCalls, local: core.library.timelines, rows: core.library.serverRows)
+    // Results this device has no row of are asked which spaces they are in, as the web's badges are (B15); new with the session.
+    let resultTimelines = core.library.timelines
+    searchPorts.spaces = ResultSpaces(
+      searchCalls, colors: { (try? await resultTimelines.spaceColors()) ?? [:] }, isWanted: { settings.value.spaceBadges })
+    search = SearchFeature(searchPorts)
     searchSession = SearchSessionModel(search)
     connect()
   }
@@ -519,6 +525,10 @@ import UITimeline
       self?.closeViewer()
       self?.main.nav.open(.album(album.id))
     }
+    edits.hooks.openSpace = { [weak self] space in
+      self?.closeViewer()
+      self?.main.nav.open(.space(space.id))
+    }
     locations.hooks.present = { sheets.present($0) }
     locations.hooks.dismiss = { sheets.dismiss() }
     locations.hooks.openMap = { [weak self] at in
@@ -557,6 +567,9 @@ import UITimeline
     viewer.items += [albums.coverItem { toasts.say($0) }, spaces.coverItem { toasts.say($0) }]
     spaces.hooks.addTo = { photos, space, done in addTo.present(AddToRequest(photos, picker: .albumsOnly, inSpace: space, done: done)) }
     spaces.hooks.people = { nav.open(.people(space: $0)) }
+    // The shelf of a space's page scrolls inside its grid, under no navigation stack: it opens its albums through these.
+    spaces.hooks.openAlbum = { nav.open(.spaceAlbum($0, album: $1)) }
+    spaces.hooks.allAlbums = { nav.open(.spaceAlbums($0)) }
     // A space's albums and folders (19) find their own way; only the bar and linking from an album are the app's.
     spaces.hooks.albumSelectionBar = { [weak self] scene in
       guard let self else { return AnyView(EmptyView()) }
@@ -726,7 +739,8 @@ import UITimeline
         sheets.dismiss()
         shell.isAccountOpen = true
       },
-      say: { shell.say($0) }
+      say: { shell.say($0) },
+      close: { sheets.dismiss() }
     ))))
   }
 

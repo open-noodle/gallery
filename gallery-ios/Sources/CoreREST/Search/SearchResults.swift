@@ -28,6 +28,25 @@ extension SearchCalls: SearchResultCalls {
   public func total(_ plan: SearchPlan) async throws -> Int { try await total(plan.params) }
 }
 
+/// The viewer's spaces each result is in, which no search answer says (B15): asked as the web's badges ask, at most 1,000 photos
+/// a call. An older server without the call fails, and the caller shows no badge.
+extension SearchCalls: AssetSpaceCalls {
+  public static let mostSpaceAssets = 1_000
+
+  public func spaces(of ids: [RemoteId]) async throws -> [RemoteId: [RemoteId]] {
+    var found: [RemoteId: [RemoteId]] = [:]
+    for start in stride(from: 0, to: ids.count, by: Self.mostSpaceAssets) {
+      let part = ids[start..<min(start + Self.mostSpaceAssets, ids.count)].map { "\($0)" }
+      for item in try await assets.getAssetSpaces(body: DTO.AssetSpacesDto(assetIds: part)).assets {
+        guard let asset = RemoteId(item.assetId) else { continue }
+        let spaces = item.spaceIds.compactMap { RemoteId($0) }
+        if !spaces.isEmpty { found[asset] = spaces }
+      }
+    }
+    return found
+  }
+}
+
 extension ServerResult {
   /// A bucket's columns, row by row. A row without a usable id is left out; a column shorter than the ids reads as unknown.
   static func rows(_ b: DTO.TimeBucketAssetResponseDto) -> [ServerResult] {

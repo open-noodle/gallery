@@ -20,6 +20,8 @@ import UIMotion
   public var capabilities: () -> Capabilities = { .unknown }
   public var isOffline: () -> Bool = { false }
   public var isReadOnly: () -> Bool = { false }
+  /// The viewer's spaces that have the photo, as synced (owner's B12); none where spaces are not wired.
+  public var spaces: (RemoteId) async throws -> [SpaceMention] = { _ in [] }
   /// The advanced setting that shows the troubleshooting page.
   public var troubleshooting: () -> Bool = { false }
   public var feel: (Haptic) -> Void = { _ in }
@@ -42,6 +44,7 @@ import UIMotion
   /// Photos search with this tag chosen (21.7).
   public var openTag: ((PhotoTag) -> Void)?
   public var openAlbum: ((AlbumMention) -> Void)?
+  public var openSpace: ((SpaceMention) -> Void)?
   /// The location picker (24.4); the details only offer it.
   public var editLocation: (([ViewerRow]) -> Void)?
   /// Shows a sheet above whatever is on screen; the host knows its window. `dismiss` is called by the sheet when it is done.
@@ -69,6 +72,7 @@ import UIMotion
   private(set) var shownFor: RemoteId?
   private(set) var shownText: [RecognizedText] = []
   private(set) var shownAlbums: [AlbumMention] = []
+  private(set) var shownSpaces: [SpaceMention] = []
 
   struct Confirmed: Hashable {
     var description: String?
@@ -90,10 +94,12 @@ import UIMotion
     shownFor = row.ref.remote
     shownText = []
     shownAlbums = []
+    shownSpaces = []
     guard let id = row.ref.remote else { return }
     async let text: Void = readText(id)
     async let albums: Void = readAlbums(id)
-    _ = await (text, albums)
+    async let spaces: Void = readSpaces(id)
+    _ = await (text, albums, spaces)
   }
 
   private func readText(_ id: RemoteId) async {
@@ -104,6 +110,12 @@ import UIMotion
   private func readAlbums(_ id: RemoteId) async {
     guard !services.isOffline(), let read = try? await services.server.albums(with: id), shownFor == id else { return }
     shownAlbums = read.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+  }
+
+  /// From what was synced, so offline too.
+  private func readSpaces(_ id: RemoteId) async {
+    guard services.capabilities().contains(.sharedSpaces), let read = try? await services.spaces(id), shownFor == id else { return }
+    shownSpaces = read.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
   }
 
   // MARK: what may be done

@@ -51,15 +51,19 @@ public enum Approved {
     public static let field = 48.0, quickBar = 52.0
     /// From the bottom of the screen's safe area.
     public static let bottom = 8.0
+    /// The field's glass takes this much of the page's colour, and its placeholder and magnifying glass are the label colour
+    /// at this strength: the system's grey on plain glass was hard to read over the photos (U9).
+    public static let fieldTint = 0.5, placeholderInk = 0.72
+    /// Our magnifying glass grows with the text up to this size, which the field's height holds (B16).
+    public static let glassMost = 26.0
     /// A list's room under its last row while its search is open, for the field at the bottom (6.9).
     public static let listRoom = 72.0
     /// The typing panel stops this far below the top of the screen's safe area, under the count (6.7).
     public static let panelTop = 56.0
     /// The scope control's name is cut short beyond this width, so that the field keeps room for what is typed (6.8).
     public static let scopeWidth = 150.0
-    /// The Filters page's grid (6.6): a cell's height at the standard text size and the gap between cells; on a wide screen
-    /// its content is no wider than a phone's (6.14).
-    public static let cell = 57.0, gap = 9.0, pageWidth = 430.0
+    /// The Filters page's grid (6.6): a cell's height at the standard text size and the gap between cells.
+    public static let cell = 57.0, gap = 9.0
 
     // Edit mode (6.6, 6.13).
     /// Widgets jiggle this many degrees either way, each way in this many seconds, neighbours out of phase.

@@ -125,6 +125,57 @@ public protocol LocalResultRows: Sendable {
   func tiles(of assets: [RemoteId]) async throws -> [RemoteId: LocalTile]
 }
 
+/// Which of the viewer's spaces show some of the server's photos (`POST /assets/spaces`): what the web's space badges ask.
+public protocol AssetSpaceCalls: Sendable {
+  /// Of `assets`, those one of the viewer's spaces shows, with those spaces. One left out is in none.
+  func spaces(of assets: [RemoteId]) async throws -> [RemoteId: [RemoteId]]
+}
+
+/// The space badges of results the device has no row of (B15): the search answers do not say which spaces a photo is in, so
+/// they are asked as the web's badges are, once per page of results, and kept. A photo the server could not answer for (an
+/// older server without the call, a failure) shows no badge, and is asked again next time. For one account: cleared when
+/// another signs in. Any thread.
+public final class ResultSpaces: Sendable {
+  private let calls: any AssetSpaceCalls
+  /// The colours of the viewer's spaces the device knows; one it does not know yet is counted without its colour.
+  private let colors: @Sendable () async -> [RemoteId: SpaceColor]
+  /// The user wants space badges (Settings): otherwise nothing is asked.
+  private let isWanted: @Sendable () -> Bool
+  private let known = Mutex<[RemoteId: [RemoteId]]>([:])
+  /// A few large answers' worth; past it, everything is asked again.
+  static let most = 60_000
+
+  public init(
+    _ calls: any AssetSpaceCalls, colors: @escaping @Sendable () async -> [RemoteId: SpaceColor],
+    isWanted: @escaping @Sendable () -> Bool = { true }
+  ) {
+    self.calls = calls
+    self.colors = colors
+    self.isWanted = isWanted
+  }
+
+  /// The badge of each of `assets` in at least one of the viewer's spaces: those known, and the others in one call.
+  public func flags(of assets: [RemoteId]) async -> [RemoteId: TileFlags] {
+    guard !assets.isEmpty, isWanted() else { return [:] }
+    var found = known.withLock { known in assets.reduce(into: [RemoteId: [RemoteId]]()) { $0[$1] = known[$1] } }
+    let asked = assets.filter { found[$0] == nil }
+    if !asked.isEmpty, let answer = try? await calls.spaces(of: asked) {
+      let answered = Dictionary(uniqueKeysWithValues: asked.map { ($0, answer[$0] ?? []) })
+      found.merge(answered) { _, new in new }
+      known.withLock { known in
+        if known.count + answered.count > Self.most { known.removeAll() }
+        known.merge(answered) { _, new in new }
+      }
+    }
+    let inSome = found.filter { !$0.value.isEmpty }
+    guard !inSome.isEmpty else { return [:] }
+    let colors = await colors()
+    return inSome.mapValues { spaces in TileFlags(spaces: spaces.count, color: spaces.count == 1 ? colors[spaces[0]] : nil) }
+  }
+
+  public func clear() { known.withLock { $0 = [:] } }
+}
+
 /// The results of one plan, in the server's order.
 public protocol SearchResultCalls: Sendable {
   /// The months of a timeline plan, in its order.

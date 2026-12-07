@@ -180,7 +180,6 @@ public struct PhotosTab: View {
     // What nobody looks at is not read, and where the grid stands is kept before the app may end.
     .task(id: phase == .background) { if phase != .background { await model.run() } }
     .onChange(of: phase) { if phase == .background { page.keepDensity() } }
-    .task { if model.access == .notAsked { await model.requestAccess() } }
   }
 
   private var rules: BadgeRules {

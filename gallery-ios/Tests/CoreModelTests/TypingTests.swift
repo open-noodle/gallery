@@ -394,11 +394,15 @@ struct TypingTests {
     #expect(wired[0].items.map(\.isGreyed) == [false, true], "Back has its own hook")
   }
 
-  /// An action the user may not take is not listed; one App cannot run yet is greyed and does nothing.
+  /// An action the user may not take is not listed, and neither is one nothing in the app runs: greyed, it gave no reason
+  /// and nothing would ever make it work (U10).
   @Test func actionsFollowWhatIsOffered() {
     #expect(!titles(sections(">", Self.context { $0.selected = 3; $0.isReadOnly = true })[0]).contains("Delete"))
     let unwired = sections(">", Self.context { $0.runnable = [] })
-    #expect(unwired[0].items.allSatisfy { $0.isGreyed && $0.primary == nil })
+    #expect(unwired.flatMap(\.items).isEmpty, "no action without a run")
+    let some = sections(">", Self.context { $0.runnable = ["selectAll", "open"] })
+    #expect(some.flatMap(\.items).map(\.id) == ["action-selectAll", "action-go:settings", "action-go:trash"])
+    #expect(some.flatMap(\.items).allSatisfy { !$0.isGreyed && $0.primary != nil })
   }
 
   // MARK: Registries (6.7.2)

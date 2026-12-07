@@ -38,6 +38,23 @@ extension DatabaseTimelines: LocalResultRows {
   }
 }
 
+extension DatabaseTimelines {
+  /// The colours of the viewer's spaces this device knows, for the badges of results it has no row of (B15).
+  public func spaceColors() async throws -> [RemoteId: SpaceColor] {
+    let viewer: RemoteId? = switch session.value {
+    case let .active(session): session.account.userId
+    case let .expired(account): account.userId
+    case .signedOut: nil
+    }
+    guard let viewer else { return [:] }
+    return try await db.read { sql in
+      var found: [RemoteId: SpaceColor] = [:]
+      try sql.each(MainTimeline.spaces, [viewer]) { if let color = SpaceColor(wire: $0.textOrNil(1)) { found[$0.id(0)] = color } }
+      return found
+    }
+  }
+}
+
 /// Never a locked or deleted photo, nor the moving part of a Live Photo. A device file with the same bytes is the device copy.
 private let resultTiles = """
   SELECT r.id, r.row_key, r.tile, r.shape,

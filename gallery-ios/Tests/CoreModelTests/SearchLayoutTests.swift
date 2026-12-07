@@ -76,6 +76,33 @@ struct SearchLayoutTests {
     ])
   }
 
+  /// Given the page's width (U12), then a phone has four columns, or two at accessibility text sizes; a wider screen has as
+  /// many more as fit at a phone's spacing, four at a time (two at a time at accessibility sizes), up to twelve: an iPad uses
+  /// its width rather than a phone's column in the middle.
+  @Test func aWideScreenHasMoreColumns() {
+    func columns(_ width: Double, large: Bool = false) -> Int { SearchLayout.columns(width: width, gap: 9, isLargeText: large) }
+    // The narrowest phone, the widest, and either in landscape.
+    #expect([343, 370, 408].map { columns($0) } == [4, 4, 4])
+    #expect([343, 408].map { columns($0, large: true) } == [2, 2])
+    #expect(columns(800) == 8 && columns(800, large: true) == 4)
+    // iPads: mini and 11-inch upright, 11-inch and 13-inch on their side.
+    #expect([712, 802, 1162, 1334].map { columns($0) } == [8, 8, 12, 12])
+    #expect([802, 1162].map { columns($0, large: true) } == [4, 6])
+    #expect(columns(4_000) == 12 && columns(0) == 4 && columns(0, large: true) == 2)
+  }
+
+  /// Given eight columns, then the first-run layout packs two wide widgets side by side, none overlapping or past the edge.
+  @Test func eightColumnsPackSideBySide() {
+    let packed = SearchLayout.pack(SearchWidget.defaultLayout, columns: 8)
+    var cells = Set<[Int]>()
+    for p in packed {
+      #expect(p.column + p.columns <= 8)
+      for r in p.row..<(p.row + p.rows) { for c in p.column..<(p.column + p.columns) { #expect(cells.insert([r, c]).inserted) } }
+    }
+    #expect(places(SearchWidget.defaultLayout, columns: 8).prefix(3) == ["people 0,0 2×2", "when 0,2 2×2", "places 0,4 4×2"])
+    #expect((packed.map { $0.row + $0.rows }.max() ?? 0) < (SearchLayout.pack(SearchWidget.defaultLayout).map { $0.row + $0.rows }.max() ?? 0))
+  }
+
   // MARK: Reading `searchLayout`
 
   /// Given nothing stored, then the first-run layout and the default quick filters.

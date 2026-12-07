@@ -22,6 +22,10 @@ struct FirstRunView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
       }
+      // Why the photos are needed, and the system's question when the user says so: not before Backup is opened.
+      if let access = model.situation.index?.access, access == .limited || !access.canRead {
+        PhotoAccessSections(catalog: model.ports.catalog, access: access)
+      }
       Section {
         point("square.on.square", S.backup_point_new, S.backup_point_new_text)
         point("wifi", S.backup_point_wifi, S.backup_point_wifi_text)

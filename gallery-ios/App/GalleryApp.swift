@@ -68,7 +68,7 @@ private struct RootView: View {
     case .starting: Color(.systemBackground).ignoresSafeArea()
     case let .failed(error):
       StartupFailureScreen(
-        failure: text(error),
+        startupProblem(error), failure: text(error),
         log: SharedText(name: "gallery-log.txt") { [log = base.log] in
           await log.export(about: ["start failed: \(text(error))"] + AppBase.about())
         },
@@ -191,7 +191,7 @@ private struct ReadyView: View {
   private func makeConnect() {
     guard connect == nil else { return }
     let kept = try? JSONDecoder().decode(ConnectModel.Saved.self, from: Data(savedConnect.utf8))
-    connect = ConnectModel(core.signIn, speaks: AppBase.spoken, saved: kept ?? .init()) { now in
+    connect = ConnectModel(core.signIn, speaks: AppBase.spoken, saved: kept ?? .init(), kept: core.appSettings) { now in
       savedConnect = (try? JSONEncoder().encode(now)).map { String(decoding: $0, as: UTF8.self) } ?? ""
     }
   }

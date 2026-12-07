@@ -79,6 +79,21 @@ import Testing
     await task.value
   }
 
+  /// An empty trash or archive says what lands there and how, not only that nothing is there (U8).
+  @Test func anEmptyTrashOrArchiveSaysWhatLandsThereAndHow() throws {
+    for tag in ["en", "de", "fr", "it", "nl", "pl", "es", "ru", "zh-Hans", "zh-Hant"] {
+      let words = StringCatalog.shared.strings(AppLocale(tag))
+      for list in [LibraryList.trash, .archive] {
+        let empty = LibraryModel.empty(list)
+        let text = try #require(empty.text.map { words($0) }, "\(list) says only its title")
+        #expect(!text.isEmpty && words(empty.title) != words(S.nothing_here_yet), "\(tag) \(list)")
+      }
+    }
+    let english = StringCatalog.shared.strings(.english)
+    #expect(english(try #require(LibraryModel.empty(.trash).text)).contains("delete"))
+    #expect(english(try #require(LibraryModel.empty(.archive).text)).contains("archive"))
+  }
+
   @Test func aSummaryIsTheCountAndTheFirstPhotoAndNothingWhileRead() {
     #expect(ListSummary(.loading) == nil)
     #expect(ListSummary(.failed) == .empty)

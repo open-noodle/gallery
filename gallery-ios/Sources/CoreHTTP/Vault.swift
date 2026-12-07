@@ -1,3 +1,4 @@
+import CoreAPI
 import Foundation
 import Security
 
@@ -6,6 +7,17 @@ public enum VaultError: Error, Equatable {
   case locked
   case full
   case failed(Int32)
+}
+
+/// What the user can be told of an error that stopped the start.
+public func startupProblem(_ error: any Error) -> StartupProblem {
+  switch error {
+  case VaultError.full: return .storageFull
+  case is VaultError: return .keychain
+  case let error as CocoaError where error.code == .fileWriteOutOfSpace: return .storageFull
+  case let error as POSIXError where error.code == .ENOSPC: return .storageFull
+  default: return .other
+  }
 }
 
 /// Where secrets are kept. A write replaces the whole value in one step.

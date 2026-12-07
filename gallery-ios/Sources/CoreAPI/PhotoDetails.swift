@@ -31,6 +31,16 @@ public struct AlbumMention: Hashable, Sendable, Identifiable {
   }
 }
 
+/// A space a photo is in, by any path: added to it, in an album linked to it, or in a library linked to it.
+public struct SpaceMention: Hashable, Sendable, Identifiable {
+  public let id: RemoteId
+  public let name: String
+  public init(id: RemoteId, name: String) {
+    self.id = id
+    self.name = name
+  }
+}
+
 /// Changes of a photo's facts (23). Each waits for the server; nothing is queued while it cannot be asked (4.12).
 public protocol PhotoFactsServer: Sendable {
   func details(_ asset: RemoteId) async throws -> ServerPhotoDetails

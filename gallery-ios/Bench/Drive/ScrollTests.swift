@@ -529,8 +529,8 @@ final class CoverWordsTests: ScrollCase {
     XCTAssertGreaterThanOrEqual(words.frame.minY, bar.maxY, "\(page): the words \(words.frame) stand below the bar \(bar)", line: line)
   }
 
-  /// Down and back up by the photos low on the screen: at this size a space's album shelf fills the middle of the screen, and a
-  /// swipe that starts on it does not scroll the page (as at every size; found here, left as it was).
+  /// Down and back up by the photos low on the screen: at this size a space's album shelf fills the middle of the screen (a
+  /// swipe that starts on it is `ShelfScrollTests`').
   private func scrollsOnThePhotos(_ page: String, line: UInt = #line) {
     let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.82))
     let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
@@ -627,5 +627,64 @@ final class SpaceTopTests: ScrollCase {
       XCTAssertGreaterThanOrEqual(gap, 0, "space \(args): nothing under the shelf")
       app.terminate()
     }
+  }
+}
+
+/// A swipe up or down that starts on a space's albums shelf scrolls the page, at every text size; the shelf itself only
+/// scrolls sideways (owner's B20: it took the swipe and the page stood still).
+final class ShelfScrollTests: ScrollCase {
+  private var tile: XCUIElement { app.descendants(matching: .any).matching(identifier: "space-album").element(boundBy: 0) }
+
+  /// From the first album's cover, slowly, held at the end: the page goes as far as the finger, and no farther.
+  private func drag(_ dx: CGFloat, _ dy: CGFloat) {
+    let from = tile.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+    from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: dx, dy: dy)), withVelocity: .slow, thenHoldForDuration: 0.3)
+    sleep(1)
+  }
+
+  /// Family: the space whose shelf has albums.
+  private func openFamily(_ args: [String]) {
+    launch(args)
+    tap("Spaces")
+    // Further down the list than the first screen.
+    let cards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'space' AND label BEGINSWITH 'Family'"))
+    XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 10), "no space to open")
+    for _ in 0..<4 where !cards.firstMatch.isHittable { app.swipeUp() }
+    sleep(1)
+    cards.firstMatch.tap()
+    XCTAssertTrue(isOnTimeline, "the space opened")
+  }
+
+  private func scrollsByTheShelf(_ args: [String], _ size: String, line: UInt = #line) {
+    openFamily(args)
+    XCTAssertTrue(tile.waitForExistence(timeout: 10), "\(size): an album on the shelf", line: line)
+    sleep(1)
+    let start = tile.frame
+    drag(0, -200)
+    let up = tile.frame
+    XCTAssertLessThan(up.minY, start.minY - 100, "\(size): a swipe up on the shelf scrolls the page up", line: line)
+    XCTAssertEqual(up.minX, start.minX, accuracy: 2, "\(size): and does not move the shelf sideways", line: line)
+    XCTAssertTrue(tile.isHittable, "\(size): the shelf is still on screen", line: line)
+    drag(0, 200)
+    let down = tile.frame
+    XCTAssertGreaterThan(down.minY, up.minY + 100, "\(size): a swipe down on the shelf scrolls the page back down", line: line)
+    XCTAssertTrue(isOnTimeline, "\(size): and does not close the page", line: line)
+    // Sideways it is the shelf's own: from the right of the screen, on the covers' row, so that the finger stays on screen.
+    let row = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: app.frame.width * 0.8, dy: down.midY))
+    row.press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: -150, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.3)
+    sleep(1)
+    XCTAssertLessThan(tile.frame.minX, down.minX - 50, "\(size): a swipe sideways scrolls the shelf", line: line)
+    XCTAssertEqual(tile.frame.minY, down.minY, accuracy: 2, "\(size): and not the page", line: line)
+    app.terminate()
+  }
+
+  func testTheShelfScrollsThePageAtTheDefaultSize() { scrollsByTheShelf([], "default") }
+
+  func testTheShelfScrollsThePageAtTheSmallestSize() {
+    scrollsByTheShelf(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXS"], "smallest")
+  }
+
+  func testTheShelfScrollsThePageAtTheLargestSize() {
+    scrollsByTheShelf(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], "largest")
   }
 }

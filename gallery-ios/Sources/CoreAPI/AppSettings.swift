@@ -98,6 +98,11 @@ public struct AppSettings: Hashable, Sendable {
   public var searchPeopleSort: String?
   public var searchPlacesSort: String?
   public var searchPeopleType: String?
+  /// The server address typed on the sign-in form, without a password, until somebody signs in: the system drops a scene's own
+  /// state when the app is closed from the switcher.
+  public var signInAddress: String?
+  /// Free up space's choices (33.2), as `FreeUpModel` writes them. Nil: never chosen.
+  public var freeUp: String?
 
   public init() {}
 }
@@ -111,6 +116,7 @@ extension AppSettings: Codable {
     case loadOriginal, tapToNavigate, autoplay, loopVideos, originalVideo, dataSaver, videosStartMuted, liveText, viewsHDR
     case slideshowRepeat, slideshowSeconds, slideshowLook, slideshowDirection
     case troubleshooting, whatsNewSeen, libraryPins, searchLayout, searchPeopleSort, searchPlacesSort, searchPeopleType
+    case signInAddress, freeUp
   }
 
   public init(from decoder: any Decoder) throws {
@@ -164,6 +170,8 @@ extension AppSettings: Codable {
     searchPeopleSort = read(.searchPeopleSort, standard.searchPeopleSort)
     searchPlacesSort = read(.searchPlacesSort, standard.searchPlacesSort)
     searchPeopleType = read(.searchPeopleType, standard.searchPeopleType)
+    signInAddress = read(.signInAddress, standard.signInAddress)
+    freeUp = read(.freeUp, standard.freeUp)
   }
 
   public func encode(to encoder: any Encoder) throws {
@@ -214,6 +222,8 @@ extension AppSettings: Codable {
     try box.encodeIfPresent(searchPeopleSort, forKey: .searchPeopleSort)
     try box.encodeIfPresent(searchPlacesSort, forKey: .searchPlacesSort)
     try box.encodeIfPresent(searchPeopleType, forKey: .searchPeopleType)
+    try box.encodeIfPresent(signInAddress, forKey: .signInAddress)
+    try box.encodeIfPresent(freeUp, forKey: .freeUp)
   }
 }
 

@@ -163,6 +163,22 @@ public struct SearchLayout: Hashable, Sendable {
   /// most five of those the page shows (`SearchQuickBar`).
   public var quickIds: [SearchWidgetID] { quick.compactMap { SearchWidgetID(rawValue: $0) } }
 
+  // MARK: Columns
+
+  /// The Filters page's columns for its content's `width` (U12, spec 6.14): four on a phone, two at accessibility text sizes,
+  /// and on a wider screen as many more as fit at a phone's spacing, four at a time (two at a time at accessibility sizes),
+  /// up to twelve. Sizes stay columns × rows, so a wide screen puts wide widgets side by side.
+  public static func columns(width: Double, gap: Double, isLargeText: Bool) -> Int {
+    // At accessibility sizes a column is twice as wide.
+    let pitch = isLargeText ? phonePitch * 2 : phonePitch, step = isLargeText ? 2 : 4
+    let steps = max(1, Int(((max(0, width) + gap) / (pitch * Double(step))).rounded(.down)))
+    return min(step * steps, mostColumns)
+  }
+
+  /// A column and its gap on the narrowest phone: four of them fill it.
+  static let phonePitch = 88.0
+  static let mostColumns = 12
+
   // MARK: The packer
 
   /// Each widget in list order takes the first cell, in reading order, where it fits; nothing moves back to fill a hole

@@ -44,10 +44,12 @@ struct AccountFactsTests {
 }
 
 struct VersionNoticeTests {
-  private func notice(_ server: String?, newest: String? = nil, app: String = "5.11.1", admin: Bool = false) -> VersionNotice? {
+  private func notice(
+    _ server: String?, newest: String? = nil, app: String = "5.11.1", newestApp: String? = nil, admin: Bool = false
+  ) -> VersionNotice? {
     VersionNotice(
       ServerFacts(version: server.flatMap { ServerVersion($0) }, features: ServerFeatures()), newest: newest.flatMap { ServerVersion($0) },
-      app: ServerVersion(app)!, isAdmin: admin
+      app: ServerVersion(app)!, newestApp: newestApp.flatMap { ServerVersion($0) }, isAdmin: admin
     )
   }
 
@@ -58,10 +60,17 @@ struct VersionNoticeTests {
     #expect(notice("5.10.0", newest: "5.11.1", admin: true) == .serverOutOfDate)
   }
 
+  /// The app and the server are released apart: a server ahead of the app does not mean that a newer app exists.
+  @Test func theAppIsOutOfDateOnlyWhenANewerAppExists() {
+    #expect(notice("5.12.0") == nil && notice("6.0.0") == nil && notice("6.0.0", admin: true) == nil, "no newer app is known")
+    #expect(notice("5.12.0", newest: "5.12.0") == nil, "the newest server is not the newest app")
+    #expect(notice("5.12.0", newestApp: "5.11.1") == nil, "this app is the newest")
+    #expect(notice("5.12.0", newestApp: "5.12.0") == .appOutOfDate && notice("6.0.0", newestApp: "6.0.0", admin: true) == .appOutOfDate)
+  }
+
   @Test func everyoneIsToldThatTheAppIsOutOfDateButNotForAPatch() {
-    #expect(notice("5.12.0") == .appOutOfDate && notice("6.0.0") == .appOutOfDate && notice("6.0.0", admin: true) == .appOutOfDate)
-    #expect(notice("5.11.2") == nil && notice("5.11.1") == nil)
-    #expect(notice("5.12.0", newest: "5.13.0") == nil, "the server's is asked first, and hidden from who cannot update it")
+    #expect(notice("5.11.2", newestApp: "5.11.2") == nil && notice("5.11.1", newestApp: "5.11.1") == nil)
+    #expect(notice("5.12.0", newest: "5.13.0", newestApp: "5.12.0") == nil, "the server's is asked first, and hidden from who cannot update it")
   }
 
   @Test func aServerThatSaysOtherThingsAndNoVersionIsOneThatCouldNotBeChecked() {

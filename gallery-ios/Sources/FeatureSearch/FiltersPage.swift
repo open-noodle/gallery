@@ -7,8 +7,8 @@ import UIKit
 import UIMotion
 import UITimeline
 
-/// The Filters page (search spec 6.6): every filter as a widget on a grid of four columns, where `SearchLayout`'s packer puts
-/// it. Values inside a widget apply at once; anywhere else on it opens its picker over the page; a toggle toggles. It opens
+/// The Filters page (search spec 6.6): every filter as a widget on a grid of four columns (more on a wide screen), where
+/// `SearchLayout`'s packer puts it. Values inside a widget apply at once; anywhere else on it opens its picker over the page; a toggle toggles. It opens
 /// with the system zoom from the Filters button, and "Show N photos" closes it onto the results. It names no widget: it
 /// draws the layout through the catalogue and `SearchWidgetCards`.
 ///
@@ -28,6 +28,8 @@ struct FiltersPage: View {
   /// An add the full bar refused: the note says why, in red.
   @State private var refused = false
   @State private var asksReset = false
+  /// The page's width: a wider screen has more columns (U12).
+  @State private var width: CGFloat = 0
   @Environment(\.strings) private var tr
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.motionPolicy) private var policy
@@ -42,8 +44,9 @@ struct FiltersPage: View {
   }
 
   var body: some View {
-    // Two columns at accessibility text sizes; the saved layout stays as it is (6.14).
-    let columns = type.isAccessibilitySize ? 2 : 4
+    // Four columns on a phone, two at accessibility text sizes, more on a wider screen; the saved layout stays as it is
+    // (6.14, U12).
+    let columns = SearchLayout.columns(width: max(0, width - 32), gap: Approved.Search.gap, isLargeText: type.isAccessibilitySize)
     let states = model.pageStates
     let entries = gestures.entries(editor.layout.drawn { states[$0] != nil })
     let packed = SearchLayout.pack(entries, columns: columns)
@@ -57,9 +60,6 @@ struct FiltersPage: View {
             resetRow
           }
         }
-        // On a wide screen the same layout, centred (6.14).
-        .frame(maxWidth: Approved.Search.pageWidth)
-        .frame(maxWidth: .infinity)
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .padding(.bottom, 16)
@@ -70,6 +70,7 @@ struct FiltersPage: View {
       }
       .scrollPosition($gestures.position)
       .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }) { _, now in gestures.scroll = now }
+      .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
       .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { gestures.scrollFrame = $0 }
       .overlay(alignment: .topLeading) { lifted(states) }
       .overlay(alignment: .bottom) { sizeLabel(columns) }
@@ -220,10 +221,11 @@ struct FiltersPage: View {
     }
   }
 
-  /// A widget's − or its handle, at its corner, jiggling with it.
+  /// A widget's − or its handle, at its corner, jiggling with it. In edit mode the widget's contents stand clear of the −
+  /// (`WidgetCard.editInset`).
   @ViewBuilder private func badge(_ entry: WidgetEntry, _ index: Int, isHandle: Bool, _ columns: Int) -> some View {
     let widget = entry.id.descriptor, isLifted = gestures.lift?.id == entry.id
-    let offset = Approved.Search.badgeTouch / 2 - 5
+    let offset = Approved.Search.badgeTouch / 2 - Self.badgeInside
     Color.clear
       .overlay(alignment: isHandle ? .bottomTrailing : .topLeading) {
         if isLifted {
@@ -263,6 +265,9 @@ struct FiltersPage: View {
       }
       .modifier(Jiggle(isOn: isEditing && !isLifted, phase: index.isMultiple(of: 2)))
   }
+
+  /// How far a badge's centre stands inside the widget's corner.
+  static let badgeInside: CGFloat = 5
 
   private func handle(_ entry: WidgetEntry, _ phase: UIGestureRecognizer.State, _ at: CGPoint) {
     switch phase {
@@ -639,6 +644,8 @@ struct WidgetCard: View {
       .overlay(alignment: .topLeading) {
         SearchWidgetCards.content(c)
           .padding(entry.size == .tile ? EdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6) : EdgeInsets(top: 9, leading: 11, bottom: 9, trailing: 11))
+          // The − covers the corner: in edit mode the name starts clear of it, at every text size (U13).
+          .padding(.leading, isEditing && entry.size != .tile ? Self.editInset : 0)
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
           .allowsHitTesting(!isEditing)
       }
@@ -654,6 +661,10 @@ struct WidgetCard: View {
       .accessibilityElement(children: .contain)
       .accessibilityIdentifier("widget-\(widget.id.rawValue)")
   }
+
+  /// The − reaches half its size past its centre, which stands `badgeInside` in from the corner: past the card's margin of
+  /// 11 pt by that much, plus 3 pt of room.
+  static let editInset = Approved.Search.badge / 2 + FiltersPage.badgeInside - 11 + 3
 
   private func tap(_ widget: SearchWidget) {
     guard state.isEnabled, !isEditing else { return }

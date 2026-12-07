@@ -23,6 +23,11 @@ public struct DatabaseViewerLibrary: ViewerLibrary {
   public func space(with asset: RemoteId, for user: RemoteId) async throws -> RemoteId? {
     try await db.read { try $0.single(spaceOf, asset, user) { $0.id(0) } }
   }
+
+  /// Every space of `user`'s that has the photo, by name: what its details say it appears in.
+  public func spaces(with asset: RemoteId, for user: RemoteId) async throws -> [SpaceMention] {
+    try await db.read { try $0.query(spacesOf, asset, user, row: { SpaceMention(id: $0.id(0), name: $0.text(1)) }) }
+  }
 }
 
 extension DatabaseViewerLibrary: SelectionLibrary {
@@ -123,6 +128,25 @@ private let spaceOf = """
   )
   JOIN shared_space_member m ON m.space_id = space AND m.user_id = ?2
   ORDER BY path, space LIMIT 1
+  """
+
+/// Every path, as `spaceOf`, and an album linked to a space counts whether its timeline shows it or not: the photo is in the
+/// space all the same.
+private let spacesOf = """
+  SELECT s.id, s.name FROM shared_space s
+  JOIN shared_space_member m ON m.space_id = s.id AND m.user_id = ?2
+  WHERE EXISTS (SELECT 1 FROM remote_asset r WHERE r.id = ?1 AND r.deleted_at IS NULL) AND (
+    EXISTS (SELECT 1 FROM shared_space_asset sa WHERE sa.space_id = s.id AND sa.asset_id = ?1)
+    OR EXISTS (
+      SELECT 1 FROM remote_asset r CROSS JOIN shared_space_library sl ON sl.library_id = r.library_id
+      WHERE r.id = ?1 AND sl.space_id = s.id
+    )
+    OR EXISTS (
+      SELECT 1 FROM shared_space_album_asset aa CROSS JOIN shared_space_album_link l ON l.album_id = aa.album_id
+      WHERE aa.asset_id = ?1 AND l.space_id = s.id
+    )
+  )
+  ORDER BY s.name COLLATE NOCASE, s.id
   """
 
 extension ViewerRow {

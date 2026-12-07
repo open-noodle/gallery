@@ -247,7 +247,7 @@ public struct SearchLayer: View {
     .frame(height: Approved.Search.field)
     .padding(.leading, session.scope.hasScopeControl ? 6 : 10)
     .padding(.trailing, 10)
-    .glassEffect(.regular.interactive(), in: .capsule)
+    .glassEffect(.regular.tint(SearchFieldBox.glassTint).interactive(), in: .capsule)
   }
 
   /// Where an album, space or space-album page searches (6.8): its symbol, name and a chevron at the field's leading edge,
@@ -372,6 +372,32 @@ final class TokenField: UISearchTextField {
     set { super.accessibilityValue = newValue }
   }
 
+  /// The magnifying glass is `SearchFieldBox`'s: the system's, which it drops at accessibility text sizes, never comes back.
+  override func layoutSubviews() {
+    if leftView != nil { leftView = nil }
+    super.layoutSubviews()
+  }
+
+  // Without its glass the system's field still keeps the glass's room before the text: the text would start a wide gap after
+  // ours. It starts at the field's leading edge instead.
+  override func textRect(forBounds bounds: CGRect) -> CGRect { closer(super.textRect(forBounds: bounds), bounds) }
+  override func editingRect(forBounds bounds: CGRect) -> CGRect { closer(super.editingRect(forBounds: bounds), bounds) }
+  override func placeholderRect(forBounds bounds: CGRect) -> CGRect { closer(super.placeholderRect(forBounds: bounds), bounds) }
+
+  private func closer(_ rect: CGRect, _ bounds: CGRect) -> CGRect {
+    var r = rect
+    if effectiveUserInterfaceLayoutDirection == .rightToLeft {
+      r.size.width += max(0, bounds.maxX - Self.inset - r.maxX)
+    } else {
+      let room = max(0, r.minX - bounds.minX - Self.inset)
+      r.origin.x -= room
+      r.size.width += room
+    }
+    return r
+  }
+
+  private static let inset: CGFloat = 2
+
   override func didMoveToWindow() {
     super.didMoveToWindow()
     if wantsFocus, window != nil, !isFirstResponder { becomeFirstResponder() }
@@ -383,6 +409,62 @@ final class TokenField: UISearchTextField {
     guard isEmpty, !selected, !tokens.isEmpty else { return super.deleteBackward() }
     removeToken(at: tokens.count - 1)
     backspacedToken()
+  }
+}
+
+/// The field with our own magnifying glass at its leading edge. The system's field drops its glass at accessibility text
+/// sizes, with or without a token (B16); ours stays at every size, grows with the text, and stands at the right and mirrored
+/// when the language reads from right to left (U14). Its ink is the field's placeholder ink, which reads over the glass (U9).
+final class SearchFieldBox: UIView {
+  let field = TokenField()
+  let glass = UIImageView()
+
+  /// The field's glass takes this much of the page's colour, light or dark, so that the placeholder and the glass read over a
+  /// bright or busy photo (U9).
+  static let glassTint = Color(uiColor: .systemBackground).opacity(Approved.Search.fieldTint)
+
+  /// The glass's and the placeholder's ink: the label colour, a little softer than the text typed.
+  static let ink = UIColor.label.withAlphaComponent(Approved.Search.placeholderInk)
+
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+    glass.image = UIImage(systemName: "magnifyingglass")?.imageFlippedForRightToLeftLayoutDirection()
+    sizeGlass()
+    registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (box: SearchFieldBox, _: UITraitCollection) in box.sizeGlass() }
+    glass.tintColor = Self.ink
+    glass.contentMode = .scaleAspectFit
+    glass.isAccessibilityElement = false
+    glass.setContentHuggingPriority(.required, for: .horizontal)
+    glass.setContentCompressionResistancePriority(.required, for: .horizontal)
+    // The system's own glass goes: ours stands in for it at every size.
+    field.leftView = nil
+    field.leftViewMode = .never
+    let row = UIStackView(arrangedSubviews: [glass, field])
+    row.axis = .horizontal
+    row.alignment = .center
+    row.spacing = 6
+    row.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(row)
+    NSLayoutConstraint.activate([
+      row.leadingAnchor.constraint(equalTo: leadingAnchor), row.trailingAnchor.constraint(equalTo: trailingAnchor),
+      row.topAnchor.constraint(equalTo: topAnchor), row.bottomAnchor.constraint(equalTo: bottomAnchor),
+    ])
+    setContentHuggingPriority(.defaultLow, for: .horizontal)
+    setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+  }
+
+  required init?(coder: NSCoder) { nil }
+
+  /// It grows with the text, up to what the field's height holds.
+  private func sizeGlass() {
+    let size = min(UIFontMetrics(forTextStyle: .body).scaledValue(for: 17, compatibleWith: traitCollection), Approved.Search.glassMost)
+    glass.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: size)
+  }
+
+  /// The placeholder in the glass's ink: the system's grey was hard to read over the photos (U9).
+  func setPlaceholder(_ text: String) {
+    guard field.placeholder != text else { return }
+    field.attributedPlaceholder = NSAttributedString(string: text, attributes: [.foregroundColor: Self.ink])
   }
 }
 
@@ -407,9 +489,9 @@ struct FieldTokenShown: Hashable {
   static func key(_ token: FieldToken) -> String { "\(token.widget.rawValue)|\(token.id)" }
 }
 
-/// The system's search field (iOS spec 4.8) in our glass capsule: its magnifying glass, clear button and keyboard, the
-/// filters as its tokens, and the prefix row above the keyboard (search spec 6.7). A tap opens the keyboard; Return runs what
-/// typing says. A token goes by Backspace in empty text, by a second tap on it once selected, or by VoiceOver's action.
+/// The system's search field (iOS spec 4.8) in our glass capsule, with our magnifying glass (`SearchFieldBox`): its clear
+/// button and keyboard, the filters as its tokens, and the prefix row above the keyboard (search spec 6.7). A tap opens the
+/// keyboard; Return runs what typing says. A token goes by Backspace in empty text, by a second tap on it once selected, or by VoiceOver's action.
 struct SystemSearchField: UIViewRepresentable {
   @Binding var text: String
   @Binding var isEditing: Bool
@@ -422,8 +504,9 @@ struct SystemSearchField: UIViewRepresentable {
   let submit: () -> Bool
   let removed: (FieldTokenShown) -> Void
 
-  func makeUIView(context: Context) -> TokenField {
-    let field = TokenField()
+  func makeUIView(context: Context) -> SearchFieldBox {
+    let box = SearchFieldBox()
+    let field = box.field
     field.delegate = context.coordinator
     field.returnKeyType = .search
     field.enablesReturnKeyAutomatically = false
@@ -458,11 +541,11 @@ struct SystemSearchField: UIViewRepresentable {
       guard let coordinator, let field else { return }
       coordinator.sync(field)
     }
-    return field
+    return box
   }
 
-  func updateUIView(_ field: TokenField, context: Context) {
-    let coordinator = context.coordinator
+  func updateUIView(_ box: SearchFieldBox, context: Context) {
+    let field = box.field, coordinator = context.coordinator
     coordinator.parent = self
     if coordinator.shown != tokens {
       coordinator.shown = tokens
@@ -485,7 +568,7 @@ struct SystemSearchField: UIViewRepresentable {
     // Not while the field is telling what was typed: an update SwiftUI makes in the middle of that still reads the text from
     // before it, and wrote it back over the letter just typed (typing "fail" fast gave "fal").
     if !coordinator.isReporting, field.text != text { field.text = text }
-    if field.placeholder != placeholder { field.placeholder = placeholder }
+    box.setPlaceholder(placeholder)
     field.wantsFocus = isEditing
     if isEditing, !field.isFirstResponder {
       DispatchQueue.main.async { field.becomeFirstResponder() }

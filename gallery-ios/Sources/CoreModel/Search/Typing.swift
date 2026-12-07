@@ -312,13 +312,13 @@ public struct TypingAction: Sendable {
   }
 
   /// Offered on this page now: selection actions with photos selected, the others without; Go to only with nothing
-  /// selected.
+  /// selected. Never one nothing in the app runs: greyed, it could say no reason, and nothing would make it work (U10).
   public func offered(_ context: TypingContext) -> Bool {
     let fits = switch target {
     case .selection: context.selected > 0
     case .results, .none: context.selected == 0
     }
-    return fits && isOffered(context)
+    return fits && isOffered(context) && context.canRun(effect)
   }
 }
 

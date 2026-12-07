@@ -150,7 +150,7 @@ private struct AddressPage: View {
     }
   }
 
-  /// The real form, each part rising into place as the intro ends.
+  /// The real form, each part rising into place as the intro starts.
   private func form(_ t: Double) -> some View {
     VStack(spacing: 14) {
       VStack(spacing: 10) {
@@ -216,7 +216,7 @@ private struct LoginPage: View {
       }
     }
     .formWidth()
-    .pageColor()
+    .nightPage()
     .navigationTitle(tr(S.login))
     .inlineTitle()
   }
@@ -251,14 +251,14 @@ private struct LoginPage: View {
       if let error = emailError { Notice(error, .problem) }
     }
     Section(tr(S.password)) {
-      PlainField(tr(S.password), text: $password, content: .password, identifier: "password")
-        .focused($onPassword)
+      PlainField(tr(S.password), text: $password, content: .password, identifier: "password", focus: $onPassword)
         .submitLabel(.go)
         .onSubmit(submit)
       if let problem = model.problem { ProblemRow(problem, from: login.address) }
     }
     Section {
       MainButton(tr(S.login), isBusy: model.busy == .password, action: submit)
+        .foregroundStyle(Night.ink)
         .disabled(model.busy != nil || model.emailError != nil)
         .accessibilityIdentifier("login")
     }
@@ -280,7 +280,9 @@ private struct LoginPage: View {
       if login.password {
         Button(text, action: model.oauth).frame(maxWidth: .infinity).accessibilityLabel(Said.by(login.address, text))
       } else {
-        MainButton(text, isBusy: model.busy == .oauth, action: model.oauth).accessibilityLabel(Said.by(login.address, text))
+        MainButton(text, isBusy: model.busy == .oauth, action: model.oauth)
+          .foregroundStyle(Night.ink)
+          .accessibilityLabel(Said.by(login.address, text))
       }
     }
     .disabled(model.busy != nil)
@@ -313,11 +315,13 @@ private struct ChangePasswordPage: View {
         if let problem = model.problem { ProblemRow(problem, from: model.serverAddress) }
       }
       Section {
-        MainButton(tr(S.change_password), isBusy: model.busy == .changePassword, action: submit).disabled(!isReady)
+        MainButton(tr(S.change_password), isBusy: model.busy == .changePassword, action: submit)
+          .foregroundStyle(Night.ink)
+          .disabled(!isReady)
       }
     }
     .formWidth()
-    .pageColor()
+    .nightPage()
     .navigationTitle(tr(S.change_password))
     .inlineTitle()
   }

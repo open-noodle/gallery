@@ -62,6 +62,48 @@ struct TypingActsTests {
 
   let session = SearchSession(place: "photos", depth: 0, scope: .photos())
 
+  /// The results actions App lists (U10): with App's hooks wired, "Add all N to an album…" opens the album picker on the
+  /// results and "New album from these N" the new album's name, never greyed; Slideshow is listed only where App runs it, and
+  /// Go to only where App opens pages. Nothing is greyed for want of a run.
+  @Test func theResultsActionsRunOrAreLeftOut() throws {
+    let app = App(), typing = typing(app)
+    typing.actions = TypingAction.standard
+    typing.open = { _ in }
+    typing.text = ">"
+    func rows() -> [TypingItem] {
+      typing.sections(typing.context(session, options: SearchOptions(), server: nil, selected: 0, total: 400)).flatMap(\.items)
+    }
+    #expect(rows().map(\.id) == [
+      "action-addAllToAlbum", "action-newAlbumFromResults", "action-go:settings", "action-go:trash", "action-go:backup",
+      "action-go:map", "action-go:people", "action-go:places", "action-go:favorites", "action-go:archive",
+    ])
+    #expect(rows().allSatisfy { !$0.isGreyed && $0.primary != nil })
+    typing.runs["selectAll"] = {}
+    typing.runs["slideshowResults"] = {}
+    #expect(rows().prefix(4).map(\.id) == ["action-selectAll", "action-addAllToAlbum", "action-newAlbumFromResults", "action-slideshowResults"])
+    let context = typing.context(session, options: SearchOptions(), server: nil, selected: 0, total: 400)
+    typing.perform(try #require(rows().first { $0.id == "action-addAllToAlbum" }?.primary), context: context)
+    #expect(typing.panel == TypingSubpanel(TypingSubpanel.pickAlbum, target: .results(400)))
+    typing.closePanel()
+    typing.text = ">"
+    typing.perform(try #require(rows().first { $0.id == "action-newAlbumFromResults" }?.primary), context: context)
+    #expect(typing.panel == TypingSubpanel(TypingSubpanel.createAlbum, target: .results(400)))
+  }
+
+  /// Given the app offline, then what needs the server is greyed and says why; Select all and Go to need no server.
+  @Test func offlineActionsSayWhy() {
+    let app = App(), typing = typing(app)
+    typing.actions = TypingAction.standard
+    typing.open = { _ in }
+    typing.runs["selectAll"] = {}
+    typing.text = ">"
+    let rows = typing.sections(typing.context(session, options: SearchOptions(), server: nil, selected: 0, total: 400, isOffline: true))
+      .flatMap(\.items)
+    #expect(rows.filter(\.isGreyed).map(\.id) == ["action-addAllToAlbum", "action-newAlbumFromResults"])
+    #expect(rows.filter(\.isGreyed).allSatisfy { $0.subtitle == .plain(.key("search_action_offline")) && $0.primary == nil })
+    #expect(rows.filter { !$0.isGreyed }.allSatisfy { $0.subtitle == nil })
+  }
+
   /// Given 12 photos selected, when Add to album… is run and Summer 2024 picked, then the selection's photos go there through
   /// App's hook, the toast says so, the picker closes, the selection clears and the keyboard goes; the search stays.
   @Test func addToAnAlbumRunsThroughTheHook() async {

@@ -5,6 +5,7 @@ import GalleryImages
 import GalleryStrings
 import Observation
 import QuartzCore
+import Synchronization
 import UITimeline
 
 /// What can happen to the list while it is on screen.
@@ -190,6 +191,17 @@ enum Move: String, CaseIterable {
   }
 }
 
+/// Read-only mode (12.5) of a bench run: `-readOnly 1` (the shell's `-readonly YES` too) turns it on, and holding the account's
+/// picture turns it on and off, as the app's setting does. Everything the bench wires reads it live, as the app's ports read
+/// the setting.
+enum BenchReadOnly {
+  private static let state = Mutex(UserDefaults.standard.bool(forKey: "readOnly") || UserDefaults.standard.bool(forKey: "readonly"))
+  static var isOn: Bool {
+    get { state.withLock { $0 } }
+    set { state.withLock { $0 = newValue } }
+  }
+}
+
 /// Launch arguments: -big 1 -personal 1 -headings 1 -density 3 -rtl 1 -theme 2 -reduced 1 -bench label -moves insertOne,merge.
 struct Options {
   private static let d = UserDefaults.standard
@@ -219,7 +231,8 @@ struct Options {
   var page = d.string(forKey: "page") ?? ""
   // The viewer's.
   var offline = d.bool(forKey: "offline")
-  var readOnly = d.bool(forKey: "readOnly")
+  /// Read live: the account's picture turns it on and off (`BenchReadOnly`).
+  var readOnly: Bool { BenchReadOnly.isOn }
   var kind = d.string(forKey: "kind") ?? ""
   var tapToNavigate = d.bool(forKey: "tapNav")
   var stillVideos = d.bool(forKey: "still")

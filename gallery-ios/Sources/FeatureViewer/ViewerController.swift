@@ -634,12 +634,12 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     let f = facts.row == shown ? facts.facts : nil
     if let shown {
       let m = DetailsText.moment(shown, f)
-      let day = Int(Int64(m.wall.timeIntervalSince1970 * 1000).floorDiv(86_400_000))
-      c.title = services.words.long(day)
+      // The details' style: the title is the first part of their date line (owner's U18).
+      c.title = text.day(m)
       c.subtitle = [text.time(m), f?.city].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: DetailsText.separator)
       c.motion = shown.isMotion ? motionOn : nil
     } else {
-      c.title = services.words.long(index.day(i))
+      c.title = text.day(index.day(i))
     }
     chrome.set(c)
     strip.set(index, surface.thumbs, i, move: moveStrip || list, policy)

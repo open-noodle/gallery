@@ -47,16 +47,22 @@ public struct PlainField: View {
   private let prompt: String?
   /// The field's, and "-show" after it the Show password button's: one set on the whole would name both the same.
   private let identifier: String?
+  /// Set on the field itself, whichever of the two it is: on the whole the focus would have nowhere to go.
+  private let focus: FocusState<Bool>.Binding?
   @State private var isShown = false
   @Environment(\.strings) private var tr
   @Environment(\.scenePhase) private var phase
 
-  public init(_ title: String, text: Binding<String>, content: Content, prompt: String? = nil, identifier: String? = nil) {
+  public init(
+    _ title: String, text: Binding<String>, content: Content, prompt: String? = nil, identifier: String? = nil,
+    focus: FocusState<Bool>.Binding? = nil
+  ) {
     self.title = title
     _text = text
     self.content = content
     self.prompt = prompt
     self.identifier = identifier
+    self.focus = focus
   }
 
   private var isSecret: Bool { content == .password || content == .newPassword }
@@ -82,6 +88,7 @@ public struct PlainField: View {
       }
       .environment(\.layoutDirection, .leftToRight)
       .autocorrectionDisabled()
+      .modifier(Focused(focus: focus))
       .modifier(Keyboard(content: content))
       .opacity(Self.hides(content, text, in: phase) ? 0 : 1)
       // A field with a prompt is read by its prompt alone, which is an example, not its name.
@@ -94,6 +101,14 @@ public struct PlainField: View {
           .frame(minWidth: 44, minHeight: 44)
           .modifier(Identified(identifier.map { "\($0)-show" }))
       }
+    }
+  }
+
+  private struct Focused: ViewModifier {
+    let focus: FocusState<Bool>.Binding?
+
+    func body(content view: PlainField.Focused.Content) -> some View {
+      if let focus { view.focused(focus) } else { view }
     }
   }
 

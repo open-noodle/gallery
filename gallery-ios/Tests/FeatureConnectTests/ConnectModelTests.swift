@@ -347,6 +347,31 @@ final class ConnectModelTests {
     #expect(fake.calls.isEmpty, "and asks nobody")
   }
 
+  private final class Kept: SettingsStore {
+    let text = Mutex<String?>(nil)
+    func read() -> String? { text.withLock { $0 } }
+    func write(_ text: String) { self.text.withLock { $0 = text } }
+  }
+
+  /// The system drops a scene's state when the app is closed from the switcher: the address typed before is kept in the app's
+  /// settings, never with a password in it, and forgotten once somebody signed in.
+  @Test func anAddressTypedSurvivesAStartWithoutTheScenesState() async {
+    let store = Kept(), kept = AppSettingsPort(store)
+    let speaks = SpokenVersions(gallery: ServerVersion(5, 11, 1), immich: ServerVersion(3, 4, 2))
+    let first = ConnectModel(fake, speaks: speaks, kept: kept)
+    first.address = "https://user:hunter2@photos.test"
+    let again = ConnectModel(fake, speaks: speaks, kept: AppSettingsPort(store))
+    #expect(again.address == "https://photos.test")
+    fake.set { [https] in $0.found = .found(https) }
+    again.find()
+    await settle(again)
+    fake.set { $0.result = .signedIn }
+    again.email = "a@b"
+    again.password("pw")
+    await settle(again)
+    #expect(ConnectModel(fake, speaks: speaks, kept: AppSettingsPort(store)).address == "", "signed in: the next one starts over")
+  }
+
   // MARK: Forced password change
 
   private func atChange() async -> ConnectModel {

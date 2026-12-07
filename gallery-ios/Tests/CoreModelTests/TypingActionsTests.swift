@@ -114,10 +114,13 @@ struct TypingActionsTests {
   }
 
   /// Given the app offline, then an action that needs the server is greyed and does nothing; Share, which does not, stays.
+  /// It says why on a line of its own (U10); Share has none.
   @Test func offlineGreysWhatNeedsTheServer() {
     let list = sections(">", Self.context { $0.isOffline = true })[0].items
-    #expect(list.first { title($0) == "Share" }.map { !$0.isGreyed && $0.primary != nil } == true)
+    #expect(list.first { title($0) == "Share" }.map { !$0.isGreyed && $0.primary != nil && $0.subtitle == nil } == true)
     #expect(list.first { title($0) == "Favorite" }.map { $0.isGreyed && $0.primary == nil } == true)
+    #expect(list.first { title($0) == "Favorite" }?.subtitle == .plain(.key("search_action_offline")))
+    #expect(list.filter(\.isGreyed).allSatisfy { $0.subtitle == .plain(.key("search_action_offline")) })
   }
 
   /// Given nothing selected, then `>` lists the results actions on the N results, then Go to; none of the selection's.

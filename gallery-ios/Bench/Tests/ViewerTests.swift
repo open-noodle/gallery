@@ -147,6 +147,23 @@ import XCTest
 
   // MARK: 15.1
 
+  /// The title names the day as the details do, in one style: the details' date line is the title, then the time. For a photo
+  /// of this year and of another (a long weekday without the year stood over "Sun, 29 Nov 2026").
+  func testTheTitleSaysTheDayAsTheDetailsDo() async throws {
+    let text = DetailsText(viewing.services.strings)
+    for key in [try photo, try first({ !$0.video && !$0.motion && $0.burst.isEmpty }, after: timeline.index.size / 2)] {
+      await opened(key)
+      let row = try await viewing.services.library.row(key)
+      let facts = try await viewing.services.library.facts(key)
+      let details = text.date(DetailsText.moment(try XCTUnwrap(row), facts))
+      await until("the title") { !(viewer.chrome.state?.title ?? "").isEmpty }
+      let title = try XCTUnwrap(viewer.chrome.state?.title)
+      XCTAssertTrue(details.hasPrefix(title + DetailsText.separator), "title \(title), details \(details)")
+      viewer.dismiss(animated: false)
+      await wait(0.1)
+    }
+  }
+
   func testItOpensFromItsTileAndNothingIsDecodedOnTheWay() async throws {
     let key = try photo
     await show(key)

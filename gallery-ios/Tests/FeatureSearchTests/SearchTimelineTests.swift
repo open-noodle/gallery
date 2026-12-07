@@ -252,6 +252,107 @@ struct SearchTimelineTests {
   }
 }
 
+/// The server's answer of which of the viewer's spaces show some photos (`POST /assets/spaces`), as the web's badges ask it.
+final class FakeSpaces: AssetSpaceCalls {
+  let answer: [RemoteId: [RemoteId]]
+  let asked = Mutex<[[RemoteId]]>([])
+  let failing = Mutex(false)
+
+  init(_ answer: [RemoteId: [RemoteId]]) { self.answer = answer }
+
+  func spaces(of assets: [RemoteId]) async throws -> [RemoteId: [RemoteId]] {
+    asked.withLock { $0.append(assets) }
+    if failing.withLock({ $0 }) { throw URLError(.badServerResponse) }
+    return answer.filter { assets.contains($0.key) }
+  }
+}
+
+/// Space badges on results the device has no row of (B15): the search answers do not say which spaces a photo is in, so they
+/// are asked as the web's badges are, once per page of results, for the server rows only, and kept. Without an answer (an
+/// older server, a failure) a row shows no badge.
+@Suite(.timeLimit(.minutes(1)))
+struct SearchTimelineSpaceBadgeTests {
+  static let blue = RemoteId(high: 0x5, low: 1), pink = RemoteId(high: 0x5, low: 2), unknown = RemoteId(high: 0x5, low: 3)
+  let rows = ServerRows()
+
+  func ports(_ results: FakeResults, _ spaces: ResultSpaces?, local: [RemoteId: LocalTile] = [:]) -> SearchPorts {
+    var p = SearchPorts(results: results, options: NoOptions(), local: FakeLocal(here: local), rows: rows)
+    p.zone = { TimeZone(identifier: "Europe/Berlin")! }
+    p.spaces = spaces
+    return p
+  }
+
+  static func badges(_ calls: FakeSpaces) -> ResultSpaces {
+    ResultSpaces(calls) { [blue: .blue, pink: .pink] }
+  }
+
+  /// Given two pages of server rows and one row on this device, then each page asks once, naming only its server rows; a row
+  /// in one space has that space's colour, one in two counts them, one in a space not synced here is counted with no colour,
+  /// one in none and the device's own row are as they were.
+  @Test func serverRowsGetTheirSpacesOnePageAtATime() async throws {
+    let pages = [[result(1, "2024-05-03"), result(2, "2024-05-02"), result(3, "2024-05-01")], [result(4, "2024-04-01"), result(5, "2024-03-01")]]
+    let calls = FakeResults(pages: pages)
+    let spaces = FakeSpaces([asset(1): [Self.blue], asset(2): [Self.blue, Self.pink], asset(4): [Self.unknown], asset(3): [Self.pink]])
+    let mine = LocalTile(key: RowKey(low: 42), color: 0xFF11_2233, flags: [.onServer, .onDevice], shape: 0)
+    let source = SearchTimeline(plan(on: .stock), beside: .main(.both), ports(calls, Self.badges(spaces), local: [asset(3): mine]))
+    source.reach(10_000)
+    let reader = Reader(source)
+    await reader.until { $0.last?.count == 5 && source.answer.value.isComplete }
+    let s = try #require(reader.last)
+    #expect(spaces.asked.withLock { $0 } == [[asset(1), asset(2)], [asset(4), asset(5)]])
+    func flags(_ id: RemoteId) -> TileFlags? {
+      (0..<s.count).first { s.key($0) == RowKey(server: id) }.map { s.tile($0) }
+    }
+    #expect(flags(asset(1)) == TileFlags.onServer.union(TileFlags(spaces: 1, color: .blue)))
+    #expect(flags(asset(2))?.spaces == 2 && flags(asset(2))?.contains(.onServer) == true)
+    #expect(flags(asset(4)) == TileFlags.onServer.union(TileFlags(spaces: 1, color: nil)))
+    #expect(flags(asset(5)) == .onServer)
+    let here = try #require((0..<s.count).first { s.key($0) == RowKey(low: 42) })
+    #expect(s.tile(here) == [.onServer, .onDevice], "the device's row keeps its own tile")
+  }
+
+  /// Given the answer kept, then the same photos in another search ask nothing again; given a page of the device's rows only,
+  /// nothing is asked.
+  @Test func answersAreKept() async throws {
+    let spaces = FakeSpaces([asset(1): [Self.blue]]), badges = Self.badges(spaces)
+    for _ in 0..<2 {
+      let calls = FakeResults(pages: [[result(1, "2024-05-03"), result(2, "2024-05-02")]])
+      let reader = Reader(SearchTimeline(plan(on: .stock), beside: .main(.both), ports(calls, badges)))
+      await reader.until { $0.last?.count == 2 }
+      #expect(reader.last?.tile(0).spaces == 1 && reader.last?.tile(1).spaces == 0)
+    }
+    #expect(spaces.asked.withLock { $0.count } == 1)
+    let mine = LocalTile(key: RowKey(low: 7), color: 0, flags: [.onServer], shape: 0)
+    let calls = FakeResults(pages: [[result(9, "2024-05-03")]])
+    let reader = Reader(SearchTimeline(plan(on: .stock), beside: .main(.both), ports(calls, badges, local: [asset(9): mine])))
+    await reader.until { $0.last?.count == 1 }
+    #expect(spaces.asked.withLock { $0.count } == 1)
+  }
+
+  /// Given a server that cannot say (an older one, or a failure), then the rows show with no badge, and the next search asks
+  /// again rather than keeping the failure.
+  @Test func withoutAnAnswerNoBadge() async throws {
+    let spaces = FakeSpaces([asset(1): [Self.blue]]), badges = Self.badges(spaces)
+    spaces.failing.withLock { $0 = true }
+    let first = Reader(SearchTimeline(plan(on: .stock), beside: .main(.both), ports(FakeResults(pages: [[result(1, "2024-05-03")]]), badges)))
+    await first.until { $0.last?.count == 1 }
+    #expect(first.last?.tile(0) == .onServer && !first.failed)
+    spaces.failing.withLock { $0 = false }
+    let second = Reader(SearchTimeline(plan(on: .stock), beside: .main(.both), ports(FakeResults(pages: [[result(1, "2024-05-03")]]), badges)))
+    await second.until { $0.last?.count == 1 }
+    #expect(second.last?.tile(0).spaces == 1 && spaces.asked.withLock { $0.count } == 2)
+  }
+
+  /// Given the user's space badges off, then nothing is asked.
+  @Test func badgesOffAskNothing() async throws {
+    let spaces = FakeSpaces([asset(1): [Self.blue]])
+    let badges = ResultSpaces(spaces, colors: { [:] }, isWanted: { false })
+    let reader = Reader(SearchTimeline(plan(on: .stock), beside: .main(.both), ports(FakeResults(pages: [[result(1, "2024-05-03")]]), badges)))
+    await reader.until { $0.last?.count == 1 }
+    #expect(reader.last?.tile(0) == .onServer && spaces.asked.withLock { $0.isEmpty })
+  }
+}
+
 /// "Add all" (search spec 6.7.1, slice 21i): every result's id, read anew, whatever the grid has reached.
 @Suite(.timeLimit(.minutes(1)))
 struct SearchTimelineAllTests {

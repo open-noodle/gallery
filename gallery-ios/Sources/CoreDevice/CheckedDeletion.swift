@@ -37,9 +37,16 @@ public final class CheckedDeletion: DeviceDeletion {
 
   public var isAllowed: Bool { allowed }
 
+  /// A copy the device's index still lists but Photos no longer has is already removed: nobody is asked about it, and it is
+  /// no refusal. When the library cannot be read, every copy is taken to be there and the system decides.
   public func deleteEverywhere(_ copies: [DeviceKey]) async -> CopyDeletion {
     guard allowed, !copies.isEmpty else { return CopyDeletion() }
-    return await remove(copies, kept: [:])
+    let there = (try? await library.photos(copies)).map { Set($0.map(\.key)) } ?? Set(copies)
+    let gone = Set(copies.filter { !there.contains($0) })
+    let asked = copies.filter { there.contains($0) }
+    if asked.isEmpty { return CopyDeletion(deleted: gone) }
+    let removed = await remove(asked, kept: [:])
+    return removed.declined ? removed : CopyDeletion(deleted: removed.deleted.union(gone), kept: removed.kept)
   }
 
   public func check(_ copies: [DeviceKey]) async -> CheckedCopies {

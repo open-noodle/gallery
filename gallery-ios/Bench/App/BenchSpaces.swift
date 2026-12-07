@@ -188,6 +188,17 @@ final class BenchSpaceLibrary: SpacesPort, SpaceAlbumsPort, TimelinePort, Collec
       }
     }
   }
+  /// The spaces that hold a photo, by its row, with their colours: what the server's `POST /assets/spaces` says (B15).
+  func spaces(holding rows: [Int64]) -> [Int64: [RemoteId]] {
+    lock.withLock {
+      var found: [Int64: [RemoteId]] = [:]
+      for space in all { for row in rows where photos[space.id]?.contains(row) == true { found[row, default: []].append(space.id) } }
+      return found
+    }
+  }
+
+  var colors: [RemoteId: SpaceColor] { lock.withLock { Dictionary(uniqueKeysWithValues: all.compactMap { s in s.color.map { (s.id, $0) } }) } }
+
   func rows(of space: RemoteId) async throws -> Set<RowKey> { lock.withLock { Set((photos[space] ?? []).map { RowKey(low: $0) }) } }
   func users() async throws -> [AlbumUser] { Array(people.dropFirst()) }
 

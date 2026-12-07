@@ -21,10 +21,10 @@ public struct RotationChoice: Hashable, Sendable, Identifiable {
   public let symbol: String
   public var id: Int { quarterTurns }
 
-  /// In the web's order.
+  /// In the order they are read: left, right, then 180° (owner's U15).
   public static let all = [
-    RotationChoice(quarterTurns: 1, title: S.rotate_right, symbol: "rotate.right"),
     RotationChoice(quarterTurns: 3, title: S.rotate_left, symbol: "rotate.left"),
+    RotationChoice(quarterTurns: 1, title: S.rotate_right, symbol: "rotate.right"),
     RotationChoice(quarterTurns: 2, title: S.rotate_180, symbol: "arrow.trianglehead.2.clockwise.rotate.90"),
   ]
 }

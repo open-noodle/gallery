@@ -124,6 +124,16 @@ private final class BenchServer: AssetMutations {
       case .stack, .unstack, .removeCopies, .deleteDevicePhotos: break
       }
       var result = MutationResult(done: yes, undo: yes.isEmpty ? nil : undo)
+      // The copies on this device, as `SyncedMutations` reports them: the system's question is always answered yes, or no with
+      // `-declinesLock 1` (asked after the server has locked them).
+      switch mutation {
+      case .trash, .deleteForGood: result.copiesDeleted = yes.isEmpty ? 0 : mutation.copies.count
+      case .lock:
+        let declines = UserDefaults.standard.bool(forKey: "declinesLock")
+        result.copiesDeleted = declines ? 0 : mutation.copies.count
+        result.copiesKept = declines ? mutation.copies.count : 0
+      default: break
+      }
       if !no.isEmpty {
         result.failed = Dictionary(no.map { ($0, AppError.forbidden) }) { a, _ in a }
         result.error = .forbidden

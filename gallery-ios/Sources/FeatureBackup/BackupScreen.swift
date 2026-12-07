@@ -23,11 +23,15 @@ public struct BackupLinks {
   let approveNetwork: () -> Void
   /// A toast of the app's, as after a restore from the server's trash.
   let say: (String) -> Void
+  /// Closes the screens where they came as a sheet; nil: no Close button.
+  let close: (() -> Void)?
 
   public init(
     openAlbum: @escaping (DeviceAlbum) -> Void, openPhoto: @escaping (StandingPhoto) -> Void,
-    signIn: @escaping () -> Void = {}, approveNetwork: @escaping () -> Void = {}, say: @escaping (String) -> Void = { _ in }
+    signIn: @escaping () -> Void = {}, approveNetwork: @escaping () -> Void = {}, say: @escaping (String) -> Void = { _ in },
+    close: (() -> Void)? = nil
   ) {
+    self.close = close
     self.say = say
     self.openAlbum = openAlbum
     self.openPhoto = openPhoto
@@ -53,6 +57,13 @@ public struct BackupScreen: View {
     NavigationStack(path: $path) {
       content
         .navigationDestination(for: BackupRoute.self) { route in destination(route) }
+        .toolbar {
+          if let close = links.close {
+            ToolbarItem(placement: .cancellationAction) {
+              Button(tr(S.close), systemImage: "xmark", role: .cancel, action: close).accessibilityIdentifier("backup-close")
+            }
+          }
+        }
     }
     .task { await model.follow() }
   }

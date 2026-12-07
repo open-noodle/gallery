@@ -40,6 +40,24 @@ private enum SpaceSheet: Identifiable {
   var id: String { String(describing: self).prefix { $0 != "(" }.description }
 }
 
+/// Hosts the banner and the shelf inside the grid's scroll view: one host for the page, its content set again with each update.
+@MainActor private final class PageTopHost {
+  private var host: UIHostingController<AnyView>?
+
+  func view(_ content: AnyView) -> UIView {
+    if let host {
+      host.rootView = content
+      return host.view
+    }
+    let made = UIHostingController(rootView: content)
+    made.view.backgroundColor = .clear
+    // Inside a scroll view, under the cover: the screen's edges are not its business.
+    made.safeAreaRegions = []
+    host = made
+    return made.view
+  }
+}
+
 /// The banner and the shelf, under the picture.
 private enum Top {
   static let banner: CGFloat = 52
@@ -62,6 +80,10 @@ private struct SpacePageContentView: View {
   @State private var picking = false
   @State private var choosingCover = false
   @State private var deleting: Space?
+  /// The banner and the shelf, inside the grid's own scrolling (`placeTop`).
+  @State private var pageTop = PageTopHost()
+  /// "Leave space" in the menu asks first, as on the members page.
+  @State private var leaving = false
   @State private var asksUploads = false
   /// The cover's words, which it grows for at large text (`HeroLayout`).
   @State private var wordsHeight: CGFloat = 0
@@ -74,6 +96,8 @@ private struct SpacePageContentView: View {
   @Environment(\.strings) private var tr
   @Environment(\.scenePhase) private var phase
   @Environment(\.motionPolicy) private var policy
+  @Environment(\.accent) private var accent
+  @Environment(\.isColorful) private var isColorful
 
   private var model: SpacePageModel { scene.model }
   private var grid: TimelineModel { scene.grid }
@@ -86,27 +110,19 @@ private struct SpacePageContentView: View {
           base: min(Approved.Hero.height, geo.size.height * 0.62), words: wordsHeight, bar: top, most: geo.size.height * 0.8)
         : 0
       let base = hero > 0 ? hero : top
-      let extra = (model.isFirstLoad ? Top.banner : 0) + (hasShelf ? shelf : 0)
+      let extra = (model.isFirstLoad ? Top.banner : 0) + (hasShelf ? shelf : 0), gap: CGFloat = hero > 0 ? 4 : 10
       ZStack(alignment: .top) {
         TimelineLayers(
-          grid, head: base + extra + (hero > 0 ? 4 : 10),
+          // The banner and the shelf ride in the grid, between its head and its photos (`placeTop`).
+          grid, head: base + (extra > 0 ? 0 : gap),
           foot: geo.safeAreaInsets.bottom + Approved.Shell.foot + (width == .regular ? GroupingPill.height : 0) + (model.pending.isEmpty ? 0 : 56),
           overviewHead: base + 12,
           // As high as in Photos, over the cover and the albums: under them the scrubber had too little room.
           scrubHead: top + Approved.Shell.head - titleLift, rtl: direction == .rightToLeft
-        )
+        ) { view in placeTop(view, height: extra > 0 ? extra + gap : 0) }
         if hero > 0, let space = model.shownSpace {
           HeroHeader(grid, cover: space.cover, color: space.coverColor, height: hero, bar: top, words: $wordsHeight) { words(space) }
             .ignoresSafeArea()
-        }
-        if extra > 0 {
-          under
-            .padding(.top, base)
-            // With the grid both ways: pulled past the top, the photos and the cover came down and the shelf stayed, over them.
-            .offset(y: -CGFloat(grid.mode == .all ? grid.scrollY : 0))
-            .opacity(grid.mode == .all ? 1 : 0)
-            // Measured from the top of the screen, as the grid's head is.
-            .ignoresSafeArea(edges: .top)
         }
         // Over the cover and the albums, where it starts.
         TimelineScrubbers(grid)
@@ -131,6 +147,12 @@ private struct SpacePageContentView: View {
     }
     .fullScreenCover(isPresented: $choosingCover) { SpacePhotoPicker(spaces, coverOf: model.id) { setCover($0) } }
     .confirmsDeleting($deleting) { _ in finish(S.spaces_deleted, S.spaces_delete_failed) { await model.delete() } }
+    .alert(tr(S.spaces_leave), isPresented: $leaving) {
+      Button(tr(S.leave), role: .destructive) { leave() }
+      Button(tr(S.cancel), role: .cancel) {}
+    } message: {
+      Text(tr(S.spaces_leave_confirmation, ["name": .text(model.space?.name ?? "")]))
+    }
     .confirmationDialog(tr(S.uploading), isPresented: $asksUploads, titleVisibility: .visible) {
       if model.pending.contains(where: { !$0.isFailed }) { Button(tr(S.cancel), role: .destructive) { Task { await model.cancelUploads() } } }
       if model.pending.contains(where: \.isFailed) { Button(tr(S.clear_failed_count, ["count": .number(model.pending.filter(\.isFailed).count)])) { Task { await model.clearFailedUploads() } } }
@@ -152,9 +174,10 @@ private struct SpacePageContentView: View {
     .task(id: phase == .background) { if phase != .background { await model.run() } }
   }
 
-  /// Editors see the shelf with its Link tile even without albums (`space_albums_shelf.widget.dart`).
+  /// Editors see the shelf with its Link tile even without albums (`space_albums_shelf.widget.dart`). Its albums open through the
+  /// app's hook: it has no navigation stack of its own to push them on (`placeTop`).
   private var hasShelf: Bool {
-    guard spaces.hooks.openAlbum != nil || spaces.hasSpaceAlbums, model.access(.viewAlbums) == .allowed else { return false }
+    guard spaces.hooks.openAlbum != nil, model.access(.viewAlbums) == .allowed else { return false }
     return !model.albums.isEmpty || canLink
   }
 
@@ -174,6 +197,25 @@ private struct SpacePageContentView: View {
     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     .accessibilityElement(children: .combine)
     .accessibilityIdentifier("space-header")
+  }
+
+  /// The banner and the shelf scroll with the photos inside the grid's own scroll view, as the Library's memory lane does: laid
+  /// over it they took every swipe that started on them, and a swipe up or down there moved nothing (owner's B20). In there a
+  /// sideways swipe is the shelf's and one up or down the page's, as with any row that scrolls sideways in a list. Not in
+  /// SwiftUI's tree, so it is given what it reads from the environment, and opens albums through the hooks.
+  private func placeTop(_ view: GridView, height: CGFloat) {
+    guard height > 0 else { return view.banner = nil }
+    let content = under
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+      .environment(\.strings, tr)
+      .environment(\.accent, accent)
+      .environment(\.isColorful, isColorful)
+      .environment(\.layoutDirection, direction)
+      .environment(shell)
+      .tint(accent.color)
+    let banner = pageTop.view(AnyView(content))
+    view.bannerHeight = Double(height)
+    if view.banner !== banner { view.banner = banner }
   }
 
   @ViewBuilder private var under: some View {
@@ -268,7 +310,11 @@ private struct SpacePageContentView: View {
       if let share = spaces.hooks.shareLink { button(.edit, S.create_shared_link, "link") { share(model.id) } }
       button(.edit, S.spaces_edit, "pencil") { if let space = model.space { sheet = .edit(space) } }
       if model.content == .photos { button(.setCover, S.change_cover_photo, "photo.badge.checkmark") { choosingCover = true } }
-      Section { button(.delete, S.spaces_delete, "trash", .destructive) { deleting = model.space } }
+      Section {
+        // Who does not own it leaves it from here too, not only from their own row of the members (owner's U1).
+        button(.leave, S.spaces_leave, "rectangle.portrait.and.arrow.right", .destructive) { leaving = true }
+        button(.delete, S.spaces_delete, "trash", .destructive) { deleting = model.space }
+      }
     } label: {
       Label(tr(S.options), systemImage: "ellipsis")
     }
@@ -342,11 +388,7 @@ private struct SpacePageContentView: View {
     case .link:
       LinkAlbumsScreen(spaces, space: model.id, folder: nil) { linkAlbums($0) }
     case .members:
-      MembersScreen(spaces, MembersModel(model.id, spaces.ports)) {
-        let error = await model.leave()
-        if error == nil { shell.say(tr(S.spaces_leave_success, ["name": .text(model.space?.name ?? "")])) }
-        return error
-      }
+      MembersScreen(spaces, MembersModel(model.id, spaces.ports)) { await leaveSpace() }
     }
   }
 
@@ -409,6 +451,23 @@ private struct SpacePageContentView: View {
     }
   }
 
+  /// Says so once the server has; the page closes as the space goes (`closeGone`).
+  private func leaveSpace() async -> AppError? {
+    let name = model.space?.name ?? ""
+    let error = await model.leave()
+    if error == nil { shell.say(tr(S.spaces_leave_success, ["name": .text(name)])) }
+    return error
+  }
+
+  private func leave() {
+    Task {
+      if await leaveSpace() != nil {
+        Haptics.shared.play(.reject)
+        shell.say(tr(S.spaces_leave_failed))
+      }
+    }
+  }
+
   /// The page closes when the server has done it, and stays when it has not.
   private func finish(_ done: StringKey, _ failed: StringKey, _ run: @escaping () async -> AppError?) {
     Task {
@@ -446,16 +505,10 @@ private struct SpaceAlbumsShelf: View {
       HStack {
         Text(tr(S.space_albums_shelf_title, ["count": .number(model.albums.count)])).font(.title3.weight(.bold)).accessibilityAddTraits(.isHeader)
         Spacer()
-        if !model.albums.isEmpty {
-          Group {
-            if let all = spaces.hooks.allAlbums {
-              Button(tr(S.cleanup_see_all)) { all(model.id) }
-            } else {
-              NavigationLink(tr(S.cleanup_see_all), value: Route.spaceAlbums(model.id))
-            }
-          }
-          .font(.subheadline.weight(.semibold))
-          .accessibilityIdentifier("all-albums")
+        if !model.albums.isEmpty, let all = spaces.hooks.allAlbums {
+          Button(tr(S.cleanup_see_all)) { all(model.id) }
+            .font(.subheadline.weight(.semibold))
+            .accessibilityIdentifier("all-albums")
         }
       }
       .padding(.horizontal, 18)
@@ -473,12 +526,9 @@ private struct SpaceAlbumsShelf: View {
 
   static let most = 12
 
-  @ViewBuilder private func tile(_ album: SpaceAlbumCard) -> some View {
-    if let open = spaces.hooks.openAlbum {
-      Button { open(model.id, album.id) } label: { card(album) }.buttonStyle(PressStyle()).modifier(TileWords(album: album))
-    } else {
-      NavigationLink(value: Route.spaceAlbum(model.id, album: album.id)) { card(album) }.buttonStyle(PressStyle()).modifier(TileWords(album: album))
-    }
+  /// Through the hook: the shelf is not under the page's navigation stack (`placeTop`).
+  private func tile(_ album: SpaceAlbumCard) -> some View {
+    Button { spaces.hooks.openAlbum?(model.id, album.id) } label: { card(album) }.buttonStyle(PressStyle()).modifier(TileWords(album: album))
   }
 
   private func card(_ album: SpaceAlbumCard) -> some View {

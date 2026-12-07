@@ -327,10 +327,11 @@ extension TypingRegistry {
   static func item(_ action: TypingAction, _ context: TypingContext) -> TypingItem {
     var row = TypingItem(id: "action-\(action.id)", title: action.title(context), icon: .symbol(action.icon), primary: action.effect)
     row.isDestructive = action.isDestructive
-    // Offline when it needs the server, or with nobody to run it: listed, greyed, and a tap does nothing.
-    if (context.isOffline && action.needsServer) || !context.canRun(action.effect) {
+    // Offline when it needs the server: listed, greyed, saying why, and a tap does nothing. One nobody runs is not offered.
+    if context.isOffline && action.needsServer {
       row.isGreyed = true
       row.primary = nil
+      row.subtitle = .plain(.key("search_action_offline"))
     }
     return row
   }

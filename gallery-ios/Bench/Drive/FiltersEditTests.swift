@@ -75,6 +75,38 @@ final class FiltersEditTests: XCTestCase {
     sleep(1)
   }
 
+  // MARK: Badges clear of the names (U13)
+
+  /// Given edit mode, at the standard and the largest text size, then no widget's − is drawn over its name: the badge (22 pt,
+  /// in the middle of its 44 pt touch area) ends before the name's button begins, across or down.
+  func testTheMinusNeverCoversAName() {
+    for args in [[String](), ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]] {
+      launch(args)
+      openSearch()
+      openPage()
+      edit()
+      for widget in ["people", "places", "mediaType", "tags", "camera"] {
+        reach("widget-\(widget)-open")
+        sleep(1)
+        // Both frames from one look at the screen: the widgets jiggle, and two queries a moment apart catch the name and
+        // the − at opposite ends of a swing.
+        guard let seen = try? app.snapshot(), let name = Self.frame(of: "widget-\(widget)-open", in: seen),
+          let minus = Self.frame(of: "hide-\(widget)", in: seen)
+        else { return XCTFail("\(args) \(widget): its name and its −") }
+        let drawn = CGRect(x: minus.midX - 11, y: minus.midY - 11, width: 22, height: 22).insetBy(dx: 1, dy: 1)
+        XCTAssertFalse(drawn.intersects(name), "\(args) \(widget): − \(drawn) over its name \(name)")
+      }
+      app.terminate()
+    }
+  }
+
+  /// The frame of the element called `identifier` in one snapshot of the screen.
+  private static func frame(of identifier: String, in snapshot: XCUIElementSnapshot) -> CGRect? {
+    if snapshot.identifier == identifier { return snapshot.frame }
+    for child in snapshot.children { if let found = frame(of: identifier, in: child) { return found } }
+    return nil
+  }
+
   // MARK: Moving
 
   /// Given edit mode, when People is held and carried below Places, then it lands there: the widgets that were after it

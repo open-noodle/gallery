@@ -47,6 +47,8 @@ import UITimeline
     s.capabilities = p.capabilities
     s.isOffline = { o.offline }
     s.isReadOnly = { o.readOnly }
+    // The space the photo is in, beside its albums (owner's B12).
+    s.spaces = { _ in [SpaceMention(id: RemoteId(high: 6, low: 1), name: "Family")] }
     s.troubleshooting = { true }
     s.feel = { Haptics.shared.play($0) }
     edits = PhotoEdits(s)

@@ -1,3 +1,4 @@
+import CoreAPI
 import CoreModel
 import CoreREST
 import Foundation
@@ -69,7 +70,14 @@ public final class ConnectModel {
     public init() {}
   }
 
-  public var address: String { didSet { if address != oldValue { edited { $0.address = SignInAddress.withoutPassword(address) } } } }
+  public var address: String {
+    didSet {
+      guard address != oldValue else { return }
+      let clean = SignInAddress.withoutPassword(address)
+      edited { $0.address = clean }
+      kept?.change { $0.signInAddress = clean.isEmpty ? nil : clean }
+    }
+  }
   public var email: String { didSet { if email != oldValue { edited { $0.email = email } } } }
   public private(set) var step = Step.address
   public private(set) var busy: Busy?
@@ -81,6 +89,8 @@ public final class ConnectModel {
 
   @ObservationIgnored private var saved: Saved
   @ObservationIgnored private let onSave: (Saved) -> Void
+  /// Where the typed address outlives the scene's state.
+  @ObservationIgnored private let kept: AppSettingsPort?
   @ObservationIgnored private let signIn: any SignIn
   @ObservationIgnored private let speaks: SpokenVersions
   @ObservationIgnored private var server: FoundServer?
@@ -92,12 +102,17 @@ public final class ConnectModel {
   @ObservationIgnored private var whenAllowed: (() -> Void)?
 
   /// `speaks` is for the warning.
-  public init(_ signIn: any SignIn, speaks: SpokenVersions, saved: Saved = Saved(), onSave: @escaping (Saved) -> Void = { _ in }) {
+  /// `kept` keeps the address typed across starts that lose `saved`, as one after the app was closed from the switcher.
+  public init(
+    _ signIn: any SignIn, speaks: SpokenVersions, saved: Saved = Saved(), kept: AppSettingsPort? = nil,
+    onSave: @escaping (Saved) -> Void = { _ in }
+  ) {
     self.signIn = signIn
     self.speaks = speaks
     self.saved = saved
     self.onSave = onSave
-    address = saved.address ?? signIn.lastServer ?? ""
+    self.kept = kept
+    address = saved.address ?? kept?.value.signInAddress ?? signIn.lastServer ?? ""
     email = saved.email ?? ""
     server = saved.server.flatMap { $0.isIncomplete ? nil : $0 }
     if let server { step = .login(login(server)) }
@@ -371,6 +386,7 @@ public final class ConnectModel {
     email = ""
     saved = Saved()
     onSave(saved)
+    kept?.change { $0.signInAddress = nil }
     step = .address
     busy = nil
     problem = nil

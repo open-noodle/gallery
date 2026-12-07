@@ -209,16 +209,29 @@ final class BenchSearchServer: SearchResultCalls, SearchOptionCalls, LocalResult
     return part
   }
 
+  /// With `-searchServerRows YES` every third photo is one this device has no row of, as a space's photo not synced yet is:
+  /// the grid shows it from the answer, and asks which spaces it is in (B15).
+  private let serverRows = UserDefaults.standard.bool(forKey: "searchServerRows")
+
   func tiles(of assets: [RemoteId]) async throws -> [RemoteId: LocalTile] {
     var position: [Int64: Int] = [:]
     for i in 0..<whole.count { position[whole.key(i).low] = i }
     var out: [RemoteId: LocalTile] = [:]
     for id in assets where id.high == Self.high {
-      guard let i = position[Int64(bitPattern: id.low)] else { continue }
+      guard let i = position[Int64(bitPattern: id.low)], !serverRows || i % 3 != 0 else { continue }
       out[id] = LocalTile(key: whole.key(i), color: whole.colors[i], flags: whole.tile(i), shape: whole.shapes?[i] ?? 0)
     }
     return out
   }
+}
+
+extension BenchSearchServer: AssetSpaceCalls {
+  func spaces(of assets: [RemoteId]) async throws -> [RemoteId: [RemoteId]] {
+    let held = spaces.spaces(holding: assets.map { Int64(bitPattern: $0.low) })
+    return Dictionary(uniqueKeysWithValues: assets.compactMap { id in held[Int64(bitPattern: id.low)].map { (id, $0) } })
+  }
+
+  var spaceColors: [RemoteId: SpaceColor] { spaces.colors }
 }
 
 /// What the bench's server knows of a photo, by its position in the library.

@@ -265,22 +265,26 @@ struct HoldTracker: UIGestureRecognizerRepresentable {
   }
 }
 
-/// A widget's back-and-forth in edit mode: neighbours swing the other way; nothing under Reduce Motion.
+/// A widget's back-and-forth in edit mode: neighbours swing the other way; nothing under Reduce Motion. The angle is the
+/// clock's, not an animation each view starts: a widget and its − and handle, drawn as separate layers, swing together, so
+/// a badge never drifts over the name it stands beside (an animation started when the badge appeared ran out of step with
+/// its widget's).
 struct Jiggle: ViewModifier {
   let isOn: Bool
   let phase: Bool
-  @State private var swung = false
   @Environment(\.motionPolicy) private var policy
 
   func body(content: Content) -> some View {
-    let angle = isOn && policy.jiggle != nil ? Approved.Search.jiggle * (phase ? 1 : -1) * (swung ? 1 : -1) : 0
-    content
-      .rotationEffect(.degrees(angle))
-      .onChange(of: isOn, initial: true) { _, on in
-        swung = false
-        guard on, let jiggle = policy.jiggle else { return }
-        withAnimation(jiggle) { swung = true }
-      }
+    let swings = isOn && policy.jiggle != nil
+    TimelineView(.animation(paused: !swings)) { context in
+      content.rotationEffect(.degrees(swings ? Self.angle(at: context.date, phase: phase) : 0))
+    }
+  }
+
+  /// Each way in `jiggleTime`, eased at the ends as the swing turns.
+  static func angle(at date: Date, phase: Bool) -> Double {
+    let turns = date.timeIntervalSinceReferenceDate / (2 * Approved.Search.jiggleTime)
+    return sin(turns * 2 * .pi) * Approved.Search.jiggle * (phase ? 1 : -1)
   }
 }
 

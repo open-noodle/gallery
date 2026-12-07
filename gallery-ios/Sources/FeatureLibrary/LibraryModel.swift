@@ -252,12 +252,13 @@ public protocol LibraryTrash: Sendable {
     }
   }
 
-  /// What an empty one says.
-  public static func empty(_ list: LibraryList) -> StringKey {
+  /// What an empty one says: what lands in it and how, where that is not plain from its name (U8).
+  public static func empty(_ list: LibraryList) -> (symbol: String, title: StringKey, text: StringKey?) {
     switch list {
-    case .favorites: S.no_favorites_message
-    case .archive: S.no_archived_assets_message
-    default: S.nothing_here_yet
+    case .favorites: (symbol(list), S.nothing_here_yet, S.no_favorites_message)
+    case .archive: (symbol(list), S.library_archive_empty_title, S.library_archive_empty_text)
+    case .trash: (symbol(list), S.library_trash_empty_title, S.library_trash_empty_text)
+    case .videos, .recentlyAdded, .recentlyTaken: (symbol(list), S.nothing_here_yet, nil)
     }
   }
 

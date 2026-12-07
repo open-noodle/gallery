@@ -152,6 +152,35 @@ struct ViewerLibraryTests {
     }
   }
 
+  /// What the details say a photo appears in (owner's B12): every space of the viewer's that has it, by any path, hidden from
+  /// the space's timeline or not, each once, by name.
+  @Test func theSpacesAPhotoAppearsInAreAllOfTheViewersThatHaveIt() async throws {
+    try await world { w in
+      for space in ["Direct", "Library", "Album", "Hidden", "Theirs"] { try await w.space(space) }
+      for space in ["Direct", "Library", "Album", "Hidden"] { try await w.member(space) }
+      try await w.member("Theirs", user: "bob")
+      try await w.asset("photo", owner: "bob", library: "l")
+      try await w.inSpace("Direct", "photo")
+      try await w.inSpace("Theirs", "photo")
+      try await w.linkLibrary("Library", "l")
+      try await w.linkAlbum("Album", "al")
+      try await w.linkAlbum("Direct", "al")
+      try await w.linkAlbum("Hidden", "hidden", shown: false)
+      try await w.inAlbum("al", "photo")
+      try await w.inAlbum("hidden", "photo")
+      func found(_ asset: String) async throws -> [String] {
+        try await library(w).spaces(with: w.id(asset), for: w.id("viewer")).map(\.name)
+      }
+      #expect(try await found("photo") == ["Album", "Direct", "Hidden", "Library"])
+      #expect(try await library(w).spaces(with: w.id("photo"), for: w.id("viewer")).first?.id == w.id("Album"))
+      try await w.asset("gone", owner: "bob", deleted: true)
+      try await w.inSpace("Direct", "gone")
+      #expect(try await found("gone").isEmpty)
+      try await w.asset("alone", owner: "bob")
+      #expect(try await found("alone").isEmpty)
+    }
+  }
+
   @Test func itIsToldAtOnceAndAfterEveryChangeAndThatItWent() async throws {
     try await world { w in
       try await w.asset("a")

@@ -179,6 +179,7 @@ struct TypingRow: View {
           }
           if item.isReturn {
             Image(systemName: "return").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+              .flipsForRightToLeftLayoutDirection(true)
               .accessibilityHidden(true)
           }
         }

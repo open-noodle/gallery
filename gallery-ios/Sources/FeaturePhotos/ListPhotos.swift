@@ -77,6 +77,8 @@ public struct ListPhotosGrid: View {
   private let made: (ListPhotos) -> Void
   private let open: (RowKey, CGRect, any PhotoPlaces, TimelineModel) -> Void
   private let key: AnyHashable?
+  /// What it says while it has no photos: a symbol, a title and a line.
+  private let empty: (symbol: String, title: String, text: String)?
   /// Made once, whatever the page around it does.
   @State private var photos: ListPhotos?
   @State private var grid: TimelineModel?
@@ -89,10 +91,12 @@ public struct ListPhotosGrid: View {
   /// `key` reads another list into the same grid (the map's, as it moves), the last photos shown until the new ones are read.
   public init(
     _ source: @escaping () -> any TimelineSource, _ pictures: GridPictures, place: String, key: AnyHashable? = nil,
-    made: @escaping (ListPhotos) -> Void = { _ in }, open: @escaping (RowKey, CGRect, any PhotoPlaces, TimelineModel) -> Void
+    empty: (symbol: String, title: String, text: String)? = nil, made: @escaping (ListPhotos) -> Void = { _ in },
+    open: @escaping (RowKey, CGRect, any PhotoPlaces, TimelineModel) -> Void
   ) {
     self.source = source
     self.key = key
+    self.empty = empty
     self.pictures = pictures
     self.place = place
     self.made = made
@@ -111,7 +115,11 @@ public struct ListPhotosGrid: View {
             EmptyMessage(
               "exclamationmark.triangle", tr(S.timeline_failed_title), tr(S.timeline_failed_subtitle), action: (tr(S.retry), { photos.retry() })
             )
-          case .ready: if photos.isEmpty { EmptyMessage("photo", tr(S.nothing_here_yet), "") }
+          case .ready:
+            if photos.isEmpty {
+              EmptyMessage(empty?.symbol ?? "photo", empty?.title ?? tr(S.nothing_here_yet), empty?.text ?? "")
+                .accessibilityIdentifier("list-empty")
+            }
           }
         }
       }

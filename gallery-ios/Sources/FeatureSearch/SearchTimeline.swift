@@ -14,6 +14,8 @@ public struct SearchPorts: Sendable {
   public let local: any LocalResultRows
   /// Where results the device has no row of are kept for the grid's pictures and the viewer.
   public let rows: ServerRows
+  /// The space badges of results the device has no row of; nil leaves them without (B15).
+  public var spaces: ResultSpaces?
   public var zone: @Sendable () -> TimeZone = { .current }
   public var now: @Sendable () -> Date = { Date() }
 
@@ -206,11 +208,14 @@ public final class SearchTimeline: TimelineSource {
 
   // MARK: Rows
 
-  /// The device's rows first; the others are kept for the grid's pictures and the viewer before any snapshot names them.
+  /// The device's rows first; the others are kept for the grid's pictures and the viewer before any snapshot names them, with
+  /// the spaces they are in, which the answer does not say: one call for the page (B15).
   private func add(_ results: [ServerResult], to built: inout Built) async throws {
     let local = try await ports.local.tiles(of: results.map(\.id))
-    ports.rows.keep(results.filter { local[$0.id] == nil })
-    built.add(results, local)
+    let away = results.filter { local[$0.id] == nil }
+    ports.rows.keep(away)
+    let spaces = await ports.spaces?.flags(of: away.map(\.id)) ?? [:]
+    built.add(results, local, spaces: spaces)
   }
 
   private func next() -> Int64 { version.withLock { $0 += 1; return $0 } }
@@ -249,7 +254,8 @@ struct Built {
   var count: Int { rows.count }
 
   /// A photo already shown is not shown again, such as one a later page names again after the library changed.
-  mutating func add(_ results: [ServerResult], _ local: [RemoteId: LocalTile]) {
+  /// `spaces`: the space badges of server rows; the device's rows have their own.
+  mutating func add(_ results: [ServerResult], _ local: [RemoteId: LocalTile], spaces: [RemoteId: TileFlags] = [:]) {
     var more: [Row] = []
     for result in results {
       let here = local[result.id], key = here?.key ?? result.row
@@ -257,7 +263,7 @@ struct Built {
       let hash = result.thumbHash
       more.append(Row(
         key: key, day: day(result), color: here?.color ?? hash.map { $0.count >= 5 ? 0xFF00_0000 | ThumbHash.average($0) : 0 } ?? 0,
-        flags: (here?.flags ?? result.tile).rawValue, shape: here.map { $0.shape != 0 ? $0.shape : result.shape } ?? result.shape
+        flags: (here?.flags ?? result.tile.union(spaces[result.id] ?? [])).rawValue, shape: here.map { $0.shape != 0 ? $0.shape : result.shape } ?? result.shape
       ))
     }
     rows += more

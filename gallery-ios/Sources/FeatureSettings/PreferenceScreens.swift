@@ -149,16 +149,86 @@ struct GridScreen: View {
           .accessibilityIdentifier("space-badges")
         }
         Toggle(tr(S.timeline_day_headings), isOn: form.binding(\.dayHeadings)).accessibilityIdentifier("day-headings")
-        Toggle(tr(S.remember_position_in_albums_and_spaces), isOn: form.binding(\.rememberPlaces))
-          .accessibilityIdentifier("remember-places")
+        Toggle(isOn: form.binding(\.rememberPlaces)) {
+          VStack(alignment: .leading) {
+            Text(tr(S.remember_position_in_albums_and_spaces))
+            Text(tr(S.remember_position_in_albums_and_spaces_description)).font(.footnote).foregroundStyle(.secondary)
+          }
+        }
+        .accessibilityIdentifier("remember-places")
         Toggle(tr(S.timeline_show_memories), isOn: form.binding(\.memoryLane)).accessibilityIdentifier("memory-lane")
       }
+      // Next to the switches that show them: what each mark on a photo means, which only VoiceOver said before (U3).
+      Section(tr(S.tile_marks_title)) {
+        ForEach(TileMarkLegend.entries(hasSpaces: hasSpaces), id: \.self) { entry in
+          Label {
+            Text(tr(entry.text))
+          } icon: {
+            TileMarkSample(mark: entry.mark)
+          }
+          .accessibilityElement(children: .combine)
+        }
+      }
+      .accessibilityIdentifier("tile-marks")
     }
     .formWidth()
     .pageColor()
     .navigationTitle(tr(S.asset_list_settings_title))
     .inlineTitle()
     .task { await form.run() }
+  }
+}
+
+/// What a tile's mark looks like, as `UITimeline`'s tiles draw it: white on a dark badge, or a space's coloured dot.
+enum TileMark: Hashable, Sendable {
+  case symbol(String, count: String = "")
+  case dot
+}
+
+/// The marks the photo grid draws, each with what it means. Video, stack and Live Photo marks are the system's own and need none.
+enum TileMarkLegend {
+  struct Entry: Hashable {
+    let mark: TileMark
+    let text: StringKey
+  }
+
+  static func entries(hasSpaces: Bool) -> [Entry] {
+    var all = [
+      Entry(mark: .symbol("icloud.slash"), text: S.tile_mark_not_backed_up),
+      Entry(mark: .symbol("exclamationmark.icloud.fill"), text: S.tile_mark_upload_failed),
+      Entry(mark: .symbol("heart.fill"), text: S.tile_mark_favorite),
+    ]
+    if hasSpaces {
+      all += [Entry(mark: .dot, text: S.tile_mark_space), Entry(mark: .symbol("person.2.fill", count: "2"), text: S.tile_mark_spaces)]
+    }
+    return all
+  }
+}
+
+/// The mark on a dark patch, as it sits on a photo: tiles draw it white.
+private struct TileMarkSample: View {
+  let mark: TileMark
+
+  var body: some View {
+    Group {
+      switch mark {
+      case let .symbol(name, count):
+        HStack(spacing: 2) {
+          if !count.isEmpty { Text(count) }
+          Image(systemName: name)
+        }
+        .font(.system(size: 11.5, weight: .semibold))
+        .foregroundStyle(.white)
+      case .dot:
+        // A space's dot in one of the colours a space takes (blue), in its white ring.
+        Circle().fill(.white.opacity(0.92)).frame(width: 12, height: 12)
+          .overlay { Circle().fill(Color(red: 0x60 / 255, green: 0xA5 / 255, blue: 0xFA / 255)).frame(width: 8, height: 8) }
+      }
+    }
+    .frame(minWidth: 30, minHeight: 24)
+    .padding(.horizontal, 2)
+    .background(Color(white: 0.35), in: .rect(cornerRadius: 5))
+    .accessibilityHidden(true)
   }
 }
 

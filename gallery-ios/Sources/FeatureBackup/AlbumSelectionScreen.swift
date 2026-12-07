@@ -75,18 +75,28 @@ public struct AlbumSelectionScreen: View {
   }
 
   @ViewBuilder private var all: some View {
-    Button(tr(S.select_all), systemImage: "checkmark.circle.fill", action: model.selectAll)
+    // Its mark is how much of what is shown is chosen: ticked only when all of it is.
+    Button(tr(S.select_all), systemImage: allSymbol, action: model.selectAll)
       // Two in one row: without it the row is one button that does both.
       .buttonStyle(.borderless)
+      .accessibilityValue(model.shownSelection == .all ? tr(S.selected) : "")
       .foregroundStyle(model.canSelectAll ? accent.color : .secondary)
       .disabled(!model.canSelectAll)
       .accessibilityIdentifier("select-all")
     if !size.isAccessibilitySize { Spacer(minLength: 0) }
-    Button(tr(S.deselect_all), systemImage: "circle", action: model.deselectAll)
+    Button(tr(S.deselect_all), systemImage: "xmark.circle", action: model.deselectAll)
       .buttonStyle(.borderless)
       .foregroundStyle(model.canDeselectAll ? accent.color : .secondary)
       .disabled(!model.canDeselectAll)
       .accessibilityIdentifier("deselect-all")
+  }
+
+  private var allSymbol: String {
+    switch model.shownSelection {
+    case .none: "circle"
+    case .some: "minus.circle.fill"
+    case .all: "checkmark.circle.fill"
+    }
   }
 
   private var chips: some View {

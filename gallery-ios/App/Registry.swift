@@ -57,7 +57,7 @@ enum Registry {
   /// One of the Library's lists as the first page of a place of the bar, its grid registered under that place.
   private static func listPage(_ main: MainModel, _ which: LibraryList) -> AnyView {
     let place = ShellPlace(rawValue: which.rawValue) ?? .library
-    return AnyView(list(main, place) { LibraryListTimeline(which, viewer: $0) }
+    return AnyView(list(main, place, empty: empty(main, which)) { LibraryListTimeline(which, viewer: $0) }
       .modifier(LibraryListChrome(main.features.libraryModel, which)).shellToolbar())
   }
 
@@ -152,7 +152,10 @@ enum Registry {
         case let .folder(path): AnyView(FolderPage(f.folders, path: path))
         // The Library's lists (20.3) and the photo library's albums (20.4), from the database: they open without the server.
         case let .photoList(which):
-          AnyView(list(main, .library) { LibraryListTimeline(which, viewer: $0) }.modifier(LibraryListChrome(f.libraryModel, which)))
+          AnyView(
+            list(main, .library, empty: empty(main, which)) { LibraryListTimeline(which, viewer: $0) }
+              .modifier(LibraryListChrome(f.libraryModel, which))
+          )
         case .deviceAlbums: AnyView(DeviceAlbumsPage(f.libraryModel) { nav.open($0) })
         case let .deviceAlbum(id): AnyView(deviceAlbum(main, id))
         default: nil
@@ -218,13 +221,19 @@ enum Registry {
 
   /// A list with no page of its own, as a grid whose photos open in the viewer.
   private static func list(
-    _ main: MainModel, _ place: ShellPlace, key: AnyHashable? = nil, made: @escaping (ListPhotos) -> Void = { _ in },
-    _ query: @escaping @Sendable (RemoteId) -> any DatabaseTimeline
+    _ main: MainModel, _ place: ShellPlace, key: AnyHashable? = nil, empty: (symbol: String, title: String, text: String)? = nil,
+    made: @escaping (ListPhotos) -> Void = { _ in }, _ query: @escaping @Sendable (RemoteId) -> any DatabaseTimeline
   ) -> some View {
     let f = main.features!, timelines = main.core.library.timelines
     return ListPhotosGrid(
-      { timelines.open(.main(.both), query) }, main.pictures, place: place.rawValue, key: key, made: made
+      { timelines.open(.main(.both), query) }, main.pictures, place: place.rawValue, key: key, empty: empty, made: made
     ) { key, rect, _, grid in f.show(key, rect, over: grid) }
+  }
+
+  /// What one of the Library's lists says while it is empty.
+  private static func empty(_ main: MainModel, _ which: LibraryList) -> (symbol: String, title: String, text: String) {
+    let words = LibraryModel.empty(which)
+    return (words.symbol, main.strings(words.title), words.text.map { main.strings($0) } ?? "")
   }
 
   /// An album of the photo library, whatever was chosen for backup.

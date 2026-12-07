@@ -66,7 +66,7 @@ public struct ListSearchLayer: View {
     )
     .frame(height: Approved.Search.field)
     .padding(.horizontal, 10)
-    .glassEffect(.regular.interactive(), in: .capsule)
+    .glassEffect(.regular.tint(SearchFieldBox.glassTint).interactive(), in: .capsule)
   }
 
   /// "@": the people to pick, in typing's panel, between the top of the screen and the field.

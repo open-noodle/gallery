@@ -436,6 +436,22 @@ struct MutationConformanceTests {
     }
   }
 
+  /// 16d (e): a copy the device says is already gone deleted nothing here, and nobody declined: the server's half goes on.
+  @Test func copiesAlreadyGoneAreNoRefusalAndTheServersHalfGoesOn() async throws {
+    try await scene { [self] s in
+      try await s.photos(["a", "b", "c"])
+      s.device.state.withLock {
+        $0.isAllowed = true
+        $0.answer = { _ in CopyDeletion() }
+      }
+      let trashed = await s.perform(.trash(ids("a"), copies: [copy]))
+      #expect(!trashed.declined && trashed.isSuccess && trashed.done == ids("a") && trashed.undo != nil)
+      let deleted = await s.perform(.deleteForGood(ids("b"), copies: [copy]))
+      #expect(!deleted.declined && deleted.isSuccess && deleted.done == ids("b"))
+      #expect(try await s.timeline() == ["c"])
+    }
+  }
+
   /// 16d (e): deleting everywhere for good asks the system first, as the trash does, and who declines keeps the server's photo.
   @Test func deletingForGoodAsksTheDeviceFirstAndWhoDeclinesKeepsTheServersPhoto() async throws {
     try await scene { [self] s in

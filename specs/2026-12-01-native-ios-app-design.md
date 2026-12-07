@@ -373,7 +373,7 @@ Every feature has a number; the ledger, commits and tests cite it. **e** marks a
 | --- | --- |
 | 5.10 | Asks before going to another server a redirect names; "is this the same server?"; sign-in options unreadable: says so, retry, password still offered; session expired, sign-out failed, sign-in not saved: each with its text (Android's `connect_*` keys, `connect_handshake` reworded) |
 | 5.1 | Server address entry, discovery, validation without repointing the live client (e), version warning, older servers and stock Immich |
-| 5.2 | Password sign-in; password login off; login disabled; demo button |
+| 5.2 | Password sign-in; password login off; login disabled; demo button. The welcome page (Bloom) and the password and new-password pages are one look: the brand's night with the intro's light at rest, dark lists, the ivory main button; the form answers from the intro's first moment, Return on the e-mail moves to the password, and the address typed survives a restart until somebody signs in. The app's own theme starts after sign-in |
 | 5.3 | OAuth from its button, with the server's text; redirect `app.immich:///oauth-callback`, which identity providers have registered |
 | 5.4 | Custom headers (before sign-in too) and the certificate belong to one server address, also on screen; client certificate import and removal, basic auth in the address |
 | 5.5 | Forced password change: non-admins, password login, ends at login (e) |
@@ -403,7 +403,7 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 
 | # | Feature |
 | --- | --- |
-| 7.1 | Permission: full, limited, denied, later changed; explanation and route to Settings |
+| 7.1 | Permission: full, limited, denied, later changed; explanation and route to Settings; asked only when the user taps Allow under that explanation (Backup, or the empty Photos tab), never by itself after sign-in |
 | 7.2 | Index from change history, full pass, albums (user, smart, shared), several albums per photo, library observer; new photo within 2 s |
 | 7.3 | Hashing with cancel and bounded parallelism (batches of 32 as today, fewer in background); runs with backup off (e). A read without bytes for 30 s is given up, retried from 5 s to a day, five times, without holding others; failures have their own table so they do not rebuild the timeline |
 | 7.4 | iCloud ids resolved, missing ones retried, hashes inherited and marked inherited |
@@ -464,7 +464,7 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | 12.1 | Tabs: Photos, Spaces or Albums, Library, Search; five on iPad; folding on iPhone, steady on iPad; hides in selection and with the keyboard; swapping Spaces and Albums keeps the slot (e) |
 | 12.2 | Grouping row and its iPad pill; display menu (what is shown, day headings) |
 | 12.3 | Re-tap scrolls to top; tapping a server-backed tab refreshes it (e) |
-| 12.4 | Account sheet: avatar and change, storage quota, server info and update notice ("server out of date" for admins only, "app out of date" for everyone) (e), settings, Free up space, logs, documentation, GitHub, licenses, sign-out confirmation |
+| 12.4 | Account sheet: avatar and change, storage quota, server info and update notice ("server out of date" for admins only, "app out of date" for everyone, and only when a newer app is known to exist: app and server are released apart, so a server ahead of the app is not one) (e), settings, Free up space, logs, documentation, GitHub, licenses, sign-out confirmation |
 | 12.5 | Read-only mode: long-press on the header or account-sheet avatar toggles (tapping the one in the sheet always changes the picture); disables tabs, search, actions, selection (e) |
 | 12.6 | Theme (system, light, dark), accent colors (10), colorful interface, haptics, Spaces in the bar |
 | 12.7 | Landscape phone keeps grouping and display options |
@@ -506,7 +506,7 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | 15.3 | Video: play, pause, replay, time, scrub, loop, autoplay, original video, Data Saver video on mobile data, opens with controls hidden (e), plays on while dragging to the next (e) |
 | 15.4 | Live Photo and Android motion photos: on hold, and a play and pause button in the top bar; GIF |
 | 15.5 | Stack strip; filmstrip; preload |
-| 15.6 | Details by dragging up: date, place, camera, file, description (read here, edited in 23) |
+| 15.6 | Details by dragging up: date, place, camera, file, description (read here, edited in 23); the title names the day as the details' date does, one style for both ("Wed, 1 Jan 2025" in the language's order) (e) |
 | 15.7 | Follows its photo when the list changes, closes when empty (e); zoom hides and restores controls (e) |
 | 15.8 | Bottom bar as the prototype: share, favorite, info, add, trash; title, back and menu on top. Add holds add to album or space, archive and lock; the menu holds the rest, edit first. Trash and locked variants (appendix B) |
 | 15.9 | Menu: info, like activity (28), share, share link (26), cast (37), set album cover, similar photos (21), profile picture, view in timeline, slideshow (37), download, upload, open in browser, unstack, remove from album, restore, delete on device, delete, troubleshoot (23) |
@@ -525,7 +525,7 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | 16.8 | Add to album or space (17, 18), remove from spaces on Photos |
 | 16.9 | Videos, recently added and recently taken offer the Photos set without remove from spaces (no row in appendix B) |
 | 16.10 | Trash off on the server: the action is Delete and the Trash entry is hidden (e) |
-| 16d | Delete on device and everywhere: three ways. "Remove device copy" needs the same live check and re-hash as 33.4, only "delete everywhere" does not; a selection whose owned photos are all trashed or locked deletes for good (e); declining the system prompt cancels the server half, for the trash and for good (e); a mix with someone else's photos deletes only mine on the server (e); names iCloud. One switch between the delete and lock plans and PhotoKit, and a test that nothing goes around it; **on since 2026-12-06** (11) |
+| 16d | Delete on device and everywhere: three ways. "Remove device copy" needs the same live check and re-hash as 33.4, only "delete everywhere" does not; a selection whose owned photos are all trashed or locked deletes for good (e); declining the system prompt cancels the server half, for the trash and for good (e); a copy the device index still lists but Photos no longer has is already removed, asks nothing and goes on with the server half (e); a mix with someone else's photos deletes only mine on the server (e); names iCloud. Afterwards the toast says the copies here are in Recently Deleted in Photos, and Undo restores the server half only (e); a lock whose system prompt was declined says the photo is locked on the server but still in Photos on this device (e). One switch between the delete and lock plans and PhotoKit, and a test that nothing goes around it; **on since 2026-12-06** (11) |
 
 **17. Albums**
 
@@ -543,8 +543,8 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 
 | # | Feature |
 | --- | --- |
-| 18a | List: five sorts, search, pull to refresh, new-photos dot and "Anna added 12 new", member avatars, albums shelf on the space page with See all and the editors' Link tile; cards with viewers' limits (no menu for viewers) (e); page with header, first-load banner (e), works offline |
-| 18b | Create with name and description; edit name, description, color; members: add, remove, roles, leave (closes the page without refetching) (e); only owners remove members; editors adding members and editors changing roles are two owner settings, each server default, on or off, unknown means off (e); a space's creator counts as owner even when missing from the list (e); delete |
+| 18a | List: five sorts, search, pull to refresh, new-photos dot and "Anna added 12 new", member avatars, albums shelf on the space page with See all and the editors' Link tile, inside the grid's scrolling: sideways it scrolls itself, up and down the page (e); cards with viewers' limits (no menu for viewers) (e); page with header, first-load banner (e), works offline |
+| 18b | Create with name and description; edit name, description, color; members: add, remove, roles, leave (closes the page without refetching) (e), also from the page's menu for whoever does not own it, with the same question (e); only owners remove members; editors adding members and editors changing roles are two owner settings, each server default, on or off, unknown means off (e); a space's creator counts as owner even when missing from the list (e); delete |
 | 18c | Add photos (uploads device photos first; partial success keeps the rest selected) (e); remove, with "still here through an album or library" (e); show or hide on the timeline; view in timeline (e: order of pop, leave search, target) |
 | 18.1 | Picker disabled for non-owned or locked photos and above the request limit; hides its own space (e) |
 
@@ -613,7 +613,7 @@ The 628 recorded search and cleanup contracts run here and in 39.
 | --- | --- |
 | 23.1 | Description, date and time with zone, rating with clear |
 | 23.2 | Tags: add, create in the picker, remove, view all; only if enabled; others' are read-only (e); from a selection |
-| 23.3 | Owner, appears in, people strip (server-resolved for others' photos, read-only; age when taken; tapping the person you came from goes back) (e), file facts, long-press copies (e) |
+| 23.3 | Owner, appears in (albums, then the viewer's spaces that have the photo by any path, from what was synced) (e), people strip (server-resolved for others' photos, read-only; age when taken; tapping the person you came from goes back) (e), file facts, long-press copies (e) |
 | 23.4 | OCR overlay and its switch, text selection |
 | 23.5 | Date edit from a selection; troubleshoot page with cloud id and adjustment time |
 
@@ -638,7 +638,7 @@ The 628 recorded search and cleanup contracts run here and in 39.
 | --- | --- |
 | 29.1 | All sections of Android appendix C that apply, with today's defaults; searchable language picker |
 | 29.2 | Sync status: counts, sync device, sync server, hash, iCloud ids, export database (debug builds only, as today), clear file cache, reset database (signs out first) |
-| 29.3 | What's new page and one-time dialog, not after a fresh sign-in (e) |
+| 29.3 | What's new page and one-time dialog, not after a fresh sign-in or on a fresh install (e) |
 | 29.4 | Endpoint switching: Wi-Fi name, local address, ordered external addresses, disclosure first (e), location permission, also in background (e) |
 | 29.5 | Notifications permission; clear image cache; troubleshooting switch |
 | 29.6 | Two panes on iPad |
@@ -653,7 +653,7 @@ The 628 recorded search and cleanup contracts run here and in 39.
 
 **32. Device albums to server albums.** 32.1 sync albums; 32.2 Organize now; 32.3 updates during background uploads, a deleted one unlinks (e).
 
-**33. Free up space.** 33.1 cutoff presets and custom; 33.2 keep favorites, type, albums (messaging albums kept on first use) (e); 33.3 preview, size, confirmation; iCloud shared albums excluded and said so; 33.4 live check and re-hash of every photo, inherited hashes never enough; skips as in "What may be freed" (4.5); system prompt in batches; 33.5 texts name iCloud and Recently Deleted. Behind 11's switch, on since 2026-12-06; a page of backup's, which also counts what the server lacks, which stays.
+**33. Free up space.** 33.1 cutoff presets and custom; 33.2 keep favorites, type, albums (messaging albums kept on first use) (e), all kept in the app's settings across starts (a preset as days back, a custom date as that date); 33.3 preview, size, confirmation; iCloud shared albums excluded and said so; 33.4 live check and re-hash of every photo, inherited hashes never enough; skips as in "What may be freed" (4.5); system prompt in batches; 33.5 texts name iCloud and Recently Deleted. Behind 11's switch, on since 2026-12-06; a page of backup's, which also counts what the server lacks, which stays.
 
 **34. Editor.** 34.0 offered for still images only, not Live Photos or GIFs, not on servers before asset edits; existing edits are preloaded (e); 34.1 crop with ratios, free, original; 34.2 rotate; 34.3 flip; 34.4 reset, discard prompt, wait for the server's edit; offline disabled.
 

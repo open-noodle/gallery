@@ -179,8 +179,24 @@ public final class Startup<Core: Sendable> {
   }
 }
 
-/// The app cannot come up: its storage does not open, or is of a later version.
+/// What the failure screen says, and whether clearing the app's data is offered: it wipes the keychain, so it cannot help when the
+/// keychain is what fails.
+struct StartupFailureWords {
+  let message: StringKey
+  let offersClear: Bool
+
+  init(_ problem: StartupProblem) {
+    switch problem {
+    case .keychain: (message, offersClear) = (S.startup_keychain_failed, false)
+    case .storageFull: (message, offersClear) = (S.startup_storage_full, false)
+    case .other: (message, offersClear) = (S.scaffold_body_error_unrecoverable, true)
+    }
+  }
+}
+
+/// The app cannot come up: its storage does not open, or is of a later version, or the keychain refuses.
 public struct StartupFailureScreen: View {
+  private let words: StartupFailureWords
   private let failure: String
   private let log: SharedText
   private let retry: () -> Void
@@ -189,7 +205,11 @@ public struct StartupFailureScreen: View {
   @State private var isConfirming = false
   @Environment(\.strings) private var tr
 
-  public init(failure: String, log: SharedText, retry: @escaping () -> Void, copy: @escaping () -> Void, clear: @escaping () -> Void) {
+  public init(
+    _ problem: StartupProblem, failure: String, log: SharedText, retry: @escaping () -> Void, copy: @escaping () -> Void,
+    clear: @escaping () -> Void
+  ) {
+    words = StartupFailureWords(problem)
     self.failure = failure
     self.log = log
     self.retry = retry
@@ -199,7 +219,7 @@ public struct StartupFailureScreen: View {
 
   public var body: some View {
     Form {
-      Section { Notice(tr(S.scaffold_body_error_unrecoverable), .problem) }
+      Section { Notice(tr(words.message), .problem).accessibilityIdentifier("startup-failure") }
       Section {
         Text(failure).font(.footnote.monospaced()).environment(\.layoutDirection, .leftToRight).textSelection(.enabled)
       }
@@ -207,7 +227,7 @@ public struct StartupFailureScreen: View {
       Section {
         Button(tr(S.copy_to_clipboard), action: copy)
         ShareLink(item: log, preview: SharePreview(tr(S.logs))) { Text(tr(S.share_logs)) }
-        Button(tr(S.reset_sqlite_clear_app_data), role: .destructive) { isConfirming = true }
+        if words.offersClear { Button(tr(S.reset_sqlite_clear_app_data), role: .destructive) { isConfirming = true } }
       }
     }
     .formWidth()

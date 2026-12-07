@@ -173,7 +173,7 @@ enum ActionText {
     case .trash: tr(S.trash_action_prompt, n)
     case .deleteForGood: tr(S.delete_permanently_action_prompt, n)
     case .restore: tr(S.assets_restored_count, n)
-    case .lock: tr(result.copiesKept > 0 && !plan.mutation.copies.isEmpty ? S.move_to_lock_folder_partial_prompt : S.move_to_lock_folder_action_prompt, n)
+    case .lock: tr(S.move_to_lock_folder_action_prompt, n)
     case .unlock: tr(S.remove_from_lock_folder_action_prompt, n)
     case .stack: tr(S.stacked_assets_count, n)
     case .unstack: tr(S.unstacked_assets_count, n)
@@ -182,6 +182,14 @@ enum ActionText {
     var parts = [text]
     if plan.copiesStay > 0, plan.verb == .trash { parts.append(tr(S.action_copies_stay, ["count": .number(plan.copiesStay)])) }
     if result.copiesKept > 0, plan.verb == .removeCopies { parts.append(tr(S.action_copies_kept, ["count": .number(result.copiesKept)])) }
+    // Deleted everywhere: the copies here are in Photos' Recently Deleted, which Undo (the server's trash) does not reach.
+    if result.copiesDeleted > 0, plan.verb == .trash || plan.verb == .deleteForGood {
+      parts.append(tr(S.action_copies_in_recently_deleted, ["count": .number(result.copiesDeleted)]))
+    }
+    // The system was asked after the server locked them, and declined: locked there, still in Photos here.
+    if result.copiesKept > 0, plan.verb == .lock, !plan.mutation.copies.isEmpty {
+      parts.append(tr(S.action_lock_copies_kept, ["count": .number(result.copiesKept)]))
+    }
     return parts.joined(separator: plan.verb == .removeCopies ? ", " : ". ")
   }
 

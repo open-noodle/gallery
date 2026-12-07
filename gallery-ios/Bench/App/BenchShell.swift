@@ -30,7 +30,7 @@ struct BenchShell: View {
   @State private var settings = AppSettingsPort(BenchSettings())
   @State private var model = ShellModel(ShellBar(
     registered: Set(ShellPlace.allCases), spacesInBar: !UserDefaults.standard.bool(forKey: "albums"), hasCleanup: true,
-    readOnly: UserDefaults.standard.bool(forKey: "readonly"), chosen: BenchSettings.bar, chosenWide: BenchSettings.barWide
+    readOnly: BenchReadOnly.isOn, chosen: BenchSettings.bar, chosenWide: BenchSettings.barWide
   ), saved: BenchSaved.shell)
   @State private var isArranging = false
   /// Search where you are (search spec 21b), over the bundled library.
@@ -51,7 +51,9 @@ struct BenchShell: View {
         guard albums == nil else { return }
         let made = BenchAlbums(t), madeSpaces = BenchSpaces(t)
         let server = BenchSearchServer(t.index.snapshot, albums: made.library, spaces: madeSpaces.library)
-        let search = SearchSessionModel(SearchFeature(SearchPorts(results: server, options: server, local: server, rows: ServerRows())))
+        var ports = SearchPorts(results: server, options: server, local: server, rows: ServerRows())
+        ports.spaces = ResultSpaces(server) { server.spaceColors }
+        let search = SearchSessionModel(SearchFeature(ports))
         search.change = { [model] change in model.changeSearch(change) }
         search.close = { [model] in model.endSearch() }
         search.name = { if case .person = $0 { "Anna" } else { nil } }
@@ -135,6 +137,9 @@ struct BenchShell: View {
         made.feature.hooks.spacesSection = { request, query, added in
           AnyView(madeSpaces.feature.addSection(request.photos, except: request.inSpace, query: query, done: added))
         }
+        // A space's albums from the shelf of its page, as the app wires them.
+        madeSpaces.feature.hooks.openAlbum = { [model] in model.open(.spaceAlbum($0, album: $1)) }
+        madeSpaces.feature.hooks.allAlbums = { [model] in model.open(.spaceAlbums($0)) }
         // "Link to space" on an album's page, as the app wires it.
         if madeSpaces.feature.hasSpaceAlbums { made.feature.hooks.linkToSpace = { linking = LinkingAlbum(id: $0) } }
         albums = made
@@ -239,9 +244,10 @@ struct BenchShell: View {
       shell.person = ShellPerson(name: "Maria")
       shell.isOffline = UserDefaults.standard.bool(forKey: "offline")
       shell.isSyncing = UserDefaults.standard.bool(forKey: "syncing")
-      shell.readOnly = UserDefaults.standard.bool(forKey: "readonly")
+      shell.readOnly = BenchReadOnly.isOn
       shell.backup = UserDefaults.standard.bool(forKey: "backedup") ? .done : .unknown
       shell.onReadOnly = { on in
+        BenchReadOnly.isOn = on
         shell.readOnly = on
         shell.say(t.model.strings(on ? S.readonly_mode_enabled : S.readonly_mode_disabled))
       }
@@ -340,6 +346,7 @@ private struct BenchPhotos: View {
   /// The selection's bar, with its search button (search spec 6.10).
   var selectionBar: () -> AnyView? = { nil }
   @Environment(GridStage.self) private var stage
+  @Environment(ShellContext.self) private var shell
   @Environment(\.horizontalSizeClass) private var width
   @Environment(\.layoutDirection) private var direction
   @Environment(\.colorScheme) private var scheme
@@ -382,5 +389,10 @@ private struct BenchPhotos: View {
       stage.appear(s, in: ShellPlace.photos.rawValue)
     }
     .onDisappear { stage.disappear(s, in: ShellPlace.photos.rawValue) }
+    // As the app's Photos tab: read-only mode selects nothing (12.5).
+    .onChange(of: shell.readOnly, initial: true) { _, on in
+      s.selectable = !on
+      if on { s.view?.clearSelection() }
+    }
   }
 }

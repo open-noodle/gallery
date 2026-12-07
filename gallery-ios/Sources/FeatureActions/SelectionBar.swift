@@ -106,7 +106,9 @@ public struct SelectionBar: View {
         .disabled(off)
         .accessibilityIdentifier("selection-\(SelectionModel.name(item))")
       }
-      ForEach(extras) { extra in
+      // The menu opens up from the bar, in the system's priority order: the item written last stands at the top. The hooks'
+      // items come in reading order (the rotations: left, right, 180°), so they go in reversed to read top to bottom.
+      ForEach(extras.reversed()) { extra in
         let off = extra.needsServer && model.actions.ports.isOffline()
         Button { model.perform(extra) } label: {
           Text(tr(extra.title))
@@ -121,6 +123,7 @@ public struct SelectionBar: View {
     }
     .buttonStyle(PressStyle(scale: Approved.Selection.press))
     .menuIndicator(.hidden)
+    .menuOrder(.priority)
     .tint(.primary)
     .accessibilityLabel(tr(S.more))
     .accessibilityIdentifier("selection-more")

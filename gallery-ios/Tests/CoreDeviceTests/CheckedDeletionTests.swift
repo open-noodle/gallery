@@ -90,6 +90,22 @@ struct CheckedDeletionTests {
     #expect(declined.declined && declined.deleted.isEmpty)
   }
 
+  /// The phone's index still lists a copy that is gone from Photos: it is already removed, nobody is asked about it, and the
+  /// server's half goes on. Only a copy that is still there can be declined.
+  @Test func aCopyAlreadyGoneIsRemovedWithoutAskingAndIsNoRefusal() async {
+    let gone = DeviceKey(phone.add("gone")), here = DeviceKey(phone.add("here"))
+    phone.delete(gone.localIdentifier)
+    let alone = await deletion().deleteEverywhere([gone])
+    #expect(alone.deleted == [gone] && !alone.declined)
+    #expect(remover.asked.isEmpty, "nothing to ask the system about")
+    let both = await deletion().deleteEverywhere([gone, here])
+    #expect(both.deleted == [gone, here] && !both.declined)
+    #expect(remover.asked == [[here]])
+    remover.state.withLock { $0.declines = true }
+    let declined = await deletion().deleteEverywhere([gone, here])
+    #expect(declined.declined && declined.deleted.isEmpty, "declining the one that is there declines them all")
+  }
+
   @Test func aPhotoIsWrittenAsItIsNowAndNothingAfterItFails() async throws {
     let id = phone.add("a", video: "moving")
     phone.edit(id, "the edit")

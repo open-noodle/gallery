@@ -214,6 +214,22 @@ struct SearchCallsTests {
     #expect(try await next(#""x""#) == nil)
   }
 
+  /// The spaces of results the device has no row of (B15): `POST /assets/spaces` with the ids, at most 1,000 a call, as the
+  /// web's badges ask; a photo in none, or named by a bad id, is left out. An older server, which has no such call, fails.
+  @Test func theSpacesOfResults() async throws {
+    let one = RemoteId("a7a026e9-9ca1-4960-8197-fb1adc269894")!, two = RemoteId("5ec2c666-2090-4b1d-8ade-27503d58745c")!
+    let space = RemoteId("fd5da66e-5b01-424b-844a-19c2c6cb252b")!
+    let answer = #"{"assets":[{"assetId":"\#(one)","spaceIds":["\#(space)","bad"]},{"assetId":"\#(two)","spaceIds":[]},{"assetId":"bad","spaceIds":["\#(space)"]}]}"#
+    let server = Server(["assets/spaces": answer])
+    let ids = [one, two] + (0..<1_200).map { RemoteId(high: 7, low: UInt64($0)) }
+    let found = try await SearchCalls(ApiCaller(server)).spaces(of: ids)
+    #expect(found == [one: [space]])
+    #expect(server.sent.map(\.method) == ["POST", "POST"] && server.sent.allSatisfy { $0.path == ["assets", "spaces"] })
+    let bodies = server.sent.map { try! JSONSerialization.jsonObject(with: $0.body!) as! [String: [String]] }
+    #expect(bodies.map { $0["assetIds"]?.count } == [1_000, 202] && bodies[0]["assetIds"]?.first == "\(one)")
+    await #expect(throws: (any Error).self) { try await SearchCalls(ApiCaller(Server())).spaces(of: [one]) }
+  }
+
   @Test func aStaleAnswerSaysSo() async throws {
     let people =
       #"[{"id":"x","filterId":"space-person:p","name":"P","count":3,"isSelected":true,"primaryProfile":{"id":"p","type":"space-person","spaceId":"s"}}]"#

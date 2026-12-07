@@ -234,7 +234,7 @@ struct SettingsSectionTests {
   }
 }
 
-/// 29.3: once per batch, never right after a sign-in, and a damaged mark shows it rather than never.
+/// 29.3: once per batch, never on a fresh install or right after a sign-in, and a damaged mark shows it rather than never.
 struct WhatsNewTests {
   @Test func releasesCompareAsVersions() {
     #expect(WhatsNew.isNewer("5.6.0", than: nil))
@@ -247,7 +247,7 @@ struct WhatsNewTests {
   }
 
   @Test func theDialogShowsOnceAndASignInOnlyMarksIt() {
-    let settings = AppSettingsPort(Store())
+    let settings = AppSettingsPort(Store(#"{"whatsNewSeen":"5.5.0"}"#))
     #expect(WhatsNew.decide(settings, signedInNow: false))
     #expect(settings.value.whatsNewSeen == WhatsNew.release)
     #expect(!WhatsNew.decide(settings, signedInNow: false), "once")
@@ -256,6 +256,14 @@ struct WhatsNewTests {
     #expect(!WhatsNew.decide(fresh, signedInNow: true))
     #expect(fresh.value.whatsNewSeen == WhatsNew.release)
     #expect(!WhatsNew.decide(fresh, signedInNow: false), "nor after it")
+  }
+
+  /// A fresh install has nothing to catch up on, however it comes to the photos: signed in, or a session that was there.
+  @Test func aFreshInstallOnlyMarksIt() {
+    let fresh = AppSettingsPort(Store())
+    #expect(!WhatsNew.decide(fresh, signedInNow: false))
+    #expect(fresh.value.whatsNewSeen == WhatsNew.release)
+    #expect(!WhatsNew.decide(fresh, signedInNow: false), "nor later")
   }
 
   @Test func aNewerMarkIsLeftAsItIs() {

@@ -65,10 +65,18 @@ struct DetailsText: Sendable {
 
   func time(_ m: Moment) -> String { m.wall.formatted(style(.omitted, .shortened)) }
 
+  /// Wed, 1 Jan 2025, in the language's order: the viewer's title and the first part of the details' date, one style for both.
+  func day(_ m: Moment) -> String {
+    m.wall.formatted(style(.omitted, .omitted).weekday(.abbreviated).day().month(.abbreviated).year())
+  }
+
+  /// A wall-clock day (days since 1970), as `day(_:)` says it.
+  func day(_ wallDay: Int) -> String { day(Moment(wall: Date(timeIntervalSince1970: Double(wallDay) * 86_400 + 43_200), offset: 0)) }
+
   /// Wed, 1 Jan 2025 · 12:34 GMT+01:00, in the language's order. The zone is said only where it is not the device's own at
   /// that moment: a photo taken here was taken at the time its clock showed.
   func date(_ m: Moment, here: TimeZone = .current) -> String {
-    let day = m.wall.formatted(style(.omitted, .omitted).weekday(.abbreviated).day().month(.abbreviated).year())
+    let day = day(m)
     let instant = m.wall.addingTimeInterval(-Double(m.offset))
     guard here.secondsFromGMT(for: instant) != m.offset else { return day + Self.separator + time(m) }
     let sign = m.offset < 0 ? "-" : "+", minutes = abs(m.offset) / 60

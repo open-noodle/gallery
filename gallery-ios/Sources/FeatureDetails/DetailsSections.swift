@@ -309,14 +309,23 @@ struct AlbumsPart: View {
   @Environment(\.strings) private var strings
 
   var body: some View {
-    let albums = edits.shownFor == row.ref.remote ? edits.shownAlbums : []
-    if !albums.isEmpty {
+    let isShown = edits.shownFor == row.ref.remote
+    let albums = isShown ? edits.shownAlbums : [], spaces = isShown ? edits.shownSpaces : []
+    if !albums.isEmpty || !spaces.isEmpty {
       Section(strings(S.appears_in)) {
         ForEach(albums) { album in
           Button { edits.hooks.openAlbum?(album) } label: {
             Label(album.name, systemImage: "rectangle.stack")
           }
           .disabled(edits.hooks.openAlbum == nil)
+        }
+        // The spaces after the albums, with the symbol the Spaces tab has (owner's B12).
+        ForEach(spaces) { space in
+          Button { edits.hooks.openSpace?(space) } label: {
+            Label(space.name, systemImage: "person.2")
+          }
+          .disabled(edits.hooks.openSpace == nil)
+          .accessibilityIdentifier("appears-in-space")
         }
       }
     }

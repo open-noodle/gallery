@@ -15,8 +15,10 @@ public struct SearchCalls: Sendable {
   private let search: SearchAPI
   private let timeline: TimelineAPI
   private let server: ServerAPI
+  let assets: AssetsAPI
 
   public init(_ caller: ApiCaller) {
+    assets = AssetsAPI(caller)
     search = SearchAPI(caller)
     timeline = TimelineAPI(caller)
     server = ServerAPI(caller)

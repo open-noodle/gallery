@@ -30,8 +30,9 @@ public struct SpacesHooks {
   public var addTo: (([AssetRef], _ space: RemoteId, _ done: @escaping @MainActor () -> Void) -> Void)?
   /// Its people (22.4); offered unless face recognition is off for it.
   public var people: ((RemoteId) -> Void)?
-  /// Its albums (19): one of them, all of them, and linking one. Without these the feature goes by itself, through the routes
-  /// `spaceAlbum` and `spaceAlbums` and its own link sheet, when it has the albums' port.
+  /// Its albums (19): one of them, all of them, and linking one. The shelf on a space's page scrolls inside its grid, under no
+  /// navigation stack, so without `openAlbum` it is not shown; the hosts push the routes `spaceAlbum` and `spaceAlbums`.
+  /// Without `linkAlbum` the feature opens its own link sheet.
   public var openAlbum: ((_ space: RemoteId, _ album: RemoteId) -> Void)?
   public var allAlbums: ((RemoteId) -> Void)?
   public var linkAlbum: ((RemoteId) -> Void)?

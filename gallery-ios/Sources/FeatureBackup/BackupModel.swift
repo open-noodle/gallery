@@ -36,6 +36,8 @@ public struct BackupPorts: Sendable {
   /// What Free up space offers (33). Nil, or without deletion of photos of this device, it is not shown.
   public let freeUp: (any FreeUpSource)?
   public let deviceDeletion: any DeviceDeletion
+  /// Where Free up space keeps its choices; nil: for as long as the screens last.
+  public let settings: AppSettingsPort?
 
   public init(
     backup: any Backup, background: any BackgroundBackups, catalog: any DeviceCatalog, links: any ServerLinks,
@@ -44,8 +46,9 @@ public struct BackupPorts: Sendable {
     closed: LiveValue<UploadExtensionState> = .fixed(.none),
     deletedOnServer: any DeletedOnServerRemoval = NoDeletedOnServerRemoval(),
     thumbnail: @escaping @Sendable (RowKey, Int) async -> CGImage? = { _, _ in nil },
-    freeUp: (any FreeUpSource)? = nil, deviceDeletion: any DeviceDeletion = NoDeviceDeletion()
+    freeUp: (any FreeUpSource)? = nil, deviceDeletion: any DeviceDeletion = NoDeviceDeletion(), settings: AppSettingsPort? = nil
   ) {
+    self.settings = settings
     self.freeUp = freeUp
     self.deviceDeletion = deviceDeletion
     self.deletedOnServer = deletedOnServer
@@ -163,12 +166,12 @@ public final class BackupModel {
 
   @ObservationIgnored let ports: BackupPorts
   @ObservationIgnored private var verifying: Task<Void, Never>?
-  /// Free up space (33): its choices last as long as the screens.
+  /// Free up space (33): its choices are kept in the app's settings.
   @ObservationIgnored public let freeUp: FreeUpModel
 
   public init(_ ports: BackupPorts) {
     self.ports = ports
-    freeUp = FreeUpModel(source: ports.freeUp, deletion: ports.deviceDeletion, now: ports.now)
+    freeUp = FreeUpModel(source: ports.freeUp, deletion: ports.deviceDeletion, now: ports.now, kept: ports.settings)
   }
 
   public var said: Said { say(situation) }

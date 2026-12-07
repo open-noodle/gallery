@@ -82,6 +82,8 @@ public struct ShellView: View {
           Tab(tr(place.title), systemImage: place.symbol, value: place, role: place == .search ? .search : nil) {
             page(tab)
           }
+          // Read-only mode (12.5): Photos alone, and the others shown off rather than refusing a tap.
+          .disabled(model.bar.readOnly && place != .photos)
         }
       }
     }
@@ -121,11 +123,11 @@ public struct ShellView: View {
                 model.select(.photos)
               }
             })
-            .modifier(SearchHidesBar(isOn: model.search != nil || model.isListSearchShown))
+            .modifier(SearchHidesBar(isOn: hidesBar(tab.place)))
             .navigationDestination(for: Route.self) { route in
               (destinations.lazy.compactMap { $0(route) }.first ?? AnyView(EmptyMessage("questionmark", tr(S.nothing_here_yet), "")))
                 .modifier(SearchBack(model: model, route: route, tab: tab.place))
-                .modifier(SearchHidesBar(isOn: model.search != nil || model.isListSearchShown))
+                .modifier(SearchHidesBar(isOn: hidesBar(tab.place)))
             }
         }
         // Behind the header, once the page has gone under it.
@@ -148,6 +150,12 @@ public struct ShellView: View {
     .environment(\.horizontalSizeClass, width)
     // Pages register their grids under the place they stand in, for the grouping row of the bar.
     .environment(\.shellPlace, tab.place.rawValue)
+  }
+
+  /// While searching the bar gives its place to the field (search spec 6.1), and while selecting to the selection's bar (12.1).
+  /// Said here, on every page of the stack: a page's own `toolbarVisibility` under these was overruled by them.
+  private func hidesBar(_ place: ShellPlace) -> Bool {
+    model.search != nil || model.isListSearchShown || stage.grid(of: place.rawValue)?.selecting == true
   }
 
   private func connect() {
@@ -201,7 +209,7 @@ private struct BackToPhotos: ViewModifier {
   }
 }
 
-/// While searching, the tab bar gives its place to the field (search spec 6.1).
+/// While searching, the tab bar gives its place to the field (search spec 6.1); while selecting, to the selection's bar (12.1).
 private struct SearchHidesBar: ViewModifier {
   let isOn: Bool
   func body(content: Content) -> some View {

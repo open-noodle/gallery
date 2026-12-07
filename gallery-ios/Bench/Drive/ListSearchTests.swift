@@ -157,18 +157,19 @@ final class ListSearchTests: XCTestCase {
     XCTAssertTrue(shows("Climbing club") && field.exists, "cleared, still searching")
   }
 
-  /// People: a name without its accent, then a pet's; the filter row All · People · Pets while searching.
+  /// People: a name without its accent, then a pet's; the filter row All · People · Pets always, searching or not (U11).
   func testPeopleFilter() {
     launch(["-bar", "photos,people,library,search", "-peopleList", "YES"])
     tap("People")
     XCTAssertTrue(shows("Élodie", timeout: 10))
+    XCTAssertTrue(id("people-filter").waitForExistence(timeout: 5), "the filter row before searching")
     openSearch("Search people")
     XCTAssertTrue(id("people-filter").waitForExistence(timeout: 5), "the filter row while searching")
     field.typeText("elodie")
     XCTAssertTrue(shows("Élodie") && gone("Ann"))
     close()
     XCTAssertTrue(shows("Ann") && shows("Élodie"))
-    XCTAssertFalse(id("people-filter").exists)
+    XCTAssertTrue(id("people-filter").exists, "the filter row after ✕")
   }
 
   /// Places: a country finds its cities, a city with a typo finds itself; a city opens its page, and back finds the list

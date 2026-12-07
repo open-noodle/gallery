@@ -50,25 +50,16 @@ public struct PeoplePage: View {
       }
     } else if list.people.isEmpty && list.origin == .nowhere {
       ProgressView().accessibilityLabel(strings(S.loading))
-    } else if list.people.isEmpty {
-      empty
-    } else if shown.isEmpty, !model.isSearching {
-      noMatch
+    } else if list.people.isEmpty || (shown.isEmpty && !model.isSearching) {
+      // The row stays above an empty list, so that "Pets" with no pets can be left again.
+      VStack(spacing: 0) {
+        filterRow
+        Group { if list.people.isEmpty { empty } else { noMatch } }.frame(maxHeight: .infinity)
+      }
     } else {
       // While searching, nothing matching stays in the page's scroll view: where it stood comes back with ✕ (6.9).
       ScrollView {
-        if model.isSearching, model.canFilter {
-          // People, pets or both, in the Albums list's segmented style (6.9).
-          FilterRow(strings(S.filter_people_by), selection: Binding(get: { model.asked.filter }, set: { model.filter($0) }),
-                    values: [PeopleFilter.all, .people, .pets], identifier: "people-filter") { filter in
-            switch filter {
-            case .all: strings(S.all)
-            case .people: strings(S.people)
-            case .pets: strings(S.pets)
-            }
-          }
-          .padding(.horizontal).padding(.vertical, 4)
-        }
+        filterRow
         if shown.isEmpty { noMatch.padding(.top, 40) }
         if let stale = text.stale(list, filter: model.asked.filter, space: model.space) {
           Label(stale, systemImage: "icloud.slash").font(.footnote).foregroundStyle(.secondary)
@@ -83,6 +74,22 @@ public struct PeoplePage: View {
       .scrollDismissesKeyboard(.interactively)
       .listSearching(model.isSearching)
       .pinchesCards($density, id: PersonRef.self)
+    }
+  }
+
+  /// People, pets or both, in the Albums list's segmented style (6.9): always there where the server has pets, searching or
+  /// not, as Albums' row is.
+  @ViewBuilder private var filterRow: some View {
+    if model.canFilter {
+      FilterRow(strings(S.filter_people_by), selection: Binding(get: { model.asked.filter }, set: { model.filter($0) }),
+                values: [PeopleFilter.all, .people, .pets], identifier: "people-filter") { filter in
+        switch filter {
+        case .all: strings(S.all)
+        case .people: strings(S.people)
+        case .pets: strings(S.pets)
+        }
+      }
+      .padding(.horizontal).padding(.vertical, 4)
     }
   }
 
@@ -162,13 +169,7 @@ public struct PeoplePage: View {
         Text(strings(S.sort_people_most_photos)).tag(PeopleSort.photoCount)
         Text(strings(S.name)).tag(PeopleSort.name)
       }
-      if model.canFilter {
-        Picker(strings(S.filter_people_by), selection: Binding(get: { model.asked.filter }, set: { model.filter($0) })) {
-          Text(strings(S.all)).tag(PeopleFilter.all)
-          Text(strings(S.people)).tag(PeopleFilter.people)
-          Text(strings(S.pets)).tag(PeopleFilter.pets)
-        }
-      }
+      // People, pets or both is the row above the faces.
     } label: {
       Label(strings(S.sort_people_by), systemImage: "line.3.horizontal.decrease")
     }

@@ -26,11 +26,11 @@ import UIMotion
     #expect(abs(placed.minX - (35 + alone.minX * 2)) < 0.01 && abs(placed.maxY - alone.maxY * 2) < 0.01)
   }
 
-  /// The prototype's timeline: petals locked by 1.65 s and later, the rise over at 3.5 s, the form and the name after.
+  /// The prototype's timeline: petals locked by 1.65 s and later, the rise over at 3.5 s, the name after; the form at once.
   @Test func theClockIsThePrototypes() {
     #expect(BloomMotion.petal(0, at: 0.15) == 0 && BloomMotion.petal(4, at: 0.15 + 0.36 + 1.5) == 1)
     #expect(BloomMotion.turn(at: 2.25) == 1 && BloomMotion.rising(at: 2.3) == 0 && BloomMotion.rising(at: 3.5) == 1)
-    #expect(BloomMotion.form(0, at: 3.3) == 0 && BloomMotion.form(2, at: 3.3 + 0.22 + 0.9) == 1)
+    #expect(BloomMotion.form(0, at: 0.15) == 0 && BloomMotion.form(2, at: 0.15 + 0.22 + 0.9) == 1)
     // Fourteen letters at 55 ms, all in by 2.9 + 13 × 0.055 + 1 s.
     #expect(BloomMotion.letter(13, of: 14, at: 2.9 + 13 * 0.055) == 0 && BloomMotion.letter(13, of: 14, at: 2.9 + 13 * 0.055 + 1) == 1)
     #expect(abs(BloomMotion.spin(at: 3.6 + 15, reduced: false) - 90) < 1e-9 && BloomMotion.spin(at: 100, reduced: true) == 0)

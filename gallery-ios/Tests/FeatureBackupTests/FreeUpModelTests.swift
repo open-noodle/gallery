@@ -127,6 +127,34 @@ struct FreeUpModelTests {
     #expect(model.preset == nil)
   }
 
+  private final class Kept: SettingsStore {
+    let text = Mutex<String?>(nil)
+    func read() -> String? { text.withLock { $0 } }
+    func write(_ text: String) { self.text.withLock { $0 = text } }
+  }
+
+  /// U21: the cutoff and what stays are kept in the app's settings, so the next start of the app finds them. A preset stays that
+  /// many days back from whenever the page is opened; a date picked by hand stays that date.
+  @Test func theChoicesOutliveTheApp() {
+    let store = Kept()
+    let first = FreeUpModel(source: Source(found: nil), deletion: Deletion(), now: { Self.now }, kept: AppSettingsPort(store))
+    first.keep(days: 365)
+    first.rules.keepFavorites = false
+    first.rules.keep = .videos
+    first.rules.keptAlbums = ["h"]
+    let later = Self.now + 10 * Self.day
+    let again = FreeUpModel(source: Source(found: nil), deletion: Deletion(), now: { later }, kept: AppSettingsPort(store))
+    #expect(again.rules == FreeUpRules(before: later - 365 * Self.day, keepFavorites: false, keep: .videos, keptAlbums: ["h"]))
+    #expect(again.preset == 365)
+    // The user's albums were chosen: messaging apps' are not added again.
+    again.albumsKnown([DeviceAlbum(id: "w", name: "WhatsApp", kind: .user, count: 3)])
+    #expect(again.rules.keptAlbums == ["h"])
+
+    again.rules.before = Self.now - 1000 * Self.day
+    let third = FreeUpModel(source: Source(found: nil), deletion: Deletion(), now: { later + Self.day }, kept: AppSettingsPort(store))
+    #expect(third.rules.before == Self.now - 1000 * Self.day && third.preset == nil)
+  }
+
   /// 33.2 (e): albums of messaging apps keep their photos on first use, and once the user chose, that choice stands.
   @Test func messagingAlbumsAreKeptOnFirstUseOnly() {
     let model = FreeUpModel(source: Source(found: nil), deletion: Deletion(), now: { Self.now })
@@ -167,6 +195,15 @@ struct FreeUpModelTests {
     #expect(model.stage == .found(nil))
     await model.remove()
     #expect(model.stage == .found(nil))
+  }
+
+  /// Backup's first screen says that backing up only copies, not that nothing is ever deleted from the device: Free up space
+  /// does, when the user asks (U22).
+  @Test func backupsFirstScreenPromisesNothingForTheWholeApp() {
+    for locale in StringCatalog.shared.locales where ["en", "de", "fr", "it", "nl", "pl", "es", "ru", "zh-Hans", "zh-Hant"].contains(locale.tag) {
+      let words = StringCatalog.shared.strings(locale)
+      #expect(words(S.backup_point_kept_text).contains(words(S.free_up_space)), "\(locale.tag)")
+    }
   }
 
   @Test func theWordsSayWhatWentWhatStayedAndWhy() {

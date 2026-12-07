@@ -23,13 +23,14 @@ public enum WhatsNew {
   ]
 
   /// Whether the dialog shows now; marks the batch seen either way. A fresh sign-in has nothing to catch up on, so it only
-  /// marks (`login_form.dart`).
+  /// marks (`login_form.dart`); nor has a fresh install, which has no mark at all, whichever way it comes to the photos.
   @discardableResult
   public static func decide(_ settings: AppSettingsPort, signedInNow: Bool) -> Bool {
-    guard isNewer(release, than: settings.value.whatsNewSeen) else { return false }
+    let seen = settings.value.whatsNewSeen
+    guard isNewer(release, than: seen) else { return false }
     // An older build than the one that wrote it leaves it, or the newer batch would show again.
     settings.change { $0.whatsNewSeen = release }
-    return !signedInNow && !highlights.isEmpty
+    return seen != nil && !signedInNow && !highlights.isEmpty
   }
 
   /// A seen release that cannot be read counts as none, so the batch shows once rather than never.

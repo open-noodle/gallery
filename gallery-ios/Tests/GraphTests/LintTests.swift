@@ -59,6 +59,12 @@ struct LintTests {
     ),
     Rule(pattern: #"PhotoDeleter\("#, why: "the deleter outside of what checks", except: [], files: ["PhotoDeleter.swift"]),
     Rule(pattern: #"try!|as!|fatalError\("#, why: "a crash", except: []),
+    // The system's question about the photo library comes when the user asks for it, after a line that says why: Backup's,
+    // or the Photos tab's when it has nothing to show. Never by itself as a page appears.
+    Rule(
+      pattern: #"\.(task|onAppear)(\(id:[^)]*\))?\s*\{[^}]*requestAccess\("#, why: "photo access asked for without the user asking",
+      except: []
+    ),
     // Apple's recognition is read in one file, so what it may see (never a locked photo) is decided in one place (40).
     Rule(
       pattern: #"import VisionKit|\bImageAnalyzer\b|\bImageAnalysisInteraction\b|\bVNRecognizeTextRequest\b"#,

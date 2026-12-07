@@ -4,7 +4,8 @@ import UIMotion
 
 // The sign-in intro, "Bloom" (the owner's web prototype of 2026-12-03, as Android has it: specs/2026-12-03-android-sign-in-intro-
 // design.md). The logo's petals fly in and lock into the mark, the mark turns to rest and rises above the name, the logo's
-// colours stay behind as light, the name arrives letter by letter and the form rises into place. Times: `BloomMotion`.
+// colours stay behind as light and the name arrives letter by letter. The form rises into place at once, so that it answers a
+// touch while all that plays; a touch elsewhere ends the intro. Times: `BloomMotion`.
 
 /// The brand's night, whatever the theme: the page is the brand's, not one of the app's.
 enum Night {
@@ -183,7 +184,38 @@ struct BloomLetters: TextRenderer {
   }
 }
 
+/// The intro's light at rest, behind the sign-in's later pages.
+struct NightBackdrop: View {
+  @State private var intro = {
+    let intro = Intro()
+    intro.begin(expired: false, still: true)
+    return intro
+  }()
+
+  var body: some View { BloomBackdrop(intro: intro, reduced: true) }
+}
+
 extension View {
+  /// The sign-in's later pages (password, new password) in the welcome page's night, so that the two read as one app: its light
+  /// at rest behind dark lists, and the ivory main button. The app's own look starts once somebody is signed in (U16).
+  func nightPage() -> some View {
+    scrollContentBackground(.hidden)
+      .background { NightBackdrop().ignoresSafeArea() }
+      .environment(\.colorScheme, .dark)
+      .environment(\.accent, Night.button)
+      .tint(Night.ivory)
+      .nightBar()
+  }
+
+  /// The bar's title and buttons light on the night: the bar takes its scheme from the stack, not from the page.
+  func nightBar() -> some View {
+    #if os(iOS)
+      toolbarColorScheme(.dark, for: .navigationBar)
+    #else
+      self
+    #endif
+  }
+
   /// The name below the logo is the page's title: no bar over the art.
   func barHidden() -> some View {
     #if os(iOS)

@@ -145,7 +145,8 @@ public final class SyncedMutations: AssetMutations {
     var gone = CopyDeletion()
     if device.isAllowed, !copies.isEmpty {
       gone = await device.deleteEverywhere(copies)
-      if gone.deleted.isEmpty { return MutationResult(declined: true, copiesKept: copies.count) }
+      // Only a refusal stops the server's half: a copy that was already gone from Photos deleted nothing here.
+      if gone.declined { return MutationResult(declined: true, copiesKept: copies.count) }
     }
     var result = await server(run)
     result.copiesDeleted = gone.deleted.count

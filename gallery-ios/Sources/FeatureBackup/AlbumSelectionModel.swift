@@ -51,6 +51,14 @@ public final class AlbumSelectionModel {
   public var selected: [DeviceAlbum] { albums?.filter { $0.selection == .selected } ?? [] }
   public var excluded: [DeviceAlbum] { albums?.filter { $0.selection == .excluded } ?? [] }
   public var canSelectAll: Bool { shown.contains { $0.selection != .selected } }
+
+  /// How much of what is shown is chosen, for Select all's mark.
+  public enum ShownSelection: Hashable, Sendable { case none, some, all }
+
+  public var shownSelection: ShownSelection {
+    let chosen = shown.filter { $0.selection == .selected }.count
+    return chosen == 0 ? .none : chosen == shown.count ? .all : .some
+  }
   public var canDeselectAll: Bool { shown.contains { $0.selection == .selected } }
 
   public func toggle(_ album: DeviceAlbum) { choose([album], now(album) == .selected ? .none : .selected) }

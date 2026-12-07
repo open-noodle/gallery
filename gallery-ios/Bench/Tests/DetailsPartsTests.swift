@@ -8,7 +8,7 @@ import SwiftUI
 import UIDesign
 import XCTest
 
-/// The text in a photo and the albums it is in (23.4), in the viewer's details, wired as the app wires them. Each section draws
+/// The text in a photo and the albums and spaces it is in (23.4), in the viewer's details, wired as the app wires them. Each section draws
 /// nothing until it has read something, so, like the people strip, it cannot ask for it itself: before the details told the
 /// edits of the photo shown, neither ever came.
 @MainActor final class DetailsPartsTests: XCTestCase {
@@ -64,7 +64,14 @@ import XCTest
   func testTheDetailsAskForTheTextAndTheAlbumsOfThePhotoShown() async throws {
     let asked = Asked()
     let strings = StringCatalog.shared.strings(.english)
-    let edits = PhotoEdits(DetailsServices(server: asked, texts: asked, troubleshoot: nil, strings: strings, toasts: Toasts()))
+    var services = DetailsServices(server: asked, texts: asked, troubleshoot: nil, strings: strings, toasts: Toasts())
+    services.capabilities = { Capabilities([.sharedSpaces], loaded: true) }
+    var spacesAsked: [RemoteId] = []
+    services.spaces = { id in
+      spacesAsked.append(id)
+      return [SpaceMention(id: RemoteId(high: 4, low: 1), name: "Family")]
+    }
+    let edits = PhotoEdits(services)
     // As `connectDetails` in App/Features.swift.
     let sections = edits.parts().map { ViewerDetailsSection($0.id, order: $0.order, shown: $0.shown, content: $0.view) }
     let details = DetailsModel(Rows())
@@ -74,6 +81,9 @@ import XCTest
     ).environment(\.strings, strings))
     await until("asked for the text") { asked.texts == [photo] }
     await until("asked for the albums") { asked.albums == [photo] }
-    await until("read for this photo") { edits.shownText.map(\.text) == ["Exit"] && edits.shownAlbums.map(\.name) == ["Summer"] }
+    await until("asked for the spaces") { spacesAsked == [photo] }
+    await until("read for this photo") {
+      edits.shownText.map(\.text) == ["Exit"] && edits.shownAlbums.map(\.name) == ["Summer"] && edits.shownSpaces.map(\.name) == ["Family"]
+    }
   }
 }

@@ -29,7 +29,10 @@ admin.transcoding_max_bitrate_description en:14a89ac5
 admin.transcoding_realtime en:1b8ae0be
 admin.transcoding_realtime_resolutions_description en:26d56159
 admin.transcoding_realtime_video_codecs_description en:61569b61
+advanced_settings_prefer_remote_subtitle
+asset_viewer_settings_title
 background_location_permission_content exclusive
+client_cert_title
 errors.error_adding_assets_to_album en:1a78b5aa
 errors.error_adding_users_to_album en:cf8abc6b
 errors.error_removing_assets_from_album en:0a555bcb
@@ -53,5 +56,10 @@ map_no_location_permission_content exclusive
 memories_current en:e0d1b682
 memories_show_upcoming en:0f87babc
 memories_upcoming en:5f1a2542
+pin_code_setup_successfully
 reset_sqlite_error_hint en:0546b1f2
+setting_image_viewer_help
+setting_image_viewer_original_subtitle
+setup_pin_code
+theme_setting_asset_list_storage_indicator_title
 version_announcement_closing

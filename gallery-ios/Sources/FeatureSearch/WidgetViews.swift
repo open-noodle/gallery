@@ -102,9 +102,10 @@ struct ValueLine: View {
       c.pick(option)
     } label: {
       HStack(spacing: 6) {
-        Text(SearchWords.text(option.label, tr)).fontWeight(chosen ? .bold : .regular).lineLimit(1)
+        // A name too long shrinks rather than being cut short ("Port…"); the count stays whole (U13).
+        Text(SearchWords.text(option.label, tr)).fontWeight(chosen ? .bold : .regular).lineLimit(1).minimumScaleFactor(0.6)
         Spacer(minLength: 4)
-        Text(SearchWords.number(option.count, tr)).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
+        Text(SearchWords.number(option.count, tr)).foregroundStyle(.secondary).monospacedDigit().lineLimit(1).fixedSize()
       }
       .font(.footnote)
       .padding(.leading, indented ? 12 : 0)
@@ -136,6 +137,7 @@ struct SkeletonLines: View {
 struct GenericWidget: View {
   let c: WidgetContext
   @Environment(\.strings) private var tr
+  @Environment(\.dynamicTypeSize) private var type
 
   var body: some View {
     switch c.size {
@@ -143,8 +145,9 @@ struct GenericWidget: View {
     case .strip: strip
     case .small: list(4, columns: 1)
     case .row: row
-    case .medium: list(6, columns: 2)
-    case .large: list(12, columns: 2, all: true)
+    // One column at accessibility text sizes, where two cut every name short (U13).
+    case .medium: list(6, columns: type.isAccessibilitySize ? 1 : 2)
+    case .large: list(12, columns: type.isAccessibilitySize ? 1 : 2, all: true)
     }
   }
 
@@ -431,6 +434,7 @@ struct WhenWidget: View {
 struct PlacesWidget: View {
   let c: WidgetContext
   @Environment(\.strings) private var tr
+  @Environment(\.dynamicTypeSize) private var type
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
@@ -438,7 +442,9 @@ struct PlacesWidget: View {
       if let all = c.all {
         switch c.size {
         case .medium:
-          LazyVGrid(columns: [GridItem(.flexible(), spacing: 14, alignment: .leading), GridItem(.flexible(), alignment: .leading)], spacing: 2) {
+          // One column at accessibility text sizes, where two cut "Portugal" to "Port…" (U13).
+          let columns = Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .leading), count: type.isAccessibilitySize ? 1 : 2)
+          LazyVGrid(columns: columns, spacing: 2) {
             ForEach(byCount(all).prefix(6), id: \.id) { ValueLine(c: c, option: $0) }
           }
         case .large:

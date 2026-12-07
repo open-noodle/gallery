@@ -102,6 +102,8 @@ What the design has to get around, found while reading the code:
   - **The field** is the system's, as iOS spec 4.8 requires.
     - *First in 21b:* try iOS 26's toolbar placement of `.searchable`, which puts the system field at the bottom.
     - Only if that can't host the scope control and filter tokens, fall back to `UISearchTextField` in a glass capsule. It holds the text and the filter tokens, and its `inputAccessoryView` carries the prefix row (6.7).
+    - **Its magnifying glass is ours** (B16): the system's field drops its own at accessibility text sizes, with or without a token. Ours stands at the field's leading edge, grows with the text up to what the field's height holds (`Approved.Search.glassMost`), and in a right-to-left language stands at the right and is mirrored (U14). The Return hint in the typing panel (6.7) is mirrored too.
+    - **Contrast** (U9): the field's glass takes half the page colour (`.regular.tint`, `Approved.Search.fieldTint`), light or dark, and the placeholder and the glass are the label colour at 72% (`placeholderInk`), not the system's grey, which was hard to read over the photos.
   - **The scope control.** On album, space and space-album pages, a **scope control** sits at the field's leading edge, outside its tokens: `.button(.secondary, small: true)` with the album or space icon, name and a chevron (C9; 6.8).
   - **Materials.** Nothing draws its own blur or dim over the grid (4.8). The typing panel is a glass surface over the photos with no dim behind it. The Filters page is a full-screen cover on the page colour. The field, ✕, quick bar, count capsule and typing panel join section 5's measured glass list, and turn solid under Reduce Transparency.
   - **The page stays:** its title, cover (album, space) and scrubber, all working on the results, and its Years, Months and All views, chosen from the count capsule's menu. The memory lane hides for as long as search is open (Flutter rule).
@@ -161,6 +163,7 @@ One **search session** exists at a time. It is owned above the pages (the shell,
   - Untagged, and every browse on stock Immich, read `/search/metadata` pages, which have no month buckets. 21a's source groups those pages into months itself.
   - Totals and month counts follow the Flutter spec.
 - **Rows (C3).** Each result maps to its local row by remote id (`TimelinePort.row(of:)`). A result with no local row (not yet synced, or a space photo the device has not received) shows from the server's answer: its thumbnail comes by remote id, and the viewer fetches the asset when opened (iOS row 21.8). Slice 21a proves this before any screen work.
+  - **Space badges on server rows** (B15). No search answer says which spaces a photo is in, so the source asks `POST /assets/spaces` as the web's badges do: one call per page or month of results, naming only its server rows (at most 1,000 a call), kept per account for the session (`ResultSpaces`). The colour is the space's as this device knows it; a space not synced yet is counted without its colour. Nothing is asked while the user has space badges off. A server without the call (stock Immich, an older Gallery) or a failure leaves those rows without a badge, and the next page or search asks again: it fails closed.
 - **Warm-up:** the unfiltered availability and options for the Library are requested when the Photos tab first shows, so the first search opens with counts ready (Flutter rule).
 - **Busy:** until the answer for the current filters arrives, the grid keeps the previous answer, dimmed, and the count reads "Searching…". A failure shows as `Notice(.problem)` with a `.button(.secondary)` Retry. A failure before any answer came reads "Failed" in the count, never "0 photos", and the grid stays dimmed.
 - **Nothing matches:** the app's `EmptyMessage` (`UIDesign/Shell.swift:356`) says so, with up to two `.button(.secondary)` actions that drop the filter bringing most back, for example "Without Berlin · 23 photos". Each widget gives its "count without me" from the options already loaded (6.15). If those aren't loaded, the action is "Clear filters".
@@ -299,6 +302,7 @@ The set of sizes is closed: a new size would touch the resizer, the size labels 
 
 - **Badges.** Widgets jiggle (±1.1°, 0.26 s, alternating phase; the numbers live in a new `Approved.Search`); there is no jiggle under Reduce Motion. Each widget has a **−** (hide, `minus.circle.fill` in secondary grey, as `BarScreen`) at its top left and, when it offers more than one size, an accent **resize handle** at its bottom right.
   - Badges draw at 22 pt but take touches in a 44 pt area. Where two touch areas overlap, the resize handle wins.
+  - A widget's contents move 8 pt further in from the leading edge in edit mode, so that the − never covers its name, at any text size (U13).
   - A tap is a touch that moves less than 10 pt.
 - **Widgets are inert while editing.** Their contents do nothing, and tapping a widget does nothing.
 - **Moving.** The preview is shown all the way through (owner, 2026-12-05):
@@ -402,8 +406,9 @@ This replaces Flutter's "Manage sections" (iOS row 21.4): hiding stays, and coll
 
 - **With photos selected** (in the grid during search, or flowing in from outside, 6.10), the actions are those `offeredActions` gives for the page's surface: `.search` on the Library, the page's own surface elsewhere. They include Add to album…, Create album, Add to space…, Share, Favorite, Download, Change date & time, Change location, Archive, Delete, and the rest of More.
   - An action the user may not take isn't listed: role, read-only, or `ActionHooks.can`.
-  - Offline, `isDisabled` greys an action out.
-- **With nothing selected,** the actions work on the results: "Select all N", "Add all N to an album…", "New album from these N", "Slideshow of these". "Add all" loads every result id; above 5,000, it asks first *(builder's call on the number)*.
+  - Offline, `isDisabled` greys an action out, and a line under it says why: "Offline. This needs your server." (U10).
+  - An action nothing in the app runs is not listed at all (U10): greyed, it could give no reason, and nothing the user does would make it work.
+- **With nothing selected,** the actions work on the results: "Select all N", "Add all N to an album…", "New album from these N", "Slideshow of these". "Add all" loads every result id; above 5,000, it asks first *(builder's call on the number)*. "Add all N to an album…" is the album picker below, and "New album from these N" the new album's name, on the results; Select all and Go to need no server.
 - **Go to** appears with `>` and nothing selected: Settings, Trash, Backup, Map, People, Places, Favorites, Archive, and the Library's other pages. Going there ends the search.
 - **Actions that ask for more:**
   - "Add to album…" turns the panel into an album picker: "‹ Add 12 photos to", "New album…", then the albums, narrowed by the typed text.
@@ -470,7 +475,7 @@ What each list offers:
 - **All lists:** the same field at the bottom, and typing filters the list by fuzzy matching (6.7).
 - **Albums:** the page's existing `FilterRow` (All · Mine · Shared, a segmented picker that becomes a menu at large text; `FeatureAlbums/AlbumsScreen.swift:165`), owner tokens from `@`, and the existing sort in its menu (`AlbumSortMode`).
 - **Spaces:** a filter row built on `FilterRow`'s pattern (All · Mine · Shared with me), which Spaces doesn't have yet; member tokens from `@` ("with Anna"); and the existing sort (`SpaceSortMode`, `FeatureSpaces/SpacesScreen.swift:175`).
-- **People:** All · People · Pets in the same segmented style, sorted by most photographed or by name.
+- **People:** All · People · Pets in the same segmented style, sorted by most photographed or by name. Like Albums' row it is always there, searching or not, above an empty list too (U11), wherever the server has pets.
 - **Places:** a city is found by its own name or its country's, and shows its country under it while searching.
 
 The existing list models already filter (`AlbumsModel.query`, `SpacesModel.query`, `PeopleModel.search`, `PlacesModel.search`). The field drives them in place of each screen's own `.searchable`.
@@ -534,8 +539,8 @@ The app's motion language: `UIMotion`'s tokens and `Approved` values. `LintTests
   - The resize handle is an adjustable element: swiping up or down steps through the sizes and announces "Medium, 4 by 2".
   - The quick filter icons have the same actions, without size.
 - **Other inputs.** The same custom actions serve Switch Control and Full Keyboard Access (Tab-Z).
-- **Large text.** At accessibility text sizes the Filters page uses 2 columns: Tile 1×1, Strip and Row 2×1, Small and Medium 2×2, Large 2×4. The saved layout doesn't change. The sheets and the typing panel grow with Dynamic Type.
-- **Wide screens.** On regular width the Filters page's content is capped at 430 pt and centred, so the same layout serves iPad and landscape.
+- **Large text.** At accessibility text sizes the Filters page uses 2 columns on a phone: Tile 1×1, Strip and Row 2×1, Small and Medium 2×2, Large 2×4. The saved layout doesn't change. The sheets and the typing panel grow with Dynamic Type. Lists of values inside a widget (Places, and the generic Medium and Large) use one column, and a name too long for it shrinks rather than being cut short ("Port…"); counts stay whole (U13).
+- **Wide screens** (U12). The Filters page uses its width: as many columns as fit at a phone's spacing (88 pt a column with its gap, 176 at accessibility sizes), four at a time (two at accessibility sizes), up to twelve (`SearchLayout.columns`). An 11-inch iPad has 8 columns upright and 12 on its side, so wide widgets stand side by side. Sizes stay columns × rows and the packer is unchanged; the stored list is re-sorted into the reading order of the screen it was edited on.
 
 ### 6.15 The widget catalogue (extensibility)
 
@@ -686,7 +691,7 @@ These have no visual reference, so the builder follows the text:
   - #910 states (only dimmed faces are shown);
   - a hidden widget's token in the field;
   - the 2-column layout for large text;
-  - the iPad cap.
+  - the wider grid on iPad (U12).
 - **6.7:** greyed recents, per-account recents, diacritic folding (`words` doesn't fold), ranking by exactness then count, the token fly-in.
 - **6.7.1:** "Add to space…" as a picker (the mockup only toasts), the Delete confirmation, the "Add all" prompt above 5,000, the full Go to list.
 - **6.8:** people translation and its notice, the Library jump across tabs, swipe back.
