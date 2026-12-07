@@ -29,24 +29,41 @@ extension XCUIElement {
 /// a second, so each one of them cost a second even when what it waited for was there already (a fifth of a whole run).
 let lookEvery: TimeInterval = 0.1
 
+/// Until two screenshots a tenth of a second apart are the same, for at most `seconds`. XCTest's once-a-second waits left a
+/// second after what they waited for came, and the tests leaned on it: a tap right after the search's count appeared found
+/// the field still moving in and the keyboard did not come; a selection cleared while the tab bar still slid away left it
+/// away. So each wait below returns once what it waited for is there and the screen has come to rest.
+func screenStill(upTo seconds: TimeInterval = 1) {
+  let end = Date().addingTimeInterval(seconds)
+  var last = XCUIScreen.main.screenshot().pngRepresentation
+  while Date() < end {
+    Thread.sleep(forTimeInterval: lookEvery)
+    let now = XCUIScreen.main.screenshot().pngRepresentation
+    if now == last { return }
+    last = now
+  }
+}
+
 extension XCUIElement {
-  /// `waitForExistence(timeout:)`, looking ten times a second.
+  /// `waitForExistence(timeout:)`, looking ten times a second, then until the screen is still.
   @discardableResult func waitToExist(timeout: TimeInterval) -> Bool {
     let end = Date().addingTimeInterval(timeout)
     while !exists {
       if Date() >= end { return false }
       Thread.sleep(forTimeInterval: lookEvery)
     }
+    screenStill()
     return true
   }
 
-  /// `waitForNonExistence(timeout:)`, looking ten times a second.
+  /// `waitForNonExistence(timeout:)`, looking ten times a second, then until the screen is still.
   @discardableResult func waitToGo(timeout: TimeInterval) -> Bool {
     let end = Date().addingTimeInterval(timeout)
     while exists {
       if Date() >= end { return false }
       Thread.sleep(forTimeInterval: lookEvery)
     }
+    screenStill()
     return true
   }
 }
@@ -65,40 +82,40 @@ extension XCTestCase {
       }
       Thread.sleep(forTimeInterval: lookEvery)
     }
+    screenStill()
   }
 
   /// In place of `sleep(seconds)` before reading what the screen shows: until two screenshots a tenth of a second apart are
   /// the same, and never longer than the sleep was. What still moves (a scroll coming to rest, a page closing, a bar
   /// sliding) keeps it waiting; a change that has not started yet does not, so a wait for one waits on that change.
-  func settleScreen(_ seconds: TimeInterval = 1) {
-    let end = Date().addingTimeInterval(seconds)
-    var last = XCUIScreen.main.screenshot().pngRepresentation
-    while Date() < end {
-      Thread.sleep(forTimeInterval: lookEvery)
-      let now = XCUIScreen.main.screenshot().pngRepresentation
-      if now == last { return }
-      last = now
-    }
-  }
+  func settleScreen(_ seconds: TimeInterval = 1) { screenStill(upTo: seconds) }
 }
 
 extension XCUIApplication {
-  /// Taps the button with this identifier once it is one button, not a bar, and has stood still for three looks (to a point):
-  /// at the middle of the frame it stood at, or where it last was when the time is up. While the selection bar comes in, the
-  /// bar as a whole answers to the identifier of a button in it, as a button too, and a tap at its middle went to Archive
-  /// (the More of SelectionChromeTests archived a photo; the search button did the same before). Elements bound by index are
-  /// not kept: the bar coming and going shifts the indexes.
-  @discardableResult func tapButton(_ identifier: String, timeout: TimeInterval = 10) -> Bool {
+  /// Taps the selection bar's button with this identifier once it has stood still for three looks, to a point: at the middle
+  /// of where it stood, or where it last was when the time is up. The bar's buttons often tell accessibility the whole bar's
+  /// frame (362 by 62 points), while it comes in and, once it has come to rest, for good: a tap at that middle went to
+  /// Archive (the More of SelectionChromeTests archived a photo). The button's symbol (`symbol`, an image inside it) keeps
+  /// its own frame, so then the tap goes to the symbol inside the bar. Elements bound by index are not kept: the bar coming
+  /// and going shifts the indexes.
+  @discardableResult func tapButton(_ identifier: String, label: String, symbol: String, timeout: TimeInterval = 10) -> Bool {
     let end = Date().addingTimeInterval(timeout)
-    // Of any type: a menu's button (More) can come as a pop-up button, and then the only Button answering was the bar.
     let all = descendants(matching: .any).matching(identifier: identifier)
+    let named = buttons.matching(NSPredicate(format: "label == %@", label))
+    let drawn = images.matching(identifier: symbol)
     var last = CGRect.null
     var still = 0
+    var seen: [CGRect] = []
+    func narrow(_ f: CGRect) -> Bool { f.width >= 20 && f.width < 150 && f.height >= 20 }
+    func frames(_ q: XCUIElementQuery) -> [CGRect] { (0..<q.count).map { q.element(boundBy: $0) }.filter(\.exists).map(\.frame) }
     func tap(_ f: CGRect) { coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).tap() }
     while Date() < end {
-      // A snapshot of each, which a button gone meanwhile does not fail the test for, as a frame read of it would.
-      let frames = (0..<all.count).compactMap { try? all.element(boundBy: $0).snapshot().frame }
-      if let f = frames.last(where: { $0.width >= 20 && $0.width < 150 && $0.height >= 20 }) {
+      seen = frames(all)
+      let bars = seen.filter { !narrow($0) }
+      let found = seen.last(where: narrow)
+        ?? (bars.isEmpty ? nil : frames(named).last { f in narrow(f) && bars.contains { $0.contains(CGPoint(x: f.midX, y: f.midY)) } })
+        ?? (bars.isEmpty ? nil : frames(drawn).last { f in f.width < 60 && bars.contains { $0.contains(CGPoint(x: f.midX, y: f.midY)) } })
+      if let f = found {
         let same = !last.isNull && abs(f.minX - last.minX) < 1 && abs(f.minY - last.minY) < 1 && abs(f.width - last.width) < 1
         still = same ? still + 1 : 0
         last = f
@@ -109,7 +126,10 @@ extension XCUIApplication {
       }
       Thread.sleep(forTimeInterval: lookEvery)
     }
-    if last.isNull { return false }
+    if last.isNull {
+      XCTFail("\(identifier) \(label): no button \(timeout) s; what answered stood at \(seen), buttons so named at \(frames(named)), its symbol at \(frames(drawn))")
+      return false
+    }
     tap(last)
     return true
   }

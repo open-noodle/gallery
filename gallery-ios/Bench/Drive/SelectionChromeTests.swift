@@ -39,7 +39,7 @@ final class SelectionChromeTests: XCTestCase {
   private func tabBar(shows: Bool, _ what: String, line: UInt = #line) {
     let end = Date().addingTimeInterval(5)
     while tabBarShows != shows && Date() < end { Thread.sleep(forTimeInterval: 0.2) }
-    XCTAssertEqual(tabBarShows, shows, what, line: line)
+    XCTAssertEqual(tabBarShows, shows, "\(what): \(app.tabBars.firstMatch.debugDescription)", line: line)
   }
 
   func testSelectingInTheLibraryHidesTheTabBar() {
@@ -73,7 +73,7 @@ final class SelectionChromeTests: XCTestCase {
     // The bench's own Photos page, where the editor's rotations are wired: its header says how many are selected.
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4)).press(forDuration: 0.9)
     XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "selected").firstMatch.waitToExist(timeout: 5), "selecting")
-    XCTAssertTrue(app.tapButton("selection-more"), "the bar's More")
+    XCTAssertTrue(app.tapButton("selection-more", label: "More", symbol: "ellipsis"), "the bar's More")
     let tops = ["Rotate left", "Rotate right", "Rotate 180°"].map { label -> CGFloat in
       guard let item = named(label) else {
         XCTFail("no \(label)")
