@@ -13,6 +13,7 @@ import Testing
       var everybody: Result<[Person], AppError> = .success([])
       var space: Result<[Person], AppError> = .success([])
       var write: AppError?
+      var person: Result<Person, AppError> = .failure(.gone)
       var calls: [String] = []
     }
     let state = Mutex(State())
@@ -23,7 +24,7 @@ import Testing
     func people(of space: RemoteId, _ filter: PeopleFilter) async throws -> [Person] {
       try state.withLock { $0.calls.append("space \(filter)"); return try $0.space.get() }
     }
-    func person(_ ref: PersonRef) async throws -> Person { throw AppError.gone }
+    func person(_ ref: PersonRef) async throws -> Person { try state.withLock { try $0.person.get() } }
     func people(on asset: RemoteId, ownedByViewer: Bool) async throws -> [Person] {
       state.withLock { $0.calls.append("on \(ownedByViewer)") }
       return [Person(PersonRef(RemoteId(high: 5, low: 5)), name: "Theirs", isOthers: !ownedByViewer)]
@@ -47,8 +48,11 @@ import Testing
 
   struct Own: OwnPeople {
     var people: [Person]
+    /// A space's people as synced; nil where they are not.
+    var inSpace: [Person]?
     func people(of user: RemoteId, minimumFaces: Int) async throws -> [Person] { people }
     func people(on asset: RemoteId) async throws -> [Person] { people }
+    func people(in space: RemoteId, of user: RemoteId, minimumFaces: Int) async throws -> [Person]? { inSpace }
   }
 
   struct NoFaces: FacePictures { func picture(of ref: PersonRef, version: String?) async -> Data? { nil } }
@@ -154,6 +158,21 @@ import Testing
     let editor = PersonModel(book(server, flags: flags), Self.spaced.ref)
     editor.book.remember(Self.spaced)
     #expect(editor.access(.personName) == .allowed, "before the role is known the server decides")
+  }
+
+  /// A host that makes the page's model where it describes the page makes another each time it is described again, and the
+  /// page loads only the first: the answer to that one's read is the book's, so the model that took its place shows the person
+  /// instead of loading for ever (the bench's shell described it again while Ann's page was still asking).
+  @Test func aPersonsReadReachesTheBookAfterItsPageWasDescribedAgain() async {
+    let server = Server()
+    server.state.withLock { $0.person = .success(Self.ann) }
+    let book = book(server)
+    var asked: PersonModel? = PersonModel(book, Self.ann.ref)
+    asked?.appear()
+    asked = nil
+    let shown = PersonModel(book, Self.ann.ref)
+    await settle { shown.person != nil }
+    #expect(shown.person?.name == "Ann")
   }
 
   /// The strip reads what was synced for the viewer's own photo, the server for anyone else's, and offers names only on its own.

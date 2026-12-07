@@ -78,6 +78,13 @@ enum SyncEntity: String, CaseIterable, Sendable {
   case SharedSpaceAlbumAssetCreateV1, SharedSpaceAlbumAssetUpdateV1, SharedSpaceAlbumAssetBackfillV1
   case SharedSpaceAlbumAssetExifCreateV1, SharedSpaceAlbumAssetExifUpdateV1, SharedSpaceAlbumAssetExifBackfillV1
 
+  // Space people (specs/2026-12-04-space-people-sync-design.md): their faces are rows of asset_face like the viewer's own.
+  case SharedSpacePersonV1, SharedSpacePersonBackfillV1, SharedSpacePersonDeleteV1
+  case SharedSpaceAssetFaceCreateV1, SharedSpaceAssetFaceUpdateV1, SharedSpaceAssetFaceBackfillV1
+  case SharedSpacePersonFaceV1, SharedSpacePersonFaceBackfillV1, SharedSpacePersonFaceDeleteV1
+  case SharedSpacePersonAliasV1, SharedSpacePersonAliasDeleteV1
+  case FaceIdentityFavoriteV1, FaceIdentityFavoriteDeleteV1, PersonIdentityV1, PersonIdentityDeleteV1
+
   /// A checkpoint after a backfill; there is nothing to store. Its ack names the type it is about.
   case SyncAckV1
   /// Immich 4: this session's rows of one request type are sent again from the start.
@@ -135,7 +142,9 @@ enum SyncEntity: String, CaseIterable, Sendable {
     case .MemoryToAssetDeleteV1: try drop(p, .memoryAsset, "memoryId", "assetId")
     case .PersonV1: try person(p)
     case .PersonDeleteV1: try drop(p, .person, "personId")
-    case .AssetFaceV1, .AssetFaceV2, .AssetFaceV3: try face(p)
+    case .AssetFaceV1, .AssetFaceV2, .AssetFaceV3, .SharedSpaceAssetFaceCreateV1, .SharedSpaceAssetFaceUpdateV1,
+         .SharedSpaceAssetFaceBackfillV1:
+      try face(p)
     case .AssetFaceDeleteV1: try drop(p, .assetFace, "assetFaceId")
     case .UserMetadataV1: try put(.userMetadata, p.id("userId"), p.text("key"), p.jsonText("value"))
     case .UserMetadataDeleteV1: try deletion(.userMetadata, p.id("userId"), p.text("key"))
@@ -181,6 +190,19 @@ enum SyncEntity: String, CaseIterable, Sendable {
     case .SharedSpaceAlbumHiddenDeleteV1: try drop(p, .sharedSpaceAlbumHidden, "spaceId", "albumId", "userId")
     case .SharedSpaceAlbumToAssetV1, .SharedSpaceAlbumToAssetBackfillV1: try link(p, .sharedSpaceAlbumAsset, "albumId", "assetId")
     case .SharedSpaceAlbumToAssetDeleteV1: try drop(p, .sharedSpaceAlbumAsset, "albumId", "assetId")
+
+    case .SharedSpacePersonV1, .SharedSpacePersonBackfillV1: try spacePerson(p)
+    // No deletes of their links or of the viewer's nickname for them come with it.
+    case .SharedSpacePersonDeleteV1: try remove(p, "personId") { try $0.deleteSpacePerson($1) }
+    case .SharedSpacePersonFaceV1, .SharedSpacePersonFaceBackfillV1:
+      try put(.sharedSpacePersonFace, p.id("personId"), p.id("assetFaceId"), p.id("spaceId"))
+    case .SharedSpacePersonFaceDeleteV1: try drop(p, .sharedSpacePersonFace, "personId", "assetFaceId")
+    case .SharedSpacePersonAliasV1: try put(.sharedSpacePersonAlias, p.id("personId"), p.id("userId"), p.text("alias"))
+    case .SharedSpacePersonAliasDeleteV1: try drop(p, .sharedSpacePersonAlias, "personId")
+    case .FaceIdentityFavoriteV1: try link(p, .faceIdentityFavorite, "identityId")
+    case .FaceIdentityFavoriteDeleteV1: try drop(p, .faceIdentityFavorite, "identityId")
+    case .PersonIdentityV1: try link(p, .personIdentity, "personId", "identityId")
+    case .PersonIdentityDeleteV1: try drop(p, .personIdentity, "personId", "identityId")
 
     case .SyncAckV1, .SyncResetV1, .SyncCompleteV1: .none
     case .SyncPendingResetV1: try pendingReset(p)
@@ -352,6 +374,15 @@ private func face(_ p: Payload) throws -> Change {
     .assetFace, p.id("id"), p.id("assetId"), p.idOrNil("personId"), p.int("imageWidth"), p.int("imageHeight"),
     p.int("boundingBoxX1"), p.int("boundingBoxY1"), p.int("boundingBoxX2"), p.int("boundingBoxY2"), p.text("sourceType"),
     p.bool("isVisible", true), p.timeOrNil("deletedAt")
+  )
+}
+
+/// A kind this version does not know is a person: it shows in the list as people do.
+private func spacePerson(_ p: Payload) throws -> Change {
+  try put(
+    .sharedSpacePerson, p.id("id"), p.id("spaceId"), p.text("name"), p.timeOrNil("birthDate"), p.bool("isHidden"),
+    p.text("type") == "pet" ? "pet" : "person", p.idOrNil("identityId"), p.idOrNil("representativeFaceId"), p.int("faceCount"),
+    p.int("assetCount"), p.time("createdAt"), p.time("updatedAt")
   )
 }
 

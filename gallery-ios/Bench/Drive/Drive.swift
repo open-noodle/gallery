@@ -1,16 +1,17 @@
 import XCTest
 
 extension XCUIElement {
-  /// Taps once the element has stopped moving. A tap is aimed where the element was when it was looked up, so a bar still
-  /// sliding in sends it to whatever has slid under that point (the selection bar's search button became Archive).
+  /// Taps once the element has stopped moving: a tap is aimed where the element is when it is sent, and something still
+  /// sliding in has not reached its place. Look a button up as a button: a container that holds it can answer to its
+  /// identifier too, and a tap at the container's middle hits another button (the selection bar's Archive).
   func tapWhenStill(timeout: TimeInterval = 5) {
     waitUntilStill(timeout: timeout)
     tap()
   }
 
   /// Until its frame has not changed for three tenths of a second at a real size: a panel that the keyboard is still pushing
-  /// up has not yet shown what it will, and a bar that grows out of its middle holds every button there, a point wide, before
-  /// it grows; a tap aimed at that point hit the middle button, Archive.
+  /// up has not yet shown what it will, and something still too small to touch is not there yet. (The selection bar's Archive
+  /// taken for its search button was the bar itself answering to the button's identifier, 362 points wide: see `tapWhenStill`.)
   func waitUntilStill(timeout: TimeInterval = 5) {
     var last = frame
     var still = 0
@@ -21,6 +22,18 @@ extension XCUIElement {
       still = now == last && now.width >= 20 && now.height >= 20 ? still + 1 : 0
       last = now
     }
+  }
+}
+
+extension XCUIApplication {
+  /// Launches, and waits until the window has grown out of the app's icon to the whole screen, slowest at the first launch
+  /// after an install: a tap while it grows was aimed at a tab of a window a third of its size ("Computed hit point {-1, -1}")
+  /// and went nowhere.
+  func launchWhole() {
+    launch()
+    let window = windows.firstMatch
+    _ = window.waitForExistence(timeout: 15)
+    window.waitUntilStill(timeout: 10)
   }
 }
 

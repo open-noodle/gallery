@@ -159,18 +159,34 @@ extension ServerURL: CustomStringConvertible, CustomReflectable {
   public var customMirror: Mirror { Mirror(self, children: ["text": clean.text]) }
 }
 
-/// A server address as a user types it. `https` when no scheme is given.
+/// A server address as a user types it. `https` when no scheme is given, and then plain http after it (spec 4.6): a server on
+/// a home network often has no certificate, and the warning before credentials says what that means.
 public struct ServerAddress: Hashable, Sendable {
   public let url: ServerURL
+  /// The same address over plain http, tried when `url` cannot be reached or fails its handshake. Only where no scheme was
+  /// typed, and never with a user name or password: those were typed for the encrypted address.
+  public let withoutTLS: ServerURL?
+
+  init(url: ServerURL, withoutTLS: ServerURL? = nil) {
+    self.url = url
+    self.withoutTLS = withoutTLS
+  }
 
   public static func parse(_ text: String) -> ServerAddress? {
     var typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !typed.isEmpty else { return nil }
-    if !typed.contains("://") { typed = "https://" + typed }
+    let hasScheme = typed.contains("://")
+    if !hasScheme { typed = "https://" + typed }
     while typed.hasSuffix("/") { typed.removeLast() }
-    guard var url = ServerURL(String(typed.prefix { $0 != "#" })) else { return nil }
+    let shown = String(typed.prefix { $0 != "#" })
+    guard var url = ServerURL(shown) else { return nil }
     url.query = nil
-    return ServerAddress(url: url)
+    guard !hasScheme, url.user.isEmpty, url.password.isEmpty else { return ServerAddress(url: url) }
+    var plain = url
+    plain.isHTTPS = false
+    // A port that was not typed is each scheme's own.
+    if URLComponents(string: shown)?.port == nil { plain.port = 80 }
+    return ServerAddress(url: url, withoutTLS: plain)
   }
 }
 

@@ -10,6 +10,9 @@ enum SyncRequest: String, CaseIterable, Sendable {
     SharedSpaceAlbumLinksV1, SharedSpaceAlbumFoldersV1, SharedSpaceAlbumToAssetsV1, SharedSpaceAlbumAssetsV1,
     SharedSpaceAlbumAssetExifsV1, SharedSpaceAlbumHiddensV1, AssetFavoritesV1
 
+  /// Space people (specs/2026-12-04-space-people-sync-design.md): their faces are rows of asset_face like the viewer's own.
+  case SharedSpacePeopleV1, SharedSpaceAssetFacesV1, SharedSpacePersonFacesV1, SharedSpacePersonAliasesV1, SpacePersonFavoritesV1
+
   var brings: [SyncEntity] {
     switch self {
     case .AuthUsersV1: [.AuthUserV1]
@@ -69,6 +72,11 @@ enum SyncRequest: String, CaseIterable, Sendable {
     case .SharedSpaceAlbumHiddensV1: [.SharedSpaceAlbumHiddenV1, .SharedSpaceAlbumHiddenBackfillV1,
       .SharedSpaceAlbumHiddenDeleteV1]
     case .AssetFavoritesV1: [.AssetFavoriteV1, .AssetFavoriteDeleteV1]
+    case .SharedSpacePeopleV1: [.SharedSpacePersonV1, .SharedSpacePersonBackfillV1, .SharedSpacePersonDeleteV1]
+    case .SharedSpaceAssetFacesV1: [.SharedSpaceAssetFaceCreateV1, .SharedSpaceAssetFaceUpdateV1, .SharedSpaceAssetFaceBackfillV1]
+    case .SharedSpacePersonFacesV1: [.SharedSpacePersonFaceV1, .SharedSpacePersonFaceBackfillV1, .SharedSpacePersonFaceDeleteV1]
+    case .SharedSpacePersonAliasesV1: [.SharedSpacePersonAliasV1, .SharedSpacePersonAliasDeleteV1]
+    case .SpacePersonFavoritesV1: [.FaceIdentityFavoriteV1, .FaceIdentityFavoriteDeleteV1, .PersonIdentityV1, .PersonIdentityDeleteV1]
     }
   }
 }
@@ -108,8 +116,17 @@ private let spaceAlbums: [SyncRequest] = [
 
 private let hiddenSpaceAlbums: [SyncRequest] = [.SharedSpaceAlbumHiddensV1]
 
-/// Younger than the declaration, so never sent without one.
-private let declaredOnly: [SyncRequest] = [.SharedSpaceAlbumFoldersV1, .AssetFavoritesV1, .SharedSpaceStacksV1]
+/// Younger than the declaration, so never sent without one. Space people came with gallery 1379.
+private let declaredOnly: [SyncRequest] = [.SharedSpaceAlbumFoldersV1, .AssetFavoritesV1, .SharedSpaceStacksV1] + spacePeople
+
+private let spacePeople: [SyncRequest] = [
+  .SharedSpacePeopleV1, .SharedSpaceAssetFacesV1, .SharedSpacePersonFacesV1, .SharedSpacePersonAliasesV1, .SpacePersonFavoritesV1,
+]
+
+/// A complete stream of `types` that held back `held` brought the people of spaces in full, so that their lists can be built here.
+func spacePeopleSynced(_ types: [SyncRequest], held: Set<String>) -> Bool {
+  spacePeople.allSatisfy(types.contains) && !spacePeople.contains { $0.brings.contains { held.contains($0.rawValue) } }
+}
 
 /// Immich 4's feature level for `PendingResetV1`.
 private let pendingReset = 3

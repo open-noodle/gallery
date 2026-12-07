@@ -117,6 +117,9 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   public var rtl = false { didSet { if rtl != oldValue { relayout() } } }
   public var head: Double = 60 { didSet { if head != oldValue { relayout() } } }
   var scrubTop: Double { timeline?.scrubHead ?? head }
+  /// Where the month or year on the photos at the top stays once it has scrolled up to it: where the Library keeps it, as the
+  /// scrubber does. A page's head is its cover and albums too, and the chip stuck below where they had been, mid-screen.
+  var stickTop: Double { min(head, scrubTop) }
   /// Scrolls with the photos, above the first section.
   public var banner: UIView? {
     didSet {
@@ -435,6 +438,9 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   func go(to p: GridPlace) {
     guard let i = index.find(p.key), bounds.width > 0 else { return }
     setOffset(grid.top(i) - p.y)
+    // Moved without a scroll of the scroll view's own: what follows the grid (a space's cover and albums, an album's cover)
+    // stood where the page's top would be, over photos from further down, until the first scroll (owner, 2026-12-06).
+    onScroll(offset)
     wake()
     render()
   }
@@ -808,10 +814,10 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   /// The time on screen, where nothing in the grid says so: days, months or years, as dense as it is.
   public var timeRange: TimeRange? {
     guard !density.headings, index.size > 0, bounds.width > 0, !zooming || levels[settled] != nil else { return nil }
-    let top = grid.at(rtl ? bounds.width - 1 : 0, max(0, offset + head + 20))
+    let top = grid.at(rtl ? bounds.width - 1 : 0, max(0, offset + stickTop + 20))
     let z = max(top, grid.at(rtl ? 0 : bounds.width - 1, offset + bounds.height - 130))
     let r = words.range(index.day(z), index.day(top), Density.groups[settled])
-    return TimeRange(main: r.0, under: r.1, day: index.day(top))
+    return TimeRange(main: r.main, under: r.under, whole: r.whole, day: index.day(top))
   }
 
   // MARK: scrolling
@@ -871,10 +877,28 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     scroll.setContentOffset(CGPoint(x: 0, y: f * maxScroll(settled) - shift), animated: false)
   }
 
+  /// A month at a time, as VoiceOver adjusts the scrubber. The month is the one of the photo at the top, as the scrubber
+  /// says it, so each lands with its first whole row there: where a month starts part-way along a row, that row begins with
+  /// the month before, which the scrubber would go on saying and the next step would start from again. A month that starts
+  /// and ends inside one row has no row of its own and is stepped over.
   func scrub(by months: Int) {
     guard index.size > 0 else { return }
-    let starts = index.monthStarts, now = floorIndex(starts, topPosition)
-    jump(starts[(now + months).clamped(0, starts.count - 1)])
+    let starts = index.monthStarts, now = floorIndex(starts, topPosition), step = months < 0 ? -1 : 1
+    var m = now, left = abs(months), to = firstRow(of: now, starts) ?? starts[now]
+    while left > 0, starts.indices.contains(m + step) {
+      m += step
+      guard let p = firstRow(of: m, starts) else { continue }
+      to = p
+      left -= 1
+    }
+    jump(to)
+  }
+
+  /// The month's first photo that starts a row; nil where the whole month is inside a row the month before started.
+  private func firstRow(of month: Int, _ starts: [Int]) -> Int? {
+    let start = starts[month], end = month + 1 < starts.count ? starts[month + 1] : index.size
+    let c = grid.column(start), p = c == 0 ? start : start + grid.cols - c
+    return p < end ? p : nil
   }
 
   var grabbable: Bool { chosen.isEmpty }

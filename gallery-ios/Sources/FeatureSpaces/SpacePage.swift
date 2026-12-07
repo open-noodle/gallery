@@ -45,6 +45,8 @@ private enum Top {
   static let banner: CGFloat = 52
   /// The shelf's title and its covers; the lines under the covers come on top, as large as the text is (`shelfWords`).
   static let shelfFixed: CGFloat = 10 + 34 + 104 + 4 + 12
+  /// Under the shelf's last line, before the photos (and the grid's own 4 under its head).
+  static let shelfBottom: CGFloat = 8
 }
 
 private struct SpacePageContentView: View {
@@ -53,11 +55,16 @@ private struct SpacePageContentView: View {
   @State private var sheet: SpaceSheet?
   /// An album's name and count under its cover: a fixed shelf cut the count off.
   @ScaledMetric(relativeTo: .footnote) private var shelfWords: CGFloat = 36
-  private var shelf: CGFloat { Top.shelfFixed + shelfWords }
+  /// What the shelf draws, measured: the sum above, a guess until then, reserved lines the shelf did not draw (with only the
+  /// Link tile) and scaled past the shelf's own largest text, and the photos stood a line or more under it (owner's B18).
+  @State private var shelfDrawn: CGFloat?
+  private var shelf: CGFloat { shelfDrawn ?? Top.shelfFixed + shelfWords }
   @State private var picking = false
   @State private var choosingCover = false
   @State private var deleting: Space?
   @State private var asksUploads = false
+  /// The cover's words, which it grows for at large text (`HeroLayout`).
+  @State private var wordsHeight: CGFloat = 0
   @Environment(ShellContext.self) private var shell
   @Environment(GridStage.self) private var stage
   @Environment(\.shellPlace) private var place
@@ -73,8 +80,11 @@ private struct SpacePageContentView: View {
 
   var body: some View {
     GeometryReader { geo in
-      let hero = model.shownCount > 0 ? min(Approved.Hero.height, geo.size.height * 0.62) : 0
       let top = geo.safeAreaInsets.top
+      let hero = model.shownCount > 0
+        ? HeroLayout.height(
+          base: min(Approved.Hero.height, geo.size.height * 0.62), words: wordsHeight, bar: top, most: geo.size.height * 0.8)
+        : 0
       let base = hero > 0 ? hero : top
       let extra = (model.isFirstLoad ? Top.banner : 0) + (hasShelf ? shelf : 0)
       ZStack(alignment: .top) {
@@ -86,7 +96,8 @@ private struct SpacePageContentView: View {
           scrubHead: top + Approved.Shell.head - titleLift, rtl: direction == .rightToLeft
         )
         if hero > 0, let space = model.shownSpace {
-          HeroHeader(grid, cover: space.cover, color: space.coverColor, height: hero) { words(space) }.ignoresSafeArea()
+          HeroHeader(grid, cover: space.cover, color: space.coverColor, height: hero, bar: top, words: $wordsHeight) { words(space) }
+            .ignoresSafeArea()
         }
         if extra > 0 {
           under
@@ -182,7 +193,11 @@ private struct SpacePageContentView: View {
         .transition(policy.reduced ? .opacity : .move(edge: .top).combined(with: .opacity))
       }
       if hasShelf {
-        SpaceAlbumsShelf(spaces: spaces, model: model, canLink: canLink) { sheet = .link }.frame(height: shelf)
+        SpaceAlbumsShelf(spaces: spaces, model: model, canLink: canLink) { sheet = .link }
+          .padding(.bottom, Top.shelfBottom)
+          .fixedSize(horizontal: false, vertical: true)
+          .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shelfDrawn = $0 }
+          .frame(height: shelf, alignment: .top)
       }
     }
     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -198,7 +213,7 @@ private struct SpacePageContentView: View {
   /// Without day headings this is where the time on screen can be read.
   private var underTitle: String {
     guard !grid.selecting, grid.mode == .all, !title.isEmpty, let range = grid.titleRange else { return "" }
-    return range.under.isEmpty ? range.main : "\(range.main) \(range.under)"
+    return range.whole
   }
 
   @ToolbarContentBuilder private var items: some ToolbarContent {

@@ -35,8 +35,10 @@ struct PeopleText {
     return strings(p.isPet ? S.pet : S.cmdk_unnamed_person)
   }
 
-  /// Whose the list is, where it is not the server's of now.
-  func stale(_ list: PeopleList, filter: PeopleFilter) -> String? {
+  /// Whose the list is, where it is not the server's of now. A space's people as synced are the space's, by its rules: they say
+  /// only that the server cannot be asked (row 22.5).
+  func stale(_ list: PeopleList, filter: PeopleFilter, space: RemoteId? = nil) -> String? {
+    if space != nil, list.origin == .device { return list.isStale ? strings(S.offline) : nil }
     guard list.isStale || list.origin == .device else { return nil }
     if list.origin == .device { return strings(filter == .all ? S.people_offline_own : S.people_offline_unfiltered) }
     let at = Date(timeIntervalSince1970: Double(list.readAt ?? 0) / 1000)

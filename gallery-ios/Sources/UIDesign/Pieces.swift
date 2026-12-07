@@ -79,6 +79,13 @@ public struct FilterRow<Value: Hashable>: View {
   }
 }
 
+extension View {
+  /// A symbol that only adorns words said elsewhere (its button's, its card's): hidden from VoiceOver, and named by those
+  /// words, never by its own name, for whatever still reads it (the accessibility tree read "Love", "Go Down" and "Plus
+  /// Rectangle On In A Rectangle").
+  public func symbolSays(_ words: String) -> some View { accessibilityLabel(words).accessibilityHidden(true) }
+}
+
 /// Five stars, those up to the rating filled with the accent. Tapping a star sets it; tapping the one set takes it back. Its
 /// words are the row's: each star is hidden from VoiceOver.
 public struct StarRow: View {
@@ -86,6 +93,7 @@ public struct StarRow: View {
   private let isEnabled: Bool
   private let font: Font
   private let set: (Int?) -> Void
+  @Environment(\.strings) private var tr
 
   public init(_ stars: Int?, isEnabled: Bool = true, font: Font = .title2, set: @escaping (Int?) -> Void) {
     self.stars = stars
@@ -103,7 +111,8 @@ public struct StarRow: View {
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
-        .accessibilityHidden(true)
+        // Each star by its number ("3 stars"), never by the symbol's own name, which is "Favorite".
+        .symbolSays(tr(S.rating_count, ["count": .number(n)]))
       }
     }
   }

@@ -22,7 +22,10 @@ final class BenchSearchServer: SearchResultCalls, SearchOptionCalls, LocalResult
   private let spaces: BenchSpaceLibrary
   /// Answers this much later, so that "Searching…" can be seen (`-searchDelay` seconds).
   private let delay = UserDefaults.standard.double(forKey: "searchDelay")
-  static let server = SearchServer(isGallery: true, hasOptions: true, localTakenRange: true, favoritesAcrossSpaces: true)
+  /// With smart search, unless `-noSmartSearch YES`: a server that has it off.
+  static let server = SearchServer(
+    isGallery: true, hasOptions: true, localTakenRange: true, favoritesAcrossSpaces: true,
+    features: UserDefaults.standard.bool(forKey: "noSmartSearch") ? [] : ["smartSearch"])
   private static let high: UInt64 = 0x5EA
 
   init(_ whole: IndexSnapshot, albums: BenchAlbumLibrary, spaces: BenchSpaceLibrary) {
@@ -220,9 +223,17 @@ final class BenchSearchServer: SearchResultCalls, SearchOptionCalls, LocalResult
 
 /// What the bench's server knows of a photo, by its position in the library.
 struct Facts {
+  /// With `-morePeople YES` six more, in fewer photos than Mia, so that they come after her: a list longer than any
+  /// screen, whether or not the keyboard takes part of it.
   static let people: [(name: String, every: Int, isPet: Bool)] = [
     ("Anna", 3, false), ("Ben", 4, false), ("Cleo", 5, false), ("Rex", 6, true), ("Dan", 7, false), ("Eva", 11, false),
     ("Finn", 13, false), ("Gus", 17, false), ("Mia", 19, false),
+  ] + (UserDefaults.standard.bool(forKey: "morePeople") ? more : []) + (UserDefaults.standard.bool(forKey: "lonePerson") ? [lone] : [])
+  /// With `-lonePerson YES`: Zoe, in every odd photo, so never with Ben, Rex or anyone in even ones only: choosing Ben leaves
+  /// her nothing, and the picker greys her (#910).
+  private static let lone = (name: "Zoe", every: 2, isPet: false)
+  private static let more: [(name: String, every: Int, isPet: Bool)] = [
+    ("Nora", 23, false), ("Otto", 29, false), ("Pia", 31, false), ("Quinn", 37, false), ("Rosa", 41, false), ("Sam", 43, false),
   ]
   static let tags: [(name: String, every: Int, at: Int)] = [
     ("kyoto-trip", 5, 1), ("beach", 6, 2), ("family", 4, 3), ("food", 9, 4), ("sunset", 8, 6), ("hiking", 12, 7),
@@ -247,7 +258,7 @@ struct Facts {
   let inAlbum: Bool
 
   init(_ i: Int) {
-    people = Self.people.indices.filter { i % Self.people[$0].every == 0 }
+    people = Self.people.indices.filter { Self.people[$0] == Self.lone ? i % 2 == 1 : i % Self.people[$0].every == 0 }
     tags = Self.tags.indices.filter { i % Self.tags[$0].every == Self.tags[$0].at % Self.tags[$0].every }
     place = Self.places[i % Self.places.count]
     camera = Self.cameras[i % Self.cameras.count]

@@ -22,7 +22,13 @@ struct SyncRequestsTests {
     "SharedSpaceAlbumAssetExifsV1",
   ]
   private let hidden: Set<String> = ["SharedSpaceAlbumHiddensV1"]
-  private let younger: Set<String> = ["SharedSpaceAlbumFoldersV1", "AssetFavoritesV1", "SharedSpaceStacksV1"]
+  private let younger: Set<String> = [
+    "SharedSpaceAlbumFoldersV1", "AssetFavoritesV1", "SharedSpaceStacksV1", "SharedSpacePeopleV1", "SharedSpaceAssetFacesV1",
+    "SharedSpacePersonFacesV1", "SharedSpacePersonAliasesV1", "SpacePersonFavoritesV1",
+  ]
+  private let spacePeople = [
+    "SharedSpacePeopleV1", "SharedSpaceAssetFacesV1", "SharedSpacePersonFacesV1", "SharedSpacePersonAliasesV1", "SpacePersonFavoritesV1",
+  ]
   private var fork: Set<String> { spaces.union(spaceAlbums).union(hidden).union(younger) }
   private let versions = ["1.140.0", "2.5.0", "3.0.1", "3.4.2", "5.0.0", "5.0.1", "5.1.0", "5.2.0", "5.6.0", "5.7.1", "5.12.0", "6.0.0"]
 
@@ -106,5 +112,29 @@ struct SyncRequestsTests {
     #expect(try facts(#"{"syncRequestTypes":[]}"#).declared == [])
     #expect(try facts(#"{"syncRequestTypes":["SharedSpacesV1",3]}"#).declared == ["SharedSpacesV1"])
     #expect(SyncServerFacts.of(version: .empty, features: nil) == nil)
+  }
+
+  /// Gallery 1379 (specs/2026-12-04-space-people-sync-design.md): a space's people are built here only after a stream that asked
+  /// for all five of their types and held none of their lines back.
+  @Test func thePeopleOfSpacesAreBuiltHereOnlyAfterAStreamThatAskedForAllFiveAndHeldNoneOfTheirLines() {
+    let asked = requestTypes(SyncServerFacts(major: 5, minor: 12, patch: 0, declared: all))
+    #expect(spacePeopleSynced(asked, held: []))
+    #expect(spacePeopleSynced(asked, held: ["MemoryV2"]), "another type held back says nothing about them")
+    for held in [
+      "SharedSpacePersonV1", "SharedSpacePersonDeleteV1", "SharedSpacePersonFaceDeleteV1", "SharedSpaceAssetFaceUpdateV1",
+      "SharedSpacePersonAliasV1", "FaceIdentityFavoriteDeleteV1", "PersonIdentityV1",
+    ] {
+      #expect(!spacePeopleSynced(asked, held: [held]), "\(held)")
+    }
+    for missing in spacePeople {
+      let without = requestTypes(SyncServerFacts(major: 5, minor: 12, patch: 0, declared: all.subtracting([missing])))
+      #expect(!spacePeopleSynced(without, held: []), "\(missing)")
+    }
+    // A server that declares nothing is asked for none of them, whatever its version: they are younger than the declaration.
+    for version in versions {
+      #expect(types(version).isDisjoint(with: spacePeople), "\(version)")
+      let parts = version.split(separator: ".").compactMap { Int($0) }
+      #expect(!spacePeopleSynced(requestTypes(SyncServerFacts(major: parts[0], minor: parts[1], patch: parts[2])), held: []), "\(version)")
+    }
   }
 }

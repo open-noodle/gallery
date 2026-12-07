@@ -104,7 +104,7 @@ final class SyncEngine: Sendable {
         try await write(run, sent) { try $0.beginReset() }
         end = .reset
       case .SyncCompleteV1:
-        try await complete(session, run, sent)
+        try await complete(session, run, sent, spacePeople: spacePeopleSynced(types, held: run.held))
         end = .complete(run.held)
       default:
         let viewer = viewer(session)
@@ -135,7 +135,7 @@ final class SyncEngine: Sendable {
     try await faults.at("written \(entity)")
   }
 
-  private func complete(_ session: Session, _ run: Run, _ sent: [Run.Ack]) async throws {
+  private func complete(_ session: Session, _ run: Run, _ sent: [Run.Ack], spacePeople: Bool) async throws {
     let held = heldBack(run.held)
     let steps = steps
     while try await db.write({ try $0.sweep(limit: steps, keep: held.keep) }) > 0 { try await faults.at("swept") }
@@ -150,7 +150,7 @@ final class SyncEngine: Sendable {
     }
     let now = now()
     try await write(run, sent) {
-      try $0.completeSync(session, now: now, held: held)
+      try $0.completeSync(session, now: now, held: held, spacePeople: spacePeople)
       for ack in run.acks { try $0.noteAck(type: ack.type, ack: ack.ack) }
     }
   }

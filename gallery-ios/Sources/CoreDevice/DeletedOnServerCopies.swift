@@ -2,8 +2,8 @@ import CoreAPI
 import CoreModel
 import Foundation
 
-// The one exception to `DeviceDeletionSwitch` (owner's request 2026-12-03). The switch stays off: no plan of the actions, the
-// cleanup or anything else reaches the photo library through it. This path deletes only photos the server itself deleted
+// The one way past `DeviceDeletionSwitch` (owner's request 2026-12-03), made while it was off; it does not depend on it, so it
+// stays when the switch is turned off again. This path deletes only photos the server itself deleted
 // (`DeletedOnServer`, which the backup screen lists), only when the user pressed Delete for them, and only through the system's
 // own question, which the user may decline. Before that each photo is read again, as `CheckedDeletion` reads a copy (the same
 // code): it must still be the bytes the server had, and still the same version just before the system is asked. What fails

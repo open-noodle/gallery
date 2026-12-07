@@ -22,6 +22,25 @@ struct SearchStateTests {
 
   // MARK: Query and sort
 
+  /// Given a search with a text or a similar photo restored or recalled on a server with smart search off, then the query is
+  /// dropped and the filters stay, so nothing asks for what the server refuses (400 "Smart search is not enabled"); with
+  /// smart search on, it stays as it was.
+  @Test func aQueryTheServerCannotRunIsDropped() {
+    var text = SearchState()
+    text.filters.favoritesOnly = true
+    text.submit("dogs")
+    #expect(text.fitted(to: Self.newest).query == .none && text.fitted(to: Self.newest).filters.favoritesOnly)
+    #expect(text.fitted(to: Self.newest).sort == .newest, "no relevance without a query")
+    var similar = SearchState()
+    similar.setReference(Self.photo)
+    #expect(similar.fitted(to: Self.newest).query == .none)
+    let smart = SearchServer(isGallery: true, hasOptions: true, localTakenRange: true, features: ["smartSearch"])
+    #expect(text.fitted(to: smart) == text && similar.fitted(to: smart) == similar)
+    var plain = SearchState()
+    plain.filters.favoritesOnly = true
+    #expect(plain.fitted(to: Self.newest) == plain)
+  }
+
   @Test func aNewTextStartsAtRelevanceAndKeepsTheSortUntilItChanges() {
     var s = SearchState()
     s.setSort(.oldest)

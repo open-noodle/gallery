@@ -68,7 +68,7 @@ struct ChangesTests {
             + "WHERE t.schema = 'main' AND t.type = 'table' AND t.name NOT LIKE 'sqlite_%' AND c.cid = 1"
         ) { (table: $0.text(0), withoutRowid: $0.bool(1), column: $0.text(2)) }
       }
-      #expect(columns.count == 44 && columns.filter(\.withoutRowid).count > 25, "\(columns.count)")
+      #expect(columns.count == 49 && columns.filter(\.withoutRowid).count > 30, "\(columns.count)")
       try await fillAll(w)
       for (table, _, column) in columns {
         let version = w.db.version

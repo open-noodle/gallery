@@ -11,6 +11,15 @@ import UITimeline
 /// and choosing the same sort again reverses it, so the Albums tests failed on every second run.
 final class BenchMemoryStore: SettingsStore, @unchecked Sendable {
   private var text: String?
+
+  /// `-rememberPlaces YES`: albums and spaces open where they were left, as the setting says.
+  init() {
+    guard UserDefaults.standard.bool(forKey: "rememberPlaces") else { return }
+    var settings = AppSettings()
+    settings.rememberPlaces = true
+    text = (try? JSONEncoder().encode(settings)).map { String(decoding: $0, as: UTF8.self) }
+  }
+
   func read() -> String? { text }
   func write(_ text: String) { self.text = text }
 }
@@ -271,7 +280,7 @@ final class BenchAlbumLibrary: AlbumsPort, TimelinePort, CollectionUploads, @unc
       if isOldestFirst { rows.reverse() }
       return .ready(IndexSnapshot(
         version: version.next(), keysLow: rows.map { whole.keysLow[$0] }, days: rows.map { whole.days[$0] }, colors: rows.map { whole.colors[$0] },
-        flags: rows.map { whole.flags[$0] }
+        flags: rows.map { whole.flags[$0] }, shapes: whole.shapes.map { s in rows.map { s[$0] } }
       ))
     }
   }

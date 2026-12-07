@@ -169,10 +169,17 @@ struct LintTests {
     }
   }
 
-  /// The switch is one constant, off, and the first thing the only deleter asks.
+  /// The switch is one constant, on since the owner's decision of 2026-12-06, and the first thing the only deleter asks: `false`
+  /// there turns every deletion of the plans off again.
   @Test func nothingReachesTheDeletionOfDevicePhotosAroundTheSwitch() throws {
     let deleter = try Self.source("Sources/GalleryPhotos/PhotoDeleter.swift")
-    #expect(Self.count("func ", in: deleter) == 4 && Self.count("performChanges", in: deleter) == 1)
+    #expect(Self.count("func ", in: deleter) == 5 && Self.count("performChanges", in: deleter) == 1)
+    // What the app deletes through is the checked deletion, which asks the switch itself.
+    #expect(deleter.contains("""
+        public static func checked(server: any CopyCheck) -> any DeviceDeletion {
+          CheckedDeletion(SystemPhotoLibrary(), SystemPhotoReader(), server: server, remover: PhotoDeleter())
+        }
+      """))
     #expect(deleter.contains("""
         public func remove(_ photos: [DeviceKey]) async throws -> Set<DeviceKey> {
           guard DeviceDeletionSwitch.isOn else { return [] }
@@ -187,7 +194,7 @@ struct LintTests {
     #expect(Self.count("DeletedOnServerAllowance(", in: allowance) == 1)
     #expect(Self.count("remover.remove(DeletedOnServerAllowance(checked))", in: allowance) == 1)
     let mutations = try Self.source("Sources/CoreAPI/Mutations.swift")
-    #expect(mutations.contains("public enum DeviceDeletionSwitch {\n  public static let isOn = false\n}"))
+    #expect(mutations.contains("public enum DeviceDeletionSwitch {\n  public static let isOn = true\n}"))
     var named: [String: Int] = [:], deletions: Set<String> = []
     for module in GraphTests.graph.modules.keys {
       let walk = FileManager.default.enumerator(

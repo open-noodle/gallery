@@ -113,7 +113,7 @@ enum Registry {
   }
 
   /// The shelves (20.1, 5.3: A with C's pinned row): pinned, the one of Albums and Spaces the bar does not show, the quick
-  /// tiles, people, places with the map, memories. Free up space (33) is not built, so it has no row.
+  /// tiles, people, places with the map, memories. Free up space (33) is a page of backup's, so it has no row here.
   fileprivate static func shelves(_ main: MainModel) -> [LibraryShelf] {
     let f = main.features!, nav = main.nav, library = f.libraryModel, thumbs = main.pictures.thumbs
     let hasSpaces = main.core.facts.state.value.capabilities.contains(.sharedSpaces)

@@ -157,8 +157,9 @@ public final class Thumbs {
     let before = isAhead
     ahead = keys.map { ThumbJob(key: $0, side: tier.side) }.filter { !live.contains($0) && !failed.contains($0) && !has($0) }
     isAhead = Set(ahead)
-    queue.ahead(ahead)
+    // Told first: a worker takes what the queue was given at once, and on a busy Mac asked for one before the source knew it.
     tellOrder()
+    queue.ahead(ahead)
     // What was ahead and no longer is holds no place.
     for job in before where !isAhead.contains(job) && !live.contains(job) && !has(job) { source.cancel(job.key, side: job.side) }
   }

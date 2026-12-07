@@ -108,7 +108,7 @@ public struct CopyDeletion: Sendable {
   }
 }
 
-/// Deletes photos of this device. No build does before the backup was proven (spec 10, slice 11), see `DeviceDeletionSwitch`.
+/// Deletes photos of this device, through `DeviceDeletionSwitch`.
 public protocol DeviceDeletion: Sendable {
   var isAllowed: Bool { get }
 
@@ -133,9 +133,10 @@ public struct CheckedCopies: Sendable {
   }
 }
 
-/// Between every plan that lists photos of this device and the photo library. Off in all builds; nothing in the app turns it on.
+/// Between every plan that lists photos of this device and the photo library. On since the owner's decision of 2026-12-06,
+/// without slice 11's two weeks; nothing in the app changes it, and `false` here turns every such deletion off again.
 public enum DeviceDeletionSwitch {
-  public static let isOn = false
+  public static let isOn = true
 }
 
 /// What there is while it is off.

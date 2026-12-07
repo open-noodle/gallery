@@ -9,9 +9,32 @@ struct SyncHeldTests {
   static let control: Set<SyncEntity> = [.SyncAckV1, .SyncResetV1, .SyncCompleteV1]
   static let names = FixtureNames()
 
+  /// The people of spaces, which the recordings of fixtures/sync do not have: the Flutter app that records them leaves these
+  /// types alone (specs/2026-12-04-space-people-sync-design.md). Android's lines.
+  static let spacePeople: String = {
+    let face = { (id: String) in
+      #"{"id":"\#(id)","assetId":"asset-1","personId":null,"imageWidth":4032,"imageHeight":3024,"boundingBoxX1":1,"boundingBoxY1":2,"#
+        + #""boundingBoxX2":3,"boundingBoxY2":4,"sourceType":"machine-learning","deletedAt":null,"isVisible":true}"#
+    }
+    let lines = [
+      ("SharedSpacePersonV1", #"{"id":"space-person-1","spaceId":"space-1","name":"Zoë","birthDate":"1990-07-21","isHidden":false,"type":"person","identityId":"identity-1","representativeFaceId":"face-s1","faceCount":2,"assetCount":2,"createdAt":"2026-07-01T17:11:03.809Z","updatedAt":"2026-07-04T00:24:20.922Z"}"#),
+      ("SharedSpacePersonBackfillV1", #"{"id":"space-person-2","spaceId":"space-1","name":"","birthDate":null,"isHidden":true,"type":"pet","identityId":null,"representativeFaceId":null,"faceCount":1,"assetCount":1,"createdAt":"2026-07-01T17:11:03.809Z","updatedAt":"2026-07-04T00:24:20.922Z"}"#),
+      ("SharedSpaceAssetFaceCreateV1", face("face-s1")),
+      ("SharedSpaceAssetFaceUpdateV1", face("face-s2")),
+      ("SharedSpaceAssetFaceBackfillV1", face("face-s3")),
+      ("SharedSpacePersonFaceV1", #"{"spaceId":"space-1","personId":"space-person-1","assetFaceId":"face-s1"}"#),
+      ("SharedSpacePersonFaceBackfillV1", #"{"spaceId":"space-1","personId":"space-person-2","assetFaceId":"face-s3"}"#),
+      ("SharedSpacePersonAliasV1", #"{"personId":"space-person-1","userId":"user-1","alias":"Mum"}"#),
+      ("FaceIdentityFavoriteV1", #"{"identityId":"identity-1"}"#),
+      ("PersonIdentityV1", #"{"personId":"person-1","identityId":"identity-1"}"#),
+    ]
+    return lines.enumerated().map { i, line in #"{"type":"\#(line.0)","data":\#(line.1),"ack":"\#(line.0)|\#(800 + i)"}"# + "\n" }.joined()
+  }()
+
   /// One line of every type there is, which leaves a row in every table (fixtures/sync).
   static let everything: String = {
     let text = Repo.fixture("fresh_sync_basics/sync-1-stream-1.ndjson") + Repo.fixture("every_entity_type/sync-1-stream-1.ndjson")
+      + spacePeople
     let lines = ((try? names.translate(text)) ?? "").split(separator: "\n")
     return lines.filter { !$0.contains("\"SyncCompleteV1\"") && !$0.contains("DeleteV1\"") }.map { $0 + "\n" }.joined()
   }()
@@ -78,7 +101,14 @@ struct SyncHeldTests {
     if name == "AssetEditV1" { return [.assetEdit] }
     if name == "AssetMetadataV1" { return [.remoteAssetCloudId] }
     if name == "AssetOcrV1" { return [.assetOcr] }
-    if starts("AssetFace") { return [.assetFace] }
+    if starts("AssetFace", "SharedSpaceAssetFace") { return [.assetFace] }
+    if ["SharedSpacePersonV1", "SharedSpacePersonBackfillV1"].contains(name) {
+      return [.sharedSpacePerson, .sharedSpacePersonFace, .sharedSpacePersonAlias]
+    }
+    if starts("SharedSpacePersonFace") { return [.sharedSpacePersonFace] }
+    if starts("SharedSpacePersonAlias") { return [.sharedSpacePersonAlias] }
+    if name == "FaceIdentityFavoriteV1" { return [.faceIdentityFavorite] }
+    if name == "PersonIdentityV1" { return [.personIdentity] }
     if starts("SharedSpaceAlbumToAsset") { return [.sharedSpaceAlbumAsset] }
     if starts("SharedSpaceToAsset") { return [.sharedSpaceAsset] }
     if starts("AlbumToAsset") { return [.remoteAlbumAsset] }
@@ -103,7 +133,7 @@ struct SyncHeldTests {
     if name == "SharedSpaceV1" {
       return [
         .sharedSpace, .sharedSpaceMember, .sharedSpaceAsset, .sharedSpaceLibrary, .sharedSpaceAlbumLink, .sharedSpaceAlbumFolder,
-        .sharedSpaceAlbumHidden,
+        .sharedSpaceAlbumHidden, .sharedSpacePerson, .sharedSpacePersonFace,
       ]
     }
     Issue.record("what may \(name) bring?")

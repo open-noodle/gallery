@@ -13,7 +13,7 @@ final class SearchActionTests: XCTestCase {
   private func launch(_ args: [String] = []) {
     app = XCUIApplication()
     app.launchArguments = ["-shell", "YES"] + args
-    app.launch()
+    app.launchWhole()
   }
 
   private func id(_ identifier: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: identifier).firstMatch }
@@ -38,7 +38,9 @@ final class SearchActionTests: XCTestCase {
 
   /// The selection bar's search button: the panel with the selection's actions first, the keyboard up.
   private func searchWithSelection(line: UInt = #line) {
-    let button = id("selection-search")
+    // The button, not the bar: while it comes in, the bar as a whole answered to the identifier and the tap went to its
+    // middle, Archive.
+    let button = app.buttons.matching(identifier: "selection-search").firstMatch
     XCTAssertTrue(button.waitForExistence(timeout: 5), "the bar's search button", line: line)
     button.tapWhenStill()
     XCTAssertTrue(field.waitForExistence(timeout: 10), "search opened", line: line)
@@ -169,7 +171,7 @@ final class SearchActionTests: XCTestCase {
     XCTAssertTrue(field.waitForExistence(timeout: 10), "search opened")
     expectation(for: NSPredicate(format: "exists == true AND NOT (label BEGINSWITH 'Searching')"), evaluatedWith: id("search-count"))
     waitForExpectations(timeout: 15)
-    XCTAssertEqual(field.value as? String, "\u{FFFC}\u{FFFC}", "two tokens, the photo and Photos only, nothing typed")
+    XCTAssertEqual(field.value as? String, "Photos, Similar to this photo", "two tokens, Photos only and the photo, in words; nothing typed")
     XCTAssertTrue(app.buttons["More"].waitForNonExistence(timeout: 5), "the viewer closed")
   }
 
@@ -197,7 +199,9 @@ final class SearchActionTests: XCTestCase {
     let people = app.tabBars.buttons["People"]
     XCTAssertTrue(people.waitForExistence(timeout: 15))
     people.tap()
-    app.buttons["Ann"].tap()
+    let ann = app.buttons["Ann"]
+    XCTAssertTrue(ann.waitForExistence(timeout: 10), "People's list")
+    ann.tap()
     let search = app.navigationBars.buttons["Search"]
     XCTAssertTrue(search.waitForExistence(timeout: 10), "the person page's Search")
     search.tap()

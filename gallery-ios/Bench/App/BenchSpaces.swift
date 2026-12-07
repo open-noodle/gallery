@@ -414,7 +414,7 @@ final class BenchSpaceLibrary: SpacesPort, SpaceAlbumsPort, TimelinePort, Collec
       let rows = (0..<whole.count).filter { keys.contains(whole.key($0).low) }
       return .ready(IndexSnapshot(
         version: version.next(), keysLow: rows.map { whole.keysLow[$0] }, days: rows.map { whole.days[$0] }, colors: rows.map { whole.colors[$0] },
-        flags: rows.map { whole.flags[$0] }
+        flags: rows.map { whole.flags[$0] }, shapes: whole.shapes.map { s in rows.map { s[$0] } }
       ))
     }
   }

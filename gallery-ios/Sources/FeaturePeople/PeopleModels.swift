@@ -9,7 +9,7 @@ import Observation
   @ObservationIgnored public let book: PeopleBook
   public let space: RemoteId?
   private(set) var query: PeopleQuery
-  /// The viewer's own, read only where the server's list is missing.
+  /// What was synced: the viewer's own, read only where the server's list is missing, or with `space` that space's.
   private(set) var own: [Person]?
   private(set) var roles: [RemoteId: SpaceRole] = [:]
   @ObservationIgnored private var readingOwn = false
@@ -25,9 +25,12 @@ import Observation
   var canFilter: Bool { book.hasSpaces }
 
   var list: PeopleList {
-    peopleList(
-      space: space, query: asked, server: book.list(space, asked.filter),
-      everybody: asked.filter == .all ? nil : book.list(nil, .all), own: own, edits: book.edits)
+    let server = book.list(space, asked.filter)
+    // A space the viewer left, or that is gone, shows nothing of it any more, not even what was synced before the stream says so.
+    let isOver = space != nil && server.error.map(PeopleBook.isOver) == true
+    return peopleList(
+      space: space, query: asked, server: server, everybody: asked.filter == .all ? nil : book.list(space, .all),
+      own: isOver ? nil : own, edits: book.edits)
   }
 
   /// Typed in the list's search, which the shell's field drives (search spec 6.9).
@@ -59,9 +62,14 @@ import Observation
     readOwnIfNeeded()
   }
 
-  /// Reading every face is work: only while the server's list is missing, and never for a space.
+  /// Reading every face is work: only while the server's list is missing. A space's people as synced are read again at each
+  /// look while the server has not answered in this run, since they beat the device's copy of an earlier answer (row 22.5).
   private func readOwnIfNeeded() {
-    guard space == nil, own == nil, !readingOwn, book.list(nil, asked.filter).value == nil,
+    if let space {
+      readSpaceIfNeeded(space)
+      return
+    }
+    guard own == nil, !readingOwn, book.list(nil, asked.filter).value == nil,
       let db = book.services.own, let user = book.services.user()
     else { return }
     readingOwn = true
@@ -75,6 +83,19 @@ import Observation
       }
       let people = try? await db.people(of: user, minimumFaces: minimum)
       self?.own = people ?? []
+      self?.readingOwn = false
+    }
+  }
+
+  /// Nil stays nil where the server syncs no people of spaces: then the page is as it was, the server's list or its copy.
+  private func readSpaceIfNeeded(_ space: RemoteId) {
+    let said = book.list(space, asked.filter)
+    guard !readingOwn, said.value == nil || said.isKept, let db = book.services.own, let user = book.services.user() else { return }
+    readingOwn = true
+    let minimum = book.services.minimumFaces()
+    Task { [weak self] in
+      let people = try? await db.people(in: space, of: user, minimumFaces: minimum)
+      self?.own = people ?? nil
       self?.readingOwn = false
     }
   }
@@ -128,11 +149,12 @@ import Observation
       return
     }
     isLoading = true
-    let server = book.services.server, ref = ref
+    let server = book.services.server, ref = ref, book = book
     Task { [weak self] in
       do {
         let read = try await server.person(ref)
-        self?.book.remember(read)
+        // The book's, not this page's: a page described again has another model by now, which reads the person from the book.
+        book.remember(read)
         self?.error = nil
       } catch let error as AppError {
         self?.error = error

@@ -80,16 +80,18 @@ import XCTest
 enum Change: String, CaseIterable {
   case insertOne, insertMany, merge, deleteAbove, deleteOnScreen, reset, reorder
 
+  /// Each photo keeps its shape, as the database's next snapshot says it (since f2d6ea054a3 the nearest level draws it).
   func apply(_ old: TimelineIndex, at: Int) -> TimelineIndex {
     let s = old.snapshot
     var keys = s.keysLow, high = s.keysHigh ?? [Int64](repeating: 0, count: s.count), days = s.days, colors = s.colors,
-      flags = s.flags
+      flags = s.flags, shapes = s.shapes
     func remove(_ r: Range<Int>) {
       keys.removeSubrange(r)
       high.removeSubrange(r)
       days.removeSubrange(r)
       colors.removeSubrange(r)
       flags.removeSubrange(r)
+      shapes?.removeSubrange(r)
     }
     switch self {
     case .insertOne, .insertMany:
@@ -100,6 +102,7 @@ enum Change: String, CaseIterable {
         days.insert(days[0], at: 0)
         colors.insert(colors[0], at: 0)
         flags.insert(TileFlags.onDevice.rawValue, at: 0)
+        if let shape = shapes?.first { shapes?.insert(shape, at: 0) }
       }
     case .merge:
       for i in at..<min(s.count, at + 80) { flags[i] = TileFlags([.onServer, .onDevice]).rawValue }
@@ -108,16 +111,18 @@ enum Change: String, CaseIterable {
     case .deleteOnScreen: remove(at + 11..<at + 12)
     case .reset: high = high.map { $0 + 1 }
     case .reorder:
-      let i = at + 7, k = keys[i], c = colors[i], f = flags[i]
+      let i = at + 7, k = keys[i], c = colors[i], f = flags[i], shape = shapes?[i]
       remove(i..<i + 1)
       keys.append(k)
       high.append(0)
       days.append(days.last ?? 0)
       colors.append(c)
       flags.append(f)
+      if let shape { shapes?.append(shape) }
     }
-    return TimelineIndex(
-      IndexSnapshot(version: s.version + 1, keysHigh: high, keysLow: keys, days: days, colors: colors, flags: flags), after: old)
+    let next = IndexSnapshot(
+      version: s.version + 1, keysHigh: high, keysLow: keys, days: days, colors: colors, flags: flags, shapes: shapes)
+    return TimelineIndex(next, after: old)
   }
 }
 
@@ -379,7 +384,8 @@ final class MovingTests: GridCase {
         for level in 0...Density.last {
           grid.start(at: level)
           await wait(0.02)
-          XCTAssertTrue(grid.spots().count == n || level == 0 && grid.spots().count >= 6, "\(n) at \(level)")
+          // One a row at the nearest (2d10e6804b4): a phone's screen holds two of them, as it held six of seven two a row.
+          XCTAssertTrue(grid.spots().count == n || level == 0 && grid.spots().count == 2, "\(n) at \(level): \(grid.spots().count)")
           _ = grid.accessibilityElements
           _ = grid.timeRange
           _ = grid.yearStarts()
@@ -838,7 +844,8 @@ final class AccessTests: GridCase {
         XCTAssertTrue(
           e.accessibilityTraits.contains(.image) && e.accessibilityTraits.contains(.button)
             && !e.accessibilityTraits.contains(.selected))
-        XCTAssertGreaterThan(e.accessibilityFrame.width, 10)
+        // About its level's cell: at the furthest (b5082e54a21) 37 to a row on a phone, 9.9 points wide with their gaps.
+        XCTAssertGreaterThan(e.accessibilityFrame.width, Density.cells[level] * 0.8, "\(level)")
         XCTAssertEqual(e.accessibilityCustomActions?.map(\.name), ["Select"])
       }
       XCTAssertTrue((grid.accessibilityElements ?? []).last is Scrubber)

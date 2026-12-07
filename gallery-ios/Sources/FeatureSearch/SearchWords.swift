@@ -26,9 +26,12 @@ public enum SearchWords {
   /// while nothing is set, matches on a page with something set. A view other than All is named after it ("412 photos ·
   /// Months"). `total` nil while it is not known: the photos shown so far, `shown`.
   public static func count(
-    busy: Bool, total: Int?, shown: Int, scope: SearchScope, state: SearchState, grouping: String?, _ tr: Strings
+    busy: Bool, failed: Bool = false, total: Int?, shown: Int, scope: SearchScope, state: SearchState, grouping: String?,
+    _ tr: Strings
   ) -> String {
     if busy { return tr(S.search_mode_searching) }
+    // Nothing of the answer came: the photos under it are not what was asked for, so they are not counted (6.3).
+    if failed { return tr(S.failed) }
     let n = total ?? shown
     let isPage = if case .photos = scope { false } else { true }
     let count = isPage && !state.isEmpty ? tr(S.search_mode_total_matches, ["count": .number(n)])

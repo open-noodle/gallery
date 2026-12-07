@@ -139,6 +139,20 @@ struct PeopleCallsTests {
     #expect(body == (rename ? #"{"name":"New"}"# : #"{"birthDate":"1990-04-21"}"#))
   }
 
+  /// Row 22.5: in a space the viewer's own nickname for somebody is the name they see, as the list built from the space people
+  /// streams has it. A blank one is none.
+  @Test func inASpaceTheViewersNicknameIsTheNameTheySee() async throws {
+    let server = Server { r in
+      r.path.count == 3
+        ? #"[{"id":"\#(Self.a)","name":"Carl","alias":"Uncle"},{"id":"\#(Self.b)","name":"Bella","alias":null},"#
+          + #"{"id":"55555555-5555-5555-5555-555555555555","name":"Dora","alias":"  "}]"#
+        : #"{"id":"\#(Self.a)","name":"Carl","alias":"Uncle"}"#
+    }
+    let calls = PeopleCalls(ApiCaller(server))
+    #expect(try await calls.people(of: RemoteId(Self.s)!, .all).map(\.name) == ["Uncle", "Bella", "Dora"])
+    #expect(try await calls.person(PersonRef(RemoteId(Self.a)!, space: RemoteId(Self.s))).name == "Uncle")
+  }
+
   @Test func aPersonIsReadFromItsProfilesEndpoint() async throws {
     let server = Server { r in
       r.path.count == 2 ? #"{"id":"\#(Self.a)","name":"Own"}"# : #"{"id":"\#(Self.a)","name":"Spaced","spaceId":"\#(Self.s)"}"#

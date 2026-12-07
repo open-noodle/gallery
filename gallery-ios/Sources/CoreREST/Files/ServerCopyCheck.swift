@@ -54,3 +54,20 @@ public struct ServerCopyCheck: CopyCheck {
     try? await caller.fetch(ApiRequest(method: "GET", path: ["assets", asset])) as Asset
   }
 }
+
+/// `ServerCopyCheck` of whoever is signed in when it is asked. Signed out, or with a session that has ended, no server says
+/// anything, so every copy stays.
+public struct SessionCopyCheck: CopyCheck {
+  private let state: LiveValue<SessionState>
+  private let transport: @Sendable (Session) -> any HTTPTransport
+
+  public init(_ state: LiveValue<SessionState>, transport: @escaping @Sendable (Session) -> any HTTPTransport) {
+    self.state = state
+    self.transport = transport
+  }
+
+  public func refusals(_ copies: [DeviceKey: CopyDigest]) async -> [DeviceKey: CopyRefusal] {
+    guard case let .active(session) = state.value else { return copies.mapValues { _ in .notOnServer } }
+    return await ServerCopyCheck(ApiCaller(transport(session))).refusals(copies)
+  }
+}

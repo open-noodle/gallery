@@ -123,7 +123,10 @@ struct DetailsTextTests {
   @Test func theFilesOwnTimeInTheZoneItNames() {
     let m = DetailsText.moment(row(0), facts { $0.takenAt = noon; $0.timeZone = "Asia/Hong_Kong" })
     #expect(m.offset == 8 * 3600 && text.time(m) == "20:34")
-    #expect(text.date(m) == "Tue, 1 Jul 2025  ·  20:34 GMT+08:00" || text.date(m) == "Tue 1 Jul 2025  ·  20:34 GMT+08:00", "\(text.date(m))")
+    let london = TimeZone(identifier: "Europe/London")!
+    #expect(
+      text.date(m, here: london) == "Tue, 1 Jul 2025  ·  20:34 GMT+08:00" || text.date(m, here: london) == "Tue 1 Jul 2025  ·  20:34 GMT+08:00",
+      "\(text.date(m, here: london))")
     #expect(DetailsText.moment(row(0), facts { $0.takenAt = noon; $0.timeZone = "UTC-03:30" }).offset == -12600)
     #expect(DetailsText.moment(row(0), facts { $0.takenAt = noon; $0.timeZone = "nowhere" }).offset == 0)
     #expect(DetailsText.moment(row(0), facts { $0.takenAt = noon }).offset == 0)
@@ -148,6 +151,19 @@ struct DetailsTextTests {
     #expect(us.time(m).hasPrefix("12:34") && us.time(m).hasSuffix("PM"))
     let de = DetailsText(StringCatalog.shared.strings(AppLocale("de")), locale: Locale(identifier: "de_DE"))
     #expect(de.date(m).contains("Juli") && de.time(m) == "12:34")
+  }
+
+  /// Given a photo taken in the device's own zone, then its date names no zone ("GMT+00:00" stood after every photo taken at
+  /// home); taken in another zone, or in this one at another time of year, the zone is said.
+  @Test func theZoneIsSaidOnlyWhereItIsNotTheDevices() {
+    let us = DetailsText(StringCatalog.shared.strings(AppLocale("en")), locale: Locale(identifier: "en_US"))
+    let utc = TimeZone(identifier: "UTC")!, berlin = TimeZone(identifier: "Europe/Berlin")!
+    let atHome = DetailsText.moment(row(0), facts { $0.takenAt = noon; $0.timeZone = "UTC" })
+    let said = us.date(atHome, here: utc).replacingOccurrences(of: "\u{202F}", with: " ")
+    #expect(said == "Tue, Jul 1, 2025  ·  12:34 PM", "\(said)")
+    let summer = DetailsText.moment(row(0), facts { $0.takenAt = noon; $0.timeZone = "Europe/Berlin" })
+    #expect(!us.date(summer, here: berlin).contains("GMT"), "Berlin's summer time is Berlin's")
+    #expect(us.date(summer, here: utc).hasSuffix("GMT+02:00"))
   }
 
   /// `camera_utils_test.dart`'s rule.

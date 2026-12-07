@@ -509,6 +509,21 @@ struct ServerCopyCheckTests {
     #expect(await refusal(duplicate, ["x": asset(Data([9]))]) == .differs)
   }
 
+  /// The app's check asks as whoever is signed in when it is asked; signed out or ended, no server says anything and every copy
+  /// stays.
+  @Test func theAppsCheckAsksOnlyASignedInServer() async {
+    let state = LiveValue<SessionState>(.signedOut)
+    let server = Server(answers: ["assets/bulk-upload-check": #"{"results":[\#(duplicate)]}"#, "assets/x": asset(photo)])
+    let check = SessionCopyCheck(state) { _ in server }
+    let copies = [key: CopyDigest(photo: photo)]
+    #expect(await check.refusals(copies) == [key: .notOnServer] && server.asked.value.isEmpty)
+    let account = AccountKey(userId: id(1), local: "here")
+    state.set(.active(Session(account: account, generation: 1)))
+    #expect(await check.refusals(copies).isEmpty && server.asked.value == ["assets/bulk-upload-check", "assets/x"])
+    state.set(.expired(account))
+    #expect(await check.refusals(copies) == [key: .notOnServer] && server.asked.value.count == 2)
+  }
+
   @Test func aLivePhotoNeedsItsVideoToo() async {
     #expect(await refusal(duplicate, ["x": asset(photo, video: "y"), "y": asset(video)], live: true) == nil)
     #expect(await refusal(duplicate, ["x": asset(photo)], live: true) == .incomplete)

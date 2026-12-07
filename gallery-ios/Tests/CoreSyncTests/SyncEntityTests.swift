@@ -41,8 +41,24 @@ struct SyncEntityTests {
     }
   }
 
-  /// The DTO of every type, as the Flutter app maps them.
-  static let dtos: [SyncEntity: String] = {
+  /// Which the Flutter app leaves alone, with their DTOs as the server's `SyncItem` has them (gallery 1379,
+  /// specs/2026-12-04-space-people-sync-design.md).
+  static let nativeOnly: [SyncEntity: String] = [
+    .SharedSpacePersonV1: "SyncSharedSpacePersonV1", .SharedSpacePersonBackfillV1: "SyncSharedSpacePersonV1",
+    .SharedSpacePersonDeleteV1: "SyncSharedSpacePersonDeleteV1",
+    .SharedSpaceAssetFaceCreateV1: "SyncAssetFaceV3", .SharedSpaceAssetFaceUpdateV1: "SyncAssetFaceV3",
+    .SharedSpaceAssetFaceBackfillV1: "SyncAssetFaceV3",
+    .SharedSpacePersonFaceV1: "SyncSharedSpacePersonFaceV1", .SharedSpacePersonFaceBackfillV1: "SyncSharedSpacePersonFaceV1",
+    .SharedSpacePersonFaceDeleteV1: "SyncSharedSpacePersonFaceDeleteV1",
+    .SharedSpacePersonAliasV1: "SyncSharedSpacePersonAliasV1", .SharedSpacePersonAliasDeleteV1: "SyncSharedSpacePersonAliasDeleteV1",
+    .FaceIdentityFavoriteV1: "SyncFaceIdentityFavoriteV1", .FaceIdentityFavoriteDeleteV1: "SyncFaceIdentityFavoriteV1",
+    .PersonIdentityV1: "SyncPersonIdentityV1", .PersonIdentityDeleteV1: "SyncPersonIdentityV1",
+  ]
+
+  /// The DTO of every type, as the Flutter app maps them, and those it leaves alone.
+  static let dtos: [SyncEntity: String] = flutter.merging(nativeOnly) { flutter, _ in flutter }
+
+  static let flutter: [SyncEntity: String] = {
     var found: [SyncEntity: String] = [:]
     for file in ["sync_api.repository.dart", "gallery_sync_stream.repository.dart"] {
       let url = Repo.root.appendingPathComponent("mobile/lib/infrastructure/repositories/\(file)")
@@ -55,8 +71,11 @@ struct SyncEntityTests {
     return found
   }()
 
-  @Test func everyTypeHasADtoInTheFlutterApp() {
-    #expect(Set(Self.dtos.keys) == Set(SyncEntity.allCases).subtracting(Self.control).subtracting([.SyncPendingResetV1]))
+  @Test func everyTypeHasADtoInTheFlutterAppOrIsNativeOnly() {
+    let all = Set(SyncEntity.allCases).subtracting(Self.control).subtracting([.SyncPendingResetV1])
+    #expect(Set(Self.flutter.keys) == all.subtracting(Self.nativeOnly.keys))
+    #expect(Set(Self.dtos.keys) == all)
+    for dto in Set(Self.nativeOnly.values) { #expect(!Self.properties(dto).isEmpty, "\(dto) is in the server's spec") }
   }
 
   private static func properties(_ dto: String) -> [String: J] { schemas[dto]?["properties"]?.fields ?? [:] }
@@ -68,6 +87,8 @@ struct SyncEntityTests {
     "SyncAuthUserV1": ["deletedAt", "oauthId", "storageLabel"], "SyncAuthUserV2": ["deletedAt", "oauthId", "storageLabel"],
     "SyncUserV1": ["deletedAt"], "SyncAssetExifV1": ["modifyDate", "fps", "profileDescription"],
     "SyncSharedSpaceLibraryV1": ["updatedAt"], "SyncMemoryV2": ["updatedAt"], "SyncAssetOcrDeleteV1": ["id", "deletedAt"],
+    // A person's id is theirs alone; the space is said so that a client may find them without it.
+    "SyncSharedSpacePersonDeleteV1": ["spaceId"],
   ]
 
   private static func object(_ json: J) -> JSONObject { JSONObject(parsing: json.json) ?? .empty }
@@ -84,7 +105,7 @@ struct SyncEntityTests {
 
   private static let ids: Set<String> = [
     "id", "assetId", "albumId", "userId", "spaceId", "personId", "memoryId", "stackId", "libraryId", "folderId", "editId",
-    "assetFaceId", "ownerId", "sharedById", "sharedWithId", "createdById", "primaryAssetId",
+    "assetFaceId", "ownerId", "sharedById", "sharedWithId", "createdById", "primaryAssetId", "identityId",
   ]
 
   /// A value for every field, valid for its schema.

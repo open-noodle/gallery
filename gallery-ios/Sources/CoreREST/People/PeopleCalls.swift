@@ -186,6 +186,8 @@ struct WirePerson: Decodable {
 struct WireSpacePerson: Decodable {
   var id: String
   var name: String?
+  /// The viewer's own name for them, which they alone see.
+  var alias: String?
   var birthDate: String?
   var updatedAt: String?
   var assetCount: Int?
@@ -193,12 +195,13 @@ struct WireSpacePerson: Decodable {
   var isHidden: Bool?
   var type: String?
 
-  enum CodingKeys: CodingKey { case id, name, birthDate, updatedAt, assetCount, isFavorite, isHidden, type }
+  enum CodingKeys: CodingKey { case id, name, alias, birthDate, updatedAt, assetCount, isFavorite, isHidden, type }
 
   init(from decoder: any Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     id = try c.decode(String.self, forKey: .id)
     name = try? c.decodeIfPresent(String.self, forKey: .name)
+    alias = try? c.decodeIfPresent(String.self, forKey: .alias)
     birthDate = try? c.decodeIfPresent(String.self, forKey: .birthDate)
     updatedAt = try? c.decodeIfPresent(String.self, forKey: .updatedAt)
     assetCount = try? c.decodeIfPresent(Int.self, forKey: .assetCount)
@@ -207,10 +210,12 @@ struct WireSpacePerson: Decodable {
     type = try? c.decodeIfPresent(String.self, forKey: .type)
   }
 
+  /// The viewer's nickname is the name they see, as the list built from the space people streams has it (row 22.5).
   func person(in space: RemoteId) -> Person? {
     guard let id = RemoteId(id) else { return nil }
+    let shown = alias.flatMap { $0.allSatisfy(\.isWhitespace) ? nil : $0 } ?? name ?? ""
     return Person(
-      PersonRef(id, space: space), name: name ?? "", birthDate: birthDate.flatMap(BirthDay.init(wire:)), updatedAt: updatedAt,
+      PersonRef(id, space: space), name: shown, birthDate: birthDate.flatMap(BirthDay.init(wire:)), updatedAt: updatedAt,
       photos: assetCount, isFavorite: isFavorite ?? false, isPet: type == "pet")
   }
 }

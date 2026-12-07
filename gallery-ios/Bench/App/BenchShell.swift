@@ -183,7 +183,7 @@ struct BenchShell: View {
         { [acting] route in
           // A person of the People page's own (`BenchPeople`): the app's person page, its Search button among its tools.
           guard case let .person(id) = route, id.high == 2, let book = acting?.peopling.book else { return nil }
-          return AnyView(PersonPage(PersonModel(book, PersonRef(id))) { Color.clear })
+          return AnyView(KeptPersonPage(book: book, ref: PersonRef(id)) { Color.clear })
         },
         { [acting] route in
           // A city of the Places list, as the app's page of it.

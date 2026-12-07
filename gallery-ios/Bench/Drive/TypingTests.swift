@@ -12,7 +12,7 @@ final class TypingTests: XCTestCase {
   private func launch(_ args: [String] = []) {
     app = XCUIApplication()
     app.launchArguments = ["-shell", "YES"] + args
-    app.launch()
+    app.launchWhole()
   }
 
   private func id(_ identifier: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: identifier).firstMatch }
@@ -162,5 +162,57 @@ final class TypingTests: XCTestCase {
     startTyping()
     XCTAssertTrue(labelled("label == 'Recently opened'").waitForExistence(timeout: 5))
     XCTAssertTrue(labelled("identifier BEGINSWITH 'typing-scope-' AND label BEGINSWITH 'Dolomites'").exists)
+  }
+
+  /// Given a server with smart search off, when "kyo" is typed, then Photos that look like is greyed and says why, and Return
+  /// runs nothing: the count stays and the keyboard stays up.
+  func testSmartSearchOffIsGreyedAndReturnDoesNotRunIt() {
+    launch(["-noSmartSearch", "YES"])
+    openSearch()
+    let all = count.label
+    startTyping()
+    field.typeText("kyo")
+    let smart = id("typing-smart")
+    XCTAssertTrue(smart.waitForExistence(timeout: 5), "still listed")
+    XCTAssertFalse(smart.isEnabled, "greyed")
+    XCTAssertTrue(smart.label.contains("Smart search is unavailable"), smart.label)
+    field.typeText("\n")
+    sleep(2)
+    XCTAssertEqual(count.label, all, "nothing ran")
+    XCTAssertTrue(app.keyboards.firstMatch.exists, "the keyboard stays")
+  }
+
+  /// Given "kyo" typed and not run, when the keyboard is hidden, then the text goes with it: the field and the results agree.
+  /// Typing again starts from an empty field.
+  func testHidingTheKeyboardTakesTheTypedText() {
+    launch()
+    openSearch()
+    let all = count.label
+    startTyping()
+    field.typeText("kyo")
+    XCTAssertTrue(id("typing-smart").waitForExistence(timeout: 5))
+    id("search-hide-keyboard").tap()
+    XCTAssertTrue(id("search-quick-bar").waitForExistence(timeout: 5), "the bar is back")
+    XCTAssertFalse((field.value as? String ?? "").contains("kyo"), "the text went: \(field.value ?? "")")
+    XCTAssertEqual(count.label, all, "nothing ran")
+    startTyping()
+    XCTAssertFalse(id("typing-smart").exists, "nothing typed")
+  }
+
+  /// Given the largest text, so that the panel cannot show all its rows, when text is typed that lists a top hit, filters and
+  /// Photos that look like, then the row Return runs is in view, inside the panel.
+  func testTheRowReturnRunsIsInView() {
+    launch(["-albums", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
+    openSearch()
+    startTyping()
+    for text in ["kyo", "dolo", "sum"] {
+      field.typeText(text)
+      let smart = id("typing-smart")
+      XCTAssertTrue(smart.waitForExistence(timeout: 5), text)
+      sleep(1)
+      let shown = panel.frame
+      XCTAssertTrue(smart.isHittable && shown.contains(CGPoint(x: smart.frame.midX, y: smart.frame.maxY - 2)), "\(text): \(smart.frame) in \(shown)")
+      for _ in text { field.typeText(XCUIKeyboardKey.delete.rawValue) }
+    }
   }
 }

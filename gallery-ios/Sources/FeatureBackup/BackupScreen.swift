@@ -11,6 +11,8 @@ public enum BackupRoute: Hashable, Sendable {
   case photos(BackupGroup)
   /// Deleted on the server, still on this device.
   case deletedOnServer
+  /// Free up space (33).
+  case freeUp
 }
 
 /// What the app does for these screens: show an album's or a photo's place elsewhere.
@@ -76,6 +78,7 @@ public struct BackupScreen: View {
     case .uploads: UploadsScreen(model: model)
     case let .photos(group): PhotosScreen(model: model, group: group, openPhoto: links.openPhoto, say: links.say)
     case .deletedOnServer: DeletedOnServerScreen(model: model, say: links.say)
+    case .freeUp: FreeUpScreen(model: model)
     }
   }
 
@@ -140,6 +143,7 @@ struct StatusView: View {
         Button(tr(S.backup_options)) { open(.options) }.accessibilityIdentifier("options")
         Button(tr(S.backup_check)) { open(.verify) }.accessibilityIdentifier("verify")
         if !model.situation.report.runs.isEmpty { Button(tr(S.backup_runs)) { open(.runs) }.accessibilityIdentifier("runs") }
+        if model.freeUp.isOffered { Button(tr(S.free_up_space)) { open(.freeUp) }.accessibilityIdentifier("free-up") }
       }
       if let line = closedLine {
         Section {

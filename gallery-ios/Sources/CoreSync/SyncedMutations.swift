@@ -109,13 +109,19 @@ public final class SyncedMutations: AssetMutations {
       let checked = device.isAllowed && !copies.isEmpty ? await device.check(copies) : CheckedCopies()
       await visibility(ids, "locked", run)
       return await afterwards(await run.result(), copies) { device, _ in await device.remove(checked) }
-    case let .trash(ids, copies): return await trash(ids, copies, run)
+    case let .trash(ids, copies):
+      return await deviceFirst(copies, run) { run in
+        await run.steps(ids) { try await $0.delete($1, forGood: false) } patch: { try $0.patchTrashed($1, at: $2) }
+        return await run.result { .restore($0) }
+      }
     case let .restore(ids):
       await run.steps(ids) { try await $0.restore($1) } patch: { try $0.patchRestored($1, at: $2) }
       return await run.result { .trash($0) }
     case let .deleteForGood(ids, copies):
-      await run.steps(ids) { try await $0.delete($1, forGood: true) } patch: { try $0.patchDeleted($1, at: $2) }
-      return await afterwards(await run.result(), copies) { await $0.deleteEverywhere($1) }
+      return await deviceFirst(copies, run) { run in
+        await run.steps(ids) { try await $0.delete($1, forGood: true) } patch: { try $0.patchDeleted($1, at: $2) }
+        return await run.result()
+      }
     case let .stack(ids):
       await run.stack(ids)
       return await run.result()
@@ -131,15 +137,17 @@ public final class SyncedMutations: AssetMutations {
     await run.steps(ids) { try await $0.setVisibility($1, visibility) } patch: { try $0.patchVisibility($1, visibility, at: $2) }
   }
 
-  private func trash(_ ids: [RemoteId], _ copies: [DeviceKey], _ run: Performing) async -> MutationResult {
+  /// Deleting everywhere, to the trash or for good (16d): the system's question about the copies on this device comes first,
+  /// and who declines it declines the server's half too.
+  private func deviceFirst(
+    _ copies: [DeviceKey], _ run: Performing, server: (Performing) async -> MutationResult
+  ) async -> MutationResult {
     var gone = CopyDeletion()
     if device.isAllowed, !copies.isEmpty {
       gone = await device.deleteEverywhere(copies)
-      // Who declines that declines the whole.
       if gone.deleted.isEmpty { return MutationResult(declined: true, copiesKept: copies.count) }
     }
-    await run.steps(ids) { try await $0.delete($1, forGood: false) } patch: { try $0.patchTrashed($1, at: $2) }
-    var result = await run.result { .restore($0) }
+    var result = await server(run)
     result.copiesDeleted = gone.deleted.count
     result.copiesKept = copies.count - gone.deleted.count
     return result

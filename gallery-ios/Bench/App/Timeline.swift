@@ -58,17 +58,20 @@ enum Move: String, CaseIterable {
     whole = all
     version += 1
     var high = [Int64](), low = [Int64](), days = [Int32](), colors = [UInt32](), flags = [UInt32]()
+    var shapes: [UInt16]? = all.shapes == nil ? nil : []
     for i in 0..<all.count where !hidden.contains(all.key(i)) {
       let key = all.key(i)
       high.append(key.high)
       low.append(key.low)
       days.append(all.days[i])
       colors.append(all.colors[i])
+      if let s = all.shapes { shapes?.append(s[i]) }
       let heart = TileFlags.favorite.rawValue
       flags.append(hearts[key].map { $0 ? all.flags[i] | heart : all.flags[i] & ~heart } ?? all.flags[i])
     }
     model.update(TimelineIndex(
-      IndexSnapshot(version: version, keysHigh: high, keysLow: low, days: days, colors: colors, flags: flags), after: index))
+      IndexSnapshot(version: version, keysHigh: high, keysLow: low, days: days, colors: colors, flags: flags, shapes: shapes),
+      after: index))
   }
 
   func isFavorite(_ key: RowKey) -> Bool? { hearts[key] }
@@ -81,7 +84,7 @@ enum Move: String, CaseIterable {
     func without<T>(_ a: [T]) -> [T] { Array(a[..<i]) + Array(a[(i + 1)...]) }
     model.update(TimelineIndex(IndexSnapshot(
       version: version, keysHigh: s.keysHigh.map(without), keysLow: without(s.keysLow), days: without(s.days), colors: without(s.colors),
-      flags: without(s.flags)), after: index))
+      flags: without(s.flags), shapes: s.shapes.map(without)), after: index))
   }
 
   /// What `move` makes of the list. Positions on screen decide where.
@@ -98,13 +101,15 @@ enum Move: String, CaseIterable {
     let s = index.snapshot
     var made = first
     var keys = s.keysLow, high = s.keysHigh ?? [Int64](repeating: 0, count: s.count)
-    var days = s.days, colors = s.colors, flags = s.flags
+    // Each photo keeps its shape, as the database's next snapshot says it: without, the nearest level drew squares.
+    var days = s.days, colors = s.colors, flags = s.flags, shapes = s.shapes
     func remove(_ r: Range<Int>) {
       keys.removeSubrange(r)
       high.removeSubrange(r)
       days.removeSubrange(r)
       colors.removeSubrange(r)
       flags.removeSubrange(r)
+      shapes?.removeSubrange(r)
     }
     func insert(_ k: RowKey, _ day: Int32, at i: Int) {
       keys.insert(k.low, at: i)
@@ -112,6 +117,8 @@ enum Move: String, CaseIterable {
       days.insert(day, at: i)
       colors.insert(0xFF00_0000 | Fixtures.colors[account.source(k)], at: i)
       flags.insert(TileFlags.onDevice.rawValue, at: i)
+      let fx = Fixtures.photos[account.source(k)]
+      shapes?.insert(IndexSnapshot.Shape.encode(width: Int64(fx.width), height: Int64(fx.height)), at: i)
     }
     switch move {
     case .nothing: return index
@@ -143,6 +150,7 @@ enum Move: String, CaseIterable {
           high.swapAt(a, b)
           colors.swapAt(a, b)
           flags.swapAt(a, b)
+          shapes?.swapAt(a, b)
         }
       }
     case .redate:
@@ -153,7 +161,8 @@ enum Move: String, CaseIterable {
       flags[keys.count - 1] = f
     }
     return TimelineIndex(
-      IndexSnapshot(version: version, keysHigh: high, keysLow: keys, days: days, colors: colors, flags: flags), after: index)
+      IndexSnapshot(version: version, keysHigh: high, keysLow: keys, days: days, colors: colors, flags: flags, shapes: shapes),
+      after: index)
   }
 
   /// As the app will: built off the main thread, adopted on it.

@@ -148,6 +148,7 @@ private struct BarLabel: View {
     VStack(spacing: 4) {
       Image(systemName: symbol).font(.system(size: Approved.Selection.symbol, weight: .medium)).frame(height: 24)
         .contentTransition(.symbolEffect(.replace))
+        .symbolSays(title)
       // With the largest type the symbols alone stand there, and say their names when they are held.
       if !type.isAccessibilitySize {
         Text(title).font(.system(size: min(size, 14), weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)

@@ -35,32 +35,72 @@ struct TypingPanel: View {
   /// The panel's room, between the count above and the field below.
   let room: CGFloat
   @State private var height: CGFloat = 0
+  /// Of the section below the list.
+  @State private var pinnedHeight: CGFloat = 0
   @Environment(\.strings) private var tr
   @Environment(\.motionPolicy) private var policy
 
+  /// The row Return runs, which is always in view (6.7): "Photos that look like" comes last and was often below the panel's
+  /// edge, out of sight of the hint that says Return runs it.
+  private var returnRow: String? { sections.lazy.flatMap(\.items).first { $0.isReturn }.map { Self.rowId($0) } }
+
+  static func rowId(_ item: TypingItem) -> String { "row:\(item.id)" }
+
+  /// What decides where the return row stands: the list, and the panel's height.
+  private struct Placing: Equatable {
+    let sections: [TypingSection]
+    let height: CGFloat
+    let room: CGFloat
+  }
+
+  /// The last section, where it holds the row Return runs ("Photos that look like", always last): it stands below the list,
+  /// in a fixed place, rather than under the panel's edge.
+  private var pinned: TypingSection? {
+    sections.last.flatMap { $0.style == .list && $0.items.contains(where: \.isReturn) && sections.count > 1 ? $0 : nil }
+  }
+
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 6) {
-        ForEach(sections) { section in
-          header(section)
-          switch section.style {
-          case .card: ForEach(section.items) { TopHitCard(model: model, item: $0) }
-          case .list: group(section)
-          case .form: ForEach(section.items) { NewAlbumCard(model: model, item: $0) }
+    let pinned = pinned
+    let listed = pinned == nil ? sections : Array(sections.dropLast())
+    VStack(spacing: 0) {
+      ScrollViewReader { proxy in
+        ScrollView {
+          VStack(alignment: .leading, spacing: 6) {
+            ForEach(listed) { section($0) }
           }
+          .padding(12)
+          .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        }
+        .onChange(of: Placing(sections: sections, height: height, room: room), initial: true) {
+          // A row Return runs in the list (an exact name): the least scroll that shows all of it, none while it is in view.
+          guard pinned == nil, let returnRow else { return }
+          DispatchQueue.main.async { proxy.scrollTo(returnRow) }
         }
       }
-      .padding(12)
-      .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+      .scrollDismissesKeyboard(.never)
+      .scrollBounceBehavior(.basedOnSize)
+      .frame(height: min(max(height, 1), max(room - (pinned == nil ? 0 : pinnedHeight), 1)))
+      if let pinned {
+        VStack(alignment: .leading, spacing: 6) { section(pinned) }
+          .padding([.horizontal, .bottom], 12)
+          .padding(.top, 6)
+          .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pinnedHeight = $0 }
+      }
     }
-    .scrollDismissesKeyboard(.never)
-    .scrollBounceBehavior(.basedOnSize)
-    .frame(height: min(max(height, 1), room))
     .glassEffect(.regular, in: .rect(cornerRadius: Corner.large))
     .disabled(model.isActing)
     .animation(policy.fade(Motion.quick), value: sections.map(\.id))
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("search-typing")
+  }
+
+  @ViewBuilder private func section(_ section: TypingSection) -> some View {
+    header(section)
+    switch section.style {
+    case .card: ForEach(section.items) { TopHitCard(model: model, item: $0) }
+    case .list: group(section)
+    case .form: ForEach(section.items) { NewAlbumCard(model: model, item: $0) }
+    }
   }
 
   @ViewBuilder private func header(_ section: TypingSection) -> some View {
@@ -98,7 +138,7 @@ struct TypingPanel: View {
   private func group(_ section: TypingSection) -> some View {
     VStack(spacing: 0) {
       ForEach(Array(section.items.enumerated()), id: \.element.id) { at, item in
-        TypingRow(model: model, item: item, last: at == section.items.count - 1)
+        TypingRow(model: model, item: item, last: at == section.items.count - 1).id(Self.rowId(item))
       }
     }
     .background(.background.secondary, in: .rect(cornerRadius: Corner.medium))

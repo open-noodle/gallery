@@ -49276,11 +49276,38 @@
           "SharedSpaceAlbumAssetExifCreateV1",
           "SharedSpaceAlbumAssetExifUpdateV1",
           "SharedSpaceAlbumAssetExifBackfillV1",
+          "SharedSpacePersonV1",
+          "SharedSpacePersonBackfillV1",
+          "SharedSpacePersonDeleteV1",
+          "SharedSpaceAssetFaceCreateV1",
+          "SharedSpaceAssetFaceUpdateV1",
+          "SharedSpaceAssetFaceBackfillV1",
+          "SharedSpacePersonFaceV1",
+          "SharedSpacePersonFaceBackfillV1",
+          "SharedSpacePersonFaceDeleteV1",
+          "SharedSpacePersonAliasV1",
+          "SharedSpacePersonAliasDeleteV1",
+          "FaceIdentityFavoriteV1",
+          "FaceIdentityFavoriteDeleteV1",
+          "PersonIdentityV1",
+          "PersonIdentityDeleteV1",
           "SyncAckV1",
           "SyncResetV1",
           "SyncCompleteV1"
         ],
         "type": "string"
+      },
+      "SyncFaceIdentityFavoriteV1": {
+        "properties": {
+          "identityId": {
+            "description": "Face identity ID the syncing user favorited",
+            "type": "string"
+          }
+        },
+        "required": [
+          "identityId"
+        ],
+        "type": "object"
       },
       "SyncLibraryAssetDeleteV1": {
         "properties": {
@@ -49653,6 +49680,23 @@
         ],
         "type": "object"
       },
+      "SyncPersonIdentityV1": {
+        "properties": {
+          "identityId": {
+            "description": "Face identity ID the person is linked to",
+            "type": "string"
+          },
+          "personId": {
+            "description": "The PersonV1 ID of a person the syncing user owns",
+            "type": "string"
+          }
+        },
+        "required": [
+          "identityId",
+          "personId"
+        ],
+        "type": "object"
+      },
       "SyncPersonV1": {
         "properties": {
           "birthDate": {
@@ -49777,7 +49821,12 @@
           "SharedSpaceAlbumToAssetsV1",
           "SharedSpaceAlbumAssetsV1",
           "SharedSpaceAlbumAssetExifsV1",
-          "SharedSpaceAlbumHiddensV1"
+          "SharedSpaceAlbumHiddensV1",
+          "SharedSpacePeopleV1",
+          "SharedSpaceAssetFacesV1",
+          "SharedSpacePersonFacesV1",
+          "SharedSpacePersonAliasesV1",
+          "SpacePersonFavoritesV1"
         ],
         "type": "string"
       },
@@ -50069,6 +50118,177 @@
           "showInTimeline",
           "spaceId",
           "userId"
+        ],
+        "type": "object"
+      },
+      "SyncSharedSpacePersonAliasDeleteV1": {
+        "properties": {
+          "personId": {
+            "description": "Space person ID",
+            "type": "string"
+          }
+        },
+        "required": [
+          "personId"
+        ],
+        "type": "object"
+      },
+      "SyncSharedSpacePersonAliasV1": {
+        "properties": {
+          "alias": {
+            "description": "The user's own name for the person",
+            "type": "string"
+          },
+          "personId": {
+            "description": "Space person ID",
+            "type": "string"
+          },
+          "userId": {
+            "description": "User ID (always the syncing user)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alias",
+          "personId",
+          "userId"
+        ],
+        "type": "object"
+      },
+      "SyncSharedSpacePersonDeleteV1": {
+        "properties": {
+          "personId": {
+            "description": "Space person ID",
+            "type": "string"
+          },
+          "spaceId": {
+            "description": "Shared space ID",
+            "type": "string"
+          }
+        },
+        "required": [
+          "personId",
+          "spaceId"
+        ],
+        "type": "object"
+      },
+      "SyncSharedSpacePersonFaceDeleteV1": {
+        "properties": {
+          "assetFaceId": {
+            "description": "Asset face ID",
+            "type": "string"
+          },
+          "personId": {
+            "description": "Space person ID",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assetFaceId",
+          "personId"
+        ],
+        "type": "object"
+      },
+      "SyncSharedSpacePersonFaceV1": {
+        "properties": {
+          "assetFaceId": {
+            "description": "Asset face ID",
+            "type": "string"
+          },
+          "personId": {
+            "description": "Space person ID",
+            "type": "string"
+          },
+          "spaceId": {
+            "description": "Shared space ID",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assetFaceId",
+          "personId",
+          "spaceId"
+        ],
+        "type": "object"
+      },
+      "SyncSharedSpacePersonV1": {
+        "properties": {
+          "assetCount": {
+            "description": "Stored photo count: the server list uses it for minFaces and the order",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "birthDate": {
+            "description": "Birth date (YYYY-MM-DD)",
+            "format": "date",
+            "nullable": true,
+            "type": "string"
+          },
+          "createdAt": {
+            "description": "Created at",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "faceCount": {
+            "description": "Stored face count",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "id": {
+            "description": "Space person ID",
+            "type": "string"
+          },
+          "identityId": {
+            "description": "Face identity ID, for the viewer favorite rule",
+            "nullable": true,
+            "type": "string"
+          },
+          "isHidden": {
+            "description": "Hidden in the space",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Name shared with the space (empty when unnamed)",
+            "type": "string"
+          },
+          "representativeFaceId": {
+            "description": "Cover face ID",
+            "nullable": true,
+            "type": "string"
+          },
+          "spaceId": {
+            "description": "Shared space ID",
+            "type": "string"
+          },
+          "type": {
+            "description": "person or pet",
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "Updated at",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assetCount",
+          "birthDate",
+          "createdAt",
+          "faceCount",
+          "id",
+          "identityId",
+          "isHidden",
+          "name",
+          "representativeFaceId",
+          "spaceId",
+          "type",
+          "updatedAt"
         ],
         "type": "object"
       },

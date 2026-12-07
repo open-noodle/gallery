@@ -46,14 +46,30 @@ public struct Discovery: Sendable {
     return try await here.search(address)
   }
 
+  /// Typed without a scheme, an address that https cannot reach, or whose handshake fails, is tried over plain http: what
+  /// answers there is found as plain http, and the sign-in form warns before anything secret goes to it.
   private func search(_ address: ServerAddress) async throws -> Discovered {
+    let found = try await search(address.url)
+    guard let plain = address.withoutTLS else { return found }
+    switch found {
+    case .handshake, .unreachable:
+      let there = try await search(plain)
+      switch there {
+      case .found, .elsewhere: return there
+      default: return found
+      }
+    default: return found
+    }
+  }
+
+  private func search(_ url: ServerURL) async throws -> Discovered {
     do {
-      if let found = try await find(address.url) { return found }
-      return try await find(address.url.upgraded) ?? .notAServer
+      if let found = try await find(url) { return found }
+      return try await find(url.upgraded) ?? .notAServer
     } catch let error as ServerUnavailable {
       if error.isHandshake { return .handshake }
       // Without access to the local network the system says there is no network at all.
-      let denied = error.cause == .notConnectedToInternet ? await localNetworkDenied(address.url) : false
+      let denied = error.cause == .notConnectedToInternet ? await localNetworkDenied(url) : false
       return denied ? .localNetworkDenied : .unreachable
     }
   }

@@ -15,6 +15,15 @@ struct ServerAddressTests {
     #expect(parsed("HTTP://NAS.Lan:80/") == "http://nas.lan/")
   }
 
+  @Test func withoutASchemePlainHTTPIsTheSecondTryOnItsOwnPort() {
+    func plain(_ text: String) -> String? { ServerAddress.parse(text)?.withoutTLS?.text }
+    #expect(plain("192.168.1.1:2283") == "http://192.168.1.1:2283/")
+    #expect(plain("nas.lan/photos") == "http://nas.lan/photos", "443 not typed is 80")
+    #expect(plain("nas.lan:443") == "http://nas.lan:443/", "a typed port is kept")
+    #expect(plain("http://nas.lan") == nil && plain("https://nas.lan") == nil, "a typed scheme is the only one")
+    #expect(plain("me:pw@nas.lan") == nil, "a password typed is for https only")
+  }
+
   @Test(arguments: [
     "", "   ", "ftp://demo.immich.app", "https://", "not a url", "http://:80", "http://nas:99999", "http://nas:0", "http://nas%2eevil.test/",
     "http://nas..lan", "http://[::1", "http://[nas]/", "http://nas/../etc", "http://[fe80::1%25en0]/", "https:///u:p@nas",

@@ -159,6 +159,10 @@ enum ActionText {
   /// Nil when nothing was done: then there is nothing to claim.
   static func done(_ plan: PlannedAction, _ result: MutationResult, _ tr: Strings) -> String? {
     let count = plan.mutation.assets.isEmpty ? result.copiesDeleted : result.done.count
+    // Every copy stayed: the check found none of them on the server as they are here.
+    if count == 0, plan.verb == .removeCopies, !result.declined, result.copiesKept > 0 {
+      return tr(S.action_copies_kept, ["count": .number(result.copiesKept)])
+    }
     guard count > 0 else { return nil }
     let n: KeyValuePairs<String, Argument> = ["count": .number(count)]
     let text = switch plan.verb {

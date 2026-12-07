@@ -32,6 +32,20 @@ struct TypingModelTests {
     #expect(SearchWords.typing(.joined([.verbatim("Anna"), .key("favorites")]), en) == "Anna · Favorites")
   }
 
+  /// Given "kyo" typed and not run, when the keyboard is hidden, then the text goes with it, so the field never shows words
+  /// the results do not follow, and the filters stay (search spec 6.7: hiding the keyboard keeps the tokens).
+  @Test func hidingTheKeyboardTakesTheTextNotTheTokens() {
+    var session = SearchSession(place: "photos", depth: 0, scope: .photos())
+    session.state.filters.favoritesOnly = true
+    let typing = TypingModel()
+    typing.change = { edit in edit(&session) }
+    typing.opened()
+    typing.text = "kyo"
+    typing.closed()
+    #expect(typing.text == "")
+    #expect(session.state.filters.favoritesOnly && session.state.query == .none, "the filters stay and nothing ran")
+  }
+
   /// Given the field opened and closed again and again, then the albums and spaces typing moves to are followed while it is
   /// open, once, and let go when it closes (owner, 2026-12-06: each opening left both lists followed for ever, and every
   /// leftover read each album and space again at every change, slowing every page opened after it).

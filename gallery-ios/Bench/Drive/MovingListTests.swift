@@ -17,7 +17,7 @@ final class MovingListTests: XCTestCase {
   private func launch(_ moves: String, _ more: [String] = [], every: String = "0.25", big: Bool = true) {
     app = XCUIApplication()
     app.launchArguments = ["-big", big ? "1" : "0", "-moves", moves, "-every", every, "-jump", big ? "90000" : "2000"] + more
-    app.launch()
+    app.launchWhole()
     XCTAssertTrue(app.staticTexts["monitor"].waitForExistence(timeout: 60))
   }
 
@@ -170,7 +170,7 @@ final class MovingListTests: XCTestCase {
   func testTheBenchmarkRefusesACoveredScreen() throws {
     app = XCUIApplication()
     app.launchArguments = ["-big", "1", "-bench", "covered", "-scenes", "scroll z2"]
-    app.launch()
+    app.launchWhole()
     let state = app.staticTexts["bench"]
     XCTAssertTrue(state.waitForExistence(timeout: 60))
     expectation(for: NSPredicate(format: "label == 'measuring'"), evaluatedWith: state)

@@ -16,7 +16,7 @@ class ScrollCase: XCTestCase {
   fileprivate func launch(_ args: [String]) {
     app = XCUIApplication()
     app.launchArguments = ["-shell", "YES"] + args
-    app.launch()
+    app.launchWhole()
   }
 
   fileprivate func element(_ predicate: NSPredicate) -> XCUIElement? {
@@ -39,8 +39,8 @@ class ScrollCase: XCTestCase {
     app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Years'")).firstMatch.waitForExistence(timeout: 3)
   }
 
-  fileprivate func openSpace() {
-    launch([])
+  fileprivate func openSpace(_ args: [String] = []) {
+    launch(args)
     tap("Spaces")
     guard let card = element(NSPredicate(format: "label CONTAINS 'The very long name of a space'")) else {
       return XCTFail("no space to open")
@@ -49,8 +49,8 @@ class ScrollCase: XCTestCase {
     XCTAssertTrue(isOnTimeline, "the space opened")
   }
 
-  fileprivate func openAlbum() {
-    launch(["-albums", "YES"])
+  fileprivate func openAlbum(_ args: [String] = []) {
+    launch(["-albums", "YES"] + args)
     tap("Albums")
     tap("Dolomites")
     XCTAssertTrue(isOnTimeline, "the album opened")
@@ -73,6 +73,73 @@ class ScrollCase: XCTestCase {
 
 /// A space's and an album's pages, in each grouping.
 final class ScrollTests: ScrollCase {
+  /// The first photos under the cover (and a space's albums), in reading order; with no header, the first under the bar.
+  private func firstPhotos(under header: String?) -> [String] {
+    var below = 120.0
+    if let header {
+      let top = app.descendants(matching: .any).matching(identifier: header).firstMatch
+      XCTAssertTrue(top.waitForExistence(timeout: 10), "\(header) shows")
+      sleep(1)
+      below = top.frame.maxY
+    }
+    let tiles = app.descendants(matching: .any).matching(
+      NSPredicate(format: "label BEGINSWITH 'Photo, ' OR label BEGINSWITH 'Video, ' OR label BEGINSWITH 'Live Photo, '"))
+    return tiles.allElementsBoundByIndex.prefix(80).filter { $0.isHittable && $0.frame.minY > below }
+      .sorted { ($0.frame.minY, $0.frame.minX) < ($1.frame.minY, $1.frame.minX) }.prefix(4).map(\.label)
+  }
+
+  /// Opened again after scrolling down and going back, a page opens at its top: its photos start under its cover again
+  /// (owner, 2026-12-06: the cover and the albums stood over photos from further down until the page was scrolled).
+  private func opensAtItsTopAgain(_ header: String, card: NSPredicate) {
+    let first = firstPhotos(under: header)
+    XCTAssertFalse(first.isEmpty, "photos under the cover")
+    app.swipeUp()
+    app.swipeUp()
+    sleep(1)
+    app.navigationBars.buttons.firstMatch.tap()
+    guard let again = element(card) else { return XCTFail("the card to open again") }
+    again.tap()
+    XCTAssertEqual(firstPhotos(under: header), first, "the same first photos under the cover")
+  }
+
+  /// With "Remember position in albums and spaces" on, a page opened again stands where it was left, and its cover (and a
+  /// space's albums) went up with the photos: none of it stands over them (owner, 2026-12-06).
+  private func keepsItsPlace(_ header: String, card: NSPredicate) {
+    let top = app.descendants(matching: .any).matching(identifier: header).firstMatch
+    XCTAssertTrue(top.waitForExistence(timeout: 10), "\(header) shows")
+    app.swipeUp()
+    app.swipeUp()
+    sleep(1)
+    let left = firstPhotos(under: nil)
+    app.navigationBars.buttons.firstMatch.tap()
+    guard let again = element(card) else { return XCTFail("the card to open again") }
+    again.tap()
+    XCTAssertTrue(isOnTimeline, "opened again")
+    sleep(1)
+    XCTAssertEqual(firstPhotos(under: nil), left, "where it was left")
+    XCTAssertLessThan(top.frame.maxY, 1, "the cover went up with the photos, not over them")
+  }
+
+  func testASpaceKeepsItsPlaceWhenAsked() {
+    openSpace(["-rememberPlaces", "YES"])
+    keepsItsPlace("space-header", card: NSPredicate(format: "label CONTAINS 'The very long name of a space'"))
+  }
+
+  func testAnAlbumKeepsItsPlaceWhenAsked() {
+    openAlbum(["-rememberPlaces", "YES"])
+    keepsItsPlace("album-header", card: NSPredicate(format: "label BEGINSWITH 'Dolomites'"))
+  }
+
+  func testASpaceOpensAtItsTopAgain() {
+    openSpace()
+    opensAtItsTopAgain("space-header", card: NSPredicate(format: "label CONTAINS 'The very long name of a space'"))
+  }
+
+  func testAnAlbumOpensAtItsTopAgain() {
+    openAlbum()
+    opensAtItsTopAgain("album-header", card: NSPredicate(format: "label BEGINSWITH 'Dolomites'"))
+  }
+
   func testASpaceScrollsBackUp() {
     openSpace()
     downAndBack(nil, "space")
@@ -223,7 +290,9 @@ final class ScrollPickerTests: ScrollCase {
 /// The typing panel (search spec 6.7, 21g): its list scrolls down and back up with the keyboard up, and stays.
 final class ScrollTypingTests: ScrollCase {
   func testTheTypingPanelScrollsDownAndBack() {
-    launch([])
+    // More people than any screen holds: the list overflows the panel whether or not the simulator draws a keyboard (one
+    // with the Mac's keyboard connected, as Xcode's parallel clones are, draws none and the panel then has the whole screen).
+    launch(["-morePeople", "YES"])
     tap("Search")
     XCTAssertTrue(searching)
     let field = app.descendants(matching: .any).matching(identifier: "search-field").firstMatch
@@ -233,12 +302,8 @@ final class ScrollTypingTests: ScrollCase {
     at.tap()
     let panel = app.descendants(matching: .any).matching(identifier: "search-typing").firstMatch
     XCTAssertTrue(panel.waitForExistence(timeout: 5), "the panel lists everyone")
-    // The panel stands over the keyboard: until the keyboard is up, everyone fits on it. With four simulators busy at once the
-    // keyboard came up after the first look.
+    // Typing is on: the keyboard is up, drawn or not. With four simulators busy at once it came up after the first look.
     XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "the keyboard is up")
-    // A simulator with the Mac's keyboard connected draws no keyboard, and the panel then has the whole screen.
-    let keys = app.keys.firstMatch
-    XCTAssertTrue(keys.waitForExistence(timeout: 10) && keys.isHittable, "the software keyboard is drawn: make the simulator with tools/test-sim.sh")
     panel.waitUntilStill()
     func row(_ name: String) -> XCUIElement {
       app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'typing-people:' AND label BEGINSWITH %@", name))
@@ -248,10 +313,10 @@ final class ScrollTypingTests: ScrollCase {
       let e = row(name)
       return e.exists && e.isHittable && panel.frame.contains(CGPoint(x: e.frame.midX, y: e.frame.midY))
     }
-    XCTAssertTrue(shown("Anna") && !shown("Mia"), "the first people shown, the last below")
+    XCTAssertTrue(shown("Anna") && !shown("Sam"), "the first people shown, the last below")
     panel.swipeUp()
     sleep(1)
-    XCTAssertTrue(shown("Mia") && !shown("Anna"), "scrolled down to the last")
+    XCTAssertTrue(shown("Sam") && !shown("Anna"), "scrolled down to the last")
     XCTAssertTrue(app.keyboards.firstMatch.exists && panel.exists, "the keyboard and the panel stayed")
     panel.swipeDown()
     sleep(1)
@@ -268,7 +333,8 @@ final class ScrollActingTests: ScrollCase {
     sleep(3)
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.35)).press(forDuration: 0.8)
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap()
-    let search = app.descendants(matching: .any).matching(identifier: "selection-search").firstMatch
+    // The button, not the bar, which answered to the identifier while it came in.
+    let search = app.buttons.matching(identifier: "selection-search").firstMatch
     XCTAssertTrue(search.waitForExistence(timeout: 5), "the selection bar's search button")
     search.tapWhenStill()
     XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "typing opened")
@@ -446,5 +512,120 @@ final class ScrollListTests: ScrollCase {
     launch(["-bar", "photos,places,library,search", "-placesList", "YES"])
     tap("Places")
     listDownAndBack("Places", first: "Apia", long: false)
+  }
+}
+
+/// The words on a page's cover never stand under the navigation bar's buttons: a space scrolled part-way showed "‹ mily" under
+/// its back button, and at accessibility text sizes an album's title stood behind the buttons at rest. The page still scrolls
+/// down and back.
+final class CoverWordsTests: ScrollCase {
+  private static let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+
+  private func clearOfTheBar(_ header: String, _ page: String, line: UInt = #line) {
+    let words = app.descendants(matching: .any).matching(identifier: header).firstMatch
+    XCTAssertTrue(words.waitForExistence(timeout: 10), "\(page): its words", line: line)
+    sleep(1)
+    let bar = app.navigationBars.firstMatch.frame
+    XCTAssertGreaterThanOrEqual(words.frame.minY, bar.maxY, "\(page): the words \(words.frame) stand below the bar \(bar)", line: line)
+  }
+
+  /// Down and back up by the photos low on the screen: at this size a space's album shelf fills the middle of the screen, and a
+  /// swipe that starts on it does not scroll the page (as at every size; found here, left as it was).
+  private func scrollsOnThePhotos(_ page: String, line: UInt = #line) {
+    let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.82))
+    let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+    low.press(forDuration: 0.05, thenDragTo: high)
+    low.press(forDuration: 0.05, thenDragTo: high)
+    sleep(1)
+    XCTAssertTrue(isOnTimeline, "\(page): still open, scrolled down", line: line)
+    high.press(forDuration: 0.05, thenDragTo: low)
+    sleep(1)
+    XCTAssertTrue(isOnTimeline, "\(page): a drag back down scrolls, and does not close the page", line: line)
+  }
+
+  func testAnAlbumsWordsStandBelowTheBarAtTheLargestText() {
+    openAlbum(Self.largest)
+    clearOfTheBar("album-header", "album")
+    scrollsOnThePhotos("album")
+  }
+
+  func testASpacesWordsStandBelowTheBarAtTheLargestText() {
+    openSpace(Self.largest)
+    clearOfTheBar("space-header", "space")
+    scrollsOnThePhotos("space")
+  }
+}
+
+/// Zoomed out, the month on the photos at the top stays under the bar, where the scrubber starts, once a page's cover and
+/// albums have scrolled away (owner's B19: on a space it stuck below where the cover and albums had been, mid-screen). A
+/// space's albums shelf ends right above its photos (B18: a gap of more than a line of text stood between them).
+final class SpaceTopTests: ScrollCase {
+  /// The Library opens zoomed out to where months stand on the photos (`-density 4`), and the next timeline opened opens so.
+  private static let monthsOnPhotos = ["-density", "4"]
+
+  /// Scrolled down by the photos well past the cover and albums: how far under the bar the topmost month that shows stays.
+  /// Those pushed up past it stand behind the bar, faded out.
+  private func underTheBar(_ page: String, line: UInt = #line) -> CGFloat? {
+    sleep(1)
+    // Above the Years, Months and All row, which a drag that starts on it does not scroll.
+    let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+    let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+    for _ in 0..<3 { low.press(forDuration: 0.05, thenDragTo: high) }
+    sleep(3)
+    let bar = app.navigationBars.firstMatch.frame.maxY
+    let chips = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES '^[A-Z][a-z]+ [0-9]{4}$'"))
+      .allElementsBoundByIndex.map(\.frame.minY).filter { $0 >= bar && $0 < app.frame.height }
+    XCTAssertFalse(chips.isEmpty, "\(page): months on the photos", line: line)
+    return chips.min().map { $0 - bar }
+  }
+
+  /// As far under the bar as the scrubber starts, and a little more: mid-screen is more than twice as far.
+  private static let most: CGFloat = 96
+
+  func testASpacesMonthStaysUnderTheBar() {
+    launch(Self.monthsOnPhotos)
+    sleep(2)
+    tap("Spaces")
+    guard let card = element(NSPredicate(format: "label CONTAINS 'The very long name of a space'")) else { return XCTFail("no space") }
+    card.tap()
+    XCTAssertTrue(isOnTimeline, "the space opened")
+    guard let gap = underTheBar("space") else { return }
+    XCTAssertLessThanOrEqual(gap, Self.most, "the space's month stays under the bar, not where the cover and albums were")
+    let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+    high.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65)))
+    sleep(1)
+    XCTAssertTrue(isOnTimeline, "a drag back down scrolls, and does not close the page")
+  }
+
+  func testAnAlbumsMonthStaysUnderTheBar() {
+    launch(["-albums", "YES"] + Self.monthsOnPhotos)
+    sleep(2)
+    tap("Albums")
+    tap("Dolomites")
+    XCTAssertTrue(isOnTimeline, "the album opened")
+    guard let gap = underTheBar("album") else { return }
+    XCTAssertLessThanOrEqual(gap, Self.most, "the album's month stays under the bar, not where the cover was")
+  }
+
+  /// From the lowest thing the shelf draws (an album's count, or the Link tile) to the first photo under it.
+  private func shelfGap(_ page: String, line: UInt = #line) -> CGFloat? {
+    let shelf = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'space-album' OR label CONTAINS[c] 'link'"))
+      .allElementsBoundByIndex.filter { $0.isHittable }
+    guard let bottom = shelf.map(\.frame.maxY).max() else { XCTFail("\(page): no shelf", line: line); return nil }
+    let photos = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Photo, ' OR label BEGINSWITH 'Video, '"))
+      .allElementsBoundByIndex.prefix(40).map(\.frame.minY).filter { $0 > bottom - 1 }
+    guard let first = photos.min() else { XCTFail("\(page): no photo under the shelf", line: line); return nil }
+    return first - bottom
+  }
+
+  func testTheShelfEndsRightAboveThePhotos() {
+    for args in [[String](), ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]] {
+      openSpace(args)
+      sleep(1)
+      guard let gap = shelfGap("space \(args)") else { return }
+      XCTAssertLessThanOrEqual(gap, 16, "space \(args): the photos start right under the shelf")
+      XCTAssertGreaterThanOrEqual(gap, 0, "space \(args): nothing under the shelf")
+      app.terminate()
+    }
   }
 }

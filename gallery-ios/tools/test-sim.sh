@@ -2,11 +2,12 @@
 # The simulator the screen tests run on, made from nothing, so that a run here and one on CI start alike:
 #   tools/test-sim.sh [NAME]   prints its id. NAME defaults to ios_s16_phone, which tools/grid-tests.sh takes.
 # An iPhone 17 Pro, whose screen the tests' coordinates and counts are measured on, on the newest iOS runtime installed;
-# English (US); the software keyboard, as a phone has it: with the Mac's keyboard connected the simulator draws none, and
-# the typing panel's tests need the room the keyboard takes. A simulator of that name that is already there is set the same.
+# English (US). A simulator of that name that is already there is set the same.
+# The keyboard: a simulator made here draws the software keyboard, but the clones Xcode makes of it for parallel testing
+# (WORKERS=4) draw none, whatever is set here or in Simulator's preferences, so no test depends on it being drawn.
 set -eu
 name=${1:-ios_s16_phone}
-# For the simulators booted from now on: the Mac's keyboard is not theirs.
+# Simulator.app's own setting, for a simulator it shows: the Mac's keyboard is not the phone's.
 defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
 id=$(xcrun simctl list devices | grep "    $name (" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/' || true)
 if [ -z "$id" ]; then

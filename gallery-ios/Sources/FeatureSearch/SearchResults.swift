@@ -12,6 +12,8 @@ public final class SearchResults {
   public private(set) var state = State.loading
   public private(set) var index = TimelineIndex.empty
   public private(set) var answer = SearchAnswer()
+  /// Some of the answer was shown: until then the grid shows what was there before.
+  public private(set) var hasAnswer = false
   /// A list to show. `isOther`: the first of this source, which is another list than whatever the grid showed.
   @ObservationIgnored public var onIndex: (TimelineIndex, _ isOther: Bool) -> Void = { _, _ in }
   public let source: SearchTimeline
@@ -47,6 +49,7 @@ public final class SearchResults {
         let next = await Task.detached(priority: .userInitiated) { TimelineIndex(snapshot, after: old) }.value
         if Task.isCancelled { return }
         state = .ready
+        hasAnswer = true
         index = next
         onIndex(next, isFirst)
         isFirst = false

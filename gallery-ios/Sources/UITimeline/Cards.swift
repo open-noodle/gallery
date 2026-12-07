@@ -108,13 +108,22 @@ public struct HeroHeader<Content: View>: View {
   private let cover: RowKey?
   private let color: UInt32
   private let height: CGFloat
+  /// The navigation bar's bottom edge, from the top of the screen: the words fade out before they reach it (`HeroLayout`).
+  private let bar: CGFloat
+  /// Told the words' height, for the page to make the cover tall enough for them (`HeroLayout.height`).
+  private let words: Binding<CGFloat>?
   private let content: Content
 
-  public init(_ grid: TimelineModel, cover: RowKey?, color: UInt32, height: CGFloat, @ViewBuilder content: () -> Content) {
+  public init(
+    _ grid: TimelineModel, cover: RowKey?, color: UInt32, height: CGFloat, bar: CGFloat = 0, words: Binding<CGFloat>? = nil,
+    @ViewBuilder content: () -> Content
+  ) {
     self.grid = grid
     self.cover = cover
     self.color = color
     self.height = height
+    self.bar = bar
+    self.words = words
     self.content = content()
   }
 
@@ -134,7 +143,21 @@ public struct HeroHeader<Content: View>: View {
           startPoint: .top, endPoint: .bottom
         )
       }
-      .overlay(alignment: .bottomLeading) { content.foregroundStyle(.white).padding(20) }
+      .overlay(alignment: .bottomLeading) {
+        content.foregroundStyle(.white)
+          .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { words?.wrappedValue = $0 }
+          .padding(HeroLayout.inset)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+          // Nothing of them above the bar's edge, which moves down the cover as it scrolls up under the bar; they fade out
+          // just below it, so no word stands under the bar's buttons.
+          .mask(alignment: .top) {
+            VStack(spacing: 0) {
+              Color.clear.frame(height: HeroLayout.cut(bar: bar, scrolled: y))
+              LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: HeroLayout.fade)
+              Color.black
+            }
+          }
+      }
       .offset(y: -max(0, y))
       .allowsHitTesting(false)
   }

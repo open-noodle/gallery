@@ -436,23 +436,45 @@ struct MutationConformanceTests {
     }
   }
 
-  @Test func deletingForGoodAndLockingAskTheServerFirstAndKeepTheCopiesWhenItRefuses() async throws {
+  /// 16d (e): deleting everywhere for good asks the system first, as the trash does, and who declines keeps the server's photo.
+  @Test func deletingForGoodAsksTheDeviceFirstAndWhoDeclinesKeepsTheServersPhoto() async throws {
+    try await scene { [self] s in
+      try await s.photos(["a", "b"])
+      s.device.state.withLock {
+        $0.isAllowed = true
+        $0.answer = { _ in CopyDeletion(declined: true) }
+      }
+      let declined = await s.perform(.deleteForGood(ids("a"), copies: [copy]))
+      #expect(declined.declined && !declined.isSuccess && declined.done.isEmpty && declined.copiesKept == 1)
+      #expect(s.assets.calls.isEmpty)
+      #expect(try await s.timeline() == ["a", "b"])
+      s.device.state.withLock {
+        $0.answer = { CopyDeletion(deleted: Set($0)) }
+        $0.whenAsked = { #expect(s.assets.calls.isEmpty) }
+      }
+      let gone = await s.perform(.deleteForGood(ids("a"), copies: [copy]))
+      #expect(gone.isSuccess && gone.done == ids("a") && gone.copiesDeleted == 1 && gone.copiesKept == 0)
+      #expect(s.device.asked == ["everywhere", "everywhere"])
+      #expect(try await s.timeline() == ["b"])
+    }
+  }
+
+  @Test func lockingAsksTheServerFirstAndKeepsTheCopiesWhenItRefuses() async throws {
     try await scene { [self] s in
       try await s.photos(["a", "b", "c"])
       s.device.state.withLock {
         $0.isAllowed = true
         $0.whenAsked = { #expect(s.assets.calls.count == 1) }
       }
-      _ = await s.perform(.deleteForGood(ids("a"), copies: [copy]))
       s.assets.forgetCalls()
       let locked = await s.perform(.lock(ids("b"), copies: [copy]))
       #expect(locked.copiesDeleted == 1)
-      #expect(s.device.asked == ["everywhere", "check", "remove"], "a locked photo's copy goes only where the server has its bytes")
+      #expect(s.device.asked == ["check", "remove"], "a locked photo's copy goes only where the server has its bytes")
       s.assets.forgetCalls()
       s.assets.instead { _ in .json(["message": "no"], 403) }
       let refused = await s.perform(.lock(ids("c"), copies: [copy]))
       #expect(refused.copiesDeleted == 0 && refused.copiesKept == 1)
-      #expect(s.device.asked == ["everywhere", "check", "remove", "check"])
+      #expect(s.device.asked == ["check", "remove", "check"])
     }
   }
 }

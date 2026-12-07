@@ -20,7 +20,7 @@ struct WidgetHeader: View {
   var body: some View {
     Button(action: c.open) {
       HStack(spacing: 5) {
-        Image(systemName: c.widget.symbol(c.filters)).font(.footnote.weight(.semibold)).accessibilityHidden(true)
+        Image(systemName: c.widget.symbol(c.filters)).font(.footnote.weight(.semibold)).symbolSays(c.name(tr))
         Text(c.name(tr)).font(.footnote.weight(.semibold)).lineLimit(1)
         Spacer(minLength: 4)
         if let value { Text(value).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
@@ -28,7 +28,7 @@ struct WidgetHeader: View {
       .contentShape(.rect)
     }
     .buttonStyle(.plain)
-    .accessibilityElement(children: .ignore)
+    // The button is the one element: wrapped in another, its name was there three times.
     .accessibilityLabel(c.name(tr))
     .accessibilityValue(SearchWords.values(c.widget.accessibilityValue(c.filters), tr))
     .accessibilityAddTraits(c.isActive ? [.isButton, .isSelected] : .isButton)
@@ -152,7 +152,7 @@ struct GenericWidget: View {
   private var tile: some View {
     Button(action: c.open) {
       VStack(spacing: 3) {
-        Image(systemName: c.widget.symbol(c.filters)).font(.title3.weight(.medium))
+        Image(systemName: c.widget.symbol(c.filters)).font(.title3.weight(.medium)).symbolSays(SearchWords.key(c.widget.name, tr))
         Text(c.isActive ? c.short(tr) : SearchWords.key(c.widget.shortName, tr))
           .font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
       }
@@ -160,7 +160,7 @@ struct GenericWidget: View {
       .contentShape(.rect)
     }
     .buttonStyle(.plain)
-    .accessibilityElement(children: .ignore)
+    // The button is the one element: wrapped in another, its name was there twice and its symbol said "Love".
     .accessibilityLabel(SearchWords.key(c.widget.name, tr))
     .accessibilityValue(SearchWords.values(c.widget.accessibilityValue(c.filters), tr))
     .accessibilityAddTraits(c.isActive ? [.isButton, .isSelected] : .isButton)
@@ -517,7 +517,7 @@ struct TextWidget: View {
         } label: {
           HStack(spacing: 2) {
             Text(title(input))
-            Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+            Image(systemName: "chevron.up.chevron.down").imageScale(.small).symbolSays(title(input))
           }
           .font(.footnote)
           .foregroundStyle(.secondary)

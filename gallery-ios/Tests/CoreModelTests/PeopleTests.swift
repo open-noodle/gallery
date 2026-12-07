@@ -147,12 +147,66 @@ struct PeopleTests {
     }
   }
 
-  @Test func aSpaceHasNoListButItsOwn() {
+  @Test func aSpaceWhosePeopleAreNotSyncedHereHasNoListButTheServersAndIsMissingWithoutIt() {
     for filter in PeopleFilter.allCases {
-      let shown = list(error: offline, own: [Self.person("Own")], filter: filter, everybody: [Self.person("Ann")], space: Self.id("s"))
+      let shown = list(error: offline, own: nil, filter: filter, space: Self.id("s"))
       #expect(shown.origin == .nowhere && shown.isMissing)
       #expect(!list(error: offline, space: Self.id("s"), refreshing: true).isMissing, "not while it is asked")
       #expect(!list(space: Self.id("s")).isMissing)
+    }
+  }
+
+  /// Gallery 1379 (row 22.5): as the viewer's own do.
+  @Test func aSpacesPeopleSyncedHereShowBeforeTheServerAnswers() {
+    let space = Self.id("space")
+    let synced = [Self.person("B", photos: 1, space: space), Self.person("A", photos: 3, space: space)]
+    for error in [nil, offline] {
+      let shown = list(error: error, own: synced, space: space)
+      #expect(shown.people.map(\.name) == ["A", "B"])
+      #expect(shown.origin == .device && shown.readAt == nil)
+    }
+    #expect(list(own: [], space: space, refreshing: true).origin == .nowhere, "an empty page is not shown before it answers")
+    #expect(list(error: offline, own: [], space: space).origin == .device, "and is the truth when it does not")
+    #expect(list([Self.person("Ann", space: space)], own: synced, space: space).people.map(\.name) == ["Ann"], "what the server said counts")
+  }
+
+  /// The copy of the server's last answer is older than what was synced since; the server's new answer is newer than both.
+  @Test func aSpacesPeopleSyncedHereShowOverTheCopyOfTheServersLastAnswerButNotOverANewOne() {
+    let space = Self.id("space")
+    let synced = [Self.person("Synced", space: space)]
+    func kept(own: [Person]?, error: AppError? = nil, filter: PeopleFilter = .all) -> PeopleList {
+      peopleList(
+        space: space, query: PeopleQuery(filter: filter),
+        server: ServerSaid([Self.person("Kept", space: space)], readAt: 10, isRefreshing: error == nil, error: error, isKept: true),
+        everybody: nil, own: own)
+    }
+    for error in [nil, offline] {
+      #expect(kept(own: synced, error: error).people.map(\.name) == ["Synced"])
+      #expect(kept(own: synced, error: error).origin == .device)
+      #expect(kept(own: nil, error: error).people.map(\.name) == ["Kept"], "not synced here: the copy, as before")
+    }
+    #expect(kept(own: []).people.map(\.name) == ["Kept"], "an empty page is not shown before the server answers")
+    #expect(kept(own: [], error: offline).people.isEmpty, "and is the truth when it cannot")
+    for filter in [PeopleFilter.people, .pets] {
+      #expect(kept(own: synced, filter: filter).people.map(\.name) == ["Kept"], "under a filter the server's last word counts")
+    }
+    let fresh = peopleList(
+      space: space, query: PeopleQuery(), server: ServerSaid([Self.person("New", space: space)], readAt: 20), everybody: nil, own: synced)
+    #expect(fresh.people.map(\.name) == ["New"] && fresh.origin == .server)
+    #expect(list([Self.person("Mine")], own: [Self.person("Own")]).people.map(\.name) == ["Mine"])
+  }
+
+  @Test func underAFilterASpacesSyncedPeopleAreShownOnlyWhenTheServerCannotBeAskedAndAreToldApartByKind() {
+    let space = Self.id("space")
+    let synced = [Self.person("Ann", space: space), Self.person("Rex", pet: true, space: space)]
+    for filter in [PeopleFilter.people, .pets] {
+      #expect(list(own: synced, filter: filter, space: space, refreshing: true).origin == .nowhere)
+      let shown = list(error: offline, own: synced, filter: filter, space: space)
+      #expect(shown.people.map(\.name) == (filter == .pets ? ["Rex"] : ["Ann"]))
+      #expect(shown.origin == .device)
+      let known = [Self.person("Bella", space: space), Self.person("Tom", pet: true, space: space)]
+      let told = list(error: offline, own: synced, filter: filter, everybody: known, space: space)
+      #expect(told.people.map(\.name) == (filter == .pets ? ["Tom"] : ["Bella"]), "the space's own list, as known, first")
     }
   }
 

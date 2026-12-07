@@ -14,6 +14,7 @@ import XCTest
   private var root: UIViewController!
   private var timeline: GalleryBench.Timeline!
   private var viewing: Viewing!
+  private var acting: Acting?
   private var grid: GridView!
   private var viewer: ViewerController!
   private var closed = 0
@@ -52,11 +53,21 @@ import XCTest
     window.isHidden = true
     window = nil
     viewer = nil
+    acting = nil
     viewing = nil
     grid = nil
   }
 
   private func wait(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
+
+  /// The viewer with the app's actions in its bar, registered as the bench registers them (`Acting`): since slice 16
+  /// (24e35586a99) the viewer has no buttons of its own beyond Details, and the bench's `Viewing` no stand-ins for them.
+  private func withActions(_ change: (inout Options) -> Void = { _ in }) {
+    var o = Options()
+    change(&o)
+    viewing = Viewing(timeline, o)
+    acting = Acting(viewing, o)
+  }
 
   /// Until it is so, on a busy Mac.
   private func until(_ what: String, line: UInt = #line, _ so: () -> Bool) async {
@@ -488,13 +499,16 @@ import XCTest
   }
 
   func testInTheTrashThereIsNoStrip() async throws {
+    withActions {
+      $0.surface = "trash"
+      $0.kind = "trash"
+    }
     let key = try first { !$0.burst.isEmpty && !$0.video }
     await opened(key, kind: .trash)
     await wait(0.2)
     XCTAssertTrue(viewer.stackStrip.isHidden)
-    XCTAssertEqual(viewer.chrome.state?.bars.bar, [.item(.action(.restoreTrash)), .info, .item(.action(.delete))].filter {
-      $0 != .item(.action(.restoreTrash)) || viewing.services.context(nil, []).shows(.restoreTrash)
-    })
+    // The viewer's own photo, in the trash: Restore, Details, Delete (15.8).
+    XCTAssertEqual(viewer.chrome.state?.bars.bar, [.item(.action(.restoreTrash)), .info, .item(.action(.delete))])
   }
 
   func testDetailsArePulledUpAndTickOncePerCrossing() async throws {
@@ -655,6 +669,7 @@ import XCTest
   }
 
   func testOfflineWhatNeedsTheServerIsDisabledAndAPhotoThatIsNotHereSaysSo() async throws {
+    withActions { $0.offline = true }
     viewing.services.isOffline = { true }
     viewing.state.withLock { $0.offline = true }
     let key = try first { !$0.video && !$0.motion }

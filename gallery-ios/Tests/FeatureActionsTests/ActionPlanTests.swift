@@ -49,23 +49,29 @@ struct PlannedActionTests {
     #expect(plan(.restore, [photo(1)], .trash) == nil && plan(.stack, [photo(1)]) == nil && plan(.favorite, [photo(1, remote: false)]) == nil)
   }
 
-  /// Until the backup was proven no plan names a photo of this device, whatever is selected where (spec 7, 11).
-  @Test(arguments: ActionSurface.allCases) func offNoPlanNamesAPhotoOfThisDevice(_ surface: ActionSurface) {
-    #expect(!DeviceDeletionSwitch.isOn)
+  /// The switch is on (owner, 2026-12-06) and is what every plan follows; off, no plan names a photo of this device, whatever is
+  /// selected where (spec 7, 11).
+  @Test(arguments: ActionSurface.allCases) func theSwitchDecidesWhetherAPlanNamesAPhotoOfThisDevice(_ surface: ActionSurface) {
+    #expect(DeviceDeletionSwitch.isOn)
     let kinds = [
       photo(1), photo(2, device: true), photo(3, remote: false), photo(4, device: true, deviceRow: true), photo(5, mine: false, device: true),
       photo(6, device: true, visibility: .locked), photo(7, device: true, trashed: true),
     ]
+    var named = false
     for mask in 1..<(1 << kinds.count) {
       let chosen = kinds.indices.filter { mask & (1 << $0) != 0 }.map { kinds[$0] }
       for action in PhotoAction.allCases {
         for trash in [true, false] {
-          let made = PlannedAction(action, chosen, in: ActionPlace(surface), trashEnabled: trash)
-          #expect(made?.mutation.copies.isEmpty != false, "\(action)")
-          #expect(made.map { $0.verb != .removeCopies && $0.verb != .deleteDevice } != false)
+          let off = PlannedAction(action, chosen, in: ActionPlace(surface), trashEnabled: trash, deletesDevicePhotos: false)
+          #expect(off?.mutation.copies.isEmpty != false, "\(action)")
+          #expect(off.map { $0.verb != .removeCopies && $0.verb != .deleteDevice } != false)
+          let usual = PlannedAction(action, chosen, in: ActionPlace(surface), trashEnabled: trash)
+          #expect(usual == PlannedAction(action, chosen, in: ActionPlace(surface), trashEnabled: trash, deletesDevicePhotos: true))
+          named = named || usual?.mutation.copies.isEmpty == false
         }
       }
     }
+    #expect(named)
   }
 
   @Test func trashIsTheServersAndSaysThatTheCopyStays() throws {
@@ -109,6 +115,18 @@ struct PlannedActionTests {
     #expect(copy.mutation == .removeCopies([DeviceKey("d1")]) && copy.question?.text == [S.action_remove_copies_alert] && !copy.leaves)
     let lock = try #require(plan(.lock, [photo(1, device: true)], deletes: true))
     #expect(lock.mutation == .lock([id(1)], copies: [DeviceKey("d1")]) && lock.question?.text == [S.action_remove_copies_alert])
+    // Mixed with someone else's photo: only mine goes on the server; of theirs only the copy here, which is the user's (16d).
+    let mixed = try #require(plan(.delete, [photo(1, device: true), photo(5, mine: false, device: true), photo(3, remote: false)], deletes: true))
+    #expect(mixed.mutation == .trash([id(1)], copies: [DeviceKey("d1"), DeviceKey("d5"), DeviceKey("d3")]))
+    #expect(mixed.rows == rows(1, 5, 3) && mixed.keys == [id(1): RowKey(low: 1), id(5): RowKey(low: 5)])
+    let others = try #require(plan(.delete, [photo(5, mine: false, device: true)], deletes: true))
+    #expect(others.mutation == .deleteDevicePhotos([DeviceKey("d5")]) && others.question?.text == [S.action_remove_copies_alert])
+    #expect(plan(.delete, [photo(5, mine: false)], deletes: true) == nil, "nothing of it is mine or here")
+    let listed = try #require(plan(.delete, [photo(5, mine: false, device: true, deviceRow: true)], .deviceAlbum, deletes: true))
+    #expect(listed.mutation == .deleteDevicePhotos([DeviceKey("d5")]) && listed.question?.text == [S.action_remove_copies_alert])
+    // Trashed or locked, mine go for good, with their copies here.
+    let forGood = try #require(plan(.delete, [photo(1, device: true, trashed: true), photo(6, device: true, visibility: .locked)], deletes: true))
+    #expect(forGood.mutation == .deleteForGood([id(1), id(6)], copies: [DeviceKey("d1"), DeviceKey("d6")]))
     for locale in StringCatalog.shared.locales {
       let tr = StringCatalog.shared.strings(locale)
       for key in [
@@ -147,6 +165,18 @@ struct PlannedActionTests {
     #expect(said.count == ActionVerb.allCases.count - 2)
   }
 
+  /// 16d: what went from this device and what stayed, also when the check kept every copy; a declined question says nothing.
+  @Test func removingCopiesSaysWhatWentAndWhatStayed() throws {
+    let copies = try #require(plan(.removeDeviceCopy, [photo(1, device: true), photo(2, device: true)], deletes: true))
+    #expect(ActionText.done(copies, MutationResult(copiesDeleted: 2), english) == "Moved 2 assets to device trash")
+    #expect(ActionText.done(copies, MutationResult(copiesDeleted: 1, copiesKept: 1), english)
+      == "Moved 1 assets to device trash, 1 copy on this device was kept")
+    #expect(ActionText.done(copies, MutationResult(copiesKept: 2), english) == "2 copies on this device were kept")
+    #expect(ActionText.done(copies, MutationResult(declined: true, copiesKept: 2), english) == nil)
+    let only = try #require(plan(.delete, [photo(3, remote: false)], deletes: true))
+    #expect(ActionText.done(only, MutationResult(copiesDeleted: 1), english) == "Moved 1 assets to device trash")
+  }
+
   @Test func whatFailedIsCountedAndTheServersWordsAreItsOwn() {
     let some = MutationResult(done: [id(1)], failed: [id(2): .forbidden, id(3): .forbidden], error: .forbidden)
     #expect(ActionText.failed(some, english) == "2 photos could not be changed")
@@ -181,7 +211,7 @@ struct SelectionOfferTests {
     #expect(all.bar == [.action(.share), .action(.favorite), .addTo, .action(.archive), .action(.delete)])
     #expect(all.menu == [
       .action(.shareLink), .action(.download), .action(.removeFromSpaces), .action(.tag), .action(.editDateTime), .action(.editLocation),
-      .action(.lock), .action(.upload),
+      .action(.lock), .action(.removeDeviceCopy), .action(.upload),
     ])
     #expect(Set(all.bar).isDisjoint(with: all.menu))
   }
@@ -201,10 +231,12 @@ struct SelectionOfferTests {
     #expect(editor.menu == [.action(.download), .action(.shareLink), .action(.removeFromSpace)])
   }
 
-  @Test func photosOfThisDeviceAloneCannotBeDeletedHereYet() {
+  /// With the switch on (16d): a photo only here is deleted here, the copy of one on the server can be removed.
+  @Test func photosOfThisDeviceCanBeDeletedHere() {
     let only = offer([photo(1, remote: false)])
-    #expect(only.bar == [.action(.share), .addTo] && only.menu == [.action(.upload)])
-    #expect(!offer([photo(1, device: true)]).menu.contains(.action(.removeDeviceCopy)))
+    #expect(only.bar == [.action(.share), .addTo, .action(.delete)] && only.menu == [.action(.upload)])
+    #expect(offer([photo(1, device: true)]).menu.contains(.action(.removeDeviceCopy)))
+    #expect(!offer([photo(1)]).menu.contains(.action(.removeDeviceCopy)), "nothing of it is here")
   }
 
   @Test func inViewOnlyModeNothingIsOffered() {

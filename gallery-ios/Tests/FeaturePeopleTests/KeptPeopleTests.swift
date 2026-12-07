@@ -92,11 +92,15 @@ import Testing
 
   final class Own: OwnPeople {
     let reads = Mutex(0)
+    /// A space's people as synced; nil where the server syncs none.
+    let spaced: [Person]?
+    init(spaced: [Person]? = nil) { self.spaced = spaced }
     func people(of user: RemoteId, minimumFaces: Int) async throws -> [Person] {
       reads.withLock { $0 += 1 }
       return [Person(PersonRef(RemoteId(high: 8, low: 8)), name: "Synced")]
     }
     func people(on asset: RemoteId) async throws -> [Person] { [] }
+    func people(in space: RemoteId, of user: RemoteId, minimumFaces: Int) async throws -> [Person]? { spaced }
   }
 
   struct NoFaces: FacePictures { func picture(of ref: PersonRef, version: String?) async -> Data? { nil } }
@@ -228,5 +232,67 @@ import Testing
     #expect(model.list.people.isEmpty && model.list.isMissing)
     await settle { device.lists.withLock { $0.isEmpty } }
     #expect(await device.of("anna").list(Self.space, .all) == nil)
+  }
+
+  // MARK: A space's people as synced (row 22.5)
+
+  static let synced = [person(4, "Zoe"), Person(PersonRef(RemoteId(high: 2, low: 5), space: space), name: "Rex", isPet: true)]
+
+  @Test func aSpacesPeopleSyncedHereShowAtOnceOverTheKeptListAndTheServersAnswerReplacesThem() async {
+    let device = Device(), server = Server()
+    await device.of("anna").keep(KeptPeopleList(Self.before, readAt: 1_000), Self.space, .all)
+    server.hold()
+    server.state.withLock { $0.answer = .success(Self.after) }
+    let book = book(server, device.of("anna"), own: Own(spaced: Self.synced))
+    let model = PeopleModel(book, space: Self.space)
+    model.appear()
+    await book.restored(Self.space, .all)
+    await settle { model.list.origin == .device }
+    let list = model.list
+    #expect(list.origin == .device && list.isRefreshing && list.people.map(\.name).sorted() == ["Rex", "Zoe"])
+    #expect(PeopleText(strings: book.strings).stale(list, filter: .all, space: Self.space) == nil, "they are the space's: no mark")
+    server.open()
+    await settle { model.list.origin == .server }
+    #expect(model.list.people.map(\.name).sorted() == ["Anna", "Ben", "Cleo"] && !model.list.isRefreshing)
+  }
+
+  @Test func whereTheServerSyncsNoPeopleOfSpacesTheKeptListIsShownAsBefore() async {
+    let device = Device(), server = Server()
+    await device.of("anna").keep(KeptPeopleList(Self.before, readAt: 1_000), Self.space, .all)
+    server.hold()
+    let book = book(server, device.of("anna"), own: Own(spaced: nil))
+    let model = PeopleModel(book, space: Self.space)
+    model.appear()
+    await book.restored(Self.space, .all)
+    await settle { model.list.origin == .server }
+    #expect(model.list.people.map(\.name).sorted() == ["Ann", "Ben"] && model.list.readAt == 1_000)
+    server.open()
+  }
+
+  @Test func offlineASpacesSyncedPeopleShowSayingOnlyThatTheServerCannotBeAskedAndUnderAFilterByKind() async {
+    let device = Device(), server = Server(), flags = Flags()
+    flags.offline = true
+    await device.of("anna").keep(KeptPeopleList(Self.before, readAt: 1_000), Self.space, .all)
+    let book = book(server, device.of("anna"), own: Own(spaced: Self.synced), flags: flags)
+    let model = PeopleModel(book, space: Self.space)
+    model.appear()
+    await book.restored(Self.space, .all)
+    await settle { model.list.origin == .device }
+    #expect(model.list.people.map(\.name).sorted() == ["Rex", "Zoe"])
+    #expect(PeopleText(strings: book.strings).stale(model.list, filter: .all, space: Self.space) == "Offline")
+    model.filter(.pets)
+    await settle { model.list.people.map(\.name) == ["Rex"] }
+    #expect(model.list.people.map(\.name) == ["Rex"] && model.list.origin == .device)
+    #expect(server.calls == 0)
+  }
+
+  @Test func aSpaceTheViewerLeftShowsNothingOfItEvenWhatWasSynced() async {
+    let device = Device(), server = Server()
+    server.state.withLock { $0.answer = .failure(.forbidden) }
+    let book = book(server, device.of("anna"), own: Own(spaced: Self.synced))
+    let model = PeopleModel(book, space: Self.space)
+    model.appear()
+    await settle { !model.list.isRefreshing && model.list.error != nil }
+    #expect(model.list.people.isEmpty && model.list.isMissing)
   }
 }

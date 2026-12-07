@@ -74,15 +74,14 @@ struct DeletedOnServerCopiesTests {
     #expect(await DeletedOnServerCopies(phone, phone, remover: system).remove([]).deleted.isEmpty && system.asked.count == 1)
   }
 
-  /// The general way stays shut: the switch is off, and what it guards asks nobody.
-  @Test func theSwitchStaysOffForEverythingElse() async {
-    #expect(!DeviceDeletionSwitch.isOn)
+  /// The general way follows the switch, on since the owner's decision of 2026-12-06; what stands in where there is none asks
+  /// nobody. This way needs neither.
+  @Test func theGeneralWayFollowsTheSwitch() async {
+    #expect(DeviceDeletionSwitch.isOn)
     let key = DeviceKey(phone.add("a"))
     let general = CheckedDeletion(phone, phone, server: CheckedDeletionTests.Server(), remover: CheckedDeletionTests.Remover())
-    #expect(!general.isAllowed)
-    #expect(await general.deleteEverywhere([key]).deleted.isEmpty)
-    #expect(await general.check([key]).sure.isEmpty)
-    #expect(await NoDeviceDeletion().deleteEverywhere([key]).deleted.isEmpty)
+    #expect(general.isAllowed == DeviceDeletionSwitch.isOn)
+    #expect(await NoDeviceDeletion().deleteEverywhere([key]).deleted.isEmpty && !NoDeviceDeletion().isAllowed)
     #expect(await NoDeletedOnServerRemoval().remove([]).deleted.isEmpty)
   }
 }

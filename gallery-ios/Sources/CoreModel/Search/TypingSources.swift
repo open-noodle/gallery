@@ -142,9 +142,17 @@ extension TypingRegistry {
     actionMatches(context.actions.filter { $0.target == .none && $0.offered(context) }, query.text, context)
   }
 
-  /// "Photos that look like …", always, once text is typed (owner, 2026-12-05).
-  static let smart = TypingSource("smart", order: 90, title: { _ in nil }, shows: [.typed]) { query, _ in
-    [TypingItem(id: "smart", title: .looksLike(query.text), icon: .symbol("magnifyingglass"), primary: .lookLike(query.text))]
+  /// "Photos that look like …", always, once text is typed (owner, 2026-12-05). Where the server has smart search off, or has
+  /// not said yet, it is greyed and runs nothing, Return included; once the server has said so, it says why (spec 8: server
+  /// gates fail closed).
+  static let smart = TypingSource("smart", order: 90, title: { _ in nil }, shows: [.typed]) { query, context in
+    var item = TypingItem(id: "smart", title: .looksLike(query.text), icon: .symbol("magnifyingglass"), primary: .lookLike(query.text))
+    if context.server?.hasSmartSearch != true {
+      item.primary = nil
+      item.isGreyed = true
+      if context.server != nil { item.subtitle = .plain(.key("cmdk_smart_unavailable")) }
+    }
+    return [item]
   }
 
   // MARK: Pickers (6.7.1)

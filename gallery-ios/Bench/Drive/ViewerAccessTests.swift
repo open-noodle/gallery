@@ -11,7 +11,7 @@ final class ViewerAccessTests: XCTestCase {
   private func open(_ more: [String] = []) {
     app = XCUIApplication()
     app.launchArguments = ["-show", "3", "-reduced", "1"] + more
-    app.launch()
+    app.launchWhole()
     XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 60), "the viewer did not open")
   }
 

@@ -17,6 +17,20 @@ public struct DatabasePeople: OwnPeople, RecognizedTexts, TroubleshootSource {
     try await db.read { try $0.query(peopleOnAsset, asset, row: Person.init(own:)) }
   }
 
+  /// By the rules of `getPersonsBySpaceId` and `getSpacePeople`: not hidden, pets where the space has them, on a shown face of a
+  /// photo that is in the space as its timeline has it, and named or on `minimumFaces` photos by the server's stored count. Named
+  /// as the viewer named them; a favorite by the identity rule.
+  public func people(in space: RemoteId, of user: RemoteId, minimumFaces: Int) async throws -> [Person]? {
+    try await db.read { sql in
+      guard try sql.long(spacePeopleSynced, user) == 1 else { return nil }
+      return try sql.query(spacePeople, user, space, minimumFaces) { r in
+        Person(
+          PersonRef(r.id(0), space: space), name: r.text(1), birthDate: r.longOrNil(2).map(BirthDay.init(utcMillis:)),
+          updatedAt: wireTime(r.long(3)), photos: r.int(4), isFavorite: r.bool(5), isPet: r.bool(6))
+      }
+    }
+  }
+
   public func text(in asset: RemoteId) async throws -> [RecognizedText] {
     try await db.read {
       try $0.query(textOf, asset) { r in
@@ -102,6 +116,56 @@ private let peopleOnAsset = """
   FROM asset_face f JOIN person p ON p.id = f.person_id
   WHERE f.asset_id = ?1 AND f.is_visible = 1 AND f.deleted_at IS NULL AND p.is_hidden = 0
   ORDER BY p.name = '', p.name, p.id
+  """
+
+/// As the server writes a time: in UTC, to the millisecond. The picture of a face is asked for with it, so the same face read
+/// from either list is the same picture.
+private func wireTime(_ millis: Int64) -> String {
+  // The milliseconds by hand: a Date's double does not keep them all.
+  let (seconds, rest) = (millis.floorDiv(1000), millis - millis.floorDiv(1000) * 1000)
+  let whole = Date(timeIntervalSince1970: Double(seconds)).formatted(.iso8601)
+  let digits = String(rest)
+  return whole.dropLast() + "." + String(repeating: "0", count: 3 - digits.count) + digits + "Z"
+}
+
+extension Int64 {
+  fileprivate func floorDiv(_ by: Int64) -> Int64 { self >= 0 ? self / by : -((-self + by - 1) / by) }
+}
+
+/// The last complete stream brought the people of spaces in full, into this account's database.
+private let spacePeopleSynced = """
+  SELECT count(*) FROM sync_state s JOIN account a ON a.id = s.account WHERE a.user_id = ?1 AND s.space_people = 1
+  """
+
+// The viewer's favorite of an identity: their own person linked to it says so, else a favorite of the identity itself
+// (`identity-favorite.ts`). A photo is in the space by the three ways its timeline has (`SpaceTimeline`), in its timeline or
+// archive and not in the trash. Ordered as `getPersonsBySpaceId`, favorites first as `getSpacePeople`.
+private let spacePeople = """
+  SELECT sp.id, CASE WHEN trim(a.alias) <> '' THEN a.alias ELSE sp.name END, sp.birth_date, sp.updated_at, sp.asset_count,
+    coalesce(
+      (SELECT max(p.is_favorite) FROM person_identity pi CROSS JOIN person p ON p.id = pi.person_id
+        WHERE pi.identity_id = sp.identity_id AND p.owner_id = ?1),
+      EXISTS (SELECT 1 FROM face_identity_favorite fav WHERE fav.identity_id = sp.identity_id)
+    ) AS favorite,
+    sp.type = 'pet'
+  FROM shared_space_person sp LEFT JOIN shared_space_person_alias a ON a.person_id = sp.id AND a.user_id = ?1
+  WHERE sp.space_id = ?2 AND sp.is_hidden = 0
+  AND (sp.type <> 'pet' OR (SELECT s.pets_enabled FROM shared_space s WHERE s.id = ?2) = 1)
+  AND (sp.name <> '' OR sp.asset_count >= ?3)
+  AND EXISTS (
+    SELECT 1 FROM shared_space_person_face l CROSS JOIN asset_face f ON f.id = l.asset_face_id
+    CROSS JOIN remote_asset r ON r.id = f.asset_id
+    WHERE l.person_id = sp.id AND f.is_visible = 1 AND f.deleted_at IS NULL
+    AND r.deleted_at IS NULL AND r.visibility IN ('timeline', 'archive') AND (
+      EXISTS (SELECT 1 FROM shared_space_asset sa WHERE sa.space_id = ?2 AND sa.asset_id = r.id)
+      OR EXISTS (SELECT 1 FROM shared_space_library sl WHERE sl.space_id = ?2 AND sl.library_id = r.library_id)
+      OR EXISTS (
+        SELECT 1 FROM shared_space_album_asset aa CROSS JOIN shared_space_album_link k ON k.album_id = aa.album_id
+        WHERE aa.asset_id = r.id AND k.space_id = ?2 AND k.show_in_timeline = 1
+      )
+    )
+  )
+  ORDER BY favorite DESC, trim(sp.name) = '', trim(sp.name), CASE WHEN trim(sp.name) = '' THEN sp.asset_count END DESC, sp.id
   """
 
 private let textOf = """

@@ -42,6 +42,11 @@ public enum RemoteTable: String, CaseIterable, Sendable {
   case sharedSpaceAlbumLink = "shared_space_album_link"
   case sharedSpaceAlbumFolder = "shared_space_album_folder"
   case sharedSpaceAlbumHidden = "shared_space_album_hidden"
+  case sharedSpacePerson = "shared_space_person"
+  case sharedSpacePersonFace = "shared_space_person_face"
+  case sharedSpacePersonAlias = "shared_space_person_alias"
+  case faceIdentityFavorite = "face_identity_favorite"
+  case personIdentity = "person_identity"
 
   public var table: String { rawValue }
   public var key: [String] { spec.key }
@@ -186,6 +191,21 @@ public enum RemoteTable: String, CaseIterable, Sendable {
     ]),
     .sharedSpaceAlbumHidden: Spec(key: ["space_id", "album_id", "user_id"], [
       .id("space_id"), .id("album_id"), .id("user_id"),
+    ]),
+    .sharedSpacePerson: Spec(key: ["id"], [
+      .id("id"), .id("space_id"), .text("name"), .time("birth_date", null: true), .bool("is_hidden"), .enum("type"),
+      .id("identity_id", null: true), .id("representative_face_id", null: true), .int("face_count"), .int("asset_count"),
+      .time("created_at"), .time("updated_at"),
+    ]),
+    .sharedSpacePersonFace: Spec(key: ["person_id", "asset_face_id"], [
+      .id("person_id"), .id("asset_face_id"), .id("space_id"),
+    ]),
+    .sharedSpacePersonAlias: Spec(key: ["person_id"], [
+      .id("person_id"), .id("user_id"), .text("alias"),
+    ]),
+    .faceIdentityFavorite: Spec(key: ["identity_id"], [.id("identity_id")]),
+    .personIdentity: Spec(key: ["person_id", "identity_id"], [
+      .id("person_id"), .id("identity_id"),
     ]),
   ]
 }

@@ -143,8 +143,23 @@ public struct AvatarButton: View {
       .accessibilityAddTraits(.isButton)
       .accessibilityAction { shell.isAccountOpen = true }
       .accessibilityLabel(tr(S.account))
+      // What the badge shows, in words.
+      .accessibilityValue(state ?? "")
       .accessibilityAction(named: tr(S.advanced_settings_readonly_mode_title), toggle)
       .accessibilityIdentifier("account")
+  }
+
+  /// The badge's words: read-only mode, or the backup's state.
+  private var state: String? {
+    if shell.readOnly { return tr(S.advanced_settings_readonly_mode_title) }
+    return switch shell.backup {
+    case .unknown: nil
+    case .off: tr(S.account_backup_off)
+    case .waiting: tr(S.account_backup_waiting)
+    case .working: tr(S.account_backup_working)
+    case .attention: tr(S.account_backup_attention)
+    case .done: tr(S.account_backup_done)
+    }
   }
 
   private func toggle() {
@@ -160,7 +175,7 @@ public struct AvatarButton: View {
       Image(systemName: symbol).font(.system(size: size * 0.23, weight: .bold)).frame(width: size * 0.44, height: size * 0.44)
         .background(.background, in: .circle)
         .offset(x: size * 0.06, y: size * 0.06)
-        .accessibilityHidden(true)
+        .symbolSays(state ?? "")
     }
   }
 }

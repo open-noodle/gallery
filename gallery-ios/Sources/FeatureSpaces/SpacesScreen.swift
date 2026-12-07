@@ -282,9 +282,9 @@ struct SpaceCard: View {
         .contentShape(.rect(cornerRadius: corner))
     }
     .buttonStyle(PressStyle())
-    .accessibilityElement(children: .ignore)
+    // The button is the one element, what is new folded into its words: wrapped in another, the card was there twice, and the
+    // new dot's identifier stood on the second.
     .accessibilityLabel([space.name, news, spaces.line(space)].compactMap { $0 }.joined(separator: ", "))
-    .accessibilityAddTraits(.isButton)
     .accessibilityIdentifier("space")
   }
 
@@ -295,7 +295,7 @@ struct SpaceCard: View {
           Circle().fill(Color(rgb: (space.color ?? .primary).light)).frame(width: 10, height: 10)
             .overlay { Circle().strokeBorder(.white, lineWidth: 1.5).padding(-1.5) }
           Text(space.name).font(.title3.weight(.bold)).lineLimit(2).multilineTextAlignment(.leading)
-          if news != nil { Circle().fill(.tint).frame(width: 9, height: 9).accessibilityIdentifier("new-dot") }
+          if news != nil { Circle().fill(.tint).frame(width: 9, height: 9).accessibilityHidden(true) }
         }
         if let news { Text(news).font(.subheadline.weight(.semibold)).lineLimit(1) }
         Text(tr(S.memory_assets_count, ["count": .number(space.photos)])).font(.subheadline.weight(.medium)).opacity(0.85)
@@ -308,7 +308,7 @@ struct SpaceCard: View {
     .dynamicTypeSize(...DynamicTypeSize.accessibility2)
   }
 
-  private var newDot: some View { Circle().fill(.tint).frame(width: 8, height: 8).accessibilityIdentifier("new-dot") }
+  private var newDot: some View { Circle().fill(.tint).frame(width: 8, height: 8).accessibilityHidden(true) }
 
   /// Two to a row: its name and how many photos; who is in it is said, not drawn.
   private var fewerWords: some View {
@@ -361,6 +361,7 @@ struct SpaceBackdrop: View {
       LinearGradient(colors: [Color(rgb: color.light), Color(rgb: color.dark)], startPoint: .topLeading, endPoint: .bottomTrailing)
         .overlay {
           Image(systemName: "person.2").font(.system(size: small ? 28 : 44, weight: .medium)).foregroundStyle(.white.opacity(0.7))
+            .symbolSays(space.name)
             .padding(.bottom, small ? 24 : 40)
         }
         .accessibilityHidden(true)

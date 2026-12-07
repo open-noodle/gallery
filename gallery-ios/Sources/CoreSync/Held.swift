@@ -6,7 +6,14 @@ extension SyncEntity {
   var brings: Set<RemoteTable> {
     switch self {
     case .AssetEditV1: [.assetEdit]
-    case .AssetFaceV1, .AssetFaceV2, .AssetFaceV3: [.assetFace]
+    case .AssetFaceV1, .AssetFaceV2, .AssetFaceV3, .SharedSpaceAssetFaceCreateV1, .SharedSpaceAssetFaceUpdateV1,
+         .SharedSpaceAssetFaceBackfillV1:
+      [.assetFace]
+    case .SharedSpacePersonV1, .SharedSpacePersonBackfillV1: [.sharedSpacePerson]
+    case .SharedSpacePersonFaceV1, .SharedSpacePersonFaceBackfillV1: [.sharedSpacePersonFace]
+    case .SharedSpacePersonAliasV1: [.sharedSpacePersonAlias]
+    case .FaceIdentityFavoriteV1: [.faceIdentityFavorite]
+    case .PersonIdentityV1: [.personIdentity]
     case .AssetOcrV1: [.assetOcr]
     case .AuthUserV1, .AuthUserV2: [.authUser]
     case .LibraryV1: [.library]
@@ -50,7 +57,9 @@ extension SyncEntity {
          .PersonDeleteV1, .AssetFaceDeleteV1, .UserMetadataDeleteV1, .SharedSpaceDeleteV1, .SharedSpaceMemberDeleteV1,
          .SharedSpaceToAssetDeleteV1, .SharedSpaceStackDeleteV1, .LibraryDeleteV1, .LibraryAssetDeleteV1,
          .SharedSpaceLibraryDeleteV1, .SharedSpaceAlbumDeleteV1, .SharedSpaceAlbumLinkDeleteV1,
-         .SharedSpaceAlbumFolderDeleteV1, .SharedSpaceAlbumHiddenDeleteV1, .SharedSpaceAlbumToAssetDeleteV1, .SyncAckV1,
+         .SharedSpaceAlbumFolderDeleteV1, .SharedSpaceAlbumHiddenDeleteV1, .SharedSpaceAlbumToAssetDeleteV1,
+         .SharedSpacePersonDeleteV1, .SharedSpacePersonFaceDeleteV1, .SharedSpacePersonAliasDeleteV1,
+         .FaceIdentityFavoriteDeleteV1, .PersonIdentityDeleteV1, .SyncAckV1,
          .SyncPendingResetV1, .SyncResetV1, .SyncCompleteV1:
       []
     }
@@ -77,8 +86,9 @@ private let about: [RemoteTable: Set<RemoteTable>] = [
   .library: [.sharedSpaceLibrary],
   .sharedSpace: [
     .sharedSpaceMember, .sharedSpaceAsset, .sharedSpaceLibrary, .sharedSpaceAlbumLink, .sharedSpaceAlbumFolder,
-    .sharedSpaceAlbumHidden,
+    .sharedSpaceAlbumHidden, .sharedSpacePerson, .sharedSpacePersonFace,
   ],
+  .sharedSpacePerson: [.sharedSpacePersonFace, .sharedSpacePersonAlias],
   .sharedSpaceAlbum: [.sharedSpaceAlbumAsset, .sharedSpaceAlbumLink, .sharedSpaceAlbumHidden],
 ]
 

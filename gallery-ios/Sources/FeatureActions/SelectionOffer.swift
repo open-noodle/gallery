@@ -49,7 +49,7 @@ public struct SelectionOffer: Hashable, Sendable {
     let here = offered.actions.filter { action in
       guard can(.action(action)) else { return false }
       switch action {
-      // Offered for photos of this device, which nothing may delete yet.
+      // Offered where a plan says what it does: a photo of this device only while deleting them is on.
       case .delete, .removeDeviceCopy:
         return PlannedAction(action, photos, in: place, trashEnabled: policy.trashEnabled, deletesDevicePhotos: deletesDevicePhotos) != nil
       default: return true

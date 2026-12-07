@@ -48,6 +48,8 @@ private struct AlbumPageContentView: View {
   @State private var choosingCover = false
   @State private var deleting: Album?
   @State private var leaving = false
+  /// The cover's words, which it grows for at large text (`HeroLayout`).
+  @State private var wordsHeight: CGFloat = 0
   @Environment(ShellContext.self) private var shell
   @Environment(GridStage.self) private var stage
   @Environment(\.shellPlace) private var place
@@ -63,8 +65,11 @@ private struct AlbumPageContentView: View {
 
   var body: some View {
     GeometryReader { geo in
-      let hero = model.shownCount > 0 ? min(Approved.Hero.height, geo.size.height * 0.62) : 0
       let top = geo.safeAreaInsets.top
+      let hero = model.shownCount > 0
+        ? HeroLayout.height(
+          base: min(Approved.Hero.height, geo.size.height * 0.62), words: wordsHeight, bar: top, most: geo.size.height * 0.8)
+        : 0
       ZStack(alignment: .top) {
         TimelineLayers(
           grid, head: hero > 0 ? hero + 4 : top + 10,
@@ -74,7 +79,8 @@ private struct AlbumPageContentView: View {
           scrubHead: top + Approved.Shell.head - titleLift, rtl: direction == .rightToLeft
         )
         if hero > 0, let album = model.album {
-          HeroHeader(grid, cover: album.cover, color: album.coverColor, height: hero) { words(album) }.ignoresSafeArea()
+          HeroHeader(grid, cover: album.cover, color: album.coverColor, height: hero, bar: top, words: $wordsHeight) { words(album) }
+            .ignoresSafeArea()
         }
         // Over the cover, where it starts.
         TimelineScrubbers(grid)
@@ -150,7 +156,7 @@ private struct AlbumPageContentView: View {
   /// Without day headings this is where the time on screen can be read.
   private var under: String {
     guard !grid.selecting, grid.mode == .all, !title.isEmpty, let range = grid.titleRange else { return "" }
-    return range.under.isEmpty ? range.main : "\(range.main) \(range.under)"
+    return range.whole
   }
 
   @ToolbarContentBuilder private var items: some ToolbarContent {

@@ -70,7 +70,7 @@ public struct PeoplePage: View {
           .padding(.horizontal).padding(.vertical, 4)
         }
         if shown.isEmpty { noMatch.padding(.top, 40) }
-        if let stale = text.stale(list, filter: model.asked.filter) {
+        if let stale = text.stale(list, filter: model.asked.filter, space: model.space) {
           Label(stale, systemImage: "icloud.slash").font(.footnote).foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal)
         }
@@ -222,7 +222,8 @@ public struct PersonPage<Photos: View>: View {
     .navigationTitle(model.person.map { $0.hasName ? $0.name : "" } ?? "")
     .inlineTitle()
     .toolbar { ToolbarItemGroup(placement: .topBarTrailing) { tools } }
-    .task { model.appear() }
+    // Again for another model: a task runs once for the view, and a model the page is handed later was never asked.
+    .task(id: ObjectIdentifier(model)) { model.appear() }
     .sheet(item: $open) { which in
       if let person = model.person {
         switch which {

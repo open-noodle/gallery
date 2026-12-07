@@ -27,6 +27,10 @@ struct SearchTypingFlowTests {
     var ports = SearchPorts(results: calls, options: calls, local: device.timelines, rows: ServerRows())
     ports.zone = { device.zone }
     let clock = SearchFlowContractTests.clock, newest = SearchFlowContractTests.newest
+    // As it reads itself: its features say it has smart search, which "Photos that look like" needs.
+    let smart = SearchServer(
+      isGallery: newest.isGallery, hasOptions: newest.hasOptions, localTakenRange: newest.localTakenRange,
+      favoritesAcrossSpaces: newest.favoritesAcrossSpaces, features: ["smartSearch"])
     let options = SearchOptionsModel(ports)
 
     // The session as the shell holds it; typing changes it as the field's rows do.
@@ -42,7 +46,7 @@ struct SearchTypingFlowTests {
       #expect(Set(SearchPickerFlowTests.names(step)).isSubset(of: Set(server.served)), "\(step): every list asked for")
       #expect(server.unmatched == [], "\(step): nothing the server would not answer")
     }
-    func sections() -> [TypingSection] { typing.sections(typing.context(session, options: options.options, server: newest)) }
+    func sections() -> [TypingSection] { typing.sections(typing.context(session, options: options.options, server: smart)) }
     func filters() -> [TypingItem] { sections().first { $0.id == "filters" }?.items ?? [] }
 
     await load("dimension-photos")
@@ -66,7 +70,7 @@ struct SearchTypingFlowTests {
     // "Kyoto" + Return: the one exact name is the place, not a smart search; "Photos that look like" stays listed.
     typing.text = "Kyoto"
     #expect(filters().first?.isReturn == true && sections().last?.items.first?.primary == .lookLike("Kyoto"))
-    #expect(typing.returnKey(typing.context(session, options: options.options, server: newest)))
+    #expect(typing.returnKey(typing.context(session, options: options.options, server: smart)))
     #expect(session.state.filters.place == SearchPlace(country: "Japan", city: "Kyoto") && session.state.query == .none)
     await load("mode-photos-anna-2024-kyoto")
 

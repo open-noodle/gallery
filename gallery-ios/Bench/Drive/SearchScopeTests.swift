@@ -12,7 +12,7 @@ final class SearchScopeTests: XCTestCase {
   private func launch(_ args: [String] = []) {
     app = XCUIApplication()
     app.launchArguments = ["-shell", "YES"] + args
-    app.launch()
+    app.launchWhole()
   }
 
   private func id(_ identifier: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: identifier).firstMatch }

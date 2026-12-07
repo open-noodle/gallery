@@ -251,11 +251,10 @@ private struct LoginPage: View {
       if let error = emailError { Notice(error, .problem) }
     }
     Section(tr(S.password)) {
-      PlainField(tr(S.password), text: $password, content: .password)
+      PlainField(tr(S.password), text: $password, content: .password, identifier: "password")
         .focused($onPassword)
         .submitLabel(.go)
         .onSubmit(submit)
-        .accessibilityIdentifier("password")
       if let problem = model.problem { ProblemRow(problem, from: login.address) }
     }
     Section {

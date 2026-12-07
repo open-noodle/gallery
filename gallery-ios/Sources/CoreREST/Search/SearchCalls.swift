@@ -1,3 +1,4 @@
+import CoreHTTP
 import CoreModel
 import Foundation
 
@@ -24,19 +25,34 @@ public struct SearchCalls: Sendable {
   /// Read each time search opens: it may be another server, or an upgraded one, since.
   public func capabilities() async throws -> SearchServer {
     let version = try await server.getServerVersion()
-    var features: DTO.ServerFeaturesDto?
+    var read: FeaturesRead?
     do {
-      features = try await server.getServerFeatures()
+      read = try await server.caller.fetch(ApiRequest(method: "GET", path: ["server", "features"]))
     } catch AppError.bug(is UndecodableAnswer) {
-      // Stock Immich's features lack keys ours require. The version decides then.
+      // Not even an object: nothing is known of it.
     }
+    // Stock Immich's features lack keys ours require: the version decides then, and of its features only smart search, which
+    // every server says, is read.
+    let features = read?.ours
     let declared = features?.syncRequestTypes
     let isGallery = declared.map { $0.contains(DTO.SyncRequestType.sharedSpacesV1.rawValue) }
       ?? ((version.major, version.minor, version.patch) > (5, 0, 0))
     return SearchServer(
       isGallery: isGallery, hasOptions: features?.searchOptions == true, localTakenRange: features?.localTakenRange == true,
-      favoritesAcrossSpaces: features?.searchFavoritesAcrossSpaces == true, features: features.map(Self.declared) ?? []
+      favoritesAcrossSpaces: features?.searchFavoritesAcrossSpaces == true,
+      features: features.map(Self.declared) ?? (read?.any.smartSearch == true ? ["smartSearch"] : [])
     )
+  }
+
+  /// One answer read in two forms: ours, which stock Immich's does not fit, and the one every server's fits.
+  private struct FeaturesRead: Decodable {
+    let ours: DTO.ServerFeaturesDto?
+    let any: ServerFeatures
+
+    init(from decoder: any Decoder) throws {
+      ours = try? DTO.ServerFeaturesDto(from: decoder)
+      any = try ServerFeatures(from: decoder)
+    }
   }
 
   /// The features that are on, by their names in the answer: a widget's server gate is one of them (search spec 6.15).

@@ -162,19 +162,31 @@ struct LayoutTests {
     #expect(Day.weekday(Day.from(2026, 12, 1)) == 2)
   }
 
+  /// Given the days on screen, then the line, the years under it and the whole line read in the language's own order and form,
+  /// never put together by hand: American English puts the month first, German its day with a point, and a range across
+  /// years names each year once, with its own day.
   @Test func theTimeOnScreen() {
-    let w = DateText(locale: .init(identifier: "en_US"), today: Make.today)
-    func r(_ a: (Int, Int, Int), _ b: (Int, Int, Int), _ by: Grouping) -> [String] {
+    func words(_ locale: String) -> DateText { DateText(locale: .init(identifier: locale), today: Make.today) }
+    // The languages' thin spaces around a dash, as plain spaces, so the expectations can be read.
+    func plain(_ s: String) -> String { s.replacingOccurrences(of: "\u{2009}", with: " ").replacingOccurrences(of: "\u{202F}", with: " ") }
+    func r(_ w: DateText, _ a: (Int, Int, Int), _ b: (Int, Int, Int), _ by: Grouping) -> [String] {
       let x = w.range(Day.from(a.0, a.1, a.2), Day.from(b.0, b.1, b.2), by)
-      return [x.0, x.1]
+      return [x.main, x.under, x.whole].map(plain)
     }
-    #expect(r((2024, 3, 9), (2024, 3, 9), .day) == ["9 March", "2024"], "no weekday: one day is as long as several")
-    #expect(r((2024, 3, 2), (2024, 3, 9), .day) == ["2 – 9 March", "2024"])
-    #expect(r((2023, 12, 30), (2024, 1, 2), .day) == ["30 Dec – 2 Jan", "2023 – 2024"])
-    #expect(r((2024, 3, 2), (2024, 3, 9), .month) == ["March", "2024"])
-    #expect(r((2024, 1, 2), (2024, 3, 9), .month) == ["Jan – Mar", "2024"])
-    #expect(r((2019, 1, 2), (2024, 3, 9), .year) == ["2019 – 2024", ""])
-    #expect(r((2024, 3, 9), (2024, 1, 2), .month) == ["Jan – Mar", "2024"], "oldest first")
-    #expect(w.long(Make.today) == "Tuesday 1 December" && w.long(Day.from(2025, 1, 5)) == "Sun 5 January 2025")
+    let us = words("en_US")
+    #expect(r(us, (2024, 3, 9), (2024, 3, 9), .day) == ["March 9", "2024", "March 9, 2024"], "no weekday: one day is as long as several")
+    #expect(r(us, (2024, 3, 2), (2024, 3, 9), .day) == ["March 2 – 9", "2024", "March 2 – 9, 2024"])
+    #expect(r(us, (2023, 12, 30), (2024, 1, 2), .day) == ["Dec 30, 2023 – Jan 2, 2024", "", "Dec 30, 2023 – Jan 2, 2024"])
+    #expect(r(us, (2024, 1, 12), (2026, 1, 21), .day)[2] == "Jan 12, 2024 – Jan 21, 2026", "it read 12 Jan – 21 Jan 2024 – 2026")
+    #expect(r(us, (2024, 3, 2), (2024, 3, 9), .month) == ["March", "2024", "March 2024"])
+    #expect(r(us, (2024, 1, 2), (2024, 3, 9), .month) == ["Jan – Mar", "2024", "Jan – Mar 2024"])
+    #expect(r(us, (2019, 1, 2), (2024, 3, 9), .year) == ["2019 – 2024", "", "2019 – 2024"])
+    #expect(r(us, (2024, 3, 9), (2024, 1, 2), .month) == ["Jan – Mar", "2024", "Jan – Mar 2024"], "oldest first")
+    #expect(us.long(Make.today) == "Tuesday, December 1" && us.long(Day.from(2025, 1, 5)) == "Sun, January 5, 2025")
+    #expect(us.month(2026 * 12 + 10) == "November 2026")
+    let de = words("de_DE")
+    #expect(r(de, (2024, 3, 2), (2024, 3, 9), .day) == ["2.–9. März", "2024", "2.–9. März 2024"])
+    #expect(r(de, (2024, 1, 12), (2026, 1, 21), .day)[2] == "12. Jan. 2024 – 21. Jan. 2026")
+    #expect(de.long(Make.today) == "Dienstag, 1. Dezember" && de.long(Day.from(2025, 1, 5)) == "So., 5. Januar 2025")
   }
 }

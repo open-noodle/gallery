@@ -38,7 +38,7 @@ public struct DeletedOnServer: Hashable, Sendable {
 
 /// Deletes photos that the server deleted from this device, and nothing else: no other plan reaches it, and it takes only what
 /// was offered as `DeletedOnServer`. Each one is read again first and must still be the bytes the server had; the system then
-/// asks the user. `DeviceDeletionSwitch` stays off for everything else.
+/// asks the user. Not behind `DeviceDeletionSwitch`.
 public protocol DeletedOnServerRemoval: Sendable {
   func remove(_ photos: [DeletedOnServer]) async -> CopyDeletion
 }

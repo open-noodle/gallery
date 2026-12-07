@@ -11,7 +11,7 @@ final class ListSearchTests: XCTestCase {
   private func launch(_ args: [String]) {
     app = XCUIApplication()
     app.launchArguments = ["-shell", "YES"] + args
-    app.launch()
+    app.launchWhole()
   }
 
   private func id(_ identifier: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: identifier).firstMatch }
@@ -127,8 +127,8 @@ final class ListSearchTests: XCTestCase {
     member.tapWhenStill()
     sleep(1)
     let value = field.value as? String ?? ""
-    // A token is an attachment in the field's value; its words ("with Anna") are checked on the screenshots.
-    XCTAssertEqual(value, "\u{FFFC}", "one member's token, and the @ gone")
+    // The field reads its tokens as words (the system read each as "￼"), then what is typed: nothing here.
+    XCTAssertEqual(value, "with Anna", "one member's token, and the @ gone")
     close()
     XCTAssertFalse(id("space-filter").exists, "the filter row went with the search")
     XCTAssertTrue(shows("Empty"), "every space back")

@@ -392,8 +392,10 @@ struct SearchContractTests {
       let got = try await SearchCalls(server.caller).capabilities()
       let answer = Self.set[features].answer as! [String: Any]
       let favorites = answer["searchFavoritesAcrossSpaces"] as? Bool == true
-      // The flags that are on, by the answer's names; stock's answer cannot be read, so it has none (search spec 6.15).
-      let on = want.isGallery ? Set(answer.filter { $0.value as? Bool == true }.keys) : []
+      // The flags that are on, by the answer's names; stock's answer cannot be read in our form, so of it only smart search,
+      // which every server says, is read (search spec 6.15).
+      let on = want.isGallery
+        ? Set(answer.filter { $0.value as? Bool == true }.keys) : answer["smartSearch"] as? Bool == true ? ["smartSearch"] : []
       #expect(got == SearchServer(
             isGallery: want.isGallery, hasOptions: want.hasOptions, localTakenRange: want.localTakenRange,
             favoritesAcrossSpaces: favorites, features: on

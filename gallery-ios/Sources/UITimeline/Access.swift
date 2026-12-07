@@ -234,7 +234,7 @@ extension GridView {
     onScroll(offset)
     wake()
     let t =
-      timeRange.map { [$0.main, $0.under].filter { !$0.isEmpty }.joined(separator: ", ") }
+      timeRange.map(\.whole)
       ?? [mark.main, mark.sub].joined(separator: " ")
     UIAccessibility.post(notification: .pageScrolled, argument: t)
     return true

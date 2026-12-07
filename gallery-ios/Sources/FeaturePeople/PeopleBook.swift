@@ -152,11 +152,12 @@ import UITimeline
       var now = said[key] ?? ServerSaid()
       now.value = found.people
       now.readAt = found.readAt
+      now.isKept = true
       said[key] = now
     }
   }
 
-  private static func isOver(_ error: AppError) -> Bool {
+  static func isOver(_ error: AppError) -> Bool {
     switch error {
     case .forbidden, .gone: true
     default: false

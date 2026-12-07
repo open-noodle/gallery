@@ -26,6 +26,7 @@ struct AppSettingsTests {
       $0.libraryView = .spaces
       $0.dayHeadings = true
       $0.memoryLane = false
+      $0.rememberPlaces = true
       $0.density = 4
       $0.preferRemote = true
       $0.storageIndicator = false
@@ -90,6 +91,17 @@ struct AppSettingsTests {
     #expect(kept.theme == .system && kept.accent == .pink && kept.haptics && kept.libraryView == .both && kept.density == 2)
     #expect(AppSettingsPort(Store("{")).value == AppSettings())
     #expect(AppSettingsPort(Store()).value == AppSettings())
+  }
+
+  /// Albums and spaces open at their top unless asked to remember where they were (owner, 2026-12-06), also for settings
+  /// saved before there was a choice; once chosen, it is kept.
+  @Test func albumsAndSpacesOpenAtTheirTopUntilAskedToRemember() throws {
+    #expect(!AppSettings().rememberPlaces)
+    #expect(!AppSettingsPort(Store(#"{"dayHeadings":true}"#)).value.rememberPlaces)
+    var on = AppSettings()
+    on.rememberPlaces = true
+    let text = String(decoding: try JSONEncoder().encode(on), as: UTF8.self)
+    #expect(AppSettingsPort(Store(text)).value.rememberPlaces)
   }
 
   /// Settings saved before there was a choice show memories on the timeline, as a new install does.

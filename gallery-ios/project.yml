@@ -158,6 +158,7 @@ targets:
       - { package: GalleryKit, product: FeatureCleanup }
       - { package: GalleryKit, product: FeatureLibrary }
       - { package: GalleryKit, product: FeatureSearch }
+      - { package: GalleryKit, product: FeatureConnect }
     info:
       path: Bench/App/Info.plist
       properties:

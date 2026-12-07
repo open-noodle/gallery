@@ -3,11 +3,15 @@ import UIMotion
 /// The time on screen: a line, what stands under it, and which way it rolls.
 public struct TimeRange: Hashable, Sendable {
   public let main: String, under: String
+  /// Both as one line, in the language's order, where they stand together: "Jan 12, 2024 – Jan 21, 2026", never the line
+  /// and the years one after the other.
+  public let whole: String
   /// The newest day on screen.
   public let day: Int
-  public init(main: String, under: String, day: Int) {
+  public init(main: String, under: String, whole: String? = nil, day: Int) {
     self.main = main
     self.under = under
+    self.whole = whole ?? [main, under].filter { !$0.isEmpty }.joined(separator: " ")
     self.day = day
   }
 }

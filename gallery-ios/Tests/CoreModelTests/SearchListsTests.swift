@@ -200,6 +200,29 @@ struct SearchListsTests {
     #expect(!SearchOptions.unsupported.isPending(.people) && !SearchOptions.unsupported.facetsSupported)
   }
 
+  /// Given Anna, Ben and Clara with photos of their own, when Anna is chosen and the narrowed list has only her, then Ben and
+  /// Clara stay, with nothing, after her: the People picker greys them rather than dropping them, so the user can see whom
+  /// to switch to (#910). The same holds for tags; a new answer that has them again gives their counts back.
+  @Test func peopleAndTagsAChoiceLeavesOutStayGreyed() {
+    var options = SearchOptions(), all = SearchOptionsPart(), anna = SearchOptionsPart()
+    all.people = [Self.person("Anna", 8), Self.person("Ben", 8), Self.person("Clara", 8)]
+    all.tags = [SearchTagOption(SearchTag(id: "t1", value: "kyoto"), count: 4), SearchTagOption(SearchTag(id: "t2", value: "lisbon"), count: 3)]
+    anna.people = [Self.person("Anna", 8)]
+    anna.tags = [SearchTagOption(SearchTag(id: "t1", value: "kyoto"), count: 2)]
+    options.merge(all)
+    options.merge(anna)
+    #expect(options.lists.people?.map(\.person.name) == ["Anna", "Ben", "Clara"])
+    #expect(options.lists.people?.map(\.count) == [8, 0, 0])
+    #expect(options.lists.tags?.map(\.count) == [2, 0])
+    let sheet = PeopleSheet(
+      options.lists.people, filters: { var f = SearchFilters(); f.toggle(all.people![0].person); return f }(), fixed: nil,
+      recentIds: [], prefs: SearchSheetPrefs(), typed: "")
+    #expect(sheet.selected.map(\.name) == ["Anna"] && sheet.matches.map(\.person.name) == ["Ben", "Clara"])
+    #expect(sheet.matches.allSatisfy { $0.count == 0 }, "greyed")
+    options.merge(all)
+    #expect(options.lists.people?.map(\.count) == [8, 8, 8], "counts come back with an answer that has them")
+  }
+
   @Test func eachListIsItsOwnDimension() {
     let parts: [(SearchDimension, (inout SearchOptionsPart) -> Void)] = [
       (.total, { $0.total = 0 }), (.time, { $0.months = [] }), (.people, { $0.people = [] }), (.tags, { $0.tags = [] }),

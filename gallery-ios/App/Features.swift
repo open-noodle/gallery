@@ -397,7 +397,7 @@ import UITimeline
     folders = FolderBrowser(.live(caller, connection, session, timelines: core.library.timelines), strings: strings)
 
     // Backup's screens (10). Photos the server deleted may be deleted from the device too, through their own checked path and
-    // the system's question; `DeviceDeletionSwitch` stays off for everything else (owner, 2026-12-03).
+    // the system's question (owner, 2026-12-03). Free up space (33) deletes through the same checked deletion as the actions.
     let devicePictures = core.library.pictures
     backup = BackupModel(BackupPorts(
       backup: core.backup, background: core.background, catalog: core.library.device, links: connection, sessions: core.sessions,
@@ -405,7 +405,8 @@ import UITimeline
       albumSync: LinkedAlbums(core.sessions, db, log: log, transport: transport) { sync.request() },
       closed: core.extensionUploads.state,
       deletedOnServer: PhotoDeleter.deletedOnServer(),
-      thumbnail: { row, side in await devicePictures.picture(row, short: side) }
+      thumbnail: { row, side in await devicePictures.picture(row, short: side) },
+      freeUp: DatabaseFreeUp(db, core.sessions.state), deviceDeletion: core.deviceDeletion
     ))
     let searchCalls = SearchCalls(caller)
     search = SearchFeature(SearchPorts(results: searchCalls, options: searchCalls, local: core.library.timelines, rows: core.library.serverRows))

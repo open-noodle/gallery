@@ -11,7 +11,7 @@ final class SearchPickerTests: XCTestCase {
   private func launch(_ args: [String] = []) {
     app = XCUIApplication()
     app.launchArguments = ["-shell", "YES"] + args
-    app.launch()
+    app.launchWhole()
   }
 
   private func id(_ identifier: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: identifier).firstMatch }
@@ -104,6 +104,31 @@ final class SearchPickerTests: XCTestCase {
     was = changed(from: was, grid: grid, "Places cleared")
     closeSheet()
     XCTAssertFalse(id("quick-places").isSelected, "Places is off again")
+  }
+
+  /// Given Zoe, who is never in a photo with Ben, when Ben is chosen in People, then Zoe stays in the picker, greyed and not
+  /// tappable, instead of vanishing (#910), and the others stay too; taking Ben back makes her tappable again.
+  func testPeopleAChoiceLeavesNothingStayGreyed() {
+    launch(["-lonePerson", "YES"])
+    openSearch()
+    let was = count.label
+    tapId("quick-people")
+    let zoe = id("person-Zoe")
+    XCTAssertTrue(zoe.waitForExistence(timeout: 10), "Zoe is offered")
+    XCTAssertTrue(zoe.isEnabled)
+    let grid = top()
+    tapId("person-Ben")
+    let withBen = changed(from: was, grid: grid, "Ben")
+    sleep(1)
+    XCTAssertTrue(zoe.exists, "Zoe stays")
+    XCTAssertFalse(zoe.isEnabled, "greyed: she has no photo with Ben")
+    XCTAssertTrue(id("person-Anna").exists && id("person-Anna").isEnabled, "Anna, with photos with Ben, stays as she was")
+    tapId("person-Ben")
+    // The whole library again: the count it had before.
+    expectation(for: NSPredicate(format: "label == %@", was), evaluatedWith: count)
+    waitForExpectations(timeout: 10)
+    XCTAssertNotEqual(withBen, was)
+    XCTAssertTrue(zoe.waitForExistence(timeout: 5) && zoe.isEnabled, "Zoe can be chosen again")
   }
 
   /// Given Favorites among the quick filters, a tap turns it on and the count changes; another turns it off again.

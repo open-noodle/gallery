@@ -77,7 +77,7 @@ struct SearchCount: View {
       Text(text).monospacedDigit().lineLimit(1)
         .contentTransition(policy.reduced ? .opacity : .numericText(value: Double(model.results?.answer.total ?? 0)))
         .animation(policy.move(Motion.snappy), value: text)
-      Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(.secondary).accessibilityHidden(true)
+      Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(.secondary).symbolSays(text)
     }
     .contentShape(.capsule)
   }
@@ -205,7 +205,7 @@ public struct SearchLayer: View {
     .animation(policy.fade(Motion.quick), value: model.isFailed)
     .animation(policy.fade(Motion.quick), value: isSelecting)
     .animation(policy.move(Motion.snappy), value: model.isTyping)
-    .onChange(of: model.isBusy, initial: true) { _, busy in model.grid?.isDimmed = busy }
+    .onChange(of: model.showsOther, initial: true) { _, other in model.grid?.isDimmed = other }
     .onDisappear { shell.isSearching = false }
     .onAppear {
       // Toasts stand above the field and the bar (6.7.1).
@@ -261,7 +261,7 @@ public struct SearchLayer: View {
     } label: {
       HStack(spacing: 4) {
         // In the label colour, not the accent: over glass on a dark photo the accent reads poorly.
-        Image(systemName: session.scope.symbol).imageScale(.small).foregroundStyle(Color.primary)
+        Image(systemName: session.scope.symbol).imageScale(.small).foregroundStyle(Color.primary).symbolSays(name)
         // As wide as the name, up to the most it may take. Once filters are set, or at accessibility text sizes, the name would
         // leave the tokens and what is typed too little room: the symbol stands for it (the page shows the name above), and
         // VoiceOver still reads it.
@@ -270,7 +270,7 @@ public struct SearchLayer: View {
             .frame(maxWidth: Approved.Search.scopeWidth, alignment: .leading)
             .fixedSize(horizontal: true, vertical: false)
         }
-        Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(Color.secondary)
+        Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(Color.secondary).symbolSays(name)
       }
       .font(.subheadline.weight(.semibold))
     }
@@ -359,6 +359,18 @@ final class TokenField: UISearchTextField {
   /// Typing is open: the keyboard belongs here. A field made with typing already open (search opened from a selection, 6.10)
   /// may not be in a window yet when asked, and a field out of a window refuses; it takes the keyboard once it is in one.
   var wantsFocus = false
+  /// The tokens' words, for VoiceOver: the system reads each token as "￼".
+  var spokenTokens: [String] = []
+
+  /// The filters as words, then what is typed: "Anna, Kyoto, dogs".
+  override var accessibilityValue: String? {
+    get {
+      let typed = text ?? ""
+      let said = spokenTokens + (typed.isEmpty ? [] : [typed])
+      return said.isEmpty ? super.accessibilityValue : said.joined(separator: ", ")
+    }
+    set { super.accessibilityValue = newValue }
+  }
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
@@ -454,6 +466,7 @@ struct SystemSearchField: UIViewRepresentable {
     coordinator.parent = self
     if coordinator.shown != tokens {
       coordinator.shown = tokens
+      field.spokenTokens = tokens.map(\.text)
       field.tokens = tokens.map { shown in
         let icon = shown.picture.map { Self.round(UIImage(cgImage: $0.image)) } ?? UIImage(systemName: shown.symbol)
         let token = UISearchToken(icon: icon, text: shown.text)
@@ -469,7 +482,9 @@ struct SystemSearchField: UIViewRepresentable {
         }
       }
     }
-    if field.text != text { field.text = text }
+    // Not while the field is telling what was typed: an update SwiftUI makes in the middle of that still reads the text from
+    // before it, and wrote it back over the letter just typed (typing "fail" fast gave "fal").
+    if !coordinator.isReporting, field.text != text { field.text = text }
     if field.placeholder != placeholder { field.placeholder = placeholder }
     field.wantsFocus = isEditing
     if isEditing, !field.isFirstResponder {
@@ -499,10 +514,14 @@ struct SystemSearchField: UIViewRepresentable {
     weak var field: UISearchTextField?
     /// The token selected when a tap began: a second tap on it takes it away.
     private var selectedAtTouch: Int?
+    /// The field is telling what was typed.
+    private(set) var isReporting = false
 
     init(_ parent: SystemSearchField) { self.parent = parent }
 
     @objc func changed(_ field: UITextField) {
+      isReporting = true
+      defer { isReporting = false }
       parent.text = field.text ?? ""
       if let field = field as? UISearchTextField { sync(field) }
     }

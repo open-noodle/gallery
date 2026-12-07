@@ -39,11 +39,11 @@ struct CheckedDeletionTests {
 
   private func sha1(_ text: String) -> Data { Data(Insecure.SHA1.hash(data: Data(text.utf8))) }
 
+  /// What the app makes is allowed as the switch says; off, it does nothing and asks nobody.
   @Test func offItDoesNothingAndAsksNobody() async {
     let key = DeviceKey(phone.add("a"))
-    let off = CheckedDeletion(phone, phone, server: server, remover: remover)
-    #expect(!DeviceDeletionSwitch.isOn && !off.isAllowed)
-    for deletion in [off, deletion(allowed: false)] {
+    #expect(CheckedDeletion(phone, phone, server: server, remover: remover).isAllowed == DeviceDeletionSwitch.isOn)
+    for deletion in [deletion(allowed: false)] {
       #expect(await deletion.deleteEverywhere([key]).deleted.isEmpty)
       #expect(await deletion.check([key]).sure.isEmpty)
       let version = DeviceVersion(adjustedAt: nil, createdAt: 0, width: nil, height: nil, resourceName: "")

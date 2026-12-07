@@ -117,7 +117,7 @@ struct PeopleStandIn: View {
         }
       }
       .navigationDestination(for: PersonRef.self) { ref in
-        PersonPage(PersonModel(book, ref)) {
+        KeptPersonPage(book: book, ref: ref) {
           ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 90), spacing: 2)], spacing: 2) {
               ForEach(0..<24, id: \.self) { n in
@@ -138,6 +138,20 @@ struct PeopleStandIn: View {
         showsAll = UserDefaults.standard.string(forKey: "page") == "people"
       }
     }
+  }
+}
+
+/// A person's page whose model lasts as long as the page, as the app's (`Kept` in its registry): a destination is described
+/// again whenever the shell changes, and a model made there each time is a new one that was never asked.
+struct KeptPersonPage<Photos: View>: View {
+  let book: PeopleBook
+  let ref: PersonRef
+  @ViewBuilder let photos: () -> Photos
+  @State private var model: PersonModel?
+
+  var body: some View {
+    ZStack { if let model { PersonPage(model, photos: photos) } }
+      .onAppear { if model == nil { model = PersonModel(book, ref) } }
   }
 }
 
@@ -204,6 +218,9 @@ final class BenchPeople: PeopleServer, OwnPeople, FacePictures {
   func people(of user: RemoteId, minimumFaces: Int) async throws -> [Person] { Self.people.filter { $0.ref.space == nil } }
 
   func people(on asset: RemoteId) async throws -> [Person] { Array(Self.people.filter { $0.ref.space == nil }.prefix(3)) }
+
+  /// The bench syncs no space people: a space's list is the server's, as against a server without the space people streams.
+  func people(in space: RemoteId, of user: RemoteId, minimumFaces: Int) async throws -> [Person]? { nil }
 
   /// A fixture photo stands for a face, where the fixtures are there.
   func picture(of ref: PersonRef, version: String?) async -> Data? {

@@ -21,6 +21,10 @@ public protocol OwnPeople: Sendable {
   func people(of user: RemoteId, minimumFaces: Int) async throws -> [Person]
   /// On one of the viewer's own photos.
   func people(on asset: RemoteId) async throws -> [Person]
+  /// The people of `space` as its list on the server has them, built from what the space people streams synced for `user`
+  /// (specs/2026-12-04-space-people-sync-design.md). Nil where the last stream did not bring them in full: an older server, one
+  /// whose lines could not all be read, or another account's database.
+  func people(in space: RemoteId, of user: RemoteId, minimumFaces: Int) async throws -> [Person]?
 }
 
 /// The picture of a face. Nil where there is none, or it cannot be had.

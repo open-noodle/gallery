@@ -11,7 +11,7 @@ final class SearchTests: XCTestCase {
   private func launch(_ args: [String] = []) {
     app = XCUIApplication()
     app.launchArguments = ["-shell", "YES"] + args
-    app.launch()
+    app.launchWhole()
   }
 
   private func element(_ predicate: NSPredicate, timeout: Double = 10) -> XCUIElement? {
@@ -189,13 +189,15 @@ final class SearchTests: XCTestCase {
     scrollResults("smart search")
   }
 
-  /// A server that cannot be reached: the failure is said, with Retry.
+  /// A server that cannot be reached: the failure is said, with Retry, and the count gives no number of the photos still
+  /// under it, which are not the answer (search spec 6.3).
   func testAFailureOffersRetry() {
     launch()
     openSearch()
     field.tap()
     field.typeText("fail\n")
     XCTAssertTrue(id("search-retry").waitForExistence(timeout: 10), "retry offered")
+    XCTAssertEqual(count.label, "Failed", "no count of photos that are not the answer")
   }
 
   /// Given a search with a text in Months, when the app ends in the background and opens again, then the search is open again
@@ -212,8 +214,8 @@ final class SearchTests: XCTestCase {
     app.terminate()
     launch(["-restore", "YES"])
     XCTAssertTrue(field.waitForExistence(timeout: 15), "the search is open again")
-    // The text is the query's token now (search spec 6.7), and the field's own text is empty: one token, nothing typed.
-    XCTAssertEqual(field.value as? String, "\u{FFFC}")
+    // The text is the query's token now (search spec 6.7), read as its words, and the field's own text is empty.
+    XCTAssertEqual(field.value as? String, "“dogs”")
     expectation(for: NSPredicate(format: "label == %@", found), evaluatedWith: count)
     waitForExpectations(timeout: 10)
     scrollResults("restored")

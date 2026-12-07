@@ -63,7 +63,8 @@
   },
   "tests": {
     "CoreDeviceTests": ["CoreModel", "CoreAPI", "CoreDevice", "CoreDB"],
-    "CoreBackupTests": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreDB", "CoreSync", "CoreDevice", "CoreBackup", "ShareHandOver"],
+    "CoreBackupTests": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreREST", "CoreDB", "CoreSync", "CoreDevice", "CoreBackup", "ShareHandOver"],
+    "CoreSyncTests": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreDB", "CoreSync", "CoreREST"],
     "FixtureTests": ["CoreModel"], "GraphTests": [],
     "SearchFlowTests": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreREST", "CoreDB", "CoreSync", "CSQLite", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline", "FeatureAlbums", "FeatureSearch", "FeatureShell"]
   },

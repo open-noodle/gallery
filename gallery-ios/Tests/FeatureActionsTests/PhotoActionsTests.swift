@@ -238,10 +238,13 @@ func eventually(_ what: Comment = "", _ fits: @MainActor () -> Bool) async throw
     w.screen.answer = false
     #expect(await !w.actions.perform(plan, .action(.delete), on: w.stage))
     #expect(w.server.asked.count == before && w.stage.events.isEmpty && w.toasts.current == nil)
-    #expect(w.screen.asked.first?.1 == ["These items will be permanently deleted from the server.", "The copy on this device stays."])
+    #expect(w.screen.asked.first?.1 == [
+      "These items will be permanently deleted from the server and deleted from Photos on this device, with iCloud Photos also from "
+        + "iCloud and your other devices. Recently Deleted keeps the copies for up to 30 days.",
+    ])
     w.screen.answer = true
     #expect(await w.actions.perform(plan, .action(.delete), on: w.stage))
-    #expect(w.server.asked.last == .deleteForGood([id(1)]))
+    #expect(w.server.asked.last == .deleteForGood([id(1)], copies: [DeviceKey("d")]))
   }
 
   /// 16d: declining the system's question leaves everything as it was, and nothing is said.
@@ -277,7 +280,9 @@ func eventually(_ what: Comment = "", _ fits: @MainActor () -> Bool) async throw
     #expect(actions.isDisabled(.action(.archive)) && actions.isDisabled(.addTo) && !actions.isDisabled(.action(.share)))
     #expect(!w.actions.isDisabled(.action(.archive)))
     #expect(actions.policy(ActionPlace(.photos)).policy.readOnly)
-    #expect(!actions.can(.addTo) && !actions.can(.action(.upload)) && !actions.can(.action(.tag)) && !actions.can(.action(.removeDeviceCopy)))
+    #expect(!actions.can(.addTo) && !actions.can(.action(.upload)) && !actions.can(.action(.tag)))
+    // The switch alone says who removes copies; in view-only mode no bar is shown at all.
+    #expect(actions.can(.action(.removeDeviceCopy)) == DeviceDeletionSwitch.isOn)
     #expect(actions.can(.action(.share)) && actions.can(.action(.stack)))
   }
 
@@ -391,7 +396,7 @@ func eventually(_ what: Comment = "", _ fits: @MainActor () -> Bool) async throw
     let w = World()
     w.screen.answer = false
     let plan = try w.plan(.lock, [w.row(1, device: true)])
-    #expect(plan.mutation == .lock([id(1)]) && plan.mutation.copies.isEmpty, "the device copy stays until slice 11")
+    #expect(plan.mutation == .lock([id(1)], copies: [DeviceKey("d")]) && plan.question?.text == [S.action_remove_copies_alert])
     #expect(await !w.actions.perform(plan, .action(.lock), on: w.stage))
     #expect(w.server.asked.isEmpty && w.stage.events.isEmpty)
   }

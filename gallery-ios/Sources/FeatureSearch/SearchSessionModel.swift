@@ -106,6 +106,10 @@ public final class SearchSessionModel {
   /// The answer for what is asked now is still to come.
   public var isBusy: Bool { session != nil && !keepsPage && (results?.state ?? .loading) == .loading }
 
+  /// The grid shows something else than the answer: it is still to come, or it failed before any of it came. The photos
+  /// there are dimmed (search spec 6.3), and no count is given of them.
+  public var showsOther: Bool { isBusy || isFailed && results?.hasAnswer != true }
+
   /// Photos are selected in the grid searched.
   public var selectedCount: Int { grid?.selected ?? 0 }
 
@@ -167,6 +171,10 @@ public final class SearchSessionModel {
     starting = Task { [feature] in
       let server = await self.readServer()
       guard !Task.isCancelled, self.asked == ask else { return }
+      // A text or a similar photo the server cannot search (smart search off) is dropped before it is asked for: restored,
+      // recalled or flowing in, it would only fail.
+      let fitted = now.state.fitted(to: server)
+      if fitted != now.state { return self.change { $0.state = fitted } }
       target.show(feature.timeline(now.scope, now.state, on: server, beside: Self.page(now.scope)))
       self.results = target.results
     }
@@ -304,7 +312,7 @@ public final class SearchSessionModel {
         strings)
     }
     return SearchWords.count(
-      busy: isBusy, total: results?.answer.total, shown: results?.index.size ?? 0, scope: session.scope, state: session.state,
+      busy: isBusy, failed: isFailed && results?.hasAnswer != true, total: results?.answer.total, shown: results?.index.size ?? 0, scope: session.scope, state: session.state,
       grouping: grouping, strings
     )
   }

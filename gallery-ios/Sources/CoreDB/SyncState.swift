@@ -54,7 +54,8 @@ extension Transaction {
     try execute("DELETE FROM sync_held")
     try execute("DELETE FROM patch")
     try execute(
-      "UPDATE sync_state SET account = NULL, generation = NULL, resetting = 0, completed_at = NULL, completed_mark = NULL"
+      "UPDATE sync_state SET account = NULL, generation = NULL, resetting = 0, completed_at = NULL, completed_mark = NULL, "
+        + "space_people = 0"
     )
   }
 
@@ -66,9 +67,10 @@ extension Transaction {
 
   /// `SyncCompleteV1` of `session`. After a reset, what the resync did not bring is gone; returns how many rows went. Links of
   /// device albums to albums the server no longer has go too. What `held` may have brought is left stale, for a later stream to
-  /// settle, and the reset goes on until then.
+  /// settle, and the reset goes on until then. `spacePeople`: the stream asked for the people of spaces and none of their lines
+  /// was held back, so that a space's list can be built here.
   @discardableResult
-  public func completeSync(_ session: Session, now: Int64, held: HeldBack = HeldBack()) throws -> Int {
+  public func completeSync(_ session: Session, now: Int64, held: HeldBack = HeldBack(), spacePeople: Bool = false) throws -> Int {
     guard try sql.isCurrent(session) else { throw WrongSessionError() }
     try settlePatches(now: now)
     let resetting = try long("SELECT resetting FROM sync_state") == 1
@@ -82,7 +84,9 @@ extension Transaction {
     let unsettled = try resetting && held.keep.contains {
       try long("SELECT EXISTS (SELECT 1 FROM \($0.table) WHERE mark < \(mark))") != 0
     }
-    try execute("UPDATE sync_state SET resetting = ?1, completed_at = ?2, completed_mark = mark", unsettled, now)
+    try execute(
+      "UPDATE sync_state SET resetting = ?1, completed_at = ?2, completed_mark = mark, space_people = ?3", unsettled, now, spacePeople
+    )
     try execute("DELETE FROM sync_held")
     for (type, decides) in held.types { try execute("INSERT INTO sync_held VALUES (?1, ?2)", type, decides) }
     let account = try accountId(session.account)

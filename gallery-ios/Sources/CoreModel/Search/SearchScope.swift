@@ -192,6 +192,20 @@ public struct SearchServer: Hashable, Sendable {
   }
 
   public static let stock = SearchServer(isGallery: false, hasOptions: false, localTakenRange: false)
+
+  /// `/search/smart`, which text and similar-photo searches read (6.3). A server that has it off answers 400 to both.
+  public var hasSmartSearch: Bool { features.contains("smartSearch") }
+}
+
+extension SearchState {
+  /// What this server can run of it: without smart search, a text or similar-photo query is dropped and its filters stay, so
+  /// that a search restored, recalled or flowing in never asks for what the server refuses.
+  public func fitted(to server: SearchServer) -> SearchState {
+    guard isQueryMode, !server.hasSmartSearch else { return self }
+    var fitted = self
+    fitted.clearQuery()
+    return fitted
+  }
 }
 
 /// Today, and the zone it is today in.

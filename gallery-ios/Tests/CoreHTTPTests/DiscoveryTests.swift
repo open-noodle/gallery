@@ -145,6 +145,23 @@ struct DiscoveryTests {
     #expect(secure.requests.isEmpty && other.requests.isEmpty)
   }
 
+  /// Given a server with plain http only, when its address is typed without a scheme, then https is tried first and fails,
+  /// and the server is found over http, for the sign-in form to warn about. With https typed, or with a password in the
+  /// address, plain http is never tried.
+  @Test func anAddressTypedWithoutASchemeIsTriedOverHTTPWhenHTTPSFails() async throws {
+    let server = try await LocalServer()
+    let typed = "127.0.0.1:\(server.port)"
+    let found = try await Discovery(wire()) { _ in [] }.resolve(try #require(ServerAddress.parse(typed)))
+    guard case let .found(endpoint) = found else { Issue.record("not found: \(found)"); return }
+    #expect(endpoint.text == "http://127.0.0.1:\(server.port)/api" && !endpoint.isHTTPS)
+    let asked = server.requests.count
+    let typedSecure = try await Discovery(wire()) { _ in [] }.resolve(try #require(ServerAddress.parse("https://" + typed)))
+    #expect({ if case .found = typedSecure { false } else { true } }(), "https typed is https only")
+    let withPassword = try await Discovery(wire()) { _ in [] }.resolve(try #require(ServerAddress.parse("me:pw@" + typed)))
+    #expect({ if case .found = withPassword { false } else { true } }(), "a password typed goes over https only")
+    #expect(server.requests.count == asked, "neither reached the plain server")
+  }
+
   @Test func aServerThatTricklesIsGivenUpAfterFiveSeconds() async throws {
     let server = try await LocalServer()
     server.set("/.well-known/immich", .trickling(#"{"api":{"endpoint":"/api"}}"#))

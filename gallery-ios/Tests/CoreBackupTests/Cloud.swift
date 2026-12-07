@@ -353,7 +353,9 @@ final class Cloud: Sendable {
   private func check(_ user: String, _ request: Received) -> Reply {
     let asked = request.json["assets"] as? [[String: String]] ?? []
     let results = asked.map { asked -> [String: Any] in
-      let sha1 = asked["checksum"] ?? "", id = asked["id"] ?? ""
+      // Hex or base64, as Immich takes both (`fromChecksum`).
+      let given = asked["checksum"] ?? "", id = asked["id"] ?? ""
+      let sha1 = given.count == 28 ? Data(base64Encoded: given).map(hex) ?? given : given
       return state.withLock { state in
         let found = Self.find(state, user, sha1, isGallery: isGallery)
         state.events.append(.checked(sha1, wanted: found == nil))

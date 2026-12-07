@@ -190,7 +190,8 @@ public final class SpaceScene {
     grid.badgeRules = BadgeRules(notBackedUp: settings.storageIndicator, spaces: false)
     if let target = spaces.target(of: id) {
       grid.restore(.init(place: GridPlace(key: target, y: Approved.Hero.height), density: TimelineModel.openingDensity(kept: settings.density) ?? Density.initial, mode: .all))
-    } else if let place = spaces.place(of: id) {
+    } else if settings.rememberPlaces, let place = spaces.place(of: id) {
+      // Where it was left only when asked; else at its top (owner, 2026-12-06).
       grid.restore(place)
     } else if let density = TimelineModel.openingDensity(kept: settings.density) {
       grid.restore(.init(place: nil, density: density, mode: .all))

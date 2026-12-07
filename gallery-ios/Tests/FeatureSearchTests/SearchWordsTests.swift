@@ -44,6 +44,13 @@ struct SearchWordsTests {
     #expect(says(nil, shown: 200, .photos(), set) == "200 photos", "a smart search without a total yet: what it shows")
   }
 
+  /// Given a search whose answer failed before any of it came, then the count says it failed and gives no number: the photos
+  /// under it are the page's or the previous answer's, not this one's (6.3; it read "0 photos" over a full grid).
+  @Test func aFailureBeforeAnyAnswerIsNoCount() {
+    let failed = SearchWords.count(busy: false, failed: true, total: nil, shown: 0, scope: .photos(), state: SearchState(), grouping: nil, en)
+    #expect(failed == "Failed")
+  }
+
   @Test func nothingMatchesOnlyOnceTheWholeAnswerIsIn() {
     #expect(SearchWords.isNothing(loading: false, total: 0, isComplete: true))
     #expect(!SearchWords.isNothing(loading: true, total: 0, isComplete: true))

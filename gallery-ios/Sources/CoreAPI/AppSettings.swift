@@ -38,6 +38,8 @@ public struct AppSettings: Hashable, Sendable {
   public var dayHeadings = false
   /// Memories above the first day of the timeline. Their own page stays either way; the account's switch turns both off.
   public var memoryLane = true
+  /// An album or a space opens where it was left. Off, as the owner chose (2026-12-06): each opens at its top.
+  public var rememberPlaces = false
   /// Nil: as it comes.
   public var density: Int?
   public var preferRemote = false
@@ -103,7 +105,7 @@ public struct AppSettings: Hashable, Sendable {
 extension AppSettings: Codable {
   private enum Keys: String, CodingKey {
     case theme, accent, colorful, haptics, spacesInBar, bar, barWide, readOnly, libraryView, dayHeadings, density, preferRemote
-    case memoryLane
+    case memoryLane, rememberPlaces
     case storageIndicator, spaceBadges, thumbnailLimit, previewLimit, albumSort, albumSortReverse, albumGrid, spaceSort, spaceSortReverse
     case spaceAlbumSort, spaceAlbumSortReverse, cleanupPrefs
     case loadOriginal, tapToNavigate, autoplay, loopVideos, originalVideo, dataSaver, videosStartMuted, liveText, viewsHDR
@@ -126,6 +128,7 @@ extension AppSettings: Codable {
     libraryView = LibraryView(rawValue: read(.libraryView, "")) ?? standard.libraryView
     dayHeadings = read(.dayHeadings, standard.dayHeadings)
     memoryLane = read(.memoryLane, standard.memoryLane)
+    rememberPlaces = read(.rememberPlaces, standard.rememberPlaces)
     density = read(.density, standard.density)
     preferRemote = read(.preferRemote, standard.preferRemote)
     storageIndicator = read(.storageIndicator, standard.storageIndicator)
@@ -176,6 +179,7 @@ extension AppSettings: Codable {
     try box.encode(libraryView.rawValue, forKey: .libraryView)
     try box.encode(dayHeadings, forKey: .dayHeadings)
     try box.encode(memoryLane, forKey: .memoryLane)
+    try box.encode(rememberPlaces, forKey: .rememberPlaces)
     try box.encodeIfPresent(density, forKey: .density)
     try box.encode(preferRemote, forKey: .preferRemote)
     try box.encode(storageIndicator, forKey: .storageIndicator)

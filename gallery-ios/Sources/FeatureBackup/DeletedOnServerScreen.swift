@@ -181,7 +181,7 @@ private struct DeletedRow: View {
   }
 }
 
-private struct DeviceThumb: View {
+struct DeviceThumb: View {
   let row: RowKey
   let load: @Sendable (RowKey, Int) async -> CGImage?
   @State private var image: CGImage?

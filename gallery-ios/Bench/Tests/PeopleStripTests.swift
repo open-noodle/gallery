@@ -27,6 +27,7 @@ import XCTest
     let ben = Person(PersonRef(RemoteId(high: 2, low: 2)), name: "Ben", birthDate: nil, updatedAt: "v1", photos: nil, isFavorite: false)
 
     func people(of user: RemoteId, minimumFaces: Int) async throws -> [Person] { [] }
+    func people(in space: RemoteId, of user: RemoteId, minimumFaces: Int) async throws -> [Person]? { nil }
     func people(on asset: RemoteId) async throws -> [Person] {
       own.append(asset)
       return [anna, ben]

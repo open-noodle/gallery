@@ -45,15 +45,18 @@ public struct PlainField: View {
   @Binding private var text: String
   private let content: Content
   private let prompt: String?
+  /// The field's, and "-show" after it the Show password button's: one set on the whole would name both the same.
+  private let identifier: String?
   @State private var isShown = false
   @Environment(\.strings) private var tr
   @Environment(\.scenePhase) private var phase
 
-  public init(_ title: String, text: Binding<String>, content: Content, prompt: String? = nil) {
+  public init(_ title: String, text: Binding<String>, content: Content, prompt: String? = nil, identifier: String? = nil) {
     self.title = title
     _text = text
     self.content = content
     self.prompt = prompt
+    self.identifier = identifier
   }
 
   private var isSecret: Bool { content == .password || content == .newPassword }
@@ -81,11 +84,15 @@ public struct PlainField: View {
       .autocorrectionDisabled()
       .modifier(Keyboard(content: content))
       .opacity(Self.hides(content, text, in: phase) ? 0 : 1)
+      // A field with a prompt is read by its prompt alone, which is an example, not its name.
+      .accessibilityLabel(title)
+      .modifier(Identified(identifier))
       if isSecret {
         Button(isShown ? tr(S.hide_password) : tr(S.show_password), systemImage: isShown ? "eye.slash" : "eye") { isShown.toggle() }
           .labelStyle(.iconOnly)
           .buttonStyle(.borderless)
           .frame(minWidth: 44, minHeight: 44)
+          .modifier(Identified(identifier.map { "\($0)-show" }))
       }
     }
   }
@@ -105,6 +112,16 @@ public struct PlainField: View {
       #else
         view
       #endif
+    }
+  }
+
+  /// An identifier where one is given; none set otherwise, so that one set on the whole still reaches the field.
+  private struct Identified: ViewModifier {
+    let identifier: String?
+    init(_ identifier: String?) { self.identifier = identifier }
+
+    @ViewBuilder func body(content: PlainField.Identified.Content) -> some View {
+      if let identifier { content.accessibilityIdentifier(identifier) } else { content }
     }
   }
 }

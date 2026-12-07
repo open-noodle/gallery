@@ -12,7 +12,14 @@ import UIMotion
   var body: some Scene {
     WindowGroup {
       Group {
-        if UserDefaults.standard.bool(forKey: "shell") { BenchShell(t: timeline, o: Options()) } else { Root(t: timeline, o: Options()) }
+        if UserDefaults.standard.bool(forKey: "connect") {
+          // -connect YES: the sign-in form (Connecting.swift).
+          ConnectStandIn().environment(\.strings, timeline.model.strings)
+        } else if UserDefaults.standard.bool(forKey: "shell") {
+          BenchShell(t: timeline, o: Options())
+        } else {
+          Root(t: timeline, o: Options())
+        }
       }
       // -colorful 1: the pages take a little of the accent, as the setting does.
       .environment(\.isColorful, UserDefaults.standard.bool(forKey: "colorful"))

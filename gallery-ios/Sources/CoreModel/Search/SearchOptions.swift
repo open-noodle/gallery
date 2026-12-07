@@ -170,13 +170,24 @@ public struct SearchOptions: Hashable, Sendable {
     lists.availability = part.availability ?? lists.availability
     lists.total = part.total ?? lists.total
     lists.months = part.months ?? lists.months
-    lists.people = part.people ?? lists.people
+    // People and tags are narrowed by their own filter too: once one is chosen, the others it has no photo with stay, as
+    // having nothing, so they are greyed rather than gone and the user can still switch (#910).
+    lists.people = part.people.map { Self.keeping($0, lists.people, id: \.person.filterId) {
+      SearchPersonOption($0.person, count: 0, isPet: $0.isPet)
+    } } ?? lists.people
     lists.hasUnnamedPeople = part.hasUnnamedPeople ?? lists.hasUnnamedPeople
-    lists.tags = part.tags ?? lists.tags
+    lists.tags = part.tags.map { Self.keeping($0, lists.tags, id: \.tag.id) { SearchTagOption($0.tag, count: 0) } } ?? lists.tags
     lists.countries = part.countries ?? lists.countries
     lists.cameras = part.cameras ?? lists.cameras
     lists.ratings = part.ratings ?? lists.ratings
     lists.mediaTypes = part.mediaTypes ?? lists.mediaTypes
+  }
+
+  /// `new`, then what `old` had and `new` lacks, as having nothing.
+  private static func keeping<T, ID: Hashable>(_ new: [T], _ old: [T]?, id: (T) -> ID, empty: (T) -> T) -> [T] {
+    guard let old else { return new }
+    let ids = Set(new.map(id))
+    return new + old.filter { !ids.contains(id($0)) }.map(empty)
   }
 
   /// A new round: the lists stay until replaced, so options never vanish while one is picked; the stale mark and the error go.

@@ -57,3 +57,87 @@ jobs:
       - name: Tests
         # SwiftPM caches the manifest, and a test folder it does not know is skipped without a word.
         run: swift test --manifest-cache none --no-parallel
+
+  screens:
+    name: Screen tests (bench grid and UI tests)
+    # By hand only for now: the job needs a runner whose Xcode has the iOS 27 SDK and an iOS 27 simulator runtime, and it has
+    # not run on one yet. It also needs the bench's fixtures (below), which are not in git.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    # The whole set takes about 45 minutes one class after another on a fast Mac; a hosted runner is slower.
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ./gallery-ios
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          token: ${{ github.token }}
+
+      - name: Select Xcode 27
+        run: |
+          xcode=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$xcode" ]; then
+            echo "::error::No Xcode 27 on this runner: $(ls -d /Applications/Xcode*.app | tr '\n' ' ')"
+            exit 1
+          fi
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+          xcrun simctl list runtimes iOS
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the API client and the strings
+        run: node tools/openapi.mjs && node tools/strings.mjs
+
+      # The bench's photos (prototypes/native-ios/fx, about 72 MB) are made from the public demo server by the Android
+      # prototype's fetch_fixtures.py, which is not in git, and what it makes follows the demo's library of the day. The tests
+      # need the copy they were written against: an archive of it, at the URL and with the SHA-256 the repository variables
+      # name.
+      - name: Fixtures
+        env:
+          FX_URL: ${{ vars.GALLERY_IOS_FIXTURES_URL }}
+          FX_SHA256: ${{ vars.GALLERY_IOS_FIXTURES_SHA256 }}
+        run: |
+          if [ -z "$FX_URL" ] || [ -z "$FX_SHA256" ]; then
+            echo "::error::Set GALLERY_IOS_FIXTURES_URL and GALLERY_IOS_FIXTURES_SHA256 to an archive of prototypes/native-ios/fx"
+            exit 1
+          fi
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/fx.tar.gz" "$FX_URL"
+          echo "$FX_SHA256  $RUNNER_TEMP/fx.tar.gz" | shasum -a 256 -c -
+          mkdir -p ../prototypes/native-ios
+          tar -xzf "$RUNNER_TEMP/fx.tar.gz" -C ../prototypes/native-ios
+          test -f ../prototypes/native-ios/fx/fixtures.json
+
+      - name: Simulator
+        run: tools/test-sim.sh ios_ci_phone
+
+      - name: Screen tests
+        run: >-
+          tools/grid-tests.sh ios_ci_phone BenchTests
+          BenchDrive/ScrollTests BenchDrive/ScrollSearchTests BenchDrive/ScrollPickerTests BenchDrive/ScrollTypingTests
+          BenchDrive/ScrollActingTests BenchDrive/ScrollFiltersTests BenchDrive/ScrollListTests BenchDrive/SearchTests
+          BenchDrive/SearchPickerTests BenchDrive/FiltersPageTests BenchDrive/FiltersEditTests BenchDrive/TypingTests
+          BenchDrive/SearchScopeTests BenchDrive/SearchActionTests BenchDrive/ListSearchTests BenchDrive/ListBehaviourTests
+          BenchDrive/ViewerAccessTests BenchDrive/MovingListTests
+
+      - name: Keep the results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gallery-ios-screen-tests
+          path: |
+            gallery-ios/build/tests/Logs/Test/*.xcresult
+            gallery-ios/build/grid-tests-ios_ci_phone.log
+          retention-days: 7

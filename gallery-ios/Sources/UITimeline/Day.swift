@@ -34,52 +34,88 @@ public enum Day {
   static func length(_ y: Int, _ m: Int) -> Int { from(m == 12 ? y + 1 : y, m == 12 ? 1 : m + 1, 1) - from(y, m, 1) }
 }
 
-/// The words of dates, in one language. `today` decides where a year is left out.
+/// The words of dates, in one language, each in the order and form the language has for it: never put together by hand,
+/// which read "Sunday 29 November" in American English. `today` decides where a year is left out.
 public struct DateText: Sendable {
+  /// As a month is named on its own: some languages name it otherwise inside a date.
   public let months: [String], shortMonths: [String]
-  let initials: [String], days: [String], shortDays: [String]
+  let initials: [String]
   let today: Int
+  private let formats: Formats
 
   public init(locale: Locale = .current, today: Int? = nil) {
     let f = DateFormatter()
     f.locale = locale
     f.calendar = Calendar(identifier: .gregorian)
     func names(_ list: [String]?, _ n: Int) -> [String] { list.flatMap { $0.count == n ? $0 : nil } ?? (1...n).map { "\($0)" } }
-    months = names(f.monthSymbols, 12)
-    shortMonths = names(f.shortMonthSymbols, 12)
-    initials = names(f.veryShortMonthSymbols, 12)
-    days = names(f.weekdaySymbols, 7)
-    shortDays = names(f.shortWeekdaySymbols, 7)
+    months = names(f.standaloneMonthSymbols, 12)
+    shortMonths = names(f.shortStandaloneMonthSymbols, 12)
+    initials = names(f.veryShortStandaloneMonthSymbols, 12)
+    formats = Formats(locale)
     let c = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: Date())
     self.today = today ?? Day.from(c.year ?? 1970, c.month ?? 1, c.day ?? 1)
   }
 
+  /// A day with its weekday, and its year where it is not this one: "Sunday, November 29", "Sun, January 5, 2025".
   public func long(_ day: Int) -> String {
-    let c = Day.civil(day)
-    return c.y == Day.civil(today).y
-      ? "\(days[Day.weekday(day)]) \(c.d) \(months[c.m - 1])" : "\(shortDays[Day.weekday(day)]) \(c.d) \(months[c.m - 1]) \(c.y)"
+    formats.span(day, day, Day.civil(day).y == Day.civil(today).y ? "EEEEdMMMM" : "EEEdMMMMy")
   }
 
-  /// What is on screen from the oldest day a to the newest b: a line to read and the year under it. A list in another
-  /// order hands them over the other way round.
-  func range(_ a: Int, _ b: Int, _ by: Grouping) -> (String, String) {
-    let x = Day.civil(min(a, b)), y = Day.civil(max(a, b))
-    let years = x.y == y.y ? "\(y.y)" : "\(x.y) – \(y.y)"
+  /// What is on screen from the oldest day a to the newest b: a line to read, the years under it, and the two as one line
+  /// where they stand together. A list in another order hands them over the other way round.
+  func range(_ a: Int, _ b: Int, _ by: Grouping) -> (main: String, under: String, whole: String) {
+    let lo = min(a, b), hi = max(a, b)
+    let x = Day.civil(lo), y = Day.civil(hi)
+    let years = formats.span(lo, hi, "y"), sameMonth = x.y == y.y && x.m == y.m
+    // Across years the language puts each year with its own day or month, and nothing is left to say under the line.
+    let under = x.y == y.y ? years : ""
     switch by {
-    case .year: return (years, "")
+    case .year: return (years, "", years)
     case .month:
-      return (x.y == y.y && x.m == y.m ? months[y.m - 1] : "\(shortMonths[x.m - 1]) – \(shortMonths[y.m - 1])", years)
+      return (formats.span(lo, hi, sameMonth ? "MMMM" : "MMM"), under, formats.span(lo, hi, sameMonth ? "MMMMy" : "MMMy"))
     case .day:
       // No weekday: one day reads as long as several, so the line does not grow and shrink as it rolls (owner, 2026-12-05).
-      if a == b { return ("\(y.d) \(months[y.m - 1])", years) }
-      let line =
-        x.y == y.y && x.m == y.m
-        ? "\(x.d) – \(y.d) \(months[y.m - 1])" : "\(x.d) \(shortMonths[x.m - 1]) – \(y.d) \(shortMonths[y.m - 1])"
-      return (line, years)
+      return (formats.span(lo, hi, sameMonth ? "dMMMM" : "dMMM"), under, formats.span(lo, hi, sameMonth ? "dMMMMy" : "dMMMy"))
     }
   }
 
-  public func month(_ m: Int) -> String { "\(months[m % 12]) \(m / 12)" }
+  /// Year * 12 + month - 1, as the language names a month of a year: "November 2026", "2026年11月".
+  public func month(_ m: Int) -> String {
+    let day = Day.from(m / 12, m % 12 + 1, 1)
+    return formats.span(day, day, "MMMMy")
+  }
+
+  /// The language's own forms, one interval formatter per template, made once and shared: formatting only reads them.
+  private final class Formats: @unchecked Sendable {
+    private let locale: Locale
+    private let lock = NSLock()
+    private var made: [String: DateIntervalFormatter] = [:]
+
+    init(_ locale: Locale) { self.locale = locale }
+
+    /// From day a to day b, both wall-clock days; one day where they are the same.
+    func span(_ a: Int, _ b: Int, _ template: String) -> String {
+      lock.lock()
+      defer { lock.unlock() }
+      let f = made[template] ?? make(template)
+      // Noon, so that no zone rule moves it to another day.
+      func date(_ day: Int) -> Date { Date(timeIntervalSince1970: Double(day) * 86_400 + 43_200) }
+      return f.string(from: date(a), to: date(b))
+    }
+
+    private func make(_ template: String) -> DateIntervalFormatter {
+      let f = DateIntervalFormatter()
+      var calendar = Calendar(identifier: .gregorian)
+      calendar.timeZone = .gmt
+      calendar.locale = locale
+      f.locale = locale
+      f.calendar = calendar
+      f.timeZone = .gmt
+      f.dateTemplate = template
+      made[template] = f
+      return f
+    }
+  }
 }
 
 extension Comparable {

@@ -219,7 +219,9 @@ final class LevelLayer: Still {
     }
     let a = Int((-ox / s / g.pitch).rounded(.down)), b = Int(((width - ox - 0.5) / s / g.pitch).rounded(.down))
     fill(view, lo, hi, a, max(a, b))
-    stick((view.head + LevelLayer.stickGap - oy) / s)
+    // From where the layer stands, which at rest is on a whole pixel: from the offset, the chip under the title moved by a
+    // fraction of a pixel whenever the photos above it changed or scrolled by.
+    stick((view.stickTop + LevelLayer.stickGap - y) / s + base)
   }
 
   /// How far under the title the chip of the year (or month) on screen stays.

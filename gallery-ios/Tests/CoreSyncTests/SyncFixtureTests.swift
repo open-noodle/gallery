@@ -146,7 +146,12 @@ struct SyncFixtureTests {
       let file = Repo.json("gallery-android/fixtures/sync/\(scenario)/scenario.json")
       for sync in file["syncs"]?.items ?? [] { seen.formUnion((sync["expected"]?["tables"]?.fields ?? [:]).keys) }
     }
-    #expect(seen == Set(RemoteTable.allCases.map(\.table)))
+    // The Flutter app that records them leaves the people of spaces alone; `SyncHeldTests.spacePeople` has their lines.
+    let nativeOnly: Set<String> = [
+      "shared_space_person", "shared_space_person_face", "shared_space_person_alias", "face_identity_favorite", "person_identity",
+    ]
+    #expect(seen == Set(RemoteTable.allCases.map(\.table)).subtracting(nativeOnly))
     #expect(seen.isSubset(of: schema.keys))
+    #expect(nativeOnly.isSubset(of: schema.keys), "the shared schema has them, as Android's")
   }
 }

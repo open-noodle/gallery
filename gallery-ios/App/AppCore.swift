@@ -93,6 +93,9 @@ final class AppCore: Sendable {
   let cache: DatabaseServerCache
   /// Favorites, archive, trash and the rest, asked of the server and written here (16).
   let mutations: SyncedMutations
+  /// Photos of this device deleted by the actions, the locked folder and Free up space (16d, 30.3, 33): behind
+  /// `DeviceDeletionSwitch`, each copy read and the server asked first.
+  let deviceDeletion: any DeviceDeletion
   let share: ShareFolder
   let downloads: PhotoDownloads
   let memories: LiveMemories
@@ -194,8 +197,11 @@ final class AppCore: Sendable {
     )
     library = Library(db, sessions, connection, appSettings, base)
     let sessions = sessions, sync = sync
+    let deviceDeletion = PhotoDeleter.checked(server: SessionCopyCheck(sessions.state) { connection.transport($0) })
+    self.deviceDeletion = deviceDeletion
     mutations = SyncedMutations(
-      sessions, connection, db, log: log, capabilities: { facts.state.value.capabilities }, onChanged: { sync.request() }
+      sessions, connection, db, log: log, device: deviceDeletion, capabilities: { facts.state.value.capabilities },
+      onChanged: { sync.request() }
     )
     let files: @Sendable () -> (any FileSource)? = {
       if case let .active(session) = sessions.state.value { ServerFiles(connection, session) } else { nil }

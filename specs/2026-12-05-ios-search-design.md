@@ -162,7 +162,7 @@ One **search session** exists at a time. It is owned above the pages (the shell,
   - Totals and month counts follow the Flutter spec.
 - **Rows (C3).** Each result maps to its local row by remote id (`TimelinePort.row(of:)`). A result with no local row (not yet synced, or a space photo the device has not received) shows from the server's answer: its thumbnail comes by remote id, and the viewer fetches the asset when opened (iOS row 21.8). Slice 21a proves this before any screen work.
 - **Warm-up:** the unfiltered availability and options for the Library are requested when the Photos tab first shows, so the first search opens with counts ready (Flutter rule).
-- **Busy:** until the answer for the current filters arrives, the grid keeps the previous answer, dimmed, and the count reads "Searching…". A failure shows as `Notice(.problem)` with a `.button(.secondary)` Retry.
+- **Busy:** until the answer for the current filters arrives, the grid keeps the previous answer, dimmed, and the count reads "Searching…". A failure shows as `Notice(.problem)` with a `.button(.secondary)` Retry. A failure before any answer came reads "Failed" in the count, never "0 photos", and the grid stays dimmed.
 - **Nothing matches:** the app's `EmptyMessage` (`UIDesign/Shell.swift:356`) says so, with up to two `.button(.secondary)` actions that drop the filter bringing most back, for example "Without Berlin · 23 photos". Each widget gives its "count without me" from the options already loaded (6.15). If those aren't loaded, the action is "Clear filters".
 - **The count capsule** shows the total: "412 photos", or "38 matches" on a page.
   - It uses `SelectionHeader`'s capsule (`.headline`, `.monospacedDigit()`, numeric-text transition, 44 pt glass; `Chrome.swift:319-324`), made a `Menu` like the pending-uploads capsule (`FeatureAlbums/AlbumScreens.swift:445-458`), with a chevron that shows it opens. The menu has two sections, each an inline `Picker` with a checkmark on the current choice:
@@ -215,7 +215,7 @@ A system sheet with medium and large detents, and background interaction enabled
   - The search field.
   - All / People / Pets, shown only when the scope has pets.
   - The **Recent** row: the seven most recently updated people (iOS row 21.5).
-  - A 4-column grid of faces with names and counts. Chosen people are ringed with a tick and sorted first, and "Showing photos with all of them" appears when two or more are chosen.
+  - A 4-column grid of faces with names and counts. Chosen people are ringed with a tick and sorted first, and "Showing photos with all of them" appears when two or more are chosen. People a choice leaves with nothing stay in the grid, greyed with a count of 0, and so do tags in their picker (#910).
   - The sheet's menu sorts by most photographed or A to Z, with unnamed people last.
   - Space scopes list space people (`SearchScope.usesSpacePeople`, made `public`).
 - **When:**
@@ -351,7 +351,7 @@ This replaces Flutter's "Manage sections" (iOS row 21.4): hiding stays, and coll
 **Opening it.**
 - Tapping the field opens the keyboard. The quick filter bar gives way to a **list panel**: a glass surface above the field, with no dim behind it (4.8). Its sections are `List` sections, and its rows are the Library's rows (icon, title, secondary count; `FeatureShell/LibraryScreen.swift:113-130`), or `AlbumRow` with `PhotoCover` for albums and spaces.
 - A **prefix row** in the field's `inputAccessoryView` reads **@ People · # Tags · / Albums · > Actions**; each inserts its prefix, since the iOS keyboard keeps symbols behind "123".
-- The round button beside the field becomes "hide keyboard" (chevron down). Hiding the keyboard returns to the bar and keeps the tokens.
+- The round button beside the field becomes "hide keyboard" (chevron down). Hiding the keyboard returns to the bar and keeps the tokens; text typed and not run is cleared.
 
 **The field** holds the scope control (6.8), then one token per active filter, then the text.
 - Tapping a filter token selects it; a second tap, Backspace or the VoiceOver action removes it. The system field draws no ✕ on a token. The field's clear button clears the text, never the filters.
@@ -373,9 +373,9 @@ This replaces Flutter's "Manage sections" (iOS row 21.4): hiding stays, and coll
 2. **Filters:** up to four matches from the widgets' `suggest` (6.15): people, places (countries and cities), tags, years, decades, months, cameras, media, favorites. Each shows its icon and the count it would leave. Tapping one adds the token and clears the text. A match that would leave nothing is greyed.
 3. **Albums & spaces:** the next matches. Tapping a row moves the search there (6.8); with photos selected, it has a small **+ N** button.
 4. **Actions:** up to three matches, once at least 2 letters are typed (6.7.1).
-5. **Photos that look like "…"**: smart search with the text. The query shows as a "“…”" token. This row is **always** listed once text is typed, even when the text matches a filter exactly, because the user may want photos that look like "Kyoto" rather than photos taken there (owner, 2026-12-05).
+5. **Photos that look like "…"**: smart search with the text. The query shows as a "“…”" token. This row is **always** listed once text is typed, even when the text matches a filter exactly, because the user may want photos that look like "Kyoto" rather than photos taken there (owner, 2026-12-05). On a server without smart search the row is greyed with "Smart search is unavailable" and Return does not run it; a restored or recalled search the server cannot run is dropped.
 
-**Return** *(owner, 2026-12-05)*: when exactly one Filters row's name equals the typed text (case and diacritics ignored), Return applies that suggestion, so "Kyoto" + Return filters by the place. Otherwise Return runs "Photos that look like". The row Return will run shows a "return" hint, so the user always sees which one it is, and the other stays one tap away.
+**Return** *(owner, 2026-12-05)*: when exactly one Filters row's name equals the typed text (case and diacritics ignored), Return applies that suggestion, so "Kyoto" + Return filters by the place. Otherwise Return runs "Photos that look like". The row Return will run shows a "return" hint, so the user always sees which one it is, and the other stays one tap away. It is always in view: "Photos that look like" stands below the scrolling list, and an exact match inside the list is scrolled to.
 
 **Prefixes.**
 - `@` lists only people (faces, counts), `#` only tags, `/` the scope list (6.8), and `>` every action.

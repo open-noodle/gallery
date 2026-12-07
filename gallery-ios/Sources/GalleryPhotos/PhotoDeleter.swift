@@ -18,9 +18,15 @@ public struct PhotoDeleter: PhotoRemover, DeletedOnServerRemover {
 
   public func remove(_ allowance: DeletedOnServerAllowance) async throws -> Set<DeviceKey> { try await delete(allowance.photos) }
 
-  /// The one thing the app makes of this: deletion of what the server deleted, behind its checks.
+  /// Deletion of what the server deleted, behind its checks.
   public static func deletedOnServer() -> any DeletedOnServerRemoval {
     DeletedOnServerCopies(SystemPhotoLibrary(), SystemPhotoReader(), remover: PhotoDeleter())
+  }
+
+  /// What the plans of the actions, the locked folder and Free up space delete through (16d, 30.3, 33): the switch, and for a
+  /// copy its bytes read now and `server` asked now.
+  public static func checked(server: any CopyCheck) -> any DeviceDeletion {
+    CheckedDeletion(SystemPhotoLibrary(), SystemPhotoReader(), server: server, remover: PhotoDeleter())
   }
 
   private func delete(_ photos: [DeviceKey]) async throws -> Set<DeviceKey> {

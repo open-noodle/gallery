@@ -54,7 +54,7 @@ struct TypingTests {
     SearchScopeEntry(.space(RemoteId(high: 2, low: 2)), name: "Family recipes", count: 318),
   ]
 
-  static let server = SearchServer(isGallery: true, hasOptions: true, localTakenRange: true)
+  static let server = SearchServer(isGallery: true, hasOptions: true, localTakenRange: true, features: ["smartSearch"])
 
   /// Results actions and Go to, as App registers them, and four of the selection's.
   static let actions: [TypingAction] = [
@@ -209,6 +209,8 @@ struct TypingTests {
     let many = Self.context {
       var part = SearchOptionsPart()
       part.tags = (1...9).map { (n: Int) in SearchTagOption(SearchTag(id: "b\(n)", value: "beach\(n)"), count: n) }
+      // Its own options: merged into the others, their tags would stay as having nothing (#910).
+      $0.options = SearchOptions()
       $0.options.merge(part)
     }
     #expect(titles(section("filters", sections("beach", many))) == ["beach9", "beach8", "beach7", "beach6"], "four, the most first")
@@ -258,6 +260,21 @@ struct TypingTests {
       #expect(sections(text).last?.items.map(\.primary) == [.lookLike(text)], "\(text)")
     }
     #expect(sections("  ").isEmpty, "spaces are nothing typed")
+  }
+
+  /// Given a server with smart search off, when text is typed, then "Photos that look like" is greyed with the reason and runs
+  /// nothing, so Return does nothing either, while a filter whose name is the text still applies. Before the server has said
+  /// what it can do, the row is greyed too, without a reason (spec 8: server gates fail closed).
+  @Test func smartSearchOffIsGreyedAndReturnDoesNotRunIt() {
+    let off = Self.context { $0.server = SearchServer(isGallery: true, hasOptions: true, localTakenRange: true) }
+    let row = sections("kyo", off).last?.items.first
+    #expect(row?.id == "smart" && row?.isGreyed == true && row?.primary == nil && row?.isReturn == false)
+    #expect(row?.subtitle == .plain(.key("cmdk_smart_unavailable")))
+    #expect(registry.returnEffect("kyo", off) == nil, "Return runs nothing")
+    #expect(registry.returnEffect("KYOTO", off).map { if case .addFilter(.places, _) = $0 { true } else { false } } == true)
+    let unknown = sections("kyo", Self.context { $0.server = nil }).last?.items.first
+    #expect(unknown?.isGreyed == true && unknown?.primary == nil && unknown?.subtitle == nil)
+    #expect(registry.returnEffect("kyo", Self.context { $0.server = nil }) == nil)
   }
 
   // MARK: Return

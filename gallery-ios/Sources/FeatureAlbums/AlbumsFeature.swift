@@ -163,7 +163,8 @@ public final class AlbumScene {
     let settings = albums.ports.settings.value
     grid.headings = settings.dayHeadings
     grid.badgeRules = BadgeRules(notBackedUp: settings.storageIndicator, spaces: settings.spaceBadges)
-    if let place = albums.place(of: id) {
+    if settings.rememberPlaces, let place = albums.place(of: id) {
+      // Where it was left only when asked; else at its top (owner, 2026-12-06).
       grid.restore(place)
     } else if let density = TimelineModel.openingDensity(kept: settings.density) {
       grid.restore(.init(place: nil, density: density, mode: .all))

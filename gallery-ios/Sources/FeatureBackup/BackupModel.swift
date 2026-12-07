@@ -33,6 +33,9 @@ public struct BackupPorts: Sendable {
   public let deletedOnServer: any DeletedOnServerRemoval
   /// A device photo's picture, its shorter side about `side` pixels; nil: none.
   public let thumbnail: @Sendable (RowKey, Int) async -> CGImage?
+  /// What Free up space offers (33). Nil, or without deletion of photos of this device, it is not shown.
+  public let freeUp: (any FreeUpSource)?
+  public let deviceDeletion: any DeviceDeletion
 
   public init(
     backup: any Backup, background: any BackgroundBackups, catalog: any DeviceCatalog, links: any ServerLinks,
@@ -40,8 +43,11 @@ public struct BackupPorts: Sendable {
     now: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) },
     closed: LiveValue<UploadExtensionState> = .fixed(.none),
     deletedOnServer: any DeletedOnServerRemoval = NoDeletedOnServerRemoval(),
-    thumbnail: @escaping @Sendable (RowKey, Int) async -> CGImage? = { _, _ in nil }
+    thumbnail: @escaping @Sendable (RowKey, Int) async -> CGImage? = { _, _ in nil },
+    freeUp: (any FreeUpSource)? = nil, deviceDeletion: any DeviceDeletion = NoDeviceDeletion()
   ) {
+    self.freeUp = freeUp
+    self.deviceDeletion = deviceDeletion
     self.deletedOnServer = deletedOnServer
     self.thumbnail = thumbnail
     self.closed = closed
@@ -157,8 +163,13 @@ public final class BackupModel {
 
   @ObservationIgnored let ports: BackupPorts
   @ObservationIgnored private var verifying: Task<Void, Never>?
+  /// Free up space (33): its choices last as long as the screens.
+  @ObservationIgnored public let freeUp: FreeUpModel
 
-  public init(_ ports: BackupPorts) { self.ports = ports }
+  public init(_ ports: BackupPorts) {
+    self.ports = ports
+    freeUp = FreeUpModel(source: ports.freeUp, deletion: ports.deviceDeletion, now: ports.now)
+  }
 
   public var said: Said { say(situation) }
   public var problems: [Problem] { problemsOf(situation, system) }
