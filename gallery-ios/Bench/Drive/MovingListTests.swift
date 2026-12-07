@@ -90,9 +90,13 @@ final class MovingListTests: XCTestCase {
   /// A Mac too busy to draw for a while after a change (a run of four simulators beside a build): the fling went on as it
   /// would have, slower by the time that passed. It once read as stopped ("a fling was stopped" by a merge, load 66).
   func testABusyMacStopsNoFling() throws {
-    launch("merge,insertOne", ["-stall", "0.4"], every: "0.6")
-    app.swipeUp(velocity: .fast)
-    app.swipeUp(velocity: .fast)
+    launch("merge,insertOne", ["-stall", "0.25"], every: "0.4")
+    // Enough flings that changes land in some of them while they go fast.
+    for _ in 0..<3 {
+      app.swipeUp(velocity: .fast)
+      app.swipeUp(velocity: .fast)
+      app.swipeDown(velocity: .fast)
+    }
     let r = try report()
     XCTAssertGreaterThan(r.flingsWatched, 0, "a fling watched through a change")
     check(r, "busy")

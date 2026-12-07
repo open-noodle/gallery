@@ -12,7 +12,7 @@ import UIKit
     var jump = 0.0
     /// Photos on screen that lost their picture in a change.
     var blank = 0
-    /// Flings that came to a stop, or lost half their speed within three frames, in a change.
+    /// Flings a change stopped: the scroll view no longer coasting once it is in, or three frames later while it would still go.
     var stopped = 0
     /// Flings fast enough to tell.
     var flingsWatched = 0
@@ -104,6 +104,8 @@ import UIKit
     }
     let clock = CACurrentMediaTime()
     t.model.update(next)
+    // Whether the scroll view still coasts once the change is in: what stopping a fling is.
+    let coasting = s.isDecelerating
     // -stall S: the main thread busy for S seconds right after each change, while what it changed is drawn, as on a Mac
     // running four simulators and more: no frame comes meanwhile.
     if Self.stall > 0 { DispatchQueue.main.async { Thread.sleep(forTimeInterval: Self.stall) } }
@@ -129,26 +131,24 @@ import UIKit
         "\(move) \(lost.compactMap { t.index.find($0) }.sorted()) of \(chosen.count), \(sweep) then \(v.sweepNow)")
     }
     if flying {
-      // A fling that was going must still be, unless it reached an end or a finger: over the first three frames after the
-      // change it goes at least half as fast as an undisturbed fling would by then. A busy Mac draws those frames late: a fixed
-      // 90 ms wait saw none or one, read a speed of 0 from the frame before the change, and counted a fling that went on as
-      // stopped (`testABusyMacStopsNoFling`). A fling slows by itself every millisecond (`decelerationRate`), so the time the
-      // frames took counts.
+      // A fling that was going must still be, unless it reached an end or a finger: what stops one ends the scroll view's
+      // coasting, at once or over the next frames (three, however late a busy Mac draws them). Speeds read from the frames
+      // said nothing reliable there: a fixed 90 ms wait saw none or one and read a speed of 0, and a main thread stalled
+      // between frames moves the scroll view by frames, not by time, so a fling that went on read as half as fast.
       let before = pace.window
       pace.forget()
       let deadline = CACurrentMediaTime() + 2
       while pace.frames < 3 && CACurrentMediaTime() < deadline { try? await Task.sleep(for: .milliseconds(8)) }
       let after = pace.window
-      let rate = Double(s.decelerationRate.rawValue)
-      let undisturbed = before.speed * pow(rate, (after.at - before.at) * 1000)
+      // How fast an undisturbed fling would go by now (`decelerationRate` every millisecond): one this slow ends by itself.
+      let undisturbed = before.speed * pow(Double(s.decelerationRate.rawValue), (after.at - before.at) * 1000)
       let end = v.offset < 4 || v.offset > Double(s.contentSize.height) + Double(s.contentInset.top) - Double(s.bounds.height) - 4
-      // Too few frames, or a fling that would have nearly stopped anyway, says nothing.
-      guard pace.frames >= 3, abs(undisturbed) > 200, !s.isTracking, !v.scrubbing, !end else { return }
+      guard !s.isTracking, !v.scrubbing, !end else { return }
       report.flingsWatched += 1
-      if abs(after.speed) < abs(undisturbed) / 2 || after.speed * before.speed < 0 {
+      if !coasting || (!s.isDecelerating && abs(undisturbed) > 400) {
         report.stopped += 1
         report.why.append(
-          "stopped \(move): \(Int(before.speed)) pt/s, \(Int(after.speed)) \(Int((after.at - before.at) * 1000)) ms later where it would go \(Int(undisturbed))")
+          "stopped \(move): \(Int(before.speed)) pt/s, \(coasting ? "coasting" : "not coasting") after the change, \(s.isDecelerating ? "coasting" : "not coasting") \(Int((after.at - before.at) * 1000)) ms later where it would go \(Int(undisturbed))")
       }
     }
   }
