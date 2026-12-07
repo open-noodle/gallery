@@ -13,6 +13,8 @@ import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/services/asset.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/extensions/platform_extensions.dart';
+import 'package:immich_mobile/gallery/backup/background_upload_batch.dart';
+import 'package:immich_mobile/gallery/backup/failed_upload_cooldown.dart';
 import 'package:immich_mobile/infrastructure/repositories/backup.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/local_asset.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
@@ -160,21 +162,14 @@ class BackgroundUploadService {
 
     _logger.info("Found ${candidates.length} backup candidates for background tasks");
 
-    const batchSize = 100;
-    final batch = candidates.take(batchSize).toList();
-    final List<UploadTask> tasks = [];
-
-    for (final asset in batch) {
-      final task = await getUploadTask(asset);
-      if (task != null) {
-        tasks.add(task);
-      }
-    }
-
-    if (tasks.isNotEmpty && !shouldAbortQueuingTasks) {
-      _logger.info("Enqueuing ${tasks.length} background upload tasks");
-      await enqueueTasks(tasks);
-    }
+    final enqueued = await enqueueBackgroundBatch(
+      candidates,
+      buildTask: getUploadTask,
+      enqueue: enqueueTasks,
+      shouldStop: () => shouldAbortQueuingTasks,
+      cooldown: FailedUploadCooldown.load(),
+    );
+    _logger.info("Enqueued $enqueued background upload tasks");
   }
 
   /// Cancel all ongoing background uploads and reset the upload queue

@@ -85,6 +85,10 @@ class BackgroundWorkerApiImpl: BackgroundWorkerFgHostApi {
   
   private static func handleBackgroundRefresh(task: BGAppRefreshTask) {
     scheduleRefreshWorker()
+    if ContinuedBackupApiImpl.isRunning {
+      task.setTaskCompleted(success: true)
+      return
+    }
     // If another task is running, cede the background time back to the OS
     if taskSemaphore.wait(timeout: .now()) == .success {
       // Restrict the refresh task to run only for a maximum of (maxSeconds) seconds
@@ -96,6 +100,10 @@ class BackgroundWorkerApiImpl: BackgroundWorkerFgHostApi {
   
   private static func handleBackgroundProcessing(task: BGProcessingTask) {
     scheduleProcessingWorker()
+    if ContinuedBackupApiImpl.isRunning {
+      task.setTaskCompleted(success: true)
+      return
+    }
     taskSemaphore.wait()
     // There are no restrictions for processing tasks. Although, the OS could signal expiration at any time
     runBackgroundWorker(task: task, taskType: .processing, maxSeconds: nil)

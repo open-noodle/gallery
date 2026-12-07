@@ -43,7 +43,7 @@ void main() {
 
   setUp(() {
     client = _MockHttpClient();
-    sut = UploadRepository();
+    sut = UploadRepository(serverErrorRetryDelay: Duration.zero);
   });
 
   // consumes the body like a real client would, so a reused request would blow up on the second send
@@ -116,13 +116,67 @@ void main() {
     verify(() => client.send(any())).called(2);
   });
 
-  test('a server error response is not resent', () async {
-    stubSend((_) => response(500, '{"message":"boom"}'));
+  test('resends once after a server error', () async {
+    stubSend((attempt) => attempt == 1 ? response(500, '{"message":"boom"}') : response(201, '{"id":"remote-1"}'));
+
+    final result = await upload();
+
+    expect(result.isSuccess, isTrue);
+    expect(result.remoteAssetId, 'remote-1');
+    verify(() => client.send(any())).called(2);
+  });
+
+  test('a second server error is an error, no third send', () async {
+    stubSend((_) => response(503, '{"message":"busy"}'));
+
+    final result = await upload();
+
+    expect(result.statusCode, 503);
+    expect(result.errorMessage, 'busy');
+    verify(() => client.send(any())).called(2);
+  });
+
+  test('a client error response is not resent', () async {
+    stubSend((_) => response(400, '{"message":"bad"}'));
+
+    final result = await upload();
+
+    expect(result.statusCode, 400);
+    verify(() => client.send(any())).called(1);
+  });
+
+  test('a server error after a transport resend is not resent again', () async {
+    stubSend((attempt) {
+      if (attempt == 1) {
+        throw http.ClientException('Broken pipe');
+      }
+      return response(500, '{"message":"boom"}');
+    });
 
     final result = await upload();
 
     expect(result.statusCode, 500);
-    expect(result.errorMessage, 'boom');
+    verify(() => client.send(any())).called(2);
+  });
+
+  test('a cancel while waiting to resend counts as cancelled, no second send', () async {
+    final cancel = Completer<void>();
+    final slow = UploadRepository(serverErrorRetryDelay: const Duration(minutes: 5));
+    stubSend((_) {
+      cancel.complete();
+      return response(500, '{"message":"boom"}');
+    });
+
+    final result = await slow.uploadFile(
+      file: file,
+      originalFileName: 'photo.jpg',
+      fields: const {'deviceAssetId': 'a1'},
+      cancelToken: cancel,
+      logContext: 'a1',
+      httpClient: client,
+    );
+
+    expect(result.isCancelled, isTrue);
     verify(() => client.send(any())).called(1);
   });
 

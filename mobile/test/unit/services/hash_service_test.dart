@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:immich_mobile/domain/models/album/local_album.model.dart';
 import 'package:immich_mobile/domain/services/hash.service.dart';
 import 'package:immich_mobile/platform/native_sync_api.g.dart';
+import 'package:logging/logging.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../factories/local_album_factory.dart';
@@ -153,6 +154,40 @@ void main() {
             verify(() => mocks.localAsset.repo.updateHashes(captureAny())).captured.first as Map<String, String>;
         expect(captured.length, 1);
         expect(captured[asset1.id], 'asset1-hash');
+      });
+
+      test('hashes only files on the phone when asked, even in a selected album', () async {
+        final album = LocalAlbumFactory.create(backupSelection: BackupSelection.selected);
+        final asset = LocalAssetFactory.create();
+        when(mocks.localAlbum.getBackupAlbums).thenAnswer((_) async => [album]);
+        when(() => mocks.localAlbum.repo.getAssetsToHash(album.id)).thenAnswer((_) async => [asset]);
+        when(mocks.nativeApi.hashAssets).thenAnswer((_) async => [HashResult(assetId: asset.id, hash: 'h')]);
+
+        await sut.hashAssets(allowNetworkAccess: false);
+
+        verify(() => mocks.nativeApi.api.hashAssets([asset.id], allowNetworkAccess: false)).called(1);
+      });
+
+      test('leaves a file that is only in iCloud for the upload, without a warning', () async {
+        final album = LocalAlbumFactory.create(backupSelection: BackupSelection.selected);
+        final asset = LocalAssetFactory.create();
+        when(mocks.localAlbum.getBackupAlbums).thenAnswer((_) async => [album]);
+        when(() => mocks.localAlbum.repo.getAssetsToHash(album.id)).thenAnswer((_) async => [asset]);
+        when(
+          mocks.nativeApi.hashAssets,
+        ).thenAnswer((_) async => [HashResult(assetId: asset.id, error: kHashErrorOnlyInICloud)]);
+        when(() => mocks.trashedAsset.getAssetsToHash(any())).thenAnswer((_) async => []);
+        final warnings = <LogRecord>[];
+        Logger.root.level = Level.ALL;
+        final subscription = Logger.root.onRecord.where((r) => r.level >= Level.WARNING).listen(warnings.add);
+        addTearDown(subscription.cancel);
+
+        await sut.hashAssets(allowNetworkAccess: false);
+
+        final captured =
+            verify(() => mocks.localAsset.repo.updateHashes(captureAny())).captured.first as Map<String, String>;
+        expect(captured, isEmpty);
+        expect(warnings.map((r) => r.message), isEmpty);
       });
 
       test('uses allowNetworkAccess based on album backup selection', () async {
