@@ -333,10 +333,7 @@ final class ScrollActingTests: ScrollCase {
     settleScreen(3)
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.35)).press(forDuration: 0.8)
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap()
-    // The button, not the bar, which answered to the identifier while it came in.
-    let search = app.buttons.matching(identifier: "selection-search").firstMatch
-    XCTAssertTrue(search.waitToExist(timeout: 5), "the selection bar's search button")
-    search.tapWhenStill()
+    XCTAssertTrue(app.tapButton("selection-search"), "the selection bar's search button")
     XCTAssertTrue(app.keyboards.firstMatch.waitToExist(timeout: 5), "typing opened")
   }
 

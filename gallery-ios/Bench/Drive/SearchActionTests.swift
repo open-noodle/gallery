@@ -38,11 +38,7 @@ final class SearchActionTests: XCTestCase {
 
   /// The selection bar's search button: the panel with the selection's actions first, the keyboard up.
   private func searchWithSelection(line: UInt = #line) {
-    // The button, not the bar: while it comes in, the bar as a whole answered to the identifier and the tap went to its
-    // middle, Archive.
-    let button = app.buttons.matching(identifier: "selection-search").firstMatch
-    XCTAssertTrue(button.waitToExist(timeout: 5), "the bar's search button", line: line)
-    button.tapWhenStill()
+    XCTAssertTrue(app.tapButton("selection-search"), "the bar's search button", line: line)
     XCTAssertTrue(field.waitToExist(timeout: 10), "search opened", line: line)
     XCTAssertTrue(app.keyboards.firstMatch.waitToExist(timeout: 5), "typing opened", line: line)
   }
