@@ -40,7 +40,7 @@ final class MovingListTests: XCTestCase {
     XCTAssertGreaterThan(r.moves, 5)
     XCTAssertLessThanOrEqual(r.jump, 1, "the held photo jumped")
     XCTAssertEqual(r.blank, 0, "a photo lost its picture")
-    XCTAssertEqual(r.stopped, 0, "a fling was stopped")
+    XCTAssertEqual(r.stopped, 0, "a fling was stopped: \(r.why)")
     XCTAssertEqual(r.lost, 0, "selected photos that are still there were lost")
     XCTAssertEqual(r.vanished, r.vanishedTrue, "what vanished was not reported")
   }
@@ -85,6 +85,17 @@ final class MovingListTests: XCTestCase {
       XCTAssertGreaterThan(r.flinging, 0, m)
       check(r, m)
     }
+  }
+
+  /// A Mac too busy to draw for a while after a change (a run of four simulators beside a build): the fling went on as it
+  /// would have, slower by the time that passed. It once read as stopped ("a fling was stopped" by a merge, load 66).
+  func testABusyMacStopsNoFling() throws {
+    launch("merge,insertOne", ["-stall", "0.4"], every: "0.6")
+    app.swipeUp(velocity: .fast)
+    app.swipeUp(velocity: .fast)
+    let r = try report()
+    XCTAssertGreaterThan(r.flingsWatched, 0, "a fling watched through a change")
+    check(r, "busy")
   }
 
   func testPinch() throws {

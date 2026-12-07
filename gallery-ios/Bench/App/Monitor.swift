@@ -29,6 +29,7 @@ import UIKit
   }
 
   var report = Report()
+  private static let stall = UserDefaults.standard.double(forKey: "stall")
   weak var t: Timeline?
   private let pace = Pace()
 
@@ -37,12 +38,21 @@ import UIKit
     private var link: CADisplayLink?
     weak var scroll: UIScrollView?
     private var seen: [(t: Double, y: Double)] = []
-    var speed: Double {
-      guard let a = seen.first, let b = seen.last, b.t > a.t else { return 0 }
-      return (b.y - a.y) / (b.t - a.t)
+    /// Frames drawn since `forget`.
+    private(set) var frames = 0
+    /// How fast over the frames it holds, and the middle of their time.
+    var window: (speed: Double, at: Double) {
+      guard let a = seen.first, let b = seen.last, b.t > a.t else { return (0, seen.last?.t ?? CACurrentMediaTime()) }
+      return ((b.y - a.y) / (b.t - a.t), (a.t + b.t) / 2)
     }
 
-    func forget() { seen = Array(seen.suffix(1)) }
+    var speed: Double { window.speed }
+
+    func forget() {
+      seen = []
+      frames = 0
+    }
+
     func start(_ s: UIScrollView) {
       if scroll === s { return }
       scroll = s
@@ -55,6 +65,7 @@ import UIKit
     @objc func tick(_ l: CADisplayLink) {
       guard let scroll else { return l.invalidate() }
       seen.append((l.timestamp, Double(scroll.contentOffset.y)))
+      frames += 1
       if seen.count > 5 { seen.removeFirst() }
     }
   }
@@ -93,6 +104,9 @@ import UIKit
     }
     let clock = CACurrentMediaTime()
     t.model.update(next)
+    // -stall S: the main thread busy for S seconds right after each change, while what it changed is drawn, as on a Mac
+    // running four simulators and more: no frame comes meanwhile.
+    if Self.stall > 0 { DispatchQueue.main.async { Thread.sleep(forTimeInterval: Self.stall) } }
     report.longest = max(report.longest, CACurrentMediaTime() - clock)
     t.model.onVanished = previous
     let after = v.spots()
@@ -115,12 +129,27 @@ import UIKit
         "\(move) \(lost.compactMap { t.index.find($0) }.sorted()) of \(chosen.count), \(sweep) then \(v.sweepNow)")
     }
     if flying {
-      // A fling that was going must still be, unless it reached an end or a finger.
-      report.flingsWatched += 1
+      // A fling that was going must still be, unless it reached an end or a finger: over the first three frames after the
+      // change it goes at least half as fast as an undisturbed fling would by then. A busy Mac draws those frames late: a fixed
+      // 90 ms wait saw none or one, read a speed of 0 from the frame before the change, and counted a fling that went on as
+      // stopped (`testABusyMacStopsNoFling`). A fling slows by itself every millisecond (`decelerationRate`), so the time the
+      // frames took counts.
+      let before = pace.window
       pace.forget()
-      try? await Task.sleep(for: .milliseconds(90))
+      let deadline = CACurrentMediaTime() + 2
+      while pace.frames < 3 && CACurrentMediaTime() < deadline { try? await Task.sleep(for: .milliseconds(8)) }
+      let after = pace.window
+      let rate = Double(s.decelerationRate.rawValue)
+      let undisturbed = before.speed * pow(rate, (after.at - before.at) * 1000)
       let end = v.offset < 4 || v.offset > Double(s.contentSize.height) + Double(s.contentInset.top) - Double(s.bounds.height) - 4
-      if !s.isTracking && !v.scrubbing && !end && (abs(pace.speed) < abs(speed) / 2 || pace.speed * speed < 0) { report.stopped += 1 }
+      // Too few frames, or a fling that would have nearly stopped anyway, says nothing.
+      guard pace.frames >= 3, abs(undisturbed) > 200, !s.isTracking, !v.scrubbing, !end else { return }
+      report.flingsWatched += 1
+      if abs(after.speed) < abs(undisturbed) / 2 || after.speed * before.speed < 0 {
+        report.stopped += 1
+        report.why.append(
+          "stopped \(move): \(Int(before.speed)) pt/s, \(Int(after.speed)) \(Int((after.at - before.at) * 1000)) ms later where it would go \(Int(undisturbed))")
+      }
     }
   }
 }
