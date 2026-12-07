@@ -15,7 +15,8 @@ final class SpaceMenuTests: XCTestCase {
   }
 
   private var card: XCUIElement? {
-    let all = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", space))
+    // A card, not the toast that says the space was left, which names it too.
+    let all = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'space' AND label CONTAINS %@", space))
     _ = all.firstMatch.waitToExist(timeout: 10)
     return all.allElementsBoundByIndex.last { $0.isHittable }
   }
