@@ -3,8 +3,8 @@
 #   tools/test-sim.sh [NAME]   prints its id. NAME defaults to ios_s16_phone, which tools/grid-tests.sh takes.
 # An iPhone 17 Pro, whose screen the tests' coordinates and counts are measured on, on the newest iOS runtime installed;
 # English (US). A simulator of that name that is already there is set the same.
-# The keyboard: a simulator made here draws the software keyboard, but the clones Xcode makes of it for parallel testing
-# (WORKERS=4) draw none, whatever is set here or in Simulator's preferences, so no test depends on it being drawn.
+# The keyboard: a simulator made here draws the software keyboard's keys, and so do the clones Xcode makes of it for parallel
+# testing (WORKERS=4): tools/grid-tests.sh turns off its minimizing for a hardware keyboard, and KeyboardTests checks.
 set -eu
 name=${1:-ios_s16_phone}
 # Simulator.app's own setting, for a simulator it shows: the Mac's keyboard is not the phone's.
@@ -20,6 +20,7 @@ xcrun simctl boot "$id" 2>/dev/null || true
 xcrun simctl bootstatus "$id" >/dev/null
 xcrun simctl spawn "$id" defaults write -g AppleLanguages -array en
 xcrun simctl spawn "$id" defaults write -g AppleLocale en_US
+xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences AutomaticMinimizationEnabled -bool false
 # Shut down: a test run boots it with these, and parallel runs clone it only while it is shut down.
 xcrun simctl shutdown "$id"
 echo "$id"

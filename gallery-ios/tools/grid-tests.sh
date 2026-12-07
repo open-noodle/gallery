@@ -7,6 +7,14 @@ sim=$1
 shift
 id=$(xcrun simctl list devices | grep "    $sim (" | head -1 | sed -E "s/.*\(([0-9A-F-]{36})\).*/\1/")
 [ -n "$id" ] || { echo "no simulator $sim"; exit 1; }
+# The keyboard's keys are drawn even when the system counts a hardware keyboard as attached, here and on the clones a
+# parallel run makes of this simulator, which copy its settings (Bench/Drive/KeyboardTests.swift).
+prefs="$HOME/Library/Developer/CoreSimulator/Devices/$id/data/Library/Preferences/com.apple.keyboard.preferences.plist"
+if xcrun simctl list devices | grep -q "$id) (Booted)"; then
+  xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences AutomaticMinimizationEnabled -bool false
+elif [ -f "$prefs" ]; then
+  plutil -replace AutomaticMinimizationEnabled -bool false "$prefs"
+fi
 only=""
 for t in "${@:-BenchTests}"; do only="$only -only-testing:$t"; done
 [ -n "$WORKERS" ] && only="$only -parallel-testing-enabled YES -parallel-testing-worker-count $WORKERS"

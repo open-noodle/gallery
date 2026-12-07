@@ -290,8 +290,8 @@ final class ScrollPickerTests: ScrollCase {
 /// The typing panel (search spec 6.7, 21g): its list scrolls down and back up with the keyboard up, and stays.
 final class ScrollTypingTests: ScrollCase {
   func testTheTypingPanelScrollsDownAndBack() {
-    // More people than any screen holds: the list overflows the panel whether or not the simulator draws a keyboard (one
-    // with the Mac's keyboard connected, as Xcode's parallel clones are, draws none and the panel then has the whole screen).
+    // More people than any screen holds: the list overflows the panel whether or not the simulator draws the keyboard's keys
+    // (KeyboardTests stands guard that it does; without them the panel has the whole screen).
     launch(["-morePeople", "YES"])
     tap("Search")
     XCTAssertTrue(searching)
