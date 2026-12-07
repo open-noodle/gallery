@@ -90,7 +90,11 @@ final class SearchActionTests: XCTestCase {
     XCTAssertTrue(toast.waitToExist(timeout: 10))
     XCTAssertTrue(toast.label.hasPrefix("Added to "), toast.label)
     XCTAssertTrue(labelled("label == '2 selected'").waitToGo(timeout: 5), "the selection cleared")
+    // A tap returns once the app has come to rest. With the selection's and the search's tab bar visibility said in two places
+    // the app never did here, and each touch waited out XCTest's whole minute (twice a test, in one run of two).
+    let closing = Date()
     id("search-close").tap()
+    XCTAssertLessThan(Date().timeIntervalSince(closing), 15, "the app comes to rest once the search closes")
     XCTAssertTrue(field.waitToGo(timeout: 5))
     selectTwo()
     searchWithSelection()
