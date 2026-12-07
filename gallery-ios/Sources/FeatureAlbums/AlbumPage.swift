@@ -75,8 +75,9 @@ private struct AlbumPageContentView: View {
           grid, head: hero > 0 ? hero + 4 : top + 10,
           foot: geo.safeAreaInsets.bottom + Approved.Shell.foot + (width == .regular ? GroupingPill.height : 0) + (summary == nil ? 0 : 56),
           overviewHead: hero > 0 ? hero + 12 : top + 12,
-          // As high as in Photos, over the cover: under it the scrubber had too little room.
-          scrubHead: top + Approved.Shell.head - titleLift, rtl: direction == .rightToLeft
+          // As high as in Photos, over the cover: under it the scrubber had too little room. Right under the bar, where the month
+          // on the photos stays: here the safe area's top is the navigation bar's bottom (see SpacePage).
+          scrubHead: top, rtl: direction == .rightToLeft
         )
         if hero > 0, let album = model.album {
           HeroHeader(grid, cover: album.cover, color: album.coverColor, height: hero, bar: top, words: $wordsHeight) { words(album) }

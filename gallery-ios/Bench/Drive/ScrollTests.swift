@@ -572,15 +572,19 @@ final class SpaceTopTests: ScrollCase {
     let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
     for _ in 0..<3 { low.press(forDuration: 0.05, thenDragTo: high) }
     sleep(3)
-    let bar = app.navigationBars.firstMatch.frame.maxY
+    // The page's own bar, the one with its back button: not another page's left in the stack.
+    let bars = app.navigationBars.containing(.button, identifier: "BackButton")
+    let bar = (bars.firstMatch.exists ? bars.firstMatch : app.navigationBars.firstMatch).frame.maxY
     let chips = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES '^[A-Z][a-z]+ [0-9]{4}$'"))
       .allElementsBoundByIndex.map(\.frame.minY).filter { $0 >= bar && $0 < app.frame.height }
     XCTAssertFalse(chips.isEmpty, "\(page): months on the photos", line: line)
     return chips.min().map { $0 - bar }
   }
 
-  /// As far under the bar as the scrubber starts, and a little more: mid-screen is more than twice as far.
-  private static let most: CGFloat = 96
+  /// Right under the bar, as in the Library (8 points), or a chip's height and its gap lower while the next month's pushes it
+  /// up behind the bar. A page once kept it 74 points under the bar, where the Library's own title would end below a
+  /// navigation bar, and the test let that pass by 96 points of slack until a scroll ended with the next month there instead.
+  private static let most: CGFloat = 44
 
   func testASpacesMonthStaysUnderTheBar() {
     launch(Self.monthsOnPhotos)

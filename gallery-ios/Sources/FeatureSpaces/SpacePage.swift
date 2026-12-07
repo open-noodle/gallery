@@ -117,8 +117,10 @@ private struct SpacePageContentView: View {
           grid, head: base + (extra > 0 ? 0 : gap),
           foot: geo.safeAreaInsets.bottom + Approved.Shell.foot + (width == .regular ? GroupingPill.height : 0) + (model.pending.isEmpty ? 0 : 56),
           overviewHead: base + 12,
-          // As high as in Photos, over the cover and the albums: under them the scrubber had too little room.
-          scrubHead: top + Approved.Shell.head - titleLift, rtl: direction == .rightToLeft
+          // As high as in Photos, over the cover and the albums: under them the scrubber had too little room. Right under the bar,
+          // where the month on the photos stays: here the safe area's top is the navigation bar's bottom, which the Library's
+          // own title (`Approved.Shell.head`) put 66 points lower.
+          scrubHead: top, rtl: direction == .rightToLeft
         ) { view in placeTop(view, height: extra > 0 ? extra + gap : 0) }
         if hero > 0, let space = model.shownSpace {
           HeroHeader(grid, cover: space.cover, color: space.coverColor, height: hero, bar: top, words: $wordsHeight) { words(space) }
