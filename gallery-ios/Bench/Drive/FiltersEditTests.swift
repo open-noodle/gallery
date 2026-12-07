@@ -23,7 +23,7 @@ final class FiltersEditTests: XCTestCase {
   /// An element of the page, scrolled to.
   @discardableResult private func reach(_ identifier: String, line: UInt = #line) -> XCUIElement {
     let e = id(identifier)
-    XCTAssertTrue(e.waitForExistence(timeout: 10), "no \(identifier)", line: line)
+    XCTAssertTrue(e.waitToExist(timeout: 10), "no \(identifier)", line: line)
     for _ in 0..<6 where !e.isHittable || e.frame.maxY > app.frame.height * 0.85 { drag(0.7, 0.45) }
     for _ in 0..<6 where !e.isHittable || e.frame.minY < app.frame.height * 0.12 { drag(0.3, 0.6) }
     XCTAssertTrue(e.isHittable, "\(identifier) can be reached", line: line)
@@ -33,26 +33,26 @@ final class FiltersEditTests: XCTestCase {
   private func drag(_ from: Double, _ to: Double) {
     let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
     start.press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)))
-    usleep(600_000)
+    settleScreen(0.6)
   }
 
   private func openSearch() {
     let search = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Search'")).allElementsBoundByIndex
       .last { $0.isHittable }
     search?.tap()
-    XCTAssertTrue(id("search-filters").waitForExistence(timeout: 10), "the Filters button came")
+    XCTAssertTrue(id("search-filters").waitToExist(timeout: 10), "the Filters button came")
   }
 
   private func openPage() {
     id("search-filters").tap()
-    XCTAssertTrue(id("filters-page").waitForExistence(timeout: 10), "the Filters page opened")
-    XCTAssertTrue(id("widget-people").waitForExistence(timeout: 10), "with its widgets")
-    sleep(1)
+    XCTAssertTrue(id("filters-page").waitToExist(timeout: 10), "the Filters page opened")
+    XCTAssertTrue(id("widget-people").waitToExist(timeout: 10), "with its widgets")
+    settleScreen(1)
   }
 
   private func edit() {
     id("filters-edit").tap()
-    XCTAssertTrue(id("hide-people").waitForExistence(timeout: 5), "edit mode shows the − badges")
+    XCTAssertTrue(id("hide-people").waitToExist(timeout: 5), "edit mode shows the − badges")
     XCTAssertFalse(id("filters-show").exists, "Show N photos is hidden in edit mode")
     XCTAssertFalse(id("filters-edit").exists, "Edit became ✓")
   }
@@ -61,18 +61,18 @@ final class FiltersEditTests: XCTestCase {
     let done = button("Done")
     XCTAssertNotNil(done, "the ✓")
     done?.tap()
-    XCTAssertTrue(id("filters-edit").waitForExistence(timeout: 5), "edit mode left")
+    XCTAssertTrue(id("filters-edit").waitToExist(timeout: 5), "edit mode left")
   }
 
   private func closePage() {
     id("filters-show").tap()
-    XCTAssertTrue(id("filters-page").waitForNonExistence(timeout: 10), "the page closed")
+    XCTAssertTrue(id("filters-page").waitToGo(timeout: 10), "the page closed")
   }
 
   /// Presses `from` for longer than the hold, then carries it to `to` slowly and lets go there.
   private func carry(_ from: XCUICoordinate, to: XCUICoordinate) {
     from.press(forDuration: 0.5, thenDragTo: to, withVelocity: 300, thenHoldForDuration: 0.6)
-    sleep(1)
+    settleScreen(1)
   }
 
   // MARK: Badges clear of the names (U13)
@@ -87,7 +87,7 @@ final class FiltersEditTests: XCTestCase {
       edit()
       for widget in ["people", "places", "mediaType", "tags", "camera"] {
         reach("widget-\(widget)-open")
-        sleep(1)
+        settleScreen(1)
         // Both frames from one look at the screen: the widgets jiggle, and two queries a moment apart catch the name and
         // the − at opposite ends of a swing.
         guard let seen = try? app.snapshot(), let name = Self.frame(of: "widget-\(widget)-open", in: seen),
@@ -135,7 +135,7 @@ final class FiltersEditTests: XCTestCase {
     edit()
     let people = id("widget-people"), top = people.frame.minY
     app.swipeUp()
-    sleep(1)
+    settleScreen(1)
     XCTAssertLessThan(people.frame.minY, top - 150, "the page scrolled")
     XCTAssertTrue(id("hide-people").exists, "still in edit mode")
   }
@@ -154,16 +154,16 @@ final class FiltersEditTests: XCTestCase {
     XCTAssertEqual(handle.value as? String, "Small, 2 by 2")
     let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     start.press(forDuration: 0.3, thenDragTo: start.withOffset(CGVector(dx: 16, dy: 2)), withVelocity: 260, thenHoldForDuration: 0.6)
-    sleep(1)
+    settleScreen(1)
     XCTAssertGreaterThan(when.frame.width, small * 1.8, "Medium spans the grid")
     XCTAssertEqual(handle.value as? String, "Medium, 4 by 2")
     let back = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
     back.press(forDuration: 0.05, thenDragTo: back.withOffset(CGVector(dx: -app.frame.width * 0.45, dy: 0)), withVelocity: 300,
                thenHoldForDuration: 0.4)
-    sleep(1)
+    settleScreen(1)
     XCTAssertEqual(when.frame.width, small, accuracy: 2, "Small again")
     handle.tap()
-    sleep(1)
+    settleScreen(1)
     XCTAssertEqual(handle.value as? String, "Medium, 4 by 2", "a tap steps to the next size")
   }
 
@@ -177,9 +177,9 @@ final class FiltersEditTests: XCTestCase {
     openPage()
     edit()
     reach("hide-camera").tap()
-    XCTAssertTrue(id("widget-camera").waitForNonExistence(timeout: 5), "Camera left the page")
+    XCTAssertTrue(id("widget-camera").waitToGo(timeout: 5), "Camera left the page")
     reach("restore-camera").tap()
-    XCTAssertTrue(id("widget-camera").waitForExistence(timeout: 5), "Camera came back")
+    XCTAssertTrue(id("widget-camera").waitToExist(timeout: 5), "Camera came back")
     XCTAssertFalse(id("restore-camera").exists, "and left Hidden")
     XCTAssertGreaterThan(id("widget-camera").frame.minY, id("widget-untagged").frame.minY - 1, "at the end")
   }
@@ -195,10 +195,10 @@ final class FiltersEditTests: XCTestCase {
     reach("quick-remove-when").tap()
     reach("resize-people").tap()
     reach("filters-reset").tap()
-    XCTAssertTrue(app.buttons["Reset Layout"].firstMatch.waitForExistence(timeout: 5), "Reset asks first")
-    sleep(1)
+    XCTAssertTrue(app.buttons["Reset Layout"].firstMatch.waitToExist(timeout: 5), "Reset asks first")
+    settleScreen(1)
     button("Reset Layout")?.tap()
-    sleep(1)
+    settleScreen(1)
     XCTAssertTrue(reach("widget-tags").exists, "Tags is back")
     XCTAssertTrue(id("quick-edit-when").exists, "When is a quick filter again")
     XCTAssertEqual(reach("resize-people").value as? String, "Small, 2 by 2", "People at its default size")
@@ -216,12 +216,12 @@ final class FiltersEditTests: XCTestCase {
     reach("quick-remove-places").tap()
     id("quick-add").tap()
     for added in ["favorites", "tags", "camera"] { reach("quick-add-\(added)").tap() }
-    XCTAssertTrue(id("filters-quick-full").waitForExistence(timeout: 5), "the five-limit note")
+    XCTAssertTrue(id("filters-quick-full").waitToExist(timeout: 5), "the five-limit note")
     XCTAssertFalse(id("quick-add").exists, "+ is gone while the bar is full")
     done()
     closePage()
     for shown in ["people", "when", "favorites", "tags", "camera"] {
-      XCTAssertTrue(id("quick-\(shown)").waitForExistence(timeout: 5), "\(shown) in the bar")
+      XCTAssertTrue(id("quick-\(shown)").waitToExist(timeout: 5), "\(shown) in the bar")
     }
     XCTAssertFalse(id("quick-places").exists, "Places left the bar")
   }
@@ -231,10 +231,10 @@ final class FiltersEditTests: XCTestCase {
     launch()
     openSearch()
     let people = id("quick-people")
-    XCTAssertTrue(people.waitForExistence(timeout: 10))
+    XCTAssertTrue(people.waitToExist(timeout: 10))
     people.press(forDuration: 1.0)
-    XCTAssertTrue(id("filters-page").waitForExistence(timeout: 10), "the Filters page opened")
-    XCTAssertTrue(id("hide-people").waitForExistence(timeout: 5), "in edit mode")
+    XCTAssertTrue(id("filters-page").waitToExist(timeout: 10), "the Filters page opened")
+    XCTAssertTrue(id("hide-people").waitToExist(timeout: 5), "in edit mode")
   }
 
   // MARK: The context menu, leaving edit mode
@@ -246,13 +246,13 @@ final class FiltersEditTests: XCTestCase {
     openPage()
     reach("widget-favorites").press(forDuration: 1.2)
     let hide = app.buttons["Hide"]
-    XCTAssertTrue(hide.waitForExistence(timeout: 5), "the menu")
+    XCTAssertTrue(hide.waitToExist(timeout: 5), "the menu")
     XCTAssertTrue(app.buttons["Edit Filters"].exists && app.buttons["Add to search bar"].exists)
     hide.tap()
-    XCTAssertTrue(id("widget-favorites").waitForNonExistence(timeout: 5), "Favorites is hidden")
+    XCTAssertTrue(id("widget-favorites").waitToGo(timeout: 5), "Favorites is hidden")
     reach("widget-people").press(forDuration: 1.2)
     app.buttons["Edit Filters"].tap()
-    XCTAssertTrue(id("hide-people").waitForExistence(timeout: 5), "edit mode")
+    XCTAssertTrue(id("hide-people").waitToExist(timeout: 5), "edit mode")
     XCTAssertTrue(reach("restore-favorites").exists, "Favorites is in Hidden")
   }
 
@@ -263,12 +263,12 @@ final class FiltersEditTests: XCTestCase {
     openPage()
     edit()
     id("widget-favorites").tap()
-    sleep(1)
+    settleScreen(1)
     XCTAssertTrue(id("hide-people").exists, "a tap on a widget changes nothing")
     let untagged = reach("widget-untagged")
     // Beside the last row's two tiles: nothing there.
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: untagged.frame.midY / app.frame.height)).tap()
-    XCTAssertTrue(id("filters-edit").waitForExistence(timeout: 5), "edit mode left")
+    XCTAssertTrue(id("filters-edit").waitToExist(timeout: 5), "edit mode left")
   }
 
   // MARK: Kept

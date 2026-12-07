@@ -21,7 +21,7 @@ class ScrollCase: XCTestCase {
 
   fileprivate func element(_ predicate: NSPredicate) -> XCUIElement? {
     let found = app.descendants(matching: .any).matching(predicate)
-    _ = found.firstMatch.waitForExistence(timeout: 10)
+    _ = found.firstMatch.waitToExist(timeout: 10)
     return found.allElementsBoundByIndex.last { $0.isHittable }
   }
 
@@ -32,11 +32,11 @@ class ScrollCase: XCTestCase {
 
   /// The Years, Months and All choice stands only over a timeline: not over the list of spaces or albums it came from.
   fileprivate var searching: Bool {
-    app.descendants(matching: .any).matching(identifier: "search-count").firstMatch.waitForExistence(timeout: 3)
+    app.descendants(matching: .any).matching(identifier: "search-count").firstMatch.waitToExist(timeout: 3)
   }
 
   fileprivate var isOnTimeline: Bool {
-    app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Years'")).firstMatch.waitForExistence(timeout: 3)
+    app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Years'")).firstMatch.waitToExist(timeout: 3)
   }
 
   fileprivate func openSpace(_ args: [String] = []) {
@@ -59,14 +59,14 @@ class ScrollCase: XCTestCase {
   fileprivate func downAndBack(_ mode: String?, _ page: String) {
     if let mode {
       tap(mode)
-      sleep(1)
+      settleScreen(1)
     }
     app.swipeUp()
     app.swipeUp()
-    sleep(1)
+    settleScreen(1)
     XCTAssertTrue(isOnTimeline, "\(page) \(mode ?? "All"): still open, scrolled down")
     app.swipeDown()
-    sleep(1)
+    settleScreen(1)
     XCTAssertTrue(isOnTimeline, "\(page) \(mode ?? "All"): a swipe back down scrolls, and does not close the page")
   }
 }
@@ -78,8 +78,8 @@ final class ScrollTests: ScrollCase {
     var below = 120.0
     if let header {
       let top = app.descendants(matching: .any).matching(identifier: header).firstMatch
-      XCTAssertTrue(top.waitForExistence(timeout: 10), "\(header) shows")
-      sleep(1)
+      XCTAssertTrue(top.waitToExist(timeout: 10), "\(header) shows")
+      settleScreen(1)
       below = top.frame.maxY
     }
     let tiles = app.descendants(matching: .any).matching(
@@ -95,7 +95,7 @@ final class ScrollTests: ScrollCase {
     XCTAssertFalse(first.isEmpty, "photos under the cover")
     app.swipeUp()
     app.swipeUp()
-    sleep(1)
+    settleScreen(1)
     app.navigationBars.buttons.firstMatch.tap()
     guard let again = element(card) else { return XCTFail("the card to open again") }
     again.tap()
@@ -106,16 +106,16 @@ final class ScrollTests: ScrollCase {
   /// space's albums) went up with the photos: none of it stands over them (owner, 2026-12-06).
   private func keepsItsPlace(_ header: String, card: NSPredicate) {
     let top = app.descendants(matching: .any).matching(identifier: header).firstMatch
-    XCTAssertTrue(top.waitForExistence(timeout: 10), "\(header) shows")
+    XCTAssertTrue(top.waitToExist(timeout: 10), "\(header) shows")
     app.swipeUp()
     app.swipeUp()
-    sleep(1)
+    settleScreen(1)
     let left = firstPhotos(under: nil)
     app.navigationBars.buttons.firstMatch.tap()
     guard let again = element(card) else { return XCTFail("the card to open again") }
     again.tap()
     XCTAssertTrue(isOnTimeline, "opened again")
-    sleep(1)
+    settleScreen(1)
     XCTAssertEqual(firstPhotos(under: nil), left, "where it was left")
     XCTAssertLessThan(top.frame.maxY, 1, "the cover went up with the photos, not over them")
   }
@@ -184,18 +184,18 @@ final class ScrollSearchTests: ScrollCase {
       if mode != "All" {
         app.descendants(matching: .any).matching(identifier: "search-count").firstMatch.tap()
         tap(mode)
-        sleep(1)
+        settleScreen(1)
       }
       app.swipeUp()
       app.swipeUp()
-      sleep(1)
+      settleScreen(1)
       XCTAssertTrue(searching, "\(page) \(mode): still searching, scrolled down")
       app.swipeDown()
-      sleep(1)
+      settleScreen(1)
       XCTAssertTrue(searching, "\(page) \(mode): a swipe back down scrolls the results, and closes nothing")
     }
     app.descendants(matching: .any).matching(identifier: "search-close").firstMatch.tap()
-    sleep(1)
+    settleScreen(1)
     downAndBack(nil, "\(page) after a search")
   }
 
@@ -227,7 +227,7 @@ final class ScrollSearchTests: ScrollCase {
       return XCTFail("no space under /")
     }
     club.tap()
-    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "space-header").firstMatch.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "space-header").firstMatch.waitToExist(timeout: 10))
     resultsDownAndBack("space the search moved to")
   }
 }
@@ -245,7 +245,7 @@ final class ScrollPickerTests: ScrollCase {
   fileprivate func drag(_ from: Double, _ to: Double) {
     let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
     start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)))
-    sleep(1)
+    settleScreen(1)
   }
 
   fileprivate func sheetDownAndBack(_ page: String) {
@@ -253,8 +253,8 @@ final class ScrollPickerTests: ScrollCase {
     XCTAssertTrue(searching, "\(page): searching")
     app.descendants(matching: .any).matching(identifier: "quick-when").firstMatch.tap()
     let sheet = app.descendants(matching: .any).matching(identifier: "when-ranges").firstMatch
-    XCTAssertTrue(sheet.waitForExistence(timeout: 5), "\(page): the When picker is up")
-    sleep(1)
+    XCTAssertTrue(sheet.waitToExist(timeout: 5), "\(page): the When picker is up")
+    settleScreen(1)
     // A space's cover stands over the top of its photos: a first drag brings them above the sheet.
     drag(0.40, 0.12)
     let before = above()
@@ -298,12 +298,12 @@ final class ScrollTypingTests: ScrollCase {
     let field = app.descendants(matching: .any).matching(identifier: "search-field").firstMatch
     field.tap()
     let at = app.descendants(matching: .any).matching(identifier: "search-prefix-@").firstMatch
-    XCTAssertTrue(at.waitForExistence(timeout: 5))
+    XCTAssertTrue(at.waitToExist(timeout: 5))
     at.tap()
     let panel = app.descendants(matching: .any).matching(identifier: "search-typing").firstMatch
-    XCTAssertTrue(panel.waitForExistence(timeout: 5), "the panel lists everyone")
+    XCTAssertTrue(panel.waitToExist(timeout: 5), "the panel lists everyone")
     // Typing is on: the keyboard is up, drawn or not. With four simulators busy at once it came up after the first look.
-    XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "the keyboard is up")
+    XCTAssertTrue(app.keyboards.firstMatch.waitToExist(timeout: 10), "the keyboard is up")
     panel.waitUntilStill()
     func row(_ name: String) -> XCUIElement {
       app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'typing-people:' AND label BEGINSWITH %@", name))
@@ -315,11 +315,11 @@ final class ScrollTypingTests: ScrollCase {
     }
     XCTAssertTrue(shown("Anna") && !shown("Sam"), "the first people shown, the last below")
     panel.swipeUp()
-    sleep(1)
+    settleScreen(1)
     XCTAssertTrue(shown("Sam") && !shown("Anna"), "scrolled down to the last")
     XCTAssertTrue(app.keyboards.firstMatch.exists && panel.exists, "the keyboard and the panel stayed")
     panel.swipeDown()
-    sleep(1)
+    settleScreen(1)
     XCTAssertTrue(shown("Anna"), "scrolled back up")
     XCTAssertTrue(app.keyboards.firstMatch.exists && panel.exists, "a swipe down closes nothing")
   }
@@ -330,14 +330,14 @@ final class ScrollActingTests: ScrollCase {
   /// Two photos selected, taken into search by the bar's search button.
   fileprivate func searchWithTwoSelected(_ args: [String]) {
     launch(args)
-    sleep(3)
+    settleScreen(3)
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.35)).press(forDuration: 0.8)
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap()
     // The button, not the bar, which answered to the identifier while it came in.
     let search = app.buttons.matching(identifier: "selection-search").firstMatch
-    XCTAssertTrue(search.waitForExistence(timeout: 5), "the selection bar's search button")
+    XCTAssertTrue(search.waitToExist(timeout: 5), "the selection bar's search button")
     search.tapWhenStill()
-    XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "typing opened")
+    XCTAssertTrue(app.keyboards.firstMatch.waitToExist(timeout: 5), "typing opened")
   }
 
   /// With photos selected while searching, the results scroll down and back up under the selection's bar and the field, which
@@ -345,23 +345,23 @@ final class ScrollActingTests: ScrollCase {
   func testTheResultsScrollWithASelection() {
     searchWithTwoSelected([])
     app.descendants(matching: .any).matching(identifier: "search-hide-keyboard").firstMatch.tap()
-    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+    XCTAssertTrue(app.keyboards.firstMatch.waitToGo(timeout: 5))
     let selected = app.descendants(matching: .any).matching(NSPredicate(format: "label == '2 selected'")).firstMatch
     let bar = app.descendants(matching: .any).matching(identifier: "selection-share").firstMatch
-    XCTAssertTrue(bar.waitForExistence(timeout: 5), "the selection's bar above the field")
+    XCTAssertTrue(bar.waitToExist(timeout: 5), "the selection's bar above the field")
     app.swipeUp()
     app.swipeUp()
-    sleep(1)
+    settleScreen(1)
     // With photos selected the selection's header stands where the count was: the field says the search is open.
     let field = app.descendants(matching: .any).matching(identifier: "search-field").firstMatch
     XCTAssertTrue(selected.exists, "scrolled down, the selection stayed")
     XCTAssertTrue(bar.exists && field.exists, "scrolled down, the bar and the search stayed")
     app.swipeDown()
     app.swipeDown()
-    sleep(1)
+    settleScreen(1)
     XCTAssertTrue(selected.exists && bar.exists && field.exists, "scrolled back up, nothing closed")
     app.descendants(matching: .any).matching(identifier: "search-close").firstMatch.tap()
-    XCTAssertTrue(selected.waitForExistence(timeout: 5), "closing the search kept the selection")
+    XCTAssertTrue(selected.waitToExist(timeout: 5), "closing the search kept the selection")
   }
 
   /// The album picker's list of 400 albums scrolls down and back up with the keyboard up, and stays.
@@ -370,7 +370,7 @@ final class ScrollActingTests: ScrollCase {
     app.descendants(matching: .any).matching(identifier: "typing-action-addToAlbum").firstMatch.tap()
     let panel = app.descendants(matching: .any).matching(identifier: "search-typing").firstMatch
     let back = app.descendants(matching: .any).matching(identifier: "search-panel-back").firstMatch
-    XCTAssertTrue(back.waitForExistence(timeout: 5), "the picker")
+    XCTAssertTrue(back.waitToExist(timeout: 5), "the picker")
     func shown(_ name: String) -> Bool {
       let e = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'typing-scope-' AND label BEGINSWITH %@", name))
         .firstMatch
@@ -379,13 +379,13 @@ final class ScrollActingTests: ScrollCase {
     XCTAssertTrue(back.isHittable, "its head shows")
     panel.swipeUp()
     panel.swipeUp()
-    sleep(1)
+    settleScreen(1)
     XCTAssertFalse(back.isHittable && panel.frame.contains(CGPoint(x: back.frame.midX, y: back.frame.midY)), "scrolled down")
     XCTAssertTrue(app.keyboards.firstMatch.exists && panel.exists, "the keyboard and the picker stayed")
     panel.swipeDown()
     panel.swipeDown()
     panel.swipeDown()
-    sleep(1)
+    settleScreen(1)
     XCTAssertTrue(back.isHittable && panel.frame.contains(CGPoint(x: back.frame.midX, y: back.frame.midY)), "scrolled back up")
     XCTAssertTrue(shown("Dolomites") || shown("Album"), "albums listed")
     XCTAssertTrue(app.keyboards.firstMatch.exists && panel.exists, "a swipe down closes nothing")
@@ -402,19 +402,19 @@ final class ScrollFiltersTests: ScrollCase {
     app.descendants(matching: .any).matching(identifier: "search-filters").firstMatch.tap()
     let page = app.descendants(matching: .any).matching(identifier: "filters-page").firstMatch
     let people = app.descendants(matching: .any).matching(identifier: "widget-people").firstMatch
-    XCTAssertTrue(people.waitForExistence(timeout: 10), "the Filters page opened")
-    sleep(1)
+    XCTAssertTrue(people.waitToExist(timeout: 10), "the Filters page opened")
+    settleScreen(1)
     let top = people.frame.minY
     app.swipeUp()
     app.swipeUp()
-    sleep(1)
+    settleScreen(1)
     XCTAssertTrue(page.exists, "the page stayed, scrolled down")
     XCTAssertLessThan(people.frame.minY, top - 200, "the widgets scrolled down")
     let favorites = app.descendants(matching: .any).matching(identifier: "widget-favorites").firstMatch
     XCTAssertTrue(favorites.isHittable, "the last widget came into view")
     // Not past the top: there, a page opened with a zoom closes on a pull down, as the system's do.
     app.swipeDown()
-    sleep(1)
+    settleScreen(1)
     XCTAssertTrue(page.exists, "a swipe back down scrolls the page, and does not close it")
     XCTAssertGreaterThan(people.frame.minY, top - 200, "the widgets scrolled back up")
   }
@@ -428,22 +428,22 @@ final class ScrollFiltersTests: ScrollCase {
     app.descendants(matching: .any).matching(identifier: "search-filters").firstMatch.tap()
     let page = app.descendants(matching: .any).matching(identifier: "filters-page").firstMatch
     let people = app.descendants(matching: .any).matching(identifier: "widget-people").firstMatch
-    XCTAssertTrue(people.waitForExistence(timeout: 10), "the Filters page opened")
+    XCTAssertTrue(people.waitToExist(timeout: 10), "the Filters page opened")
     app.descendants(matching: .any).matching(identifier: "filters-edit").firstMatch.tap()
     let hide = app.descendants(matching: .any).matching(identifier: "hide-people").firstMatch
-    XCTAssertTrue(hide.waitForExistence(timeout: 5), "edit mode")
-    sleep(1)
+    XCTAssertTrue(hide.waitToExist(timeout: 5), "edit mode")
+    settleScreen(1)
     let top = people.frame.minY
     app.swipeUp()
     app.swipeUp()
-    sleep(1)
+    settleScreen(1)
     XCTAssertLessThan(people.frame.minY, top - 200, "the widgets scrolled down")
     let reset = app.descendants(matching: .any).matching(identifier: "filters-reset").firstMatch
     XCTAssertTrue(reset.isHittable, "Reset Layout at the end came into view")
     app.swipeDown()
     app.swipeDown()
     app.swipeDown()
-    sleep(1)
+    settleScreen(1)
     XCTAssertTrue(page.exists, "a pull down in edit mode does not close the page")
     XCTAssertTrue(hide.exists, "nor leave edit mode")
     XCTAssertGreaterThan(people.frame.minY, top - 20, "the widgets scrolled back to the top")
@@ -458,12 +458,12 @@ final class ScrollListTests: ScrollCase {
     let field = app.descendants(matching: .any).matching(identifier: "search-field").firstMatch
     // The items: by their identifier (a card) or their name.
     let items = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@", first, first))
-    XCTAssertTrue(items.firstMatch.waitForExistence(timeout: 10), "\(page): its items")
+    XCTAssertTrue(items.firstMatch.waitToExist(timeout: 10), "\(page): its items")
     tap("Search")
-    XCTAssertTrue(field.waitForExistence(timeout: 10), "\(page): searching")
+    XCTAssertTrue(field.waitToExist(timeout: 10), "\(page): searching")
     // Return puts the keyboard away: the list is what a swipe moves.
     field.typeText(typed + "\n")
-    sleep(1)
+    settleScreen(1)
     for when in ["searching", "after ✕"] {
       // The item at the top now, followed by its own name.
       guard let shown = items.allElementsBoundByIndex.filter(\.isHittable).min(by: { $0.frame.minY < $1.frame.minY }) else {
@@ -473,19 +473,19 @@ final class ScrollListTests: ScrollCase {
       let top = item.frame.minY
       app.swipeUp()
       app.swipeUp()
-      sleep(1)
+      settleScreen(1)
       if long { XCTAssertTrue(!item.isHittable || item.frame.minY < top - 100, "\(page) \(when): scrolled down") }
       if when == "searching" { XCTAssertTrue(field.exists, "\(page): still searching, scrolled down") }
       app.swipeDown()
       app.swipeDown()
       app.swipeDown()
-      sleep(1)
+      settleScreen(1)
       XCTAssertTrue(item.isHittable, "\(page) \(when): back up")
       if when == "searching" {
         XCTAssertTrue(field.exists, "\(page): still searching, back up")
         app.descendants(matching: .any).matching(identifier: "search-close").firstMatch.tapWhenStill()
-        XCTAssertTrue(field.waitForNonExistence(timeout: 5), "\(page): ✕ ended it")
-        sleep(1)
+        XCTAssertTrue(field.waitToGo(timeout: 5), "\(page): ✕ ended it")
+        settleScreen(1)
       }
     }
   }
@@ -523,8 +523,8 @@ final class CoverWordsTests: ScrollCase {
 
   private func clearOfTheBar(_ header: String, _ page: String, line: UInt = #line) {
     let words = app.descendants(matching: .any).matching(identifier: header).firstMatch
-    XCTAssertTrue(words.waitForExistence(timeout: 10), "\(page): its words", line: line)
-    sleep(1)
+    XCTAssertTrue(words.waitToExist(timeout: 10), "\(page): its words", line: line)
+    settleScreen(1)
     let bar = app.navigationBars.firstMatch.frame
     XCTAssertGreaterThanOrEqual(words.frame.minY, bar.maxY, "\(page): the words \(words.frame) stand below the bar \(bar)", line: line)
   }
@@ -536,10 +536,10 @@ final class CoverWordsTests: ScrollCase {
     let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
     low.press(forDuration: 0.05, thenDragTo: high)
     low.press(forDuration: 0.05, thenDragTo: high)
-    sleep(1)
+    settleScreen(1)
     XCTAssertTrue(isOnTimeline, "\(page): still open, scrolled down", line: line)
     high.press(forDuration: 0.05, thenDragTo: low)
-    sleep(1)
+    settleScreen(1)
     XCTAssertTrue(isOnTimeline, "\(page): a drag back down scrolls, and does not close the page", line: line)
   }
 
@@ -566,12 +566,12 @@ final class SpaceTopTests: ScrollCase {
   /// Scrolled down by the photos well past the cover and albums: how far under the bar the topmost month that shows stays.
   /// Those pushed up past it stand behind the bar, faded out.
   private func underTheBar(_ page: String, line: UInt = #line) -> CGFloat? {
-    sleep(1)
+    settleScreen(1)
     // Above the Years, Months and All row, which a drag that starts on it does not scroll.
     let low = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
     let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
     for _ in 0..<3 { low.press(forDuration: 0.05, thenDragTo: high) }
-    sleep(3)
+    settleScreen(3)
     // The page's own bar, the one with its back button: not another page's left in the stack.
     let bars = app.navigationBars.containing(.button, identifier: "BackButton")
     let bar = (bars.firstMatch.exists ? bars.firstMatch : app.navigationBars.firstMatch).frame.maxY
@@ -588,7 +588,7 @@ final class SpaceTopTests: ScrollCase {
 
   func testASpacesMonthStaysUnderTheBar() {
     launch(Self.monthsOnPhotos)
-    sleep(2)
+    settleScreen(2)
     tap("Spaces")
     guard let card = element(NSPredicate(format: "label CONTAINS 'The very long name of a space'")) else { return XCTFail("no space") }
     card.tap()
@@ -597,13 +597,13 @@ final class SpaceTopTests: ScrollCase {
     XCTAssertLessThanOrEqual(gap, Self.most, "the space's month stays under the bar, not where the cover and albums were")
     let high = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
     high.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65)))
-    sleep(1)
+    settleScreen(1)
     XCTAssertTrue(isOnTimeline, "a drag back down scrolls, and does not close the page")
   }
 
   func testAnAlbumsMonthStaysUnderTheBar() {
     launch(["-albums", "YES"] + Self.monthsOnPhotos)
-    sleep(2)
+    settleScreen(2)
     tap("Albums")
     tap("Dolomites")
     XCTAssertTrue(isOnTimeline, "the album opened")
@@ -625,7 +625,7 @@ final class SpaceTopTests: ScrollCase {
   func testTheShelfEndsRightAboveThePhotos() {
     for args in [[String](), ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]] {
       openSpace(args)
-      sleep(1)
+      settleScreen(1)
       guard let gap = shelfGap("space \(args)") else { return }
       XCTAssertLessThanOrEqual(gap, 16, "space \(args): the photos start right under the shelf")
       XCTAssertGreaterThanOrEqual(gap, 0, "space \(args): nothing under the shelf")
@@ -643,7 +643,7 @@ final class ShelfScrollTests: ScrollCase {
   private func drag(_ dx: CGFloat, _ dy: CGFloat) {
     let from = tile.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
     from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: dx, dy: dy)), withVelocity: .slow, thenHoldForDuration: 0.3)
-    sleep(1)
+    settleScreen(1)
   }
 
   /// Family: the space whose shelf has albums.
@@ -652,17 +652,17 @@ final class ShelfScrollTests: ScrollCase {
     tap("Spaces")
     // Further down the list than the first screen.
     let cards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'space' AND label BEGINSWITH 'Family'"))
-    XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 10), "no space to open")
+    XCTAssertTrue(cards.firstMatch.waitToExist(timeout: 10), "no space to open")
     for _ in 0..<4 where !cards.firstMatch.isHittable { app.swipeUp() }
-    sleep(1)
+    settleScreen(1)
     cards.firstMatch.tap()
     XCTAssertTrue(isOnTimeline, "the space opened")
   }
 
   private func scrollsByTheShelf(_ args: [String], _ size: String, line: UInt = #line) {
     openFamily(args)
-    XCTAssertTrue(tile.waitForExistence(timeout: 10), "\(size): an album on the shelf", line: line)
-    sleep(1)
+    XCTAssertTrue(tile.waitToExist(timeout: 10), "\(size): an album on the shelf", line: line)
+    settleScreen(1)
     let start = tile.frame
     drag(0, -200)
     let up = tile.frame
@@ -676,7 +676,7 @@ final class ShelfScrollTests: ScrollCase {
     // Sideways it is the shelf's own: from the right of the screen, on the covers' row, so that the finger stays on screen.
     let row = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: app.frame.width * 0.8, dy: down.midY))
     row.press(forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: -150, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.3)
-    sleep(1)
+    settleScreen(1)
     XCTAssertLessThan(tile.frame.minX, down.minX - 50, "\(size): a swipe sideways scrolls the shelf", line: line)
     XCTAssertEqual(tile.frame.minY, down.minY, accuracy: 2, "\(size): and not the page", line: line)
     app.terminate()

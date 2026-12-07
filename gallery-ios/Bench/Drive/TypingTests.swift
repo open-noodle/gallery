@@ -27,30 +27,28 @@ final class TypingTests: XCTestCase {
 
   private func openSearch(line: UInt = #line) {
     let all = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Search'"))
-    XCTAssertTrue(all.firstMatch.waitForExistence(timeout: 10), line: line)
+    XCTAssertTrue(all.firstMatch.waitToExist(timeout: 10), line: line)
     guard let search = all.allElementsBoundByIndex.last(where: { $0.isHittable }) else { return XCTFail("no Search", line: line) }
     search.tap()
-    XCTAssertTrue(field.waitForExistence(timeout: 10), "the field came", line: line)
+    XCTAssertTrue(field.waitToExist(timeout: 10), "the field came", line: line)
     settle(line: line)
   }
 
   /// The count once the answer for what is set is in.
   @discardableResult private func settle(line: UInt = #line) -> String {
-    expectation(for: NSPredicate(format: "exists == true AND NOT (label BEGINSWITH 'Searching')"), evaluatedWith: count)
-    waitForExpectations(timeout: 15)
+    waitUntil(NSPredicate(format: "exists == true AND NOT (label BEGINSWITH 'Searching')"), count, timeout: 15)
     return count.label
   }
 
   private func changes(from before: String, line: UInt = #line) -> String {
-    expectation(for: NSPredicate(format: "label != %@ AND NOT (label BEGINSWITH 'Searching')", before), evaluatedWith: count)
-    waitForExpectations(timeout: 15)
+    waitUntil(NSPredicate(format: "label != %@ AND NOT (label BEGINSWITH 'Searching')", before), count, timeout: 15)
     return count.label
   }
 
   private func startTyping(line: UInt = #line) {
     field.tap()
-    XCTAssertTrue(id("search-hide-keyboard").waitForExistence(timeout: 5), "the round button hides the keyboard", line: line)
-    XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the keyboard is up", line: line)
+    XCTAssertTrue(id("search-hide-keyboard").waitToExist(timeout: 5), "the round button hides the keyboard", line: line)
+    XCTAssertTrue(app.keyboards.firstMatch.waitToExist(timeout: 5), "the keyboard is up", line: line)
   }
 
   /// Given a search, when the field is tapped, then the keyboard opens and the quick bar gives way; the round button hides the
@@ -58,14 +56,14 @@ final class TypingTests: XCTestCase {
   func testTheFieldOpensTypingAndHidingTheKeyboardBringsTheBarBack() {
     launch()
     openSearch()
-    XCTAssertTrue(id("search-quick-bar").waitForExistence(timeout: 10), "the quick bar before typing")
+    XCTAssertTrue(id("search-quick-bar").waitToExist(timeout: 10), "the quick bar before typing")
     XCTAssertFalse(app.keyboards.firstMatch.exists, "the keyboard does not open by itself")
     startTyping()
     XCTAssertFalse(id("search-quick-bar").exists, "the panel stands where the bar was")
     XCTAssertTrue(id("search-prefix-@").exists && id("search-prefix-#").exists && id("search-prefix-/").exists && id("search-prefix->").exists)
     id("search-hide-keyboard").tap()
-    XCTAssertTrue(id("search-quick-bar").waitForExistence(timeout: 5), "the bar is back")
-    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the keyboard went")
+    XCTAssertTrue(id("search-quick-bar").waitToExist(timeout: 5), "the bar is back")
+    XCTAssertTrue(app.keyboards.firstMatch.waitToGo(timeout: 5), "the keyboard went")
     XCTAssertTrue(id("search-close").exists, "✕ is back")
   }
 
@@ -77,10 +75,10 @@ final class TypingTests: XCTestCase {
     let all = count.label
     startTyping()
     id("search-prefix-@").tap()
-    XCTAssertTrue(panel.waitForExistence(timeout: 5), "the panel")
+    XCTAssertTrue(panel.waitToExist(timeout: 5), "the panel")
     XCTAssertTrue(labelled("label == 'People'").exists, "the People section")
     let anna = labelled("identifier BEGINSWITH 'typing-people:' AND label BEGINSWITH 'Anna'")
-    XCTAssertTrue(anna.waitForExistence(timeout: 5), "Anna is listed")
+    XCTAssertTrue(anna.waitToExist(timeout: 5), "Anna is listed")
     XCTAssertFalse(labelled("identifier BEGINSWITH 'typing-tags:'").exists, "no tags under @")
     XCTAssertFalse(labelled("identifier == 'typing-smart'").exists, "@ never runs smart search")
     anna.tap()
@@ -100,17 +98,17 @@ final class TypingTests: XCTestCase {
     startTyping()
     field.typeText("kyoto")
     let kyoto = labelled("identifier BEGINSWITH 'typing-places:' AND label BEGINSWITH 'Kyoto'")
-    XCTAssertTrue(kyoto.waitForExistence(timeout: 5), "Kyoto among the filters")
+    XCTAssertTrue(kyoto.waitToExist(timeout: 5), "Kyoto among the filters")
     XCTAssertTrue(id("typing-smart").exists, "Photos that look like stays listed")
     field.typeText("\n")
     let inKyoto = changes(from: all)
-    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Return shows the results")
+    XCTAssertTrue(app.keyboards.firstMatch.waitToGo(timeout: 5), "Return shows the results")
     XCTAssertTrue(id("quick-places").isSelected, "the place is on")
     startTyping()
     field.typeText("dogs\n")
     let dogs = changes(from: inKyoto)
     XCTAssertTrue(dogs.contains("photos") || dogs.contains("match"), dogs)
-    XCTAssertTrue(id("quick-places").waitForExistence(timeout: 5) && id("quick-places").isSelected, "the place stayed")
+    XCTAssertTrue(id("quick-places").waitToExist(timeout: 5) && id("quick-places").isSelected, "the place stayed")
   }
 
   /// Given a search that ended, when typing opens before anything is typed, then it is a recent; tapping it brings it back;
@@ -123,18 +121,18 @@ final class TypingTests: XCTestCase {
     field.typeText("dogs\n")
     let dogs = changes(from: all)
     id("search-close").tap()
-    XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+    XCTAssertTrue(field.waitToGo(timeout: 5))
     openSearch()
     XCTAssertEqual(count.label, all)
     startTyping()
     let recent = labelled("identifier BEGINSWITH 'typing-recent-' AND label CONTAINS 'dogs'")
-    XCTAssertTrue(recent.waitForExistence(timeout: 5), "the search is a recent")
+    XCTAssertTrue(recent.waitToExist(timeout: 5), "the search is a recent")
     XCTAssertTrue(labelled("label == 'Recent'").exists)
     recent.tap()
     XCTAssertEqual(changes(from: all), dogs, "the recent ran again")
     startTyping()
     id("search-recent-clear").tap()
-    XCTAssertTrue(recent.waitForNonExistence(timeout: 5), "cleared")
+    XCTAssertTrue(recent.waitToGo(timeout: 5), "cleared")
   }
 
   /// Given three letters of an album's name, then it is the top hit with Search in it, which moves the search into the album
@@ -144,23 +142,23 @@ final class TypingTests: XCTestCase {
     openSearch()
     startTyping()
     field.typeText("dolo")
-    XCTAssertTrue(labelled("label == 'Top hit'").waitForExistence(timeout: 10), "the top hit")
+    XCTAssertTrue(labelled("label == 'Top hit'").waitToExist(timeout: 10), "the top hit")
     let card = id("search-top-hit")
-    XCTAssertTrue(card.waitForExistence(timeout: 5))
+    XCTAssertTrue(card.waitToExist(timeout: 5))
     card.tap()
-    XCTAssertTrue(id("album-header").waitForExistence(timeout: 10), "the album opened")
-    XCTAssertTrue(field.exists && app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the search moved there, keyboard down")
+    XCTAssertTrue(id("album-header").waitToExist(timeout: 10), "the album opened")
+    XCTAssertTrue(field.exists && app.keyboards.firstMatch.waitToGo(timeout: 5), "the search moved there, keyboard down")
     settle()
     startTyping()
     field.typeText("dolo")
-    XCTAssertTrue(id("search-top-hit-here").waitForExistence(timeout: 5), "You're searching here")
+    XCTAssertTrue(id("search-top-hit-here").waitToExist(timeout: 5), "You're searching here")
     id("search-hide-keyboard").tap()
     id("search-close").tap()
-    XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+    XCTAssertTrue(field.waitToGo(timeout: 5))
     // Opened, it is the first of "Recently opened".
     openSearch()
     startTyping()
-    XCTAssertTrue(labelled("label == 'Recently opened'").waitForExistence(timeout: 5))
+    XCTAssertTrue(labelled("label == 'Recently opened'").waitToExist(timeout: 5))
     XCTAssertTrue(labelled("identifier BEGINSWITH 'typing-scope-' AND label BEGINSWITH 'Dolomites'").exists)
   }
 
@@ -173,7 +171,7 @@ final class TypingTests: XCTestCase {
     startTyping()
     field.typeText("kyo")
     let smart = id("typing-smart")
-    XCTAssertTrue(smart.waitForExistence(timeout: 5), "still listed")
+    XCTAssertTrue(smart.waitToExist(timeout: 5), "still listed")
     XCTAssertFalse(smart.isEnabled, "greyed")
     XCTAssertTrue(smart.label.contains("Smart search is unavailable"), smart.label)
     field.typeText("\n")
@@ -190,9 +188,9 @@ final class TypingTests: XCTestCase {
     let all = count.label
     startTyping()
     field.typeText("kyo")
-    XCTAssertTrue(id("typing-smart").waitForExistence(timeout: 5))
+    XCTAssertTrue(id("typing-smart").waitToExist(timeout: 5))
     id("search-hide-keyboard").tap()
-    XCTAssertTrue(id("search-quick-bar").waitForExistence(timeout: 5), "the bar is back")
+    XCTAssertTrue(id("search-quick-bar").waitToExist(timeout: 5), "the bar is back")
     XCTAssertFalse((field.value as? String ?? "").contains("kyo"), "the text went: \(field.value ?? "")")
     XCTAssertEqual(count.label, all, "nothing ran")
     startTyping()
@@ -208,8 +206,8 @@ final class TypingTests: XCTestCase {
     for text in ["kyo", "dolo", "sum"] {
       field.typeText(text)
       let smart = id("typing-smart")
-      XCTAssertTrue(smart.waitForExistence(timeout: 5), text)
-      sleep(1)
+      XCTAssertTrue(smart.waitToExist(timeout: 5), text)
+      settleScreen(1)
       let shown = panel.frame
       XCTAssertTrue(smart.isHittable && shown.contains(CGPoint(x: smart.frame.midX, y: smart.frame.maxY - 2)), "\(text): \(smart.frame) in \(shown)")
       for _ in text { field.typeText(XCUIKeyboardKey.delete.rawValue) }

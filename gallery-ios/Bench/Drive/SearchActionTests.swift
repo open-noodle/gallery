@@ -29,11 +29,11 @@ final class SearchActionTests: XCTestCase {
 
   /// Two photos of the Library selected: a hold, then a tap.
   private func selectTwo(line: UInt = #line) {
-    XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Search'")).firstMatch.waitForExistence(timeout: 15))
-    sleep(2)
+    XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Search'")).firstMatch.waitToExist(timeout: 15))
+    settleScreen(2)
     at(0.15, 0.35).press(forDuration: 0.8)
     at(0.5, 0.35).tap()
-    XCTAssertTrue(labelled("label == '2 selected'").waitForExistence(timeout: 5), "two selected", line: line)
+    XCTAssertTrue(labelled("label == '2 selected'").waitToExist(timeout: 5), "two selected", line: line)
   }
 
   /// The selection bar's search button: the panel with the selection's actions first, the keyboard up.
@@ -41,19 +41,18 @@ final class SearchActionTests: XCTestCase {
     // The button, not the bar: while it comes in, the bar as a whole answered to the identifier and the tap went to its
     // middle, Archive.
     let button = app.buttons.matching(identifier: "selection-search").firstMatch
-    XCTAssertTrue(button.waitForExistence(timeout: 5), "the bar's search button", line: line)
+    XCTAssertTrue(button.waitToExist(timeout: 5), "the bar's search button", line: line)
     button.tapWhenStill()
-    XCTAssertTrue(field.waitForExistence(timeout: 10), "search opened", line: line)
-    XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "typing opened", line: line)
+    XCTAssertTrue(field.waitToExist(timeout: 10), "search opened", line: line)
+    XCTAssertTrue(app.keyboards.firstMatch.waitToExist(timeout: 5), "typing opened", line: line)
   }
 
   private func openSearch(line: UInt = #line) {
     let all = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Search'"))
-    XCTAssertTrue(all.firstMatch.waitForExistence(timeout: 15), line: line)
+    XCTAssertTrue(all.firstMatch.waitToExist(timeout: 15), line: line)
     all.allElementsBoundByIndex.last { $0.isHittable }?.tap()
-    XCTAssertTrue(field.waitForExistence(timeout: 10), line: line)
-    expectation(for: NSPredicate(format: "exists == true AND NOT (label BEGINSWITH 'Searching')"), evaluatedWith: id("search-count"))
-    waitForExpectations(timeout: 15)
+    XCTAssertTrue(field.waitToExist(timeout: 10), line: line)
+    waitUntil(NSPredicate(format: "exists == true AND NOT (label BEGINSWITH 'Searching')"), id("search-count"), timeout: 15)
   }
 
   /// Given two photos selected in the Library, when the bar's search button is tapped, then the panel lists "2 selected" with
@@ -70,16 +69,16 @@ final class SearchActionTests: XCTestCase {
     XCTAssertTrue(id("typing-more").exists, "More actions")
     XCTAssertEqual(field.placeholderValue, "Search or act on 2")
     id("typing-action-addToAlbum").tap()
-    XCTAssertTrue(labelled("label CONTAINS 'Add 2 photos to'").waitForExistence(timeout: 5), "the album picker")
+    XCTAssertTrue(labelled("label CONTAINS 'Add 2 photos to'").waitToExist(timeout: 5), "the album picker")
     XCTAssertTrue(id("typing-newAlbum").exists, "New album…")
     field.typeText("dolo")
     let dolomites = labelled("identifier BEGINSWITH 'typing-scope-' AND label BEGINSWITH 'Dolomites'")
-    XCTAssertTrue(dolomites.waitForExistence(timeout: 5))
+    XCTAssertTrue(dolomites.waitToExist(timeout: 5))
     dolomites.tap()
-    XCTAssertTrue(toast.waitForExistence(timeout: 10), "the toast")
+    XCTAssertTrue(toast.waitToExist(timeout: 10), "the toast")
     XCTAssertEqual(toast.label, "Added to Dolomites")
-    XCTAssertTrue(labelled("label == '2 selected'").waitForNonExistence(timeout: 5), "the selection cleared")
-    XCTAssertTrue(field.exists && id("search-close").waitForExistence(timeout: 5), "the search stays, the keyboard went")
+    XCTAssertTrue(labelled("label == '2 selected'").waitToGo(timeout: 5), "the selection cleared")
+    XCTAssertTrue(field.exists && id("search-close").waitToExist(timeout: 5), "the search stays, the keyboard went")
   }
 
   /// Given two photos selected and two letters of an album's name typed, then its row has "+ 2", which adds them without a
@@ -90,23 +89,22 @@ final class SearchActionTests: XCTestCase {
     searchWithSelection()
     field.typeText("do")
     let plus = labelled("identifier BEGINSWITH 'typing-add-scope-album' AND label == 'Add 2'")
-    XCTAssertTrue(plus.waitForExistence(timeout: 5), "+ 2 on an album's row")
+    XCTAssertTrue(plus.waitToExist(timeout: 5), "+ 2 on an album's row")
     plus.tap()
-    XCTAssertTrue(toast.waitForExistence(timeout: 10))
+    XCTAssertTrue(toast.waitToExist(timeout: 10))
     XCTAssertTrue(toast.label.hasPrefix("Added to "), toast.label)
-    XCTAssertTrue(labelled("label == '2 selected'").waitForNonExistence(timeout: 5), "the selection cleared")
+    XCTAssertTrue(labelled("label == '2 selected'").waitToGo(timeout: 5), "the selection cleared")
     id("search-close").tap()
-    XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+    XCTAssertTrue(field.waitToGo(timeout: 5))
     selectTwo()
     searchWithSelection()
     field.typeText("dolo")
     let add = id("search-top-hit-add")
-    XCTAssertTrue(add.waitForExistence(timeout: 5), "Add 2 on the top hit")
+    XCTAssertTrue(add.waitToExist(timeout: 5), "Add 2 on the top hit")
     XCTAssertEqual(add.label, "Add 2")
     add.tap()
     // The same two photos: Dolomites may have them from the row's "+ 2" already.
-    expectation(for: NSPredicate(format: "label IN {'Added to Dolomites', 'Already in Dolomites'}"), evaluatedWith: toast)
-    waitForExpectations(timeout: 10)
+    waitUntil(NSPredicate(format: "label IN {'Added to Dolomites', 'Already in Dolomites'}"), toast, timeout: 10)
   }
 
   /// Given Create album and a name typed, then Create makes the album with the photos, said by the toast, and `/` finds it.
@@ -115,16 +113,16 @@ final class SearchActionTests: XCTestCase {
     selectTwo()
     searchWithSelection()
     id("typing-action-createAlbum").tap()
-    XCTAssertTrue(id("search-create-album").waitForExistence(timeout: 5), "the new album's name")
+    XCTAssertTrue(id("search-create-album").waitToExist(timeout: 5), "the new album's name")
     XCTAssertFalse(id("search-create-album").isEnabled, "nothing typed creates nothing")
     field.typeText("Road trip")
     XCTAssertEqual(id("search-new-album-name").label, "Road trip")
     id("search-create-album").tap()
-    XCTAssertTrue(toast.waitForExistence(timeout: 10))
+    XCTAssertTrue(toast.waitToExist(timeout: 10))
     XCTAssertEqual(toast.label, "Created “Road trip” with 2 photos")
     field.tap()
     field.typeText("/road")
-    XCTAssertTrue(labelled("identifier BEGINSWITH 'typing-scope-' AND label BEGINSWITH 'Road trip'").waitForExistence(timeout: 5))
+    XCTAssertTrue(labelled("identifier BEGINSWITH 'typing-scope-' AND label BEGINSWITH 'Road trip'").waitToExist(timeout: 5))
   }
 
   /// Given a viewer of every space, then Add to space… is not offered and no space row has "+ N"; the albums still do.
@@ -135,7 +133,7 @@ final class SearchActionTests: XCTestCase {
     XCTAssertTrue(id("typing-action-addToAlbum").exists)
     XCTAssertFalse(id("typing-action-addToSpace").exists, "no Add to space… for a viewer")
     field.typeText("family")
-    XCTAssertTrue(labelled("identifier BEGINSWITH 'typing-scope-' AND label BEGINSWITH 'Family'").waitForExistence(timeout: 5))
+    XCTAssertTrue(labelled("identifier BEGINSWITH 'typing-scope-' AND label BEGINSWITH 'Family'").waitToExist(timeout: 5))
     XCTAssertFalse(labelled("identifier BEGINSWITH 'typing-add-scope-space'").exists, "no + N on a viewer's space")
     XCTAssertFalse(id("search-top-hit-add").exists, "no Add N on the space's top hit")
   }
@@ -148,48 +146,47 @@ final class SearchActionTests: XCTestCase {
     field.tap()
     field.typeText(">")
     let all = labelled("identifier == 'typing-action-selectAll' AND label BEGINSWITH 'Select all'")
-    XCTAssertTrue(all.waitForExistence(timeout: 5))
+    XCTAssertTrue(all.waitToExist(timeout: 5))
     XCTAssertTrue(id("typing-action-addAllToAlbum").exists && labelled("label == 'Go to'").exists)
     XCTAssertFalse(id("typing-action-selection:share").exists, "no selection, none of its actions")
     all.tap()
-    XCTAssertTrue(labelled("label ENDSWITH ' selected' AND identifier == ''").waitForExistence(timeout: 5) || labelled("label ENDSWITH ' selected'").exists)
-    XCTAssertTrue(id("typing-action-addToAlbum").waitForExistence(timeout: 5), "the selection's actions")
+    XCTAssertTrue(labelled("label ENDSWITH ' selected' AND identifier == ''").waitToExist(timeout: 5) || labelled("label ENDSWITH ' selected'").exists)
+    XCTAssertTrue(id("typing-action-addToAlbum").waitToExist(timeout: 5), "the selection's actions")
   }
 
   /// Given a photo open in the viewer, when Similar photos is chosen from its menu, then the Library is searched for photos like
   /// it: the field holds "Similar to this photo", and the results come.
   func testSimilarPhotosFromTheViewer() {
     launch()
-    XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Search'")).firstMatch.waitForExistence(timeout: 15))
-    sleep(2)
+    XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Search'")).firstMatch.waitToExist(timeout: 15))
+    settleScreen(2)
     at(0.5, 0.2).tap()
-    XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 10), "the viewer")
+    XCTAssertTrue(app.buttons["More"].waitToExist(timeout: 10), "the viewer")
     app.buttons["More"].tap()
     let similar = labelled("label == 'View similar photos'")
-    XCTAssertTrue(similar.waitForExistence(timeout: 5))
+    XCTAssertTrue(similar.waitToExist(timeout: 5))
     similar.tap()
-    XCTAssertTrue(field.waitForExistence(timeout: 10), "search opened")
-    expectation(for: NSPredicate(format: "exists == true AND NOT (label BEGINSWITH 'Searching')"), evaluatedWith: id("search-count"))
-    waitForExpectations(timeout: 15)
+    XCTAssertTrue(field.waitToExist(timeout: 10), "search opened")
+    waitUntil(NSPredicate(format: "exists == true AND NOT (label BEGINSWITH 'Searching')"), id("search-count"), timeout: 15)
     XCTAssertEqual(field.value as? String, "Photos, Similar to this photo", "two tokens, Photos only and the photo, in words; nothing typed")
-    XCTAssertTrue(app.buttons["More"].waitForNonExistence(timeout: 5), "the viewer closed")
+    XCTAssertTrue(app.buttons["More"].waitToGo(timeout: 5), "the viewer closed")
   }
 
   /// Given a photo's details, when a tag chip is tapped, then the viewer closes and the Library is searched with that tag.
   func testATagChipSearchesTheLibrary() {
     launch(["-searchQuick", "people,when,tags"])
-    XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Search'")).firstMatch.waitForExistence(timeout: 15))
-    sleep(2)
+    XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Search'")).firstMatch.waitToExist(timeout: 15))
+    settleScreen(2)
     at(0.3, 0.2).tap()
-    XCTAssertTrue(app.buttons["Details"].waitForExistence(timeout: 10))
+    XCTAssertTrue(app.buttons["Details"].waitToExist(timeout: 10))
     app.buttons["Details"].firstMatch.tap()
-    sleep(1)
+    settleScreen(1)
     at(0.5, 0.8).press(forDuration: 0.05, thenDragTo: at(0.5, 0.55))
     let chip = app.buttons.matching(NSPredicate(format: "label == 'Family'")).firstMatch
-    XCTAssertTrue(chip.waitForExistence(timeout: 10), "the tag chip")
+    XCTAssertTrue(chip.waitToExist(timeout: 10), "the tag chip")
     chip.tap()
-    XCTAssertTrue(field.waitForExistence(timeout: 10), "search opened")
-    XCTAssertTrue(id("quick-tags").waitForExistence(timeout: 10), "the Library's quick bar")
+    XCTAssertTrue(field.waitToExist(timeout: 10), "search opened")
+    XCTAssertTrue(id("quick-tags").waitToExist(timeout: 10), "the Library's quick bar")
     XCTAssertEqual(id("quick-tags").value as? String, "#Family", "the tag is the filter")
   }
 
@@ -197,16 +194,16 @@ final class SearchActionTests: XCTestCase {
   func testAPersonsSearch() {
     launch(["-bar", "photos,people,library,search"])
     let people = app.tabBars.buttons["People"]
-    XCTAssertTrue(people.waitForExistence(timeout: 15))
+    XCTAssertTrue(people.waitToExist(timeout: 15))
     people.tap()
     let ann = app.buttons["Ann"]
-    XCTAssertTrue(ann.waitForExistence(timeout: 10), "People's list")
+    XCTAssertTrue(ann.waitToExist(timeout: 10), "People's list")
     ann.tap()
     let search = app.navigationBars.buttons["Search"]
-    XCTAssertTrue(search.waitForExistence(timeout: 10), "the person page's Search")
+    XCTAssertTrue(search.waitToExist(timeout: 10), "the person page's Search")
     search.tap()
-    XCTAssertTrue(field.waitForExistence(timeout: 10), "search opened")
-    XCTAssertTrue(id("quick-people").waitForExistence(timeout: 10), "the Library's quick bar")
+    XCTAssertTrue(field.waitToExist(timeout: 10), "search opened")
+    XCTAssertTrue(id("quick-people").waitToExist(timeout: 10), "the Library's quick bar")
     XCTAssertEqual(id("quick-people").value as? String, "Ann", "Ann is the filter")
     XCTAssertTrue(id("search-count").exists, "on the Library's page")
   }

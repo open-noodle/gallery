@@ -12,19 +12,19 @@ final class ReadOnlyTests: XCTestCase {
     app = XCUIApplication()
     app.launchArguments = ["-shell", "YES"] + args
     app.launchWhole()
-    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "account").firstMatch.waitForExistence(timeout: 15))
-    sleep(1)
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "account").firstMatch.waitToExist(timeout: 15))
+    settleScreen(1)
   }
 
   private func tab(_ label: String) -> XCUIElement { app.tabBars.firstMatch.buttons[label] }
 
-  private var selecting: Bool { app.buttons["clear-selection"].firstMatch.waitForExistence(timeout: 2) }
+  private var selecting: Bool { app.buttons["clear-selection"].firstMatch.waitToExist(timeout: 2) }
 
   private func hold() { app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4)).press(forDuration: 0.9) }
 
   private func toggle() {
     app.descendants(matching: .any).matching(identifier: "account").firstMatch.press(forDuration: 1.2)
-    sleep(1)
+    settleScreen(1)
   }
 
   /// Everything but looking is off: no selection, no other tab, no search. (The other tabs are drawn dimmed; the tree does
@@ -40,7 +40,7 @@ final class ReadOnlyTests: XCTestCase {
     let back = app.buttons["Back"].firstMatch
     if back.exists {
       back.tap()
-      XCTAssertTrue(back.waitForNonExistence(timeout: 5), line: line)
+      XCTAssertTrue(back.waitToGo(timeout: 5), line: line)
     }
   }
 
@@ -66,8 +66,8 @@ final class ReadOnlyTests: XCTestCase {
     launch([])
     toggle()
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4)).tap()
-    XCTAssertTrue(app.buttons["Back"].firstMatch.waitForExistence(timeout: 10), "the viewer opened")
-    sleep(1)
+    XCTAssertTrue(app.buttons["Back"].firstMatch.waitToExist(timeout: 10), "the viewer opened")
+    settleScreen(1)
     for label in ["Favorite", "Trash", "Delete", "Add to…"] {
       XCTAssertFalse(app.buttons[label].firstMatch.exists, "\(label) in read-only mode")
     }

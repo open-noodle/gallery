@@ -21,9 +21,9 @@ final class AccessibilityTests: XCTestCase {
 
   private func tapSearch() {
     let all = labelled("label == 'Search'")
-    XCTAssertTrue(all.firstMatch.waitForExistence(timeout: 10))
+    XCTAssertTrue(all.firstMatch.waitToExist(timeout: 10))
     all.allElementsBoundByIndex.last { $0.isHittable }?.tap()
-    XCTAssertTrue(id("search-field").waitForExistence(timeout: 10), "the field came")
+    XCTAssertTrue(id("search-field").waitToExist(timeout: 10), "the field came")
   }
 
   /// Given a filter in the search field, then the field's value reads it as words, not as the object replacement character
@@ -35,7 +35,7 @@ final class AccessibilityTests: XCTestCase {
     field.tap()
     field.typeText("@ann")
     let anna = labelled("identifier BEGINSWITH 'typing-people:' AND label BEGINSWITH 'Anna'").firstMatch
-    XCTAssertTrue(anna.waitForExistence(timeout: 5))
+    XCTAssertTrue(anna.waitToExist(timeout: 5))
     anna.tap()
     id("search-hide-keyboard").tap()
     let value = field.value as? String ?? ""
@@ -48,8 +48,8 @@ final class AccessibilityTests: XCTestCase {
     launch(["-shell", "YES"])
     labelled("label == 'Spaces'").allElementsBoundByIndex.last { $0.isHittable }?.tap()
     let cards = app.descendants(matching: .any).matching(identifier: "space")
-    XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 10))
-    sleep(1)
+    XCTAssertTrue(cards.firstMatch.waitToExist(timeout: 10))
+    settleScreen(1)
     XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "new-dot").count, 0, "the dot is not a stop of its own")
     for card in cards.allElementsBoundByIndex where card.isHittable {
       // A stop is a button: the card's own, never a second one around or inside it with the same frame.
@@ -75,14 +75,14 @@ final class AccessibilityTests: XCTestCase {
   func testNoSymbolSaysItsOwnName() {
     launch(["-shell", "YES", "-backedup", "YES"])
     let account = id("account")
-    XCTAssertTrue(account.waitForExistence(timeout: 10))
+    XCTAssertTrue(account.waitToExist(timeout: 10))
     XCTAssertEqual(account.value as? String, "Everything is backed up", "the badge in words")
     noSymbolNames("Library")
     tapSearch()
     noSymbolNames("search")
     id("search-filters").tap()
-    XCTAssertTrue(id("widget-people-open").waitForExistence(timeout: 10), "the Filters page")
-    sleep(1)
+    XCTAssertTrue(id("widget-people-open").waitToExist(timeout: 10), "the Filters page")
+    settleScreen(1)
     noSymbolNames("Filters")
     let stars = app.buttons.matching(identifier: "star").allElementsBoundByIndex.map(\.label)
     XCTAssertEqual(stars, ["1 star", "2 stars", "3 stars", "4 stars", "5 stars"], "each star by its number")
@@ -96,9 +96,9 @@ final class AccessibilityTests: XCTestCase {
   func testTheSelectionBarsSymbolsSayTheirButtons() {
     launch(["-shell", "YES"])
     let photo = labelled("label BEGINSWITH 'Photo, '").firstMatch
-    XCTAssertTrue(photo.waitForExistence(timeout: 10))
+    XCTAssertTrue(photo.waitToExist(timeout: 10))
     photo.press(forDuration: 0.8)
-    XCTAssertTrue(id("selection-share").waitForExistence(timeout: 10), "selecting")
+    XCTAssertTrue(id("selection-share").waitToExist(timeout: 10), "selecting")
     noSymbolNames("selection")
   }
 
@@ -107,12 +107,12 @@ final class AccessibilityTests: XCTestCase {
   func testTheSignInFieldsAreNamedAndApart() {
     launch(["-connect", "YES"])
     let address = app.textFields["address"]
-    XCTAssertTrue(address.waitForExistence(timeout: 10))
+    XCTAssertTrue(address.waitToExist(timeout: 10))
     XCTAssertEqual(address.label, "Server Endpoint URL")
     address.tap()
     address.typeText("127.0.0.1:26411\n")
     let password = id("password")
-    XCTAssertTrue(password.waitForExistence(timeout: 10), "the next step")
+    XCTAssertTrue(password.waitToExist(timeout: 10), "the next step")
     XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "password").count, 1, "one element is the password")
     XCTAssertEqual(password.elementType, .secureTextField)
     XCTAssertTrue(app.buttons["password-show"].exists, "Show password has its own")

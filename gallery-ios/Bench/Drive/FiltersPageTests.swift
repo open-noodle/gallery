@@ -28,7 +28,7 @@ final class FiltersPageTests: XCTestCase {
   /// An element of the page, scrolled to.
   @discardableResult private func reach(_ identifier: String, line: UInt = #line) -> XCUIElement {
     let e = id(identifier)
-    XCTAssertTrue(e.waitForExistence(timeout: 10), "no \(identifier)", line: line)
+    XCTAssertTrue(e.waitToExist(timeout: 10), "no \(identifier)", line: line)
     for _ in 0..<6 where !e.isHittable || e.frame.maxY > app.frame.height * 0.82 {
       drag(0.7, 0.45)
     }
@@ -42,30 +42,28 @@ final class FiltersPageTests: XCTestCase {
   private func drag(_ from: Double, _ to: Double) {
     let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
     start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)))
-    usleep(600_000)
+    settleScreen(0.6)
   }
 
   private func openSearch() {
     let search = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Search'")).allElementsBoundByIndex
       .last { $0.isHittable }
     search?.tap()
-    XCTAssertTrue(count.waitForExistence(timeout: 10))
-    XCTAssertTrue(id("search-filters").waitForExistence(timeout: 10), "the Filters button came")
-    expectation(for: NSPredicate(format: "NOT (label BEGINSWITH 'Searching')"), evaluatedWith: count)
-    waitForExpectations(timeout: 10)
+    XCTAssertTrue(count.waitToExist(timeout: 10))
+    XCTAssertTrue(id("search-filters").waitToExist(timeout: 10), "the Filters button came")
+    waitUntil(NSPredicate(format: "NOT (label BEGINSWITH 'Searching')"), count, timeout: 10)
   }
 
   private func openPage() {
     id("search-filters").tap()
-    XCTAssertTrue(id("filters-page").waitForExistence(timeout: 10), "the Filters page opened")
-    XCTAssertTrue(id("widget-people").waitForExistence(timeout: 10), "with its widgets")
+    XCTAssertTrue(id("filters-page").waitToExist(timeout: 10), "the Filters page opened")
+    XCTAssertTrue(id("widget-people").waitToExist(timeout: 10), "with its widgets")
     settle()
   }
 
   /// Until "Show N photos" stops saying "Searching…".
   private func settle() {
-    expectation(for: NSPredicate(format: "label BEGINSWITH 'Show '"), evaluatedWith: show)
-    waitForExpectations(timeout: 10)
+    waitUntil(NSPredicate(format: "label BEGINSWITH 'Show '"), show, timeout: 10)
   }
 
   /// The number "Show N photos" says.
@@ -80,8 +78,7 @@ final class FiltersPageTests: XCTestCase {
 
   /// "Show N photos" changes from `was`, and says the new total.
   @discardableResult private func changed(_ was: Int, _ what: String, line: UInt = #line) -> Int {
-    expectation(for: NSPredicate(format: "label BEGINSWITH 'Show ' AND NOT (label CONTAINS %@)", " \(Self.written(was)) "), evaluatedWith: show)
-    waitForExpectations(timeout: 10)
+    waitUntil(NSPredicate(format: "label BEGINSWITH 'Show ' AND NOT (label CONTAINS %@)", " \(Self.written(was)) "), show, timeout: 10)
     let now = shown
     XCTAssertNotEqual(now, was, "\(what) changed the total", line: line)
     return now
@@ -91,9 +88,8 @@ final class FiltersPageTests: XCTestCase {
   private func showResults(line: UInt = #line) {
     let n = shown
     show.tap()
-    XCTAssertTrue(id("filters-page").waitForNonExistence(timeout: 10), "the page closed", line: line)
-    expectation(for: NSPredicate(format: "NOT (label BEGINSWITH 'Searching')"), evaluatedWith: count)
-    waitForExpectations(timeout: 10)
+    XCTAssertTrue(id("filters-page").waitToGo(timeout: 10), "the page closed", line: line)
+    waitUntil(NSPredicate(format: "NOT (label BEGINSWITH 'Searching')"), count, timeout: 10)
     XCTAssertEqual(Self.number(count.label), n, "the results are the N photos shown: \(count.label)", line: line)
   }
 
@@ -105,12 +101,12 @@ final class FiltersPageTests: XCTestCase {
     }
     if button("Done") == nil, let cancel = button("Cancel") ?? button("Close") {
       cancel.tap()
-      sleep(1)
+      settleScreen(1)
     }
     let done = button("Done")
     XCTAssertNotNil(done, "the picker's ✓", line: line)
     done?.tap()
-    sleep(1)
+    settleScreen(1)
   }
 
   // MARK: Picking inside widgets
@@ -163,14 +159,13 @@ final class FiltersPageTests: XCTestCase {
       pick()
       changed(all, what)
       id("filters-clear").tap()
-      expectation(for: NSPredicate(format: "label CONTAINS %@", " \(Self.written(all)) "), evaluatedWith: show)
-      waitForExpectations(timeout: 10)
+      waitUntil(NSPredicate(format: "label CONTAINS %@", " \(Self.written(all)) "), show, timeout: 10)
     }
     alone("Ben in People's row of five") { tapId("value-people-Ben") }
     alone("a month of When's newest year") {
       let month = app.descendants(matching: .any)
         .matching(NSPredicate(format: "identifier BEGINSWITH 'value-when-2026-' AND enabled == true")).firstMatch
-      XCTAssertTrue(month.waitForExistence(timeout: 5), "a month of the newest year")
+      XCTAssertTrue(month.waitToExist(timeout: 5), "a month of the newest year")
       month.tap()
     }
     alone("Lisbon, a city in Places' Large") { tapId("value-places-Lisbon") }
@@ -190,10 +185,10 @@ final class FiltersPageTests: XCTestCase {
     openPage()
     tapId("widget-tags-open")
     let field = app.searchFields.firstMatch
-    XCTAssertTrue(field.waitForExistence(timeout: 10), "Tags' picker has a search field")
+    XCTAssertTrue(field.waitToExist(timeout: 10), "Tags' picker has a search field")
     field.tap()
     field.typeText("kyto")
-    XCTAssertTrue(id("option-kyoto-trip").waitForExistence(timeout: 5), "kyto finds kyoto-trip")
+    XCTAssertTrue(id("option-kyoto-trip").waitToExist(timeout: 5), "kyto finds kyoto-trip")
     XCTAssertFalse(id("option-beach").exists, "and not beach")
     id("option-kyoto-trip").tap()
     closeSheet()
@@ -203,10 +198,10 @@ final class FiltersPageTests: XCTestCase {
 
     tapId("widget-camera-open")
     let cameras = app.searchFields.firstMatch
-    XCTAssertTrue(cameras.waitForExistence(timeout: 10), "Camera's picker has a search field")
+    XCTAssertTrue(cameras.waitToExist(timeout: 10), "Camera's picker has a search field")
     cameras.tap()
     cameras.typeText("x100")
-    XCTAssertTrue(id("option-X100V").waitForExistence(timeout: 5), "x100 finds the X100V")
+    XCTAssertTrue(id("option-X100V").waitToExist(timeout: 5), "x100 finds the X100V")
     XCTAssertFalse(id("option-A7 IV").exists, "and not the Sony")
     id("option-X100V").tap()
     closeSheet()
@@ -229,8 +224,7 @@ final class FiltersPageTests: XCTestCase {
     tapId("widget-archived-open")
     changed(was, "Archived")
     id("filters-clear").tap()
-    expectation(for: NSPredicate(format: "label CONTAINS %@", " \(Self.written(all)) "), evaluatedWith: show)
-    waitForExpectations(timeout: 10)
+    waitUntil(NSPredicate(format: "label CONTAINS %@", " \(Self.written(all)) "), show, timeout: 10)
     XCTAssertFalse(id("filters-clear").exists, "Clear went with the filters")
     XCTAssertFalse(id("widget-archived-open").isSelected)
   }
@@ -245,17 +239,15 @@ final class FiltersPageTests: XCTestCase {
     openPage()
     for widget in ["people", "when", "places", "mediaType", "rating", "tags", "camera", "text", "albums"] {
       tapId("widget-\(widget)-open")
-      XCTAssertTrue(id("picker-\(widget)").waitForExistence(timeout: 10), "\(widget) opens its picker")
+      XCTAssertTrue(id("picker-\(widget)").waitToExist(timeout: 10), "\(widget) opens its picker")
       closeSheet()
-      XCTAssertTrue(id("picker-\(widget)").waitForNonExistence(timeout: 5), "\(widget)'s picker closed")
+      XCTAssertTrue(id("picker-\(widget)").waitToGo(timeout: 5), "\(widget)'s picker closed")
     }
     for toggle in ["favorites", "archived", "untagged"] {
       tapId("widget-\(toggle)-open")
-      expectation(for: NSPredicate(format: "selected == true"), evaluatedWith: id("widget-\(toggle)-open"))
-      waitForExpectations(timeout: 10)
+      waitUntil(NSPredicate(format: "selected == true"), id("widget-\(toggle)-open"), timeout: 10)
       tapId("widget-\(toggle)-open")
-      expectation(for: NSPredicate(format: "selected == false"), evaluatedWith: id("widget-\(toggle)-open"))
-      waitForExpectations(timeout: 10)
+      waitUntil(NSPredicate(format: "selected == false"), id("widget-\(toggle)-open"), timeout: 10)
     }
   }
 
@@ -265,16 +257,15 @@ final class FiltersPageTests: XCTestCase {
   /// already loaded, and not "Without Videos", which would bring nothing back; tapping it drops the year and shows the N.
   func testNothingMatchesOffersTheFilterToDrop() {
     launch(["-searchNothing", "YES"])
-    XCTAssertTrue(id("search-nothing").waitForExistence(timeout: 15), "nothing matches")
+    XCTAssertTrue(id("search-nothing").waitToExist(timeout: 15), "nothing matches")
     let without = id("search-without-when")
-    XCTAssertTrue(without.waitForExistence(timeout: 10), "dropping When is offered")
+    XCTAssertTrue(without.waitToExist(timeout: 10), "dropping When is offered")
     XCTAssertTrue(without.label.hasPrefix("Without 1999 · "), without.label)
     XCTAssertFalse(id("search-without-mediaType").exists, "dropping Videos would bring nothing back")
     XCTAssertFalse(id("search-clear").exists, "no Clear filters beside a filter to drop")
     let n = Self.number(String(without.label.dropFirst("Without 1999".count)))
     without.tap()
-    expectation(for: NSPredicate(format: "label CONTAINS %@", Self.written(n)), evaluatedWith: count)
-    waitForExpectations(timeout: 10)
+    waitUntil(NSPredicate(format: "label CONTAINS %@", Self.written(n)), count, timeout: 10)
     XCTAssertFalse(id("search-nothing").exists, "the videos are back")
   }
 }

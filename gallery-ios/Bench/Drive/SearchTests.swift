@@ -16,7 +16,7 @@ final class SearchTests: XCTestCase {
 
   private func element(_ predicate: NSPredicate, timeout: Double = 10) -> XCUIElement? {
     let found = app.descendants(matching: .any).matching(predicate)
-    _ = found.firstMatch.waitForExistence(timeout: timeout)
+    _ = found.firstMatch.waitToExist(timeout: timeout)
     return found.allElementsBoundByIndex.last { $0.isHittable }
   }
 
@@ -40,24 +40,24 @@ final class SearchTests: XCTestCase {
 
   private func openSearch(line: UInt = #line) {
     tap("Search", line: line)
-    XCTAssertTrue(field.waitForExistence(timeout: 10), "the field came", line: line)
-    XCTAssertTrue(count.waitForExistence(timeout: 10), "the count came", line: line)
+    XCTAssertTrue(field.waitToExist(timeout: 10), "the field came", line: line)
+    XCTAssertTrue(count.waitToExist(timeout: 10), "the count came", line: line)
   }
 
   private func closeSearch(line: UInt = #line) {
     id("search-close").tap()
-    XCTAssertTrue(field.waitForNonExistence(timeout: 10), "the field went", line: line)
+    XCTAssertTrue(field.waitToGo(timeout: 10), "the field went", line: line)
   }
 
   /// The results scroll down and back up, and the search is still there.
   private func scrollResults(_ page: String, line: UInt = #line) {
     app.swipeUp()
     app.swipeUp()
-    sleep(1)
+    settleScreen(1)
     XCTAssertTrue(field.exists && count.exists, "\(page): still searching, scrolled down", line: line)
     app.swipeDown()
     app.swipeDown()
-    sleep(1)
+    settleScreen(1)
     XCTAssertTrue(field.exists && count.exists, "\(page): still searching, scrolled back up", line: line)
   }
 
@@ -65,26 +65,26 @@ final class SearchTests: XCTestCase {
   /// the same photos at the top, and it still scrolls.
   private func openScrollClose(_ page: String, onPage: () -> Bool, line: UInt = #line) {
     app.swipeUp()
-    sleep(1)
+    settleScreen(1)
     let before = top()
     XCTAssertFalse(before.isEmpty, "\(page): photos on screen", line: line)
     openSearch(line: line)
     XCTAssertTrue(onPage(), "\(page): search opened where the user was", line: line)
     scrollResults(page, line: line)
     closeSearch(line: line)
-    sleep(1)
+    settleScreen(1)
     XCTAssertTrue(onPage(), "\(page): still there after ✕", line: line)
     XCTAssertEqual(top(), before, "\(page): where it stood before the search", line: line)
     app.swipeUp()
-    sleep(1)
+    settleScreen(1)
     XCTAssertNotEqual(top(), before, "\(page): scrolls after the search", line: line)
     app.swipeDown()
-    sleep(1)
+    settleScreen(1)
     XCTAssertTrue(onPage(), "\(page): a swipe back down scrolls, and does not close the page", line: line)
   }
 
   private func has(_ label: String, timeout: Double = 3) -> Bool {
-    app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch.waitForExistence(timeout: timeout)
+    app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch.waitToExist(timeout: timeout)
   }
 
   // MARK: Each scope page
@@ -98,7 +98,7 @@ final class SearchTests: XCTestCase {
     launch(["-albums", "YES"])
     tap("Albums")
     tap("Dolomites")
-    XCTAssertTrue(id("album-header").waitForExistence(timeout: 10))
+    XCTAssertTrue(id("album-header").waitToExist(timeout: 10))
     openScrollClose("album") { app.navigationBars.firstMatch.exists }
     // Back leaves the album for the list it came from: the stack was kept.
     app.navigationBars.buttons.firstMatch.tap()
@@ -118,23 +118,23 @@ final class SearchTests: XCTestCase {
     launch(["-bar", "photos,people,library,search"])
     tap("People")
     tap("Anna")
-    sleep(1)
+    settleScreen(1)
     openSearch()
     XCTAssertEqual(field.placeholderValue, "Search Anna's photos")
     scrollResults("person")
     closeSearch()
-    XCTAssertTrue(app.navigationBars["Anna"].waitForExistence(timeout: 5), "the person's page is still there")
+    XCTAssertTrue(app.navigationBars["Anna"].waitToExist(timeout: 5), "the person's page is still there")
   }
 
   func testFavorites() {
     launch(["-bar", "photos,favorites,library,search"])
     tap("Favorites")
-    sleep(1)
+    settleScreen(1)
     openSearch()
     XCTAssertEqual(field.placeholderValue, "Search favorites")
     scrollResults("favorites")
     closeSearch()
-    XCTAssertTrue(app.navigationBars["Favorites"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.navigationBars["Favorites"].waitToExist(timeout: 5))
   }
 
   // MARK: The rest of the session
@@ -144,10 +144,10 @@ final class SearchTests: XCTestCase {
     launch(["-albums", "YES"])
     tap("Albums")
     tap("Dolomites")
-    XCTAssertTrue(id("album-header").waitForExistence(timeout: 10))
+    XCTAssertTrue(id("album-header").waitToExist(timeout: 10))
     openSearch()
     id("search-back").tap()
-    XCTAssertTrue(field.waitForNonExistence(timeout: 5), "the search ended")
+    XCTAssertTrue(field.waitToGo(timeout: 5), "the search ended")
     XCTAssertTrue(id("album-header").exists, "the album stayed")
     app.navigationBars.buttons.firstMatch.tap()
     XCTAssertTrue(has("Dolomites", timeout: 10), "the next back leaves the album")
@@ -161,13 +161,11 @@ final class SearchTests: XCTestCase {
     count.tap()
     tap("Months")
     let months = NSPredicate(format: "label ENDSWITH 'Months'")
-    expectation(for: months, evaluatedWith: count)
-    waitForExpectations(timeout: 5)
+    waitUntil(months, count, timeout: 5)
     scrollResults("Library in Months")
     count.tap()
     tap("All")
-    expectation(for: NSPredicate(format: "NOT (label CONTAINS 'Months')"), evaluatedWith: count)
-    waitForExpectations(timeout: 5)
+    waitUntil(NSPredicate(format: "NOT (label CONTAINS 'Months')"), count, timeout: 5)
   }
 
   /// Return runs photos that look like the text; a text that finds nothing says so and offers to clear; clearing brings them
@@ -178,14 +176,12 @@ final class SearchTests: XCTestCase {
     let all = count.label
     field.tap()
     field.typeText("nothing\n")
-    XCTAssertTrue(id("search-nothing").waitForExistence(timeout: 10), "nothing matches")
+    XCTAssertTrue(id("search-nothing").waitToExist(timeout: 10), "nothing matches")
     id("search-clear").tap()
-    expectation(for: NSPredicate(format: "label == %@", all), evaluatedWith: count)
-    waitForExpectations(timeout: 10)
+    waitUntil(NSPredicate(format: "label == %@", all), count, timeout: 10)
     field.tap()
     field.typeText("dogs\n")
-    expectation(for: NSPredicate(format: "label != %@ AND NOT (label BEGINSWITH 'Searching')", all), evaluatedWith: count)
-    waitForExpectations(timeout: 10)
+    waitUntil(NSPredicate(format: "label != %@ AND NOT (label BEGINSWITH 'Searching')", all), count, timeout: 10)
     scrollResults("smart search")
   }
 
@@ -196,7 +192,7 @@ final class SearchTests: XCTestCase {
     openSearch()
     field.tap()
     field.typeText("fail\n")
-    XCTAssertTrue(id("search-retry").waitForExistence(timeout: 10), "retry offered")
+    XCTAssertTrue(id("search-retry").waitToExist(timeout: 10), "retry offered")
     XCTAssertEqual(count.label, "Failed", "no count of photos that are not the answer")
   }
 
@@ -213,11 +209,10 @@ final class SearchTests: XCTestCase {
     sleep(2)
     app.terminate()
     launch(["-restore", "YES"])
-    XCTAssertTrue(field.waitForExistence(timeout: 15), "the search is open again")
+    XCTAssertTrue(field.waitToExist(timeout: 15), "the search is open again")
     // The text is the query's token now (search spec 6.7), read as its words, and the field's own text is empty.
     XCTAssertEqual(field.value as? String, "“dogs”")
-    expectation(for: NSPredicate(format: "label == %@", found), evaluatedWith: count)
-    waitForExpectations(timeout: 10)
+    waitUntil(NSPredicate(format: "label == %@", found), count, timeout: 10)
     scrollResults("restored")
     closeSearch()
     XCTAssertTrue(has("Library", timeout: 5))
@@ -226,7 +221,7 @@ final class SearchTests: XCTestCase {
   /// Read-only mode has no search.
   func testReadOnlyHasNoSearch() {
     launch(["-readonly", "YES"])
-    sleep(2)
+    settleScreen(2)
     if let search = element(NSPredicate(format: "label == 'Search'"), timeout: 3) { search.tap() }
     sleep(1)
     XCTAssertFalse(field.exists)

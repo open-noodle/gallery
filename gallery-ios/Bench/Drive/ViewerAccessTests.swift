@@ -12,7 +12,7 @@ final class ViewerAccessTests: XCTestCase {
     app = XCUIApplication()
     app.launchArguments = ["-show", "3", "-reduced", "1"] + more
     app.launchWhole()
-    XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 60), "the viewer did not open")
+    XCTAssertTrue(app.buttons["Back"].waitToExist(timeout: 60), "the viewer did not open")
   }
 
   private func named(_ label: String) -> XCUIElementQuery {
@@ -50,22 +50,22 @@ final class ViewerAccessTests: XCTestCase {
     let item = named("Details").allElementsBoundByIndex.first { $0.isHittable && $0.frame.minY < 400 }
     XCTAssertNotNil(item, named("Details").debugDescription)
     item?.tap()
-    XCTAssertTrue(app.buttons["Back"].waitForNonExistence(timeout: 5), "the details did not open")
+    XCTAssertTrue(app.buttons["Back"].waitToGo(timeout: 5), "the details did not open")
     XCTAssertEqual(behind, 0)
   }
 
   func testTheShareSheetIsThereByItsParts() {
     open()
     only("Share").tap()
-    XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 15), "no share sheet")
+    XCTAssertTrue(app.otherElements["ActivityListView"].waitToExist(timeout: 15), "no share sheet")
     XCTAssertTrue(app.cells["Copy"].exists)
   }
 
   func testBackClosesAndTheListComesBack() {
     open()
     only("Back").tap()
-    XCTAssertTrue(app.buttons["Back"].waitForNonExistence(timeout: 10))
-    XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["Back"].waitToGo(timeout: 10))
+    XCTAssertTrue(app.tabBars.firstMatch.waitToExist(timeout: 5))
     XCTAssertGreaterThan(behind, 0)
   }
 }

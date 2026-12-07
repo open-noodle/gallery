@@ -20,13 +20,13 @@ final class SignInTests: XCTestCase {
     launch()
     let start = Date()
     let next = app.buttons["next"]
-    XCTAssertTrue(next.waitForExistence(timeout: 10))
+    XCTAssertTrue(next.waitToExist(timeout: 10))
     while !next.isHittable, Date().timeIntervalSince(start) < 10 { Thread.sleep(forTimeInterval: 0.05) }
     XCTAssertLessThan(Date().timeIntervalSince(start), 1.5, "Next can be touched while the intro plays (it ends at 4.7 s)")
     // The first touch, with no address yet: Next asks for one rather than only ending the intro.
     next.tap()
     let asks = app.staticTexts.matching(NSPredicate(format: "label == 'Enter a server URL.'")).firstMatch
-    XCTAssertTrue(asks.waitForExistence(timeout: 3), "Next answered the first touch")
+    XCTAssertTrue(asks.waitToExist(timeout: 3), "Next answered the first touch")
     XCTAssertLessThan(Date().timeIntervalSince(start), 4.7, "while the intro would still play")
   }
 
@@ -34,13 +34,13 @@ final class SignInTests: XCTestCase {
   func testReturnOnTheEmailMovesToThePassword() {
     launch()
     let address = app.textFields["address"]
-    XCTAssertTrue(address.waitForExistence(timeout: 10))
+    XCTAssertTrue(address.waitToExist(timeout: 10))
     let end0 = Date().addingTimeInterval(10)
     while !address.isHittable, Date() < end0 { Thread.sleep(forTimeInterval: 0.1) }
     address.tapWhenStill()
     address.typeText("photos.test\n")
     let email = app.textFields["email"]
-    XCTAssertTrue(email.waitForExistence(timeout: 10))
+    XCTAssertTrue(email.waitToExist(timeout: 10))
     email.tapWhenStill()
     email.typeText("a@b.test\n")
     let password = app.secureTextFields["password"]

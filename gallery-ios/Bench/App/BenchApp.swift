@@ -9,6 +9,7 @@ import UIMotion
 /// The grid on the bundled library, in the prototype's chrome so frames of the two can be laid side by side. Not shipped.
 @main struct BenchApp: App {
   @State private var timeline = Timeline(Options())
+  init() { Census.startIfAsked() }
   var body: some Scene {
     WindowGroup {
       Group {

@@ -18,7 +18,7 @@ final class MovingListTests: XCTestCase {
     app = XCUIApplication()
     app.launchArguments = ["-big", big ? "1" : "0", "-moves", moves, "-every", every, "-jump", big ? "90000" : "2000"] + more
     app.launchWhole()
-    XCTAssertTrue(app.staticTexts["monitor"].waitForExistence(timeout: 60))
+    XCTAssertTrue(app.staticTexts["monitor"].waitToExist(timeout: 60))
   }
 
   private func report() throws -> Report {
@@ -162,7 +162,7 @@ final class MovingListTests: XCTestCase {
     let f = chip.frame
     app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).press(forDuration: 0.7)
     let text = app.staticTexts["selected"]
-    XCTAssertTrue(text.waitForExistence(timeout: 5))
+    XCTAssertTrue(text.waitToExist(timeout: 5))
     let n = Int(text.label.filter(\.isNumber)) ?? 0
     XCTAssertGreaterThan(n, 20, text.label)
   }
@@ -171,10 +171,10 @@ final class MovingListTests: XCTestCase {
   func testTwoFingersOpenNothing() throws {
     launch("nothing")
     for _ in 0..<3 { app.otherElements["middle"].firstMatch.tap(withNumberOfTaps: 1, numberOfTouches: 2) }
-    XCTAssertFalse(app.staticTexts["viewer"].waitForExistence(timeout: 1.5))
+    XCTAssertFalse(app.staticTexts["viewer"].waitToExist(timeout: 1.5))
     Thread.sleep(forTimeInterval: 0.5)
     p(0.4, 0.4).tap()
-    XCTAssertTrue(app.staticTexts["viewer"].waitForExistence(timeout: 3), "one finger still does")
+    XCTAssertTrue(app.staticTexts["viewer"].waitToExist(timeout: 3), "one finger still does")
   }
 
   /// What is measured behind something else, or on a screen that is off, costs nothing and says nothing.
@@ -183,14 +183,12 @@ final class MovingListTests: XCTestCase {
     app.launchArguments = ["-big", "1", "-bench", "covered", "-scenes", "scroll z2"]
     app.launchWhole()
     let state = app.staticTexts["bench"]
-    XCTAssertTrue(state.waitForExistence(timeout: 60))
-    expectation(for: NSPredicate(format: "label == 'measuring'"), evaluatedWith: state)
-    waitForExpectations(timeout: 30)
+    XCTAssertTrue(state.waitToExist(timeout: 60))
+    waitUntil(NSPredicate(format: "label == 'measuring'"), state, timeout: 30)
     XCUIDevice.shared.press(.home)
     Thread.sleep(forTimeInterval: 2)
     app.activate()
-    expectation(for: NSPredicate(format: "label BEGINSWITH 'refused'"), evaluatedWith: state)
-    waitForExpectations(timeout: 30)
+    waitUntil(NSPredicate(format: "label BEGINSWITH 'refused'"), state, timeout: 30)
   }
 
   func testScrubberHeld() throws {
@@ -206,7 +204,7 @@ final class MovingListTests: XCTestCase {
   func testOpenPhoto() throws {
     launch(gentle + ",reset", [], every: "0.2")
     p(0.4, 0.5).tap()
-    XCTAssertTrue(app.staticTexts["viewer"].waitForExistence(timeout: 3))
+    XCTAssertTrue(app.staticTexts["viewer"].waitToExist(timeout: 3))
     Thread.sleep(forTimeInterval: 4)
     let r = try report()
     XCTAssertGreaterThan(r.open, 0)

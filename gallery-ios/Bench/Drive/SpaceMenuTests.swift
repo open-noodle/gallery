@@ -10,13 +10,13 @@ final class SpaceMenuTests: XCTestCase {
 
   private func named(_ label: String, timeout: TimeInterval = 10) -> XCUIElement? {
     let all = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label))
-    _ = all.firstMatch.waitForExistence(timeout: timeout)
+    _ = all.firstMatch.waitToExist(timeout: timeout)
     return all.allElementsBoundByIndex.last { $0.isHittable }
   }
 
   private var card: XCUIElement? {
     let all = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", space))
-    _ = all.firstMatch.waitForExistence(timeout: 10)
+    _ = all.firstMatch.waitToExist(timeout: 10)
     return all.allElementsBoundByIndex.last { $0.isHittable }
   }
 
@@ -27,7 +27,7 @@ final class SpaceMenuTests: XCTestCase {
     named("Spaces")?.tap()
     guard let card else { return XCTFail("no space") }
     card.tap()
-    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "space-header").firstMatch.waitForExistence(timeout: 10))
+    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "space-header").firstMatch.waitToExist(timeout: 10))
     app.buttons["space-menu"].firstMatch.tapWhenStill()
   }
 
@@ -36,16 +36,16 @@ final class SpaceMenuTests: XCTestCase {
     guard let leave = named("Leave space") else { return XCTFail("no Leave space in the menu") }
     leave.tap()
     let alert = app.alerts.firstMatch
-    XCTAssertTrue(alert.waitForExistence(timeout: 5), "asked first")
+    XCTAssertTrue(alert.waitToExist(timeout: 5), "asked first")
     XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", space)).firstMatch.exists, "the question names it")
     alert.buttons["Cancel"].tap()
     XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "space-header").firstMatch.exists, "Cancel stays")
     app.buttons["space-menu"].firstMatch.tapWhenStill()
     named("Leave space")?.tap()
-    XCTAssertTrue(alert.waitForExistence(timeout: 5))
+    XCTAssertTrue(alert.waitToExist(timeout: 5))
     alert.buttons["Leave"].tap()
     XCTAssertTrue(
-      app.descendants(matching: .any).matching(identifier: "space-header").firstMatch.waitForNonExistence(timeout: 10), "the page closed")
+      app.descendants(matching: .any).matching(identifier: "space-header").firstMatch.waitToGo(timeout: 10), "the page closed")
     XCTAssertNil(card, "the space is gone from the list")
   }
 

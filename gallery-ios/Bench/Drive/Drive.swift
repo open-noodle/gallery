@@ -25,14 +25,115 @@ extension XCUIElement {
   }
 }
 
+/// How often the waits below look: XCTest's own `waitForExistence`, `waitForNonExistence` and predicate expectations look once
+/// a second, so each one of them cost a second even when what it waited for was there already (a fifth of a whole run).
+let lookEvery: TimeInterval = 0.1
+
+extension XCUIElement {
+  /// `waitForExistence(timeout:)`, looking ten times a second.
+  @discardableResult func waitToExist(timeout: TimeInterval) -> Bool {
+    let end = Date().addingTimeInterval(timeout)
+    while !exists {
+      if Date() >= end { return false }
+      Thread.sleep(forTimeInterval: lookEvery)
+    }
+    return true
+  }
+
+  /// `waitForNonExistence(timeout:)`, looking ten times a second.
+  @discardableResult func waitToGo(timeout: TimeInterval) -> Bool {
+    let end = Date().addingTimeInterval(timeout)
+    while exists {
+      if Date() >= end { return false }
+      Thread.sleep(forTimeInterval: lookEvery)
+    }
+    return true
+  }
+}
+
+extension XCTestCase {
+  /// `expectation(for:evaluatedWith:)` and `waitForExpectations(timeout:)`, looking ten times a second. The element is read
+  /// only while it exists, so a predicate on its label waits for it to come.
+  func waitUntil(
+    _ predicate: NSPredicate, _ element: XCUIElement, timeout: TimeInterval, file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let end = Date().addingTimeInterval(timeout)
+    while !(element.exists && predicate.evaluate(with: element)) {
+      if Date() >= end {
+        let now = element.exists ? "\(element.label) \(String(describing: element.value))" : "nothing"
+        return XCTFail("\(timeout) s without \(predicate.predicateFormat) for \(element): \(now)", file: file, line: line)
+      }
+      Thread.sleep(forTimeInterval: lookEvery)
+    }
+  }
+
+  /// In place of `sleep(seconds)` before reading what the screen shows: until two screenshots a tenth of a second apart are
+  /// the same, and never longer than the sleep was. What still moves (a scroll coming to rest, a page closing, a bar
+  /// sliding) keeps it waiting; a change that has not started yet does not, so a wait for one is a `waitFor` on it.
+  func settleScreen(_ seconds: TimeInterval = 1) {
+    let end = Date().addingTimeInterval(seconds)
+    var last = XCUIScreen.main.screenshot().pngRepresentation
+    while Date() < end {
+      Thread.sleep(forTimeInterval: lookEvery)
+      let now = XCUIScreen.main.screenshot().pngRepresentation
+      if now == last { return }
+      last = now
+    }
+  }
+
+  /// Until `holds` is true, looking ten times a second: in place of a fixed sleep before reading what the app shows.
+  @discardableResult func waitFor(timeout: TimeInterval = 5, _ holds: () -> Bool) -> Bool {
+    let end = Date().addingTimeInterval(timeout)
+    while !holds() {
+      if Date() >= end { return false }
+      Thread.sleep(forTimeInterval: lookEvery)
+    }
+    return true
+  }
+}
+
 extension XCUIApplication {
+  /// Taps the button with this identifier once it is one button, not a bar, and has stood still for three looks: at the middle
+  /// of the frame it stood at. While the selection bar comes in, the bar as a whole answers to the identifier of a button in
+  /// it, as a button too, and a tap at its middle went to Archive (the More of SelectionChromeTests archived a photo; the
+  /// search button did the same before). Elements bound by index are not kept: the bar coming and going shifts the indexes.
+  @discardableResult func tapButton(_ identifier: String, timeout: TimeInterval = 5) -> Bool {
+    let end = Date().addingTimeInterval(timeout)
+    let all = buttons.matching(identifier: identifier)
+    var last = CGRect.null
+    var still = 0
+    while Date() < end {
+      // A snapshot of each, which a button gone meanwhile does not fail the test for, as a frame read of it would.
+      let frames = (0..<all.count).compactMap { try? all.element(boundBy: $0).snapshot().frame }
+      let narrow = frames.filter { $0.width >= 20 && $0.width < 150 && $0.height >= 20 }
+      if narrow.count == 1, let f = narrow.first {
+        still = f == last ? still + 1 : 0
+        last = f
+        if still >= 2 {
+          coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).tap()
+          return true
+        }
+      } else {
+        still = 0
+        last = .null
+      }
+      Thread.sleep(forTimeInterval: lookEvery)
+    }
+    return false
+  }
+
   /// Launches, and waits until the window has grown out of the app's icon to the whole screen, slowest at the first launch
   /// after an install: a tap while it grows was aimed at a tab of a window a third of its size ("Computed hit point {-1, -1}")
   /// and went nowhere.
   func launchWhole() {
+    // TEST_RUNNER_CENSUS=1 (or a folder of the Mac's) in the environment of a run: the app writes what animates
+    // (Bench/App/Census.swift).
+    if let to = ProcessInfo.processInfo.environment["CENSUS"] {
+      launchArguments += ["-census", "1"] + (to.hasPrefix("/") ? ["-censusTo", to] : [])
+    }
     launch()
     let window = windows.firstMatch
-    _ = window.waitForExistence(timeout: 15)
+    _ = window.waitToExist(timeout: 15)
     window.waitUntilStill(timeout: 10)
   }
 }

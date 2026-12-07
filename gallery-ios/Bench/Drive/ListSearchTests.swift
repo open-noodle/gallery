@@ -19,7 +19,7 @@ final class ListSearchTests: XCTestCase {
 
   private func tap(_ label: String, line: UInt = #line) {
     let found = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label))
-    _ = found.firstMatch.waitForExistence(timeout: 10)
+    _ = found.firstMatch.waitToExist(timeout: 10)
     guard let e = found.allElementsBoundByIndex.last(where: { $0.isHittable }) else { return XCTFail("nothing called \(label)", line: line) }
     e.tap()
   }
@@ -27,34 +27,34 @@ final class ListSearchTests: XCTestCase {
   /// Something on screen whose label starts with `name`: a card, a row, a face.
   private func shows(_ name: String, timeout: Double = 3) -> Bool {
     let found = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
-    return found.waitForExistence(timeout: timeout) && found.isHittable
+    return found.waitToExist(timeout: timeout) && found.isHittable
   }
 
   /// Taps the card or row whose label starts with `name`.
   private func open(_ name: String, line: UInt = #line) {
     let found = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name))
-    _ = found.firstMatch.waitForExistence(timeout: 10)
+    _ = found.firstMatch.waitToExist(timeout: 10)
     guard let e = found.allElementsBoundByIndex.first(where: { $0.isHittable }) else { return XCTFail("nothing called \(name)", line: line) }
     e.tap()
   }
 
   private func gone(_ name: String) -> Bool {
     let found = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
-    return found.waitForNonExistence(timeout: 5) || !found.isHittable
+    return found.waitToGo(timeout: 5) || !found.isHittable
   }
 
   /// Search opens the list's own search: the field at the bottom, the keyboard up at once, the tab bar gone.
   private func openSearch(_ placeholder: String, line: UInt = #line) {
     tap("Search", line: line)
-    XCTAssertTrue(field.waitForExistence(timeout: 10), "the field came", line: line)
+    XCTAssertTrue(field.waitToExist(timeout: 10), "the field came", line: line)
     XCTAssertEqual(field.placeholderValue, placeholder, line: line)
-    XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the keyboard opened at once", line: line)
+    XCTAssertTrue(app.keyboards.firstMatch.waitToExist(timeout: 5), "the keyboard opened at once", line: line)
     XCTAssertFalse(app.tabBars.firstMatch.isHittable, "the tab bar gave way", line: line)
   }
 
   private func close(line: UInt = #line) {
     id("search-close").tapWhenStill()
-    XCTAssertTrue(field.waitForNonExistence(timeout: 5), "the field went", line: line)
+    XCTAssertTrue(field.waitToGo(timeout: 5), "the field went", line: line)
   }
 
   // MARK: Each list filters, and ✕ gives it back
@@ -70,15 +70,15 @@ final class ListSearchTests: XCTestCase {
     XCTAssertTrue(shows("Summer in Portugal"), "one typo finds it")
     XCTAssertTrue(gone("Dolomites"), "what does not match goes")
     open("Summer in Portugal")
-    XCTAssertTrue(id("album-header").waitForExistence(timeout: 10), "the album opened as usual")
+    XCTAssertTrue(id("album-header").waitToExist(timeout: 10), "the album opened as usual")
     XCTAssertFalse(field.exists, "no list search over the album")
     app.navigationBars.buttons.firstMatch.tap()
-    XCTAssertTrue(field.waitForExistence(timeout: 5), "back on the list, its search is there")
+    XCTAssertTrue(field.waitToExist(timeout: 5), "back on the list, its search is there")
     XCTAssertEqual(field.value as? String, "sumer")
     XCTAssertTrue(shows("Summer in Portugal") && gone("Dolomites"), "still filtered")
     close()
     XCTAssertTrue(shows("Dolomites") && shows("Summer in Portugal"), "every album back")
-    XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 5), "the tab bar back")
+    XCTAssertTrue(app.tabBars.firstMatch.waitToExist(timeout: 5), "the tab bar back")
   }
 
   /// "@" offers the owners; Anna's token keeps her albums (Family is hers); taking the token out brings the rest back.
@@ -88,7 +88,7 @@ final class ListSearchTests: XCTestCase {
     openSearch("Search albums")
     field.typeText("@an")
     let anna = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'typing-list-person-'")).firstMatch
-    XCTAssertTrue(anna.waitForExistence(timeout: 5), "Anna offered")
+    XCTAssertTrue(anna.waitToExist(timeout: 5), "Anna offered")
     anna.tapWhenStill()
     XCTAssertTrue(shows("Family") && gone("Dolomites"), "her albums only")
     field.typeText(XCUIKeyboardKey.delete.rawValue)
@@ -115,7 +115,7 @@ final class ListSearchTests: XCTestCase {
     XCTAssertTrue(shows("Empty", timeout: 10))
     XCTAssertFalse(id("space-filter").exists, "no filter row outside search")
     openSearch("Search spaces")
-    XCTAssertTrue(id("space-filter").waitForExistence(timeout: 5), "the filter row while searching")
+    XCTAssertTrue(id("space-filter").waitToExist(timeout: 5), "the filter row while searching")
     field.typeText("clmbing")
     XCTAssertTrue(shows("Climbing club") && gone("Family"))
     tap("My spaces")
@@ -123,9 +123,9 @@ final class ListSearchTests: XCTestCase {
     tap("All")
     field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 7) + "@")
     let member = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'typing-list-person-'")).firstMatch
-    XCTAssertTrue(member.waitForExistence(timeout: 5), "members offered")
+    XCTAssertTrue(member.waitToExist(timeout: 5), "members offered")
     member.tapWhenStill()
-    sleep(1)
+    settleScreen(1)
     let value = field.value as? String ?? ""
     // The field reads its tokens as words (the system read each as "￼"), then what is typed: nothing here.
     XCTAssertEqual(value, "with Anna", "one member's token, and the @ gone")
@@ -146,10 +146,10 @@ final class ListSearchTests: XCTestCase {
     field.typeText("@")
     let mia = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'typing-list-person-' AND label BEGINSWITH 'Mia'"))
       .firstMatch
-    XCTAssertTrue(mia.waitForExistence(timeout: 5), "Mia offered")
+    XCTAssertTrue(mia.waitToExist(timeout: 5), "Mia offered")
     mia.tapWhenStill()
     let nothing = id("empty-noMatch")
-    XCTAssertTrue(nothing.waitForExistence(timeout: 5), "nothing matches")
+    XCTAssertTrue(nothing.waitToExist(timeout: 5), "nothing matches")
     let quoted = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '\"\"' OR label CONTAINS '“”'")).firstMatch
     XCTAssertFalse(quoted.exists, "no empty quotes")
     XCTAssertTrue(shows("No matches"), "said without text")
@@ -162,9 +162,9 @@ final class ListSearchTests: XCTestCase {
     launch(["-bar", "photos,people,library,search", "-peopleList", "YES"])
     tap("People")
     XCTAssertTrue(shows("Élodie", timeout: 10))
-    XCTAssertTrue(id("people-filter").waitForExistence(timeout: 5), "the filter row before searching")
+    XCTAssertTrue(id("people-filter").waitToExist(timeout: 5), "the filter row before searching")
     openSearch("Search people")
-    XCTAssertTrue(id("people-filter").waitForExistence(timeout: 5), "the filter row while searching")
+    XCTAssertTrue(id("people-filter").waitToExist(timeout: 5), "the filter row while searching")
     field.typeText("elodie")
     XCTAssertTrue(shows("Élodie") && gone("Ann"))
     close()
@@ -182,9 +182,9 @@ final class ListSearchTests: XCTestCase {
     field.typeText("portugal")
     XCTAssertTrue(shows("Lisbon") && shows("Porto") && gone("Paris"))
     open("Porto")
-    XCTAssertTrue(app.navigationBars["Porto"].waitForExistence(timeout: 10), "the city opened")
+    XCTAssertTrue(app.navigationBars["Porto"].waitToExist(timeout: 10), "the city opened")
     app.navigationBars.buttons.firstMatch.tap()
-    XCTAssertTrue(field.waitForExistence(timeout: 5) && shows("Lisbon") && gone("Paris"), "back: still filtered")
+    XCTAssertTrue(field.waitToExist(timeout: 5) && shows("Lisbon") && gone("Paris"), "back: still filtered")
     close()
     XCTAssertTrue(shows("Paris"))
   }
@@ -195,18 +195,18 @@ final class ListSearchTests: XCTestCase {
   func testClosingRestoresWhereTheListStood() {
     launch(["-albums", "YES", "-albumsState", "many"])
     tap("Albums")
-    XCTAssertTrue(id("album").waitForExistence(timeout: 10))
+    XCTAssertTrue(id("album").waitToExist(timeout: 10))
     app.swipeUp()
     app.swipeUp()
-    sleep(1)
+    settleScreen(1)
     let before = topAlbums()
     XCTAssertFalse(before.isEmpty)
     XCTAssertFalse(before.contains { $0.hasPrefix("Dolomites") }, "scrolled away from the top")
     openSearch("Search albums")
     field.typeText("album 12")
-    sleep(1)
+    settleScreen(1)
     close()
-    sleep(1)
+    settleScreen(1)
     XCTAssertEqual(topAlbums(), before, "where it stood")
   }
 

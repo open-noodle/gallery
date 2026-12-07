@@ -17,20 +17,20 @@ final class ListBehaviourTests: XCTestCase {
 
   private func tap(_ label: String, line: UInt = #line) {
     let found = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label))
-    _ = found.firstMatch.waitForExistence(timeout: 10)
+    _ = found.firstMatch.waitToExist(timeout: 10)
     guard let e = found.allElementsBoundByIndex.last(where: { $0.isHittable }) else { return XCTFail("nothing called \(label)", line: line) }
     e.tap()
   }
 
   private func open(_ name: String, line: UInt = #line) {
     let found = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name))
-    _ = found.firstMatch.waitForExistence(timeout: 10)
+    _ = found.firstMatch.waitToExist(timeout: 10)
     guard let e = found.allElementsBoundByIndex.first(where: { $0.isHittable }) else { return XCTFail("nothing called \(name)", line: line) }
     e.tap()
   }
 
   private func shows(_ name: String, timeout: Double = 5) -> Bool {
-    app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch.waitForExistence(timeout: timeout)
+    app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch.waitToExist(timeout: timeout)
   }
 
   /// The album cards in reading order.
@@ -47,17 +47,17 @@ final class ListBehaviourTests: XCTestCase {
     XCTAssertFalse(id("search-field").exists, "no field while not searching")
     id("album-options").tap()
     tap("Album title")
-    sleep(1)
+    settleScreen(1)
     let sorted = albums()
     XCTAssertEqual(Array(sorted.prefix(2)), ["Dolomites", "Empty"], "by title")
     open("Lisbon")
-    XCTAssertTrue(id("album-header").waitForExistence(timeout: 10), "the album opened")
+    XCTAssertTrue(id("album-header").waitToExist(timeout: 10), "the album opened")
     app.navigationBars.buttons.firstMatch.tap()
     XCTAssertTrue(shows("Dolomites", timeout: 10), "back to the list")
     XCTAssertEqual(Array(albums().prefix(2)), ["Dolomites", "Empty"], "the sort kept")
     let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
     start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)))
-    sleep(2)
+    settleScreen(2)
     XCTAssertTrue(shows("Dolomites"), "refreshed, still there")
     XCTAssertTrue(app.tabBars.firstMatch.exists, "the tab bar stays")
   }
@@ -68,7 +68,7 @@ final class ListBehaviourTests: XCTestCase {
     tap("Spaces")
     XCTAssertTrue(shows("Empty", timeout: 10))
     open("The very long name of a space")
-    XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Years'")).firstMatch.waitForExistence(timeout: 10),
+    XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Years'")).firstMatch.waitToExist(timeout: 10),
       "the space opened")
     app.navigationBars.buttons.firstMatch.tap()
     XCTAssertTrue(shows("Empty", timeout: 10), "back to the list")
@@ -80,7 +80,7 @@ final class ListBehaviourTests: XCTestCase {
     tap("People")
     XCTAssertTrue(shows("Élodie", timeout: 10))
     open("Élodie")
-    XCTAssertTrue(app.navigationBars["Élodie"].waitForExistence(timeout: 10), "the person's page")
+    XCTAssertTrue(app.navigationBars["Élodie"].waitToExist(timeout: 10), "the person's page")
   }
 
   /// Places: a city opens its page.
@@ -89,6 +89,6 @@ final class ListBehaviourTests: XCTestCase {
     tap("Places")
     XCTAssertTrue(shows("Lisbon", timeout: 10))
     open("Lisbon")
-    XCTAssertTrue(app.navigationBars["Lisbon"].waitForExistence(timeout: 10), "the city's page")
+    XCTAssertTrue(app.navigationBars["Lisbon"].waitToExist(timeout: 10), "the city's page")
   }
 }

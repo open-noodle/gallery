@@ -27,29 +27,27 @@ final class SearchScopeTests: XCTestCase {
 
   private func openSearch(line: UInt = #line) {
     let all = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Search'"))
-    XCTAssertTrue(all.firstMatch.waitForExistence(timeout: 10), line: line)
+    XCTAssertTrue(all.firstMatch.waitToExist(timeout: 10), line: line)
     guard let search = all.allElementsBoundByIndex.last(where: { $0.isHittable }) else { return XCTFail("no Search", line: line) }
     search.tap()
-    XCTAssertTrue(field.waitForExistence(timeout: 10), "the field came", line: line)
+    XCTAssertTrue(field.waitToExist(timeout: 10), "the field came", line: line)
     settle(line: line)
   }
 
   /// The count once the answer for what is set is in: the page draws search's count.
   @discardableResult private func settle(line: UInt = #line) -> String {
-    expectation(for: NSPredicate(format: "exists == true AND NOT (label BEGINSWITH 'Searching')"), evaluatedWith: count)
-    waitForExpectations(timeout: 15)
+    waitUntil(NSPredicate(format: "exists == true AND NOT (label BEGINSWITH 'Searching')"), count, timeout: 15)
     return count.label
   }
 
   private func changes(from before: String) -> String {
-    expectation(for: NSPredicate(format: "label != %@ AND NOT (label BEGINSWITH 'Searching')", before), evaluatedWith: count)
-    waitForExpectations(timeout: 15)
+    waitUntil(NSPredicate(format: "label != %@ AND NOT (label BEGINSWITH 'Searching')", before), count, timeout: 15)
     return count.label
   }
 
   private func startTyping(line: UInt = #line) {
     field.tap()
-    XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the keyboard is up", line: line)
+    XCTAssertTrue(app.keyboards.firstMatch.waitToExist(timeout: 5), "the keyboard is up", line: line)
   }
 
   /// A row of the typing panel by its title.
@@ -66,25 +64,25 @@ final class SearchScopeTests: XCTestCase {
     startTyping()
     id("search-prefix-@").tap()
     let anna = row("people:", "Anna")
-    XCTAssertTrue(anna.waitForExistence(timeout: 5), "Anna is listed")
+    XCTAssertTrue(anna.waitToExist(timeout: 5), "Anna is listed")
     anna.tap()
     let both = changes(from: inKyoto)
     id("search-hide-keyboard").tap()
-    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+    XCTAssertTrue(app.keyboards.firstMatch.waitToGo(timeout: 5))
     return both
   }
 
   /// The search moved here: the field with its scope control, the keyboard down, the filters kept, the count drawn.
   private func searching(in name: String?, people: Bool, line: UInt = #line) {
-    XCTAssertTrue(field.waitForExistence(timeout: 10), "still searching", line: line)
-    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "the keyboard is down", line: line)
+    XCTAssertTrue(field.waitToExist(timeout: 10), "still searching", line: line)
+    XCTAssertTrue(app.keyboards.firstMatch.waitToGo(timeout: 5), "the keyboard is down", line: line)
     if let name {
-      XCTAssertTrue(scope.waitForExistence(timeout: 5), "the scope control", line: line)
+      XCTAssertTrue(scope.waitToExist(timeout: 5), "the scope control", line: line)
       XCTAssertEqual(scope.label, name, line: line)
     } else {
       XCTAssertFalse(scope.exists, "no scope control in the Library", line: line)
     }
-    XCTAssertTrue(id("quick-places").waitForExistence(timeout: 10) && id("quick-places").isSelected, "Kyoto kept", line: line)
+    XCTAssertTrue(id("quick-places").waitToExist(timeout: 10) && id("quick-places").isSelected, "Kyoto kept", line: line)
     XCTAssertEqual(id("quick-people").exists && id("quick-people").isSelected, people, "people", line: line)
     settle(line: line)
   }
@@ -93,18 +91,18 @@ final class SearchScopeTests: XCTestCase {
   private func scrolls(_ page: String, line: UInt = #line) {
     app.swipeUp()
     app.swipeUp()
-    sleep(1)
+    settleScreen(1)
     XCTAssertTrue(count.exists && field.exists, "\(page): still searching, scrolled down", line: line)
     app.swipeDown()
     app.swipeDown()
-    sleep(1)
+    settleScreen(1)
     XCTAssertTrue(count.exists && field.exists, "\(page): a swipe back down scrolls, and closes nothing", line: line)
   }
 
   /// The page's own back button.
   private func back(line: UInt = #line) {
     let button = app.navigationBars.buttons.firstMatch
-    XCTAssertTrue(button.waitForExistence(timeout: 5), "a back button", line: line)
+    XCTAssertTrue(button.waitToExist(timeout: 5), "a back button", line: line)
     button.tap()
   }
 
@@ -121,45 +119,45 @@ final class SearchScopeTests: XCTestCase {
     startTyping()
     field.typeText("/dolo")
     let dolomites = row("scope-", "Dolomites")
-    XCTAssertTrue(dolomites.waitForExistence(timeout: 10), "the album under /")
+    XCTAssertTrue(dolomites.waitToExist(timeout: 10), "the album under /")
     XCTAssertFalse(id("typing-scope-library").exists, "no Library row: the search is in it")
     dolomites.tap()
-    XCTAssertTrue(id("album-header").waitForExistence(timeout: 10), "the album opened")
+    XCTAssertTrue(id("album-header").waitToExist(timeout: 10), "the album opened")
     searching(in: "Dolomites", people: true)
     scrolls("album")
 
     scope.tap()
-    XCTAssertTrue(id("search-typing").waitForExistence(timeout: 5), "the scope control opens typing with /")
+    XCTAssertTrue(id("search-typing").waitToExist(timeout: 5), "the scope control opens typing with /")
     XCTAssertTrue(id("typing-scope-library").exists && !id("typing-scope-back").exists, "the Library is also the way back")
     field.typeText("climb")
     let club = row("scope-", "Climbing club")
-    XCTAssertTrue(club.waitForExistence(timeout: 10), "the space under /")
+    XCTAssertTrue(club.waitToExist(timeout: 10), "the space under /")
     club.tap()
     // Said briefly, as the page comes.
     let toast = labelled("identifier == 'toast' AND label == %@", "Anna isn't in this space")
-    XCTAssertTrue(toast.waitForExistence(timeout: 5), "the notice")
-    XCTAssertTrue(id("space-header").waitForExistence(timeout: 10), "the space opened")
+    XCTAssertTrue(toast.waitToExist(timeout: 5), "the notice")
+    XCTAssertTrue(id("space-header").waitToExist(timeout: 10), "the space opened")
     searching(in: "Climbing club", people: false)
     scrolls("space")
 
     // Its `/` names the way back.
     scope.tap()
-    XCTAssertTrue(labelled("identifier == 'typing-scope-back' AND label == 'Back to Dolomites'").waitForExistence(timeout: 5))
+    XCTAssertTrue(labelled("identifier == 'typing-scope-back' AND label == 'Back to Dolomites'").waitToExist(timeout: 5))
     id("search-hide-keyboard").tap()
 
     back()
-    XCTAssertTrue(id("album-header").waitForExistence(timeout: 10), "back on the album")
+    XCTAssertTrue(id("album-header").waitToExist(timeout: 10), "back on the album")
     searching(in: "Dolomites", people: true)
     scrolls("album, back")
 
     back()
-    XCTAssertTrue(scope.waitForNonExistence(timeout: 10), "back in the Library")
+    XCTAssertTrue(scope.waitToGo(timeout: 10), "back in the Library")
     searching(in: nil, people: true)
     XCTAssertEqual(settle(), start, "the Library's own search again")
     scrolls("Library, back")
     // The next ✕ ends it, the tab bar returns.
     id("search-close").tap()
-    XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+    XCTAssertTrue(field.waitToGo(timeout: 5))
   }
 
   /// Given the Empty space, whose page says it has no photos, when search opens there, then search's "nothing matches" stands
@@ -167,18 +165,18 @@ final class SearchScopeTests: XCTestCase {
   func testAnEmptyPageGivesWayToNothingMatches() {
     launch()
     let spaces = labelled("label == 'Spaces'")
-    XCTAssertTrue(spaces.waitForExistence(timeout: 10))
+    XCTAssertTrue(spaces.waitToExist(timeout: 10))
     spaces.tap()
     let empty = labelled("label BEGINSWITH 'Empty'")
-    XCTAssertTrue(empty.waitForExistence(timeout: 10))
+    XCTAssertTrue(empty.waitToExist(timeout: 10))
     empty.tap()
-    XCTAssertTrue(id("space-empty").waitForExistence(timeout: 10), "the page's own message")
+    XCTAssertTrue(id("space-empty").waitToExist(timeout: 10), "the page's own message")
     openSearch()
-    XCTAssertTrue(id("search-nothing").waitForExistence(timeout: 10), "search says nothing matches")
-    XCTAssertTrue(id("space-empty").waitForNonExistence(timeout: 5), "the page's message gave way")
+    XCTAssertTrue(id("search-nothing").waitToExist(timeout: 10), "search says nothing matches")
+    XCTAssertTrue(id("space-empty").waitToGo(timeout: 5), "the page's message gave way")
     id("search-close").tapWhenStill()
-    XCTAssertTrue(field.waitForNonExistence(timeout: 5))
-    XCTAssertTrue(id("space-empty").waitForExistence(timeout: 5), "the page's message is back")
+    XCTAssertTrue(field.waitToGo(timeout: 5))
+    XCTAssertTrue(id("space-empty").waitToExist(timeout: 5), "the page's message is back")
   }
 
   /// Given a search on an album page, when a filter is set, then the scope control gives its name's room to the field's
@@ -189,25 +187,23 @@ final class SearchScopeTests: XCTestCase {
     startTyping()
     field.typeText("/dolo")
     let dolomites = row("scope-", "Dolomites")
-    XCTAssertTrue(dolomites.waitForExistence(timeout: 10), "the album under /")
+    XCTAssertTrue(dolomites.waitToExist(timeout: 10), "the album under /")
     dolomites.tap()
-    XCTAssertTrue(id("album-header").waitForExistence(timeout: 10), "the album opened")
-    XCTAssertTrue(scope.waitForExistence(timeout: 5))
+    XCTAssertTrue(id("album-header").waitToExist(timeout: 10), "the album opened")
+    XCTAssertTrue(scope.waitToExist(timeout: 5))
     let named = scope.frame.width
     startTyping()
     field.typeText("kyoto\n")
-    XCTAssertTrue(id("quick-places").waitForExistence(timeout: 10))
-    expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: id("quick-places"))
-    waitForExpectations(timeout: 10)
-    sleep(1)
+    XCTAssertTrue(id("quick-places").waitToExist(timeout: 10))
+    waitUntil(NSPredicate(format: "isSelected == true"), id("quick-places"), timeout: 10)
+    settleScreen(1)
     XCTAssertLessThan(scope.frame.width, named - 40, "the name gave its room to Kyoto")
     XCTAssertEqual(scope.label, "Dolomites", "VoiceOver still reads it")
     startTyping()
     field.typeText(XCUIKeyboardKey.delete.rawValue)
     id("search-hide-keyboard").tap()
-    expectation(for: NSPredicate(format: "isSelected == false"), evaluatedWith: id("quick-places"))
-    waitForExpectations(timeout: 10)
-    sleep(1)
+    waitUntil(NSPredicate(format: "isSelected == false"), id("quick-places"), timeout: 10)
+    settleScreen(1)
     XCTAssertEqual(scope.frame.width, named, accuracy: 1, "the name is back")
   }
 
@@ -216,12 +212,12 @@ final class SearchScopeTests: XCTestCase {
   func testTheLibraryFromAnotherTabAndBack() {
     launch()
     let spaces = labelled("label == 'Spaces'")
-    XCTAssertTrue(spaces.waitForExistence(timeout: 10))
+    XCTAssertTrue(spaces.waitToExist(timeout: 10))
     spaces.tap()
     let family = labelled("label BEGINSWITH 'Family'")
-    XCTAssertTrue(family.waitForExistence(timeout: 10))
+    XCTAssertTrue(family.waitToExist(timeout: 10))
     family.tap()
-    XCTAssertTrue(id("space-header").waitForExistence(timeout: 10))
+    XCTAssertTrue(id("space-header").waitToExist(timeout: 10))
     openSearch()
     let all = count.label
     startTyping()
@@ -229,9 +225,9 @@ final class SearchScopeTests: XCTestCase {
     let inKyoto = changes(from: all)
     scope.tap()
     let library = id("typing-scope-library")
-    XCTAssertTrue(library.waitForExistence(timeout: 5))
+    XCTAssertTrue(library.waitToExist(timeout: 5))
     library.tap()
-    XCTAssertTrue(scope.waitForNonExistence(timeout: 10), "in the Library")
+    XCTAssertTrue(scope.waitToGo(timeout: 10), "in the Library")
     XCTAssertTrue(id("quick-places").isSelected, "Kyoto kept")
     settle()
     scrolls("Library from Spaces")
@@ -239,17 +235,17 @@ final class SearchScopeTests: XCTestCase {
     startTyping()
     field.typeText("/")
     let back = labelled("identifier == 'typing-scope-back' AND label == 'Back to Family'")
-    XCTAssertTrue(back.waitForExistence(timeout: 5), "the way back")
+    XCTAssertTrue(back.waitToExist(timeout: 5), "the way back")
     XCTAssertFalse(id("typing-scope-library").exists, "already in the Library")
     back.tap()
-    XCTAssertTrue(id("space-header").waitForExistence(timeout: 10), "the space again")
-    XCTAssertTrue(scope.waitForExistence(timeout: 5) && scope.label == "Family")
+    XCTAssertTrue(id("space-header").waitToExist(timeout: 10), "the space again")
+    XCTAssertTrue(scope.waitToExist(timeout: 5) && scope.label == "Family")
     XCTAssertTrue(id("quick-places").isSelected)
     XCTAssertEqual(settle(), inKyoto)
 
     scrolls("space, back from the Library")
     id("search-close").tap()
-    XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+    XCTAssertTrue(field.waitToGo(timeout: 5))
     XCTAssertTrue(id("space-header").exists, "✕ stays on the space")
   }
 }
