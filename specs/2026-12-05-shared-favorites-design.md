@@ -30,7 +30,8 @@ user B sees").
 
    With `spaceId`, S is that Space only. `withSharedFavorites` without `isFavorite=true` is a 400.
 4. **What does not change.** `isFavorite` in every response, the heart on thumbnails and in the
-   viewer, the `/favorites` page, the sync streams and the mobile app all stay the caller's own.
+   viewer, the `/favorites` page and the sync streams all stay the caller's own, in the web and the
+   mobile app.
 
 ## The predicate
 
@@ -72,6 +73,7 @@ asset visible.
 | Space timeline | same, with `spaceId`: hearts shared in that Space only | yes |
 | Filter suggestions | `withSharedFavorites` narrows the facets; new `hasSharedFavorites` | yes |
 | Text search on those two pages | `POST /search/smart` with `withSharedFavorites` | yes |
+| Mobile search mode on Photos and in a space | `POST /search/options`, `/timeline/buckets`, `/timeline/bucket`, `/search/smart`, `/search/metadata` with `withSharedFavorites`; new `hasSharedFavorites` in the options' availability | yes |
 | Map, albums, search page, `/favorites` | none | no: the chip is not offered |
 
 The web panel offers the third chip when the suggestions say `hasSharedFavorites`. Only the Photos
@@ -94,7 +96,7 @@ The ⋮ menu keeps the actions: Add all my photos, Leave, Delete. The cover's �
 (change, reposition) and its Edit Space opens the tab. Switches save at once and are put back when
 the change fails or, for hiding from my timeline, when the confirmation is cancelled; the details
 form saves on Save, which stays off until something changed. Face recognition on/off has no web
-control today and gets none here. The mobile app keeps its own screens.
+control today and gets none here. The mobile app takes only the member's switches (see Mobile below).
 
 `TimelineManager.isExcluded` drops a loaded asset whose `isFavorite` does not match the filter. Under
 Shared favorites a member's heart is not the viewer's `isFavorite`, so the check is skipped when
@@ -102,6 +104,33 @@ Shared favorites a member's heart is not the viewer's `isFavorite`, so the check
 
 Text search (query mode) sends `withSharedFavorites` too, but its facets response has no
 `hasSharedFavorites` yet: there the chip shows only while it is selected.
+
+### `POST /search/options`
+
+The mobile search mode reads its filters from `POST /search/options`, which takes `withSharedFavorites`
+like the endpoints it stands for (400 without `isFavorite=true`, in both modes). Its availability gains
+`hasSharedFavorites`, optional in the schema so a newer app reads an older server's answer: a probe on
+the request the Shared favorites filter sends (the favourites scope of #763, plus the shared hearts), so
+a favourited stack child counts as the filter shows it. The predicate sits in the probe's set rather than
+in the probe itself, because it reads `asset.visibility` and `asset.libraryId`, which the shared
+materialised set does not carry. `sharesFavoritesWith` is an uncorrelated condition, a one-time filter:
+with nobody sharing, no asset is scanned. `hasFavorites` keeps probing the caller's own hearts, even
+under Shared favorites. The unfiltered answer is cached per screen; switching `shareFavorites` moves the
+`shared_space_member` watermark, so the next request recomputes it (served stale once, as any change).
+
+### Mobile
+
+- **Settings.** The space's ⋮ menu has **Settings** (`gallery/spaces/space_settings.page.dart`) in
+  place of Hide from / Show on my timeline: the "Your preferences" switches, my timeline (no confirmation,
+  as before), person names (new on mobile) and my favorites. Each saves at once and is put back with a
+  toast when the change fails; the timeline switch then pulls the member row into local Drift. Share my
+  favorites shows only when the member response carries `shareFavorites`.
+- **Filters sheet.** On Photos and in a space (`SearchScope.offersSharedFavorites`), once the screen's
+  availability says `hasSharedFavorites` (or while it is selected), the Favorites switch becomes three
+  choices: All, Favorites, Shared favorites (`SearchFilters.sharedFavorites`, read through
+  `SearchFavorites`). The chip reads "Shared favorites". The section stays when only someone else's
+  hearts exist. Archived only drops `withSharedFavorites` with the shared spaces. No client-side
+  exclusion is needed: search results come from the server.
 
 ## Authorization truth table (rule 7)
 
@@ -138,7 +167,11 @@ removed.
   cannot decode it.
 - **New web, older server**: web and server ship in one image. A third-party client that sends
   `withSharedFavorites` to an older server gets my favorites only (the field is stripped).
-- **Mobile**: a follow-up. The app keeps the two-value filter until it learns the third.
+- **New app, older server**: the member response has no `shareFavorites`, so the Settings page has no
+  favorites switch; the availability has no `hasSharedFavorites`, read as false, so the sheet keeps the
+  Favorites switch and never sends `withSharedFavorites`.
+- **Older app, new server**: the two-value filter and the ⋮ timeline item, as before; the new optional
+  fields are ignored.
 
 ## Switching back
 
@@ -152,7 +185,18 @@ column: the setting is a fork-only fact with no Immich equivalent to move it to,
   every `SharedSpaceRole` plus non-member and admin non-member, sharing on and off, over the Space
   tab, Photos, search and both suggestion scopes; the write gate; the grid snapshot. Mutation-checked:
   without the `shareFavorites` condition 11 tests fail, without the Space-path condition 4 do.
+- The matrix also reads `POST /search/options` on Photos and the Space tab: the Shared favorites total
+  and the `hasSharedFavorites` probe, from the same truth table.
+- `gallery-search-options.service.spec.ts`: Shared favorites counts as `/timeline/buckets` and
+  `/search/smart` return, the probe off and on, ignoring the favourite filter in both modes, and when
+  every inline probe runs out of time; the 400; the favourites probe request without the shared hearts.
 - `rbac-oracle.medium.spec.ts`: the only change is the new `hasSharedFavorites: false` field.
+- Mobile search contract fixtures: every `POST /search/options` availability gains
+  `hasSharedFavorites: false` (nobody shares in the seed).
+- Mobile: `test/gallery/spaces/space_settings_page_test.dart` (the switches, the older server, each
+  save, a failure put back), `test/gallery/search/shared_favorites_search_test.dart` (the parameters
+  per screen, the wire, the availability, the state, the section), `filters_sheet_test.dart` (the three
+  choices on the real Photos page), the ⋮ menu test.
 - Web: the three-chip component, `favorite=shared` in the URL, the options each surface sends, the
   Settings tab (`space-settings-page.spec.ts`: the sections by role, pets, permissions;
   `space-member-settings.spec.ts`: each switch, the hide confirmation and its cancel, a failed change
@@ -181,5 +225,4 @@ shrinks, its favorite ternary now being that call.
 
 - Showing who favorited a photo ("♥ Alex" in the viewer's info panel): a natural follow-up, read
   through the same predicate.
-- The mobile filter sheet and Space settings.
 - The map and album surfaces.

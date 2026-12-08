@@ -62,6 +62,7 @@ void main() {
     registerFallbackValue(api.SharedSpaceAssetAddDto(assetIds: []));
     registerFallbackValue(api.SharedSpaceAssetRemoveDto(assetIds: []));
     registerFallbackValue(api.SharedSpaceMemberTimelineDto(showInTimeline: false));
+    registerFallbackValue(api.SharedSpaceMemberPreferencesDto());
     registerFallbackValue(api.SharedSpaceAlbumLinkUpdateDto(showInTimeline: false));
     registerFallbackValue(api.SharedSpaceAlbumFolderCreateDto(name: ''));
     registerFallbackValue(api.SharedSpaceAlbumFolderUpdateDto());
@@ -400,6 +401,30 @@ void main() {
           any(that: isA<api.SharedSpaceMemberTimelineDto>().having((d) => d.showInTimeline, 'showInTimeline', false)),
         ),
       ).called(1);
+    });
+  });
+
+  group('updateMemberPreferences', () {
+    test('sends only the switch it is given', () async {
+      final member = api.SharedSpaceMemberResponseDto(
+        userId: 'user-1',
+        name: 'Alice',
+        email: 'alice@example.com',
+        role: api.SharedSpaceRole.viewer,
+        joinedAt: '2024-01-01T00:00:00Z',
+        sharePersonMetadata: true,
+        showInTimeline: true,
+        shareFavorites: const api.Optional.present(true),
+      );
+      when(() => mockApi.updateMemberPreferences('space-1', any())).thenAnswer((_) async => member);
+
+      final result = await repository.updateMemberPreferences('space-1', shareFavorites: true);
+
+      expect(result.shareFavorites.orElse(null), isTrue);
+      final dto =
+          verify(() => mockApi.updateMemberPreferences('space-1', captureAny())).captured.single
+              as api.SharedSpaceMemberPreferencesDto;
+      expect(dto.toJson(), {'shareFavorites': true});
     });
   });
 
