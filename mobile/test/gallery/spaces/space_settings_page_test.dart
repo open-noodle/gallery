@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:immich_mobile/domain/models/user.model.dart';
+import 'package:immich_mobile/domain/services/user.service.dart';
 import 'package:immich_mobile/domain/utils/background_sync.dart';
 import 'package:immich_mobile/gallery/spaces/space_settings.page.dart';
 import 'package:immich_mobile/providers/background_sync.provider.dart';
+import 'package:immich_mobile/providers/user.provider.dart';
 import 'package:immich_mobile/repositories/shared_space_api.repository.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openapi/api.dart';
@@ -14,6 +19,15 @@ import '../../widget_tester_extensions.dart';
 class _MockSharedSpaceApiRepository extends Mock implements SharedSpaceApiRepository {}
 
 class _MockBackgroundSyncManager extends Mock implements BackgroundSyncManager {}
+
+class _MockUserService extends Mock implements UserService {}
+
+/// The signed-in user, `me`, as the member list names them.
+class _Me extends CurrentUserProvider {
+  _Me(super.service) {
+    state = UserDto(id: 'me', email: 'me@example.com', name: 'Me', profileChangedAt: DateTime(2024));
+  }
+}
 
 const _spaceId = 'space-1';
 
@@ -119,6 +133,41 @@ void main() {
     verify(() => repository.updateMemberTimeline(_spaceId, showInTimeline: false)).called(1);
     verify(() => sync.syncRemote()).called(1);
     expect(_isOn(tester, 'space-settings-timeline'), isFalse);
+  });
+
+  testWidgets('the whole page: a save keeps the switches on screen, and they wait for it', (tester) async {
+    final users = _MockUserService();
+    when(() => users.tryGetMyUser()).thenReturn(null);
+    when(() => users.watchMyUser()).thenAnswer((_) => const Stream<UserDto?>.empty());
+    // The member comes the way the app reads it: the space's member list, then the signed-in user's row.
+    when(() => repository.getMembers(_spaceId)).thenAnswer((_) async => [_member()]);
+    final pending = Completer<SharedSpaceMemberResponseDto>();
+    when(() => repository.updateMemberPreferences(_spaceId, shareFavorites: true)).thenAnswer((_) => pending.future);
+    await tester.pumpConsumerWidget(
+      const SpaceSettingsPage(spaceId: _spaceId),
+      overrides: [
+        currentUserProvider.overrideWith((ref) => _Me(users)),
+        sharedSpaceApiRepositoryProvider.overrideWithValue(repository),
+        backgroundSyncProvider.overrideWithValue(sync),
+      ],
+    );
+    expect(find.byKey(const Key('space-member-settings')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('space-settings-favorites')));
+    await tester.pump();
+    // While it saves, another switch does nothing.
+    await tester.tap(find.byKey(const Key('space-settings-person-metadata')));
+    await tester.pump();
+    expect(_isOn(tester, 'space-settings-person-metadata'), isTrue);
+
+    pending.complete(_member(shareFavorites: const Optional.present(true)));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(_isOn(tester, 'space-settings-favorites'), isTrue);
+    verify(() => repository.getMembers(_spaceId)).called(1);
+    verify(() => repository.updateMemberPreferences(_spaceId, shareFavorites: true)).called(1);
+    verifyNoMoreInteractions(repository);
   });
 
   testWidgets('a failed change puts the switch back and says so', (tester) async {
