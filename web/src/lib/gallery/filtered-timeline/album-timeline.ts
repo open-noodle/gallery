@@ -15,12 +15,14 @@ import { FilteredTimelineController } from './filtered-timeline-controller.svelt
 /**
 E9: the route already scopes the timeline to this album, and the server's `albumId` is a SCALAR
 driving one inner join, so album ∩ album is impossible. A stray `?albumId=` is IGNORED: dropping
-it here keeps it out of the active-filter count, the chip bar and the next URL write.
+it here keeps it out of the active-filter count, the chip bar and the next URL write. Shared favorites are not
+offered on an album (specs/2026-12-05-shared-favorites-design.md): `favorite=shared` reads as plain Favorites.
 */
 export const hydrateAlbumFilters = (url: URL): FilterState => ({
   ...createFilterState(),
   ...decodeFilterParams(url),
   albumId: undefined,
+  sharedFavorites: undefined,
   sortOrder: getSearchablePageState(url).sortOrder,
 });
 
