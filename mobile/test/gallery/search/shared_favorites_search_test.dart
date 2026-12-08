@@ -155,6 +155,17 @@ void main() {
       expect(filters().favorites, SearchFavorites.all);
       expect(filters().isEmpty, isTrue);
     });
+
+    test('Archived only and Shared favorites: the last chosen wins, so the chip never names a dropped filter', () {
+      final notifier = container.read(searchStateProvider.notifier);
+
+      notifier.setFavorites(SearchFavorites.shared);
+      notifier.setArchivedOnly(true);
+      expect((filters().favorites, filters().archivedOnly), (SearchFavorites.mine, true));
+
+      notifier.setFavorites(SearchFavorites.shared);
+      expect((filters().favorites, filters().archivedOnly), (SearchFavorites.shared, false));
+    });
   });
 
   group('the Favorites section (#910)', () {

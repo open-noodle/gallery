@@ -28,7 +28,9 @@ user B sees").
    - another member M of S has `shareFavorites = true` on S,
    - M favorited the asset.
 
-   With `spaceId`, S is that Space only. `withSharedFavorites` without `isFavorite=true` is a 400.
+   With `spaceId`, S is that Space only. `withSharedFavorites` without `isFavorite=true` is a 400 on
+   the timeline, `POST /search/options` and the search endpoints (metadata, statistics, random, large
+   assets, smart); the filter suggestions ignore it.
 4. **What does not change.** `isFavorite` in every response, the heart on thumbnails and in the
    viewer, the `/favorites` page and the sync streams all stay the caller's own, in the web and the
    mobile app.
@@ -100,7 +102,13 @@ control today and gets none here. The mobile app takes only the member's switche
 
 `TimelineManager.isExcluded` drops a loaded asset whose `isFavorite` does not match the filter. Under
 Shared favorites a member's heart is not the viewer's `isFavorite`, so the check is skipped when
-`withSharedFavorites` is set: the server already filtered.
+`withSharedFavorites` is set: the server already filtered. For the same reason the client cannot judge
+an asset the server did not send, so under Shared favorites nothing is inserted from a live event (a new
+upload) or a local change (an unstacked child, an unarchived photo): the timeline shows them on its next
+load.
+
+The map and the albums do not offer the chip: a `favorite=shared` that reaches them (the map pin of an
+asset opened under the filter, a typed URL) reads as plain Favorites, which is what they show.
 
 Text search (query mode) sends `withSharedFavorites` too, but its facets response has no
 `hasSharedFavorites` yet: there the chip shows only while it is selected.
@@ -123,14 +131,16 @@ under Shared favorites. The unfiltered answer is cached per screen; switching `s
 - **Settings.** The space's ⋮ menu has **Settings** (`gallery/spaces/space_settings.page.dart`) in
   place of Hide from / Show on my timeline: the "Your preferences" switches, my timeline (no confirmation,
   as before), person names (new on mobile) and my favorites. Each saves at once and is put back with a
-  toast when the change fails; the timeline switch then pulls the member row into local Drift. Share my
+  toast when the change fails, one at a time (the switches wait while a save is in flight); the timeline
+  switch then pulls the member row into local Drift. The page stays mounted across saves. Share my
   favorites shows only when the member response carries `shareFavorites`.
 - **Filters sheet.** On Photos and in a space (`SearchScope.offersSharedFavorites`), once the screen's
   availability says `hasSharedFavorites` (or while it is selected), the Favorites switch becomes three
   choices: All, Favorites, Shared favorites (`SearchFilters.sharedFavorites`, read through
-  `SearchFavorites`). The chip reads "Shared favorites". The section stays when only someone else's
-  hearts exist. Archived only drops `withSharedFavorites` with the shared spaces. No client-side
-  exclusion is needed: search results come from the server.
+  `SearchFavorites`), with short labels under the Favorites title ("Shared favorites" does not fit a
+  third of a phone). The chip reads "Shared favorites". The section stays when only someone else's
+  hearts exist. Archived only leaves the timeline, where shared favorites live: choosing one of the two
+  clears the other. No client-side exclusion is needed: search results come from the server.
 
 ## Authorization truth table (rule 7)
 
@@ -177,7 +187,8 @@ removed.
 
 The column lives on a fork table, which `revert-to-immich.sql` drops whole. `down()` drops the
 column: the setting is a fork-only fact with no Immich equivalent to move it to, as in
-`1801400000000-AddSpacePersonMetadataAuthor`. No upstream table changes.
+`1801400000000-AddSpacePersonMetadataAuthor`. A downgrade followed by an upgrade therefore turns every
+member's sharing off, the privacy-safe side. No upstream table changes.
 
 ## Tests
 
@@ -194,15 +205,18 @@ column: the setting is a fork-only fact with no Immich equivalent to move it to,
 - Mobile search contract fixtures: every `POST /search/options` availability gains
   `hasSharedFavorites: false` (nobody shares in the seed).
 - Mobile: `test/gallery/spaces/space_settings_page_test.dart` (the switches, the older server, each
-  save, a failure put back), `test/gallery/search/shared_favorites_search_test.dart` (the parameters
+  save, a failure put back, the whole page through the member list: no reload, one save at a time;
+  mutation-checked), `test/gallery/search/shared_favorites_search_test.dart` (the parameters
   per screen, the wire, the availability, the state, the section), `filters_sheet_test.dart` (the three
   choices on the real Photos page), the ⋮ menu test.
 - Web: the three-chip component, `favorite=shared` in the URL, the options each surface sends, the
   Settings tab (`space-settings-page.spec.ts`: the sections by role, pets, permissions;
   `space-member-settings.spec.ts`: each switch, the hide confirmation and its cancel, a failed change
   put back; `space-details-settings.spec.ts`: the details form), guards that the ⋮ menu and the
-  Members tab no longer carry what moved, and `timeline-manager.gallery.spec.ts` for the `isExcluded`
-  hook.
+  Members tab no longer carry what moved, `timeline-manager.gallery.spec.ts` (a loaded shared favorite
+  kept, nothing inserted from a live event or a local change; mutation-checked) and
+  `gallery/shared-favorites.spec.ts` (`favorite=shared` on the map and an album reads as Favorites).
+- Server unit: `search-scope.spec.ts` for the 400 on the search endpoints.
 - Docs: `shared-spaces.md` gets a "Space Settings" section and points the moved settings to it.
 - e2e: `spaces-albums-timeline.e2e-spec.ts` hides and shows a Space through the Settings switch.
 
@@ -215,11 +229,13 @@ Lines changed against `refs/upstream/v3.4.2`, before → after this change (gene
 | `server/src/repositories/asset.repository.ts` | 592 | 594 |
 | `server/src/repositories/search.repository.ts` | 276 | 278 |
 | `server/src/utils/database.ts` | 262 | 259 |
-| `server/test/small.factory.ts` | 355 | 356 |
-| `web/src/lib/managers/timeline-manager/timeline-manager.svelte.ts` | 196 | 199 |
+| `server/test/small.factory.ts` | 356 | 357 |
+| `web/src/lib/managers/timeline-manager/timeline-manager.svelte.ts` | 196 | 203 |
 
 Each is an option field or a single call into `src/gallery/utils/shared-favorites.ts`; `database.ts`
-shrinks, its favorite ternary now being that call.
+shrinks, its favorite ternary now being that call. The timeline manager carries three `withSharedFavorites`
+conditions (`isExcluded`, `upsertAssets`, the Gallery list of `canInsertAssetFromLiveEvent`). The mobile
+files the change touches are all fork files.
 
 ## Not in this change
 
