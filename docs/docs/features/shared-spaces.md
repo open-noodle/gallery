@@ -299,9 +299,11 @@ The **Settings** tab, after **Activity**, holds what can be changed in a space. 
 
 The three switches under **Your preferences**:
 
-- **Show all space photos in my timeline.** See [Timeline Integration](#timeline-integration). Turning it off asks for confirmation first, with the number of photos that leave your timeline.
+- **Show all space photos in my timeline.** See [Timeline Integration](#timeline-integration). On the web, turning it off asks for confirmation first, with the number of photos that leave your timeline.
 - **Share person names.** Names and birthdays you gave to people in your library can name the same people in this space. See [Linking your people to space people](#linking-your-people-to-space-people).
 - **Share my favorites.** Off by default. While it is on, the other members can see which of this space's photos you marked as favorite: on the Photos timeline and in the space, the **Favorites** filter offers **Shared favorites**, which shows your favorites and those of the members who share theirs. Your favorites stay yours: nobody else can add or remove them, and turning the switch off hides them again.
+
+In the mobile app, the same three switches are in the space's **⋮** menu, under **Settings**. In search, the **Filters** sheet then offers **All**, **Favorites** and **Shared favorites** on Photos and in a space, once a member shares their favorites with you.
 
 ## Renaming and Editing Space Details
 

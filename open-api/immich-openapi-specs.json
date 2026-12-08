@@ -42750,6 +42750,10 @@
             "description": "Whether any rated asset matches, ignoring the rating filter",
             "type": "boolean"
           },
+          "hasSharedFavorites": {
+            "description": "Whether any favourite a member shares with a space the caller belongs to matches, ignoring isFavorite. Absent on older servers",
+            "type": "boolean"
+          },
           "hasTags": {
             "description": "Whether the tag list would have a tag",
             "type": "boolean"
@@ -43121,6 +43125,10 @@
           },
           "withPartners": {
             "description": "Browse mode: include the partners shown in the timeline, as on /timeline/buckets",
+            "type": "boolean"
+          },
+          "withSharedFavorites": {
+            "description": "With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId)",
             "type": "boolean"
           },
           "withSharedSpaces": {

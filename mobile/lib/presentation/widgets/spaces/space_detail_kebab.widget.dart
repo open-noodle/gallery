@@ -16,12 +16,10 @@ class SpaceDetailKebab extends StatelessWidget {
     super.key,
     required this.canEdit,
     required this.canDelete,
-    required this.showInTimeline,
-    required this.timelineBusy,
     required this.showPeople,
-    required this.onToggleTimeline,
     required this.onPeople,
     required this.onMembers,
+    required this.onSettings,
     required this.onEdit,
     required this.onDelete,
   });
@@ -29,19 +27,15 @@ class SpaceDetailKebab extends StatelessWidget {
   final bool canEdit;
   final bool canDelete;
 
-  /// Current timeline state, which selects the item's label — it offers the opposite action.
-  final bool showInTimeline;
-
-  /// A toggle is in flight; the item goes inert so a double-tap cannot fire two toggles.
-  final bool timelineBusy;
-
   /// False only when the space has face recognition explicitly disabled.
   /// See `utils/space_face_recognition.dart`.
   final bool showPeople;
 
-  final VoidCallback onToggleTimeline;
   final VoidCallback onPeople;
   final VoidCallback onMembers;
+
+  /// The member's own switches (my timeline, person names, my favorites), for every role.
+  final VoidCallback onSettings;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
@@ -50,19 +44,13 @@ class SpaceDetailKebab extends StatelessWidget {
     return PopupMenuButton<_KebabAction>(
       key: const Key('space-detail-kebab'),
       onSelected: (action) => switch (action) {
-        _KebabAction.toggleTimeline => onToggleTimeline(),
         _KebabAction.people => onPeople(),
         _KebabAction.members => onMembers(),
+        _KebabAction.settings => onSettings(),
         _KebabAction.edit => onEdit(),
         _KebabAction.delete => onDelete(),
       },
       itemBuilder: (context) => [
-        PopupMenuItem<_KebabAction>(
-          key: const Key('space-detail-kebab-timeline'),
-          value: _KebabAction.toggleTimeline,
-          enabled: !timelineBusy,
-          child: Text(showInTimeline ? context.t.spaces_hide_from_timeline : context.t.spaces_show_on_timeline),
-        ),
         if (showPeople)
           PopupMenuItem<_KebabAction>(
             key: const Key('space-detail-kebab-people'),
@@ -73,6 +61,11 @@ class SpaceDetailKebab extends StatelessWidget {
           key: const Key('space-detail-kebab-members'),
           value: _KebabAction.members,
           child: Text(context.t.members),
+        ),
+        PopupMenuItem<_KebabAction>(
+          key: const Key('space-detail-kebab-settings'),
+          value: _KebabAction.settings,
+          child: Text(context.t.settings),
         ),
         if (canEdit)
           PopupMenuItem<_KebabAction>(
@@ -91,4 +84,4 @@ class SpaceDetailKebab extends StatelessWidget {
   }
 }
 
-enum _KebabAction { toggleTimeline, people, members, edit, delete }
+enum _KebabAction { people, members, settings, edit, delete }

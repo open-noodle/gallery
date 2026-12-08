@@ -97,6 +97,53 @@ void main() {
 
       await disposePhotosPage(tester, container);
     });
+
+    // specs/2026-12-05-shared-favorites-design.md, "Mobile": a member's heart shared with me in a space.
+    testWidgets('once a member shares their favourites, three choices; Shared favorites adds theirs to mine', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        library: FakeLibrary.standard.withAssets([
+          ...FakeLibrary.standard.assets,
+          FakeAsset(
+            'space-heart',
+            DateTime(2024, 6, 5, 10),
+            country: 'Japan',
+            city: 'Kyoto',
+            owner: 'member',
+            sharedFavorite: true,
+          ),
+        ]),
+      );
+      expect(totalText(tester), '8 photos and videos');
+      await openFilters(tester);
+
+      expect(find.byKey(const Key('search-filter-favorites')), findsNothing, reason: 'no switch: three choices');
+      await tapKey(tester, 'search-filter-favorites-shared');
+      expect(filters().favorites, SearchFavorites.shared);
+      await closeSheet(tester);
+
+      expect(totalText(tester), '3 matches');
+      expect(repository.resultParams.last.withSharedFavorites, isTrue);
+      final chip = find.byKey(const Key('search-extra-chip-favorites'));
+      expect(find.descendant(of: chip, matching: find.text('Shared favorites')), findsOneWidget);
+
+      await openFilters(tester);
+      await tapKey(tester, 'search-filter-favorites-mine');
+      await closeSheet(tester);
+      expect(totalText(tester), '2 matches');
+      expect(repository.resultParams.last.withSharedFavorites, isNull);
+
+      await openFilters(tester);
+      await tapKey(tester, 'search-filter-favorites-shared');
+      await closeSheet(tester);
+      await tapKey(tester, 'search-extra-chip-favorites');
+      expect(filters().favorites, SearchFavorites.all);
+      expect(totalText(tester), '8 photos and videos');
+
+      await disposePhotosPage(tester, container);
+    });
   });
 
   group('Photo or video', () {

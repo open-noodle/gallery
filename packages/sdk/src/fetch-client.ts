@@ -3539,6 +3539,8 @@ export type SearchOptionsRequestDto = {
     visibility?: AssetVisibility;
     /** Browse mode: include the partners shown in the timeline, as on /timeline/buckets */
     withPartners?: boolean;
+    /** With isFavorite=true: also the photos favorited by members who share their favorites with a space the caller belongs to (that space only, with spaceId) */
+    withSharedFavorites?: boolean;
     /** Include the shared spaces shown in the timeline */
     withSharedSpaces?: boolean;
     /** Browse mode: count only the primary asset of each stack, as on /timeline/buckets */
@@ -3563,6 +3565,8 @@ export type SearchOptionsAvailabilityDto = {
     hasPlaces: boolean;
     /** Whether any rated asset matches, ignoring the rating filter */
     hasRatings: boolean;
+    /** Whether any favourite a member shares with a space the caller belongs to matches, ignoring isFavorite. Absent on older servers */
+    hasSharedFavorites?: boolean;
     /** Whether the tag list would have a tag */
     hasTags: boolean;
     /** Whether any video matches, ignoring the type filter */

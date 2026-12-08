@@ -322,6 +322,7 @@ const SearchOptionsRequestSchema = z
     rating: z.int().min(1).max(5).nullish().describe('Minimum star rating (>=), both modes; null for unrated'),
     type: AssetTypeSchema.optional().describe('Filter by asset type'),
     isFavorite: z.boolean().optional().describe("Filter by the caller's favorites"),
+    withSharedFavorites: withSharedFavoritesBody,
     isInAlbum: z.boolean().optional().describe('Filter assets in at least one album'),
     isNotInAlbum: z.boolean().optional().describe('Filter assets not in any album'),
     visibility: AssetVisibilitySchema.optional().describe(
@@ -453,6 +454,12 @@ const SearchOptionsAvailabilitySchema = z
     hasImages: z.boolean().describe('Whether any image matches, ignoring the type filter'),
     hasVideos: z.boolean().describe('Whether any video matches, ignoring the type filter'),
     hasFavorites: z.boolean().describe("Whether any of the caller's favourites match, ignoring isFavorite"),
+    hasSharedFavorites: z
+      .boolean()
+      .optional()
+      .describe(
+        'Whether any favourite a member shares with a space the caller belongs to matches, ignoring isFavorite. Absent on older servers',
+      ),
     hasAssetsInAlbum: z
       .boolean()
       .describe('Whether any matching asset belongs to an album, ignoring the album filters'),
