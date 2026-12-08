@@ -11,6 +11,7 @@ export 'package:immich_mobile/gallery/cleanup/pages/cleanup_overview.page.dart';
 export 'package:immich_mobile/gallery/cleanup/pages/cleanup_queue.page.dart';
 export 'package:immich_mobile/gallery/cleanup/pages/cleanup_year.page.dart';
 export 'package:immich_mobile/gallery/cleanup/pages/rewind.page.dart';
+export 'package:immich_mobile/gallery/spaces/space_settings.page.dart';
 export 'package:immich_mobile/pages/library/spaces/space_album_detail.page.dart';
 export 'package:immich_mobile/pages/library/spaces/space_albums.page.dart';
 export 'package:immich_mobile/pages/library/spaces/space_detail.page.dart';
@@ -47,6 +48,7 @@ List<AutoRoute> galleryRoutes(AutoRouteGuard authGuard, AutoRouteGuard duplicate
   AutoRoute(page: SpacesRoute.page, guards: [authGuard, duplicateGuard]),
   AutoRoute(page: SpaceDetailRoute.page, guards: [authGuard, duplicateGuard]),
   AutoRoute(page: SpaceMembersRoute.page, guards: [authGuard, duplicateGuard]),
+  AutoRoute(page: SpaceSettingsRoute.page, guards: [authGuard, duplicateGuard]),
   AutoRoute(page: SpacePeopleRoute.page, guards: [authGuard, duplicateGuard]),
   // No duplicateGuard: this route is legitimately self-recursive — drilling into a folder
   // pushes SpaceAlbumsRoute onto SpaceAlbumsRoute with a different folderId. DuplicateGuard

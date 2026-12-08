@@ -3,6 +3,7 @@ import type { AuthDto } from 'src/dtos/auth.dto.js';
 import type { TimeBucketDto } from 'src/dtos/time-bucket.dto.js';
 import { AssetVisibility, Permission, TimeBucketSize } from 'src/enum.js';
 import type { GalleryBaseService } from 'src/gallery/services/gallery-base.service.js';
+import { requireFavoriteFilterForSharedFavorites } from 'src/gallery/utils/shared-favorites.js';
 import type { AccessRepository } from 'src/repositories/access.repository.js';
 import type { TimeBucketOptions } from 'src/repositories/asset.repository.js';
 import type { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
@@ -60,10 +61,7 @@ export const galleryTimeBucketChecks = async (access: AccessRepository, auth: Au
 
   rejectSharedLinkFavoriteFilter(auth, dto.isFavorite);
 
-  // Shared favorites widen the Favorites filter only: on any other request they would mean nothing.
-  if (dto.withSharedFavorites && dto.isFavorite !== true) {
-    throw new BadRequestException('withSharedFavorites requires isFavorite=true');
-  }
+  requireFavoriteFilterForSharedFavorites(dto);
 
   // An unset visibility is allowed: the caller's own photos in timeline + archive, and the spaces' photos as the
   // timeline shows them (withOwnArchiveOnly admits an archived photo only when the caller owns it). The Tags page

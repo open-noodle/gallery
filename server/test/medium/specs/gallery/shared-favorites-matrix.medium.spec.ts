@@ -13,10 +13,12 @@ grid fails.
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Kysely } from 'kysely';
 import { AssetVisibility, SharedSpaceRole, TimeBucketSize } from 'src/enum.js';
+import { SearchOptionsRequestDto } from 'src/gallery/dtos/search.dto.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
 import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
+import { GallerySearchService } from 'src/gallery/services/gallery-search.service.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AlbumUserRepository } from 'src/repositories/album-user.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
@@ -68,6 +70,9 @@ interface Reads {
   searchShared: Labels;
   suggestionsPhotos: Probe;
   suggestionsSpace: Probe;
+  /** `POST /search/options` (the mobile app's filters): the Shared favorites total and the chip's probe. */
+  optionsPhotos: 'denied' | { total: number; hasSharedFavorites: boolean };
+  optionsSpace: 'denied' | { total: number; hasSharedFavorites: boolean };
 }
 
 /**
@@ -86,6 +91,8 @@ const expected = (actor: Actor, shares: boolean): Reads => {
     searchShared: ['OWN', ...shared].toSorted(),
     suggestionsPhotos: shared.length > 0,
     suggestionsSpace: isMember(actor) ? shared.length > 0 : 'denied',
+    optionsPhotos: { total: 1 + shared.length, hasSharedFavorites: shared.length > 0 },
+    optionsSpace: isMember(actor) ? { total: shared.length, hasSharedFavorites: shared.length > 0 } : 'denied',
   };
 };
 
@@ -119,6 +126,7 @@ const setup = () => {
     spaces: ctx.getService(SharedSpaceService),
     timeline: ctx.getService(TimelineService),
     search: ctx.getService(SearchService),
+    searchOptions: ctx.getService(GallerySearchService),
   };
 };
 
@@ -218,6 +226,18 @@ const read = async (services: ReturnType<typeof setup>, world: World): Promise<R
       return labelsOf(world, (JSON.parse(json) as { id?: string[] }).id ?? []);
     });
   const photos = { userId: world.actor.id, visibility: AssetVisibility.Timeline, withSharedSpaces: true };
+  // The total under Shared favorites, and the probe on the same screen with no filter (it ignores the favourite one).
+  const options = (scope: SearchOptionsRequestDto) =>
+    attempt(async () => {
+      const filtered = await services.searchOptions.getSearchOptions(auth, {
+        ...scope,
+        isFavorite: true,
+        withSharedFavorites: true,
+        dimensions: ['total'],
+      });
+      const { availability } = await services.searchOptions.getSearchOptions(auth, scope);
+      return { total: filtered.total!, hasSharedFavorites: availability!.hasSharedFavorites! };
+    });
 
   return {
     spaceTabShared: await bucket({ spaceId: world.space.id, isFavorite: true, withSharedFavorites: true }),
@@ -244,6 +264,8 @@ const read = async (services: ReturnType<typeof setup>, world: World): Promise<R
       const facets = await services.search.getFilterSuggestions(auth, { spaceId: world.space.id });
       return facets.hasSharedFavorites ?? false;
     }),
+    optionsPhotos: await options({ withSharedSpaces: true, visibility: AssetVisibility.Timeline }),
+    optionsSpace: await options({ spaceId: world.space.id }),
   };
 };
 

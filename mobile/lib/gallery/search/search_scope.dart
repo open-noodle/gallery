@@ -39,6 +39,10 @@ sealed class SearchScope {
   /// Whether selected people go out as `spacePersonIds` (space scopes) instead of `personIds`.
   bool get usesSpacePeople => false;
 
+  /// Whether the Favorites section offers Shared favorites: on Photos and in a space only, as on the web
+  /// (specs/2026-12-05-shared-favorites-design.md, "Surfaces").
+  bool get offersSharedFavorites => false;
+
   /// The screen's name for the field's placeholder ("Search in Japan 2023", "Search Anna's photos"). Display only: it
   /// is not part of the scope's identity, so renaming an album does not restart its search.
   String? get name => null;
@@ -75,6 +79,9 @@ class PhotosSearchScope extends SearchScope {
   final LibraryViewMode libraryView;
 
   const PhotosSearchScope({this.libraryView = LibraryViewMode.both});
+
+  @override
+  bool get offersSharedFavorites => true;
 
   @override
   SearchParams baseParams(SearchMode mode) => SearchParams(
@@ -141,6 +148,9 @@ class SpaceSearchScope extends SearchScope {
 
   @override
   bool get usesSpacePeople => true;
+
+  @override
+  bool get offersSharedFavorites => true;
 
   @override
   SearchParams baseParams(SearchMode mode) => SearchParams(spaceId: spaceId);
@@ -366,6 +376,9 @@ class SearchParams {
   final int? minRating;
   final SearchMediaType? type;
   final bool? isFavorite;
+
+  /// With [isFavorite]: also the favourites members share with me in a space (that space only with [spaceId]).
+  final bool? withSharedFavorites;
   final bool? isInAlbum;
   final bool? isNotInAlbum;
   final SearchVisibility? visibility;
@@ -400,6 +413,7 @@ class SearchParams {
     this.minRating,
     this.type,
     this.isFavorite,
+    this.withSharedFavorites,
     this.isInAlbum,
     this.isNotInAlbum,
     this.visibility,
@@ -431,6 +445,7 @@ class SearchParams {
     int? minRating,
     SearchMediaType? type,
     bool? isFavorite,
+    bool? withSharedFavorites,
     bool? isInAlbum,
     bool? isNotInAlbum,
     SearchVisibility? visibility,
@@ -455,6 +470,7 @@ class SearchParams {
     minRating: minRating ?? this.minRating,
     type: type ?? this.type,
     isFavorite: isFavorite ?? this.isFavorite,
+    withSharedFavorites: withSharedFavorites ?? this.withSharedFavorites,
     isInAlbum: isInAlbum ?? this.isInAlbum,
     isNotInAlbum: isNotInAlbum ?? this.isNotInAlbum,
     visibility: visibility ?? this.visibility,
@@ -473,7 +489,8 @@ class SearchParams {
     queryAssetId: queryAssetId ?? this.queryAssetId,
   );
 
-  /// Archived only: archive visibility. Shared spaces and partners only exist on the timeline, so they go.
+  /// Archived only: archive visibility. Shared spaces, their shared favourites and partners only exist on the timeline,
+  /// so they go.
   SearchParams _archivedOnly() => SearchParams(
     personIds: personIds,
     spacePersonIds: spacePersonIds,
@@ -561,6 +578,10 @@ SearchParams buildSearchParams(
     minRating: filters.minRating,
     type: open(SearchSection.mediaType) && filters.mediaType != SearchMediaType.all ? filters.mediaType : null,
     isFavorite: open(SearchSection.favorites) && filters.favoritesOnly ? true : null,
+    withSharedFavorites:
+        open(SearchSection.favorites) && scope.offersSharedFavorites && filters.favorites == SearchFavorites.shared
+        ? true
+        : null,
     isInAlbum: open(SearchSection.albums) && filters.album == SearchAlbumFilter.inAlbum ? true : null,
     isNotInAlbum: open(SearchSection.albums) && filters.album == SearchAlbumFilter.notInAlbum ? true : null,
     ocr: _nonBlank(text.ocr),
