@@ -734,17 +734,24 @@ export class SharedSpaceService extends BaseService {
   ): Promise<SharedSpaceMemberResponseDto> {
     await this.requireMembership(auth, spaceId);
 
-    const updates: { showInTimeline?: boolean; sharePersonMetadata?: boolean } = {};
+    const updates: { showInTimeline?: boolean; sharePersonMetadata?: boolean; shareFavorites?: boolean } = {};
     if (dto.showInTimeline !== undefined) {
       updates.showInTimeline = dto.showInTimeline;
     }
     if (dto.sharePersonMetadata !== undefined) {
       updates.sharePersonMetadata = dto.sharePersonMetadata;
     }
+    // Shared favorites: the caller's own row only, any role (specs/2026-12-05-shared-favorites-design.md).
+    if (dto.shareFavorites !== undefined) {
+      updates.shareFavorites = dto.shareFavorites;
+    }
 
     if (Object.keys(updates).length > 0) {
       await this.sharedSpaceRepository.updateMember(spaceId, auth.user.id, updates);
-      await this.queueSpacePersonMetadataBackfill();
+      // Sharing favorites touches no person metadata: only the two person-facing settings need the backfill.
+      if (updates.showInTimeline !== undefined || updates.sharePersonMetadata !== undefined) {
+        await this.queueSpacePersonMetadataBackfill();
+      }
     }
 
     const member = await this.sharedSpaceRepository.getMember(spaceId, auth.user.id);
@@ -4713,6 +4720,7 @@ export class SharedSpaceService extends BaseService {
     avatarColor: string | null;
     showInTimeline: boolean;
     sharePersonMetadata: boolean;
+    shareFavorites: boolean;
   }): SharedSpaceMemberResponseDto {
     return {
       userId: member.userId,
@@ -4725,6 +4733,7 @@ export class SharedSpaceService extends BaseService {
       avatarColor: member.avatarColor ?? undefined,
       showInTimeline: member.showInTimeline,
       sharePersonMetadata: member.sharePersonMetadata,
+      shareFavorites: member.shareFavorites,
     };
   }
 

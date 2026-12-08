@@ -127,4 +127,13 @@ describe('SpaceTabs', () => {
     await render(SpaceTabs, { ...base, isAdmin: true });
     expect(page.getByTestId('space-tab-libraries').element()).toHaveAttribute('aria-current', 'page');
   });
+
+  it('renders a Settings tab, last, active on the settings route', async () => {
+    mockPage.url = new URL('https://gallery.test/spaces/s1/settings');
+    await render(SpaceTabs, base);
+    const tabs = page.getByTestId(/^space-tab-/).elements();
+    expect(tabs.at(-1)).toHaveAttribute('data-testid', 'space-tab-settings');
+    expect(tabs.at(-1)).toHaveAttribute('href', '/spaces/s1/settings');
+    expect(tabs.at(-1)).toHaveAttribute('aria-current', 'page');
+  });
 });

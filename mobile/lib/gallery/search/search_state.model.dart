@@ -14,6 +14,10 @@ enum SearchMediaType { all, image, video }
 /// Albums section of the Filters sheet.
 enum SearchAlbumFilter { any, inAlbum, notInAlbum }
 
+/// Favorites section of the Filters sheet: everything, my favourites, or mine plus the ones members share with me in a
+/// space (specs/2026-12-05-shared-favorites-design.md; offered on Photos and in a space only).
+enum SearchFavorites { all, mine, shared }
+
 /// The When sheet's quick-range row.
 enum SearchQuickRange { today, thisWeek, thisMonth, thisYear }
 
@@ -125,6 +129,9 @@ abstract class SearchFilters with _$SearchFilters {
     int? minRating,
     @Default(SearchMediaType.all) SearchMediaType mediaType,
     @Default(false) bool favoritesOnly,
+
+    /// With [favoritesOnly]: also the favourites members share with me in a space.
+    @Default(false) bool sharedFavorites,
     @Default(SearchAlbumFilter.any) SearchAlbumFilter album,
     @Default(false) bool archivedOnly,
     @Default(SearchText()) SearchText text,
@@ -132,6 +139,12 @@ abstract class SearchFilters with _$SearchFilters {
   }) = _SearchFilters;
 
   bool get isEmpty => this == const SearchFilters();
+
+  SearchFavorites get favorites => switch ((favoritesOnly, sharedFavorites)) {
+    (false, _) => SearchFavorites.all,
+    (true, false) => SearchFavorites.mine,
+    (true, true) => SearchFavorites.shared,
+  };
 }
 
 /// A text query or a reference photo, never both.

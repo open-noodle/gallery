@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { Permission } from 'src/enum.js';
+import { requireFavoriteFilterForSharedFavorites } from 'src/gallery/utils/shared-favorites.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { requireAccess } from 'src/utils/access.js';
 
@@ -26,6 +27,8 @@ export const assertGallerySearchScope = async (
     trashedAfter?: Date;
     trashedBefore?: Date;
     isOffline?: boolean;
+    isFavorite?: boolean;
+    withSharedFavorites?: boolean;
   },
 ): Promise<void> => {
   const spaceScope = !!dto.spaceId || !!dto.withSharedSpaces;
@@ -41,6 +44,8 @@ export const assertGallerySearchScope = async (
   if (dto.spacePersonIds?.length && !dto.spaceId) {
     throw new BadRequestException('spacePersonIds requires spaceId');
   }
+
+  requireFavoriteFilterForSharedFavorites(dto);
 
   if (dto.spaceId) {
     await requireAccess(access, { auth, permission: Permission.SharedSpaceRead, ids: [dto.spaceId] });

@@ -98,11 +98,22 @@ class SearchStateNotifier extends Notifier<SearchState> {
 
   void setMediaType(SearchMediaType type) => _setFilters(_filters.copyWith(mediaType: type));
 
-  void setFavoritesOnly(bool value) => _setFilters(_filters.copyWith(favoritesOnly: value));
+  void setFavoritesOnly(bool value) => setFavorites(value ? SearchFavorites.mine : SearchFavorites.all);
+
+  /// Shared favorites live on the timeline, which Archived only leaves (SearchParams._archivedOnly): the last of the two
+  /// chosen wins.
+  void setFavorites(SearchFavorites value) => _setFilters(
+    _filters.copyWith(
+      favoritesOnly: value != SearchFavorites.all,
+      sharedFavorites: value == SearchFavorites.shared,
+      archivedOnly: value == SearchFavorites.shared ? false : _filters.archivedOnly,
+    ),
+  );
 
   void setAlbumFilter(SearchAlbumFilter value) => _setFilters(_filters.copyWith(album: value));
 
-  void setArchivedOnly(bool value) => _setFilters(_filters.copyWith(archivedOnly: value));
+  void setArchivedOnly(bool value) =>
+      _setFilters(_filters.copyWith(archivedOnly: value, sharedFavorites: value ? false : _filters.sharedFavorites));
 
   void setText(SearchText text) => _setFilters(_filters.copyWith(text: text));
 

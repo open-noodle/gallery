@@ -501,7 +501,8 @@ export class TimelineManager extends VirtualScrollManager {
     }
 
     const notUpdated = this.#updateAssets(assets);
-    const notExcluded = notUpdated.filter((asset) => !this.isExcluded(asset));
+    // Gallery: under shared favorites only the server can tell what belongs (see isExcluded), so nothing new comes in.
+    const notExcluded = this.#options.withSharedFavorites ? [] : notUpdated.filter((asset) => !this.isExcluded(asset));
     this.addAssetsUpsertSegments([...notExcluded]);
   }
 
@@ -772,7 +773,8 @@ export class TimelineManager extends VirtualScrollManager {
   isExcluded(asset: TimelineAsset) {
     return (
       isMismatched(this.#options.visibility, asset.visibility) ||
-      isMismatched(this.#options.isFavorite, asset.isFavorite) ||
+      // Gallery: with shared favorites the server already filtered; a member's shared heart is not `asset.isFavorite`.
+      (!this.#options.withSharedFavorites && isMismatched(this.#options.isFavorite, asset.isFavorite)) ||
       isMismatched(this.#options.isTrashed, asset.isTrashed) ||
       (this.#options.tagId && asset.tags && !asset.tags.includes(this.#options.tagId)) ||
       (this.#options.assetFilter !== undefined && !this.#options.assetFilter.has(asset.id))
@@ -783,14 +785,15 @@ export class TimelineManager extends VirtualScrollManager {
     if (this.isExcluded(asset)) {
       return false;
     }
-    // Gallery: Space-scoped timelines are scoped the same way upstream's album/person ones are,
-    // so a live socket asset must not be inserted into them either.
+    // Gallery: Space-scoped timelines are scoped the same way upstream's album/person ones are, and shared
+    // favorites are a filter only the server evaluates, so a live socket asset must not be inserted into them.
     if (
       this.#options.albumId ||
       this.#options.personId ||
       this.#options.timelineAlbumId ||
       this.#options.spaceId ||
-      this.#options.timelineSpaceId
+      this.#options.timelineSpaceId ||
+      this.#options.withSharedFavorites
     ) {
       return false;
     }

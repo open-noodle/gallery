@@ -53,7 +53,6 @@ class _SpaceDetailPageState extends ConsumerState<SpaceDetailPage> {
   String? _error;
   bool _loading = true;
   bool _isRefreshing = false;
-  bool _togglingTimeline = false;
 
   @override
   void initState() {
@@ -238,51 +237,6 @@ class _SpaceDetailPageState extends ConsumerState<SpaceDetailPage> {
     await _refreshSpaceMetadata();
   }
 
-  bool get _showInTimeline {
-    final member = _currentMember;
-    return member?.showInTimeline ?? true;
-  }
-
-  Future<void> _toggleTimeline() async {
-    if (_togglingTimeline) {
-      return;
-    }
-    setState(() => _togglingTimeline = true);
-    try {
-      final newValue = !_showInTimeline;
-      final repo = ref.read(sharedSpaceApiRepositoryProvider);
-      await repo.updateMemberTimeline(widget.spaceId, showInTimeline: newValue);
-      final members = await repo.getMembers(widget.spaceId);
-      if (mounted) {
-        setState(() {
-          _members = members;
-          _togglingTimeline = false;
-        });
-        ImmichToast.show(
-          context: context,
-          msg: newValue ? context.t.spaces_added_to_timeline : context.t.spaces_removed_from_timeline,
-          toastType: ToastType.success,
-        );
-      }
-      // Same nudge as _addPhotos: pull the sharedSpaceMemberUpdateV1 event so
-      // the new showInTimeline value lands in local Drift immediately.
-      // Without this, the main timeline's mergedBucket query keeps returning
-      // the pre-toggle result until the next background sync cycle fires, so
-      // toggling appears not to take effect until the user closes and reopens
-      // the app.
-      await _triggerSpaceSync();
-    } catch (e) {
-      if (mounted) {
-        setState(() => _togglingTimeline = false);
-        ImmichToast.show(
-          context: context,
-          msg: context.t.space_album_timeline_update_failed,
-          toastType: ToastType.error,
-        );
-      }
-    }
-  }
-
   /// Opens the [SpaceLinkAlbumPage] picker with the current linked-album ids
   /// pre-excluded. The picker returns the selected ids via [context.maybePop];
   /// this method calls [_onAlbumsPicked] once on the returned list to loop the
@@ -418,6 +372,12 @@ class _SpaceDetailPageState extends ConsumerState<SpaceDetailPage> {
     );
   }
 
+  /// The member's own switches. Their source is refetched first: the web may have changed them since.
+  void _navigateToSettings() {
+    ref.invalidate(sharedSpaceMembersProvider(widget.spaceId));
+    unawaited(context.pushRoute(SpaceSettingsRoute(spaceId: widget.spaceId)));
+  }
+
   void _navigateToSpacePeople() {
     unawaited(context.pushRoute(SpacePeopleRoute(spaceId: widget.spaceId, canEdit: _canEdit)));
   }
@@ -516,12 +476,10 @@ class _SpaceDetailPageState extends ConsumerState<SpaceDetailPage> {
             SpaceDetailKebab(
               canEdit: _canEdit,
               canDelete: _isOwner,
-              showInTimeline: _showInTimeline,
-              timelineBusy: _togglingTimeline,
               showPeople: spacePeopleVisible(_space!),
-              onToggleTimeline: _toggleTimeline,
               onPeople: _navigateToSpacePeople,
               onMembers: _navigateToMembers,
+              onSettings: _navigateToSettings,
               onEdit: _editSpace,
               onDelete: _deleteSpace,
             ),

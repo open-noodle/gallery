@@ -1,0 +1,245 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`shared favorites: read gate (spec truth table) > outcome grid 1`] = `
+{
+  "admin-non-member / off": {
+    "optionsPhotos": {
+      "hasSharedFavorites": false,
+      "total": 1,
+    },
+    "optionsSpace": "denied",
+    "photosPlain": [
+      "OWN",
+    ],
+    "photosShared": [
+      "OWN",
+    ],
+    "searchShared": [
+      "OWN",
+    ],
+    "spaceTabPlain": "denied",
+    "spaceTabShared": "denied",
+    "suggestionsPhotos": false,
+    "suggestionsSpace": "denied",
+  },
+  "admin-non-member / on": {
+    "optionsPhotos": {
+      "hasSharedFavorites": false,
+      "total": 1,
+    },
+    "optionsSpace": "denied",
+    "photosPlain": [
+      "OWN",
+    ],
+    "photosShared": [
+      "OWN",
+    ],
+    "searchShared": [
+      "OWN",
+    ],
+    "spaceTabPlain": "denied",
+    "spaceTabShared": "denied",
+    "suggestionsPhotos": false,
+    "suggestionsSpace": "denied",
+  },
+  "editor / off": {
+    "optionsPhotos": {
+      "hasSharedFavorites": false,
+      "total": 1,
+    },
+    "optionsSpace": {
+      "hasSharedFavorites": false,
+      "total": 0,
+    },
+    "photosPlain": [
+      "OWN",
+    ],
+    "photosShared": [
+      "OWN",
+    ],
+    "searchShared": [
+      "OWN",
+    ],
+    "spaceTabPlain": [],
+    "spaceTabShared": [],
+    "suggestionsPhotos": false,
+    "suggestionsSpace": false,
+  },
+  "editor / on": {
+    "optionsPhotos": {
+      "hasSharedFavorites": true,
+      "total": 3,
+    },
+    "optionsSpace": {
+      "hasSharedFavorites": true,
+      "total": 2,
+    },
+    "photosPlain": [
+      "OWN",
+    ],
+    "photosShared": [
+      "OWN",
+      "P",
+      "PA",
+    ],
+    "searchShared": [
+      "OWN",
+      "P",
+      "PA",
+    ],
+    "spaceTabPlain": [],
+    "spaceTabShared": [
+      "P",
+      "PA",
+    ],
+    "suggestionsPhotos": true,
+    "suggestionsSpace": true,
+  },
+  "non-member / off": {
+    "optionsPhotos": {
+      "hasSharedFavorites": false,
+      "total": 1,
+    },
+    "optionsSpace": "denied",
+    "photosPlain": [
+      "OWN",
+    ],
+    "photosShared": [
+      "OWN",
+    ],
+    "searchShared": [
+      "OWN",
+    ],
+    "spaceTabPlain": "denied",
+    "spaceTabShared": "denied",
+    "suggestionsPhotos": false,
+    "suggestionsSpace": "denied",
+  },
+  "non-member / on": {
+    "optionsPhotos": {
+      "hasSharedFavorites": false,
+      "total": 1,
+    },
+    "optionsSpace": "denied",
+    "photosPlain": [
+      "OWN",
+    ],
+    "photosShared": [
+      "OWN",
+    ],
+    "searchShared": [
+      "OWN",
+    ],
+    "spaceTabPlain": "denied",
+    "spaceTabShared": "denied",
+    "suggestionsPhotos": false,
+    "suggestionsSpace": "denied",
+  },
+  "owner / off": {
+    "optionsPhotos": {
+      "hasSharedFavorites": false,
+      "total": 1,
+    },
+    "optionsSpace": {
+      "hasSharedFavorites": false,
+      "total": 0,
+    },
+    "photosPlain": [
+      "OWN",
+    ],
+    "photosShared": [
+      "OWN",
+    ],
+    "searchShared": [
+      "OWN",
+    ],
+    "spaceTabPlain": [],
+    "spaceTabShared": [],
+    "suggestionsPhotos": false,
+    "suggestionsSpace": false,
+  },
+  "owner / on": {
+    "optionsPhotos": {
+      "hasSharedFavorites": true,
+      "total": 3,
+    },
+    "optionsSpace": {
+      "hasSharedFavorites": true,
+      "total": 2,
+    },
+    "photosPlain": [
+      "OWN",
+    ],
+    "photosShared": [
+      "OWN",
+      "P",
+      "PA",
+    ],
+    "searchShared": [
+      "OWN",
+      "P",
+      "PA",
+    ],
+    "spaceTabPlain": [],
+    "spaceTabShared": [
+      "P",
+      "PA",
+    ],
+    "suggestionsPhotos": true,
+    "suggestionsSpace": true,
+  },
+  "viewer / off": {
+    "optionsPhotos": {
+      "hasSharedFavorites": false,
+      "total": 1,
+    },
+    "optionsSpace": {
+      "hasSharedFavorites": false,
+      "total": 0,
+    },
+    "photosPlain": [
+      "OWN",
+    ],
+    "photosShared": [
+      "OWN",
+    ],
+    "searchShared": [
+      "OWN",
+    ],
+    "spaceTabPlain": [],
+    "spaceTabShared": [],
+    "suggestionsPhotos": false,
+    "suggestionsSpace": false,
+  },
+  "viewer / on": {
+    "optionsPhotos": {
+      "hasSharedFavorites": true,
+      "total": 3,
+    },
+    "optionsSpace": {
+      "hasSharedFavorites": true,
+      "total": 2,
+    },
+    "photosPlain": [
+      "OWN",
+    ],
+    "photosShared": [
+      "OWN",
+      "P",
+      "PA",
+    ],
+    "searchShared": [
+      "OWN",
+      "P",
+      "PA",
+    ],
+    "spaceTabPlain": [],
+    "spaceTabShared": [
+      "P",
+      "PA",
+    ],
+    "suggestionsPhotos": true,
+    "suggestionsSpace": true,
+  },
+}
+`;

@@ -11,6 +11,7 @@ import {
 } from 'src/enum.js';
 import { aspectClassesBody, aspectClassesQuery } from 'src/gallery/dtos/aspect-class.dto.js';
 import { ScopedPrimaryProfileSchema } from 'src/gallery/dtos/person.dto.js';
+import { withSharedFavoritesBody, withSharedFavoritesQuery } from 'src/gallery/dtos/shared-favorites.dto.js';
 import { IsNotSiblingOf, boundedTextFilter, isoDatetimeToDate, stringToBool } from 'src/validation.js';
 
 // Fork search request fields, merged into upstream's schemas in src/dtos/search.dto.ts with one `.extend(...)` each
@@ -52,6 +53,7 @@ export const GallerySearchFilterExtension = {
   spaceId: z.uuidv4().optional().describe('Shared space ID to filter by'),
   spacePersonIds: z.array(z.uuidv4()).optional().describe('Shared space person IDs to filter by'),
   withSharedSpaces: z.boolean().optional().describe('Include shared spaces the user is a member of'),
+  withSharedFavorites: withSharedFavoritesBody,
   libraryView: LibraryViewSchema.optional(),
 };
 
@@ -189,6 +191,12 @@ const FilterSuggestionsResponseSchema = z
     mediaTypes: z.array(z.string()).describe('Available media types'),
     hasUnnamedPeople: z.boolean().describe('Whether unnamed people exist in the filtered set'),
     hasFavorites: z.boolean().describe('Whether any favourite exists in the filtered set, ignoring isFavorite'),
+    hasSharedFavorites: z
+      .boolean()
+      .optional()
+      .describe(
+        'Whether any favourite a member shares with a space the caller belongs to exists in the filtered set, ignoring isFavorite',
+      ),
     hasAssetsInAlbum: z.boolean().describe('Whether any filtered asset belongs to an album'),
     hasAssetsNotInAlbum: z.boolean().describe('Whether any filtered asset belongs to no album'),
     aspectClasses: z
@@ -244,6 +252,7 @@ const FilterSuggestionsRequestBaseSchema = z.object({
   rating: z.coerce.number().int().min(1).max(5).optional().describe('Filter by rating (1-5)'),
   mediaType: AssetTypeSchema.optional().describe('Filter by asset type'),
   isFavorite: stringToBool.optional().describe('Filter by favorites'),
+  withSharedFavorites: withSharedFavoritesQuery,
   isNotInAlbum: stringToBool.optional().describe('Filter assets not in any album'),
   isInAlbum: stringToBool.optional().describe('Filter assets in at least one album'),
   takenAfter: isoDatetimeToDate
@@ -313,6 +322,7 @@ const SearchOptionsRequestSchema = z
     rating: z.int().min(1).max(5).nullish().describe('Minimum star rating (>=), both modes; null for unrated'),
     type: AssetTypeSchema.optional().describe('Filter by asset type'),
     isFavorite: z.boolean().optional().describe("Filter by the caller's favorites"),
+    withSharedFavorites: withSharedFavoritesBody,
     isInAlbum: z.boolean().optional().describe('Filter assets in at least one album'),
     isNotInAlbum: z.boolean().optional().describe('Filter assets not in any album'),
     visibility: AssetVisibilitySchema.optional().describe(
@@ -444,6 +454,12 @@ const SearchOptionsAvailabilitySchema = z
     hasImages: z.boolean().describe('Whether any image matches, ignoring the type filter'),
     hasVideos: z.boolean().describe('Whether any video matches, ignoring the type filter'),
     hasFavorites: z.boolean().describe("Whether any of the caller's favourites match, ignoring isFavorite"),
+    hasSharedFavorites: z
+      .boolean()
+      .optional()
+      .describe(
+        'Whether any favourite a member shares with a space the caller belongs to matches, ignoring isFavorite. Absent on older servers',
+      ),
     hasAssetsInAlbum: z
       .boolean()
       .describe('Whether any matching asset belongs to an album, ignoring the album filters'),

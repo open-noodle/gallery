@@ -827,6 +827,76 @@ describe('POST /search/options (GallerySearchService.getSearchOptions)', () => {
       expect(narrowedOptions.total).toBe(narrowed.length);
     });
 
+    it('Shared favorites: counts them as /timeline/buckets and /search/smart do, and probes them for the chip', async () => {
+      const { sut, ctx, timeline, search } = setup();
+      const repository = ctx.get(SmartFacetRepository);
+      ctx.getMock(SystemMetadataRepository).get.mockResolvedValue({ machineLearning: { clip: { maxDistance: 0.5 } } });
+      const { user: me } = await ctx.newUser();
+      const { user: sharer } = await ctx.newUser();
+      const spaceId = await newSpace(ctx, sharer.id, [{ userId: me.id }]);
+      const own = await photo(ctx, { ownerId: me.id, isFavorite: true });
+      const [inSpace, notFavorite] = await photos(ctx, 2, { ownerId: sharer.id, isFavorite: true });
+      const outside = await photo(ctx, { ownerId: sharer.id, isFavorite: true });
+      await ctx.newSharedSpaceAsset({ spaceId, assetId: inSpace, addedById: sharer.id });
+      await ctx.newSharedSpaceAsset({ spaceId, assetId: notFavorite, addedById: sharer.id });
+      await ctx.database.deleteFrom('asset_favorite').where('assetId', '=', notFavorite).execute();
+      for (const id of [own, inSpace, notFavorite, outside]) {
+        await ctx.get(SearchRepository).upsert(id, unitVector(0));
+      }
+      const share = (shareFavorites: boolean) =>
+        ctx.database
+          .updateTable('shared_space_member')
+          .set({ shareFavorites })
+          .where('spaceId', '=', spaceId)
+          .where('userId', '=', sharer.id)
+          .execute();
+
+      const photosScope = { withSharedSpaces: true, visibility: AssetVisibility.Timeline };
+      const queryScope = { ...photosScope, queryAssetId: own };
+      const shared = { isFavorite: true, withSharedFavorites: true };
+      const probe = async (dto: SearchOptionsRequestDto) => {
+        const { availability } = await sut.getSearchOptions(auth(me.id), dto);
+        return availability!.hasSharedFavorites;
+      };
+      const total = async (dto: SearchOptionsRequestDto) => {
+        const result = await optionsFor(sut, me.id, dto);
+        return result.total;
+      };
+
+      // Off: nothing shared, the chip is not offered, the filter is my favourites. (A filtered request: the unfiltered
+      // one would be cached, then served stale once after the change.)
+      expect(await probe({ ...photosScope, isFavorite: true })).toBe(false);
+      expect(await probe(queryScope)).toBe(false);
+      expect(await total({ ...photosScope, ...shared })).toBe(1);
+
+      await share(true);
+      expect(await resultIds(timeline, me.id, { ...photosScope, ...shared })).toEqual([own, inSpace].toSorted());
+      expect(await total({ ...photosScope, ...shared })).toBe(2);
+      expect(await smartIds(search, me.id, { ...queryScope, ...shared })).toEqual([own, inSpace].toSorted());
+      expect(await total({ ...queryScope, ...shared })).toBe(2);
+      // The probe ignores the favourite filter, as hasFavorites does, in every mode and scope.
+      for (const dto of [
+        photosScope,
+        queryScope,
+        { spaceId },
+        { ...photosScope, ...shared },
+        { ...queryScope, ...shared },
+      ]) {
+        expect({ dto, has: await probe(dto) }).toEqual({ dto, has: true });
+      }
+      expect(await total({ spaceId, ...shared })).toBe(1);
+
+      // Every inline probe out of time: the materialised answer agrees.
+      repository.fastProbeMs = 20;
+      const probeInline = repository as unknown as { probeInline: (on: Kysely<DB>) => Promise<boolean> };
+      vi.spyOn(probeInline, 'probeInline').mockImplementation(async (on) => {
+        await sql`SELECT pg_sleep(1) AS search_options_probe`.execute(on);
+        return true;
+      });
+      expect(await probe({ spaceId, city: 'Nowhere' })).toBe(false);
+      expect(await probe({ spaceId, isFavorite: true })).toBe(true);
+    });
+
     it('still refuses partners or shared spaces with visibility unset unless the request is for favourites', async () => {
       const { sut, ctx, timeline } = setup();
       const { me } = await seedFavoritesScreen(ctx);
@@ -1085,6 +1155,7 @@ describe('POST /search/options (GallerySearchService.getSearchOptions)', () => {
           hasImages: false,
           hasVideos: false,
           hasFavorites: false,
+          hasSharedFavorites: false,
           hasAssetsInAlbum: false,
           hasAssetsNotInAlbum: false,
         },
@@ -1234,7 +1305,7 @@ describe('POST /search/options (GallerySearchService.getSearchOptions)', () => {
         };
         expect({ request, ...result.availability }).toMatchObject({ request, ...lists });
       }
-      expect(inline).toHaveBeenCalledTimes((requests.length - 1) * 11);
+      expect(inline).toHaveBeenCalledTimes((requests.length - 1) * 12);
     });
   });
 
