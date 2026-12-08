@@ -36,8 +36,10 @@ class SpaceSettingsPage extends ConsumerWidget {
   }
 }
 
-/// The three switches. Each saves at once and is put back when the change fails. Share my favorites shows only when the
-/// server sends the member's `shareFavorites`: an older server has no such setting.
+/// The three switches. Each saves at once and is put back when the change fails; the switches hold the state from then
+/// on (the space page refetches the member before it opens this page). One change at a time: the switches wait while a
+/// save is in flight. Share my favorites shows only when the server sends the member's `shareFavorites`: an older server
+/// has no such setting.
 class SpaceMemberSettings extends HookConsumerWidget {
   final String spaceId;
   final SharedSpaceMemberResponseDto member;
@@ -50,36 +52,50 @@ class SpaceMemberSettings extends HookConsumerWidget {
     final showInTimeline = useState(member.showInTimeline);
     final sharePersonMetadata = useState(member.sharePersonMetadata);
     final shareFavorites = useState(sharesFavorites ?? false);
+    final saving = useState(false);
     final repository = ref.read(sharedSpaceApiRepositoryProvider);
 
-    Future<void> save(bool value, ValueNotifier<bool> state, Future<void> Function() write, String failed) async {
+    /// Whether the change was saved.
+    Future<bool> save(bool value, ValueNotifier<bool> state, Future<void> Function() write, String failed) async {
+      saving.value = true;
       try {
         await write();
-        ref.invalidate(sharedSpaceMembersProvider(spaceId));
+        return true;
       } catch (_) {
-        state.value = !value;
         if (context.mounted) {
+          state.value = !value;
           ImmichToast.show(context: context, msg: failed, toastType: ToastType.error);
+        }
+        return false;
+      } finally {
+        if (context.mounted) {
+          saving.value = false;
         }
       }
     }
 
-    Future<void> setShowInTimeline(bool value) => save(value, showInTimeline, () async {
-      await repository.updateMemberTimeline(spaceId, showInTimeline: value);
-      if (context.mounted) {
-        ImmichToast.show(
-          context: context,
-          msg: value ? context.t.spaces_added_to_timeline : context.t.spaces_removed_from_timeline,
-          toastType: ToastType.success,
-        );
+    Future<void> setShowInTimeline(bool value) async {
+      final saved = await save(
+        value,
+        showInTimeline,
+        () => repository.updateMemberTimeline(spaceId, showInTimeline: value),
+        context.t.space_album_timeline_update_failed,
+      );
+      if (!saved || !context.mounted) {
+        return;
       }
+      ImmichToast.show(
+        context: context,
+        msg: value ? context.t.spaces_added_to_timeline : context.t.spaces_removed_from_timeline,
+        toastType: ToastType.success,
+      );
       // The main timeline reads the member row from local Drift: pull it now rather than at the next sync.
       try {
         await ref.read(backgroundSyncProvider).syncRemote();
       } catch (_) {
         // The change is saved; the next sync brings it.
       }
-    }, context.t.space_album_timeline_update_failed);
+    }
 
     return ListView(
       key: const Key('space-member-settings'),
@@ -96,6 +112,7 @@ class SpaceMemberSettings extends HookConsumerWidget {
         SettingsSwitchListTile(
           key: const Key('space-settings-timeline'),
           valueNotifier: showInTimeline,
+          enabled: !saving.value,
           title: context.t.spaces_show_on_timeline,
           subtitle: context.t.spaces_show_on_timeline_description,
           onChanged: (value) => unawaited(setShowInTimeline(value)),
@@ -103,6 +120,7 @@ class SpaceMemberSettings extends HookConsumerWidget {
         SettingsSwitchListTile(
           key: const Key('space-settings-person-metadata'),
           valueNotifier: sharePersonMetadata,
+          enabled: !saving.value,
           title: context.t.spaces_share_person_metadata,
           subtitle: context.t.spaces_share_person_metadata_description,
           onChanged: (value) => unawaited(
@@ -118,6 +136,7 @@ class SpaceMemberSettings extends HookConsumerWidget {
           SettingsSwitchListTile(
             key: const Key('space-settings-favorites'),
             valueNotifier: shareFavorites,
+            enabled: !saving.value,
             title: context.t.spaces_share_favorites,
             subtitle: context.t.spaces_share_favorites_description,
             onChanged: (value) => unawaited(

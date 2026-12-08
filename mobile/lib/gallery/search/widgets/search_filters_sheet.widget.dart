@@ -87,10 +87,11 @@ class SearchFiltersSheet extends ConsumerWidget {
                 name: (value) => value.name,
                 selected: filters.favorites,
                 onSelected: notifier.setFavorites,
+                // Short labels under the Favorites title: "Shared favorites" does not fit a third of a phone.
                 options: [
                   (SearchFavorites.all, context.t.all, null),
-                  (SearchFavorites.mine, context.t.favorites, null),
-                  (SearchFavorites.shared, context.t.filter_shared_favorites, null),
+                  (SearchFavorites.mine, context.t.search_mode_favorites_mine, null),
+                  (SearchFavorites.shared, context.t.search_mode_favorites_shared, null),
                 ],
               )
             : _Switch(
