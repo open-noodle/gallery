@@ -98,7 +98,11 @@ class SearchStateNotifier extends Notifier<SearchState> {
 
   void setMediaType(SearchMediaType type) => _setFilters(_filters.copyWith(mediaType: type));
 
-  void setFavoritesOnly(bool value) => _setFilters(_filters.copyWith(favoritesOnly: value));
+  void setFavoritesOnly(bool value) => setFavorites(value ? SearchFavorites.mine : SearchFavorites.all);
+
+  void setFavorites(SearchFavorites value) => _setFilters(
+    _filters.copyWith(favoritesOnly: value != SearchFavorites.all, sharedFavorites: value == SearchFavorites.shared),
+  );
 
   void setAlbumFilter(SearchAlbumFilter value) => _setFilters(_filters.copyWith(album: value));
 

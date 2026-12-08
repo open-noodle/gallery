@@ -217,6 +217,21 @@ class SharedSpaceApiRepository extends ApiRepository {
     return await checkNull(_api.updateMemberTimeline(spaceId, dto));
   }
 
+  /// The signed-in member's sharing switches; one left null is not sent, so it stays as it is.
+  Future<SharedSpaceMemberResponseDto> updateMemberPreferences(
+    String spaceId, {
+    bool? sharePersonMetadata,
+    bool? shareFavorites,
+  }) async {
+    final dto = SharedSpaceMemberPreferencesDto(
+      sharePersonMetadata: sharePersonMetadata == null
+          ? const Optional.absent()
+          : Optional.present(sharePersonMetadata),
+      shareFavorites: shareFavorites == null ? const Optional.absent() : Optional.present(shareFavorites),
+    );
+    return await checkNull(_api.updateMemberPreferences(spaceId, dto));
+  }
+
   Future<void> addAssets(String spaceId, List<String> assetIds) async {
     final dto = SharedSpaceAssetAddDto(assetIds: assetIds);
     await _api.addAssets(spaceId, dto);
