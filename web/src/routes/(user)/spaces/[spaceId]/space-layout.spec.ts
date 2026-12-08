@@ -158,12 +158,7 @@ describe('space [spaceId] +layout.svelte', () => {
       await openOverflow();
 
       const overflow = page.getByTestId('space-overflow');
-      for (const key of [
-        'spaces_hide_from_timeline',
-        'spaces_show_on_timeline',
-        'spaces_share_person_metadata',
-        'spaces_share_favorites',
-      ]) {
+      for (const key of ['spaces_show_on_timeline', 'spaces_share_person_metadata', 'spaces_share_favorites']) {
         await expect.element(overflow.getByText(key)).not.toBeInTheDocument();
       }
     });

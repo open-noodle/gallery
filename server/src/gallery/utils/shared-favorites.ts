@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { Expression, ExpressionBuilder, SqlBool, sql } from 'kysely';
 import { DB } from 'src/schema/index.js';
 import { asUuid } from 'src/utils/database.js';
@@ -83,4 +84,14 @@ export const favoriteFilterFor = (
     return eb.not(own);
   }
   return options.withSharedFavorites ? eb.or([own, sharedFavoriteExistsFor(eb, viewerId, options)]) : own;
+};
+
+/** Shared favorites widen the Favorites filter only: on any other request they would mean nothing. */
+export const requireFavoriteFilterForSharedFavorites = (dto: {
+  isFavorite?: boolean;
+  withSharedFavorites?: boolean;
+}) => {
+  if (dto.withSharedFavorites && dto.isFavorite !== true) {
+    throw new BadRequestException('withSharedFavorites requires isFavorite=true');
+  }
 };

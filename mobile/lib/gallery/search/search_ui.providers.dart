@@ -198,17 +198,23 @@ SearchSectionState searchSectionState(
   if (active) {
     return SearchSectionState.available;
   }
-  if (scopeAvailability != null && !_sectionHasOptions(section, scopeAvailability, wholeScope: true)) {
+  if (scopeAvailability != null && !_sectionHasOptions(section, scope, scopeAvailability, wholeScope: true)) {
     return SearchSectionState.hidden;
   }
-  if (current != null && !_sectionHasOptions(section, current, wholeScope: false)) {
+  if (current != null && !_sectionHasOptions(section, scope, current, wholeScope: false)) {
     return SearchSectionState.greyed;
   }
   return SearchSectionState.available;
 }
 
-bool _sectionHasOptions(SearchSection section, SearchAvailability a, {required bool wholeScope}) => switch (section) {
-  SearchSection.favorites => a.hasFavorites,
+bool _sectionHasOptions(
+  SearchSection section,
+  SearchScope scope,
+  SearchAvailability a, {
+  required bool wholeScope,
+}) => switch (section) {
+  // Someone sharing their favourites keeps the section, even with none of my own (as on the web).
+  SearchSection.favorites => a.hasFavorites || (scope.offersSharedFavorites && a.hasSharedFavorites),
   // #910 §4.3: the control discriminates only when the scope holds both types. Under the current filters it greys only
   // when nothing is left at all (see searchSectionState).
   SearchSection.mediaType => wholeScope ? a.hasImages && a.hasVideos : a.hasImages || a.hasVideos,
