@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import de.opennoodle.gallery.ui.timeline.LocalFrameHooks
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
@@ -92,7 +93,7 @@ fun TimelineLayers(
   flags: OverviewFlags = OverviewFlags(),
   listener: OverviewListener = NoListener,
   isShown: Boolean = true,
-  frameHook: CardsFrameHook? = null,
+  frameHook: CardsFrameHook? = LocalFrameHooks.current?.cards,
   allPhotos: AllPhotos? = null,
   all: @Composable (isCovered: Boolean) -> Unit,
 ) {

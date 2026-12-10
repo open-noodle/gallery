@@ -1,5 +1,5 @@
-// What the harness measures: the app's own grid over a made-up index of 200,000 photos, whose pictures come the app's own way,
-// and the shell over empty pages. Installs as its own app and is never shipped.
+// What the harness measures: the app as it is signed in, its shell, tabs and what opens over them, over a made-up index of 200,000
+// photos whose pictures come the app's own way. Installs as its own app and is never shipped.
 plugins {
   id("com.android.application")
   id("gallery.checks")
@@ -43,18 +43,25 @@ dependencies {
   implementation(project(":core:image"))
   implementation(project(":core:model"))
   implementation(project(":core:rest"))
+  implementation(project(":feature:actions"))
+  implementation(project(":feature:cleanup"))
+  implementation(project(":feature:collections"))
   implementation(project(":feature:editor"))
+  implementation(project(":feature:folders"))
   implementation(project(":feature:library"))
+  implementation(project(":feature:locked"))
   implementation(project(":feature:memories"))
+  implementation(project(":feature:people"))
   implementation(project(":feature:photos"))
   implementation(project(":feature:search"))
-  implementation(project(":core:rest"))
+  implementation(project(":feature:sharing"))
   implementation(project(":feature:shell"))
   implementation(project(":feature:viewer"))
   implementation(project(":ui:design"))
   implementation(project(":ui:motion"))
   implementation(project(":ui:timeline"))
   implementation(libs.activity.compose)
+  implementation(libs.lifecycle.runtime.compose)
   implementation(libs.androidx.core)
   implementation(libs.coroutines.android)
   testImplementation(libs.junit)
