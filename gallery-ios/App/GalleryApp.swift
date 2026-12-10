@@ -69,8 +69,8 @@ private struct RootView: View {
     case let .failed(error):
       StartupFailureScreen(
         startupProblem(error), failure: text(error),
-        log: SharedText(name: "gallery-log.txt") { [log = base.log] in
-          await log.export(about: ["start failed: \(text(error))"] + AppBase.about())
+        log: SharedText(name: "gallery-log.txt") { [log = base.log, reports = base.reports] in
+          await reports.export(after: log.export(about: ["start failed: \(text(error))"] + AppBase.about()))
         },
         retry: startup.start, copy: { UIPasteboard.general.string = text(error) },
         clear: {
