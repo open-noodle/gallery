@@ -140,6 +140,13 @@ final class Pager: UIView, UIScrollViewDelegate {
   func scrollViewDidEndDecelerating(_ s: UIScrollView) { settle() }
   func scrollViewDidEndScrollingAnimation(_ s: UIScrollView) { settle() }
 
+  /// To the next page or the one before, moving as a swipe does; it settles at the end.
+  func turn(forward: Bool) {
+    let x = Double(scroll.contentOffset.x) + (forward ? pitch : -pitch)
+    guard x >= 0, x <= Double(scroll.contentSize.width - scroll.bounds.width) + 0.5 else { return }
+    scroll.setContentOffset(CGPoint(x: x, y: 0), animated: true)
+  }
+
   private func settle() {
     guard index.size > 0 else { return }
     let i = part.position(atX: Double(scroll.contentOffset.x), pitch: pitch), k = index.key(i)

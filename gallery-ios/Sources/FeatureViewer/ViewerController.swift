@@ -463,6 +463,12 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     if step(raw / Self.slowness) == false { l.isPaused = true }
   }
 
+  /// The next photo (or the one before), as a swipe brings it: the pages move to it and settle there.
+  @_spi(Bench) public func benchTurn(forward: Bool = true) { pager?.turn(forward: forward) }
+
+  /// The photo shown, zoomed to `scale` around its middle, as two fingers would.
+  @_spi(Bench) public func benchZoom(_ scale: Double) { page?.zoom.setZoomScale(scale, animated: false) }
+
   /// False when nothing moves any more.
   @_spi(Bench) @discardableResult public func step(_ dt: Double) -> Bool {
     var more = false

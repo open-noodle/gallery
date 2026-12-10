@@ -308,8 +308,20 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
   public override var prefersHomeIndicatorAutoHidden: Bool { true }
   public override var canBecomeFirstResponder: Bool { true }
 
+  /// The one on screen, for the bench to drive.
+  @_spi(Bench) public private(set) static weak var shown: MemoryViewController?
+  /// As the arrow keys: the next photo, or the next memory.
+  @_spi(Bench) public func benchNext(memory: Bool) {
+    guard !isLeaving else { return }
+    if memory { return turn(to: play.memory + 1) }
+    if !play.hasEnded { take(play.next(), byItself: false) }
+  }
+  /// As Escape: back into its card.
+  @_spi(Bench) public func benchLeave() { if !isLeaving { leave() } }
+
   public override func viewDidAppear(_ animated: Bool) {
     super.viewDidAppear(animated)
+    Self.shown = self
     becomeFirstResponder()
     KeepAwake.set(true, by: self)
     if link == nil { start() }

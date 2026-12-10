@@ -41,6 +41,8 @@ struct BenchShell: View {
   /// Places lists in their tabs.
   @State private var listing = ListSearchModel()
   @State private var everybody: PeopleModel?
+  /// -bench LABEL: the benchmark, run over this shell (Bench.swift).
+  @State private var bench: Bench?
   @Environment(\.scenePhase) private var phase
 
   var body: some View {
@@ -233,6 +235,12 @@ struct BenchShell: View {
     }
     .environment(\.strings, t.model.strings)
     .overlay { if let remembering { RememberingOverlay(remembering: remembering) } }
+    .overlay {
+      if let bench {
+        Text(bench.state).font(.system(size: 4)).foregroundStyle(.clear).allowsHitTesting(false).accessibilityIdentifier("bench")
+      }
+    }
+    .task { await runBench(searching) }
     .environment(shell)
     .environment(stage)
     .environment(\.accent, Accent(light: 0x007AFF, dark: 0x0A84FF))
@@ -256,6 +264,27 @@ struct BenchShell: View {
       try? await Task.sleep(for: .seconds(0.6))
       if let z = o.zoom { t.model.view?.zoomTo(z) }
     }
+  }
+
+  /// The benchmark, once everything it moves is here: the grid, the viewer, search, memories, the bar.
+  private func runBench(_ searching: SearchSessionModel) async {
+    guard let label = o.bench, bench == nil else { return }
+    try? await Task.sleep(for: .seconds(1))
+    let b = Bench(t, label: label, only: o.scenes)
+    var reach = Bench.Reach()
+    let viewing = acting?.viewing, model = model, remembering = remembering
+    reach.openViewer = { key, rect in viewing?.show(key, rect) }
+    reach.viewer = { viewing?.open }
+    reach.startSearch = { model.startSearch() }
+    reach.endSearch = { model.endSearch() }
+    reach.changeSearch = { change in model.changeSearch { change(&$0.state) } }
+    reach.typing = { searching.isTyping = $0 }
+    reach.type = { searching.typing.text = $0 }
+    reach.lane = { remembering?.lane }
+    reach.tab = { name in if let place = ShellPlace(rawValue: name) { model.select(place) } }
+    b.reach = reach
+    bench = b
+    await b.run()
   }
 
   /// The People tab: the app's list of people with `-peopleList YES`, else Anna and Ann for the person pages' tests.

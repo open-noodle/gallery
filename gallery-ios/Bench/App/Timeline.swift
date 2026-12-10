@@ -11,7 +11,8 @@ import UITimeline
 /// What can happen to the list while it is on screen.
 enum Move: String, CaseIterable {
   /// `nothing` is the control: the same list again.
-  case insertOne, insertMany, merge, deleteAbove, deleteOnScreen, reset, reorder, redate, nothing
+  /// `remove24`: two dozen photos on screen, as a selection trashed.
+  case insertOne, insertMany, merge, deleteAbove, deleteOnScreen, remove24, reset, reorder, redate, nothing
 }
 
 /// The benchmark's library: an account, the snapshot shown of it, and everything that can be done to that.
@@ -24,7 +25,7 @@ enum Move: String, CaseIterable {
   @ObservationIgnored private var made = 0
 
   init(_ options: Options) {
-    account = options.big ? .big(200_000) : .normal(6_000)
+    account = options.big ? .big(options.photos) : .normal(6_000)
     details = FixtureDetails(account)
     source = FixtureSource(account)
     let strings = StringCatalog.shared.strings(AppLocale.choose(Locale.preferredLanguages, from: StringCatalog.shared.locales))
@@ -136,6 +137,11 @@ enum Move: String, CaseIterable {
     case .deleteAbove:
       let n = min(23, max(0, at - 200))
       remove(0..<n)
+    case .remove24:
+      if s.count > 30 {
+        let i = min(s.count - 24, at + 3)
+        remove(i..<i + 24)
+      }
     case .deleteOnScreen:
       if s.count > 1 {
         let i = min(s.count - 1, at + 11)
@@ -190,10 +196,12 @@ enum BenchReadOnly {
   }
 }
 
-/// Launch arguments: -big 1 -personal 1 -headings 1 -density 3 -rtl 1 -theme 2 -reduced 1 -bench label -moves insertOne,merge.
+/// Launch arguments: -big 1 -photos 600000 -personal 1 -headings 1 -density 3 -rtl 1 -theme 2 -reduced 1 -bench label -moves insertOne,merge.
 struct Options {
   private static let d = UserDefaults.standard
   var big = d.bool(forKey: "big")
+  /// With -big: how many photos, 200,000 unless -photos says otherwise.
+  var photos = d.integer(forKey: "photos") > 0 ? d.integer(forKey: "photos") : 200_000
   var personal = d.bool(forKey: "personal")
   var headings = d.bool(forKey: "headings")
   var rtl = d.bool(forKey: "rtl")

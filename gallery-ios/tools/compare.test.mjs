@@ -131,7 +131,8 @@ test('which paths need results', () => {
   const globs = coveredGlobs(loadBudgets());
   for (const [path, covered] of [
     ['Sources/UITimeline/GridView.swift', true], ['Sources/UITimeline/Deep/A.swift', true], ['Sources/FeatureViewer/ViewerController.swift', true],
-    ['Bench/App/Bench.swift', true], ['Bench/App/BenchShell.swift', false], ['Sources/CoreSync/SyncEngine.swift', false],
+    ['Bench/App/Bench.swift', true], ['Bench/App/BenchShell.swift', true], ['Sources/FeatureSearch/SearchSessionModel.swift', true],
+    ['Sources/CoreSync/SyncEngine.swift', false],
     ['Tests/UITimelineTests/A.swift', false], ['Sources/UITimelineX/A.swift', false],
   ]) assert.equal(watched(path, globs), covered, path);
 });

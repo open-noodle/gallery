@@ -31,17 +31,37 @@ scenes = ["scroll z2", "fling z2", "scrub z2", "scroll z0", "fling z0", "scrub z
 
 [[ci.covered]]
 paths = ["Sources/FeatureViewer/**", "Bench/App/Viewing.swift"]
-scenes = ["rest viewer"]
+scenes = ["rest viewer", "viewer open and close", "viewer page", "viewer zoom"]
+
+# The scenes past the grid, run in the shell (Bench/App/BenchScenes.swift): Android's list for these places.
+[[ci.covered]]
+paths = ["Bench/App/BenchScenes.swift", "Bench/App/BenchShell.swift"]
+scenes = ["select z2", "pinch z2 to z0", "remove 24", "viewer open and close", "viewer page", "viewer zoom", "search open and close",
+  "search type", "search results", "search filters", "search fling", "memory lane", "memory open", "memory play", "memory back",
+  "tab cycle"]
+
+[[ci.covered]]
+paths = ["Sources/FeatureSearch/**", "Sources/CoreModel/Search/**", "Bench/App/BenchSearch.swift"]
+scenes = ["search open and close", "search type", "search results", "search filters", "search fling"]
+
+[[ci.covered]]
+paths = ["Sources/FeatureMemories/**", "Bench/App/Remembering.swift"]
+scenes = ["memory lane", "memory open", "memory play", "memory back"]
+
+[[ci.covered]]
+paths = ["Sources/FeatureShell/**"]
+scenes = ["tab cycle", "search open and close"]
 
 # Which scenes are of which kind, by the start of their name.
 [kinds.grid]
-match = ["scroll z", "fling z", "scrub z", "moving list", "scrubber glass", "pinch", "select"]
+match = ["scroll z", "fling z", "scrub z", "moving list", "scrubber glass", "pinch", "select", "remove 24", "search fling", "memory lane"]
 over = 1.0
 gap = 33
 stalls = 0
 
 [kinds.transition]
-match = ["zoom in and out", "years months all"]
+match = ["zoom in and out", "years months all", "viewer open and close", "viewer page", "search open and close", "search results",
+  "search filters", "memory open", "memory back", "tab cycle"]
 over = 1.0
 gap = 33
 stalls = 0
@@ -50,6 +70,18 @@ stalls = 0
 # (gallery-android/bench/budgets.toml, kinds.overview) until the prototype's numbers are measured on these devices.
 [kinds.overview]
 match = ["months scroll", "months scrub", "years scroll", "years scrub"]
+gap = 50
+stalls = 0
+
+# A photo or a memory on screen, moved by a finger or playing: Android's kinds.viewer.
+[kinds.viewer]
+match = ["viewer zoom", "memory play"]
+gap = 33
+stalls = 0
+
+# Typing: a letter each frame the field and its suggestions change. Android holds it to its grid limits.
+[kinds.typing]
+match = ["search type"]
 gap = 50
 stalls = 0
 

@@ -78,7 +78,7 @@ import XCTest
 
 /// As in the tests without a screen.
 enum Change: String, CaseIterable {
-  case insertOne, insertMany, merge, deleteAbove, deleteOnScreen, reset, reorder
+  case insertOne, insertMany, merge, deleteAbove, deleteOnScreen, remove24, reset, reorder
 
   /// Each photo keeps its shape, as the database's next snapshot says it (since f2d6ea054a3 the nearest level draws it).
   func apply(_ old: TimelineIndex, at: Int) -> TimelineIndex {
@@ -109,6 +109,7 @@ enum Change: String, CaseIterable {
       return TimelineIndex(s.with(version: s.version + 1, colors: colors, flags: flags), after: old)
     case .deleteAbove: remove(5..<28)
     case .deleteOnScreen: remove(at + 11..<at + 12)
+    case .remove24: remove(at + 3..<at + 27)
     case .reset: high = high.map { $0 + 1 }
     case .reorder:
       let i = at + 7, k = keys[i], c = colors[i], f = flags[i], shape = shapes?[i]
@@ -277,8 +278,10 @@ final class MovingTests: GridCase {
         let gone = chosen.filter { next.find($0) == nil }
         XCTAssertEqual(grid.chosen, chosen.subtracting(gone))
         XCTAssertEqual(told?.selected ?? [], gone, "\(c)")
-        XCTAssertEqual(told?.open, c == .reset ? open : nil)
-        if c == .reset { XCTAssertNotNil(told?.instead) }
+        // A reset makes every row again; two dozen removed take the open one with them.
+        let lost = next.find(open) == nil
+        XCTAssertEqual(told?.open, lost ? open : nil, "\(c)")
+        if lost { XCTAssertNotNil(told?.instead, "\(c)") }
         if level < Density.paged, c != .reset {
           for t in grid.levels[level]!.tiles.values {
             XCTAssertEqual(t.selected, grid.chosen.contains(t.key))

@@ -1,6 +1,9 @@
 import CoreModel
+@_spi(Bench) import FeatureMemories
+@_spi(Bench) import FeatureViewer
 import os
 import SwiftUI
+import UIDesign
 import UIKit
 @_spi(Bench) import UITimeline
 
@@ -45,7 +48,7 @@ import UIKit
     var refused: String?
   }
 
-  @ObservationIgnored private let t: Timeline
+  @ObservationIgnored let t: Timeline
   @ObservationIgnored private let only: [String]
   /// What it does now, for whoever drives it.
   private(set) var state = "starting"
@@ -54,9 +57,26 @@ import UIKit
   @ObservationIgnored private let signposts = OSSignposter(subsystem: "de.opennoodle.gallery.bench", category: "scenes")
   private var view: GridView? { t.model.view }
 
-  /// Opens the viewer on a photo of the grid, and closes it.
-  @ObservationIgnored var openViewer: (RowKey, CGRect?) -> Void = { _, _ in }
-  @ObservationIgnored var closeViewer: () -> Void = {}
+  /// The app's places as the shell wires them (`BenchShell`): the bench moves them as a user would.
+  struct Reach {
+    /// Opens the viewer on a photo of the grid; the one open.
+    var openViewer: (RowKey, CGRect?) -> Void = { _, _ in }
+    var viewer: () -> ViewerController? = { nil }
+    /// Search where the user is, and ✕; what it asks; the field's keyboard and what is typed in it.
+    var startSearch: () -> Void = {}
+    var endSearch: () -> Void = {}
+    var changeSearch: (@escaping (inout SearchState) -> Void) -> Void = { _ in }
+    var typing: (Bool) -> Void = { _ in }
+    var type: (String) -> Void = { _ in }
+    /// Today's memories over the grid.
+    var lane: () -> MemoryLaneView? = { nil }
+    /// A tab of the bar, by its place's name (`ShellPlace`).
+    var tab: (String) -> Void = { _ in }
+  }
+
+  @ObservationIgnored var reach = Reach()
+  /// The scene running now is on the grid: it is to be on screen.
+  @ObservationIgnored private var onGrid = true
 
   init(_ t: Timeline, label: String, only: String?) {
     self.t = t
@@ -78,6 +98,7 @@ import UIKit
     if UIApplication.shared.applicationState != .active { return "the app is not in front" }
     let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
     guard scenes.contains(where: { $0.activationState == .foregroundActive }) else { return "no window is in front" }
+    if !onGrid { return nil }
     guard let w = view?.window, let v = view else { return "the grid is in no window" }
     // Something of the app's own over it would be measured too.
     let at = w.convert(CGPoint(x: v.bounds.midX, y: v.bounds.midY), from: v)
@@ -110,8 +131,8 @@ import UIKit
     out.cores = p.activeProcessorCount
     out.load = Bench.load()
     out.started = ISO8601DateFormatter().string(from: Date())
-    UIApplication.shared.isIdleTimerDisabled = true
-    defer { UIApplication.shared.isIdleTimerDisabled = false }
+    KeepAwake.set(true, by: self)
+    defer { KeepAwake.set(false, by: self) }
     // A call, a sheet of the system, another app: the display link may not tick again before it is all over.
     let seen = NotificationCenter.default.addObserver(
       forName: UIApplication.willResignActiveNotification, object: nil, queue: .main
@@ -131,9 +152,12 @@ import UIKit
     for pass in 1...2 {
       for s in scenes {
         if !only.isEmpty && !only.contains(where: { s.name.hasPrefix($0) }) { continue }
+        onGrid = true
         await s.prepare()
+        onGrid = s.onGrid
         guard await measure("\(pass) \(s.name)", s.seconds, s.frame) else { return }
         s.end()
+        onGrid = true
         try? await Task.sleep(for: .seconds(0.6))
       }
     }
@@ -197,27 +221,31 @@ import UIKit
     "scroll z2", "fling z2", "scrub z2", "scroll z0", "fling z0", "scrub z0", "scroll z3", "fling z3", "scrub z3", "scroll z5", "fling z5",
     "scrub z5", "zoom in and out", "moving list z2", "moving list z5", "scrubber glass z2", "pinch z2 to z5", "select z5",
     "months scroll", "months scrub", "years scroll", "years scrub", "years months all", "rest all", "rest months", "rest years",
-    "rest viewer",
+    "rest viewer", "select z2", "pinch z2 to z0", "remove 24", "viewer open and close", "viewer page", "viewer zoom",
+    "search open and close", "search type", "search results", "search filters", "search fling", "memory lane", "memory open",
+    "memory play", "memory back", "tab cycle",
   ]
 
-  private struct Step {
+  struct Step {
     let name: String
     let seconds: Double
     var prepare: () async -> Void = {}
     let frame: (Double) -> Void
     var end: () -> Void = {}
+    /// Off the grid: another tab is in front.
+    var onGrid = true
   }
 
-  private func pause(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
+  func pause(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
 
-  private func density(_ z: Int) async {
+  func density(_ z: Int) async {
     t.model.go(.all)
     view?.zoomTo(z)
     await pause(1)
     view?.jump(0)
   }
 
-  private func far(_ z: Int) async {
+  func far(_ z: Int) async {
     await density(z)
     view?.jump(t.index.size / 2)
     await pause(0.5)
@@ -330,12 +358,13 @@ import UIKit
           m.go(.all)
           await self.pause(1)
           let key = self.t.index.key(v.topPosition + 4)
-          self.openViewer(key, v.rect(key))
+          self.reach.openViewer(key, v.rect(key))
           await self.pause(2.5)
         }, frame: { _ in },
         end: {
-          self.closeViewer()
+          self.reach.viewer()?.close()
         }))
+    all += app(v)
     return all
   }
 

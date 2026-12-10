@@ -65,15 +65,15 @@ mkdir -p "$out"
 n=1
 while [ "$n" -le "$runs" ]; do
   name=$tag-$n
-  xcrun devicectl device process launch --device "$udid" --terminate-existing -- $app -big 1 -personal 1 -bench "$name" \
+  xcrun devicectl device process launch --device "$udid" --terminate-existing -- $app -shell YES -memories 1 -big 1 -personal 1 -bench "$name" \
     ${SCENES:+-scenes "$SCENES"} "$@" >/dev/null || exit 1
   file=build/bench-$name.json
   rm -f "$file"
   tries=0
-  # About four minutes; the file is written after each scene.
+  # About seven minutes at 200,000 photos; the file is written after each scene.
   until grep -qE '"done" : true|"refused" : ' "$file" 2>/dev/null; do
     tries=$((tries + 1))
-    [ $tries -gt 90 ] && { echo "$name did not finish"; exit 1; }
+    [ $tries -gt 180 ] && { echo "$name did not finish"; exit 1; }
     sleep 10
     if [ "$reality" = simulated ]; then
       # devicectl cannot copy a simulator's files.

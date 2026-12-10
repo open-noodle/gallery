@@ -15,7 +15,7 @@ import UITimeline
   let model: MemoriesModel
   /// What "View in timeline" found.
   private(set) var visited = ""
-  @ObservationIgnored private var lane: MemoryLaneView?
+  @ObservationIgnored private(set) var lane: MemoryLaneView?
   @ObservationIgnored private weak var grid: GridView?
   @ObservationIgnored private let isRightToLeft: Bool
 

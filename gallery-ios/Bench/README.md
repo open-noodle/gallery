@@ -22,7 +22,7 @@ Run the control (the commit before) and the candidate on the same day, on an oth
 
 `devicectl` reaches simulators too: `tools/bench-device.sh ios_s16_phone TAG 1` proves the plumbing and writes to `build/results-simulated`, never to `results`.
 
-By hand, the same steps: `xcodebuild -project GalleryPreview.xcodeproj -scheme GalleryBench -configuration Release -destination "platform=iOS,id=<udid>" -derivedDataPath build/device -allowProvisioningUpdates build`, `xcrun devicectl device install app --device <id> build/device/Build/Products/Release-iphoneos/GalleryBench.app`, `xcrun devicectl device process launch --device <id> --terminate-existing -- de.opennoodle.gallery.bench -big 1 -personal 1 -bench base-1` (the `--` matters), `xcrun devicectl device copy from --device <id> --domain-type appDataContainer --domain-identifier de.opennoodle.gallery.bench --source Documents/bench-base-1.json --destination base-1.json`.
+By hand, the same steps: `xcodebuild -project GalleryPreview.xcodeproj -scheme GalleryBench -configuration Release -destination "platform=iOS,id=<udid>" -derivedDataPath build/device -allowProvisioningUpdates build`, `xcrun devicectl device install app --device <id> build/device/Build/Products/Release-iphoneos/GalleryBench.app`, `xcrun devicectl device process launch --device <id> --terminate-existing -- de.opennoodle.gallery.bench -shell YES -memories 1 -big 1 -personal 1 -bench base-1` (the `--` matters), `xcrun devicectl device copy from --device <id> --domain-type appDataContainer --domain-identifier de.opennoodle.gallery.bench --source Documents/bench-base-1.json --destination base-1.json`.
 
 ## Gate
 

@@ -61,8 +61,10 @@ final class SearchTests: XCTestCase {
     XCTAssertTrue(field.exists && count.exists, "\(page): still searching, scrolled back up", line: line)
   }
 
-  /// Given a scope page scrolled down, when search opens, the results scroll and ✕ closes it, then the same page is there with
-  /// the same photos at the top, and it still scrolls.
+  /// Given a scope page scrolled down, when search opens with nothing asked, the photos scroll and ✕ closes it, then the same
+  /// page is there with the same photos at the top as when it closed, and it still scrolls. An empty search shows the page's own
+  /// photos (6.10), so they scrolled themselves; ✕ moves nothing. After results, the page's place comes back
+  /// (`ModelTests.testThePageComesBackWhereResultsCoveredIt`).
   private func openScrollClose(_ page: String, onPage: () -> Bool, line: UInt = #line) {
     app.swipeUp()
     settleScreen(1)
@@ -71,10 +73,11 @@ final class SearchTests: XCTestCase {
     openSearch(line: line)
     XCTAssertTrue(onPage(), "\(page): search opened where the user was", line: line)
     scrollResults(page, line: line)
+    let closing = top()
     closeSearch(line: line)
     settleScreen(1)
     XCTAssertTrue(onPage(), "\(page): still there after ✕", line: line)
-    XCTAssertEqual(top(), before, "\(page): where it stood before the search", line: line)
+    XCTAssertEqual(top(), closing, "\(page): where it stood when search closed", line: line)
     app.swipeUp()
     settleScreen(1)
     XCTAssertNotEqual(top(), before, "\(page): scrolls after the search", line: line)

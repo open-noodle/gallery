@@ -126,6 +126,14 @@ public final class MemoryLaneView: UIView, UIScrollViewDelegate, MemoryPlaces {
 
   @objc private func reload() { cards.forEach { $0.load() } }
 
+  /// The lane moved sideways by `dx` points, as a finger would; within its ends.
+  @_spi(Bench) public func benchSlide(_ dx: Double) {
+    scroll.contentOffset.x = min(max(0, scroll.contentOffset.x + dx), max(0, scroll.contentSize.width - scroll.bounds.width))
+  }
+
+  /// The memory at `index` opened from its card, as a tap on it.
+  @_spi(Bench) public func benchOpen(_ index: Int) { if list.indices.contains(index) { open(list, index, self) } }
+
   // MARK: MemoryPlaces
 
   public func rect(_ memory: RemoteId) -> CGRect? {

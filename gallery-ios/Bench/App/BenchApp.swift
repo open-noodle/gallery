@@ -43,7 +43,6 @@ struct Root: View {
   @State private var viewer: Viewer?
   @State private var tab = 0
   @State private var monitor = Monitor()
-  @State private var bench: Bench?
   @State private var viewing: Viewing?
   @State private var acting: Acting?
   @State private var peopling: Peopling?
@@ -90,9 +89,6 @@ struct Root: View {
       if let acting { FlightOverlay(acting.flights).ignoresSafeArea().allowsHitTesting(false) }
       if let v = viewer { ViewerStandIn(t: t, open: $viewer, shown: v) }
       if !o.moves.isEmpty { MonitorLabel(m: monitor) }
-      if let bench {
-        Text(bench.state).font(.system(size: 4)).foregroundStyle(.clear).allowsHitTesting(false).accessibilityIdentifier("bench")
-      }
     }
     .environment(\.layoutDirection, o.rtl ? .rightToLeft : .leftToRight)
     .preferredColorScheme(o.theme == 0 ? nil : o.theme == 1 ? .light : .dark)
@@ -158,13 +154,6 @@ struct Root: View {
     if !o.moves.isEmpty {
       monitor.t = t
       await monitor.run(o.moves, every: o.every) { viewer?.key }
-    }
-    if let label = o.bench {
-      let b = Bench(t, label: label, only: o.scenes)
-      b.openViewer = { [viewing] key, rect in viewing?.show(key, rect) }
-      b.closeViewer = { [viewing] in viewing?.open?.close() }
-      bench = b
-      await b.run()
     }
   }
 }
