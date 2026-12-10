@@ -33,9 +33,12 @@ class TilesTest {
     var near: suspend (ImageSubject.Photo, Int) -> Loaded<FakePicture>? = { _, _ -> null }
     val later = mutableListOf<Long>()
     var readies = 0
+
+    /** While set, what the photos are is read at once and told only when it completes. */
+    var answering: CompletableDeferred<Unit>? = null
     val tiles = Tiles(
       test.backgroundScope, graphics,
-      { rows -> rows.mapNotNull { row -> versions[row.low]?.let { photo(row, it) } } },
+      { rows -> rows.mapNotNull { row -> versions[row.low]?.let { photo(row, it) } }.also { answering?.await() } },
       { photo, side, isLater ->
         if (isLater()) later += photo.ref.row.low
         loads += "${photo.ref.row.low}v${photo.version} $side"
@@ -237,6 +240,20 @@ class TilesTest {
     gate.complete(Unit)
     assertEquals("and nothing of the old one after that", listOf("1v2 320"), frames(4, index, 0))
     assertNull(tiles.tile(index, 0, TileTier.Large))
+  }
+
+  @Test
+  fun `a photo that changes while what it is is being asked is asked again`() = scene {
+    val index = rows(1)
+    val gate = CompletableDeferred<Unit>()
+    answering = gate
+    frames(2, index, 0)
+    versions[1] = 2
+    tiles.indexChanged()
+    frames(2, index, 0)
+    answering = null
+    gate.complete(Unit)
+    assertEquals("the answer from before the change is not the last word", listOf("1v2 320"), frames(6, index, 0))
   }
 
   @Test
