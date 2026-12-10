@@ -44,7 +44,6 @@ internal object CollectionIcons {
     "M10.09 15.59 11.5 17l5-5-5-5-1.41 1.41L12.67 11H3v2h9.67l-2.58 2.59zM19 3H5c-1.11 0-2 .9-2 2v4h2V5h14v14H5v-4H3v4c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z",
     mirrored = true,
   )
-  val ChevronEnd = icon("M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z", mirrored = true)
 
   private fun icon(path: String, mirrored: Boolean = false): ImageVector =
     ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f, autoMirror = mirrored)

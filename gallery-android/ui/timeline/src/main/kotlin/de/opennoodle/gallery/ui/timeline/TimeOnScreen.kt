@@ -101,12 +101,6 @@ class TitlePace {
     shownAt = now
   }
 
-  /** What comes next is shown at once, as after another list. */
-  fun reset() {
-    shown = Long.MIN_VALUE
-    seen = Long.MIN_VALUE
-  }
-
   private companion object {
     const val STILL = 320L
     const val LEAST = 1000L

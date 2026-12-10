@@ -67,8 +67,6 @@ class SmallPartsTest {
       rolled++
     }
     assertTrue("$rolled", rolled in 2..4)
-    pace.reset()
-    assertEquals(0, pace.due(9, 6001))
   }
 
   @Test fun `a row set is a set`() {

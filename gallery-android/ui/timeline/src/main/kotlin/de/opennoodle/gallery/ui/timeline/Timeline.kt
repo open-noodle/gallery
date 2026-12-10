@@ -91,8 +91,6 @@ class TimelineState internal constructor(level: Int?, private var anchor: Timeli
   var photosUnderTitle by mutableStateOf(false)
     internal set
 
-  /** For the header. The density at rest has dates on the photos, month or year chips (`settled >= PAGED`): the title says none. */
-  val datesOnPhotos: Boolean get() = (level ?: Levels.START) >= Levels.PAGED
 
   /** Where photos are, for what flies out of them. */
   val places: PhotoPlaces? get() = view
@@ -108,17 +106,9 @@ class TimelineState internal constructor(level: Int?, private var anchor: Timeli
     view?.snapTo(level)
   }
 
-  fun zoomTo(level: Int) = view?.zoomTo(level) ?: Unit
   /** What tiles say changed. */
   fun redraw() = view?.invalidate() ?: Unit
   fun scrollToTop() = view?.scrollToTop() ?: Unit
-  fun jumpTo(row: RowKey): Boolean {
-    val grid = view ?: return false
-    val position = grid.model.snapshot?.positionOf(row) ?: -1
-    if (position >= 0) grid.jumpTo(position)
-    return position >= 0
-  }
-
   override fun position(): TimelineAnchor? {
     val grid = view?.model?.takeIf { it.hasPhotos } ?: return anchor
     return grid.snapshot!!.anchorAt(grid.topPosition(), 0)
@@ -224,7 +214,6 @@ fun Timeline(
   selection: GridSelection = GridSelection.None,
   selectionVersion: Long = selection.version,
   uploads: TileUploads = TileUploads.Nothing,
-  uploadsVersion: Any? = null,
   listener: GridListener = NoListener,
   hold: Boolean = false,
   frameHook: FrameHook? = LocalFrameHooks.current?.grid,
@@ -329,7 +318,6 @@ fun Timeline(
     onDispose { held.close() }
   }
   LaunchedEffect(host, selectionVersion) { host?.grid?.selectionMoved() }
-  LaunchedEffect(host, uploadsVersion) { host?.grid?.invalidate() }
 }
 
 private val NoListener = object : GridListener {}

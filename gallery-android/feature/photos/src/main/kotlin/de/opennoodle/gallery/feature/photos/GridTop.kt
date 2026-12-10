@@ -21,9 +21,6 @@ internal class GridTop(private val timeline: TimelineState) {
 
   /** Within 24 dp of the top, or pulled past it, also before there are photos. */
   val atTop: Boolean get() = timeline.isAtTop
-
-  /** The photos carry month or year chips: the title shows no date. */
-  val datesOnPhotos: Boolean get() = timeline.datesOnPhotos
 }
 
 /**
@@ -36,7 +33,7 @@ internal fun titleDates(firstDay: Int, lastDay: Int, level: Int, dayHeadings: Bo
   else -> TimeOnScreen.of(firstDay, lastDay, Levels.period(level), words)
 }
 
-/** As [TimelineState.datesOnPhotos] has it, of a level. */
+/** The photos carry month or year chips from this density on: the title shows no date. */
 private fun datesOnPhotos(level: Int) = level >= Levels.PAGED
 
 /** Below any day. */

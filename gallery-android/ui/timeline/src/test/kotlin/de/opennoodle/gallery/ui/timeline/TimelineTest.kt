@@ -86,7 +86,7 @@ class TimelineTest {
     frames(3)
     assertTrue(stage.state.isAtTop)
     assertFalse(stage.state.photosUnderTitle)
-    assertFalse(stage.state.datesOnPhotos)
+    assertTrue((stage.state.level ?: Levels.START) < Levels.PAGED)
     // One pixel is not yet under it, and nearly at the top is at the top (iOS: within 24 points).
     compose.runOnUiThread { view.moveBy(1.0) }
     frames(2)
@@ -100,7 +100,7 @@ class TimelineTest {
     assertTrue(stage.state.photosUnderTitle)
     compose.runOnIdle { stage.state.snapTo(Levels.PAGED) }
     frames(2)
-    assertTrue(stage.state.datesOnPhotos)
+    assertEquals(Levels.PAGED, stage.state.level)
     compose.runOnIdle { stage.state.scrollToTop() }
     frames(80)
     assertTrue(stage.state.isAtTop)
@@ -154,7 +154,7 @@ class TimelineTest {
     compose.waitForIdle()
     assertEquals(Levels.START, view.model.settled)
     assertEquals(Levels.START, stage.state.level)
-    assertFalse(stage.state.datesOnPhotos)
+    assertTrue((stage.state.level ?: Levels.START) < Levels.PAGED)
     assertEquals(emptyList<Int>(), levels)
     assertEquals("nothing settled: the kept one", 3, OpeningLevel.of(kept = 3))
     // Zoomed out by the user, it stays there, also when the list changes.
