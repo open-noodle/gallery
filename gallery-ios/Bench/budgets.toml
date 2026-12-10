@@ -61,7 +61,7 @@ stalls = 0
 
 [kinds.transition]
 match = ["zoom in and out", "years months all", "viewer open and close", "viewer page", "search open and close", "search results",
-  "search filters", "memory open", "memory back", "tab cycle"]
+  "search filters", "memory back", "tab cycle"]
 over = 1.0
 gap = 33
 stalls = 0
@@ -73,9 +73,10 @@ match = ["months scroll", "months scrub", "years scroll", "years scrub"]
 gap = 50
 stalls = 0
 
-# A photo or a memory on screen, moved by a finger or playing: Android's kinds.viewer.
+# A photo or a memory on screen, moved by a finger or playing: Android's kinds.viewer. A memory runs at 60 Hz while only its
+# marks fill (MemoryViewer.setRate), so frames slower than 120 Hz are its design there: gaps and stalls only.
 [kinds.viewer]
-match = ["viewer zoom", "memory play"]
+match = ["viewer zoom", "memory open", "memory play"]
 gap = 33
 stalls = 0
 
