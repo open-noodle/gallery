@@ -99,4 +99,16 @@ struct WidgetPlannerTests {
     #expect(DeepLinkParser.parse(link, signedIn: false) == .needsSession(.asset(id(7))))
     #expect(DeepLinkParser.parse(try #require(ShelfLink.memory(id(8)).url?.absoluteString), signedIn: false) == .needsSession(.memory(id(8))))
   }
+
+  /// The widget links with the scheme its app registers: the preview's own, or the real app's public one (spec, finding 13).
+  @Test func theLinkUsesTheSchemeTheAppRegisters() throws {
+    #expect(ShelfLink.scheme(info: [:]) == "noodle-gallery-preview", "a bundle that names none is the preview")
+    #expect(ShelfLink.scheme(info: ["DeepLinkScheme": "noodle-gallery"]) == "noodle-gallery")
+    #expect(ShelfLink.scheme(info: ["DeepLinkScheme": ""]) == "noodle-gallery-preview", "an empty setting is none")
+    let link = try #require(ShelfLink.photo(id(7)).url(scheme: "noodle-gallery")?.absoluteString)
+    #expect(link.hasPrefix("noodle-gallery://asset?"))
+    #expect(DeepLinkParser.parse(link, signedIn: true) == .open(.asset(id(7))))
+    let memory = try #require(ShelfLink.memory(id(8)).url(scheme: "noodle-gallery")?.absoluteString)
+    #expect(DeepLinkParser.parse(memory, signedIn: false) == .needsSession(.memory(id(8))))
+  }
 }

@@ -48,13 +48,18 @@ public enum ShelfLink: Hashable, Sendable, Codable {
   case photo(RemoteId)
   case memory(RemoteId)
 
-  /// The preview answers only its own scheme (spec, finding 13); `DeepLinkParser` reads it as Flutter's links.
-  public static let scheme = "noodle-gallery-preview"
+  /// The scheme the app registers, which the widget's bundle names (`DeepLinkScheme`, from the build's identity): the preview
+  /// answers only its own, the real app the public one (spec, finding 13). `DeepLinkParser` reads both as Flutter's links.
+  public static func scheme(info: [String: Any]) -> String {
+    (info["DeepLinkScheme"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "noodle-gallery-preview"
+  }
 
-  public var url: URL? {
+  public var url: URL? { url(scheme: Self.scheme(info: Bundle.main.infoDictionary ?? [:])) }
+
+  public func url(scheme: String) -> URL? {
     switch self {
-    case let .photo(id): URL(string: "\(Self.scheme)://asset?id=\(id)")
-    case let .memory(id): URL(string: "\(Self.scheme)://memory?id=\(id)")
+    case let .photo(id): URL(string: "\(scheme)://asset?id=\(id)")
+    case let .memory(id): URL(string: "\(scheme)://memory?id=\(id)")
     }
   }
 }
