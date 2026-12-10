@@ -23,8 +23,10 @@ xcrun simctl install "$id" "$data/Build/Products/Release-iphonesimulator/Gallery
 n=1
 while [ "$n" -le "$runs" ]; do
   name=$label-$n
-  xcrun simctl launch --terminate-running-process "$id" $app -shell YES -memories 1 -big 1 -personal 1 -bench "$name" ${SCENES:+-scenes "$SCENES"} "$@" >/dev/null || exit 1
   file=$(xcrun simctl get_app_container "$id" $app data)/Documents/bench-$name.json
+  # A file from an earlier run of the same name would read as this one, done before it started.
+  rm -f "$file"
+  xcrun simctl launch --terminate-running-process "$id" $app -shell YES -memories 1 -big 1 -personal 1 -bench "$name" ${SCENES:+-scenes "$SCENES"} "$@" >/dev/null || exit 1
   tries=0
   until grep -qE '"done" : true|"refused" : ' "$file" 2>/dev/null; do
     tries=$((tries + 1))

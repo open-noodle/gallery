@@ -52,6 +52,9 @@ import UIMotion
 @_spi(Bench) extension TimelineModel {
   /// The cards of Years or Months, moved as their scrubber moves them.
   public func scrub(cards f: Double) { cards?.scrub(to: f) }
+
+  /// The scrubber of Years or Months as if a finger held it at `f`, and let go.
+  public func hold(cards on: Bool, at f: Double = 0) { (cards as? CardOwner)?.view?.scrubber.force(on, at: f) }
 }
 
 extension LevelLayer {

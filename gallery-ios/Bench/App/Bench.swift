@@ -322,7 +322,11 @@ import UIKit
             m.go(mode)
             await self.pause(1)
           }, frame: { s in m.scrub(cards: 0.02 + 0.02 * s) }))
-      all.append(Step(name: "\(mode) scrub", seconds: 3, frame: { s in m.scrub(cards: 0.5 - 0.5 * cos(s * 2.2)) }))
+      // A finger on the scrubber, as the grid's "scrubber glass": its bubble, and the cards it moves.
+      all.append(
+        Step(
+          name: "\(mode) scrub", seconds: 3, frame: { s in m.hold(cards: true, at: 0.5 - 0.5 * cos(s * 2.2)) },
+          end: { m.hold(cards: false) }))
     }
     var turn = -1
     all.append(
