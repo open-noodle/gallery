@@ -12,6 +12,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.ReadOnlyComposable
+import de.opennoodle.gallery.core.model.isServerAway
 import de.opennoodle.gallery.core.rest.cleanup.Mark
 import de.opennoodle.gallery.ui.design.components.EmptyState
 import de.opennoodle.gallery.ui.design.components.LargePage
@@ -233,8 +234,6 @@ fun CleanupSettings.withFilters(queue: CleanupQueue, filters: CleanupFilters): C
   }
 }
 
-internal val AppError.isServerAway: Boolean
-  get() = this == AppError.Offline || this == AppError.Unreachable || this == AppError.LocalNetworkNotAllowed || this == AppError.UnverifiedNetwork
 
 /**
  * Every cleanup page: the large title with back and what can be done, [line] under it, and the page's toasts. [content] starts below the

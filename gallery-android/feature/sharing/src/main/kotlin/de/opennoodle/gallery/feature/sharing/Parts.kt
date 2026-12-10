@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.api.ServerListState
 import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.isServerAway
 import de.opennoodle.gallery.ui.design.components.EmptyState
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.LargePage
@@ -73,8 +74,6 @@ internal fun <T> ServerListState<T>.content(isOnline: Boolean = true): Content<T
   }
 }
 
-internal val AppError.isServerAway: Boolean
-  get() = this == AppError.Offline || this == AppError.Unreachable || this == AppError.LocalNetworkNotAllowed || this == AppError.UnverifiedNetwork
 
 /** A page under the large title, clear of bars and keyboard; [line] says more under it, toasts show at the foot. */
 @Composable

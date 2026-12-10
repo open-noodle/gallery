@@ -238,6 +238,9 @@ class FakeExtras : ViewerExtras {
   var spatial = true
   var moments = true
   var away = false
+
+  /** What [away] answers with. */
+  var awayAs: de.opennoodle.gallery.core.model.AppError = de.opennoodle.gallery.core.model.AppError.Unreachable
   val facts = HashMap<RowKey, de.opennoodle.gallery.core.rest.extras.SpatialFacts>()
   val people = HashMap<RowKey, List<de.opennoodle.gallery.core.rest.extras.MomentPerson>?>()
   val seen = HashMap<RemoteId, List<de.opennoodle.gallery.core.rest.extras.VideoMoment>>()
@@ -245,7 +248,7 @@ class FakeExtras : ViewerExtras {
   val asked = ArrayList<String>()
 
   private fun reach() {
-    if (away) throw de.opennoodle.gallery.core.model.AppException(de.opennoodle.gallery.core.model.AppError.Unreachable)
+    if (away) throw de.opennoodle.gallery.core.model.AppException(awayAs)
   }
 
   override fun hasSpatial() = spatial

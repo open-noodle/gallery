@@ -13,6 +13,7 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.core.model.isServerAway
 import de.opennoodle.gallery.core.rest.extras.MomentBox
 import de.opennoodle.gallery.core.rest.extras.MomentPerson
 import de.opennoodle.gallery.core.rest.extras.SpatialFacts
@@ -448,5 +449,5 @@ internal class MomentsState(private val extras: ViewerExtras, private val scope:
   }
 }
 
-private fun Exception.isAway() = this is AppException && (error == AppError.Offline || error == AppError.Unreachable)
+private fun Exception.isAway() = this is AppException && error.isServerAway
 

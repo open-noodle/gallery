@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.feature.viewer
 
+import de.opennoodle.gallery.core.model.AppError
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.semantics.SemanticsActions
@@ -340,6 +341,20 @@ class ExtrasScreenTest {
   fun `offline, moments never read say they need the server`() {
     show(video(1)) { extras.people[row(1)] = listOf(alex) }
     compose.runOnIdle { scene.extras.away = true }
+    bars()
+    compose.onNodeWithTag("viewer-moments-button").performClick()
+    compose.onNodeWithText("Alex").performClick()
+    compose.waitForIdle()
+    said("Moments in this video need the server")
+  }
+
+  @Test
+  fun `a local network the server may not be reached on says the same as no network`() {
+    show(video(1)) { extras.people[row(1)] = listOf(alex) }
+    compose.runOnIdle {
+      scene.extras.away = true
+      scene.extras.awayAs = AppError.LocalNetworkNotAllowed
+    }
     bars()
     compose.onNodeWithTag("viewer-moments-button").performClick()
     compose.onNodeWithText("Alex").performClick()

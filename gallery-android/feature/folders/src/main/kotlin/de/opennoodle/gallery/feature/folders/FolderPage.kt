@@ -61,6 +61,7 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.ServerText
+import de.opennoodle.gallery.core.model.isServerAway
 import de.opennoodle.gallery.ui.design.components.EmptyState
 import de.opennoodle.gallery.ui.design.components.LargePage
 import de.opennoodle.gallery.ui.design.components.LoadingSpinner
@@ -314,8 +315,6 @@ private fun Missing(error: AppError, onRetry: () -> Unit) {
   else Note(Icons.Warning, tr(S.failed_to_load_folder), "failed", onRetry)
 }
 
-internal val AppError.isServerAway: Boolean
-  get() = this == AppError.Offline || this == AppError.Unreachable || this == AppError.LocalNetworkNotAllowed || this == AppError.UnverifiedNetwork
 
 /** Instead of the content: nothing here, or nothing to be had. Comes up once (6.3). */
 @Composable

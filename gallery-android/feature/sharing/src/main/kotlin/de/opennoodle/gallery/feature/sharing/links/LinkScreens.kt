@@ -35,6 +35,7 @@ import de.opennoodle.gallery.core.api.CollectionContext
 import de.opennoodle.gallery.core.api.linkAccess
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.isServerAway
 import de.opennoodle.gallery.core.rest.links.LinkDraft
 import de.opennoodle.gallery.core.rest.links.LinkOptions
 import de.opennoodle.gallery.core.rest.links.LinkResult
@@ -49,7 +50,6 @@ import de.opennoodle.gallery.feature.sharing.SharingPage
 import de.opennoodle.gallery.ui.design.components.SkeletonRows
 import de.opennoodle.gallery.feature.sharing.bottomRoom
 import de.opennoodle.gallery.feature.sharing.content
-import de.opennoodle.gallery.feature.sharing.isServerAway
 import de.opennoodle.gallery.ui.design.components.DangerButton
 import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.Notice
