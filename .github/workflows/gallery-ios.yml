@@ -119,7 +119,7 @@ jobs:
           BenchDrive/ScrollActingTests BenchDrive/ScrollFiltersTests BenchDrive/ScrollListTests BenchDrive/SearchTests
           BenchDrive/SearchPickerTests BenchDrive/FiltersPageTests BenchDrive/FiltersEditTests BenchDrive/TypingTests
           BenchDrive/SearchScopeTests BenchDrive/SearchActionTests BenchDrive/ListSearchTests BenchDrive/ListBehaviourTests
-          BenchDrive/ViewerAccessTests BenchDrive/MovingListTests
+          BenchDrive/ViewerAccessTests BenchDrive/MovingListTests BenchDrive/SoakTests
 
       - name: Keep the results
         if: failure()
@@ -130,3 +130,28 @@ jobs:
             gallery-ios/build/tests/Logs/Test/*.xcresult
             gallery-ios/build/grid-tests-ios_ci_phone.log
           retention-days: 7
+
+  # No runner hosts the devices: their results are committed, and this checks that a branch changing code a scene covers has
+  # them, of that code, and that they pass (gallery-ios/tools/compare.mjs, spec section 9). Until Bench/budgets.toml names a
+  # device baseline it only says which scenes would be asked for.
+  performance:
+    name: Performance results
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          token: ${{ github.token }}
+          # The branch itself: results are tied to what it contains, not to a merge with its base.
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Compare the results
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: node gallery-ios/tools/compare.mjs ci --base "$BASE"

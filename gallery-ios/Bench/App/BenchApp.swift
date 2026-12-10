@@ -8,8 +8,16 @@ import UIMotion
 
 /// The grid on the bundled library, in the prototype's chrome so frames of the two can be laid side by side. Not shipped.
 @main struct BenchApp: App {
-  @State private var timeline = Timeline(Options())
-  init() { Census.startIfAsked() }
+  @State private var timeline: Timeline
+  /// -health 1: what the long runs read (Health.swift).
+  @State private var health: Health?
+  init() {
+    Census.startIfAsked()
+    let t = Timeline(Options())
+    _timeline = State(initialValue: t)
+    // From the first frame on: when the photos came is part of the run (Bench.Start).
+    if Options().bench != nil { StartWatch.begin(t) }
+  }
   var body: some Scene {
     WindowGroup {
       Group {
@@ -22,6 +30,8 @@ import UIMotion
           Root(t: timeline, o: Options())
         }
       }
+      .overlay(alignment: .topLeading) { if let health { HealthLabel(health: health) } }
+      .onAppear { if Health.isOn, health == nil { health = Health(timeline) } }
       // -colorful 1: the pages take a little of the accent, as the setting does.
       .environment(\.isColorful, UserDefaults.standard.bool(forKey: "colorful"))
     }
@@ -148,6 +158,8 @@ struct Root: View {
     }
     if let label = o.bench {
       let b = Bench(t, label: label, only: o.scenes)
+      b.openViewer = { [viewing] key, rect in viewing?.show(key, rect) }
+      b.closeViewer = { [viewing] in viewing?.open?.close() }
       bench = b
       await b.run()
     }
