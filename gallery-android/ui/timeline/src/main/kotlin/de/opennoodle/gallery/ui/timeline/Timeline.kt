@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.ui.timeline
 
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import de.opennoodle.gallery.core.api.GridPlace
 import de.opennoodle.gallery.core.api.TimelineOrder
@@ -377,12 +378,30 @@ private class Relay(private val to: GridListener, private val state: TimelineSta
  * scrolled for long.
  */
 @Composable
-fun rememberTimeOnScreen(state: TimelineState, snapshot: IndexSnapshot?, dayHeadings: Boolean): TimeOnScreen? {
+fun rememberTimeOnScreen(state: TimelineState, snapshot: IndexSnapshot?, dayHeadings: Boolean): TimeOnScreen? =
+  rememberPacedTime(state, snapshot?.takeIf { it.order != TimelineOrder.Ranked }, dayHeadings) { first, last, level, words ->
+    // Where days have headings, those say the day.
+    val period = if (dayHeadings && level < Levels.PAGED) Period.Month else Levels.period(level)
+    TimeOnScreen.of(first, last, period, words)
+  }
+
+/**
+ * What [dates] says of the days of the first and last photo on screen, at the density at rest, paced as [rememberTimeOnScreen] is:
+ * not faster than it can be read. [dates] is read again when [dayHeadings] or the list changes.
+ */
+@Composable
+fun rememberPacedTime(
+  state: TimelineState,
+  snapshot: IndexSnapshot?,
+  dayHeadings: Boolean,
+  dates: (firstDay: Int, lastDay: Int, level: Int, words: DateWords) -> TimeOnScreen,
+): TimeOnScreen? {
   val strings = LocalStrings.current
   val words = remember(strings) { AndroidDateWords(strings.locale.locale) }
   var told by remember(words) { mutableStateOf<TimeOnScreen?>(null) }
+  val of by rememberUpdatedState(dates)
   LaunchedEffect(state, snapshot, words, dayHeadings) {
-    val list = snapshot?.takeIf { it.size > 0 && it.order != TimelineOrder.Ranked }
+    val list = snapshot?.takeIf { it.size > 0 }
     if (list == null) {
       told = null
       return@LaunchedEffect
@@ -392,9 +411,7 @@ fun rememberTimeOnScreen(state: TimelineState, snapshot: IndexSnapshot?, dayHead
     fun now() = (System.nanoTime() - begun) / 1_000_000
     snapshotFlow { Triple(state.first, state.last, state.level) }.collectLatest { (first, last, level) ->
       if (first !in 0 until list.size || last !in 0 until list.size) return@collectLatest
-      // Where days have headings, those say the day.
-      val period = if (dayHeadings && (level ?: 0) < Levels.PAGED) Period.Month else Levels.period(level ?: Levels.START)
-      val next = TimeOnScreen.of(list.days[first], list.days[last], period, words)
+      val next = of(list.days[first], list.days[last], level ?: Levels.START, words)
       val value = next.hashCode().toLong()
       if (told == null || told == next) pace.show(value, now() - SHOWN_LONG_AGO)
       while (true) {
