@@ -380,8 +380,13 @@ import UIKit
     /// The most the footprint was, MB, read every eighth frame.
     var peak = 0
     private var each: (Double) -> Void = { _ in }
-    private var last = 0.0, start = 0.0
+    private var last = 0.0, start = 0.0, length = 0.0
+    private var link: CADisplayLink?
+    private var done: CheckedContinuation<Void, Never>?
+    private var clock: Task<Void, Never>?
 
+    /// Ends when the frames have covered `s` seconds. A sleep on the main actor would not: it wakes only when the main thread
+    /// is free, seconds late in a scene that keeps it busy, and the scene ran on past its length.
     func run(_ s: Double, _ f: @escaping (Double) -> Void) async {
       gaps = []
       gaps.reserveCapacity(2000)
@@ -389,18 +394,39 @@ import UIKit
       each = f
       last = 0
       start = 0
+      length = s
       let l = CADisplayLink(target: self, selector: #selector(tick))
       l.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
-      l.add(to: .main, forMode: .common)
-      try? await Task.sleep(for: .seconds(s))
-      l.invalidate()
+      link = l
+      await withCheckedContinuation { c in
+        done = c
+        l.add(to: .main, forMode: .common)
+        // A screen that is off or covered draws no frames: the clock ends the scene then, and `measure` refuses it.
+        clock = Task { [weak self] in
+          do {
+            try await Task.sleep(for: .seconds(s + 2))
+            self?.finish()
+          } catch {}
+        }
+      }
+    }
+
+    private func finish() {
+      link?.invalidate()
+      link = nil
+      clock?.cancel()
+      clock = nil
+      done?.resume()
+      done = nil
     }
 
     @objc func tick(_ l: CADisplayLink) {
+      guard done != nil else { return }
       if start == 0 { start = l.timestamp }
       if last > 0 { gaps.append(l.timestamp - last) }
       if gaps.count % 8 == 0 { peak = max(peak, Bench.footprint().now) }
       last = l.timestamp
+      if l.timestamp - start >= length { return finish() }
       each(l.timestamp - start)
     }
   }
