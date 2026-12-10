@@ -164,7 +164,19 @@ public final class SearchSessionModel {
     }
     // A selection that flowed in stays with the page's own photos, which are what an empty search finds (6.10).
     if isFirst, now.state.isEmpty, grid.selected > 0 { keepsPage = true }
-    if keepsPage, now.state.isEmpty { return }
+    // Nothing asked yet, in the page's own order: what the search finds is what the page shows (6.10). The photos stay as they
+    // are, with nothing asked of the server and no tile drawn again, until a filter, a text or another order asks for results.
+    let findsPage = now.state.isEmpty && now.state.sort == .newest && grid.index.size > 0
+    if keepsPage, findsPage { return }
+    if findsPage {
+      starting?.cancel()
+      starting = nil
+      if target.results != nil { target.end(at: nil) }
+      results = nil
+      grid.isDimmed = false
+      keepsPage = true
+      return
+    }
     keepsPage = false
     grid.isDimmed = true
     starting?.cancel()
