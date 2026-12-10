@@ -13,11 +13,16 @@ class IncomingRulesTest {
     assertTrue(IncomingRules.mayRead("content", "com.whatsapp.provider.media", own))
     assertTrue(IncomingRules.mayRead("content", "media", own))
     assertTrue(IncomingRules.mayRead("CONTENT", "media", own))
+    // From another profile, as the work profile shares.
+    assertTrue(IncomingRules.mayRead("content", "10@media", own))
     for ((scheme, authority) in listOf(
       "file" to "",
       "file" to null,
       "content" to "de.opennoodle.gallery.preview.files",
       "content" to "DE.opennoodle.gallery.preview.LOCKED",
+      // Android reaches a provider through a user's number before its name: still this app's own.
+      "content" to "0@de.opennoodle.gallery.preview.files",
+      "content" to "10@de.opennoodle.gallery.preview.locked",
       "content" to null,
       "content" to "",
       "http" to "evil.com",

@@ -27,9 +27,14 @@ object IncomingRules {
   /** Letters that change how a name reads without being seen: the order of writing, and joiners. */
   private val hidden = Regex("[\\p{Cc}\\p{Cf}\\u2028\\u2029]")
 
-  /** A file of another app's, which it gave this one: `content:` only, never one of this app's own providers ([own]). */
-  fun mayRead(scheme: String?, authority: String?, own: Set<String>): Boolean =
-    scheme.equals("content", ignoreCase = true) && !authority.isNullOrEmpty() && own.none { it.equals(authority, ignoreCase = true) }
+  /**
+   * A file of another app's, which it gave this one: `content:` only, never one of this app's own providers ([own]).
+   * Android reaches a provider through a user's number too (`0@name`), so the name is compared without it.
+   */
+  fun mayRead(scheme: String?, authority: String?, own: Set<String>): Boolean {
+    val name = authority?.substringAfter('@')
+    return scheme.equals("content", ignoreCase = true) && !name.isNullOrEmpty() && own.none { it.equals(name, ignoreCase = true) }
+  }
 
   /** A photo or a video: what the provider says, and what the sender says only where the provider does not know. */
   fun typeOf(provided: String?, declared: String?): String? {
