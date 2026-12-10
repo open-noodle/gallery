@@ -172,7 +172,7 @@ fun rememberFreeUpRow(core: AppCore, readOnly: Boolean, open: () -> Unit): Accou
   val signedIn = core.sessions.state.collectAsStateWithLifecycle().value is SessionState.Active
   if (!DeviceDeletionSwitch.isOn || !signedIn || readOnly) return null
   val current by rememberUpdatedState(open)
-  return AccountRow(StatusIcons.Storage, tr(S.free_up_space_title), "free-up-space", tr(S.free_up_space_settings_subtitle)) { current() }
+  return AccountRow(StatusIcons.Storage, tr(S.free_up_space), "free-up-space", tr(S.free_up_space_settings_subtitle)) { current() }
 }
 
 /** Free up space and, over it, the preview of what would go. The screen stays on while it is shown (appendix A). */

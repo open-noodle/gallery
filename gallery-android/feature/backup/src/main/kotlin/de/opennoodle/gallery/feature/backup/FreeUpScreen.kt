@@ -105,7 +105,7 @@ fun FreeUpScreen(state: FreeUpPageState, actions: FreeUpActions, modifier: Modif
   var albums by rememberSaveable { mutableStateOf(false) }
   var asking by rememberSaveable { mutableStateOf(false) }
   val busy = state.stage is FreeUpStage.Scanning || state.stage is FreeUpStage.Removing
-  LargePage(tr(S.free_up_space_title), actions::back, modifier) {
+  LargePage(tr(S.free_up_space), actions::back, modifier) {
     Column(
       Modifier.fillMaxSize().verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
         .padding(start = 14.dp, end = 14.dp, top = largePageTop(), bottom = largePageBottom()).testTag("free-up"),
