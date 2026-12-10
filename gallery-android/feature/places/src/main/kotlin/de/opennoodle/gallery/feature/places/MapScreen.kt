@@ -218,7 +218,7 @@ private fun List(frame: Frame, photos: ShownPhotos?, host: PhotosHost, modifier:
     val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
     Box(Modifier.weight(1f).fillMaxWidth()) {
       when {
-        frame.state.photos == PhotosState.Failed -> Note(Icons.Warning, tr(S.failed_to_load_assets), "photos-failed")
+        frame.state.photos is PhotosState.Failed -> Note(Icons.Warning, tr(S.failed_to_load_assets), "photos-failed", onRetry = frame.state.photos.retry)
         photos == null || photos.snapshot.size == 0 -> Unit
         else -> host.Photos(photos, grouping, frame.actions::details, bottom + 16.dp, Modifier.fillMaxSize())
       }
@@ -235,6 +235,7 @@ private fun Map(frame: Frame, modifier: Modifier, sheet: Dp) {
   val index by rememberUpdatedState(state.index)
   val photos by rememberUpdatedState(state.photos)
   val open by rememberUpdatedState(frame.onOpen)
+  val filter by rememberUpdatedState(state.settings.filter)
   val listener = remember(map, frame.actions) {
     object : MapListener {
       override fun onMarker(id: String) {
@@ -247,7 +248,7 @@ private fun Map(frame: Frame, modifier: Modifier, sheet: Dp) {
       private suspend fun openPhoto(row: RowKey, cluster: MapCluster) {
         val photo: AssetRef = frame.actions.details(listOf(row)).firstOrNull()?.ref ?: return
         // Among those in sight, where it is one of them.
-        val among = (photos as? PhotosState.Shown)?.photos?.scope ?: TimelineScope.Map(cluster.bounds, state.settings.filter)
+        val among = (photos as? PhotosState.Shown)?.photos?.scope ?: TimelineScope.Map(cluster.bounds, filter)
         open?.open(photo, among)
       }
     }

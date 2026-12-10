@@ -172,9 +172,12 @@ class PlacesScreenTest {
     compose.waitForIdle()
     compose.onNodeWithTag("photos-empty").assertExists()
     compose.onAllNodesWithText("0 items").assertCountEquals(0)
-    place = PlaceState("Berlin", PhotosState.Failed)
+    var retried = 0
+    place = PlaceState("Berlin", PhotosState.Failed { retried++ })
     compose.waitForIdle()
     compose.onNodeWithTag("photos-failed").assertExists()
+    compose.onNodeWithTag("photos-failed-retry").performClick()
+    assertEquals(1, retried)
   }
 
   @Test

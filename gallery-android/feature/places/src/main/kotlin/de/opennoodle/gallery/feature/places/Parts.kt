@@ -15,6 +15,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.ui.design.components.EmptyState
 import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.strings.tr
 
 /** Over a map, of which nobody knows what it looks like: a [RoundButton] on a ground of its own. */
 @Composable
@@ -25,8 +27,11 @@ internal fun FloatingButton(icon: ImageVector, label: String, tag: String, modif
   }
 }
 
-/** Instead of content: nothing to show, and why. */
+/** Instead of content: nothing to show, and why; [onRetry] where asking again may help. */
 @Composable
-internal fun Note(icon: ImageVector, title: String, tag: String, modifier: Modifier = Modifier, text: String? = null) {
-  EmptyState(icon, title, text, modifier.testTag(tag).semantics { liveRegion = LiveRegionMode.Polite })
+internal fun Note(icon: ImageVector, title: String, tag: String, modifier: Modifier = Modifier, text: String? = null, onRetry: (() -> Unit)? = null) {
+  EmptyState(
+    icon, title, text, modifier.testTag(tag).semantics { liveRegion = LiveRegionMode.Polite },
+    action = onRetry?.let { tr(S.retry) }, actionTag = "$tag-retry", onAction = { onRetry?.invoke() },
+  )
 }

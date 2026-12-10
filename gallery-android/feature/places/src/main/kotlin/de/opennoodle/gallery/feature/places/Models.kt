@@ -89,19 +89,20 @@ class ShownPhotos(val scope: TimelineScope, val snapshot: IndexSnapshot)
 
 sealed interface PhotosState {
   data object Loading : PhotosState
-  data object Failed : PhotosState
+  /** [retry] reads them again, where there is a list to read again. */
+  class Failed(val retry: (() -> Unit)? = null) : PhotosState
   data class Shown(val photos: ShownPhotos) : PhotosState
 }
 
 /** Opens [scope] for as long as it is collected. */
 internal fun TimelinePort.photos(scope: TimelineScope): Flow<PhotosState> = flow {
-  val source = open(scope) ?: return@flow emit(PhotosState.Failed)
+  val source = open(scope) ?: return@flow emit(PhotosState.Failed())
   source.use {
     source.state.collect { state ->
       emit(
         when (state) {
           TimelineState.Loading -> PhotosState.Loading
-          is TimelineState.Failed -> PhotosState.Failed
+          is TimelineState.Failed -> PhotosState.Failed(source::refresh)
           is TimelineState.Ready -> PhotosState.Shown(ShownPhotos(scope, state.snapshot))
         },
       )

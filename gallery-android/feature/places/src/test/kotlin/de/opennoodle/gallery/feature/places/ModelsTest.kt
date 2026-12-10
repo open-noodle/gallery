@@ -134,7 +134,9 @@ class ModelsTest {
     rest()
     timelines.opened.single().state.value = TimelineState.Failed(IllegalStateException())
     runCurrent()
-    assertEquals(PhotosState.Failed, map.state.value.photos)
+    val failed = map.state.value.photos as PhotosState.Failed
+    failed.retry!!()
+    assertEquals("Retry reads the list again", 1, timelines.opened.single().refreshes)
   }
 
   @Test
