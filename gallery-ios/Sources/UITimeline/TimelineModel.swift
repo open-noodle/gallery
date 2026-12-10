@@ -28,8 +28,19 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
   /// What is at the top: the same in all three views.
   @ObservationIgnored private var topKey: RowKey?
   @ObservationIgnored private var topDay = 0
-  /// The cards on screen.
-  @ObservationIgnored weak var cards: (any ScrubOwner)?
+  /// The cards on screen: those of the mode shown.
+  var cards: (any ScrubOwner)? { mode == .all ? nil : overviews[mode]?.owner }
+  /// Months' and Years' cards, each told here by its own view whenever it is laid out. Kept by mode rather than set when the
+  /// mode changes: SwiftUI may lay a view out before the switch to it and not again after it.
+  @ObservationIgnored private var overviews: [TimelineMode: WeakOwner] = [:]
+  private struct WeakOwner { weak var owner: CardOwner? }
+
+  /// Whether `owner` is new for `mode`.
+  func overview(_ owner: CardOwner, for mode: TimelineMode) -> Bool {
+    if overviews[mode]?.owner === owner { return false }
+    overviews[mode] = WeakOwner(owner: owner)
+    return true
+  }
   /// The scrubber of Months or Years is held.
   @ObservationIgnored var scrubbing = false
   /// Year * 12 + month - 1 at the top, or -1.

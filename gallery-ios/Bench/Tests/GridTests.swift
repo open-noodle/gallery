@@ -4,6 +4,7 @@ import GalleryImages
 import GalleryStrings
 @testable import GalleryBench
 @testable @_spi(Bench) import UITimeline
+import SwiftUI
 import UIMotion
 import XCTest
 
@@ -1049,5 +1050,30 @@ extension MovingTests {
       }
     }
     XCTAssertEqual(hits, [], "a half first row")
+  }
+}
+
+/// Months and Years shown in SwiftUI, as a page shows them.
+@MainActor final class OverviewTests: XCTestCase {
+  /// Given the timeline in All, when Months opens (and then Years, and Months again), then the model holds the one shown: an
+  /// album's or a space's scrubber (`TimelineScrubbers`) and the bench move its cards through it. It was linked only when the
+  /// cards happened to be laid out after the switch to them, and Years never were.
+  func testTheOverviewShownIsTheOneTheScrubberMoves() async throws {
+    let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+    let window = UIWindow(windowScene: scene)
+    let m = TimelineModel(Thumbs(GridCase.source), details: FixtureDetails(GridCase.account), strings: GridView(Thumbs(GridCase.source)).strings)
+    m.update(GridCase.first)
+    window.rootViewController = UIHostingController(rootView: TimelineLayers(m, head: 140, foot: 130, rtl: false))
+    window.isHidden = false
+    defer { window.isHidden = true }
+    for _ in 0..<200 where m.view == nil { try await Task.sleep(for: .seconds(0.01)) }
+    XCTAssertNotNil(m.view)
+    for mode in [TimelineMode.months, .years, .months] {
+      m.go(mode)
+      for _ in 0..<200 where (m.cards as? CardOwner)?.yearly != (mode == .years) { try await Task.sleep(for: .seconds(0.01)) }
+      let owner = try XCTUnwrap(m.cards as? CardOwner, "\(mode)")
+      XCTAssertEqual(owner.yearly, mode == .years, "\(mode)")
+      XCTAssertGreaterThan(owner.slots.count, 10, "\(mode)")
+    }
   }
 }

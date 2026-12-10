@@ -292,14 +292,18 @@ private struct CardScroll<V: View>: View {
     owner.height = Double(height)
     owner.viewport = Double(view)
     owner.index = index
-    if s.mode == mode, s.cards !== owner {
-      s.cards = owner
-      // The scrubbers' layer over a page's cover draws this owner's scrubber: told once it is the one shown.
-      if s.scrubbersAbove { DispatchQueue.main.async { s.cardsChanged += 1 } }
-    }
+    link()
     owner.rtl = rtl
     owner.yearly = mode == .years
     owner.go = { pos.scrollTo(y: CGFloat($0)) }
+  }
+
+  /// The model moves the cards shown through their owner: the scrubber of a page with a cover, and the bench. Told for this
+  /// mode whatever mode is shown, as a view may be laid out before the switch to it and not again after it.
+  private func link() {
+    guard s.overview(owner, for: mode) else { return }
+    // The scrubbers' layer over a page's cover draws this owner's scrubber: told once it is another one.
+    if s.scrubbersAbove { DispatchQueue.main.async { s.cardsChanged += 1 } }
   }
 
   var body: some View {
