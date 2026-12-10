@@ -493,6 +493,24 @@ func eventually(_ what: Comment = "", _ fits: @MainActor () -> Bool) async throw
     #expect(facts.offer.menu.isEmpty && facts.offer.bar == [.addTo])
   }
 
+  /// The bar can show before the selection reaches the facts (a turn of the main queue later, longer under load): it shows
+  /// the usual offer then, not an empty one whose one button filled the whole bar and kept that frame for accessibility (B22).
+  @Test func theUsualOfferIsReadyBeforeTheFirstSelection() async throws {
+    let w = World(), facts = facts(w)
+    facts.initial = {
+      var offer = SelectionOffer()
+      offer.bar = [.addTo]
+      return offer
+    }
+    facts.prime()
+    #expect(facts.offer.bar == [.addTo], "before anything was selected")
+    fill(w, 1)
+    facts.select(keys(1))
+    try await eventually { facts.offer.menu.count == 1 }
+    facts.prime()
+    #expect(facts.offer.menu.count == 1, "a selection's own offer stays")
+  }
+
   @Test func whatWasDoneIsKnownWhenItReturns() async throws {
     let w = World(), facts = facts(w)
     await facts.reread()

@@ -38,7 +38,7 @@ final class SearchActionTests: XCTestCase {
 
   /// The selection bar's search button: the panel with the selection's actions first, the keyboard up.
   private func searchWithSelection(line: UInt = #line) {
-    XCTAssertTrue(app.tapButton("selection-search", label: "Search", symbol: "magnifyingglass"), "the bar's search button", line: line)
+    XCTAssertTrue(app.tapButton("selection-search"), "the bar's search button", line: line)
     XCTAssertTrue(field.waitToExist(timeout: 10), "search opened", line: line)
     XCTAssertTrue(app.keyboards.firstMatch.waitToExist(timeout: 5), "typing opened", line: line)
   }

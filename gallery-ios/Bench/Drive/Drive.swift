@@ -10,8 +10,7 @@ extension XCUIElement {
   }
 
   /// Until its frame has not changed for three tenths of a second at a real size: a panel that the keyboard is still pushing
-  /// up has not yet shown what it will, and something still too small to touch is not there yet. (The selection bar's Archive
-  /// taken for its search button was the bar itself answering to the button's identifier, 362 points wide: see `tapWhenStill`.)
+  /// up has not yet shown what it will, and something still too small to touch is not there yet.
   func waitUntilStill(timeout: TimeInterval = 5) {
     var last = frame
     var still = 0
@@ -92,45 +91,15 @@ extension XCTestCase {
 }
 
 extension XCUIApplication {
-  /// Taps the selection bar's button with this identifier once it has stood still for three looks, to a point: at the middle
-  /// of where it stood, or where it last was when the time is up. The bar's buttons often tell accessibility the whole bar's
-  /// frame (362 by 62 points), while it comes in and, once it has come to rest, for good: a tap at that middle went to
-  /// Archive (the More of SelectionChromeTests archived a photo). The button's symbol (`symbol`, an image inside it) keeps
-  /// its own frame, so then the tap goes to the symbol inside the bar. Elements bound by index are not kept: the bar coming
-  /// and going shifts the indexes.
-  @discardableResult func tapButton(_ identifier: String, label: String, symbol: String, timeout: TimeInterval = 10) -> Bool {
-    let end = Date().addingTimeInterval(timeout)
-    let all = descendants(matching: .any).matching(identifier: identifier)
-    let named = buttons.matching(NSPredicate(format: "label == %@", label))
-    let drawn = images.matching(identifier: symbol)
-    var last = CGRect.null
-    var still = 0
-    var seen: [CGRect] = []
-    func narrow(_ f: CGRect) -> Bool { f.width >= 20 && f.width < 150 && f.height >= 20 }
-    func frames(_ q: XCUIElementQuery) -> [CGRect] { (0..<q.count).map { q.element(boundBy: $0) }.filter(\.exists).map(\.frame) }
-    func tap(_ f: CGRect) { coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).tap() }
-    while Date() < end {
-      seen = frames(all)
-      let bars = seen.filter { !narrow($0) }
-      let found = seen.last(where: narrow)
-        ?? (bars.isEmpty ? nil : frames(named).last { f in narrow(f) && bars.contains { $0.contains(CGPoint(x: f.midX, y: f.midY)) } })
-        ?? (bars.isEmpty ? nil : frames(drawn).last { f in f.width < 60 && bars.contains { $0.contains(CGPoint(x: f.midX, y: f.midY)) } })
-      if let f = found {
-        let same = !last.isNull && abs(f.minX - last.minX) < 1 && abs(f.minY - last.minY) < 1 && abs(f.width - last.width) < 1
-        still = same ? still + 1 : 0
-        last = f
-        if still >= 2 {
-          tap(f)
-          return true
-        }
-      }
-      Thread.sleep(forTimeInterval: lookEvery)
-    }
-    if last.isNull {
-      XCTFail("\(identifier) \(label): no button \(timeout) s; what answered stood at \(seen), buttons so named at \(frames(named)), its symbol at \(frames(drawn))")
+  /// Taps the button with this identifier once it has come to rest, as a person would. Each of the selection bar's buttons
+  /// keeps its own frame (B22, `SelectionBarFrameTests`).
+  @discardableResult func tapButton(_ identifier: String, timeout: TimeInterval = 10) -> Bool {
+    let button = buttons.matching(identifier: identifier).firstMatch
+    guard button.waitToExist(timeout: timeout) else {
+      XCTFail("no button \(identifier) in \(timeout) s")
       return false
     }
-    tap(last)
+    button.tapWhenStill()
     return true
   }
 

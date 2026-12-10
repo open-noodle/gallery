@@ -16,7 +16,13 @@ import UITimeline
   public let actions: PhotoActions
   public let facts: SelectionFacts
   @ObservationIgnored public let flights: Flights
-  public var place: ActionPlace { didSet { if place != oldValue { facts.refresh() } } }
+  public var place: ActionPlace {
+    didSet {
+      guard place != oldValue else { return }
+      facts.refresh()
+      facts.prime()
+    }
+  }
   /// Asked for and not answered: the heart is what it will be.
   public private(set) var pendingHeart: Bool?
   @ObservationIgnored private var isListening = false
@@ -29,6 +35,7 @@ import UITimeline
     facts = SelectionFacts(actions.ports.library)
     facts.initial = { [weak self] in self.map { SelectionOffer(usual: $0.place, $0.actions.can) } ?? SelectionOffer() }
     facts.offers = { [weak self] in self?.offers() ?? { _ in SelectionOffer() } }
+    facts.prime()
     listen()
   }
 

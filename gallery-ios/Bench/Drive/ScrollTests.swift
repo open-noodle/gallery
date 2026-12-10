@@ -333,7 +333,7 @@ final class ScrollActingTests: ScrollCase {
     settleScreen(3)
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.35)).press(forDuration: 0.8)
     app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap()
-    XCTAssertTrue(app.tapButton("selection-search", label: "Search", symbol: "magnifyingglass"), "the selection bar's search button")
+    XCTAssertTrue(app.tapButton("selection-search"), "the selection bar's search button")
     XCTAssertTrue(app.keyboards.firstMatch.waitToExist(timeout: 5), "typing opened")
   }
 

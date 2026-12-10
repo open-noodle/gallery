@@ -46,6 +46,11 @@ import Observation
     if watch == nil { follow() }
   }
 
+  /// Nothing selected: the usual offer, ready for the bar. The bar shows as the grid starts selecting, a turn of the main queue
+  /// before `select` hears of it; an empty offer then drew one button across the whole bar, and accessibility kept that frame
+  /// for it after the others came (B22).
+  public func prime() { if keys.isEmpty { offer = initial() } }
+
   /// Something else that decides what is offered has changed.
   public func refresh() { if !keys.isEmpty { read() } }
 
