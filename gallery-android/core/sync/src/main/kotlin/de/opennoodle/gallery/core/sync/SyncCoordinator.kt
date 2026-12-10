@@ -311,7 +311,7 @@ class SyncCoordinator(
       }
       // The sync brings what is too much at once.
       UPLOAD_READY_V1, UPLOAD_READY_V2 -> if (!uploads.add(Heard(event, engine.heardAt()))) request()
-      EDIT_READY_V1, EDIT_READY_V2 -> edit(session, event)
+      EDIT_READY_V1, EDIT_READY_V2 -> edit(session, Heard(event, engine.heardAt()))
       "on_config_update" -> onServerChanged()
       "on_new_release" -> (event.data as? JsonObject)?.get("releaseVersion")?.let { onRelease(it) }
       in CHANGES -> request()
@@ -347,13 +347,24 @@ class SyncCoordinator(
     }
   }
 
-  private suspend fun edit(session: Session, event: ServerEvent) {
+  /**
+   * The editor's own edit, written at once: only while no stream runs and none began since it was heard, as [storeUploads]. One
+   * that a sync overtook is left to the next sync, and the editor hears of it once that one is done.
+   */
+  private suspend fun edit(session: Session, heard: Heard) {
+    val event = heard.event
     val (asset, edits) = read(event) { data ->
       val type = if (event.name == EDIT_READY_V1) SyncEntity.AssetV1 else SyncEntity.AssetV2
       val asset = type.read(Payload(data["asset"] as? JsonObject ?: return@read null)) as Change.Asset
       asset to edits(asset.row.id, Payload(data).list("edit").filterIsInstance<JsonObject>().map(::Payload))
     } ?: return
-    if (store(session) { listOf(asset, edits) }) editedAssets.emit(asset.row.id)
+    val stored = engine.between { now -> if (heard.at == now) store(session) { listOf(asset, edits) } else null }
+    when (stored) {
+      true -> editedAssets.emit(asset.row.id)
+      false -> Unit
+      // Every sync from here on began after the event, so it has the edit.
+      null -> scope.launch { if (sync()) editedAssets.emit(asset.row.id) }
+    }
   }
 
   /** Null, and a sync soon, for an event that cannot be read. */

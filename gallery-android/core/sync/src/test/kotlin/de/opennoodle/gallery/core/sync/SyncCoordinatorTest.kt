@@ -10,11 +10,18 @@ import de.opennoodle.gallery.testing.conformance.CoreUnderTest
 import de.opennoodle.gallery.testing.conformance.SyncConformance
 import de.opennoodle.gallery.testing.conformance.SyncServerModel
 import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.data
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl
 import org.junit.Assert.assertEquals
@@ -66,6 +73,8 @@ class SyncCoordinatorTest : SyncConformance() {
   }
 
   private val Scene.own get() = core as Core
+
+  private val LONG_WAIT = 30_000L
 
   @Test
   fun `a config event and every new connection say that the server may have changed`() = scene {
@@ -236,5 +245,34 @@ class SyncCoordinatorTest : SyncConformance() {
     until("the deletion was synced") { model.streamed.size > syncs && !status().isRunning }
     delay(7_000)
     assertEquals(emptyList<String>(), names())
+  }
+
+  /**
+   * An edit event is written at once, but not over a sync that holds the engine: one heard while a sync runs, which brought the
+   * photo trashed, is the sync's to settle. The editor still hears of its edit, once a later sync has it.
+   */
+  @Test
+  fun `an edit heard while a sync brings the photo trashed does not undo the trash`() = scene {
+    mine("photo")
+    inFront()
+    val holding = CountDownLatch(1)
+    val release = CountDownLatch(1)
+    server.beforeAck = { acks ->
+      if (holding.count > 0 && acks.any { it.startsWith("AssetV2") }) {
+        holding.countDown()
+        release.await(LONG_WAIT, TimeUnit.MILLISECONDS)
+      }
+      null
+    }
+    model.put("AssetV2", asset("photo", more = arrayOf("deletedAt" to NOON)))
+    server.emit("on_asset_trash", JsonPrimitive("x"))
+    withContext(Dispatchers.IO) { check(holding.await(LONG_WAIT, TimeUnit.MILLISECONDS)) { "the sync never got there" } }
+    val heard = CoroutineScope(Dispatchers.Default).async(start = CoroutineStart.UNDISPATCHED) { own.sync.edited.first() }
+    server.emit("AssetEditReadyV2", data("asset" to asset("photo", more = arrayOf("isEdited" to true)), "edit" to JsonArray(emptyList())))
+    delay(1_000)
+    release.countDown()
+    assertEquals(SyncServerModel.id("photo"), "${withTimeout(LONG_WAIT) { heard.await() }}")
+    until("synced") { !status().isRunning }
+    assertTrue("the edit event undid the trash", rows("remote_asset").single()["deleted_at"].toString() != "null")
   }
 }
