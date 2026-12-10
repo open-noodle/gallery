@@ -473,7 +473,7 @@ private fun Player(stage: MemoryStage, play: MemoryPlay, covered: Boolean, modif
     Stage(state, rtl)
     if (reel != null) key(play.at, reel.shot) {
       val shot = reel.shot
-      if (shot.isFilm || shot.details.isMotion) ClipView(state, shot, muted, online) { state.step(1, auto = true) }
+      if (shot.isFilm || shot.details.isMotion) ClipView(state, shot, muted) { state.step(1, auto = true) }
     }
     val beside = rememberBeside(state)
     for (k in play.at - 1..play.at + 1) if (k in 0..play.memories.size && (k == play.at || k in beside)) key(k) {

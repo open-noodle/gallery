@@ -27,7 +27,7 @@ import kotlin.math.max
 
 /** A film plays to its end, a motion photo once, and rests. The still underneath does the flying. */
 @Composable
-internal fun ClipView(m: PlayerState, shot: Shot, muted: Boolean, online: Boolean, onEnd: () -> Unit) {
+internal fun ClipView(m: PlayerState, shot: Shot, muted: Boolean, onEnd: () -> Unit) {
   val clip = remember(shot) { m.stage.clips.open(shot.details) }
   // What cannot be played is a picture like the others.
   LaunchedEffect(shot, clip) { shot.noClip = clip == null }
