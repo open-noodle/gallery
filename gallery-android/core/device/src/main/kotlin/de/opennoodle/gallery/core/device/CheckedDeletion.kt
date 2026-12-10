@@ -86,17 +86,24 @@ class CheckedDeletion internal constructor(
     return removed(still, kept, trash)
   }
 
-  private suspend fun removed(keys: List<DeviceKey>, kept: Map<DeviceKey, CopyRefusal>, trash: Boolean): CopyDeletion {
-    val gone = try {
-      remover.remove(keys, trash)
-    } catch (e: kotlinx.coroutines.CancellationException) {
-      throw e
-    } catch (_: Exception) {
-      emptySet()
-    }
-    val stayed = kept + (keys - gone).filter { it !in kept }.associateWith { CopyRefusal.Unreadable }
-    return CopyDeletion(gone, if (gone.isEmpty()) kept else stayed, declined = gone.isEmpty())
+  private suspend fun removed(keys: List<DeviceKey>, kept: Map<DeviceKey, CopyRefusal>, trash: Boolean): CopyDeletion =
+    asked(keys, kept) { remover.remove(keys, trash) }
+}
+
+/**
+ * What the system did with [keys], asked by [remove]. Those it did not take stay, as unreadable. Nothing taken is the user's
+ * no; the system failing is a [CopyDeletion.failure], not that.
+ */
+internal suspend fun asked(keys: List<DeviceKey>, kept: Map<DeviceKey, CopyRefusal>, remove: suspend () -> Set<DeviceKey>): CopyDeletion {
+  val (gone, failure) = try {
+    remove() to null
+  } catch (e: kotlinx.coroutines.CancellationException) {
+    throw e
+  } catch (e: Exception) {
+    emptySet<DeviceKey>() to e
   }
+  val stayed = kept + (keys - gone).filter { it !in kept }.associateWith { CopyRefusal.Unreadable }
+  return CopyDeletion(gone, stayed, declined = gone.isEmpty() && failure == null, failure = failure)
 }
 
 internal sealed interface Read {
@@ -106,7 +113,7 @@ internal sealed interface Read {
 }
 
 /** Files of this phone as they are now, read the way the hasher reads them. Shared by both deleters. */
-internal class DeviceCopies(private val types: DeviceFileTypes, private val originals: DeviceOriginals, io: CoroutineDispatcher, stall: Duration) {
+internal class DeviceCopies(private val types: DeviceFileTypes, private val originals: DeviceOriginals, private val io: CoroutineDispatcher, stall: Duration) {
   private val reader = FileReader(originals, io, stall)
 
   suspend fun readNow(key: DeviceKey): Read {
@@ -128,7 +135,7 @@ internal class DeviceCopies(private val types: DeviceFileTypes, private val orig
   suspend fun stillAsRead(read: Map<DeviceKey, FileStat>, kept: MutableMap<DeviceKey, CopyRefusal>): List<DeviceKey> = read.mapNotNull { (key, stat) ->
     val now = try {
       val type = types.typeOf(key) ?: throw FileNotFoundException()
-      runInterruptible { originals.open(key, type).use { it.stat() } }
+      runInterruptible(io) { originals.open(key, type).use { it.stat() } }
     } catch (_: FileNotFoundException) {
       kept[key] = CopyRefusal.Gone
       return@mapNotNull null

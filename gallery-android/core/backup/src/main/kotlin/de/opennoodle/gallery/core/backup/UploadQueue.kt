@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.backup
 
+import de.opennoodle.gallery.core.api.Backoff
 import de.opennoodle.gallery.core.api.BackupCursor
 import de.opennoodle.gallery.core.api.BackupFacts
 import de.opennoodle.gallery.core.api.BackupItem
@@ -9,6 +10,7 @@ import de.opennoodle.gallery.core.api.DeviceCatalogPort
 import de.opennoodle.gallery.core.api.DeviceFileType
 import de.opennoodle.gallery.core.api.DeviceOriginals
 import de.opennoodle.gallery.core.api.FileVersion
+import de.opennoodle.gallery.core.api.MediaReadException
 import de.opennoodle.gallery.core.api.OriginalFile
 import de.opennoodle.gallery.core.api.OriginalsNotAllowedException
 import de.opennoodle.gallery.core.api.Outcome
@@ -285,7 +287,11 @@ internal class UploadQueue(
       return null
     }
     if (item.sha1 != null) return item.job(UploadKind.Manual)
-    val version = device.currentVersion(source.key) ?: return unread(request, item.version, AttemptError.Gone)
+    val version = try {
+      device.currentVersion(source.key)
+    } catch (_: MediaReadException) {
+      return unread(request, item.version, AttemptError.Unreadable)
+    } ?: return unread(request, item.version, AttemptError.Gone)
     val sha1 = digest { OpenOriginal(originals.open(source.key, item.type)) } ?: return unread(request, version, AttemptError.Unreadable)
     if (!device.storeChecksum(source.key, version, sha1.bytes)) return unread(request, version, AttemptError.Changed)
     return facts.find(source.key)?.takeIf { it.sha1 != null }?.job(UploadKind.Manual)

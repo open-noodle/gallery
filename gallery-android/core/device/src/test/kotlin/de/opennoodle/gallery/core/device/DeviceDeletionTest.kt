@@ -11,6 +11,7 @@ import de.opennoodle.gallery.core.api.OriginalFile
 import de.opennoodle.gallery.core.model.DeviceKey
 import de.opennoodle.gallery.core.model.RowKey
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,6 +30,12 @@ class DeviceDeletionTest {
     val asked = ArrayList<Pair<List<DeviceKey>, Boolean>>()
     var declines = false
 
+    /** What the system takes of what it was asked for; null: all of it. */
+    var takes: ((List<DeviceKey>) -> List<DeviceKey>)? = null
+
+    /** The system's own failure, not the user's answer. */
+    var fails: Exception? = null
+
 
     fun file(name: String, content: String = "bytes of $name"): DeviceKey = DeviceKey("external_primary", "v1", name.hashCode().toLong()).also {
       bytes[it] = content
@@ -37,7 +44,10 @@ class DeviceDeletionTest {
 
     override suspend fun typeOf(key: DeviceKey) = if (key in bytes) DeviceFileType.Image else null
 
+    val openedOn = ArrayList<String>()
+
     override fun open(key: DeviceKey, type: DeviceFileType): OriginalFile {
+      synchronized(openedOn) { openedOn += Thread.currentThread().name.substringBefore(" @") }
       val data = (bytes[key] ?: throw FileNotFoundException()).toByteArray()
       val time = times.getValue(key)
       return object : OriginalFile {
@@ -49,9 +59,11 @@ class DeviceDeletionTest {
 
     override suspend fun remove(files: List<DeviceKey>, trash: Boolean): Set<DeviceKey> {
       asked += files to trash
+      fails?.let { throw it }
       if (declines) return emptySet()
-      files.forEach { bytes.remove(it) }
-      return files.toSet()
+      val gone = takes?.invoke(files) ?: files
+      gone.forEach { bytes.remove(it) }
+      return gone.toSet()
     }
 
     override suspend fun remove(allowance: DeletedOnServerAllowance): Set<DeviceKey> = remove(allowance.photos, true)
@@ -142,6 +154,49 @@ class DeviceDeletionTest {
     assertTrue(a in device.bytes)
   }
 
+  @Test
+  fun `the system taking only some of them keeps the rest, and says so`() = runBlocking {
+    val device = Device()
+    val a = device.file("a")
+    val b = device.file("b")
+    device.takes = { listOf(a) }
+    val deletion = deletion(device, Server("bytes of a", "bytes of b"), allowed = true)
+    val done = deletion.remove(deletion.check(listOf(a, b)))
+    assertEquals(setOf(a), done.deleted)
+    assertEquals(setOf(b), done.kept.keys)
+    assertFalse(done.declined)
+    assertEquals(null, done.failure)
+  }
+
+  /** A refusal of the system (a permission taken away meanwhile) is no answer of the user's. */
+  @Test
+  fun `the system failing is a failure, not a decline`() = runBlocking {
+    val device = Device().apply { fails = SecurityException("not allowed") }
+    val a = device.file("a")
+    val deletion = deletion(device, Server("bytes of a"), allowed = true)
+    for (done in listOf(deletion.deleteEverywhere(listOf(a)), deletion.remove(deletion.check(listOf(a))))) {
+      assertFalse(done.declined)
+      assertTrue(done.failure is SecurityException)
+      assertEquals(setOf(a), done.kept.keys)
+      assertTrue(a in device.bytes)
+    }
+  }
+
+  /** Opening a file blocks: every open, also the last look before the question, is on the reading threads. */
+  @Test
+  fun `files are opened only on the reading threads`() = runBlocking {
+    val device = Device()
+    val a = device.file("a")
+    val reading = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "reading") }
+    try {
+      val deletion = CheckedDeletion(device, device, Server("bytes of a"), device, true, reading.asCoroutineDispatcher(), 5.seconds)
+      assertEquals(setOf(a), deletion.remove(deletion.check(listOf(a))).deleted)
+      assertEquals(listOf("reading", "reading"), device.openedOn)
+    } finally {
+      reading.shutdown()
+    }
+  }
+
   // Deleted on the server, still on this phone
 
   private fun offer(key: DeviceKey, uploaded: String, trash: Boolean = false) =
@@ -167,6 +222,27 @@ class DeviceDeletionTest {
     val done = copies(device).remove(listOf(offer(edited, "bytes of edited"), offer(same, "bytes of same")))
     assertEquals(listOf(listOf(same) to true), device.asked)
     assertEquals(mapOf(edited to CopyRefusal.Differs), done.kept)
+  }
+
+  @Test
+  fun `of what the server deleted, those the system did not take stay, and are said to`() = runBlocking {
+    val device = Device()
+    val a = device.file("a")
+    val b = device.file("b")
+    device.takes = { listOf(a) }
+    val done = copies(device).remove(listOf(offer(a, "bytes of a"), offer(b, "bytes of b")))
+    assertEquals(setOf(a), done.deleted)
+    assertEquals(setOf(b), done.kept.keys)
+  }
+
+  @Test
+  fun `of what the server deleted, a failing system is a failure, not a decline`() = runBlocking {
+    val device = Device().apply { fails = SecurityException("not allowed") }
+    val a = device.file("a")
+    val done = copies(device).remove(listOf(offer(a, "bytes of a")))
+    assertFalse(done.declined)
+    assertTrue(done.failure is SecurityException)
+    assertEquals(setOf(a), done.kept.keys)
   }
 
   @Test

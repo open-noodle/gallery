@@ -3,7 +3,6 @@ package de.opennoodle.gallery.core.sync
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.db.CoreDatabase
 import de.opennoodle.gallery.core.db.Transaction
-import de.opennoodle.gallery.core.db.ackSent
 import de.opennoodle.gallery.core.db.beginReset
 import de.opennoodle.gallery.core.db.beginStream
 import de.opennoodle.gallery.core.db.completeSync
@@ -50,6 +49,21 @@ internal class SyncEngine(
   @Volatile private var pruneDue = true
   private val running = Mutex()
 
+  /** Streams begun so far, see [between]. */
+  @Volatile private var begun = 0L
+
+  /**
+   * What an event heard now is to be compared with in [between]: null while a stream runs, which may or may not bring what the
+   * event says.
+   */
+  fun heardAt(): Long? = if (running.isLocked) null else begun
+
+  /**
+   * [block] while no stream runs, given what [heardAt] says now. An event heard before a stream began is older than what that
+   * stream brought, and must not be written over it.
+   */
+  suspend fun <T> between(block: suspend (now: Long) -> T): T = running.withLock { block(begun) }
+
   /** Rows were written by other means than a stream. */
   fun rowsChanged() {
     pruneDue = true
@@ -79,19 +93,17 @@ internal class SyncEngine(
   /** Null when the stream just ends, [SyncResult.Incomplete] when it must be opened again. */
   private suspend fun stream(session: Session, server: SyncServer, types: List<SyncRequest>): SyncResult? {
     var end: SyncResult? = null
-    var sent = emptyMap<String, String>()
     // Nothing received: the server's checkpoints, if it has any for this session, are of rows that are not here.
     val reset = !db.read { hasReceived() }
     // From here on nothing the user changes is from before this stream.
+    begun++
     db.write { beginStream() }
     server.stream(types, reset).collect { run ->
       suspend fun write(block: Transaction.() -> Unit) {
         db.write {
           block()
-          for ((type, ack) in sent) ackSent(type, ack)
           faults.at("writing ${run.entity}")
         }
-        sent = emptyMap()
         faults.at("written ${run.entity}")
       }
       when (run.entity) {
@@ -114,7 +126,6 @@ internal class SyncEngine(
       onProgress(run.entity, run.changes.size)
       if (run.acks.isNotEmpty()) {
         server.ack(run.acks.values)
-        if (run.entity != SyncEntity.SyncResetV1) sent = run.acks
         faults.at("acked ${run.entity}")
       }
     }

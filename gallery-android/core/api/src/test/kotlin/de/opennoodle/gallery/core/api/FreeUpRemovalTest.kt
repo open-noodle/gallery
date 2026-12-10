@@ -14,6 +14,7 @@ class FreeUpRemovalTest {
     val asked = ArrayList<Pair<List<DeviceKey>, Boolean>>()
     var notOnServer = emptySet<DeviceKey>()
     var declineFrom = Int.MAX_VALUE
+    var failFrom = Int.MAX_VALUE
 
     override val isAllowed get() = allowed
 
@@ -29,6 +30,7 @@ class FreeUpRemovalTest {
       if (checked.sure.isEmpty()) return CopyDeletion(kept = checked.kept)
       asked += checked.sure.keys.toList() to trash
       if (asked.size > declineFrom) return CopyDeletion(kept = checked.kept, declined = true)
+      if (asked.size > failFrom) return CopyDeletion(kept = checked.kept, failure = SecurityException("not allowed"))
       return CopyDeletion(checked.sure.keys, checked.kept)
     }
   }
@@ -48,6 +50,15 @@ class FreeUpRemovalTest {
     val outcome = FreeUpRemoval.remove(photos(999), phone)
     assertEquals(FreeUpOutcome(deleted = 999, bytes = 9_990), outcome)
     assertEquals(listOf(999 to true), phone.asked.map { it.first.size to it.second })
+  }
+
+  /** The system failing is no answer of the user's: the rest is not asked about, and it is said to have failed. */
+  @Test
+  fun `a part the system fails on stops there as a failure`() = runBlocking {
+    val phone = Phone().apply { failFrom = 1 }
+    val outcome = FreeUpRemoval.remove(photos(2 * FreeUpRemoval.BATCH + 1), phone)
+    assertEquals(FreeUpOutcome(deleted = FreeUpRemoval.BATCH, bytes = FreeUpRemoval.BATCH * 10L, kept = FreeUpRemoval.BATCH + 1, failed = true), outcome)
+    assertEquals(2, phone.asked.size)
   }
 
   @Test

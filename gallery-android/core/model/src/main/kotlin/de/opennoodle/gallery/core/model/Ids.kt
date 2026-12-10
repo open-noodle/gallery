@@ -56,12 +56,6 @@ class AssetRef(val row: RowKey, val remote: RemoteId? = null, val device: Device
 
   val isMerged: Boolean get() = remote != null && device != null
 
-  /** The same row once the server knows it. */
-  fun uploadedAs(remote: RemoteId): AssetRef {
-    require(this.remote == null || this.remote == remote) { "a row never changes its server asset" }
-    return AssetRef(row, remote, device)
-  }
-
   override fun equals(other: Any?) = other is AssetRef && other.row == row
   override fun hashCode() = row.hashCode()
   override fun toString() = "AssetRef($row, remote=$remote, device=$device)"

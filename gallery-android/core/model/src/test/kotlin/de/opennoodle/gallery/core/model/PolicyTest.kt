@@ -30,30 +30,12 @@ class PolicyTest {
   }
 
   @Test
-  fun `who may edit and manage a space`() {
-    val table = mapOf(null to (false to false), SpaceRole.Viewer to (false to false), SpaceRole.Editor to (true to false), SpaceRole.Owner to (true to true))
-    assertEquals(SpaceRole.entries.size + 1, table.size)
-    for ((role, expected) in table) {
-      val policy = Policy(role)
-      assertEquals("$role", expected, policy.canEditSpace to policy.canManageSpace)
-      val readOnly = Policy(role, readOnly = true)
-      assertEquals("$role read-only", false to false, readOnly.canEditSpace to readOnly.canManageSpace)
-    }
-    assertEquals(Policy(null), Policy.Denied)
-  }
-
-  @Test
   fun `read-only mode leaves Photos and looking`() {
-    for (role in listOf(null, SpaceRole.Viewer, SpaceRole.Editor, SpaceRole.Owner)) {
-      val free = Policy(role)
-      assertEquals(listOf(true, true, true), listOf(free.canSelect, free.canAct, free.canSearch))
-      assertEquals(Tab.entries, Tab.entries.filter(free::canOpen))
-      val locked = Policy(role, readOnly = true)
-      assertEquals(
-        "$role", List(5) { false },
-        listOf(locked.canSelect, locked.canAct, locked.canSearch, locked.canEditSpace, locked.canManageSpace),
-      )
-      assertEquals(listOf(Tab.Photos), Tab.entries.filter(locked::canOpen))
-    }
+    val free = Policy()
+    assertEquals(listOf(true, true, true), listOf(free.canSelect, free.canAct, free.canSearch))
+    assertEquals(Tab.entries, Tab.entries.filter(free::canOpen))
+    val locked = Policy(readOnly = true)
+    assertEquals(List(3) { false }, listOf(locked.canSelect, locked.canAct, locked.canSearch))
+    assertEquals(listOf(Tab.Photos), Tab.entries.filter(locked::canOpen))
   }
 }

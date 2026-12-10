@@ -204,4 +204,37 @@ class SyncCoordinatorTest : SyncConformance() {
     delay(6_000)
     assertTrue(rows("remote_asset").isEmpty())
   }
+
+  private fun Scene.uploadReady(name: String) =
+    data("asset" to asset(name), "exif" to data("assetId" to SyncServerModel.id(name)))
+
+  private suspend fun Scene.inFront() {
+    signIn()
+    core.front(true)
+    until("connected") { server.sockets.isNotEmpty() && status().completedAt != null && !status().isRunning }
+  }
+
+  /** The event is gathered for seconds; a sync in between brings what happened since, which the event must not undo. */
+  @Test
+  fun `an upload that was trashed before its event was stored stays in the trash`() = scene {
+    inFront()
+    server.emit("AssetUploadReadyV2", uploadReady("photo"))
+    model.put("AssetV2", asset("photo", more = arrayOf("deletedAt" to NOON)))
+    server.emit("on_asset_trash", JsonPrimitive("x"))
+    until("the sync brought it trashed") { rows("remote_asset").any { it["deleted_at"].toString() != "null" } }
+    delay(7_000)
+    assertTrue("the event undid the trash", rows("remote_asset").single()["deleted_at"].toString() != "null")
+  }
+
+  @Test
+  fun `an upload that was deleted before its event was stored does not come back`() = scene {
+    inFront()
+    server.emit("AssetUploadReadyV2", uploadReady("photo"))
+    model.remove("AssetDeleteV1", data("assetId" to SyncServerModel.id("photo"))) { _, _ -> false }
+    val syncs = model.streamed.size
+    server.emit("on_asset_delete", JsonPrimitive("x"))
+    until("the deletion was synced") { model.streamed.size > syncs && !status().isRunning }
+    delay(7_000)
+    assertEquals(emptyList<String>(), names())
+  }
 }

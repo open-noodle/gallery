@@ -17,8 +17,10 @@ import de.opennoodle.gallery.core.db.CoreDatabase
 import de.opennoodle.gallery.core.db.HELD
 import de.opennoodle.gallery.core.db.PREFERENCES
 import de.opennoodle.gallery.core.db.SYNCED_COUNTS
+import de.opennoodle.gallery.core.db.Transaction
 import de.opennoodle.gallery.core.db.completedAt
 import de.opennoodle.gallery.core.db.heldTypes
+import de.opennoodle.gallery.core.db.isUnknownAsset
 import de.opennoodle.gallery.core.db.preferences
 import de.opennoodle.gallery.core.db.refreshDays
 import de.opennoodle.gallery.core.db.startSession
@@ -287,7 +289,7 @@ class SyncCoordinator(
     var pause = timings.firstReconnect
     while (true) {
       coroutineScope {
-        val uploads = Batcher<ServerEvent>(timings.uploadsQuiet, timings.uploadsLongest) { batch -> store(session, uploads(batch)) }
+        val uploads = Batcher<Heard>(timings.uploadsQuiet, timings.uploadsLongest) { batch -> storeUploads(session, batch) }
         val batching = launch { uploads.run() }
         socket.events(session).collect { event ->
           if (event.name == EventSocket.CONNECTED) pause = timings.firstReconnect
@@ -300,7 +302,7 @@ class SyncCoordinator(
     }
   }
 
-  private suspend fun handle(session: Session, event: ServerEvent, uploads: Batcher<ServerEvent>) {
+  private suspend fun handle(session: Session, event: ServerEvent, uploads: Batcher<Heard>) {
     when (event.name) {
       // Whatever happened while nobody listened.
       EventSocket.CONNECTED -> {
@@ -308,7 +310,7 @@ class SyncCoordinator(
         onServerChanged()
       }
       // The sync brings what is too much at once.
-      UPLOAD_READY_V1, UPLOAD_READY_V2 -> if (!uploads.add(event)) request()
+      UPLOAD_READY_V1, UPLOAD_READY_V2 -> if (!uploads.add(Heard(event, engine.heardAt()))) request()
       EDIT_READY_V1, EDIT_READY_V2 -> edit(session, event)
       "on_config_update" -> onServerChanged()
       "on_new_release" -> (event.data as? JsonObject)?.get("releaseVersion")?.let { onRelease(it) }
@@ -316,21 +318,33 @@ class SyncCoordinator(
     }
   }
 
-  /** A new upload is here before the next sync, which would bring it too. */
-  private fun uploads(batch: List<ServerEvent>): List<Change> {
-    val assets = mutableListOf<Change>()
-    val exifs = mutableListOf<Change>()
-    for (event in batch) {
-      val (asset, exif) = read(event) { data ->
-        val asset = data["asset"] as? JsonObject ?: return@read null
-        val exif = data["exif"] as? JsonObject ?: return@read null
-        val type = if (event.name == UPLOAD_READY_V1) SyncEntity.AssetV1 else SyncEntity.AssetV2
-        type.read(Payload(asset)) to SyncEntity.AssetExifV1.read(Payload(exif))
-      } ?: continue
-      assets += asset
-      exifs += exif
+  /** An event and the streams begun when it was heard, see [SyncEngine.heardAt]. */
+  private class Heard(val event: ServerEvent, val at: Long?)
+
+  /**
+   * A new upload is here before the next sync, which would bring it too. Only where no stream began since it was heard, and only
+   * a photo that is not here: a sync in between may have brought it trashed or deleted, which the event must not undo. What a
+   * stream may have missed is left to the next one.
+   */
+  private suspend fun storeUploads(session: Session, batch: List<Heard>) = engine.between { now ->
+    val (fresh, overtaken) = batch.partition { it.at == now }
+    if (overtaken.isNotEmpty()) request()
+    val read = uploads(fresh.map { it.event })
+    if (read.isNotEmpty()) {
+      store(session) {
+        val new = read.filter { (asset, _) -> asset.row.let { isUnknownAsset(it.id, it.ownerId, it.checksum) } }
+        new.map { it.first } + new.map { it.second }
+      }
     }
-    return assets + exifs
+  }
+
+  private fun uploads(batch: List<ServerEvent>): List<Pair<Change.Asset, Change>> = batch.mapNotNull { event ->
+    read(event) { data ->
+      val asset = data["asset"] as? JsonObject ?: return@read null
+      val exif = data["exif"] as? JsonObject ?: return@read null
+      val type = if (event.name == UPLOAD_READY_V1) SyncEntity.AssetV1 else SyncEntity.AssetV2
+      (type.read(Payload(asset)) as? Change.Asset ?: return@read null) to SyncEntity.AssetExifV1.read(Payload(exif))
+    }
   }
 
   private suspend fun edit(session: Session, event: ServerEvent) {
@@ -339,7 +353,7 @@ class SyncCoordinator(
       val asset = type.read(Payload(data["asset"] as? JsonObject ?: return@read null)) as Change.Asset
       asset to edits(asset.row.id, Payload(data).list("edit").filterIsInstance<JsonObject>().map(::Payload))
     } ?: return
-    if (store(session, listOf(asset, edits))) editedAssets.emit(asset.row.id)
+    if (store(session) { listOf(asset, edits) }) editedAssets.emit(asset.row.id)
   }
 
   /** Null, and a sync soon, for an event that cannot be read. */
@@ -356,13 +370,12 @@ class SyncCoordinator(
     return value
   }
 
-  private suspend fun store(session: Session, changes: List<Change>): Boolean {
-    if (changes.isEmpty()) return true
+  private suspend fun store(session: Session, changes: Transaction.() -> List<Change>): Boolean {
     return try {
       sessions.run(session, {
         db.write {
           startSession(session)
-          write(changes, Viewer(session.account.userId, now(), zone.value))
+          write(changes(), Viewer(session.account.userId, now(), zone.value))
         }
         engine.rowsChanged()
       }) { } == Outcome.Committed

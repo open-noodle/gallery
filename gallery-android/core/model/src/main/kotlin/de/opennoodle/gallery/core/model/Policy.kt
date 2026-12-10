@@ -71,11 +71,8 @@ enum class AlbumRole {
   }
 }
 
-/** What this viewer may do in one scope. The rules per action arrive with their slices (appendix B). */
-data class Policy(val spaceRole: SpaceRole? = null, val readOnly: Boolean = false) {
-  val canEditSpace: Boolean get() = !readOnly && (spaceRole == SpaceRole.Editor || spaceRole == SpaceRole.Owner)
-  val canManageSpace: Boolean get() = !readOnly && spaceRole == SpaceRole.Owner
-
+/** What this viewer may do. A space's rules are the collection policy's. */
+data class Policy(val readOnly: Boolean = false) {
   // Read-only mode, for handing the phone to somebody: photos can be looked at and nothing else.
   val canSelect: Boolean get() = !readOnly
   val canAct: Boolean get() = !readOnly

@@ -69,6 +69,7 @@ object FreeUpRemoval {
       handled += part.size
       progress(handled)
       if (done.declined) return FreeUpOutcome(deleted, bytes, photos.size - deleted, declined = true)
+      if (done.failure != null) return FreeUpOutcome(deleted, bytes, photos.size - deleted, failed = true)
     }
     return FreeUpOutcome(deleted, bytes, photos.size - deleted)
   }

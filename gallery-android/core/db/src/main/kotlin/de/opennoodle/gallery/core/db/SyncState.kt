@@ -51,9 +51,8 @@ class HeldBack(val types: Map<String, Boolean>, val keep: Set<RemoteTable>) {
 }
 
 /**
- * `SyncCompleteV1` of [session]. After a reset, what the resync did not bring is gone; returns how many rows went. Links of
- * device albums to albums the server no longer has go too. What [held] may have brought is left stale, for a later stream to
- * settle, and the reset goes on until then.
+ * `SyncCompleteV1` of [session]. After a reset, what the resync did not bring is gone; returns how many rows went. What [held] may
+ * have brought is left stale, for a later stream to settle, and the reset goes on until then.
  */
 /** [spacePeople]: the stream asked for the people of spaces, and none of their lines was held back. */
 fun Transaction.completeSync(session: Session, now: Long, held: HeldBack = HeldBack.Nothing, spacePeople: Boolean = false): Int {
@@ -69,35 +68,19 @@ fun Transaction.completeSync(session: Session, now: Long, held: HeldBack = HeldB
   execute("UPDATE sync_state SET resetting = ?1, completed_at = ?2, completed_mark = mark, space_people = ?3", unsettled, now, spacePeople)
   execute("DELETE FROM sync_held")
   for ((type, decides) in held.types) execute("INSERT INTO sync_held VALUES (?1, ?2)", type, decides)
-  val account = accountId(session.account)
-  if (RemoteTable.RemoteAlbum !in held.keep) {
-    execute(
-      "DELETE FROM device_album_link WHERE account = ?1 AND seen = 1 AND remote_album_id NOT IN (SELECT id FROM remote_album)",
-      account,
-    )
-  }
-  execute(
-    "UPDATE device_album_link SET seen = 1 WHERE account = ?1 AND seen = 0 AND remote_album_id IN (SELECT id FROM remote_album)",
-    account,
-  )
   return swept.toInt()
 }
 
-/** In the write that stored the batch; `sent` once the server has it. */
+/** In the write that stored the batch. */
 fun Transaction.noteAck(type: String, ack: String) = execute(
   "INSERT INTO sync_ack VALUES (?1, ?2, 0) ON CONFLICT (type) DO UPDATE SET ack = excluded.ack, sent = 0", type, ack,
 )
-
-fun Transaction.ackSent(type: String, ack: String) = execute("UPDATE sync_ack SET sent = 1 WHERE type = ?1 AND ack = ?2", type, ack)
 
 /**
  * Whether anything of this session's stream is here. If not, whatever checkpoints the server has for it are of rows this
  * database never had or no longer has.
  */
 fun Sql.hasReceived(): Boolean = long("SELECT EXISTS (SELECT 1 FROM sync_ack)") != 0L
-
-fun Sql.unsentAcks(): Map<String, String> =
-  query("SELECT type, ack FROM sync_ack WHERE sent = 0 ORDER BY type") { it.text(0) to it.text(1) }.toMap()
 
 /**
  * Whether it is known which of the viewer's photos the server has: a whole stream has arrived in [session] since the last
@@ -109,9 +92,6 @@ fun Sql.isComplete(session: Session): Boolean = long(
 
 /** When a whole stream had last arrived in [session]. Null from a reset until the next one. */
 fun Sql.completedAt(session: Session): Long? = single("$COMPLETED_AT AND $WHOLE", *session.bound()) { it.longOrNull(0) }
-
-fun Sql.staleRows(table: RemoteTable): Long =
-  long("SELECT count(*) FROM ${table.table} WHERE mark < $MARK")
 
 /** What [heldTypes] reads. */
 const val HELD = "SELECT type, decides_backup FROM sync_held ORDER BY type"

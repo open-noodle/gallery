@@ -180,7 +180,7 @@ class LockedRuleTest {
       // Which tables memories are watched by; it reads nothing.
       "MemoryRows.SERVER_PHOTOS",
       "DeviceRows.REMEMBER", "DeviceRows.leaveServerPhoto", "Patches.before", "Patches.here", "Patches.patchUnstacked", "Patches.row", "Patches.state",
-      "Patches.trashOf", "RemoteAssets.DEVICE_ROW", "RemoteAssets.IS_MOTION_PART", "RemoteAssets.REPLACED_ROW", "RemoteAssets.STORED", "RemoteAssets.row",
+      "Patches.trashOf", "RemoteAssets.DEVICE_ROW", "RemoteAssets.IS_MOTION_PART", "RemoteAssets.REPLACED_ROW", "RemoteAssets.STORED", "RemoteAssets.isUnknownAsset", "RemoteAssets.row",
       "RemoteAssets.shown", "Removal.bytes", "Removal.deleteLibrary", "Removal.deleteUser", "Removal.ids",
     ),
     Reads.About to setOf(

@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.core.backup
 
 import de.opennoodle.gallery.core.api.FileStat
+import de.opennoodle.gallery.core.api.MediaReadException
 import de.opennoodle.gallery.core.api.OriginalsNotAllowedException
 import okio.Buffer
 import org.junit.Assert.assertEquals
@@ -104,6 +105,13 @@ class UploadBodyTest {
   fun `a file that is gone, at the start or at the end`() {
     assertGivesUp(GaveUp.Gone, body(file = { throw FileNotFoundException() }))
     assertGivesUp(GaveUp.Gone, body(there = { false }))
+  }
+
+  /** It runs on the client's own thread, where anything it throws but an IOException ends the process. */
+  @Test
+  fun `a media store that fails when asked whether the file is still there is a file that cannot be read`() {
+    assertGivesUp(GaveUp.Unreadable, body(there = { throw MediaReadException("the store is gone") }))
+    assertGivesUp(GaveUp.Unreadable, body(there = { throw IllegalStateException("a dead provider") }))
   }
 
   @Test

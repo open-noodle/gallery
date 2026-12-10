@@ -10,14 +10,13 @@ class Migrations internal constructor(internal val scripts: List<() -> String>) 
     for (version in from + 1..upTo) {
       sql.transaction("BEGIN EXCLUSIVE") {
         statements(scripts[version - 1]()).forEach { sql.connection.prepare(it).use { s -> s.step() } }
+        // Before the version is: a step that leaves a dangling reference is rolled back, and fails again at the next start.
+        val broken = sql.connection.prepare("PRAGMA foreign_key_check").use { s -> buildList { while (s.step()) add(s.getText(0)) } }
+        check(broken.isEmpty()) { "dangling references in $broken after schema/$version" }
         sql.connection.prepare("PRAGMA user_version = $version").use { it.step() }
       }
     }
     sql.schemaChanged()
-    if (from < upTo) {
-      val broken = sql.query("PRAGMA foreign_key_check") { it.text(0) }
-      check(broken.isEmpty()) { "dangling references in $broken" }
-    }
   }
 
   companion object {

@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.backup
 
+import de.opennoodle.gallery.core.api.Backoff
 import de.opennoodle.gallery.core.api.BackupCursor
 import de.opennoodle.gallery.core.api.BackupFacts
 import de.opennoodle.gallery.core.api.BackupItem
@@ -9,6 +10,7 @@ import de.opennoodle.gallery.core.api.DeletedOnServer
 import de.opennoodle.gallery.core.api.DeviceCatalogPort
 import de.opennoodle.gallery.core.api.DeviceFileType
 import de.opennoodle.gallery.core.api.DeviceOriginals
+import de.opennoodle.gallery.core.api.MediaReadException
 import de.opennoodle.gallery.core.api.Outcome
 import de.opennoodle.gallery.core.api.ServerState
 import de.opennoodle.gallery.core.api.SessionPort
@@ -533,7 +535,12 @@ class BackupEngine(
     private suspend fun send(job: UploadJob): Sent {
       val key = (job.source as? Source.Device)?.key
       if (key != null) {
-        val version = device.currentVersion(key) ?: return Sent.GivenUp(GaveUp.Gone)
+        // A media store that cannot answer now is this file's trouble, not the run's.
+        val version = try {
+          device.currentVersion(key)
+        } catch (_: MediaReadException) {
+          return Sent.GivenUp(GaveUp.Unreadable)
+        } ?: return Sent.GivenUp(GaveUp.Gone)
         if (version.size != job.version.size || version.modifiedAt != job.version.modifiedAt) return Sent.GivenUp(GaveUp.Changed)
         // The row must have it before a server photo can look for it.
         if (!device.storeChecksum(key, version, job.sha1.bytes)) return Sent.GivenUp(GaveUp.Changed)

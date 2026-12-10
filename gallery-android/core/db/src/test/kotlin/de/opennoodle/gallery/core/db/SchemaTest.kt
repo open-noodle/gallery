@@ -143,6 +143,20 @@ class SchemaTest {
     sql.close()
   }
 
+  /** The check is part of the step: one that left a dangling reference is not run, however often the app starts. */
+  @Test
+  fun `a script that leaves a dangling reference fails on every open and leaves the version before it`() = file { path ->
+    val dangling = { "CREATE TABLE p (id INTEGER PRIMARY KEY);\nCREATE TABLE c (p INTEGER REFERENCES p (id));\nINSERT INTO c VALUES (9);" }
+    val migrations = Migrations(listOf(v1, v2, dangling))
+    repeat(2) {
+      val sql = sql(path)
+      assertThrows(IllegalStateException::class.java) { runBlocking { migrations.run(sql) } }
+      assertEquals(2L, sql.long("PRAGMA user_version"))
+      assertEquals(0L, sql.long("SELECT count(*) FROM sqlite_schema WHERE name = 'c'"))
+      sql.close()
+    }
+  }
+
   @Test
   fun `a newer database is refused and left alone`() = file { path ->
     val sql = sql(path)

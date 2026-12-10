@@ -103,9 +103,19 @@ internal class UploadBody(
     if (sent != size || local { file.stat() } != before) throw UploadGaveUp(GaveUp.Changed)
     val actual = Sha1(digest.digest())
     if (actual != sha1) throw UploadGaveUp(GaveUp.Changed, actual = actual)
-    if (!isStillThere()) throw UploadGaveUp(GaveUp.Gone)
+    if (!stillThere()) throw UploadGaveUp(GaveUp.Gone)
     if (isWithdrawn()) throw UploadGaveUp(GaveUp.Withdrawn)
     sink.write(tail)
+  }
+
+  /**
+   * This runs on the client's own thread, which ends the process with anything but an IOException: a media store that cannot say is a
+   * file that cannot be read.
+   */
+  private fun stillThere(): Boolean = try {
+    isStillThere()
+  } catch (e: Exception) {
+    throw UploadGaveUp(GaveUp.Unreadable, e)
   }
 
   /** A failure to read is not a failure to send. */
