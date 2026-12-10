@@ -133,6 +133,8 @@ public final class SearchTimeline: TimelineSource {
       }
       for _ in 0..<Self.together { start() }
       while let (at, results) = try await group.next() {
+        // A server call that does not end early when cancelled would otherwise read every month left.
+        try Task.checkCancellation()
         arrived[at] = results
         start()
         var grew = false
@@ -161,6 +163,7 @@ public final class SearchTimeline: TimelineSource {
     var told = SearchAnswer()
     if plan.asksForTotal { told.total = try await ports.results.total(plan) }
     while let number = page {
+      try Task.checkCancellation()
       // Some pages beyond the furthest the grid reached are enough until it reaches further, or the user asks again.
       let enough = reached.value + Self.ahead * SearchCalls.pageSize
       if built.count >= enough, number > 1 {

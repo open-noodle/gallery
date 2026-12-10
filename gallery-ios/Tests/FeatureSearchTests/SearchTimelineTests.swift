@@ -377,3 +377,37 @@ struct SearchTimelineAllTests {
     #expect(all == [asset(1), asset(2), asset(3)] && calls.asked.withLock { $0.pages } == [1, 2, 3])
   }
 }
+
+/// A server whose month calls do not stop when the caller is cancelled, as the bench's does.
+final class DeafResults: SearchResultCalls {
+  let asked = Mutex(0)
+  let all = (0..<120).map { i in SearchMonth(year: 2020 - i / 12, month: 12 - i % 12, count: 1) }
+  func months(_ plan: SearchPlan) async throws -> [SearchMonth] { all }
+  func month(_ plan: SearchPlan, _ month: SearchMonth) async throws -> [ServerResult] {
+    let n = asked.withLock { $0 += 1; return $0 }
+    let deadline = ContinuousClock.now + .milliseconds(15)
+    while ContinuousClock.now < deadline { await Task.yield() }
+    return [result(n, String(format: "%04d-%02d-01", month.year, month.month))]
+  }
+  func page(_ plan: SearchPlan, _ number: Int) async throws -> (results: [ServerResult], next: Int?) { ([], nil) }
+  func total(_ plan: SearchPlan) async throws -> Int { 0 }
+}
+
+@Suite(.timeLimit(.minutes(1)))
+struct SearchTimelineCancelTests {
+  /// Given a browse of many months that the page stops reading, then no more months are asked for, though the server's calls
+  /// do not end early: a search left behind kept every core busy reading every month of the library.
+  @Test func aBrowseNobodyReadsAsksForNoMoreMonths() async throws {
+    let calls = DeafResults()
+    let ports = SearchPorts(results: calls, options: NoOptions(), local: FakeLocal(here: [:]), rows: ServerRows())
+    let states = SearchTimeline(plan(), beside: .main(.both), ports).states()
+    let page = Task { for await _ in states {} }
+    for _ in 0..<2_000 where calls.asked.withLock({ $0 }) < 3 { try await Task.sleep(for: .milliseconds(1)) }
+    page.cancel()
+    try await Task.sleep(for: .milliseconds(100))
+    let then = calls.asked.withLock { $0 }
+    try await Task.sleep(for: .milliseconds(800))
+    #expect(calls.asked.withLock { $0 } == then)
+    #expect(then < 20)
+  }
+}
