@@ -61,6 +61,22 @@ class BackgroundBackupTest : BackupTest() {
   }
 
   @Test
+  fun `a job that breaks on something unforeseen is written down as failed, by what broke, and what watches stays`() = app {
+    setUp(me)
+    begin()
+    until("armed") { RunKind.NewPhotos in kinds() }
+    var broken = true
+    onStep = { if (broken && it == "upload: before") throw IllegalStateException("unforeseen") }
+    phone.add("a.jpg")
+    system.photo()
+    ticking("it ended") { runs().any { it.kind == RunKind.Upload && it.end != null } }
+    assertEquals(RunEnd(RunEnded.Failed, "IllegalStateException"), runs().first { it.kind == RunKind.Upload }.end)
+    broken = false
+    settled()
+    assertTrue("still watched: ${kinds()}", RunKind.NewPhotos in kinds())
+  }
+
+  @Test
   fun `the job that uploads is there before the app is left, and goes on without a gap`() = app {
     repeat(30) { phone.add("$it.jpg") }
     setUp(me)
