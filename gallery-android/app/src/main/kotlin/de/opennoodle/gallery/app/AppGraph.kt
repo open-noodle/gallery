@@ -193,6 +193,7 @@ import de.opennoodle.gallery.ui.timeline.PhotoPlaces
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -526,6 +527,15 @@ class AppCore(
   )
   val libraryPictures = LibraryPictures.of(images.loader)
   val trash = TrashActions(mutations)
+
+  /** Turns a selection's photos (web `RotateAction`). It goes on when the page that asked is left, as the other changes do. */
+  fun rotate(photos: List<RemoteId>, degrees: Int): Deferred<de.opennoodle.gallery.core.rest.editor.Rotated>? {
+    val session = session ?: return null
+    return scope.async {
+      de.opennoodle.gallery.core.rest.editor.Rotations(de.opennoodle.gallery.core.rest.editor.EditServer(connection.transport(session))).turn(photos, degrees)
+        .also { sync.request() }
+    }
+  }
 
   // Slice 39: Library Cleanup, one hub per signed-in session, on the main thread as its sessions are.
   val cleanupActions: CleanupActions = MutationCleanupActions(mutations) { sync.request() }

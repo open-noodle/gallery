@@ -12,8 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import de.opennoodle.gallery.core.rest.editor.EditServer
-import de.opennoodle.gallery.core.rest.editor.Rotations
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -85,8 +83,8 @@ fun BoxScope.PhotoActions(
   val lock = rememberLockPhotos(core.mutations, messages)
   var placing by remember { mutableStateOf<List<RemoteId>?>(null) }
   var adding by remember { mutableStateOf<List<AssetFacts>?>(null) }
-  var rotating by remember { mutableStateOf<List<RemoteId>?>(null) }
-  // Slice 23: kept across process death, as their dialogs are.
+  // Kept across process death, as their dialogs are.
+  var rotating by rememberSaveable { mutableStateOf<List<String>?>(null) }
   var dating by rememberSaveable { mutableStateOf<List<String>?>(null) }
   var tagging by rememberSaveable { mutableStateOf<List<String>?>(null) }
   val strings = LocalStrings.current
@@ -97,7 +95,7 @@ fun BoxScope.PhotoActions(
         lock.start(eligible, onBegin = { selected.leaves(it.mutation.assets) }, onEnd = { if (it.isSuccess) selected.clear() else selected.settled(it.done) })
       },
       AssetAction.EditLocation to ActionHandler { eligible, _ -> placing = eligible.targets.mapNotNull { it.ref.remote } },
-      AssetAction.Rotate to ActionHandler { eligible, _ -> rotating = eligible.targets.mapNotNull { it.ref.remote } },
+      AssetAction.Rotate to ActionHandler { eligible, _ -> rotating = eligible.targets.mapNotNull { it.ref.remote?.toString() } },
       AssetAction.EditDateTime to ActionHandler { eligible, _ -> dating = eligible.targets.mapNotNull { it.ref.remote?.toString() } },
       AssetAction.Tag to ActionHandler { eligible, _ -> tagging = eligible.targets.mapNotNull { it.ref.remote?.toString() } },
       AssetAction.AddTo to ActionHandler { eligible, _ -> adding = eligible.targets },
@@ -138,7 +136,7 @@ fun BoxScope.PhotoActions(
       tagging = null
       scope.launch {
         val result = core.mutations.start(Mutation.AddTags(assets, picked, made)).await()
-        if (result.isSuccess) selection.clear()
+        if (result.isSuccess) selection.clear() else selection.settled(result.done)
         messages.showSnackbar(if (result.isSuccess) strings.get(S.tagged_assets, "count" to result.count) else strings.get(S.details_change_failed))
       }
     }) { tagging = null }
@@ -146,17 +144,15 @@ fun BoxScope.PhotoActions(
   placing?.let { assets ->
     EditLocationOf(assets, core, onEdited = { if (it.isSuccess) selection.clear() }) { placing = null }
   }
-  rotating?.let { photos ->
+  rotating?.mapNotNull(RemoteId::parse)?.let { photos ->
     val strings = LocalStrings.current
     RotateChoice(
       onDismiss = { rotating = null },
       onChoose = { degrees ->
         rotating = null
         scope.launch {
-          val session = core.session ?: return@launch
-          val turned = Rotations(EditServer(core.connection.transport(session))).turn(photos, degrees)
+          val turned = core.rotate(photos, degrees)?.await() ?: return@launch
           if (turned.failed.isEmpty()) selection.clear() else selection.settled(turned.turned)
-          core.sync.request()
           val failed = turned.failed.size.takeIf { it > 0 }?.let { " · " + strings.get(S.rotated_count_failed, "count" to it) }.orEmpty()
           messages.showSnackbar(strings.get(S.rotated_count, "count" to turned.turned.size) + failed)
         }
