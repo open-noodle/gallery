@@ -13,8 +13,9 @@ on:
       # The recorded HTTP contracts the Kotlin tests replay.
       - 'mobile/test/fixtures/**'
       - '.github/workflows/gallery-android.yml'
+  # The app's branch too: it has no pull request while it is built, and its checks are wanted all the same.
   push:
-    branches: [main]
+    branches: [main, feat/native-android]
     paths:
       - 'gallery-android/**'
       - 'open-api/**'
@@ -96,7 +97,7 @@ jobs:
   # and pass (gallery-android/tools/compare.py, spec section 9).
   performance:
     name: Performance results
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -108,7 +109,7 @@ jobs:
           persist-credentials: false
           token: ${{ github.token }}
           # The branch itself: results are tied to what it contains, not to a merge with its base.
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
       - name: Benchmark tool tests
@@ -117,5 +118,6 @@ jobs:
 
       - name: Compare the results
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          # A push compares with what the branch was before it.
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python3 gallery-android/tools/compare.py ci --base "$BASE"

@@ -10,6 +10,14 @@ on:
       - 'mobile/integration_test/**'
       - 'mobile/packages/ui/test/**'
       - '.github/workflows/gallery-android-ledger.yml'
+  push:
+    branches: [main, feat/native-android]
+    paths:
+      - 'gallery-android/**'
+      - 'mobile/test/**'
+      - 'mobile/integration_test/**'
+      - 'mobile/packages/ui/test/**'
+      - '.github/workflows/gallery-android-ledger.yml'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

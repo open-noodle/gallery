@@ -10,6 +10,19 @@ on:
         type: string
   schedule:
     - cron: '17 2 * * *'
+  # A schedule runs only from the default branch. Until the app is there, its branch runs the random worlds whenever what they
+  # test changes, one run at a time.
+  push:
+    branches: [feat/native-android]
+    paths:
+      - 'gallery-android/core/**'
+      - 'gallery-android/testing/**'
+      - 'gallery-android/fixtures/**'
+      - '.github/workflows/gallery-android-nightly.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 permissions: {}
 
