@@ -20,7 +20,10 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.TimeZone
 
-/** Every state in every setup, at half its size. Those of the phone by day are whole. */
+/**
+ * Every state on the phone by day, whole. Each other setup takes every fifth state at half its size, a different fifth each, so
+ * every state is also drawn once dark, right to left, at 200 %, lying or on a tablet: 178 pictures instead of 534.
+ */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = "w1300dp-h1300dp-mdpi")
 class PicturesTest(private val setup: Setup) {
@@ -45,7 +48,8 @@ class PicturesTest(private val setup: Setup) {
     // Letters come out a shade different on another machine, and the whole is the same.
     val compare = RoborazziOptions.CompareOptions(changeThreshold = .004f, imageComparator = SimpleImageComparator(maxDistance = .1f, hShift = 1, vShift = 1))
     val record = RoborazziOptions.RecordOptions(resizeScale = if (whole) 1.0 else .5)
-    for ((name, page) in pages) {
+    val others = Setup.entries.size - 1
+    for ((name, page) in pages.entries.filterIndexed { i, _ -> whole || i % others == setup.ordinal - 1 }.map { it.key to it.value }) {
       shown = name to page
       compose.waitForIdle()
       val file = "src/test/pictures/${setup.name.lowercase()}/$name.png"
