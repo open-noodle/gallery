@@ -62,6 +62,24 @@ jobs:
           node-version-file: '.nvmrc'
           package-manager-cache: false
 
+      # The runner has 4 cores and 16 GB. With a laptop's settings (a 6 GB Gradle, a Kotlin daemon as large, a Robolectric JVM of
+      # 2 GB per worker) it ran out of memory: tests that wait two minutes timed out and the runner itself was lost. These take
+      # precedence over gradle.properties on this machine only.
+      - name: Fit Gradle to the runner
+        run: |
+          mkdir -p ~/.gradle
+          {
+            echo 'org.gradle.workers.max=3'
+            echo 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8'
+            echo 'kotlin.daemon.jvmargs=-Xmx2g'
+          } >> ~/.gradle/gradle.properties
+
+      # What the machine had left, every 15 seconds, so a run that slows to a crawl says whether memory is why.
+      - name: Watch memory
+        run: |
+          nohup bash -c 'while true; do echo "$(date +%T) $(free -m | awk "/^Mem:/{print \"used \" \$3 \" available \" \$7}") $(free -m | awk "/^Swap:/{print \"swap \" \$3}")"; sleep 15; done' \
+            > "$RUNNER_TEMP/memory.log" 2>&1 &
+
       # Includes :testing:fixtures: it replays gallery-android/fixtures and the recorded search and cleanup contracts, and
       # fails when a fixture file holds a case, function or suite no runner consumes.
       - name: Unit tests, fixtures, lint, module graph, motion rules, 16 KB pages, APKs
@@ -83,6 +101,13 @@ jobs:
           name: gallery-android
           path: gallery-android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
+
+      - name: Memory the run had left
+        if: always()
+        run: |
+          awk '{ u = $3; s = $7; if (u > mu) mu = u; if (s > ms) ms = s; a = $5; if (mina == "" || a < mina) mina = a }
+            END { print "Most used: " mu " MB, least available: " mina " MB, most swap: " ms " MB" }' "$RUNNER_TEMP/memory.log"
+          sudo dmesg | grep -iE 'out of memory|killed process' || echo 'No process was killed for memory.'
 
       - name: Publish the reports of a failed run
         if: failure()
