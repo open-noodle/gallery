@@ -43,7 +43,13 @@ export function flatten(json) {
 }
 
 /** What the system says when it asks for a permission. A locale without one gets the English of project.yml. */
-const PERMISSIONS = { NSPhotoLibraryUsageDescription: 'ios_photos_permission', NSLocalNetworkUsageDescription: 'ios_local_network_permission' };
+export const PERMISSIONS = {
+  NSPhotoLibraryUsageDescription: 'ios_photos_permission',
+  NSPhotoLibraryAddUsageDescription: 'ios_photos_add_permission',
+  NSLocalNetworkUsageDescription: 'ios_local_network_permission',
+  NSFaceIDUsageDescription: 'ios_face_id_permission',
+  NSLocationWhenInUseUsageDescription: 'ios_location_permission',
+};
 
 /** Every key, in English where the locale has none: a table that lacks a key shows the key, it does not ask English. */
 export function widgetStrings(values, english) {

@@ -103,9 +103,9 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         ITSAppUsesNonExemptEncryption: false
-        NSPhotoLibraryAddUsageDescription: Gallery saves the photos you download.
+        NSPhotoLibraryAddUsageDescription: Saves the photos and videos you download to your photo library.
         # "Show my location" on the map (24.2); the place only moves the map.
-        NSLocationWhenInUseUsageDescription: Gallery shows where you are on the map of your photos. Your location stays on this device.
+        NSLocationWhenInUseUsageDescription: Shows where you are on the map of your photos. Your location stays on this device.
         # Self-hosted servers are often plain http at home (spec 2.6, 4.6). The app warns before credentials go over it.
         NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
         # Spec, finding 13: Config/Signing.xcconfig says which.
