@@ -10,11 +10,15 @@ import de.opennoodle.gallery.testing.conformance.CoreUnderTest
 import de.opennoodle.gallery.testing.conformance.SyncConformance
 import de.opennoodle.gallery.testing.conformance.SyncServerModel
 import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.data
+import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.id
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl
 import org.junit.Assert.assertEquals
@@ -29,12 +33,33 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /** This core against the suite every core has to pass, and what is only its own. */
 class SyncCoordinatorTest : SyncConformance() {
   private val stored = HashMap<File, StoredSession>()
 
-  private var timings = SyncTimings()
+  // Short, against a fake server on this machine: a wait for nothing more to come is a few of these.
+  override val eventsQuiet = 100L
+  override val uploadsQuiet = 500L
+
+  private fun short(
+    events: Long = eventsQuiet,
+    firstRetry: Duration = 30.seconds,
+    longestRetry: Duration = 10.minutes,
+    firstReconnect: Duration = 200.milliseconds,
+    longestReconnect: Duration = 30.seconds,
+  ) = SyncTimings(
+    eventsQuiet = events.milliseconds, eventsLongest = (events * 10).milliseconds,
+    uploadsQuiet = uploadsQuiet.milliseconds, uploadsLongest = (uploadsQuiet * 4).milliseconds,
+    firstRetry = firstRetry, longestRetry = longestRetry, firstReconnect = firstReconnect, longestReconnect = longestReconnect,
+  )
+
+  /** Milliseconds between one and the next. */
+  private fun gaps(times: List<Long>) = times.zipWithNext { a, b -> (b - a) / 1_000_000 }
+
+  private var timings = short()
 
   private inner class Core(private val folder: File, server: HttpUrl) : CoreUnderTest {
     val rig = Rig(folder, server, stored = stored[folder] ?: StoredSession())
@@ -62,7 +87,7 @@ class SyncCoordinatorTest : SyncConformance() {
   override fun core(folder: File, server: HttpUrl): CoreUnderTest = Core(folder, server)
 
   override fun gather(millis: Long) {
-    timings = SyncTimings(eventsQuiet = millis.milliseconds, eventsLongest = (millis * 10).milliseconds)
+    timings = short(events = millis)
   }
 
   private val Scene.own get() = core as Core
@@ -108,7 +133,7 @@ class SyncCoordinatorTest : SyncConformance() {
 
   @Test
   fun `a failed sync is tried again by itself`() {
-    timings = SyncTimings(firstRetry = Duration.parse("4s"))
+    timings = short(firstRetry = Duration.parse("4s"))
     scene {
       mine("a")
       broken()
@@ -201,7 +226,84 @@ class SyncCoordinatorTest : SyncConformance() {
     until("connected") { server.sockets.isNotEmpty() }
     server.emit("AssetUploadReadyV2", data("asset" to asset("late"), "exif" to data("assetId" to "x")))
     core.session.signOut()
-    delay(6_000)
+    // Longer than uploads are gathered for.
+    delay(uploadsQuiet * 4 + 1_000)
     assertTrue(rows("remote_asset").isEmpty())
+  }
+
+  @Test
+  fun `a sync that keeps failing waits twice as long each time, and never longer than the longest pause`() {
+    timings = short(firstRetry = 300.milliseconds, longestRetry = 600.milliseconds)
+    scene {
+      // No connection: what it would ask for at every try is not mixed in with the retries.
+      server.refuseConnect = """44{"message":"not now"}"""
+      mine("a")
+      broken()
+      signIn()
+      core.front(true)
+      until("five tries") { server.streamsAt.size >= 5 }
+      val gaps = gaps(server.streamsAt.take(5))
+      assertTrue("doubled: $gaps", gaps[0] >= 300 && gaps[1] >= 600)
+      assertTrue("then the longest: $gaps", gaps.drop(2).all { it in 600..1_150 })
+      model.transmit = SyncServerModel::lines
+      until("a try that works") { status().completedAt != null }
+      val tries = server.streamsAt.size
+      delay(1_500)
+      assertEquals("and no more after it", tries, server.streamsAt.size)
+    }
+  }
+
+  @Test
+  fun `a connection the server refuses is tried again later each time, and at once again after one it took`() {
+    for (refusal in listOf("""44{"message":"not now"}""", "41", "1")) {
+      timings = short(firstReconnect = 200.milliseconds, longestReconnect = 800.milliseconds)
+      scene {
+        server.refuseConnect = refusal
+        signIn()
+        core.front(true)
+        until("$refusal: five tries") { server.connectsAt.size >= 5 }
+        val gaps = gaps(server.connectsAt.take(5))
+        assertTrue("$refusal doubled: $gaps", gaps[0] >= 200 && gaps[1] >= 400 && gaps[2] >= 800)
+        assertTrue("$refusal then the longest: $gaps", gaps[3] in 800..1_350)
+        server.refuseConnect = null
+        until("$refusal: connected") { server.sockets.isNotEmpty() }
+        val connects = server.connectsAt.size
+        val dropped = System.nanoTime()
+        server.dropSockets()
+        until("$refusal: again") { server.connectsAt.size > connects }
+        assertTrue("$refusal: from the first pause again", (server.connectsAt[connects] - dropped) / 1_000_000 < 650)
+      }
+    }
+  }
+
+  @Test
+  fun `an upload that cannot be stored is fetched by a sync instead`() = scene {
+    connected()
+    own.rig.db.write { execute("CREATE TRIGGER full BEFORE INSERT ON remote_asset BEGIN SELECT RAISE(ABORT, 'disk full'); END") }
+    mine("late")
+    server.emit("AssetUploadReadyV2", data("asset" to asset("late"), "exif" to data("assetId" to id("late"))))
+    until("told") { own.rig.logged.any { "an event could not be stored" in it } }
+    own.rig.db.write { execute("DROP TRIGGER full") }
+    val since = System.nanoTime()
+    until("fetched") { "late" in names() }
+    // The next connection would bring it too, but only when the server's 45 s of silence are over.
+    assertTrue("by a sync it asked for", System.nanoTime() - since < 15_000_000_000)
+  }
+
+  @Test
+  fun `an edit that cannot be stored is not told to the editor, and is fetched by a sync`() = scene {
+    mine("photo")
+    connected()
+    val told = CopyOnWriteArrayList<String>()
+    val watching = CoroutineScope(Dispatchers.Default).launch(start = CoroutineStart.UNDISPATCHED) { core.sync.edited.collect { told += "$it" } }
+    own.rig.db.write { execute("CREATE TRIGGER full BEFORE INSERT ON asset_edit BEGIN SELECT RAISE(ABORT, 'disk full'); END") }
+    val edit = data("id" to id("edit"), "assetId" to id("photo"), "action" to "crop", "parameters" to data("x" to 1), "sequence" to 0)
+    model.put("AssetEditV1", edit)
+    server.emit("AssetEditReadyV2", data("asset" to asset("photo", more = arrayOf("isEdited" to true)), "edit" to JsonArray(listOf(edit))))
+    until("told") { own.rig.logged.any { "an event could not be stored" in it } }
+    own.rig.db.write { execute("DROP TRIGGER full") }
+    until("fetched") { rows("asset_edit").isNotEmpty() }
+    assertEquals(emptyList<String>(), told)
+    watching.cancel()
   }
 }

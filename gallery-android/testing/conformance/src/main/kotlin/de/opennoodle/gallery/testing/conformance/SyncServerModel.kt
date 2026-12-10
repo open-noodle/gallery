@@ -76,6 +76,13 @@ class SyncServerModel(val userId: String = id("viewer")) : Dispatcher(), AutoClo
   var handshake = """{"sid":"1","upgrades":[],"pingInterval":25000,"pingTimeout":20000}"""
   val received = CopyOnWriteArrayList<String>()
 
+  /** What a connect to the namespace is answered with instead of yes, such as `44{…}` (an error) or `41` (gone). */
+  @Volatile var refuseConnect: String? = null
+
+  /** When each connect to the namespace, and each stream, was asked for: System.nanoTime(). */
+  val connectsAt = CopyOnWriteArrayList<Long>()
+  val streamsAt = CopyOnWriteArrayList<Long>()
+
   private val socket = object : WebSocketListener() {
     override fun onOpen(webSocket: WebSocket, response: Response) {
       webSocket.send("0$handshake")
@@ -84,6 +91,12 @@ class SyncServerModel(val userId: String = id("viewer")) : Dispatcher(), AutoClo
     override fun onMessage(webSocket: WebSocket, text: String) {
       received += text
       if (text.startsWith("40")) {
+        connectsAt += System.nanoTime()
+        val refusal = refuseConnect
+        if (refusal != null) {
+          webSocket.send(refusal)
+          return
+        }
         webSocket.send("40{\"sid\":\"2\"}")
         sockets += webSocket
       }
@@ -120,6 +133,7 @@ class SyncServerModel(val userId: String = id("viewer")) : Dispatcher(), AutoClo
       "/api/server/features" -> features()
       "/api/socket.io/" -> MockResponse.Builder().webSocketUpgrade(socket).build()
       "/api/sync/stream" -> {
+        streamsAt += System.nanoTime()
         val body = body(request)
         val answer = streams.stream(
           body.getValue("types").jsonArray.map { it.jsonPrimitive.content }, body["reset"]?.jsonPrimitive?.content == "true",
