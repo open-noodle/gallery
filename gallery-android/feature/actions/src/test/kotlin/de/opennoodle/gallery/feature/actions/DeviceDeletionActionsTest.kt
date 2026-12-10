@@ -69,12 +69,14 @@ class DeviceDeletionActionsTest {
     assertEquals(2, (stage.mutations.started.single() as Mutation.RemoveDeviceCopies).copies.size)
   }
 
+  // That the server's trash is then left alone is the mutation's own (MutationConformance): here the fake answers for it.
   @Test
-  fun `declining Android's question changes nothing, the server's trash neither, and says nothing`() {
+  fun `declining Android's question says nothing and keeps the selection`() {
     val stage = stage(Photo(device = true))
     stage.mutations.declines = true
     stage.actions.run(AssetAction.Delete)
     stage.actions.answer(yes = true)
+    assertEquals("the copy was in what Android was asked", 1, (stage.mutations.started.single() as Mutation.Trash).deviceCopies.size)
     assertEquals(emptyList<ActionMessage>(), said)
     assertEquals(1, stage.selection.state.value.size)
   }
