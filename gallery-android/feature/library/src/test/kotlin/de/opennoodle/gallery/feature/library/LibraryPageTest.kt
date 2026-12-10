@@ -100,7 +100,11 @@ class LibraryPageTest {
   }
   private var slots = LibrarySlots(albums = slot("albums"), spaces = slot("spaces"), people = slot("people"), rows = listOf(listRows(model, PhotoList.Archive), listRows(model, PhotoList.Trash), deviceRow(model)))
 
+  /** Until there is content, an idle wait finds no root to wait for and takes two seconds of real time for nothing. */
+  private var shown = false
+
   private fun show(size: DpSize = Phone) {
+    shown = true
     compose.setContent {
       Window(size) {
         scheme = androidx.compose.material3.MaterialTheme.colorScheme
@@ -112,11 +116,11 @@ class LibraryPageTest {
 
   private lateinit var scheme: androidx.compose.material3.ColorScheme
 
-  private fun photos(list: PhotoList, count: Int) = compose.runOnIdle { timelines.open(list.scope, count) }
+  private fun photos(list: PhotoList, count: Int) = if (shown) compose.runOnIdle { timelines.open(list.scope, count) } else timelines.open(list.scope, count)
 
   private fun everything() {
     for (list in PhotoList.entries) photos(list, 3)
-    compose.waitForIdle()
+    if (shown) compose.waitForIdle()
   }
 
   private fun scrollTo(tag: String) = compose.onNodeWithTag("library").performScrollToNode(hasTestTag(tag))
