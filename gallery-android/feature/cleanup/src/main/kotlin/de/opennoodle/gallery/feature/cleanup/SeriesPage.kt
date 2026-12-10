@@ -132,12 +132,14 @@ fun SeriesPage(
       if (result.isApplied) nav.leave()
     }
   }
-  OnBack(BackLayer.Selection, finishing || state.pending > 0) { if (finishing) finishing = false else guard = true }
+  // While marks are being applied, back waits: they could otherwise be discarded or applied twice under the commit.
+  val applying = state.applying != null
+  OnBack(BackLayer.Selection, applying || finishing || state.pending > 0) { if (applying) Unit else if (finishing) finishing = false else guard = true }
   val grid = settings.isGrid(session.queue.wire)
   val what = tr(session.queue.nameKey())
   val title = if (state.isReady && state.total > 0) tr(S.cleanup_session_title, "what" to what, "index" to (state.decided + 1).coerceAtMost(state.total), "total" to state.total) else what
   CleanupPage(
-    title, { if (finishing) finishing = false else if (state.pending > 0) guard = true else nav.leave() }, host,
+    title, { if (applying) Unit else if (finishing) finishing = false else if (state.pending > 0) guard = true else nav.leave() }, host,
     actions = { if (!finishing) DoneButton(state.pending, { finishing = true }, enabled = state.isReady) },
   ) {
     if (!finishing) {

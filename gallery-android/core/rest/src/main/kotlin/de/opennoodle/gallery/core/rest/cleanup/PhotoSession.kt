@@ -325,7 +325,8 @@ class PhotoSession(
   }
 
   private suspend fun apply(completeDay: Boolean, keepRest: Boolean, confirm: Confirm?): ApplyResult {
-    check(state.value.applying == null) { "a commit is already running" }
+    // Asked again while one asks or commits (a second tap, Apply from the close guard): nothing more is done.
+    if (state.value.applying != null) return ApplyResult(ApplyStatus.Cancelled)
     val extraKeep = if (keepRest) untouched() else emptyList()
     val before = book.all
     val order = state.value.photos

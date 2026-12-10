@@ -229,6 +229,31 @@ class CleanupScreenTest {
     assertTrue(server.commits.isEmpty())
   }
 
+  /**
+   * Given a commit the server is slow to answer, when back is pressed twice and the close guard would be offered, then the page stays
+   * on the finish screen until the commit is through: marks cannot be discarded or applied a second time under it.
+   */
+  @Test
+  fun `while marks are being applied, back waits for them`() {
+    showRewind()
+    compose.onNodeWithTag("trash").performClick()
+    compose.onNodeWithTag("done").performClick()
+    server.hold = kotlinx.coroutines.CompletableDeferred()
+    compose.onNodeWithTag("apply-stop").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("applying").assertExists()
+    compose.onNodeWithTag("back").performClick()
+    compose.onNodeWithTag("back").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("discard").assertDoesNotExist()
+    compose.onNodeWithTag("applying").assertExists()
+    assertEquals(0, left)
+    server.hold?.complete(Unit)
+    compose.waitForIdle()
+    assertEquals(1, server.commits.size)
+    assertEquals(1, left)
+  }
+
   @Test
   fun `with no marks, back leaves at once`() {
     showRewind()

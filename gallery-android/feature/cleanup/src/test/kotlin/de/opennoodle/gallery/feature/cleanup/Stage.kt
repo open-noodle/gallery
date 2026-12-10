@@ -87,6 +87,9 @@ class FakeServer : CleanupServer {
   var inSpaces: Set<RemoteId> = emptySet()
   var refuseCalendar: AppError? = null
 
+  /** While set, a commit waits for it: the server is slow. */
+  var hold: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
   override suspend fun calendar(): CleanupCalendar {
     calls += "calendar"
     refuseCalendar?.let { throw AppException(it) }
@@ -104,6 +107,7 @@ class FakeServer : CleanupServer {
   override suspend fun trash() = TrashTotal(4, 9_000_000).also { calls += "trash" }
   override suspend fun commit(queue: CleanupQueue, trash: List<RemoteId>, favorite: List<RemoteId>, keep: List<RemoteId>, completeMonthDay: Int?): CommitResult {
     calls += "commit"
+    hold?.await()
     commits += listOf(queue, trash, favorite, keep, completeMonthDay)
     return CommitResult(trash, favorite.size, keep.size, emptyList())
   }

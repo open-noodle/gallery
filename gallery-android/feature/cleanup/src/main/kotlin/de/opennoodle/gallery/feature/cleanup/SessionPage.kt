@@ -166,8 +166,10 @@ fun SessionPage(
     }
   }
 
-  OnBack(BackLayer.Selection, phase != Phase.Cards || state.pending > 0) {
-    when (phase) {
+  // While marks are being applied, back waits: they could otherwise be discarded or applied twice under the commit.
+  val applying = state.applying != null
+  OnBack(BackLayer.Selection, applying || phase != Phase.Cards || state.pending > 0) {
+    if (!applying) when (phase) {
       Phase.Review -> phase = Phase.Finish
       Phase.Finish -> phase = Phase.Cards
       Phase.Done -> nav.leave()
@@ -179,7 +181,7 @@ fun SessionPage(
   val what = session.key.monthDay?.let { dayName(it) } ?: tr(session.key.queue.nameKey())
   val title = if (state.isReady && state.total > 0) tr(S.cleanup_session_title, "what" to what, "index" to (state.decided + 1).coerceAtMost(state.total), "total" to state.total) else what
   CleanupPage(
-    title, { if (state.pending > 0 && phase == Phase.Cards) guard = true else if (phase == Phase.Cards || phase == Phase.Done) nav.leave() else phase = Phase.Cards }, host,
+    title, { if (applying) Unit else if (state.pending > 0 && phase == Phase.Cards) guard = true else if (phase == Phase.Cards || phase == Phase.Done) nav.leave() else phase = Phase.Cards }, host,
     actions = {
       if (phase == Phase.Cards) {
         DoneButton(state.pending, { phase = Phase.Finish }, enabled = state.isReady)
