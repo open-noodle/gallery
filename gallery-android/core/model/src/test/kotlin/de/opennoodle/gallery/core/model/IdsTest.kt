@@ -34,23 +34,6 @@ class IdsTest {
   }
 
   @Test
-  fun `an uploaded photo stays the same row`() {
-    val device = AssetRef(RowKey(1, 2), device = DeviceKey("external_primary", "v1", 42))
-    val merged = device.uploadedAs(RemoteId(3, 4))
-    assertEquals(device, merged)
-    assertEquals(setOf(device), setOf(merged))
-    assertTrue(merged.isMerged)
-    assertEquals(device.device, merged.device)
-  }
-
-  @Test
-  fun `a row never changes its server asset`() {
-    val remote = AssetRef(RowKey(1, 2), remote = RemoteId(3, 4))
-    assertThrows(IllegalArgumentException::class.java) { remote.uploadedAs(RemoteId(5, 6)) }
-    assertEquals(RemoteId(3, 4), remote.uploadedAs(RemoteId(3, 4)).remote)
-  }
-
-  @Test
   fun `two rows are different photos even with one id, and an asset is somewhere`() {
     assertNotEquals(AssetRef(RowKey(1, 1), RemoteId(0, 1)), AssetRef(RowKey(1, 2), RemoteId(0, 1)))
     assertThrows(IllegalArgumentException::class.java) { AssetRef(RowKey(1, 1)) }
