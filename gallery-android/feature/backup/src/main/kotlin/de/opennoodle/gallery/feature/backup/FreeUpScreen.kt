@@ -39,11 +39,13 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -74,6 +76,9 @@ import de.opennoodle.gallery.ui.design.components.largePageBottom
 import de.opennoodle.gallery.ui.design.components.largePageTop
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 // Free up space (slice 33): one page, as the iOS app has it. Choices first (the cutoff, then what stays), then the scan and its result,
 // a preview of every photo that would go, and the removal, which Android asks about 2,000 at a time.
@@ -100,7 +105,7 @@ fun FreeUpScreen(state: FreeUpPageState, actions: FreeUpActions, modifier: Modif
   var albums by rememberSaveable { mutableStateOf(false) }
   var asking by rememberSaveable { mutableStateOf(false) }
   val busy = state.stage is FreeUpStage.Scanning || state.stage is FreeUpStage.Removing
-  LargePage(tr(S.free_up_space), actions::back, modifier) {
+  LargePage(tr(S.free_up_space_title), actions::back, modifier) {
     Column(
       Modifier.fillMaxSize().verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
         .padding(start = 14.dp, end = 14.dp, top = largePageTop(), bottom = largePageBottom()).testTag("free-up"),
@@ -114,7 +119,7 @@ fun FreeUpScreen(state: FreeUpPageState, actions: FreeUpActions, modifier: Modif
             ActionRow(null, presetLabel(days), "preset:$days", selected = state.preset == days, enabled = !busy) { actions.keep(days) }
           }
           val custom = state.settings.cutoffDays?.takeIf { state.preset == null }
-          ActionRow(null, tr(S.custom_date), "custom-date", sub = custom?.let { presetLabel(it) }, selected = custom != null, enabled = !busy) { picking = true }
+          ActionRow(null, tr(S.custom_date), "custom-date", sub = custom?.let { cutoffDay(it) }, selected = custom != null, enabled = !busy) { picking = true }
         }
         GroupHeading(tr(S.keep_on_device))
         Text(tr(S.keep_description), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
@@ -153,6 +158,15 @@ fun FreeUpScreen(state: FreeUpPageState, actions: FreeUpActions, modifier: Modif
 
 @Composable
 private fun Hint(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+
+/** The day a custom cutoff falls on, as the phone writes dates: a count of days back read "0 days" for today. */
+@Composable
+private fun cutoffDay(daysBack: Int): String {
+  val locale = LocalConfiguration.current.locales[0]
+  return remember(daysBack, locale) {
+    DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale).format(LocalDate.now().minusDays(daysBack.toLong()))
+  }
+}
 
 @Composable
 private fun presetLabel(days: Int): String =

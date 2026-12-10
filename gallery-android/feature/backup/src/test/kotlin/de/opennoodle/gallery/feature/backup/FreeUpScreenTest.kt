@@ -74,6 +74,17 @@ class FreeUpScreenTest {
     assertEquals(listOf("keep 365"), done)
   }
 
+  /** A custom cutoff names its day, not a count of days back: today read "0 days" (owner's phone, 2026-12-06). */
+  @Test
+  fun `a custom cutoff shows the date it falls on`() {
+    page(FreeUpStage.Choosing, FreeUpSettings(cutoffDays = 0))
+    show("custom-date")
+    node("custom-date").assertIsSelected()
+    val today = java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG).format(java.time.LocalDate.now())
+    compose.onNodeWithText(today, substring = true).assertExists()
+    compose.onNodeWithText("0 days").assertDoesNotExist()
+  }
+
   @Test
   fun `the chosen preset, the kept type and favorites show, and each choice is passed on`() {
     page(FreeUpStage.Choosing, FreeUpSettings(keep = FreeUpKeep.Photos, keptAlbums = setOf(DeviceAlbumId("external_primary", "WhatsApp Images")), cutoffDays = 90))

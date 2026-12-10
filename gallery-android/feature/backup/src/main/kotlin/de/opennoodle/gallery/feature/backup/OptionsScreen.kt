@@ -98,7 +98,7 @@ interface OptionsActions {
 /** Null [onBack]: beside the list of settings. */
 @Composable
 fun OptionsScreen(state: BackupOptions?, actions: OptionsActions, modifier: Modifier = Modifier, hasBack: Boolean = true) {
-  LargePage(tr(S.backup_options), if (hasBack) actions::back else null, modifier) {
+  LargePage(tr(S.backup_options_title), if (hasBack) actions::back else null, modifier) {
     if (state == null) return@LargePage
     Reading {
       Group {

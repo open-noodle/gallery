@@ -180,7 +180,7 @@ private fun Status(state: StatusState, said: Said, actions: StatusActions) {
     }
   }
   LargePage(tr(S.backup), actions::back, actions = {
-    RoundButton(Icons.Tune, tr(S.backup_options), "options") { actions.open(BackupPart.Options) }
+    RoundButton(Icons.Tune, tr(S.backup_options_title), "options") { actions.open(BackupPart.Options) }
   }) {
     BoxWithConstraints(Modifier.fillMaxSize().testTag("case:${said.case}").windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
       if (said.case == Case.Loading) return@BoxWithConstraints
@@ -489,7 +489,7 @@ private fun More(state: StatusState, actions: StatusActions) {
       StatusIcons.FactCheck, tr(S.backup_check), "verify",
       sub = if (away) tr(S.backup_needs_server) else if (verified == null) tr(S.backup_check_sub) else tr(S.backup_check_last, "time" to moments.past(verified, situation.now)),
     ) { actions.open(BackupPart.Verify) }
-    ActionRow(Icons.Tune, tr(S.backup_options), "open-options", sub = tr(S.backup_options_sub)) { actions.open(BackupPart.Options) }
+    ActionRow(Icons.Tune, tr(S.backup_options_title), "open-options", sub = tr(S.backup_options_sub)) { actions.open(BackupPart.Options) }
   }
 }
 

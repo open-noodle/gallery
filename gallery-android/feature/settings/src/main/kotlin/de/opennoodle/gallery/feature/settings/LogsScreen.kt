@@ -197,7 +197,7 @@ private fun Entry(entry: LogEntry, zone: ZoneId, onOpen: () -> Unit) {
 
 @Composable
 private fun Detail(entry: LogEntry, zone: ZoneId, onCopy: (String) -> Unit, modifier: Modifier, onBack: () -> Unit) {
-  LargePage(tr(S.log_detail_title), onBack, modifier) {
+  LargePage(tr(S.log_detail_page_title), onBack, modifier) {
     LazyColumn(
       Modifier.fillMaxSize().testTag("log-detail"),
       contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = largePageTop(), bottom = largePageBottom()),

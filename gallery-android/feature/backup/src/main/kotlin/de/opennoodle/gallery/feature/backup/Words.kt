@@ -148,7 +148,7 @@ internal val Remedy.label: StringKey
   get() = when (this) {
     Remedy.TurnOn -> S.backup_turn_on
     Remedy.ChooseAlbums -> S.backup_choose
-    Remedy.Options -> S.backup_options
+    Remedy.Options -> S.backup_options_title
     Remedy.SeeFailed -> S.backup_see_why
     Remedy.SeeAttention, Remedy.SeeTrash -> S.backup_look
     Remedy.TryNow -> S.backup_try_now
