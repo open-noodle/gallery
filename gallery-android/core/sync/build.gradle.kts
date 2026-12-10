@@ -36,4 +36,5 @@ val scaleTest = tasks.register<Test>("scaleTest") {
   maxHeapSize = "128m"
   testLogging.showStandardStreams = true
 }
-tasks.check { dependsOn(scaleTest) }
+// Minutes on a shared runner: in `check` only with -Pscale, which the nightly workflow passes.
+if (providers.gradleProperty("scale").isPresent) tasks.check { dependsOn(scaleTest) }

@@ -10,7 +10,7 @@ class PureBenchmarkTest {
   private var runs = 0
 
   /** Every call of the body takes what `cost` says, by the clock. */
-  private fun benchmark() = PureBenchmark(nanoTime = { clock })
+  private fun benchmark() = PureBenchmark(nanoTime = { clock }, timed = true)
 
   private fun spend(ms: Double) {
     runs++
@@ -56,5 +56,13 @@ class PureBenchmarkTest {
   @Test
   fun `work too small to time is refused, not passed`() {
     assertThrows(AssertionError::class.java) { benchmark().assertGrowth("nothing", 1, 10, atMost = 20.0) { spend(.00001) } }
+  }
+
+  @Test
+  fun `without -Pscale the body runs once and is not timed`() {
+    PureBenchmark(nanoTime = { clock }, timed = false).assertWithin("index", 10.0) { spend(11.0) }
+    assertEquals(1, runs)
+    PureBenchmark(nanoTime = { clock }, timed = false).assertGrowth("index", 1_000, 10_000, atMost = 20.0) { n -> spend(n / 1000.0 * n / 1000.0) }
+    assertEquals(3, runs)
   }
 }

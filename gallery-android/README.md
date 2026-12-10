@@ -23,6 +23,7 @@ Needs JDK 21, Node, Python 3.11 and `jq` on the PATH (mise provides the first tw
 | `mise //gallery-android:e2e` | sign-in against those servers on the emulator `ANDROID_SERIAL` names |
 | `GNA_TESTSERVERS=1 ./gradlew :core:rest:test :core:sync:test :core:backup:test` | sign-in, sync and backup against the same servers, without a device |
 | `./gradlew :core:sync:scaleTest` | syncs of 100,000 and more photos in little memory, with their numbers |
+| `./gradlew check -Pscale` | the slower tier as well, as the nightly workflow runs it: `scaleTest` and the wall-clock bounds of `PureBenchmark`, which otherwise run their bodies once |
 | `tools/device-index.sh` | the device index on the emulator `ANDROID_SERIAL` names: the real media store, permissions taken away, deaths, a reboot, a rebuilt store; `numbers 20000` for timings. Empties its camera folder |
 | `tools/device-backup.sh` | backup on the emulator `ANDROID_SERIAL` names: the real media store, edits, a kill in the middle of an upload. `GNA_VARIANT` is the server |
 | `./gradlew :core:backup:test --tests '*FaultTest*' -Pruns=1000` | more random worlds of failures; `-Pseed=…` is one of them again, `-Pfirst=…` where they begin |
