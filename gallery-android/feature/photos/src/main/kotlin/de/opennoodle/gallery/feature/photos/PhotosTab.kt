@@ -167,7 +167,10 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: PhotosPictures, modif
   val told = rememberTitleDates(timeline, snapshot, settings.dayHeadings)
   val selectedText = if (count > 0) tr(S.selected_count, "count" to count) else null
   val options = displayOptions(state, settings, timeline, overview, model, hasLane = hooks.lane != null)
-  val overviewTitle = rememberOverviewInTab(host, overview, index)
+  // Tapped again, or its mark tapped: All, and then its top (iOS `PhotosPage.again`). Years and Months stay where they were.
+  val overviewTitle = rememberOverviewInTab(host, overview, index) {
+    if (overview.current == Grouping.All) timeline.scrollToTop() else overview.choose(Grouping.All)
+  }
   val all = overview.current == Grouping.All
   val stands = count == 0 && all && atTop
   val overPhotos = all && snapshot != null && snapshot.size > 0 && underTitle
@@ -200,14 +203,6 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: PhotosPictures, modif
       host.selecting = false
     }
   }
-  // Tapped again, or its mark tapped: All, and then its top (iOS `PhotosPage.again`).
-  LaunchedEffect(host, timeline, overview) {
-    host.taps.collect {
-      if (!it.again) return@collect
-      if (overview.current == Grouping.All) timeline.scrollToTop() else overview.choose(Grouping.All)
-    }
-  }
-
   // Chosen in the settings, it starts there again.
   LaunchedEffect(settings.density, settings.tilesPerRow) { if (settings.density == null) timeline.snapTo(Levels.of(settings.tilesPerRow)) }
 

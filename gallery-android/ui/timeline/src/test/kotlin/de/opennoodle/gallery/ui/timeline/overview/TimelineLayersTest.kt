@@ -521,13 +521,27 @@ class TimelineLayersTest {
   private val back = BackOrder()
   private var title: TabTitle? = null
 
-  private fun showInTab() {
+  private fun showInTab(onAgain: (() -> Unit)? = null) {
     compose.setContent {
       stage.Show { index ->
-        CompositionLocalProvider(LocalBackOrder provides back) { title = rememberOverviewInTab(host, stage.state, index, stage.flags) }
+        CompositionLocalProvider(LocalBackOrder provides back) { title = rememberOverviewInTab(host, stage.state, index, stage.flags, onAgain) }
       }
     }
     compose.waitForIdle()
+  }
+
+  @Test fun `a tab that answers a second tap itself is the only one that does`() {
+    stage.reduced = true
+    var agains = 0
+    showInTab { agains++ }
+    choose(Grouping.Months)
+    scrollMonths(index().months[60])
+    val y = idle { state.months!!.scroll.y }
+    assertTrue(y > 0f)
+    compose.runOnIdle { host.tap(TabTap(again = true)) }
+    compose.waitForIdle()
+    assertEquals(1, agains)
+    assertEquals("the Months stay where they were", y, idle { state.months!!.scroll.y }, 0f)
   }
 
   @Test fun `the dock's Years, Months, All is this page's`() {
