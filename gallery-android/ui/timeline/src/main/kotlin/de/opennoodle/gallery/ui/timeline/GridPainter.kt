@@ -1340,12 +1340,18 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
   private class Title(val layout: GridLayout, val text: TextLayer, val sub: TextLayer)
 
   private val titles = SparseArray<Title>()
-  private val thisYear = LocalDate.now().year
+  /** A day of this year is headed without its year: read as headings are drawn, as the grid may stay open into the next one. */
+  private var thisYear = 0
 
   private fun headings(grid: DrawnGrid, snapshot: IndexSnapshot) {
     val layout = grid.layout
     if (layout.arrangement != Arrangement.Headings) return
     val words = words ?: return
+    val year = LocalDate.now().year
+    if (year != thisYear) {
+      thisYear = year
+      titles.clear()
+    }
     var section = layout.sectionAt(-grid.originY)
     while (section < layout.sections && layout.tops[section] < model.metrics.height - grid.originY) {
       val start = layout.starts[section]
