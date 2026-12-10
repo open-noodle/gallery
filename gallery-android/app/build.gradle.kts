@@ -38,7 +38,8 @@ android {
     // Casting needs no Google library (app/cast); a build may still leave it out, and then shows no way to it.
     buildConfigField("boolean", "CAST", providers.gradleProperty("gallery.cast").orElse("true").get())
   }
-  // Previews have their own key. Without one in the environment the debug key signs, so a build always installs.
+  // Previews have their own key. Without one in the environment the debug key signs, so a build always installs; a store build
+  // without one fails instead (releaseSigningKeyCheck).
   signingConfigs {
     create("preview") {
       val keystore = env("GALLERY_PREVIEW_KEYSTORE").orNull
@@ -132,6 +133,17 @@ androidComponents.onVariants { variant ->
     val licenses = licenses("licensesCheck", records = false)
     licenses.configure { description = "Fails when the list of licenses is not the one of what the app contains." }
     tasks.named("check") { dependsOn(alignment, contents, licenses) }
+    // The debug key stands in for a preview's own only: a store build without its key is refused, not signed with the debug key.
+    val storeId = env("GALLERY_ANDROID_APPLICATION_ID").orNull?.takeIf { it != "de.opennoodle.gallery.preview" }
+    if (storeId != null && env("GALLERY_PREVIEW_KEYSTORE").orNull == null) {
+      val refusal = "A release of $storeId needs its key: GALLERY_PREVIEW_KEYSTORE is not set, and the debug key does not sign it."
+      val key = tasks.register("releaseSigningKeyCheck") {
+        group = "verification"
+        description = "Fails on a store release without its signing key."
+        doLast { throw GradleException(refusal) }
+      }
+      tasks.matching { it.name in setOf("package$name", "package${name}Bundle", "sign${name}Bundle") }.configureEach { dependsOn(key) }
+    }
     tasks.register<RecordApkSize>("recordApkSize") {
       group = "verification"
       description = "Adds the release size to bench/apk-size.tsv under -Plabel=…"
