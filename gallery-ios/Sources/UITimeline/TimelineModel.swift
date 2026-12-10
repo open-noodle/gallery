@@ -22,11 +22,8 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
 
   public private(set) var mode = TimelineMode.all
   var depth = 2.0
-  /// The layers that exist now: the one shown, and every one opened since. Building Months or Years again for each change held
-  /// the main thread 35 to 60 ms as it began to move; kept, a hidden one costs about 11 MB and stays that size, since it holds
-  /// only the cards around its own place (iPhone 17 Pro Max, 2026-12-10). A memory warning drops all but the one shown.
+  /// The layers that exist now: the one shown, and during a change the one it comes from.
   var live: Set<Int> = [2]
-  @ObservationIgnored private nonisolated(unsafe) var warned: NSObjectProtocol?
   var focus = UnitPoint.center
   /// What is at the top: the same in all three views.
   @ObservationIgnored private var topKey: RowKey?
@@ -126,16 +123,6 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
       read: { [weak self] in
         MainActor.assumeIsolated { self.map { $0.index.size > 0 ? $0.index.month($0.top) : -1 } ?? -1 }
       }, show: { [weak self] m in MainActor.assumeIsolated { self?.show(month: m) } })
-    warned = NotificationCenter.default.addObserver(
-      forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main
-    ) { [weak self] _ in MainActor.assumeIsolated { self?.dropHiddenViews() } }
-  }
-
-  deinit { if let warned { NotificationCenter.default.removeObserver(warned) } }
-
-  /// Only the view shown stays, unless a change is under way.
-  func dropHiddenViews() {
-    if depth == Double(mode.rawValue) { live = [mode.rawValue] }
   }
 
   /// Also while photos fly into the bar, which would leave under them.
@@ -382,6 +369,8 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
     DispatchQueue.main.async { [self] in
       withAnimation(p.move(Motion.depth)) {
         depth = Double(to.rawValue)
+      } completion: { [self] in
+        if mode == to { live = [to.rawValue] }
       }
     }
     setTitle(force: true)
