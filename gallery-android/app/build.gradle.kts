@@ -229,3 +229,9 @@ dependencies {
   androidTestImplementation(libs.test.runner)
   androidTestImplementation(libs.uiautomator)
 }
+
+// Without a preview key the release borrows the debug key, which the debug signing check creates on a machine that has none yet
+// (a CI runner): without this order the release's check can run first and find no file.
+if (env("GALLERY_PREVIEW_KEYSTORE").orNull == null) {
+  tasks.matching { it.name == "validateSigningRelease" }.configureEach { dependsOn("validateSigningDebug") }
+}

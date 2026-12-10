@@ -38,6 +38,15 @@ tasks.withType<Test>().configureEach {
   systemProperty("java.net.preferIPv4Stack", "true")
   // Of a whole runTest, in real time, when the machine has more to do than it can.
   systemProperty("kotlinx.coroutines.test.default_timeout", "10m")
+  // On a CI runner, each test's start and end are in the log, so a test that hangs is named; and a task that runs far longer than
+  // it does on a laptop stops with what it has instead of taking the whole job with it.
+  if (providers.environmentVariable("CI").isPresent) {
+    testLogging {
+      events("started", "failed", "skipped")
+      exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+    timeout = java.time.Duration.ofMinutes(25)
+  }
 }
 
 tasks.matching { it.name == "check" }.configureEach { dependsOn(moduleGraph, motion) }
