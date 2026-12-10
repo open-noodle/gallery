@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.device
 
+import de.opennoodle.gallery.core.api.Backoff
 import de.opennoodle.gallery.core.api.DeviceIndexStore
 import de.opennoodle.gallery.core.api.DeviceOriginals
 import de.opennoodle.gallery.core.api.HashFailure
@@ -137,8 +138,7 @@ class DeviceHasher(
     }
 
     private fun failed(job: HashJob, reason: HashFailure): HashResult {
-      val wait = (FIRST_WAIT shl (job.attempts * 2).coerceAtMost(20)).coerceAtMost(LAST_WAIT)
-      return HashResult.Failed(reason, clock() + wait, giveUp = job.attempts + 1 >= GIVE_UP)
+      return HashResult.Failed(reason, clock() + Backoff.wait(job.attempts + 1), giveUp = job.attempts + 1 >= GIVE_UP)
     }
 
     private suspend fun flush() {
@@ -148,7 +148,7 @@ class DeviceHasher(
       results.clear()
     }
 
-    private suspend fun untilRetry(): Duration? = store.nextRetry(account)?.let { (it - clock()).coerceIn(1_000, LAST_WAIT).milliseconds }
+    private suspend fun untilRetry(): Duration? = store.nextRetry(account)?.let { (it - clock()).coerceIn(1_000, Backoff.LONGEST).milliseconds }
   }
 
   private companion object {
@@ -156,9 +156,6 @@ class DeviceHasher(
     const val BATCH = 32
     val FLUSH = 500.milliseconds
 
-    /** 5 s, 20 s, 80 s, … to a day. */
-    const val FIRST_WAIT = 5_000L
-    const val LAST_WAIT = 86_400_000L
     const val GIVE_UP = 5
     const val TRUST = 3
     val OUTDATED = setOf(HashFailure.Changing, HashFailure.NotOnDevice)
