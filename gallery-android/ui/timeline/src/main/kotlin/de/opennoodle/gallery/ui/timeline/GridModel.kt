@@ -317,6 +317,22 @@ class GridModel(
     return scroll - before
   }
 
+  /** Puts [anchor]'s photo back where it stood, its offset kept; under the header when it has none. False: it is not in the list. */
+  fun stand(anchor: TimelineAnchor): Boolean {
+    val at = snapshot?.takeIf { hasPhotos } ?: return false
+    val position = at.positionOf(anchor)
+    if (position < 0) return false
+    if (anchor.offset == UNDER_HEADER) {
+      jumpTo(position)
+      return true
+    }
+    if (isZooming) finishZoom(nearest())
+    leaving.clear()
+    layouts[settled] = layout().shifted(0)
+    scroll = (layout().top(position) - anchor.offset).coerceIn(0.0, maxScroll())
+    return true
+  }
+
   /** Puts a photo, with its heading when it is the first below it, just under the header. */
   fun jumpTo(position: Int) {
     if (!hasPhotos || position !in 0 until size) return

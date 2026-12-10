@@ -122,20 +122,26 @@ class TimelineState internal constructor(level: Int?, private var anchor: Timeli
   /** Where it goes once there are photos. */
   private var wanted: TimelineAnchor? = null
 
+  internal val isWanted get() = wanted != null
+
   /** Puts [row] at the top once the next list is shown, not in this one: a search shown in the grid's place, or ended. */
-  fun showNext(row: RowKey, day: Int) {
-    wanted = TimelineAnchor(row, day, GridModel.UNDER_HEADER)
+  fun showNext(row: RowKey, day: Int) = showNext(TimelineAnchor(row, day, GridModel.UNDER_HEADER))
+
+  /** Puts [anchor]'s photo where it stood, its offset kept, once the next list is shown. */
+  fun showNext(anchor: TimelineAnchor) {
+    wanted = anchor
+  }
+
+  /** Where the grid stands to the pixel, to be put back there by [showNext]: at the very top, its first photo under the header. */
+  fun standing(): TimelineAnchor? {
+    val grid = view?.model?.takeIf { it.hasPhotos } ?: return anchor
+    return grid.anchor() ?: grid.snapshot!!.anchorAt(0, GridModel.UNDER_HEADER)
   }
 
   /** Goes where it was asked to while another list was shown, now that its photos are there. */
   internal fun landWanted() {
     val to = wanted ?: return
-    val grid = view ?: return
-    val position = grid.model.takeIf { it.hasPhotos }?.snapshot?.positionOf(to) ?: -1
-    if (position >= 0) {
-      grid.jumpTo(position)
-      wanted = null
-    }
+    if (view?.stand(to) == true) wanted = null
   }
 
   internal fun attach(view: TimelineView) {
@@ -285,7 +291,11 @@ fun Timeline(
         if (shown.list != list || shown.snapshot !== snapshot) {
           val afresh = shown.list != null && shown.list != list
           val isFirst = snapshot != null && snapshot.size > 0 && !state.wasSeen
-          grid.submit(snapshot, if (afresh || snapshot == null || snapshot.size == 0) null else state.takeAnchor(), afresh, wave = isFirst, fit = isFirst)
+          // A place asked for while another list was shown (a search began or ended, search spec 4.1): the new list is laid out
+          // there at once, not swapped in where the last one stood and moved on the next frame, which would draw, and ask pictures
+          // for, photos nobody is going to see.
+          val going = snapshot != null && snapshot.size > 0 && !afresh && state.isWanted && grid.model.snapshot.let { it != null && it.size > 0 }
+          grid.submit(snapshot, if (afresh || snapshot == null || snapshot.size == 0) null else state.takeAnchor(), afresh || going, wave = isFirst, fit = isFirst)
           if (snapshot != null) shown.list = list
           shown.snapshot = snapshot
           if (isFirst) state.wasSeen = true
@@ -300,8 +310,8 @@ fun Timeline(
   if (sink != null) DisposableEffect(state, sink) {
     val held = sink(
       object : GridPlace {
-        override fun position() = state.position()
-        override fun show(anchor: TimelineAnchor) = state.showNext(anchor.row, anchor.day)
+        override fun position() = state.standing()
+        override fun show(anchor: TimelineAnchor) = state.showNext(anchor)
       },
     )
     onDispose { held.close() }

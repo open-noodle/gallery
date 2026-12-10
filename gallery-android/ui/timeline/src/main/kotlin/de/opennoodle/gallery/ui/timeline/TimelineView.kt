@@ -452,6 +452,15 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     if (model.reveal(position)) scrolledBySelf()
   }
 
+  /** Puts [anchor]'s photo back where it stood. False: it is not in the list. */
+  internal fun stand(anchor: TimelineAnchor): Boolean {
+    scroller.abortAnimation()
+    painter.finishReflow()
+    if (!model.stand(anchor)) return false
+    scrolledBySelf()
+    return true
+  }
+
   /** Puts a photo under the header, as after a tap on its month. */
   fun jumpTo(position: Int) {
     scroller.abortAnimation()

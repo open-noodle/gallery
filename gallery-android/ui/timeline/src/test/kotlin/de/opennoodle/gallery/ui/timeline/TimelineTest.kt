@@ -319,6 +319,32 @@ class TimelineTest {
     assertEquals("a photo that is gone is found by its day", list.days[1200], stage.state.position()!!.day)
   }
 
+  @Test fun `a search's few results shown in the grid's place, and taken away again, leave the photos where they stood`() {
+    val list = photos(5000)
+    stage.snapshot = list
+    compose.setContent { stage.Show() }
+    compose.waitForIdle()
+    compose.runOnIdle { stage.state.show(list.key(2500), list.days[2500]) }
+    compose.waitForIdle()
+    // Part of a row further, as a thumb leaves it.
+    compose.runOnIdle { view.model.scrollTo(view.model.scroll + 37.0); view.invalidate() }
+    compose.waitForIdle()
+    val stood = stage.state.standing()!!
+    val top = view.rectOf(stood.row)!!.top
+    // The search's answer, other photos than the page's, put at their top.
+    val results = snapshotOf(longArrayOf(90_001, 90_002, 90_003)) { list.days[0] }
+    compose.runOnIdle { stage.state.showNext(results.key(0), results.days[0]) }
+    stage.snapshot = results
+    compose.waitForIdle()
+    assertEquals(results.key(0), stage.state.position()!!.row)
+    // The search ends: the page's photos, where they were.
+    compose.runOnIdle { stage.state.showNext(stood) }
+    stage.snapshot = list
+    compose.waitForIdle()
+    assertEquals(stood.row, stage.state.standing()!!.row)
+    assertEquals("to the pixel", top, view.rectOf(stood.row)!!.top, 1f)
+  }
+
   @Test fun `put somewhere before there are photos it goes there when they come`() {
     val list = photos(5000)
     val tester = StateRestorationTester(compose)
