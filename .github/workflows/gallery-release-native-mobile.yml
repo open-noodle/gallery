@@ -82,6 +82,7 @@ jobs:
       run:
         working-directory: ./gallery-ios
     env:
+      # GALLERY_IDENTITY=gallery (Config/Signing.xcconfig) builds this id, the Flutter app's group and its schemes.
       APP_ID: de.opennoodle.gallery
       VERSION: ${{ needs.validate.outputs.version }}
       BUILD: ${{ needs.validate.outputs.build }}
@@ -155,11 +156,15 @@ jobs:
             -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${API_KEY_ID}.p8" \
             -authenticationKeyID "$API_KEY_ID" -authenticationKeyIssuerID "$API_KEY_ISSUER_ID" \
-            APP_ID="$APP_ID" GROUP_ID="group.$APP_ID" DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            GALLERY_IDENTITY=gallery DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" \
             archive >"$RUNNER_TEMP/archive.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/archive.log" | head -30; exit 1; }
           tail -3 "$RUNNER_TEMP/archive.log"
-          plutil -extract CFBundleIdentifier raw "$RUNNER_TEMP/Gallery.xcarchive/Products/Applications/GalleryPreview.app/Info.plist"
+          built=$(plutil -extract CFBundleIdentifier raw "$RUNNER_TEMP"/Gallery.xcarchive/Products/Applications/*.app/Info.plist)
+          if [ "$built" != "$APP_ID" ]; then
+            echo "::error::The archive is $built, not $APP_ID"
+            exit 1
+          fi
 
       - name: Upload to TestFlight
         env:
