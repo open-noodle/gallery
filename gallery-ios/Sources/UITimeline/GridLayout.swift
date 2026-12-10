@@ -264,6 +264,11 @@ public struct Density: Sendable {
     )
   }
 
+  /// Pixels per point a page is drawn at. From 36-point cells down, two are as sharp as the eye reads a photo that small,
+  /// and a page drawn at three takes more than twice the memory: a pinch holds two levels of pages at once, and on a
+  /// three-times phone they were most of its peak (pinch z2 to z5 on an iPhone 17 Pro Max: 269 to 324 MB, 196 to 264 at two).
+  static func pageScale(_ level: Int, _ screen: Double) -> Double { level >= 4 ? min(2, screen) : screen }
+
   /// Pixels of the picture a cell wants: the three sizes thumbnails come in.
   static func tier(_ cell: Double, _ scale: Double) -> Int { cell * scale <= 130 ? 0 : cell * scale <= 400 ? 1 : 2 }
   static func radius(_ cell: Double) -> Double { ((cell - 48) / 60).clamped(0, 1) * 8 }

@@ -20,7 +20,9 @@ final class PageLayer: Still {
   init(_ p: Page, gapMask: CGImage?, scale: CGFloat) {
     page = p
     super.init()
-    let size = CGSize(width: Double(p.width) / scale, height: Double(p.height) / scale)
+    // The page may be drawn at fewer pixels than the screen has (`Density.pageScale`); the gaps between its cells are drawn
+    // at the screen's, so the grid stays sharp.
+    let size = CGSize(width: Double(p.width) / p.scale, height: Double(p.height) / p.scale)
     bounds = CGRect(origin: .zero, size: size)
     anchorPoint = .zero
     colors.contents = p.tiny
@@ -29,13 +31,13 @@ final class PageLayer: Still {
     addSublayer(colors)
     if let m = gapMask {
       gaps.contents = m
-      gaps.contentsRect = CGRect(x: 0, y: 0, width: 1, height: min(1, Double(p.height) / Double(m.height)))
+      gaps.contentsRect = CGRect(x: 0, y: 0, width: 1, height: min(1, size.height / (Double(m.height) / scale)))
       gaps.frame = bounds
       addSublayer(gaps)
     }
     photo.frame = bounds
     photo.contentsGravity = .topLeft
-    photo.contentsScale = scale
+    photo.contentsScale = p.scale
     photo.isOpaque = true
     photo.isHidden = true
     addSublayer(photo)
@@ -78,9 +80,8 @@ final class PageLayer: Still {
           l = m
         } else {
           l = Still()
-          let r = page.rect(n)
-          l.frame = CGRect(
-            x: r.minX / look.scale, y: r.minY / look.scale, width: r.width / look.scale, height: r.height / look.scale)
+          let r = page.rect(n), ps = page.scale
+          l.frame = CGRect(x: r.minX / ps, y: r.minY / ps, width: r.width / ps, height: r.height / ps)
           addSublayer(l)
           marked[n] = l
         }
@@ -458,7 +459,7 @@ final class LevelLayer: Still {
 
   @MainActor private func page(_ view: GridView, _ span: GridLayout.PageSpan) -> PageLayer {
     if let l = pages[span.first] { return l }
-    let l = PageLayer(Page(g, span, Double(view.look.scale)), gapMask: gapMask, scale: view.look.scale)
+    let l = PageLayer(Page(g, span, Density.pageScale(level, Double(view.look.scale))), gapMask: gapMask, scale: view.look.scale)
     l.position = CGPoint(x: 0, y: span.top - base)
     l.mark(view.ticked, view.veiled, view.veils, view.look)
     pageBox.addSublayer(l)
