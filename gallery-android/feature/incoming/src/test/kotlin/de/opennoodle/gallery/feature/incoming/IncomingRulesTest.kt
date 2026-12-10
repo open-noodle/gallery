@@ -23,6 +23,9 @@ class IncomingRulesTest {
       // Android reaches a provider through a user's number before its name: still this app's own.
       "content" to "0@de.opennoodle.gallery.preview.files",
       "content" to "10@de.opennoodle.gallery.preview.locked",
+      // Android takes the name after the last '@' (ContentProvider.getAuthorityWithoutUserId), whatever comes before it.
+      "content" to "x@0@de.opennoodle.gallery.preview.files",
+      "content" to "@@de.opennoodle.gallery.preview.locked",
       "content" to null,
       "content" to "",
       "http" to "evil.com",

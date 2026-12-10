@@ -235,6 +235,22 @@ class ConnectScreenTest {
   }
 
   @Test
+  fun `same server or another is asked with who and where, and each answer is the one it says`() {
+    val question = frame to state(login(), question = Question.SameServer("https://photos.example.net", "Sam"))
+    show(question)
+    compose.onNode(isDialog()).assertExists()
+    compose.onNodeWithText("Is this the same server?").assertExists()
+    compose.onNodeWithText("Sam signed in at another address before", substring = true).assertExists()
+    compose.onNodeWithText("If https://photos.example.net is the same server", substring = true).assertExists()
+    compose.onNodeWithText("Same server").assertExists()
+    node("confirm").performClick()
+    compose.onNodeWithText("Another server").assertExists()
+    node("other").performClick()
+    // Only "Same server" keeps the account of the other address: the other answer keeps the two apart.
+    assertEquals(listOf("answer true", "answer false"), actions.done)
+  }
+
+  @Test
   fun `a server that asks for a certificate leads to where it is chosen`() {
     show("handshake")
     tap("certificate")

@@ -29,10 +29,11 @@ object IncomingRules {
 
   /**
    * A file of another app's, which it gave this one: `content:` only, never one of this app's own providers ([own]).
-   * Android reaches a provider through a user's number too (`0@name`), so the name is compared without it.
+   * Android reaches a provider through a user's number too (`0@name`), so the name is compared without it, cut where Android
+   * cuts it: after the last `@` (`ContentProvider.getAuthorityWithoutUserId`).
    */
   fun mayRead(scheme: String?, authority: String?, own: Set<String>): Boolean {
-    val name = authority?.substringAfter('@')
+    val name = authority?.substringAfterLast('@')
     return scheme.equals("content", ignoreCase = true) && !name.isNullOrEmpty() && own.none { it.equals(name, ignoreCase = true) }
   }
 
