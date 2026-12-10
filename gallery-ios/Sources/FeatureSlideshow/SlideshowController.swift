@@ -5,6 +5,7 @@ import CoreModel
 import GalleryImages
 import GalleryStrings
 import SwiftUI
+import UIDesign
 import UIKit
 import UIMotion
 import UITimeline
@@ -158,7 +159,7 @@ public final class SlideshowController: UIViewController, SlideshowStage {
     observers = []
     front = nil
     leaving = []
-    UIApplication.shared.isIdleTimerDisabled = false
+    KeepAwake.set(false, by: self)
     ExternalScreen.shared.clear()
     services.ended()
   }
@@ -421,7 +422,7 @@ public final class SlideshowController: UIViewController, SlideshowStage {
     playButton.accessibilityLabel = strings(paused ? S.play : S.pause)
     playButton.largeContentTitle = playButton.accessibilityLabel
     // The screen stays on while it plays, and may sleep while it waits.
-    UIApplication.shared.isIdleTimerDisabled = !paused && view.window != nil
+    KeepAwake.set(!paused && view.window != nil, by: self)
     // At its end it stops where it is, with its bar.
     if paused, clock.next == nil, holds.isEmpty { showBar(true) }
   }

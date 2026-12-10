@@ -6,6 +6,7 @@ import CoreModel
 import GalleryImages
 @_spi(Bench) import UIMotion
 @testable @_spi(Bench) import UITimeline
+import UIDesign
 import XCTest
 
 /// The viewer over a grid in a window of its own. Its motion stands still between steps.
@@ -445,6 +446,21 @@ import XCTest
     await until("paused") { viewer.session?.status == .paused }
     XCTAssertFalse(UIApplication.shared.isIdleTimerDisabled)
     XCTAssertGreaterThan(viewer.session?.duration ?? 0, 10)
+  }
+
+  /// Given something else keeping the screen on (the benchmark, a backup), when a video plays and pauses, the screen stays on:
+  /// a video letting go puts no other holder's screen to sleep.
+  func testAPausedVideoLeavesAnotherHoldersScreenOn() async throws {
+    let other = NSObject()
+    KeepAwake.set(true, by: other)
+    defer { KeepAwake.set(false, by: other) }
+    await opened(try video)
+    await until("it plays") { viewer.session?.status == .playing }
+    viewer.spaceKey()
+    await until("paused") { viewer.session?.status == .paused }
+    XCTAssertTrue(UIApplication.shared.isIdleTimerDisabled)
+    KeepAwake.set(false, by: other)
+    XCTAssertFalse(UIApplication.shared.isIdleTimerDisabled)
   }
 
   func testItPlaysOnWhileTheNextPhotoIsDraggedInAndEndsWhenThatIsThere() async throws {

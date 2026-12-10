@@ -311,13 +311,13 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
   public override func viewDidAppear(_ animated: Bool) {
     super.viewDidAppear(animated)
     becomeFirstResponder()
-    UIApplication.shared.isIdleTimerDisabled = true
+    KeepAwake.set(true, by: self)
     if link == nil { start() }
   }
 
   public override func viewDidDisappear(_ animated: Bool) {
     super.viewDidDisappear(animated)
-    UIApplication.shared.isIdleTimerDisabled = false
+    KeepAwake.set(false, by: self)
     stop()
     if !isLeaving { places?.hide(nil) }
     shots.forEach { $0.set(up: false, reduced: true) }

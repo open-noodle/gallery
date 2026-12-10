@@ -2,6 +2,7 @@
 import AVFoundation
 import GalleryImages
 import Photos
+import UIDesign
 import UIKit
 
 /// AVPlayer. Its layer is shown by whoever has it.
@@ -133,7 +134,7 @@ import UIKit
     }
   }
 
-  public func keepScreenOn(_ on: Bool) { UIApplication.shared.isIdleTimerDisabled = on }
+  public func keepScreenOn(_ on: Bool) { KeepAwake.set(on, by: self) }
 }
 
 /// The photo library's Live Photo.
