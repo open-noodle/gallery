@@ -22,6 +22,9 @@ import UIKit
 struct AppBase: Sendable {
   let redactor = Redactor()
   let log: FileLog
+  /// Crashes, hangs and each day's numbers, as the system reports them later (MetricKit); shared with the log.
+  let reports: SystemReports
+  private let reporting: SystemReporting
   let network = SystemNetwork()
   let foreground = Foreground()
   let vault: KeychainVault
@@ -34,6 +37,9 @@ struct AppBase: Sendable {
     self.strings = strings
     system = SystemBackground(strings: strings)
     log = FileLog(folder: Self.folder.appendingPathComponent("log"), redactor: redactor)
+    reports = SystemReports(folder: Self.folder.appendingPathComponent("log/system"), redactor: redactor)
+    reporting = SystemReporting(reports)
+    reporting.start()
     vault = KeychainVault(service: Bundle.main.bundleIdentifier ?? "gallery", group: Self.info("KeychainGroup"))
   }
 
@@ -225,7 +231,7 @@ final class AppCore: Sendable {
         connection.reconnect()
         other.reconnect()
       },
-      log: LogBook(log, stored, about: AppBase.about), app: appSettings, pictures: library.caches
+      log: LogBook(log, stored, reports: base.reports, about: AppBase.about), app: appSettings, pictures: library.caches
     )
     settings.notifications = .system
     settings.sync = .app(

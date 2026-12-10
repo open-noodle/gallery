@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { budgets, compare, median, noise, unusable } from './compare.mjs';
+import {
+  benchNames, budgets, CLASSES, ci, compare, coveredGlobs, digest, IOS, kindOf, loadBudgets, median, noise, parseToml, PSEUDO, scenesOf,
+  unusable, watched,
+} from './compare.mjs';
 
 const run = (change = {}, scene = {}) => ({
   format: 1, label: 'x', device: 'iPhone18,1', os: '27.0', hz: 60, simulator: true, build: 'release', photos: 200000, width: 402, height: 874,
@@ -73,4 +80,115 @@ test('budgets are about devices', () => {
   assert.equal(budgets(run({ simulator: false }, { gap: 50, stalls: 3, memory: 900, over33: 2 })).length, 4);
   assert.equal(budgets(run({ simulator: false, hz: 120 }, { over16: 2 })).length, 1);
   assert.deepEqual(budgets(run({ simulator: false }, {})), []);
+});
+
+test('the peak in front is the device class own, for every scene and the whole run', () => {
+  const phone = run({ simulator: false, peak: 349 }, { peak: 349 });
+  assert.deepEqual(budgets(phone), []);
+  assert.deepEqual(budgets({ ...phone, peak: 351 }), ['(whole run): 351 MB at most']);
+  assert.deepEqual(budgets(run({ simulator: false }, { peak: 400 })), ['1 scroll z2: 400 MB at most']);
+  assert.deepEqual(budgets(run({ simulator: false, device: 'iPad16,1' }, { peak: 400 })), [], 'an iPad has 450');
+  // The start has no number until Flutter's is measured (section 9): it is held to the baseline only.
+  assert.deepEqual(budgets(run({ simulator: false, start: { frame: 300, photos: 9000, sharp: 9500 } })), []);
+  assert.deepEqual(budgets(run({ simulator: false }, { name: '1 somersault' })), ['1 somersault: no kind in budgets.toml']);
+});
+
+test('the start and the whole run are compared as scenes of their own', () => {
+  const at = (photos, peak) => run({ start: { frame: 100, photos, sharp: photos + 100 }, peak });
+  const ten = Array.from({ length: 10 }, (_, k) => at(800 + k * 10, 300 + (k % 2)));
+  const n = noise(ten);
+  assert.deepEqual(Object.keys(n.scenes), ['1 scroll z2', 'start photos', 'start sharp', '(whole run)']);
+  assert.deepEqual(scenesOf(ten[0]).map((s) => s.name), Object.keys(n.scenes));
+  const base = [at(800, 300), at(810, 300), at(820, 300)];
+  assert.deepEqual(compare(n, base, [at(860, 305), at(860, 305), at(860, 305)], loadBudgets()).failures, []);
+  assert.deepEqual(compare(n, base, [at(1500, 300), at(1500, 300), at(900, 300)], loadBudgets()).failures, [
+    'start photos: wait 810.0 to 1500.0, 70.0 is noise',
+    'start sharp: wait 910.0 to 1600.0, 70.0 is noise',
+  ]);
+  assert.equal(compare(n, base, [at(810, 340), at(810, 340), at(810, 340)], loadBudgets()).failures.length, 1);
+});
+
+test('budgets.toml reads as the gate does', () => {
+  const b = parseToml('# x\n[a."b c"]\nn = 2 # two\ns = "x # y"\nl = [\n  "p", # one\n  "q",\n]\n[[ci.covered]]\npaths = ["A/**"]\nscenes = []\n[[ci.covered]]\npaths = []\nscenes = ["s"]\n');
+  assert.deepEqual(b, { a: { 'b c': { n: 2, s: 'x # y', l: ['p', 'q'] } }, ci: { covered: [{ paths: ['A/**'], scenes: [] }, { paths: [], scenes: ['s'] }] } });
+  assert.throws(() => parseToml('a = nothing'), /cannot read/);
+});
+
+test('every scene the bench has is of a kind, and every scene budgets.toml asks for is one it has', () => {
+  const limits = loadBudgets();
+  const names = benchNames();
+  assert.ok(names.length > 20);
+  assert.equal(new Set(names).size, names.length);
+  for (const name of [...names, ...PSEUDO]) assert.ok(kindOf(`2 ${name}`, limits), `${name} has no kind`);
+  for (const entry of limits.ci.covered) {
+    assert.ok(entry.scenes.length && entry.paths.length);
+    for (const s of entry.scenes) assert.ok(names.includes(s) || PSEUDO.includes(s), `budgets.toml asks for "${s}", which the bench does not have`);
+  }
+  assert.throws(() => benchNames('no list here'), /no Bench.names/);
+});
+
+test('which paths need results', () => {
+  const globs = coveredGlobs(loadBudgets());
+  for (const [path, covered] of [
+    ['Sources/UITimeline/GridView.swift', true], ['Sources/UITimeline/Deep/A.swift', true], ['Sources/FeatureViewer/ViewerController.swift', true],
+    ['Bench/App/Bench.swift', true], ['Bench/App/BenchShell.swift', false], ['Sources/CoreSync/SyncEngine.swift', false],
+    ['Tests/UITimelineTests/A.swift', false], ['Sources/UITimelineX/A.swift', false],
+  ]) assert.equal(watched(path, globs), covered, path);
+});
+
+test('ci: what changes covered code needs results, until there is a device baseline nothing is asked', () => {
+  const root = mkdtempSync(join(tmpdir(), 'compare-ci-'));
+  const ios = join(root, 'gallery-ios');
+  const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' });
+  const put = (path, text) => {
+    mkdirSync(dirname(join(ios, path)), { recursive: true });
+    writeFileSync(join(ios, path), text);
+  };
+  const budgetsText = (baseline) => readFileSync(join(IOS, 'Bench', 'budgets.toml'), 'utf8').replace('baseline = ""', `baseline = "${baseline}"`);
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.email', 'a@b.c');
+  git('config', 'user.name', 'a');
+  put('Bench/budgets.toml', budgetsText(''));
+  put('Sources/UITimeline/A.swift', 'a');
+  put('Sources/CoreSync/A.swift', 'a');
+  git('add', '.');
+  git('commit', '-qm', 'base');
+  const said = [];
+  const log = (t) => said.push(t);
+  put('Sources/CoreSync/A.swift', 'b');
+  git('commit', '-qam', 'sync');
+  assert.equal(ci('main~1', 'HEAD', log, ios), 0);
+  assert.match(said.join('\n'), /no results needed/);
+  put('Sources/UITimeline/A.swift', 'b');
+  git('commit', '-qam', 'grid');
+  said.length = 0;
+  assert.equal(ci('main~2', 'HEAD', log, ios), 0, 'no baseline yet');
+  assert.match(said.join('\n'), /No device baseline yet.*28 scenes/);
+  // Once there is one, the branch has to bring results of what it changed.
+  git('checkout', '-q', '-b', 'later');
+  put('Bench/budgets.toml', budgetsText('base'));
+  git('commit', '-qam', 'baseline');
+  put('Sources/UITimeline/A.swift', 'c');
+  git('commit', '-qam', 'grid again');
+  said.length = 0;
+  assert.equal(ci('HEAD~1', 'HEAD', log, ios), 1);
+  assert.match(said.join('\n'), /no committed device results/);
+  // Results of other sources do not count.
+  const device = (c, n, sources) => put(`Bench/results/new/${c}/run-${n}.json`, JSON.stringify(run({ simulator: false, label: `run-${n}`, sources, device: c === 'ipad' ? 'iPad16,1' : 'iPhone18,2' })));
+  for (const c of CLASSES) for (const n of [1, 2, 3]) device(c, n, 'stale');
+  git('add', '.');
+  git('commit', '-qm', 'results');
+  said.length = 0;
+  assert.equal(ci('HEAD~2', 'HEAD', log, ios), 1);
+  assert.match(said.join('\n'), /new does not count: run-\d measured other sources/);
+  // Of the code as it is: held to the budgets and asked for every covered scene.
+  const now = digest('HEAD', coveredGlobs(parseToml(budgetsText('base'))), ios);
+  for (const c of CLASSES) for (const n of [1, 2, 3]) device(c, n, now);
+  git('add', '.');
+  git('commit', '-qm', 'results again');
+  said.length = 0;
+  assert.equal(ci('HEAD~3', 'HEAD', log, ios), 1);
+  assert.match(said.join('\n'), /FAIL new iphone: fling z2 missing, and changed code needs it/);
+  assert.doesNotMatch(said.join('\n'), /rest viewer/, 'the viewer was not changed');
+  rmSync(root, { recursive: true, force: true });
 });

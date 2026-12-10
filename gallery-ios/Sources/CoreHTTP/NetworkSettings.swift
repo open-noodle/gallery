@@ -191,17 +191,22 @@ public final class DeviceConnectionSettings: ConnectionSettings {
   }
 }
 
-/// The app's log with its level in the settings. `about` is the app and the device, on top of an export.
+/// The app's log with its level in the settings. `about` is the app and the device, on top of an export; what the system
+/// reported (`reports`) follows the log in it.
 public final class LogBook: LogSettings {
   public let level: LiveValue<LogLevel>
   private let log: FileLog
   private let settings: NetworkSettings
   private let about: @Sendable () -> [String]
+  private let reports: SystemReports?
 
-  public init(_ log: FileLog, _ settings: NetworkSettings, about: @escaping @Sendable () -> [String] = { [] }) {
+  public init(
+    _ log: FileLog, _ settings: NetworkSettings, reports: SystemReports? = nil, about: @escaping @Sendable () -> [String] = { [] }
+  ) {
     self.log = log
     self.settings = settings
     self.about = about
+    self.reports = reports
     level = LiveValue(settings.state.logLevel)
     log.setLevel(settings.state.logLevel)
   }
@@ -218,6 +223,13 @@ public final class LogBook: LogSettings {
 
   public func write(_ level: LogLevel, _ tag: String, _ message: String, _ error: (any Error)?) { log.write(level, tag, message, error) }
   public func read(limit: Int) async -> [String] { await log.read(limit: limit) }
-  public func export(about more: [String]) async -> Data { await log.export(about: more + about()) }
-  public func clear() async { await log.clear() }
+  public func export(about more: [String]) async -> Data {
+    let own = await log.export(about: more + about())
+    return await reports?.export(after: own) ?? own
+  }
+
+  public func clear() async {
+    await log.clear()
+    await reports?.clear()
+  }
 }

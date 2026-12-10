@@ -1,3 +1,4 @@
+import CoreModel
 import os
 import SwiftUI
 import UIKit
@@ -13,11 +14,21 @@ import UIKit
     /// Share of frames, in percent.
     let over33, over16: Double
     let stalls: Int
+    /// The app's footprint in MB (`phys_footprint`, what the system's memory limit counts): at the end of the scene, and the
+    /// most it was while the scene ran.
     let memory: Int
+    var peak = 0
+  }
+
+  /// From the process's start, in ms: the first frame, every photo on screen showing a picture rather than a color, and every
+  /// one as sharp as it gets. A launch by the runner is a new process, but not a cold one in the system's sense: the files are
+  /// in its cache.
+  struct Start: Codable {
+    var frame = 0.0, photos = 0.0, sharp = 0.0
   }
 
   struct Result: Codable {
-    var format = 1
+    var format = 2
     var label = ""
     var device = "", os = "", hz = 0, simulator = false, build = "", slowed = false
     var photos = 0, lowPower = false, thermalStart = 0, thermalEnd = 0
@@ -26,6 +37,9 @@ import UIKit
     var width = 0.0, height = 0.0
     var started = "", seconds = 0.0
     var scenes: [Scene] = []
+    var start: Start?
+    /// The most the footprint has been since the process started, MB.
+    var peak = 0
     var done = false
     /// Why nothing here may be used.
     var refused: String?
@@ -39,6 +53,10 @@ import UIKit
   @ObservationIgnored private let probe = Probe()
   @ObservationIgnored private let signposts = OSSignposter(subsystem: "de.opennoodle.gallery.bench", category: "scenes")
   private var view: GridView? { t.model.view }
+
+  /// Opens the viewer on a photo of the grid, and closes it.
+  @ObservationIgnored var openViewer: (RowKey, CGRect?) -> Void = { _, _ in }
+  @ObservationIgnored var closeViewer: () -> Void = {}
 
   init(_ t: Timeline, label: String, only: String?) {
     self.t = t
@@ -104,9 +122,12 @@ import UIKit
     let began = CACurrentMediaTime()
     save()
     try? await Task.sleep(for: .seconds(2.5))
+    out.start = await StartWatch.result()
     out.width = Double(view?.bounds.width ?? 0)
     out.height = Double(view?.bounds.height ?? 0)
     if let why = covered() { return refuse(why) }
+    let made = scenes.map(\.name)
+    if made != Bench.names { return refuse("the scenes are not those of Bench.names: \(made)") }
     for pass in 1...2 {
       for s in scenes {
         if !only.isEmpty && !only.contains(where: { s.name.hasPrefix($0) }) { continue }
@@ -116,6 +137,7 @@ import UIKit
         try? await Task.sleep(for: .seconds(0.6))
       }
     }
+    out.peak = Bench.footprint().peak
     out.thermalEnd = p.thermalState.rawValue
     out.load = max(out.load, Bench.load())
     out.seconds = CACurrentMediaTime() - began
@@ -160,13 +182,23 @@ import UIKit
       Scene(
         name: name, frames: g.count, seconds: total, fps: n / total, p50: at(0.5), p95: at(0.95), p99: at(0.99),
         gap: (g.last ?? 0) * 1000,
-        over33: share(33.5), over16: share(17.2), stalls: g.filter { $0 > 0.1 }.count, memory: Bench.memory()
+        over33: share(33.5), over16: share(17.2), stalls: g.filter { $0 > 0.1 }.count, memory: Bench.footprint().now,
+        peak: probe.peak
       ))
     save()
     return true
   }
 
   // MARK: scenes
+
+  /// Every scene, in the order they run. `Bench/budgets.toml` gives each a kind and says which paths need which
+  /// (`tools/compare.test.mjs` reads this list); a run whose scenes are not these refuses.
+  static let names = [
+    "scroll z2", "fling z2", "scrub z2", "scroll z0", "fling z0", "scrub z0", "scroll z3", "fling z3", "scrub z3", "scroll z5", "fling z5",
+    "scrub z5", "zoom in and out", "moving list z2", "moving list z5", "scrubber glass z2", "pinch z2 to z5", "select z5",
+    "months scroll", "months scrub", "years scroll", "years scrub", "years months all", "rest all", "rest months", "rest years",
+    "rest viewer",
+  ]
 
   private struct Step {
     let name: String
@@ -280,6 +312,30 @@ import UIKit
             m.go([TimelineMode.months, .years, .months, .all][n % 4])
           }
         }, end: { m.go(.all) }))
+    // Memory at rest in each view: nothing moves for a while after the view has come up.
+    for (name, mode) in [("all", TimelineMode.all), ("months", .months), ("years", .years)] {
+      all.append(
+        Step(
+          name: "rest \(name)", seconds: 3,
+          prepare: {
+            m.go(mode)
+            if mode == .all { v.jump(self.t.index.size / 3) }
+            await self.pause(2)
+          }, frame: { _ in }))
+    }
+    all.append(
+      Step(
+        name: "rest viewer", seconds: 3,
+        prepare: {
+          m.go(.all)
+          await self.pause(1)
+          let key = self.t.index.key(v.topPosition + 4)
+          self.openViewer(key, v.rect(key))
+          await self.pause(2.5)
+        }, frame: { _ in },
+        end: {
+          self.closeViewer()
+        }))
     return all
   }
 
@@ -288,12 +344,15 @@ import UIKit
   @MainActor private final class Probe: NSObject {
     var gaps: [Double] = []
     var interrupted: String?
+    /// The most the footprint was, MB, read every eighth frame.
+    var peak = 0
     private var each: (Double) -> Void = { _ in }
     private var last = 0.0, start = 0.0
 
     func run(_ s: Double, _ f: @escaping (Double) -> Void) async {
       gaps = []
       gaps.reserveCapacity(2000)
+      peak = Bench.footprint().now
       each = f
       last = 0
       start = 0
@@ -307,6 +366,7 @@ import UIKit
     @objc func tick(_ l: CADisplayLink) {
       if start == 0 { start = l.timestamp }
       if last > 0 { gaps.append(l.timestamp - last) }
+      if gaps.count % 8 == 0 { peak = max(peak, Bench.footprint().now) }
       last = l.timestamp
       each(l.timestamp - start)
     }
@@ -343,7 +403,9 @@ import UIKit
     return withUnsafeBytes(of: &s.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
   }
 
-  private static func memory() -> Int {
+  /// The footprint now and the most it has been since the process started, MB: what Xcode's memory gauge and the system's
+  /// limit count.
+  nonisolated static func footprint() -> (now: Int, peak: Int) {
     var info = task_vm_info_data_t()
     var n = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
     let r = withUnsafeMutablePointer(to: &info) {
@@ -351,6 +413,7 @@ import UIKit
         task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &n)
       }
     }
-    return r == KERN_SUCCESS ? Int(info.phys_footprint >> 20) : -1
+    guard r == KERN_SUCCESS else { return (-1, -1) }
+    return (Int(info.phys_footprint >> 20), Int(info.ledger_phys_footprint_peak >> 20))
   }
 }

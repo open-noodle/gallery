@@ -1,0 +1,87 @@
+# Section 9 of specs/2026-12-01-native-ios-app-design.md, for tools/compare.mjs. A median of three runs of a device must stay
+# within these; a simulator's runs are never held to them (they say nothing about a device). Each pass of a scene counts.
+#   over     percent of frames late: over 16.7 ms at 120 Hz, over 33 ms at 60 Hz. To stay under
+#   gap      longest time without a frame, ms
+#   stalls   frames over 100 ms
+#   memory   footprint at the end of the scene, MB (task_vm_info phys_footprint, what the system's limit counts)
+#   peak     the most the footprint was during the scene, MB; for "(whole run)" since the process started
+#   wait     ms, for "start photos" and "start sharp": from the process's start to every photo on screen showing a picture,
+#            and to every one as sharp as it gets
+
+[gate]
+# The results every branch is compared with: a tag under Bench/results. None yet: no device has run the bench. Until one is
+# named, `compare.mjs ci` says which scenes a branch would need and passes (Bench/README.md, "Gate").
+baseline = ""
+
+# A branch that changes one of these paths, seen from gallery-ios, commits results from both devices with these scenes. The
+# scenes are those of Bench.names (Bench/App/Bench.swift); a test fails when a listed one is not.
+[[ci.covered]]
+paths = [
+  "Bench/App/Bench.swift",
+  "Bench/App/Timeline.swift",
+  "Bench/App/Fixtures.swift",
+  "Sources/UITimeline/**",
+  "Sources/UIMotion/**",
+  "Sources/GalleryImages/**",
+]
+scenes = ["scroll z2", "fling z2", "scrub z2", "scroll z0", "fling z0", "scrub z0", "scroll z3", "fling z3", "scrub z3", "scroll z5",
+  "fling z5", "scrub z5", "zoom in and out", "moving list z2", "moving list z5", "scrubber glass z2", "pinch z2 to z5", "select z5",
+  "months scroll", "months scrub", "years scroll", "years scrub", "years months all", "rest all", "rest months", "rest years",
+  "start photos", "start sharp"]
+
+[[ci.covered]]
+paths = ["Sources/FeatureViewer/**", "Bench/App/Viewing.swift"]
+scenes = ["rest viewer"]
+
+# Which scenes are of which kind, by the start of their name.
+[kinds.grid]
+match = ["scroll z", "fling z", "scrub z", "moving list", "scrubber glass", "pinch", "select"]
+over = 1.0
+gap = 33
+stalls = 0
+
+[kinds.transition]
+match = ["zoom in and out", "years months all"]
+over = 1.0
+gap = 33
+stalls = 0
+
+# Years and Months: "no worse than the prototype" in section 9, which has no number for it. Android's own kind for them
+# (gallery-android/bench/budgets.toml, kinds.overview) until the prototype's numbers are measured on these devices.
+[kinds.overview]
+match = ["months scroll", "months scrub", "years scroll", "years scrub"]
+gap = 50
+stalls = 0
+
+# Nothing moves: memory, and no frame held up.
+[kinds.rest]
+match = ["rest "]
+gap = 33
+stalls = 0
+
+# Section 9: "Flutter's baseline measured in 13". No number until then; held to the baseline beyond the noise.
+[kinds.start]
+match = ["start "]
+
+[kinds.whole]
+match = ["(whole run)"]
+
+# Peak memory in front, section 9. Every scene's peak and the whole run's.
+[iphone]
+peak = 350
+
+[ipad]
+peak = 450
+
+# The least a difference has to be before it can be a regression, whatever ten runs of one build say. Gaps come in whole
+# frames: one at 120 Hz is 8.4 ms.
+[floors]
+fps = 0.5
+p99 = 0.5
+gap = 8.4
+over33 = 0.2
+over16 = 0.5
+stalls = 0
+memory = 10
+peak = 10
+wait = 50

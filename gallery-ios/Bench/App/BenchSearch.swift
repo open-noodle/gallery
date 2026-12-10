@@ -42,9 +42,25 @@ final class BenchSearchServer: SearchResultCalls, SearchOptionCalls, LocalResult
     return plan.sort == .oldest ? out.reversed() : out
   }
 
+  /// The last answers, by what was asked: a browse asks once for its months and then once per month, and reading the whole
+  /// library for each of them kept every core busy for minutes.
+  private let answers = NSLock()
+  private var kept: [(SearchParams, [Int])] = []
+
   /// Newest first.
   private func found(_ p: SearchParams) async throws -> [Int] {
     if delay > 0 { try await Task.sleep(for: .seconds(delay)) }
+    if let known = answers.withLock({ kept.first { $0.0 == p }?.1 }) { return known }
+    let out = try await scan(p)
+    answers.withLock {
+      kept.removeAll { $0.0 == p }
+      kept.append((p, out))
+      if kept.count > 4 { kept.removeFirst() }
+    }
+    return out
+  }
+
+  private func scan(_ p: SearchParams) async throws -> [Int] {
     var keep: Set<Int64>?
     func narrow(_ rows: Set<RowKey>) { keep = (keep ?? Set(rows.map(\.low))).intersection(rows.map(\.low)) }
     if let album = p.albumId.flatMap(RemoteId.init) {
@@ -56,6 +72,7 @@ final class BenchSearchServer: SearchResultCalls, SearchOptionCalls, LocalResult
     let after = Self.day(p.takenAfter), before = Self.day(p.takenBefore)
     var out: [Int] = []
     for i in 0..<whole.count {
+      if i % 4096 == 0 { try Task.checkCancellation() }
       let flags = whole.tile(i), f = Facts(i)
       if let keep, !keep.contains(whole.key(i).low) { continue }
       if !people.allSatisfy({ id in f.people.contains { Facts.matches(id, $0) } }) { continue }
