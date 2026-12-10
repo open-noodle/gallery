@@ -10,6 +10,7 @@ import de.opennoodle.gallery.core.model.PhotoList
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.ui.design.components.LibraryRow
 import de.opennoodle.gallery.ui.design.components.LibraryRows
+import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import java.text.NumberFormat
@@ -42,4 +43,4 @@ fun deviceRow(model: LibraryModel): LibraryRows = LibraryRows {
 private fun RowIcon(list: PhotoList) = Icon(list.icon, null, tint = MaterialTheme.colorScheme.primary)
 
 @Composable
-internal fun count(value: Int): String = NumberFormat.getIntegerInstance(androidx.compose.ui.text.intl.Locale.current.platformLocale).format(value)
+internal fun count(value: Int): String = NumberFormat.getIntegerInstance(LocalStrings.current.locale.locale).format(value)
