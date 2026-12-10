@@ -269,7 +269,10 @@ class SeriesSession(
   fun rescue(frame: RemoteId) = setFrame(frame, keep = true)
 
   suspend fun apply(confirm: Confirm? = null): ApplyResult {
-    check(state.value.applying == null) { "a commit is already running" }
+    // Asked again while one asks or commits (a second tap, Apply from the close guard): nothing more is done.
+    if (state.value.applying != null) return ApplyResult(ApplyStatus.Cancelled)
+    // From before the question, so that a second apply cannot slip in while the lookup or the user answers.
+    _state.update { it.copy(applying = ApplyProgress(0, 0)) }
     val marks = state.value.marks
     val decided = state.value.series.filter(marks::isPending)
     val keep = ArrayList<RemoteId>()
@@ -290,7 +293,16 @@ class SeriesSession(
         }
       }
     }
-    server.confirmTrash(trash, trashEnabled(), confirm)?.let { return it }
+    val refused = try {
+      server.confirmTrash(trash, trashEnabled(), confirm)
+    } catch (e: Throwable) {
+      _state.update { it.copy(applying = null) }
+      throw e
+    }
+    if (refused != null) {
+      _state.update { it.copy(applying = null) }
+      return refused
+    }
 
     val keepChunks = keep.chunks()
     val trashChunks = trash.chunks()

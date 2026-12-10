@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -20,23 +21,32 @@ import kotlinx.coroutines.launch
 class OrganizeRun(private val scope: CoroutineScope, sessions: Flow<Any?>, private val organize: suspend (relink: Boolean) -> Organized) {
   private val current = MutableStateFlow<Organizing>(Organizing.Idle)
   val state: StateFlow<Organizing> = current.asStateFlow()
-  private var job: Job? = null
+  @Volatile private var job: Job? = null
 
   /** The relink of the run that follows the one under way; null: none follows. */
   private var again: Boolean? = null
 
+  /** The page asks on the main thread, the run goes on in the app's pool: whether one follows is decided under this lock. */
+  private val lock = Any()
+
   init {
     scope.launch {
       sessions.distinctUntilChanged().drop(1).collect {
-        job?.cancel()
-        again = null
-        current.value = Organizing.Idle
+        synchronized(lock) {
+          job?.cancel()
+          again = null
+          current.value = Organizing.Idle
+        }
       }
     }
   }
 
   /** [relink]: the user chose albums or turned this on, so a server album that was deleted is made again. */
   fun start(relink: Boolean = false) {
+    synchronized(lock) { begin(relink) }
+  }
+
+  private fun begin(relink: Boolean) {
     if (current.value == Organizing.Running) {
       again = again == true || relink
       return
@@ -44,9 +54,8 @@ class OrganizeRun(private val scope: CoroutineScope, sessions: Flow<Any?>, priva
     current.value = Organizing.Running
     job = scope.launch {
       var next: Boolean? = relink
-      var state: Organizing = Organizing.Idle
       while (next != null) {
-        state = try {
+        val state = try {
           when (val outcome = organize(next)) {
             is Organized.Done -> Organizing.Done(outcome.added)
             Organized.Off -> Organizing.Idle
@@ -57,10 +66,15 @@ class OrganizeRun(private val scope: CoroutineScope, sessions: Flow<Any?>, priva
         } catch (_: Exception) {
           Organizing.Failed(away = false)
         }
-        next = again
-        again = null
+        // A request that came in meanwhile is taken, or the run ends, in one step: none is lost in between.
+        next = synchronized(lock) {
+          again.also {
+            again = null
+            // A run another session called off says nothing.
+            if (it == null && isActive) current.value = state
+          }
+        }
       }
-      current.value = state
     }
   }
 

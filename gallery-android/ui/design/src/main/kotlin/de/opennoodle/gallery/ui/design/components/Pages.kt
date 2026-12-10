@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -20,7 +19,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.error
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -54,17 +51,6 @@ fun FormPage(modifier: Modifier = Modifier, title: String? = null, onBack: (() -
         content = content,
       )
     }
-  }
-}
-
-@Deprecated("Every page has the large title: LargePage, or FormPage for a form.")
-@Composable
-fun PageBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
-  Row(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-    if (onBack != null) {
-      IconButton(onBack, Modifier.testTag("back")) { Icon(Icons.Back, tr(S.back)) }
-    }
-    Text(title, Modifier.padding(start = 12.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
   }
 }
 

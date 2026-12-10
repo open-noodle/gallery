@@ -3,7 +3,10 @@ package de.opennoodle.gallery.core.rest.cleanup
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -164,6 +167,38 @@ class SessionTest {
     assertEquals(emptyList<Any>(), server.commits)
     assertEquals(mapOf(rid(1) to Mark.Trash), s.state.value.marks)
     assertTrue(s.applyAndStop { true }.isApplied)
+  }
+
+  @Test
+  fun `a second apply while one is asking or committing commits nothing and does not throw`() = run { hub ->
+    // Bursts: the confirmation is asked before anything is committed; while it is open the session is already applying.
+    val bursts = (0 until 2).map { i -> CleanupSeries(rid(500 + i), listOf(photo(10 * i + 1), photo(10 * i + 2)), setOf(rid(10 * i + 2))) }
+    server.pages = listOf(QueuePage(emptyList(), bursts, null))
+    server.inSpaces = setOf(rid(1))
+    val b = hub.series(CleanupQueue.Bursts, actions, 4)
+    b.settled()
+    assertTrue(b.applySeries(bursts[0].id))
+    val answer = CompletableDeferred<Boolean>()
+    val first = async { b.apply { answer.await() } }
+    yield()
+    assertTrue("applying while the question is open", b.state.value.applying != null)
+    assertEquals(ApplyStatus.Cancelled, b.apply { true }.status)
+    answer.complete(true)
+    assertTrue(first.await().isApplied)
+    assertEquals(1, server.commits.size)
+
+    // A rewind: the same while its commit is under way.
+    day(2020 to listOf(photo(1), photo(2)))
+    val s = hub.rewind()
+    s.settled()
+    s.trash(rid(1))
+    val asked = CompletableDeferred<Boolean>()
+    val applying = async { s.applyAndStop { asked.await() } }
+    yield()
+    assertEquals(ApplyStatus.Cancelled, s.applyAndStop { true }.status)
+    asked.complete(true)
+    assertTrue(applying.await().isApplied)
+    assertEquals(2, server.commits.size)
   }
 
   @Test

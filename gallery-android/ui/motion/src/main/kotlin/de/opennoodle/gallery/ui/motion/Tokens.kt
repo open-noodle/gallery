@@ -67,9 +67,6 @@ enum class Duration(val millis: Int) {
   internal fun <T> spec(): FiniteAnimationSpec<T> = tween(millis, easing = LinearOutSlowInEasing)
 }
 
-/** Between two copies of a [Duration.Send]. */
-const val SEND_STAGGER_MILLIS = 28
-
 /** The Gallery mark swirling into the dates, or back. */
 const val SWIRL_MILLIS = 1_100
 

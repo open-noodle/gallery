@@ -193,6 +193,7 @@ import de.opennoodle.gallery.ui.timeline.PhotoPlaces
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -461,7 +462,6 @@ class AppCore(
 
   /** Slice 33: what Free up space may take, and the 16d deletion it takes it with, each copy checked live first. */
   val freeUp: FreeUpSource = DatabaseFreeUp(database) { session }
-  val freeUpDeletion: DeviceDeletion get() = deviceDeletion
 
   /** Free up space's choices and steps, one per signed-in session, kept while the app runs (a rotation keeps a scan). */
   val freeUpPage: StateFlow<FreeUpModel?> = sessions.state.map { (it as? SessionState.Active)?.session }.distinctUntilChanged().map { now ->
@@ -475,7 +475,7 @@ class AppCore(
   /** Slice 33: device trash mirroring, once the user turned it on and allowed media management. */
   val mediaManagement = MediaManagement(app, appSettings, foreground.state, questions)
   private val mirrorFacts = DatabaseTrashMirror(database)
-  val trashMirror = TrashMirror({ session }, mirrorFacts, TrashMirrorCopies(fileTypes, originals, deleter, deleter), mediaManagement) {
+  private val trashMirror = TrashMirror({ session }, mirrorFacts, TrashMirrorCopies(fileTypes, originals, deleter, deleter), mediaManagement) {
     log.write(LogLevel.Info, "mirror", it)
   }.also { mirror ->
     // What it does is derived each time: a change, the app back in front, or the setting, and it looks again.
@@ -526,6 +526,15 @@ class AppCore(
   )
   val libraryPictures = LibraryPictures.of(images.loader)
   val trash = TrashActions(mutations)
+
+  /** Turns a selection's photos (web `RotateAction`). It goes on when the page that asked is left, as the other changes do. */
+  fun rotate(photos: List<RemoteId>, degrees: Int): Deferred<de.opennoodle.gallery.core.rest.editor.Rotated>? {
+    val session = session ?: return null
+    return scope.async {
+      de.opennoodle.gallery.core.rest.editor.Rotations(de.opennoodle.gallery.core.rest.editor.EditServer(connection.transport(session))).turn(photos, degrees)
+        .also { sync.request() }
+    }
+  }
 
   // Slice 39: Library Cleanup, one hub per signed-in session, on the main thread as its sessions are.
   val cleanupActions: CleanupActions = MutationCleanupActions(mutations) { sync.request() }

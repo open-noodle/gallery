@@ -75,8 +75,6 @@
     android:theme="@style/Theme.Gallery"
     tools:targetApi="33">
 
-    <profileable android:shell="true" />
-
     <activity
       android:name=".MainActivity"
       android:exported="true"

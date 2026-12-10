@@ -674,6 +674,7 @@ class BackgroundBackupTest : BackupTest() {
     // A run that is still on its way moves it once more, between the two reads.
     settled()
     assertEquals(journal.goodAt(account), background.report().goodAt)
+    assertEquals("three days after the last success", journal.goodAt(account)!! + 72 * 3_600_000L, system.alarmAt)
   }
 
   @Test
@@ -699,7 +700,7 @@ class BackgroundBackupTest : BackupTest() {
     install.clock += 73 * 3_600_000L
     background.alarm()
     assertEquals(since to GlobalReason.Offline, told)
-    assertTrue(system.alarmAt!! > install.clock)
+    until("never in the past: an hour from now") { system.alarmAt == install.clock + 3_600_000L }
     turn(false)
     told = null
     until("off") { system.alarmAt == null }

@@ -45,6 +45,18 @@ class ManifestTest {
     assertTrue("the other one, which any preview may ask, has nothing of them", paths("shared_files.xml").none { "outgoing-locked/".startsWith(it.second) })
   }
 
+  /** A shell may profile and dump the heap of a profileable app: only the builds that benchmarks measure are. */
+  @Test
+  fun `what ships cannot be profiled from a shell, what benchmarks measure can`() {
+    assertTrue("src/main", application.getElementsByTagName("profileable").length == 0)
+    for (type in listOf("benchmarkRelease", "nonMinifiedRelease")) {
+      val manifest = File("src/$type/AndroidManifest.xml")
+      assertTrue("$type has a manifest", manifest.exists())
+      val profileable = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(manifest).documentElement.getElementsByTagName("profileable").elements().single()
+      assertEquals(type, "true", profileable.getAttribute("android:shell"))
+    }
+  }
+
   @Test
   fun `plain http and user certificates are allowed`() {
     assertEquals("@xml/network_security_config", application.getAttribute("android:networkSecurityConfig"))

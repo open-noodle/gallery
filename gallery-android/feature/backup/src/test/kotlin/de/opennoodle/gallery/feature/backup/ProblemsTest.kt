@@ -154,16 +154,6 @@ class ProblemsTest {
     assertNull("never known", staleNotice(situation(totals(ready = 5)), Told(), wanted = true))
   }
 
-  @Test
-  fun `the alarm follows the last success, is never in the past, and goes with backup`() {
-    assertEquals(NOW - DAY + STALE_AFTER, staleAlarm(situation(goodAt = NOW - DAY), wanted = true))
-    assertEquals(NOW + 3_600_000, staleAlarm(situation(goodAt = NOW - 9 * DAY), wanted = true))
-    assertEquals(NOW + STALE_AFTER, staleAlarm(situation(), wanted = true))
-    assertNull(staleAlarm(situation(goodAt = NOW), wanted = false))
-    assertNull(staleAlarm(situation(reason = GlobalReason.Off), wanted = true))
-    assertNull(staleAlarm(Situation.Unknown, wanted = true))
-  }
-
   private fun task(id: String, state: TaskState, kind: TaskKind = TaskKind.Upload) = TaskProgress(TaskId(kind, id), id, state)
 
   @Test

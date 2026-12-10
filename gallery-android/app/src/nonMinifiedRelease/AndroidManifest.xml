@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Benchmarks and the Baseline Profile read this build from a shell; what ships cannot be. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <profileable android:shell="true" />
+  </application>
+</manifest>
