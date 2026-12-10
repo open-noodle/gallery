@@ -345,5 +345,8 @@ final class RealKillBackend: KillBackend {
   func created(_ user: KillUser) -> [String: Int] { made.value[user.token] ?? [:] }
   func sent(_ user: KillUser) -> [String: Int] { whole.value[user.token] ?? [:] }
 
-  func stop() { proxy.stop() }
+  /// The proxy is left to the end of the process: after a few thousand connections, cancelling its listener released a chain of
+  /// Network's handlers deep enough to overflow the stack of Network's thread (seen 2026-12-10, twice, after a whole seeded run).
+  func stop() { Self.kept.withLock { $0.append(proxy) } }
+  private static let kept = Mutex<[LocalServer]>([])
 }

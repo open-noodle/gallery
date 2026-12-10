@@ -50,12 +50,17 @@ struct BackupKillTests {
     return counts
   }
 
-  /// First, middle and last passing of every point.
+  /// Points a timer brings (checksums taken over from the server's iCloud ids, 2 s after a sync): a life may be over before.
+  static let timed: Set<String> = ["hash inherit: before", "hash inherit: after"]
+
+  /// First, middle and last passing of every point. The first must be reached. A later one may not be: how many rounds a life takes,
+  /// and so how often it looks at the library, depends on timing (seen 2026-12-10: "index days: after" #2 never came).
+  /// A plan whose life ends before its point is still checked to the end.
   static func seeded(_ counts: [String: Int], before: [Kill] = [], addedLater: Int = 0) -> [KillPlan] {
     counts.keys.sorted().flatMap { point in
       let count = counts[point] ?? 1
       return Set([1, (count + 1) / 2, count]).sorted().map {
-        KillPlan(kills: before + [.at(point, $0)], addedLater: addedLater, mustDie: true)
+        KillPlan(kills: before + [.at(point, $0)], addedLater: addedLater, mustDie: $0 == 1 && !Self.timed.contains(point))
       }
     }
   }
