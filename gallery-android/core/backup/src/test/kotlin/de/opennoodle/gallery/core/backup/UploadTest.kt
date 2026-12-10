@@ -3,6 +3,7 @@ package de.opennoodle.gallery.core.backup
 import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.api.Backoff
 import de.opennoodle.gallery.core.api.MediaAccess
+import de.opennoodle.gallery.core.api.MediaReadException
 import de.opennoodle.gallery.core.device.Phone
 import de.opennoodle.gallery.core.device.Phone.Companion.CAMERA
 import de.opennoodle.gallery.core.model.SessionState
@@ -652,6 +653,39 @@ class UploadTest : BackupTest() {
     phone.faults.clear()
     install.clock += Backoff.LONGEST
     assertDone(1, run())
+  }
+
+  /** The media store answers with an error now and then (a card taken out, its process restarting): that file waits, the run goes on. */
+  @Test
+  fun `a media store that fails while one file is looked at again fails that file only`() = app {
+    phone.add("a.jpg")
+    phone.add("b.jpg")
+    setUp(me)
+    index()
+    syncs()
+    var armed = false
+    onStep = { if (it == "check: after") armed = true }
+    phone.onRead = {
+      if (armed) {
+        armed = false
+        throw MediaReadException("the media store went away")
+      }
+    }
+    val result = run()
+    assertEquals(listOf(Stop.Done, 1, 1), listOf(result.stop, result.uploaded, result.failed))
+    assertEquals(AttemptError.Unreadable, journal.attempts(account).single().error)
+  }
+
+  /** The same for a file the user asked for that has no checksum yet. */
+  @Test
+  fun `a media store that fails while a requested file is hashed fails that request only`() = app {
+    phone.add("a.jpg", "Pictures/Private/")
+    signIn(me)
+    scan()
+    engine.request(listOf(key(phone.files.single())))
+    phone.onRead = { throw MediaReadException("the media store went away") }
+    run()
+    assertEquals(AttemptError.Unreadable, journal.manual(account).single().error)
   }
 
   @Test
