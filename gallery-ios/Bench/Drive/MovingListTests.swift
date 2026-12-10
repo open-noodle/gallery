@@ -184,7 +184,8 @@ final class MovingListTests: XCTestCase {
   /// What is measured behind something else, or on a screen that is off, costs nothing and says nothing.
   func testTheBenchmarkRefusesACoveredScreen() throws {
     app = XCUIApplication()
-    app.launchArguments = ["-big", "1", "-bench", "covered", "-scenes", "scroll z2"]
+    // The bench runs in the shell, as tools/bench-device.sh starts it.
+    app.launchArguments = ["-shell", "YES", "-big", "1", "-bench", "covered", "-scenes", "scroll z2"]
     app.launchWhole()
     let state = app.staticTexts["bench"]
     XCTAssertTrue(state.waitToExist(timeout: 60))
