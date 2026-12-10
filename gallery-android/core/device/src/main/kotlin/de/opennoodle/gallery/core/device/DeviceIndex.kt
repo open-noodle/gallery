@@ -22,6 +22,7 @@ import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.DeviceKey
 import de.opennoodle.gallery.core.model.SessionState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -57,6 +58,8 @@ class DeviceIndex(
   private val signals: DeviceSignals,
   private val clock: () -> Long = System::currentTimeMillis,
   private val onProblem: (what: String, e: Throwable?) -> Unit = { _, _ -> },
+  /** Where files are read for their checksums. Tests give their own clock's. */
+  hashing: CoroutineDispatcher = FileReader.threads(),
 ) : DeviceCatalogPort {
   private val requests = Channel<Unit>(Channel.CONFLATED)
   private val outdated = Channel<HashJob>(Channel.UNLIMITED)
@@ -68,7 +71,7 @@ class DeviceIndex(
   private val scanner = DeviceScanner(source, store) { volume, seen -> status.update { it.copy(phase = IndexPhase.Scanning(volume, seen)) } }
   private val parallel = signals.screenOn.map { if (it) SCREEN_ON else SCREEN_OFF }
     .stateIn(scope, SharingStarted.Eagerly, if (signals.screenOn.value) SCREEN_ON else SCREEN_OFF)
-  private val hasher = DeviceHasher(store, originals, parallel, clock, onOutdated = { outdated.trySend(it) })
+  private val hasher = DeviceHasher(store, originals, parallel, clock, hashing, onOutdated = { outdated.trySend(it) })
   private val account: Flow<AccountKey?> = session.map { (it as? SessionState.Active)?.session?.account }.distinctUntilChanged()
   private val blocked = MutableStateFlow<HashPhase?>(HashPhase.SignedOut)
 
