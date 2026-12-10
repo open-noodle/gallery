@@ -297,6 +297,15 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
       scrolled(to: y, byHand: byHand, atEnd: v?.pastEnd ?? false)
     }
     v.onScrollEnd = { [weak self] in self?.scrollEnded() }
+    // A pinch at the top: the title goes to the dates as the rows go up under it, not once the fingers lift.
+    v.onPinchScroll = { [weak self] y in
+      guard let self else { return }
+      scrollY = y
+      roller?.update(force: false)
+      if (y > 1) != photosUnderTitle {
+        withAnimation(MotionPolicy.grid.fade(Motion.base)) { self.photosUnderTitle = y > 1 }
+      }
+    }
     v.onOpen = { [weak self] k, r in self?.onOpen(k, r) }
     v.onVanished = { [weak self] in self?.onVanished($0) }
     v.badges = badges

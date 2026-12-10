@@ -79,6 +79,9 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   private var preloading: Task<Void, Never>?
   /// A drag, and the coasting after it, ended.
   public var onScrollEnd: () -> Void = {}
+  /// In a pinch, where the list stands as if scrolled: how far its first row has gone up from its place at the top, the
+  /// banner with it. The scroll itself stays where it was until the fingers lift.
+  public var onPinchScroll: (Double) -> Void = { _ in }
   /// Further actions on a photo, for VoiceOver.
   public var photoActions: (RowKey) -> [UIAccessibilityCustomAction] = { _ in [] }
   public var badges = true
@@ -689,10 +692,8 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
           pf = p.place(zoom, lf, j.from, la, lb, pitch, height: h, foot: room)
         // 1 where it starts, 0 where it ends.
         let left = ((zoom - Double(j.to)) / Double(j.from - j.to)).clamped(0, 1)
-        if let n = banner {
-          let yt = pt.y + lt.first * pt.scale, yf = pf.y + lf.first * pf.scale
-          n.transform = CGAffineTransform(translationX: 0, y: yt + (yf - yt) * left - bannerHeight - (head - offset))
-        }
+        let yt = pt.y + lt.first * pt.scale, yf = pf.y + lf.first * pf.scale
+        lifted(yt + (yf - yt) * left)
         let x = levelLayer(j.to)
         x.zPosition = 0
         x.opacity = 1
@@ -718,6 +719,10 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
         for x in levels.values { x.ask() }
         return
       }
+      // The banner keeps its size and rides on top of the first section, into the nearest level as well: left where it was,
+      // the rows grew up behind it.
+      let ya = pa.y + la.first * pa.scale, yb = pb.y + lb.first * pb.scale
+      lifted(ya + (yb - ya) * f)
       if a == 0, la.shaped, f > 0.001 {
         // From three a row to one at its own shape: the three-a-row grid grows and its rows stretch (`MorphLayer`). The
         // nearest level lies under it only for the last of the way, where the rows around the pinched photo give way to it.
@@ -741,11 +746,6 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
         return
       }
       morph.clear()
-      // The banner keeps its size and rides on top of the first section.
-      if let n = banner {
-        let ya = pa.y + la.first * pa.scale, yb = pb.y + lb.first * pb.scale
-        n.transform = CGAffineTransform(translationX: 0, y: ya + (yb - ya) * f - bannerHeight - (head - offset))
-      }
       for (k, l) in levels where k != a && k != b {
         l.clear()
         levels[k] = nil
@@ -1014,6 +1014,12 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     covering += 1
     render()
     leave(old, for: settled, since: CACurrentMediaTime(), from: nil)
+  }
+
+  /// In a pinch the first row's top is at `y` on screen: the banner rides on it, and the page hears how far up that is.
+  private func lifted(_ y: Double) {
+    banner?.transform = CGAffineTransform(translationX: 0, y: y - bannerHeight - (head - offset))
+    onPinchScroll(padTop - y)
   }
 
   func beginZoom(_ p: CGPoint) {

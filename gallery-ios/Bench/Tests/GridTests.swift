@@ -996,6 +996,31 @@ extension ModelTests {
   }
 }
 
+extension ModelTests {
+  /// At the top a pinch in sends the rows up under the title: the title follows them as they go, as for a scroll, not once
+  /// the fingers lift.
+  func testAPinchInAtTheTopMovesTheTitleOn() async {
+    let m = TimelineModel(Thumbs(GridCase.source), details: details, strings: grid.strings)
+    m.update(GridCase.first)
+    m.attach(grid)
+    await settle(3, at: 0)
+    grid.setOffset(0)
+    await wait(0.3)
+    XCTAssertLessThan(m.scrollY, 24, "at the top")
+    grid.begin(pinchAt: CGPoint(x: 200, y: 600))
+    for _ in 0..<20 {
+      grid.pinch(by: 1.05)
+      await wait(0.016)
+    }
+    XCTAssertTrue(grid.zooming)
+    XCTAssertGreaterThan(m.scrollY, 100, "the rows went up under the title while the fingers are down")
+    XCTAssertTrue(m.photosUnderTitle)
+    grid.endPinch()
+    await wait(1)
+    XCTAssertEqual(m.scrollY, grid.offset, accuracy: 0.5, "the scroll's own once it ends")
+  }
+}
+
 extension MovingTests {
   /// A pinch out a little below the top brings the top of the list on screen as the rows shrink. Its first row is full from
   /// the start: the newest photo is in the first column at every step, never a half row the grid straightens once the fingers
