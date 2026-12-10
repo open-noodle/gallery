@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.time.Instant
@@ -243,6 +244,7 @@ class ResultsIndex(
   }
 
   private suspend fun readPage(number: Int) {
+    val me = currentCoroutineContext()[Job]
     val read = try {
       page(number)
     } catch (_: AppException) {
@@ -250,6 +252,8 @@ class ResultsIndex(
       return
     }
     synchronized(this) {
+      // Read again meanwhile: what this reading brought belongs to the one before, and another reads now.
+      if (reading !== me) return
       val again = rereading
       add(read.hits, again?.rows ?: paged, again?.seen ?: seen)
       nextPage = read.nextPage?.takeIf { read.hits.isNotEmpty() }

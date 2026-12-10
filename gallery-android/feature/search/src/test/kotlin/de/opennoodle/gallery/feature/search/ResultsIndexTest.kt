@@ -225,6 +225,29 @@ class ResultsIndexTest {
   }
 
   @Test
+  fun `a page that came just as the user asked to read again is no part of the new reading`() = runTest {
+    val all = (0 until 3).map { p -> (0 until 100).map { hit(p * 100 + it, LocalDate.of(2024, 1, 10 + p)) } }
+    val pages = Pages(all)
+    lateinit var index: ResultsIndex
+    var raced = false
+    // The second page has come; before it is added, Retry reads everything again.
+    val read: suspend (Int) -> SearchPage = { number ->
+      val answer = pages.read(number)
+      if (number == 2 && !raced) {
+        raced = true
+        index.refresh()
+      }
+      answer
+    }
+    index = ResultsIndex(pages.first(), work(), page = read) { error("no months") }
+    index.reach(250)
+    advanceUntilIdle()
+    assertTrue(raced)
+    assertEquals("each page once more, in order: ${pages.asked}", listOf(1, 2, 1, 2, 3), pages.asked)
+    assertEquals(all.flatten().map { ResultsIndex.keyOf(it) }, keys(index))
+  }
+
+  @Test
   fun `a page that fails is asked again when the grid reaches further or the user asks again`() = runTest {
     val pages = Pages((0 until 3).map { p -> (0 until 100).map { hit(p * 100 + it, LocalDate.of(2024, 1, 10 + p)) } })
     pages.failing = true
