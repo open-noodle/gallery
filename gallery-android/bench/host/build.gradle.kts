@@ -46,6 +46,7 @@ dependencies {
   implementation(project(":feature:editor"))
   implementation(project(":feature:library"))
   implementation(project(":feature:memories"))
+  implementation(project(":feature:photos"))
   implementation(project(":feature:search"))
   implementation(project(":core:rest"))
   implementation(project(":feature:shell"))

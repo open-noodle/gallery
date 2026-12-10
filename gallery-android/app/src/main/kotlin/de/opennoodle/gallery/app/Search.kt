@@ -1,11 +1,5 @@
 package de.opennoodle.gallery.app
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -14,8 +8,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.TimelinePort
 import de.opennoodle.gallery.core.model.Navigation
@@ -45,11 +37,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import de.opennoodle.gallery.feature.search.LocalSearchFaces
 import de.opennoodle.gallery.feature.search.PeopleChoices
-import de.opennoodle.gallery.feature.search.SearchControls
 import de.opennoodle.gallery.ui.design.components.FacePicture
-import de.opennoodle.gallery.ui.design.shell.LocalBackDepth
-import de.opennoodle.gallery.feature.search.SearchCount
-import de.opennoodle.gallery.feature.search.SearchMessages
+import de.opennoodle.gallery.feature.search.PageSearchChrome
+import de.opennoodle.gallery.feature.search.PageSearchCount
 import de.opennoodle.gallery.feature.search.SearchModel
 import de.opennoodle.gallery.feature.search.SearchSession
 import de.opennoodle.gallery.feature.search.SearchMoving
@@ -182,23 +172,10 @@ fun startSearch(core: AppCore, navigation: Navigation, policy: Policy, state: Se
 fun searchPage(core: () -> AppCore, search: SearchSession): SearchPage = SearchPage(
   start = { navigation, policy -> startSearch(core(), navigation, policy) },
   chrome = { close -> SearchChrome(core(), search, close) },
-  count = { grouping ->
-    val at by search.at.collectAsStateWithLifecycle()
-    val own = ownCount(core(), search, at?.page)
-    search.model.collectAsStateWithLifecycle().value?.let { SearchCount(it, grouping, selected = selectedOn(core(), at?.page), ownCount = own) }
-  },
+  count = { grouping -> PageSearchCount(search, core().pageTimelines, grouping) { page -> selectedOn(core(), page) } },
   holdsSelection = { page -> core().pageSelections[page] != null },
   list = { close -> ListSearchChrome(core(), close) },
 )
-
-/** How many photos [page] has of its own while the search on it asks nothing and shows them (A11); null otherwise. */
-@Composable
-private fun ownCount(core: AppCore, search: SearchSession, page: Int?): Int? {
-  val shows by search.showsPage.collectAsStateWithLifecycle()
-  val own = remember(core, page, shows) { if (shows && page != null) core.pageTimelines.ownOn(page) else null } ?: return null
-  val state by own.state.collectAsStateWithLifecycle()
-  return (state as? de.opennoodle.gallery.core.api.TimelineState.Ready)?.snapshot?.size
-}
 
 /** How many photos are selected on [page], as its bar has them. */
 @Composable
@@ -212,7 +189,7 @@ private fun selectedOn(core: AppCore, page: Int?): Int {
 private fun SearchChrome(core: AppCore, search: SearchSession, close: () -> Unit) {
   val model by search.model.collectAsStateWithLifecycle()
   val at by search.at.collectAsStateWithLifecycle()
-  val open = model ?: return
+  if (model == null) return
   // The pictures of faces are People's; a space's person by its space, never through the owner's endpoint.
   val faces = remember(core) {
     { face: PersonFace, side: Int ->
@@ -234,34 +211,21 @@ private fun SearchChrome(core: AppCore, search: SearchSession, close: () -> Unit
       RemoteId.parse(cover)?.let { id -> FacePicture("cover:$cover:$side", { null }, { core.collectionPictures.photo(id, side) }) }
     }
   }
+  // The searched page's selection (4.5): its bar stands where the quick bar was, the field reads "Search or act on 12".
+  val page = at?.page
+  DisposableEffect(core, page) {
+    core.pageSelections.searched = page
+    onDispose { if (core.pageSelections.searched == page) core.pageSelections.searched = null }
+  }
+  val actions = core.pageSelections[page]
+  val selected = selectedOn(core, page)
+  // What draws it is search's own, which the benchmark draws too; what only the app has comes in here.
   CompositionLocalProvider(
-    LocalSearchFaces provides faces, LocalRecentPeople provides recent, LocalBackDepth provides (at?.depth ?: 0), LocalSearchCovers provides covers,
+    LocalSearchFaces provides faces, LocalRecentPeople provides recent, LocalSearchCovers provides covers,
     LocalSearchScopeName provides { scope -> scopeName(core, scope) },
+    LocalTypingSymbols provides { name -> actions?.offeredNow()?.firstOrNull { actionSymbol(it.action) == name }?.icon },
   ) {
-    Box(Modifier.fillMaxSize()) {
-      // Under the page's title, which keeps the count; above the field.
-      val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding() + 72.dp
-      // Asking nothing, the page shows its own photos, with its own empty state (A11).
-      val showsPage by search.showsPage.collectAsStateWithLifecycle()
-      if (!showsPage) SearchMessages(open, Modifier.padding(top = top, bottom = 88.dp))
-      // The searched page's selection (4.5): its bar stands where the quick bar was, the field reads "Search or act on 12".
-      val page = at?.page
-      DisposableEffect(core, page) {
-        core.pageSelections.searched = page
-        onDispose { if (core.pageSelections.searched == page) core.pageSelections.searched = null }
-      }
-      val actions = core.pageSelections[page]
-      val selected = selectedOn(core, page)
-      val asking by search.asking.collectAsStateWithLifecycle()
-      CompositionLocalProvider(
-        LocalTypingSymbols provides { name -> actions?.offeredNow()?.firstOrNull { actionSymbol(it.action) == name }?.icon },
-      ) {
-        SearchControls(
-          open, close, selected = selected, typing = search.typing, dropped = search.dropped, said = search.said, asking = asking,
-          selectionBar = actions?.let { bar -> { SelectionBar(bar, inline = true) } },
-        )
-      }
-    }
+    PageSearchChrome(search, close, selected = selected, selectionBar = actions?.let { bar -> { SelectionBar(bar, inline = true) } })
   }
 }
 

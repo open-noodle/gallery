@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.bench.host
 
+import android.annotation.SuppressLint
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.platform.ViewRootForTest
@@ -19,6 +20,8 @@ internal fun tagged(root: View, tag: String): Point? = nodes(root) { it == tag }
 /** Every node whose tag passes [test], left to right. */
 internal fun taggedAll(root: View, test: (String) -> Boolean): List<Point> = nodes(root, test).map { it.centre() }.sortedBy { it.x }
 
+// The harness reads the semantics tree as tests do; it is never shipped.
+@SuppressLint("VisibleForTests")
 private fun nodes(root: View, test: (String) -> Boolean): List<SemanticsNode> = buildList {
   fun walk(view: View) {
     if (view is ViewRootForTest) {

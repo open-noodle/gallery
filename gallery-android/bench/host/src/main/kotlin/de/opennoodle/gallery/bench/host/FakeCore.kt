@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.api.AssetKind
 import de.opennoodle.gallery.core.api.AssetVisibility
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.TileFlags
+import de.opennoodle.gallery.core.api.TileMarks
 import de.opennoodle.gallery.core.model.AssetRef
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
@@ -90,6 +91,13 @@ class FakeCore(private val photos: Photos, private val size: Int) {
     val left = old.size - count
     fun from(i: Int) = if (i < first) i else i + count
     return snapshot(LongArray(left) { old.keyLow(from(it)) }, IntArray(left) { old.days[from(it)] }, IntArray(left) { old.flags[from(it)] }).also { last = it }
+  }
+
+  /** The marks of the first list, as the database gives them: a video's length, a stack's count. */
+  fun marks(rows: List<RowKey>): List<TileMarks> = rows.map { row ->
+    val at = (size - row.low).toInt()
+    val tile = if (at in 0 until size) first.flags[at] else 0
+    TileMarks(row, if (tile and TileFlags.VIDEO != 0) 4_000 + row.low % 600 * 1_000 else null, false, if (tile and TileFlags.STACK != 0) 3 else 0, 0, null)
   }
 
   fun details(rows: List<RowKey>): List<AssetDetails> = rows.map { row ->
