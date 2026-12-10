@@ -44,7 +44,13 @@ class AndroidOriginals(private val context: Context) : DeviceOriginals {
     }
     val open = Open(file ?: throw FileNotFoundException("no answer for a file"))
     // After it was opened: in a store that was rebuilt the id is another file's.
-    if (MediaStore.getVersion(context, key.volume) != key.storeVersion) open.use { throw FileNotFoundException("the store was rebuilt") }
+    try {
+      if (MediaStore.getVersion(context, key.volume) != key.storeVersion) throw FileNotFoundException("the store was rebuilt")
+    } catch (e: Throwable) {
+      // Also where asking for the version fails: nobody else will close it.
+      open.close()
+      throw e
+    }
     return open
   }
 
