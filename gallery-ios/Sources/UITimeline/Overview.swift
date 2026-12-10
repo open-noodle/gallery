@@ -151,6 +151,7 @@ final class CardOwner: ScrubOwner {
   var height = 1.0, viewport = 1.0, y = 0.0
   var yearly = false
   var go: (Double) -> Void = { _ in }
+  var hold: (Bool) -> Void = { _ in }
   weak var view: ScrubberView?
 
   init(_ strings: Strings, _ words: DateText) {
@@ -187,6 +188,7 @@ final class CardOwner: ScrubOwner {
   }
 
   func wake() { view?.wake() }
+  func scrubbing(_ on: Bool) { hold(on) }
 
   func items(_ a: Double, _ b: Double) -> Range<Int> {
     let at = height * a
@@ -234,6 +236,8 @@ private struct CardScroll<V: View>: View {
   @State private var y: CGFloat
   @State private var view: CGFloat
   @State private var byHand = false
+  /// A finger holds the scrubber: the cards jump a screen or more a frame, so only those in sight are built.
+  @State private var held = false
   @State private var pinching = false
   /// The card nearest the top, and where.
   @State private var near: Near?
@@ -296,6 +300,9 @@ private struct CardScroll<V: View>: View {
     owner.rtl = rtl
     owner.yearly = mode == .years
     owner.go = { pos.scrollTo(y: CGFloat($0)) }
+    owner.hold = { [held = $held] on in
+      if held.wrappedValue != on { held.wrappedValue = on }
+    }
   }
 
   /// The model moves the cards shown through their owner: the scrubber of a page with a cover, and the bench. Told for this
@@ -307,7 +314,7 @@ private struct CardScroll<V: View>: View {
   }
 
   var body: some View {
-    let lo = y - view * 0.7, hi = y + view * 1.7
+    let lo = held ? y - 60 : y - view * 0.7, hi = held ? y + view + 60 : y + view * 1.7
     let _ = setUp()
     ScrollView {
       ZStack(alignment: .topLeading) {

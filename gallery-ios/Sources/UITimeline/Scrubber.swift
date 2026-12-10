@@ -26,6 +26,8 @@ struct ScrubMark: Equatable {
   /// One month on or back, for VoiceOver.
   func scrub(by months: Int)
   func wake()
+  /// A finger took the scrubber, or let it go.
+  func scrubbing(_ on: Bool)
   /// The items around a place in the whole height, 0 to 1.
   func items(_ a: Double, _ b: Double) -> Range<Int>
   /// Where each year starts, 0 to 1.
@@ -145,6 +147,7 @@ final class Scrubber: UIView, UIGestureRecognizerDelegate {
       roll(force: true)
       trail.snap(to: handleY)
       Haptics.shared.play(.dragStart)
+      o.scrubbing(true)
       o.wake()
     case .changed:
       fingerY = y
@@ -166,6 +169,7 @@ final class Scrubber: UIView, UIGestureRecognizerDelegate {
       active = false
       moved()
       Haptics.shared.play(.end)
+      o.scrubbing(false)
       o.wake()
     }
   }

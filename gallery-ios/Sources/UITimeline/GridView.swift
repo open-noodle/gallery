@@ -283,6 +283,8 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
 
   private var link: CADisplayLink?
   public func wake() { link?.isPaused = false }
+  /// The grid draws what it shows whether or not the scrubber is held.
+  func scrubbing(_ on: Bool) {}
 
   // MARK: levels
 
