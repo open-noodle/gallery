@@ -79,7 +79,7 @@ enum Decode {
 
 /// Where pictures are decoded: a few at a time, on threads of their own, and none for longer than `patience`. What takes longer is
 /// given up by whoever waits. Its thread goes on to its end, which cannot be stopped, and another takes its place meanwhile.
-final class DecodeQueue: Sendable {
+@_spi(Bench) public final class DecodeQueue: Sendable {
   private final class Job: Sendable {
     let work: @Sendable () -> Void
     let giveUp: @Sendable () -> Void
@@ -106,7 +106,7 @@ final class DecodeQueue: Sendable {
   /// More than these at once are somebody's intent, and then pictures come slowly.
   private static let mostStuck = 4
 
-  init(width: Int = 3, patience: Double = 6) {
+  @_spi(Bench) public init(width: Int = 3, patience: Double = 6) {
     self.width = width
     self.patience = patience
   }
@@ -115,7 +115,7 @@ final class DecodeQueue: Sendable {
   var stuck: Int { state.withLock { $0.stuck } }
 
   /// Throws `ImageError.undecodable` when it takes too long. One that was cancelled before it began never begins.
-  func run<T: Sendable>(_ body: @escaping @Sendable () throws -> T) async throws -> T {
+  @_spi(Bench) public func run<T: Sendable>(_ body: @escaping @Sendable () throws -> T) async throws -> T {
     let answer = Answer<T>()
     return try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { caller in

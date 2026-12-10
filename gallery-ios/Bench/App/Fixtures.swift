@@ -2,7 +2,7 @@ import CoreAPI
 import CoreGraphics
 import CoreModel
 import Foundation
-import GalleryImages
+@_spi(Bench) import GalleryImages
 import UITimeline
 
 /// One bundled photo. The library repeats these. They are the prototype's: what they are is in git (prototypes/native-ios/fx/fixtures.json), the pictures are fetched (tools/fetch-fixtures.mjs).
@@ -313,11 +313,13 @@ final class FixtureSource: ThumbnailSource {
 
   func hash(_ key: RowKey) -> [UInt8]? { Fixtures.photos[account.source(key)].hash }
 
+  /// The app's queue: a few at a time, and none for a card that went before its turn came.
+  private let decoding = DecodeQueue()
+  private struct Kept: @unchecked Sendable { let image: CGImage? }  // CGImage never changes.
+
   func picture(_ key: RowKey, short: Int) async -> CGImage? {
     let s = account.source(key)
-    return await Task.detached(priority: .userInitiated) {
-      guard let url = Fixtures.real ? Fixtures.url(s, big: short > 400) : nil else { return nil }
-      return Bitmap.decode(url, short: CGFloat(short))
-    }.value
+    guard let url = Fixtures.real ? Fixtures.url(s, big: short > 400) : nil else { return nil }
+    return try? await decoding.run { Kept(image: Bitmap.decode(url, short: CGFloat(short))) }.image
   }
 }
