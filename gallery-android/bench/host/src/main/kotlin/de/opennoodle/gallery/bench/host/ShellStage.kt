@@ -36,7 +36,7 @@ class ShellStage(private val activity: ComponentActivity, private val stage: Fra
   private var generation by mutableStateOf(0)
 
   private var view: ComposeView? = null
-  private val isTablet = activity.resources.configuration.smallestScreenWidthDp >= 600
+  val isTablet = activity.resources.configuration.smallestScreenWidthDp >= 600
   val tabs = if (isTablet) 4 else 3
 
   fun show() {
@@ -58,13 +58,17 @@ class ShellStage(private val activity: ComponentActivity, private val stage: Fra
     generation++
   }
 
-  /** Where a tab's place is in the unfolded bar. */
+  /** Where a tab's place is in the unfolded bar: the [index]th of its tabs as drawn, Search left out; worked out when none is drawn. */
   fun tab(index: Int): Point {
+    taggedAll(stage) { it.startsWith("tab:") && it != "tab:Search" }.getOrNull(index)?.let { return it }
     val dp = activity.resources.displayMetrics.density
     val bar = minOf(stage.width - 40 * dp, (if (isTablet) 480 else 560) * dp)
     val below = WindowInsetsCompat.toWindowInsetsCompat(stage.rootWindowInsets).getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
     return Point((stage.width - bar) / 2 + bar / tabs * (index + .5f), stage.height - maxOf(26 * dp, below.toFloat()) - 32 * dp)
   }
+
+  /** The Library page's tab, wherever the bar puts it. */
+  fun library(): Point = tagged(stage, "tab:${Tab.Library.name}") ?: tab(tabs - 1)
 
   @Composable
   private fun Content() {

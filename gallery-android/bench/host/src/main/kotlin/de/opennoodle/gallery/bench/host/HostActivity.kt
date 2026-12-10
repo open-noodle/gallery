@@ -370,15 +370,18 @@ private class GridScenes(
       pause(2000)
     }
     scene("library open", Kind.TRANSITION) {
-      tap(shell.tab(shell.tabs - 1))
+      tap(shell.library())
       pause(1500)
     }
-    scene("library scroll", Kind.TRANSITION) {
-      repeat(3) {
-        drag(screen.at(.5f, .8f), screen.at(.5f, .25f), 300)
-        pause(500)
-        drag(screen.at(.5f, .25f), screen.at(.5f, .8f), 300)
-        pause(500)
+    // A tablet shows the whole page at once (2026-12-10): there is nothing to scroll, and a drag draws no frame.
+    if (!shell.isTablet) {
+      scene("library scroll", Kind.TRANSITION) {
+        repeat(3) {
+          drag(screen.at(.5f, .8f), screen.at(.5f, .25f), 300)
+          pause(500)
+          drag(screen.at(.5f, .25f), screen.at(.5f, .8f), 300)
+          pause(500)
+        }
       }
     }
     step { shell.hide() }

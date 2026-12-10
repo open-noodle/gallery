@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.bench.probe.Kind
 import de.opennoodle.gallery.bench.probe.Point
@@ -179,7 +180,7 @@ class SearchStage(private val activity: ComponentActivity, private val stage: Fr
         GalleryTheme {
           var text by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
           androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().safeDrawingPadding()) {
-            androidx.compose.foundation.text.BasicTextField(text, { text = it }, androidx.compose.ui.Modifier.fillMaxWidth().padding(top = 40.dp))
+            androidx.compose.foundation.text.BasicTextField(text, { text = it }, androidx.compose.ui.Modifier.fillMaxWidth().padding(top = 40.dp).testTag("plain-field"))
           }
         }
       }
@@ -237,7 +238,8 @@ class SearchStage(private val activity: ComponentActivity, private val stage: Fr
 
   fun scenes(to: ScenesBuilder) = with(to) {
     // The field is at the bottom, where the dock was.
-    val field = { Point(stage.width * .4f, stage.height - stage.resources.displayMetrics.density * 72) }
+    // The field as drawn: the search's own, or the plain one of the control.
+    val field = { tagged(stage, "search-field") ?: tagged(stage, "plain-field") ?: Point(stage.width * .4f, stage.height - stage.resources.displayMetrics.density * 72) }
     // Opening: the entrance and the first answer, each time anew.
     scene("search open", Kind.TRANSITION) {
       repeat(3) {
@@ -327,8 +329,9 @@ class SearchStage(private val activity: ComponentActivity, private val stage: Fr
     // Edit mode (21f): a widget held, carried down across the others and back, the gap moving and the grid reflowing under it.
     scene("filters edit drag", Kind.TRANSITION) {
       // People in the first-run layout, under the quick filters of edit mode, and a place in Places below it.
-      val people = Point(dp(100f), dp(420f))
-      val below = Point(dp(100f), dp(600f))
+      // Where the layout draws them on this device (a tablet puts them side by side), found once, as the scene starts.
+      val people = tagged(stage, "widget-people") ?: Point(dp(100f), dp(420f))
+      val below = tagged(stage, "widget-places") ?: Point(dp(100f), dp(600f))
       repeat(3) {
         longPressDrag(people, below, 900)
         pause(700)
