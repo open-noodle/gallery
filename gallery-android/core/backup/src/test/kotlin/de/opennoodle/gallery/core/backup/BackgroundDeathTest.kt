@@ -26,8 +26,11 @@ class BackgroundDeathTest {
 
   private enum class Way { Killed, Rebooted, ForceStopped }
 
-  /** Null: undisturbed. Returns the steps there were until it was done. */
-  private fun world(at: Int?, way: Way): List<String> = runBlocking(Dispatchers.Default) {
+  /**
+   * Null: undisturbed. Returns the steps there were until it was done. On the thread that calls it, not on Dispatchers.Default: an
+   * App blocks its thread while it opens, and eight worlds at once on a pool of four (a CI runner's cores) wait on each other for good.
+   */
+  private fun world(at: Int?, way: Way): List<String> = runBlocking {
     val install = Install(synchronized(folder) { folder.newFolder() })
     val system = install.system
     Cloud().start().use { cloud ->

@@ -148,7 +148,9 @@ class FaultMatrixTest {
     },
   )
 
-  private fun world(fault: Fault, moment: Moment): Boolean = runBlocking(Dispatchers.Default) {
+  // On the thread that calls it, not on Dispatchers.Default: an App blocks its thread while it opens, and eight worlds at once on a
+  // pool of four (a CI runner's cores) wait on each other for good.
+  private fun world(fault: Fault, moment: Moment): Boolean = runBlocking {
     val cloud = Cloud().start()
     cloud.use {
       val world = World(cloud, Install(synchronized(folder) { folder.newFolder() }), cloud.user("me"), cloud.user("you"))
