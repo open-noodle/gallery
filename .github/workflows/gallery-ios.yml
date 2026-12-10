@@ -58,6 +58,24 @@ jobs:
         # SwiftPM caches the manifest, and a test folder it does not know is skipped without a word.
         run: swift test --manifest-cache none --no-parallel
 
+      # G1: the backup engine in a process of its own, killed with SIGKILL at the first, middle and last passing of every point of
+      # index, hash, staging, upload, journal and the server's answers, then run to the end and held against the server (here the
+      # tests' fake; a real one needs Docker, which this runner lacks). The random runs are gallery-ios-kills.yml, nightly.
+      - name: Backup kills (seeded)
+        env:
+          GALLERY_KILLS: seeded
+          GALLERY_KILL_ROOT: ${{ runner.temp }}/kills
+        run: swift test --manifest-cache none --skip-build --filter BackupKillTests
+
+      - name: Keep what the kills left
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gallery-ios-kills
+          path: ${{ runner.temp }}/kills
+          if-no-files-found: ignore
+          retention-days: 7
+
   screens:
     name: Screen tests (bench grid and UI tests)
     # By hand only for now: the job needs a runner whose Xcode has the iOS 27 SDK and an iOS 27 simulator runtime, and it has

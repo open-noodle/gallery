@@ -1,0 +1,70 @@
+# G1 of the native iOS app (specs/2026-12-01-native-ios-app-design.md, slice 11): random kills of the backup, nightly. Each run
+# draws a seed that decides everything (where and how often the process dies, how many photos go at once, what the camera adds
+# meanwhile); the seeds are in the log, and a failing one runs again with the "seeds" input. The seeded list runs on every pull
+# request in gallery-ios.yml. Nothing here signs or publishes anything.
+name: Gallery iOS backup kills
+on:
+  schedule:
+    - cron: '23 2 * * *'
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: 'How many new seeds'
+        required: false
+        default: '50'
+      seeds:
+        description: 'Or these seeds again, comma-separated'
+        required: false
+        default: ''
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  random:
+    name: Random kills
+    runs-on: macos-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ./gallery-ios
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          token: ${{ github.token }}
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+
+      - name: Generate the API client and the strings
+        run: node tools/openapi.mjs && node tools/strings.mjs
+
+      - name: Build
+        run: swift build --manifest-cache none --build-tests
+
+      - name: Random kills
+        env:
+          GALLERY_KILLS: random
+          GALLERY_KILL_RUNS: ${{ inputs.runs || '50' }}
+          GALLERY_KILL_SEEDS: ${{ inputs.seeds || '' }}
+          GALLERY_KILL_ROOT: ${{ runner.temp }}/kills
+        run: swift test --manifest-cache none --skip-build --filter BackupKillTests
+
+      - name: Keep what the kills left
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gallery-ios-kills-random
+          path: ${{ runner.temp }}/kills
+          if-no-files-found: ignore
+          retention-days: 14
