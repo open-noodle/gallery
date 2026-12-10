@@ -58,9 +58,11 @@ class HostActivity : ComponentActivity() {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     setContentView(View(this))
+    // --extra cells=600000 measures a bigger library than the usual one.
+    val cells = intent.getStringExtra("cells")?.toIntOrNull()?.takeIf { it > 0 } ?: CELLS
     thread(name = "photos") {
       val photos = Photos()
-      val core = FakeCore(photos, CELLS)
+      val core = FakeCore(photos, cells)
       runOnUiThread { if (!isDestroyed) show(photos, core) }
     }
   }
