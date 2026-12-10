@@ -58,6 +58,9 @@ class SearchSession(
   private class Open(var at: SearchAt, val scope: SearchScope, val model: SearchModel, val job: Job) {
     var metResults = false
     var showing: TimelineSource? = null
+
+    /** What was saved into the navigation and has not come back from it yet, oldest first. */
+    val saving = ArrayDeque<String>()
   }
 
   private var now: Open? = null
@@ -88,6 +91,12 @@ class SearchSession(
       return typing.follow(was, null)
     }
     if (before != null && before.at.page == at.page && before.at.scope == at.scope && before.at.tab == at.tab) {
+      // The navigation passes on what was saved a moment later: one that a newer save follows is no word of its own.
+      val saved = before.saving.indexOf(at.state)
+      if (saved >= 0) {
+        repeat(saved + 1) { before.saving.removeFirst() }
+        if (before.saving.isNotEmpty()) return
+      }
       before.at = at
       _at.value = at
       val state = PageSearch.stateOf(at)
@@ -127,7 +136,14 @@ class SearchSession(
         anchor = null
       }
     }
-    inside.launch { model.state.drop(1).collect { save(PageSearch.encode(it)) } }
+    inside.launch {
+      model.state.drop(1).collect {
+        val encoded = PageSearch.encode(it)
+        opened.saving.addLast(encoded)
+        if (opened.saving.size > SAVING_MOST) opened.saving.removeFirst()
+        save(encoded)
+      }
+    }
     now = opened
     _at.value = at
     _model.value = model
@@ -201,3 +217,6 @@ val SearchState.asksNothing: Boolean get() = isEmpty && order == SearchOrder.New
 
 /** People a move left behind, by name ("" for one unnamed), and the scope it moved into. */
 data class SearchDropped(val names: List<String>, val into: SearchScope)
+
+/** Saves the navigation may still pass on: more are never waited for. */
+private const val SAVING_MOST = 32

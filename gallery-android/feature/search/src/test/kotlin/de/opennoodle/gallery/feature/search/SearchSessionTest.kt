@@ -155,6 +155,39 @@ class SearchSessionTest {
     work.cancel()
   }
 
+  @Test
+  fun `the navigation's late word of an earlier filter does not take back a newer one`() = runTest {
+    val work = CoroutineScope(StandardTestDispatcher(testScheduler) + Job())
+    val pages = PageTimelines(Port(), work)
+    val saved = mutableListOf<String>()
+    val session = SearchSession(
+      work, pages,
+      open = { scope, state, warmed, inside ->
+        SearchModel(scope, Server(), inside, state, Settings(), "me", MutableStateFlow(true), today = { LocalDate.of(2026, 12, 6) }, timing = SearchTiming(0, 0), warmed = warmed)
+      },
+      save = { saved += it },
+    )
+    val at = SearchAt(Tab.Photos, 1, 4, PageSearch.encode(SearchScope.Album("${RemoteId(1, 1)}")))
+    session.follow(at)
+    advanceUntilIdle()
+    val model = session.model.value!!
+    // Two taps, before the navigation has passed on the first.
+    model.update { it.place(PlacePick("Japan")) }
+    advanceUntilIdle()
+    model.update { it.place(PlacePick("Chile")) }
+    advanceUntilIdle()
+    assertEquals(2, saved.size)
+    val chile = SearchState().place(PlacePick("Chile"))
+    session.follow(at.copy(state = saved[0]))
+    advanceUntilIdle()
+    assertEquals(chile, model.state.value)
+    session.follow(at.copy(state = saved[1]))
+    advanceUntilIdle()
+    assertEquals(chile, model.state.value)
+    assertEquals("nothing older was saved again", PageSearch.encode(chile), saved.last())
+    work.cancel()
+  }
+
   /** Answers Japan only once let through, so that what shows in between is seen. */
   private class Held(private val of: Server) : SearchServer by of {
     val japan = kotlinx.coroutines.CompletableDeferred<Unit>()
