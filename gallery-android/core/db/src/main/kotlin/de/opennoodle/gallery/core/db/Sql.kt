@@ -115,6 +115,7 @@ class Row internal constructor(private val statement: SQLiteStatement) {
   fun int(column: Int): Int = statement.getLong(column).toInt()
   fun boolean(column: Int): Boolean = statement.getLong(column) != 0L
   fun text(column: Int): String = statement.getText(column)
+  fun double(column: Int): Double = statement.getDouble(column)
   fun textOrNull(column: Int): String? = if (statement.isNull(column)) null else statement.getText(column)
   fun blob(column: Int): ByteArray = statement.getBlob(column)
   fun blobOrNull(column: Int): ByteArray? = if (statement.isNull(column)) null else statement.getBlob(column)

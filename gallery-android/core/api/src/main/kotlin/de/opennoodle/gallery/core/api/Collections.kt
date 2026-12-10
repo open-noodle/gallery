@@ -337,6 +337,9 @@ interface CollectionsPort {
   /** What the details of [asset] show without the server, and anew when it changes; null where it is not here. */
   fun photoInfo(asset: RemoteId): Flow<PhotoInfo?> = NoPhotoInfo
 
+  /** The text the server read in [asset] and shows, anew when it changes; none where nothing was read or it is not here. */
+  fun photoText(asset: RemoteId): Flow<List<PhotoText>> = NoPhotoText
+
   val tags: TagsCollection get() = TagsCollection.None
 
   /** Every space the viewer is a member of. */

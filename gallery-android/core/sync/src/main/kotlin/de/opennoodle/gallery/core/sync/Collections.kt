@@ -20,6 +20,7 @@ import de.opennoodle.gallery.core.api.Outcome
 import de.opennoodle.gallery.core.api.Partners
 import de.opennoodle.gallery.core.api.PendingUpload
 import de.opennoodle.gallery.core.api.PhotoInfo
+import de.opennoodle.gallery.core.api.PhotoText
 import de.opennoodle.gallery.core.api.PhotoTags
 import de.opennoodle.gallery.core.api.Tag
 import de.opennoodle.gallery.core.api.TagsCollection
@@ -133,6 +134,8 @@ class Collections(
   override suspend fun albumsWith(asset: RemoteId): List<Album> = accountNow()?.let { read.albumsWith(it, asset) }.orEmpty()
 
   override fun photoInfo(asset: RemoteId): Flow<PhotoInfo?> = ofAccount(null) { read.photoInfo(it, asset) }
+
+  override fun photoText(asset: RemoteId): Flow<List<PhotoText>> = ofAccount(emptyList()) { read.photoText(it, asset) }
 
   override val tags: TagsCollection = object : TagsCollection {
     override suspend fun on(asset: RemoteId): PhotoTags {

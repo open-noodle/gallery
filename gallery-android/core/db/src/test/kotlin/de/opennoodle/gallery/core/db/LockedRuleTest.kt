@@ -126,6 +126,8 @@ class LockedRuleTest {
         "albumsWith", "removableSpaces", "spaceOf", "spacesOf", "peopleOn",
         // The details of a photo that is shown already: the locked folder shows its own (slice 23).
         "photoInfo",
+        // The text the server read in a photo that is shown already: none of a locked one (DatabasePhotoTextTest).
+        "photoText",
         // People: no photo, and only faces of the timeline count (DatabasePeopleTest).
         "people", "person", "peopleChangedSince",
         // A space's people: no photo, and only faces on photos of its timeline or archive count (DatabaseSpacePeopleTest).
@@ -183,6 +185,8 @@ class LockedRuleTest {
     ),
     Reads.About to setOf(
       "DatabaseCollections.ALBUM_ROWS", "DatabaseCollections.REMOVABLE", "DatabaseCollections.SPACE_OF", "DatabaseCollections.PHOTO", "DatabaseCollections.SPACES_WITH",
+      // Read only to leave out a locked photo's text (DatabasePhotoTextTest).
+      "DatabaseCollections.PHOTO_TEXT",
     ),
   )
 

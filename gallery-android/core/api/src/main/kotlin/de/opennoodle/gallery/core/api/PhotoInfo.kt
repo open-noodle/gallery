@@ -43,6 +43,16 @@ class PhotoInfo(
   val spaces: List<Space>,
 )
 
+/**
+ * A line of text the server read in a photo (`asset_ocr`): its words, and the four corners of the box around them, each from the
+ * photo's top left as a share of its width and height (0 to 1), in the order the server gives them: the first two along the text.
+ * A box may be turned, so it is no rectangle on the photo's sides.
+ */
+data class PhotoText(
+  val text: String,
+  val x1: Float, val y1: Float, val x2: Float, val y2: Float, val x3: Float, val y3: Float, val x4: Float, val y4: Float,
+)
+
 /** A tag, as the server names it: [value] is its whole path (`trip/summer`). */
 data class Tag(val id: RemoteId, val value: String)
 
@@ -67,6 +77,9 @@ interface TagsCollection {
     override suspend fun all(): List<Tag> = emptyList()
   }
 }
+
+/** For a core that keeps no text of photos. */
+internal val NoPhotoText: Flow<List<PhotoText>> = flowOf(emptyList())
 
 /** For a core that keeps no details. */
 internal val NoPhotoInfo: Flow<PhotoInfo?> = flowOf(null)

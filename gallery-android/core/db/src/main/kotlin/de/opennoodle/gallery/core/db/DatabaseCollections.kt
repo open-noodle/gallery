@@ -15,6 +15,7 @@ import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.core.api.PhotoExif
 import de.opennoodle.gallery.core.api.PhotoInfo
+import de.opennoodle.gallery.core.api.PhotoText
 import de.opennoodle.gallery.core.api.Place
 import de.opennoodle.gallery.core.api.RemovableSpace
 import de.opennoodle.gallery.core.api.Space
@@ -83,6 +84,18 @@ class DatabaseCollections internal constructor(private val db: CoreDatabase, pri
       val albums = query(ALBUMS_WITH, asset) { it.id(0) }.flatMap { albums(account, it) }.sortedBy { it.name.lowercase() }
       val spaces = query(SPACES_WITH, account.userId, asset) { it.id(0) }.flatMap { spaces(account, it) }.sortedBy { it.name.lowercase() }
       PhotoInfo(asset, owner, name, exif, albums, spaces)
+    }
+  }
+
+  /**
+   * The lines the server read in [asset] and shows, in the order they came, as the Flutter app reads them (`OcrRepository.get`).
+   * Nothing of a locked photo. Rows of the last generation stay until a reset completes, so the boxes neither go nor double meanwhile.
+   */
+  fun photoText(account: AccountKey, asset: RemoteId): Flow<List<PhotoText>> = observe(listOf(PHOTO_TEXT, HOLDS)) {
+    if (!holds(account)) return@observe emptyList()
+    query(PHOTO_TEXT, asset) { row ->
+      fun at(column: Int) = row.double(column).toFloat()
+      PhotoText(row.text(0), at(1), at(2), at(3), at(4), at(5), at(6), at(7), at(8))
     }
   }
 
@@ -597,6 +610,11 @@ private const val PHOTO = """
 SELECT r.owner_id, u.name, e.asset_id, e.date_time_original, e.time_zone, e.description, e.rating, e.make, e.model, e.lens, e.f_number, e.focal_length,
   e.iso, e.exposure_time, e.file_size, e.latitude, e.longitude, e.city, e.state, e.country
 FROM remote_asset r LEFT JOIN user u ON u.id = r.owner_id LEFT JOIN remote_exif e ON e.asset_id = r.id WHERE r.id = ?1"""
+
+// Shown where the photo may be: never a locked one's (slice 30), whatever list asks.
+private const val PHOTO_TEXT = """
+SELECT o.recognized_text, o.x1, o.y1, o.x2, o.y2, o.x3, o.y3, o.x4, o.y4 FROM asset_ocr o CROSS JOIN remote_asset r ON r.id = o.asset_id
+WHERE o.asset_id = ?1 AND o.is_visible = 1 AND r.visibility <> 'locked' ORDER BY o.rowid"""
 
 private const val ALBUMS_WITH = "SELECT album_id FROM remote_album_asset WHERE asset_id = ?1"
 
