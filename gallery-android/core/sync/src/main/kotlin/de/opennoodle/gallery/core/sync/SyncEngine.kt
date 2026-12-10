@@ -49,6 +49,21 @@ internal class SyncEngine(
   @Volatile private var pruneDue = true
   private val running = Mutex()
 
+  /** Streams begun so far, see [between]. */
+  @Volatile private var begun = 0L
+
+  /**
+   * What an event heard now is to be compared with in [between]: null while a stream runs, which may or may not bring what the
+   * event says.
+   */
+  fun heardAt(): Long? = if (running.isLocked) null else begun
+
+  /**
+   * [block] while no stream runs, given what [heardAt] says now. An event heard before a stream began is older than what that
+   * stream brought, and must not be written over it.
+   */
+  suspend fun <T> between(block: suspend (now: Long) -> T): T = running.withLock { block(begun) }
+
   /** Rows were written by other means than a stream. */
   fun rowsChanged() {
     pruneDue = true
@@ -81,6 +96,7 @@ internal class SyncEngine(
     // Nothing received: the server's checkpoints, if it has any for this session, are of rows that are not here.
     val reset = !db.read { hasReceived() }
     // From here on nothing the user changes is from before this stream.
+    begun++
     db.write { beginStream() }
     server.stream(types, reset).collect { run ->
       suspend fun write(block: Transaction.() -> Unit) {

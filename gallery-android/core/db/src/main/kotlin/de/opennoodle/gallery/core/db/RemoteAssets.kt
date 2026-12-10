@@ -106,6 +106,12 @@ private const val STORED = "SELECT row_key, created_at, updated_at, group_day, v
   "library_id FROM remote_asset WHERE id = ?1"
 
 /** The viewer's favorite. An asset that is not here yet brings its own flag when it comes. */
+/** Neither here nor, as far as this phone remembers, deleted for good: what an event may add without undoing a sync. */
+fun Transaction.isUnknownAsset(id: RemoteId, owner: RemoteId, checksum: ByteArray): Boolean = long(
+  "SELECT NOT EXISTS (SELECT 1 FROM remote_asset WHERE id = ?1) AND NOT EXISTS (SELECT 1 FROM remote_asset_gone WHERE owner_id = ?2 AND checksum = ?3)",
+  id, owner, checksum,
+) == 1L
+
 fun Transaction.setFavorite(asset: RemoteId, favorite: Boolean) {
   if (!mayFavorite(asset, favorite)) return
   val row = single("SELECT row_key FROM remote_asset WHERE id = ?1 AND is_favorite <> ?2", asset, favorite) { it.long(0) } ?: return
