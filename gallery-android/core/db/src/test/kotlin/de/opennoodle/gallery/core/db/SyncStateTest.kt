@@ -4,7 +4,6 @@ import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.model.Session
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -67,10 +66,10 @@ class SyncStateTest {
     asset("asset")
     for (table in RemoteTable.entries) assertEquals(table.table, 1L, rows(table))
     db.write { beginReset() }
-    for (table in RemoteTable.entries) assertEquals(table.table, 1L, db.read { staleRows(table) })
+    for (table in RemoteTable.entries) assertEquals(table.table, 1L, db.read { long("SELECT count(*) FROM ${table.table} WHERE mark < $MARK") })
     fill()
     asset("asset")
-    for (table in RemoteTable.entries) assertEquals(table.table, 0L, db.read { staleRows(table) })
+    for (table in RemoteTable.entries) assertEquals(table.table, 0L, db.read { long("SELECT count(*) FROM ${table.table} WHERE mark < $MARK") })
     db.write { beginReset() }
     assertEquals(RemoteTable.entries.size, completeSync())
     for (table in RemoteTable.entries) assertEquals(table.table, 0L, rows(table))
@@ -92,9 +91,8 @@ class SyncStateTest {
   fun `a reset and a wipe touch no device table`() = world {
     album("camera", AlbumSelection.Selected, camera = true)
     file("photo", "camera")
-    db.write { linkAlbum(session.account, "external_primary", "camera", id("album")) }
     suspend fun device() = db.read {
-      listOf("device_asset", "device_album", "device_album_choice", "device_album_link").map { query("SELECT * FROM $it") { r -> r.value(0) to r.value(1).toString().take(3) } }
+      listOf("device_asset", "device_album", "device_album_choice").map { query("SELECT * FROM $it") { r -> r.value(0) to r.value(1).toString().take(3) } }
     }
     val before = device()
     db.write {
@@ -156,45 +154,5 @@ class SyncStateTest {
   fun `a late completion of an ended session is refused`() = world {
     db.write { startSession(session.copy(generation = 2)) }
     assertThrows(IllegalStateException::class.java) { kotlinx.coroutines.runBlocking { completeSync() } }
-  }
-
-  @Test
-  fun `acks are kept with their batch until the server has them`() = world {
-    db.write { noteAck("AssetV1", "AssetV1|1") }
-    db.write { noteAck("AlbumV1", "AlbumV1|2") }
-    db.write { noteAck("AssetV1", "AssetV1|3") }
-    assertEquals(mapOf("AlbumV1" to "AlbumV1|2", "AssetV1" to "AssetV1|3"), db.read { unsentAcks() })
-    db.write {
-      ackSent("AlbumV1", "AlbumV1|2")
-      // A newer one has been written since this was sent.
-      ackSent("AssetV1", "AssetV1|1")
-    }
-    assertEquals(mapOf("AssetV1" to "AssetV1|3"), db.read { unsentAcks() })
-    db.write { beginReset() }
-    assertEquals(emptyMap<String, String>(), db.read { unsentAcks() })
-  }
-
-  @Test
-  fun `an album link survives a reset, waits for a complete sync, and goes only with its album`() = world {
-    suspend fun linked() = db.read { linkedAlbum(session, "external_primary", "camera") }
-    suspend fun remoteAlbum(name: String) = db.write { upsert(RemoteTable.RemoteAlbum, id(name), name, "", 0L, 0L, null, true, "desc") }
-    db.write { linkAlbum(session.account, "external_primary", "camera", id("album")) }
-    // Created here, not in the stream that is completing: not proof that it is gone.
-    completeSync()
-    assertNull(linked())
-    remoteAlbum("album")
-    completeSync()
-    assertEquals(id("album"), linked())
-    db.write { beginReset() }
-    assertNull(linked())
-    remoteAlbum("album")
-    completeSync()
-    assertEquals(id("album"), linked())
-    db.write { beginReset() }
-    completeSync()
-    assertNull(linked())
-    remoteAlbum("album")
-    completeSync()
-    assertNull(linked())
   }
 }

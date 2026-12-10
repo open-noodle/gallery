@@ -3,7 +3,6 @@ package de.opennoodle.gallery.core.sync
 import de.opennoodle.gallery.core.db.RemoteTable
 import de.opennoodle.gallery.core.db.heldTypes
 import de.opennoodle.gallery.core.db.isComplete
-import de.opennoodle.gallery.core.db.staleRows
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.testing.conformance.SyncServerModel
 import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.data
@@ -69,7 +68,7 @@ class SyncHeldTest {
 
     suspend fun counts(): Map<RemoteTable, Long> = rig.db.read { RemoteTable.entries.associateWith { long("SELECT count(*) FROM ${it.table}") } }
 
-    suspend fun stale(): Map<RemoteTable, Long> = rig.db.read { RemoteTable.entries.associateWith { staleRows(it) } }
+    suspend fun stale(): Map<RemoteTable, Long> = rig.db.read { RemoteTable.entries.associateWith { long("SELECT count(*) FROM ${it.table} WHERE mark < (SELECT mark FROM sync_state)") } }
 
     suspend fun isResetting() = rig.db.read { long("SELECT resetting FROM sync_state") } == 1L
 

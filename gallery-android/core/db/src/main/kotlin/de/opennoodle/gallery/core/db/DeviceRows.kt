@@ -3,8 +3,6 @@ package de.opennoodle.gallery.core.db
 import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.DeviceKey
-import de.opennoodle.gallery.core.model.RemoteId
-import de.opennoodle.gallery.core.model.Session
 import java.time.ZoneId
 
 /** Writes to the device tables. What to scan, when to hash and what may be dropped is slice 7's. */
@@ -52,20 +50,6 @@ fun Transaction.chooseAlbum(account: AccountKey, volume: String, bucketId: Strin
     "ON CONFLICT (account, volume, bucket_id) DO UPDATE SET selection = excluded.selection",
   accountId(account), volume, bucketId, selection.text,
 )
-
-fun Transaction.linkAlbum(account: AccountKey, volume: String, bucketId: String, remoteAlbum: RemoteId) = execute(
-  "INSERT INTO device_album_link VALUES (?1, ?2, ?3, ?4, 0) " +
-    "ON CONFLICT (account, volume, bucket_id) DO UPDATE SET remote_album_id = excluded.remote_album_id, seen = 0",
-  accountId(account), volume, bucketId, remoteAlbum,
-)
-
-/** Null while the album is not known to exist: no complete sync of this session, or the album is gone. */
-fun Sql.linkedAlbum(session: Session, volume: String, bucketId: String): RemoteId? =
-  if (!isComplete(session)) null else single(
-    "SELECT l.remote_album_id FROM device_album_link l JOIN account a ON a.id = l.account JOIN remote_album r ON r.id = l.remote_album_id " +
-      "WHERE a.user_id = ?1 AND a.local = ?2 AND l.volume = ?3 AND l.bucket_id = ?4",
-    session.account.userId, session.account.local, volume, bucketId,
-  ) { it.id(0) }
 
 /** Everything about a device file that a scan may change, as it is stored. */
 private class StoredFile(row: Row) {

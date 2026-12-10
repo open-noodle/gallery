@@ -3,7 +3,6 @@ package de.opennoodle.gallery.core.sync
 import de.opennoodle.gallery.core.api.Outcome
 import de.opennoodle.gallery.core.api.SessionEnd
 import de.opennoodle.gallery.core.db.isComplete
-import de.opennoodle.gallery.core.db.unsentAcks
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
@@ -102,7 +101,6 @@ class SyncEngineTest {
     assertEquals(AppError.Unreachable, (fails() as AppException).error)
     assertEquals(listOf("AssetV2|1"), script.asked.single().acks.toList())
     assertEquals(listOf("a", "p"), names())
-    assertEquals(mapOf("PartnerAssetV2" to "PartnerAssetV2|1"), rig.db.read { unsentAcks() } - "AssetV2")
   }
 
   @Test

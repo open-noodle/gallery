@@ -12,7 +12,6 @@ import de.opennoodle.gallery.core.api.MediaAccess
 import de.opennoodle.gallery.core.api.MediaReadException
 import de.opennoodle.gallery.core.api.SessionEnd
 import de.opennoodle.gallery.core.api.clears
-import de.opennoodle.gallery.core.db.linkAlbum
 import de.opennoodle.gallery.core.db.wipeRemote
 import de.opennoodle.gallery.core.device.Phone.Companion.CARD
 import de.opennoodle.gallery.core.device.Phone.Companion.PRIMARY
@@ -291,15 +290,13 @@ class DeviceIndexTest {
   }
 
   @Test
-  fun `choices, links and checksums survive every end of a session and wait for their account`() = app {
+  fun `choices and checksums survive every end of a session and wait for their account`() = app {
     val other = Session(rig.account.copy(userId = RemoteId(2, 2)), 2)
     val trip = DeviceAlbumId(PRIMARY, Phone.bucket("Pictures/Trip/"))
     phone.add("0.jpg", "Pictures/Trip/")
     signIn()
     open()
     index.choose(rig.account, mapOf(trip to AlbumSelection.Selected))
-    rig.db.write { linkAlbum(rig.account, trip.volume, trip.bucketId, RemoteId(9, 9)) }
-    suspend fun links() = rig.db.read { long("SELECT count(*) FROM device_album_link") }
     for ((i, reason) in SessionEnd.entries.withIndex()) {
       until { rig.index().all { it.state == "hashed" } }
       assertEquals("$reason", emptySet<AccountData>(), reason.clears.intersect(setOf(AccountData.AlbumChoices, AccountData.DeviceAlbumLinks, AccountData.Hashes)))
@@ -318,7 +315,6 @@ class DeviceIndexTest {
       assertEquals("$reason", "pending", rig.row("${i + 1}.jpg").state)
       assertEquals("$reason", AlbumSelection.None, index.albums(other.account).first().single().selection)
       assertEquals("$reason", AlbumSelection.Selected, index.albums(rig.account).first().single().selection)
-      assertEquals("$reason", 1L, links())
       signIn()
     }
     until { rig.index().all { it.state == "hashed" } }

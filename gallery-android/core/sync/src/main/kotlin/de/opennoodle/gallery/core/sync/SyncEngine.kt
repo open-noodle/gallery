@@ -3,7 +3,6 @@ package de.opennoodle.gallery.core.sync
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.db.CoreDatabase
 import de.opennoodle.gallery.core.db.Transaction
-import de.opennoodle.gallery.core.db.ackSent
 import de.opennoodle.gallery.core.db.beginReset
 import de.opennoodle.gallery.core.db.beginStream
 import de.opennoodle.gallery.core.db.completeSync
@@ -79,7 +78,6 @@ internal class SyncEngine(
   /** Null when the stream just ends, [SyncResult.Incomplete] when it must be opened again. */
   private suspend fun stream(session: Session, server: SyncServer, types: List<SyncRequest>): SyncResult? {
     var end: SyncResult? = null
-    var sent = emptyMap<String, String>()
     // Nothing received: the server's checkpoints, if it has any for this session, are of rows that are not here.
     val reset = !db.read { hasReceived() }
     // From here on nothing the user changes is from before this stream.
@@ -88,10 +86,8 @@ internal class SyncEngine(
       suspend fun write(block: Transaction.() -> Unit) {
         db.write {
           block()
-          for ((type, ack) in sent) ackSent(type, ack)
           faults.at("writing ${run.entity}")
         }
-        sent = emptyMap()
         faults.at("written ${run.entity}")
       }
       when (run.entity) {
@@ -114,7 +110,6 @@ internal class SyncEngine(
       onProgress(run.entity, run.changes.size)
       if (run.acks.isNotEmpty()) {
         server.ack(run.acks.values)
-        if (run.entity != SyncEntity.SyncResetV1) sent = run.acks
         faults.at("acked ${run.entity}")
       }
     }

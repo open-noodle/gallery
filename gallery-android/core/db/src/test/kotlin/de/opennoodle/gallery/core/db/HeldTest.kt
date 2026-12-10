@@ -82,21 +82,6 @@ class HeldTest {
   }
 
   @Test
-  fun `an album that may be in what is held keeps its link`() = world {
-    suspend fun linked() = db.read { long("SELECT count(*) FROM device_album_link") }
-    db.write {
-      linkAlbum(session.account, "external_primary", "camera", id("album"))
-      upsert(RemoteTable.RemoteAlbum, id("album"), "album", "", 0L, 0L, null, true, "desc")
-    }
-    completeSync()
-    db.write { delete(RemoteTable.RemoteAlbum, id("album")) }
-    complete(HeldBack(mapOf("AlbumV2" to false), setOf(RemoteTable.RemoteAlbum)))
-    assertEquals(1L, linked())
-    complete(details)
-    assertEquals(0L, linked())
-  }
-
-  @Test
   fun `what is held is of the last whole stream, and of this account`() = world {
     complete(own)
     assertEquals(mapOf("AssetV2" to true), db.read { heldTypes() })
