@@ -66,3 +66,13 @@ jobs:
       - name: Device index
         if: ${{ !cancelled() }}
         run: ./gradlew :core:device:test -Psequences=20000 --no-daemon
+
+      # The slower tier, out of a pull request's `check`: syncs of 100,000 and more photos in little memory, and the wall-clock
+      # bounds of PureBenchmark, which on a pull request's busy runner only run their bodies once.
+      - name: Scale and timings
+        if: ${{ !cancelled() }}
+        run: >-
+          ./gradlew -Pscale --no-daemon
+          :core:sync:scaleTest
+          :bench:pure:test :core:api:test :core:db:test :core:http:test
+          :core:image:testDebugUnitTest :ui:map:testDebugUnitTest :ui:timeline:testDebugUnitTest :feature:widget:testDebugUnitTest

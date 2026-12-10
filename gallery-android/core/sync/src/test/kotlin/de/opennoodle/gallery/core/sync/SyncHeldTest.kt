@@ -25,6 +25,7 @@ import java.util.concurrent.TimeUnit
 /** Each entity type in turn cannot be read, with and without a reset: what it could have brought is not known to be gone. */
 class SyncHeldTest {
   @get:Rule val folder = TemporaryFolder()
+  @get:Rule val seedFolder = TemporaryFolder()
 
   private val control = setOf(SyncEntity.SyncAckV1, SyncEntity.SyncResetV1, SyncEntity.SyncCompleteV1)
   private val names = Names()
@@ -83,6 +84,28 @@ class SyncHeldTest {
     SyncServerModel(names.id("user-1")).start().use { server ->
       server.syncRequestTypes = SyncRequest.entries.map { it.name }
       Rig(folder.root, server.address, RemoteId.parse(server.userId)!!, steps = 5).use { Scene(server, it).block() }
+    }
+  }
+
+  /**
+   * [block] for each of [types], each on a database that has synced [everything] once. That database is made once and copied, and
+   * one server answers all of them: a sync of everything and a migrated database for each of about 130 types took most of the time.
+   */
+  private fun <T> afterEverything(types: Collection<T>, block: suspend Scene.(T) -> Unit) = runBlocking {
+    SyncServerModel(names.id("user-1")).start().use { server ->
+      server.syncRequestTypes = SyncRequest.entries.map { it.name }
+      val user = RemoteId.parse(server.userId)!!
+      val seed = seedFolder.newFolder("seed")
+      val stored = Rig(seed, server.address, user, steps = 5).use { rig ->
+        Scene(server, rig).sync(everything + complete())
+        rig.stored
+      }
+      for (type in types) {
+        folder.delete()
+        folder.create()
+        seed.listFiles { file -> file.name.startsWith("core.sqlite") }!!.forEach { it.copyTo(File(folder.root, it.name)) }
+        Rig(folder.root, server.address, user, stored = stored, steps = 5).use { Scene(server, it).block(type) }
+      }
     }
   }
 
@@ -153,9 +176,8 @@ class SyncHeldTest {
 
   @Test
   fun `in a resync, what a held type could have brought stays, stale, and everything else that is gone goes`() {
-    for (type in SyncEntity.entries - control) {
-      scene {
-        sync(everything + complete())
+    afterEverything(SyncEntity.entries - control) { type ->
+      run {
         val before = counts()
         // Nothing comes back, but one line that cannot be read.
         assertEquals("$type", SyncResult.Complete(setOf(type.name)), sync(reset, unreadable(type.name) + complete()))
@@ -178,9 +200,8 @@ class SyncHeldTest {
 
   @Test
   fun `without a resync nothing goes, whatever is held`() {
-    for (type in SyncEntity.entries - control) {
-      scene {
-        sync(everything + complete())
+    afterEverything(SyncEntity.entries - control) { type ->
+      run {
         val before = counts()
         sync(unreadable(type.name) + complete())
         assertEquals("$type", before, counts())
@@ -195,9 +216,8 @@ class SyncHeldTest {
 
   @Test
   fun `a type of a later server may have brought anything`() {
-    for ((type, stops) in mapOf("FutureThingV9" to false, "AssetV3" to true, "AssetDeleteV2" to true, "AssetExifV2" to false, "SyncShiftV1" to true, "MemoryV3" to false)) {
-      scene {
-        sync(everything + complete())
+    afterEverything(mapOf("FutureThingV9" to false, "AssetV3" to true, "AssetDeleteV2" to true, "AssetExifV2" to false, "SyncShiftV1" to true, "MemoryV3" to false).entries) { (type, stops) ->
+      run {
         val before = counts()
         sync(reset, unreadable(type) + complete())
         assertEquals(type, before, counts())

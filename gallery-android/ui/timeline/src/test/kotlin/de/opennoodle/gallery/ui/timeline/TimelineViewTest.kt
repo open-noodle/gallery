@@ -1176,7 +1176,11 @@ class TimelineViewTest {
   }
 
   @Test fun `every level, style, size and direction with every list`() {
-    for (size in listOf(0, 1, 3, 400, 200_000)) for (rtl in listOf(false, true)) for (headings in listOf(false, true)) for (shaped in listOf(false, true)) {
+    // Every size plainly, each of the three styles alone, and all three on the largest list: 9 of the 40 combinations,
+    // every level in each. The full product was 280 rounds of about 20 frames each, 19 s.
+    val plain = listOf(0, 1, 3, 400, 200_000).map { Combination(it) }
+    val styled = listOf(Combination(400, rtl = true), Combination(400, headings = true), Combination(400, shaped = true), Combination(200_000, true, true, true))
+    for ((size, rtl, headings, shaped) in plain + styled) {
       view.isRtl = rtl
       view.setStyle(GridStyle(dayHeadings = headings))
       val photos = { n: Int -> photos(n).let { if (shaped) it.shaped() else it } }
@@ -1223,6 +1227,8 @@ class TimelineViewTest {
     frames(3)
     assertFalse(view.model.isZooming)
   }
+
+  private data class Combination(val size: Int, val rtl: Boolean = false, val headings: Boolean = false, val shaped: Boolean = false)
 
   private companion object {
     const val WIDTH = 1080

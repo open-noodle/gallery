@@ -36,6 +36,11 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.withTimeout
+import de.opennoodle.gallery.core.api.DeviceIndexStore
+import de.opennoodle.gallery.core.api.HashJob
+import de.opennoodle.gallery.core.api.HashResult
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -63,11 +68,14 @@ class DeviceIndexTest {
     override val screenOn = MutableStateFlow(true)
   }
 
-  private class App(val rig: Rig, scope: CoroutineScope, val signals: Signals = Signals()) {
+  private class App(
+    val rig: Rig, scope: CoroutineScope, val signals: Signals = Signals(), store: DeviceIndexStore = rig.store, hashing: CoroutineDispatcher? = null,
+  ) {
     val phone = rig.phone
     val session = MutableStateFlow<SessionState>(SessionState.SignedOut)
     val problems = CopyOnWriteArrayList<String>()
-    val index = DeviceIndex(scope, phone, rig.store, phone, session, signals, { 7 }, { what, _ -> problems += what })
+    val index = if (hashing == null) DeviceIndex(scope, phone, store, phone, session, signals, { 7 }, { what, _ -> problems += what })
+    else DeviceIndex(scope, phone, store, phone, session, signals, { 7 }, { what, _ -> problems += what }, hashing)
 
     fun signIn() {
       session.value = SessionState.Active(Session(rig.account, 1))
@@ -191,17 +199,46 @@ class DeviceIndexTest {
     assertTrue("${app.phone.reads - reads}", app.phone.reads - reads < 4 * 8)
   }
 
+  /** The app signed in, on a clock of its own, hashing on it too, and in front. */
+  private fun hashingInFront(store: (Rig) -> DeviceIndexStore = { it.store }, block: suspend TestScope.(App) -> Unit) = timed { rig ->
+    rig.page = 1_000
+    val app = App(rig, backgroundScope, store = store(rig), hashing = StandardTestDispatcher(testScheduler))
+    app.index.start()
+    app.signIn()
+    block(app)
+  }
+
   @Test
-  fun `nothing is asked on a timer`() = app {
-    phone.add("a.jpg")
-    signIn()
-    open()
-    until { index.hashing.first { it.phase == HashPhase.UpToDate }; rig.row("a.jpg").state == "hashed" }
-    // What that woke comes to an end.
-    until {
-      val before = phone.reads to phone.opened
-      delay(1_500)
-      before == phone.reads to phone.opened
+  fun `nothing is asked on a timer`() = hashingInFront { app ->
+    app.phone.add("a.jpg")
+    app.signals.foreground.value = true
+    advanceTimeBy(10_000)
+    assertEquals("hashed", app.rig.row("a.jpg").state)
+    val before = app.phone.reads to app.phone.opened
+    // Past every timer there is: a retry of the store at a minute, a refused hasher at 30 s, a day for a failed file.
+    advanceTimeBy(2 * 86_400_000L)
+    assertEquals(before, app.phone.reads to app.phone.opened)
+  }
+
+  @Test
+  fun `checksums that cannot be stored are told, and tried again 30 s later`() {
+    var fails = 1
+    hashingInFront({ rig ->
+      object : DeviceIndexStore by rig.store {
+        override suspend fun storeHashes(results: List<Pair<HashJob, HashResult>>) =
+          if (fails-- > 0) throw java.io.IOException("disk full") else rig.store.storeHashes(results)
+      }
+    }) { app ->
+      app.phone.add("a.jpg")
+      app.signals.foreground.value = true
+      advanceTimeBy(5_000)
+      assertEquals(listOf("hashing"), app.problems)
+      assertEquals("pending", app.rig.row("a.jpg").state)
+      advanceTimeBy(24_000)
+      assertEquals("not before its time", "pending", app.rig.row("a.jpg").state)
+      advanceTimeBy(2_000)
+      assertEquals("hashed", app.rig.row("a.jpg").state)
+      assertEquals(listOf("hashing"), app.problems)
     }
   }
 
@@ -225,16 +262,65 @@ class DeviceIndexTest {
     assertEquals(listOf("a.jpg", "b.jpg"), rig.names())
   }
 
+  /** The app on a clock of its own, started and not yet in front, with a store that fails the first [broken] scans. */
+  private fun failing(broken: Int, block: suspend TestScope.(App, AtomicInteger) -> Unit) = timed { rig ->
+    rig.page = 1_000
+    val app = App(rig, backgroundScope)
+    val scans = AtomicInteger()
+    var left = broken
+    // A scan that fails stops at its first read: each failure is one scan.
+    app.phone.onRead = {
+      if (left > 0) {
+        left--
+        scans.incrementAndGet()
+        throw MediaReadException("starting up")
+      }
+    }
+    app.index.start()
+    runCurrent()
+    block(app, scans)
+  }
+
   @Test
-  fun `a store that cannot be read is an error that is told, kept and tried again`() = app {
-    val broken = AtomicInteger(2)
-    phone.add("a.jpg")
-    phone.onRead = { if (broken.get() > 0 && broken.decrementAndGet() >= 0) throw MediaReadException("starting up") }
-    signals.foreground.value = true
-    until { index.index.value.phase is IndexPhase.Failed }
-    assertEquals(null, index.index.value.completedAt)
-    assertTrue("$problems", "starting up" in problems.first())
-    until { rig.names() == listOf("a.jpg") }
+  fun `a store that cannot be read is an error that is told, kept and tried again`() = failing(2) { app, _ ->
+    app.phone.add("a.jpg")
+    app.signals.foreground.value = true
+    runCurrent()
+    assertTrue("${app.index.index.value}", app.index.index.value.phase is IndexPhase.Failed)
+    assertEquals(null, app.index.index.value.completedAt)
+    assertTrue("${app.problems}", "starting up" in app.problems.first())
+    advanceTimeBy(2_000 + 10_000 + 500)
+    assertEquals(listOf("a.jpg"), app.rig.names())
+    assertEquals(IndexPhase.UpToDate, app.index.index.value.phase)
+  }
+
+  @Test
+  fun `a store that cannot be read is tried again at 2, 10 and 60 s, then not until something happens`() = failing(Int.MAX_VALUE) { app, scans ->
+    app.signals.foreground.value = true
+    runCurrent()
+    assertEquals(1, scans.get())
+    for ((wait, after) in listOf(2_000L to 2, 10_000L to 3, 60_000L to 4)) {
+      advanceTimeBy(wait - 1)
+      assertEquals("not before ${wait} ms", after - 1, scans.get())
+      advanceTimeBy(1)
+      runCurrent()
+      assertEquals("after $wait ms", after, scans.get())
+    }
+    advanceTimeBy(86_400_000L)
+    assertEquals("then it waits", 4, scans.get())
+    app.changed()
+    advanceTimeBy(1_000)
+    assertEquals("a change asks again", 5, scans.get())
+  }
+
+  @Test
+  fun `a retry that comes while the app is away does not look`() = failing(Int.MAX_VALUE) { app, scans ->
+    app.signals.foreground.value = true
+    runCurrent()
+    assertEquals(1, scans.get())
+    app.signals.foreground.value = false
+    advanceTimeBy(100_000)
+    assertEquals(1, scans.get())
   }
 
   @Test

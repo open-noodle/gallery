@@ -68,6 +68,16 @@ abstract class SyncConformance {
   /** Of the next scene: what asks for a sync is gathered until nothing has for this long, whatever the app's own pace is. */
   protected abstract fun gather(millis: Long)
 
+  /**
+   * How long this core gathers events and uploads before it syncs, in milliseconds: a test that holds that nothing more comes
+   * waits a few of these, not seconds of its own. A core against a fake server may make them short.
+   */
+  protected open val eventsQuiet: Long = 1_000
+  protected open val uploadsQuiet: Long = 5_000
+
+  /** Long enough for what was gathered to have been synced, had it been. */
+  private suspend fun quietly() = delay(eventsQuiet * 2 + 200)
+
   protected class Scene(val server: SyncServerModel, private val start: () -> CoreUnderTest) {
     var core = start()
     val model get() = server.streams as SyncServerModel.Model
@@ -340,11 +350,11 @@ abstract class SyncConformance {
     mine("b")
     repeat(5) { core.sync.request() }
     // Longer than requests are gathered for.
-    delay(1_500)
+    quietly()
     hold.countDown()
     assertTrue(first.await())
     until("b") { names() == listOf("a", "b") }
-    delay(500)
+    quietly()
     assertEquals(2, model.streamed.size)
   }
 
@@ -360,10 +370,10 @@ abstract class SyncConformance {
       until("the stream is open") { server.held > 0 }
       core.sync.request()
       // Many times as long as requests are gathered for.
-      delay(3_000)
+      delay(1_000)
       hold.countDown()
       assertFalse(first.await())
-      delay(1_000)
+      delay(500)
       assertEquals(1, model.streamed.size)
     }
   }
@@ -383,7 +393,7 @@ abstract class SyncConformance {
     val before = model.streamed.size
     core.front(false)
     mine("b")
-    delay(2_000)
+    quietly()
     assertEquals(before, model.streamed.size)
     core.front(true)
     until("b") { names() == listOf("a", "b") }
@@ -437,7 +447,7 @@ abstract class SyncConformance {
   private fun uploadReady(scene: Scene, name: String, vararg more: Pair<String, Any?>) =
     data("asset" to scene.asset(name, "viewer", *more), "exif" to data("assetId" to id(name), "city" to "Berlin"))
 
-  private suspend fun Scene.connected() {
+  protected suspend fun Scene.connected() {
     signIn()
     core.front(true)
     settled()
@@ -450,10 +460,10 @@ abstract class SyncConformance {
     val since = System.nanoTime()
     server.emit("AssetUploadReadyV2", uploadReady(this, "one"))
     server.emit("AssetUploadReadyV1", uploadReady(this, "two", "duration" to "0:00:01.500000"))
-    delay(1_000)
+    delay(uploadsQuiet / 5)
     val early = names()
-    // They are gathered for five seconds. A machine that let a second become more has nothing to say about that.
-    if (System.nanoTime() - since < 4_000_000_000) assertEquals("gathered", emptyList<String>(), early)
+    // They are gathered for a while. A machine that let a fifth of it become most of it has nothing to say about that.
+    if (System.nanoTime() - since < uploadsQuiet * 800_000) assertEquals("gathered", emptyList<String>(), early)
     until("the first of them") { names().isNotEmpty() }
     assertEquals("and the other with it", listOf("one", "two"), names())
     assertEquals(listOf(1500L.toString()), rows("remote_asset").filter { it.getValue("name").jsonPrimitive.content == "two" }.map { "${it["duration_ms"]}" })
@@ -489,21 +499,26 @@ abstract class SyncConformance {
     until("an unreadable upload is fetched") { "photo 7" in names() }
     val syncs = model.streamed.size
     server.emit("on_person_thumbnail", JsonPrimitive("x"))
-    delay(2_000)
-    assertEquals(syncs, model.streamed.size)
+    quietly()
+    // One that is followed, after it: one sync for it, none for the other.
+    mine("photo 8")
+    server.emit("on_asset_update", JsonPrimitive("x"))
+    until("the one after it") { "photo 8" in names() }
+    assertEquals(syncs + 1, model.streamed.size)
   }
 
   @Test
   fun `a storm of events is one sync`() {
     // Longer than the machine is likely to pause between two of them.
-    gather(3_000)
+    gather(1_500)
     scene {
       connected()
       val syncs = model.streamed.size
       mine("a")
       repeat(50) { server.emit("on_asset_update", JsonPrimitive("$it")) }
       until("a") { "a" in names() }
-      delay(4_500)
+      // A sync more for the storm would follow the first at once.
+      delay(2_000)
       assertEquals(syncs + 1, model.streamed.size)
     }
   }

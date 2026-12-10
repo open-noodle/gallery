@@ -12,8 +12,14 @@ import java.util.Locale
  * ```
  * @Test fun `the index of 200,000 rows`() = PureBenchmark().assertWithin("index", 400.0) { build(rows) }
  * ```
+ *
+ * Timed only with `-Pscale` (the nightly run): on a shared machine under load a wall-clock bound says little and costs much.
+ * Without it each body runs once, so what it does is still checked to work.
  */
-class PureBenchmark(private val nanoTime: () -> Long = System::nanoTime) {
+class PureBenchmark(
+  private val nanoTime: () -> Long = System::nanoTime,
+  private val timed: Boolean = System.getProperty("gallery.scale") == "true",
+) {
   fun medianMs(body: () -> Unit): Double {
     repeat(WARM_UP) { body() }
     val times = LongArray(ROUNDS) {
@@ -26,12 +32,14 @@ class PureBenchmark(private val nanoTime: () -> Long = System::nanoTime) {
   }
 
   fun assertWithin(name: String, limitMs: Double, body: () -> Unit) {
+    if (!timed) return body()
     val best = best { medianMs(body).also { if (it <= limitMs) return } }
     throw AssertionError(String.format(Locale.ROOT, "%s took %.1f ms, at most %.1f", name, best, limitMs))
   }
 
   /** [body] with [large] may take [atMost] times as long as with [small]. */
   fun assertGrowth(name: String, small: Int, large: Int, atMost: Double, body: (Int) -> Unit) {
+    if (!timed) return body(small).also { body(large) }
     val best = best {
       val little = medianMs { body(small) }
       if (little < MEASURABLE_MS) throw AssertionError("$name with $small is too little work to time")

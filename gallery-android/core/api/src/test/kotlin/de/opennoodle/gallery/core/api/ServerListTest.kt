@@ -50,7 +50,13 @@ class ServerListTest {
 
   private class Cache : ServerCache {
     val stored = HashMap<Pair<AccountKey, String>, String>()
-    override suspend fun read(account: AccountKey, key: String) = stored[account to key]
+
+    /** A read of this account's waits for it. */
+    var slow: Pair<AccountKey, CompletableDeferred<Unit>>? = null
+    override suspend fun read(account: AccountKey, key: String): String? {
+      slow?.takeIf { it.first == account }?.second?.await()
+      return stored[account to key]
+    }
     override suspend fun write(account: AccountKey, key: String, value: String) {
       stored[account to key] = value
     }
@@ -263,6 +269,8 @@ class ServerListTest {
     late.complete(listOf("alice's"))
     scope.runCurrent()
     assertEquals(listOf("bob's"), list.state.value.value)
+    assertNull(list.state.value.error)
+    assertFalse(list.state.value.isRefreshing)
     assertTrue(cache.stored.getValue(bob to "list:spaces").contains("bob's"))
     sessions.current.value = SessionState.SignedOut
     scope.runCurrent()
@@ -535,5 +543,63 @@ class ServerListTest {
     scope.runCurrent()
     assertEquals(before + 1, reads)
     assertEquals(listOf("a"), list.state.value.value)
+  }
+
+  // Another account signs in while one's request is on its way
+
+  @Test
+  fun `a page refused to the account before is not the next one's to lose`() = test {
+    signIn()
+    val gate = CompletableDeferred<Unit>()
+    val list = paged(listOf(listOf("a"), listOf("b"))) { gate.await(); fails(AppError.Forbidden) }
+    look(list)
+    val more = scope.backgroundScope.async { list.loadMore() }
+    scope.runCurrent()
+    signIn(bob, 2)
+    assertEquals(listOf("a"), list.state.value.value)
+    gate.complete(Unit)
+    scope.runCurrent()
+    assertEquals(AppError.Forbidden, more.await())
+    assertEquals("bob's", listOf("a"), list.state.value.value)
+    assertNull(list.state.value.error)
+    assertTrue(cache.stored.getValue(bob to "list:activity").contains("a"))
+  }
+
+  @Test
+  fun `a page that failed for the account before says nothing to the next one`() = test {
+    signIn()
+    val gate = CompletableDeferred<Unit>()
+    val list = paged(listOf(listOf("a"), listOf("b"))) { gate.await(); fails(AppError.Unreachable) }
+    look(list)
+    val more = scope.backgroundScope.async { list.loadMore() }
+    scope.runCurrent()
+    assertTrue(list.state.value.isRefreshing)
+    signIn(bob, 2)
+    gate.complete(Unit)
+    scope.runCurrent()
+    assertEquals(AppError.Unreachable, more.await())
+    assertEquals(listOf("a"), list.state.value.value)
+    assertNull("bob's", list.state.value.error)
+    assertFalse(list.state.value.isRefreshing)
+  }
+
+  @Test
+  fun `a change confirmed to the account before is not shown to the next one`() = test {
+    signIn()
+    val list = list()
+    val gate = CompletableDeferred<Unit>()
+    cache.slow = alice to gate
+    val patch = scope.backgroundScope.launch { list.patch { it + "alice's" } }
+    scope.runCurrent()
+    answer = { listOf("bob's") }
+    signIn(bob, 2)
+    look(list)
+    assertEquals(listOf("bob's"), list.state.value.value)
+    gate.complete(Unit)
+    scope.runCurrent()
+    patch.join()
+    assertEquals(listOf("bob's"), list.state.value.value)
+    assertFalse(cache.stored.getValue(bob to "list:spaces").contains("alice's"))
+    assertFalse("bob's list kept as alice's", cache.stored[alice to "list:spaces"].orEmpty().contains("bob's"))
   }
 }

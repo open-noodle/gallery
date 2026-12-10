@@ -5,16 +5,17 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.DeletedOnServer
 import de.opennoodle.gallery.core.model.DeviceKey
 import de.opennoodle.gallery.core.model.RowKey
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -77,7 +78,9 @@ class DeletedOnServerScreensTest {
   @Test
   fun `without any there is no card`() {
     card(0)
-    assertEquals(0, compose.onAllNodesWithTag("deleted-on-server").fetchSemanticsNodes().size)
+    // The list builds only what is on screen, so its keys are asked, not the nodes it has drawn.
+    node("body").performScrollToKey("groups")
+    assertThrows(IllegalArgumentException::class.java) { node("body").performScrollToKey("deleted-on-server") }
   }
 
   @Test
