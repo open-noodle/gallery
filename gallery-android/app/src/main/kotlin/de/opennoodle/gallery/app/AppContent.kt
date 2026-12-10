@@ -77,7 +77,6 @@ import de.opennoodle.gallery.feature.people.PeoplePage
 import de.opennoodle.gallery.feature.search.PageSearch
 import de.opennoodle.gallery.feature.people.PersonModel
 import de.opennoodle.gallery.feature.people.PersonPage
-import de.opennoodle.gallery.feature.people.PlainGrid
 import de.opennoodle.gallery.feature.settings.AdvancedActions
 import de.opennoodle.gallery.feature.settings.MirrorSetting
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -507,7 +506,7 @@ private fun PageContent(
         }
       }
       if (settings.readOnly) LaunchedEffect(id) { leave() } else androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-        PersonPage(person, core.faces, remember(core) { PlainGrid(core.images.loader) }, leave, onSearch = search, videos = rememberPersonVideos(core))
+        PersonPage(person, core.faces, remember(core) { PersonTimelineGrid(core.photoGrid) { scope, row -> core.viewer?.open(scope, row) } }, leave, onSearch = search, videos = rememberPersonVideos(core))
         de.opennoodle.gallery.ui.design.components.ToastHost(
           toasts, Modifier.align(androidx.compose.ui.Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp).testTag("person-toasts"),
         )

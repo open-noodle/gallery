@@ -166,7 +166,7 @@ private fun Content(
   }
   val photos = state.photos
   if (photos is PhotosState.Photos) {
-    val shown = remember(photos.snapshot, photos.list, actions) { PersonGridPhotos(photos.snapshot, photos.list, actions::details) }
+    val shown = remember(photos.snapshot, photos.list, photos.source, actions) { PersonGridPhotos(photos.snapshot, photos.list, actions::details, photos.scope, photos.source) }
     val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
     grid.Photos(shown, header, bottom + 24.dp, onHeader, Modifier)
   } else Column {

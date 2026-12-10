@@ -142,8 +142,11 @@ class PersonState(
 sealed interface PhotosState {
   data object Loading : PhotosState
 
-  /** [list] is the same while it is the same photos that are shown, however many come or go. [scope] is where they are listed. */
-  class Photos(val snapshot: IndexSnapshot, val list: Any, val scope: TimelineScope? = null) : PhotosState
+  /**
+   * [list] is the same while it is the same photos that are shown, however many come or go. [scope] is where they are listed, [source]
+   * what lists them.
+   */
+  class Photos(val snapshot: IndexSnapshot, val list: Any, val scope: TimelineScope? = null, val source: TimelineSource? = null) : PhotosState
 
   data object Empty : PhotosState
 
@@ -176,7 +179,7 @@ class PersonModel(
       val opened = timelines.open(scope) ?: return@flow emit(PhotosState.Missing(null))
       source.value = opened
       try {
-        emitAll(opened.state.map { state(it, person, scope) })
+        emitAll(opened.state.map { state(it, person, scope, opened) })
         awaitCancellation()
       } finally {
         source.compareAndSet(opened, null)
@@ -185,10 +188,10 @@ class PersonModel(
     }
   }
 
-  private fun state(timeline: TimelineState, person: PersonRef, scope: TimelineScope): PhotosState = when (timeline) {
+  private fun state(timeline: TimelineState, person: PersonRef, scope: TimelineScope, source: TimelineSource): PhotosState = when (timeline) {
     TimelineState.Loading -> PhotosState.Loading
     is TimelineState.Failed -> PhotosState.Missing(null)
-    is TimelineState.Ready -> if (timeline.snapshot.size == 0) PhotosState.Empty else PhotosState.Photos(timeline.snapshot, person, scope)
+    is TimelineState.Ready -> if (timeline.snapshot.size == 0) PhotosState.Empty else PhotosState.Photos(timeline.snapshot, person, scope, source)
   }
 
   private val spaces: Flow<List<Space>> = details.map { it.person?.ref?.space }.distinctUntilChanged()
