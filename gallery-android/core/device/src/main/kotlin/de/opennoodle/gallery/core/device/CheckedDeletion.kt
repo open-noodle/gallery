@@ -113,7 +113,7 @@ internal sealed interface Read {
 }
 
 /** Files of this phone as they are now, read the way the hasher reads them. Shared by both deleters. */
-internal class DeviceCopies(private val types: DeviceFileTypes, private val originals: DeviceOriginals, io: CoroutineDispatcher, stall: Duration) {
+internal class DeviceCopies(private val types: DeviceFileTypes, private val originals: DeviceOriginals, private val io: CoroutineDispatcher, stall: Duration) {
   private val reader = FileReader(originals, io, stall)
 
   suspend fun readNow(key: DeviceKey): Read {
@@ -135,7 +135,7 @@ internal class DeviceCopies(private val types: DeviceFileTypes, private val orig
   suspend fun stillAsRead(read: Map<DeviceKey, FileStat>, kept: MutableMap<DeviceKey, CopyRefusal>): List<DeviceKey> = read.mapNotNull { (key, stat) ->
     val now = try {
       val type = types.typeOf(key) ?: throw FileNotFoundException()
-      runInterruptible { originals.open(key, type).use { it.stat() } }
+      runInterruptible(io) { originals.open(key, type).use { it.stat() } }
     } catch (_: FileNotFoundException) {
       kept[key] = CopyRefusal.Gone
       return@mapNotNull null

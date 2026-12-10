@@ -11,6 +11,7 @@ import de.opennoodle.gallery.core.api.OriginalFile
 import de.opennoodle.gallery.core.model.DeviceKey
 import de.opennoodle.gallery.core.model.RowKey
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -43,7 +44,10 @@ class DeviceDeletionTest {
 
     override suspend fun typeOf(key: DeviceKey) = if (key in bytes) DeviceFileType.Image else null
 
+    val openedOn = ArrayList<String>()
+
     override fun open(key: DeviceKey, type: DeviceFileType): OriginalFile {
+      synchronized(openedOn) { openedOn += Thread.currentThread().name.substringBefore(" @") }
       val data = (bytes[key] ?: throw FileNotFoundException()).toByteArray()
       val time = times.getValue(key)
       return object : OriginalFile {
@@ -175,6 +179,21 @@ class DeviceDeletionTest {
       assertTrue(done.failure is SecurityException)
       assertEquals(setOf(a), done.kept.keys)
       assertTrue(a in device.bytes)
+    }
+  }
+
+  /** Opening a file blocks: every open, also the last look before the question, is on the reading threads. */
+  @Test
+  fun `files are opened only on the reading threads`() = runBlocking {
+    val device = Device()
+    val a = device.file("a")
+    val reading = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "reading") }
+    try {
+      val deletion = CheckedDeletion(device, device, Server("bytes of a"), device, true, reading.asCoroutineDispatcher(), 5.seconds)
+      assertEquals(setOf(a), deletion.remove(deletion.check(listOf(a))).deleted)
+      assertEquals(listOf("reading", "reading"), device.openedOn)
+    } finally {
+      reading.shutdown()
     }
   }
 
