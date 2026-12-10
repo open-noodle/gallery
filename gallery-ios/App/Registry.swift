@@ -171,8 +171,8 @@ enum Registry {
           AnyView(PlacePage(f.places, city: city) {
             list(main, .library) { viewer in PlaceTimeline(viewer: viewer, city: city) }
           })
-        case .map:
-          AnyView(MapPage(f.map, whereabouts: f.whereabouts) { bounds in
+        case .map, .mapAt:
+          AnyView(MapPage(f.map, whereabouts: f.whereabouts, at: route.coordinate) { bounds in
             let options = f.map.options
             return AnyView(
               // One grid while the map moves: each rest reads the photos in sight into it, never a new grid (and a flash).

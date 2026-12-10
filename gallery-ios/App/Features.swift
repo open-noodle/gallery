@@ -537,8 +537,7 @@ import UITimeline
     locations.hooks.dismiss = { sheets.dismiss() }
     locations.hooks.openMap = { [weak self] at in
       self?.closeViewer()
-      self?.main.nav.open(.map, in: .library)
-      _ = at
+      self?.main.nav.open(Route.map(at), in: .library)
     }
     actions.hooks.others[.editDateTime] = { rows, _, done in edits.editDate(rows, done: done) }
     actions.hooks.others[.tag] = { rows, _, done in edits.addTags(rows, done: done) }
@@ -616,7 +615,7 @@ import UITimeline
     }
     albums.hooks.activity = { nav.open(.albumActivity($0)) }
     places.hooks.openPlace = { nav.open(.place($0)) }
-    places.hooks.openMap = { _ in nav.open(.map) }
+    places.hooks.openMap = { nav.open(Route.map($0)) }
   }
 
   private func connectEditor() {

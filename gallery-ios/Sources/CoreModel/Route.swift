@@ -38,6 +38,8 @@ public enum Route: Hashable, Codable, Sendable {
   case places
   case place(String)
   case map
+  /// The map open street close where a photo or a place is (`MapPage`'s `at`).
+  case mapAt(latitude: Double, longitude: Double)
   case sharedLinks
   case sharedLink(RemoteId)
   case partners

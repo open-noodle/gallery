@@ -4,6 +4,18 @@ import Testing
 
 /// The map's and the picker's rules (24), without a map.
 struct PlacesValuesTests {
+  /// Given a photo's place, when its details' "View in Map" opens the map, then the route keeps the place, so the map opens
+  /// there, and it survives being saved; without a place it is the map as it was left.
+  @Test func viewInMapCarriesThePlace() throws {
+    let at = Coordinate(latitude: 46.5405, longitude: 11.9035)
+    let route = Route.map(at)
+    #expect(route == .mapAt(latitude: 46.5405, longitude: 11.9035))
+    #expect(route.coordinate == at)
+    #expect(try JSONDecoder().decode(Route.self, from: JSONEncoder().encode(route)) == route)
+    #expect(Route.map(nil) == .map)
+    #expect(Route.map.coordinate == nil)
+  }
+
   private static func marker(_ n: Int, _ lat: Double, _ lon: Double, own: Bool = true, city: String? = nil, country: String? = nil) -> MapMarker {
     MapMarker(
       row: RowKey(low: Int64(n)), asset: RemoteId(high: 9, low: UInt64(n)), latitude: lat, longitude: lon, isOwn: own, city: city,

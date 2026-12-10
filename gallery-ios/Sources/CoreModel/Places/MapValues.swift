@@ -244,3 +244,14 @@ public func plainDecimal(_ value: Double) -> String {
   while fraction.count > 1, fraction.hasSuffix("0") { fraction.removeLast() }
   return (value < 0 && scaled > 0 ? "-" : "") + "\(whole).\(fraction)"
 }
+
+extension Route {
+  /// The map, where `at` is when there is one.
+  public static func map(_ at: Coordinate?) -> Route { at.map { .mapAt(latitude: $0.latitude, longitude: $0.longitude) } ?? .map }
+
+  /// Where the map route opens; nil for the map as it was left.
+  public var coordinate: Coordinate? {
+    if case let .mapAt(latitude, longitude) = self { return Coordinate(latitude: latitude, longitude: longitude) }
+    return nil
+  }
+}
