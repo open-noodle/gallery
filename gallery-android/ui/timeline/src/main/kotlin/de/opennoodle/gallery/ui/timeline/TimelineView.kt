@@ -71,8 +71,6 @@ interface GridListener {
   /** A list that fits on a screen opened at [level], not at the one asked for. Nobody chose it: it is not a level to keep. */
   fun onOpenedAt(level: Int) = Unit
 
-  fun onSelection() = Unit
-
   /** Where what is above the photos ends, in pixels of the view. */
   fun onEdge(edge: Float) = Unit
 
@@ -1063,7 +1061,6 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
   internal fun selectMark(mark: Int) = model.layout().let { selectSpan(it.marks[mark], it.markEnd(mark)) }
 
   private fun selectionChanged() {
-    listener.onSelection()
     nodes.contentChanged()
     invalidate()
   }
@@ -1265,8 +1262,6 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD -> scrollPage(-1)
     else -> super.performAccessibilityAction(action, arguments)
   }
-
-  internal fun animates() = !isResting || painter.isAnimating
 
   private companion object {
     const val REST_MS = 250L

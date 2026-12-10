@@ -113,15 +113,6 @@ class ImageLoader<B : Any>(
     throw error ?: ImageError.Missing()
   }
 
-  /** Puts a picture of the server's on the disk, for later. False when it is there already, or has no place there. */
-  suspend fun keep(request: ImageRequest): Boolean {
-    val location = locations(request, preferRemote = true).filterIsInstance<ImageLocation.Server>().firstOrNull() ?: return false
-    val cache = cacheOf(location) ?: return false
-    if (withContext(io) { location.cacheKey!! in cache }) return false
-    fetched(location) { true }
-    return true
-  }
-
   /** Nothing of [photos] is kept any longer, whatever they were asked for by, and nothing that is under way is. */
   suspend fun forget(photos: Collection<ImageSubject.Photo>) {
     for (location in photos.flatMap(::keptAs)) {

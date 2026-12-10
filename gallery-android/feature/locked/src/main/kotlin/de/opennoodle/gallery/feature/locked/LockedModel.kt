@@ -2,6 +2,7 @@ package de.opennoodle.gallery.feature.locked
 
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
+import de.opennoodle.gallery.core.model.isServerAway
 import de.opennoodle.gallery.core.rest.locked.LockedFolder
 import de.opennoodle.gallery.core.rest.locked.PIN_LENGTH
 import de.opennoodle.gallery.core.rest.locked.PinAnswer
@@ -397,5 +398,3 @@ class LockedModel(
   }
 }
 
-internal val AppError.isServerAway: Boolean
-  get() = this == AppError.Offline || this == AppError.Unreachable || this == AppError.LocalNetworkNotAllowed || this == AppError.UnverifiedNetwork

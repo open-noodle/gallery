@@ -59,8 +59,6 @@ class SearchModel(
   /** The signed-in user, whose recent searches these are. */
   private val user: String?,
   val online: StateFlow<Boolean>,
-  /** Leaves search: the screen beneath is as it was. */
-  val leave: () -> Unit = {},
   today: () -> LocalDate = LocalDate::now,
   timing: SearchTiming = SearchTiming(),
   /** The page whose grid the results stand in. */
@@ -161,8 +159,5 @@ class SearchModel(
   internal companion object {
     /** A server not read yet: every widget may show until it is. */
     val UNREAD = SearchCapabilities(isGallery = true, searchOptions = true, localTakenRange = true)
-
-    /** The results an index answers, for whoever needs no grid. */
-    fun Results.answers(state: SearchState) = !loading && source != null && forState == state
   }
 }

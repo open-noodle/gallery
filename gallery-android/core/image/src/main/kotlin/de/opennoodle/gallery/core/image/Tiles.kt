@@ -61,6 +61,9 @@ class Tiles<B : Any>(
     var photo: ImageSubject.Photo? = null
     var isResolved = false
     var isAsking = false
+
+    /** The index [isAsking] asked under: an answer from before the index changed is asked again. */
+    var askedIndex = 0
     var asked = 0L
 
     /** The frame that drew it last. */
@@ -128,6 +131,7 @@ class Tiles<B : Any>(
       entry.waiting = entry.waiting or (1 shl at)
       if (!entry.isAsking) {
         entry.isAsking = true
+        entry.askedIndex = index
         toResolve += entry
       }
     }
@@ -135,7 +139,13 @@ class Tiles<B : Any>(
   }
 
   /** The index changed: what is drawn is asked for anew, and replaced where the picture is another one. */
-  fun indexChanged() = entries.forEach { _, entry -> entry.isResolved = false }
+  fun indexChanged() {
+    index++
+    entries.forEach { _, entry -> entry.isResolved = false }
+  }
+
+  /** How often the index changed. */
+  private var index = 0
 
   /** Takes at most [most] finished pictures. True when there are more. */
   fun endFrame(most: Int): Boolean {
@@ -254,6 +264,8 @@ class Tiles<B : Any>(
       entry.isAsking = false
       // The database failed: asked again with the next request.
       if (photos == null) continue
+      // Asked before the index changed: the photo may be another one now, and is asked again with the next request.
+      if (entry.askedIndex != index) continue
       entry.isResolved = true
       val photo = photos[entry.row]
       if (photo?.version != entry.photo?.version) entry.retryAt.fill(0)

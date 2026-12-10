@@ -38,7 +38,6 @@ internal class Words(private val s: Strings) {
   val clearAll get() = s.get(S.clear_all)
   val searching get() = s.get(S.search_mode_searching)
   val favorites get() = s.get(S.favorites)
-  val photoOrVideo get() = s.get(S.search_mode_photo_or_video)
   val rating get() = s.get(S.filter_sheet_deep_rating_section)
   val camera get() = s.get(S.camera)
   val albums get() = s.get(S.albums)
@@ -271,7 +270,6 @@ internal class Words(private val s: Strings) {
   val optionsFailed get() = s.get(S.search_mode_options_failed)
 
   val noMatches get() = s.get(S.search_mode_no_matches)
-  val emptyAccount get() = s.get(S.no_results)
   val needsServer get() = s.get(S.search_mode_needs_server)
   val failed get() = s.get(S.search_mode_failed)
   val retry get() = s.get(S.retry)

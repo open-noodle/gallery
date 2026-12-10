@@ -441,7 +441,7 @@ private fun StackStrip(stage: ViewerStage, stack: List<AssetDetails>, shown: Ass
       val isShown = member.ref.row == shown.ref.row && member.ref.remote == shown.ref.remote
       val on by animateFloatAsState(if (isShown) 1f else 0f, policy.movement(Spring.Snappy), label = "stack")
       var bitmap by remember(member.ref) { mutableStateOf<android.graphics.Bitmap?>(null) }
-      LaunchedEffect(member.ref) { bitmap = runCatching { stage.pictures.load(member, ImagePurpose.Cell, STRIP_SIDE).bitmap }.getOrNull() }
+      LaunchedEffect(member.ref) { bitmap = orNull { stage.pictures.load(member, ImagePurpose.Cell, STRIP_SIDE).bitmap } }
       Box(
         Modifier.size(44.dp).graphicsLayer {
           val z = .86f + .14f * on

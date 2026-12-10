@@ -38,6 +38,9 @@ class FakeDetails(
   override val context = MutableStateFlow(DetailsContext(me, preferences, online, readOnly, troubleshooting))
   val info = MutableStateFlow<PhotoInfo?>(null)
   var people: List<Person> = emptyList()
+
+  /** While set, who is on a photo and its tags wait for it, as a slow server. */
+  var held: kotlinx.coroutines.CompletableDeferred<Unit>? = null
   var tags: PhotoTags = PhotoTags.Known(emptyList())
   var all: List<Tag>? = emptyList()
   val changes = ArrayList<Mutation>()
@@ -51,8 +54,15 @@ class FakeDetails(
   }
 
   override fun info(asset: RemoteId): Flow<PhotoInfo?> = info
-  override suspend fun people(asset: RemoteId, owner: RemoteId?) = people
-  override suspend fun tags(asset: RemoteId) = tags
+  override suspend fun people(asset: RemoteId, owner: RemoteId?): List<Person> {
+    held?.await()
+    return people
+  }
+
+  override suspend fun tags(asset: RemoteId): PhotoTags {
+    held?.await()
+    return tags
+  }
   override suspend fun allTags() = all
   override suspend fun face(person: Person): ImageBitmap? = null
   override suspend fun cover(photo: AssetDetails): ImageBitmap? = null

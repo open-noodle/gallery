@@ -36,5 +36,9 @@ sealed interface AppError {
   data class Bug(val cause: Throwable?) : AppError
 }
 
+/** The server cannot be asked from here: no network, no answer, or a network that may not or not yet be used. */
+val AppError.isServerAway: Boolean
+  get() = this == AppError.Offline || this == AppError.Unreachable || this == AppError.LocalNetworkNotAllowed || this == AppError.UnverifiedNetwork
+
 class AppException(val error: AppError, cause: Throwable? = (error as? AppError.Bug)?.cause) :
   Exception(error.toString(), cause)

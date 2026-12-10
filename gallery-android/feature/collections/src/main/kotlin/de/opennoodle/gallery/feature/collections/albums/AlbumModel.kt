@@ -95,8 +95,6 @@ class AlbumModel(
 
   val users: ServerList<List<ServerUser>> get() = collections.lists.users
 
-  fun linksAgain() = collections.lists.albumLinks(album)
-
   fun edit(name: String, description: String, createdAt: Long? = null): Deferred<CollectionResult> =
     collections.start(CollectionChange.EditAlbum(album, name = name, description = description, createdAt = createdAt))
 

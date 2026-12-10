@@ -21,9 +21,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -56,6 +58,8 @@ import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.Duration
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
 /** The clip of the open photo, for its controls. Main thread. */
@@ -125,7 +129,16 @@ internal fun VideoLayer(
   val cast by stage.casting.state.collectAsStateWithLifecycle()
   val wanted = isSettled && m.landed && !m.isClosing && (isFilm || motionPlaying) && !(isFilm && cast.isConnected && photo.ref.remote != null)
   if (!wanted) return
-  val clip = remember(photo.ref, settings.originalVideo, online) { stage.clips.open(photo, settings.originalVideo && isFilm) }
+  // The network coming and going leaves a clip that plays alone; one that could not be had is tried again when it comes.
+  var attempt by remember(photo.ref, settings.originalVideo) { mutableIntStateOf(0) }
+  val clip = remember(photo.ref, settings.originalVideo, attempt) { stage.clips.open(photo, settings.originalVideo && isFilm) }
+  var failed by remember(clip) { mutableStateOf(false) }
+  val isOnline by rememberUpdatedState(online)
+  LaunchedEffect(clip, failed) {
+    if (clip != null && !failed) return@LaunchedEffect
+    snapshotFlow { isOnline }.drop(1).first { it }
+    attempt++
+  }
   if (clip == null) return
   var frame by remember(clip) { mutableStateOf(false) }
   val view = remember(clip) { mutableStateOf<TextureView?>(null) }
@@ -159,6 +172,7 @@ internal fun VideoLayer(
 
       override fun onFailed() {
         player.playing = false
+        failed = true
       }
 
       override fun onInterrupted() {

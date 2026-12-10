@@ -157,6 +157,14 @@ internal class ShowState(start: Int, paused: Boolean) {
 
   /** The clock is told that the video came to its end. */
   var onVideoEnd: () -> Unit = {}
+
+  /** The clock is told that another app stopped the video. */
+  var onVideoInterrupted: () -> Unit = {}
+
+  /** A slide's own picture, drawn no more: it goes unless it is still fading out. */
+  fun release(go: Bitmap?) {
+    if (go != null && go !== leaving?.first && go !in drawn.values) go.recycle()
+  }
 }
 
 @Composable
@@ -240,6 +248,8 @@ private fun ShowContent(
               ui.fade.snapTo(1f)
               policy.fading { ui.fade.animateTo(0f, policy.fade(Duration.Burst)) }
               ui.leaving = null
+              // Its slide may have gone meanwhile, and left the picture to the fade.
+              ui.release(leaving)
             }
           }
           scope.launch { pager.scrollToPage(index) }
@@ -268,6 +278,11 @@ private fun ShowContent(
   }
   ui.onVideoEnd = {
     clock.videoEnded()
+    host.sync()
+  }
+  // Another app took the sound: the slideshow stops with the video, or its clock would move on from a video that stands.
+  ui.onVideoInterrupted = {
+    clock.pause()
     host.sync()
   }
   // A new time, order or choice of videos goes on from where it is.
@@ -301,7 +316,7 @@ private fun ShowContent(
     while (true) {
       withFrameMillis { now ->
         val before = clock.current
-        clock.tick(now - last)
+        clock.tick(frameStep(last, now))
         last = now
         ui.progress = clock.progress
         if (clock.current == before && clock.ended != ui.ended) host.sync()
@@ -452,7 +467,9 @@ private fun Slide(
       // The thumbnail first, then the preview the size of the screen.
       if (picture == null) picture = stage.pictures.load(photo, ImagePurpose.Cell, CELL_SIDE).bitmap.also { ui.drawn[row] = it }
       if (look == SlideshowLook.Blurred) picture?.let { small -> soft = softOf(small) }
+      val small = picture
       picture = stage.pictures.load(photo, ImagePurpose.Preview, stage.screenSide()).bitmap.also { ui.drawn[row] = it }
+      if (small !== picture) ui.release(small)
     } catch (e: CancellationException) {
       throw e
     } catch (_: Exception) {
@@ -462,6 +479,7 @@ private fun Slide(
     onDispose {
       ui.drawn.remove(row)
       soft?.recycle()
+      ui.release(picture)
     }
   }
   val locale = LocalStrings.current.locale.locale
@@ -520,7 +538,7 @@ private fun SlideVideo(stage: ViewerStage, ui: ShowState, photo: AssetDetails, l
       override fun onFailed() = Unit
 
       override fun onInterrupted() {
-        ui.paused = true
+        ui.onVideoInterrupted()
       }
     })
     clip.play(!ui.paused)

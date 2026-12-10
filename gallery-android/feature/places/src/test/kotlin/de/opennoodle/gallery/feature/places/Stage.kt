@@ -244,8 +244,11 @@ class FakeTimelines : TimelinePort {
     override val state = MutableStateFlow<TimelineState>(TimelineState.Loading)
     override val changes: Flow<RowChange> = emptyFlow()
     var isClosed = false
+    var refreshes = 0
     override suspend fun details(rows: Collection<RowKey>): List<AssetDetails> = emptyList()
-    override fun refresh() = Unit
+    override fun refresh() {
+      refreshes++
+    }
     override fun close() {
       isClosed = true
     }

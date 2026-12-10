@@ -1,5 +1,7 @@
 package de.opennoodle.gallery.feature.search
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertTextContains
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -220,6 +222,21 @@ class QuickBarTest {
     compose.onNodeWithTag("text-ocr").assertIsEnabled()
     compose.onNodeWithTag("text-file").assertIsNotEnabled()
     compose.onNodeWithTag("text-description").assertIsNotEnabled()
+  }
+
+  @Test fun `Clear in the Text picker empties its fields, and closing it puts nothing back`() {
+    settings = Settings(SearchSettings(searchLayout = layout("text")))
+    val model = model(state = SearchState().text(de.opennoodle.gallery.core.rest.search.TextFilters(ocr = "receipt")))
+    show(model)
+    compose.onNodeWithTag("quick-text").performClick()
+    compose.onNodeWithTag("text-ocr").assertTextContains("receipt")
+    compose.onNodeWithTag("picker-clear").performClick()
+    compose.waitUntil(5_000) { model.state.value.filters.text.isEmpty }
+    compose.onNodeWithTag("text-ocr").assert(androidx.compose.ui.test.SemanticsMatcher.expectValue(SemanticsProperties.EditableText, androidx.compose.ui.text.AnnotatedString("")))
+    val close = compose.onNodeWithTag("picker-text").fetchSemanticsNode().config[SemanticsActions.CustomActions].single { it.label == "Close" }
+    compose.runOnIdle { close.action() }
+    compose.waitUntil(5_000) { compose.onAllNodesWithTag("picker-text").fetchSemanticsNodes().isEmpty() }
+    assertEquals(de.opennoodle.gallery.core.rest.search.TextFilters(), model.state.value.filters.text)
   }
 
   private fun layout(vararg quick: String) =

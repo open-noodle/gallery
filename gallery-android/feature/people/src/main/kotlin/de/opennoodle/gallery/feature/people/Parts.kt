@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.isServerAway
 import de.opennoodle.gallery.ui.design.components.EmptyState
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.strings.S
@@ -41,5 +42,4 @@ internal fun failure(error: AppError, what: StringKey): String = when {
   else -> tr(what)
 }
 
-internal fun isAway(error: AppError?) =
-  error == AppError.Offline || error == AppError.Unreachable || error == AppError.LocalNetworkNotAllowed || error == AppError.UnverifiedNetwork
+internal fun isAway(error: AppError?) = error?.isServerAway == true

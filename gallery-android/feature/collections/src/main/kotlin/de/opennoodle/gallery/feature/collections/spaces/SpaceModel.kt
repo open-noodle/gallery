@@ -23,7 +23,6 @@ import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.memberActions
 import de.opennoodle.gallery.core.api.spaceAccess
 import de.opennoodle.gallery.core.model.AccountKey
-import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.SpaceRole
@@ -55,8 +54,6 @@ class SpaceState(
     spaceAccess(operation, space?.role, context, space?.management, space?.hasPeople ?: true)
 
   fun actionsOn(member: SpaceMember): Set<MemberAction> = space?.let { memberActions(it, member, context) }.orEmpty()
-
-  val isWriter: Boolean get() = space?.role == SpaceRole.Owner || space?.role == SpaceRole.Editor
 }
 
 /** A space's page, its members' page and its albums' pages, which all look at the same space. */
@@ -127,5 +124,3 @@ class SpaceModel(
     const val KEPT_MS = 5_000L
   }
 }
-
-internal val Throwable.appError: AppError get() = (this as? AppException)?.error ?: AppError.Bug(this)

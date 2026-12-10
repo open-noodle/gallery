@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -113,13 +114,18 @@ fun PhotoDetails(photo: AssetDetails, source: DetailsSource) {
   val context by source.context.collectAsStateWithLifecycle()
   val asset = photo.ref.remote
   val info by remember(source, asset) { asset?.let(source::info) ?: flowOf(null) }.collectAsStateWithLifecycle(null)
-  val people by produceState(emptyList<Person>(), source, asset, photo.owner, context.isOnline) {
-    if (asset != null) value = source.people(asset, photo.owner)
+  // Another photo starts with none: what was read for the one before is never shown for it.
+  val people by key(asset) {
+    produceState(emptyList<Person>(), source, asset, photo.owner, context.isOnline) {
+      if (asset != null) value = source.people(asset, photo.owner)
+    }
   }
   var tagsChanged by remember(asset) { mutableStateOf(0) }
   val tagsOn = context.preferences?.tags == true
-  val tags by produceState<PhotoTags?>(null, source, asset, context.isOnline, tagsOn, tagsChanged) {
-    if (asset != null && tagsOn) value = source.tags(asset)
+  val tags by key(asset) {
+    produceState<PhotoTags?>(null, source, asset, context.isOnline, tagsOn, tagsChanged) {
+      if (asset != null && tagsOn) value = source.tags(asset)
+    }
   }
   val edits = detailEdits(photo.facts(), context)
   val sections = sheetSections(photo, info, people.size, tags, context)

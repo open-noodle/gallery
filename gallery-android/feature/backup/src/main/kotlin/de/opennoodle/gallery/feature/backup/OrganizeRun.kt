@@ -2,6 +2,7 @@ package de.opennoodle.gallery.feature.backup
 
 import de.opennoodle.gallery.core.backup.Organized
 import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.isServerAway
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -59,7 +60,7 @@ class OrganizeRun(private val scope: CoroutineScope, sessions: Flow<Any?>, priva
           when (val outcome = organize(next)) {
             is Organized.Done -> Organizing.Done(outcome.added)
             Organized.Off -> Organizing.Idle
-            is Organized.Failed -> Organizing.Failed(outcome.error.isAway)
+            is Organized.Failed -> Organizing.Failed(outcome.error.isServerAway)
           }
         } catch (e: CancellationException) {
           throw e
@@ -77,6 +78,4 @@ class OrganizeRun(private val scope: CoroutineScope, sessions: Flow<Any?>, priva
       }
     }
   }
-
-  private val AppError.isAway get() = this == AppError.Offline || this == AppError.Unreachable || this == AppError.LocalNetworkNotAllowed || this == AppError.UnverifiedNetwork
 }

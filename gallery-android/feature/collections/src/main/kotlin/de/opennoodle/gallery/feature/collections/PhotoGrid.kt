@@ -17,7 +17,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
@@ -35,7 +34,6 @@ import de.opennoodle.gallery.core.image.Images
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.timeline.AppGridWords
-import de.opennoodle.gallery.ui.timeline.FactsLoader
 import de.opennoodle.gallery.ui.timeline.GridListener
 import de.opennoodle.gallery.ui.timeline.GridPictures
 import de.opennoodle.gallery.ui.timeline.GridRoom
@@ -52,6 +50,7 @@ import de.opennoodle.gallery.ui.timeline.overview.OverviewState
 import de.opennoodle.gallery.ui.timeline.overview.OverviewTiles
 import de.opennoodle.gallery.ui.timeline.overview.TimelineLayers
 import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewIndex
+import de.opennoodle.gallery.ui.timeline.rememberFactsLoader
 import de.opennoodle.gallery.ui.timeline.rememberTimeOnScreen
 import de.opennoodle.gallery.ui.timeline.rememberTimelineState
 import kotlinx.coroutines.flow.StateFlow
@@ -125,10 +124,7 @@ class TimelineGrid(private val images: Images, private val settings: StateFlow<P
     }
     val timeline = rememberTimelineState()
     val strings = LocalStrings.current
-    val scope = rememberCoroutineScope()
-    val facts = remember(source, strings, scope) {
-      FactsLoader(scope, source::marks, AppGridWords(strings)::count) { timeline.redraw() }.also { it.start() }
-    }
+    val facts = rememberFactsLoader(source, strings, marks = source::marks, count = AppGridWords(strings)::count) { timeline.redraw() }
     val index = rememberOverviewIndex(page.snapshot)
     val current by rememberUpdatedState(page)
     val listener = remember(timeline) {

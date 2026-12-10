@@ -119,6 +119,18 @@ class MapScreenTest {
   }
 
   @Test
+  fun `a photo opened before the list has come is among the photos of the filter chosen last`() {
+    state = MapPageState(MapSettings(), server, index, clusters, PhotosState.Loading)
+    show()
+    compose.waitUntil(5_000) { engine.content.markers.size == 2 }
+    compose.runOnIdle { actions.choose { it.copy(filter = MapFilter(partners = true)) } }
+    compose.waitForIdle()
+    compose.runOnIdle { engine.listener!!.onMarker(engine.content.markers.single { it.at.latitude == 52.5 }.id) }
+    compose.waitForIdle()
+    assertEquals(MapFilter(partners = true), (photos.single().second as TimelineScope.Map).filter)
+  }
+
+  @Test
   fun `the list opens photos too, and nothing does without a viewer`() {
     hasViewer = false
     show()
@@ -220,9 +232,13 @@ class MapScreenTest {
 
   @Test
   fun `a list that cannot be read says so, beside a map that can`() {
-    state = MapPageState(MapSettings(), server, index, clusters, PhotosState.Failed)
+    var retried = 0
+    state = MapPageState(MapSettings(), server, index, clusters, PhotosState.Failed { retried++ })
     show()
     compose.onNodeWithTag("photos-failed").assertExists()
+    // Below the map on a phone, where the sheet may cover it: as TalkBack presses it.
+    compose.onNodeWithTag("photos-failed-retry").performSemanticsAction(SemanticsActions.OnClick)
+    assertEquals(1, retried)
     compose.onNodeWithTag("map").assertExists()
   }
 

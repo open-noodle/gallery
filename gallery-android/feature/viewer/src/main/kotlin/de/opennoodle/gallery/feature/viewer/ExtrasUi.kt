@@ -172,7 +172,7 @@ private fun PersonChip(stage: ViewerStage, person: MomentPerson, selected: Boole
   val haptics = LocalHaptics.current
   val side = with(LocalDensity.current) { 32.dp.roundToPx() }
   var face by remember(person.person) { mutableStateOf<Bitmap?>(null) }
-  LaunchedEffect(person.person) { face = runCatching { stage.extras.face(person.person, side) }.getOrNull() }
+  LaunchedEffect(person.person) { face = orNull { stage.extras.face(person.person, side) } }
   val name = person.name.ifEmpty { tr(S.unknown) }
   Row(
     Modifier.clip(CircleShape).background(if (selected) OnPhoto.content else OnPhoto.content.copy(.14f)).heightIn(min = 48.dp)
@@ -198,7 +198,7 @@ private fun PersonChip(stage: ViewerStage, person: MomentPerson, selected: Boole
 private fun MomentTile(stage: ViewerStage, moment: VideoMoment, active: Boolean, starred: Boolean, onClick: () -> Unit) {
   val side = with(LocalDensity.current) { 64.dp.roundToPx() }
   var picture by remember(moment.key) { mutableStateOf<Bitmap?>(null) }
-  LaunchedEffect(moment.key) { picture = runCatching { stage.extras.momentPicture(moment, side) }.getOrNull() }
+  LaunchedEffect(moment.key) { picture = orNull { stage.extras.momentPicture(moment, side) } }
   val time = momentTime(moment.time)
   val label = tr(S.video_face_sightings_show_at, "time" to time)
   Column(

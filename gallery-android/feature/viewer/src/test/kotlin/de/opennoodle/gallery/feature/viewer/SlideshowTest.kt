@@ -224,6 +224,34 @@ class SlideshowTest {
   }
 
   @Test
+  fun `asking again what follows the last of a shuffled round, as a changed list does, neither skips nor starts another round`() {
+    val order = SlideOrder(SlideshowOrder.Shuffle, repeat = true, seed = 42)
+    val size = 5
+    var at = order.first(0, size)!!
+    var next = order.next(at, size)!!
+    while (order.round == 0) {
+      at = next
+      next = order.next(at, size)!!
+    }
+    // [at] ended the first round, [next] begins the second.
+    assertEquals(1, order.round)
+    assertEquals(next, order.next(at, size))
+    assertEquals(next, order.next(at, size))
+    assertEquals(1, order.round)
+    // Then it goes on through the second round from its first slide.
+    val second = mutableListOf(next)
+    repeat(size - 1) { second += order.next(second.last(), size)!! }
+    assertEquals(size, second.toSet().size)
+    assertEquals(1, order.round)
+  }
+
+  @Test
+  fun `a frame after a long while away counts as one frame, not as the whole while`() {
+    assertEquals(16L, frameStep(last = 1_000, now = 1_016))
+    assertEquals(64L, frameStep(last = 1_000, now = 61_000))
+  }
+
+  @Test
   fun `shuffle without repeat ends after one round, unlike Flutter's, which never ends`() {
     val order = SlideOrder(SlideshowOrder.Shuffle, repeat = false, seed = 7)
     val size = 6

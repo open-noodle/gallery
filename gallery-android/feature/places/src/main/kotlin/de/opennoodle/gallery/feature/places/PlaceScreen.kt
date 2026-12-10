@@ -72,7 +72,7 @@ fun PlaceScreen(
         val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
         when (photos) {
           PhotosState.Loading -> Box(Modifier.fillMaxSize().testTag("photos-loading"))
-          PhotosState.Failed -> Note(Icons.Warning, tr(S.failed_to_load_assets), "photos-failed")
+          is PhotosState.Failed -> Note(Icons.Warning, tr(S.failed_to_load_assets), "photos-failed", onRetry = photos.retry)
           is PhotosState.Shown ->
             if (photos.photos.snapshot.size == 0) Note(Icons.PhotosOutline, tr(S.nothing_here_yet), "photos-empty")
             else {

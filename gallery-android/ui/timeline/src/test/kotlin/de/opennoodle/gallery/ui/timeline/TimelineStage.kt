@@ -72,7 +72,7 @@ internal class TimelineStage {
         Box(Modifier.requiredSize(size).background(MaterialTheme.colorScheme.surface).testTag("window")) {
           state = rememberTimelineState()
           if (isShown) Timeline(
-            state, snapshot, fake.pictures, list, Modifier.fillMaxSize().testTag("grid"), room, options, facts, selection, selected, uploads, null, listener, lane = lane, seeThroughTop = seeThroughTop,
+            state, snapshot, fake.pictures, list, Modifier.fillMaxSize().testTag("grid"), room, options, facts, selection, selected, uploads, listener, lane = lane, seeThroughTop = seeThroughTop,
           )
           if (bars) {
             val bar = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = .92f)

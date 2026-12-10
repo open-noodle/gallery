@@ -7,6 +7,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import de.opennoodle.gallery.core.api.LibraryView
@@ -60,13 +61,26 @@ internal fun overviewTitle(grouping: Grouping, index: OverviewIndex?, year: Int?
 
 /**
  * Years and Months in a tab: its Years, Months, All, a tap on its place that goes to the top, and back, where [OverviewFlags.backSteps]
- * says so. Returns the header of Years and Months; in All, and while the page selects, the page has its own.
+ * says so; [onAgain] answers the tab tapped again instead. Returns the header of Years and Months; in All, and while the page selects, the page has its own.
  */
 @Composable
-fun rememberOverviewInTab(host: TabHost, state: OverviewState, index: OverviewIndex?, flags: OverviewFlags = OverviewFlags()): TabTitle? {
+fun rememberOverviewInTab(
+  host: TabHost,
+  state: OverviewState,
+  index: OverviewIndex?,
+  flags: OverviewFlags = OverviewFlags(),
+  onAgain: (() -> Unit)? = null,
+): TabTitle? {
   SideEffect { host.grouping = state }
   DisposableEffect(host, state) { onDispose { if (host.grouping === state) host.grouping = null } }
-  LaunchedEffect(host, state) { host.taps.collect { if (it.again) state.scrollToTop() } }
+  val again by rememberUpdatedState(onAgain)
+  LaunchedEffect(host, state) {
+    host.taps.collect {
+      if (!it.again) return@collect
+      // A tab with its own answer gives it alone: Years and Months are not also sent to their top.
+      again?.invoke() ?: state.scrollToTop()
+    }
+  }
   OnBack(BackLayer.Page, flags.backSteps && host.isShown && state.current != Grouping.All) { state.stepBack() }
   return rememberOverviewTitle(state, index)
 }

@@ -72,7 +72,6 @@ import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.timeline.AppGridWords
-import de.opennoodle.gallery.ui.timeline.FactsLoader
 import de.opennoodle.gallery.ui.timeline.GridListener
 import de.opennoodle.gallery.ui.timeline.GridPictures
 import de.opennoodle.gallery.ui.timeline.GridRoom
@@ -86,6 +85,7 @@ import de.opennoodle.gallery.ui.timeline.overview.OverviewTiles
 import de.opennoodle.gallery.ui.timeline.overview.TimelineLayers
 import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewIndex
 import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewState
+import de.opennoodle.gallery.ui.timeline.rememberFactsLoader
 import de.opennoodle.gallery.ui.timeline.rememberTimelineState
 import kotlinx.coroutines.launch
 
@@ -141,11 +141,7 @@ fun ListPage(
   val overview = rememberOverviewState()
   val index = rememberOverviewIndex(list)
   val strings = LocalStrings.current
-  val scope = rememberCoroutineScope()
-  val facts = remember(model, strings, scope) {
-    val words = AppGridWords(strings)
-    FactsLoader(scope, model::marks, words::count) { timeline.redraw() }.also { it.start() }
-  }
+  val facts = rememberFactsLoader(model, strings, marks = model::marks, count = AppGridWords(strings)::count) { timeline.redraw() }
   val messages = remember { SnackbarHostState() }
   val density = LocalDensity.current
   val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()

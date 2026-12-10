@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.ServerText
+import de.opennoodle.gallery.core.model.isServerAway
 import de.opennoodle.gallery.core.rest.editor.CropFrame
 import de.opennoodle.gallery.core.rest.editor.EditDraft
 import de.opennoodle.gallery.core.rest.editor.EditorState
@@ -99,8 +100,6 @@ fun EditorOverlay(stage: EditorStage, onCovers: (Boolean) -> Unit, modifier: Mod
   }
 }
 
-internal val AppError.isServerAway: Boolean
-  get() = this == AppError.Offline || this == AppError.Unreachable || this == AppError.LocalNetworkNotAllowed || this == AppError.UnverifiedNetwork
 
 /** The editor's own look: dark, as photo editors are, in the app's accent. */
 @Composable

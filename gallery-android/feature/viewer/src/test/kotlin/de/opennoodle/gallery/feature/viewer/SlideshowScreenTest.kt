@@ -249,6 +249,31 @@ class SlideshowScreenTest {
   }
 
   @Test
+  fun `a video another app interrupts pauses the slideshow, which then stays on it`() {
+    val clips = FakeClips()
+    show(photo(1, kind = AssetKind.Video), photo(2), clips = clips)
+    val clip = clips.made.single()
+    compose.runOnIdle { clip.interrupt() }
+    pass(slide * 2)
+    assertEquals(row(1), shown())
+    assertTrue(scene.stage.show!!.paused)
+    custom("Play")
+    assertTrue(clip.playing)
+  }
+
+  @Test
+  fun `the pictures of slides go with them`() {
+    show(photo(1), photo(2), photo(3))
+    pass(slide + 1_500)
+    assertEquals(row(2), shown())
+    compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+    pass(32)
+    assertNull(scene.stage.show)
+    val kept = scene.pictures.made.filter { !it.isRecycled }
+    assertTrue("${kept.size} of ${scene.pictures.made.size} pictures kept", kept.isEmpty())
+  }
+
+  @Test
   fun `TalkBack can pause, go on and leave without the controls`() {
     show(photo(1), photo(2), photo(3))
     custom("Pause")
@@ -384,5 +409,17 @@ class FakeClip : Clip {
   fun end() {
     playing = false
     listener?.onEnd()
+  }
+
+  /** It could not be played, as a stream without its server. */
+  fun fail() {
+    playing = false
+    listener?.onFailed()
+  }
+
+  /** Another app took the sound, and the player stopped. */
+  fun interrupt() {
+    playing = false
+    listener?.onInterrupted()
   }
 }

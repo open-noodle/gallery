@@ -18,7 +18,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -54,7 +53,6 @@ import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.timeline.AppGridWords
-import de.opennoodle.gallery.ui.timeline.FactsLoader
 import de.opennoodle.gallery.ui.timeline.GridListener
 import de.opennoodle.gallery.ui.timeline.GridPictures
 import de.opennoodle.gallery.ui.timeline.GridRoom
@@ -80,6 +78,7 @@ import de.opennoodle.gallery.ui.timeline.overview.libraryViewGroup
 import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewInTab
 import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewIndex
 import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewState
+import de.opennoodle.gallery.ui.timeline.rememberFactsLoader
 import de.opennoodle.gallery.ui.timeline.rememberTimelineState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -129,7 +128,6 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: PhotosPictures, modif
   val settings by model.grid.collectAsStateWithLifecycle()
   val timeline = rememberTimelineState()
   val strings = LocalStrings.current
-  val scope = rememberCoroutineScope()
   val content = state.content
   val snapshot = (content as? PhotosContent.Photos)?.snapshot
   // An empty list is drawn as nothing, an unknown one as its skeleton.
@@ -154,10 +152,7 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: PhotosPictures, modif
     }
   }
 
-  val facts = remember(model, strings, scope) {
-    val words = AppGridWords(strings)
-    FactsLoader(scope, model::marks, words::count) { timeline.redraw() }.also { it.start() }
-  }
+  val facts = rememberFactsLoader(model, strings, marks = model::marks, count = AppGridWords(strings)::count) { timeline.redraw() }
 
   // ---- the shell's header and dock
   val top = remember(timeline) { GridTop(timeline) }
@@ -167,7 +162,10 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: PhotosPictures, modif
   val told = rememberTitleDates(timeline, snapshot, settings.dayHeadings)
   val selectedText = if (count > 0) tr(S.selected_count, "count" to count) else null
   val options = displayOptions(state, settings, timeline, overview, model, hasLane = hooks.lane != null)
-  val overviewTitle = rememberOverviewInTab(host, overview, index)
+  // Tapped again, or its mark tapped: All, and then its top (iOS `PhotosPage.again`). Years and Months stay where they were.
+  val overviewTitle = rememberOverviewInTab(host, overview, index) {
+    if (overview.current == Grouping.All) timeline.scrollToTop() else overview.choose(Grouping.All)
+  }
   val all = overview.current == Grouping.All
   val stands = count == 0 && all && atTop
   val overPhotos = all && snapshot != null && snapshot.size > 0 && underTitle
@@ -200,14 +198,6 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: PhotosPictures, modif
       host.selecting = false
     }
   }
-  // Tapped again, or its mark tapped: All, and then its top (iOS `PhotosPage.again`).
-  LaunchedEffect(host, timeline, overview) {
-    host.taps.collect {
-      if (!it.again) return@collect
-      if (overview.current == Grouping.All) timeline.scrollToTop() else overview.choose(Grouping.All)
-    }
-  }
-
   // Chosen in the settings, it starts there again.
   LaunchedEffect(settings.density, settings.tilesPerRow) { if (settings.density == null) timeline.snapTo(Levels.of(settings.tilesPerRow)) }
 

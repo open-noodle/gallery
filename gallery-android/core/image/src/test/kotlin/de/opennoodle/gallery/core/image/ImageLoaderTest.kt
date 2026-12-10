@@ -137,7 +137,6 @@ class ImageLoaderTest {
     repeat(2) { load(ImageRequest(photo(), ImagePurpose.Original, 1_000)) }
     assertEquals(6, asked.size)
     assertEquals(0L, thumbnails.size + previews.size)
-    assertFalse(loader.keep(cell(photo(locked = true))))
   }
 
   @Test
@@ -331,16 +330,6 @@ class ImageLoaderTest {
     gate.complete(Unit)
     assertTrue(waiting.await() is ImageError.Unavailable)
     assertEquals(0L, thumbnails.size + previews.size)
-  }
-
-  @Test
-  fun `a picture can be fetched ahead, once`() = scene {
-    assertTrue(loader.keep(cell()))
-    assertFalse(loader.keep(cell()))
-    assertEquals(listOf("Thumbnail"), asked)
-    offline()
-    assertEquals("Thumbnail of the server at 100", load().picture)
-    assertFalse("only of the phone", loader.keep(cell(photo(remote = null, device = deviceKey))))
   }
 
   @Test
