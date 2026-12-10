@@ -104,3 +104,12 @@ interface ViewerActions {
     override suspend fun act(act: ViewerAct, photo: AssetDetails, origin: ViewerOrigin): ActOutcome = ActOutcome.Done
   }
 }
+
+/** What [read] gives, or null where it failed; a cancelled read stays cancelled. */
+internal suspend inline fun <T> orNull(read: () -> T): T? = try {
+  read()
+} catch (e: kotlinx.coroutines.CancellationException) {
+  throw e
+} catch (_: Exception) {
+  null
+}

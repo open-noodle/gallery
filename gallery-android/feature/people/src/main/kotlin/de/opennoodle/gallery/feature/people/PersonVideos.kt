@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.feature.people
 
+import kotlinx.coroutines.CancellationException
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -103,7 +104,17 @@ private fun VideoTile(details: AssetDetails?, color: Int, day: Int, videos: Pers
   val side = with(LocalDensity.current) { 112.dp.roundToPx() }
   val subject = details?.let(ImageSubject.Photo::of)
   var poster by remember(subject?.key) { mutableStateOf<Bitmap?>(null) }
-  LaunchedEffect(subject) { if (subject != null) poster = runCatching { videos.picture(ImageRequest(subject, ImagePurpose.Cell, side)) }.getOrNull() }
+  LaunchedEffect(subject) {
+    if (subject == null) return@LaunchedEffect
+    poster = try {
+      videos.picture(ImageRequest(subject, ImagePurpose.Cell, side))
+    } catch (e: CancellationException) {
+      throw e
+    } catch (_: Exception) {
+      // The colour stays.
+      null
+    }
+  }
   val locale = LocalStrings.current.locale.locale
   val date = remember(day, locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(LocalDate.ofEpochDay(day.toLong())) }
   val label = "${tr(S.video)}, $date"
