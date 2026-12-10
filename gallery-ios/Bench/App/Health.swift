@@ -100,17 +100,42 @@ import Synchronization
     var state: State { kept.withLock { $0 } }
     static let hang = 2.0
 
+    /// Written from this thread, so that it goes on while the main thread is held: Documents/health.log, a line every five
+    /// seconds and one every second the main thread has not answered. A simulator's is read from the Mac (tools/soak.sh).
+    private static let file = URL.documentsDirectory.appendingPathComponent("health.log")
+
+    private static func note(_ text: String) {
+      let line = Data(String(format: "%.1f %@\n", StartWatch.sinceStart() / 1000, text).utf8)
+      if let h = try? FileHandle(forWritingTo: file) {
+        _ = try? h.seekToEnd()
+        try? h.write(contentsOf: line)
+        try? h.close()
+      } else {
+        try? line.write(to: file)
+      }
+    }
+
     func start() {
+      try? FileManager.default.removeItem(at: Self.file)
       let thread = Thread { [self] in
+        var noted = 0.0
         while true {
           let asked = CACurrentMediaTime()
           let answered = DispatchSemaphore(value: 0)
           DispatchQueue.main.async { answered.signal() }
-          answered.wait()
+          while answered.wait(timeout: .now() + 1) == .timedOut {
+            Self.note(String(format: "main thread silent for %.1f s, mem=%d", CACurrentMediaTime() - asked, Bench.footprint().now))
+          }
           let took = CACurrentMediaTime() - asked
-          kept.withLock {
+          let s = kept.withLock {
             $0.longest = max($0.longest, took)
             if took > Self.hang { $0.hangs += 1 }
+            return $0
+          }
+          if took > 1 || asked - noted > 5 {
+            noted = asked
+            let m = Bench.footprint()
+            Self.note(String(format: "mem=%d peak=%d took=%.2f longest=%.2f hangs=%d", m.now, m.peak, took, s.longest, s.hangs))
           }
           Thread.sleep(forTimeInterval: 0.25)
         }
