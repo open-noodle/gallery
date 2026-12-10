@@ -2,14 +2,10 @@ package de.opennoodle.gallery.bench.host
 
 import android.content.ComponentCallbacks2
 import android.content.res.Configuration
-import android.graphics.Color
 import android.os.Bundle
 import android.view.View
-import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import de.opennoodle.gallery.bench.probe.Bench
 import de.opennoodle.gallery.bench.probe.DrawMeter
 import de.opennoodle.gallery.bench.probe.Kind
@@ -20,19 +16,16 @@ import de.opennoodle.gallery.bench.probe.buildScenes
 import de.opennoodle.gallery.core.api.ImageSettings
 import de.opennoodle.gallery.core.api.ServerLink
 import de.opennoodle.gallery.core.api.ServerState
+import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.core.image.Images
 import de.opennoodle.gallery.core.image.ServerSize
 import de.opennoodle.gallery.core.model.RemoteId
-import de.opennoodle.gallery.ui.design.strings.StringsLoader
-import de.opennoodle.gallery.ui.timeline.AppGridWords
+import de.opennoodle.gallery.ui.design.shell.Grouping
 import de.opennoodle.gallery.ui.timeline.FrameHook
-import de.opennoodle.gallery.ui.timeline.GridColors
-import de.opennoodle.gallery.ui.timeline.GridListener
-import de.opennoodle.gallery.ui.timeline.GridPictures
-import de.opennoodle.gallery.ui.timeline.GridStyle
+import de.opennoodle.gallery.ui.timeline.FrameHooks
 import de.opennoodle.gallery.ui.timeline.Levels
-import de.opennoodle.gallery.ui.timeline.RowSelection
 import de.opennoodle.gallery.ui.timeline.TimelineView
+import de.opennoodle.gallery.ui.timeline.overview.CardsFrameHook
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,13 +39,12 @@ enum class Slow { None, Busy }
 
 /**
  * `am start -n de.opennoodle.gallery.bench.host/.HostActivity --ez bench true --es run ID [--es only NAME] [--es slow busy]`.
- * Without `bench` it is a grid to play with; `--ez headings true` gives its days headings. `--ez overview true` is Years, Months and All in
- * the shell, with what D6 leaves open as `--ez pinchApart|backSteps|noDays true --ei yearColumns 2`, and `--ez rtl true`.
+ * Without `bench` it is the app over the made-up library, to play with; `--ez rtl true` lays it out right to left. Every scene runs in
+ * the app as it is signed in ([BenchApp]): the shell, its tabs, and what opens over them.
  */
 class HostActivity : ComponentActivity() {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-  private val previews by lazy { Previews() }
-  private var pictures: GridPictures? = null
+  private var app: BenchApp? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
@@ -63,6 +55,8 @@ class HostActivity : ComponentActivity() {
     thread(name = "photos") {
       val photos = Photos()
       val core = FakeCore(photos, cells)
+      // Made before anything is measured.
+      BenchApp.PREVIEWS.jpeg(0)
       runOnUiThread { if (!isDestroyed) show(photos, core) }
     }
   }
@@ -73,8 +67,8 @@ class HostActivity : ComponentActivity() {
     val images = Images(
       this, scope, Settings,
       { location ->
-        val key = RemoteId.parse(location.path[1])!!.low
-        if (location.size == ServerSize.Preview) previews.jpeg(key) else photos.jpeg(key)
+        val key = location.path.getOrNull(1)?.let(RemoteId::parse)?.low ?: 0
+        if (location.size == ServerSize.Preview) BenchApp.PREVIEWS.jpeg(key) else photos.jpeg(key)
       },
       MutableStateFlow(ServerLink("https://photos.example.org", ServerState.Reachable)),
     )
@@ -85,56 +79,24 @@ class HostActivity : ComponentActivity() {
       override fun onLowMemory() = Unit
     })
     val meter = DrawMeter()
-    // Made before anything is measured.
-    previews.jpeg(0)
-    val selection = RowSelection()
-    val made = GridPictures(images, core::details).also { pictures = it }
-    val view = TimelineView(this).apply {
-      words = AppGridWords(StringsLoader(applicationContext).load(resources.configuration))
-      colors = GridColors(Color.BLACK, Color.WHITE, 0xFF4250AF.toInt(), Color.WHITE, 0xFFE6E6EA.toInt())
-      this.selection = selection
-      pictures = made
-      // The heavier of the two ways.
-      isSmoothScrubbing = true
-      setStyle(GridStyle(dayHeadings = intent.getBooleanExtra("headings", false)))
-      frameHook = FrameHook { body ->
+    // What the grid and the cards of Years and Months draw is counted; the app's pages are unchanged.
+    val hooks = FrameHooks(
+      FrameHook { body ->
         meter.draw(body)
         if (slow == Slow.Busy) busy()
-      }
-    }
-    val grid = FrameLayout(this).apply { addView(view) }
-    val stage = FrameLayout(this).apply {
-      setBackgroundColor(Color.WHITE)
-      addView(grid)
-    }
+      },
+      CardsFrameHook { meter.draw(it) },
+    )
+    val app = BenchApp(this, core, images, hooks, SearchStage.Server()).also { this.app = it }
+    val stage = app.open()
     setContentView(stage)
-    val viewer = ViewerHost(this, grid, view, core, images, scope)
-    view.listener = object : GridListener {
-      override fun onOpen(position: Int) {
-        view.model.snapshot?.let { viewer.open(it.key(position)) }
-      }
-
-      override fun onPress(position: Int) {
-        view.model.snapshot?.let { viewer.preload(it.key(position)) }
-      }
-    }
-    val dp = resources.displayMetrics.density
-    ViewCompat.setOnApplyWindowInsetsListener(view) { _, insets ->
-      val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-      view.setRoom(bars.top.toFloat(), bars.bottom.toFloat(), 84 * dp, 120 * dp)
-      insets
-    }
-    val overview = OverviewStage(this, stage, grid, core, images, made, meter)
-    if (intent.getBooleanExtra("overview", false)) return overview.show()
-    view.submit(core.first, wave = true)
-    val load = Load(core) { snapshot ->
-      view.post {
-        view.submit(snapshot)
-        viewer.submit(snapshot)
-      }
-    }
+    val load = Load(core) { snapshot -> app.photosList.value = TimelineState.Ready(snapshot) }
     if (intent.getBooleanExtra("bench", false)) {
-      Bench.start(this, stage, GridScenes(view, core, selection, images, load, ShellStage(this, stage, grid, LibraryBench(core, images, scope)), overview, MemoriesStage(this, stage, grid), SearchStage(this, stage, grid, core, images), EditorBench(this, stage, grid), viewer, slow), meter)
+      Bench.start(
+        this, stage,
+        GridScenes(app, load, ShellScenes(app), OverviewStage(app), MemoriesStage(app), SearchStage(this, app), EditorBench(app), slow),
+        meter,
+      )
     }
   }
 
@@ -146,7 +108,7 @@ class HostActivity : ComponentActivity() {
   }
 
   override fun onDestroy() {
-    pictures?.close()
+    app?.close()
     scope.cancel()
     super.onDestroy()
   }
@@ -164,16 +126,22 @@ class HostActivity : ComponentActivity() {
   }
 }
 
-/** The grid's scenes, then those that run while a sync and the hasher do, then the shell's, then those of Years and Months. */
+/**
+ * The Photos tab's grid: its scenes, then those that run while a sync and the hasher do, then the shell's, then those of Years and
+ * Months, the memories, the search and the editor.
+ */
 private class GridScenes(
-  private val view: TimelineView, private val core: FakeCore, private val selection: RowSelection, private val images: Images, private val load: Load,
-  private val shell: ShellStage, private val overview: OverviewStage, private val memories: MemoriesStage, private val search: SearchStage, private val editor: EditorBench,
-  private val viewer: ViewerHost, slow: Slow,
+  private val app: BenchApp, private val load: Load, private val shell: ShellScenes, private val overview: OverviewStage, private val memories: MemoriesStage,
+  private val search: SearchStage, private val editor: EditorBench, slow: Slow,
 ) : SceneProvider {
+  private val core = app.core
   override val facts = mapOf("cells" to "${core.size}", "variant" to slow.name.lowercase())
   override val countsDrawing = true
 
-  override fun state() = "z${view.model.settled}"
+  /** The Photos tab's grid, as it is drawn now. */
+  private val view: TimelineView get() = app.grid()!!
+
+  override fun state() = "z${app.grid()?.model?.settled}"
 
   private val handle = object : ScrubHandle {
     override val x get() = view.width - 12 * view.resources.displayMetrics.density
@@ -183,23 +151,17 @@ private class GridScenes(
   }
 
   override suspend fun ready() {
-    while (view.height == 0) delay(50)
+    while ((app.grid()?.height ?: 0) == 0) delay(50)
     // Every run starts with nothing on the disk; the second pass has what the first one left there.
-    images.clear()
+    app.images.clear()
     delay(3000)
   }
 
-  private fun reset() {
-    selection.clear()
-    core.reset()
-    view.snapTo(Levels.START)
-    view.submit(core.first, afresh = true)
-    viewer.submit(core.first)
-  }
+  private val isOpen get() = app.viewer.opened != null
 
   override fun scenes() = buildScenes {
     step {
-      reset()
+      app.reset()
       pause(1500)
     }
     scene("fling days", Kind.GRID) { flings(5) }
@@ -219,16 +181,16 @@ private class GridScenes(
     scene("viewer open", Kind.VIEWER) {
       repeat(3) {
         tap(screen.at(.3f, .4f))
-        await(2000) { viewer.isOpen }
+        await(2000) { isOpen }
         pause(700)
         back(commit = true, ms = 250)
-        await(2000) { !viewer.isOpen }
+        await(2000) { !isOpen }
         pause(500)
       }
     }
     step {
       tap(screen.at(.5f, .5f))
-      await(2000) { viewer.isOpen }
+      await(2000) { isOpen }
       pause(900)
     }
     scene("viewer page", Kind.VIEWER) {
@@ -257,52 +219,53 @@ private class GridScenes(
     }
     // Slice 38: the photo in depth, swaying on its own and steered by a held finger, then the photo again.
     step {
-      viewer.close()
+      app.viewer.close()
       pause(500)
       tap(screen.at(.5f, .5f))
-      await(2000) { viewer.isOpen }
+      await(2000) { isOpen }
       pause(900)
     }
     scene("viewer spatial", Kind.VIEWER) {
-      tap(viewer.spatialButton())
+      tap(app.viewerButton("viewer-spatial"))
       pause(4500)
       longPressDrag(screen.at(.3f, .55f), screen.at(.7f, .4f), 1400)
       pause(1500)
-      tap(viewer.spatialButton())
+      tap(app.viewerButton("viewer-spatial"))
       pause(700)
     }
     scene("viewer close", Kind.VIEWER) {
       drag(screen.at(.5f, .45f), screen.at(.5f, .8f), 180)
-      await(2000) { !viewer.isOpen }
+      await(2000) { !isOpen }
       pause(500)
       repeat(2) {
         tap(screen.at(.7f, .55f))
-        await(2000) { viewer.isOpen }
+        await(2000) { isOpen }
         pause(700)
         // Away from the photo, which the close flies back to.
         drag(screen.at(.8f, .5f), screen.at(.2f, .5f), 140)
         pause(500)
         drag(screen.at(.5f, .45f), screen.at(.5f, .85f), 160)
-        await(2000) { !viewer.isOpen }
+        await(2000) { !isOpen }
         pause(500)
       }
     }
     // Whatever the gestures left, the grid is alone again for what follows.
     step {
-      viewer.close()
+      app.viewer.close()
       pause(500)
     }
+    // The app's selection: the selection's bar takes the dock's place while it holds photos.
     scene("drag select", Kind.GRID) {
       repeat(2) {
         longPressDrag(screen.at(.2f, .35f), screen.at(.7f, .75f), 900)
         pause(200)
-        selection.clear()
-        view.selectionMoved()
+        app.photos.selection.value?.clear()
       }
     }
+    // What a deletion elsewhere does: the next list, through the tab's model, as the database hands it on.
     scene("remove 24", Kind.GRID) {
       repeat(3) {
-        view.submit(core.without(view.model.topPosition() + 2, 24))
+        app.photosList.value = TimelineState.Ready(core.without(view.model.topPosition() + 2, 24))
         pause(900)
       }
     }
@@ -327,7 +290,8 @@ private class GridScenes(
       }
     }
     step {
-      view.snapTo(Levels.START)
+      app.photos.change { it.copy(density = null) }
+      view.snapTo(Levels.of(app.photos.grid.value.tilesPerRow))
       load.start()
       pause(1500)
     }
@@ -337,56 +301,24 @@ private class GridScenes(
     scene("scrub, syncing", Kind.GRID) { scrub(handle, 5000, ScrubPath.sweep) }
     step {
       load.stop()
-      reset()
+      app.reset()
       pause(1000)
     }
+    // The tab made anew, as when the app starts: its list loading, then there, and the wave it comes in with.
     scene("first wave", Kind.GRID) {
       repeat(2) {
-        view.submit(null)
+        app.photosList.value = TimelineState.Loading
+        app.photosGeneration++
         pause(300)
-        view.submit(core.first, wave = true)
+        app.photosList.value = TimelineState.Ready(core.first)
         pause(1200)
       }
     }
     step {
-      shell.show()
-      // The shell composes the other tabs ahead once the start has settled (2 s, then one each 0.4 s): not in the scenes.
-      pause(4000)
+      app.reset()
+      pause(1000)
     }
-    scene("dock fold", Kind.TRANSITION) {
-      repeat(5) {
-        drag(screen.at(.5f, .6f), screen.at(.5f, .4f), 220)
-        pause(700)
-        drag(screen.at(.5f, .4f), screen.at(.5f, .6f), 220)
-        pause(700)
-      }
-    }
-    // Each is composed when it is first shown, which is measured once on its own.
-    scene("tab first", Kind.TRANSITION) { for (tab in 1 until shell.tabs) { tap(shell.tab(tab)); pause(700) } }
-    scene("tab cycle", Kind.TRANSITION) { repeat(3) { for (tab in 0 until shell.tabs) { tap(shell.tab(tab)); pause(500) } } }
-    // Library made anew while Photos is shown, as the shell composes it ahead, then opened: what a first visit costs now.
-    step {
-      tap(shell.tab(0))
-      pause(400)
-      shell.renewLibrary()
-      pause(2000)
-    }
-    scene("library open", Kind.TRANSITION) {
-      tap(shell.library())
-      pause(1500)
-    }
-    // A tablet shows the whole page at once (2026-12-10): there is nothing to scroll, and a drag draws no frame.
-    if (!shell.isTablet) {
-      scene("library scroll", Kind.TRANSITION) {
-        repeat(3) {
-          drag(screen.at(.5f, .8f), screen.at(.5f, .25f), 300)
-          pause(500)
-          drag(screen.at(.5f, .25f), screen.at(.5f, .8f), 300)
-          pause(500)
-        }
-      }
-    }
-    step { shell.hide() }
+    shell.scenes(this)
     overview.scenes(this)
     memories.scenes(this)
     search.scenes(this)

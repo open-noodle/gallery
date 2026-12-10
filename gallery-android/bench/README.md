@@ -1,7 +1,8 @@
 # Benchmarks
 
-What is here: `probe` (the harness), `host` (the app it measures: the real grid over a made-up index of 200,000, its pictures through the app's own
-pipeline from generated files, and the shell), `pure` (pure code in JVM tests),
+What is here: `probe` (the harness), `host` (the app it measures: the app as it is signed in, `BenchApp`, its shell, tabs and what opens over
+them as `AppContent` puts them, over a made-up index of 200,000, its pictures through the app's own
+pipeline from generated files), `pure` (pure code in JVM tests),
 `src` (Macrobenchmark, profiles, smoke tests), `results` (committed runs), `budgets.toml` (limits, and which code needs
 results), `noise.toml` (measured noise). How to run and judge: `../README.md`, "Performance gate".
 
@@ -9,7 +10,7 @@ results), `noise.toml` (measured noise). How to run and judge: `../README.md`, "
 
 `[[ci.covered]]` in `budgets.toml` maps paths to the scenes that cover them. CI asks a branch for results only when it changes
 a listed path, and then for every scene of that entry, from both devices. Everything else (`core:db`, `core:sync`,
-`core:backup`, the features) needs none: the app that is measured does not contain it yet. A path a base lists cannot be
+`core:backup`, the features no scene draws) needs none: the app that is measured does not run it. A path a base lists cannot be
 taken off by the branch that changes it.
 
 ## A slice that adds its code

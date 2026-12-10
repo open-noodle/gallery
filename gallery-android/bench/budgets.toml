@@ -54,10 +54,28 @@ scenes = ["memory lane", "memory open", "memory play", "memory drag", "memory ba
 paths = ["feature/search/src/main/**", "core/rest/src/main/kotlin/de/opennoodle/gallery/core/rest/search/**"]
 scenes = ["search open", "search keyboard", "search type", "plain field type", "search results", "search fling"]
 
-# The search scenes draw the real Photos tab, whose grid shows the answers (2026-12-10).
+# Every scene runs in the app as it is signed in (bench/host BenchApp, 2026-12-10): the grid's are the Photos tab's, and the search
+# shows its answers in that tab's grid.
 [[ci.covered]]
 paths = ["feature/photos/src/main/**"]
-scenes = ["search open", "search results", "search fling"]
+scenes = ["fling days", "scrub days", "drag select", "pinch out", "fling dense", "remove 24", "first wave", "fling days, syncing",
+  "search open", "search results", "search fling"]
+
+# The bar's other tabs: Albums and Spaces with their cards.
+[[ci.covered]]
+paths = ["feature/collections/src/main/**"]
+scenes = ["tab first", "tab cycle"]
+
+# Library's shelves and rows, as the app's Registry lists them.
+[[ci.covered]]
+paths = ["feature/people/src/main/**", "feature/locked/src/main/**", "feature/sharing/src/main/**", "feature/folders/src/main/**",
+  "feature/cleanup/src/main/**"]
+scenes = ["library open"]
+
+# A selection's bar, which takes the dock's place.
+[[ci.covered]]
+paths = ["feature/actions/src/main/**"]
+scenes = ["drag select"]
 
 # Slice 34: the editor, its live preview of colours drawn off the main thread.
 [[ci.covered]]
