@@ -418,6 +418,11 @@ final class HeadLayer: Still {
   private(set) var isWaiting = false
   private let ring = Still()
   private var ringOn = false
+  /// What the ring was last set to.
+  private struct RingState: Equatable {
+    var all: Bool, color: UIColor, scale: CGFloat, x: Double, y: Double
+  }
+  private var ringState: RingState?
 
   @MainActor func set(_ g: GridLayout, _ s: Int, _ look: Look, _ words: DateText, _ details: (any TimelineDetails)?) {
     let index = g.index, i = g.starts[s], n = g.end(s) - i
@@ -460,6 +465,7 @@ final class HeadLayer: Still {
     anchorPoint = .zero
     ring.removeFromSuperlayer()
     ringOn = false
+    ringState = nil
   }
 
   @MainActor func mark(_ g: GridLayout, _ s: Int, _ chosen: Set<RowKey>, _ look: Look) {
@@ -471,8 +477,15 @@ final class HeadLayer: Still {
       return
     }
     let all = (g.starts[s]..<g.end(s)).allSatisfy { chosen.contains(g.index.key($0)) }
-    ring.frame = CGRect(x: g.rtl ? 14 : g.width - 38, y: g.header - 32, width: 24, height: 24)
-    ring.contents = all ? Marks.check(look.accent, look.scale) : Marks.ring(look.ink, look.scale)
+    // Marked again for every photo selected: the ring's picture is looked up by its color's name, which costs more than
+    // everything else here, so it is only set when it changes.
+    let shown = RingState(
+      all: all, color: all ? look.accent : look.ink, scale: look.scale, x: g.rtl ? 14 : g.width - 38, y: g.header - 32)
+    if shown != ringState {
+      ringState = shown
+      ring.frame = CGRect(x: shown.x, y: shown.y, width: 24, height: 24)
+      ring.contents = all ? Marks.check(look.accent, look.scale) : Marks.ring(look.ink, look.scale)
+    }
     if !ringOn {
       addSublayer(ring)
       ringOn = true

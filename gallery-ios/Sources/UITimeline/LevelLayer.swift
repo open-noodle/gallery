@@ -12,6 +12,10 @@ final class PageLayer: Still {
   private let gaps = Still()
   private let photo = Still()
   private var marked: [Int: Still] = [:]
+  /// Which of the marked cells cover a hidden photo, as their colors were last set.
+  private var markedGone: [Int: Bool] = [:]
+  /// The colors the marks were set in: a mark is only colored again when one of them changes.
+  private var markedColors: (accent: UIColor, surface: UIColor)?
 
   init(_ p: Page, gapMask: CGImage?, scale: CGFloat) {
     page = p
@@ -60,21 +64,33 @@ final class PageLayer: Still {
   /// Selected cells, and the one open in the viewer, are covered on top of the page.
   @MainActor func mark(_ chosen: Set<RowKey>, _ hidden: (RowKey) -> Bool, _ any: Bool, _ look: Look) {
     guard let page, !chosen.isEmpty || any || !marked.isEmpty else { return }
+    // Every selected photo marks every page again: a mark that already stands as it should is left alone, because setting a
+    // layer's colors costs as much when they are the same (select z5 on a device: 100 to 175 ms on the main thread).
+    let recolor = markedColors.map { $0.accent != look.accent || $0.surface != look.surface } ?? true
+    if recolor { markedColors = (look.accent, look.surface) }
+    var fill: CGColor?
     for (n, k) in page.keys.enumerated() {
       let gone = any && hidden(k), on = gone || chosen.contains(k)
       if on {
-        let l = marked[n] ?? Still()
-        if marked[n] == nil {
+        let l: Still
+        if let m = marked[n] {
+          if !recolor, markedGone[n] == gone { continue }
+          l = m
+        } else {
+          l = Still()
           let r = page.rect(n)
           l.frame = CGRect(
             x: r.minX / look.scale, y: r.minY / look.scale, width: r.width / look.scale, height: r.height / look.scale)
           addSublayer(l)
           marked[n] = l
         }
-        l.backgroundColor = gone ? look.surface.cgColor : look.accent.withAlphaComponent(0.42).cgColor
+        if !gone, fill == nil { fill = look.accent.withAlphaComponent(0.42).cgColor }
+        l.backgroundColor = gone ? look.surface.cgColor : fill
         l.borderColor = look.accent.cgColor
         l.borderWidth = gone ? 0 : min(2, l.frame.width * 0.1)
+        markedGone[n] = gone
       } else if let l = marked.removeValue(forKey: n) {
+        markedGone[n] = nil
         l.removeFromSuperlayer()
       }
     }
