@@ -86,17 +86,24 @@ class CheckedDeletion internal constructor(
     return removed(still, kept, trash)
   }
 
-  private suspend fun removed(keys: List<DeviceKey>, kept: Map<DeviceKey, CopyRefusal>, trash: Boolean): CopyDeletion {
-    val gone = try {
-      remover.remove(keys, trash)
-    } catch (e: kotlinx.coroutines.CancellationException) {
-      throw e
-    } catch (_: Exception) {
-      emptySet()
-    }
-    val stayed = kept + (keys - gone).filter { it !in kept }.associateWith { CopyRefusal.Unreadable }
-    return CopyDeletion(gone, if (gone.isEmpty()) kept else stayed, declined = gone.isEmpty())
+  private suspend fun removed(keys: List<DeviceKey>, kept: Map<DeviceKey, CopyRefusal>, trash: Boolean): CopyDeletion =
+    asked(keys, kept) { remover.remove(keys, trash) }
+}
+
+/**
+ * What the system did with [keys], asked by [remove]. Those it did not take stay, as unreadable. Nothing taken is the user's
+ * no; the system failing is a [CopyDeletion.failure], not that.
+ */
+internal suspend fun asked(keys: List<DeviceKey>, kept: Map<DeviceKey, CopyRefusal>, remove: suspend () -> Set<DeviceKey>): CopyDeletion {
+  val (gone, failure) = try {
+    remove() to null
+  } catch (e: kotlinx.coroutines.CancellationException) {
+    throw e
+  } catch (e: Exception) {
+    emptySet<DeviceKey>() to e
   }
+  val stayed = kept + (keys - gone).filter { it !in kept }.associateWith { CopyRefusal.Unreadable }
+  return CopyDeletion(gone, stayed, declined = gone.isEmpty() && failure == null, failure = failure)
 }
 
 internal sealed interface Read {

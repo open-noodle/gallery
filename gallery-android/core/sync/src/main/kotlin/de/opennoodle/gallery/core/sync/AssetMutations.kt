@@ -179,9 +179,10 @@ class AssetMutations(
     private suspend fun trash(mutation: Mutation.Trash): MutationResult {
       var gone = 0
       if (device.isAllowed && mutation.deviceCopies.isNotEmpty()) {
-        // Who declines the phone's question declines the whole.
-        gone = device.deleteEverywhere(mutation.deviceCopies).deleted.size
-        if (gone == 0) return MutationResult(emptyList(), declined = true, deviceKept = mutation.deviceCopies.size)
+        // Who declines the phone's question declines the whole; where the system failed, nothing is asked of the server either.
+        val done = device.deleteEverywhere(mutation.deviceCopies)
+        gone = done.deleted.size
+        if (gone == 0) return MutationResult(emptyList(), declined = done.failure == null, deviceKept = mutation.deviceCopies.size, error = done.failure?.let { AppError.Bug(it) })
       }
       steps(mutation.assets, { server.delete(it, force = false) }) { patchTrashed(it, now()) }
       return result(gone, mutation.deviceCopies.size - gone) { Mutation.Restore(it) }
@@ -202,7 +203,9 @@ class AssetMutations(
 
     /** The phone's copies go last, and only when the server did all that was asked. */
     private suspend fun withDevice(files: List<DeviceKey>, delete: suspend (List<DeviceKey>) -> CopyDeletion): MutationResult {
-      val gone = if (device.isAllowed && files.isNotEmpty() && failed.isEmpty()) delete(files).deleted.size else 0
+      val done = if (device.isAllowed && files.isNotEmpty() && failed.isEmpty()) delete(files) else null
+      done?.failure?.let { error = error ?: AppError.Bug(it) }
+      val gone = done?.deleted?.size ?: 0
       return result(gone, files.size - gone)
     }
 
@@ -210,7 +213,10 @@ class AssetMutations(
     private suspend fun onDevice(files: List<DeviceKey>, delete: suspend (List<DeviceKey>) -> CopyDeletion): MutationResult {
       if (!device.isAllowed) return MutationResult(emptyList(), deviceKept = files.size, error = AppError.Unsupported)
       val done = delete(files)
-      return MutationResult(emptyList(), declined = done.declined, deviceDeleted = done.deleted.size, deviceKept = files.size - done.deleted.size)
+      return MutationResult(
+        emptyList(), declined = done.declined, deviceDeleted = done.deleted.size, deviceKept = files.size - done.deleted.size,
+        error = done.failure?.let { AppError.Bug(it) },
+      )
     }
 
     private suspend fun addTags(mutation: Mutation.AddTags): MutationResult {

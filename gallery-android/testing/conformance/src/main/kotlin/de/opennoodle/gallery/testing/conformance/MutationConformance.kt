@@ -84,6 +84,9 @@ class FakeDevice : DeviceDeletion {
   val asked = CopyOnWriteArrayList<Pair<List<DeviceKey>, Boolean>>()
   var whenAsked: () -> Unit = { }
 
+  /** The system failing to ask, rather than the user saying no. */
+  var fails: Throwable? = null
+
   /** What was read and checked with the server, and which of it the server lacks. */
   val checked = CopyOnWriteArrayList<DeviceKey>()
   var notOnServer: Set<DeviceKey> = emptySet()
@@ -104,6 +107,7 @@ class FakeDevice : DeviceDeletion {
     if (!isAllowed) return CopyDeletion()
     whenAsked()
     asked += files to trash
+    fails?.let { return CopyDeletion(kept = kept + files.associateWith { CopyRefusal.Unreadable }, failure = it) }
     val gone = answer(files)
     return CopyDeletion(gone, kept, declined = gone.isEmpty())
   }
@@ -594,6 +598,49 @@ abstract class MutationConformance {
     assertEquals(1 to 0, result.deviceDeleted to result.deviceKept)
     assertEquals(listOf(listOf(file) to true, listOf(file) to true), world.device.asked)
     open().until("b")
+  }
+
+  /** The phone's copies are gone by then: that the server's trash failed must be said, not taken for done. */
+  @Test
+  fun `a server that refuses or is away after the phone's copies went is a failure`() = scene {
+    photos("a", "b")
+    world.device.isAllowed = true
+    assets.instead = { json(data("message" to "no"), 403) }
+    val refused = perform(Mutation.Trash(ids("a"), listOf(file)))
+    assertEquals(1, refused.deviceDeleted)
+    assertEquals(AppError.Forbidden, refused.error)
+    assertFalse(refused.isSuccess || refused.declined)
+    assertEquals(ids("a"), refused.failed.keys.toList())
+    assets.instead = { json(data("message" to "busy"), 500) }
+    val away = perform(Mutation.Trash(ids("b"), listOf(file)))
+    assertEquals(AppError.Unreachable, away.error)
+    assertFalse(away.isSuccess || away.declined)
+  }
+
+  @Test
+  fun `of the phone's copies, those the system did not take are counted as kept, and the server's trash goes on`() = scene {
+    photos("a", "b")
+    world.device.isAllowed = true
+    val other = DeviceKey("external_primary", "1", 8)
+    world.device.answer = { setOf(file) }
+    val result = perform(Mutation.Trash(ids("a", "b"), listOf(file, other)))
+    assertEquals(1 to 1, result.deviceDeleted to result.deviceKept)
+    assertEquals(ids("a", "b"), result.done)
+  }
+
+  /** A permission taken away meanwhile is no answer of the user's: it is said as a failure, and the server is not asked. */
+  @Test
+  fun `the system failing to delete the phone's copies is a failure, not a decline`() = scene {
+    photos("a")
+    world.device.isAllowed = true
+    world.device.fails = SecurityException("not allowed")
+    for (mutation in listOf(Mutation.Trash(ids("a"), listOf(file)), Mutation.DeleteDeviceFiles(listOf(file)), Mutation.RemoveDeviceCopies(listOf(file)))) {
+      val result = perform(mutation)
+      assertFalse("$mutation", result.declined)
+      assertTrue("$mutation", result.error is AppError.Bug)
+      assertEquals("$mutation", 0 to 1, result.deviceDeleted to result.deviceKept)
+    }
+    assertEquals(emptyList<String>(), assets.calls)
   }
 
   @Test

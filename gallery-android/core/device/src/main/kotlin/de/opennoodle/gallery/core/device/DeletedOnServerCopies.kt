@@ -7,7 +7,6 @@ import de.opennoodle.gallery.core.api.DeletedOnServerRemoval
 import de.opennoodle.gallery.core.api.DeviceOriginals
 import de.opennoodle.gallery.core.api.FileStat
 import de.opennoodle.gallery.core.model.DeviceKey
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -57,13 +56,6 @@ class DeletedOnServerCopies internal constructor(
     }
     val checked = files.stillAsRead(sure, kept)
     if (checked.isEmpty()) return CopyDeletion(kept = kept)
-    val gone = try {
-      remover.remove(DeletedOnServerAllowance(checked))
-    } catch (e: CancellationException) {
-      throw e
-    } catch (_: Exception) {
-      emptySet()
-    }
-    return CopyDeletion(gone, kept, declined = gone.isEmpty())
+    return asked(checked, kept) { remover.remove(DeletedOnServerAllowance(checked)) }
   }
 }

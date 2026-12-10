@@ -25,11 +25,16 @@ enum class CopyRefusal {
   Unreadable,
 }
 
-/** What became of copies on this phone. [declined]: the user said no to the system's question. */
+/**
+ * What became of copies on this phone. [declined]: the user said no to the system's question. [failure]: the system failed to ask
+ * or to delete (a permission taken away meanwhile, a media store that went away); nothing was deleted, and it is no answer of the
+ * user's.
+ */
 class CopyDeletion(
   val deleted: Set<DeviceKey> = emptySet(),
   val kept: Map<DeviceKey, CopyRefusal> = emptyMap(),
   val declined: Boolean = false,
+  val failure: Throwable? = null,
 )
 
 /** [sure] are safe on the server as of the file they were read from (its size and times); [kept] stay, and why. */
