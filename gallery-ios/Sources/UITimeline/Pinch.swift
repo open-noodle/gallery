@@ -46,13 +46,23 @@ struct Pinch {
       let start = Int((across * Double(abs(g.cols - o.cols))).rounded())
       let n = (fewer ? v - start : v + start).clamped(0, o.cols - 1)
       columns.append(n)
-      // With the top of the list on screen, a first row that starts half-way would be seen.
-      leads.append(topShowing || !o.flow ? 0 : Pinch.lead(o, o.visual(n) - position))
+      // With the top of the list on screen, a first row that starts half-way would be seen: when the pinch starts, or when
+      // this level brings it there, its rows being smaller (the grid straightened it once the fingers lifted, everything moving).
+      let lead = topShowing || !o.flow ? 0 : Pinch.lead(o, o.visual(n) - position)
+      // A level is drawn as small as the next one out before it gives way to it.
+      let least = l < Density.last ? min(1, layout(l + 1).pitch / o.pitch) : 1
+      leads.append(lead != 0 && Pinch.showsTop(o.starting(at: lead), position, y, least) ? 0 : lead)
     }
     return leads
   }
 
   private static func lead(_ g: GridLayout, _ n: Int) -> Int { (n % g.cols + g.cols) % g.cols }
+
+  /// Whether any of the first row comes on screen with the photo at `position` held with its middle at `y`, the level drawn
+  /// down to `least` of its size.
+  static func showsTop(_ g: GridLayout, _ position: Int, _ y: Double, _ least: Double) -> Bool {
+    y - least * (g.cellHeight(position) / 2 + g.top(position) - g.first - g.pitch) > 0
+  }
 
   /// The list changed under the fingers. Every unbroken density starts where the anchor's cell is again the one it was in;
   /// the pages stay cut where they were.

@@ -995,3 +995,31 @@ extension ModelTests {
     }
   }
 }
+
+extension MovingTests {
+  /// A pinch out a little below the top brings the top of the list on screen as the rows shrink. Its first row is full from
+  /// the start: the newest photo is in the first column at every step, never a half row the grid straightens once the fingers
+  /// lift, everything moving.
+  func testAPinchOutNearTheTopShowsNoHalfRow() async {
+    var hits: [String] = []
+    for (at, to) in [(15, 4), (30, 5), (50, 5), (80, 5), (120, 5), (30, 4), (50, 4)] {
+      for x in [40.0, 200, 380] {
+        await settle(2, at: at)
+        let newest = grid.index.key(0)
+        grid.begin(pinchAt: CGPoint(x: x, y: 480))
+        for _ in 0..<400 where grid.zoom < Double(to) - 0.02 {
+          grid.pinch(by: 0.99)
+          await wait(0.008)
+          let s = grid.spots()
+          if let first = s.first(where: { $0.key == newest }), let left = s.map(\.center.x).min(), first.center.x > left + 1 {
+            hits.append("from \(at) to z\(to) at x \(Int(x)): the newest at \(Int(first.center.x)), zoom \(grid.zoom)")
+            break
+          }
+        }
+        grid.endPinch()
+        await wait(0.9)
+      }
+    }
+    XCTAssertEqual(hits, [], "a half first row")
+  }
+}
