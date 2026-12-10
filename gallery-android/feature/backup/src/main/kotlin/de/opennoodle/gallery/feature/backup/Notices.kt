@@ -98,15 +98,6 @@ fun staleNotice(s: Situation, told: Told, wanted: Boolean): BackupNotice.Stale? 
   return BackupNotice.Stale(good, waiting).takeIf { (told.notice as? BackupNotice.Stale)?.since != good }
 }
 
-/** When the alarm should go off next, or null for not at all. Armed anew with every success. */
-fun staleAlarm(s: Situation, wanted: Boolean): Long? {
-  val status = s.status ?: return null
-  if (!wanted || !status.enabled) return null
-  return maxOf((s.background.goodAt ?: s.now) + STALE_AFTER, s.now + HOUR)
-}
-
-private const val HOUR = 3_600_000L
-
 /** Uploads somebody asked for, as one notification. [part] is null while none has begun. */
 data class UploadNotice(val finished: Int, val failed: Int, val total: Int, val part: Float?)
 
