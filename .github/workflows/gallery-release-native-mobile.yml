@@ -1,0 +1,303 @@
+name: Release Gallery Native Mobile
+
+# The native apps (gallery-ios/, gallery-android/) released into the SAME store apps as the Flutter app: TestFlight for
+# de.opennoodle.gallery and the Play internal track for de.opennoodle.gallery (owner, 2026-12-10). A tester's next update
+# is the native app. Nothing goes to the App Store or a public Play track; promoting a build stays a manual step.
+#
+# Version: supplied by hand (vX.Y.Z), at least the version of the last Flutter build in the same store, or the store
+# refuses it. Build numbers are minutes since the Unix epoch, as gallery-build-mobile.yml numbers Android, so a native and
+# a Flutter build in either order always go up. Like Release Mobile it creates no tag and no GitHub Release; the run
+# summary records the commit it built.
+#
+# Runs from main or a feat/native-* branch, while the native apps are not on main yet.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to stamp (e.g. v5.12.0); not below the last Flutter build in the stores'
+        required: true
+        type: string
+      platform:
+        description: 'Which apps to build and upload'
+        required: true
+        default: both
+        type: choice
+        options:
+          - both
+          - ios
+          - android
+
+concurrency:
+  group: gallery-release-native-mobile
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  validate:
+    name: Validate
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      build: ${{ steps.meta.outputs.build }}
+    steps:
+      - name: Require main or a native branch
+        env:
+          REF: ${{ github.ref_name }}
+        run: |
+          if [[ "$REF" != "main" && "$REF" != feat/native-* ]]; then
+            echo "::error::Native releases run from main or a feat/native-* branch (got: $REF)"
+            exit 1
+          fi
+
+      - name: Version and build number
+        id: meta
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ ! "$VERSION" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::Invalid version: '$VERSION' (expected v<major>.<minor>.<patch>, e.g. v5.12.0)"
+            exit 1
+          fi
+          # One number for both apps, computed once so a re-run of one job does not change it. A re-run attempt adds one,
+          # as the store refuses a number it has seen.
+          build=$(( $(date +%s) / 60 + GITHUB_RUN_ATTEMPT - 1 ))
+          echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "Version ${BASH_REMATCH[1]}, build $build"
+
+  ios:
+    name: iOS to TestFlight
+    needs: validate
+    if: inputs.platform == 'both' || inputs.platform == 'ios'
+    environment: mobile-build
+    # Needs Xcode 27 (the iOS 27 SDK parts and the upload extension), as gallery-ios.yml.
+    runs-on: macos-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ./gallery-ios
+    env:
+      APP_ID: de.opennoodle.gallery
+      VERSION: ${{ needs.validate.outputs.version }}
+      BUILD: ${{ needs.validate.outputs.build }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          token: ${{ github.token }}
+
+      - name: Select Xcode 27
+        run: |
+          xcode=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$xcode" ]; then
+            echo "::error::No Xcode 27 on this runner: $(ls -d /Applications/Xcode*.app | tr '\n' ' ')"
+            exit 1
+          fi
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate sources and project
+        run: |
+          node tools/openapi.mjs
+          node tools/strings.mjs
+          xcodegen -q
+
+      - name: App Store Connect key
+        env:
+          API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          API_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          echo "$API_KEY_CONTENT" | base64 --decode > "$RUNNER_TEMP/asc/AuthKey_${API_KEY_ID}.p8"
+
+      - name: Keychain with the distribution certificate
+        env:
+          IOS_CERTIFICATE_P12: ${{ secrets.IOS_CERTIFICATE_P12 }}
+          PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+        run: |
+          echo "$IOS_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$PASSWORD" build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p "$PASSWORD" build.keychain
+          security set-keychain-settings -t 3600 -u build.keychain
+          security import "$RUNNER_TEMP/certificate.p12" -k build.keychain -P "$PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$PASSWORD" build.keychain
+          rm "$RUNNER_TEMP/certificate.p12"
+          security find-identity -v -p codesigning build.keychain
+
+      # Automatic signing with the App Store Connect key: Xcode fetches or makes the profiles of the app and its three
+      # extensions, which have the app's id as their prefix (project.yml).
+      - name: Archive
+        env:
+          TEAM_ID: ${{ secrets.FASTLANE_TEAM_ID }}
+          API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          API_KEY_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ISSUER_ID }}
+        run: |
+          GALLERY_GRAPH="$(shasum < modules.json | cut -c1-16)"
+          export GALLERY_GRAPH
+          xcodebuild -project GalleryPreview.xcodeproj -scheme GalleryPreview -configuration Release \
+            -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/Gallery.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${API_KEY_ID}.p8" \
+            -authenticationKeyID "$API_KEY_ID" -authenticationKeyIssuerID "$API_KEY_ISSUER_ID" \
+            APP_ID="$APP_ID" GROUP_ID="group.$APP_ID" DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" \
+            archive >"$RUNNER_TEMP/archive.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/archive.log" | head -30; exit 1; }
+          tail -3 "$RUNNER_TEMP/archive.log"
+          plutil -extract CFBundleIdentifier raw "$RUNNER_TEMP/Gallery.xcarchive/Products/Applications/GalleryPreview.app/Info.plist"
+
+      - name: Upload to TestFlight
+        env:
+          TEAM_ID: ${{ secrets.FASTLANE_TEAM_ID }}
+          API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          API_KEY_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ISSUER_ID }}
+        run: |
+          cat > "$RUNNER_TEMP/export.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>testFlightInternalTestingOnly</key><false/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Gallery.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_${API_KEY_ID}.p8" \
+            -authenticationKeyID "$API_KEY_ID" -authenticationKeyIssuerID "$API_KEY_ISSUER_ID"
+
+      - name: Clean up
+        if: always()
+        run: |
+          security delete-keychain build.keychain || true
+          rm -rf "$RUNNER_TEMP/asc"
+
+  android:
+    name: Android to Play internal
+    needs: validate
+    if: inputs.platform == 'both' || inputs.platform == 'android'
+    environment: mobile-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ./gallery-android
+    env:
+      GALLERY_ANDROID_APPLICATION_ID: de.opennoodle.gallery
+      GALLERY_ANDROID_VERSION_NAME: ${{ needs.validate.outputs.version }}
+      GALLERY_ANDROID_VERSION_CODE: ${{ needs.validate.outputs.build }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          token: ${{ github.token }}
+
+      - name: Setup Java
+        uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
+        with:
+          distribution: 'zulu'
+          java-version: '21'
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+
+      # The Flutter app's upload key: Play takes an update of de.opennoodle.gallery only signed with it.
+      - name: Upload key
+        env:
+          KEY_JKS: ${{ secrets.KEY_JKS }}
+        run: printf '%s' "$KEY_JKS" | base64 -d > "$RUNNER_TEMP/key.jks"
+
+      - name: Signed App Bundle and APK
+        env:
+          GALLERY_PREVIEW_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          GALLERY_PREVIEW_KEY_ALIAS: ${{ secrets.ALIAS }}
+          GALLERY_PREVIEW_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          GALLERY_PREVIEW_KEYSTORE="$RUNNER_TEMP/key.jks" ./gradlew :app:bundleRelease :app:assembleRelease --no-daemon
+          ls -l app/build/outputs/bundle/release/*.aab app/build/outputs/apk/release/*.apk
+
+      - name: Keep the APK
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: gallery-native-apk
+          path: gallery-android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      # Fastlane from the Flutter release's Gemfile, which also pins what `bundle exec fastlane` needs for Play.
+      - name: Setup Ruby
+        uses: ruby/setup-ruby@c515ec17f69368147deb311832da000dd229d338 # v1.297.0
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+          working-directory: ./mobile/android/gallery-release
+
+      - name: Upload to Play internal
+        env:
+          PLAY_STORE_JSON_KEY: ${{ secrets.PLAY_STORE_JSON_KEY }}
+          BUNDLE_GEMFILE: ${{ github.workspace }}/mobile/android/gallery-release/Gemfile
+        run: |
+          printf '%s' "$PLAY_STORE_JSON_KEY" > "$RUNNER_TEMP/play.json"
+          aab=$(find app/build/outputs/bundle/release -name '*.aab' | head -1)
+          bundle exec fastlane supply --package_name "$GALLERY_ANDROID_APPLICATION_ID" --json_key "$RUNNER_TEMP/play.json" \
+            --aab "$aab" --track internal \
+            --skip_upload_apk true --skip_upload_metadata true --skip_upload_changelogs true \
+            --skip_upload_images true --skip_upload_screenshots true
+
+      - name: Clean up
+        if: always()
+        run: rm -f "$RUNNER_TEMP/key.jks" "$RUNNER_TEMP/play.json"
+
+  record:
+    name: Record built commit
+    needs: [validate, ios, android]
+    if: always() && needs.validate.result == 'success'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Write the run summary
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+          BUILD: ${{ needs.validate.outputs.build }}
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref_name }}
+          IOS: ${{ needs.ios.result }}
+          ANDROID: ${{ needs.android.result }}
+        run: |
+          {
+            echo "## Native mobile release ${VERSION} (${BUILD})"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Version | \`${VERSION}\` build \`${BUILD}\` |"
+            echo "| Commit | \`${SHA}\` on \`${REF}\` |"
+            echo "| iOS to TestFlight | ${IOS} |"
+            echo "| Android to Play internal | ${ANDROID} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$IOS" == "failure" || "$ANDROID" == "failure" ]]; then exit 1; fi

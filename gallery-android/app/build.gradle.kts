@@ -18,7 +18,8 @@ android {
   namespace = "de.opennoodle.gallery.app"
   compileSdk = 36
   defaultConfig {
-    applicationId = "de.opennoodle.gallery.preview"
+    // The preview installs beside the Flutter app; the native release workflow builds the store app's id instead.
+    applicationId = env("GALLERY_ANDROID_APPLICATION_ID").orElse("de.opennoodle.gallery.preview").get()
     minSdk = 30
     targetSdk = 36
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
