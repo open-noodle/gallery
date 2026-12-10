@@ -607,9 +607,10 @@ private fun PlacesPicker(c: PickerContext) {
 @Composable
 private fun TextPicker(c: PickerContext) {
   val text = c.state.filters.text
-  var ocr by rememberSaveable { mutableStateOf(text.ocr.orEmpty()) }
-  var fileName by rememberSaveable { mutableStateOf(text.fileName.orEmpty()) }
-  var description by rememberSaveable { mutableStateOf(text.description.orEmpty()) }
+  // What the model holds now, as Clear leaves it: the fields follow it, or closing would put back what was cleared.
+  var ocr by rememberSaveable(text) { mutableStateOf(text.ocr.orEmpty()) }
+  var fileName by rememberSaveable(text) { mutableStateOf(text.fileName.orEmpty()) }
+  var description by rememberSaveable(text) { mutableStateOf(text.description.orEmpty()) }
   val query = c.state.isQueryMode
   val model by rememberUpdatedState(c.model)
   val now by rememberUpdatedState(TextFilters(ocr.ifBlank { null }, fileName.ifBlank { null }, description.ifBlank { null }))
