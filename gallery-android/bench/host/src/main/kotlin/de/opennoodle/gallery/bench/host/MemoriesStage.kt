@@ -12,14 +12,28 @@ import de.opennoodle.gallery.core.model.RemoteId
 class MemoriesStage(private val app: BenchApp) {
   private val stage get() = app.view
 
-  /** The first card of the lane, where it is drawn; where the lane puts it at the top of the grid while it is not found. */
-  private fun card(): Point = tagged(stage, "memory:${RemoteId(8, 0)}") ?: Point(stage.width * .25f, stage.resources.displayMetrics.density * 150)
+  private val first = "memory:${RemoteId(8, 0)}"
+
+  /**
+   * The first card of the lane, where it is drawn; else a card that is. Closing the player leaves the lane at the memory it showed
+   * last, and a place worked out for the first card was the header's: the next pass's drags moved nothing.
+   */
+  internal fun card(): Point = tagged(stage, first) ?: taggedAll(stage) { it.startsWith("memory:") }.firstOrNull()
+    ?: Point(stage.width * .25f, stage.resources.displayMetrics.density * 150)
 
   fun scenes(to: ScenesBuilder) = with(to) {
     // The tab at its top, where the lane is.
     step {
       app.reset()
       pause(2500)
+      // Every pass begins at the first card, wherever the last one's player left the lane.
+      repeat(8) {
+        if (tagged(stage, first) == null) {
+          val y = card().y
+          drag(Point(stage.width * .15f, y), Point(stage.width * .85f, y), 140)
+          pause(400)
+        }
+      }
     }
     scene("memory lane", Kind.TRANSITION) {
       repeat(3) {

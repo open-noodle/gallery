@@ -46,6 +46,9 @@ class HostActivity : ComponentActivity() {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
   private var app: BenchApp? = null
 
+  /** The harness as it runs, for its tests. */
+  internal val bench: BenchApp? get() = app
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)

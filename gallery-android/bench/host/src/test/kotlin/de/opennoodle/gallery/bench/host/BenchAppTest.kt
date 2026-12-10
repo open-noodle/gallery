@@ -15,6 +15,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.bench.probe.Point
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -88,6 +89,71 @@ class BenchAppTest {
     window.dispatchTouchEvent(MotionEvent.obtain(down, down + 50, MotionEvent.ACTION_UP, at.x, at.y, 0))
     idle(1_000) { false }
   }
+
+  private fun drag(from: Point, to: Point, steps: Int = 12) {
+    val down = SystemClock.uptimeMillis()
+    window.dispatchTouchEvent(MotionEvent.obtain(down, down, MotionEvent.ACTION_DOWN, from.x, from.y, 0))
+    for (i in 1..steps) {
+      shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(12))
+      val f = i / steps.toFloat()
+      window.dispatchTouchEvent(MotionEvent.obtain(down, down + i * 12L, MotionEvent.ACTION_MOVE, from.x + (to.x - from.x) * f, from.y + (to.y - from.y) * f, 0))
+    }
+    window.dispatchTouchEvent(MotionEvent.obtain(down, down + steps * 12L + 12, MotionEvent.ACTION_UP, to.x, to.y, 0))
+    idle(1_000) { false }
+  }
+
+  /** How far the lane is scrolled, as it tells TalkBack. */
+  private fun laneScroll(): Float? {
+    var value: Float? = null
+    fun walk(view: View) {
+      if (view is ViewRootForTest) view.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false)
+        .firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == "memory-lane" }
+        ?.config?.getOrNull(SemanticsProperties.HorizontalScrollAxisRange)?.let { value = it.value() }
+      if (view is ViewGroup) for (i in 0 until view.childCount) walk(view.getChildAt(i))
+    }
+    walk(window)
+    return value
+  }
+
+  @Test
+  fun `the memory scenes' drag across the first card scrolls the lane`() {
+    val intent = Intent(ApplicationProvider.getApplicationContext(), HostActivity::class.java).putExtra("cells", "3000")
+    val activity = Robolectric.buildActivity(HostActivity::class.java, intent).setup().get()
+    window = activity.window.decorView
+    val tag = "memory:${de.opennoodle.gallery.core.model.RemoteId(8, 0)}"
+    waitFor(tag)
+    // As the scenes do: the tab is left to settle, and the card is looked for where it is then.
+    idle(2_500) { false }
+    val card = waitFor(tag)
+    val before = laneScroll()
+    assertNotNull("the lane says how far it is scrolled; there are ${tags()}", before)
+    drag(Point(window.width * .8f, card.y), Point(window.width * .2f, card.y))
+    assertTrue("the lane moved from $before to ${laneScroll()}", laneScroll()!! > before!!)
+  }
+
+  @Test
+  fun `after the player has moved the lane on, the memory scenes still drag a card`() {
+    val intent = Intent(ApplicationProvider.getApplicationContext(), HostActivity::class.java).putExtra("cells", "3000")
+    val activity = Robolectric.buildActivity(HostActivity::class.java, intent).setup().get()
+    window = activity.window.decorView
+    val first = "memory:${de.opennoodle.gallery.core.model.RemoteId(8, 0)}"
+    waitFor(first)
+    idle(2_500) { false }
+    // As closing the player leaves it: at a later memory, the first card scrolled out of sight.
+    repeat(4) {
+      val y = cards().first().y
+      drag(Point(window.width * .9f, y), Point(window.width * .1f, y))
+    }
+    assertNull("the first card is out of sight; the lane is at ${laneScroll()}, tags ${tagsLike("memory:")}", tagged(window, first))
+    val cards = cards().map { it.y }.toSet()
+    val card = MemoriesStage(activity.bench!!).card()
+    assertTrue("$card is on a card, at one of $cards", card.y in cards)
+  }
+
+  private fun tagsLike(prefix: String) = tags().filter { it.startsWith(prefix) }
+
+  /** The memory cards in sight, as the scenes find them. */
+  private fun cards() = taggedAll(window) { it.startsWith("memory:") }.also { assertTrue("a card is in sight; there are ${tagsLike("memory:")}", it.isNotEmpty()) }
 
   @Test
   fun `the scenes find what the app draws`() {
