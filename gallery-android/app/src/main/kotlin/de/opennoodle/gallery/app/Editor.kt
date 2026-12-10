@@ -2,7 +2,6 @@ package de.opennoodle.gallery.app
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.view.TextureView
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
@@ -30,15 +29,13 @@ import de.opennoodle.gallery.core.rest.editor.EditorServer
 import de.opennoodle.gallery.feature.editor.EditorClip
 import de.opennoodle.gallery.feature.editor.EditorPorts
 import de.opennoodle.gallery.feature.editor.EditorStage
+import de.opennoodle.gallery.feature.editor.editorPicture
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.withContext
 import okhttp3.Call
-import kotlin.math.max
 
 /** The editor of this session, over the viewer; it comes back after the process was ended, with what it showed. */
 @Composable
@@ -70,18 +67,7 @@ private class AppEditorPorts(private val core: AppCore, private val context: Con
   /** The server's preview without the edits, which the editor applies itself. Kept nowhere: the editor is open only online. */
   override suspend fun picture(photo: RemoteId, longest: Int): Bitmap {
     val bytes = core.connection.picture(session, listOf("assets", "$photo", "thumbnail"), listOf("size" to "preview", "edited" to "false"), PICTURE_LIMIT)
-    return withContext(Dispatchers.Default) {
-      val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-      BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-      var sample = 1
-      while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= longest) sample *= 2
-      val options = BitmapFactory.Options().apply {
-        inSampleSize = sample
-        inPreferredConfig = Bitmap.Config.ARGB_8888
-        inMutable = false
-      }
-      BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: throw AppException(AppError.Validation(null))
-    }
+    return editorPicture(bytes, longest)
   }
 
   @OptIn(UnstableApi::class)

@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.ui.timeline
 
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import de.opennoodle.gallery.core.api.GridPlace
 import de.opennoodle.gallery.core.api.TimelineOrder
 import androidx.compose.material3.MaterialTheme
@@ -37,8 +38,18 @@ import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.timeline.overview.AllPhotos
+import de.opennoodle.gallery.ui.timeline.overview.CardsFrameHook
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+
+/**
+ * What a benchmark host wraps around each frame a grid draws, and the cards of Years and Months, below it: the app's own pages, unchanged,
+ * counted as drawn. Null in the app, where nobody counts.
+ */
+val LocalFrameHooks = staticCompositionLocalOf<FrameHooks?> { null }
+
+/** See [LocalFrameHooks]. */
+class FrameHooks(val grid: FrameHook, val cards: CardsFrameHook)
 
 /** Where a page's grid tells where it stands; what it returns lets go of it. Null: nobody asks. */
 val LocalGridPlace = compositionLocalOf<((GridPlace) -> AutoCloseable)?> { null }
@@ -209,7 +220,7 @@ fun Timeline(
   uploadsVersion: Any? = null,
   listener: GridListener = NoListener,
   hold: Boolean = false,
-  frameHook: FrameHook? = null,
+  frameHook: FrameHook? = LocalFrameHooks.current?.grid,
   /** Scrolled, the photos show blurred and darkened under the title, which then stands in white on them. */
   seeThroughTop: Boolean = false,
   lane: (@Composable () -> Unit)? = null,
