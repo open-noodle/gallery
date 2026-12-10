@@ -177,18 +177,6 @@ enum Move: String, CaseIterable {
       await MainActor.run { if let self, self.index === old { self.model.update(new) } }
     }
   }
-
-  /// Marks photos on screen as uploading, then as uploaded.
-  func upload() {
-    guard let v = model.view else { return }
-    let keys = (0..<8).map { index.key(min(index.size - 1, v.topPosition + $0)) }
-    for k in keys { details.uploads[k] = .running(since: CACurrentMediaTime(), seconds: 1.6) }
-    v.refreshTiles()
-    DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [self] in
-      for k in keys { details.uploads[k] = .finished(at: CACurrentMediaTime()) }
-      v.refreshTiles()
-    }
-  }
 }
 
 /// Read-only mode (12.5) of a bench run: `-readOnly 1` (the shell's `-readonly YES` too) turns it on, and holding the account's
@@ -212,7 +200,6 @@ struct Options {
   var empty = d.bool(forKey: "empty")
   var theme = d.integer(forKey: "theme")
   var reduced = d.bool(forKey: "reduced")
-  var lane = d.bool(forKey: "lane")
   var density: Int? = d.object(forKey: "density") == nil ? nil : d.integer(forKey: "density")
   /// Zooms there once it is up, as the prototype's argument does.
   var zoom: Int? = d.object(forKey: "zoom") == nil ? nil : d.integer(forKey: "zoom")

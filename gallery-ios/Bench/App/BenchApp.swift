@@ -6,7 +6,7 @@ import UIDesign
 @_spi(Bench) import UITimeline
 import UIMotion
 
-/// The grid on the bundled library, in the prototype's chrome so frames of the two can be laid side by side. Not shipped.
+/// The grid on the bundled library, in the app's chrome so the frames measured are the ones the app draws. Not shipped.
 @main struct BenchApp: App {
   @State private var timeline: Timeline
   /// -health 1: what the long runs read (Health.swift).
@@ -52,6 +52,8 @@ struct Root: View {
   @State private var cleaning: Cleaning?
   @State private var editing: Editing?
   @State private var page: String?
+  /// What the shared title's picture reads.
+  @State private var shell = ShellContext()
   @Environment(\.horizontalSizeClass) private var width
 
   struct Viewer: Equatable { var key: RowKey, rect: CGRect }
@@ -82,7 +84,7 @@ struct Root: View {
       }
       .tabBarMinimizeBehavior(width == .regular ? .never : .onScrollDown)
       .tabViewBottomAccessory(isEnabled: width != .regular && tab == 0 && !t.model.selecting && t.index.size > 0) {
-        GroupingRow(t: t)
+        GroupingRow(t.model)
       }
       .environment(\.horizontalSizeClass, .compact)
       if let acting { FlightOverlay(acting.flights).ignoresSafeArea().allowsHitTesting(false) }
@@ -95,6 +97,7 @@ struct Root: View {
     .environment(\.layoutDirection, o.rtl ? .rightToLeft : .leftToRight)
     .preferredColorScheme(o.theme == 0 ? nil : o.theme == 1 ? .light : .dark)
     .environment(\.strings, t.model.strings)
+    .environment(shell)
     .sheet(isPresented: Binding { page == "downloads" } set: { if !$0 { page = nil } }) {
       if let acting { NavigationStack { DownloadsScreen(acting.downloads) }.environment(\.strings, t.model.strings) }
     }
@@ -172,36 +175,38 @@ struct PhotosPage: View {
   var viewing: Viewing?
   var acting: Acting?
   @Environment(\.horizontalSizeClass) private var width
+  @Environment(\.colorScheme) private var scheme
 
   var body: some View {
     let s = t.model
     GeometryReader { geo in
+      // The app's chrome (PhotosTab): the photos darken and blur under the title, which turns white over them.
       ZStack(alignment: .top) {
         TimelineLayers(
-          s, head: geo.safeAreaInsets.top + 78, foot: geo.safeAreaInsets.bottom + 20 + (width == .regular ? 56 : 0),
-          overviewHead: geo.safeAreaInsets.top + 88, rtl: o.rtl
-        ) { v in
-          if o.lane, v.banner == nil {
-            let b = UIView()
-            b.backgroundColor = .systemIndigo
-            b.layer.cornerRadius = 20
-            v.bannerHeight = 190
-            v.banner = b
+          s, head: geo.safeAreaInsets.top + Approved.Shell.head - titleLift,
+          foot: geo.safeAreaInsets.bottom + Approved.Shell.foot + (width == .regular ? GroupingPill.height : 0),
+          overviewHead: geo.safeAreaInsets.top + Approved.Shell.overviewHead - titleLift, rtl: o.rtl
+        )
+        if s.index.size == 0 { EmptyMessage("photo.badge.plus", "No Photos", "Take a photo.") }
+        Scrim(
+          height: geo.safeAreaInsets.top + Approved.Shell.head - titleLift - 4,
+          solid: geo.safeAreaInsets.top + Approved.Shell.head - titleLift - 44, isOn: s.photosUnderTitle
+        )
+        .ignoresSafeArea()
+        Group {
+          if s.selecting {
+            SelectionHeader(s).transition(.opacity)
+          } else {
+            RollingTitle(s, name: "Library", logo: true) { AvatarButton() }.transition(.opacity)
           }
         }
-        if s.index.size == 0 { ContentUnavailableView("No Photos", systemImage: "photo.badge.plus") }
-        Scrim(height: geo.safeAreaInsets.top + 92).ignoresSafeArea()
-        if s.selected > 0 { SelectionHeader(s: s).transition(.opacity) } else { Header(s: s).transition(.opacity) }
+        .environment(\.colorScheme, s.photosUnderTitle ? .dark : scheme)
         if let acting { SelectionBar(acting.selection) }
-        if width == .regular && !s.selecting {
-          VStack {
-            Spacer()
-            GroupingRow(t: t).frame(width: 412, height: 48).glassEffect(.regular.interactive(), in: .capsule).padding(.bottom, 8)
-          }
-        }
+        GroupingPill(s)
       }
     }
     .toolbarVisibility(s.selecting ? .hidden : .automatic, for: .tabBar)
+    .onAppear { s.menu = { AnyView(Toggle("Day headings", isOn: Binding { s.headings } set: { s.headings = $0 })) } }
     .onChange(of: viewing == nil, initial: true) {
       s.onOpen = { k, r in
         if let viewing { return viewing.show(k, r) }
@@ -240,136 +245,5 @@ struct ViewerStandIn: View {
         t.model.view?.open = nil
         open = nil
       }
-  }
-}
-
-struct Scrim: View {
-  let height: CGFloat
-  var body: some View {
-    let c = Color(.systemBackground)
-    LinearGradient(
-      stops: [
-        .init(color: c.opacity(1), location: 0), .init(color: c.opacity(0.97), location: 0.8),
-        .init(color: c.opacity(0), location: 1)
-      ],
-      startPoint: .top, endPoint: .bottom
-    )
-    .frame(height: height)
-    .allowsHitTesting(false)
-  }
-}
-
-/// The title rolls in the direction you scroll.
-struct Header: View {
-  let s: TimelineModel
-
-  var body: some View {
-    let m = s.titleMonth
-    HStack(alignment: .center) {
-      VStack(alignment: .leading, spacing: 0) {
-        if m >= 0, s.mode == .all, let r = s.titleRange {
-          Text(r.main).font(.system(size: 34, weight: .bold)).kerning(-0.5).lineLimit(1).minimumScaleFactor(0.6)
-            .contentTransition(.numericText(value: Double(r.day)))
-          if !r.under.isEmpty {
-            Text(r.under).font(.subheadline.weight(.medium)).foregroundStyle(.secondary).contentTransition(
-              .numericText(value: Double(r.day)))
-          }
-        } else {
-          Text(m < 0 ? "Photos" : s.mode == .years ? "Years" : s.mode == .months ? String(m / 12) : s.words.months[m % 12])
-            .font(.system(size: 34, weight: .bold)).kerning(-0.5)
-            .contentTransition(.numericText(value: Double(m)))
-          if m >= 0 {
-            Text(under(m)).font(.subheadline.weight(.medium)).foregroundStyle(.secondary).contentTransition(
-              .numericText(value: Double(m)))
-          }
-        }
-      }
-      .frame(height: 64, alignment: .topLeading)
-      Spacer()
-      Text("P").font(.headline).foregroundStyle(.white).frame(width: 38, height: 38).background(
-        Color.accentColor.gradient, in: .circle)
-    }
-    .padding(.horizontal, 18)
-    .padding(.top, 2)
-  }
-
-  private func under(_ m: Int) -> String {
-    switch s.mode {
-    case .years: "\(s.index.size.formatted()) photos since \(String(s.index.month(s.index.size - 1) / 12))"
-    case .months: "Months"
-    case .all: String(m / 12)
-    }
-  }
-}
-
-struct SelectionHeader: View {
-  let s: TimelineModel
-  var body: some View {
-    HStack {
-      Button {
-        s.view?.clearSelection()
-      } label: {
-        Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 44, height: 44)
-      }
-      .keyboardShortcut(.cancelAction)
-      .glassEffect(.regular.interactive(), in: .circle).accessibilityLabel("Cancel selection")
-      Spacer()
-      Text("\(s.selected) selected").font(.headline).monospacedDigit().padding(.horizontal, 18).frame(height: 44).glassEffect(
-        .regular, in: .capsule
-      )
-      .accessibilityIdentifier("selected")
-      Spacer()
-      Button {
-        s.view?.selectAll()
-      } label: {
-        Text("All").font(.body.weight(.semibold)).frame(minWidth: 28).padding(.horizontal, 10).frame(height: 44)
-      }
-      .keyboardShortcut("a")
-      .glassEffect(.regular.interactive(), in: .capsule).accessibilityLabel("Select all")
-    }
-    .padding(.horizontal, 16)
-    .padding(.top, 4)
-  }
-}
-
-/// Years, Months, All, above the tab bar.
-struct GroupingRow: View {
-  let t: Timeline
-  @Environment(\.tabViewBottomAccessoryPlacement) private var place
-  @Namespace private var ns
-
-  var body: some View {
-    let g = t.model
-    HStack(spacing: 0) {
-      ForEach(Array(["Years", "Months", "All"].enumerated()), id: \.0) { k, text in
-        Button {
-          Haptics.shared.play(.tick)
-          if let m = TimelineMode(rawValue: k) { g.go(m) }
-        } label: {
-          Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background {
-              if g.mode.rawValue == k { Capsule().fill(.primary.opacity(0.16)).matchedGeometryEffect(id: "on", in: ns) }
-            }
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-      }
-      if place != .inline {
-        Menu {
-          Toggle(
-            "Day headings", systemImage: "list.bullet.below.rectangle",
-            isOn: Binding(get: { g.headings }, set: { g.headings = $0 }))
-          ForEach(Move.allCases, id: \.self) { m in Button(m.rawValue) { t.apply(m) } }
-          Button("upload") { t.upload() }
-        } label: {
-          Image(systemName: "line.3.horizontal.decrease").font(.body.weight(.semibold)).frame(width: 46).frame(
-            maxHeight: .infinity
-          ).contentShape(Rectangle())
-        }
-        .accessibilityLabel("Assets shown")
-      }
-    }
-    .padding(4)
   }
 }
