@@ -12,24 +12,32 @@ import java.security.KeyStore
 import java.security.PrivateKey
 import java.security.cert.X509Certificate
 
+/** Where a certificate's chain and key are found by its alias. */
+interface CertificateKeys {
+  fun chain(alias: String): Array<X509Certificate>?
+  fun key(alias: String): PrivateKey?
+}
+
 /** The client certificate of one server: one installed in Android, or one imported into this app's own Keystore. */
 class ClientCertificates(
-  private val context: Context,
+  context: Context,
   private val settings: NetworkSettings,
   /** Runs after every change. */
   private val onChange: () -> Unit,
   private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+  /** Those installed in Android, which it lends to this app by their alias once the user chose one. */
+  private val installed: CertificateKeys = KeyChainKeys(context),
+  /** The one imported into this app's own Keystore. */
+  private val imported: CertificateKeys = OwnKeys,
 ) {
   val source = object : ClientCertificateSource {
     override fun alias(): String? = settings.state.value.certificate?.let { if (it.installed) it.name else IMPORTED }
 
     override fun isFor(host: String, port: Int) = settings.state.value.certificateIsFor(host, port)
 
-    override fun chain(alias: String): Array<X509Certificate>? =
-      if (isInstalled()) KeyChain.getCertificateChain(context, alias) else store().getCertificateChain(alias)?.map { it as X509Certificate }?.toTypedArray()
+    override fun chain(alias: String): Array<X509Certificate>? = if (isInstalled()) installed.chain(alias) else imported.chain(alias)
 
-    override fun key(alias: String): PrivateKey? =
-      if (isInstalled()) KeyChain.getPrivateKey(context, alias) else store().getKey(alias, null) as? PrivateKey
+    override fun key(alias: String): PrivateKey? = if (isInstalled()) installed.key(alias) else imported.key(alias)
 
     private fun isInstalled() = settings.state.value.certificate?.installed == true
   }
@@ -63,9 +71,19 @@ class ClientCertificates(
     onChange()
   }
 
-  private fun store() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-
   private companion object {
     const val IMPORTED = "client_certificate"
   }
+}
+
+private fun store() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+
+private class KeyChainKeys(private val context: Context) : CertificateKeys {
+  override fun chain(alias: String): Array<X509Certificate>? = KeyChain.getCertificateChain(context, alias)
+  override fun key(alias: String): PrivateKey? = KeyChain.getPrivateKey(context, alias)
+}
+
+private object OwnKeys : CertificateKeys {
+  override fun chain(alias: String): Array<X509Certificate>? = store().getCertificateChain(alias)?.map { it as X509Certificate }?.toTypedArray()
+  override fun key(alias: String): PrivateKey? = store().getKey(alias, null) as? PrivateKey
 }
