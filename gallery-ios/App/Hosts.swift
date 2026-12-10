@@ -29,15 +29,9 @@ struct ViewerPlaces: PicturePlaces {
     return .file(PictureFile(try await media.picture(key, network: network, progress: progress)))
   }
 
-  func preview(_ row: ViewerRow) async throws -> PictureFile {
-    guard let id = row.ref.remote else { throw AppError.gone }
-    return try await server.preview(id, hash: row.thumbHash)
-  }
+  func preview(_ row: ViewerRow) async throws -> PictureFile { try await server.preview(row) }
 
-  func keptPreview(_ row: ViewerRow) async -> PictureFile? {
-    guard let id = row.ref.remote else { return nil }
-    return await server.kept(id, hash: row.thumbHash)
-  }
+  func keptPreview(_ row: ViewerRow) async -> PictureFile? { await server.kept(row) }
 
   func original(_ row: ViewerRow) async throws -> PictureFile {
     guard let id = row.ref.remote else { throw AppError.gone }

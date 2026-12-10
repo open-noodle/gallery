@@ -134,7 +134,11 @@ import UITimeline
     core.library.serverRows.clear()
     viewer = ViewerServices(
       library: ServerRowsLibrary(library, rows: core.library.serverRows, assets: ServerAssetCalls(caller), viewer: session.account.userId),
-      pictures: PictureLoader(ViewerPlaces(server: ViewerServerPictures(connection, session)), settings: viewerSettings, offline: offline),
+      // What the viewer opened is kept with the grid's previews, so it opens again without the server (G10).
+      pictures: PictureLoader(
+        ViewerPlaces(server: ViewerServerPictures(connection, session, store: core.library.loader.viewerPreviews)),
+        settings: viewerSettings, offline: offline
+      ),
       videos: VideoLoader(
         device: ViewerDeviceVideos(), streams: ServerVideos(connection, session), settings: viewerSettings,
         // Not known to this app yet: no server is asked for a route it may lack.

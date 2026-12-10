@@ -168,7 +168,11 @@ public final class ImageLoader: Sendable {
       let picture = serverPicture(remote, before, size)
       if let key = picture.cacheKey { cache(of: picture)?.remove(key) }
     }
+    previews.remove(ViewerServerPictures.name(remote, photo.thumbHash.map { Data($0) }))
   }
+
+  /// The previews the viewer opened (G10), kept with the grid's under the same limit, cleared with them.
+  public var viewerPreviews: any PictureStore { KeptPreviews(cache: previews) }
 
   /// What is on the disk, decoded here and now. For a worker thread.
   func onDisk(_ picture: ServerPicture, side: Int, isSquare: Bool) -> CGImage? {
@@ -357,4 +361,12 @@ final class Gate: Sendable {
     }
     next?.resume()
   }
+}
+
+/// The viewer's previews in the preview cache. The cache reads and writes in place, which a preview's size allows.
+private struct KeptPreviews: PictureStore {
+  let cache: DiskCache
+
+  func read(_ name: String) async -> Data? { cache.get(name) }
+  func write(_ name: String, _ data: Data) async { cache.put(name, data) }
 }

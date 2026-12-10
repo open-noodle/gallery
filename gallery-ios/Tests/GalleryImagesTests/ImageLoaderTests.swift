@@ -750,4 +750,41 @@ struct LockedPicturesTests {
     #expect(ViewerServerPictures.store(Store(), false) != nil)
     #expect(ViewerServerPictures.store(Store(), true) == nil)
   }
+
+  @Test func aRowOfTheLockedFolderIsKeptNowhere() throws {
+    var row = ViewerRow(ref: AssetRef(row: RowKey(low: 1), remote: remote, device: nil)!, createdAt: 0)
+    #expect(!ViewerServerPictures.isLocked(row))
+    row.visibility = .locked
+    #expect(ViewerServerPictures.isLocked(row))
+  }
+}
+
+/// The viewer keeps the previews it opened in the grid's preview cache, under its limit, so a photo opened once opens again
+/// without the server (G10).
+struct ViewerPreviewStoreTests {
+  @Test func whatTheViewerWritesItReadsAgainFromThePreviewCache() async throws {
+    let fake = Fake(), loader = fake.loader(), store = loader.viewerPreviews
+    #expect(await store.read("preview-a") == nil)
+    let data = try Fake.picture()
+    await store.write("preview-a", data)
+    #expect(await store.read("preview-a") == data)
+    #expect(await fake.loader().viewerPreviews.read("preview-a") == data, "on the disk, for the next launch")
+    #expect(fake.scratch.files.allSatisfy { $0.path.contains("/p/") }, "in the preview cache")
+  }
+
+  @Test func clearingTheCachesClearsTheViewersPreviews() async throws {
+    let fake = Fake(), loader = fake.loader()
+    await loader.viewerPreviews.write("preview-a", try Fake.picture())
+    await loader.clear()
+    #expect(await loader.viewerPreviews.read("preview-a") == nil)
+  }
+
+  @Test func aPhotoThatWasJustLockedLeavesTheViewersPreviewsToo() async throws {
+    let fake = Fake(), loader = fake.loader(), photo = facts()
+    let name = ViewerServerPictures.name(try #require(photo.ref.remote), photo.thumbHash.map { Data($0) })
+    await loader.viewerPreviews.write(name, try Fake.picture())
+    loader.forget(PhotoPicture(photo))
+    #expect(await loader.viewerPreviews.read(name) == nil)
+    #expect(fake.scratch.files.isEmpty)
+  }
 }

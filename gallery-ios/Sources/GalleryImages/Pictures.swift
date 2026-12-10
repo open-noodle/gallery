@@ -208,6 +208,20 @@ public struct ViewerServerPictures: Sendable {
 
   static func store(_ store: (any PictureStore)?, _ isLocked: Bool) -> (any PictureStore)? { isLocked ? nil : store }
 
+  /// A photo of the locked folder: what the viewer opens of it is kept nowhere (30).
+  public static func isLocked(_ row: ViewerRow) -> Bool { row.visibility == .locked }
+
+  /// The row's preview, kept unless it is locked.
+  public func preview(_ row: ViewerRow) async throws -> PictureFile {
+    guard let id = row.ref.remote else { throw AppError.gone }
+    return try await preview(id, hash: row.thumbHash, isLocked: Self.isLocked(row))
+  }
+
+  public func kept(_ row: ViewerRow) async -> PictureFile? {
+    guard let id = row.ref.remote else { return nil }
+    return await kept(id, hash: row.thumbHash, isLocked: Self.isLocked(row))
+  }
+
   public func original(_ id: RemoteId) async throws -> PictureFile {
     PictureFile(try await get(["assets", id.description, "original"], Self.query(nil, nil)))
   }
