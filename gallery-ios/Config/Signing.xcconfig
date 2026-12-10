@@ -1,6 +1,41 @@
-// Installs beside the Flutter app (spec 3.4). Signing.local.xcconfig, which is not in git, may override any of these.
-APP_ID = de.opennoodle.gallery.preview
-GROUP_ID = group.de.opennoodle.gallery.preview
+// Which app this builds. `preview` (the default) installs beside the Flutter app (spec 3.4) for development. `gallery` is
+// the real app, the next build of the Flutter app's TestFlight and App Store record (owner, 2026-12-10): build it with
+// `xcodebuild … GALLERY_IDENTITY=gallery`. MARKETING_VERSION and CURRENT_PROJECT_VERSION may be given the same way, and must
+// be above the last Flutter build's (5.11.1, 319) for an upload. Signing.local.xcconfig, which is not in git, may override
+// any of these.
+GALLERY_IDENTITY = preview
+
+APP_ID = $(APP_ID_$(GALLERY_IDENTITY))
+APP_ID_preview = de.opennoodle.gallery.preview
+APP_ID_gallery = de.opennoodle.gallery
+
+// The Flutter app's group (branding/config.json mobile.shared_group), so the real app's profile already has it.
+GROUP_ID = $(GROUP_ID_$(GALLERY_IDENTITY))
+GROUP_ID_preview = group.de.opennoodle.gallery.preview
+GROUP_ID_gallery = group.de.opennoodle.gallery.share
+
+// The Flutter app's name (branding/config.json name).
+DISPLAY_NAME = $(DISPLAY_NAME_$(GALLERY_IDENTITY))
+DISPLAY_NAME_preview = Gallery Preview
+DISPLAY_NAME_gallery = Noodle Gallery
+
+// The schemes the app answers (spec, finding 13): the preview only its own, so it never takes a link from the Flutter app
+// installed beside it; the real app the two the Flutter app registered (branding/config.json mobile.deep_link_scheme, and
+// upstream's). The widgets link with the first. The preview names its own twice: the list has a fixed length.
+URL_SCHEME = $(URL_SCHEME_$(GALLERY_IDENTITY))
+URL_SCHEME_preview = noodle-gallery-preview
+URL_SCHEME_gallery = noodle-gallery
+URL_SCHEME_UPSTREAM = $(URL_SCHEME_UPSTREAM_$(GALLERY_IDENTITY))
+URL_SCHEME_UPSTREAM_preview = noodle-gallery-preview
+URL_SCHEME_UPSTREAM_gallery = immich
+
+MARKETING_VERSION = $(MARKETING_VERSION_$(GALLERY_IDENTITY))
+MARKETING_VERSION_preview = 0.1
+MARKETING_VERSION_gallery = 5.12.0
+CURRENT_PROJECT_VERSION = $(CURRENT_PROJECT_VERSION_$(GALLERY_IDENTITY))
+CURRENT_PROJECT_VERSION_preview = 1
+CURRENT_PROJECT_VERSION_gallery = 320
+
 DEVELOPMENT_TEAM = 77MWNP37MV
 CODE_SIGN_STYLE = Automatic
 #include? "Signing.local.xcconfig"

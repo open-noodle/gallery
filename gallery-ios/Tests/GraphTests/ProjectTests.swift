@@ -25,6 +25,40 @@ struct ProjectTests {
     #expect(!Self.project.contains("*shared"))
   }
 
+  /// Config/Signing.xcconfig for one `GALLERY_IDENTITY`: each `NAME = $(NAME_$(GALLERY_IDENTITY))` resolved.
+  private func identity(_ name: String) throws -> [String: String] {
+    let text = try String(contentsOf: GraphTests.root.appendingPathComponent("Config/Signing.xcconfig"), encoding: .utf8)
+    var raw: [String: String] = [:]
+    for line in text.split(separator: "\n") where !line.hasPrefix("//") && !line.hasPrefix("#") {
+      let parts = line.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+      if parts.count == 2 { raw[parts[0]] = parts[1] }
+    }
+    raw["GALLERY_IDENTITY"] = name
+    return raw.mapValues { value in
+      value.replacing(/\$\((\w+)_\$\(GALLERY_IDENTITY\)\)/) { raw["\($0.output.1)_\(name)"] ?? "?" }
+    }
+  }
+
+  /// The preview installs beside the Flutter app and answers only its own scheme, so it takes no link meant for that app; the
+  /// real app is the Flutter app's next build and answers the schemes it registered (spec 3.4, finding 13; owner 2026-12-10).
+  @Test func eachIdentityIsItsOwnApp() throws {
+    let preview = try identity("preview"), gallery = try identity("gallery")
+    #expect(preview["APP_ID"] == "de.opennoodle.gallery.preview" && preview["GROUP_ID"] == "group.de.opennoodle.gallery.preview")
+    #expect(Set([preview["URL_SCHEME"], preview["URL_SCHEME_UPSTREAM"]]) == ["noodle-gallery-preview"])
+    #expect(gallery["APP_ID"] == "de.opennoodle.gallery" && gallery["GROUP_ID"] == "group.de.opennoodle.gallery.share")
+    #expect(Set([gallery["URL_SCHEME"], gallery["URL_SCHEME_UPSTREAM"]]) == ["noodle-gallery", "immich"])
+    #expect(gallery["DISPLAY_NAME"] == "Noodle Gallery")
+    // Above the last Flutter build, or the upload is refused.
+    #expect(Int(gallery["CURRENT_PROJECT_VERSION"] ?? "") ?? 0 > 319)
+    #expect((gallery["MARKETING_VERSION"] ?? "").compare("5.11.1", options: .numeric) == .orderedDescending)
+    let app = target("GalleryPreview")
+    #expect(app.contains("CFBundleURLSchemes: [$(URL_SCHEME), $(URL_SCHEME_UPSTREAM)]"))
+    #expect(target("Widgets").contains("DeepLinkScheme: $(URL_SCHEME)"))
+    for name in ["GalleryPreview", "Widgets", "Share", "BackgroundUpload"] {
+      #expect(target(name).contains("CFBundleDisplayName: $(DISPLAY_NAME)"), "\(name)")
+    }
+  }
+
   /// OAuth comes back through the system's sheet alone; another app may claim the app's own scheme.
   @Test func noLinkFromOutsideEndsASignIn() throws {
     #expect(!target("GalleryPreview").contains("app.immich"))

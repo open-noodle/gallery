@@ -10,8 +10,7 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     TARGETED_DEVICE_FAMILY: "1,2"
-    MARKETING_VERSION: "0.1"
-    CURRENT_PROJECT_VERSION: "1"
+    # MARKETING_VERSION, CURRENT_PROJECT_VERSION and the app's identity: Config/Signing.xcconfig (GALLERY_IDENTITY).
 packages:
   GalleryKit: { path: . }
 targets:
@@ -69,7 +68,7 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Gallery Preview
+        CFBundleDisplayName: $(DISPLAY_NAME)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # The Gallery version this app speaks, for the warning about older and newer servers.
@@ -109,7 +108,8 @@ targets:
         NSLocationWhenInUseUsageDescription: Gallery shows where you are on the map of your photos. Your location stays on this device.
         # Self-hosted servers are often plain http at home (spec 2.6, 4.6). The app warns before credentials go over it.
         NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
-        CFBundleURLTypes: [{ CFBundleURLName: Deep link, CFBundleURLSchemes: [noodle-gallery-preview] }]
+        # Spec, finding 13: Config/Signing.xcconfig says which.
+        CFBundleURLTypes: [{ CFBundleURLName: Deep link, CFBundleURLSchemes: [$(URL_SCHEME), $(URL_SCHEME_UPSTREAM)] }]
         # "Open in" for photos and videos (31.2). The system hands the app a copy, which the upload page takes.
         CFBundleDocumentTypes:
           - { CFBundleTypeName: Image, CFBundleTypeRole: Viewer, LSHandlerRank: Alternate, LSItemContentTypes: [public.image] }
@@ -204,10 +204,12 @@ targets:
     info:
       path: Extensions/Widgets/Info.plist
       properties:
-        CFBundleDisplayName: Gallery Preview
+        CFBundleDisplayName: $(DISPLAY_NAME)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         AppGroup: $(GROUP_ID)
+        # What a tap on a photo opens: the scheme the app registers (ShelfLink.scheme).
+        DeepLinkScheme: $(URL_SCHEME)
         NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
     entitlements: { path: Extensions/Widgets/Widgets.entitlements, properties: &extension { com.apple.security.application-groups: [$(GROUP_ID)] } }
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).widgets } }
@@ -224,7 +226,7 @@ targets:
     info:
       path: Extensions/Share/Info.plist
       properties:
-        CFBundleDisplayName: Gallery Preview
+        CFBundleDisplayName: $(DISPLAY_NAME)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         AppGroup: $(GROUP_ID)
@@ -251,7 +253,7 @@ targets:
     info:
       path: Extensions/BackgroundUpload/Info.plist
       properties:
-        CFBundleDisplayName: Gallery Preview
+        CFBundleDisplayName: $(DISPLAY_NAME)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         AppGroup: $(GROUP_ID)
