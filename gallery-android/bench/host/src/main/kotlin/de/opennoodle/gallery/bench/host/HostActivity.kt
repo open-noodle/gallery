@@ -170,7 +170,7 @@ private class GridScenes(
   private val shell: ShellStage, private val overview: OverviewStage, private val memories: MemoriesStage, private val search: SearchStage, private val editor: EditorBench,
   private val viewer: ViewerHost, slow: Slow,
 ) : SceneProvider {
-  override val facts = mapOf("cells" to "200000", "variant" to slow.name.lowercase())
+  override val facts = mapOf("cells" to "${core.size}", "variant" to slow.name.lowercase())
   override val countsDrawing = true
 
   override fun state() = "z${view.model.settled}"

@@ -33,7 +33,7 @@ fun sampleDays(count: Int): IntArray {
 }
 
 /** The arrays of the real index, made instead of read: what the grid gets is the same. */
-class FakeCore(private val photos: Photos, private val size: Int) {
+class FakeCore(private val photos: Photos, val size: Int) {
   private val days = sampleDays(size)
   private val keys = LongArray(size) { size - it.toLong() }
   private val flags = IntArray(size) { i ->
