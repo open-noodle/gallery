@@ -634,6 +634,8 @@ Speed lost on viewer dismiss, recoil and details; zoom hard-clamped and pan with
 
 **Privacy rule from day one:** locked photos are never **displayed** before slice 30, with a test over every display query. They still take part in matching: the timeline hides a device copy, and backup counts it as present, because a locked, archived or trashed server row has that checksum. Filtering them there would show the device copy of a locked photo.
 
+**Text in photos (the OCR overlay)** shows only what the server read (owner's decision, 2026-12-10): the visible rows of `asset_ocr` as sync stores them, so it works offline, and never a locked photo's. As in Flutter (`ocr_overlay.widget.dart`), a photo of the server's with text has a text button beside Spatial Scene (upstream's `show_text_recognition` / `hide_text_recognition`); it dims the photo but for each box, outlines the boxes, follows zoom and pan, and a tapped box shows its words turned with it; another photo turns it off. Photos only on this phone have no text until a reader on the phone is decided (ML Kit's on-device text recognition, bundled in the app rather than through Play services). The chosen words can be selected and copied, as Flutter's `SelectableText` can. Android adds a TalkBack node per box that reads its words and chooses it (Flutter's boxes say nothing), and while the text is shown a tap chooses or lets go of a box and never shows or hides the bars.
+
 ## 8. Tests: carrying the suite over
 
 On `main`: 372 test files, about 3,170 cases (v4.0 has slightly more). Dart cannot run Kotlin, so each file takes one of four routes. The shares are estimates from sampling every directory and classifying files by what they use.
