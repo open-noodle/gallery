@@ -968,3 +968,30 @@ final class AccessTests: GridCase {
     XCTAssertFalse(grid.accessibilityScroll(.left))
   }
 }
+
+extension ModelTests {
+  /// Search results cover the page, are scrolled and zoomed, and end: the page is back where it stood when they covered it, to
+  /// the point and at its density (search spec 6.1), whatever place the search was opened at.
+  func testThePageComesBackWhereResultsCoveredIt() async throws {
+    let m = TimelineModel(Thumbs(GridCase.source), details: details, strings: grid.strings)
+    m.update(GridCase.first)
+    m.attach(grid)
+    let results = TimelineIndex(GridCase.account.snapshot(personal: false))
+    for (level, at) in [(3, 90_000), (4, 0)] {
+      await settle(level, at: at)
+      if at == 0 { grid.setOffset(0) }
+      let opened = m.place
+      grid.setOffset(grid.offset + 333)
+      let offset = grid.offset, place = m.place, key = grid.index.key(grid.grid.at(0, grid.offset + grid.head))
+      let y = try XCTUnwrap(grid.rect(key)).minY
+      m.cover(results, fresh: true)
+      grid.jump(40_000)
+      grid.start(at: 2)
+      m.uncover(at: opened)
+      XCTAssertEqual(grid.settled, level, "at its density")
+      XCTAssertEqual(grid.offset, offset, accuracy: 0.5, "to the point")
+      XCTAssertEqual(try XCTUnwrap(grid.rect(key)).minY, y, accuracy: 0.5, "the same photo at the same height")
+      XCTAssertEqual(m.place, place)
+    }
+  }
+}

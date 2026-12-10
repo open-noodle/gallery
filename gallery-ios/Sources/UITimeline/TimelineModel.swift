@@ -150,6 +150,8 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
   /// The page's own list while another one stands in its place (search, search spec 6.3), and whether what came meanwhile is
   /// another list.
   @ObservationIgnored private var own: (index: TimelineIndex, fresh: Bool)?
+  /// Where the page stood, and at which density, when another list covered it: it comes back there, to the point.
+  @ObservationIgnored private var coveredAt: (place: GridPlace?, density: Int)?
   /// Told the position at the top of All as it changes, for a list that reads more as it is reached.
   @ObservationIgnored public var onReach: ((Int) -> Void)?
 
@@ -186,18 +188,26 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
       own = (waiting?.index ?? index, waiting?.fresh ?? false)
       waiting = nil
       isCovered = true
+      if let view { coveredAt = (saved.place, view.settled) }
     }
     present(new, fresh: fresh)
   }
 
-  /// The page's own list again, the last that came: at `place`, where it stood before it was covered, or from its top.
+  /// The page's own list again, the last that came: where it stood when it was covered, at that density; with no grid then,
+  /// at `place`, or from its top.
   public func uncover(at place: GridPlace? = nil) {
     guard let kept = own else { return }
     own = nil
     waiting = nil
     isCovered = false
     isDimmed = false
-    if let place {
+    let back = coveredAt
+    coveredAt = nil
+    if let back {
+      // At its top it has no place: the top, at its density.
+      restored = (back.place, back.density)
+      if mode != .all, let p = back.place { topKey = p.key }
+    } else if let place {
       restored = (place, view?.settled ?? restored?.1 ?? Density.initial)
       if mode != .all { topKey = place.key }
     }
