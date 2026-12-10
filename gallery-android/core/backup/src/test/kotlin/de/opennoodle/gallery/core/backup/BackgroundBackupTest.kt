@@ -69,8 +69,9 @@ class BackgroundBackupTest : BackupTest() {
     onStep = { if (broken && it == "upload: before") throw IllegalStateException("unforeseen") }
     phone.add("a.jpg")
     system.photo()
-    ticking("it ended") { runs().any { it.kind == RunKind.Upload && it.end != null } }
-    assertEquals(RunEnd(RunEnded.Failed, "IllegalStateException"), runs().first { it.kind == RunKind.Upload }.end)
+    // Another upload run may already be under way by the time this one is read.
+    ticking("it failed") { runs().any { it.kind == RunKind.Upload && it.end?.why == RunEnded.Failed } }
+    assertEquals(RunEnd(RunEnded.Failed, "IllegalStateException"), runs().first { it.kind == RunKind.Upload && it.end?.why == RunEnded.Failed }.end)
     broken = false
     settled()
     assertTrue("still watched: ${kinds()}", RunKind.NewPhotos in kinds())
