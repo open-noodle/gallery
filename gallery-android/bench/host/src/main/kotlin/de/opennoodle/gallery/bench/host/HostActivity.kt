@@ -132,7 +132,7 @@ class HostActivity : ComponentActivity() {
       }
     }
     if (intent.getBooleanExtra("bench", false)) {
-      Bench.start(this, stage, GridScenes(view, core, selection, images, load, ShellStage(this, stage, grid, LibraryBench(core, images, scope)), overview, MemoriesStage(this, stage, grid), SearchStage(this, stage, grid, images), EditorBench(this, stage, grid), viewer, slow), meter)
+      Bench.start(this, stage, GridScenes(view, core, selection, images, load, ShellStage(this, stage, grid, LibraryBench(core, images, scope)), overview, MemoriesStage(this, stage, grid), SearchStage(this, stage, grid, core, images), EditorBench(this, stage, grid), viewer, slow), meter)
     }
   }
 

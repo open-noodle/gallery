@@ -54,6 +54,11 @@ scenes = ["memory lane", "memory open", "memory play", "memory drag", "memory ba
 paths = ["feature/search/src/main/**", "core/rest/src/main/kotlin/de/opennoodle/gallery/core/rest/search/**"]
 scenes = ["search open", "search keyboard", "search type", "plain field type", "search results", "search fling"]
 
+# The search scenes draw the real Photos tab, whose grid shows the answers (2026-12-10).
+[[ci.covered]]
+paths = ["feature/photos/src/main/**"]
+scenes = ["search open", "search results", "search fling"]
+
 # Slice 34: the editor, its live preview of colours drawn off the main thread.
 [[ci.covered]]
 paths = ["feature/editor/src/main/**", "core/rest/src/main/kotlin/de/opennoodle/gallery/core/rest/editor/**"]
