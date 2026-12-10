@@ -225,6 +225,33 @@ class PhotoDetailsTest {
   }
 
   @Test
+  fun `another photo under the open sheet shows none of the people or tags of the one before`() {
+    val details = FakeDetails().apply {
+      info.value = info()
+      people = listOf(Person(PersonRef(id("ann")), "Ann"))
+      tags = PhotoTags.Known(listOf(Tag(id("t"), "trip/summer")))
+    }
+    val shown = androidx.compose.runtime.mutableStateOf(photo(1))
+    compose.setContent {
+      Window { Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp)) { PhotoDetails(shown.value, details) } }
+    }
+    compose.waitForIdle()
+    compose.onNodeWithText("Ann").performScrollTo().assertIsDisplayed()
+    tag("tag-trip/summer").assertIsDisplayed()
+    // The next one's are on their way.
+    compose.runOnIdle {
+      details.held = kotlinx.coroutines.CompletableDeferred()
+      shown.value = photo(2)
+    }
+    compose.waitForIdle()
+    compose.onNodeWithText("Ann").assertDoesNotExist()
+    compose.onNodeWithTag("tag-trip/summer").assertDoesNotExist()
+    compose.runOnIdle { details.held!!.complete(Unit) }
+    compose.waitForIdle()
+    compose.onNodeWithText("Ann").performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
   fun `the place opens in another map app, in the app's map, or is changed`() {
     val details = FakeDetails().apply { info.value = info() }
     show(details)
