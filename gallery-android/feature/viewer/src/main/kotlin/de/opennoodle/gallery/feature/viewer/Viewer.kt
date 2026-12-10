@@ -477,7 +477,7 @@ private fun ViewerContent(
       val pageRow = list.key(index)
       val isCurrent = index == pager.currentPage
       PhotoPage(
-        stage, session, m, actions, pageRow, stackShown[pageRow], list.colors.getOrNull(index) ?: 0, isCurrent,
+        stage, session, m, actions, pageRow, firstRow, stackShown[pageRow], list.colors.getOrNull(index) ?: 0, isCurrent,
         isCurrent && index == pager.settledPage && !pager.isScrollInProgress, settings, online, motionPlaying && pageRow == row, player, note, w, h, ::pull,
         spatial, moments.box?.takeIf { it.row == pageRow }, text,
       )

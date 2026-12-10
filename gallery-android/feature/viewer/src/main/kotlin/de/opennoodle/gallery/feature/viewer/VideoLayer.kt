@@ -1,5 +1,9 @@
 package de.opennoodle.gallery.feature.viewer
 
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.drop
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableIntStateOf
 import android.graphics.RectF
 import android.view.TextureView
 import androidx.compose.animation.core.Animatable
@@ -125,7 +129,16 @@ internal fun VideoLayer(
   val cast by stage.casting.state.collectAsStateWithLifecycle()
   val wanted = isSettled && m.landed && !m.isClosing && (isFilm || motionPlaying) && !(isFilm && cast.isConnected && photo.ref.remote != null)
   if (!wanted) return
-  val clip = remember(photo.ref, settings.originalVideo, online) { stage.clips.open(photo, settings.originalVideo && isFilm) }
+  // The network coming and going leaves a clip that plays alone; one that could not be had is tried again when it comes.
+  var attempt by remember(photo.ref, settings.originalVideo) { mutableIntStateOf(0) }
+  val clip = remember(photo.ref, settings.originalVideo, attempt) { stage.clips.open(photo, settings.originalVideo && isFilm) }
+  var failed by remember(clip) { mutableStateOf(false) }
+  val isOnline by rememberUpdatedState(online)
+  LaunchedEffect(clip, failed) {
+    if (clip != null && !failed) return@LaunchedEffect
+    snapshotFlow { isOnline }.drop(1).first { it }
+    attempt++
+  }
   if (clip == null) return
   var frame by remember(clip) { mutableStateOf(false) }
   val view = remember(clip) { mutableStateOf<TextureView?>(null) }
@@ -159,6 +172,7 @@ internal fun VideoLayer(
 
       override fun onFailed() {
         player.playing = false
+        failed = true
       }
 
       override fun onInterrupted() {

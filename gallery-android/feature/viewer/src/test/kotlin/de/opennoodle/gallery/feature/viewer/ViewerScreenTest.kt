@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.feature.viewer
 
+import de.opennoodle.gallery.core.image.ImagePurpose
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.assertTextEquals
@@ -309,6 +310,29 @@ class ViewerScreenTest {
   }
 
   @Test
+  fun `a video plays on where the network comes and goes, and one that could not be had is tried again`() {
+    val made = FakeClips()
+    clips = made
+    show(photo(1, kind = AssetKind.Video, device = true))
+    compose.waitForIdle()
+    assertEquals(1, made.made.size)
+    compose.runOnIdle { scene.online.value = false }
+    compose.waitForIdle()
+    compose.runOnIdle { scene.online.value = true }
+    compose.waitForIdle()
+    assertEquals("the same clip plays on", 1, made.made.size)
+    // One that failed, as a stream does without the server, is opened again once it can be reached.
+    compose.runOnIdle {
+      made.made.single().fail()
+      scene.online.value = false
+    }
+    compose.waitForIdle()
+    compose.runOnIdle { scene.online.value = true }
+    compose.waitForIdle()
+    assertEquals(2, made.made.size)
+  }
+
+  @Test
   fun `while casting a video plays on the television and not here, with its controls`() {
     val made = FakeClips()
     clips = made
@@ -465,6 +489,22 @@ class ViewerScreenTest {
     compose.onNodeWithTag("bar:Delete").performClick()
     compose.waitForIdle()
     assertEquals("acts on the picture shown", row(7), scene.actions.acts.single().second.ref.row)
+  }
+
+  @Test
+  fun `a member of a stack is drawn from its own pictures, never from the cover's`() {
+    val stack = id("stack")
+    show(photo(1, stack = stack)) {
+      timelines.stacks[stack] = listOf(photo(1, stack = stack), photo(7, stack = stack), photo(8, stack = stack))
+    }
+    compose.onAllNodesWithTag("viewer-stack-member")[1].performClick()
+    compose.waitForIdle()
+    // Its own small picture first: the cover's that the viewer opened with is no stand-in for it.
+    assertTrue(scene.pictures.asked.toString(), (row(7) to ImagePurpose.Whole) in scene.pictures.asked)
+    compose.onAllNodesWithTag("viewer-stack-member")[2].performClick()
+    compose.waitForIdle()
+    // Another member, of the same version as the one before, is read for the page too, not only for the strip.
+    assertTrue(scene.pictures.asked.toString(), scene.pictures.asked.any { it.first == row(8) && it.second != ImagePurpose.Cell })
   }
 
   @Test

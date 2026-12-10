@@ -94,6 +94,8 @@ internal fun PhotoPage(
   m: ViewerMotion,
   actions: PageActions,
   row: RowKey,
+  /** The photo the viewer opened on, whose picture [ViewerMotion.first] is. */
+  firstRow: RowKey,
   shownAs: AssetDetails?,
   color: Int,
   isCurrent: Boolean,
@@ -115,7 +117,10 @@ internal fun PhotoPage(
   val haptics = LocalHaptics.current
   val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
   val photo = shownAs ?: session.details[row]
-  val picture = remember(row, shownAs?.ref) { PagePicture(stage.prepared(row) ?: if (isCurrent) m.first else null) }
+  // What the finger prepared and what the viewer flew in with are pictures of that row's photo, never of a member of its stack.
+  val picture = remember(row, shownAs?.ref) {
+    PagePicture(if (shownAs != null) null else stage.prepared(row) ?: m.first?.takeIf { row == firstRow })
+  }
   val zoom = remember(row) { PageZoom() }
   val fit = remember(row) { RectF() }
   fun fitNow(): RectF {
@@ -132,7 +137,7 @@ internal fun PhotoPage(
   }
 
   // Sharper pictures one after the other; nothing is swapped in while the photo flies.
-  LaunchedEffect(row, photo?.contentVersion, wantsOriginal, online) {
+  LaunchedEffect(picture, photo?.contentVersion, wantsOriginal, online) {
     val details = photo ?: return@LaunchedEffect
     if (!isCurrent) delay(NEIGHBOUR_DELAY_MS)
     val side = stage.screenSide()
