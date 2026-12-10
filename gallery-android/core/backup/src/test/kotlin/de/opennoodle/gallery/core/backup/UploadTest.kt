@@ -537,6 +537,21 @@ class UploadTest : BackupTest() {
     assertDone(1, run())
   }
 
+  /** A proxy says these too, and nothing was stored: no opinion about the photo, which is tried again like a broken line. */
+  @Test
+  fun `a 408 or 429 is no refusal of the photo, and it goes later`() = app {
+    setUp(me)
+    for (code in listOf(408, 429)) {
+      phone.add("$code.jpg")
+      onUploads { Cloud.error(code, "not now") }
+      assertEquals("$code", 0, backUp().uploaded)
+      assertEquals("$code", emptyList<AttemptError>(), journal.attempts(account).mapNotNull { it.error }.filter { it != AttemptError.Failed })
+      cloud.before = { null }
+      journal.attempts(account).maxOfOrNull { it.nextAt }?.let { install.clock = maxOf(install.clock, it) }
+      assertDone(1, backUp())
+    }
+  }
+
   @Test
   fun `a checksum mismatch of the server's is the file's change`() = app {
     phone.add("a.jpg")
