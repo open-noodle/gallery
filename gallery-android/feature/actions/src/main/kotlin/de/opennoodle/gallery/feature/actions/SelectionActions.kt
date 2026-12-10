@@ -244,7 +244,13 @@ class SelectionActions(
   /** Takes back what a message offered to. */
   fun undo(mutation: Mutation) {
     scope.launch {
-      val result = ports.mutations.start(mutation).await()
+      val result = try {
+        ports.mutations.start(mutation).await()
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        return@launch say(ActionMessage.NotChanged(null, maxOf(mutation.assets.size, 1), AppError.Bug(e)))
+      }
       val failed = mutation.assets.size - result.done.size
       if (!result.isSuccess || failed > 0) say(ActionMessage.NotChanged(null, maxOf(failed, 1), result.error))
     }
@@ -323,21 +329,45 @@ class SelectionActions(
     }
   }
 
+  /** The bar waits while the photos are read, so that a second tap fetches nothing twice. */
   private fun download(eligible: Eligibility.Enabled) {
+    if (!working.compareAndSet(expect = false, update = true)) return
     scope.launch {
-      val photos = ports.details(eligible.targets.map { it.ref.row })
-      val download = ports.transfers.download(photos)
-      selection.clear()
-      val missing = photos.count { it.ref.device == null }
-      say(ActionMessage.Downloading(missing, photos.size - missing))
-      if (missing > 0) say(ActionMessage.Downloaded(download.await()))
+      val download = try {
+        val photos = ports.details(eligible.targets.map { it.ref.row })
+        val started = ports.transfers.download(photos)
+        selection.clear()
+        val missing = photos.count { it.ref.device == null }
+        say(ActionMessage.Downloading(missing, photos.size - missing))
+        started.takeIf { missing > 0 }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        say(ActionMessage.Downloaded(Downloaded(0, failed = eligible.targets.size, error = AppError.Bug(e))))
+        null
+      } finally {
+        working.value = false
+      }
+      try {
+        download?.let { say(ActionMessage.Downloaded(it.await())) }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        say(ActionMessage.Downloaded(Downloaded(0, failed = eligible.targets.size, error = AppError.Bug(e))))
+      }
     }
   }
 
   private fun upload(eligible: Eligibility.Enabled) {
     val files = eligible.targets.mapNotNull { it.ref.device }
     scope.launch {
-      val asked = ports.transfers.upload(files)
+      val asked = try {
+        ports.transfers.upload(files)
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        return@launch say(ActionMessage.NotChanged(ActionVerb.Upload, files.size, AppError.Bug(e)))
+      }
       selection.clear()
       say(ActionMessage.Uploading(asked))
     }

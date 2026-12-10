@@ -318,6 +318,45 @@ class SelectionActionsTest {
     assertEquals(listOf(ActionMessage.Uploading(1)), said)
   }
 
+  @Test
+  fun `a download whose photos cannot be read says so, and a second tap meanwhile fetches nothing twice`() {
+    val stage = stage(Photo(), Photo())
+    stage.page.detailsWait = CompletableDeferred()
+    stage.actions.run(AssetAction.Download)
+    stage.actions.run(AssetAction.Download)
+    stage.page.detailsWait?.complete(Unit)
+    assertEquals(1, stage.transfers.downloaded.size)
+
+    val broken = stage(Photo(), Photo())
+    broken.page.detailsFail = IllegalStateException("the database")
+    broken.actions.run(AssetAction.Download)
+    val told = said.last() as ActionMessage.Downloaded
+    assertEquals(2, told.result.failed)
+    assertTrue(told.result.error is AppError.Bug)
+    assertTrue("nothing went, the selection stays", !broken.selection.state.value.isEmpty)
+  }
+
+  @Test
+  fun `an upload that cannot be asked for says so`() {
+    val stage = stage(Photo(remote = false, device = true))
+    stage.transfers.uploadFails = IllegalStateException("the journal")
+    stage.actions.run(AssetAction.Upload)
+    val told = said.single() as ActionMessage.NotChanged
+    assertEquals(ActionVerb.Upload, told.verb)
+    assertTrue(told.reason is AppError.Bug)
+  }
+
+  @Test
+  fun `an undo whose port breaks says so`() {
+    val stage = stage(Photo())
+    stage.actions.run(AssetAction.Archive)
+    stage.mutations.breaks = IllegalStateException("a bug")
+    stage.actions.undo((said.single() as ActionMessage.Changed).undo!!)
+    val told = said.last() as ActionMessage.NotChanged
+    assertNull(told.verb)
+    assertTrue(told.reason is AppError.Bug)
+  }
+
   // What other slices bring
 
   @Test

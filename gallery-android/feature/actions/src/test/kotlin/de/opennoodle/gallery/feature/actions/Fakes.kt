@@ -87,7 +87,15 @@ class FakePage(photos: List<Photo>, override val scope: TimelineScope = Timeline
     )
   }
 
-  override suspend fun details(rows: Collection<RowKey>) = rows.map { details((it.low - 1).toInt()) }
+  /** Reading the photos waits for it, then fails with [detailsFail] if set. */
+  var detailsWait: CompletableDeferred<Unit>? = null
+  var detailsFail: Exception? = null
+
+  override suspend fun details(rows: Collection<RowKey>): List<AssetDetails> {
+    detailsWait?.await()
+    detailsFail?.let { throw it }
+    return rows.map { details((it.low - 1).toInt()) }
+  }
 
   override fun refresh() = Unit
 }
@@ -103,8 +111,12 @@ class FakeMutations : AssetMutationsPort {
   var waits: CompletableDeferred<Unit>? = null
   var onDone: (Mutation, List<RemoteId>) -> Unit = { _, _ -> }
 
+  /** The port itself fails, as a bug would. */
+  var breaks: Exception? = null
+
   override fun start(mutation: Mutation): Deferred<MutationResult> {
     started += mutation
+    breaks?.let { return CompletableDeferred<MutationResult>().apply { completeExceptionally(it) } }
     val ok = if (declines && mutation.copies.isNotEmpty()) emptyList() else mutation.assets.filter { it !in fails }
     val undo = when (mutation) {
       is Mutation.Archive -> Mutation.Unarchive(ok)
@@ -147,7 +159,10 @@ class FakeTransfers : ActionTransfers {
     return downloadAnswer
   }
 
+  var uploadFails: Exception? = null
+
   override suspend fun upload(files: List<DeviceKey>): Int {
+    uploadFails?.let { throw it }
     uploaded += files
     return files.size
   }
