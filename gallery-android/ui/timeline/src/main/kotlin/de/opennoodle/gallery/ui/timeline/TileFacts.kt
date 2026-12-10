@@ -1,5 +1,9 @@
 package de.opennoodle.gallery.ui.timeline
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.TileMarks
 import de.opennoodle.gallery.core.model.RowKey
@@ -57,6 +61,7 @@ class FactsLoader(
   private var last = -1
   private var shown: IndexSnapshot? = null
 
+  /** Reads until the job it gives is cancelled, or its scope ends: [rememberFactsLoader] does both. */
   fun start() = scope.launch {
     wanted.collectLatest { rows ->
       marks(rows).collect { found ->
@@ -156,4 +161,19 @@ internal class RowPlaces {
   }
 
   fun clear() = index.clear()
+}
+
+/**
+ * A [FactsLoader] made again whenever [keys] change, which reads while it is in the composition: the one before stops, where it went
+ * on reading as long as the page did.
+ */
+@Composable
+fun rememberFactsLoader(vararg keys: Any?, marks: (List<RowKey>) -> Flow<List<TileMarks>>, count: (Int) -> String, onReady: () -> Unit): FactsLoader {
+  val scope = rememberCoroutineScope()
+  val loader = remember(*keys) { FactsLoader(scope, marks, count, onReady) }
+  DisposableEffect(loader) {
+    val reading = loader.start()
+    onDispose { reading.cancel() }
+  }
+  return loader
 }
