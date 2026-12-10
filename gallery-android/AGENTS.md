@@ -11,7 +11,7 @@ Rules for anyone (person or agent) building slices of `specs/2026-12-01-native-a
 - The owner approves the *feel* on a device; a slice is "code complete" without it. Say which approvals are pending. Never claim them.
 - Settings ship with the feature that uses them. Strings: overlay `i18n/gallery/` en plus the nine locales, reuse keys, run `node i18n/gallery/merge.mjs --check` and prettier.
 - Close the slice's ledger rows: `node gallery-android/parity/ledger.mjs check --slice N`.
-- No device file is deleted before slice 11's soak: device deletion is built behind a switch that is off and cannot be turned on in the app.
+- Device deletion sits behind `DeviceDeletionSwitch`, which the owner turned on on 2026-12-06 (ahead of slice 11's soak). Every deletion still goes through Android's own question, a copy said to be on the server is read, hashed and checked with the server again just before it goes, and `DeviceDeletionRuleTest` keeps every other way to the media store's deletion shut.
 
 ## Build
 
