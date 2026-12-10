@@ -462,7 +462,6 @@ class AppCore(
 
   /** Slice 33: what Free up space may take, and the 16d deletion it takes it with, each copy checked live first. */
   val freeUp: FreeUpSource = DatabaseFreeUp(database) { session }
-  val freeUpDeletion: DeviceDeletion get() = deviceDeletion
 
   /** Free up space's choices and steps, one per signed-in session, kept while the app runs (a rotation keeps a scan). */
   val freeUpPage: StateFlow<FreeUpModel?> = sessions.state.map { (it as? SessionState.Active)?.session }.distinctUntilChanged().map { now ->
@@ -476,7 +475,7 @@ class AppCore(
   /** Slice 33: device trash mirroring, once the user turned it on and allowed media management. */
   val mediaManagement = MediaManagement(app, appSettings, foreground.state, questions)
   private val mirrorFacts = DatabaseTrashMirror(database)
-  val trashMirror = TrashMirror({ session }, mirrorFacts, TrashMirrorCopies(fileTypes, originals, deleter, deleter), mediaManagement) {
+  private val trashMirror = TrashMirror({ session }, mirrorFacts, TrashMirrorCopies(fileTypes, originals, deleter, deleter), mediaManagement) {
     log.write(LogLevel.Info, "mirror", it)
   }.also { mirror ->
     // What it does is derived each time: a change, the app back in front, or the setting, and it looks again.

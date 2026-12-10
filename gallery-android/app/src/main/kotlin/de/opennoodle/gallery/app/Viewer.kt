@@ -72,7 +72,6 @@ import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.feature.viewer.ActOutcome
-import de.opennoodle.gallery.feature.viewer.ClipSources
 import de.opennoodle.gallery.feature.viewer.ExoClips
 import de.opennoodle.gallery.feature.viewer.OpenPhoto
 import de.opennoodle.gallery.feature.viewer.OpenShow
@@ -486,6 +485,3 @@ fun rememberPersonVideos(core: AppCore): de.opennoodle.gallery.feature.people.Pe
     open = { scope, row, person -> core.viewer?.open(scope, row, origin = ViewerOrigin.Other, person = person.id) },
   )
 }
-
-/** The clip sources of no server, for a viewer without one. */
-internal val NoClips = ClipSources.None

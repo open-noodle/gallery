@@ -41,7 +41,6 @@ class MotionTest {
       ),
       Duration.entries.associate { it.name to it.millis },
     )
-    assertEquals(28, SEND_STAGGER_MILLIS)
   }
 
   @Test

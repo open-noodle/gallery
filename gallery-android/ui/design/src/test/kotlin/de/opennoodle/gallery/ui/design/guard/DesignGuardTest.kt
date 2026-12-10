@@ -49,7 +49,7 @@ class DesignGuardTest {
     assertEquals(emptyMap<Rule, Int>(), count("Color(red = 1f)  colors.surface", null))
     assertEquals(mapOf(Rule.Corner to 1), count("RoundedCornerShape(12.dp) RoundedCornerShape(cell / 4) RoundedCornerShape(percent = 50)", null))
     assertEquals(mapOf(Rule.FontSize to 1), count("Text(x, fontSize = 14.sp)", null))
-    assertEquals(mapOf(Rule.Sheet to 1, Rule.PageBar to 1), count("ModalBottomSheet(close) PageBar(title, back)", null))
+    assertEquals(mapOf(Rule.Sheet to 1), count("ModalBottomSheet(close)", null))
     assertEquals(emptyMap<Rule, Int>(), count("import androidx.compose.material3.Button", null))
   }
 
@@ -63,7 +63,7 @@ class DesignGuardTest {
 
   @Test
   fun `the baseline reads back as it was written`() {
-    val table = mapOf(Rule.Color to mapOf("feature/a/src/main/A.kt" to 2), Rule.PageBar to mapOf("feature/b/src/main/B.kt" to 1))
+    val table = mapOf(Rule.Color to mapOf("feature/a/src/main/A.kt" to 2), Rule.Sheet to mapOf("feature/b/src/main/B.kt" to 1))
     assertEquals(table, read(write(table)))
     assertTrue(write(table).lines().any { it.startsWith("[Color(0x]") })
   }
@@ -79,7 +79,6 @@ class DesignGuardTest {
     OutlinedButton("OutlinedButton(", Regex("""(?<!\w)OutlinedButton\(""")),
     FilledTonalButton("FilledTonalButton(", Regex("""(?<!\w)FilledTonalButton\(""")),
     TextButton("TextButton(", Regex("""(?<!\w)TextButton\(""")),
-    PageBar("PageBar(", Regex("""(?<!\w)PageBar\(""")),
   }
 
   private companion object {

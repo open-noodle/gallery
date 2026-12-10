@@ -19,5 +19,3 @@
 [FilledTonalButton(] 0
 
 [TextButton(] 0
-
-[PageBar(] 0

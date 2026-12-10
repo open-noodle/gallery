@@ -1,10 +1,7 @@
 package de.opennoodle.gallery.ui.design.components
 
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import de.opennoodle.gallery.ui.design.theme.Brand
 
@@ -18,13 +15,6 @@ object Logo {
   class Petal(val path: Path, val color: Color)
 
   val petals: List<Petal> by lazy { PATHS.zip(Brand.petals) { d, color -> Petal(PathParser().parsePathString(d).toPath(), color) } }
-
-  /** The whole logo, at rest, filling the draw scope's width. */
-  fun DrawScope.drawLogo(alpha: Float = 1f) {
-    scale(size.width / SIZE, pivot = Offset.Zero) {
-      for (petal in petals) drawPath(petal.path, petal.color, alpha)
-    }
-  }
 
   private val PATHS = listOf(
     "M16.5215 18.7948C16.6436 18.7351 16.7638 18.6712 16.8813 18.6032C17.4263 18.286 18.155 17.9719 18.0005 18.9033C17.422 22.7332 19.1382 24.407 20.405 27.8911C21.0625 29.6412 20.7605 31.2829 19.9155 32.5651C17.4756 36.2676 11.7853 35.6156 10.1585 31.5052C8.09407 26.2891 11.3001 21.3384 16.5215 18.7948Z",
