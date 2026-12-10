@@ -153,7 +153,8 @@ final class LocalServer: Sendable {
         guard let self else { break }
         let answer = self.state.withLock { state in
           state.requests.append(request)
-          return state.answers[request.path]
+          // "*" answers what no path of its own does (a proxy).
+          return state.answers[request.path] ?? state.answers["*"]
         }
         let reply = await answer?(request) ?? .json(#"{"message":"Cannot \#(request.method) \#(request.path)"}"#, 404)
         guard !reply.hangsUp, await Self.write(reply, to: connection) else { break }

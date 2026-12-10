@@ -12,6 +12,8 @@ struct Graph: Decodable {
   let c: [String: [String: String]]
   /// Other people's packages, at an exact version, for the modules named (spec 4.8: SQLite and MapLibre only).
   let external: [String: External]?
+  /// Executables for tests only, in Harness/<name>, with what they see. No product names them, so no app links one.
+  let harnesses: [String: [String]]?
 }
 struct External: Decodable {
   let url: String
@@ -62,6 +64,8 @@ let package = Package(
       cSettings: defines.sorted { $0.key < $1.key }.map { .define($0.key, to: $0.value) }
         + ["shorten-64-to-32", "ambiguous-macro", "#warnings"].map { .disableWarning($0) }
     )
+  } + (graph.harnesses ?? [:]).sorted { $0.key < $1.key }.map { name, sees in
+    .executableTarget(name: name, dependencies: sees.sorted().map { .target(name: $0) }, path: "Harness/\(name)")
   } + testFolders.map { name in
     .testTarget(name: name, dependencies: needs(name).sorted().map { .target(name: $0) })
   }
