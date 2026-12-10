@@ -23,7 +23,7 @@ Goals and anti-goals are Android section 1, with VoiceOver for TalkBack. Two are
 
 ### Non-goals
 
-- Replacing the installed Flutter app. The native app installs beside it.
+- ~~Replacing the installed Flutter app.~~ Reversed by the owner on 2026-12-10 for the beta (3.4). The native app does not read the Flutter app's data. A tester signs in again, and backup should find what the server already has by its checksum (not yet checked against a library the Flutter app backed up). Widgets placed from the Flutter app go, because their extension IDs differ. The Flutter app's files stay in the container, unused.
 - Features the Flutter app lacks on mobile: video trimming, color adjustment, person merge and hide, app lock, a Tags page, picture-in-picture. Also no AirPlay button, Siri, Shortcuts, Apple Watch, Live Activity of our own or iCloud sync of settings. What the system gives for free stays.
 - Passkeys (off in Gallery's build). Android-only features: section 7.
 - Several windows on iPad. One window that resizes to any size is in scope.
@@ -57,7 +57,7 @@ If both are silent, the Flutter app's behavior is the answer. **Target:** Flutte
 | 10 | `AVPlayer` does not do client certificates or basic auth. Today's app runs a local proxy for both | Same (4.6) |
 | 11 | The file name of a photo and "is current" of a resource are read through undocumented keys, in an app already in the store (the adjustment time is public since iOS 18) | Kept behind one type, with the public reading as fallback |
 | 12 | About 4,000 lines of Swift exist under the Flutter app (scan, hashing, HTTP with client certificates, images, widgets). No tests | Reuse, tests first |
-| 13 | Two apps claiming one URL scheme: iOS picks one | The preview answers only `noodle-gallery-preview://`, for widgets and tests; public schemes and web hosts stay with the Flutter app until replacement; sign-in uses `ASWebAuthenticationSession`, which needs none registered |
+| 13 | Two apps claiming one URL scheme: iOS picks one | The preview answers only `noodle-gallery-preview://`, for widgets and tests. The real app (3.4) answers the two schemes the Flutter app registered, `noodle-gallery://` and `immich://`, and its widgets link with `noodle-gallery://`. It claims no web host: the Flutter app's `applinks:my.immich.app` is upstream's domain, whose site association names upstream's team. Sign-in uses `ASWebAuthenticationSession`, which needs no scheme registered (`app.immich` stays unregistered) |
 | 14 | Rolling v4.0 handles display areas reserved by the system on new hardware (iOS 27.1, `reservedRegions`) | Layout follows the window and its reserved regions, never the device model |
 | 15 | Upstream's `native/` has thumbhash, codecs and the image pipeline; no sync, database or upload | Nothing to wait for |
 | 15b | Two likely Flutter bugs: an owner with one checksum as upload and as library asset counts twice; two device files with equal bytes show twice | Not copied (Android 4.2: one row) |
@@ -90,7 +90,9 @@ If we switch to Immich's app or core later, database and sync move together; the
 
 ### 3.4 How it reaches testers
 
-`de.opennoodle.gallery.preview` beside the Flutter app, development builds on the owner's devices, TestFlight from Milestone 2. Alternatives as in Android 3.2.
+Development builds are `de.opennoodle.gallery.preview`, installed beside the Flutter app on the owner's devices.
+
+**Owner, 2026-12-10: the beta ships in the Flutter app's own TestFlight record** (`de.opennoodle.gallery`), as its next build, not as a separate app. A tester's Flutter app is updated to the native one. One switch picks the identity: `GALLERY_IDENTITY` in `gallery-ios/Config/Signing.xcconfig`, `preview` by default, `gallery` for the real app. It sets the bundle ID and the extensions' IDs (`.widgets`, `.share`, `.upload`). It also sets the app group (Flutter's, `group.de.opennoodle.gallery.share`), the name (Noodle Gallery), the URL schemes (finding 13) and the version, which must be above the last Flutter build's (5.11.1, build 319). The version can be overridden on the command line. What this costs testers is listed under the non-goal it replaces (section 1).
 
 ### 3.5 Where the code lives
 
