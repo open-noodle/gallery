@@ -220,6 +220,19 @@ class MomentClip(private val asked: MutableList<String>) : Clip {
   override fun release() = Unit
 }
 
+/** The text the server read, as it was synced: each photo's lines, which the test changes as a sync would. Records what is asked. */
+class FakeTexts : PhotoTexts {
+  val lines = HashMap<RemoteId, MutableStateFlow<List<de.opennoodle.gallery.core.api.PhotoText>>>()
+  val asked = ArrayList<RemoteId>()
+
+  fun of(n: Long) = lines.getOrPut(RemoteId(1, n)) { MutableStateFlow(emptyList()) }
+
+  override fun of(asset: RemoteId): kotlinx.coroutines.flow.Flow<List<de.opennoodle.gallery.core.api.PhotoText>> {
+    asked += asset
+    return lines.getOrPut(asset) { MutableStateFlow(emptyList()) }
+  }
+}
+
 /** Spatial Scene and moments as a server would answer, recording what is asked. */
 class FakeExtras : ViewerExtras {
   var spatial = true
@@ -283,7 +296,8 @@ class Scene(scope: CoroutineScope, casting: de.opennoodle.gallery.core.api.Casti
   val settings = MutableStateFlow(ViewerSettings())
   val clips = MomentClips()
   val extras = FakeExtras()
-  val stage = ViewerStage(scope, timelines, pictures, given ?: clips, actions, online, settings, { 1080 }, casting, { edit -> settings.value = edit(settings.value) }, extras)
+  val texts = FakeTexts()
+  val stage = ViewerStage(scope, timelines, pictures, given ?: clips, actions, online, settings, { 1080 }, casting, { edit -> settings.value = edit(settings.value) }, extras, texts)
   var covers = false
   val places = FakePlaces { timelines.photos.keys.sortedBy { it.low } }
 }

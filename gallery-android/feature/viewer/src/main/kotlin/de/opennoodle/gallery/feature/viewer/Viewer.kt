@@ -314,6 +314,13 @@ private fun ViewerContent(
   }
   if (spatial.scene?.row == row) SceneMotion(spatial)
 
+  // ---- the text the server read in the photo shown: off again for every other one, a picture of a stack included
+  val text = remember { TextState() }
+  val textOf = (stackShown[row] ?: current)?.takeIf { !it.isVideo() }?.ref?.remote
+  LaunchedEffect(textOf) {
+    if (textOf == null) text.read(null, emptyList()) else stage.texts.of(textOf).collect { text.read(textOf, it) }
+  }
+
   // ---- open: from the tile, or growing from 90% where there is none
   LaunchedEffect(Unit) {
     val places = stage.places()
@@ -472,7 +479,7 @@ private fun ViewerContent(
       PhotoPage(
         stage, session, m, actions, pageRow, stackShown[pageRow], list.colors.getOrNull(index) ?: 0, isCurrent,
         isCurrent && index == pager.settledPage && !pager.isScrollInProgress, settings, online, motionPlaying && pageRow == row, player, note, w, h, ::pull,
-        spatial, moments.box?.takeIf { it.row == pageRow },
+        spatial, moments.box?.takeIf { it.row == pageRow }, text,
       )
     }
 
@@ -501,7 +508,7 @@ private fun ViewerContent(
         onBack = { close(stage, m, scope, policy, visit, row, Offset.Zero) },
         onDetails = { scope.launch { m.info.animateTo(1f, policy.movement(Spring.Photo)) } },
         onMotion = { motionPlaying = !motionPlaying },
-        extras = ChromeExtras(row, spatial, moments),
+        extras = ChromeExtras(row, spatial, moments, text),
         modifier = Modifier.graphicsLayer {
           alpha = ((m.open.value - .72f) / .28f).coerceIn(0f, 1f) * (1 - m.info.value * 2).coerceIn(0f, 1f)
         },

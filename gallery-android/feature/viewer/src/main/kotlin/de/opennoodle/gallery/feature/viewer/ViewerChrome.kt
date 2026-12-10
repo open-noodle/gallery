@@ -260,6 +260,8 @@ private fun TopBar(
           act(ViewerAct.Favorite(!photo.isFavorite))
         }
       }
+      // Read-only too, as in the Flutter app, where it is no action; a locked photo has no text to show.
+      if (extras != null) TextToggle(photo, extras.text)
       if (open && extras != null) ExtraButtons(stage, photo, online, extras)
       Menu(stage, context, onDetails, act, if (open && extras != null) extraEntries(photo, online, extras) else emptyList())
     }
@@ -267,7 +269,7 @@ private fun TopBar(
 }
 
 /** Spatial Scene and the moments of a video, beside what appendix B has (slice 38). */
-internal class ChromeExtras(val row: RowKey, val spatial: SpatialState, val moments: MomentsState)
+internal class ChromeExtras(val row: RowKey, val spatial: SpatialState, val moments: MomentsState, val text: TextState = TextState())
 
 /** An entry of the menu that is no action of appendix B's. */
 internal class MenuExtra(val label: StringKey, val icon: ImageVector, val tag: String, val enabled: Boolean, val onClick: () -> Unit)
@@ -292,6 +294,17 @@ private fun ExtraButtons(stage: ViewerStage, photo: AssetDetails, online: Boolea
   val moments = extras.moments
   if (photo.isVideo() && moments.peopleOf(row).isNotEmpty()) {
     RoundButton(ViewerIcons.Moments, tr(S.video_person_sightings_show), "viewer-moments-button", Modifier.on(moments.isPanel), tint = OnPhoto.content) { moments.togglePanel(row) }
+  }
+}
+
+/** The text the server read, over the photo (`ocr_toggle_button.widget.dart`): only a photo's, and only where it has some. */
+@Composable
+private fun TextToggle(photo: AssetDetails, text: TextState) {
+  if (photo.isVideo() || !text.has(photo.ref.remote)) return
+  val haptics = LocalHaptics.current
+  RoundButton(ViewerIcons.Text, tr(if (text.on) S.hide_text_recognition else S.show_text_recognition), "viewer-text-button", Modifier.on(text.on), tint = OnPhoto.content) {
+    haptics.play(if (text.on) Haptic.ToggleOff else Haptic.ToggleOn)
+    text.toggle()
   }
 }
 

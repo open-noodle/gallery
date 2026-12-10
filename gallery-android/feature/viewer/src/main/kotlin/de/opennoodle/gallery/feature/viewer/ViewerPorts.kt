@@ -2,6 +2,7 @@ package de.opennoodle.gallery.feature.viewer
 
 import android.graphics.Bitmap
 import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.PhotoText
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.ViewedAlbum
 import de.opennoodle.gallery.core.api.ViewedSpace
@@ -11,6 +12,7 @@ import de.opennoodle.gallery.core.api.ViewerContext
 import de.opennoodle.gallery.core.api.ViewerOrigin
 import de.opennoodle.gallery.core.image.ImagePurpose
 import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.RemoteId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
@@ -21,6 +23,19 @@ class ViewerPicture(val bitmap: Bitmap, val isExact: Boolean)
 fun interface ViewerPictures {
   /** [side]: the shorter side it is drawn at, in pixels. */
   suspend fun load(photo: AssetDetails, purpose: ImagePurpose, side: Int): ViewerPicture
+}
+
+/**
+ * The text the server read in a photo, as it was synced (`asset_ocr`): there offline too. Only the server reads text; a photo only
+ * on this phone has none (the owner's decision, 2026-12-10).
+ */
+fun interface PhotoTexts {
+  /** Its visible lines, anew when they change; none where nothing was read. */
+  fun of(asset: RemoteId): Flow<List<PhotoText>>
+
+  companion object {
+    val None = PhotoTexts { flowOf(emptyList()) }
+  }
 }
 
 /** The album or the space the photos are seen in, as far as the viewer's menu needs to know. */

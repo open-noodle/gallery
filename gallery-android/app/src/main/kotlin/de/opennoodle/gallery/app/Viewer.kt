@@ -76,6 +76,7 @@ import de.opennoodle.gallery.feature.viewer.ClipSources
 import de.opennoodle.gallery.feature.viewer.ExoClips
 import de.opennoodle.gallery.feature.viewer.OpenPhoto
 import de.opennoodle.gallery.feature.viewer.OpenShow
+import de.opennoodle.gallery.feature.viewer.PhotoTexts
 import de.opennoodle.gallery.feature.viewer.ViewerAct
 import de.opennoodle.gallery.feature.viewer.ViewerActions
 import de.opennoodle.gallery.feature.viewer.ViewerExtras
@@ -120,6 +121,7 @@ fun rememberViewer(core: AppCore, model: MainViewModel, activity: Activity, adds
       scope, core.pageTimelines.viewing(), AppViewerPictures(core), ExoClips(activity.applicationContext, SessionClips(activity.applicationContext, core)::sourceOf),
       AddingViewerActions(AppViewerActions(core, model, activity) { strings }, adds), online, settings, { min(metrics.widthPixels, metrics.heightPixels) },
       core.casting, { edit -> core.appSettings.change { it.copy(viewer = edit(it.viewer)) } }, AppViewerExtras(core),
+      PhotoTexts(core.collections::photoText),
     )
   }
   // The slideshow too: where it was, and whether it was paused.

@@ -46,6 +46,8 @@ class ViewerStage(
   internal val changeSettings: ((ViewerSettings) -> ViewerSettings) -> Unit = {},
   /** Spatial Scene and people's moments in videos (slice 38). */
   internal val extras: ViewerExtras = ViewerExtras.None,
+  /** The text the server read in photos, for the overlay that shows it. */
+  internal val texts: PhotoTexts = PhotoTexts.None,
 ) {
   /** The open photo; null when the viewer is closed. */
   var opened by mutableStateOf<OpenPhoto?>(null)

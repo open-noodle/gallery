@@ -108,6 +108,7 @@ internal fun PhotoPage(
   pull: () -> Float,
   spatial: SpatialState,
   faceBox: FaceBox?,
+  text: TextState = TextState(),
 ) {
   val scope = rememberCoroutineScope()
   val policy = LocalMotionPolicy.current
@@ -183,6 +184,31 @@ internal fun PhotoPage(
     if (isCurrent) snapshotFlow { zoom.isZoomed }.collect { actions.onZoomed(it) }
   }
 
+  /**
+   * Where the photo is drawn on the page now, as the canvas below draws it once it has landed: zoomed, moved, pulled and pushed by
+   * its details. Read where it is drawn or laid out, so that it is always this frame's.
+   */
+  fun placed(out: RectF, density: Float): RectF {
+    val f = fitNow()
+    val info = if (isCurrent) m.info.value else 0f
+    val drag = if (isCurrent) m.drag.value else Offset.Zero
+    val pl = if (isCurrent) pull() else 0f
+    // Details push the photo up and make it smaller with them; on a wide window they push it aside.
+    val side = isSide(w, h)
+    val beside = if (side) sideWidth(w, density) * info else 0f
+    val area = if (side) h else h - h * DETAILS_SHARE * info
+    val shrink = min(1f, min(area / h.coerceAtLeast(1f), (w - beside) / w.coerceAtLeast(1f))).let { 1f - (1f - it) * info.coerceIn(0f, 1f) }
+    val k = zoom.scale.value * (1f - PULL_SHRINK * pl) * shrink
+    val cx = (if (rtl) beside + (w - beside) / 2 else (w - beside) / 2) + zoom.x.value + drag.x
+    val cy = (if (info > 0f) area / 2 else h / 2) + zoom.y.value + drag.y
+    return placedRect(cx, cy, f.width(), f.height(), k, out)
+  }
+  val pixels = androidx.compose.ui.platform.LocalDensity.current.density
+  // Its text is the one shown, and over it only where it stands still on the screen: not while it flies in or out.
+  val textShown = isCurrent && photo != null && text.has(photo.ref.remote) && !photo.isVideo()
+  val textAt = remember { RectF() }
+  fun textPlace(out: RectF): RectF? = if (m.open.value < .999f || m.isClosing) null else placed(out, pixels)
+
   val paint = remember { Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG) }
   val source = remember { Rect() }
   val dst = remember { RectF() }
@@ -202,7 +228,11 @@ internal fun PhotoPage(
       .pointerInput(row, isCurrent) {
         if (!isCurrent) return@pointerInput
         detectTapGestures(
-          onTap = { actions.onTap(it.x) },
+          // With the text shown a tap chooses a box, or lets go of it beside them, and leaves the bars as they are.
+          onTap = {
+            val place = if (text.on && textShown) textPlace(textAt) else null
+            if (place != null) text.choose(lineAt(text.lines, place, it.x, it.y)) else actions.onTap(it.x)
+          },
           onDoubleTap = { at ->
             if (photo?.isVideo() == true) return@detectTapGestures
             val (s, x, y) = box().doubleTap(zoom.scale.value, at.x, at.y)
@@ -288,19 +318,8 @@ internal fun PhotoPage(
       if (isCurrent && !m.started) return@Canvas
       val b = picture.bitmap
       val p = if (isCurrent) m.open.value else 1f
-      val info = if (isCurrent) m.info.value else 0f
-      val drag = if (isCurrent) m.drag.value else Offset.Zero
       val pl = if (isCurrent) pull() else 0f
-      val f = fitNow()
-      // Details push the photo up and make it smaller with them; on a wide window they push it aside.
-      val side = isSide(w, h)
-      val beside = if (side) sideWidth(w, density) * info else 0f
-      val area = if (side) h else h - h * DETAILS_SHARE * info
-      val shrink = min(1f, min(area / h.coerceAtLeast(1f), (w - beside) / w.coerceAtLeast(1f))).let { 1f - (1f - it) * info.coerceIn(0f, 1f) }
-      val k = zoom.scale.value * (1f - PULL_SHRINK * pl) * shrink
-      val cx = (if (rtl) beside + (w - beside) / 2 else (w - beside) / 2) + zoom.x.value + drag.x
-      val cy = (if (info > 0f) area / 2 else h / 2) + zoom.y.value + drag.y
-      moved.set(cx - f.width() * k / 2, cy - f.height() * k / 2, cx + f.width() * k / 2, cy + f.height() * k / 2)
+      placed(moved, density)
       flightRect(if (isCurrent && (m.cell != null || !stage.fromTile)) m.cell else null, moved, p, dst)
       val radius = max(mix(m.corner, 0f, p.coerceIn(0f, 1f)), PULL_CORNER * density * pl)
       drawIntoCanvas { canvas ->
@@ -329,6 +348,7 @@ internal fun PhotoPage(
         }
       }
     }
+    if (textShown) TextOverlay(text, ::textPlace)
     if (isCurrent && photo != null) {
       VideoLayer(stage, m, photo, isSettled, settings, online, motionPlaying, fitNow(), zoom.isZoomed, player, faceBox)
     }
