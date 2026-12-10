@@ -92,7 +92,9 @@ Upstream has said their core is "largely a new construction" holding "all of our
 
 ### 3.2 How it reaches users
 
-**Chosen by the owner: installed beside the Flutter app**, as `de.opennoodle.gallery.preview`, for as long as testing needs. Whether and how it replaces the Flutter app is decided after that, in its own spec. Alternatives considered: replacing in place from the first release (users hit missing features), and a permanently separate app (two Android apps forever; still possible).
+**Chosen by the owner: installed beside the Flutter app**, as `de.opennoodle.gallery.preview`, for as long as testing needs. Whether and how it replaces the Flutter app is decided after that, in its own spec.
+
+**Decided by the owner on 2026-12-10: the native app replaces the Flutter app in place.** The native release workflow (`gallery-release-native-mobile.yml`) builds it as `de.opennoodle.gallery` with the same signing key, and stays separate from the Flutter release workflow so either can be started on its own. Nothing is carried over: after the update the app starts fresh and people sign in again and choose their backup albums again. The native app never reads or deletes the Flutter app's files, so a later Flutter release over it finds its own data intact. Both workflows upload to the same listing and number builds by the clock, so whichever ran last is what testers get. Phones on Android 8 to 10 stay on the last Flutter version (section 3.3). Alternatives considered: replacing in place from the first release (users hit missing features), and a permanently separate app (two Android apps forever; still possible).
 
 ### 3.3 Oldest Android version
 
