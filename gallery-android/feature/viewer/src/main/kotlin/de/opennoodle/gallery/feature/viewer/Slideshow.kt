@@ -20,6 +20,9 @@ class SlideOrder(val order: SlideshowOrder, val repeat: Boolean, val seed: Long,
   private var placeOf: IntArray = IntArray(0)
   private var shuffledFor = -1 to -1
 
+  /** The slide that ended the last round, while the new one has not moved on from its first: asked again, it answers the same. */
+  private var endedRound = -1
+
   /** The slide after [at], skipping what [skip] says; null where the slideshow ends. */
   fun next(at: Int, size: Int, skip: (Int) -> Boolean = { false }): Int? {
     if (size <= 0) return null
@@ -48,6 +51,8 @@ class SlideOrder(val order: SlideshowOrder, val repeat: Boolean, val seed: Long,
   private fun shuffleStep(at: Int, size: Int): Int? {
     if (size == 1) return if (repeat) 0 else null
     ensure(size)
+    if (at == endedRound && shuffled[0] != at) return shuffled[0]
+    endedRound = -1
     val place = placeOf[at]
     if (place + 1 < size) return shuffled[place + 1]
     if (!repeat) return null
@@ -59,6 +64,7 @@ class SlideOrder(val order: SlideshowOrder, val repeat: Boolean, val seed: Long,
       placeOf[shuffled[0]] = 0
       placeOf[shuffled[1]] = 1
     }
+    endedRound = at
     return shuffled[0]
   }
 
@@ -218,6 +224,14 @@ class SlideClock(slideMs: Long, start: Int, private val host: SlideHost) {
     goToNext()
   }
 }
+
+/**
+ * The time between two frames that the clock is given. Frames stop while the app is not seen: the first one after it is one frame,
+ * as the memory player counts it, or the slide would end at once.
+ */
+internal fun frameStep(last: Long, now: Long): Long = (now - last).coerceAtMost(FRAME_MOST_MS)
+
+private const val FRAME_MOST_MS = 64L
 
 /** A slideshow, as it is kept across process death: ids and the shuffle's seed, never photos. */
 @Serializable
