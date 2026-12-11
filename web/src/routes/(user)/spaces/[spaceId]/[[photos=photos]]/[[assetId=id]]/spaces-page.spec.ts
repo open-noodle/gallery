@@ -924,10 +924,11 @@ describe('Spaces page search URL state', () => {
       expect.objectContaining({
         dateAfter: '2024-01-01',
         dateBefore: '2024-12-31',
-        selectedYear: undefined,
-        selectedMonth: undefined,
       }),
     );
+    const lastSpaceFilters = vi.mocked(buildSpaceTimelineOptions).mock.lastCall?.[1];
+    expect(lastSpaceFilters?.selectedYear).toBeUndefined();
+    expect(lastSpaceFilters?.selectedMonth).toBeUndefined();
   });
 
   it('clearing an explicit space temporal chip keeps the current grouping and clears the anchor', async () => {
