@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/auth/session/unlock",
+    "body": {
+      "pinCode": "12"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Validation failed",
+      "errors": [
+        {
+          "origin": "string",
+          "code": "invalid_format",
+          "format": "regex",
+          "pattern": "/^\\d{6}$/",
+          "path": [
+            "pinCode"
+          ],
+          "message": "Invalid string: must match pattern /^\\d{6}$/"
+        }
+      ]
+    }
+  }
+}

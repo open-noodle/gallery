@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-000000000006/people/00000000-0000-4000-8000-000000000006",
+    "body": {
+      "name": "No"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "message": "Cannot PUT /api/shared-spaces/00000000-0000-4000-8000-000000000006/people/00000000-0000-4000-8000-000000000006"
+    }
+  }
+}

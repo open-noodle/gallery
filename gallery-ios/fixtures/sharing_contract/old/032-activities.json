@@ -1,0 +1,89 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/activities",
+    "query": {
+      "albumId": "00000000-0000-4000-8000-000000000009"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      {
+        "id": "00000000-0000-4000-8000-000000000010",
+        "assetId": null,
+        "createdAt": "2026-12-01T19:28:55.995Z",
+        "comment": "Lovely",
+        "type": "comment",
+        "user": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "email": "me@test.local",
+          "name": "Me",
+          "profileImagePath": "",
+          "avatarColor": "pink",
+          "profileChangedAt": "2026-12-01T19:28:47.365001+00:00"
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000019",
+        "assetId": "00000000-0000-4000-8000-000000000004",
+        "createdAt": "2026-12-01T19:28:56.002Z",
+        "comment": "This one",
+        "type": "comment",
+        "user": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "email": "me@test.local",
+          "name": "Me",
+          "profileImagePath": "",
+          "avatarColor": "pink",
+          "profileChangedAt": "2026-12-01T19:28:47.365001+00:00"
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000011",
+        "assetId": "00000000-0000-4000-8000-000000000004",
+        "createdAt": "2026-12-01T19:28:56.010Z",
+        "comment": null,
+        "type": "like",
+        "user": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "email": "me@test.local",
+          "name": "Me",
+          "profileImagePath": "",
+          "avatarColor": "pink",
+          "profileChangedAt": "2026-12-01T19:28:47.365001+00:00"
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-00000000001a",
+        "assetId": null,
+        "createdAt": "2026-12-01T19:28:56.024Z",
+        "comment": null,
+        "type": "like",
+        "user": {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "email": "me@test.local",
+          "name": "Me",
+          "profileImagePath": "",
+          "avatarColor": "pink",
+          "profileChangedAt": "2026-12-01T19:28:47.365001+00:00"
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000012",
+        "assetId": null,
+        "createdAt": "2026-12-01T19:28:56.029Z",
+        "comment": "Hello",
+        "type": "comment",
+        "user": {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "email": "ben@test.local",
+          "name": "Ben",
+          "profileImagePath": "",
+          "avatarColor": "red",
+          "profileChangedAt": "2026-12-01T19:28:47.461705+00:00"
+        }
+      }
+    ]
+  }
+}

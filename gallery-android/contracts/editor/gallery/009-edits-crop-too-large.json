@@ -1,0 +1,25 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/assets/00000000-0000-4000-8000-000000000003/edits",
+    "body": {
+      "edits": [
+        {
+          "action": "crop",
+          "parameters": {
+            "x": 4,
+            "y": 0,
+            "width": 8,
+            "height": 8
+          }
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Crop parameters are out of bounds"
+    }
+  }
+}

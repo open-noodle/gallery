@@ -4,6 +4,10 @@ sidebar_position: 1
 
 # Mobile Backup
 
+:::info Native apps in beta
+New native apps for iPhone, iPad and Android are in beta. This page describes backup in the current mobile app; the native apps back up differently. See [Backup in the native apps](/features/native-apps/backup).
+:::
+
 ## Overview
 
 Gallery supports uploading photos and videos from your mobile device to the server automatically.

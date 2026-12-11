@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/shared-links",
+    "body": {
+      "type": "INDIVIDUAL",
+      "assetIds": [
+        "00000000-0000-4000-8000-000000000004",
+        "00000000-0000-4000-8000-000000000006"
+      ],
+      "spaceId": "00000000-0000-4000-8000-00000000000b",
+      "allowUpload": false,
+      "allowDownload": true,
+      "showMetadata": true
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Not found or no asset.share access"
+    }
+  }
+}

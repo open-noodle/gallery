@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/assets/00000000-0000-4000-8000-000000000003/adjust"
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "message": "Cannot GET /api/assets/00000000-0000-4000-8000-000000000003/adjust"
+    }
+  }
+}

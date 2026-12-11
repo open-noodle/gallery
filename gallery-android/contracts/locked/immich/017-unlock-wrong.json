@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/auth/session/unlock",
+    "body": {
+      "pinCode": "000000"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Wrong PIN code"
+    }
+  }
+}

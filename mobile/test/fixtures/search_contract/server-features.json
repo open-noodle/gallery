@@ -25,6 +25,7 @@
       "ocr": false,
       "passwordLogin": true,
       "peopleStatistics": false,
+      "rawUpload": true,
       "realtimeTranscoding": false,
       "reverseGeocoding": true,
       "s3Storage": false,

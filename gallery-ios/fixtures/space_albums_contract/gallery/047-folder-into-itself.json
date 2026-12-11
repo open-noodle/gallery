@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-00000000000c/album-folders/00000000-0000-4000-8000-00000000000e",
+    "body": {
+      "parentId": "00000000-0000-4000-8000-00000000000f"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "A folder cannot be moved into one of its own descendants"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-00000000000e"
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "message": "Not a member of this space"
+    }
+  }
+}
