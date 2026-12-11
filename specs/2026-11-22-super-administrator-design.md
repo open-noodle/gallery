@@ -98,11 +98,3 @@ An independent truth table must drive a real-service database matrix covering no
 Check both discovery and direct-id access, read and mutation, single and bulk requests, and real database state after denials. Pin exact outcome grids and mutation-check removal of each role, Locked-content, permanent-delete, account-protection and assignment gate. Exercise credential-reset and authentication-configuration takeover attempts, ownership preservation, real-actor audit attribution, and workflow/job side effects.
 
 Client tests must prove the role is visible only to selected accounts, the current administrative context is obvious, unsupported servers fail closed, and ordinary administrators retain their usual views and controls. Measure every changed upstream file against the pinned Immich base and report growth or shrinkage in the PR.
-
-## Prototype boundary
-
-`server/src/gallery/utils/super-administrator-policy.ts` expresses only the proposed additional grant. It requires an active administrator, a separate current role assignment, an authenticated interactive session and an explicit administrative context. Unknown operations, missing facts, API keys and shared links fail closed. A request that includes Locked content or permanently deletes assets never receives this additional grant, even when a parent operation such as library management is otherwise allowed.
-
-The companion acceptance test uses a separately written operation list and outcome mask over eight actor states, administrative context on/off, Locked content present/absent, permanent deletion present/absent, and fifteen operations: 960 combinations. These are proposal acceptance checks; no production role storage, assignment endpoint, account-protection gate, management UI or audit store is claimed to exist in this draft.
-
-The proposal files are under Gallery-owned paths. No upstream Immich file, response schema, database object, generated SDK or user-facing string changes, and no existing authorization rule changes.
