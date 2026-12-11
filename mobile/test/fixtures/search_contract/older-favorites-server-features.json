@@ -83,7 +83,12 @@
         "SharedSpaceAlbumToAssetsV1",
         "SharedSpaceAlbumAssetsV1",
         "SharedSpaceAlbumAssetExifsV1",
-        "SharedSpaceAlbumHiddensV1"
+        "SharedSpaceAlbumHiddensV1",
+        "SharedSpacePeopleV1",
+        "SharedSpaceAssetFacesV1",
+        "SharedSpacePersonFacesV1",
+        "SharedSpacePersonAliasesV1",
+        "SpacePersonFavoritesV1"
       ],
       "trash": true
     },

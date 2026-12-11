@@ -189,21 +189,24 @@ const setupStrictReconciliationFixture = (
 ) => {
   mocks.sharedSpace.getById.mockResolvedValue(factory.sharedSpace({ id: 'space-1', faceRecognitionEnabled: true }));
   mocks.sharedSpace.getMember.mockResolvedValue(makeMemberResult({ spaceId: 'space-1', userId: 'member-1' }));
-  mocks.sharedSpace.getSpacePersonsWithEmbeddings.mockResolvedValue(
-    (overrides.spacePeople ?? [
-      {
-        id: 'space-person-1',
-        name: '',
-        type: 'person',
-        identityId: 'space-identity',
-        isHidden: false,
-        faceCount: 1,
-        representativeFaceId: 'space-face-1',
-        representativeFaceSource: 'auto',
-        embedding: '[1,2,3]',
-        ...overrides.spacePerson,
-      },
-    ]) as any,
+  const spacePeople = overrides.spacePeople ?? [
+    {
+      id: 'space-person-1',
+      name: '',
+      type: 'person',
+      identityId: 'space-identity',
+      isHidden: false,
+      faceCount: 1,
+      representativeFaceId: 'space-face-1',
+      representativeFaceSource: 'auto',
+      embedding: '[1,2,3]',
+      ...overrides.spacePerson,
+    },
+  ];
+  mocks.sharedSpace.getSpacePersonsWithEmbeddings.mockResolvedValue(spacePeople as any);
+  // The claim re-reads its space person before applying (stale-claim guard).
+  mocks.sharedSpace.getPersonById.mockImplementation(
+    (id: string) => Promise.resolve(spacePeople.find((person) => person.id === id)) as any,
   );
   mocks.faceSearch.searchFaces.mockResolvedValue([
     { id: 'local-face-1', personGroupId: 'local-person-1', distance: 0.2 },
@@ -4053,6 +4056,18 @@ describe(SharedSpaceService.name, () => {
   });
 
   describe('handleSharedSpaceIdentityReconciliation', () => {
+    it('should skip a claim whose space person moved to another identity during the run (#1317)', async () => {
+      setupStrictReconciliationFixture(mocks);
+      // An earlier claim in the same run merged the space person's identity away.
+      mocks.sharedSpace.getPersonById.mockResolvedValue({ id: 'space-person-1', identityId: 'other-identity' } as any);
+
+      await expect(
+        sut.handleSharedSpaceIdentityReconciliation({ spaceId: 'space-1', userId: 'member-1' }),
+      ).resolves.toBe(JobStatus.Success);
+
+      expect(mocks.faceIdentity.mergeIdentities).not.toHaveBeenCalled();
+    });
+
     it('should merge one strict local member match into an accessible space identity', async () => {
       const space = factory.sharedSpace({ id: 'space-1', faceRecognitionEnabled: true });
 
@@ -4071,6 +4086,7 @@ describe(SharedSpaceService.name, () => {
           embedding: '[1,2,3]',
         },
       ]);
+      mocks.sharedSpace.getPersonById.mockResolvedValue({ id: 'space-person-1', identityId: 'space-identity' } as any);
       mocks.faceSearch.searchFaces.mockResolvedValue([
         { id: 'local-face-1', personGroupId: 'local-person-1', distance: 0.2 },
       ]);
@@ -4087,13 +4103,18 @@ describe(SharedSpaceService.name, () => {
         sut.handleSharedSpaceIdentityReconciliation({ spaceId: space.id, userId: 'member-1' }),
       ).resolves.toBe(JobStatus.Success);
 
+      // #1317: the claim must only see the member's faces the space can see, never their private library.
       expect(mocks.faceSearch.searchFaces).toHaveBeenCalledWith(
         expect.objectContaining({
-          userIds: ['member-1'],
+          spaceId: space.id,
+          spaceAssetOwnerId: 'member-1',
           embedding: '[1,2,3]',
           hasPerson: true,
           numResults: 2,
         }),
+      );
+      expect(mocks.faceSearch.searchFaces).not.toHaveBeenCalledWith(
+        expect.objectContaining({ userIds: expect.anything() }),
       );
       expect(mocks.faceIdentity.mergeIdentities).toHaveBeenCalledWith({
         targetIdentityId: 'space-identity',
@@ -6309,6 +6330,7 @@ describe(SharedSpaceService.name, () => {
       expect(result).toHaveLength(1);
       expect(result[0].name).toBe('Has Thumb');
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6336,6 +6358,7 @@ describe(SharedSpaceService.name, () => {
       expect(result).toHaveLength(1);
       expect(result[0].type).toBe('person');
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: expect.any(String),
         withHidden: false,
         petsEnabled: false,
         minimumFaceCount: 3,
@@ -6363,6 +6386,7 @@ describe(SharedSpaceService.name, () => {
       expect(result).toHaveLength(1);
       expect(result[0].name).toBe('Visible');
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: expect.any(String),
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6393,6 +6417,7 @@ describe(SharedSpaceService.name, () => {
       expect(result).toHaveLength(2);
       expect(result.map((r) => r.type)).toEqual(expect.arrayContaining(['person', 'pet']));
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: expect.any(String),
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6432,6 +6457,7 @@ describe(SharedSpaceService.name, () => {
       expect(result).toHaveLength(1);
       expect(result[0].name).toBe('Temporal Person');
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6468,6 +6494,7 @@ describe(SharedSpaceService.name, () => {
 
       expect(result).toHaveLength(1);
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6508,6 +6535,7 @@ describe(SharedSpaceService.name, () => {
       expect(result).toHaveLength(1);
       expect(result[0].name).toBe('In Range');
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6573,6 +6601,7 @@ describe(SharedSpaceService.name, () => {
 
       expect(result).toHaveLength(0);
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6599,6 +6628,7 @@ describe(SharedSpaceService.name, () => {
 
       expect(result).toHaveLength(0);
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6643,6 +6673,7 @@ describe(SharedSpaceService.name, () => {
 
       expect(result).toHaveLength(1);
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: expect.any(String),
         withHidden: true,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6668,6 +6699,7 @@ describe(SharedSpaceService.name, () => {
 
       expect(result).toHaveLength(0);
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: expect.any(String),
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6692,6 +6724,7 @@ describe(SharedSpaceService.name, () => {
       await sut.getSpacePeople(auth, spaceId, { limit: 10 });
 
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6716,6 +6749,7 @@ describe(SharedSpaceService.name, () => {
       await sut.getSpacePeople(auth, spaceId, { name: 'Ali', limit: 5 } as never);
 
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6776,6 +6810,7 @@ describe(SharedSpaceService.name, () => {
       await sut.getSpacePeople(auth, spaceId, { withHidden: true, takenAfter, limit: 5 });
 
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: true,
         petsEnabled: false,
         minimumFaceCount: 3,
@@ -6800,6 +6835,7 @@ describe(SharedSpaceService.name, () => {
       await sut.getSpacePeople(auth, spaceId, { limit: 50, offset: 10 });
 
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6824,6 +6860,7 @@ describe(SharedSpaceService.name, () => {
       await sut.getSpacePeople(auth, spaceId, { named: true });
 
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6848,6 +6885,7 @@ describe(SharedSpaceService.name, () => {
       await sut.getSpacePeople(auth, spaceId, { named: true, withHidden: true });
 
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: true,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6889,6 +6927,7 @@ describe(SharedSpaceService.name, () => {
       const [, options] = mocks.sharedSpace.getPersonsBySpaceId.mock.calls.at(-1)!;
       expect(options.type).toBe('pet');
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -7686,6 +7725,8 @@ describe(SharedSpaceService.name, () => {
         identityId,
         assetFaceId: faceId,
       });
+      // Person covers: the hand pick gets its timestamp, for propagation through the identity later.
+      expect(mocks.personCover.recordSpaceHandPick).toHaveBeenCalledWith(personId, faceId);
     });
 
     it('clears a manual representative face override for a space person', async () => {
@@ -7719,6 +7760,8 @@ describe(SharedSpaceService.name, () => {
         representativeFaceSource: 'auto',
         representativeFaceId: faceId,
       });
+      // Person covers: back to automatic, so the cover job picks for it.
+      expect(mocks.job.queue).toHaveBeenCalledWith({ name: JobName.SpacePersonCover, data: { id: personId } });
     });
 
     it('rejects a representative face that is not assigned to the requested space person', async () => {
@@ -7863,6 +7906,9 @@ describe(SharedSpaceService.name, () => {
             boundingBoxY1: 20,
             boundingBoxY2: 140,
             fileCreatedAt: new Date('2026-01-01T00:00:00.000Z'),
+            frameTimeSeconds: 42,
+            trimStart: 10,
+            trimEnd: 60,
           },
         ],
       });
@@ -7892,6 +7938,7 @@ describe(SharedSpaceService.name, () => {
             boundingBoxY1: 20,
             boundingBoxY2: 140,
             fileCreatedAt: '2026-01-01T00:00:00.000Z',
+            videoFrameTime: 32,
           },
         ],
       });
@@ -14257,6 +14304,30 @@ describe(SharedSpaceService.name, () => {
     it('does nothing for an empty asset list', async () => {
       await sut.onAlbumAssetsRemove({ albumId: newUuid(), assetIds: [] });
       expect(mocks.sharedSpace.getSpacesLinkedToAlbum).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('handleSharedSpaceIdentityReconciliationSweep', () => {
+    it('queues each space reconciliation, then the cross-owner repair when some person needs it (#1317)', async () => {
+      mocks.sharedSpace.getFaceRecognitionEnabledSpaceIds.mockResolvedValue(['space-1']);
+      mocks.faceIdentity.hasCrossOwnerRepairWork.mockResolvedValue(true);
+
+      await expect(sut.handleSharedSpaceIdentityReconciliationSweep()).resolves.toBe(JobStatus.Success);
+
+      const names = mocks.job.queue.mock.calls.map(([job]) => job.name);
+      expect(names.at(-1)).toBe(JobName.FaceIdentityCrossOwnerRepair);
+      expect(names).toContain(JobName.SharedSpaceIdentityReconciliation);
+    });
+
+    it('does not queue the cross-owner repair when no person needs it', async () => {
+      mocks.sharedSpace.getFaceRecognitionEnabledSpaceIds.mockResolvedValue(['space-1']);
+      mocks.faceIdentity.hasCrossOwnerRepairWork.mockResolvedValue(false);
+
+      await sut.handleSharedSpaceIdentityReconciliationSweep();
+
+      expect(mocks.job.queue).not.toHaveBeenCalledWith(
+        expect.objectContaining({ name: JobName.FaceIdentityCrossOwnerRepair }),
+      );
     });
   });
 
