@@ -1250,6 +1250,13 @@ export enum SyncRequestType {
 
   // #1041: per-member "album hidden from MY timeline" rows.
   SharedSpaceAlbumHiddensV1 = 'SharedSpaceAlbumHiddensV1',
+
+  // Space people for the native apps (specs/2026-12-04-space-people-sync-design.md).
+  SharedSpacePeopleV1 = 'SharedSpacePeopleV1',
+  SharedSpaceAssetFacesV1 = 'SharedSpaceAssetFacesV1',
+  SharedSpacePersonFacesV1 = 'SharedSpacePersonFacesV1',
+  SharedSpacePersonAliasesV1 = 'SharedSpacePersonAliasesV1',
+  SpacePersonFavoritesV1 = 'SpacePersonFavoritesV1',
 }
 
 export const SyncRequestTypeSchema = z
@@ -1426,6 +1433,23 @@ export enum SyncEntityType {
   SharedSpaceAlbumAssetExifCreateV1 = 'SharedSpaceAlbumAssetExifCreateV1',
   SharedSpaceAlbumAssetExifUpdateV1 = 'SharedSpaceAlbumAssetExifUpdateV1',
   SharedSpaceAlbumAssetExifBackfillV1 = 'SharedSpaceAlbumAssetExifBackfillV1',
+
+  // Space people for the native apps (specs/2026-12-04-space-people-sync-design.md).
+  SharedSpacePersonV1 = 'SharedSpacePersonV1',
+  SharedSpacePersonBackfillV1 = 'SharedSpacePersonBackfillV1',
+  SharedSpacePersonDeleteV1 = 'SharedSpacePersonDeleteV1',
+  SharedSpaceAssetFaceCreateV1 = 'SharedSpaceAssetFaceCreateV1',
+  SharedSpaceAssetFaceUpdateV1 = 'SharedSpaceAssetFaceUpdateV1',
+  SharedSpaceAssetFaceBackfillV1 = 'SharedSpaceAssetFaceBackfillV1',
+  SharedSpacePersonFaceV1 = 'SharedSpacePersonFaceV1',
+  SharedSpacePersonFaceBackfillV1 = 'SharedSpacePersonFaceBackfillV1',
+  SharedSpacePersonFaceDeleteV1 = 'SharedSpacePersonFaceDeleteV1',
+  SharedSpacePersonAliasV1 = 'SharedSpacePersonAliasV1',
+  SharedSpacePersonAliasDeleteV1 = 'SharedSpacePersonAliasDeleteV1',
+  FaceIdentityFavoriteV1 = 'FaceIdentityFavoriteV1',
+  FaceIdentityFavoriteDeleteV1 = 'FaceIdentityFavoriteDeleteV1',
+  PersonIdentityV1 = 'PersonIdentityV1',
+  PersonIdentityDeleteV1 = 'PersonIdentityDeleteV1',
 
   SyncAckV1 = 'SyncAckV1',
   SyncResetV1 = 'SyncResetV1',

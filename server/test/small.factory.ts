@@ -482,6 +482,7 @@ const sharedSpacePersonAliasFactory = (data: Partial<SharedSpacePersonAlias> = {
   personId: newUuid(),
   userId: newUuid(),
   alias: 'Alias Name',
+  updateId: newUuidV7(),
   ...data,
 });
 
