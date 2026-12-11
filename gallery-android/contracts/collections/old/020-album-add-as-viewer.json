@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/albums/00000000-0000-4000-8000-00000000000b/assets",
+    "body": {
+      "ids": [
+        "00000000-0000-4000-8000-000000000004"
+      ]
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Not found or no albumAsset.create access"
+    }
+  }
+}

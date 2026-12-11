@@ -1,0 +1,21 @@
+# Files still waiting to move over to ui/design's parts, as path:count per rule. It only shrinks: DesignGuardTest.
+
+[Color(0x] 0
+
+[RoundedCornerShape(n] 0
+
+[fontSize =] 0
+
+[AlertDialog(] 0
+
+[Dialog(] 0
+
+[ModalBottomSheet(] 0
+
+[Button(] 0
+
+[OutlinedButton(] 0
+
+[FilledTonalButton(] 0
+
+[TextButton(] 0

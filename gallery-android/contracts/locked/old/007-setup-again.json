@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/auth/pin-code",
+    "body": {
+      "pinCode": "654321"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "User already has a PIN code"
+    }
+  }
+}

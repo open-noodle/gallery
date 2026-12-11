@@ -1,0 +1,105 @@
+package de.opennoodle.gallery.feature.widget
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import android.os.Looper
+import android.view.LayoutInflater
+import android.view.View
+import android.widget.FrameLayout
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
+import androidx.glance.appwidget.GlanceRemoteViews
+import androidx.glance.appwidget.action.actionStartActivity
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.dropbox.differ.SimpleImageComparator
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.captureRoboImage
+import de.opennoodle.gallery.ui.design.strings.AppLocale
+import de.opennoodle.gallery.ui.design.strings.StringsLoader
+import de.opennoodle.gallery.ui.design.theme.ColorPreset
+import kotlinx.coroutines.runBlocking
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+
+/** What a launcher draws: the widget's own RemoteViews, applied. From two cells by two to four by four. */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w800dp-h800dp-xhdpi")
+class WidgetPicturesTest {
+  private val photo = ShownPhoto(anna.local, id(7), 1, takenOn = 18_263)
+
+  private fun landscape(): Bitmap = Bitmap.createBitmap(640, 480, Bitmap.Config.ARGB_8888).also { out ->
+    val paint = Paint().apply { shader = LinearGradient(0f, 0f, 640f, 480f, intArrayOf(Color.rgb(250, 240, 200), Color.rgb(90, 160, 210), Color.rgb(20, 60, 50)), null, Shader.TileMode.CLAMP) }
+    Canvas(out).drawPaint(paint)
+  }
+
+  @OptIn(ExperimentalGlanceRemoteViewsApi::class)
+  private fun picture(name: String, view: WidgetView, size: DpSize = DpSize(110.dp, 110.dp), dark: Boolean = false, language: String = "en", fontScale: Float = 1f) {
+    RuntimeEnvironment.setQualifiers("+$language-${if (language == "ar") "ldrtl" else "ldltr"}-${if (dark) "night" else "notnight"}")
+    RuntimeEnvironment.setFontScale(fontScale)
+    val activity = Robolectric.buildActivity(Activity::class.java).apply { get().setTheme(android.R.style.Theme_Material_Light_NoActionBar) }.setup().get()
+    val context: Context = activity
+    // As in the app's manifest.
+    activity.applicationInfo.flags = activity.applicationInfo.flags or ApplicationInfo.FLAG_SUPPORTS_RTL
+    val strings = StringsLoader(context).load(AppLocale(language))
+    val bitmap = (view as? WidgetView.Photo)?.let { landscape() }
+    val views = runBlocking {
+      GlanceRemoteViews().compose(context, size) { WidgetContent(view, bitmap, strings, widgetColors(ColorPreset.Indigo), actionStartActivity(Intent("open").setClassName("app", "Main"))) }.remoteViews
+    }
+    draw(name, activity, size, language == "ar") { views.apply(context, it) }
+  }
+
+  @OptIn(ExperimentalRoborazziApi::class)
+  private fun draw(name: String, activity: Activity, size: DpSize, isRightToLeft: Boolean, inflate: (FrameLayout) -> View) {
+    val density = activity.resources.displayMetrics.density
+    val frame = FrameLayout(activity)
+    frame.layoutDirection = if (isRightToLeft) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+    val drawn = inflate(frame)
+    frame.addView(drawn, FrameLayout.LayoutParams((size.width.value * density).toInt(), (size.height.value * density).toInt()))
+    activity.setContentView(frame, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+    Shadows.shadowOf(Looper.getMainLooper()).idle()
+    val compare = RoborazziOptions.CompareOptions(changeThreshold = .003f, imageComparator = SimpleImageComparator(maxDistance = .1f, hShift = 1, vShift = 1))
+    drawn.captureRoboImage("src/test/pictures/$name.png", RoborazziOptions(compareOptions = compare))
+  }
+
+  /** What the launcher's list of widgets shows, before there is one. */
+  private fun fixed(name: String, layout: Int, size: DpSize = DpSize(110.dp, 110.dp)) {
+    val activity = Robolectric.buildActivity(Activity::class.java).apply { get().setTheme(android.R.style.Theme_Material_Light_NoActionBar) }.setup().get()
+    draw(name, activity, size, false) { LayoutInflater.from(activity).inflate(layout, it, false) }
+  }
+
+  @Test fun previewOfRandom() = fixed("preview-random", R.layout.widget_preview_random)
+  @Test fun previewOfMemories() = fixed("preview-memories", R.layout.widget_preview_memories)
+  @Test fun beforeTheFirstTime() = fixed("widget-loading", R.layout.widget_loading)
+
+  private val years = WidgetView.Photo(photo.copy(title = PhotoTitle.YearsAgo(5), memory = id(9)))
+  private val album = WidgetView.Photo(photo.copy(title = PhotoTitle.Album("Winter in the mountains, with everybody who came along")))
+
+  @Test fun photo() = picture("widget-2x2", WidgetView.Photo(photo))
+  @Test fun memory() = picture("widget-memory-2x2", years)
+  @Test fun longName() = picture("widget-name-2x2", album)
+  @Test fun wide() = picture("widget-name-4x2", album, DpSize(330.dp, 150.dp))
+  @Test fun tall() = picture("widget-memory-2x4", years, DpSize(150.dp, 330.dp))
+  @Test fun large() = picture("widget-memory-4x4", years, DpSize(330.dp, 330.dp))
+  @Test fun rightToLeft() = picture("widget-memory-rtl", years, DpSize(250.dp, 150.dp), language = "ar")
+  @Test fun largestFont() = picture("widget-name-font-200", album, fontScale = 2f)
+  @Test fun signIn() = picture("widget-sign-in", WidgetView.SignIn)
+  @Test fun signInDark() = picture("widget-sign-in-dark", WidgetView.SignIn, dark = true)
+  @Test fun signInRightToLeft() = picture("widget-sign-in-rtl", WidgetView.SignIn, language = "ar")
+  @Test fun signInLargestFont() = picture("widget-sign-in-font-200", WidgetView.SignIn, language = "de", fontScale = 2f)
+  @Test fun unreachable() = picture("widget-unreachable", WidgetView.Without(NoPhoto.Unreachable), DpSize(250.dp, 110.dp))
+  @Test fun empty() = picture("widget-empty-dark", WidgetView.Without(NoPhoto.Empty), dark = true)
+}

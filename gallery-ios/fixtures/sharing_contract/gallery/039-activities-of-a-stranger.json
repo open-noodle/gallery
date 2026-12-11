@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/activities",
+    "query": {
+      "albumId": "00000000-0000-4000-8000-000000000008"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Not found or no album.read access"
+    }
+  }
+}

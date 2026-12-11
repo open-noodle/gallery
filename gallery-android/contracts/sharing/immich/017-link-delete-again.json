@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/api/shared-links/00000000-0000-4000-8000-00000000000c"
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Shared link not found"
+    }
+  }
+}

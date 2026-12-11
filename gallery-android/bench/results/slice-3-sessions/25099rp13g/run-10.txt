@@ -1,0 +1,43 @@
+start {class=tablet, window=1600x2560, density=320, hz=120, debuggable=false, cells=200000, variant=none}, p50/p95/max in ms
+1 fling days       z2  119 fps gap    33 | total 8.6/12.8/41 | >33  0.3% >100 0 | wait 0.9/2.2/29 ui 0.7/1.7/3 sync 0.0/0.1/0 issue 1.8/4.5/13 swap 0.6/1.7/7 gpu 4.6/7.4/19 | gc 2 cpu 1.4 pss 355
+1 scrub days       z2  120 fps gap    17 | total 10.3/12.4/27 | >33  0.0% >100 0 | wait 1.0/1.9/12 ui 1.2/2.0/3 sync 0.1/0.2/1 issue 1.4/2.8/10 swap 1.1/1.6/3 gpu 6.4/7.6/11 | gc 0 cpu 0.7 pss 373
+1 open and back    z2  119 fps gap    17 | total 13.1/19.1/31 | >33  0.0% >100 0 | wait 1.3/4.8/12 ui 1.3/2.3/4 sync 0.1/0.1/0 issue 2.7/5.5/7 swap 1.1/2.5/8 gpu 6.3/9.6/17 | gc 0 cpu 0.5 pss 384
+1 drag select      z2  116 fps gap    29 | total 11.3/20.9/37 | >33  0.5% >100 0 | wait 1.7/7.2/18 ui 1.2/1.9/3 sync 0.1/0.1/0 issue 2.7/6.1/14 swap 1.2/2.5/10 gpu 4.3/7.1/18 | gc 0 cpu 0.6 pss 384
+1 pinch out        z5  118 fps gap    42 | total 8.3/13.3/56 | >33  0.7% >100 0 | wait 0.9/1.9/36 ui 1.0/2.0/4 sync 0.1/0.2/1 issue 1.1/2.7/50 swap 1.2/2.4/12 gpu 4.5/9.8/17 | gc 1 cpu 1.5 pss 431
+1 fling dense      z5  120 fps gap     8 | total 12.1/18.3/25 | >33  0.0% >100 0 | wait 1.0/2.2/6 ui 1.0/2.0/6 sync 0.1/0.3/1 issue 1.0/2.8/5 swap 1.4/4.8/14 gpu 8.0/14.4/20 | gc 1 cpu 0.6 pss 477
+1 dwell dense      z5  120 fps gap     8 | total 11.2/12.6/17 | >33  0.0% >100 0 | wait 1.5/2.2/3 ui 1.5/2.1/3 sync 0.1/0.2/1 issue 1.1/2.1/4 swap 1.1/1.5/5 gpu 6.7/8.7/12 | gc 0 cpu 0.5 pss 472
+1 scrub sweep      z5  120 fps gap     8 | total 10.5/11.3/24 | >33  0.0% >100 0 | wait 1.0/1.7/3 ui 1.4/2.0/3 sync 0.1/0.2/1 issue 1.3/2.2/3 swap 1.2/1.6/11 gpu 6.4/8.0/19 | gc 0 cpu 0.8 pss 488
+1 scrub shake      z5  119 fps gap    25 | total 10.4/11.1/44 | >33  0.6% >100 0 | wait 1.0/1.5/25 ui 1.2/1.8/3 sync 0.1/0.2/1 issue 1.1/1.9/4 swap 1.1/1.7/33 gpu 6.8/8.6/37 | gc 1 cpu 0.8 pss 504
+1 scrub steps      z5  120 fps gap     8 | total 6.6/10.0/15 | >33  0.0% >100 0 | wait 0.6/1.3/5 ui 0.5/1.3/6 sync 0.1/0.2/1 issue 0.6/1.9/6 swap 0.7/2.0/7 gpu 4.8/6.6/9 | gc 6 cpu 3.1 pss 531
+1 screen full 476 ms
+1 dense drag       z5  120 fps gap     8 | total 7.2/11.5/13 | >33  0.0% >100 0 | wait 0.8/1.8/3 ui 0.9/1.9/3 sync 0.1/0.2/1 issue 1.0/1.5/3 swap 1.4/2.3/3 gpu 3.9/7.0/9 | gc 0 cpu 0.8 pss 571
+1 pinch in         z0  118 fps gap    75 | total 12.0/15.2/82 | >33  0.6% >100 0 | wait 0.8/2.0/68 ui 0.8/1.7/5 sync 0.1/0.2/1 issue 1.6/3.3/72 swap 1.6/3.4/10 gpu 7.5/11.4/18 | gc 2 cpu 1.3 pss 405
+2 fling days       z2  115 fps gap   125 | total 10.3/13.7/140 | >33  0.7% >100 4 | wait 1.0/3.0/118 ui 1.0/2.0/3 sync 0.0/0.1/0 issue 2.1/4.9/121 swap 0.7/1.8/10 gpu 4.6/7.7/17 | gc 2 cpu 1.5 pss 448
+STALL 131ms  HardwareRenderer.nSyncAndDrawFrame:-2 < HardwareRenderer.syncAndDrawFrame:583 < ThreadedRenderer.draw:898 < ViewRootImpl.draw:7242 < ViewRootImpl.performDraw:6856 < ViewRootImpl.performTraversals:5742 < ViewRootImpl.doTraversal:4177 < ViewRootImpl$TraversalRunnable.run:12647 < Choreographer$CallbackRecord.run:2088
+2 scrub days       z2  120 fps gap    17 | total 10.3/12.6/27 | >33  0.0% >100 0 | wait 0.9/1.6/11 ui 1.2/1.8/4 sync 0.1/0.2/0 issue 1.3/2.8/7 swap 1.0/1.5/2 gpu 6.7/7.9/9 | gc 0 cpu 0.6 pss 469
+2 open and back    z2  119 fps gap    17 | total 13.5/19.2/30 | >33  0.0% >100 0 | wait 1.3/5.0/13 ui 1.2/2.1/4 sync 0.1/0.1/0 issue 2.6/5.7/8 swap 1.2/3.1/9 gpu 6.7/11.3/17 | gc 0 cpu 0.5 pss 480
+2 drag select      z2  116 fps gap    34 | total 11.1/19.4/30 | >33  0.0% >100 0 | wait 1.2/6.2/17 ui 1.0/2.1/3 sync 0.1/0.1/0 issue 2.4/5.6/9 swap 1.1/2.9/8 gpu 4.2/9.0/18 | gc 0 cpu 0.5 pss 480
+2 pinch out        z5  119 fps gap    33 | total 11.1/13.9/45 | >33  0.9% >100 0 | wait 1.2/2.3/29 ui 1.2/2.2/5 sync 0.1/0.3/1 issue 1.1/2.9/12 swap 1.1/2.7/13 gpu 6.6/10.8/18 | gc 1 cpu 1.2 pss 472
+2 fling dense      z5  120 fps gap     8 | total 12.1/18.3/24 | >33  0.0% >100 0 | wait 0.9/2.2/3 ui 1.1/1.9/6 sync 0.1/0.3/1 issue 1.1/2.8/4 swap 1.4/4.1/12 gpu 8.0/14.5/19 | gc 0 cpu 0.7 pss 548
+2 dwell dense      z5  120 fps gap     8 | total 11.2/12.1/15 | >33  0.0% >100 0 | wait 1.5/2.3/3 ui 1.6/2.2/4 sync 0.1/0.3/0 issue 1.2/1.5/3 swap 1.2/1.6/5 gpu 6.6/8.0/12 | gc 1 cpu 0.6 pss 465
+2 scrub sweep      z5  120 fps gap     8 | total 10.5/11.4/21 | >33  0.0% >100 0 | wait 1.0/1.7/3 ui 1.3/2.0/6 sync 0.1/0.3/1 issue 1.2/2.2/3 swap 1.1/1.6/11 gpu 6.5/8.3/16 | gc 0 cpu 0.8 pss 474
+2 scrub shake      z5  120 fps gap     8 | total 6.8/10.3/23 | >33  0.0% >100 0 | wait 1.0/1.6/3 ui 1.2/1.8/4 sync 0.1/0.2/1 issue 1.1/1.8/6 swap 1.2/1.9/10 gpu 3.0/6.7/18 | gc 1 cpu 0.8 pss 508
+2 scrub steps      z5  120 fps gap     8 | total 11.6/14.1/18 | >33  0.0% >100 0 | wait 0.7/1.4/7 ui 0.7/1.5/6 sync 0.1/0.2/1 issue 0.9/2.5/9 swap 1.3/3.5/9 gpu 8.7/11.3/16 | gc 5 cpu 3.1 pss 555
+2 screen full 535 ms
+2 dense drag       z5  120 fps gap     8 | total 7.0/9.3/14 | >33  0.0% >100 0 | wait 0.8/1.4/3 ui 0.9/1.5/2 sync 0.1/0.2/1 issue 1.1/1.4/3 swap 1.5/2.4/5 gpu 3.9/5.4/10 | gc 0 cpu 0.8 pss 527
+2 pinch in         z0  119 fps gap    25 | total 11.5/16.4/36 | >33  0.6% >100 0 | wait 0.9/1.7/24 ui 0.9/1.9/5 sync 0.1/0.2/1 issue 1.7/3.2/27 swap 1.4/4.2/8 gpu 7.3/12.2/17 | gc 1 cpu 1.2 pss 494
+3 fling days       z2  113 fps gap   117 | total 8.2/13.4/153 | >33  0.9% >100 8 | wait 0.8/2.4/110 ui 0.7/1.8/3 sync 0.0/0.1/0 issue 1.8/4.7/107 swap 0.6/1.9/8 gpu 4.4/6.7/18 | gc 2 cpu 1.5 pss 510 | allocations 0 in 548 frames, worst 0
+STALL 123ms  HardwareRenderer.nSyncAndDrawFrame:-2 < HardwareRenderer.syncAndDrawFrame:583 < ThreadedRenderer.draw:898 < ViewRootImpl.draw:7242 < ViewRootImpl.performDraw:6856 < ViewRootImpl.performTraversals:5742 < ViewRootImpl.doTraversal:4177 < ViewRootImpl$TraversalRunnable.run:12647 < Choreographer$CallbackRecord.run:2088
+STALL 150ms  HardwareRenderer.nSyncAndDrawFrame:-2 < HardwareRenderer.syncAndDrawFrame:583 < ThreadedRenderer.draw:898 < ViewRootImpl.draw:7242 < ViewRootImpl.performDraw:6856 < ViewRootImpl.performTraversals:5742 < ViewRootImpl.doTraversal:4177 < ViewRootImpl$TraversalRunnable.run:12647 < Choreographer$CallbackRecord.run:2088
+3 scrub days       z2  116 fps gap   108 | total 10.3/12.6/119 | >33  0.7% >100 2 | wait 0.9/1.8/101 ui 1.2/1.9/5 sync 0.1/0.2/0 issue 1.3/3.1/59 swap 1.0/1.5/2 gpu 6.5/7.7/12 | gc 2 cpu 0.7 pss 448 | allocations 0 in 521 frames, worst 0
+3 open and back    z2  119 fps gap    42 | total 13.4/19.7/59 | >33  0.5% >100 0 | wait 1.4/5.7/38 ui 1.3/2.2/6 sync 0.1/0.1/0 issue 2.7/5.6/8 swap 1.1/2.5/11 gpu 6.7/10.7/15 | gc 2 cpu 0.5 pss 436 | allocations 0 in 440 frames, worst 0
+3 drag select      z2  114 fps gap    34 | total 11.5/20.1/32 | >33  0.0% >100 0 | wait 1.7/7.4/17 ui 1.1/2.1/3 sync 0.1/0.1/0 issue 2.7/6.2/9 swap 1.2/2.6/11 gpu 4.3/7.7/20 | gc 1 cpu 0.6 pss 436 | allocations 0 in 204 frames, worst 0
+3 pinch out        z5  120 fps gap    17 | total 11.2/13.3/31 | >33  0.0% >100 0 | wait 1.2/2.2/16 ui 1.2/2.1/6 sync 0.1/0.3/1 issue 1.1/2.7/12 swap 1.1/2.1/13 gpu 6.7/9.5/18 | gc 2 cpu 1.2 pss 467 | allocations 0 in 350 frames, worst 0
+3 fling dense      z5  120 fps gap    17 | total 11.6/17.5/24 | >33  0.0% >100 0 | wait 0.9/2.2/10 ui 0.9/1.9/4 sync 0.1/0.3/1 issue 1.0/2.5/3 swap 1.2/4.1/12 gpu 7.9/13.6/19 | gc 2 cpu 0.6 pss 490 | allocations 0 in 179 frames, worst 0
+3 dwell dense      z5  120 fps gap    17 | total 11.1/11.9/12 | >33  0.0% >100 0 | wait 1.6/2.4/3 ui 1.4/2.2/3 sync 0.1/0.3/1 issue 1.1/1.6/2 swap 1.1/1.7/3 gpu 6.7/7.9/9 | gc 1 cpu 0.6 pss 472 | allocations 0 in 156 frames, worst 0
+3 scrub sweep      z5  120 fps gap     8 | total 10.5/11.5/22 | >33  0.0% >100 0 | wait 1.0/1.9/5 ui 1.3/1.9/3 sync 0.1/0.2/1 issue 1.2/2.2/5 swap 1.1/1.6/10 gpu 6.6/8.2/17 | gc 2 cpu 0.8 pss 479 | allocations 0 in 659 frames, worst 0
+3 scrub shake      z5  120 fps gap    17 | total 10.4/11.2/24 | >33  0.0% >100 0 | wait 1.0/1.6/11 ui 1.2/1.8/16 sync 0.1/0.2/2 issue 1.0/1.7/7 swap 1.1/1.6/5 gpu 6.7/8.6/16 | gc 3 cpu 0.8 pss 514 | allocations 0 in 622 frames, worst 0
+3 scrub steps      z5  120 fps gap    17 | total 7.1/13.0/21 | >33  0.0% >100 0 | wait 0.6/1.3/13 ui 0.5/1.5/5 sync 0.1/0.2/2 issue 0.7/2.4/9 swap 0.9/2.5/8 gpu 5.0/10.5/16 | gc 5 cpu 3.1 pss 594 | allocations 0 in 779 frames, worst 0
+3 dense drag       z5  120 fps gap     8 | total 6.9/9.3/13 | >33  0.0% >100 0 | wait 0.8/1.4/8 ui 0.9/1.5/3 sync 0.1/0.2/1 issue 1.0/1.5/6 swap 1.4/2.2/4 gpu 3.9/5.6/9 | gc 2 cpu 0.9 pss 508 | allocations 0 in 646 frames, worst 0
+3 pinch in         z0  117 fps gap    75 | total 11.5/18.0/92 | >33  0.6% >100 0 | wait 0.9/2.0/72 ui 0.9/1.8/5 sync 0.1/0.2/1 issue 1.7/3.2/24 swap 1.3/4.4/11 gpu 7.3/12.1/17 | gc 2 cpu 1.3 pss 405 | allocations 0 in 350 frames, worst 0
+done

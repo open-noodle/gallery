@@ -1,0 +1,368 @@
+# Section 9 of specs/2026-12-01-native-android-app-design.md, for tools/compare.py. A median of three runs, each the worse of
+# its two timed passes, must stay within these.
+#   gap      longest time without a frame, ms
+#   over33   percent of frames over 33 ms, to stay under
+#   stalls   main-thread stalls over 120 ms
+#   objects  allocations per frame in our drawing code
+#   pss      peak memory in front, MB
+
+[gate]
+# The results every other tag is compared with. Moving it takes a reason: CI holds a branch to its base's baseline.
+# slice-12 since 2026-12-01: the host app now contains the shell's Compose, so memory rose from 402 to 435 MB on the phone (budget
+# 600). Its scenes were within noise of slice-3 (bench/noise.toml).
+# slice-13 since 2026-12-03: slice-12 measured a stand-in grid; 13b put the real grid into the host (GPU 4.3 to 6.3 ms a frame), so
+# slice-13 failed 30 checks against slice-12 by construction. Rebuilt on the same day, slice-13 reproduced its committed numbers, and
+# HEAD showed no frame regression against it (slice-perf).
+# test-review-merge since 2026-12-11: from dab4478a400 every scene runs in the app as it is signed in (the shell, the real Photos tab,
+# Library), so the phone failed most scenes against slice-13 by construction (UI thread and frame time about doubled). A control of
+# 75f95b89bc2 measured the same day matched slice-23-ocr; the commit before dab4478a400 matched the control, and dab4478a400 matched
+# the merge within noise.
+baseline = "test-review-merge"
+
+# A branch that changes one of these paths, seen from gallery-android, commits results from both devices with these scenes.
+# Code joins the list together with the scene that covers it (bench/README.md); what no scene covers needs no results.
+[[ci.covered]]
+paths = [
+  "bench/probe/src/main/**",
+  "bench/host/src/main/**",
+  "ui/timeline/src/main/**",
+  "ui/motion/src/main/**",
+  "core/image/src/main/**",
+]
+scenes = ["fling days", "scrub days", "open and back", "drag select", "pinch out", "fling dense", "dwell dense", "scrub sweep",
+  "scrub shake", "scrub steps", "dense drag", "pinch in", "pinch large", "remove 24", "first wave", "fling days, syncing",
+  "pinch out, syncing", "fling dense, syncing", "scrub, syncing"]
+
+# Slice 15: the viewer over the grid.
+[[ci.covered]]
+paths = ["feature/viewer/src/main/**"]
+scenes = ["open and back", "viewer open", "viewer page", "viewer zoom", "viewer spatial", "viewer close"]
+
+[[ci.covered]]
+paths = ["feature/shell/src/main/**", "ui/design/src/main/kotlin/de/opennoodle/gallery/ui/design/shell/**"]
+scenes = ["dock fold", "tab first", "tab cycle"]
+
+[[ci.covered]]
+paths = ["feature/library/src/main/**"]
+scenes = ["library open", "library scroll"]
+
+[[ci.covered]]
+paths = ["ui/timeline/src/main/kotlin/de/opennoodle/gallery/ui/timeline/overview/**", "ui/timeline/src/main/kotlin/de/opennoodle/gallery/ui/timeline/scrub/**"]
+scenes = ["fling years", "scrub years", "pinch years", "years end", "fling months", "scrub months", "pinch months", "switching", "fling months, syncing"]
+
+[[ci.covered]]
+paths = ["feature/memories/src/main/**"]
+scenes = ["memory lane", "memory open", "memory play", "memory drag", "memory back"]
+
+[[ci.covered]]
+paths = ["feature/search/src/main/**", "core/rest/src/main/kotlin/de/opennoodle/gallery/core/rest/search/**"]
+scenes = ["search open", "search keyboard", "search type", "plain field type", "search results", "search fling"]
+
+# Every scene runs in the app as it is signed in (bench/host BenchApp, 2026-12-10): the grid's are the Photos tab's, and the search
+# shows its answers in that tab's grid.
+[[ci.covered]]
+paths = ["feature/photos/src/main/**"]
+scenes = ["fling days", "scrub days", "drag select", "pinch out", "fling dense", "remove 24", "first wave", "fling days, syncing",
+  "search open", "search results", "search fling"]
+
+# The bar's other tabs: Albums and Spaces with their cards.
+[[ci.covered]]
+paths = ["feature/collections/src/main/**"]
+scenes = ["tab first", "tab cycle"]
+
+# Library's shelves and rows, as the app's Registry lists them.
+[[ci.covered]]
+paths = ["feature/people/src/main/**", "feature/locked/src/main/**", "feature/sharing/src/main/**", "feature/folders/src/main/**",
+  "feature/cleanup/src/main/**"]
+scenes = ["library open"]
+
+# A selection's bar, which takes the dock's place.
+[[ci.covered]]
+paths = ["feature/actions/src/main/**"]
+scenes = ["drag select"]
+
+# Slice 34: the editor, its live preview of colours drawn off the main thread.
+[[ci.covered]]
+paths = ["feature/editor/src/main/**", "core/rest/src/main/kotlin/de/opennoodle/gallery/core/rest/editor/**"]
+scenes = ["editor colors", "editor crop", "editor turn"]
+
+[kinds.grid]
+gap = 50
+over33 = 1.0
+stalls = 0
+objects = 0
+
+[kinds.transition]
+gap = 33
+over33 = 1.0
+stalls = 0
+objects = 0
+
+[kinds.viewer]
+gap = 33
+stalls = 0
+objects = 0
+
+# Years and Months. The prototype's 6-months-density run had 4 to 5% slow frames on the phone; slice 14 measured none, so a miss of
+# 1% is a regression. Switching draws two views, the header and the dock at once.
+[kinds.overview]
+gap = 50
+over33 = 1.0
+stalls = 0
+objects = 0
+
+[phone]
+pss = 600
+
+[phone.scenes."fling months"]
+gap = 25
+[phone.scenes."pinch months"]
+gap = 42
+[phone.scenes."fling years"]
+gap = 25
+[phone.scenes."pinch years"]
+gap = 33
+[phone.scenes."switching"]
+gap = 42
+over33 = 3.0
+
+[tablet]
+pss = 800
+
+[tablet.scenes."fling months"]
+gap = 25
+over33 = 4.2
+[tablet.scenes."pinch months"]
+gap = 50
+over33 = 12.4
+[tablet.scenes."fling years"]
+gap = 25
+over33 = 5.5
+[tablet.scenes."pinch years"]
+gap = 42
+over33 = 7.0
+[tablet.scenes."years end"]
+over33 = 5.5
+[tablet.scenes."fling months, syncing"]
+over33 = 4.2
+[tablet.scenes."switching"]
+gap = 50
+over33 = 4.6
+
+# Misses of the app as it is signed in. From dab4478a400 every scene runs in the app (the shell, the real Photos tab, Library),
+# where slice 13's stand-in host drew the grid alone; test-review-merge (2026-12-11) misses these budgets on both devices. The
+# budgets stay section 9's; a miss is allowed up to the worst of that tag's three runs, a gap rounded up to a whole frame, a
+# share of slow frames plus the 0.5% floor. Shown on every run as KNOWN MISS until performance work wins them back.
+[phone.known."fling days"]
+until = "the signed-in app's performance work"
+gap = 75
+over33 = 2.9
+[phone.known."open and back"]
+until = "the signed-in app's performance work"
+over33 = 2.1
+[phone.known."drag select"]
+until = "the signed-in app's performance work"
+over33 = 9.9
+[phone.known."remove 24"]
+until = "the signed-in app's performance work"
+over33 = 3.4
+[phone.known."pinch out"]
+until = "the signed-in app's performance work"
+over33 = 17.6
+objects = 0.008
+[phone.known."fling dense"]
+until = "the signed-in app's performance work"
+over33 = 5.1
+[phone.known."dwell dense"]
+until = "the signed-in app's performance work"
+over33 = 7.8
+[phone.known."scrub steps"]
+until = "the signed-in app's performance work"
+over33 = 18.4
+[phone.known."pinch in"]
+until = "the signed-in app's performance work"
+over33 = 6.1
+[phone.known."fling days, syncing"]
+until = "the signed-in app's performance work"
+over33 = 30.8
+[phone.known."pinch out, syncing"]
+until = "the signed-in app's performance work"
+gap = 75
+over33 = 41.6
+[phone.known."fling dense, syncing"]
+until = "the signed-in app's performance work"
+over33 = 19.6
+[phone.known."scrub, syncing"]
+until = "the signed-in app's performance work"
+over33 = 41.4
+[phone.known."first wave"]
+until = "the signed-in app's performance work"
+over33 = 50.5
+[phone.known."dock fold"]
+until = "the signed-in app's performance work"
+over33 = 5.1
+objects = 0.046
+[phone.known."tab first"]
+until = "the signed-in app's performance work"
+gap = 50
+over33 = 16.2
+[phone.known."tab cycle"]
+until = "the signed-in app's performance work"
+over33 = 7.8
+[phone.known."library open"]
+until = "the signed-in app's performance work"
+gap = 50
+over33 = 19.4
+[phone.known."library scroll"]
+until = "the signed-in app's performance work"
+gap = 50
+over33 = 7
+[phone.known."switching"]
+until = "the signed-in app's performance work"
+over33 = 8
+[phone.known."memory open"]
+until = "the signed-in app's performance work"
+gap = 50
+over33 = 2.4
+[phone.known."search open"]
+until = "the signed-in app's performance work"
+gap = 126
+over33 = 6.8
+[phone.known."search keyboard"]
+until = "the signed-in app's performance work"
+gap = 167
+over33 = 3.1
+stalls = 2
+[phone.known."search fling"]
+until = "the signed-in app's performance work"
+over33 = 3.5
+[phone.known."filters edit drag"]
+until = "the signed-in app's performance work"
+gap = 67
+over33 = 23.7
+[tablet.known."fling days"]
+until = "the signed-in app's performance work"
+gap = 150
+over33 = 15
+stalls = 2
+[tablet.known."open and back"]
+until = "the signed-in app's performance work"
+gap = 92
+over33 = 9.2
+[tablet.known."viewer close"]
+until = "the signed-in app's performance work"
+gap = 50
+[tablet.known."drag select"]
+until = "the signed-in app's performance work"
+over33 = 11.5
+[tablet.known."remove 24"]
+until = "the signed-in app's performance work"
+over33 = 4.4
+[tablet.known."pinch out"]
+until = "the signed-in app's performance work"
+over33 = 18.6
+objects = 0.008
+[tablet.known."fling dense"]
+until = "the signed-in app's performance work"
+over33 = 2.7
+[tablet.known."dwell dense"]
+until = "the signed-in app's performance work"
+gap = 84
+over33 = 3.2
+[tablet.known."scrub sweep"]
+until = "the signed-in app's performance work"
+over33 = 2.7
+[tablet.known."scrub steps"]
+until = "the signed-in app's performance work"
+over33 = 8.8
+[tablet.known."pinch in"]
+until = "the signed-in app's performance work"
+over33 = 10
+[tablet.known."pinch large"]
+until = "the signed-in app's performance work"
+over33 = 10.2
+[tablet.known."fling days, syncing"]
+until = "the signed-in app's performance work"
+gap = 192
+over33 = 58.3
+stalls = 3
+[tablet.known."pinch out, syncing"]
+until = "the signed-in app's performance work"
+gap = 184
+over33 = 33
+stalls = 2
+[tablet.known."fling dense, syncing"]
+until = "the signed-in app's performance work"
+over33 = 7.5
+[tablet.known."scrub, syncing"]
+until = "the signed-in app's performance work"
+over33 = 8
+[tablet.known."first wave"]
+until = "the signed-in app's performance work"
+over33 = 42.2
+[tablet.known."dock fold"]
+until = "the signed-in app's performance work"
+over33 = 2.2
+objects = 0.047
+[tablet.known."tab first"]
+until = "the signed-in app's performance work"
+gap = 67
+over33 = 7.2
+[tablet.known."tab cycle"]
+until = "the signed-in app's performance work"
+gap = 50
+over33 = 3.8
+[tablet.known."library open"]
+until = "the signed-in app's performance work"
+gap = 59
+over33 = 5.9
+[tablet.known."switching"]
+until = "the signed-in app's performance work"
+over33 = 8.2
+[tablet.known."memory lane"]
+until = "the signed-in app's performance work"
+over33 = 4.1
+[tablet.known."memory open"]
+until = "the signed-in app's performance work"
+gap = 67
+over33 = 8.3
+[tablet.known."memory back"]
+until = "the signed-in app's performance work"
+over33 = 11.1
+[tablet.known."search open"]
+until = "the signed-in app's performance work"
+gap = 75
+over33 = 5.8
+[tablet.known."search keyboard"]
+until = "the signed-in app's performance work"
+gap = 117
+over33 = 3.4
+stalls = 2
+[tablet.known."search type"]
+until = "the signed-in app's performance work"
+gap = 84
+over33 = 4.2
+[tablet.known."plain field type"]
+until = "the signed-in app's performance work"
+gap = 42
+[tablet.known."search results"]
+until = "the signed-in app's performance work"
+over33 = 5.3
+[tablet.known."search fling"]
+until = "the signed-in app's performance work"
+over33 = 3.6
+[tablet.known."filters edit drag"]
+until = "the signed-in app's performance work"
+gap = 59
+over33 = 4.4
+
+# The least a difference has to be before it can be a regression, whatever the ten runs of one build say. Gaps and slow
+# frames come in whole frames: one at 120 Hz is 8.4 ms, and 0.5% of the 200 a short scene has.
+[floors]
+gap = 8.4
+over33 = 0.5
+total = 1.0
+ui = 0.5
+issue = 0.5
+pss = 25
+wait = 100

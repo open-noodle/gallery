@@ -1,4 +1,6 @@
 {
   "buy": "支持 Noodle Gallery",
+  "intent_upload_to_app": "上傳到 Noodle Gallery",
+  "intent_view_in_app": "在 Noodle Gallery 中檢視",
   "purchase_button_buy_immich": "支持 Noodle Gallery"
 }

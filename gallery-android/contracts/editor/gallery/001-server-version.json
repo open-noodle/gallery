@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/server/version"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "major": 5,
+      "minor": 11,
+      "patch": 1,
+      "prerelease": null,
+      "featureLevel": 2
+    }
+  }
+}

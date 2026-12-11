@@ -1,0 +1,13 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/auth/session/unlock",
+    "body": {}
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Either password or pinCode is required"
+    }
+  }
+}

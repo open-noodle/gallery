@@ -1,0 +1,63 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/assets/00000000-0000-4000-8000-000000000003/edits",
+    "body": {
+      "edits": [
+        {
+          "action": "crop",
+          "parameters": {
+            "x": 1,
+            "y": 2,
+            "width": 5,
+            "height": 4
+          }
+        },
+        {
+          "action": "mirror",
+          "parameters": {
+            "axis": "horizontal"
+          }
+        },
+        {
+          "action": "rotate",
+          "parameters": {
+            "angle": 90
+          }
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "assetId": "00000000-0000-4000-8000-000000000003",
+      "edits": [
+        {
+          "id": "00000000-0000-4000-8000-000000000006",
+          "action": "crop",
+          "parameters": {
+            "x": 1,
+            "y": 2,
+            "width": 5,
+            "height": 4
+          }
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000007",
+          "action": "mirror",
+          "parameters": {
+            "axis": "horizontal"
+          }
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000008",
+          "action": "rotate",
+          "parameters": {
+            "angle": 90
+          }
+        }
+      ]
+    }
+  }
+}

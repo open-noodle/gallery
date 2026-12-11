@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-00000000000c/albums/00000000-0000-4000-8000-00000000000b"
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Not found or no album.update access"
+    }
+  }
+}

@@ -1,0 +1,347 @@
+# xcodegen. The package holds everything but the app's wiring and the extensions' entry points.
+name: GalleryPreview
+options:
+  deploymentTarget: { iOS: "26.5" }
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config/Signing.xcconfig
+  Release: Config/Signing.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    # MARKETING_VERSION, CURRENT_PROJECT_VERSION and the app's identity: Config/Signing.xcconfig (GALLERY_IDENTITY).
+packages:
+  GalleryKit: { path: . }
+targets:
+  GalleryPreview:
+    type: application
+    platform: iOS
+    # The upload page is the share extension's too (31.2).
+    sources: [App, Extensions/Share/SharePage.swift]
+    dependencies:
+      - { package: GalleryKit, product: CoreModel }
+      - { package: GalleryKit, product: CoreAPI }
+      - { package: GalleryKit, product: CoreHTTP }
+      - { package: GalleryKit, product: CoreREST }
+      - { package: GalleryKit, product: CoreDB }
+      - { package: GalleryKit, product: CoreSync }
+      - { package: GalleryKit, product: CoreDevice }
+      - { package: GalleryKit, product: GalleryPhotos }
+      - { package: GalleryKit, product: GalleryImages }
+      - { package: GalleryKit, product: FeatureConnect }
+      - { package: GalleryKit, product: FeaturePhotos }
+      - { package: GalleryKit, product: FeatureSearch }
+      - { package: GalleryKit, product: FeatureAlbums }
+      - { package: GalleryKit, product: FeatureShell }
+      - { package: GalleryKit, product: FeatureSettings }
+      - { package: GalleryKit, product: FeatureMemories }
+      - { package: GalleryKit, product: FeatureActions }
+      - { package: GalleryKit, product: FeatureViewer }
+      - { package: GalleryKit, product: FeaturePeople }
+      - { package: GalleryKit, product: FeatureDetails }
+      - { package: GalleryKit, product: FeaturePlaces }
+      - { package: GalleryKit, product: FeatureSpaces }
+      - { package: GalleryKit, product: FeatureSharing }
+      - { package: GalleryKit, product: FeatureBackup }
+      - { package: GalleryKit, product: FeatureEditor }
+      - { package: GalleryKit, product: FeatureCleanup }
+      - { package: GalleryKit, product: FeatureSlideshow }
+      - { package: GalleryKit, product: FeatureLocked }
+      - { package: GalleryKit, product: FeatureFolders }
+      - { package: GalleryKit, product: FeatureLibrary }
+      - { package: GalleryKit, product: FeatureSpatial }
+      - { package: GalleryKit, product: FeatureMoments }
+      - { package: GalleryKit, product: CoreBackup }
+      - { package: GalleryKit, product: GalleryStrings }
+      - { package: GalleryKit, product: UIDesign }
+      - { package: GalleryKit, product: UIMotion }
+      - { package: GalleryKit, product: UITimeline }
+      - { package: GalleryKit, product: ShareHandOver }
+      - { package: GalleryKit, product: HomeWidgets }
+      - { package: GalleryKit, product: SessionEndSteps }
+      # The extensions are built by the Extensions scheme and embedded by the slice that gives them something to do.
+      # Share is 31's, Widgets 35's, BackgroundUpload 9c's: the system loads it only from iOS 27 and calls it only once the app
+      # enabled it (ExtensionUploads).
+      - { target: Share }
+      - { target: Widgets }
+      - { target: BackgroundUpload }
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: $(DISPLAY_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # The Gallery version this app speaks, for the warning about older and newer servers.
+        GalleryVersion: "5.11.1"
+        # upstream.version of branding/config.json; BundleLocalizationsTests holds them equal.
+        ImmichVersion: "3.4.2"
+        # The app's alone: certificate, headers and cookies are no extension's. The slice that brings one hands it what it
+        # needs, in a group of their own.
+        KeychainGroup: $(AppIdentifierPrefix)$(APP_ID)
+        # The widgets' shelf (35), and where the share extension leaves what was shared with the grant it is given (31.1); no
+        # secret is in it.
+        AppGroup: $(GROUP_ID)
+        NSLocalNetworkUsageDescription: Connects to your photo server when it is in your home network.
+        # Receivers to cast to (37.2), found on the local network.
+        NSBonjourServices: [_googlecast._tcp]
+        NSPhotoLibraryUsageDescription: Shows the photos on this device and backs up the albums you choose.
+        # Face ID opens the locked folder with the PIN it keeps (30.2).
+        NSFaceIDUsageDescription: Opens your locked folder without typing its PIN.
+        # The app offers the picker itself, under limited access (7.1).
+        PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
+        # The app's locales, or the system lays nothing out from right to left and offers no language for the app in Settings.
+        CFBundleLocalizations: [en, ar, eu, be, bn, pt-BR, bg, ca, yue-Hant, zh-Hans, zh-Hant, hr, cs, da, nl, en-GB, et, fil, tl, fi, fr, gl, de, el, he, hi, hu, id, it, ja, kab, kxm, ko, lv, lt, lmo, mn, mi, ne, nb-NO, pl, pt, ro, ru, sr-Cyrl, sr-Latn, sk, sl, es, swg, sw, sv, ta, te, th, tr, uk, vi]
+        UILaunchScreen: {}
+        CADisableMinimumFrameDurationOnPhone: true
+        UIApplicationSupportsIndirectInputEvents: true
+        # A television or a display on a cable gets a scene of its own, which shows a slideshow's photo full screen while the
+        # phone keeps its controls (37.1); with no slideshow its window is hidden and the system mirrors.
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleExternalDisplayNonInteractive:
+              - { UISceneConfigurationName: External display, UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).ExternalSceneDelegate }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
+        NSPhotoLibraryAddUsageDescription: Saves the photos and videos you download to your photo library.
+        # "Show my location" on the map (24.2); the place only moves the map.
+        NSLocationWhenInUseUsageDescription: Shows where you are on the map of your photos. Your location stays on this device.
+        # Self-hosted servers are often plain http at home (spec 2.6, 4.6). The app warns before credentials go over it.
+        NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
+        # Spec, finding 13: Config/Signing.xcconfig says which.
+        CFBundleURLTypes: [{ CFBundleURLName: Deep link, CFBundleURLSchemes: [$(URL_SCHEME), $(URL_SCHEME_UPSTREAM)] }]
+        # "Open in" for photos and videos (31.2). The system hands the app a copy, which the upload page takes.
+        CFBundleDocumentTypes:
+          - { CFBundleTypeName: Image, CFBundleTypeRole: Viewer, LSHandlerRank: Alternate, LSItemContentTypes: [public.image] }
+          - { CFBundleTypeName: Movie, CFBundleTypeRole: Viewer, LSHandlerRank: Alternate, LSItemContentTypes: [public.movie] }
+        LSSupportsOpeningDocumentsInPlace: false
+        # Background backup (9b): the task identifiers FeatureBackup's SystemBackground registers, behind the bundle identifier.
+        UIBackgroundModes: [fetch, processing]
+        BGTaskSchedulerPermittedIdentifiers:
+          [$(PRODUCT_BUNDLE_IDENTIFIER).backup.refresh, $(PRODUCT_BUNDLE_IDENTIFIER).backup.processing, $(PRODUCT_BUNDLE_IDENTIFIER).backup.continued.*]
+    entitlements:
+      path: App/GalleryPreview.entitlements
+      properties:
+        com.apple.security.application-groups: [$(GROUP_ID)]
+        keychain-access-groups: [$(AppIdentifierPrefix)$(APP_ID)]
+    # The icon is the Flutter app's (branding/assets/mobile/ios/AppIcon/1024.png), one size that Xcode scales.
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID), ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon } }
+  # The grid on the bundled library, its benchmark and the tests that need a screen. Never shipped. Without the photos, which
+  # are not in git (tools/fetch-fixtures.mjs fetches them), it draws plain ones.
+  GalleryBench:
+    type: application
+    platform: iOS
+    sources:
+      - Bench/App
+      - { path: Bench/fx, type: folder, buildPhase: resources, optional: true }
+    dependencies:
+      - { package: GalleryKit, product: CoreAPI }
+      - { package: GalleryKit, product: CoreModel }
+      - { package: GalleryKit, product: GalleryImages }
+      - { package: GalleryKit, product: GalleryStrings }
+      - { package: GalleryKit, product: CoreREST }
+      - { package: GalleryKit, product: FeatureActions }
+      - { package: GalleryKit, product: UIDesign }
+      - { package: GalleryKit, product: FeatureViewer }
+      - { package: GalleryKit, product: FeaturePeople }
+      - { package: GalleryKit, product: FeatureDetails }
+      - { package: GalleryKit, product: FeaturePlaces }
+      - { package: GalleryKit, product: FeatureSharing }
+      - { package: GalleryKit, product: FeatureEditor }
+      - { package: GalleryKit, product: UIMotion }
+      - { package: GalleryKit, product: UITimeline }
+      - { package: GalleryKit, product: FeatureAlbums }
+      - { package: GalleryKit, product: FeatureSpaces }
+      - { package: GalleryKit, product: FeatureShell }
+      - { package: GalleryKit, product: FeatureMemories }
+      - { package: GalleryKit, product: FeatureCleanup }
+      - { package: GalleryKit, product: FeatureLibrary }
+      - { package: GalleryKit, product: FeatureSearch }
+      - { package: GalleryKit, product: FeatureConnect }
+    info:
+      path: Bench/App/Info.plist
+      properties:
+        CFBundleDisplayName: Gallery Bench
+        # "Show my location" on the map (24.2); the place only moves the map.
+        NSLocationWhenInUseUsageDescription: Gallery shows where you are on the map of your photos. Your location stays on this device.
+        UILaunchScreen: {}
+        CADisableMinimumFrameDurationOnPhone: true
+        UIApplicationSupportsIndirectInputEvents: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: de.opennoodle.gallery.bench, SWIFT_VERSION: "5.0" } }
+  # In the app, with a window: what the layers do.
+  BenchTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Bench/Tests]
+    dependencies: [{ target: GalleryBench }]
+    settings:
+      base:
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: de.opennoodle.gallery.bench.tests
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/GalleryBench.app/GalleryBench
+        BUNDLE_LOADER: $(TEST_HOST)
+  # From outside, with touches.
+  BenchDrive:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Bench/Drive]
+    dependencies: [{ target: GalleryBench }]
+    settings:
+      base:
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: de.opennoodle.gallery.bench.drive
+        TEST_TARGET_NAME: GalleryBench
+  Widgets:
+    type: app-extension
+    platform: iOS
+    sources: [Extensions/Widgets]
+    dependencies: [{ package: GalleryKit, product: CoreModel }, { package: GalleryKit, product: HomeWidgets }]
+    info:
+      path: Extensions/Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: $(DISPLAY_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AppGroup: $(GROUP_ID)
+        # What a tap on a photo opens: the scheme the app registers (ShelfLink.scheme).
+        DeepLinkScheme: $(URL_SCHEME)
+        NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
+    entitlements: { path: Extensions/Widgets/Widgets.entitlements, properties: &extension { com.apple.security.application-groups: [$(GROUP_ID)] } }
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).widgets } }
+  Share:
+    type: app-extension
+    platform: iOS
+    sources: [Extensions/Share]
+    # Its texts are the app's, in every language the app has (4.11).
+    dependencies:
+      - { package: GalleryKit, product: CoreModel }
+      - { package: GalleryKit, product: CoreHTTP }
+      - { package: GalleryKit, product: ShareHandOver }
+      - { package: GalleryKit, product: GalleryStrings }
+    info:
+      path: Extensions/Share/Info.plist
+      properties:
+        CFBundleDisplayName: $(DISPLAY_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AppGroup: $(GROUP_ID)
+        AppIdentifier: $(APP_ID)
+        CFBundleLocalizations: [en, ar, eu, be, bn, pt-BR, bg, ca, yue-Hant, zh-Hans, zh-Hant, hr, cs, da, nl, en-GB, et, fil, tl, fi, fr, gl, de, el, he, hi, hu, id, it, ja, kab, kxm, ko, lv, lt, lmo, mn, mi, ne, nb-NO, pl, pt, ro, ru, sr-Cyrl, sr-Latn, sk, sl, es, swg, sw, sv, ta, te, th, tr, uk, vi]
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule: { NSExtensionActivationSupportsImageWithMaxCount: 100, NSExtensionActivationSupportsMovieWithMaxCount: 100 }
+    entitlements: { path: Extensions/Share/Share.entitlements, properties: *extension }
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).share } }
+  BackgroundUpload:
+    type: extensionkit-extension
+    platform: iOS
+    # The form of the extension this uses exists from 27 (spec, finding 1b). On 26.5 it is never loaded.
+    deploymentTarget: "27.0"
+    sources: [Extensions/BackgroundUpload]
+    # The share extension's grant and upload key, and the rules and outcome files beside them (9c).
+    dependencies:
+      - { package: GalleryKit, product: CoreModel }
+      - { package: GalleryKit, product: CoreHTTP }
+      - { package: GalleryKit, product: ShareHandOver }
+    info:
+      path: Extensions/BackgroundUpload/Info.plist
+      properties:
+        CFBundleDisplayName: $(DISPLAY_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AppGroup: $(GROUP_ID)
+        AppIdentifier: $(APP_ID)
+        # Required by the system and not enforced (research/2026-12-01-native-ios-background-spike.md). Every user has
+        # their own server.
+        BackgroundUploadURLBase: "https://opennoodle.de"
+        EXAppExtensionAttributes: { EXExtensionPointIdentifier: com.apple.photos.background-upload }
+    entitlements: { path: Extensions/BackgroundUpload/BackgroundUpload.entitlements, properties: *extension }
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).upload } }
+  # Reads and writes photos, so it exists for simulators only, where the photos are its own (tools/photo-library.sh).
+  PhotoLibraryHost:
+    type: application
+    platform: iOS
+    sources: [SimulatorTests/Host, SimulatorTests/Shared]
+    dependencies:
+      - { package: GalleryKit, product: CoreModel }
+      - { package: GalleryKit, product: CoreAPI }
+      - { package: GalleryKit, product: CoreHTTP }
+      - { package: GalleryKit, product: CoreDB }
+      - { package: GalleryKit, product: CoreDevice }
+      - { package: GalleryKit, product: GalleryPhotos }
+      - { package: GalleryKit, product: FeatureBackup }
+      - { package: GalleryKit, product: GalleryStrings }
+      - { package: GalleryKit, product: UIDesign }
+    info:
+      path: SimulatorTests/Host/Info.plist
+      properties:
+        CFBundleDisplayName: Photo tests
+        UILaunchScreen: {}
+        NSPhotoLibraryUsageDescription: Reads the photos the tests made.
+        PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
+        # KeychainTests: the host's own group, as GalleryPreview's KeychainGroup; the second group of its entitlements is
+        # someone else's.
+        KeychainGroup: $(AppIdentifierPrefix)de.opennoodle.gallery.photo-tests
+    entitlements:
+      path: SimulatorTests/Host/PhotoLibraryHost.entitlements
+      properties:
+        keychain-access-groups: [$(AppIdentifierPrefix)de.opennoodle.gallery.photo-tests, $(AppIdentifierPrefix)de.opennoodle.gallery.photo-tests.other]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.opennoodle.gallery.photo-tests
+        SUPPORTED_PLATFORMS: iphonesimulator
+        # PhotoKit hands its objects around.
+        SWIFT_VERSION: "5.0"
+  PhotoLibraryTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [SimulatorTests/PhotoLibraryTests, SimulatorTests/Shared]
+    dependencies: [{ target: PhotoLibraryHost }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.opennoodle.gallery.photo-tests.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+        SUPPORTED_PLATFORMS: iphonesimulator
+  # The real keychain, which the Mac's swift test cannot reach with an access group (KeychainVault).
+  KeychainTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [SimulatorTests/KeychainTests]
+    dependencies: [{ target: PhotoLibraryHost }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.opennoodle.gallery.photo-tests.keychain
+        GENERATE_INFOPLIST_FILE: YES
+        SUPPORTED_PLATFORMS: iphonesimulator
+  PromptTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [SimulatorTests/PromptTests]
+    dependencies: [{ target: PhotoLibraryHost }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.opennoodle.gallery.photo-tests.prompts
+        GENERATE_INFOPLIST_FILE: YES
+        SUPPORTED_PLATFORMS: iphonesimulator
+schemes:
+  PhotoLibrary:
+    build: { targets: { PhotoLibraryHost: all, PhotoLibraryTests: [test], KeychainTests: [test], PromptTests: [test] } }
+    test: { targets: [PhotoLibraryTests, KeychainTests, PromptTests] }
+  GalleryPreview:
+    build: { targets: { GalleryPreview: all } }
+    run: { config: Debug }
+  GalleryBench:
+    build: { targets: { GalleryBench: all, BenchTests: [test], BenchDrive: [test] } }
+    run: { config: Release }
+    test: { config: Debug, targets: [BenchTests, BenchDrive] }
+  Extensions:
+    build: { targets: { Widgets: all, Share: all, BackgroundUpload: all } }

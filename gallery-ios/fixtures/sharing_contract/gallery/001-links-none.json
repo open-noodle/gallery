@@ -1,0 +1,10 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/shared-links"
+  },
+  "response": {
+    "status": 200,
+    "body": []
+  }
+}

@@ -1,0 +1,333 @@
+import CoreAPI
+import CoreGraphics
+import CoreModel
+import Foundation
+import GalleryStrings
+import Synchronization
+import Testing
+import UIDesign
+import UIMotion
+@testable import FeatureEditor
+
+/// A server for the editor: it holds a photo's edits, adjustment and trim, answers as told, and says when its edited files
+/// are ready.
+final class EditorServerFake: EditorServer, EditReadiness, EditorPictures, VideoFrames {
+  struct State {
+    var asset: EditableAsset
+    var edits = EditList([])
+    var adjust = ImageAdjust.neutral
+    var trim: TrimRead?
+    var editable: Set<RemoteId> = []
+    var editsOf: [RemoteId: EditList] = [:]
+    var refuse: [String: AppError] = [:]
+    var calls: [String] = []
+    /// Ready events are sent after each change unless held.
+    var holdReady = false
+    var listeners: [AsyncStream<RemoteId>.Continuation] = []
+  }
+
+  let state: Mutex<State>
+  init(_ asset: EditableAsset) { state = Mutex(State(asset: asset)) }
+
+  var calls: [String] { state.withLock { $0.calls } }
+  func set(_ change: (inout State) -> Void) { state.withLock { change(&$0) } }
+
+  private func call(_ text: String) throws {
+    try state.withLock { s in
+      s.calls.append(text)
+      if let e = s.refuse[String(text.prefix { $0 != " " })] { throw e }
+    }
+  }
+
+  private func changed(_ id: RemoteId) {
+    let (hold, listeners) = state.withLock { ($0.holdReady, $0.listeners) }
+    if !hold { for l in listeners { l.yield(id) } }
+  }
+
+  func sendReady(_ id: RemoteId) { for l in state.withLock({ $0.listeners }) { l.yield(id) } }
+
+  func asset(_ id: RemoteId) async throws -> EditableAsset {
+    try call("asset")
+    return state.withLock { $0.asset }
+  }
+
+  func edits(_ id: RemoteId) async throws -> EditList {
+    try call("edits")
+    return state.withLock { $0.editsOf[id] ?? $0.edits }
+  }
+
+  func setEdits(_ id: RemoteId, _ edits: [AssetEdit]) async throws {
+    try call("setEdits \(edits)")
+    state.withLock { $0.edits = EditList(edits) }
+    changed(id)
+  }
+
+  func removeEdits(_ id: RemoteId) async throws {
+    try call("removeEdits")
+    state.withLock { $0.edits = EditList([]) }
+    changed(id)
+  }
+
+  func adjust(_ id: RemoteId) async throws -> ImageAdjust {
+    try call("adjust")
+    return state.withLock { $0.adjust }
+  }
+
+  func setAdjust(_ id: RemoteId, _ adjust: ImageAdjust) async throws {
+    try call("setAdjust \(Int(adjust.exposure))")
+    state.withLock { $0.adjust = adjust }
+    changed(id)
+  }
+
+  func removeAdjust(_ id: RemoteId) async throws {
+    try call("removeAdjust")
+    state.withLock { $0.adjust = .neutral }
+    changed(id)
+  }
+
+  func trim(_ id: RemoteId) async throws -> TrimRead? {
+    try call("trim")
+    return state.withLock { $0.trim }
+  }
+
+  func setTrim(_ id: RemoteId, start: Double, end: Double) async throws {
+    try call("setTrim \(start) \(end)")
+    changed(id)
+  }
+
+  func removeTrim(_ id: RemoteId) async throws {
+    try call("removeTrim")
+    changed(id)
+  }
+
+  func editable(_ ids: [RemoteId]) async throws -> Set<RemoteId> {
+    try call("editable \(ids.count)")
+    return state.withLock { $0.editable }.intersection(ids)
+  }
+
+  func edited() -> AsyncStream<RemoteId> {
+    let (stream, continuation) = AsyncStream<RemoteId>.makeStream()
+    state.withLock { $0.listeners.append(continuation) }
+    return stream
+  }
+
+  func original(_ id: RemoteId, longest: Int) async throws -> CGImage {
+    try call("picture")
+    return EditorFixtures.image(4, 3)
+  }
+
+  func frames(_ id: RemoteId, at times: [Double], height: Int) async throws -> [CGImage?] { times.map { _ in nil } }
+}
+
+/// Gives up after two seconds, so a broken wait fails instead of hanging.
+@MainActor func until(_ condition: () -> Bool) async {
+  for _ in 0..<2000 {
+    if condition() { return }
+    try? await Task.sleep(for: .milliseconds(1))
+  }
+  Issue.record("never came")
+}
+
+enum EditorFixtures {
+  static let me = RemoteId(high: 1, low: 1)
+  static let other = RemoteId(high: 2, low: 2)
+  static let photo = RemoteId(high: 4, low: 4)
+
+  static func image(_ w: Int, _ h: Int) -> CGImage {
+    let ctx = CGContext(
+      data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    ctx.setFillColor(red: 0.5, green: 0.2, blue: 0.1, alpha: 1)
+    ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+    return ctx.makeImage()!
+  }
+
+  static func asset(_ kind: EditorFacts.Kind = .image, owner: RemoteId? = me, canEdit: Bool? = nil, seconds: Double? = nil) -> EditableAsset {
+    EditableAsset(id: photo, kind: kind, owner: owner, canEdit: canEdit, size: PixelSize(width: 400, height: 300), durationSeconds: seconds)
+  }
+
+  final class Flags: @unchecked Sendable {
+    var offline = false
+    var support = EditorSupport(edits: true, trim: true, adjust: true, asksWhoMayEdit: true)
+    var felt: [Haptic] = []
+  }
+
+  @MainActor static func services(_ server: EditorServerFake, _ flags: Flags = Flags(), wait: Duration = .seconds(2)) -> (EditorServices, Toasts) {
+    let toasts = Toasts()
+    var s = EditorServices(
+      server: server, readiness: server, pictures: server, frames: server, strings: StringCatalog.shared.strings(.english), toasts: toasts)
+    s.user = { me }
+    s.support = { flags.support }
+    s.isOffline = { flags.offline }
+    s.feel = { flags.felt.append($0) }
+    s.readyWait = wait
+    return (s, toasts)
+  }
+}
+
+/// The editor's rules (34.0, 34.4): existing edits are read when it opens; a save waits for the server and then for its edited
+/// files; a refusal claims nothing and keeps the draft; offline nothing is sent; leaving with changes asks.
+@MainActor struct EditorModelTests {
+  typealias F = EditorFixtures
+
+  func opened(_ server: EditorServerFake, _ flags: F.Flags = F.Flags(), wait: Duration = .seconds(2)) async -> (EditorModel, Toasts) {
+    let (services, toasts) = F.services(server, flags, wait: wait)
+    let model = EditorModel(services, id: F.photo)
+    await model.load()
+    return (model, toasts)
+  }
+
+  @Test func whatTheServerHoldsIsWhatOpens() async {
+    let server = EditorServerFake(F.asset())
+    server.set {
+      $0.edits = EditList([.crop(PixelRect(x: 10, y: 20, width: 100, height: 50)), .rotate(90)])
+      $0.adjust = ImageAdjust(exposure: 30)
+    }
+    let (m, _) = await opened(server)
+    #expect(m.phase == .ready && m.tool == .transform)
+    #expect(m.transform?.edits == [.crop(PixelRect(x: 10, y: 20, width: 100, height: 50)), .rotate(90)])
+    #expect(m.adjust == ImageAdjust(exposure: 30))
+    #expect(!m.hasChanges, "opening is no change")
+    #expect(m.tools == [.transform: .available, .adjust: .available, .trim: .hidden])
+  }
+
+  @Test func anEditThisAppCannotSendBackTurnsCropOff() async {
+    let server = EditorServerFake(F.asset())
+    server.set { $0.edits = EditList([.rotate(90)], hasUnknown: true) }
+    let (m, _) = await opened(server)
+    #expect(m.hasUnknownEdits && m.tools[.transform] == .hidden && m.tool == .adjust)
+    var old = F.Flags()
+    old.support = EditorSupport(edits: true)
+    let (n, _) = await opened(server, old)
+    #expect(n.phase == .unsupported(S.editor_unknown_edits), "without the adjustment nothing is left")
+  }
+
+  @Test func whoMayEditIsTheServersAnswer() async {
+    let editor = EditorServerFake(F.asset(owner: F.other, canEdit: true))
+    #expect(await opened(editor).0.phase == .ready, "a space's editor")
+    let viewer = EditorServerFake(F.asset(owner: F.other, canEdit: false))
+    #expect(await opened(viewer).0.phase == .unsupported(S.editor_unsupported))
+    let stock = EditorServerFake(F.asset(owner: F.other))
+    #expect(await opened(stock).0.phase == .unsupported(S.editor_unsupported), "without an answer only the owner")
+    let live = EditorServerFake(F.asset(.motion))
+    #expect(await opened(live).0.phase == .unsupported(S.editor_unsupported))
+  }
+
+  @Test func aTrimmedVideoOpensOnTheWholeOriginal() async {
+    let server = EditorServerFake(F.asset(.video, seconds: 1.5))
+    server.set { $0.trim = TrimRead(start: 2, end: 3.5, originalDuration: 9) }
+    let (m, _) = await opened(server)
+    #expect(m.phase == .ready && m.tool == .trim)
+    #expect(m.trim == TrimRange(duration: 9, start: 2, end: 3.5))
+    #expect(!server.calls.contains("picture"), "a video needs no photo")
+  }
+
+  @Test func aSaveWaitsForTheServerThenItsFiles() async {
+    let server = EditorServerFake(F.asset())
+    server.set { $0.holdReady = true }
+    let flags = F.Flags()
+    let (m, toasts) = await opened(server, flags, wait: .seconds(30))
+    var closed = false
+    m.onClose = { closed = true }
+    m.transform?.rotate(clockwise: true)
+    m.adjust.exposure = 20
+    let saving = Task { await m.save() }
+    // The adjustment goes first and the crop waits for its files.
+    await until { server.calls.contains("setAdjust 20") }
+    try? await Task.sleep(for: .milliseconds(50))
+    #expect(!server.calls.contains { $0.hasPrefix("setEdits") })
+    #expect(m.isSaving && !closed && toasts.current == nil, "nothing claims success before the server")
+    server.sendReady(F.photo)
+    await until { server.calls.contains { $0.hasPrefix("setEdits") } }
+    try? await Task.sleep(for: .milliseconds(50))
+    #expect(!closed, "and the last one's files too")
+    server.sendReady(F.photo)
+    #expect(await saving.value)
+    #expect(closed && toasts.current?.text == StringCatalog.shared.strings(.english)(S.editor_edits_applied_success))
+    #expect(flags.felt.last == .confirm)
+  }
+
+  @Test func aServerWithoutEventsClosesAfterItsWait() async {
+    let server = EditorServerFake(F.asset())
+    server.set { $0.holdReady = true }
+    let (m, _) = await opened(server, wait: .milliseconds(50))
+    var closed = false
+    m.onClose = { closed = true }
+    m.adjust.saturation = -40
+    #expect(await m.save())
+    #expect(closed)
+  }
+
+  @Test func aRefusalClaimsNothingAndKeepsTheDraft() async {
+    let server = EditorServerFake(F.asset())
+    server.set { $0.refuse["setEdits"] = .validation("Crop parameters are out of bounds") }
+    let flags = F.Flags()
+    let (m, toasts) = await opened(server, flags)
+    var closed = false
+    m.onClose = { closed = true }
+    m.adjust.contrast = 10
+    m.transform?.flip(.vertical)
+    #expect(await m.save() == false)
+    #expect(!closed && m.hasChanges && m.transform?.turn.edits == [.mirror(.horizontal), .rotate(180)])
+    #expect(!m.adjustChanged, "what the server took is the base now")
+    #expect(m.transformChanged)
+    #expect(toasts.current?.text == StringCatalog.shared.strings(.english)(S.editor_edits_applied_error))
+    #expect(flags.felt.last == .reject)
+  }
+
+  @Test func offlineNothingIsSent() async {
+    let server = EditorServerFake(F.asset())
+    let flags = F.Flags()
+    let (m, toasts) = await opened(server, flags)
+    m.adjust.exposure = 5
+    flags.offline = true
+    #expect(!m.canSave)
+    #expect(await m.save() == false)
+    #expect(!server.calls.contains { $0.hasPrefix("set") })
+    #expect(toasts.current?.text == StringCatalog.shared.strings(.english)(S.offline))
+  }
+
+  @Test func resetSavedRemovesEverything() async {
+    let video = EditorServerFake(F.asset(.video, seconds: 3))
+    video.set { $0.trim = TrimRead(start: 1, end: 3, originalDuration: 8) }
+    let (v, _) = await opened(video, wait: .milliseconds(10))
+    v.reset()
+    #expect(await v.save())
+    #expect(video.calls.last == "removeTrim")
+
+    let photo = EditorServerFake(F.asset())
+    photo.set {
+      $0.edits = EditList([.rotate(180)])
+      $0.adjust = ImageAdjust(invert: true)
+    }
+    let (p, _) = await opened(photo, wait: .milliseconds(10))
+    #expect(p.canReset)
+    p.reset()
+    #expect(!p.canReset && p.hasChanges)
+    #expect(await p.save())
+    #expect(Array(photo.calls.suffix(2)) == ["removeAdjust", "removeEdits"])
+  }
+
+  @Test func leavingWithChangesAsks() async {
+    let (m, _) = await opened(EditorServerFake(F.asset()))
+    var closed = 0
+    m.onClose = { closed += 1 }
+    m.close()
+    #expect(closed == 1, "nothing changed: it just closes")
+    m.transform?.choose(.r1x1)
+    m.close()
+    #expect(m.asksToDiscard && closed == 1)
+    m.discard()
+    #expect(closed == 2 && !m.asksToDiscard)
+  }
+
+  @Test func aFailedReadCanBeTriedAgain() async {
+    let server = EditorServerFake(F.asset())
+    server.set { $0.refuse["asset"] = .unreachable }
+    let (m, _) = await opened(server)
+    #expect(m.phase == .failed)
+    server.set { $0.refuse = [:] }
+    await m.load()
+    #expect(m.phase == .ready)
+  }
+}

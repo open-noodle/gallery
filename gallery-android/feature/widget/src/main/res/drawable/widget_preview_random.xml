@@ -1,0 +1,15 @@
+<!-- Drawn: nobody's photo stands in a launcher's list of widgets. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+  android:width="110dp" android:height="110dp" android:viewportWidth="110" android:viewportHeight="110">
+  <group>
+    <clip-path android:pathData="M16,0h78c8.8,0 16,7.2 16,16v78c0,8.8 -7.2,16 -16,16h-78c-8.8,0 -16,-7.2 -16,-16v-78c0,-8.8 7.2,-16 16,-16z" />
+    <path android:pathData="M0,0h110v110h-110z">
+      <aapt:attr name="android:fillColor">
+        <gradient android:startX="55" android:startY="0" android:endX="55" android:endY="80" android:startColor="#8FB8E8" android:endColor="#F3D9B8" android:type="linear" />
+      </aapt:attr>
+    </path>
+    <path android:fillColor="#FFF3D0" android:pathData="M78,20a12,12 0 1,1 -0.01,0z" />
+    <path android:fillColor="#5B7F5E" android:pathData="M-10,86L28,42 52,72 70,52 120,96v24h-130z" />
+    <path android:fillColor="#39593F" android:pathData="M-10,100c30,-20 60,-22 130,-8v28h-130z" />
+  </group>
+</vector>

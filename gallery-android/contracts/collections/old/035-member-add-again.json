@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-00000000000c/members",
+    "body": {
+      "userId": "00000000-0000-4000-8000-000000000002",
+      "role": "viewer"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "User is already a member of this space"
+    }
+  }
+}

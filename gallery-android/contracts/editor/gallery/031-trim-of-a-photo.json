@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/assets/00000000-0000-4000-8000-000000000003/trim",
+    "body": {
+      "startTime": 0,
+      "endTime": 1
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Trim is only supported for video assets"
+    }
+  }
+}
