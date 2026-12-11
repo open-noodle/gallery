@@ -28,7 +28,7 @@ const expectedClass = (width: number | null, height: number | null) => {
   if (50n * longer <= 51n * shorter) {
     return 'square';
   }
-  if (longer >= 2n * shorter) {
+  if (2n * longer >= 5n * shorter) {
     return width > height ? 'panorama-wide' : 'panorama-tall';
   }
   return width > height ? 'landscape' : 'portrait';
@@ -105,6 +105,25 @@ describe('aspect class expression', () => {
     [10_201, 10_000],
     [19_999, 10_000],
     [20_000, 10_000],
+    // The panorama boundary is 2.5:1 for both orientations (1802000000000-RaiseAspectClassPanoramaThreshold).
+    [249, 100],
+    [250, 100],
+    [100, 249],
+    [100, 250],
+    [24_999, 10_000],
+    [25_000, 10_000],
+    [10_000, 24_999],
+    [10_000, 25_000],
+    // Exactly 2:1, such as an equirectangular 360 degree photo, is no longer a panorama.
+    [4000, 2000],
+    [2000, 4000],
+    // Phone screens stay portrait or landscape: 22:9 foldables and a 19.5:9 phone, both orientations.
+    [1080, 2640],
+    [2640, 1080],
+    [968, 2376],
+    [2376, 968],
+    [1179, 2556],
+    [2556, 1179],
   ])('classifies %s x %s', async (width, height) => {
     const { rows } = await sql<{ class: string | null }>`
       select ${classExpression} as class
@@ -112,6 +131,27 @@ describe('aspect class expression', () => {
     `.execute(defaultDatabase);
 
     expect(rows[0].class).toBe(expectedClass(width, height));
+  });
+
+  // Written out rather than taken from expectedClass, so the boundary is pinned twice.
+  it.each([
+    [249, 100, 'landscape'],
+    [250, 100, 'panorama-wide'],
+    [100, 249, 'portrait'],
+    [100, 250, 'panorama-tall'],
+    [4000, 2000, 'landscape'],
+    [2000, 4000, 'portrait'],
+    [1080, 2640, 'portrait'],
+    [968, 2376, 'portrait'],
+    [1179, 2556, 'portrait'],
+    [2640, 1080, 'landscape'],
+  ])('puts %s x %s in %s', async (width, height, expected) => {
+    const { rows } = await sql<{ class: string | null }>`
+      select ${classExpression} as class
+      from (select ${width}::int as "width", ${height}::int as "height") as pair
+    `.execute(defaultDatabase);
+
+    expect(rows[0].class).toBe(expected);
   });
 });
 
