@@ -2,7 +2,34 @@
 
 Proposal for [issue 916](https://github.com/open-noodle/gallery/issues/916). The reported inability to correct another user's uploaded photo is the starting example; the requested feature is now broader than metadata editing.
 
-Status: design and executable policy prototype for maintainer review. The prototype is deliberately not connected to authentication, controllers, access grants or the UI. It grants no live permission. Its unit acceptance grid is not a replacement for the real-service database matrices and mutation checks required below before integration.
+Status: proposal with a working preview for browsing photos and correcting their dates. The wider permission table describes the proposed role.
+
+## Date-editing preview
+
+The operator enables the preview by setting `GALLERY_SUPER_ADMIN_PREVIEW_USER_IDS` to a comma-separated list of existing administrator UUIDs and `GALLERY_SUPER_ADMIN_PREVIEW_KEY` to a separately distributed 32-byte random key encoded as unpadded base64url. The UUID is the last segment of the administrator's user detail URL. Generate a key with `node -p "require('node:crypto').randomBytes(32).toString('base64url')"`. For the Compose development stack, set both variables in `docker/.env`. Once the server is restarted, a selected administrator can enter **Administration → Super-administration** in the Gallery web app and supply that key. Leave either variable unset to disable the preview. Rotate the key or remove an account from the list and restart to invalidate existing contexts.
+
+The key is separate from log-in credentials. Changing a selected account's password, email, PIN, OAuth issuer or role through ordinary administration does not reveal the key or attach an existing preview context to the new login. The additional context lasts 15 minutes and the API binds it to the original authenticated session and account. The UI keeps its token in memory and discards it on exit or navigation. Every request checks the current account and context, and the private API expires, replaces and revokes contexts server-side. The preview leaves persistent role delegation, interactive grants, and broader protections for existing account-management operations to the full role design.
+
+The private photo browser lists Timeline, Archive and Hidden images from active accounts. The list, thumbnail and date endpoints all use the same visibility and ownership-state restrictions. The date writer locks the photo row and stores the date, timeline timestamps and real-actor audit entry in a single transaction. The existing sidecar writer runs after commit. A queue failure returns a saved date with a sidecar warning, since the database changed successfully. No original-file downloads, share links, asset deletion, bulk edits or changes to other metadata are added by this preview.
+
+The authenticated preview endpoints are internal to Gallery web and excluded from generated OpenAPI clients. Stock Immich and existing Gallery clients keep their existing access. A new Gallery web client hides the navigation entry if the server lacks the capability. Context data can be discarded on rollback. The audit ledger has no older equivalent, so downgrade and revert stop when audit rows exist. Export `super_administrator_audit` from PostgreSQL before clearing it and rolling back. Corrected dates stay in the standard asset and EXIF tables.
+
+The preview uses this permission matrix. Space Owners, Editors, Viewers and non-members follow the same rules on these endpoints. The shared-album editability test separately covers their normal permissions.
+
+| Requester and configuration | Availability and context entry | Browse, thumbnail, date edit and context exit |
+| --- | --- | --- |
+| Active assigned Gallery administrator with both operator settings | Available. Entry requires the operator key. | Requires the current context from the same login. |
+| Active administrator without an assignment, or with either setting absent | Unavailable. Entry denied. | Denied, including with a previously issued context. |
+| Normal user, demoted or deleted account, API key, shared link or stock client | Unavailable. Entry denied. | Denied. |
+| The same administrator in a second login | Available. Entry requires the operator key. | The original login's context is denied. |
+
+An active context can browse, show thumbnails for, and edit dates on non-trashed Timeline, Archive and Hidden photos of active owners. Locked photos, videos and photos of deleted owners are excluded from discovery and return 404 on direct access. A rejected write keeps the stored date and owner and creates neither an audit entry nor a sidecar job.
+
+## Existing shared-album behavior
+
+The owner of an ordinary shared album can read a contributor's photo. The contributor retains ownership and can correct its date. If the album is linked to a Space, the album owner can also correct the date when they are a Space Owner or Editor and the contributor is a Space member. Server-admin status has no bearing on these decisions.
+
+`server/test/medium/specs/gallery/shared-album-metadata-edit.medium.spec.ts` pins this behavior through the asset detail response, the bulk editability endpoint, and single and bulk date writes. For a mixed selection that includes a photo the caller cannot edit, the test checks that neither photo's metadata changes and no sidecar job is queued. This is the baseline for ordinary album views when an administrative context is introduced.
 
 ## Decisions from the request
 
@@ -78,4 +105,4 @@ Client tests must prove the role is visible only to selected accounts, the curre
 
 The companion acceptance test uses a separately written operation list and outcome mask over eight actor states, administrative context on/off, Locked content present/absent, permanent deletion present/absent, and fifteen operations: 960 combinations. These are proposal acceptance checks; no production role storage, assignment endpoint, account-protection gate, management UI or audit store is claimed to exist in this draft.
 
-All three proposal files are under Gallery-owned paths. No upstream Immich file, response schema, database object, generated SDK or user-facing string changes, and no existing authorization rule changes.
+The proposal files are under Gallery-owned paths. No upstream Immich file, response schema, database object, generated SDK or user-facing string changes, and no existing authorization rule changes.

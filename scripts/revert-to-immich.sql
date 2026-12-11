@@ -775,6 +775,16 @@ DROP TABLE IF EXISTS "asset_data_saver_video" CASCADE;
 -- Best frames of video faces. The faces stay in asset_face; the <assetId>_faces/
 -- folders stay in the thumbnails folder, where Immich never reads them.
 DROP TABLE IF EXISTS "asset_face_video_frame" CASCADE;
+-- The preview audit has no destination in Immich. Export it before cleanup.
+DO $$ BEGIN
+  IF to_regclass('super_administrator_audit') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM "super_administrator_audit") THEN
+      RAISE EXCEPTION 'Export and clear super_administrator_audit before reverting to Immich';
+    END IF;
+  END IF;
+END $$;
+DROP TABLE IF EXISTS "super_administrator_audit" CASCADE;
+DROP TABLE IF EXISTS "super_administrator_context" CASCADE;
 
 -- -----------------------------------------------------------------------------
 -- 3. Drop Gallery-only functions.
@@ -1311,6 +1321,7 @@ DELETE FROM "kysely_migrations"
   '1801300000000-AddPersonIdentityManualLink',
   '1801400000000-AddSpacePersonMetadataAuthor',
   '1801500000000-AddSpacePeopleSync',
+  '1801600000000-AddSuperAdministratorPreview',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
   -- renumbered off 1793000000000 when fork PR #1060 took that timestamp, but rolling RC instances
   -- had already recorded the pre-rename name. Drop that row too, or upstream's migrator aborts
@@ -1427,6 +1438,7 @@ BEGIN
        'asset_data_saver_video',
        'asset_face_video_frame',
        'person_cover', 'shared_space_person_cover',
+       'super_administrator_audit', 'super_administrator_context',
        'person_identity',
        'person_pet',
        'person_group_split', 'person_group_split_share', 'person_group_split_person',
