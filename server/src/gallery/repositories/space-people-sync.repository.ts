@@ -116,10 +116,11 @@ export class SharedSpaceAssetFaceSync extends BaseSync {
   resumes inside a tie: a batch cut between two faces of one photo loses neither.
   */
   @GenerateSql({ params: [dummyQueryOptions, { updateId: DummyValue.UUID }], stream: true })
-  getUpdates({ nowId, ack, userId }: SyncQueryOptions, createAck: SyncAck) {
+  getUpdates({ trx, nowId, ack, userId }: SyncQueryOptions, createAck: SyncAck) {
     const checkpoint = sql<string>`greatest("asset_face"."updateId", "asset"."updateId")`;
     const scoped = () =>
-      this.db
+      trx
+        .unwrap()
         .selectFrom('asset_face')
         .innerJoin('shared_space_person_face', 'shared_space_person_face.assetFaceId', 'asset_face.id')
         .innerJoin('shared_space_person', 'shared_space_person.id', 'shared_space_person_face.personId')
@@ -148,7 +149,8 @@ export class SharedSpaceAssetFaceSync extends BaseSync {
           )
       : scoped();
 
-    return this.db
+    return trx
+      .unwrap()
       .selectFrom(changed.as('changed'))
       .selectAll()
       .orderBy('changed.updateId', 'asc')
