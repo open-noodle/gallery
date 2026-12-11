@@ -30,7 +30,6 @@ class MockAuthNotifier extends StateNotifier<AuthState> with Mock implements Aut
   MockAuthNotifier()
     : super(
         const AuthState(
-          deviceId: '',
           userId: '',
           userEmail: '',
           name: '',
