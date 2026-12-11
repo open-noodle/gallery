@@ -432,9 +432,9 @@ class AppCore(
       override val changes = events.changes
       override val screenOn = events.screenOn
     }
-    DeviceIndex(scope, AndroidMediaSource(app), DeviceStore(database) { zone.state.value }, originals, sessions.state, signals) { what, e ->
+    DeviceIndex(scope, AndroidMediaSource(app), DeviceStore(database) { zone.state.value }, originals, sessions.state, signals, onProblem = { what, e ->
       log.write(LogLevel.Warning, "device", what, e)
-    }.also { it.start() }
+    }).also { it.start() }
   }
 
   /** Uploads, downloads and whatever else outlives the screen that began it. */

@@ -187,7 +187,7 @@ class MediaStoreTest {
   private fun running(block: suspend Device.(DeviceIndex, Signals) -> Unit) = phone {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val signals = Signals(events)
-    val index = DeviceIndex(scope, source, store, originals, MutableStateFlow(SessionState.Active(Session(account, 1))), signals) { what, e -> Device.log("$what $e") }
+    val index = DeviceIndex(scope, source, store, originals, MutableStateFlow(SessionState.Active(Session(account, 1))), signals, onProblem = { what, e -> Device.log("$what $e") })
     index.start()
     signals.foreground.value = true
     until("the first look") { index.index.value.phase == IndexPhase.UpToDate }
