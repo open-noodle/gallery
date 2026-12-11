@@ -38,7 +38,6 @@ class _MockAuthNotifier extends StateNotifier<AuthState> with Mock implements Au
   _MockAuthNotifier(String userId)
     : super(
         AuthState(
-          deviceId: 'device-1',
           userId: userId,
           userEmail: '$userId@test.dev',
           name: userId,
