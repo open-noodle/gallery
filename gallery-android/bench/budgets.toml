@@ -13,7 +13,11 @@
 # slice-13 since 2026-12-03: slice-12 measured a stand-in grid; 13b put the real grid into the host (GPU 4.3 to 6.3 ms a frame), so
 # slice-13 failed 30 checks against slice-12 by construction. Rebuilt on the same day, slice-13 reproduced its committed numbers, and
 # HEAD showed no frame regression against it (slice-perf). slice-12 stays in results/ for comparison.
-baseline = "slice-13"
+# test-review-merge since 2026-12-11: from dab4478a400 every scene runs in the app as it is signed in (the shell, the real Photos tab,
+# Library), so the phone failed most scenes against slice-13 by construction (UI thread and frame time about doubled). A control of
+# 75f95b89bc2 measured the same day matched slice-23-ocr; the commit before dab4478a400 matched the control, and dab4478a400 matched
+# the merge within noise. control-test-review and slice-13 stay in results/ for comparison.
+baseline = "test-review-merge"
 
 # A branch that changes one of these paths, seen from gallery-android, commits results from both devices with these scenes.
 # Code joins the list together with the scene that covers it (bench/README.md); what no scene covers needs no results.
