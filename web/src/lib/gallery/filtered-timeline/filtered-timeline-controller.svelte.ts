@@ -67,6 +67,7 @@ import { page } from '$app/state';
 
 // SvelteKit 3's page.url is read-only; the URL helpers take a URL. This is a throwaway copy, not reactive state.
 const currentPageUrl = () => new URL(page.url.href);
+const resolvePageUrl = (href: string) => new URL(href, page.url.href);
 
 /** The route's smart-search scope; the keys match `SmartSearchResults`' props. */
 export type SmartSearchScope = { withSharedSpaces?: boolean; spaceId?: string; albumIds?: string[] };
@@ -176,7 +177,9 @@ export class FilteredTimelineController {
   #smartFacetKey = '';
   #facetRequest: FacetRequest | undefined;
   #filtersBeforePanelChange: FilterState;
-  #lastHandledUrl = $state('');
+  // Plain, not $state: the URL effect must depend on the page URL alone, so recording a URL as handled
+  // from a click handler never re-runs it (#1386).
+  #lastHandledUrl = '';
 
   readonly showSearchResults = $derived(this.query.trim().length > 0);
   readonly activeFilterCount = $derived(getActiveFilterCount(this.filters));
@@ -454,20 +457,34 @@ export class FilteredTimelineController {
     return this.config.browseTimeBuckets?.() ?? getTimelineManagerTimeBuckets(this.#timeline());
   }
 
-  #urlToken() {
+  #urlToken(url = currentPageUrl()) {
     if (this.config.urlMode === 'filter-state') {
-      return withoutAtParam(page.url.search);
+      return withoutAtParam(url.search);
     }
-    const { query, sortOrder } = getSearchablePageState(currentPageUrl());
-    return `${query}:${sortOrder}:${page.url.search}`;
+    const { query, sortOrder } = getSearchablePageState(url);
+    return `${query}:${sortOrder}:${url.search}`;
   }
 
-  #readFilters(): FilterState {
+  #readFilters(url = currentPageUrl()): FilterState {
     if (this.config.urlMode === 'filter-state') {
-      return { ...createFilterState(), ...this.config.hydrate?.(currentPageUrl()) };
+      return { ...createFilterState(), ...this.config.hydrate?.(url) };
     }
-    const { sortOrder } = getSearchablePageState(currentPageUrl());
-    return { ...createFilterState(), ...getSearchablePageFilterState(currentPageUrl()), sortOrder };
+    const { sortOrder } = getSearchablePageState(url);
+    return { ...createFilterState(), ...getSearchablePageFilterState(url), sortOrder };
+  }
+
+  /**
+  Applies a URL this controller is about to navigate to, from the event handler that caused it. The URL
+  effect then finds it handled and writes nothing: Svelte >= 5.58.1 can leave the timeline's keyed months
+  `{#each}` uncommitted when an effect writes the state it depends on during a flush, which emptied the
+  timeline after a filter click (#1386, sveltejs/svelte 19506). Back/forward and links still go through
+  the effect.
+  */
+  #navigate(nextUrl: string) {
+    const url = resolvePageUrl(nextUrl);
+    this.filters = this.#readFilters(url);
+    this.#lastHandledUrl = this.#urlToken(url);
+    replaceUrl(nextUrl);
   }
 
   #hydrateFromUrl() {
@@ -515,7 +532,7 @@ export class FilteredTimelineController {
       const nextUrl = buildFilterStateUrl(currentPageUrl(), nextFilters);
       // Not a string compare: buildFilterStateUrl re-appends the filter params last.
       if (!isFilterStateUrlUnchanged(currentPageUrl(), nextUrl)) {
-        replaceUrl(nextUrl);
+        this.#navigate(nextUrl);
       }
       return;
     }
@@ -529,7 +546,7 @@ export class FilteredTimelineController {
         : nextFilters.sortOrder;
     const nextUrl = buildSearchablePageUrl(currentPageUrl(), this.query, sortOrder, nextFilters);
     if (nextUrl && nextUrl !== page.url.pathname + page.url.search) {
-      replaceUrl(nextUrl);
+      this.#navigate(nextUrl);
     }
   }
 
