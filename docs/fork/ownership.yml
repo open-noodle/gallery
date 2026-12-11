@@ -45,6 +45,7 @@ features:
     owned_paths:
       - server/src/schema/tables/super-administrator.table.ts
       - web/src/routes/admin/super-administration/**
+      - web/test/common/gallery/handlers.ts
       - web/test/medium/specs/gallery/super-administration.spec.ts
     upstream_extension_paths:
       - web/src/lib/components/layouts/AdminPageLayout.svelte
