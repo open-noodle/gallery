@@ -208,3 +208,53 @@ release image exists.
 - **CI tooling**: Gallery's workflows pin upstream's `use-mise` v3.2.5, which reads the format-5 lockfile. ShellCheck 0.12 (SC2337) flags
   `grep -q` at the end of a pipe; the branding scripts use here-strings and process substitution instead.
 - **Known, upstream's own**: `svelte-check` reports one non-spec error in `album.service.ts`, identical to upstream.
+
+## Chunk 9: `v4.0.0-rc.1` (`release/v4.0`, 21 commits, up to `b33f544ea7b`)
+
+Backup `backup/rolling-v40-pre-rc1` (`0b51481f120`). Same method as rc.0: the end state was resolved once as a merge, the 1989 fork
+commits replayed onto `b33f544ea7b`, and one reconcile commit sets the tree to the merge. Fork sync: #1364 and #1379 (by hand;
+`upstream-sync-fork-main` needs a batch plan this release-branch cycle does not produce). `upstream.version` stays 3.4.2.
+
+Issue #1386, the `rolling-v40-rc1` test report:
+
+- **Timeline empty after a filter change** (fixed). Svelte 5.58.1 and later (sveltejs/svelte 19506, still open at 5.60.2) can leave a
+  render effect unscheduled when an `$effect` writes state during a flush. `FilteredTimelineController`'s URL effect wrote
+  `this.filters` that way. The handler now applies the filters itself and records the URL it wrote, so the effect finds nothing to do;
+  a URL it did not write (back button, link) still re-hydrates. `web/test/medium/specs/gallery/timeline-filter-change.spec.ts` failed
+  3 of 10 before the fix and passes 50 of 50 after; the unit test fails with the fix removed. `main` is on Svelte 5.57.2 and unaffected.
+- **Schema check reports 6 enums as drift**: upstream's sql-tools 0.8.1 (immich-33918, in rc.1) fixes the enum comparison. Recheck on the
+  next deploy.
+- **ML**: rc.1 makes the `v2` model exports the default (immich-33838). They are newer exports of the same models (optimised graphs,
+  fp16 on accelerators), with the same names and dimensions, so existing embeddings stay usable; the server does not re-index on a
+  revision change. The first request after the switch downloads the `v2` files, and a smart search that arrives during the download
+  fails, as #1386 saw. Preloading CLIP (`MACHINE_LEARNING_PRELOAD__CLIP__TEXTUAL`) or `MACHINE_LEARNING_MODEL_REVISION=main` avoids it.
+  Gallery's own models (`GalleryHostedModel`: pet detection and recognition) always fetch `main` and are unaffected. The OpenVINO
+  image is not built for RC builds; the onnxruntime Intel fork revert (`8d8819b47b9`) is untested on it.
+- **Server reports 3.4.2**: by design. Stock clients see `immichVersion` until `upstream.version` moves to 4.0.0 with a release image.
+
+Upstream changes:
+
+- **Search response** (immich-33988) drops `albums` and `assets.facets`. Installed Gallery apps and stock 3.4.2 apps decode both as
+  required, as with `total` (immich-33591), so `GallerySearchResponseExtension` keeps them, empty. `search.service.gallery.spec.ts`
+  pins it.
+- **Setup-complete flag** (immich-33924): migration `1796659651844-MarkSetupCompleteForExistingInstances` writes a `setup` row to
+  `system_metadata`. `revert-to-immich.sql` deletes the row and lists the migration with the other post-tag ones.
+- **Device ids removed** (immich-33925): `flutter_udid` goes, and with it `AuthState.deviceId` and `StoreKey.deviceId`; three fork
+  mobile tests stopped setting them.
+- **`backups` feature flag removed** (immich-33978): `openapi_patching.dart` drops it.
+- **Timeline** (immich-33986, immich-33987): `Timeline.svelte` takes upstream's bound-manager shape, which covers #1274's `ownManager`.
+  `TimelineManager` keeps the fork's destroy guard and adds upstream's init cancel.
+- **@immich/ui 0.96.0**: the fork patch applies unchanged and is renamed. `onAction` is optional there; `asset-bulk-actions.spec.ts`
+  checks it before calling.
+- **Svelte 5.60.0, pnpm 12.26.0, Playwright 1.65.2**, as upstream.
+
+Fork sync:
+
+- **#1379 space people sync**: `SharedSpaceAssetFaceSync.getUpdates` read from the pool; rolling runs each sync stream in one
+  repeatable-read transaction (immich-32820), and the fork spec that checks this caught it. It now reads `trx`. `revert-to-immich.sql`
+  lists its sync types beside rc.0's `AlbumV3` and `SyncPendingResetV1`.
+- **#1364**: the spec is regenerated with rolling's generator.
+
+Verification (local): server `tsc`, lint, prettier, unit tests (all pass; suites that load the native addon need Linux and run in
+CI); web `tsc`, `svelte-check` (0 errors), lint, prettier; `merge.mjs --check`; `commit-autolink-check`; `fork-patches-check`;
+`ci-invariants-check`. Mobile codegen does not run locally (mise 2026.8.0 cannot verify the Ruby the lockfile pins); CI compiles it.
