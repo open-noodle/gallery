@@ -30,7 +30,12 @@ const upstream = () => ({
   Tag: upstreamItem('tag'),
 });
 const actions = (options?: GalleryAssetBulkActionOptions) => getGalleryAssetBulkActions($t, options, upstream());
-const run = (item: ActionItem) => item.onAction({ action: item } as never);
+const run = (item: ActionItem) => {
+  if (!item.onAction) {
+    throw new Error(`${item.title} has no onAction`);
+  }
+  return item.onAction({ action: item } as never);
+};
 
 const asset = (id: string, ownerId: string) => ({ id, ownerId }) as TimelineAsset;
 

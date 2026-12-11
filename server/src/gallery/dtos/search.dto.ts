@@ -1,6 +1,7 @@
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 import { HistoryBuilder } from 'src/decorators.js';
+import { AlbumResponseSchema } from 'src/dtos/album.dto.js';
 import { TimeBucketsResponseSchema } from 'src/dtos/time-bucket.dto.js';
 import {
   AssetAspectClassSchema,
@@ -503,11 +504,42 @@ const SearchOptionsResponseSchema = z
 export class SearchOptionsRequestDto extends createZodDto(SearchOptionsRequestSchema) {}
 export class SearchOptionsResponseDto extends createZodDto(SearchOptionsResponseSchema) {}
 
-// Upstream removed `total` (immich-33591). Installed Gallery and stock Immich apps parse it as required, so it stays.
+const SearchFacetCountResponseSchema = z
+  .object({
+    count: z.int().min(0).describe('Number of assets with this facet value'),
+    value: z.string().describe('Facet value'),
+  })
+  .meta({ id: 'SearchFacetCountResponseDto' });
+
+const SearchFacetResponseSchema = z
+  .object({
+    fieldName: z.string().describe('Facet field name'),
+    counts: z.array(SearchFacetCountResponseSchema),
+  })
+  .meta({ id: 'SearchFacetResponseDto' });
+
+const SearchAlbumResponseSchema = z
+  .object({
+    total: z.int().min(0).describe('Total number of matching albums'),
+    count: z.int().min(0).describe('Number of albums in this page'),
+    items: z.array(AlbumResponseSchema),
+    facets: z.array(SearchFacetResponseSchema),
+  })
+  .meta({ id: 'SearchAlbumResponseDto' });
+
+// Upstream removed `total` (immich-33591) and `facets` (immich-33988). Installed Gallery and stock Immich apps
+// parse both as required, so they stay; `facets` is always empty.
 export const GallerySearchAssetResponseExtension = {
   total: z
     .int()
     .min(0)
     .describe('Total number of matching assets')
     .meta(new HistoryBuilder().deprecated('v3.0.0').getExtensions()),
+  facets: z.array(SearchFacetResponseSchema).meta(new HistoryBuilder().deprecated('v4.0.0').getExtensions()),
+};
+
+// Upstream removed the album results (immich-33988). Installed Gallery and stock Immich apps parse them as
+// required, so they stay, always empty.
+export const GallerySearchResponseExtension = {
+  albums: SearchAlbumResponseSchema,
 };

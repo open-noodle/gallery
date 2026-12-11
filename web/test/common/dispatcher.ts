@@ -68,6 +68,10 @@ export class Dispatcher {
     this.on(createHandlers(data));
     // Gallery: defaults for the fork endpoints the app calls on most pages; a spec can override them.
     this.on(galleryHandlers(data));
+    this.futoBackupsReads = new Map<string, unknown>([
+      ['/api/futo-backups/integrations', data.futoBackupsIntegrations],
+      ['/api/futo-backups/integrations/immich/status', data.futoBackupsStatus],
+    ]);
   }
 
   on(handlers: Handlers) {
@@ -118,6 +122,11 @@ export class Dispatcher {
     const activation = activationPattern.exec(url.pathname);
     if (activation) {
       return this.activate(decodeURIComponent(activation[1]));
+    }
+
+    const futoBackupsRead = method === 'GET' ? this.futoBackupsReads.get(url.pathname) : undefined;
+    if (futoBackupsRead) {
+      return { status: 200, json: futoBackupsRead };
     }
 
     const match = matchOperation(method, url.pathname);

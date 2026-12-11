@@ -29,7 +29,6 @@
   import { ActionButton, CommandPaletteDefaultProvider, Text } from '@immich/ui';
   import { mdiDotsVertical, mdiTag, mdiTagMultiple } from '@mdi/js';
   import { t } from 'svelte-i18n';
-  import { goto } from '$app/navigation';
   import type { PageData } from './$types';
 
   interface Props {
@@ -54,8 +53,6 @@
     withSharedSpaces: true,
     grouping: timelineGrouping.grouping,
   });
-
-  const handleNavigation = (child: string) => navigateToView(joinPaths(tag.path, child));
 
   const getLink = (path: string) => Route.tags({ path });
 

@@ -54,7 +54,7 @@ export class AssetController {
     return this.service.run(auth, dto);
   }
 
-  @Put()
+  @Patch()
   @Authenticated({ permission: Permission.AssetUpdate })
   @HttpCode(HttpStatus.NO_CONTENT)
   @Endpoint({
@@ -140,7 +140,7 @@ export class AssetController {
     return this.service.deleteBulkMetadata(auth, dto);
   }
 
-  @Put(':id')
+  @Patch(':id')
   @Authenticated({ permission: Permission.AssetUpdate })
   @Endpoint({
     summary: 'Update an asset',

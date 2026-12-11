@@ -1883,7 +1883,7 @@ export type AssetBulkUpdateDto = {
     duplicateId?: string | null;
     /** Asset IDs to update */
     ids: string[];
-    /** Mark as favorite */
+    /** Mark as favorite. Deprecated: use PUT /assets/favorites instead (favorites are per-user). */
     isFavorite?: boolean;
     /** Latitude coordinate */
     latitude?: number;
@@ -1928,29 +1928,6 @@ export type AssetMediaResponseDto = {
     /** Asset media ID */
     id: string;
     status: AssetMediaStatus;
-};
-export type AssetBulkUpdateDto = {
-    /** Original date and time */
-    dateTimeOriginal?: string;
-    /** Relative time offset in minutes */
-    dateTimeRelative?: number;
-    /** Asset description */
-    description?: string | null;
-    /** Duplicate ID */
-    duplicateId?: string | null;
-    /** Asset IDs to update */
-    ids: string[];
-    /** Mark as favorite. Deprecated: use PUT /assets/favorites instead (favorites are per-user). */
-    isFavorite?: boolean;
-    /** Latitude coordinate */
-    latitude?: number;
-    /** Longitude coordinate */
-    longitude?: number;
-    /** Rating in range [1-5] (starred), -1 (rejected), or null (unrated) */
-    rating?: number | null;
-    /** Time zone (IANA timezone) */
-    timeZone?: string;
-    visibility?: AssetVisibility;
 };
 export type AssetBulkUploadCheckItem = {
     /** Base64 or hex encoded SHA1 hash */
@@ -3593,9 +3570,29 @@ export type MetadataSearchDto = {
     /** Include stacked assets */
     withStacked?: boolean;
 };
+export type SearchFacetCountResponseDto = {
+    /** Number of assets with this facet value */
+    count: number;
+    /** Facet value */
+    value: string;
+};
+export type SearchFacetResponseDto = {
+    counts: SearchFacetCountResponseDto[];
+    /** Facet field name */
+    fieldName: string;
+};
+export type SearchAlbumResponseDto = {
+    /** Number of albums in this page */
+    count: number;
+    facets: SearchFacetResponseDto[];
+    items: AlbumResponseDto[];
+    /** Total number of matching albums */
+    total: number;
+};
 export type SearchAssetResponseDto = {
     /** Number of assets in this page */
     count: number;
+    facets: SearchFacetResponseDto[];
     items: AssetResponseDto[];
     /** Cursor for the next page of results */
     nextCursor: string | null;
@@ -3605,6 +3602,7 @@ export type SearchAssetResponseDto = {
     total: number;
 };
 export type SearchResponseDto = {
+    albums: SearchAlbumResponseDto;
     assets: SearchAssetResponseDto;
 };
 export type SearchOptionsRequestDto = {
@@ -4239,8 +4237,6 @@ export type ServerConfigDto = {
     userDeleteDelay: number;
 };
 export type ServerFeaturesDto = {
-    /** Whether the backups feature is enabled */
-    backups: boolean;
     /** Whether config file is available */
     configFile: boolean;
     /** Whether videos may have a Data Saver copy at /assets/{id}/video/data-saver. Absent on older servers. */
