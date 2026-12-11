@@ -123,10 +123,9 @@
     onThumbnailClick,
   }: Props = $props();
 
-  const ownManager = new TimelineManager();
-  timelineManager = ownManager;
-  // Not the bound prop: on a remount the parent's binding already holds the next instance's manager.
-  onDestroy(() => ownManager.destroy());
+  const timelineManager = new TimelineManager();
+  boundTimelineManager = timelineManager;
+  onDestroy(() => timelineManager.destroy());
   $effect(() => options && void timelineManager.updateOptions(options));
 
   const onAssetReturn = async (asset: AssetResponseDto) => {

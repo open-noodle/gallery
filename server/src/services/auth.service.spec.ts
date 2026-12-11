@@ -5,7 +5,7 @@ import { DiskStorageBackend } from 'src/backends/disk-storage.backend.js';
 import { SALT_ROUNDS } from 'src/constants.js';
 import { UserAdmin } from 'src/database.js';
 import { AuthDto, SignUpDto } from 'src/dtos/auth.dto.js';
-import { AuthChallengeType, AuthType, JobName, Permission } from 'src/enum.js';
+import { AuthChallengeType, AuthType, JobName, Permission, SystemMetadataKey } from 'src/enum.js';
 import { storageBackends } from 'src/gallery/utils/storage-backends.js';
 import { getRelativeProfileImagePath } from 'src/gallery/utils/storage-keys.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';

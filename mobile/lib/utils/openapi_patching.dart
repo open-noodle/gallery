@@ -61,7 +61,6 @@ final Map<String, Map<String, Object?>> openApiPatches = {
   'ServerFeaturesDto': {
     'ocr': false,
     'realtimeTranscoding': false,
-    'backups': false,
     'peopleStatistics': false,
     'smartSearchHasCutoff': false,
     's3Storage': false,
