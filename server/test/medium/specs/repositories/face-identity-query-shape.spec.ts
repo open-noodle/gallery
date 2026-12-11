@@ -145,4 +145,25 @@ describe('Face identity query shape', () => {
     expect(identityPageQuery).toContain('accessible_faces');
     expect(identityPageQuery).not.toContain('face_search');
   });
+
+  // #1234: a search term filters names before any face is read, and counts only the page.
+  it('filters the people search by name before testing access and counts only the page', () => {
+    const sqlText = collectIdentityQueryText();
+    const nameQuery = /private async queryAccessiblePeopleByName[\s\S]*?async hydrateAccessiblePeople/.exec(
+      sqlText,
+    )?.[0];
+
+    expect(nameQuery).toBeDefined();
+    expect(nameQuery).toContain('candidate_profiles');
+    expect(nameQuery).toContain('LIMIT ${input.limit}');
+    expect(nameQuery).toContain('OFFSET ${input.offset}');
+    // No library-wide face set: access is an EXISTS per candidate identity, the count a subquery per page row.
+    expect(nameQuery).not.toContain('accessible_faces AS');
+    expect(nameQuery).not.toMatch(/GROUP BY accessible_faces/);
+    expect(nameQuery).toMatch(/WHERE EXISTS \(\s*SELECT 1 \$\{accessibleFacesOf/);
+    expect(nameQuery).toMatch(
+      /COUNT\(DISTINCT asset_face\."assetId"\) \$\{accessibleFacesOf\(sql\.ref\('page_rows\.identityId'\)\)\}/,
+    );
+    expect(nameQuery).not.toContain('<=>');
+  });
 });

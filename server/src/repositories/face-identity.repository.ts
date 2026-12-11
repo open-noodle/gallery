@@ -247,6 +247,16 @@ arrives as a string when postgres returns the bigint aggregate.
 const toAssetCounts = (rows: AccessiblePeopleIdentityPageRow[]): ReadonlyMap<string, number> =>
   new Map(rows.map((row) => [row.identityId, Number(row.visibleAssetCount)]));
 
+/**
+Whether a people search term can take the name-first path (specs/2026-12-01-people-name-search-performance-design.md).
+
+It needs one character that every name matching `ILIKE '%term%'` must contain literally and that `BTRIM` cannot
+remove. Then every match is a named profile, so the page query's face-count gate always passes and its count
+order term never applies. A term made only of spaces and the pattern characters `%`, `_` and `\` (which can match
+a blank name) keeps the general path.
+*/
+export const isNameFirstSearchTerm = (term: string | undefined): term is string => /[^ %_\\]/.test(term ?? '');
+
 type AccessiblePeopleCountRow = {
   total: string | number | null;
   hidden: string | number | null;
@@ -1771,6 +1781,10 @@ export class FaceIdentityRepository {
     searchName?: string;
     hasTimelineSpaces?: boolean;
   }): Promise<AccessiblePeopleIdentityPageRow[]> {
+    if (isNameFirstSearchTerm(input.searchName)) {
+      return this.queryAccessiblePeopleByName({ ...input, searchName: input.searchName });
+    }
+
     const rows = await this.queryAccessiblePeoplePage({ ...input, withTotals: false });
     return rows.filter((row): row is AccessiblePeopleIdentityPageRow => row.identityId !== null);
   }
@@ -2036,6 +2050,159 @@ export class FaceIdentityRepository {
         page_rows."visibleAssetCount"${totalsColumns}
       ${totalsFrom}
       ORDER BY page_rows.ord
+    `.execute(this.db);
+
+    return result.rows;
+  }
+
+  /**
+  The people search page for a term {@link isNameFirstSearchTerm} accepts, name first (#1234). Same rows and order
+  as {@link queryAccessiblePeoplePage} with that term; see specs/2026-12-01-people-name-search-performance-design.md.
+
+  The general query materialises every accessible face of the library (`accessible_faces`) before the name filter
+  applies, so a search costs as much as listing everyone. Here the two profile branches keep their expressions but
+  filter by hidden state and name first; each candidate identity is then checked with one EXISTS over the same face
+  conditions, which stops at its first accessible face; and the visible assets are counted only for the page.
+
+  What the general query computes and this one drops, because a name-first term makes it constant: the face-count
+  gate (every best name is non-blank), the count term of the order (it applies to unnamed identities only), and the
+  type filter (the search sends none).
+  */
+  private async queryAccessiblePeopleByName(input: {
+    userId: string;
+    withHidden: boolean;
+    limit: number;
+    offset: number;
+    searchName: string;
+    hasTimelineSpaces?: boolean;
+  }): Promise<AccessiblePeopleIdentityPageRow[]> {
+    const hasTimelineSpaces = input.hasTimelineSpaces ?? (await this.hasTimelineSpaces(input.userId));
+    const namePattern = `%${input.searchName}%`;
+    // The conditions of `accessible_faces` in queryAccessiblePeoplePage, for one identity.
+    const accessibleFacesOf = (identityId: RawBuilder<unknown>) => sql`
+        FROM face_identity_face
+        INNER JOIN asset_face ON asset_face.id = face_identity_face."assetFaceId"
+        INNER JOIN asset ON asset.id = asset_face."assetId"
+        WHERE face_identity_face."identityId" = ${identityId}
+          AND asset_face."deletedAt" IS NULL
+          AND asset_face."isVisible" = true
+          AND asset."deletedAt" IS NULL
+          AND asset."isOffline" = false
+          AND asset.visibility = ${AssetVisibility.Timeline}
+          AND (
+            ${accessibleTimelineAssetPredicate({ userId: input.userId, hasTimelineSpaces })}
+          )`;
+
+    // `ordered_identities` sorts before the EXISTS test and OFFSET 0 keeps the planner from pushing that test below
+    // the sort, so the LIMIT stops the EXISTS probes once the page is full instead of probing every candidate.
+    const result = await sql<AccessiblePeopleIdentityPageRow>`
+      WITH timeline_spaces AS (
+        SELECT "spaceId"
+        FROM shared_space_member
+        WHERE "userId" = ${input.userId}
+          AND "showInTimeline" = true
+      ),
+      embedded_pet_identities AS (
+        SELECT DISTINCT face_identity_face."identityId"
+        FROM face_identity_face
+        INNER JOIN pet_search ON pet_search."faceId" = face_identity_face."assetFaceId"
+      ),
+      candidate_profiles AS (
+        SELECT
+          ${personIdentityId()} AS "identityId",
+          person.name,
+          person."isFavorite",
+          person."updatedAt",
+          person."personGroupId" AS "profileId",
+          0 AS "profileRank"
+        FROM person
+        WHERE person."ownerId" = ${input.userId}
+          AND ${personIdentityId()} IS NOT NULL
+          AND (${input.withHidden}::boolean OR person."isHidden" = false)
+          AND person.name ILIKE ${namePattern}
+          AND (
+            NOT ${personIsPet()}
+            OR ${personIdentityId()} IN (SELECT "identityId" FROM embedded_pet_identities)
+            OR ${humanEmbeddedIdentity(personIdentityId())}
+          )
+        UNION ALL
+        SELECT
+          shared_space_person."identityId",
+          COALESCE(NULLIF(shared_space_person_alias.alias, ''), shared_space_person.name, '') AS name,
+          ${identityFavorite(input.userId, sql.ref<string | null>('shared_space_person.identityId'))} AS "isFavorite",
+          shared_space_person."updatedAt",
+          shared_space_person.id AS "profileId",
+          CASE WHEN NULLIF(shared_space_person_alias.alias, '') IS NULL THEN 2 ELSE 1 END AS "profileRank"
+        FROM shared_space_person
+        INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_person."spaceId"
+        LEFT JOIN shared_space_person_alias
+          ON shared_space_person_alias."personId" = shared_space_person.id
+          AND shared_space_person_alias."userId" = ${input.userId}
+        WHERE shared_space_person."identityId" IS NOT NULL
+          AND (${input.withHidden}::boolean OR shared_space_person."isHidden" = false)
+          AND COALESCE(NULLIF(shared_space_person_alias.alias, ''), shared_space_person.name, '') ILIKE ${namePattern}
+          AND EXISTS (
+            SELECT 1
+            FROM shared_space_person_face
+            INNER JOIN asset_face AS profile_face
+              ON profile_face.id = shared_space_person_face."assetFaceId"
+            WHERE shared_space_person_face."personId" = shared_space_person.id
+              AND profile_face."deletedAt" IS NULL
+              AND profile_face."isVisible" = true
+          )
+          AND (
+            shared_space_person.type <> 'pet'
+            OR shared_space_person."identityId" IN (SELECT "identityId" FROM embedded_pet_identities)
+            OR ${humanEmbeddedIdentity(sql.ref('shared_space_person.identityId'))}
+          )
+      ),
+      best_profiles AS (
+        SELECT DISTINCT ON ("identityId")
+          "identityId",
+          name
+        FROM candidate_profiles
+        ORDER BY
+          "identityId",
+          NULLIF(BTRIM(name), '') IS NULL,
+          "profileRank",
+          lower(NULLIF(BTRIM(name), '')),
+          "updatedAt" DESC,
+          "profileId"
+      ),
+      identity_favorites AS (
+        SELECT
+          "identityId",
+          bool_or(COALESCE("isFavorite", false)) AS "isFavorite"
+        FROM candidate_profiles
+        GROUP BY "identityId"
+      ),
+      ordered_identities AS (
+        SELECT
+          best_profiles."identityId",
+          COALESCE(identity_favorites."isFavorite", false) AS "isFavorite",
+          lower(NULLIF(BTRIM(best_profiles.name), '')) AS "sortName"
+        FROM best_profiles
+        INNER JOIN identity_favorites ON identity_favorites."identityId" = best_profiles."identityId"
+        ORDER BY "isFavorite" DESC, "sortName" ASC NULLS LAST, "identityId"
+        OFFSET 0
+      ),
+      page_rows AS (
+        SELECT ordered_identities.*
+        FROM ordered_identities
+        WHERE EXISTS (
+          SELECT 1 ${accessibleFacesOf(sql.ref('ordered_identities.identityId'))}
+        )
+        ORDER BY "isFavorite" DESC, "sortName" ASC NULLS LAST, "identityId"
+        LIMIT ${input.limit}
+        OFFSET ${input.offset}
+      )
+      SELECT
+        page_rows."identityId",
+        (
+          SELECT COUNT(DISTINCT asset_face."assetId") ${accessibleFacesOf(sql.ref('page_rows.identityId'))}
+        ) AS "visibleAssetCount"
+      FROM page_rows
+      ORDER BY page_rows."isFavorite" DESC, page_rows."sortName" ASC NULLS LAST, page_rows."identityId"
     `.execute(this.db);
 
     return result.rows;
