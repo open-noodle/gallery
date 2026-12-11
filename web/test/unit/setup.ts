@@ -1,5 +1,4 @@
 import { MemoryStorage } from '#test/unit/mocks/storage.ts';
-import { configureYucca } from '@futo-org/backups-orchestrator-ui';
 import { init } from 'svelte-i18n';
 
 for (const name of ['localStorage', 'sessionStorage']) {
@@ -8,6 +7,9 @@ for (const name of ['localStorage', 'sessionStorage']) {
 
 beforeAll(async () => {
   await init({ fallbackLocale: 'dev' });
+  // Gallery: imported here, not at the top. The package loads `$app/navigation`, and loading it before a spec registers
+  // its own `vi.mock('$app/navigation')` hands that spec the shared mock instead.
+  const { configureYucca } = await import('@futo-org/backups-orchestrator-ui');
   configureYucca({ api: 'orchestrator', language: 'en' });
 });
 
