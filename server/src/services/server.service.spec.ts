@@ -708,8 +708,10 @@ describe(ServerService.name, () => {
   });
 
   describe('getSystemConfig', () => {
-    it('should return isInitialized true when admin user exists', async () => {
-      mocks.user.hasAdmin.mockResolvedValue(true);
+    it('should return isInitialized true once setup is complete', async () => {
+      mocks.systemMetadata.get.mockImplementation((key) =>
+        Promise.resolve(key === SystemMetadataKey.Setup ? { isComplete: true } : null),
+      );
 
       const result = await sut.getSystemConfig();
 
