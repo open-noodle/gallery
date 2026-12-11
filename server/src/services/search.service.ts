@@ -683,11 +683,14 @@ export class SearchService extends BaseService {
     page: { nextPage?: string | null; nextCursor?: string | null } = {},
   ): SearchResponseDto {
     return {
+      // Gallery: `albums` and `facets` are kept for installed apps, see GallerySearchResponseExtension.
+      albums: { total: 0, count: 0, items: [], facets: [] },
       assets: {
         // Gallery: kept for installed apps, see GallerySearchAssetResponseExtension.
         total: assets.length,
         count: assets.length,
         items: assets.map((asset) => mapAsset(asset, options)),
+        facets: [],
         nextPage: page.nextPage ?? null,
         nextCursor: page.nextCursor ?? null,
       },
