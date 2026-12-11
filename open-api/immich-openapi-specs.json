@@ -2996,6 +2996,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "adminUser.update",
@@ -3293,6 +3298,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "adminUser.update",
@@ -4383,11 +4393,13 @@
             }
           },
           {
-            "description": "Album user ID, or \"me\" to reference the current user.",
+            "description": "Album user ID",
             "in": "path",
             "name": "userId",
             "required": true,
             "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
               "type": "string"
             },
             "x-immich-history": [
@@ -4395,6 +4407,11 @@
                 "description": "\"me\" as a value is deprecated",
                 "state": "Updated",
                 "version": "v3"
+              },
+              {
+                "description": "\"me\" is no longer supported; use the user ID instead",
+                "state": "Updated",
+                "version": "v4.0.0"
               }
             ]
           }
@@ -4452,11 +4469,13 @@
             }
           },
           {
-            "description": "Album user ID, or \"me\" to reference the current user.",
+            "description": "Album user ID",
             "in": "path",
             "name": "userId",
             "required": true,
             "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
               "type": "string"
             },
             "x-immich-history": [
@@ -4464,6 +4483,11 @@
                 "description": "\"me\" as a value is deprecated",
                 "state": "Updated",
                 "version": "v3"
+              },
+              {
+                "description": "\"me\" is no longer supported; use the user ID instead",
+                "state": "Updated",
+                "version": "v4.0.0"
               }
             ]
           }
@@ -4928,6 +4952,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "apiKey.update",
@@ -5452,62 +5481,6 @@
           }
         ],
         "x-immich-permission": "asset.upload",
-        "x-immich-state": "Stable"
-      },
-      "put": {
-        "description": "Updates multiple assets at the same time.",
-        "operationId": "updateAssets",
-        "parameters": [],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AssetBulkUpdateDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          },
-          {
-            "cookie": []
-          },
-          {
-            "api_key": []
-          }
-        ],
-        "summary": "Update assets",
-        "tags": [
-          "Assets"
-        ],
-        "x-immich-history": [
-          {
-            "state": "Added",
-            "version": "v1"
-          },
-          {
-            "state": "Beta",
-            "version": "v1"
-          },
-          {
-            "state": "Stable",
-            "version": "v2"
-          },
-          {
-            "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
-            "state": "Updated",
-            "version": "v3.0.0"
-          }
-        ],
-        "x-immich-permission": "asset.update",
         "x-immich-state": "Stable"
       }
     },
@@ -6177,6 +6150,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "asset.update",
@@ -11285,6 +11263,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "library.update",
@@ -12196,6 +12179,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "memory.update",
@@ -14919,6 +14907,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "person.update",
@@ -19657,6 +19650,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "session.update",
@@ -25042,6 +25040,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "stack.update",
@@ -26483,6 +26486,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "tag.update",
@@ -28700,6 +28708,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "user.update",
@@ -29191,6 +29204,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "userPreference.update",
@@ -29885,6 +29903,11 @@
             "description": "This endpoint now also supports PATCH, in addition to PUT. PATCH will become the default in v4, and then PUT will be dropped in v5. Please migrate accordingly.",
             "state": "Updated",
             "version": "v3.0.0"
+          },
+          {
+            "description": "PATCH is now the default method for this endpoint. PUT is still supported but will be dropped in v5. Please migrate accordingly.",
+            "state": "Updated",
+            "version": "v4.0.0"
           }
         ],
         "x-immich-permission": "workflow.update"
@@ -43597,6 +43620,19 @@
             "minimum": 0,
             "type": "integer"
           },
+          "facets": {
+            "items": {
+              "$ref": "#/components/schemas/SearchFacetResponseDto"
+            },
+            "type": "array",
+            "x-immich-history": [
+              {
+                "state": "Deprecated",
+                "version": "v4.0.0"
+              }
+            ],
+            "x-immich-state": "Deprecated"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/AssetResponseDto"
@@ -43655,6 +43691,7 @@
         },
         "required": [
           "count",
+          "facets",
           "items",
           "nextCursor",
           "nextPage",
@@ -43694,6 +43731,44 @@
         "required": [
           "fieldName",
           "items"
+        ],
+        "type": "object"
+      },
+      "SearchFacetCountResponseDto": {
+        "properties": {
+          "count": {
+            "description": "Number of assets with this facet value",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "value": {
+            "description": "Facet value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "value"
+        ],
+        "type": "object"
+      },
+      "SearchFacetResponseDto": {
+        "properties": {
+          "counts": {
+            "items": {
+              "$ref": "#/components/schemas/SearchFacetCountResponseDto"
+            },
+            "type": "array"
+          },
+          "fieldName": {
+            "description": "Facet field name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "counts",
+          "fieldName"
         ],
         "type": "object"
       },
@@ -44471,11 +44546,15 @@
       },
       "SearchResponseDto": {
         "properties": {
+          "albums": {
+            "$ref": "#/components/schemas/SearchAlbumResponseDto"
+          },
           "assets": {
             "$ref": "#/components/schemas/SearchAssetResponseDto"
           }
         },
         "required": [
+          "albums",
           "assets"
         ],
         "type": "object"
@@ -44731,10 +44810,6 @@
       },
       "ServerFeaturesDto": {
         "properties": {
-          "backups": {
-            "description": "Whether the backups feature is enabled",
-            "type": "boolean"
-          },
           "configFile": {
             "description": "Whether config file is available",
             "type": "boolean"
@@ -44840,7 +44915,6 @@
           }
         },
         "required": [
-          "backups",
           "configFile",
           "duplicateDetection",
           "email",

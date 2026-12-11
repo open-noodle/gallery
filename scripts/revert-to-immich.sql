@@ -1095,6 +1095,10 @@ END $$;
 -- everything up to 1792568637987-AddAssetOwnerIdUpdateIdIndex). Each rollback mirrors the
 -- migration's own down(), newest first.
 
+-- 1796659651844-MarkSetupCompleteForExistingInstances: the `setup` system_metadata row, which 3.4.2
+-- does not know (it decides setup by whether an admin exists).
+DELETE FROM "system_metadata" WHERE "key" = 'setup';
+
 -- 1796389612254-RemoveBackupsBetaConfig: removes system-config backup.beta; down() is empty, and
 -- 3.4.2 reads the missing key as its default. Nothing to undo.
 
@@ -1363,7 +1367,8 @@ DELETE FROM "kysely_migrations"
    '1796321788275-AddAlbumIsPinnedColumn',
    '1796376249454-KeepClipModelForExistingInstances',
    '1796382226277-InlineVectors',
-   '1796389612254-RemoveBackupsBetaConfig'
+   '1796389612254-RemoveBackupsBetaConfig',
+   '1796659651844-MarkSetupCompleteForExistingInstances'
  );
 
 -- Gallery builds since the ledger split record fork migrations in their own table instead. The
