@@ -12,6 +12,7 @@
     suggestedPeople: PersonResponseDto[];
     thumbnailData: string;
     isSearchingPeople: boolean;
+    isBusy?: boolean;
     onChange: (name: string) => void;
   }
 
@@ -21,6 +22,7 @@
     suggestedPeople = $bindable(),
     thumbnailData,
     isSearchingPeople = $bindable(),
+    isBusy = false,
     onChange,
   }: Props = $props();
 
@@ -48,6 +50,6 @@
       inputClass="w-full gap-2 bg-gray-100 dark:bg-gray-700 dark:text-white"
       bind:showLoadingSpinner={isSearchingPeople}
     />
-    <Button size="small" shape="round" type="submit">{$t('done')}</Button>
+    <Button size="small" shape="round" type="submit" loading={isBusy} disabled={isBusy}>{$t('done')}</Button>
   </form>
 </div>

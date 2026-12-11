@@ -2,17 +2,19 @@
   import { initInput } from '#lib/actions/focus.ts';
   import { maximumLengthSearchPeople, timeBeforeShowLoadingSpinner } from '#lib/constants.ts';
   import SearchBar from '#lib/elements/SearchBar.svelte';
+  import { isPeopleSearchComplete, searchPersonAfterPause } from '#lib/gallery/people/people-search-request.ts';
   import { queryClient } from '#lib/queries/client.ts';
   import { QueryKeys } from '#lib/queries/query-keys.ts';
-  import { searchPersonQuery } from '#lib/queries/search.query.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { searchNameLocal } from '#lib/utils/person.ts';
   import { type PersonResponseDto } from '@immich/sdk';
   import { isCancelledError } from '@tanstack/svelte-query';
+  import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
 
   let searchedPeople: PersonResponseDto[] = [];
   let searchWord: string;
+  let abortController: AbortController | null = null;
   let timeout: NodeJS.Timeout | null = null;
 
   const search = () => {
@@ -26,12 +28,16 @@
   };
 
   const cancelPreviousRequest = () => {
+    abortController?.abort();
+    abortController = null;
     void queryClient.cancelQueries({ queryKey: QueryKeys.searchPerson() });
     if (timeout) {
       clearTimeout(timeout);
       timeout = null;
     }
+    showLoadingSpinner = false;
   };
+  onDestroy(cancelPreviousRequest);
 
   interface Props {
     searchName: string;
@@ -75,17 +81,19 @@
     if (
       !force &&
       searchedPeople.length > 0 &&
-      searchedPeople.length < maximumLengthSearchPeople &&
+      isPeopleSearchComplete(searchedPeople.length, withSharedSpaces) &&
       searchName.startsWith(searchWord)
     ) {
       search();
       return;
     }
     cancelPreviousRequest();
+    abortController = new AbortController();
     timeout = setTimeout(() => (showLoadingSpinner = true), timeBeforeShowLoadingSpinner);
     try {
-      searchedPeople = await queryClient.query(
-        searchPersonQuery({ name: searchName, ...(withSharedSpaces && { withSharedSpaces }) }),
+      searchedPeople = await searchPersonAfterPause(
+        { name: searchName, withSharedSpaces },
+        { signal: abortController.signal, immediate: force },
       );
       searchWord = searchName;
     } catch (error) {

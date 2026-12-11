@@ -20,6 +20,7 @@
   import { timelineGroupingProps } from '#lib/gallery/filtered-timeline/timeline-grouping.svelte.ts';
   import MergeFaceSelector from '#lib/gallery/people/MergeFaceSelector.svelte';
   import PersonSuggestions from '#lib/gallery/people/PersonSuggestions.svelte';
+  import { findPeopleNamed } from '#lib/gallery/people/people-search-request.ts';
   import {
     getPersonPageActions,
     getPersonTypeAction,
@@ -45,7 +46,7 @@
   import { getGlobalPersonThumbnailUrl } from '#lib/utils/global-person-route.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
-  import { AssetVisibility, searchPerson, type PersonResponseDto } from '@immich/sdk';
+  import { AssetVisibility, type PersonResponseDto } from '@immich/sdk';
   import {
     ActionButton,
     CommandPaletteDefaultProvider,
@@ -126,6 +127,7 @@
   or if the new search word starts with another word / letter
   */
   let isSearchingPeople = $state(false);
+  let isRenaming = $state(false);
   let suggestionContainer: HTMLElement | undefined = $state();
 
   function getScopedThumbnailUrl(person: PersonResponseDto, updatedAt?: string): string {
@@ -256,11 +258,14 @@
   };
 
   const handleNameChange = async (name: string) => {
-    isEditingName = false;
+    if (isRenaming) {
+      return;
+    }
     potentialMergePeople = [];
     personName = name;
 
     if (person.name === personName) {
+      isEditingName = false;
       return;
     }
     if (name === '') {
@@ -268,7 +273,14 @@
       return;
     }
 
-    const result = await searchPerson({ name: personName, withHidden: true, withSharedSpaces: true });
+    // Gallery (#1366): the field stays open and busy until the merge lookup returns; a failed lookup still saves.
+    isRenaming = true;
+    const result = await findPeopleNamed(personName);
+    isRenaming = false;
+    if (!isEditingName) {
+      return; // cancelled with Escape while the lookup ran
+    }
+    isEditingName = false;
 
     const normalizedPersonName = normalizeSearchString(personName);
     const existingPerson = result.find(
@@ -440,6 +452,7 @@
                     bind:suggestedPeople
                     name={person.name ?? ''}
                     bind:isSearchingPeople
+                    isBusy={isRenaming}
                     onChange={handleNameChange}
                     {thumbnailData}
                   />
