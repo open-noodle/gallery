@@ -116,6 +116,16 @@
   let marker: Marker | null = null;
   let abortController: AbortController;
 
+  // Markers this component fetched itself, kept raw: written into the bindable prop they would be
+  // deep-proxied, one proxy per marker. Like a write to an unbound prop, a fetch wins until the
+  // parent passes a new array.
+  let fetchedMarkers = $state.raw<{ prop: MapMarkerResponseDto[] | undefined; markers: MapMarkerResponseDto[] }>();
+  const markers = $derived(fetchedMarkers && fetchedMarkers.prop === mapMarkers ? fetchedMarkers.markers : mapMarkers);
+
+  const setFetchedMarkers = (next: MapMarkerResponseDto[]) => {
+    fetchedMarkers = { prop: mapMarkers, markers: next };
+  };
+
   const mapTheme = $derived($mapSettings.allowDarkMode ? themeManager.value : Theme.Light);
   const styleUrl = $derived(mapTheme === Theme.Dark ? publicConfig.map.darkStyle : publicConfig.map.lightStyle);
 
@@ -269,7 +279,7 @@
       $mapSettings = settings;
 
       if (shouldUpdate) {
-        mapMarkers = await loadMapMarkers();
+        setFetchedMarkers(await loadMapMarkers());
       }
     }
   };
@@ -291,8 +301,8 @@
   });
 
   onMount(async () => {
-    if (!mapMarkers) {
-      mapMarkers = await loadMapMarkers();
+    if (!markers) {
+      setFetchedMarkers(await loadMapMarkers());
     }
     if (autoOpenPanel) {
       // Wait for the map to finish rendering before opening the panel
@@ -345,7 +355,7 @@
   });
 
   const handleViewportSelect = () => {
-    if (!map || !onClusterSelect || !mapMarkers) {
+    if (!map || !onClusterSelect || !markers) {
       return;
     }
     const bounds = map.getBounds();
@@ -355,8 +365,8 @@
     // When zoomed out enough to see the whole world, show all markers
     const showAll = east - west >= 360;
     const visibleIds = showAll
-      ? mapMarkers.map(({ id }) => id)
-      : mapMarkers.filter(({ lon, lat }) => bounds.contains([lon, lat])).map(({ id }) => id);
+      ? markers.map(({ id }) => id)
+      : markers.filter(({ lon, lat }) => bounds.contains([lon, lat])).map(({ id }) => id);
 
     const bbox: SelectionBBox = {
       west: showAll ? -180 : west,
@@ -374,7 +384,7 @@
   };
 
   const onAssetsChanged = async () => {
-    mapMarkers = await loadMapMarkers();
+    setFetchedMarkers(await loadMapMarkers());
   };
 </script>
 
@@ -458,7 +468,7 @@
       <GeoJSON
         data={{
           type: 'FeatureCollection',
-          features: mapMarkers?.map((marker) => asFeature(marker)) ?? [],
+          features: markers?.map((marker) => asFeature(marker)) ?? [],
         }}
         id="geojson"
         cluster={{ radius: 35, maxZoom: 18 }}
