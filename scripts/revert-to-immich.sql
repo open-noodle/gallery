@@ -608,7 +608,13 @@ DELETE FROM "session_sync_checkpoint"
     'SharedSpaceLibraryV1', 'SharedSpaceMemberBackfillV1', 'SharedSpaceMemberDeleteV1',
     'SharedSpaceMemberV1', 'SharedSpaceStackAlbumBackfillV1', 'SharedSpaceStackBackfillV1',
     'SharedSpaceStackDeleteV1', 'SharedSpaceStackLibraryBackfillV1', 'SharedSpaceStackV1',
-    'SharedSpaceToAssetBackfillV1', 'SharedSpaceToAssetDeleteV1', 'SharedSpaceToAssetV1', 'SharedSpaceV1'
+    'SharedSpaceToAssetBackfillV1', 'SharedSpaceToAssetDeleteV1', 'SharedSpaceToAssetV1', 'SharedSpaceV1',
+    -- space people sync
+    'FaceIdentityFavoriteDeleteV1', 'FaceIdentityFavoriteV1', 'PersonIdentityDeleteV1', 'PersonIdentityV1',
+    'SharedSpaceAssetFaceBackfillV1', 'SharedSpaceAssetFaceCreateV1', 'SharedSpaceAssetFaceUpdateV1',
+    'SharedSpacePersonAliasDeleteV1', 'SharedSpacePersonAliasV1', 'SharedSpacePersonBackfillV1',
+    'SharedSpacePersonDeleteV1', 'SharedSpacePersonFaceBackfillV1', 'SharedSpacePersonFaceDeleteV1',
+    'SharedSpacePersonFaceV1', 'SharedSpacePersonV1'
  );
 
 -- -----------------------------------------------------------------------------
@@ -740,6 +746,13 @@ DROP TABLE IF EXISTS "asset_duplicate_checksum" CASCADE;
 DROP TABLE IF EXISTS "asset_favorite_audit" CASCADE;
 DROP TABLE IF EXISTS "asset_favorite" CASCADE;
 
+-- Space people sync audit tables (specs/2026-12-04-space-people-sync-design.md).
+DROP TABLE IF EXISTS "shared_space_person_audit" CASCADE;
+DROP TABLE IF EXISTS "shared_space_person_face_audit" CASCADE;
+DROP TABLE IF EXISTS "shared_space_person_alias_audit" CASCADE;
+DROP TABLE IF EXISTS "face_identity_favorite_audit" CASCADE;
+DROP TABLE IF EXISTS "person_identity_audit" CASCADE;
+
 -- Gallery job stamps (pet detection, classification) beside asset_job_status.
 DROP TABLE IF EXISTS "asset_job_status_gallery" CASCADE;
 
@@ -798,6 +811,15 @@ DROP FUNCTION IF EXISTS asset_favorite_delete_audit() CASCADE;
 DROP FUNCTION IF EXISTS asset_favorite_after_insert() CASCADE;
 DROP FUNCTION IF EXISTS asset_favorite_after_delete() CASCADE;
 DROP FUNCTION IF EXISTS asset_is_favorite_after_write() CASCADE;
+DROP FUNCTION IF EXISTS gallery_bump_update_id() CASCADE;
+DROP FUNCTION IF EXISTS shared_space_person_delete_audit() CASCADE;
+DROP FUNCTION IF EXISTS shared_space_person_face_delete_audit() CASCADE;
+DROP FUNCTION IF EXISTS shared_space_person_face_update_audit() CASCADE;
+DROP FUNCTION IF EXISTS shared_space_person_alias_delete_audit() CASCADE;
+DROP FUNCTION IF EXISTS face_identity_favorite_delete_audit() CASCADE;
+DROP FUNCTION IF EXISTS face_identity_favorite_update_audit() CASCADE;
+DROP FUNCTION IF EXISTS person_identity_delete_audit() CASCADE;
+DROP FUNCTION IF EXISTS person_identity_update_audit() CASCADE;
 
 -- -----------------------------------------------------------------------------
 -- 4. Drop Gallery-added columns from Immich-native tables.
@@ -895,6 +917,27 @@ UPDATE "user_metadata"
 -- -----------------------------------------------------------------------------
 DELETE FROM "migration_overrides"
  WHERE "name" IN (
+   'function_gallery_bump_update_id',
+   'function_shared_space_person_delete_audit',
+   'function_shared_space_person_face_delete_audit',
+   'function_shared_space_person_face_update_audit',
+   'function_shared_space_person_alias_delete_audit',
+   'function_face_identity_favorite_delete_audit',
+   'function_face_identity_favorite_update_audit',
+   'function_person_identity_delete_audit',
+   'function_person_identity_update_audit',
+   'trigger_shared_space_person_delete_audit',
+   'trigger_shared_space_person_face_delete_audit',
+   'trigger_shared_space_person_face_update_audit',
+   'trigger_shared_space_person_face_bump_update_id',
+   'trigger_shared_space_person_alias_delete_audit',
+   'trigger_shared_space_person_alias_bump_update_id',
+   'trigger_face_identity_favorite_delete_audit',
+   'trigger_face_identity_favorite_update_audit',
+   'trigger_face_identity_favorite_bump_update_id',
+   'trigger_person_identity_delete_audit',
+   'trigger_person_identity_update_audit',
+   'trigger_person_identity_bump_update_id',
    'function_asset_library_delete_audit',
    'function_library_after_insert',
    'function_library_user_delete_after_audit',
@@ -1257,6 +1300,7 @@ DELETE FROM "kysely_migrations"
   '1801200000000-AddPersonCoverTables',
   '1801300000000-AddPersonIdentityManualLink',
   '1801400000000-AddSpacePersonMetadataAuthor',
+  '1801500000000-AddSpacePeopleSync',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
   -- renumbered off 1793000000000 when fork PR #1060 took that timestamp, but rolling RC instances
   -- had already recorded the pre-rename name. Drop that row too, or upstream's migrator aborts
@@ -1364,6 +1408,8 @@ BEGIN
        'face_repair_scan_flagged_face', 'face_repair_lock',
        'pet_search',
        'asset_favorite_audit', 'asset_favorite',
+       'shared_space_person_audit', 'shared_space_person_face_audit', 'shared_space_person_alias_audit',
+       'face_identity_favorite_audit', 'person_identity_audit',
        'asset_job_status_gallery',
        'asset_video_trim',
        'asset_image_adjust',
