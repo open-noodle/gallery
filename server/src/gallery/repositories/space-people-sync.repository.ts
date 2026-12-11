@@ -10,12 +10,14 @@ import { accessibleSpaces, spaceVisibilityGate } from 'src/utils/shared-space-al
 
 // Same dummy arguments as gallery-sync.repository.ts, so the SQL docs render identical queries.
 const dummyBackfillOptions = {
+  trx: DummyValue.TRANSACTION,
   nowId: DummyValue.UUID,
   beforeUpdateId: DummyValue.UUID,
   afterUpdateId: DummyValue.UUID,
 };
 
 const dummyQueryOptions = {
+  trx: DummyValue.TRANSACTION,
   nowId: DummyValue.UUID,
   userId: DummyValue.UUID,
   ack: {
