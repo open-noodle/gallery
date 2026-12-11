@@ -53,11 +53,17 @@ import { SharedSpacePersonFaceTable } from 'src/schema/tables/shared-space-perso
 import { SharedSpacePersonTable } from 'src/schema/tables/shared-space-person.table.js';
 import { SharedSpaceTable } from 'src/schema/tables/shared-space.table.js';
 import { StorageMigrationLogTable } from 'src/schema/tables/storage-migration-log.table.js';
+import {
+  SuperAdministratorAuditTable,
+  SuperAdministratorContextTable,
+} from 'src/schema/tables/super-administrator.table.js';
 import { UserGroupMemberTable } from 'src/schema/tables/user-group-member.table.js';
 import { UserGroupTable } from 'src/schema/tables/user-group.table.js';
 
 // Gallery fork tables, spread into ImmichDatabase.tables and merged into DB by src/schema/index.ts.
 export const galleryTables = [
+  SuperAdministratorAuditTable,
+  SuperAdministratorContextTable,
   CleanupDayReviewTable,
   CleanupDecisionTable,
   AssetQualityTable,
@@ -118,6 +124,8 @@ export const galleryTables = [
 ];
 
 export interface GalleryDB {
+  super_administrator_audit: SuperAdministratorAuditTable;
+  super_administrator_context: SuperAdministratorContextTable;
   cleanup_day_review: CleanupDayReviewTable;
   cleanup_decision: CleanupDecisionTable;
   asset_quality: AssetQualityTable;
