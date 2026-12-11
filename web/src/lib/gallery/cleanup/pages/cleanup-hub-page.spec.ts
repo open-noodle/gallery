@@ -64,6 +64,12 @@ const asset = (id: string) => ({ id, thumbhash: null, originalFileName: `${id}.j
 const hoverDay = (monthDay: number) =>
   page.getByTestId(`cleanup-cal-${monthDay}`).element().dispatchEvent(new MouseEvent('mouseenter'));
 
+// Focus the same way. Parallel spec files also share window focus: a real focus() can be taken by another
+// file, whose blur fires the calendar's focusout (back to today) and whose return refocuses the cell,
+// starting a second peek.
+const focusDay = (monthDay: number) =>
+  page.getByTestId(`cleanup-cal-${monthDay}`).element().dispatchEvent(new FocusEvent('focus'));
+
 describe('Cleanup hub page', () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -285,10 +291,9 @@ describe('Cleanup hub page', () => {
     await vi.advanceTimersByTimeAsync(0);
     sdk.getCleanupRewindYears.mockClear();
 
-    const cell = page.getByTestId('cleanup-cal-102');
     hoverDay(102);
     await vi.advanceTimersByTimeAsync(150);
-    (cell.element() as HTMLElement).focus();
+    focusDay(102);
     await vi.advanceTimersByTimeAsync(150);
 
     expect(sdk.getCleanupRewindYears).toHaveBeenCalledTimes(1);
