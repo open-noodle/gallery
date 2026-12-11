@@ -357,6 +357,43 @@ describe('Person detail page', () => {
     );
   });
 
+  // #1366: the rename waits for the merge lookup, and a failed lookup still saves the name.
+  it('keeps the name field busy until the merge lookup returns, then saves', async () => {
+    let finishLookup!: (people: PersonResponseDto[]) => void;
+    sdkMock.searchPerson.mockReturnValue(new Promise((resolve) => (finishLookup = resolve)));
+    sdkMock.updatePerson.mockResolvedValue(makePerson({ name: 'Bob' }));
+
+    await renderPage();
+    await userEvent.click(page.getByTitle('edit_name'));
+    await userEvent.fill(page.getByPlaceholder('name_or_nickname'), 'Bob');
+    await userEvent.click(page.getByRole('button', { name: 'done' }));
+
+    await expect.element(page.getByRole('button', { name: 'done' })).toBeDisabled();
+    expect(sdkMock.updatePerson).not.toHaveBeenCalled();
+
+    finishLookup([]);
+    await vi.waitFor(() =>
+      expect(sdkMock.updatePerson).toHaveBeenCalledWith({ id: 'person-1', personUpdateDto: { name: 'Bob' } }),
+    );
+  });
+
+  it('saves the new name when the merge lookup fails', async () => {
+    sdkMock.searchPerson.mockRejectedValue(new Error('timeout'));
+    sdkMock.updatePerson.mockResolvedValue(makePerson({ name: 'Bob' }));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await renderPage();
+    await userEvent.click(page.getByTitle('edit_name'));
+    await userEvent.fill(page.getByPlaceholder('name_or_nickname'), 'Bob');
+    await userEvent.click(page.getByRole('button', { name: 'done' }));
+
+    await vi.waitFor(() =>
+      expect(sdkMock.updatePerson).toHaveBeenCalledWith({ id: 'person-1', personUpdateDto: { name: 'Bob' } }),
+    );
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
+  });
+
   it('searches merge candidates with shared spaces enabled', async () => {
     await renderPage();
 
@@ -617,9 +654,12 @@ describe('Person detail page', () => {
     await userEvent.click(page.getByTitle('edit_name'));
     await userEvent.type(page.getByPlaceholder('name_or_nickname'), 'Norg');
 
-    expect(sdkMock.searchPerson).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'N', withSharedSpaces: true }),
-      expect.anything(),
+    // The search waits for the typing pause (#1366), so it sends the whole typed name once.
+    await vi.waitFor(() =>
+      expect(sdkMock.searchPerson).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Norg', withSharedSpaces: true }),
+        expect.anything(),
+      ),
     );
     const suggestion = await page.getByRole('img', { name: 'Norgy' }).findElement();
     expect(suggestion.getAttribute('src')).toContain(
