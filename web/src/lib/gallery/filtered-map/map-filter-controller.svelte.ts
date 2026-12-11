@@ -64,7 +64,10 @@ export class MapFilterController {
   // FilterState it would rebuild is identical, since every filter is URL-backed — and it would
   // needlessly re-create `filters`, re-running the debounced marker/bucket fetch below.
   #lastHandledFilterSearch = $state(withoutAtParam(page.url.search));
-  mapMarkers = $state<MapMarkerResponseDto[]>([]);
+  // Raw, not deep: the markers are only ever replaced, and a deep proxy costs a proxy plus signals per
+  // marker once the map reads them, which a library of a few hundred thousand geotagged assets
+  // cannot afford on iOS (#1216).
+  mapMarkers = $state.raw<MapMarkerResponseDto[]>([]);
   timeBuckets = $state<Array<{ timeBucket: string; count: number }>>([]);
   readonly personNames = new SvelteMap<string, string>();
   readonly tagNames = new SvelteMap<string, string>();
