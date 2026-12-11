@@ -190,7 +190,9 @@ test('archiving from the viewer removes the asset from the person page', async (
   });
 });
 
-test('switching person from the viewer keeps loading the new timeline', async ({ page, data, app }) => {
+// Gallery: the viewer's person link opens the filtered timeline; test/medium/specs/gallery/viewer-person-switch.spec.ts
+// covers this there.
+test.skip('switching person from the viewer keeps loading the new timeline', async ({ page, data, app }) => {
   const alice = factory.person({ name: 'Alice' });
   const bob = factory.person({ name: 'Bob' });
   const bobAssets = factory.timeline({ years: 1 }).map((asset) => ({ ...asset, people: [bob] }));
