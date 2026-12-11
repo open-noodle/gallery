@@ -908,10 +908,11 @@ describe('Photos page search URL state', () => {
       expect.objectContaining({
         country: 'Germany',
         selectedYear: 2015,
-        selectedMonth: undefined,
       }),
       MY_USER_ID,
     );
+    // The filters are read back from the URL, which carries no month: the key is absent, not undefined.
+    expect(vi.mocked(buildPhotosTimelineOptions).mock.lastCall?.[0].selectedMonth).toBeUndefined();
     // D2 — the year rides along in the URL now, rather than in a carry-over slot beside it.
     expect(goto).toHaveBeenLastCalledWith('/photos?country=Germany&year=2015', {
       replace: true,
@@ -942,11 +943,12 @@ describe('Photos page search URL state', () => {
         personIds: ['person-1'],
         dateAfter: '2024-01-01',
         dateBefore: '2024-12-31',
-        selectedYear: undefined,
-        selectedMonth: undefined,
       }),
       MY_USER_ID,
     );
+    const lastRangeFilters = vi.mocked(buildPhotosTimelineOptions).mock.lastCall?.[0];
+    expect(lastRangeFilters?.selectedYear).toBeUndefined();
+    expect(lastRangeFilters?.selectedMonth).toBeUndefined();
     expect(goto).toHaveBeenLastCalledWith('/photos?people=person-1&from=2024-01-01&to=2024-12-31', {
       replace: true,
       reset: false,
