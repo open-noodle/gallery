@@ -15,7 +15,7 @@ import type { ImmichReadStream } from 'src/repositories/storage.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import { getAlbumSpaceIds } from 'src/utils/album-space-ids.js';
 import { HumanReadableSize } from 'src/utils/bytes.js';
-import { getDownloadFile } from 'src/utils/file.js';
+import { getContentDispositionHeader, getDownloadFile } from 'src/utils/file.js';
 import { getPreferences } from 'src/utils/preferences.js';
 
 class LazyS3Readable extends Readable {
@@ -211,7 +211,7 @@ export class DownloadService extends BaseService {
 
     return {
       stream: zip.stream,
-      disposition: dto.archiveName && `attachment; filename*=UTF-8''${encodeURIComponent(dto.archiveName)}.zip`,
+      disposition: dto.archiveName && getContentDispositionHeader('attachment', `${dto.archiveName}.zip`),
       abort,
     };
   }

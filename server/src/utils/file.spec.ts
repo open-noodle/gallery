@@ -12,6 +12,7 @@ import {
   ImmichFileResponse,
   ImmichRedirectResponse,
   ImmichStreamResponse,
+  getContentDispositionHeader,
   getResponseSignal,
   sendFile,
 } from 'src/utils/file.js';
@@ -20,6 +21,33 @@ vi.mock('node:fs/promises', () => ({
   access: vi.fn().mockResolvedValue(void 0),
   constants: { R_OK: 4 },
 }));
+
+describe('getContentDispositionHeader', () => {
+  it.each([
+    ['plain ASCII', 'photo.jpg', 'photo.jpg'],
+    ['spaces', 'my photo.jpg', 'my%20photo.jpg'],
+    ['an apostrophe', "Dad's birthday.jpg", 'Dad%27s%20birthday.jpg'],
+    ['parentheses', 'IMG_0001 (1).HEIC', 'IMG_0001%20%281%29.HEIC'],
+    ['an asterisk', 'best*shot.jpg', 'best%2Ashot.jpg'],
+    ['all four together', "it's (really)*.mp4", 'it%27s%20%28really%29%2A.mp4'],
+    ['non-ASCII', 'Fête à Zürich 東京.jpg', 'F%C3%AAte%20%C3%A0%20Z%C3%BCrich%20%E6%9D%B1%E4%BA%AC.jpg'],
+    ['an emoji', '🎉 party.jpg', '%F0%9F%8E%89%20party.jpg'],
+    ['non-ASCII with parentheses', 'Café (copy).jpg', 'Caf%C3%A9%20%28copy%29.jpg'],
+  ])('percent-encodes a name with %s', (_label, fileName, encoded) => {
+    expect(getContentDispositionHeader('attachment', fileName)).toBe(`attachment; filename*=UTF-8''${encoded}`);
+  });
+
+  it('keeps the disposition type', () => {
+    expect(getContentDispositionHeader('inline', 'a (b).jpg')).toBe(`inline; filename*=UTF-8''a%20%28b%29.jpg`);
+  });
+
+  it('emits only RFC 8187 attr-chars and percent escapes in the value', () => {
+    const header = getContentDispositionHeader('attachment', "!#$&+-.^_`|~ '()* é,;=@[]");
+    const value = header.slice(header.indexOf("''") + 2);
+    expect(value).toMatch(/^(?:[\w!#$&+.^`|~-]|%[\dA-F]{2})+$/);
+    expect(decodeURIComponent(value)).toBe("!#$&+-.^_`|~ '()* é,;=@[]");
+  });
+});
 
 describe('ImmichRedirectResponse', () => {
   it('should store redirect URL and cache control', () => {
@@ -382,6 +410,36 @@ describe('sendFile with ImmichMediaResponse', () => {
     );
 
     expect(res.header).toHaveBeenCalledWith('Content-Disposition', `attachment; filename*=UTF-8''my%20photo.jpg`);
+  });
+
+  it("should escape ' ( ) * and non-ASCII in a streamed file's Content-Disposition", async () => {
+    const res = {
+      once: vi.fn(),
+      set: vi.fn(),
+      header: vi.fn(),
+      headersSent: false,
+      sendFile: vi.fn((_path: string, _options: any, cb: (err?: Error) => void) => cb()),
+    } as any;
+    const next = vi.fn();
+
+    await sendFile(
+      res,
+      next,
+      () =>
+        new ImmichFileResponse({
+          path: '/tmp/test-file.jpg',
+          contentType: 'image/jpeg',
+          cacheControl: CacheControl.PrivateWithCache,
+          fileName: "Zoë's pic (1)*.jpg",
+          disposition: 'attachment',
+        }),
+      mockLogger,
+    );
+
+    expect(res.header).toHaveBeenCalledWith(
+      'Content-Disposition',
+      `attachment; filename*=UTF-8''Zo%C3%AB%27s%20pic%20%281%29%2A.jpg`,
+    );
   });
 
   it('should set expiry-safe cache-control for redirect responses', async () => {
