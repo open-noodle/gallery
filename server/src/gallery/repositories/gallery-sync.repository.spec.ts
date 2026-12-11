@@ -46,7 +46,7 @@ const methods = streams.flatMap(([name, stream]) =>
 
 describe(GallerySyncRepository.name, () => {
   it('lists every stream', () => {
-    expect(streams).toHaveLength(18);
+    expect(streams).toHaveLength(24);
     expect(methods.length).toBeGreaterThan(40);
   });
 
