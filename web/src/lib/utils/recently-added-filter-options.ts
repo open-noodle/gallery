@@ -1,4 +1,5 @@
 import { buildFilterContext, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
+import { aspectClassesParam } from '#lib/gallery/filter-panel/aspect-class.ts';
 import { buildPhotosTimelineOptions } from '#lib/utils/photos-filter-options.ts';
 import { AssetOrderBy, AssetTypeEnum } from '@immich/sdk';
 
@@ -76,6 +77,7 @@ export function buildRecentlyAddedSuggestionRequest(filters: FilterState) {
     isFavorite: filters.isFavorite,
     isNotInAlbum: filters.isNotInAlbum === true || undefined,
     isInAlbum: filters.isInAlbum === true || undefined,
+    aspectClasses: aspectClassesParam(filters.aspectClasses),
     mediaType:
       filters.mediaType === 'all'
         ? undefined

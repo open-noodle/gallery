@@ -524,7 +524,7 @@ export class FilterSuggestionRepository {
       aspectClasses,
     ] = await Promise.all([
       // `state` joins `country` / `city` in the location group's self-exclusion: it implies its
-      // country, so leaving it applied would collapse the country selector to a single row —
+      // country, so leaving it applied would collapse the country selector to a single row:
       // exactly the reason `city` is excluded here. Every other list keeps `state` applied.
       this.getFilteredCountries(userIds, without(options, 'country', 'state', 'city')),
       // `lensModel` deliberately stays applied, matching the standalone getCameraMakes endpoint:

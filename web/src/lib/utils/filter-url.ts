@@ -1,4 +1,5 @@
 import type { FilterState } from '#lib/components/filter-panel/filter-panel.ts';
+import { decodeAspectParam, encodeAspectParam } from '#lib/gallery/filter-panel/aspect-class.ts';
 
 /**
 Bounds the URL length when a long free-text value is used as a filter (E13).
@@ -44,6 +45,7 @@ export const FILTER_URL_PARAMS = [
   'album',
   'albumId',
   'owner',
+  'aspect',
   'rating',
   'from',
   'to',
@@ -71,6 +73,7 @@ export type DecodedFilterState = Partial<
     | 'isFavorite'
     | 'isNotInAlbum'
     | 'isInAlbum'
+    | 'aspectClasses'
     | 'rating'
     | 'dateAfter'
     | 'dateBefore'
@@ -128,6 +131,8 @@ export function encodeFilterParams(params: URLSearchParams, filters: FilterState
   } else if (filters.isInAlbum === true) {
     params.set('album', 'has');
   }
+
+  encodeAspectParam(params, filters.aspectClasses);
 
   if (filters.rating !== undefined) {
     params.set('rating', String(filters.rating));
@@ -198,6 +203,8 @@ export function decodeFilterParams(url: URL): DecodedFilterState {
       result.isInAlbum = true;
     }
   }
+
+  result.aspectClasses = decodeAspectParam(url.searchParams.get('aspect'));
 
   const rating = parseRating(url.searchParams.get('rating'));
   if (rating !== undefined) {

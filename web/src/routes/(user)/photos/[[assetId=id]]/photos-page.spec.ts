@@ -351,7 +351,7 @@ describe('Photos page search URL state', () => {
 
     expect(page.getByTestId('filter-panel-stub').element()).toHaveAttribute(
       'data-sections',
-      'timeline,people,location,camera,tags,rating,media,favorites,albums,text',
+      'timeline,people,location,camera,tags,rating,media,favorites,albums,aspect,text',
     );
   });
 

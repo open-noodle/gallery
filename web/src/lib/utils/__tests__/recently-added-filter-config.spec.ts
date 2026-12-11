@@ -41,7 +41,7 @@ beforeEach(() => {
 });
 
 describe('buildRecentlyAddedFilterConfig', () => {
-  it('exposes all ten filter sections in plan order', () => {
+  it('exposes all eleven filter sections in plan order', () => {
     expect(buildRecentlyAddedFilterConfig().sections).toEqual([
       'timeline',
       'people',
@@ -52,6 +52,7 @@ describe('buildRecentlyAddedFilterConfig', () => {
       'media',
       'favorites',
       'albums',
+      'aspect',
       'text',
     ]);
   });

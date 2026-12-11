@@ -4,6 +4,7 @@ import {
   type FilterPanelConfig,
   type FilterState,
 } from '#lib/components/filter-panel/filter-panel.ts';
+import { aspectClassesParam } from '#lib/gallery/filter-panel/aspect-class.ts';
 import { getPhotosPersonFilterId, getPhotosPersonFilterThumbnailUrl } from '#lib/utils/photos-filter-options.ts';
 import { AssetTypeEnum, SearchSuggestionType, getFilterSuggestions, getSearchSuggestions } from '@immich/sdk';
 
@@ -38,6 +39,7 @@ function mapSuggestions(response: Awaited<ReturnType<typeof getFilterSuggestions
     hasFavorites: response.hasFavorites,
     hasAssetsInAlbum: response.hasAssetsInAlbum,
     hasAssetsNotInAlbum: response.hasAssetsNotInAlbum,
+    aspectClasses: response.aspectClasses,
   };
 }
 
@@ -63,6 +65,7 @@ function toSuggestionRequest(filters: FilterState) {
           : AssetTypeEnum.Video,
     isNotInAlbum: filters.isNotInAlbum === true || undefined,
     isInAlbum: filters.isInAlbum === true || undefined,
+    aspectClasses: aspectClassesParam(filters.aspectClasses),
     takenAfter: context?.takenAfter,
     takenBefore: context?.takenBefore,
   };
