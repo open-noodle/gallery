@@ -2,6 +2,12 @@ import type { MockData } from '#test/common/data.ts';
 import { galleryTimeBucketHandlers } from '#test/common/gallery/time-buckets.ts';
 import type { Handlers, OperationId } from '#test/common/types.ts';
 
+export const getGalleryInternalResponse = (method: string, pathname: string) => {
+  if (method === 'GET' && pathname === '/api/gallery/super-administration/status') {
+    return { status: 200, json: { available: false } };
+  }
+};
+
 // Gallery endpoints that use POST to read (a body too large for a query string). The dispatcher treats
 // them like upstream's `searchAssets`: not a mutation a spec has to assert.
 export const galleryReadOperations: OperationId[] = [

@@ -179,6 +179,7 @@ export const Route = {
   systemMaintenanceIntegrityReport: ({ reportType }: { reportType: IntegrityReport }) =>
     `/admin/maintenance/integrity-report/${reportType}`,
   storageMigration: () => '/admin/storage-migration',
+  superAdministration: () => '/admin/super-administration',
 
   // tags
   tags: (params?: { path?: string }) => '/tags' + asQueryString(params),

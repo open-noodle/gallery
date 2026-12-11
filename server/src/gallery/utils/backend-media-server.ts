@@ -100,7 +100,7 @@ export class BackendMediaServer {
     cacheControl: CacheControl,
     fileName?: string,
     disposition: ContentDisposition = 'inline',
-    options: { range?: string; acceptsRanges?: boolean } = {},
+    options: { range?: string; acceptsRanges?: boolean; proxy?: boolean } = {},
   ): Promise<ImmichMediaResponse> {
     const backend = await this.backendFor(filePath);
     let strategy: ServeStrategy;
@@ -112,7 +112,7 @@ export class BackendMediaServer {
         disposition,
         range: options.range,
         signal: getResponseSignal(),
-        ...(sendsHeaderCredential() && { proxy: true }),
+        ...((options.proxy || sendsHeaderCredential()) && { proxy: true }),
       });
     } catch (error) {
       if (error instanceof RangeNotSatisfiableError) {

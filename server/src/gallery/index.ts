@@ -18,6 +18,7 @@ import { GallerySpacePersonController } from 'src/gallery/controllers/gallery-sp
 import { GalleryTimelineController } from 'src/gallery/controllers/gallery-timeline.controller.js';
 import { GalleryRawUploadController } from 'src/gallery/controllers/raw-upload.controller.js';
 import { SpatialSceneAdminController } from 'src/gallery/controllers/spatial-scene-admin.controller.js';
+import { SuperAdministratorController } from 'src/gallery/controllers/super-administrator.controller.js';
 import { CleanupRepository } from 'src/gallery/repositories/cleanup.repository.js';
 import { DataSaverVideoRepository } from 'src/gallery/repositories/data-saver-video.repository.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
@@ -37,6 +38,7 @@ import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repos
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
 import { SpatialSceneRepository } from 'src/gallery/repositories/spatial-scene.repository.js';
 import { StorageUsageRepository } from 'src/gallery/repositories/storage-usage.repository.js';
+import { SuperAdministratorRepository } from 'src/gallery/repositories/super-administrator.repository.js';
 import { VideoFaceRepository } from 'src/gallery/repositories/video-face.repository.js';
 import { VideoTrimRepository } from 'src/gallery/repositories/video-trim.repository.js';
 import { AssetVisibilityTransitionService } from 'src/gallery/services/asset-visibility-transition.service.js';
@@ -54,6 +56,7 @@ import { RuleMemoryService } from 'src/gallery/services/rule-memory.service.js';
 import { SpatialSceneService } from 'src/gallery/services/spatial-scene.service.js';
 import { StorageTemplateS3Service } from 'src/gallery/services/storage-template-s3.service.js';
 import { StorageUsageService } from 'src/gallery/services/storage-usage.service.js';
+import { SuperAdministratorService } from 'src/gallery/services/super-administrator.service.js';
 import { VideoFaceService } from 'src/gallery/services/video-face.service.js';
 import { VideoTrimService } from 'src/gallery/services/video-trim.service.js';
 import { BackupStoreResolver } from 'src/gallery/utils/backup-store.js';
@@ -107,6 +110,7 @@ export const galleryControllers = [
   GalleryServerController,
   GalleryTimelineController,
   SpatialSceneAdminController,
+  SuperAdministratorController,
 ];
 
 export const galleryRepositories = [
@@ -142,6 +146,7 @@ export const galleryRepositories = [
   DataSaverVideoRepository,
   VideoFaceRepository,
   PersonCoverRepository,
+  SuperAdministratorRepository,
 ];
 
 export const galleryServices = [
@@ -174,6 +179,7 @@ export const galleryServices = [
   RuleMemoryService,
   VideoTrimService,
   VideoFaceService,
+  SuperAdministratorService,
 ];
 
 // Providers that are not plain classes, so they cannot sit in the lists above (telemetry, sync-sql, the queue and the

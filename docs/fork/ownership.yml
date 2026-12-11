@@ -48,6 +48,21 @@ fork_surface:
       - .github/workflows/gallery-*.yml
 
 features:
+  super-administration-preview:
+    title: Super-administration Preview
+    aliases: []
+    risk: high
+    domains: [server, web, database, e2e]
+    owned_paths:
+      - server/src/schema/tables/super-administrator.table.ts
+      - web/src/routes/admin/super-administration/**
+      - web/test/medium/specs/gallery/super-administration.spec.ts
+    upstream_extension_paths:
+      - web/src/lib/components/layouts/AdminPageLayout.svelte
+      - web/src/lib/route.ts
+      - web/test/common/dispatcher.ts
+    exceptions: []
+
   shared-spaces:
     title: Shared Spaces And Space Identity
     aliases:
