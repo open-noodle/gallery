@@ -37,7 +37,7 @@ export const createApp = (page: Page, data: MockData) => {
       search: (query: string) => dialog.getByRole('textbox').fill(query),
       item: (title: string) => dialog.getByRole('button').filter({ has: page.getByText(title, { exact: true }) }),
       pressEnterOn: async (title: string) => {
-        const titles = await dialog.getByRole('button').allInnerTexts();
+        const titles = await dialog.getByRole('button').or(dialog.getByRole('link')).allInnerTexts();
         const index = titles.findIndex((text) => text.split('\n', 1)[0] === title);
         for (let step = 0; step < index; step++) {
           await page.keyboard.press('ArrowDown');
@@ -129,7 +129,7 @@ export const createApp = (page: Page, data: MockData) => {
     },
 
     tags: {
-      child: (name: string) => page.getByRole('main').getByRole('button', { name, exact: true }),
+      child: (name: string) => page.getByRole('main').getByRole('link', { name, exact: true }),
     },
 
     folders: createFolders(page),
@@ -634,6 +634,7 @@ const createViewer = (page: Page) => {
     openSlideshow: () => moreMenuItem('slideshow'),
     download: () => moreMenuItem('download'),
     viewInTimeline: () => moreMenuItem('view_in_timeline'),
+    viewInTimelineWithKeyboard: () => moreMenuItemWithKeyboard('view_in_timeline'),
     archive: () => moreMenuItem('to_archive'),
     unarchive: () => moreMenuItem('unarchive'),
     unstack: () => moreMenuItem('unstack'),

@@ -63,7 +63,7 @@
       password: password || null,
       allowDownload,
       showMetadata,
-      slug,
+      slug: slug.trim() || null,
       spaceId,
     };
     await executeMutation(createSharedLinkMutation, [{ sharedLinkCreateDto }], {
