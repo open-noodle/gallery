@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/gallery/spaces/space_member_permissions.dart';
+import 'package:immich_mobile/gallery/super_administration/super_administration.providers.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/providers/shared_space.provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
@@ -31,9 +32,15 @@ class SpaceMembersPage extends HookConsumerWidget {
     // Null while loading / on error: the helpers then fall back to owner-only, like an older server.
     final space = ref.watch(sharedSpaceProvider(spaceId)).valueOrNull;
 
+    final superAdministrator = ref.watch(superAdministratorProvider).valueOrNull ?? false;
+
     SharedSpaceMemberResponseDto? getCurrentMember(List<SharedSpaceMemberResponseDto> members) {
       return members.where((m) => m.userId == currentUser?.id).firstOrNull;
     }
+
+    // A super-administrator manages the members as the owner would, member or not (like the web app).
+    SharedSpaceRole? currentRole(List<SharedSpaceMemberResponseDto> members) =>
+        spaceAuthority(getCurrentMember(members)?.role, superAdministrator: superAdministrator).role;
 
     Future<void> removeMember(SharedSpaceMemberResponseDto member) async {
       final isLeaving = member.userId == currentUser?.id;
@@ -176,8 +183,7 @@ class SpaceMembersPage extends HookConsumerWidget {
         actions: [
           membersAsync.when(
             data: (members) {
-              final currentMember = getCurrentMember(members);
-              if (canAddSpaceMembers(space, currentMember?.role)) {
+              if (canAddSpaceMembers(space, currentRole(members))) {
                 return IconButton(
                   icon: const Icon(Icons.person_add_outlined),
                   onPressed: () async {
@@ -199,9 +205,9 @@ class SpaceMembersPage extends HookConsumerWidget {
       ),
       body: membersAsync.when(
         data: (members) {
-          final currentMember = getCurrentMember(members);
-          final isOwner = currentMember?.role == SharedSpaceRole.owner;
-          final canChangeRoles = canChangeSpaceRoles(space, currentMember?.role);
+          final role = currentRole(members);
+          final isOwner = role == SharedSpaceRole.owner;
+          final canChangeRoles = canChangeSpaceRoles(space, role);
           final showSettings = isOwner && space != null;
 
           return ListView.builder(
