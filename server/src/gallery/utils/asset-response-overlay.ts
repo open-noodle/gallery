@@ -6,6 +6,7 @@ import type { AuthDto } from 'src/dtos/auth.dto.js';
 import type { SystemConfig } from 'src/dtos/config.dto.js';
 import type { SpatialSceneRepository } from 'src/gallery/repositories/spatial-scene.repository.js';
 import { checkAssetEditAccess } from 'src/gallery/utils/access-grants.js';
+import { resolveRemovableTagIds } from 'src/gallery/utils/removable-tag-ids.js';
 import { isSpatialSceneEnabled, isSpatialSceneOffered } from 'src/gallery/utils/spatial-scene.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
@@ -24,8 +25,8 @@ type AssetResponseOverlayDependencies = {
 /**
 Fork overlay on GET /assets/:id (AssetService.get), applied after upstream maps the asset: space-scoped people
 (named in `spaceId`, or the space the server finds for the viewer), the owner's identity-resolved names and
-birthdays, hidden-people filtering for album and partner viewers, `canEdit`, and `spatialScene` with
-`spatialSceneChoice`. Shared-link sessions get only the two Spatial Scene fields; the rest is left as upstream
+birthdays, hidden-people filtering for album and partner viewers, `canEdit`, `removableTagIds`, and `spatialScene`
+with `spatialSceneChoice`. Shared-link sessions get only the two Spatial Scene fields; the rest is left as upstream
 returns them.
 */
 export const applyAssetResponseOverlay = async (
@@ -104,6 +105,7 @@ export const applyAssetResponseOverlay = async (
   // mapAsset — it has no AuthDto and feeds list endpoints, where this would be N+1.
   const editable = await checkAssetEditAccess(deps.access, { auth, ids: [id] });
   data.canEdit = editable.has(id);
+  data.removableTagIds = await resolveRemovableTagIds(deps.access, auth, data.tags);
 };
 
 const resolveSpatialScene = async (

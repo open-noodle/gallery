@@ -1668,6 +1668,8 @@ export type AssetResponseDto = {
     /** Owner user ID */
     ownerId: string;
     people?: PersonResponseDto[];
+    /** IDs of the tags on this asset that the caller owns and so may remove from it. Present only on single-asset reads outside shared links; absent from list responses. */
+    removableTagIds?: string[];
     /** Is resized */
     resized?: boolean;
     /** Resolved space ID (when server auto-detects space context) */
