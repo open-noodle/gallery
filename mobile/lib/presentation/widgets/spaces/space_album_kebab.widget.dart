@@ -4,8 +4,10 @@ import 'package:immich_mobile/generated/translations.g.dart';
 /// Space-role-gated kebab menu for the Space Album detail page.
 ///
 /// When [canEdit] is false, renders [SizedBox.shrink] (no menu).
-/// When [canEdit] is true, renders a [PopupMenuButton] with exactly 3 items:
+/// When [canEdit] is true, renders a [PopupMenuButton] with these items:
 ///   - Add photos   (Key: space-album-kebab-add)
+///   - Create link to share  (Key: space-album-kebab-share-link), only when
+///     [onCreateSharedLink] is given
 ///   - Show in timeline / Hide from timeline  (Key: space-album-kebab-toggle)
 ///   - Unlink from space  (Key: space-album-kebab-unlink)
 ///
@@ -21,6 +23,7 @@ class SpaceAlbumKebab extends StatelessWidget {
     required this.onAddPhotos,
     required this.onToggleTimeline,
     required this.onUnlink,
+    this.onCreateSharedLink,
     this.toggleEnabled = true,
   });
 
@@ -29,6 +32,10 @@ class SpaceAlbumKebab extends StatelessWidget {
   final VoidCallback onAddPhotos;
   final VoidCallback onToggleTimeline;
   final VoidCallback onUnlink;
+
+  /// Opens the space-scoped album link flow (#1018). The server allows it to space Owners and
+  /// Editors, the same roles as [canEdit], so web and mobile offer it to the same people (#1387).
+  final VoidCallback? onCreateSharedLink;
 
   /// Whether the "Show/Hide in timeline" menu item is interactive.
   ///
@@ -48,6 +55,8 @@ class SpaceAlbumKebab extends StatelessWidget {
         switch (action) {
           case _KebabAction.add:
             onAddPhotos();
+          case _KebabAction.shareLink:
+            onCreateSharedLink?.call();
           case _KebabAction.toggle:
             onToggleTimeline();
           case _KebabAction.unlink:
@@ -60,6 +69,12 @@ class SpaceAlbumKebab extends StatelessWidget {
           value: _KebabAction.add,
           child: Text(context.t.add_photos),
         ),
+        if (onCreateSharedLink != null)
+          PopupMenuItem<_KebabAction>(
+            key: const Key('space-album-kebab-share-link'),
+            value: _KebabAction.shareLink,
+            child: Text(context.t.create_link_to_share),
+          ),
         PopupMenuItem<_KebabAction>(
           key: const Key('space-album-kebab-toggle'),
           value: _KebabAction.toggle,
@@ -80,4 +95,4 @@ class SpaceAlbumKebab extends StatelessWidget {
   }
 }
 
-enum _KebabAction { add, toggle, unlink }
+enum _KebabAction { add, shareLink, toggle, unlink }
