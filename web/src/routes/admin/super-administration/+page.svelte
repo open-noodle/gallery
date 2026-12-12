@@ -11,7 +11,7 @@
 
 <AdminPageLayout breadcrumbs={[{ title: $t('super_administration.title') }]}>
   {#if status.data === true}
-    <SuperAdministration actor={authManager.user.name} />
+    <SuperAdministration actor={authManager.user.name} actorId={authManager.user.id} />
   {:else}
     <p class="p-6 text-sm text-muted">{$t(status.isPending ? 'loading' : 'super_administration.unavailable')}</p>
   {/if}

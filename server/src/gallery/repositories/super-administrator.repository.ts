@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Kysely, sql, type Transaction } from 'kysely';
 import { DateTime } from 'luxon';
 import { InjectKysely } from 'nestjs-kysely';
@@ -13,14 +13,19 @@ export type SuperAdministratorContext = SuperAdministratorSession & { tokenHash:
 
 const PAGE_SIZE = 24;
 
-const activeAdministrator = (db: Kysely<DB>, actorId: string) =>
+const activeAdministrators = (db: Kysely<DB>) =>
   db
     .selectFrom('user')
-    .select('id')
-    .where('id', '=', actorId)
-    .where('isAdmin', '=', true)
-    .where('status', '=', UserStatus.Active)
-    .where('deletedAt', 'is', null);
+    .where('user.isAdmin', '=', true)
+    .where('user.status', '=', UserStatus.Active)
+    .where('user.deletedAt', 'is', null);
+
+// The role grants authority only while its holder is also a live, active administrator.
+const activeSuperAdministrator = (db: Kysely<DB>, actorId: string) =>
+  activeAdministrators(db)
+    .innerJoin('super_administrator', 'super_administrator.userId', 'user.id')
+    .select('user.id')
+    .where('user.id', '=', actorId);
 
 const unrestrictedPhotos = (db: Kysely<DB>) =>
   db
@@ -32,17 +37,69 @@ const unrestrictedPhotos = (db: Kysely<DB>) =>
     .where('asset.type', '=', AssetType.Image)
     .where('asset.visibility', 'in', [AssetVisibility.Timeline, AssetVisibility.Archive, AssetVisibility.Hidden]);
 
+type RoleChange = { actorId: string; operation: 'role.grant' | 'role.grant.operator' };
+type RoleRemoval = { actorId: string; operation: 'role.revoke' | 'role.revoke.operator' };
+
+/** Returns false when the account already holds the role. Only an active administrator can receive it. */
+const grantRole = async (
+  trx: Transaction<DB>,
+  userId: string,
+  { actorId, grantedById, operation }: RoleChange & { grantedById: string | null },
+) => {
+  const target = await activeAdministrators(trx)
+    .select('user.id')
+    .where('user.id', '=', userId)
+    .forShare()
+    .executeTakeFirst();
+  if (!target) {
+    throw new BadRequestException('Only an active administrator can hold super-administration');
+  }
+  const inserted = await trx
+    .insertInto('super_administrator')
+    .values({ userId, grantedById })
+    .onConflict((oc) => oc.column('userId').doNothing())
+    .returning('userId')
+    .executeTakeFirst();
+  if (inserted) {
+    await trx.insertInto('super_administrator_audit').values({ actorId, ownerId: userId, operation }).execute();
+  }
+  return !!inserted;
+};
+
+/** Returns false when the account did not hold the role. Revocation also ends the account's open contexts. */
+const revokeRole = async (trx: Transaction<DB>, userId: string, { actorId, operation }: RoleRemoval) => {
+  const removed = await trx
+    .deleteFrom('super_administrator')
+    .where('userId', '=', userId)
+    .returning('userId')
+    .executeTakeFirst();
+  await trx.deleteFrom('super_administrator_context').where('actorId', '=', userId).execute();
+  if (removed) {
+    await trx.insertInto('super_administrator_audit').values({ actorId, ownerId: userId, operation }).execute();
+  }
+  return !!removed;
+};
+
 @Injectable()
 export class SuperAdministratorRepository {
   constructor(@InjectKysely() private db: Kysely<DB>) {}
 
-  async isActiveAdministrator(actorId: string): Promise<boolean> {
-    return !!(await activeAdministrator(this.db, actorId).executeTakeFirst());
+  async isActiveSuperAdministrator(actorId: string): Promise<boolean> {
+    return !!(await activeSuperAdministrator(this.db, actorId).executeTakeFirst());
+  }
+
+  /** Whether the account holds a role assignment, active or not. Account protection keys on the assignment. */
+  async hasAssignment(userId: string): Promise<boolean> {
+    return !!(await this.db
+      .selectFrom('super_administrator')
+      .select('userId')
+      .where('userId', '=', userId)
+      .executeTakeFirst());
   }
 
   async enter(context: SuperAdministratorContext, expiresAt: Date) {
     await this.db.transaction().execute(async (trx) => {
-      if (!(await activeAdministrator(trx, context.actorId).forShare().executeTakeFirst())) {
+      if (!(await activeSuperAdministrator(trx, context.actorId).forShare().executeTakeFirst())) {
         throw new ForbiddenException('Super-administration is unavailable');
       }
       await trx
@@ -156,13 +213,75 @@ export class SuperAdministratorRepository {
     });
   }
 
+  listRoles(context: SuperAdministratorContext) {
+    return this.withContext(context, 'read', async (trx) => {
+      const holders = await trx
+        .selectFrom('super_administrator')
+        .innerJoin('user', 'user.id', 'super_administrator.userId')
+        .leftJoin('user as grantor', 'grantor.id', 'super_administrator.grantedById')
+        .select([
+          'user.id',
+          'user.name',
+          'user.email',
+          'super_administrator.createdAt',
+          'grantor.name as grantedByName',
+          (eb) =>
+            eb
+              .and([
+                eb('user.isAdmin', '=', true),
+                eb('user.status', '=', UserStatus.Active),
+                eb('user.deletedAt', 'is', null),
+              ])
+              .as('active'),
+        ])
+        .orderBy('user.name')
+        .orderBy('user.id')
+        .execute();
+      const candidates = await activeAdministrators(trx)
+        .leftJoin('super_administrator', 'super_administrator.userId', 'user.id')
+        .where('super_administrator.userId', 'is', null)
+        .select(['user.id', 'user.name', 'user.email'])
+        .orderBy('user.name')
+        .orderBy('user.id')
+        .execute();
+      return { holders, candidates };
+    });
+  }
+
+  grant(context: SuperAdministratorContext, userId: string) {
+    return this.withContext(context, 'write', (trx) =>
+      grantRole(trx, userId, { actorId: context.actorId, grantedById: context.actorId, operation: 'role.grant' }),
+    );
+  }
+
+  revoke(context: SuperAdministratorContext, userId: string) {
+    return this.withContext(context, 'write', (trx) =>
+      revokeRole(trx, userId, { actorId: context.actorId, operation: 'role.revoke' }),
+    );
+  }
+
+  /** Server-local bootstrap and recovery. The installation operator has no Gallery identity, so the subject is recorded as the actor. */
+  grantFromOperator(userId: string) {
+    return this.db
+      .transaction()
+      .execute((trx) =>
+        grantRole(trx, userId, { actorId: userId, grantedById: null, operation: 'role.grant.operator' }),
+      );
+  }
+
+  revokeFromOperator(userId: string) {
+    return this.db
+      .transaction()
+      .execute((trx) => revokeRole(trx, userId, { actorId: userId, operation: 'role.revoke.operator' }));
+  }
+
   private withContext<T>(
     context: SuperAdministratorContext,
     mode: 'read' | 'write',
     action: (trx: Transaction<DB>) => Promise<T>,
   ) {
     return this.db.transaction().execute(async (trx) => {
-      const administrator = await activeAdministrator(trx, context.actorId).forShare().executeTakeFirst();
+      const administrator = await activeSuperAdministrator(trx, context.actorId).forShare().executeTakeFirst();
       if (!administrator) {
         throw new ForbiddenException('Enter super-administration to continue');
       }

@@ -20,9 +20,15 @@ test('an ordinary administrator has no preview navigation and a direct visit is 
   await expect(page.getByRole('link', { name: 'super_administration.title' })).toHaveCount(0);
 });
 
-test('a selected administrator enters, corrects a photo date and exits the preview', async ({ page }) => {
+const otherHolder = { id: 'a7d1f0a4-5c27-4d5a-8f0e-1d3b9f1c2e44', name: 'Jordan Lee', email: 'jordan@example.com' };
+const candidate = { id: '6f3c2b1a-9e8d-4c7b-a6f5-e4d3c2b1a098', name: 'Sam Patel', email: 'sam@example.com' };
+
+test('a super-administrator enters, corrects a photo date, manages the role and exits', async ({ page }) => {
   let existingDate = photo.dateTimeOriginal;
   let exited = false;
+  let holders = [{ ...otherHolder, createdAt: '2026-01-01T00:00:00.000Z', grantedByName: null, active: true }];
+  let candidates = [candidate];
+  const roleCalls: string[] = [];
   await page.route(`**${api}/**`, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -39,6 +45,23 @@ test('a selected administrator enters, corrects a photo date and exits the previ
     }
     if (path.endsWith('/thumbnail')) {
       return route.fulfill({ path: '../docs/docs/overview/img/alex-picture.jpeg' });
+    }
+    if (path === `${api}/roles`) {
+      return route.fulfill({ json: { holders, candidates } });
+    }
+    if (path === `${api}/roles/${candidate.id}` && request.method() === 'PUT') {
+      roleCalls.push('grant');
+      holders = [
+        ...holders,
+        { ...candidate, createdAt: '2026-02-01T00:00:00.000Z', grantedByName: 'Me', active: true },
+      ];
+      candidates = [];
+      return route.fulfill({ json: { changed: true } });
+    }
+    if (path === `${api}/roles/${otherHolder.id}` && request.method() === 'DELETE') {
+      roleCalls.push('revoke');
+      holders = holders.filter(({ id }) => id !== otherHolder.id);
+      return route.fulfill({ json: { changed: true } });
     }
     if (path === `${api}/photos/${photo.id}/date` && request.method() === 'PUT') {
       const { dateTimeOriginal } = request.postDataJSON() as { dateTimeOriginal: string };
@@ -63,6 +86,15 @@ test('a selected administrator enters, corrects a photo date and exits the previ
   await page.getByLabel('date_time_original').fill('2024-08-19T09:30');
   await page.getByRole('button', { name: 'super_administration.save_date' }).click();
   await expect(page.getByText('super_administration.saved')).toBeVisible();
+
+  const roles = page.getByRole('region', { name: 'super_administration.roles' });
+  await expect(roles.getByText(otherHolder.email, { exact: false })).toBeVisible();
+  await roles.getByLabel('super_administration.grant_label').selectOption(candidate.id);
+  await roles.getByRole('button', { name: 'super_administration.grant' }).click();
+  await expect(roles.getByText(candidate.email, { exact: false })).toBeVisible();
+  await roles.getByRole('button', { name: 'super_administration.revoke_from' }).first().click();
+  await expect(roles.getByText(otherHolder.email, { exact: false })).toHaveCount(0);
+  expect(roleCalls).toEqual(['grant', 'revoke']);
   await page.getByRole('button', { name: 'super_administration.exit' }).click();
   await expect(page.getByLabel('super_administration.access_key')).toBeVisible();
   await expect(page.getByText(photo.originalFileName)).toHaveCount(0);
