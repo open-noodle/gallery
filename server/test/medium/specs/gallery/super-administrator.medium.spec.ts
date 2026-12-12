@@ -7,11 +7,13 @@ import { AssetFileType, AssetType, AssetVisibility, JobName, SharedSpaceRole, Us
 import { SuperAdministratorRepository } from 'src/gallery/repositories/super-administrator.repository.js';
 import { SuperAdministratorService } from 'src/gallery/services/super-administrator.service.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
+import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { CryptoRepository } from 'src/repositories/crypto.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
+import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
 import { DB } from 'src/schema/index.js';
 import { UserAdminService } from 'src/services/user-admin.service.js';
@@ -50,7 +52,13 @@ const setup = async () => {
 };
 
 const audit = (actorId: string) =>
-  database.selectFrom('super_administrator_audit').selectAll().where('actorId', '=', actorId).orderBy('id').execute();
+  // Each operation commits in its own transaction, so createdAt (the transaction start) orders them.
+  database
+    .selectFrom('super_administrator_audit')
+    .selectAll()
+    .where('actorId', '=', actorId)
+    .orderBy('createdAt')
+    .execute();
 
 const holders = async () => {
   const rows = await database.selectFrom('super_administrator').select('userId').execute();
@@ -245,7 +253,29 @@ describe('super-administration role and context', () => {
       ];
       expect(written).toEqual(expectedAudit);
     }
-    expect(grid).toMatchInlineSnapshot();
+    expect(grid).toMatchInlineSnapshot(`
+      [
+        "holder / original login / space owner: all",
+        "holder / original login / space editor: all",
+        "holder / original login / space viewer: all",
+        "holder / original login / non-member: all",
+        "holder / second login: status, enter",
+        "holder / operator key unset: none",
+        "holder / operator key rotated: status",
+        "holder / api key: none",
+        "holder / shared link: none",
+        "holder / stock client: none",
+        "revoked holder: none",
+        "demoted holder: none",
+        "deleted holder: none",
+        "ordinary administrator / space owner: none",
+        "ordinary administrator / space editor: none",
+        "ordinary administrator / space viewer: none",
+        "ordinary administrator / non-member: none",
+        "normal user with a stale assignment: none",
+        "normal user: none",
+      ]
+    `);
   });
 
   it('enumerates discovery, direct thumbnails and date writes by asset state and audits only successful writes', async () => {
@@ -467,13 +497,25 @@ describe('super-administrator account protection', () => {
         for (const change of Object.keys(changes) as Change[]) {
           const { ctx, sut } = newMediumService(UserAdminService, {
             database,
-            real: [SuperAdministratorRepository, UserRepository, AlbumRepository, CryptoRepository],
+            real: [
+              SuperAdministratorRepository,
+              UserRepository,
+              AlbumRepository,
+              CryptoRepository,
+              ConfigRepository,
+              SystemMetadataRepository,
+            ],
             mock: [EventRepository, JobRepository, LoggingRepository],
           });
           ctx.getMock(EventRepository).emit.mockResolvedValue();
           ctx.getMock(JobRepository).queue.mockResolvedValue();
           const repository = ctx.get(SuperAdministratorRepository);
-          const { user: account } = await ctx.newUser({ isAdmin: true });
+          // Start from a set PIN and no forced password change, so every allowed change is visible in the row.
+          const { user: account } = await ctx.newUser({
+            isAdmin: true,
+            pinCode: 'existing-pin-hash',
+            shouldChangePassword: false,
+          });
           if (target !== 'ordinary administrator') {
             await repository.grantFromOperator(account.id);
           }
@@ -523,7 +565,8 @@ describe('super-administrator account protection', () => {
                 return undefined;
               }
               default: {
-                return { ...spec };
+                // Storage labels are unique across accounts, so each iteration needs its own.
+                return 'storageLabel' in spec ? { storageLabel: randomUUID() } : { ...spec };
               }
             }
           };
@@ -546,6 +589,39 @@ describe('super-administrator account protection', () => {
         }
       }
     }
-    expect(grid.filter((line) => !line.endsWith('= allowed'))).toMatchInlineSnapshot();
+    expect(grid.filter((line) => !line.endsWith('= allowed'))).toMatchInlineSnapshot(`
+      [
+        "ordinary administrator → super-administrator: password = forbidden",
+        "ordinary administrator → super-administrator: set PIN = forbidden",
+        "ordinary administrator → super-administrator: clear PIN = forbidden",
+        "ordinary administrator → super-administrator: email = forbidden",
+        "ordinary administrator → super-administrator: admin flag = forbidden",
+        "ordinary administrator → super-administrator: delete = forbidden",
+        "ordinary administrator → demoted super-administrator: password = forbidden",
+        "ordinary administrator → demoted super-administrator: set PIN = forbidden",
+        "ordinary administrator → demoted super-administrator: clear PIN = forbidden",
+        "ordinary administrator → demoted super-administrator: email = forbidden",
+        "ordinary administrator → demoted super-administrator: admin flag = forbidden",
+        "ordinary administrator → demoted super-administrator: delete = forbidden",
+        "another super-administrator → super-administrator: password = forbidden",
+        "another super-administrator → super-administrator: set PIN = forbidden",
+        "another super-administrator → super-administrator: clear PIN = forbidden",
+        "another super-administrator → super-administrator: email = forbidden",
+        "another super-administrator → super-administrator: admin flag = forbidden",
+        "another super-administrator → super-administrator: delete = forbidden",
+        "another super-administrator → demoted super-administrator: password = forbidden",
+        "another super-administrator → demoted super-administrator: set PIN = forbidden",
+        "another super-administrator → demoted super-administrator: clear PIN = forbidden",
+        "another super-administrator → demoted super-administrator: email = forbidden",
+        "another super-administrator → demoted super-administrator: admin flag = forbidden",
+        "another super-administrator → demoted super-administrator: delete = forbidden",
+        "the account itself → ordinary administrator: admin flag = bad request",
+        "the account itself → ordinary administrator: delete = forbidden",
+        "the account itself → super-administrator: admin flag = bad request",
+        "the account itself → super-administrator: delete = forbidden",
+        "the account itself → demoted super-administrator: admin flag = bad request",
+        "the account itself → demoted super-administrator: delete = forbidden",
+      ]
+    `);
   });
 });
