@@ -2,56 +2,84 @@
 
 Proposal for [issue 916](https://github.com/open-noodle/gallery/issues/916). The reported inability to correct another user's uploaded photo is the starting example; the requested feature is now broader than metadata editing.
 
-Status: the role assignment, its account protection and a first content operation (browsing photos and correcting their dates) are implemented. The wider permission table below describes the rest of the proposed role.
+Status: the role, its account protection and cross-user management of unlocked photos and albums through the ordinary interface are implemented. Space management (settings and membership without being a member) and transferring a photo to another owner are not yet built.
 
-## Implemented: role, context and date correction
+## Implemented
+
+### Owner decisions (2026-12-12)
+
+After testing a first version that needed an operator access key and a 15-minute context, and offered only a date-correction page, the owner chose:
+
+- **Always on.** The role alone grants the authority, in every view of the normal interface. There is no access key, context, token or mode switch. The role is still opt-in: nobody holds it until the operator grants it from the CLI.
+- **Revocation by the grantor.** A super-administrator revokes only the roles they granted themselves. A role the operator granted from the CLI is revoked only from the CLI. This stops a newly granted holder from removing the person who granted them.
+- **One library at a time.** A super-administrator browses one user's timeline the way Immich shows a partner's, and any album, Space or photo they open by id works.
+- **Owners are kept.** Edits never change the owner. Transferring ownership is wanted too, as a separate change.
 
 ### Enabling it
 
-The operator sets `GALLERY_SUPER_ADMIN_KEY` to a separately distributed 32-byte random key encoded as unpadded base64url (`node -p "require('node:crypto').randomBytes(32).toString('base64url')"`), restarts the server, and grants the first role from the server's admin CLI: `immich-admin grant-super-admin`, which asks for the administrator's email. In the Compose development stack, set the key in `docker/.env`. Without the key nothing is available, whatever the assignments say. Rotating the key ends every open context.
+The operator grants the first role from the server's admin CLI: `immich-admin grant-super-admin`, which asks for the administrator's email. `revoke-super-admin` removes it. No environment setting is involved; removing every role turns the feature off.
+
+### Who holds the authority
+
+`isSuperAdministrator` (`src/gallery/utils/super-administrator-access.ts`) is true only for a request authenticated with a session (no API key, no shared link) by an administrator whose account is active and not deleted and who has a row in `super_administrator`. It is rechecked on every request, so a revocation, demotion or deactivation applies to the next request. Stock Immich clients signed in as a holder get the same authority on the ids they ask for; nothing they decode changes.
+
+### What it grants
+
+Every grant runs after upstream's and the fork's own grants, over the ids they refused, so owners, partners and Space members keep their usual paths and write no audit row. Every grant excludes Locked assets and content whose owner is deleted or deactivated.
+
+| Operation on another user's content | Where it is decided |
+| --- | --- |
+| View, thumbnail, download, read edits; read albums, Spaces, stacks; browse a user's timeline | `checkAccess` (`withSuperAdministratorGrant` after `galleryAccessGrants`) for `AssetRead`, `AssetView`, `AssetDownload`, `AssetEditGet`, `AlbumRead`, `AlbumDownload`, `SharedSpaceRead`, `StackRead`, `TimelineRead` |
+| Image edits (crop, rotate, mirror) | `checkAccess` for `AssetEditCreate`, `AssetEditDelete` |
+| Add to an album or shared link; manage an album, its sharing and its photos | `checkAccess` for `AssetShare`, `AlbumUpdate`, `AlbumDelete`, `AlbumShare`, `AlbumAssetCreate`, `AlbumAssetDelete`, `AlbumUser*` |
+| Description, date, location, rating, metadata, jobs, tags, faces | `requireAssetEditAccess` / `checkAssetEditAccess`, which also set the asset response's `canEdit` |
+| Archive, unarchive, hide | `checkAssetManageAccess` at the owner gate of `AssetService.update` / `updateAll` |
+| Move to trash, restore from trash | `requireAssetTrashAccess` in `AssetService.deleteAll` and `TrashService.restoreAssets` |
+| Add to a Space the caller can edit | `requireSpaceShareAccess` |
+
+Refused to a super-administrator on another user's content: anything on a Locked asset, moving an asset into Locked, permanent deletion (a request that mixes in another user's asset is refused before anything is written), re-linking a motion photo, duplicate grouping, stacking, memories, and Space settings or membership without being a member. Upstream's `AssetUpdate`, `AssetDelete` and `AssetCopy` keep their owner-only meaning; the grants are added only at the call sites above.
+
+The trashed photo sits in its owner's trash, so the owner's trash retention still applies and the owner can restore it.
+
+`canManage`, an optional field on single-asset reads, tells the web viewer whether to show archive and trash for a photo the caller does not own. An older server omits it and the viewer shows those controls only to the owner, as before.
+
+### Web
+
+**Administration → Super-administration** lists the other active users, each linking to `/super-administration/{userId}`: that user's timeline with a banner naming the owner, and actions applied to the whole selection (add to album or Space, trash, download, rotate, date, description, location, archive). The personal views keep their owner-only filters. In the photo viewer, `canEdit` and `canManage` light up the usual edit, archive and trash controls. The navigation entry and the page appear only when `GET /gallery/super-administration/status` says the caller holds the role; an older server answers 404 and everything stays hidden.
 
 ### Role assignment
 
-`super_administrator` holds one row per assigned account, keyed to `user.id` (`ON DELETE CASCADE`, listed in `gallery-upstream-fks.json`), with the granting super-administrator (null for an operator grant) and the time. The role grants authority only while its holder is also an active, non-deleted administrator; a demoted, disabled or deleted holder keeps the row and gets nothing from it. Every request rechecks the assignment inside the same transaction that checks the context, so a revocation applies on the next request, and revoking also deletes the holder's open contexts.
+`super_administrator` holds one row per assigned account, keyed to `user.id` (`ON DELETE CASCADE`, listed in `gallery-upstream-fks.json`), with the granting super-administrator (null for an operator grant) and the time. A demoted, disabled or deleted holder keeps the row and gets nothing from it.
 
 | Path | Who | Notes |
 | --- | --- | --- |
-| `immich-admin grant-super-admin` / `revoke-super-admin` | Installation operator | Bootstrap and recovery. Grant requires an active administrator. Audited as `role.grant.operator` / `role.revoke.operator` with the subject as actor, since the operator has no Gallery identity. |
-| `PUT` / `DELETE /gallery/super-administration/roles/{id}` | A super-administrator in an active context | Grant requires an active administrator. Self-revocation is refused, so the web can never remove the last holder; the CLI can. Audited as `role.grant` / `role.revoke`. |
-| `GET /gallery/super-administration/roles` | A super-administrator in an active context | Holders (with whether the role is currently effective and who granted it) and the administrators who could receive it. |
-
-Ordinary administrators cannot see, grant or revoke the role.
+| `immich-admin grant-super-admin` / `revoke-super-admin` | Installation operator | Bootstrap and recovery. Grant requires an active administrator. Audited as `role.grant.operator` / `role.revoke.operator` with the subject as actor. |
+| `PUT /gallery/super-administration/roles/{id}` | A super-administrator | Grant requires an active administrator. Audited as `role.grant`. |
+| `DELETE /gallery/super-administration/roles/{id}` | The super-administrator who granted that role | Refused for an operator grant and for a role someone else granted; self-revocation is refused too, so the web can never remove the last holder. Audited as `role.revoke`. |
+| `GET /gallery/super-administration/roles` | A super-administrator | Holders, with whether the role is effective, who granted it and whether the caller may revoke it, and the administrators who could receive it. |
 
 ### Account protection
 
-While an account holds an assignment (effective or not), `UserAdminService.update` and `.delete` refuse, for any actor other than the account itself, a password reset, a PIN set or clear, an email change, an administrator-flag change, and deletion. Other super-administrators are included: to reset a holder's sign-in, revoke the role first (audited) or use the CLI. Name, quota, storage label, avatar and "require password change" stay available. The admin edit form always resubmits email and the administrator flag, so only a changed value counts. The guard is one call per method into `src/gallery/utils/super-administrator-protection.ts`.
+While an account holds an assignment (effective or not), `UserAdminService.update` and `.delete` refuse, for any actor other than the account itself, a password reset, a PIN set or clear, an email change, an administrator-flag change, and deletion. Other super-administrators are included. Name, quota, storage label, avatar and "require password change" stay available. The admin edit form always resubmits email and the administrator flag, so only a changed value counts. The guard is one call per method into `src/gallery/utils/super-administrator-protection.ts`.
 
-Takeover paths that do not go through these endpoints, for example an administrator pointing OAuth at an identity provider they control, are covered by the operator key: an attacker who signs in as a holder still cannot open a context without it. The host operator remains able to do anything; the role is not a confidentiality boundary against them.
+Open: without the access key, an ordinary administrator who changes the OAuth configuration to an identity provider they control could sign in as a holder. Closing it needs the caller on `SystemConfigService.updateAdminConfig`, an upstream signature, so it waits for a decision. The host operator remains able to do anything; the role is not a confidentiality boundary against them.
 
-### Context
+### Audit
 
-Entering requires the operator key, an interactive session (no API key or shared link), a Gallery client and an effective assignment. The context lasts 15 minutes, is bound to that session and account, and is replaced on re-entry. The UI keeps its token in memory only and discards it on exit or navigation.
-
-### Date correction
-
-The private photo browser lists Timeline, Archive and Hidden images from active accounts. The list, thumbnail and date endpoints share the same visibility and ownership-state restrictions. The date writer locks the photo row and stores the date, timeline timestamps and real-actor audit entry in one transaction; the sidecar write is queued after commit, and a queue failure returns a saved date with a sidecar warning. No original-file downloads, share links, deletion, bulk edits or other metadata changes are added.
+`super_administrator_audit` records role changes and every write that only the role allowed: the real actor, the content owner, the target and the operation (the `Permission`, or `asset.visibility`, `asset.trash`, `asset.restore`, `sharedSpaceAsset.create`). Reads are not recorded. A request the checks refuse records nothing; a request that filters a selection (adding several photos to an album) records the photos it was allowed to add.
 
 ### Compatibility and rollback
 
-The endpoints are internal to Gallery web and excluded from the generated OpenAPI clients. Stock Immich and existing Gallery clients keep their existing access; a new Gallery web client hides the navigation entry against a server without the capability. Downgrade or revert stops while `super_administrator_audit` holds rows: export it from PostgreSQL, clear it, then roll back. Role rows have no earlier home and are dropped on downgrade; re-grant through the CLI after upgrading again. Corrected dates stay in the standard asset and EXIF tables.
+The role endpoints are internal to Gallery web and excluded from the generated clients. `canManage` is an added optional field. Old Gallery apps and stock Immich clients keep their behaviour; the role only widens what the server allows. Downgrade or revert stops while `super_administrator_audit` holds rows: export it from PostgreSQL, clear it, then roll back. Role rows have no earlier home and are dropped on downgrade; re-grant through the CLI after upgrading again. Content changes stay in the standard asset, EXIF and album tables.
 
 ### Permission matrices
 
-`server/test/medium/specs/gallery/super-administrator.medium.spec.ts` drives the real service from truth tables written in the spec and checks the database after every denial.
+`server/test/medium/specs/gallery/super-administrator.medium.spec.ts` runs the real services from truth tables written in the spec, checks the asset row and the audit after every request, and snapshots the outcome grids. Each gate (role check, API-key exclusion, Locked exclusion, deleted-owner exclusion, permanent-delete exclusion, owner-only change gate, grantor-only and operator-only revocation) was removed once and the suite failed.
 
-| Requester (presenting the holder's context) | Completes |
-| --- | --- |
-| Holder, original login, any Space role or none | status, browse, thumbnail, date, list/grant/revoke roles, exit, enter |
-| Holder, second login | status, enter (its own context) |
-| Holder with the operator key rotated | status only (entry needs the new key) |
-| Holder with the key unset; holder via API key, shared link or stock client | nothing |
-| Revoked, demoted or deleted holder | nothing |
-| Ordinary administrator, any Space role or none; normal user, with or without a stale assignment row | nothing |
+| Requester | Other users' Timeline, Archive and Hidden photos | Locked photos | Albums, Spaces (read), timeline browse |
+| --- | --- | --- | --- |
+| Super-administrator, session | read, download, edit, archive, add to album, trash (not lock, not permanent delete) | nothing | allowed |
+| Super-administrator via API key or shared link; revoked, demoted or deactivated holder; ordinary administrator; normal user | nothing | nothing | nothing |
 
 | Actor → target | Password, PIN, email, admin flag, delete | Name, quota, storage label, force password change |
 | --- | --- | --- |
@@ -106,6 +134,8 @@ The installation operator bootstraps the first role through a server-local CLI. 
 The account boundary needs more than a new role flag. Today an ordinary administrator can reset another administrator's password/PIN or change their email. Those paths, demotion/deletion of a super-administrator account, and authentication configuration changes that could enable account takeover must respect the new boundary. Preserve ordinary administrative functions while protecting the new privileged identities and role assignments. API keys and shared links must never inherit authority from the identity of a link owner or from a spoofed client header.
 
 ## Administrative context and UI
+
+The owner replaced the explicit context with an always-on role (see Owner decisions above). The banner now appears on the user-library page; the rest of this section still holds.
 
 Provide an explicit super-administration context with a persistent banner identifying the real actor. It offers cross-user browsing and management without depending on album ownership or Space membership. Locked assets must be excluded in the server's listing, search, thumbnail, download, original-file, edit, sharing and websocket paths; the UI is not the enforcement boundary.
 

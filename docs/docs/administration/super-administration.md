@@ -1,51 +1,49 @@
 # Super-administration
 
-Super-administration is a separate role for selected administrators. It lets them browse photos across every account and correct a photo's date, without becoming the owner and without joining any album or Space. Being an administrator does not grant it: the server operator turns it on and grants it to specific administrators.
+Super-administration is a separate role for selected administrators. A super-administrator can open, edit, adjust, archive and trash any user's photos, and organize their albums, from the normal interface. Photos keep their owner, and nobody joins an album or Space to do this. Being an administrator does not grant it: the server operator grants it to specific administrators.
 
-What a super-administrator can do today:
+What a super-administrator can do with another user's photos and albums:
 
-- Browse Timeline, Archive and Hidden photos of every active account, search by file name, owner or photo ID, and view thumbnails.
-- Correct a photo's date and time. The owner keeps the photo, and Gallery records the change under the super-administrator's account.
-- Grant the role to other administrators and revoke it from them.
+- Browse a user's timeline from **Administration → Super-administration**, and open any of their photos, albums or Spaces.
+- Change a photo's date, description, location and rating, rotate or crop it, and run its jobs.
+- Archive, hide or unarchive photos, move them to trash and restore them.
+- Add photos to an album, to a shared link or to a Space they can edit, and manage other users' albums and their sharing.
+- Grant the role to other administrators, and revoke the roles they granted.
 
-Locked folder content, videos, trashed photos and photos of deleted accounts are never shown. Super-administration cannot download originals, share, delete or change other metadata.
+A super-administrator can never see or change photos in someone's locked folder, move a photo into the locked folder, or permanently delete another user's photo. Trashed photos go to their owner's trash, where the owner can restore them until the trash is emptied. Photos of deleted or deactivated accounts are not reachable.
 
-## Turning it on
+## Granting the first role
 
-1. Generate an access key:
+Grant the role to the first administrator from the [server CLI](./server-commands.md):
 
-   ```bash
-   node -p "require('node:crypto').randomBytes(32).toString('base64url')"
-   ```
+```bash
+docker exec -it immich_server immich-admin grant-super-admin
+```
 
-   Any 43-character unpadded base64url string from a secure random source works.
+The role is active as soon as it is granted: there is no separate switch or key. The administrator sees **Super-administration** under **Administration**.
 
-2. Add it to your `.env` file as `GALLERY_SUPER_ADMIN_KEY=<key>` and restart the stack.
+## Browsing a user's library
 
-3. Grant the role to the first administrator from the [server CLI](./server-commands.md):
-
-   ```bash
-   docker exec -it immich_server immich-admin grant-super-admin
-   ```
-
-4. Give the key to that administrator through a separate channel. It is not their password.
-
-The administrator then opens **Administration → Super-administration**, enters the key and works in a 15-minute session. The banner at the top shows that the session is active. **Exit super-administration** ends it immediately, and leaving the page ends it too.
-
-To turn super-administration off everywhere, remove `GALLERY_SUPER_ADMIN_KEY` and restart. Changing the key ends every open session.
+**Administration → Super-administration** lists the other active users. Choosing one opens their timeline, with a banner naming the owner. Select photos to add them to an album or Space, move them to trash, download them, or use the menu to rotate, change the date, description or location, or archive them. In the photo viewer, the usual edit, archive and trash controls appear for photos a super-administrator may change.
 
 ## Granting and revoking
 
-Inside an active session, the **Super-administrators** panel lists the accounts that hold the role and lets a super-administrator grant it to another administrator or revoke it. A revocation takes effect on the revoked account's next request. Nobody can revoke their own role from the web app; ask another super-administrator, or use `immich-admin revoke-super-admin`, which is also the way back in if every holder is locked out.
+The **Super-administrators** panel lists the accounts that hold the role and lets a super-administrator grant it to another administrator. Each super-administrator can revoke only the roles they granted. A role the server operator granted with the CLI can only be revoked with the CLI:
 
-Only active administrators can hold the role. If a holder is demoted or their account is deleted, the role stops working until they are an active administrator again.
+```bash
+docker exec -it immich_server immich-admin revoke-super-admin
+```
+
+The CLI is also the way back in if every holder is locked out. A revocation takes effect on the revoked account's next request. Nobody can revoke their own role from the web app.
+
+Only active administrators can hold the role. If a holder is demoted or their account is deactivated, the role stops working until they are an active administrator again.
 
 ## Protected accounts
 
 While an account holds the role, no other administrator can reset its password or PIN code, change its email, remove its admin status or delete it from **Administration → Users**. This includes other super-administrators. Revoke the role first, then make the change. Name, quota, storage label and "require password change" can still be edited.
 
-The access key protects against the remaining ways someone could sign in as a super-administrator, for example by changing the OAuth configuration: without the key they still cannot open a session. Anyone with access to the server itself or its database is outside this protection.
+Anyone who can change the server's OAuth settings could still sign in as a super-administrator through an identity provider they control, and anyone with access to the server itself or its database is outside this protection. Grant administrator access accordingly.
 
 ## Audit
 
-Every session start and end, date change, grant and revocation is recorded in the `super_administrator_audit` table with the acting account, the affected account or photo owner, and the time. Gallery refuses to roll back to an earlier release, or to [switch back to Immich](/guides/switch-back-to-immich), while that table has rows. Export it from PostgreSQL first, then clear it.
+Every grant and revocation, and every change a super-administrator makes to another user's content, is recorded in the `super_administrator_audit` table with the acting account, the content owner, the photo or album, the operation and the time. Gallery refuses to roll back to an earlier release, or to [switch back to Immich](/guides/switch-back-to-immich), while that table has rows. Export it from PostgreSQL first, then clear it.
