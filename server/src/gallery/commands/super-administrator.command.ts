@@ -22,9 +22,6 @@ export class GrantSuperAdminCommand extends CommandRunner {
       const email = await askEmail(this.inquirer);
       const changed = await this.service.grantFromOperator(email);
       console.log(changed ? `Super-administration granted to ${email}` : `${email} already holds super-administration`);
-      if (!process.env.GALLERY_SUPER_ADMIN_KEY) {
-        console.log('Set GALLERY_SUPER_ADMIN_KEY and restart the server before the role can be used.');
-      }
     } catch (error) {
       console.error(error instanceof Error ? error.message : error);
       console.error('Unable to grant super-administration');
