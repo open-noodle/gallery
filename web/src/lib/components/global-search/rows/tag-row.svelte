@@ -1,12 +1,17 @@
 <script lang="ts">
-  import type { TagResponseDto } from '@immich/sdk';
+  import type { PaletteTag } from '#lib/managers/global-search-manager.svelte.ts';
+  import { tagSubtitle } from '#lib/utils/palette-tag.ts';
   import { Icon } from '@immich/ui';
   import { mdiTag } from '@mdi/js';
+  import { t } from 'svelte-i18n';
 
   interface Props {
-    item: TagResponseDto;
+    item: PaletteTag;
   }
   let { item }: Props = $props();
+
+  // Parent path and, for someone else's tag, its owner: tags sharing a name differ (#915).
+  const subtitle = $derived(tagSubtitle(item, $t('shared')));
 </script>
 
 <div
@@ -21,5 +26,8 @@
   </div>
   <div class="min-w-0 flex-1">
     <div class="truncate text-sm font-medium">{item.name}</div>
+    {#if subtitle}
+      <div class="truncate text-xs text-gray-500 dark:text-gray-400" data-testid="tag-subtitle">{subtitle}</div>
+    {/if}
   </div>
 </div>

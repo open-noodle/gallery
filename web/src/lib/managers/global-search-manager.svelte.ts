@@ -56,6 +56,7 @@ import {
   searchPerson,
   searchPlaces,
   searchSmart,
+  searchUsers,
   type AlbumNameDto,
   type MetadataSearchDto,
   type PersonResponseDto,
@@ -158,6 +159,9 @@ const ALBUMS_TOP_N = 5;
 // Slice size for the spaces section. Same rationale as ALBUMS_TOP_N — pin the
 // buildProviders `topN` and the runSpaces slice to a single source of truth.
 const SPACES_TOP_N = 5;
+/** A palette tag: `isOthers` marks a tag owned by someone else, `ownerName` names them when the server says (#915). */
+export type PaletteTag = TagResponseDto & { isOthers?: boolean; ownerName?: string };
+
 // Per-provider fetch timeout. Smart search on CPU-only ML (e.g. Mac mini M1) can
 // take 6–8s for text encode; 15s gives cold-cache runs headroom without stranding
 // a stuck fetch indefinitely.
@@ -436,7 +440,7 @@ export class GlobalSearchManager {
     return this._batchInFlightStartedAt;
   }
 
-  private tagsCache: TagResponseDto[] | null = null;
+  private tagsCache: PaletteTag[] | null = null;
   private tagsDisabled = false;
   private storageListener?: (e: StorageEvent) => void;
   private mlProbed = false;
@@ -1311,7 +1315,13 @@ export class GlobalSearchManager {
       case 'tag': {
         return {
           kind: 'tag',
-          data: { id: entry.tagId, name: entry.label } as unknown,
+          data: {
+            id: entry.tagId,
+            name: entry.label,
+            value: entry.value,
+            isOthers: entry.isOthers,
+            ownerName: entry.ownerName,
+          } as unknown,
         };
       }
       case 'query':
@@ -1963,13 +1973,16 @@ export class GlobalSearchManager {
         break;
       }
       case 'tag': {
-        const t = item as { id: string; name?: string };
+        const t = item as Partial<PaletteTag> & { id: string };
         addEntry({
           kind: 'tag',
           id: `tag:${t.id}`,
           tagId: t.id,
           label: t.name ?? '',
           lastUsed: now,
+          value: t.value,
+          isOthers: t.isOthers,
+          ownerName: t.ownerName,
         });
         this.navigateToTagResults(t.id, t.name ?? '');
         break;
@@ -2830,6 +2843,30 @@ export class GlobalSearchManager {
     };
   }
 
+  // #915: GET /tags also lists tags on photos shared through a space, so two tags can share a name. Mark each tag
+  // that is someone else's, with its owner's name where the server lists users to this viewer (`publicUsers`).
+  // An older server sends no `ownerId`: every tag then reads as the viewer's own, as before.
+  private async markTagOwners(tags: TagResponseDto[], signal: AbortSignal): Promise<PaletteTag[]> {
+    const me = authManager.authenticated ? authManager.user.id : undefined;
+    const isOthers = (tag: TagResponseDto) => !!me && !!tag.ownerId && tag.ownerId !== me;
+    if (tags.every((tag) => !isOthers(tag))) {
+      return tags;
+    }
+    // A plain lookup built once per cache fill, never mutated after: no reactivity wanted.
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity
+    let names = new Map<string, string>();
+    try {
+      const users = await searchUsers({ signal });
+      // eslint-disable-next-line svelte/prefer-svelte-reactivity
+      names = new Map(users.map((user) => [user.id, user.name]));
+    } catch (error: unknown) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        throw error;
+      }
+    }
+    return tags.map((tag) => (isOthers(tag) ? { ...tag, isOthers: true, ownerName: names.get(tag.ownerId!) } : tag));
+  }
+
   private async runTagsProvider(query: string, signal: AbortSignal): Promise<ProviderStatus<TagResponseDto>> {
     if (this.tagsDisabled) {
       return tagCacheTooLarge;
@@ -2846,7 +2883,7 @@ export class GlobalSearchManager {
         if (all.length > 5000) {
           console.warn(`[cmdk] tag cache is large (${all.length} entries)`);
         }
-        this.tagsCache = all;
+        this.tagsCache = await this.markTagOwners(all, signal);
       } catch (error: unknown) {
         if (error instanceof Error && error.name === 'AbortError') {
           throw error;

@@ -78,7 +78,8 @@ select
   "tag"."createdAt",
   "tag"."updatedAt",
   "tag"."color",
-  "tag"."parentId"
+  "tag"."parentId",
+  "tag"."userId"
 from
   "tag"
 where

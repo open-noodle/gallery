@@ -26,7 +26,7 @@ import { upsertTags } from 'src/utils/tag.js';
 export class TagService extends BaseService {
   async getAll(auth: AuthDto) {
     const tags = await this.tagRepository.getAll(auth.user.id);
-    return tags.map((tag) => mapTag(tag));
+    return tags.map((tag) => ({ ...mapTag(tag), ownerId: tag.userId }));
   }
 
   async get(auth: AuthDto, id: string): Promise<TagResponseDto> {

@@ -1,7 +1,7 @@
 import { createZodDto } from 'nestjs-zod';
 import z from 'zod';
 import { Tag } from 'src/database.js';
-import { GalleryTagBulkAssetsResponseExtension } from 'src/gallery/dtos/tag.dto.js';
+import { GalleryTagBulkAssetsResponseExtension, GalleryTagResponseExtension } from 'src/gallery/dtos/tag.dto.js';
 import type { MaybeDehydrated } from 'src/types.js';
 import { asDateTimeString } from 'src/utils/date.js';
 import { hexColor } from 'src/validation.js';
@@ -59,6 +59,7 @@ export const TagResponseSchema = z
     // TODO: use `isoDatetimeToDate` when using `ZodSerializerDto` on the controllers.
     updatedAt: z.string().meta({ format: 'date-time' }).describe('Last update date'),
     color: z.string().optional().describe('Tag color (hex)'),
+    ...GalleryTagResponseExtension,
   })
   .meta({ id: 'TagResponseDto' });
 

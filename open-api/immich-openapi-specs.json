@@ -50599,6 +50599,12 @@
             "description": "Tag name",
             "type": "string"
           },
+          "ownerId": {
+            "description": "ID of the user who owns the tag. Set by GET /tags, which also lists tags on assets shared with the caller through a space, so two tags can share a name (#915). Absent on other endpoints and on older servers.",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
           "parentId": {
             "description": "Parent tag ID",
             "type": "string"
