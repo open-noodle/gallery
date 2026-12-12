@@ -162,6 +162,10 @@ const SPACES_TOP_N = 5;
 // take 6–8s for text encode; 15s gives cold-cache runs headroom without stranding
 // a stuck fetch indefinitely.
 const PROVIDER_TIMEOUT_MS = 15_000;
+
+// How long typing must pause before the palette queries the server. Every batch runs a
+// smart-search CLIP encode, so a short pause sent one query per keystroke (#1240).
+export const SEARCH_DEBOUNCE_MS = 300;
 // Narrow literal type so it can be assigned to both `ProviderStatus<unknown>` and
 // `ProviderStatus<NavigationItem>` without the generic T widening fighting the assignment.
 // Frozen so a future engineer cannot accidentally mutate the shared reference and
@@ -431,7 +435,7 @@ export class GlobalSearchManager {
   at debounce-fire time, not setQuery time — the debounce would eat most of the
   component-side 200ms grace window otherwise.
   */
-  private _batchInFlightStartedAt = 0;
+  private _batchInFlightStartedAt = $state(0);
   get batchInFlightStartedAt() {
     return this._batchInFlightStartedAt;
   }
@@ -665,7 +669,7 @@ export class GlobalSearchManager {
   /**
   Synchronously filter NAVIGATION_ITEMS for a payload under a given scope. Thin wrapper
   around `filterNavAndCommands` that slices the navigation array to `providers.navigation.topN`.
-  Runs on every keystroke off the main path — bypasses the 150 ms debounce.
+  Runs on every keystroke off the main path — bypasses the debounce.
   */
   private runNavigationProvider(payload: string, scope: Scope): ProviderStatus<NavigationItem> {
     const { navigation } = this.filterNavAndCommands(payload, scope);
@@ -1571,7 +1575,7 @@ export class GlobalSearchManager {
             this.liveTypedSearchController = null;
           }
         });
-    }, 150);
+    }, SEARCH_DEBOUNCE_MS);
   }
 
   private updateActiveTypedSearchToken() {
@@ -2184,7 +2188,7 @@ export class GlobalSearchManager {
 
     if (this.debounceTimer !== null) {
       this.clearDebounce();
-      this.debounceTimer = setTimeout(() => this.runBatch(this.query, this.mode), 150);
+      this.debounceTimer = setTimeout(() => this.runBatch(this.query, this.mode), SEARCH_DEBOUNCE_MS);
       return;
     }
     if (this.query.trim() === '') {
@@ -2530,7 +2534,7 @@ export class GlobalSearchManager {
     // SWR (stale-while-revalidate): only flip sections that are NOT already 'ok' to
     // loading. Preserving ok content across keystrokes fixes the jitter bug where the
     // palette flashed skeletons between every character. Scope-aware: non-scope
-    // sections reset to idle synchronously so the 150ms debounce window doesn't flash
+    // sections reset to idle synchronously so the debounce window doesn't flash
     // stale photo results under an @ scope. (`Array.includes` over a tiny tuple — not
     // a Set — to satisfy svelte/prefer-svelte-reactivity.)
     const inScope = ENTITY_KEYS_BY_SCOPE[this.scope];
@@ -2547,7 +2551,7 @@ export class GlobalSearchManager {
         this.sections[key] = { status: 'loading' };
       }
     }
-    // Navigation runs synchronously on every keystroke, bypassing the 150ms debounce.
+    // Navigation runs synchronously on every keystroke, bypassing the debounce.
     // It's a pure in-memory scan — no rate-limit or network concern. runBatch does NOT
     // iterate over navigation; its async dispatch tuple is
     // `photos/people/places/tags/albums/spaces`. Pass `(payload, scope)` so the
@@ -2570,13 +2574,13 @@ export class GlobalSearchManager {
     this.reconcileCursor();
 
     this.batchInFlight = true;
-    // During the 150ms debounce window, `batchInFlight` is true but no request has
+    // During the debounce window, `batchInFlight` is true but no request has
     // actually fired. We want the component-side 200ms grace check
     // `now - batchInFlightStartedAt > 200` to be FALSE so the stripe stays hidden.
     // Setting startedAt to +Infinity makes `now - Infinity = -Infinity`, which is not
     // greater than 200. runBatch overwrites this with `performance.now()` at fire-time.
     this._batchInFlightStartedAt = Infinity;
-    this.debounceTimer = setTimeout(() => this.runBatch(text, this.mode), 150);
+    this.debounceTimer = setTimeout(() => this.runBatch(text, this.mode), SEARCH_DEBOUNCE_MS);
   }
 
   protected runBatch(_text: string, mode: SearchMode) {
@@ -2984,7 +2988,7 @@ export class GlobalSearchManager {
     };
 
     // Navigation provider is a stub. Task 10 wires runNavigationProvider into setQuery
-    // directly (synchronous, bypassing the 150ms debounce). runBatch iterates only the
+    // directly (synchronous, bypassing the debounce). runBatch iterates only the
     // entity + albums + spaces keys — navigation is explicitly excluded — so this stub
     // is never invoked at runtime. It exists to satisfy the `Record<keyof Sections,
     // Provider>` contract. Regression test in Task 12 pins this.
