@@ -1,5 +1,7 @@
 <script lang="ts">
+  import SuperAdministrationActivity from '#lib/gallery/super-administration/SuperAdministrationActivity.svelte';
   import SuperAdministrationRoles from '#lib/gallery/super-administration/SuperAdministrationRoles.svelte';
+  import SuperAdministrationSpaces from '#lib/gallery/super-administration/SuperAdministrationSpaces.svelte';
   import { searchUsersAdminQuery } from '#lib/queries/user-admin.query.ts';
   import { Route } from '#lib/route.ts';
   import { UserStatus } from '@immich/sdk';
@@ -54,6 +56,10 @@
       </ul>
     {/if}
   </section>
+
+  <SuperAdministrationSpaces />
+
+  <SuperAdministrationActivity />
 
   <SuperAdministrationRoles {actorId} {onExpire} />
 </div>

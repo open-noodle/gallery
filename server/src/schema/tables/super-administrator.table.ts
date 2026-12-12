@@ -2,12 +2,24 @@ import {
   Column,
   CreateDateColumn,
   ForeignKeyColumn,
+  Index,
   PrimaryGeneratedColumn,
   Table,
   type Generated,
   type Timestamp,
 } from '@immich/sql-tools';
 import { UserTable } from 'src/schema/tables/user.table.js';
+
+// What a log entry adds to its operation: the fields an edit set, the member and role a membership change affected, the
+// number of photos added or removed, the album a Space link concerned, or the name of something since deleted.
+export type SuperAdministratorAuditDetails = {
+  fields?: string[];
+  userId?: string;
+  role?: string;
+  count?: number;
+  albumId?: string;
+  name?: string;
+};
 
 @Table('super_administrator')
 export class SuperAdministratorTable {
@@ -24,6 +36,7 @@ export class SuperAdministratorTable {
 }
 
 @Table('super_administrator_audit')
+@Index({ columns: ['createdAt'] })
 export class SuperAdministratorAuditTable {
   @PrimaryGeneratedColumn()
   id!: Generated<string>;
@@ -44,6 +57,10 @@ export class SuperAdministratorAuditTable {
   // super-administrator grant allowed on another user's content.
   @Column({ type: 'text' })
   operation!: string;
+
+  // What changed, where the operation alone does not say (SuperAdministratorAuditDetails).
+  @Column({ type: 'jsonb', nullable: true })
+  details!: SuperAdministratorAuditDetails | null;
 
   @CreateDateColumn()
   createdAt!: Generated<Timestamp>;
