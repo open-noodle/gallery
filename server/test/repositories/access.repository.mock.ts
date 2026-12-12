@@ -115,5 +115,15 @@ export const newAccessRepositoryMock = (): IAccessRepositoryMock => {
       checkMemberAccess: vitest.fn().mockResolvedValue(new Set()),
       checkTagAccess: vitest.fn().mockResolvedValue(new Set()),
     },
+
+    superAdministrator: {
+      isActive: vitest.fn().mockResolvedValue(false),
+      checkAssets: vitest.fn().mockResolvedValue(new Map()),
+      checkAlbums: vitest.fn().mockResolvedValue(new Map()),
+      checkUsers: vitest.fn().mockResolvedValue(new Map()),
+      checkSpaces: vitest.fn().mockResolvedValue(new Map()),
+      checkStacks: vitest.fn().mockResolvedValue(new Map()),
+      audit: vitest.fn().mockResolvedValue(undefined),
+    },
   };
 };

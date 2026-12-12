@@ -1,30 +1,48 @@
-import { BadRequestException, ForbiddenException, HttpException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, HttpException } from '@nestjs/common';
 import { Kysely } from 'kysely';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import type { UserAdminUpdateDto } from 'src/dtos/user.dto.js';
-import { AssetFileType, AssetType, AssetVisibility, JobName, SharedSpaceRole, UserStatus } from 'src/enum.js';
+import { AssetStatus, AssetVisibility, Permission, SharedSpaceRole, UserStatus } from 'src/enum.js';
+import { GalleryDuplicateRepository } from 'src/gallery/repositories/gallery-duplicate.repository.js';
 import { SuperAdministratorRepository } from 'src/gallery/repositories/super-administrator.repository.js';
 import { SuperAdministratorService } from 'src/gallery/services/super-administrator.service.js';
+import { requireSpaceShareAccess } from 'src/gallery/utils/access-grants.js';
+import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
+import { AssetEditRepository } from 'src/repositories/asset-edit.repository.js';
+import { AssetFavoriteRepository } from 'src/repositories/asset-favorite.repository.js';
+import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
+import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { CryptoRepository } from 'src/repositories/crypto.repository.js';
+import { DuplicateRepository } from 'src/repositories/duplicate.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { MapRepository } from 'src/repositories/map.repository.js';
+import { OcrRepository } from 'src/repositories/ocr.repository.js';
+import { PartnerRepository } from 'src/repositories/partner.repository.js';
+import { PersonRepository } from 'src/repositories/person.repository.js';
+import { SharedLinkAssetRepository } from 'src/repositories/shared-link-asset.repository.js';
+import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
+import { StackRepository } from 'src/repositories/stack.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
+import { TrashRepository } from 'src/repositories/trash.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
+import { WebsocketRepository } from 'src/repositories/websocket.repository.js';
 import { DB } from 'src/schema/index.js';
+import { AssetService } from 'src/services/asset.service.js';
+import { BaseService } from 'src/services/base.service.js';
+import { TimelineService } from 'src/services/timeline.service.js';
+import { TrashService } from 'src/services/trash.service.js';
 import { UserAdminService } from 'src/services/user-admin.service.js';
+import { checkAccess } from 'src/utils/access.js';
 import { newMediumService } from 'test/medium.factory.js';
 import { factory } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
-const before = '2020-01-02T03:04:05Z';
-const correction = '2024-06-07T08:09:10+02:00';
-const query = { search: '', page: 0 };
-const key = randomBytes(32).toString('base64url');
 let database: Kysely<DB>;
 
 beforeAll(async () => {
@@ -32,24 +50,48 @@ beforeAll(async () => {
 });
 
 afterAll(async () => database?.destroy());
-afterEach(() => vi.unstubAllEnvs());
 
-const setup = async () => {
-  const { ctx, sut } = newMediumService(SuperAdministratorService, {
+const newContext = () => {
+  const { ctx } = newMediumService(BaseService, {
     database,
-    real: [SuperAdministratorRepository, UserRepository],
-    mock: [JobRepository, LoggingRepository, StorageRepository],
+    real: [
+      AccessRepository,
+      AlbumRepository,
+      AssetEditRepository,
+      AssetFavoriteRepository,
+      AssetJobRepository,
+      AssetRepository,
+      ConfigRepository,
+      DuplicateRepository,
+      GalleryDuplicateRepository,
+      PartnerRepository,
+      PersonRepository,
+      SharedLinkAssetRepository,
+      SharedSpaceRepository,
+      StackRepository,
+      SuperAdministratorRepository,
+      SystemMetadataRepository,
+      TrashRepository,
+      UserRepository,
+    ],
+    mock: [
+      EventRepository,
+      JobRepository,
+      LoggingRepository,
+      MapRepository,
+      OcrRepository,
+      StorageRepository,
+      WebsocketRepository,
+    ],
   });
-  const repository = ctx.get(SuperAdministratorRepository);
-  const jobs = ctx.getMock(JobRepository);
-  jobs.queue.mockResolvedValue();
-  const { user: actor } = await ctx.newUser({ isAdmin: true });
-  const { user: owner } = await ctx.newUser({ isAdmin: false });
-  await repository.grantFromOperator(actor.id);
-  const auth = factory.auth({ user: { id: actor.id, isAdmin: true }, session: {} });
-  vi.stubEnv('GALLERY_SUPER_ADMIN_KEY', key);
-  return { ctx, sut, repository, jobs, actor, owner, auth };
+  ctx.getMock(EventRepository).emit.mockResolvedValue();
+  ctx.getMock(JobRepository).queue.mockResolvedValue();
+  ctx.getMock(JobRepository).queueAll.mockResolvedValue();
+  ctx.getMock(WebsocketRepository).clientSend.mockReturnValue();
+  return ctx;
 };
+
+type Context = ReturnType<typeof newContext>;
 
 const audit = (actorId: string) =>
   // Each operation commits in its own transaction, so createdAt (the transaction start) orders them.
@@ -60,384 +102,465 @@ const audit = (actorId: string) =>
     .orderBy('createdAt')
     .execute();
 
+const contentAudit = (actorId: string) =>
+  audit(actorId).then((rows) => rows.filter(({ operation }) => !operation.startsWith('role.')));
+
 const holders = async () => {
   const rows = await database.selectFrom('super_administrator').select('userId').execute();
   return rows.map(({ userId }) => userId).toSorted();
 };
 
-const readDate = async (assetId: string) => {
-  const exif = await database
-    .selectFrom('asset_exif')
-    .select('dateTimeOriginal')
-    .where('assetId', '=', assetId)
-    .executeTakeFirstOrThrow();
-  return exif.dateTimeOriginal;
-};
-
 const operations = (actorId: string) => audit(actorId).then((rows) => rows.map(({ operation }) => operation));
 
-const asUser = (id: string, isAdmin: boolean) => factory.auth({ user: { id, isAdmin }, session: {} });
+const requesters = [
+  'super-administrator',
+  'super-administrator / api key',
+  'super-administrator / shared link',
+  'revoked super-administrator',
+  'demoted super-administrator',
+  'deactivated super-administrator',
+  'ordinary administrator',
+  'normal user',
+] as const;
+type Requester = (typeof requesters)[number];
 
-describe('super-administration role and context', () => {
-  // Truth table, written independently of the service: the operations each requester completes when it presents the
-  // context the role holder opened in its original login. `enter` uses the requester's own login and the operator key.
-  const requests = ['status', 'list', 'thumbnail', 'date', 'roles', 'grant', 'revoke', 'exit', 'enter'] as const;
-  type Operation = (typeof requests)[number];
-  const all = [...requests];
-  const truth: Record<string, Operation[]> = {
-    'holder / original login / space owner': all,
-    'holder / original login / space editor': all,
-    'holder / original login / space viewer': all,
-    'holder / original login / non-member': all,
-    'holder / second login': ['status', 'enter'],
-    'holder / operator key unset': [],
-    'holder / operator key rotated': ['status'],
-    'holder / api key': [],
-    'holder / shared link': [],
-    'holder / stock client': [],
-    'revoked holder': [],
-    'demoted holder': [],
-    'deleted holder': [],
-    'ordinary administrator / space owner': [],
-    'ordinary administrator / space editor': [],
-    'ordinary administrator / space viewer': [],
-    'ordinary administrator / non-member': [],
-    'normal user with a stale assignment': [],
-    'normal user': [],
+const newRequester = async (ctx: Context, requester: Requester): Promise<AuthDto> => {
+  const repository = ctx.get(SuperAdministratorRepository);
+  const isAdmin = requester !== 'normal user';
+  const { user } = await ctx.newUser({ isAdmin });
+  if (requester.includes('super-administrator')) {
+    await repository.grantFromOperator(user.id);
+  }
+  switch (requester) {
+    case 'revoked super-administrator': {
+      await repository.revokeFromOperator(user.id);
+
+      break;
+    }
+    case 'demoted super-administrator': {
+      await database.updateTable('user').set({ isAdmin: false }).where('id', '=', user.id).execute();
+
+      break;
+    }
+    case 'deactivated super-administrator': {
+      await database.updateTable('user').set({ status: UserStatus.Deleted }).where('id', '=', user.id).execute();
+
+      break;
+    }
+    // No default
+  }
+  const demoted = requester === 'demoted super-administrator';
+  switch (requester) {
+    case 'super-administrator / api key': {
+      return factory.auth({ user: { id: user.id, isAdmin }, apiKey: {} });
+    }
+    case 'super-administrator / shared link': {
+      return factory.auth({ user: { id: user.id, isAdmin }, sharedLink: { allowUpload: true, allowDownload: true } });
+    }
+    default: {
+      return factory.auth({ user: { id: user.id, isAdmin: isAdmin && !demoted }, session: {} });
+    }
+  }
+};
+
+const assetState = (id: string) =>
+  database
+    .selectFrom('asset')
+    .leftJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
+    .select(['asset.ownerId', 'asset.visibility', 'asset.deletedAt', 'asset.status', 'asset_exif.description'])
+    .where('asset.id', '=', id)
+    .executeTakeFirstOrThrow();
+
+type Outcome = 'allowed' | 'denied';
+
+const attempt = async (action: () => Promise<unknown>): Promise<Outcome> => {
+  try {
+    await action();
+    return 'allowed';
+  } catch (error) {
+    expect(error).toBeInstanceOf(HttpException);
+    return 'denied';
+  }
+};
+
+describe('super-administrator access to other users content', () => {
+  const states = ['timeline', 'archive', 'hidden', 'locked'] as const;
+  const contentOperations = [
+    'read',
+    'download',
+    'edit',
+    'archive',
+    'move to locked',
+    'add to album',
+    'trash',
+    'delete permanently',
+  ] as const;
+  type ContentOperation = (typeof contentOperations)[number];
+
+  // Truth table, written independently of the grants: only an active super-administrator signed in with a session
+  // reaches another user's content, never Locked content, and never to lock it or delete it permanently.
+  const superAdministratorOperations = new Set<ContentOperation>([
+    'read',
+    'download',
+    'edit',
+    'archive',
+    'add to album',
+    'trash',
+  ]);
+  const expected = (requester: Requester, state: (typeof states)[number], operation: ContentOperation): Outcome =>
+    requester === 'super-administrator' && state !== 'locked' && superAdministratorOperations.has(operation)
+      ? 'allowed'
+      : 'denied';
+
+  // The audit entries each allowed write leaves: archiving passes the edit check and then the visibility check.
+  const auditOperations: Partial<Record<ContentOperation, string[]>> = {
+    edit: [Permission.AssetUpdate],
+    archive: [Permission.AssetUpdate, 'asset.visibility'],
+    'add to album': [Permission.AssetShare],
+    trash: ['asset.trash'],
   };
 
-  it('grants every operation only to an active holder with the operator key in the login that entered', async () => {
+  it('grants each operation exactly as the truth table says and leaves denied assets unchanged', async () => {
     const grid: string[] = [];
-    for (const [requester, allowedOperations] of Object.entries(truth)) {
-      const { ctx, sut, repository, jobs, actor, owner, auth } = await setup();
-      const { user: otherHolder } = await ctx.newUser({ isAdmin: true });
-      const { user: candidate } = await ctx.newUser({ isAdmin: true });
-      const { user: ordinary } = await ctx.newUser({ isAdmin: true });
-      await repository.grantFromOperator(otherHolder.id);
-      const { space } = await ctx.newSharedSpace({ createdById: owner.id });
-      await ctx.newSharedSpaceMember({ spaceId: space.id, userId: owner.id, role: SharedSpaceRole.Owner });
-      const { asset } = await ctx.newAsset({ ownerId: owner.id });
-      await ctx.newExif({ assetId: asset.id, dateTimeOriginal: new Date(before) });
-      await ctx.newSharedSpaceAsset({ spaceId: space.id, assetId: asset.id, addedById: owner.id });
-      await ctx.newAssetFile({ assetId: asset.id, type: AssetFileType.Thumbnail, path: `/tmp/${asset.id}.jpg` });
-      const { token } = await sut.enter(auth, key);
+    for (const requester of requesters) {
+      for (const state of states) {
+        const ctx = newContext();
+        const { user: owner } = await ctx.newUser();
+        const auth = await newRequester(ctx, requester);
+        const assets = ctx.getService(AssetService);
+        const access = ctx.get(AccessRepository);
+        const run: Record<ContentOperation, (id: string) => Promise<unknown>> = {
+          read: (id) => assets.get(auth, id),
+          download: (id) => checkAccessOrFail(access, auth, Permission.AssetDownload, id),
+          edit: (id) => assets.update(auth, id, { description: 'edited by an administrator' }),
+          archive: (id) => assets.updateAll(auth, { ids: [id], visibility: AssetVisibility.Archive }),
+          'move to locked': (id) => assets.updateAll(auth, { ids: [id], visibility: AssetVisibility.Locked }),
+          'add to album': (id) => checkAccessOrFail(access, auth, Permission.AssetShare, id),
+          trash: (id) => assets.deleteAll(auth, { ids: [id] }),
+          'delete permanently': (id) => assets.deleteAll(auth, { ids: [id], force: true }),
+        };
 
-      const spaceRole = requester.match(/space (owner|editor|viewer)$/)?.[1] as SharedSpaceRole | undefined;
-      const member = requester.startsWith('ordinary') ? ordinary.id : actor.id;
-      if (spaceRole) {
-        await ctx.newSharedSpaceMember({ spaceId: space.id, userId: member, role: spaceRole });
-      }
+        for (const operation of contentOperations) {
+          const { asset } = await ctx.newAsset({ ownerId: owner.id, visibility: state as AssetVisibility });
+          await ctx.newExif({ assetId: asset.id, description: 'original' });
+          const before = await assetState(asset.id);
+          const priorAudit = await contentAudit(auth.user.id);
 
-      let principal: AuthDto = auth;
-      switch (requester) {
-        case 'holder / second login': {
-          principal = factory.auth({ user: auth.user, session: {} });
-          break;
-        }
-        case 'holder / operator key unset': {
-          vi.stubEnv('GALLERY_SUPER_ADMIN_KEY', undefined);
-          break;
-        }
-        case 'holder / operator key rotated': {
-          vi.stubEnv('GALLERY_SUPER_ADMIN_KEY', randomBytes(32).toString('base64url'));
-          break;
-        }
-        case 'holder / api key': {
-          principal = factory.auth({ user: auth.user, apiKey: {} });
-          break;
-        }
-        case 'holder / shared link': {
-          principal = factory.auth({ user: auth.user, sharedLink: {} });
-          break;
-        }
-        case 'holder / stock client': {
-          principal = { ...auth, stockClient: true };
-          break;
-        }
-        case 'revoked holder': {
-          await repository.revokeFromOperator(actor.id);
-          break;
-        }
-        case 'demoted holder': {
-          await database.updateTable('user').set({ isAdmin: false }).where('id', '=', actor.id).execute();
-          principal = { ...auth, user: { ...auth.user, isAdmin: false } };
-          break;
-        }
-        case 'deleted holder': {
-          await database
-            .updateTable('user')
-            .set({ status: UserStatus.Deleted, deletedAt: new Date() })
-            .where('id', '=', actor.id)
-            .execute();
-          break;
-        }
-        case 'normal user with a stale assignment': {
-          await database.insertInto('super_administrator').values({ userId: owner.id, grantedById: null }).execute();
-          principal = asUser(owner.id, false);
-          break;
-        }
-        case 'normal user': {
-          principal = asUser(owner.id, false);
-          break;
-        }
-        default: {
-          if (requester.startsWith('ordinary administrator')) {
-            principal = asUser(ordinary.id, true);
+          const outcome = await attempt(() => run[operation](asset.id));
+          const label = `${requester} / ${state}: ${operation}`;
+          expect(outcome, label).toBe(expected(requester, state, operation));
+          grid.push(`${label} = ${outcome}`);
+
+          const after = await assetState(asset.id);
+          const allAudit = await contentAudit(auth.user.id);
+          const newAudit = allAudit.slice(priorAudit.length);
+          expect(after.ownerId, label).toBe(owner.id);
+          if (outcome === 'denied') {
+            expect(after, label).toEqual(before);
+            expect(newAudit, label).toEqual([]);
+            continue;
           }
+          switch (operation) {
+            case 'edit': {
+              expect(after.description, label).toBe('edited by an administrator');
+              break;
+            }
+            case 'archive': {
+              expect(after.visibility, label).toBe(AssetVisibility.Archive);
+              break;
+            }
+            case 'trash': {
+              expect(after.status, label).toBe(AssetStatus.Trashed);
+              expect(after.deletedAt, label).not.toBeNull();
+              break;
+            }
+            default: {
+              expect(after, label).toEqual(before);
+            }
+          }
+          expect(
+            newAudit.map(({ operation, ownerId, targetId }) => ({ operation, ownerId, targetId })),
+            label,
+          ).toEqual(
+            (auditOperations[operation] ?? []).map((name) => ({
+              operation: name,
+              ownerId: owner.id,
+              targetId: asset.id,
+            })),
+          );
         }
       }
-      const auditBefore = await operations(actor.id);
-      const holdersBefore = await holders();
-
-      const attempt = async (operation: Operation): Promise<boolean> => {
-        const run = {
-          status: async () => {
-            const status = await sut.status(principal);
-            return status.available;
-          },
-          list: async () => !!(await sut.list(principal, token, { ...query, search: asset.id })),
-          thumbnail: async () => !!(await sut.thumbnail(principal, token, asset.id)),
-          date: async () => !!(await sut.updateDate(principal, token, asset.id, { dateTimeOriginal: correction })),
-          roles: async () => !!(await sut.listRoles(principal, token)),
-          grant: async () => {
-            const result = await sut.grant(principal, token, candidate.id);
-            return result.changed;
-          },
-          revoke: async () => {
-            const result = await sut.revoke(principal, token, otherHolder.id);
-            return result.changed;
-          },
-          exit: async () => {
-            await sut.exit(principal, token);
-            return true;
-          },
-          enter: async () => !!(await sut.enter(principal, key)),
-        }[operation];
-        try {
-          return await run();
-        } catch (error) {
-          expect(error).toBeInstanceOf(ForbiddenException);
-          return false;
-        }
-      };
-
-      const outcome: Operation[] = [];
-      for (const operation of requests) {
-        if (await attempt(operation)) {
-          outcome.push(operation);
-        }
-      }
-      expect(outcome).toEqual(allowedOperations);
-      grid.push(`${requester}: ${outcome.length === requests.length ? 'all' : outcome.join(', ') || 'none'}`);
-
-      // A denied write leaves no partial state, no audit entry and no queued job.
-      const allowed = new Set(outcome);
-      expect(await readDate(asset.id)).toEqual(new Date(allowed.has('date') ? correction : before));
-      expect(jobs.queue).toHaveBeenCalledTimes(allowed.has('date') ? 1 : 0);
-      const expectedHolders = new Set(holdersBefore);
-      if (allowed.has('grant')) {
-        expectedHolders.add(candidate.id);
-      }
-      if (allowed.has('revoke')) {
-        expectedHolders.delete(otherHolder.id);
-      }
-      expect(await holders()).toEqual([...expectedHolders].toSorted());
-      const after = await operations(actor.id);
-      const written = after.slice(auditBefore.length);
-      const expectedAudit = [
-        ...(allowed.has('date') ? ['asset.date.update'] : []),
-        ...(allowed.has('grant') ? ['role.grant'] : []),
-        ...(allowed.has('revoke') ? ['role.revoke'] : []),
-        ...(allowed.has('exit') ? ['context.exit'] : []),
-        ...(allowed.has('enter') && principal.user.id === actor.id ? ['context.enter'] : []),
-      ];
-      expect(written).toEqual(expectedAudit);
     }
-    expect(grid).toMatchInlineSnapshot(`
+    expect(grid.filter((line) => line.endsWith('= allowed'))).toMatchInlineSnapshot(`
       [
-        "holder / original login / space owner: all",
-        "holder / original login / space editor: all",
-        "holder / original login / space viewer: all",
-        "holder / original login / non-member: all",
-        "holder / second login: status, enter",
-        "holder / operator key unset: none",
-        "holder / operator key rotated: status",
-        "holder / api key: none",
-        "holder / shared link: none",
-        "holder / stock client: none",
-        "revoked holder: none",
-        "demoted holder: none",
-        "deleted holder: none",
-        "ordinary administrator / space owner: none",
-        "ordinary administrator / space editor: none",
-        "ordinary administrator / space viewer: none",
-        "ordinary administrator / non-member: none",
-        "normal user with a stale assignment: none",
-        "normal user: none",
+        "super-administrator / timeline: read = allowed",
+        "super-administrator / timeline: download = allowed",
+        "super-administrator / timeline: edit = allowed",
+        "super-administrator / timeline: archive = allowed",
+        "super-administrator / timeline: add to album = allowed",
+        "super-administrator / timeline: trash = allowed",
+        "super-administrator / archive: read = allowed",
+        "super-administrator / archive: download = allowed",
+        "super-administrator / archive: edit = allowed",
+        "super-administrator / archive: archive = allowed",
+        "super-administrator / archive: add to album = allowed",
+        "super-administrator / archive: trash = allowed",
+        "super-administrator / hidden: read = allowed",
+        "super-administrator / hidden: download = allowed",
+        "super-administrator / hidden: edit = allowed",
+        "super-administrator / hidden: archive = allowed",
+        "super-administrator / hidden: add to album = allowed",
+        "super-administrator / hidden: trash = allowed",
       ]
     `);
   });
 
-  it('enumerates discovery, direct thumbnails and date writes by asset state and audits only successful writes', async () => {
-    const { ctx, sut, jobs, actor, owner, auth } = await setup();
-    const { user: deletedOwner } = await ctx.newUser({ status: UserStatus.Deleted, deletedAt: new Date() });
-    const cases = [
-      { label: 'timeline', properties: { visibility: AssetVisibility.Timeline }, allowed: true },
-      { label: 'archive', properties: { visibility: AssetVisibility.Archive }, allowed: true },
-      { label: 'hidden', properties: { visibility: AssetVisibility.Hidden }, allowed: true },
-      { label: 'locked', properties: { visibility: AssetVisibility.Locked }, allowed: false },
-      { label: 'trash', properties: { deletedAt: new Date() }, allowed: false },
-      { label: 'video', properties: { type: AssetType.Video }, allowed: false },
-      { label: 'deleted owner', properties: { ownerId: deletedOwner.id }, allowed: false },
-    ];
-    const { token } = await sut.enter(auth, key);
-    const results = [];
-    for (const { label, properties, allowed } of cases) {
-      const { asset } = await ctx.newAsset({ ownerId: owner.id, originalFileName: `${label}.jpg`, ...properties });
-      await ctx.newExif({ assetId: asset.id, dateTimeOriginal: new Date(before) });
-      await ctx.newAssetFile({ assetId: asset.id, type: AssetFileType.Thumbnail, path: `/tmp/${asset.id}.jpg` });
-      const { photos } = await sut.list(auth, token, { ...query, search: asset.id });
-      const found = photos.some(({ id }) => id === asset.id);
-      expect(found).toBe(allowed);
-      if (allowed) {
-        await expect(sut.thumbnail(auth, token, asset.id)).resolves.toBeDefined();
-        await expect(sut.updateDate(auth, token, asset.id, { dateTimeOriginal: correction })).resolves.toEqual({
-          sidecarQueued: true,
-        });
-        expect(jobs.queue).toHaveBeenCalledWith({ name: JobName.SidecarWrite, data: { id: asset.id } });
-      } else {
-        await expect(sut.thumbnail(auth, token, asset.id)).rejects.toBeInstanceOf(NotFoundException);
-        await expect(sut.updateDate(auth, token, asset.id, { dateTimeOriginal: correction })).rejects.toBeInstanceOf(
-          NotFoundException,
-        );
-        expect(jobs.queue).not.toHaveBeenCalledWith({ name: JobName.SidecarWrite, data: { id: asset.id } });
+  it('reaches another user’s albums, Spaces and timeline only as an active super-administrator', async () => {
+    const collectionOperations = [
+      'browse timeline',
+      'read album',
+      'update album',
+      'add photo to album',
+      'read Space',
+      'add photo to own Space',
+    ] as const;
+    type CollectionOperation = (typeof collectionOperations)[number];
+    const grid: string[] = [];
+    for (const requester of requesters) {
+      const ctx = newContext();
+      const access = ctx.get(AccessRepository);
+      const { user: owner } = await ctx.newUser();
+      const auth = await newRequester(ctx, requester);
+      const { asset } = await ctx.newAsset({ ownerId: owner.id });
+      await ctx.newAsset({ ownerId: owner.id, visibility: AssetVisibility.Archive });
+      await ctx.newAsset({ ownerId: owner.id, visibility: AssetVisibility.Locked });
+      const { album } = await ctx.newAlbum({ ownerId: owner.id });
+      const { space: ownerSpace } = await ctx.newSharedSpace({ createdById: owner.id });
+      await ctx.newSharedSpaceMember({ spaceId: ownerSpace.id, userId: owner.id, role: SharedSpaceRole.Owner });
+      const { space: ownSpace } = await ctx.newSharedSpace({ createdById: auth.user.id });
+      await ctx.newSharedSpaceMember({ spaceId: ownSpace.id, userId: auth.user.id, role: SharedSpaceRole.Owner });
+
+      const run: Record<CollectionOperation, () => Promise<unknown>> = {
+        'browse timeline': async () => {
+          const buckets = await ctx.getService(TimelineService).getTimeBuckets(auth, { userId: owner.id });
+          // The partner-style view lists the owner's timeline photos only: no archive, no Locked.
+          expect(buckets.reduce((sum, { count }) => sum + count, 0)).toBe(1);
+        },
+        'read album': () => checkAccessOrFail(access, auth, Permission.AlbumRead, album.id),
+        'update album': () => checkAccessOrFail(access, auth, Permission.AlbumUpdate, album.id),
+        'add photo to album': () => checkAccessOrFail(access, auth, Permission.AlbumAssetCreate, album.id),
+        'read Space': () => checkAccessOrFail(access, auth, Permission.SharedSpaceRead, ownerSpace.id),
+        'add photo to own Space': () => requireSpaceShareAccess(access, auth, [asset.id]),
+      };
+      for (const operation of collectionOperations) {
+        const outcome = await attempt(run[operation]);
+        const label = `${requester}: ${operation}`;
+        expect(outcome, label).toBe(requester === 'super-administrator' ? 'allowed' : 'denied');
+        grid.push(`${label} = ${outcome}`);
       }
-      const stored = await database
-        .selectFrom('asset')
-        .innerJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
-        .select(['asset.ownerId', 'asset_exif.dateTimeOriginal', 'asset.fileCreatedAt', 'asset.localDateTime'])
-        .where('asset.id', '=', asset.id)
-        .executeTakeFirstOrThrow();
-      expect(stored.ownerId).toBe(asset.ownerId);
-      expect(stored.dateTimeOriginal).toEqual(new Date(allowed ? correction : before));
-      if (allowed) {
-        expect(stored.fileCreatedAt).toEqual(new Date(correction));
-        expect(stored.localDateTime).toEqual(new Date('2024-06-07T08:09:10Z'));
-        expect(await audit(actor.id)).toContainEqual(
-          expect.objectContaining({
-            actorId: actor.id,
-            ownerId: owner.id,
-            assetId: asset.id,
-            operation: 'asset.date.update',
-          }),
-        );
-      } else {
-        expect(await audit(actor.id)).not.toContainEqual(expect.objectContaining({ assetId: asset.id }));
-      }
-      results.push(`${label}: ${allowed ? 'read, thumbnail, edit' : 'denied'}`);
     }
-    expect(results.join('\n')).toMatchInlineSnapshot(`
-      "timeline: read, thumbnail, edit
-      archive: read, thumbnail, edit
-      hidden: read, thumbnail, edit
-      locked: denied
-      trash: denied
-      video: denied
-      deleted owner: denied"
+    expect(grid.filter((line) => line.endsWith('= allowed'))).toMatchInlineSnapshot(`
+      [
+        "super-administrator: browse timeline = allowed",
+        "super-administrator: read album = allowed",
+        "super-administrator: update album = allowed",
+        "super-administrator: add photo to album = allowed",
+        "super-administrator: read Space = allowed",
+        "super-administrator: add photo to own Space = allowed",
+      ]
     `);
-    await expect(sut.updateDate(auth, token, randomUUID(), { dateTimeOriginal: correction })).rejects.toBeInstanceOf(
-      NotFoundException,
-    );
-    expect(jobs.queue).toHaveBeenCalledTimes(3);
   });
 
-  it('revokes contexts on replacement, expiry, key rotation, role revocation and exit', async () => {
-    const { ctx, sut, repository, actor, auth } = await setup();
-    const old = await sut.enter(auth, key);
-    const { token } = await sut.enter(auth, key);
-    await expect(sut.list(auth, old.token, query)).rejects.toBeInstanceOf(ForbiddenException);
+  it('never reaches the content of a deactivated or deleted owner', async () => {
+    const ctx = newContext();
+    const auth = await newRequester(ctx, 'super-administrator');
+    const access = ctx.get(AccessRepository);
+    for (const ownerState of [{ status: UserStatus.Deleted }, { deletedAt: new Date() }]) {
+      const { user: owner } = await ctx.newUser(ownerState);
+      const { asset } = await ctx.newAsset({ ownerId: owner.id });
+      const { album } = await ctx.newAlbum({ ownerId: owner.id });
+      await expect(checkAccessOrFail(access, auth, Permission.AssetRead, asset.id)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      await expect(checkAccessOrFail(access, auth, Permission.AlbumRead, album.id)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      await expect(checkAccessOrFail(access, auth, Permission.TimelineRead, owner.id)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    }
+  });
 
-    vi.stubEnv('GALLERY_SUPER_ADMIN_KEY', randomBytes(32).toString('base64url'));
-    await expect(sut.list(auth, token, query)).rejects.toBeInstanceOf(ForbiddenException);
-    vi.stubEnv('GALLERY_SUPER_ADMIN_KEY', key);
-    await database
-      .updateTable('super_administrator_context')
-      .set({ expiresAt: new Date(0) })
-      .where('actorId', '=', actor.id)
-      .execute();
-    await expect(sut.list(auth, token, query)).rejects.toBeInstanceOf(ForbiddenException);
+  it('restores what it moved to trash, refuses a permanent delete that mixes in another user’s photo, and audits', async () => {
+    const ctx = newContext();
+    const auth = await newRequester(ctx, 'super-administrator');
+    const { user: owner } = await ctx.newUser();
+    const { asset } = await ctx.newAsset({ ownerId: owner.id });
+    const { asset: own } = await ctx.newAsset({ ownerId: auth.user.id });
+    const assets = ctx.getService(AssetService);
 
-    // A revocation by another holder takes effect on the next request and removes the open context.
-    const { user: other } = await ctx.newUser({ isAdmin: true });
-    await repository.grantFromOperator(other.id);
-    const otherAuth = factory.auth({ user: { id: other.id, isAdmin: true }, session: {} });
-    const otherContext = await sut.enter(otherAuth, key);
-    const current = await sut.enter(auth, key);
-    await expect(sut.revoke(otherAuth, otherContext.token, actor.id)).resolves.toEqual({ changed: true });
-    await expect(sut.list(auth, current.token, query)).rejects.toBeInstanceOf(ForbiddenException);
-    await expect(sut.status(auth)).resolves.toEqual({ available: false });
+    await assets.deleteAll(auth, { ids: [asset.id] });
+    expect(await assetState(asset.id)).toMatchObject({ status: AssetStatus.Trashed });
+    await expect(ctx.getService(TrashService).restoreAssets(auth, { ids: [asset.id] })).resolves.toEqual({ count: 1 });
+    expect(await assetState(asset.id)).toMatchObject({
+      status: AssetStatus.Active,
+      deletedAt: null,
+      ownerId: owner.id,
+    });
+
+    await expect(assets.deleteAll(auth, { ids: [own.id, asset.id], force: true })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(await assetState(own.id)).toMatchObject({ status: AssetStatus.Active, deletedAt: null });
+    expect(await assetState(asset.id)).toMatchObject({ status: AssetStatus.Active, deletedAt: null });
     expect(
-      await database
-        .selectFrom('super_administrator_context')
-        .select('sessionId')
-        .where('actorId', '=', actor.id)
-        .execute(),
-    ).toEqual([]);
-
-    await expect(sut.grant(otherAuth, otherContext.token, actor.id)).resolves.toEqual({ changed: true });
-    const latest = await sut.enter(auth, key);
-    await sut.exit(auth, latest.token);
-    await expect(sut.list(auth, latest.token, query)).rejects.toBeInstanceOf(ForbiddenException);
-    expect(await operations(actor.id)).toEqual([
-      'role.grant.operator',
-      'context.enter',
-      'context.enter',
-      'context.enter',
-      'context.enter',
-      'context.exit',
+      await contentAudit(auth.user.id).then((rows) =>
+        rows.map(({ operation, ownerId, targetId }) => [operation, ownerId, targetId]),
+      ),
+    ).toEqual([
+      ['asset.trash', owner.id, asset.id],
+      ['asset.restore', owner.id, asset.id],
     ]);
   });
+});
 
-  it('grants only to active administrators, refuses self-revocation and records actor, subject and grantor', async () => {
-    const { ctx, sut, actor, owner, auth } = await setup();
-    const { token } = await sut.enter(auth, key);
+const checkAccessOrFail = async (access: AccessRepository, auth: AuthDto, permission: Permission, id: string) => {
+  const granted = await checkAccess(access, { auth, permission, ids: [id] });
+  if (!granted.has(id)) {
+    throw new BadRequestException(`Not found or no ${permission} access`);
+  }
+};
+
+const roleSetup = () => {
+  const ctx = newContext();
+  return { ctx, sut: ctx.getService(SuperAdministratorService), repository: ctx.get(SuperAdministratorRepository) };
+};
+const session = (id: string) => factory.auth({ user: { id, isAdmin: true }, session: {} });
+
+describe('super-administrator role management', () => {
+  it('lets only the super-administrator who granted a role revoke it, and the CLI revoke an operator grant', async () => {
+    const { ctx, sut, repository } = roleSetup();
+    const { user: alice } = await ctx.newUser({ isAdmin: true });
+    const { user: bob } = await ctx.newUser({ isAdmin: true });
+    const { user: carol } = await ctx.newUser({ isAdmin: true });
+    await repository.grantFromOperator(alice.id);
+    await expect(sut.grant(session(alice.id), bob.id)).resolves.toEqual({ changed: true });
+    await expect(sut.grant(session(bob.id), carol.id)).resolves.toEqual({ changed: true });
+
+    const attempts = [
+      ['bob', 'alice', bob.id, alice.id],
+      ['carol', 'alice', carol.id, alice.id],
+      ['carol', 'bob', carol.id, bob.id],
+      ['alice', 'carol', alice.id, carol.id],
+      ['alice', 'alice', alice.id, alice.id],
+    ] as const;
+    const refused: string[] = [];
+    for (const [actor, target, actorId, targetId] of attempts) {
+      try {
+        await sut.revoke(session(actorId), targetId);
+        refused.push(`${actor} → ${target}: revoked`);
+      } catch (error) {
+        refused.push(`${actor} → ${target}: ${(error as Error).constructor.name}: ${(error as Error).message}`);
+      }
+    }
+    expect(refused).toEqual([
+      'bob → alice: ForbiddenException: The server operator granted this role. Revoke it with the server CLI.',
+      'carol → alice: ForbiddenException: The server operator granted this role. Revoke it with the server CLI.',
+      'carol → bob: ForbiddenException: Only the super-administrator who granted this role can revoke it',
+      'alice → carol: ForbiddenException: Only the super-administrator who granted this role can revoke it',
+      'alice → alice: BadRequestException: The super-administrator who granted your role or the server operator must revoke it',
+    ]);
+    expect(await holders()).toEqual(expect.arrayContaining([alice.id, bob.id, carol.id]));
+
+    const roles = await sut.listRoles(session(bob.id));
+    const view = Object.fromEntries(
+      roles.holders.map(({ id, canRevoke, grantedByOperator }) => [id, { canRevoke, grantedByOperator }]),
+    );
+    expect(view[alice.id]).toEqual({ canRevoke: false, grantedByOperator: true });
+    expect(view[bob.id]).toEqual({ canRevoke: false, grantedByOperator: false });
+    expect(view[carol.id]).toEqual({ canRevoke: true, grantedByOperator: false });
+
+    await expect(sut.revoke(session(bob.id), carol.id)).resolves.toEqual({ changed: true });
+    await expect(sut.revoke(session(alice.id), bob.id)).resolves.toEqual({ changed: true });
+    await expect(sut.revokeFromOperator(alice.email)).resolves.toBe(true);
+    expect(await holders()).not.toEqual(expect.arrayContaining([alice.id]));
+    expect(await operations(alice.id)).toEqual([
+      'role.grant.operator',
+      'role.grant',
+      'role.revoke',
+      'role.revoke.operator',
+    ]);
+    expect(await operations(bob.id)).toEqual(['role.grant', 'role.revoke']);
+  });
+
+  it('refuses role management to anyone who is not an active super-administrator signed in with a session', async () => {
+    const { ctx, sut, repository } = roleSetup();
     const { user: candidate } = await ctx.newUser({ isAdmin: true });
+    const grid: string[] = [];
+    for (const requester of requesters) {
+      const auth = await newRequester(ctx, requester);
+      const { user: granted } = await ctx.newUser({ isAdmin: true });
+      await repository.grantFromOperator(granted.id);
+      await database
+        .updateTable('super_administrator')
+        .set({ grantedById: auth.user.id })
+        .where('userId', '=', granted.id)
+        .execute();
+      const before = await holders();
+      const outcomes = [
+        `status=${await sut.status(auth).then(({ available }) => available)}`,
+        `list=${await attempt(() => sut.listRoles(auth))}`,
+        `grant=${await attempt(() => sut.grant(auth, candidate.id))}`,
+        `revoke=${await attempt(() => sut.revoke(auth, granted.id))}`,
+      ];
+      if (requester === 'super-administrator') {
+        await repository.revokeFromOperator(candidate.id);
+      } else {
+        expect(await holders(), requester).toEqual(before);
+      }
+      grid.push(`${requester}: ${outcomes.join(' ')}`);
+    }
+    expect(grid).toMatchInlineSnapshot(`
+      [
+        "super-administrator: status=true list=allowed grant=allowed revoke=allowed",
+        "super-administrator / api key: status=false list=denied grant=denied revoke=denied",
+        "super-administrator / shared link: status=false list=denied grant=denied revoke=denied",
+        "revoked super-administrator: status=false list=denied grant=denied revoke=denied",
+        "demoted super-administrator: status=false list=denied grant=denied revoke=denied",
+        "deactivated super-administrator: status=false list=denied grant=denied revoke=denied",
+        "ordinary administrator: status=false list=denied grant=denied revoke=denied",
+        "normal user: status=false list=denied grant=denied revoke=denied",
+      ]
+    `);
+  });
+
+  it('grants only to active administrators and refuses self-revocation', async () => {
+    const { ctx, sut, repository } = roleSetup();
+    const { user: actor } = await ctx.newUser({ isAdmin: true });
+    const { user: normal } = await ctx.newUser({ isAdmin: false });
     const { user: deletedAdmin } = await ctx.newUser({
       isAdmin: true,
       status: UserStatus.Deleted,
       deletedAt: new Date(),
     });
-
-    for (const target of [owner.id, deletedAdmin.id, randomUUID()]) {
-      await expect(sut.grant(auth, token, target)).rejects.toBeInstanceOf(BadRequestException);
+    const { user: candidate } = await ctx.newUser({ isAdmin: true });
+    await repository.grantFromOperator(actor.id);
+    const auth = session(actor.id);
+    for (const target of [normal.id, deletedAdmin.id, randomUUID()]) {
+      await expect(sut.grant(auth, target)).rejects.toBeInstanceOf(BadRequestException);
     }
-    await expect(sut.revoke(auth, token, actor.id)).rejects.toBeInstanceOf(BadRequestException);
-    expect(await holders()).toContain(actor.id);
-
-    await expect(sut.listRoles(auth, token)).resolves.toMatchObject({
-      holders: expect.arrayContaining([expect.objectContaining({ id: actor.id, active: true, grantedByName: null })]),
-      candidates: expect.arrayContaining([expect.objectContaining({ id: candidate.id })]),
-    });
-    await expect(sut.grant(auth, token, candidate.id)).resolves.toEqual({ changed: true });
-    await expect(sut.grant(auth, token, candidate.id)).resolves.toEqual({ changed: false });
-    const roles = await sut.listRoles(auth, token);
-    expect(roles.holders).toContainEqual(
-      expect.objectContaining({ id: candidate.id, active: true, grantedByName: actor.name }),
-    );
+    await expect(sut.revoke(auth, actor.id)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(sut.grant(auth, candidate.id)).resolves.toEqual({ changed: true });
+    await expect(sut.grant(auth, candidate.id)).resolves.toEqual({ changed: false });
+    const roles = await sut.listRoles(auth);
+    expect(roles.holders).toContainEqual(expect.objectContaining({ id: candidate.id, grantedByName: actor.name }));
     expect(roles.candidates).not.toContainEqual(expect.objectContaining({ id: candidate.id }));
-    await expect(sut.revoke(auth, token, candidate.id)).resolves.toEqual({ changed: true });
-    await expect(sut.revoke(auth, token, candidate.id)).resolves.toEqual({ changed: false });
-
-    const subject: Record<string, string> = { [candidate.id]: 'candidate', [actor.id]: 'self' };
-    expect(
-      await audit(actor.id).then((rows) =>
-        rows.map(({ operation, ownerId }) => `${operation} ${ownerId ? subject[ownerId] : '-'}`),
-      ),
-    ).toEqual(['role.grant.operator self', 'context.enter -', 'role.grant candidate', 'role.revoke candidate']);
+    expect(await holders()).toContain(actor.id);
+    await expect(sut.listRoles(session(normal.id))).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('bootstraps and recovers the role through the operator commands', async () => {
-    const { ctx, sut } = await setup();
+    const { ctx, sut } = roleSetup();
     const { user: admin } = await ctx.newUser({ isAdmin: true });
     const { user: normal } = await ctx.newUser({ isAdmin: false });
     await expect(sut.grantFromOperator(normal.email)).rejects.toThrow(BadRequestException);

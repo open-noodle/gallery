@@ -1,6 +1,13 @@
 import { BadRequestException } from '@nestjs/common';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { AlbumUserRole, Permission } from 'src/enum.js';
+import {
+  auditSuperAdministratorAssets,
+  isOwnerOnlyChange,
+  superAdministratorAssets,
+  withSuperAdministratorGrant,
+  type AssetManageChange,
+} from 'src/gallery/utils/super-administrator-access.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { checkAccess } from 'src/utils/access.js';
 
@@ -49,7 +56,8 @@ export const withGalleryGrants = async (
   granted: Set<string>,
 ): Promise<Set<string>> => {
   const grant = galleryAccessGrants[permission];
-  return grant ? granted.union(await grant(access, auth.user.id, ids.difference(granted))) : granted;
+  const widened = grant ? granted.union(await grant(access, auth.user.id, ids.difference(granted))) : granted;
+  return withSuperAdministratorGrant(access, { auth, permission, ids }, widened);
 };
 
 /**
@@ -59,19 +67,35 @@ rest. Called at each edit site the design grants, so a new upstream AssetUpdate 
 */
 export const checkAssetEditAccess = async (
   access: AccessRepository,
-  { auth, ids }: { auth: AuthDto; ids: string[] },
+  request: { auth: AuthDto; ids: string[] },
 ): Promise<Set<string>> => {
-  const owned = await checkAccess(access, { auth, permission: Permission.AssetUpdate, ids });
-  return auth.sharedLink
-    ? owned
-    : owned.union(await spaceAssetEdit(access, auth.user.id, new Set(ids).difference(owned)));
+  const { allowed } = await resolveAssetEditAccess(access, request);
+  return allowed;
 };
 
-export const requireAssetEditAccess = async (access: AccessRepository, request: { auth: AuthDto; ids: string[] }) => {
-  const allowed = await checkAssetEditAccess(access, request);
+type EditRequest = { auth: AuthDto; ids: string[]; change?: AssetManageChange };
+
+// Then a super-administrator over other users' unlocked assets, returned apart so a write can audit them. A change
+// only the owner may make (`isOwnerOnlyChange`) gets no super-administrator grant, so it is refused before any audit.
+const resolveAssetEditAccess = async (access: AccessRepository, { auth, ids, change }: EditRequest) => {
+  const owned = await checkAccess(access, { auth, permission: Permission.AssetUpdate, ids });
+  if (auth.sharedLink) {
+    return { allowed: owned, superAdministrator: new Map<string, string>() };
+  }
+  const edit = owned.union(await spaceAssetEdit(access, auth.user.id, new Set(ids).difference(owned)));
+  const superAdministrator =
+    change && isOwnerOnlyChange(change)
+      ? new Map<string, string>()
+      : await superAdministratorAssets(access, auth, new Set(ids).difference(edit));
+  return { allowed: edit.union(superAdministrator), superAdministrator };
+};
+
+export const requireAssetEditAccess = async (access: AccessRepository, request: EditRequest) => {
+  const { allowed, superAdministrator } = await resolveAssetEditAccess(access, request);
   if (request.ids.some((id) => !allowed.has(id))) {
     throw new BadRequestException(`Not found or no ${Permission.AssetUpdate} access`);
   }
+  await auditSuperAdministratorAssets(access, request.auth, Permission.AssetUpdate, superAdministrator);
 };
 
 /**
@@ -118,10 +142,12 @@ export const requireSpaceShareAccess = async (
   const ids = new Set([...assetIds, ...stackAssetIds]);
   const owned = await access.asset.checkOwnerAccess(auth.user.id, ids, false);
   const partner = await access.asset.checkPartnerAccess(auth.user.id, ids.difference(owned));
-  const allowed = owned.union(partner);
+  const superAdministrator = await superAdministratorAssets(access, auth, ids.difference(owned).difference(partner));
+  const allowed = owned.union(partner).union(superAdministrator);
   if (assetIds.some((id) => !allowed.has(id))) {
     throw new BadRequestException(`Not found or no ${Permission.AssetShare} access`);
   }
+  await auditSuperAdministratorAssets(access, auth, 'sharedSpaceAsset.create', superAdministrator);
   // Intersection iterates the smaller set, which can reorder the caller's selection.
   // eslint-disable-next-line unicorn/prefer-set-methods
   return [...ids].filter((id) => allowed.has(id));
