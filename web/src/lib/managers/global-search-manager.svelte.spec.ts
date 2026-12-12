@@ -790,6 +790,7 @@ describe('tag provider', () => {
       { id: 'mine', name: 'Strand', value: 'Strand', ownerId: 'test-user' },
       { id: 'annas', name: 'Strand', value: 'Strand', ownerId: 'anna' },
     ];
+    // Well past any palette debounce, so these do not depend on its length (#1240 raised it).
     const items = (m: GlobalSearchManager) => {
       const section = m.sections.tags;
       return section.status === 'ok' ? (section.items as Array<Record<string, unknown>>) : [];
@@ -802,7 +803,7 @@ describe('tag provider', () => {
       >);
       const m = new GlobalSearchManager();
       m.setQuery('stra');
-      await vi.advanceTimersByTimeAsync(200);
+      await vi.advanceTimersByTimeAsync(1000);
       const byId = Object.fromEntries(items(m).map((t) => [t.id, t]));
       expect(byId.mine.isOthers).toBeUndefined();
       expect(byId.annas).toMatchObject({ isOthers: true, ownerName: 'Anna' });
@@ -813,7 +814,7 @@ describe('tag provider', () => {
       vi.mocked(searchUsers).mockRejectedValue(new Error('403'));
       const m = new GlobalSearchManager();
       m.setQuery('stra');
-      await vi.advanceTimersByTimeAsync(200);
+      await vi.advanceTimersByTimeAsync(1000);
       const annas = items(m).find((t) => t.id === 'annas');
       expect(annas).toMatchObject({ isOthers: true });
       expect(annas?.ownerName).toBeUndefined();
@@ -826,7 +827,7 @@ describe('tag provider', () => {
       ] as unknown as Awaited<ReturnType<typeof getAllTags>>);
       const m = new GlobalSearchManager();
       m.setQuery('stra');
-      await vi.advanceTimersByTimeAsync(200);
+      await vi.advanceTimersByTimeAsync(1000);
       expect(searchUsers).not.toHaveBeenCalled();
       expect(items(m).every((t) => t.isOthers === undefined)).toBe(true);
     });
