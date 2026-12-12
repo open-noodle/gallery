@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-00000000000c/members/00000000-0000-4000-8000-000000000002",
+    "body": {
+      "role": "editor"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "userId": "00000000-0000-4000-8000-000000000002",
+      "name": "Ben",
+      "email": "ben@test.local",
+      "role": "editor",
+      "joinedAt": "2026-12-01T18:34:56.904Z",
+      "profileImagePath": "",
+      "profileChangedAt": "2026-12-01T18:34:48.413Z",
+      "showInTimeline": true,
+      "sharePersonMetadata": true
+    }
+  }
+}

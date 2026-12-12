@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <!-- The tests' own server, as the app allows plain http. -->
+  <application android:usesCleartextTraffic="true" />
+</manifest>

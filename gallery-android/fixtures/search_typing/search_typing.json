@@ -1,0 +1,6482 @@
+{
+  "format": 1,
+  "suite": "search_typing",
+  "source": "gallery-ios/Tests/CoreModelTests/{TypingTests,TypingActionsTests,SearchWidgetsTests}.swift",
+  "notes": "Written from the iOS build's test assertions (Android search spec 6, 'Shared fixtures with iOS'); there is no exporter. The typing panel's list (spec 6.1) from TypingRegistry.standard over a context; see fixtures/README.md for the context, the effects and how rows are written.",
+  "datasets": {
+    "names": {
+      "favorites": "Favorites",
+      "filter_sheet_media_videos": "Videos",
+      "filter_sheet_media_photos": "Photos",
+      "archived": "Archived",
+      "untagged": "Untagged",
+      "filter_has_album": "Has album",
+      "filter_has_no_album": "Has no album",
+      "search_select_all": "Select all",
+      "search_add_all_to_album": "Add all to an album",
+      "settings": "Settings",
+      "trash": "Trash",
+      "search_add_to_album": "Add to album",
+      "search_create_album": "Create album",
+      "search_add_to_space": "Add to space",
+      "share": "Share",
+      "favorite": "Favorite",
+      "delete": "Delete"
+    },
+    "actNames": {
+      "favorites": "Favorites",
+      "filter_sheet_media_videos": "Videos",
+      "filter_sheet_media_photos": "Photos",
+      "archived": "Archived",
+      "untagged": "Untagged",
+      "filter_has_album": "Has album",
+      "filter_has_no_album": "Has no album",
+      "search_select_all": "Select all",
+      "search_add_all_to_album": "Add all to an album",
+      "settings": "Settings",
+      "trash": "Trash",
+      "search_add_to_album": "Add to album…",
+      "search_create_album": "Create album",
+      "search_add_to_space": "Add to space…",
+      "share": "Share",
+      "favorite": "Favorite",
+      "delete": "Delete",
+      "create_album": "Create album",
+      "search_new_album": "New album…",
+      "album_name": "Album name"
+    },
+    "library": {
+      "availability": "everything",
+      "people": [
+        {
+          "name": "Anna",
+          "count": 5,
+          "filterId": "person:anna",
+          "profile": "anna"
+        },
+        {
+          "name": "Ben",
+          "count": 2,
+          "filterId": "person:ben"
+        },
+        {
+          "name": "Joanna",
+          "count": 9,
+          "filterId": "person:jo"
+        }
+      ],
+      "tags": [
+        {
+          "id": "t-kyoto",
+          "value": "kyoto-trip",
+          "count": 61
+        },
+        {
+          "id": "t-beach",
+          "value": "beach",
+          "count": 3
+        }
+      ],
+      "countries": [
+        {
+          "country": "Japan",
+          "count": 220,
+          "cities": [
+            {
+              "city": "Kyoto",
+              "count": 212
+            },
+            {
+              "city": "Tokyo",
+              "count": 0
+            }
+          ]
+        },
+        {
+          "country": "Portugal",
+          "count": 30,
+          "cities": [
+            {
+              "city": "Lisbon",
+              "count": 30
+            }
+          ]
+        }
+      ],
+      "months": [
+        [
+          2024,
+          6,
+          40
+        ],
+        [
+          2023,
+          6,
+          3
+        ],
+        [
+          2021,
+          1,
+          2
+        ]
+      ],
+      "cameras": [
+        {
+          "make": "Fujifilm",
+          "count": 9,
+          "models": [
+            {
+              "model": "X100V",
+              "count": 9
+            }
+          ]
+        }
+      ],
+      "mediaTypes": [
+        [
+          "IMAGE",
+          90
+        ],
+        [
+          "VIDEO",
+          12
+        ]
+      ]
+    },
+    "loaded": {
+      "availability": "everything",
+      "total": 9,
+      "months": [
+        [
+          2024,
+          6,
+          4
+        ],
+        [
+          2023,
+          1,
+          5
+        ]
+      ],
+      "people": [
+        {
+          "name": "Anna",
+          "count": 4,
+          "filterId": "person:a",
+          "profile": "a"
+        },
+        {
+          "name": "Rex",
+          "count": 2,
+          "filterId": "person:r",
+          "isPet": true
+        }
+      ],
+      "tags": [
+        {
+          "id": "t1",
+          "value": "beach",
+          "count": 3
+        }
+      ],
+      "countries": [
+        {
+          "country": "Japan",
+          "count": 5,
+          "cities": [
+            {
+              "city": "Kyoto",
+              "count": 3
+            }
+          ]
+        }
+      ],
+      "cameras": [
+        {
+          "make": "Sony",
+          "count": 2,
+          "models": [
+            {
+              "model": "A7",
+              "count": 2
+            }
+          ]
+        }
+      ],
+      "ratings": [
+        [
+          5,
+          1
+        ],
+        [
+          3,
+          2
+        ]
+      ],
+      "mediaTypes": [
+        [
+          "IMAGE",
+          6
+        ],
+        [
+          "VIDEO",
+          3
+        ]
+      ]
+    },
+    "albums": [
+      {
+        "scope": "album:kyoto2023",
+        "name": "Kyoto 2023",
+        "count": 212,
+        "canAdd": false
+      },
+      {
+        "scope": "album:japantrip",
+        "name": "Japan trip",
+        "count": 260,
+        "canAdd": false
+      },
+      {
+        "scope": "album:dolomites",
+        "name": "Dolomites",
+        "count": 96,
+        "canAdd": false
+      },
+      {
+        "scope": "album:summer",
+        "name": "Summer 2024",
+        "count": 388,
+        "canAdd": false
+      },
+      {
+        "scope": "album:lisbon",
+        "name": "Summer in Lisbon",
+        "count": 98,
+        "canAdd": false
+      },
+      {
+        "scope": "space:family",
+        "name": "Family",
+        "count": 2642,
+        "canAdd": false
+      },
+      {
+        "scope": "space:recipes",
+        "name": "Family recipes",
+        "count": 318,
+        "canAdd": false
+      }
+    ],
+    "actScopes": [
+      {
+        "scope": "album:kyoto2023",
+        "name": "Kyoto 2023",
+        "count": 212,
+        "canAdd": true
+      },
+      {
+        "scope": "album:summer",
+        "name": "Summer 2024",
+        "count": 388,
+        "canAdd": true
+      },
+      {
+        "scope": "album:viewer",
+        "name": "Shared with me",
+        "count": 40,
+        "canAdd": false
+      },
+      {
+        "scope": "space:family",
+        "name": "Family",
+        "count": 2642,
+        "canAdd": true
+      },
+      {
+        "scope": "space:recipes",
+        "name": "Family recipes",
+        "count": 318,
+        "canAdd": true
+      },
+      {
+        "scope": "space:hiking",
+        "name": "Hiking club",
+        "count": 540,
+        "canAdd": false
+      }
+    ],
+    "actScopesViewer": [
+      {
+        "scope": "album:kyoto2023",
+        "name": "Kyoto 2023",
+        "count": 212,
+        "canAdd": true
+      },
+      {
+        "scope": "album:summer",
+        "name": "Summer 2024",
+        "count": 388,
+        "canAdd": true
+      },
+      {
+        "scope": "album:viewer",
+        "name": "Shared with me",
+        "count": 40,
+        "canAdd": false
+      },
+      {
+        "scope": "space:family",
+        "name": "Family",
+        "count": 2642,
+        "canAdd": false
+      },
+      {
+        "scope": "space:recipes",
+        "name": "Family recipes",
+        "count": 318,
+        "canAdd": false
+      },
+      {
+        "scope": "space:hiking",
+        "name": "Hiking club",
+        "count": 540,
+        "canAdd": false
+      }
+    ],
+    "actions": [
+      {
+        "id": "selectAll",
+        "title": "counted search_select_all",
+        "target": "results"
+      },
+      {
+        "id": "addAllToAlbum",
+        "title": "counted search_add_all_to_album",
+        "target": "results"
+      },
+      {
+        "id": "addToAlbum",
+        "title": "key search_add_to_album",
+        "target": "selection"
+      },
+      {
+        "id": "createAlbum",
+        "title": "key search_create_album",
+        "target": "selection"
+      },
+      {
+        "id": "addToSpace",
+        "title": "key search_add_to_space",
+        "target": "selection"
+      },
+      {
+        "id": "share",
+        "title": "key share",
+        "target": "selection"
+      },
+      {
+        "id": "favorite",
+        "title": "key favorite",
+        "target": "selection"
+      },
+      {
+        "id": "delete",
+        "title": "key delete",
+        "target": "selection",
+        "destructive": true,
+        "offered": "notReadOnly"
+      },
+      {
+        "id": "go:settings",
+        "title": "key settings",
+        "target": "none",
+        "effect": "open settings"
+      },
+      {
+        "id": "go:trash",
+        "title": "key trash",
+        "target": "none",
+        "effect": "open trash"
+      }
+    ],
+    "offer": [
+      {
+        "id": "share",
+        "title": "Share",
+        "needsServer": false
+      },
+      {
+        "id": "favorite",
+        "title": "Favorite"
+      },
+      {
+        "id": "download",
+        "title": "Download"
+      },
+      {
+        "id": "delete",
+        "title": "Delete",
+        "destructive": true
+      },
+      {
+        "id": "editDateTime",
+        "title": "Change date & time"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > beforeTypingRecentThenRecentlyOpened",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "sectionIds",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "recents": {
+                "ops": [
+                  {
+                    "record": {
+                      "place": [
+                        "Japan",
+                        "Kyoto"
+                      ],
+                      "people": [
+                        [
+                          "person:anna",
+                          "Anna",
+                          "anna"
+                        ]
+                      ]
+                    }
+                  },
+                  {
+                    "record": {
+                      "query": "receipt"
+                    }
+                  },
+                  {
+                    "opened": "album:dolomites"
+                  },
+                  {
+                    "opened": "space:family"
+                  },
+                  {
+                    "opened": "album:summer"
+                  }
+                ]
+              }
+            },
+            "text": ""
+          },
+          "expected": {
+            "ids": [
+              "recent",
+              "opened"
+            ]
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "recents": {
+                "ops": [
+                  {
+                    "record": {
+                      "place": [
+                        "Japan",
+                        "Kyoto"
+                      ],
+                      "people": [
+                        [
+                          "person:anna",
+                          "Anna",
+                          "anna"
+                        ]
+                      ]
+                    }
+                  },
+                  {
+                    "record": {
+                      "query": "receipt"
+                    }
+                  },
+                  {
+                    "opened": "album:dolomites"
+                  },
+                  {
+                    "opened": "space:family"
+                  },
+                  {
+                    "opened": "album:summer"
+                  }
+                ]
+              }
+            },
+            "text": "",
+            "only": "recent",
+            "rows": [
+              "title",
+              "count"
+            ],
+            "show": [
+              "canClear"
+            ]
+          },
+          "expected": {
+            "section": {
+              "canClear": true,
+              "rows": [
+                {
+                  "title": "“receipt”"
+                },
+                {
+                  "title": "Anna · Kyoto"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "recents": {
+                "ops": [
+                  {
+                    "record": {
+                      "place": [
+                        "Japan",
+                        "Kyoto"
+                      ],
+                      "people": [
+                        [
+                          "person:anna",
+                          "Anna",
+                          "anna"
+                        ]
+                      ]
+                    }
+                  },
+                  {
+                    "record": {
+                      "query": "receipt"
+                    }
+                  },
+                  {
+                    "opened": "album:dolomites"
+                  },
+                  {
+                    "opened": "space:family"
+                  },
+                  {
+                    "opened": "album:summer"
+                  }
+                ]
+              }
+            },
+            "text": "",
+            "only": "opened",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Summer 2024",
+                "Family"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "recents": {
+                "ops": [
+                  {
+                    "record": {
+                      "place": [
+                        "Japan",
+                        "Kyoto"
+                      ],
+                      "people": [
+                        [
+                          "person:anna",
+                          "Anna",
+                          "anna"
+                        ]
+                      ]
+                    }
+                  },
+                  {
+                    "record": {
+                      "query": "receipt"
+                    }
+                  },
+                  {
+                    "opened": "album:dolomites"
+                  },
+                  {
+                    "opened": "space:family"
+                  },
+                  {
+                    "opened": "album:summer"
+                  }
+                ]
+              }
+            },
+            "text": "",
+            "only": "opened",
+            "rows": [
+              "primary"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "moveScope album:summer",
+                "moveScope space:family"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > withASelectionItsActionsComeFirst",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "sectionIds",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "selected": 12
+            },
+            "text": ""
+          },
+          "expected": {
+            "ids": [
+              "selection"
+            ]
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "selected": 12
+            },
+            "text": "",
+            "only": "selection",
+            "rows": [
+              "title"
+            ],
+            "show": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "title": "counted selected_count 12",
+              "rows": [
+                "Add to album",
+                "Create album",
+                "Add to space",
+                "Share",
+                "search_more_actions"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "selected": 12
+            },
+            "text": "",
+            "only": "selection",
+            "rows": [
+              "primary"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "action addToAlbum",
+                "action createAlbum",
+                "action addToSpace",
+                "action share",
+                "type >"
+              ]
+            }
+          }
+        }
+      ],
+      "note": "The test's own actions run as actions; TypingAction.selection's (TypingActionsTests) open pickers."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > clearingHidesRecent",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "recents": {
+                "ops": [
+                  {
+                    "record": {
+                      "query": "dogs"
+                    }
+                  },
+                  {
+                    "clear": true
+                  }
+                ]
+              }
+            },
+            "text": "",
+            "only": "recent"
+          },
+          "expected": {
+            "section": null
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "recents": {
+                "ops": [
+                  {
+                    "record": {
+                      "query": "dogs"
+                    }
+                  },
+                  {
+                    "clear": true
+                  },
+                  {
+                    "record": {
+                      "query": "dogs"
+                    }
+                  }
+                ]
+              }
+            },
+            "text": "",
+            "only": "recent",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "“dogs”"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > recentsMissingFromTheOptionsAreGreyed",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "recents": {
+                "ops": [
+                  {
+                    "record": {
+                      "people": [
+                        [
+                          "person:zed",
+                          "Zed"
+                        ]
+                      ]
+                    }
+                  },
+                  {
+                    "record": {
+                      "people": [
+                        [
+                          "person:anna",
+                          "Anna",
+                          "anna"
+                        ]
+                      ]
+                    }
+                  },
+                  {
+                    "record": {
+                      "place": [
+                        "Peru"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "text": "",
+            "only": "recent",
+            "rows": [
+              "greyed"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                true,
+                false,
+                true
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": "none",
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "recents": {
+                "ops": [
+                  {
+                    "record": {
+                      "people": [
+                        [
+                          "person:zed",
+                          "Zed"
+                        ]
+                      ]
+                    }
+                  },
+                  {
+                    "record": {
+                      "people": [
+                        [
+                          "person:anna",
+                          "Anna",
+                          "anna"
+                        ]
+                      ]
+                    }
+                  },
+                  {
+                    "record": {
+                      "place": [
+                        "Peru"
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            "text": "",
+            "only": "recent",
+            "rows": [
+              "greyed"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                false,
+                false,
+                false
+              ]
+            }
+          }
+        }
+      ],
+      "note": "Newest first: Peru, Anna, Zed."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > whileTypingTheSectionsComeInOrder",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "sectionIds",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "kyo"
+          },
+          "expected": {
+            "ids": [
+              "topHit",
+              "filters",
+              "smart"
+            ]
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "kyo",
+            "only": "topHit",
+            "rows": [
+              "title",
+              "primary",
+              "icon",
+              "subtitle"
+            ],
+            "show": [
+              "style"
+            ]
+          },
+          "expected": {
+            "section": {
+              "style": "card",
+              "rows": [
+                {
+                  "title": "Kyoto 2023",
+                  "primary": "moveScope album:kyoto2023",
+                  "icon": "cover album",
+                  "subtitle": "counted search_kind_album 212"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "kyo",
+            "only": "filters",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Kyoto",
+                "kyoto-trip"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "kyo",
+            "only": "smart",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "looks like kyo"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "sectionIds",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "summer"
+          },
+          "expected": {
+            "ids": [
+              "topHit",
+              "scopes",
+              "smart"
+            ]
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "summer",
+            "only": "topHit",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Summer 2024"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "summer",
+            "only": "scopes",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Summer in Lisbon"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > shortTextHasNoTopHitAndActionsFromTwoLetters",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "su",
+            "only": "topHit"
+          },
+          "expected": {
+            "section": null
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "su",
+            "only": "scopes",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Summer 2024",
+                "Summer in Lisbon"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "s",
+            "only": "actions"
+          },
+          "expected": {
+            "section": null
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "se",
+            "only": "actions",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Select all 1234",
+                "Settings"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "a",
+            "only": "actions"
+          },
+          "expected": {
+            "section": null
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "add",
+            "only": "actions",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Add all to an album 1234"
+              ]
+            }
+          }
+        }
+      ],
+      "note": "iOS checks at most three for `add`; the one offered with nothing selected is listed."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > theTopHitOnItsOwnPage",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "scope": "album:dolomites"
+            },
+            "text": "dolo",
+            "only": "topHit",
+            "rows": [
+              "here",
+              "primary"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                {
+                  "here": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "dolo",
+            "only": "topHit",
+            "rows": [
+              "here",
+              "primary"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                {
+                  "primary": "moveScope album:dolomites"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > filtersAreRankedCountedAndCapped",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "kyoto",
+            "only": "filters",
+            "rows": [
+              "title",
+              "count"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                {
+                  "title": "Kyoto",
+                  "count": 212
+                },
+                {
+                  "title": "kyoto-trip",
+                  "count": 61
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "tokyo",
+            "only": "filters",
+            "rows": [
+              "greyed"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                true
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "merge": {
+                "tags": [
+                  {
+                    "id": "b1",
+                    "value": "beach1",
+                    "count": 1
+                  },
+                  {
+                    "id": "b2",
+                    "value": "beach2",
+                    "count": 2
+                  },
+                  {
+                    "id": "b3",
+                    "value": "beach3",
+                    "count": 3
+                  },
+                  {
+                    "id": "b4",
+                    "value": "beach4",
+                    "count": 4
+                  },
+                  {
+                    "id": "b5",
+                    "value": "beach5",
+                    "count": 5
+                  },
+                  {
+                    "id": "b6",
+                    "value": "beach6",
+                    "count": 6
+                  },
+                  {
+                    "id": "b7",
+                    "value": "beach7",
+                    "count": 7
+                  },
+                  {
+                    "id": "b8",
+                    "value": "beach8",
+                    "count": 8
+                  },
+                  {
+                    "id": "b9",
+                    "value": "beach9",
+                    "count": 9
+                  }
+                ]
+              }
+            },
+            "text": "beach",
+            "only": "filters",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "beach9",
+                "beach8",
+                "beach7",
+                "beach6"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "state": {
+                "place": [
+                  "Japan",
+                  "Kyoto"
+                ]
+              }
+            },
+            "text": "kyoto",
+            "only": "filters",
+            "rows": [
+              "chosen"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                true,
+                false
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "kyoto",
+            "only": "filters",
+            "rows": [
+              "subtitle"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "verbatim Japan",
+                null
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > aTypoRanksBelowTheStartOfAName",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "merge": {
+                "tags": [
+                  {
+                    "id": "t-family",
+                    "value": "family",
+                    "count": 0
+                  }
+                ]
+              }
+            },
+            "text": "fam",
+            "only": "filters",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "family",
+                "Favorites"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "fam",
+            "only": "filters",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Favorites"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > filtersCoverDatesTogglesAndMedia",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "2024",
+            "only": "filters",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "year 2024"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "24",
+            "only": "filters",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "year 2024"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "2020s",
+            "only": "filters",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "decade 2020"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "jun",
+            "only": "filters",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "month 2024-6",
+                "month 2023-6"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "favo",
+            "only": "filters",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Favorites"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "videos",
+            "only": "filters",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Videos"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "fa",
+            "only": "filters"
+          },
+          "expected": {
+            "section": null
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "x100",
+            "only": "filters",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "X100V"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "star",
+            "only": "filters"
+          },
+          "expected": {
+            "section": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > filtersFollowWhatThePageShows",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "scope": "favorites"
+            },
+            "text": "favo",
+            "only": "filters"
+          },
+          "expected": {
+            "section": null
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "server": "none"
+            },
+            "text": "kyoto",
+            "only": "filters"
+          },
+          "expected": {
+            "section": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > looksLikeIsAlwaysListed",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "kyoto",
+            "only": "last",
+            "rows": [
+              "primary"
+            ],
+            "show": [
+              "id"
+            ]
+          },
+          "expected": {
+            "section": {
+              "id": "smart",
+              "rows": [
+                "lookLike kyoto"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "Kyoto",
+            "only": "last",
+            "rows": [
+              "primary"
+            ],
+            "show": [
+              "id"
+            ]
+          },
+          "expected": {
+            "section": {
+              "id": "smart",
+              "rows": [
+                "lookLike Kyoto"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "zzz",
+            "only": "last",
+            "rows": [
+              "primary"
+            ],
+            "show": [
+              "id"
+            ]
+          },
+          "expected": {
+            "section": {
+              "id": "smart",
+              "rows": [
+                "lookLike zzz"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "2024",
+            "only": "last",
+            "rows": [
+              "primary"
+            ],
+            "show": [
+              "id"
+            ]
+          },
+          "expected": {
+            "section": {
+              "id": "smart",
+              "rows": [
+                "lookLike 2024"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "sectionIds",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "  "
+          },
+          "expected": {
+            "ids": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > returnAppliesTheOneExactMatch",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "returnEffect",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "KYOTO"
+          },
+          "expected": {
+            "effect": "addFilter places Japan\u001fKyoto"
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "KYOTO",
+            "only": "filters",
+            "rows": [
+              "return"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                true,
+                false
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "KYOTO",
+            "only": "last",
+            "rows": [
+              "return"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                false
+              ]
+            }
+          }
+        },
+        {
+          "fn": "returnEffect",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "kyo"
+          },
+          "expected": {
+            "effect": "lookLike kyo"
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "kyo",
+            "only": "last",
+            "rows": [
+              "return"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                true
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "kyo",
+            "only": "filters",
+            "rows": [
+              "return"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                false,
+                false
+              ]
+            }
+          }
+        },
+        {
+          "fn": "returnEffect",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "kyoto-trip"
+          },
+          "expected": {
+            "effect": "addFilter tags t-kyoto"
+          }
+        },
+        {
+          "fn": "returnEffect",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "2024"
+          },
+          "expected": {
+            "effect": "addFilter when 2024"
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > twoExactMatchesAreNotOne",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "returnEffect",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "merge": {
+                "people": [
+                  {
+                    "name": "Lisbon",
+                    "count": 3,
+                    "filterId": "person:lisbon"
+                  }
+                ]
+              }
+            },
+            "text": "lisbon"
+          },
+          "expected": {
+            "effect": "lookLike lisbon"
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > returnOnAPrefixNeverSearches",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "returnEffect",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "@anna"
+          },
+          "expected": {
+            "effect": "addFilter people person:anna"
+          }
+        },
+        {
+          "fn": "returnEffect",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "@an"
+          },
+          "expected": {
+            "effect": null
+          }
+        },
+        {
+          "fn": "returnEffect",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "#"
+          },
+          "expected": {
+            "effect": null
+          }
+        },
+        {
+          "fn": "returnEffect",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "/summer"
+          },
+          "expected": {
+            "effect": null
+          }
+        },
+        {
+          "fn": "returnEffect",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": ">sel"
+          },
+          "expected": {
+            "effect": null
+          }
+        },
+        {
+          "fn": "returnEffect",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": ">"
+          },
+          "expected": {
+            "effect": null
+          }
+        },
+        {
+          "fn": "returnEffect",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": ""
+          },
+          "expected": {
+            "effect": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > thePrefixRow",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "prefixes",
+          "input": {},
+          "expected": {
+            "chars": [
+              "@",
+              "#",
+              "/",
+              ">"
+            ],
+            "labels": [
+              "people",
+              "tags",
+              "albums",
+              "actions"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > eachPrefixListsItsOwn",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "sectionIds",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "@an"
+          },
+          "expected": {
+            "ids": [
+              "people"
+            ]
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "@an",
+            "only": "people",
+            "rows": [
+              "title",
+              "icon"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                {
+                  "title": "Anna",
+                  "icon": "face"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "@",
+            "only": "people",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Anna",
+                "Ben",
+                "Joanna"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "@joana",
+            "only": "people",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Joanna"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "sectionIds",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "#"
+          },
+          "expected": {
+            "ids": [
+              "tags"
+            ]
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "#be",
+            "only": "tags",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "beach"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "sectionIds",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "scope": "album:dolomites"
+            },
+            "text": "/"
+          },
+          "expected": {
+            "ids": [
+              "searchIn",
+              "scopes"
+            ]
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "scope": "album:dolomites"
+            },
+            "text": "/",
+            "only": "scopes",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Kyoto 2023",
+                "Japan trip",
+                "Summer 2024",
+                "Summer in Lisbon",
+                "Family",
+                "Family recipes"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "/sumer",
+            "only": "scopes",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Summer 2024",
+                "Summer in Lisbon"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "sectionIds",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": ">"
+          },
+          "expected": {
+            "ids": [
+              "actions",
+              "goTo"
+            ]
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": ">",
+            "only": "actions",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Select all 1234",
+                "Add all to an album 1234"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": ">",
+            "only": "goTo",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Settings",
+                "Trash"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "sectionIds",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "selected": 3
+            },
+            "text": ">"
+          },
+          "expected": {
+            "ids": [
+              "actions"
+            ]
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "selected": 3
+            },
+            "text": ">",
+            "only": "actions",
+            "rows": [
+              "title",
+              "destructive"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                {
+                  "title": "Add to album"
+                },
+                {
+                  "title": "Create album"
+                },
+                {
+                  "title": "Add to space"
+                },
+                {
+                  "title": "Share"
+                },
+                {
+                  "title": "Favorite"
+                },
+                {
+                  "title": "Delete",
+                  "destructive": true
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "note": "With nothing after `/`, every album and space in the list's own order."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > slashListsTheLibraryAndTheWayBackFirst",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "sectionIds",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "scope": "album:dolomites",
+              "back": "space:family"
+            },
+            "text": "/"
+          },
+          "expected": {
+            "ids": [
+              "searchIn",
+              "scopes"
+            ]
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "scope": "album:dolomites",
+              "back": "space:family"
+            },
+            "text": "/",
+            "only": "searchIn",
+            "rows": [
+              "title",
+              "primary",
+              "subtitle"
+            ],
+            "show": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "title": "key search_keeping_filters",
+              "rows": [
+                {
+                  "title": "library",
+                  "primary": "moveScope photos",
+                  "subtitle": "key search_all_your_photos"
+                },
+                {
+                  "title": "Back to Family",
+                  "primary": "back"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "scope": "album:dolomites",
+              "back": "space:family"
+            },
+            "text": "/",
+            "only": "scopes",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Kyoto 2023",
+                "Japan trip",
+                "Summer 2024",
+                "Summer in Lisbon",
+                "Family",
+                "Family recipes"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "scope": "album:dolomites",
+              "back": "space:family"
+            },
+            "text": "/sumer",
+            "only": "searchIn",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "library",
+                "Back to Family"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "scope": "album:dolomites",
+              "back": "space:family"
+            },
+            "text": "/sumer",
+            "only": "scopes",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Summer 2024",
+                "Summer in Lisbon"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > slashInTheLibraryOffersOnlyTheWayBack",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "back": "album:summer"
+            },
+            "text": "/",
+            "only": "searchIn",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Back to Summer 2024"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "back": "album:summer"
+            },
+            "text": "/",
+            "only": "scopes",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Kyoto 2023",
+                "Japan trip",
+                "Dolomites",
+                "Summer 2024",
+                "Summer in Lisbon",
+                "Family",
+                "Family recipes"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ]
+            },
+            "text": "/",
+            "only": "searchIn"
+          },
+          "expected": {
+            "section": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > theWayBackIsNamed",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "scope": "album:dolomites",
+              "back": "photos"
+            },
+            "text": "/",
+            "only": "searchIn",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "library"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "scope": "album:dolomites",
+              "back": "favorites"
+            },
+            "text": "/",
+            "only": "searchIn",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "library",
+                "Back to Favorites"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "scope": "space:family",
+              "back": "person:summer",
+              "backName": "Anna"
+            },
+            "text": "/",
+            "only": "searchIn",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "library",
+                "Back to Anna"
+              ]
+            }
+          }
+        }
+      ],
+      "note": "Which symbol the way back shows is each app's own (4.6), so it is not here."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > slashRowsWaitForTheirHooks",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "sections",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [],
+              "scope": "album:dolomites",
+              "back": "space:family"
+            },
+            "text": "/",
+            "rows": [
+              "greyed",
+              "primary"
+            ],
+            "show": [
+              "id"
+            ]
+          },
+          "expected": {
+            "sections": [
+              {
+                "id": "searchIn",
+                "rows": [
+                  {
+                    "greyed": true
+                  },
+                  {
+                    "greyed": true
+                  }
+                ]
+              },
+              {
+                "id": "scopes",
+                "rows": [
+                  {
+                    "greyed": true
+                  },
+                  {
+                    "greyed": true
+                  },
+                  {
+                    "greyed": true
+                  },
+                  {
+                    "greyed": true
+                  },
+                  {
+                    "greyed": true
+                  },
+                  {
+                    "greyed": true
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "moveScope"
+              ],
+              "scope": "album:dolomites",
+              "back": "space:family"
+            },
+            "text": "/",
+            "only": "searchIn",
+            "rows": [
+              "greyed"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                false,
+                true
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > actionsFollowWhatIsOffered",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open"
+              ],
+              "selected": 3,
+              "isReadOnly": true
+            },
+            "text": ">",
+            "only": "actions",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Add to album",
+                "Create album",
+                "Add to space",
+                "Share",
+                "Favorite"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "sections",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "names"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "albums"
+              },
+              "total": 1234,
+              "actions": {
+                "dataset": "actions"
+              },
+              "runnable": []
+            },
+            "text": ">",
+            "rows": [
+              "greyed",
+              "primary"
+            ],
+            "show": [
+              "id"
+            ]
+          },
+          "expected": {
+            "sections": [
+              {
+                "id": "actions",
+                "rows": [
+                  {
+                    "greyed": true
+                  },
+                  {
+                    "greyed": true
+                  }
+                ]
+              },
+              {
+                "id": "goTo",
+                "rows": [
+                  {
+                    "greyed": true
+                  },
+                  {
+                    "greyed": true
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > effectsChangeTheSearch",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "apply",
+          "input": {
+            "effects": [
+              {
+                "effect": "addFilter people person:anna"
+              },
+              {
+                "effect": "addFilter people person:anna"
+              },
+              {
+                "effect": "addFilter places Japan\u001fKyoto"
+              },
+              {
+                "effect": "addFilter places Portugal"
+              },
+              {
+                "effect": "addFilter when 2020s"
+              },
+              {
+                "effect": "lookLike dogs"
+              },
+              {
+                "recall": {
+                  "favoritesOnly": true
+                }
+              },
+              {
+                "effect": "moveScope album:dolomites"
+              },
+              {
+                "effect": "action share"
+              }
+            ]
+          },
+          "expected": {
+            "applied": [
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              true,
+              false,
+              false
+            ],
+            "states": [
+              {
+                "people": [
+                  "person:anna"
+                ]
+              },
+              {
+                "people": [
+                  "person:anna"
+                ]
+              },
+              {
+                "people": [
+                  "person:anna"
+                ],
+                "place": [
+                  "Japan",
+                  "Kyoto"
+                ]
+              },
+              {
+                "people": [
+                  "person:anna"
+                ],
+                "place": [
+                  "Portugal"
+                ]
+              },
+              {
+                "people": [
+                  "person:anna"
+                ],
+                "place": [
+                  "Portugal"
+                ],
+                "date": "decade 2020"
+              },
+              {
+                "people": [
+                  "person:anna"
+                ],
+                "place": [
+                  "Portugal"
+                ],
+                "date": "decade 2020",
+                "query": "dogs",
+                "order": "relevance"
+              },
+              {
+                "favoritesOnly": true
+              },
+              {
+                "favoritesOnly": true
+              },
+              {
+                "favoritesOnly": true
+              }
+            ]
+          }
+        },
+        {
+          "fn": "apply",
+          "input": {
+            "fixed": "person:anna",
+            "effects": [
+              {
+                "effect": "addFilter people person:anna"
+              }
+            ]
+          },
+          "expected": {
+            "applied": [
+              true
+            ],
+            "states": [
+              {}
+            ]
+          }
+        }
+      ],
+      "note": "Effects run one after the other on one search; `states` is the search after each, without its defaults."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingTests.swift > submitRefusesEveryPrefix",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "submit",
+          "input": {
+            "text": "@anna"
+          },
+          "expected": {
+            "query": null
+          }
+        },
+        {
+          "fn": "submit",
+          "input": {
+            "text": "#beach"
+          },
+          "expected": {
+            "query": null
+          }
+        },
+        {
+          "fn": "submit",
+          "input": {
+            "text": "/summer"
+          },
+          "expected": {
+            "query": null
+          }
+        },
+        {
+          "fn": "submit",
+          "input": {
+            "text": ">add"
+          },
+          "expected": {
+            "query": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingActionsTests.swift > theSelectionsActionsComeInTypingsOrder",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 12,
+              "adds": "albumsAndSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ]
+            },
+            "text": "",
+            "only": "selection",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Add to album…",
+                "Create album",
+                "Add to space…",
+                "Share",
+                "search_more_actions"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "sectionIds",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 12,
+              "adds": "albumsAndSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ]
+            },
+            "text": ">"
+          },
+          "expected": {
+            "ids": [
+              "actions"
+            ]
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 12,
+              "adds": "albumsAndSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ]
+            },
+            "text": ">",
+            "only": "actions",
+            "rows": [
+              "title",
+              "primary",
+              "destructive"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                {
+                  "title": "Add to album…",
+                  "primary": "subpanel pickAlbum"
+                },
+                {
+                  "title": "Create album",
+                  "primary": "subpanel createAlbum"
+                },
+                {
+                  "title": "Add to space…",
+                  "primary": "subpanel pickSpace"
+                },
+                {
+                  "title": "Share",
+                  "primary": "action selection:share"
+                },
+                {
+                  "title": "Favorite",
+                  "primary": "action selection:favorite"
+                },
+                {
+                  "title": "Download",
+                  "primary": "action selection:download"
+                },
+                {
+                  "title": "Delete",
+                  "primary": "action selection:delete",
+                  "destructive": true
+                },
+                {
+                  "title": "Change date & time",
+                  "primary": "action selection:editDateTime"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingActionsTests.swift > addingIsAbsentWhereItMayNotBeDone",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopesViewer"
+              },
+              "total": 1234,
+              "selected": 12,
+              "adds": "albumsAndSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ]
+            },
+            "text": ">",
+            "only": "actions",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Add to album…",
+                "Create album",
+                "Share",
+                "Favorite",
+                "Download",
+                "Delete",
+                "Change date & time"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopesViewer"
+              },
+              "total": 1234,
+              "selected": 12,
+              "adds": "albumsAndSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ]
+            },
+            "text": "",
+            "only": "selection",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Add to album…",
+                "Create album",
+                "Share",
+                "Favorite",
+                "search_more_actions"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 12,
+              "adds": "none",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ]
+            },
+            "text": ">",
+            "only": "actions",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Share",
+                "Favorite",
+                "Download",
+                "Delete",
+                "Change date & time"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 12,
+              "adds": "albumsOnly",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ]
+            },
+            "text": ">",
+            "only": "actions",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Add to album…",
+                "Create album",
+                "Share",
+                "Favorite",
+                "Download",
+                "Delete",
+                "Change date & time"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingActionsTests.swift > aSpaceIsNoDestinationForItsOwnPhotos",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 12,
+              "adds": "albumsAndOtherSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ],
+              "scope": "space:family"
+            },
+            "text": ">",
+            "only": "actions",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Add to album…",
+                "Create album",
+                "Add to space…",
+                "Share",
+                "Favorite",
+                "Download",
+                "Delete",
+                "Change date & time"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "sections",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 12,
+              "adds": "albumsAndOtherSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ],
+              "scope": "space:family",
+              "panel": {
+                "id": "pickSpace",
+                "target": [
+                  "selection",
+                  12
+                ]
+              }
+            },
+            "text": "",
+            "rows": [
+              "title"
+            ],
+            "show": [
+              "id"
+            ]
+          },
+          "expected": {
+            "sections": [
+              {
+                "id": "pickSpace",
+                "rows": [
+                  "Family recipes"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": [
+                {
+                  "scope": "album:kyoto2023",
+                  "name": "Kyoto 2023",
+                  "count": 212,
+                  "canAdd": true
+                },
+                {
+                  "scope": "album:summer",
+                  "name": "Summer 2024",
+                  "count": 388,
+                  "canAdd": true
+                },
+                {
+                  "scope": "album:viewer",
+                  "name": "Shared with me",
+                  "count": 40,
+                  "canAdd": false
+                },
+                {
+                  "scope": "space:family",
+                  "name": "Family",
+                  "count": 2642,
+                  "canAdd": true
+                },
+                {
+                  "scope": "space:hiking",
+                  "name": "Hiking club",
+                  "count": 540,
+                  "canAdd": false
+                }
+              ],
+              "total": 1234,
+              "selected": 12,
+              "adds": "albumsAndOtherSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ],
+              "scope": "space:family"
+            },
+            "text": ">",
+            "only": "actions",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Add to album…",
+                "Create album",
+                "Share",
+                "Favorite",
+                "Download",
+                "Delete",
+                "Change date & time"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingActionsTests.swift > offlineGreysWhatNeedsTheServer",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 12,
+              "adds": "albumsAndSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ],
+              "isOffline": true
+            },
+            "text": ">",
+            "only": "actions",
+            "rows": [
+              "title",
+              "greyed",
+              "primary"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                {
+                  "title": "Add to album…",
+                  "greyed": true
+                },
+                {
+                  "title": "Create album",
+                  "greyed": true
+                },
+                {
+                  "title": "Add to space…",
+                  "greyed": true
+                },
+                {
+                  "title": "Share",
+                  "primary": "action selection:share"
+                },
+                {
+                  "title": "Favorite",
+                  "greyed": true
+                },
+                {
+                  "title": "Download",
+                  "greyed": true
+                },
+                {
+                  "title": "Delete",
+                  "greyed": true
+                },
+                {
+                  "title": "Change date & time",
+                  "greyed": true
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "note": "Only Share needs no server."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingActionsTests.swift > withNothingSelectedTheActionsWorkOnTheResults",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "sectionIds",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 0,
+              "adds": "albumsAndSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ]
+            },
+            "text": ">"
+          },
+          "expected": {
+            "ids": [
+              "actions",
+              "goTo"
+            ]
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 0,
+              "adds": "albumsAndSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ]
+            },
+            "text": ">",
+            "only": "actions",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "Select all 1234",
+                "Add all to an album 1234"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingActionsTests.swift > theAlbumPicker",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "sections",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 12,
+              "adds": "albumsAndSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ],
+              "panel": {
+                "id": "pickAlbum",
+                "target": [
+                  "selection",
+                  12
+                ]
+              },
+              "scope": "album:kyoto2023"
+            },
+            "text": "",
+            "rows": [
+              "title",
+              "primary"
+            ],
+            "show": [
+              "id",
+              "title",
+              "canClose"
+            ]
+          },
+          "expected": {
+            "sections": [
+              {
+                "id": "pickAlbum",
+                "title": "counted search_add_photos_to 12",
+                "canClose": true,
+                "rows": [
+                  {
+                    "title": "New album…",
+                    "primary": "subpanel createAlbum"
+                  },
+                  {
+                    "title": "Summer 2024",
+                    "primary": "addTo album:summer"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 12,
+              "adds": "albumsAndSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ],
+              "panel": {
+                "id": "pickAlbum",
+                "target": [
+                  "selection",
+                  12
+                ]
+              }
+            },
+            "text": "kyto",
+            "only": "pickAlbum",
+            "rows": [
+              "title"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                "search_new_album_named “kyto”",
+                "Kyoto 2023"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingActionsTests.swift > thePickerCreatesByTheTypedName",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 0,
+              "adds": "albumsAndSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ],
+              "panel": {
+                "id": "pickAlbum",
+                "target": [
+                  "results",
+                  1234
+                ]
+              }
+            },
+            "text": "Road trip",
+            "only": "pickAlbum",
+            "rows": [
+              "title",
+              "primary",
+              "return",
+              "subtitle"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                {
+                  "title": "search_new_album_named “Road trip”",
+                  "primary": "create Road trip",
+                  "return": true,
+                  "subtitle": "counted search_with_photos 1234"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 0,
+              "adds": "albumsAndSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ],
+              "panel": {
+                "id": "pickAlbum",
+                "target": [
+                  "results",
+                  1234
+                ]
+              }
+            },
+            "text": "summer 2024",
+            "only": "pickAlbum",
+            "rows": [
+              "primary",
+              "return"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                {
+                  "primary": "addTo album:summer",
+                  "return": true
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingActionsTests.swift > theNewAlbumIsNamedByTheText",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "sections",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 12,
+              "adds": "albumsAndSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ],
+              "panel": {
+                "id": "createAlbum",
+                "target": [
+                  "selection",
+                  12
+                ]
+              }
+            },
+            "text": "",
+            "rows": [
+              "title",
+              "greyed",
+              "primary"
+            ],
+            "show": [
+              "id",
+              "canClose",
+              "style"
+            ]
+          },
+          "expected": {
+            "sections": [
+              {
+                "id": "createAlbum",
+                "canClose": true,
+                "style": "form",
+                "rows": [
+                  {
+                    "title": "Album name",
+                    "greyed": true
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 12,
+              "adds": "albumsAndSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ],
+              "panel": {
+                "id": "createAlbum",
+                "target": [
+                  "selection",
+                  12
+                ]
+              }
+            },
+            "text": " Road trip ",
+            "only": "createAlbum",
+            "rows": [
+              "primary",
+              "return",
+              "subtitle"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                {
+                  "primary": "create Road trip",
+                  "return": true,
+                  "subtitle": "counted search_with_photos 12"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fn": "returnEffect",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 12,
+              "adds": "albumsAndSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ],
+              "panel": {
+                "id": "createAlbum",
+                "target": [
+                  "selection",
+                  12
+                ]
+              }
+            },
+            "text": " Road trip "
+          },
+          "expected": {
+            "effect": "create Road trip"
+          }
+        },
+        {
+          "fn": "sections",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 12,
+              "adds": "albumsAndSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ],
+              "panel": {
+                "id": "createAlbum",
+                "target": [
+                  "selection",
+                  12
+                ]
+              }
+            },
+            "text": "Summer 2024",
+            "rows": [
+              "primary",
+              "return"
+            ],
+            "show": [
+              "id",
+              "canClose"
+            ]
+          },
+          "expected": {
+            "sections": [
+              {
+                "id": "createAlbum",
+                "canClose": true,
+                "rows": [
+                  {
+                    "primary": "create Summer 2024",
+                    "return": true
+                  }
+                ]
+              },
+              {
+                "id": "exists",
+                "canClose": false,
+                "rows": [
+                  {
+                    "primary": "addTo album:summer"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingActionsTests.swift > addingAllAsksAboveFiveThousand",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "asks",
+          "input": {
+            "target": [
+              "results",
+              5000
+            ]
+          },
+          "expected": {
+            "asks": false
+          }
+        },
+        {
+          "fn": "asks",
+          "input": {
+            "target": [
+              "results",
+              5001
+            ]
+          },
+          "expected": {
+            "asks": true
+          }
+        },
+        {
+          "fn": "asks",
+          "input": {
+            "target": [
+              "selection",
+              9000
+            ]
+          },
+          "expected": {
+            "asks": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingActionsTests.swift > pickersWaitForTheirHooks",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "sections",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 12,
+              "adds": "albumsAndSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [],
+              "panel": {
+                "id": "pickAlbum",
+                "target": [
+                  "selection",
+                  12
+                ]
+              }
+            },
+            "text": "",
+            "rows": [
+              "greyed",
+              "primary"
+            ],
+            "show": [
+              "id"
+            ]
+          },
+          "expected": {
+            "sections": [
+              {
+                "id": "pickAlbum",
+                "rows": [
+                  {
+                    "greyed": true
+                  },
+                  {
+                    "greyed": true
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "fn": "sections",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 12,
+              "adds": "albumsAndSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "pickAlbum",
+                "moveScope"
+              ]
+            },
+            "text": "family",
+            "rows": [
+              "secondary"
+            ],
+            "show": [
+              "id"
+            ]
+          },
+          "expected": {
+            "sections": [
+              {
+                "id": "topHit",
+                "rows": [
+                  []
+                ]
+              },
+              {
+                "id": "scopes",
+                "rows": [
+                  []
+                ]
+              },
+              {
+                "id": "smart",
+                "rows": [
+                  []
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "note": "With nothing to run them, the picker's rows are greyed, and New album… is not offered."
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/TypingActionsTests.swift > plusNWhereAddingMayBeDone",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "sections",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 12,
+              "adds": "albumsAndSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ]
+            },
+            "text": "family",
+            "rows": [
+              "title",
+              "secondary"
+            ],
+            "show": [
+              "id"
+            ]
+          },
+          "expected": {
+            "sections": [
+              {
+                "id": "topHit",
+                "rows": [
+                  {
+                    "title": "Family",
+                    "secondary": [
+                      "addTo space:family"
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "scopes",
+                "rows": [
+                  {
+                    "title": "Family recipes",
+                    "secondary": [
+                      "addTo space:recipes"
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "smart",
+                "rows": [
+                  {
+                    "title": "looks like family"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 12,
+              "adds": "albumsAndSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ]
+            },
+            "text": "hiking",
+            "only": "topHit",
+            "rows": [
+              "title",
+              "secondary"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                {
+                  "title": "Hiking club"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 12,
+              "adds": "albumsAndSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ],
+              "scope": "album:summer"
+            },
+            "text": "summer 2024",
+            "only": "topHit",
+            "rows": [
+              "here",
+              "secondary"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                {
+                  "here": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "fn": "sections",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 0,
+              "adds": "albumsAndSpaces",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ]
+            },
+            "text": "family",
+            "rows": [
+              "secondary"
+            ],
+            "show": [
+              "id"
+            ]
+          },
+          "expected": {
+            "sections": [
+              {
+                "id": "topHit",
+                "rows": [
+                  []
+                ]
+              },
+              {
+                "id": "scopes",
+                "rows": [
+                  []
+                ]
+              },
+              {
+                "id": "smart",
+                "rows": [
+                  []
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "fn": "section",
+          "input": {
+            "context": {
+              "words": {
+                "dataset": "actNames"
+              },
+              "options": {
+                "dataset": "library"
+              },
+              "scopes": {
+                "dataset": "actScopes"
+              },
+              "total": 1234,
+              "selected": 12,
+              "adds": "albumsOnly",
+              "actions": {
+                "dataset": "actions"
+              },
+              "selectionOffer": {
+                "dataset": "offer"
+              },
+              "runnable": [
+                "*actions",
+                "moveScope",
+                "back",
+                "open",
+                "*panels"
+              ]
+            },
+            "text": "family",
+            "only": "topHit",
+            "rows": [
+              "secondary"
+            ]
+          },
+          "expected": {
+            "section": {
+              "rows": [
+                []
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchWidgetsTests.swift > suggestionsComeFromTheWidgets",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "suggest",
+          "input": {
+            "widget": "people",
+            "text": "an",
+            "options": {
+              "dataset": "loaded"
+            },
+            "words": {
+              "dataset": "names"
+            },
+            "rows": [
+              "primary",
+              "icon"
+            ]
+          },
+          "expected": {
+            "rows": [
+              {
+                "primary": "addFilter people person:a",
+                "icon": "face"
+              }
+            ]
+          }
+        },
+        {
+          "fn": "suggest",
+          "input": {
+            "widget": "people",
+            "text": "rex",
+            "options": {
+              "dataset": "loaded"
+            },
+            "words": {
+              "dataset": "names"
+            },
+            "rows": [
+              "icon"
+            ]
+          },
+          "expected": {
+            "rows": [
+              "pet"
+            ]
+          }
+        },
+        {
+          "fn": "suggest",
+          "input": {
+            "widget": "places",
+            "text": "kyo",
+            "options": {
+              "dataset": "loaded"
+            },
+            "words": {
+              "dataset": "names"
+            },
+            "rows": [
+              "name"
+            ]
+          },
+          "expected": {
+            "rows": [
+              "Kyoto"
+            ]
+          }
+        },
+        {
+          "fn": "suggest",
+          "input": {
+            "widget": "places",
+            "text": "kyto",
+            "options": {
+              "dataset": "loaded"
+            },
+            "words": {
+              "dataset": "names"
+            },
+            "rows": [
+              "name"
+            ]
+          },
+          "expected": {
+            "rows": [
+              "Kyoto"
+            ]
+          }
+        },
+        {
+          "fn": "suggest",
+          "input": {
+            "widget": "people",
+            "text": " ",
+            "options": {
+              "dataset": "loaded"
+            },
+            "words": {
+              "dataset": "names"
+            },
+            "rows": [
+              "name"
+            ]
+          },
+          "expected": {
+            "rows": []
+          }
+        },
+        {
+          "fn": "suggest",
+          "input": {
+            "widget": "rating",
+            "text": "3",
+            "options": {
+              "dataset": "loaded"
+            },
+            "words": {
+              "dataset": "names"
+            },
+            "rows": [
+              "name"
+            ]
+          },
+          "expected": {
+            "rows": []
+          }
+        },
+        {
+          "fn": "suggest",
+          "input": {
+            "widget": "text",
+            "text": "beach",
+            "options": {
+              "dataset": "loaded"
+            },
+            "words": {
+              "dataset": "names"
+            },
+            "rows": [
+              "name"
+            ]
+          },
+          "expected": {
+            "rows": []
+          }
+        },
+        {
+          "fn": "suggest",
+          "input": {
+            "widget": "all",
+            "text": "beach",
+            "options": {
+              "dataset": "loaded"
+            },
+            "words": {
+              "dataset": "names"
+            },
+            "rows": [
+              "name"
+            ]
+          },
+          "expected": {
+            "rows": [
+              "beach"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

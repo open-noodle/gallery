@@ -1,0 +1,14 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/auth/status"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "pinCode": true,
+      "password": true,
+      "isElevated": false
+    }
+  }
+}

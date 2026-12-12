@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- For WidgetOnDeviceTest, which draws the widgets of the app as it is shipped. -->
+  <queries>
+    <package android:name="de.opennoodle.gallery.preview" />
+  </queries>
+
+  <application>
+    <!-- tools/compare-flutter.sh. Only the shell holds DUMP. -->
+    <receiver
+      android:name=".CompareReceiver"
+      android:exported="true"
+      android:permission="android.permission.DUMP" />
+    <!-- Every state of backup's pages: `am start -n PACKAGE/de.opennoodle.gallery.app.BackupGalleryActivity`. -->
+    <activity
+      android:name=".BackupGalleryActivity"
+      android:exported="true"
+      android:permission="android.permission.DUMP" />
+    <!-- What backup does, before it has a screen: see its comment. -->
+    <receiver
+      android:name=".BackupReceiver"
+      android:exported="true"
+      android:permission="android.permission.DUMP" />
+    <!-- Background backup by hand: see its comment. -->
+    <receiver
+      android:name=".ControlReceiver"
+      android:exported="true"
+      android:permission="android.permission.DUMP" />
+  </application>
+</manifest>

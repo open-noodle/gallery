@@ -1,0 +1,201 @@
+package de.opennoodle.gallery.feature.widget
+
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.view.WindowManager
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import de.opennoodle.gallery.core.api.CollectionsPort
+import de.opennoodle.gallery.core.api.ServerLink
+import de.opennoodle.gallery.core.api.SessionPort
+import de.opennoodle.gallery.core.api.SyncStatusPort
+import de.opennoodle.gallery.core.api.TimelinePort
+import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.api.TimelineState
+import de.opennoodle.gallery.core.image.ImagePurpose
+import de.opennoodle.gallery.core.image.ImageRequest
+import de.opennoodle.gallery.core.image.ImageSubject
+import de.opennoodle.gallery.core.image.Images
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.ui.design.strings.Strings
+import de.opennoodle.gallery.ui.design.theme.ThemeSettings
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
+
+/** The application, for widgets, which the system starts by themselves. Fails when the app does not start. */
+interface WidgetHost {
+  suspend fun widgets(): Widgets
+
+  /** In the app's language, without waiting for the rest. */
+  fun strings(): Strings
+
+  /** [base] in the app's language. */
+  fun localized(base: Context): Context
+}
+
+/** The app's widgets. One per process. */
+class Widgets(
+  private val context: Context,
+  private val scope: CoroutineScope,
+  private val sessions: SessionPort,
+  private val timelines: TimelinePort,
+  collections: CollectionsPort,
+  private val sync: SyncStatusPort,
+  private val link: Flow<ServerLink?>,
+  images: Images,
+  server: WidgetServer,
+  internal val store: WidgetStore,
+  internal val strings: () -> Strings,
+  internal val theme: StateFlow<ThemeSettings>,
+  /** The app, at a link. */
+  internal val open: (String?) -> Intent,
+  /** Asks whether the server is there, when no screen does. */
+  private val reach: suspend () -> Unit,
+  private val problem: (Throwable) -> Unit,
+) {
+  internal val session: StateFlow<SessionState> get() = sessions.state
+
+  internal val albums = collections.albums
+
+  private val refresher = WidgetRefresher(
+    sessions, store, TimelinePhotos(timelines), server,
+    albumName = { id -> withTimeoutOrNull(5.seconds) { collections.album(id).first()?.album?.name } },
+    picture = { photo, side -> images.loader.load(ImageRequest(ImageSubject.Photo.of(photo), ImagePurpose.Preview, side)).picture },
+    problem = problem,
+  )
+
+  internal fun view(id: Int): WidgetView = widgetView(session.value, store[id])
+
+  /** False: there is no such widget any more. */
+  internal suspend fun refresh(id: Int, kind: WidgetKind, again: Boolean): Boolean {
+    val bound = boundWidgets(context)
+    store.keepOnly(bound.keys)
+    if (bound[id] != kind) return false
+    reach()
+    refresher.refresh(id, kind, boxOf(id), again)
+    draw(setOf(id))
+    return true
+  }
+
+  internal suspend fun set(id: Int, settings: WidgetSettings) {
+    (session.value as? SessionState.Active)?.let { store.set(id, it.session.account, settings) }
+    val kind = boundWidgets(context)[id] ?: return
+    draw(setOf(id))
+    WidgetWork.schedule(context, id, kind)
+    WidgetWork.now(context, id, kind)
+  }
+
+  /**
+   * While the app runs, widgets follow at once what the 20 minutes would bring later: a session that begins or ends, the first photos
+   * of a new account, the server that is back, and a photo that may not be shown any longer.
+   */
+  fun start() {
+    scope.launch { session.drop(1).collect { state -> if (state is SessionState.Active) refreshAll { true } else redraw() } }
+    scope.launch { sync.status.map { it.completedAt }.distinctUntilChanged().filter { it != null }.collect { refreshAll { it.shown == null } } }
+    scope.launch {
+      link.map { it?.isAvailable == true }.distinctUntilChanged().drop(1).filter { it }
+        .collect { refreshAll { it.shown == null && it.without == NoPhoto.Unreachable } }
+    }
+    scope.launch {
+      gone().collect { assets ->
+        val ids = store.drop(assets)
+        draw(ids)
+        boundWidgets(context).forEach { (id, kind) -> if (id in ids) WidgetWork.now(context, id, kind) }
+      }
+    }
+  }
+
+  /** Photos that are shown and may not be: locked, in the trash, deleted, or taken out of what the viewer sees. */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  private fun gone(): Flow<Set<RemoteId>> = combine(session, store.state) { session, widgets ->
+    val account = (session as? SessionState.Active)?.session?.account?.local
+    widgets.values.mapNotNullTo(HashSet()) { widget -> widget.shown?.takeIf { it.account == account }?.asset }
+  }.distinctUntilChanged().transformLatest { shown -> if (shown.isNotEmpty()) emitAll(goneOf(shown)) }
+
+  private fun goneOf(shown: Set<RemoteId>): Flow<Set<RemoteId>> = flow {
+    val source = timelines.open(TimelineScope.RemoteAssets(shown.toList())) ?: return@flow
+    source.use {
+      emitAll(
+        source.state.filterIsInstance<TimelineState.Ready>().map { (snapshot) ->
+          shown - source.details(List(snapshot.size, snapshot::key)).mapNotNullTo(HashSet()) { photo -> photo.ref.remote.takeIf { mayShow(photo) } }
+        }.filter { it.isNotEmpty() },
+      )
+    }
+  }
+
+  private operator fun TimelineState.Ready.component1() = snapshot
+
+  private fun refreshAll(which: (StoredWidget) -> Boolean) =
+    boundWidgets(context).forEach { (id, kind) -> if (which(store[id])) WidgetWork.now(context, id, kind) }
+
+  private suspend fun redraw() = draw(boundWidgets(context).keys)
+
+  private suspend fun draw(ids: Set<Int>) = draw(context, ids, problem)
+
+  private fun boxOf(id: Int): WidgetBox {
+    val metrics = context.resources.displayMetrics
+    val screen = context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
+    val options = AppWidgetManager.getInstance(context).getAppWidgetOptions(id)
+    // A launcher that says nothing has drawn nothing yet: two cells.
+    fun pixels(option: String) = ((options.getInt(option).takeIf { it > 0 } ?: LEAST_DP) * metrics.density).toInt()
+    return WidgetBox(
+      listOf(
+        PixelSize(pixels(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), pixels(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)),
+        PixelSize(pixels(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH), pixels(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)),
+      ),
+      WidgetBox.maxBytes(PixelSize(screen.width(), screen.height())),
+    )
+  }
+
+  companion object {
+    private const val LEAST_DP = 180
+
+    /** Draws every widget anew, before there are any. */
+    suspend fun redraw(context: Context, problem: (Throwable) -> Unit) = draw(context, boundWidgets(context).keys, problem)
+
+    private suspend fun draw(context: Context, ids: Set<Int>, problem: (Throwable) -> Unit) {
+      val kinds = boundWidgets(context)
+      for (id in ids) {
+        val widget = widgetOf(kinds[id] ?: continue)
+        try {
+          widget.update(context, GlanceAppWidgetManager(context).getGlanceIdBy(id))
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          // One launcher's refusal is not the next one's.
+          problem(e)
+        }
+      }
+    }
+  }
+}
+
+/** What stands on home screens. */
+internal fun boundWidgets(context: Context): Map<Int, WidgetKind> {
+  // Null where a device has no widgets.
+  val manager: AppWidgetManager = AppWidgetManager.getInstance(context) ?: return emptyMap()
+  return WidgetKind.entries.flatMap { kind -> manager.getAppWidgetIds(ComponentName(context, receiverOf(kind))).map { it to kind } }.toMap()
+}
+
+private fun receiverOf(kind: WidgetKind) = when (kind) {
+  WidgetKind.Random -> RandomWidgetReceiver::class.java
+  WidgetKind.Memories -> MemoriesWidgetReceiver::class.java
+}

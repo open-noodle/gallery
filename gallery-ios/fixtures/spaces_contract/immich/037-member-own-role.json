@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-000000000008/members/00000000-0000-4000-8000-000000000001",
+    "body": {
+      "role": "viewer"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "message": "Cannot PATCH /api/shared-spaces/00000000-0000-4000-8000-000000000008/members/00000000-0000-4000-8000-000000000001"
+    }
+  }
+}

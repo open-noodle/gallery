@@ -1,0 +1,40 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/albums/00000000-0000-4000-8000-000000000009",
+    "body": {
+      "description": ""
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "albumName": "Alps 2024",
+      "description": "",
+      "albumThumbnailAssetId": "00000000-0000-4000-8000-000000000004",
+      "createdAt": "2026-12-01T18:35:05.975Z",
+      "updatedAt": "2026-12-01T18:35:06.025Z",
+      "id": "00000000-0000-4000-8000-000000000009",
+      "albumUsers": [
+        {
+          "user": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "email": "me@test.local",
+            "name": "Me",
+            "profileImagePath": "",
+            "avatarColor": "red",
+            "profileChangedAt": "2026-12-01T18:34:57.597365+00:00"
+          },
+          "role": "owner"
+        }
+      ],
+      "shared": false,
+      "hasSharedLink": false,
+      "startDate": "2024-03-01T10:00:00+00:00",
+      "endDate": "2024-03-01T10:00:00+00:00",
+      "assetCount": 1,
+      "isActivityEnabled": true,
+      "order": "desc"
+    }
+  }
+}

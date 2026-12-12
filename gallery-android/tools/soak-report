@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""The soak of docs/soak.md.
+
+    tools/soak-report take [SERIAL]     adds what the phone says now to the log (once a day, with the phone connected)
+    tools/soak-report show              whether the two weeks stand
+
+Reads only: the app's own report and Verify, and why its processes ended. Nothing on the phone or the server is changed.
+"""
+
+import datetime
+import json
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from device import Device, Failure  # noqa: E402
+
+HOME = pathlib.Path(__file__).resolve().parent.parent / "build" / "soak"
+LOG = HOME / "log.jsonl"
+PACKAGE = "de.opennoodle.gallery.preview"
+PHONE = "R5CR910DN5F"
+DAYS = 14
+DAY = 86_400_000
+
+
+def take(serial):
+    phone = Device(serial, PACKAGE)
+    entry = phone.control("verify")
+    version = phone.sh(f"dumpsys package {PACKAGE} | grep -m1 versionName").strip().removeprefix("versionName=")
+    exits = phone.sh(f"dumpsys activity exit-info {PACKAGE}")
+    entry.update(version=version, crashes=[line.strip() for line in exits.splitlines() if "reason=4 " in line or "reason=5 " in line or "reason=6 " in line])
+    HOME.mkdir(parents=True, exist_ok=True)
+    with LOG.open("a") as out:
+        out.write(json.dumps(entry) + "\n")
+    return entry
+
+
+def groups(verify):
+    """{BackedUp=12, Missing=1} as Kotlin prints it."""
+    inner = verify.strip("{}")
+    return {k: int(v) for k, v in (part.split("=") for part in inner.split(", ") if "=" in part)} if inner else {}
+
+
+def judge(entries):
+    """What stands, what does not (each a line), and whether the two weeks are over and nothing is wrong."""
+    facts, problems = [], []
+    if not entries:
+        return facts, ["nothing was taken yet"], False
+    entries = sorted(entries, key=lambda e: e["at"])
+    versions = list(dict.fromkeys(e["version"] for e in entries))
+    if len(versions) > 1:
+        # Another build begins the two weeks anew (spec 10).
+        entries = [e for e in entries if e["version"] == versions[-1]]
+        facts.append(f"{versions[0]} was replaced by {versions[-1]}: the two weeks began anew with it")
+    days = (entries[-1]["at"] - entries[0]["at"]) / DAY
+    facts.append(f"{len(entries)} reports of {versions[-1]} over {days:.1f} days")
+    gaps = [(b["at"] - a["at"]) / DAY for a, b in zip(entries, entries[1:])]
+    if any(g > 2 for g in gaps):
+        problems.append(f"{max(gaps):.1f} days without a report")
+    for e in entries:
+        when = datetime.datetime.fromtimestamp(e["at"] / 1000).strftime("%Y-%m-%d %H:%M")
+        counts = groups(e["verify"]) if e["verify"].startswith("{") else None
+        if counts is None:
+            problems.append(f"{when}: Verify was not possible")
+        else:
+            bad = {k: v for k, v in counts.items() if v and k in ("Missing", "NeedsAttention")}
+            # What waits is missing on the server, and said so.
+            unexplained = sum(bad.values()) - (e.get("waiting") or 0)
+            if unexplained > 0:
+                problems.append(f"{when}: Verify found {bad}, and {e.get('waiting')} wait")
+        if e.get("interruption"):
+            facts.append(f"{when}: backup could not run, {e['interruption']}")
+        if e.get("failing") not in (None, "{}"):
+            problems.append(f"{when}: could not be uploaded: {e['failing']}")
+    crashes = sorted({c for e in entries for c in e.get("crashes", [])})
+    problems += [f"crash or hang: {c}" for c in crashes]
+    runs = {(r["id"]): r for e in entries for r in e["runs"]}
+    ended = {}
+    for r in runs.values():
+        key = f"{r['kind']} {r.get('why')} {r.get('detail') or ''}".strip()
+        ended[key] = ended.get(key, 0) + 1
+    facts.append("runs: " + ("; ".join(f"{k} {v}" for k, v in sorted(ended.items(), key=lambda kv: -kv[1])) or "none"))
+    facts.append(f"uploaded in the background: {sum(r['uploaded'] for r in runs.values())}")
+    last = entries[-1]
+    if last.get("waiting"):
+        problems.append(f"{last['waiting']} wait at the end ({last.get('reason')})")
+    return facts, problems, days >= DAYS and not problems
+
+
+def main():
+    what = sys.argv[1] if len(sys.argv) > 1 else "show"
+    if what == "take":
+        entry = take(sys.argv[2] if len(sys.argv) > 2 else PHONE)
+        print(f"{entry['version']}: {entry['verify']}, {entry.get('waiting')} wait, {len(entry['runs'])} runs")
+        return
+    entries = [json.loads(line) for line in LOG.read_text().splitlines()] if LOG.exists() else []
+    facts, problems, passed = judge(entries)
+    print("\n".join(facts + [f"PROBLEM {p}" for p in problems]))
+    print("PASSED" if passed else "not yet" if not problems else "NOT PASSED")
+    sys.exit(0 if passed else 1)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Failure as e:
+        sys.exit(f"FAILED: {e}")

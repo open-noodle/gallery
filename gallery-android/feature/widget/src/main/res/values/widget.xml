@@ -1,0 +1,4 @@
+<resources>
+  <color name="widget_background">#E9E7EF</color>
+  <dimen name="widget_corners">16dp</dimen>
+</resources>

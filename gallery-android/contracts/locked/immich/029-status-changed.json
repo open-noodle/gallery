@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/auth/status"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "pinCode": true,
+      "password": true,
+      "isElevated": true,
+      "pinExpiresAt": "2026-12-01T21:57:42.123Z"
+    }
+  }
+}

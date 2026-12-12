@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/people/00000000-0000-4000-8000-000000000009",
+    "body": {
+      "name": ""
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "name": "",
+      "birthDate": "1991-02-03",
+      "thumbnailPath": "",
+      "isHidden": false,
+      "isFavorite": false,
+      "updatedAt": "2026-12-01T19:45:55.990Z",
+      "type": "person",
+      "species": null
+    }
+  }
+}

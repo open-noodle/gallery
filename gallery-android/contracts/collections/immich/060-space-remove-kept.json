@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-000000000008/assets",
+    "body": {
+      "assetIds": [
+        "00000000-0000-4000-8000-000000000004"
+      ]
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "message": "Cannot DELETE /api/shared-spaces/00000000-0000-4000-8000-000000000008/assets"
+    }
+  }
+}

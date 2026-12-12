@@ -1,0 +1,73 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/assets/00000000-0000-4000-8000-000000000003"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "createdAt": "2026-12-03T03:26:22.167Z",
+      "ownerId": "00000000-0000-4000-8000-000000000001",
+      "owner": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "email": "me@test.local",
+        "name": "Me",
+        "profileImagePath": "",
+        "avatarColor": "blue",
+        "profileChangedAt": "2026-12-03T03:26:22.007368+00:00"
+      },
+      "libraryId": null,
+      "type": "IMAGE",
+      "originalPath": "/data/upload/00000000-0000-4000-8000-000000000001/d9/47/00000000-0000-4000-8000-000000000005.png",
+      "originalFileName": "p71.png",
+      "originalMimeType": "image/png",
+      "thumbhash": "4lgKJwppWrd4m5aGhWhIp4hwdfaJNnIP",
+      "fileCreatedAt": "2024-03-01T10:00:00.000Z",
+      "fileModifiedAt": "2024-03-01T10:00:00.000Z",
+      "localDateTime": "2024-03-01T10:00:00.000Z",
+      "updatedAt": "2026-12-03T03:26:22.265Z",
+      "isFavorite": false,
+      "isArchived": false,
+      "isTrashed": false,
+      "visibility": "timeline",
+      "duration": null,
+      "exifInfo": {
+        "make": null,
+        "model": null,
+        "exifImageWidth": 8,
+        "exifImageHeight": 8,
+        "fileSizeInByte": 268,
+        "orientation": null,
+        "dateTimeOriginal": "2024-03-01T10:00:00+00:00",
+        "modifyDate": "2024-03-01T10:00:00+00:00",
+        "timeZone": null,
+        "lensModel": null,
+        "fNumber": null,
+        "focalLength": null,
+        "iso": null,
+        "exposureTime": null,
+        "latitude": null,
+        "longitude": null,
+        "city": null,
+        "state": null,
+        "country": null,
+        "description": "",
+        "projectionType": null,
+        "rating": null
+      },
+      "livePhotoVideoId": null,
+      "tags": [],
+      "people": [],
+      "checksum": "x19CBU5bnCUVFnUuqctiaqwqb7k=",
+      "stack": null,
+      "isOffline": false,
+      "hasMetadata": true,
+      "duplicateId": null,
+      "resized": true,
+      "width": 8,
+      "height": 8,
+      "isEdited": false
+    }
+  }
+}

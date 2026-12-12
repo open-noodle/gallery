@@ -1,0 +1,40 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/albums",
+    "body": {
+      "albumName": "Empty",
+      "description": "of snow",
+      "assetIds": []
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "albumName": "Empty",
+      "description": "of snow",
+      "albumThumbnailAssetId": null,
+      "createdAt": "2026-12-01T18:34:56.649Z",
+      "updatedAt": "2026-12-01T18:34:56.649Z",
+      "id": "00000000-0000-4000-8000-00000000000a",
+      "albumUsers": [
+        {
+          "user": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "email": "me@test.local",
+            "name": "Me",
+            "profileImagePath": "",
+            "avatarColor": "primary",
+            "profileChangedAt": "2026-12-01T18:34:48.302643+00:00"
+          },
+          "role": "owner"
+        }
+      ],
+      "shared": false,
+      "hasSharedLink": false,
+      "assetCount": 0,
+      "isActivityEnabled": true,
+      "order": "desc"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/faces/00000000-0000-4000-8000-000000000008/sightings/thumbnail",
+    "query": {
+      "time": "2.5"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": "image/jpeg, a picture"
+  }
+}

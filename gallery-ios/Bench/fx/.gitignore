@@ -1,0 +1,5 @@
+# The photos are fetched from the demo server (tools/fetch-fixtures.mjs); what they are is in git.
+*
+!.gitignore
+!fixtures.json
+!map.json

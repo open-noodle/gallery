@@ -1,0 +1,180 @@
+# The native iOS app (gallery-ios/, specs/2026-12-01-native-ios-app-design.md). Nothing here signs or publishes one.
+# The jobs on macOS take the xcode-27 runner image: the upload extension needs the iOS 27 SDK.
+name: Gallery iOS
+on:
+  workflow_dispatch:
+    inputs:
+      screens:
+        description: 'Screen tests too (up to two hours on a runner); off to run the core tests alone, as to look for flaky ones'
+        type: boolean
+        default: true
+  pull_request:
+    paths:
+      - 'gallery-ios/**'
+      - 'gallery-android/fixtures/**'
+      - 'mobile/test/**'
+      - 'gallery-android/tools/brand-i18n.sh'
+      - 'open-api/**'
+      - 'i18n/**'
+      - 'branding/**'
+      - 'mobile/lib/constants/locales.dart'
+      - '.github/workflows/gallery-ios.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  core:
+    name: Core tests, fixtures, module graph, source rules
+    runs-on: xcode-27
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ./gallery-ios
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          token: ${{ github.token }}
+
+      # The image's default Xcode 27 is older than the 27.2 the app is built with.
+      - name: Select Xcode 27
+        run: |
+          xcode=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$xcode" ]; then
+            echo "::error::No Xcode 27 on this runner: $(ls -d /Applications/Xcode*.app | tr '\n' ' ')"
+            exit 1
+          fi
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+          xcrun simctl list runtimes iOS
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+
+      - name: Generator tests
+        run: node --test tools/*.test.mjs parity/*.test.mjs
+
+      # Warns when the ledger lags the Dart tests; a Dart-only change never fails on it.
+      - name: Parity ledger
+        run: node parity/ledger.mjs check
+
+      - name: Generate the API client and the strings
+        run: node tools/openapi.mjs && node tools/strings.mjs && node tools/fetch-sqlite.mjs
+
+      - name: Tests
+        # SwiftPM caches the manifest, and a test folder it does not know is skipped without a word. The suites in
+        # tools/slow-suites.txt (stress and attack runs) and the seeded backup kills run nightly in gallery-ios-kills.yml, so
+        # this job stays under 20 minutes; run them locally before changing sync, HTTP or backup.
+        # Some tests take a NUL or a string of 200,000 characters as an argument, and Swift Testing prints its arguments: either
+        # stops GitHub's log there, with whatever failed after it. So NUL goes and long lines are cut; pipefail keeps the result.
+        run: |
+          set -o pipefail
+          swift test --manifest-cache none --no-parallel --skip "$(paste -sd'|' tools/slow-suites.txt)" 2>&1 | LC_ALL=C tr -d '\000' | LC_ALL=C cut -c1-2000
+
+  screens:
+    name: Screen tests (bench grid and UI tests)
+    # By hand only for now: the job needs a runner whose Xcode has the iOS 27 SDK and an iOS 27 simulator runtime, and it has
+    # not run on one yet.
+    if: github.event_name == 'workflow_dispatch' && inputs.screens
+    runs-on: xcode-27
+    # The whole set takes about 45 minutes one class after another on a fast Mac; a hosted runner is slower.
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ./gallery-ios
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          token: ${{ github.token }}
+
+      - name: Select Xcode 27
+        run: |
+          xcode=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$xcode" ]; then
+            echo "::error::No Xcode 27 on this runner: $(ls -d /Applications/Xcode*.app | tr '\n' ' ')"
+            exit 1
+          fi
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+          xcrun simctl list runtimes iOS
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the API client and the strings
+        run: node tools/openapi.mjs && node tools/strings.mjs && node tools/fetch-sqlite.mjs
+
+      # The bench's photos (gallery-ios/Bench/fx, about 72 MB) are not in git: fixtures.json and map.json, which say what
+      # they are, are. They are fetched from the public demo server by their original file names; the step fails, naming
+      # them, when the demo lacks one.
+      - name: Fixtures
+        run: |
+          brew install webp
+          node tools/fetch-fixtures.mjs
+
+      - name: Simulator
+        run: tools/test-sim.sh ios_ci_phone
+
+      - name: Screen tests
+        run: >-
+          tools/grid-tests.sh ios_ci_phone BenchTests
+          BenchDrive/ScrollTests BenchDrive/ScrollSearchTests BenchDrive/ScrollPickerTests BenchDrive/ScrollTypingTests
+          BenchDrive/ScrollActingTests BenchDrive/ScrollFiltersTests BenchDrive/ScrollListTests BenchDrive/SearchTests
+          BenchDrive/SearchPickerTests BenchDrive/FiltersPageTests BenchDrive/FiltersEditTests BenchDrive/TypingTests
+          BenchDrive/SearchScopeTests BenchDrive/SearchActionTests BenchDrive/ListSearchTests BenchDrive/ListBehaviourTests
+          BenchDrive/ViewerAccessTests BenchDrive/MovingListTests BenchDrive/SoakTests
+
+      - name: Keep the results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gallery-ios-screen-tests
+          path: |
+            gallery-ios/build/tests/Logs/Test/*.xcresult
+            gallery-ios/build/grid-tests-ios_ci_phone.log
+          retention-days: 7
+
+  # No runner hosts the devices: their results are committed, and this checks that a branch changing code a scene covers has
+  # them, of that code, and that they pass (gallery-ios/tools/compare.mjs, spec section 9). Until Bench/budgets.toml names a
+  # device baseline it only says which scenes would be asked for.
+  performance:
+    name: Performance results
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          token: ${{ github.token }}
+          # The branch itself: results are tied to what it contains, not to a merge with its base.
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Compare the results
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: node gallery-ios/tools/compare.mjs ci --base "$BASE"

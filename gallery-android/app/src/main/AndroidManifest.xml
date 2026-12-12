@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+  <!-- Backup without a screen. RUN_USER_INITIATED_JOBS is for "Back up now" on 14 and later, the service's permission for it before. -->
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" android:maxSdkVersion="33" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- A server at home, for an app that targets Android 17: not asked before that. -->
+  <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
+  <!-- The photos of this phone. ACCESS_MEDIA_LOCATION is for their bytes as they are: without it they can be neither hashed nor backed up. -->
+  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+  <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+  <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+  <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+  <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+  <!--
+    Device trash mirroring (slice 33): moves copies to the phone's trash and back without a question each time. The user allows it on
+    Android's own page, opened from the setting; Android 12 and later only, and nothing moves without it.
+  -->
+  <uses-permission android:name="android.permission.MANAGE_MEDIA" />
+
+  <!-- Opens the locked folder. -->
+  <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+  <!--
+    The name of the Wi-Fi, for automatic URL switching, also without a screen: Android counts it as the precise location. Asked only
+    by whoever turns that on, after the app has said what it is for (NetworkingScreen).
+  -->
+  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+  <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+  <!-- The map also asks for the location in front, on a tap (feature:places). -->
+  <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+
+  <!-- The browser that signs in with an identity provider. -->
+  <queries>
+    <intent>
+      <action android:name="android.support.customtabs.action.CustomTabsService" />
+    </intent>
+    <intent>
+      <action android:name="android.intent.action.VIEW" />
+      <category android:name="android.intent.category.BROWSABLE" />
+      <data android:scheme="https" />
+    </intent>
+    <!-- Whether another app (the Flutter one, Immich's) answers the app's links, before this one claims them (LinkClaim). -->
+    <intent>
+      <action android:name="android.intent.action.VIEW" />
+      <data android:scheme="immich" />
+    </intent>
+    <intent>
+      <action android:name="android.intent.action.VIEW" />
+      <data android:scheme="noodle-gallery" />
+    </intent>
+  </queries>
+
+  <!--
+    No backup of any kind: a restored database would map another phone's MediaStore ids to hashes.
+  -->
+  <application
+    android:name=".GalleryApp"
+    android:allowBackup="false"
+    android:dataExtractionRules="@xml/data_extraction_rules"
+    android:enableOnBackInvokedCallback="true"
+    android:fullBackupContent="false"
+    android:icon="@mipmap/ic_launcher"
+    android:label="@string/app_name"
+    android:localeConfig="@xml/locales_config"
+    android:networkSecurityConfig="@xml/network_security_config"
+    android:supportsRtl="true"
+    android:theme="@style/Theme.Gallery"
+    tools:targetApi="33">
+
+    <activity
+      android:name=".MainActivity"
+      android:exported="true"
+      android:launchMode="singleTask"
+      android:windowSoftInputMode="adjustResize">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+      <!-- Photos and videos another app shares, to upload (IncomingReader decides what is read of them). -->
+      <intent-filter android:label="@string/intent_upload_to_app">
+        <action android:name="android.intent.action.SEND" />
+        <action android:name="android.intent.action.SEND_MULTIPLE" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="image/*" />
+        <data android:mimeType="video/*" />
+      </intent-filter>
+      <!-- "Open with": shown from a copy, imported nowhere. -->
+      <intent-filter android:label="@string/intent_view_in_app">
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:scheme="content" />
+        <data android:mimeType="image/*" />
+        <data android:mimeType="video/*" />
+      </intent-filter>
+    </activity>
+
+    <!--
+      The app's links, as the Flutter app registers them. Off until LinkClaim finds that no other app answers them: the Flutter
+      app's widgets open immich:// without naming a package, and two claims would put a chooser in front of every tap.
+    -->
+    <activity-alias
+      android:name=".Links"
+      android:enabled="false"
+      android:exported="true"
+      android:targetActivity=".MainActivity">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="immich" />
+        <data android:scheme="noodle-gallery" />
+      </intent-filter>
+      <!-- The web hosts forward to whatever server their visitor uses; here that is the one signed in to (DeepLinkParser). -->
+      <intent-filter android:autoVerify="true">
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="https" />
+        <data android:host="my.immich.app" />
+        <data android:host="my.noodle.gallery" />
+        <data android:path="/" />
+        <data android:pathPrefix="/albums/" />
+        <data android:pathPrefix="/people/" />
+        <data android:path="/memory" />
+        <data android:pathPrefix="/photos/" />
+        <data android:pathPrefix="/spaces/" />
+        <data android:path="/shared-links" />
+        <data android:pathPrefix="/shared-links/" />
+        <data android:path="/user-settings" />
+        <data android:path="/link" />
+      </intent-filter>
+    </activity-alias>
+
+    <!--
+      Where a browser without Auth Tabs returns to. Enabled only while such a sign-in is under way (OAuthBrowser), because
+      the Flutter app and Immich claim the same scheme. The branded scheme is the Flutter app's alone.
+    -->
+    <activity
+      android:name=".OAuthCallbackActivity"
+      android:enabled="false"
+      android:excludeFromRecents="true"
+      android:exported="true"
+      android:noHistory="true"
+      android:theme="@android:style/Theme.NoDisplay">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="app.immich" />
+      </intent-filter>
+    </activity>
+
+    <service
+      android:name=".background.BackupJobService"
+      android:exported="false"
+      android:permission="android.permission.BIND_JOB_SERVICE" />
+    <!-- Only where there are no transfer jobs; so later versions need no permission for its type, and no declaration at Play. -->
+    <service
+      android:name=".background.BackupService"
+      android:enabled="@bool/backup_service"
+      android:exported="false"
+      android:foregroundServiceType="dataSync"
+      tools:ignore="ForegroundServicePermission" />
+    <receiver
+      android:name=".background.BackupReceiver"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+      </intent-filter>
+    </receiver>
+    <!-- The cancel button of a download's notification. -->
+    <receiver
+      android:name=".background.TaskReceiver"
+      android:exported="false" />
+    <!-- WorkManager is made when a widget wants it (GalleryApp), not at every start. -->
+    <provider
+      android:name="androidx.startup.InitializationProvider"
+      android:authorities="${applicationId}.androidx-startup"
+      android:exported="false"
+      tools:node="merge">
+      <meta-data
+        android:name="androidx.work.WorkManagerInitializer"
+        android:value="androidx.startup"
+        tools:node="remove" />
+    </provider>
+
+    <provider
+      android:name="androidx.core.content.FileProvider"
+      android:authorities="${applicationId}.files"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/shared_files" />
+    </provider>
+
+    <!-- Locked photos, for the app they are shared with and not for the system's list of apps. -->
+    <provider
+      android:name=".platform.LockedShareProvider"
+      android:authorities="${applicationId}.locked"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/locked_files" />
+    </provider>
+  </application>
+</manifest>

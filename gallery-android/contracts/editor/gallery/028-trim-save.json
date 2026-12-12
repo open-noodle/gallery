@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/assets/00000000-0000-4000-8000-000000000004/trim",
+    "body": {
+      "startTime": 0.5,
+      "endTime": 2.25
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "startTime": 0.5,
+      "endTime": 2.25,
+      "originalDuration": 4
+    }
+  }
+}

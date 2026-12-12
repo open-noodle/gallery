@@ -1,0 +1,1210 @@
+{
+  "format": 1,
+  "suite": "search_scope",
+  "source": "gallery-ios/Tests/CoreModelTests/SearchMovesTests.swift",
+  "notes": "Written from the iOS build's test assertions (Android search spec 6, 'Shared fixtures with iOS'); there is no exporter. The people translation (spec 11.3) and the scope stack's move, back and Library (4.5); see fixtures/README.md for the formats.",
+  "datasets": {
+    "annaToken": [
+      "person:anna",
+      "Anna",
+      "anna",
+      "person"
+    ],
+    "annaBare": [
+      "anna",
+      "Anna",
+      "anna",
+      "person"
+    ],
+    "piaBare": [
+      "pia",
+      "Pia",
+      "pia",
+      "spacePerson",
+      "family"
+    ],
+    "piaToken": [
+      "space-person:pia",
+      "Pia",
+      "pia",
+      "spacePerson",
+      "family"
+    ],
+    "quinnToken": [
+      "space-person:quinn",
+      "Quinn",
+      "quinn",
+      "spacePerson",
+      "work"
+    ],
+    "quinnBare": [
+      "quinn",
+      "Quinn",
+      "quinn",
+      "spacePerson",
+      "work"
+    ],
+    "noProfile": [
+      "ben",
+      "Ben"
+    ],
+    "piaNoProfile": [
+      "pia",
+      "Pia"
+    ],
+    "familyShown": {
+      "timeline": [
+        "family"
+      ]
+    },
+    "noTimelineSpaces": {
+      "timeline": []
+    },
+    "unread": {}
+  },
+  "cases": [
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchMovesTests.swift > SearchMovesTests > intoASpaceOnlyItsOwnPeopleStay()",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "piaToken"
+            },
+            "from": "photos",
+            "to": "space:family",
+            "spaces": {
+              "dataset": "familyShown"
+            }
+          },
+          "expected": {
+            "filterId": "pia"
+          }
+        },
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "annaToken"
+            },
+            "from": "photos",
+            "to": "space:family",
+            "spaces": {
+              "dataset": "familyShown"
+            }
+          },
+          "expected": {
+            "filterId": null
+          }
+        },
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "quinnToken"
+            },
+            "from": "photos",
+            "to": "space:family",
+            "spaces": {
+              "dataset": "familyShown"
+            }
+          },
+          "expected": {
+            "filterId": null
+          }
+        },
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "noProfile"
+            },
+            "from": "photos",
+            "to": "space:family",
+            "spaces": {
+              "dataset": "familyShown"
+            }
+          },
+          "expected": {
+            "filterId": null
+          }
+        },
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "piaToken"
+            },
+            "from": "photos",
+            "to": "spacePerson:family:work",
+            "spaces": {
+              "dataset": "familyShown"
+            }
+          },
+          "expected": {
+            "filterId": "pia"
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchMovesTests.swift > SearchMovesTests > outOfASpaceIntoAnAlbum()",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "piaBare"
+            },
+            "from": "space:family",
+            "to": "album:trip",
+            "spaces": {
+              "dataset": "familyShown"
+            }
+          },
+          "expected": {
+            "filterId": "space-person:pia"
+          }
+        },
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "piaBare"
+            },
+            "from": "space:family",
+            "to": "album:trip",
+            "spaces": {
+              "dataset": "familyShown"
+            },
+            "isQuery": true
+          },
+          "expected": {
+            "filterId": "space-person:pia"
+          }
+        },
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "quinnBare"
+            },
+            "from": "space:work",
+            "to": "spaceAlbum:trip",
+            "spaces": {
+              "dataset": "familyShown"
+            }
+          },
+          "expected": {
+            "filterId": "space-person:quinn"
+          }
+        },
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "quinnBare"
+            },
+            "from": "space:work",
+            "to": "album:trip",
+            "spaces": {
+              "dataset": "familyShown"
+            },
+            "isQuery": true
+          },
+          "expected": {
+            "filterId": null
+          }
+        },
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "piaBare"
+            },
+            "from": "space:family",
+            "to": "album:trip",
+            "spaces": {
+              "dataset": "unread"
+            },
+            "isQuery": true
+          },
+          "expected": {
+            "filterId": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchMovesTests.swift > SearchMovesTests > outOfASpaceIntoTheLibrary()",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "piaBare"
+            },
+            "from": "space:family",
+            "to": "photos",
+            "spaces": {
+              "dataset": "familyShown"
+            }
+          },
+          "expected": {
+            "filterId": "space-person:pia"
+          }
+        },
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "quinnBare"
+            },
+            "from": "space:work",
+            "to": "photos",
+            "spaces": {
+              "dataset": "familyShown"
+            }
+          },
+          "expected": {
+            "filterId": null
+          }
+        },
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "piaBare"
+            },
+            "from": "space:family",
+            "to": "photos",
+            "spaces": {
+              "dataset": "unread"
+            }
+          },
+          "expected": {
+            "filterId": null
+          }
+        },
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "piaNoProfile"
+            },
+            "from": "space:family",
+            "to": "photos",
+            "spaces": {
+              "dataset": "familyShown"
+            }
+          },
+          "expected": {
+            "filterId": "space-person:pia"
+          }
+        },
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "piaNoProfile"
+            },
+            "from": "space:family",
+            "to": "space:family",
+            "spaces": {
+              "dataset": "familyShown"
+            }
+          },
+          "expected": {
+            "filterId": "pia"
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchMovesTests.swift > SearchMovesTests > theViewersOwnPeopleInEachScope()",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "annaToken"
+            },
+            "from": "photos",
+            "to": "album:trip",
+            "spaces": {
+              "dataset": "familyShown"
+            }
+          },
+          "expected": {
+            "filterId": "anna"
+          }
+        },
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "annaBare"
+            },
+            "from": "album:trip",
+            "to": "photos",
+            "spaces": {
+              "dataset": "familyShown"
+            }
+          },
+          "expected": {
+            "filterId": "person:anna"
+          }
+        },
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "annaBare"
+            },
+            "from": "album:trip",
+            "to": "photos",
+            "spaces": {
+              "dataset": "noTimelineSpaces"
+            }
+          },
+          "expected": {
+            "filterId": "anna"
+          }
+        },
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "annaBare"
+            },
+            "from": "album:trip",
+            "to": "photos",
+            "spaces": {
+              "dataset": "unread"
+            }
+          },
+          "expected": {
+            "filterId": "person:anna"
+          }
+        },
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "annaToken"
+            },
+            "from": "photos",
+            "to": "archive",
+            "spaces": {
+              "dataset": "familyShown"
+            }
+          },
+          "expected": {
+            "filterId": "anna"
+          }
+        },
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "annaToken"
+            },
+            "from": "photos",
+            "to": "person:trip",
+            "spaces": {
+              "dataset": "familyShown"
+            }
+          },
+          "expected": {
+            "filterId": "anna"
+          }
+        },
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "piaToken"
+            },
+            "from": "photos",
+            "to": "recentlyTaken",
+            "spaces": {
+              "dataset": "familyShown"
+            }
+          },
+          "expected": {
+            "filterId": null
+          }
+        },
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "annaToken"
+            },
+            "from": "photos",
+            "to": "place:Lisbon",
+            "spaces": {
+              "dataset": "familyShown"
+            }
+          },
+          "expected": {
+            "filterId": "person:anna"
+          }
+        },
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "annaToken"
+            },
+            "from": "photos",
+            "to": "photos",
+            "spaces": {
+              "dataset": "familyShown"
+            }
+          },
+          "expected": {
+            "filterId": "person:anna"
+          }
+        },
+        {
+          "fn": "moved",
+          "input": {
+            "person": {
+              "dataset": "noProfile"
+            },
+            "from": "photos",
+            "to": "album:trip",
+            "spaces": {
+              "dataset": "familyShown"
+            }
+          },
+          "expected": {
+            "filterId": "ben"
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchMovesTests.swift > SearchMovesTests > filtersMoveAndSayWhatTheyDropped()",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filtersMoved",
+          "input": {
+            "filters": {
+              "people": [
+                {
+                  "dataset": "annaToken"
+                },
+                {
+                  "dataset": "piaToken"
+                }
+              ],
+              "place": [
+                "Japan",
+                "Kyoto"
+              ],
+              "album": "notInAlbum",
+              "minRating": 3
+            },
+            "from": "photos",
+            "to": "space:family",
+            "spaces": {
+              "dataset": "familyShown"
+            }
+          },
+          "expected": {
+            "kept": {
+              "people": [
+                "pia"
+              ],
+              "place": [
+                "Japan",
+                "Kyoto"
+              ],
+              "album": "notInAlbum",
+              "minRating": 3
+            },
+            "dropped": {
+              "people": [
+                "person:anna"
+              ]
+            }
+          }
+        },
+        {
+          "fn": "filtersMoved",
+          "input": {
+            "filters": {
+              "people": [
+                {
+                  "dataset": "annaToken"
+                },
+                {
+                  "dataset": "piaToken"
+                }
+              ],
+              "place": [
+                "Japan",
+                "Kyoto"
+              ],
+              "album": "notInAlbum",
+              "minRating": 3
+            },
+            "from": "photos",
+            "to": "album:trip",
+            "spaces": {
+              "dataset": "familyShown"
+            }
+          },
+          "expected": {
+            "kept": {
+              "people": [
+                "anna",
+                "space-person:pia"
+              ],
+              "place": [
+                "Japan",
+                "Kyoto"
+              ],
+              "minRating": 3
+            },
+            "dropped": {
+              "album": "notInAlbum"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchMovesTests.swift > SearchMovesTests > backBringsTheDroppedBackAndCarriesTheRest()",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "session",
+          "input": {
+            "start": {
+              "place": "photos",
+              "depth": 0,
+              "scope": "photos",
+              "anchor": "a",
+              "filters": {
+                "people": [
+                  {
+                    "dataset": "annaToken"
+                  }
+                ],
+                "place": [
+                  "Japan",
+                  "Kyoto"
+                ]
+              }
+            },
+            "spaces": {
+              "dataset": "familyShown"
+            },
+            "ops": [
+              {
+                "move": "space:family",
+                "place": "photos",
+                "depth": 1
+              },
+              {
+                "check": true
+              },
+              {
+                "set": {
+                  "date": "year 2024"
+                }
+              },
+              {
+                "back": true
+              },
+              {
+                "check": true
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              {
+                "dropped": {
+                  "people": [
+                    "person:anna"
+                  ]
+                }
+              },
+              {
+                "place": "photos",
+                "depth": 1,
+                "scope": "space:family",
+                "anchor": null,
+                "backStop": "photos",
+                "trail": [
+                  "photos"
+                ],
+                "filters": {
+                  "place": [
+                    "Japan",
+                    "Kyoto"
+                  ]
+                }
+              },
+              null,
+              {
+                "dropped": {}
+              },
+              {
+                "place": "photos",
+                "depth": 0,
+                "scope": "photos",
+                "anchor": "a",
+                "backStop": null,
+                "trail": [],
+                "filters": {
+                  "people": [
+                    "person:anna"
+                  ],
+                  "place": [
+                    "Japan",
+                    "Kyoto"
+                  ],
+                  "date": "year 2024"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchMovesTests.swift > SearchMovesTests > backTwice()",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "session",
+          "input": {
+            "start": {
+              "place": "photos",
+              "depth": 0,
+              "scope": "photos",
+              "anchor": "a",
+              "filters": {
+                "people": [
+                  {
+                    "dataset": "annaToken"
+                  }
+                ],
+                "album": "inAlbum",
+                "minRating": 4
+              }
+            },
+            "spaces": {
+              "dataset": "familyShown"
+            },
+            "ops": [
+              {
+                "move": "album:trip",
+                "place": "photos",
+                "depth": 1
+              },
+              {
+                "check": true
+              },
+              {
+                "move": "space:family",
+                "place": "photos",
+                "depth": 2
+              },
+              {
+                "check": true
+              },
+              {
+                "set": {
+                  "addPerson": {
+                    "dataset": "piaBare"
+                  },
+                  "minRating": null
+                }
+              },
+              {
+                "back": true
+              },
+              {
+                "check": true
+              },
+              {
+                "back": true
+              },
+              {
+                "check": true
+              },
+              {
+                "back": true
+              },
+              {
+                "check": true
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              {
+                "dropped": {
+                  "album": "inAlbum"
+                }
+              },
+              {
+                "place": "photos",
+                "depth": 1,
+                "scope": "album:trip",
+                "anchor": null,
+                "backStop": "photos",
+                "trail": [
+                  "photos"
+                ],
+                "filters": {
+                  "people": [
+                    "anna"
+                  ],
+                  "minRating": 4
+                }
+              },
+              {
+                "dropped": {
+                  "people": [
+                    "anna"
+                  ]
+                }
+              },
+              {
+                "place": "photos",
+                "depth": 2,
+                "scope": "space:family",
+                "anchor": null,
+                "backStop": "album:trip",
+                "trail": [
+                  "photos",
+                  "album:trip"
+                ],
+                "filters": {
+                  "minRating": 4
+                }
+              },
+              null,
+              {
+                "dropped": {}
+              },
+              {
+                "place": "photos",
+                "depth": 1,
+                "scope": "album:trip",
+                "anchor": null,
+                "backStop": "photos",
+                "trail": [
+                  "photos"
+                ],
+                "filters": {
+                  "people": [
+                    "space-person:pia",
+                    "anna"
+                  ]
+                }
+              },
+              {
+                "dropped": {}
+              },
+              {
+                "place": "photos",
+                "depth": 0,
+                "scope": "photos",
+                "anchor": "a",
+                "backStop": null,
+                "trail": [],
+                "filters": {
+                  "people": [
+                    "space-person:pia",
+                    "person:anna"
+                  ],
+                  "album": "inAlbum"
+                }
+              },
+              {
+                "dropped": {}
+              },
+              {
+                "place": "photos",
+                "depth": 0,
+                "scope": "photos",
+                "anchor": "a",
+                "backStop": null,
+                "trail": [],
+                "filters": {
+                  "people": [
+                    "space-person:pia",
+                    "person:anna"
+                  ],
+                  "album": "inAlbum"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchMovesTests.swift > SearchMovesTests > backDropsWhatTheEarlierScopeCannotTake()",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "session",
+          "input": {
+            "start": {
+              "place": "photos",
+              "depth": 0,
+              "scope": "photos",
+              "filters": {}
+            },
+            "spaces": {
+              "dataset": "familyShown"
+            },
+            "ops": [
+              {
+                "move": "space:work",
+                "place": "photos",
+                "depth": 1
+              },
+              {
+                "set": {
+                  "addPerson": {
+                    "dataset": "quinnBare"
+                  }
+                }
+              },
+              {
+                "back": true
+              },
+              {
+                "check": true
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              {
+                "dropped": {}
+              },
+              null,
+              {
+                "dropped": {
+                  "people": [
+                    "quinn"
+                  ]
+                }
+              },
+              {
+                "place": "photos",
+                "depth": 0,
+                "scope": "photos",
+                "anchor": null,
+                "backStop": null,
+                "trail": [],
+                "filters": {}
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchMovesTests.swift > SearchMovesTests > theLibraryInItsOwnTabIsItsOwnPageAgain()",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "session",
+          "input": {
+            "start": {
+              "place": "photos",
+              "depth": 0,
+              "scope": "photos",
+              "anchor": "a",
+              "filters": {
+                "people": [
+                  {
+                    "dataset": "annaToken"
+                  }
+                ]
+              }
+            },
+            "spaces": {
+              "dataset": "familyShown"
+            },
+            "ops": [
+              {
+                "move": "album:trip",
+                "place": "photos",
+                "depth": 1
+              },
+              {
+                "move": "space:family",
+                "place": "photos",
+                "depth": 2
+              },
+              {
+                "set": {
+                  "minRating": 2
+                }
+              },
+              {
+                "library": "photos",
+                "anchor": null
+              },
+              {
+                "check": true
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              {
+                "dropped": {}
+              },
+              {
+                "dropped": {
+                  "people": [
+                    "anna"
+                  ]
+                }
+              },
+              null,
+              {
+                "dropped": {}
+              },
+              {
+                "place": "photos",
+                "depth": 0,
+                "scope": "photos",
+                "anchor": "a",
+                "backStop": null,
+                "trail": [],
+                "filters": {
+                  "people": [
+                    "person:anna"
+                  ],
+                  "minRating": 2
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchMovesTests.swift > SearchMovesTests > theLibraryFromAnAlbumOfThePhotosTab()",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "session",
+          "input": {
+            "start": {
+              "place": "photos",
+              "depth": 1,
+              "scope": "album:trip",
+              "filters": {
+                "people": [
+                  {
+                    "dataset": "annaBare"
+                  }
+                ]
+              }
+            },
+            "spaces": {
+              "dataset": "familyShown"
+            },
+            "ops": [
+              {
+                "library": "photos",
+                "anchor": "a"
+              },
+              {
+                "check": true
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              {
+                "dropped": {}
+              },
+              {
+                "place": "photos",
+                "depth": 0,
+                "scope": "photos",
+                "anchor": "a",
+                "backStop": null,
+                "trail": [],
+                "filters": {
+                  "people": [
+                    "person:anna"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchMovesTests.swift > SearchMovesTests > theLibraryFromAnotherTabKeepsTheWayBack()",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "session",
+          "input": {
+            "start": {
+              "place": "spaces",
+              "depth": 1,
+              "scope": "space:work",
+              "anchor": "a",
+              "filters": {
+                "people": [
+                  {
+                    "dataset": "quinnBare"
+                  }
+                ]
+              }
+            },
+            "spaces": {
+              "dataset": "familyShown"
+            },
+            "ops": [
+              {
+                "library": "photos",
+                "anchor": null
+              },
+              {
+                "check": true
+              },
+              {
+                "stop": true
+              },
+              {
+                "back": true
+              },
+              {
+                "check": true
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              {
+                "dropped": {
+                  "people": [
+                    "quinn"
+                  ]
+                }
+              },
+              {
+                "place": "photos",
+                "depth": 0,
+                "scope": "photos",
+                "anchor": null,
+                "backStop": null,
+                "trail": [
+                  "space:work"
+                ],
+                "filters": {}
+              },
+              {
+                "place": "spaces",
+                "depth": 1,
+                "scope": "space:work",
+                "anchor": "a",
+                "dropped": {
+                  "people": [
+                    "quinn"
+                  ]
+                }
+              },
+              {
+                "dropped": {}
+              },
+              {
+                "place": "spaces",
+                "depth": 1,
+                "scope": "space:work",
+                "anchor": "a",
+                "backStop": null,
+                "trail": [],
+                "filters": {
+                  "people": [
+                    "quinn"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/SearchMovesTests.swift > SearchMovesTests > theWayBackIsSaved()",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "session",
+          "input": {
+            "start": {
+              "place": "photos",
+              "depth": 0,
+              "scope": "photos",
+              "anchor": "a",
+              "filters": {
+                "people": [
+                  {
+                    "dataset": "annaToken"
+                  }
+                ]
+              }
+            },
+            "spaces": {
+              "dataset": "familyShown"
+            },
+            "ops": [
+              {
+                "move": "space:family",
+                "place": "photos",
+                "depth": 1
+              },
+              {
+                "roundTrip": true
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              {
+                "dropped": {
+                  "people": [
+                    "person:anna"
+                  ]
+                }
+              },
+              {
+                "same": true,
+                "trail": 1
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/api/albums/00000000-0000-4000-8000-000000000009/user/00000000-0000-4000-8000-000000000003"
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Album not shared with user"
+    }
+  }
+}
