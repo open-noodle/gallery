@@ -2,28 +2,62 @@
 
 Proposal for [issue 916](https://github.com/open-noodle/gallery/issues/916). The reported inability to correct another user's uploaded photo is the starting example; the requested feature is now broader than metadata editing.
 
-Status: proposal with a working preview for browsing photos and correcting their dates. The wider permission table describes the proposed role.
+Status: the role assignment, its account protection and a first content operation (browsing photos and correcting their dates) are implemented. The wider permission table below describes the rest of the proposed role.
 
-## Date-editing preview
+## Implemented: role, context and date correction
 
-The operator enables the preview by setting `GALLERY_SUPER_ADMIN_PREVIEW_USER_IDS` to a comma-separated list of existing administrator UUIDs and `GALLERY_SUPER_ADMIN_PREVIEW_KEY` to a separately distributed 32-byte random key encoded as unpadded base64url. The UUID is the last segment of the administrator's user detail URL. Generate a key with `node -p "require('node:crypto').randomBytes(32).toString('base64url')"`. For the Compose development stack, set both variables in `docker/.env`. Once the server is restarted, a selected administrator can enter **Administration → Super-administration** in the Gallery web app and supply that key. Leave either variable unset to disable the preview. Rotate the key or remove an account from the list and restart to invalidate existing contexts.
+### Enabling it
 
-The key is separate from log-in credentials. Changing a selected account's password, email, PIN, OAuth issuer or role through ordinary administration does not reveal the key or attach an existing preview context to the new login. The additional context lasts 15 minutes and the API binds it to the original authenticated session and account. The UI keeps its token in memory and discards it on exit or navigation. Every request checks the current account and context, and the private API expires, replaces and revokes contexts server-side. The preview leaves persistent role delegation, interactive grants, and broader protections for existing account-management operations to the full role design.
+The operator sets `GALLERY_SUPER_ADMIN_KEY` to a separately distributed 32-byte random key encoded as unpadded base64url (`node -p "require('node:crypto').randomBytes(32).toString('base64url')"`), restarts the server, and grants the first role from the server's admin CLI: `immich-admin grant-super-admin`, which asks for the administrator's email. In the Compose development stack, set the key in `docker/.env`. Without the key nothing is available, whatever the assignments say. Rotating the key ends every open context.
 
-The private photo browser lists Timeline, Archive and Hidden images from active accounts. The list, thumbnail and date endpoints all use the same visibility and ownership-state restrictions. The date writer locks the photo row and stores the date, timeline timestamps and real-actor audit entry in a single transaction. The existing sidecar writer runs after commit. A queue failure returns a saved date with a sidecar warning, since the database changed successfully. No original-file downloads, share links, asset deletion, bulk edits or changes to other metadata are added by this preview.
+### Role assignment
 
-The authenticated preview endpoints are internal to Gallery web and excluded from generated OpenAPI clients. Stock Immich and existing Gallery clients keep their existing access. A new Gallery web client hides the navigation entry if the server lacks the capability. Context data can be discarded on rollback. The audit ledger has no older equivalent, so downgrade and revert stop when audit rows exist. Export `super_administrator_audit` from PostgreSQL before clearing it and rolling back. Corrected dates stay in the standard asset and EXIF tables.
+`super_administrator` holds one row per assigned account, keyed to `user.id` (`ON DELETE CASCADE`, listed in `gallery-upstream-fks.json`), with the granting super-administrator (null for an operator grant) and the time. The role grants authority only while its holder is also an active, non-deleted administrator; a demoted, disabled or deleted holder keeps the row and gets nothing from it. Every request rechecks the assignment inside the same transaction that checks the context, so a revocation applies on the next request, and revoking also deletes the holder's open contexts.
 
-The preview uses this permission matrix. Space Owners, Editors, Viewers and non-members follow the same rules on these endpoints. The shared-album editability test separately covers their normal permissions.
-
-| Requester and configuration | Availability and context entry | Browse, thumbnail, date edit and context exit |
+| Path | Who | Notes |
 | --- | --- | --- |
-| Active assigned Gallery administrator with both operator settings | Available. Entry requires the operator key. | Requires the current context from the same login. |
-| Active administrator without an assignment, or with either setting absent | Unavailable. Entry denied. | Denied, including with a previously issued context. |
-| Normal user, demoted or deleted account, API key, shared link or stock client | Unavailable. Entry denied. | Denied. |
-| The same administrator in a second login | Available. Entry requires the operator key. | The original login's context is denied. |
+| `immich-admin grant-super-admin` / `revoke-super-admin` | Installation operator | Bootstrap and recovery. Grant requires an active administrator. Audited as `role.grant.operator` / `role.revoke.operator` with the subject as actor, since the operator has no Gallery identity. |
+| `PUT` / `DELETE /gallery/super-administration/roles/{id}` | A super-administrator in an active context | Grant requires an active administrator. Self-revocation is refused, so the web can never remove the last holder; the CLI can. Audited as `role.grant` / `role.revoke`. |
+| `GET /gallery/super-administration/roles` | A super-administrator in an active context | Holders (with whether the role is currently effective and who granted it) and the administrators who could receive it. |
 
-An active context can browse, show thumbnails for, and edit dates on non-trashed Timeline, Archive and Hidden photos of active owners. Locked photos, videos and photos of deleted owners are excluded from discovery and return 404 on direct access. A rejected write keeps the stored date and owner and creates neither an audit entry nor a sidecar job.
+Ordinary administrators cannot see, grant or revoke the role.
+
+### Account protection
+
+While an account holds an assignment (effective or not), `UserAdminService.update` and `.delete` refuse, for any actor other than the account itself, a password reset, a PIN set or clear, an email change, an administrator-flag change, and deletion. Other super-administrators are included: to reset a holder's sign-in, revoke the role first (audited) or use the CLI. Name, quota, storage label, avatar and "require password change" stay available. The admin edit form always resubmits email and the administrator flag, so only a changed value counts. The guard is one call per method into `src/gallery/utils/super-administrator-protection.ts`.
+
+Takeover paths that do not go through these endpoints, for example an administrator pointing OAuth at an identity provider they control, are covered by the operator key: an attacker who signs in as a holder still cannot open a context without it. The host operator remains able to do anything; the role is not a confidentiality boundary against them.
+
+### Context
+
+Entering requires the operator key, an interactive session (no API key or shared link), a Gallery client and an effective assignment. The context lasts 15 minutes, is bound to that session and account, and is replaced on re-entry. The UI keeps its token in memory only and discards it on exit or navigation.
+
+### Date correction
+
+The private photo browser lists Timeline, Archive and Hidden images from active accounts. The list, thumbnail and date endpoints share the same visibility and ownership-state restrictions. The date writer locks the photo row and stores the date, timeline timestamps and real-actor audit entry in one transaction; the sidecar write is queued after commit, and a queue failure returns a saved date with a sidecar warning. No original-file downloads, share links, deletion, bulk edits or other metadata changes are added.
+
+### Compatibility and rollback
+
+The endpoints are internal to Gallery web and excluded from the generated OpenAPI clients. Stock Immich and existing Gallery clients keep their existing access; a new Gallery web client hides the navigation entry against a server without the capability. Downgrade or revert stops while `super_administrator_audit` holds rows: export it from PostgreSQL, clear it, then roll back. Role rows have no earlier home and are dropped on downgrade; re-grant through the CLI after upgrading again. Corrected dates stay in the standard asset and EXIF tables.
+
+### Permission matrices
+
+`server/test/medium/specs/gallery/super-administrator.medium.spec.ts` drives the real service from truth tables written in the spec and checks the database after every denial.
+
+| Requester (presenting the holder's context) | Completes |
+| --- | --- |
+| Holder, original login, any Space role or none | status, browse, thumbnail, date, list/grant/revoke roles, exit, enter |
+| Holder, second login | status, enter (its own context) |
+| Holder with the operator key rotated | status only (entry needs the new key) |
+| Holder with the key unset; holder via API key, shared link or stock client | nothing |
+| Revoked, demoted or deleted holder | nothing |
+| Ordinary administrator, any Space role or none; normal user, with or without a stale assignment row | nothing |
+
+| Actor → target | Password, PIN, email, admin flag, delete | Name, quota, storage label, force password change |
+| --- | --- | --- |
+| Ordinary administrator or another super-administrator → role holder (effective or demoted) | Forbidden | Allowed |
+| Anyone → account without an assignment | Allowed (upstream rules) | Allowed |
+| The account itself | Allowed, except upstream's own refusals of self-demotion and self-deletion | Allowed |
 
 ## Existing shared-album behavior
 

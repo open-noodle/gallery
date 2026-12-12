@@ -15,11 +15,15 @@ The `immich-server` Docker image comes preinstalled with an administrative CLI (
 | `list-users`               | List Gallery users                                            |
 | `grant-admin`              | Grant admin privileges to a user (by email)                   |
 | `revoke-admin`             | Revoke admin privileges from a user (by email)                |
+| `grant-super-admin`        | Grant super-administration to an admin (by email)             |
+| `revoke-super-admin`       | Revoke super-administration from a user (by email)            |
 | `version`                  | Print Gallery version                                         |
 | `change-media-location`    | Change database file paths to align with a new media location |
 | `schema-check`             | Verify database migrations and check for schema drift         |
 | `setup-enable`             | Make the initial admin setup available again                  |
 | `setup-disable`            | Mark the initial admin setup as complete                      |
+
+See [Super-administration](./super-administration.md) for what the role allows and how to turn it on.
 
 ## How to run a command
 
