@@ -28,6 +28,7 @@ import { FaceRepairScanRepository } from 'src/repositories/face-repair-scan.repo
 import { FaceRepairRepository } from 'src/repositories/face-repair.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
+import { TrashRepository } from 'src/repositories/trash.repository.js';
 import { DB } from 'src/schema/index.js';
 import { BASE_SERVICE_DEPENDENCIES } from 'src/services/base.service.js';
 import type { ClassConstructor } from 'src/types.js';
@@ -73,7 +74,8 @@ export const newGalleryRealRepository = <T extends ClassConstructor<any>>(key: T
     case DataSaverVideoRepository:
     case SuperAdministratorRepository:
     case VideoFaceRepository:
-    case PersonCoverRepository: {
+    case PersonCoverRepository:
+    case TrashRepository: {
       return new key(db) as InstanceType<T>;
     }
 
@@ -111,7 +113,8 @@ export const newGalleryMockRepository = <T>(key: ClassConstructor<T>) => {
     case DataSaverVideoRepository:
     case SuperAdministratorRepository:
     case VideoFaceRepository:
-    case PersonCoverRepository: {
+    case PersonCoverRepository:
+    case TrashRepository: {
       return automock(key);
     }
 

@@ -180,6 +180,7 @@ export const Route = {
     `/admin/maintenance/integrity-report/${reportType}`,
   storageMigration: () => '/admin/storage-migration',
   superAdministration: () => '/admin/super-administration',
+  superAdministrationLibrary: ({ id }: { id: string }) => `/super-administration/${id}`,
 
   // tags
   tags: (params?: { path?: string }) => '/tags' + asQueryString(params),

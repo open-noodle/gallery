@@ -7,6 +7,7 @@ import type { SystemConfig } from 'src/dtos/config.dto.js';
 import type { SpatialSceneRepository } from 'src/gallery/repositories/spatial-scene.repository.js';
 import { checkAssetEditAccess } from 'src/gallery/utils/access-grants.js';
 import { isSpatialSceneEnabled, isSpatialSceneOffered } from 'src/gallery/utils/spatial-scene.js';
+import { superAdministratorAssets } from 'src/gallery/utils/super-administrator-access.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
 import type { LinkedSpacePerson, SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
@@ -104,6 +105,9 @@ export const applyAssetResponseOverlay = async (
   // mapAsset — it has no AuthDto and feeds list endpoints, where this would be N+1.
   const editable = await checkAssetEditAccess(deps.access, { auth, ids: [id] });
   data.canEdit = editable.has(id);
+  const owned = !auth.sharedLink && data.ownerId === auth.user.id;
+  const managed = owned ? undefined : await superAdministratorAssets(deps.access, auth, new Set([id]));
+  data.canManage = owned || !!managed?.has(id);
 };
 
 const resolveSpatialScene = async (

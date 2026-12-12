@@ -11,8 +11,8 @@
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
 
-  type Props = { token: string; actorId: string; onExpire: () => void };
-  const { token, actorId, onExpire }: Props = $props();
+  type Props = { actorId: string; onExpire: () => void };
+  const { actorId, onExpire }: Props = $props();
 
   let holders = $state<RoleHolder[]>([]);
   let candidates = $state<RoleCandidate[]>([]);
@@ -25,7 +25,7 @@
     failed = false;
     try {
       await action();
-      const roles = await listRoles(token);
+      const roles = await listRoles();
       holders = roles.holders;
       candidates = roles.candidates;
       candidate = '';
@@ -45,7 +45,7 @@
   const grant = (event: SubmitEvent) => {
     event.preventDefault();
     if (candidate) {
-      void run(() => grantRole(token, candidate));
+      void run(() => grantRole(candidate));
     }
   };
 </script>
@@ -53,6 +53,7 @@
 <section class="border-secondary/30 rounded-xl border p-4" aria-label={$t('super_administration.roles')}>
   <h2 class="font-semibold">{$t('super_administration.roles')}</h2>
   <p class="mt-1 text-sm text-muted">{$t('super_administration.roles_description')}</p>
+  <p class="mt-1 text-sm text-muted">{$t('super_administration.revoke_rule')}</p>
   {#if failed}
     <p role="alert" class="mt-3 text-sm text-danger">{$t('super_administration.roles_error')}</p>
   {/if}
@@ -68,18 +69,20 @@
           </span>
           <span class="truncate text-xs text-muted">
             {holder.email} ·
-            {holder.grantedByName
-              ? $t('super_administration.granted_by', { values: { name: holder.grantedByName } })
-              : $t('super_administration.granted_by_operator')}
+            {holder.grantedByOperator
+              ? $t('super_administration.granted_by_operator')
+              : $t('super_administration.granted_by', {
+                  values: { name: holder.grantedByName ?? $t('super_administration.removed_account') },
+                })}
           </span>
         </div>
-        {#if holder.id !== actorId}
+        {#if holder.canRevoke}
           <Button
             size="small"
             color="secondary"
             disabled={busy}
             aria-label={$t('super_administration.revoke_from', { values: { name: holder.name } })}
-            onclick={() => void run(() => revokeRole(token, holder.id))}
+            onclick={() => void run(() => revokeRole(holder.id))}
           >
             {$t('super_administration.revoke')}
           </Button>

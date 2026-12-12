@@ -785,7 +785,6 @@ DO $$ BEGIN
 END $$;
 DROP TABLE IF EXISTS "super_administrator" CASCADE;
 DROP TABLE IF EXISTS "super_administrator_audit" CASCADE;
-DROP TABLE IF EXISTS "super_administrator_context" CASCADE;
 
 -- -----------------------------------------------------------------------------
 -- 3. Drop Gallery-only functions.
@@ -1322,8 +1321,7 @@ DELETE FROM "kysely_migrations"
   '1801300000000-AddPersonIdentityManualLink',
   '1801400000000-AddSpacePersonMetadataAuthor',
   '1801500000000-AddSpacePeopleSync',
-  '1801600000000-AddSuperAdministratorPreview',
-  '1801700000000-AddSuperAdministratorRole',
+  '1801600000000-AddSuperAdministrator',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
   -- renumbered off 1793000000000 when fork PR #1060 took that timestamp, but rolling RC instances
   -- had already recorded the pre-rename name. Drop that row too, or upstream's migrator aborts
@@ -1440,7 +1438,7 @@ BEGIN
        'asset_data_saver_video',
        'asset_face_video_frame',
        'person_cover', 'shared_space_person_cover',
-       'super_administrator', 'super_administrator_audit', 'super_administrator_context',
+       'super_administrator', 'super_administrator_audit',
        'person_identity',
        'person_pet',
        'person_group_split', 'person_group_split_share', 'person_group_split_person',

@@ -1736,6 +1736,8 @@ export type TagResponseDto = {
 export type AssetResponseDto = {
     /** Whether the caller may edit this asset (owner, or Owner/Editor of a space whose member owns it). Present only on single-asset reads; absent from list responses, where resolving it per asset would be an N+1 access check. */
     canEdit?: boolean;
+    /** Whether the caller may archive, hide, trash or restore this asset: its owner, or a super-administrator for another user's unlocked asset. Present only on single-asset reads. */
+    canManage?: boolean;
     /** Base64 encoded SHA1 hash */
     checksum: string;
     /** The UTC timestamp when the asset was originally uploaded to Immich. */
