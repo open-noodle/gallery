@@ -1,13 +1,14 @@
 # Super-administration
 
-Super-administration is a separate role for selected administrators. A super-administrator can open, edit, adjust, archive and trash any user's photos, and organize their albums, from the normal interface. Photos keep their owner, and nobody joins an album or Space to do this. Being an administrator does not grant it: the server operator grants it to specific administrators.
+Super-administration is a separate role for selected administrators. A super-administrator can open, edit, adjust, archive and trash any user's photos, organize their albums and manage any Space, from the normal interface. Photos keep their owner, and nobody joins an album or Space to do this. Being an administrator does not grant it: the server operator grants it to specific administrators.
 
 What a super-administrator can do with another user's photos and albums:
 
 - Browse a user's timeline from **Administration → Super-administration**, and open any of their photos, albums or Spaces.
 - Change a photo's date, description, location and rating, rotate or crop it, and run its jobs.
 - Archive, hide or unarchive photos, move them to trash and restore them.
-- Add photos to an album, to a shared link or to a Space they can edit, and manage other users' albums and their sharing.
+- Add photos to an album, to a shared link or to a Space, and manage other users' albums and their sharing.
+- Manage any Space as its owner: change its settings, add and remove members and change their roles, add and remove photos, link albums and organize folders, or delete it.
 - Grant the role to other administrators, and revoke the roles they granted.
 
 A super-administrator can never see or change photos in someone's locked folder, move a photo into the locked folder, or permanently delete another user's photo. Trashed photos go to their owner's trash, where the owner can restore them until the trash is emptied. Photos of deleted or deactivated accounts are not reachable.
@@ -22,9 +23,19 @@ docker exec -it immich_server immich-admin grant-super-admin
 
 The role is active as soon as it is granted: there is no separate switch or key. The administrator sees **Super-administration** under **Administration**.
 
+Until someone holds the role, every administrator sees **Super-administration** under **Administration** with these instructions, and the first administrator's onboarding has an optional step that explains it. Skipping it changes nothing.
+
 ## Browsing a user's library
 
 **Administration → Super-administration** lists the other active users. Choosing one opens their timeline, with a banner naming the owner. Select photos to add them to an album or Space, move them to trash, download them, or use the menu to rotate, change the date, description or location, or archive them. In the photo viewer, the usual edit, archive and trash controls appear for photos a super-administrator may change.
+
+## Managing Spaces
+
+**Administration → Super-administration** lists every Space on the server. Opening one shows the usual Space pages with a banner and the owner's controls on the Photos, Albums and Members tabs and in the Space menu, whether or not the super-administrator is a member. The super-administrator is not added as a member. Their own Space settings, such as hiding a Space from their timeline or leaving it, still follow their real membership, and naming people or fixing faces in a Space stays with its owners and editors. The mobile app shows a super-administrator only what their own membership allows.
+
+## Activity log
+
+The **Recent activity** section of **Administration → Super-administration** lists, newest first, every change a super-administrator made to another user's photos, albums or Spaces, and every grant and revocation. Each entry names who made the change, what they changed and whose it was, with the edited fields, the member and role, or the number of photos where that applies. Only super-administrators can see it. Owners are not notified of changes to their content.
 
 ## Granting and revoking
 
@@ -46,4 +57,4 @@ Anyone who can change the server's OAuth settings could still sign in as a super
 
 ## Audit
 
-Every grant and revocation, and every change a super-administrator makes to another user's content, is recorded in the `super_administrator_audit` table with the acting account, the content owner, the photo or album, the operation and the time. Gallery refuses to roll back to an earlier release, or to [switch back to Immich](/guides/switch-back-to-immich), while that table has rows. Export it from PostgreSQL first, then clear it.
+Every grant and revocation, and every change a super-administrator makes to another user's content, is recorded in the `super_administrator_audit` table with the acting account, the content owner, the photo, album or Space, the operation, what changed and the time. The [activity log](#activity-log) shows the same entries. Gallery refuses to roll back to an earlier release, or to [switch back to Immich](/guides/switch-back-to-immich), while that table has rows. Export it from PostgreSQL first, then clear it.
