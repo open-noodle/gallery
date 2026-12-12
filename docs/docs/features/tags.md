@@ -18,7 +18,7 @@ The tag prompt will appear, and you find and select a tag, or type in a new tag 
 
 <img src={require('./img/tag-form.webp').default} width="40%" title='Tag form' />
 
-In a [shared space](/features/shared-spaces), an Owner or Editor can also tag photos that other members added. The tag prompt lists each tag name once, including tags other members created. Picking one tags the photo with your own tag of the same name, which is created if you do not have it yet. Tags you put on a photo you do not own stay yours: they are not added to the owner's tags or written to the owner's sidecar file.
+In a [shared space](/features/shared-spaces), an Owner or Editor can also tag photos that other members added. The tag prompt lists each tag name once, including tags other members created. Picking one tags the photo with your own tag of the same name, which is created if you do not have it yet. Tags you put on a photo you do not own stay yours: they are not added to the owner's tags or written to the owner's sidecar file. You can remove your own tags from such a photo, and only your own.
 
 ## Viewing tags
 
