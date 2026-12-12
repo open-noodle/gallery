@@ -1,6 +1,11 @@
 import { isApplePlatform } from '#lib/gallery/search/search-hotkey.ts';
 import { commandContextManager } from '#lib/managers/command-context-manager.svelte.ts';
-import { GlobalSearchManager, type Provider, type Sections } from '#lib/managers/global-search-manager.svelte.ts';
+import {
+  GlobalSearchManager,
+  SEARCH_DEBOUNCE_MS,
+  type Provider,
+  type Sections,
+} from '#lib/managers/global-search-manager.svelte.ts';
 import ShortcutsModal from '#lib/modals/ShortcutsModal.svelte';
 import { addEntry, getEntries, __resetForTests as resetRecentStore } from '#lib/stores/cmdk-recent.ts';
 import { AssetVisibility, getFilterSuggestions, getMlHealth, searchAssets, searchSmart } from '@immich/sdk';
@@ -985,7 +990,7 @@ describe('global-search root', () => {
     m.open();
     await render(GlobalSearch, { props: { manager: m } });
     await userEvent.type(page.getByRole('combobox'), 'beach');
-    // Wait for debounce (150ms) + provider resolution
+    // Wait for the debounce + provider resolution
     await vi.waitFor(() => expect(m.activeItemId).toBe('top-search'), { timeout: 2000 });
   });
 
@@ -1493,14 +1498,27 @@ describe('global-search root', () => {
     const m = new GlobalSearchManager();
     m.open();
     await render(GlobalSearch, { props: { manager: m } });
-    // All providers mock-resolve instantly → debounce (150ms) + microtasks → batch settles.
+    // All providers mock-resolve instantly → debounce + microtasks → batch settles.
     await userEvent.type(page.getByRole('combobox'), 'beach');
     // Wait for batchInFlight to actually flip false — proves the batch settled, not that
     // we polled too early. Must happen before the 200ms grace would have armed the stripe.
-    await vi.waitFor(() => expect(m.batchInFlight).toBe(false), { timeout: 500 });
+    await vi.waitFor(() => expect(m.batchInFlight).toBe(false), { timeout: SEARCH_DEBOUNCE_MS + 700 });
     // Now wait past when the stripe COULD have fired (grace window = 200ms). The effect
     // cleanup should have cancelled the timer when batchInFlight flipped false.
     await new Promise((r) => setTimeout(r, 250));
+    expect(document.querySelector('[data-cmdk-progress]')).toBeNull();
+  });
+
+  it('progress stripe stays hidden while the debounce has not fired a request yet (#1240)', async () => {
+    const m = new GlobalSearchManager();
+    // Never resolves: only the debounce decides whether a request is out.
+    (m as unknown as { providers: Record<keyof Sections, Provider> }).providers.photos.run = () =>
+      new Promise(() => {});
+    m.open();
+    await render(GlobalSearch, { props: { manager: m } });
+    await userEvent.type(page.getByRole('combobox'), 'b');
+    // Past the 200ms grace, still inside the debounce: no request has gone out, so no stripe.
+    await new Promise((r) => setTimeout(r, SEARCH_DEBOUNCE_MS - 50));
     expect(document.querySelector('[data-cmdk-progress]')).toBeNull();
   });
 
@@ -1512,8 +1530,8 @@ describe('global-search root', () => {
     m.open();
     await render(GlobalSearch, { props: { manager: m } });
     await userEvent.type(page.getByRole('combobox'), 'beach');
-    // Wait past debounce (150ms) + grace (200ms) + a bit of slack.
-    await new Promise((r) => setTimeout(r, 500));
+    // Wait past the debounce + grace (200ms) + slack.
+    await new Promise((r) => setTimeout(r, SEARCH_DEBOUNCE_MS + 400));
     expect(document.querySelector('[data-cmdk-progress]')).not.toBeNull();
   });
 
