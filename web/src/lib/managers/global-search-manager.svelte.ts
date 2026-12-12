@@ -159,12 +159,12 @@ const ALBUMS_TOP_N = 5;
 // Slice size for the spaces section. Same rationale as ALBUMS_TOP_N — pin the
 // buildProviders `topN` and the runSpaces slice to a single source of truth.
 const SPACES_TOP_N = 5;
-// Per-provider fetch timeout. Smart search on CPU-only ML (e.g. Mac mini M1) can
-// take 6–8s for text encode; 15s gives cold-cache runs headroom without stranding
-// a stuck fetch indefinitely.
 /** A palette tag: `isOthers` marks a tag owned by someone else, `ownerName` names them when the server says (#915). */
 export type PaletteTag = TagResponseDto & { isOthers?: boolean; ownerName?: string };
 
+// Per-provider fetch timeout. Smart search on CPU-only ML (e.g. Mac mini M1) can
+// take 6–8s for text encode; 15s gives cold-cache runs headroom without stranding
+// a stuck fetch indefinitely.
 const PROVIDER_TIMEOUT_MS = 15_000;
 // Narrow literal type so it can be assigned to both `ProviderStatus<unknown>` and
 // `ProviderStatus<NavigationItem>` without the generic T widening fighting the assignment.
@@ -1315,7 +1315,13 @@ export class GlobalSearchManager {
       case 'tag': {
         return {
           kind: 'tag',
-          data: { id: entry.tagId, name: entry.label } as unknown,
+          data: {
+            id: entry.tagId,
+            name: entry.label,
+            value: entry.value,
+            isOthers: entry.isOthers,
+            ownerName: entry.ownerName,
+          } as unknown,
         };
       }
       case 'query':
@@ -1967,13 +1973,16 @@ export class GlobalSearchManager {
         break;
       }
       case 'tag': {
-        const t = item as { id: string; name?: string };
+        const t = item as Partial<PaletteTag> & { id: string };
         addEntry({
           kind: 'tag',
           id: `tag:${t.id}`,
           tagId: t.id,
           label: t.name ?? '',
           lastUsed: now,
+          value: t.value,
+          isOthers: t.isOthers,
+          ownerName: t.ownerName,
         });
         this.navigateToTagResults(t.id, t.name ?? '');
         break;

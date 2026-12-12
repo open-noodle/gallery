@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { PaletteTag } from '#lib/managers/global-search-manager.svelte.ts';
+  import { tagSubtitle } from '#lib/utils/palette-tag.ts';
   import { Icon } from '@immich/ui';
   import { mdiTag } from '@mdi/js';
   import { t } from 'svelte-i18n';
@@ -9,11 +10,8 @@
   }
   let { item }: Props = $props();
 
-  // A nested tag shows its parent path, so `travel/japan` and a top-level `japan` differ (#915).
-  const parentPath = $derived(item.value?.includes('/') ? item.value.slice(0, item.value.lastIndexOf('/')) : '');
-  // Someone else's tag, reached through a space, names its owner, so it differs from the viewer's own of that name.
-  const owner = $derived(item.isOthers ? item.ownerName || $t('shared') : '');
-  const subtitle = $derived([parentPath, owner].filter(Boolean).join(' · '));
+  // Parent path and, for someone else's tag, its owner: tags sharing a name differ (#915).
+  const subtitle = $derived(tagSubtitle(item, $t('shared')));
 </script>
 
 <div

@@ -820,6 +820,61 @@ describe('tag provider', () => {
       expect(annas?.ownerName).toBeUndefined();
     });
 
+    it('looks the owners up once per tag cache fill, and again after the palette reopens', async () => {
+      vi.mocked(getAllTags).mockResolvedValue(strand as unknown as Awaited<ReturnType<typeof getAllTags>>);
+      vi.mocked(searchUsers).mockResolvedValue([{ id: 'anna', name: 'Anna' }] as unknown as Awaited<
+        ReturnType<typeof searchUsers>
+      >);
+      const m = new GlobalSearchManager();
+      m.open();
+      m.setQuery('st');
+      await vi.advanceTimersByTimeAsync(1000);
+      m.setQuery('stra');
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(searchUsers).toHaveBeenCalledOnce();
+      m.close();
+      m.open();
+      m.setQuery('stra');
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(searchUsers).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows no name when the server lists only the viewer (public users off)', async () => {
+      vi.mocked(getAllTags).mockResolvedValue(strand as unknown as Awaited<ReturnType<typeof getAllTags>>);
+      vi.mocked(searchUsers).mockResolvedValue([{ id: 'test-user', name: 'Me' }] as unknown as Awaited<
+        ReturnType<typeof searchUsers>
+      >);
+      const m = new GlobalSearchManager();
+      m.setQuery('stra');
+      await vi.advanceTimersByTimeAsync(1000);
+      const annas = items(m).find((t) => t.id === 'annas');
+      expect(annas).toMatchObject({ isOthers: true });
+      expect(annas?.ownerName).toBeUndefined();
+    });
+
+    it('does not cache a nameless list when the owner lookup is aborted mid-flight', async () => {
+      vi.mocked(getAllTags).mockResolvedValue(strand as unknown as Awaited<ReturnType<typeof getAllTags>>);
+      vi.mocked(searchUsers)
+        .mockImplementationOnce(
+          (opts?: { signal?: AbortSignal | null }) =>
+            new Promise((_, reject) =>
+              opts?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))),
+            ) as never,
+        )
+        .mockResolvedValue([{ id: 'anna', name: 'Anna' }] as unknown as Awaited<ReturnType<typeof searchUsers>>);
+      const m = new GlobalSearchManager();
+      m.open();
+      m.setQuery('stra');
+      await vi.advanceTimersByTimeAsync(1000); // the first lookup hangs
+      m.close(); // aborts it after clearing the cache
+      await vi.advanceTimersByTimeAsync(10);
+      m.open();
+      m.setQuery('stra');
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(searchUsers).toHaveBeenCalledTimes(2);
+      expect(items(m).find((t) => t.id === 'annas')).toMatchObject({ isOthers: true, ownerName: 'Anna' });
+    });
+
     it("asks for no users when every tag is the viewer's own or carries no owner (an older server)", async () => {
       vi.mocked(getAllTags).mockResolvedValue([
         { id: 'mine', name: 'Strand', value: 'Strand', ownerId: 'test-user' },
@@ -1172,6 +1227,13 @@ describe('activate()', () => {
     expect(goto).toHaveBeenCalledWith('/photos?tags=t1');
     const entries = getEntries();
     expect(entries[0]).toMatchObject({ kind: 'tag', id: 'tag:t1', tagId: 't1', label: 'beach' });
+  });
+
+  it("activate('tag') keeps the parent path and owner in the recent entry, so same-named recents differ (#915)", () => {
+    const m = new GlobalSearchManager();
+    m.open();
+    m.activate('tag', { id: 't2', name: 'japan', value: 'travel/japan', isOthers: true, ownerName: 'Anna' });
+    expect(getEntries()[0]).toMatchObject({ tagId: 't2', value: 'travel/japan', isOthers: true, ownerName: 'Anna' });
   });
 });
 
@@ -5029,6 +5091,26 @@ describe('getActiveItem recent-entry preview lookup (cold open)', () => {
       expect(data.latitude).toBe(48.8566);
       expect(data.longitude).toBe(2.3522);
     }
+  });
+
+  it("carries a tag recent's parent path and owner into its preview (#915)", () => {
+    addEntry({
+      kind: 'tag',
+      id: 'tag:t2',
+      tagId: 't2',
+      label: 'japan',
+      lastUsed: 1,
+      value: 'travel/japan',
+      isOthers: true,
+      ownerName: 'Anna',
+    });
+    const m = new GlobalSearchManager();
+    m.open();
+    m.activeItemId = 'tag:t2';
+    expect(m.getActiveItem()).toMatchObject({
+      kind: 'tag',
+      data: { id: 't2', value: 'travel/japan', isOthers: true, ownerName: 'Anna' },
+    });
   });
 
   it('synthesizes a tag ActiveItem from a tag recent', () => {

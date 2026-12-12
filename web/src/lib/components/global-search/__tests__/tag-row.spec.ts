@@ -63,9 +63,9 @@ describe('tag-row', () => {
     await expect.element(page.getByTestId('tag-subtitle')).toHaveTextContent('shared');
   });
 
-  it("shows no owner on the viewer's own tag", async () => {
+  it("shows an owner name only on a tag marked as someone else's", async () => {
     const { container } = await render(TagRow, {
-      props: { item: { id: 't1', name: 'Strand', value: 'Strand', ownerId: 'me' } as never },
+      props: { item: { id: 't1', name: 'Strand', value: 'Strand', isOthers: false, ownerName: 'Anna' } as never },
     });
     expect(container.querySelector('[data-testid="tag-subtitle"]')).toBeNull();
   });
