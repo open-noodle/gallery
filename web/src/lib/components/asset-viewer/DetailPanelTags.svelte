@@ -18,15 +18,15 @@
     asset: AssetResponseDto;
     isOwner: boolean;
     /**
-    #734: widens the ADD-tag affordance to a space editor. Per-tag REMOVE stays gated on the
-    real `isOwner` below — not because removal always 403s for an editor (it doesn't:
-    `TagService.removeAssets` passes `canAlwaysRemove: Permission.TagDelete`, and
-    `asset.util.ts:81-85` short-circuits the per-asset check for the caller's OWN tags, so an
-    editor removing a tag they added themselves succeeds today). The real reason is that
-    `TagResponseDto` carries no `userId`, so the client cannot tell which tags on this asset are
-    the caller's own versus the owner's, and offering remove on all of them would fail on the
-    owner's. Defaults to `isOwner` so every call site keeps today's behavior unless it
-    explicitly widens editability.
+    #734: widens the ADD-tag affordance to a space editor. Per-tag REMOVE does not follow this:
+    it follows the asset's `removableTagIds`, the tags on this asset the caller owns, which a
+    tag's owner may unlink from any asset (`TagService.removeAssets`, `canAlwaysRemove:
+    Permission.TagDelete`) and nobody else may. `TagResponseDto` carries no owner, so the server
+    reports them per reader (specs/2026-12-12-tag-remove-own-on-others-photo-design.md). Without
+    the field (a response that lacks it) remove falls back to `isOwner`, as before. So the asset's
+    owner sees no remove control on another user's tag, which the server would refuse.
+    Defaults to `isOwner` so every call site keeps today's behavior unless it explicitly widens
+    editability.
     */
     canEdit?: boolean;
     /**
@@ -64,7 +64,7 @@
 
 <!--
   Tags are read-only metadata: anyone with read access to the asset sees them (#796). Per-tag
-  remove stays owner-gated below; "add tag" is gated on `canEdit` (#734: a space editor can add).
+  remove follows `removableTagIds` below; "add tag" is gated on `canEdit` (#734: a space editor can add).
   Non-owner non-editors with no tags to show get no empty section; an owner or editor keeps it so
   the "add tag" affordance is always reachable.
 -->
@@ -76,7 +76,7 @@
     <section class="flex flex-wrap gap-1 pt-2" data-testid="detail-panel-tags">
       {#each tags as tag (tag.id)}
         <Badge
-          onClose={isOwner ? () => handleRemove(tag.id) : undefined}
+          onClose={(asset.removableTagIds?.includes(tag.id) ?? isOwner) ? () => handleRemove(tag.id) : undefined}
           size="small"
           shape="round"
           translations={{ close: $t('remove_tag') }}
