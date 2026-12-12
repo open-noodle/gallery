@@ -37,7 +37,7 @@ vi.mock('#lib/components/OnEvents.svelte', async () => {
 });
 
 vi.mock('#lib/components/layouts/UserPageLayout.svelte', async () => {
-  const { default: MockComponent } = await import('#lib/components/spaces/mock-user-page-layout.test-wrapper.svelte');
+  const { default: MockComponent } = await import('#lib/gallery/__mocks__/actions-page-layout.test-wrapper.svelte');
   return { default: MockComponent, headerId: 'page-header' };
 });
 
@@ -132,7 +132,11 @@ vi.mock('#lib/services/asset.service.js', () => ({
 }));
 
 vi.mock('#lib/services/tag.service.js', () => ({
-  getTagActions: vi.fn(() => ({ Create: {}, Update: {}, Delete: {} })),
+  getTagActions: vi.fn(() => ({
+    Create: { title: 'create' },
+    Update: { title: 'update', $if: () => true },
+    Delete: { title: 'delete', $if: () => true },
+  })),
 }));
 
 vi.mock('@immich/sdk', async () => {
@@ -287,5 +291,48 @@ describe('Tags page timeline grouping', () => {
 
     await expect.element(page.getByTestId('timeline-desktop-grouping-control')).toBeInTheDocument();
     await expect.element(page.getByTestId('add-all-to-collection')).not.toBeInTheDocument();
+  });
+});
+
+// specs/2026-12-12-tag-explorer-same-value-design.md: one node per value, the photos of every listed tag of it, and
+// edit and delete only on the caller's own tag, told by `ownerId` from GET /tags.
+describe('Tags page with a value held by several users', () => {
+  const wedding = (ownOwnerId?: string) => [
+    makeTag({ id: 'other-wedding', value: 'Wedding', ownerId: 'someone-else' }),
+    makeTag({ id: 'own-wedding', value: 'Wedding', ownerId: ownOwnerId }),
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    Object.assign(mockAuthManager, { authenticated: true, user: { id: 'me' } });
+  });
+
+  it("asks the timeline for every id of the value, with the caller's own tag as the node", async () => {
+    await renderPage({ tags: wedding('me'), path: 'Wedding', title: 'Wedding' });
+
+    await expect.element(page.getByTestId('timeline-options')).toMatchTextContent('"tagId":"own-wedding"');
+    await expect
+      .element(page.getByTestId('timeline-options'))
+      .toMatchTextContent('"tagIds":["other-wedding","own-wedding"]');
+  });
+
+  it('offers edit and delete when the caller owns a tag of the value', async () => {
+    await renderPage({ tags: wedding('me'), path: 'Wedding', title: 'Wedding' });
+
+    await expect.element(page.getByTestId('page-actions')).toHaveTextContent('create,update,delete');
+  });
+
+  it('offers only create when the value holds only other users tags', async () => {
+    await renderPage({ tags: wedding('another-member'), path: 'Wedding', title: 'Wedding' });
+
+    await expect.element(page.getByTestId('page-actions')).toHaveTextContent('create');
+    await expect.element(page.getByTestId('page-actions')).not.toHaveTextContent('update');
+  });
+
+  it('offers only create when the tags carry no ownerId (an older server)', async () => {
+    await renderPage({ tags: wedding(undefined), path: 'Wedding', title: 'Wedding' });
+
+    await expect.element(page.getByTestId('page-actions')).toHaveTextContent('create');
+    await expect.element(page.getByTestId('page-actions')).not.toHaveTextContent('delete');
   });
 });
