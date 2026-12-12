@@ -35,6 +35,12 @@ SpaceAlbum _album({required String id, String? name, bool showInTimeline = true,
 // ---------------------------------------------------------------------------
 
 void main() {
+  test('the create-link route names both the album and the space (#1387)', () {
+    final args = spaceAlbumSharedLinkRoute('album-1', 'space-1').args!;
+    expect(args.albumId, 'album-1');
+    expect(args.spaceId, 'space-1');
+  });
+
   testWidgets('editor role (canEdit:true) — SpaceAlbumKebab is present and has menu button', (tester) async {
     await tester.pumpConsumerWidget(
       _wrapSliver(
