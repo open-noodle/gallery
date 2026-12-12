@@ -15,9 +15,11 @@ const ADMIN_ROUTES = new Set([
   'DELETE libraries/:id',
   'DELETE queues/:name/jobs',
   'DELETE server/license',
-  // fork-only: super-administration role management is admin-only and additionally gated by the role
+  // fork-only: super-administration (roles, Space list, activity log) is admin-only and additionally gated by the role
   'DELETE gallery/super-administration/roles/:id',
+  'GET gallery/super-administration/activity',
   'GET gallery/super-administration/roles',
+  'GET gallery/super-administration/spaces',
   'GET gallery/super-administration/status',
   'PUT gallery/super-administration/roles/:id',
   'GET jobs',

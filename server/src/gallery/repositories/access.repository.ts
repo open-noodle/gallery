@@ -2,6 +2,7 @@ import { sql, type ExpressionBuilder, type Kysely, type ReferenceExpression } fr
 import { Chunked, ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
 import { AlbumUserRole, AssetVisibility, SharedSpaceRole, UserStatus } from 'src/enum.js';
 import { DB } from 'src/schema/index.js';
+import type { SuperAdministratorAuditDetails } from 'src/schema/tables/super-administrator.table.js';
 import { withDefaultVisibility } from 'src/utils/database.js';
 import {
   sharedWithViewer,
@@ -660,13 +661,18 @@ export class SuperAdministratorAccess {
   }
 
   /** Records a write that only the super-administrator grant allowed: the real actor, the content owner and the target. */
-  async audit(actorId: string, operation: string, targets: Map<string, string | null>) {
+  async audit(
+    actorId: string,
+    operation: string,
+    targets: Map<string, string | null>,
+    details: SuperAdministratorAuditDetails | null = null,
+  ) {
     if (targets.size === 0) {
       return;
     }
     await this.db
       .insertInto('super_administrator_audit')
-      .values([...targets].map(([targetId, ownerId]) => ({ actorId, operation, targetId, ownerId })))
+      .values([...targets].map(([targetId, ownerId]) => ({ actorId, operation, targetId, ownerId, details })))
       .execute();
   }
 }

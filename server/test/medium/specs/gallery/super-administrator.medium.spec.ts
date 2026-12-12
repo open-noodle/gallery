@@ -35,6 +35,7 @@ import { WebsocketRepository } from 'src/repositories/websocket.repository.js';
 import { DB } from 'src/schema/index.js';
 import { AssetService } from 'src/services/asset.service.js';
 import { BaseService } from 'src/services/base.service.js';
+import { SharedSpaceService } from 'src/services/shared-space.service.js';
 import { TimelineService } from 'src/services/timeline.service.js';
 import { TrashService } from 'src/services/trash.service.js';
 import { UserAdminService } from 'src/services/user-admin.service.js';
@@ -212,12 +213,12 @@ describe('super-administrator access to other users content', () => {
       ? 'allowed'
       : 'denied';
 
-  // The audit entries each allowed write leaves: archiving passes the edit check and then the visibility check.
-  const auditOperations: Partial<Record<ContentOperation, string[]>> = {
-    edit: [Permission.AssetUpdate],
-    archive: [Permission.AssetUpdate, 'asset.visibility'],
-    'add to album': [Permission.AssetShare],
-    trash: ['asset.trash'],
+  // The audit entry each allowed write leaves, with the fields an edit set.
+  const auditOperations: Partial<Record<ContentOperation, { operation: string; details: object | null }>> = {
+    edit: { operation: Permission.AssetUpdate, details: { fields: ['description'] } },
+    archive: { operation: Permission.AssetUpdate, details: { fields: ['visibility'] } },
+    'add to album': { operation: Permission.AssetShare, details: null },
+    trash: { operation: 'asset.trash', details: null },
   };
 
   it('grants each operation exactly as the truth table says and leaves denied assets unchanged', async () => {
@@ -278,16 +279,11 @@ describe('super-administrator access to other users content', () => {
               expect(after, label).toEqual(before);
             }
           }
+          const entry = auditOperations[operation];
           expect(
-            newAudit.map(({ operation, ownerId, targetId }) => ({ operation, ownerId, targetId })),
+            newAudit.map(({ operation, ownerId, targetId, details }) => ({ operation, ownerId, targetId, details })),
             label,
-          ).toEqual(
-            (auditOperations[operation] ?? []).map((name) => ({
-              operation: name,
-              ownerId: owner.id,
-              targetId: asset.id,
-            })),
-          );
+          ).toEqual(entry ? [{ ...entry, ownerId: owner.id, targetId: asset.id }] : []);
         }
       }
     }
@@ -510,6 +506,8 @@ describe('super-administrator role management', () => {
       const outcomes = [
         `status=${await sut.status(auth).then(({ available }) => available)}`,
         `list=${await attempt(() => sut.listRoles(auth))}`,
+        `spaces=${await attempt(() => sut.listSpaces(auth))}`,
+        `activity=${await attempt(() => sut.listActivity(auth, {}))}`,
         `grant=${await attempt(() => sut.grant(auth, candidate.id))}`,
         `revoke=${await attempt(() => sut.revoke(auth, granted.id))}`,
       ];
@@ -522,14 +520,14 @@ describe('super-administrator role management', () => {
     }
     expect(grid).toMatchInlineSnapshot(`
       [
-        "super-administrator: status=true list=allowed grant=allowed revoke=allowed",
-        "super-administrator / api key: status=false list=denied grant=denied revoke=denied",
-        "super-administrator / shared link: status=false list=denied grant=denied revoke=denied",
-        "revoked super-administrator: status=false list=denied grant=denied revoke=denied",
-        "demoted super-administrator: status=false list=denied grant=denied revoke=denied",
-        "deactivated super-administrator: status=false list=denied grant=denied revoke=denied",
-        "ordinary administrator: status=false list=denied grant=denied revoke=denied",
-        "normal user: status=false list=denied grant=denied revoke=denied",
+        "super-administrator: status=true list=allowed spaces=allowed activity=allowed grant=allowed revoke=allowed",
+        "super-administrator / api key: status=false list=denied spaces=denied activity=denied grant=denied revoke=denied",
+        "super-administrator / shared link: status=false list=denied spaces=denied activity=denied grant=denied revoke=denied",
+        "revoked super-administrator: status=false list=denied spaces=denied activity=denied grant=denied revoke=denied",
+        "demoted super-administrator: status=false list=denied spaces=denied activity=denied grant=denied revoke=denied",
+        "deactivated super-administrator: status=false list=denied spaces=denied activity=denied grant=denied revoke=denied",
+        "ordinary administrator: status=false list=denied spaces=denied activity=denied grant=denied revoke=denied",
+        "normal user: status=false list=denied spaces=denied activity=denied grant=denied revoke=denied",
       ]
     `);
   });
@@ -557,6 +555,101 @@ describe('super-administrator role management', () => {
     expect(roles.candidates).not.toContainEqual(expect.objectContaining({ id: candidate.id }));
     expect(await holders()).toContain(actor.id);
     await expect(sut.listRoles(session(normal.id))).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('reports whether anyone holds the role, to every administrator', async () => {
+    const { ctx, sut, repository } = roleSetup();
+    await database.deleteFrom('super_administrator').execute();
+    const { user: admin } = await ctx.newUser({ isAdmin: true });
+    await expect(sut.status(session(admin.id))).resolves.toEqual({ available: false, configured: false });
+    await repository.grantFromOperator(admin.id);
+    const { user: other } = await ctx.newUser({ isAdmin: true });
+    await expect(sut.status(session(other.id))).resolves.toEqual({ available: false, configured: true });
+    await expect(sut.status(session(admin.id))).resolves.toEqual({ available: true, configured: true });
+  });
+
+  it('lists every Space and the activity log with the names it refers to, newest first, paged by entry', async () => {
+    const { ctx, sut, repository } = roleSetup();
+    const { user: alice } = await ctx.newUser({ isAdmin: true, name: 'Alice' });
+    const { user: carol } = await ctx.newUser({ isAdmin: true, name: 'Carol' });
+    const { user: olivia } = await ctx.newUser({ name: 'Olivia' });
+    const { user: bob } = await ctx.newUser({ name: 'Bob' });
+    await repository.grantFromOperator(alice.id);
+    const auth = session(alice.id);
+    const { asset } = await ctx.newAsset({ ownerId: olivia.id, originalFileName: 'beach.jpg' });
+    await ctx.newExif({ assetId: asset.id, description: 'original' });
+    const { space } = await ctx.newSharedSpace({ name: 'Family', createdById: bob.id });
+    await ctx.newSharedSpaceMember({ spaceId: space.id, userId: bob.id, role: SharedSpaceRole.Owner });
+
+    await ctx.getService(AssetService).update(auth, asset.id, { description: 'fixed', dateTimeOriginal: '2020-01-01' });
+    await ctx.getService(SharedSpaceService).update(auth, space.id, { name: 'Family photos' });
+    await sut.grant(auth, carol.id);
+
+    const spaces = await sut.listSpaces(auth);
+    expect(spaces).toContainEqual(
+      expect.objectContaining({ id: space.id, name: 'Family photos', ownerName: 'Bob', isMember: false }),
+    );
+    expect(Number(spaces.find(({ id }) => id === space.id)?.memberCount)).toBe(1);
+
+    const page = await sut.listActivity(auth, { limit: 4 });
+    expect(
+      page.map(({ operation, actorName, ownerName, memberName, targetType, targetName, details }) => ({
+        operation,
+        actorName,
+        ownerName,
+        memberName,
+        targetType,
+        targetName,
+        details,
+      })),
+    ).toEqual([
+      {
+        operation: 'role.grant',
+        actorName: 'Alice',
+        ownerName: 'Carol',
+        memberName: null,
+        targetType: null,
+        targetName: null,
+        details: null,
+      },
+      {
+        operation: 'sharedSpace.update',
+        actorName: 'Alice',
+        ownerName: 'Bob',
+        memberName: null,
+        targetType: 'space',
+        targetName: 'Family photos',
+        details: { fields: ['name'] },
+      },
+      {
+        operation: Permission.AssetUpdate,
+        actorName: 'Alice',
+        ownerName: 'Olivia',
+        memberName: null,
+        targetType: 'asset',
+        targetName: 'beach.jpg',
+        details: { fields: ['dateTimeOriginal', 'description'] },
+      },
+      {
+        operation: 'role.grant.operator',
+        actorName: 'Alice',
+        ownerName: 'Alice',
+        memberName: null,
+        targetType: null,
+        targetName: null,
+        details: null,
+      },
+    ]);
+
+    // Paging continues from an entry, including inside one timestamp.
+    const first = await sut.listActivity(auth, { limit: 2 });
+    const second = await sut.listActivity(auth, { limit: 2, before: first[1].id });
+    expect([...first, ...second].map(({ id }) => id)).toEqual(page.map(({ id }) => id));
+
+    await expect(sut.listActivity(session(olivia.id), {})).rejects.toBeInstanceOf(ForbiddenException);
+    await repository.revokeFromOperator(alice.id);
+    await expect(sut.listActivity(auth, {})).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(sut.listSpaces(auth)).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('bootstraps and recovers the role through the operator commands', async () => {

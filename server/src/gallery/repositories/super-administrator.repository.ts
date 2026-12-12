@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
-import { Kysely, type Transaction } from 'kysely';
+import { Kysely, sql, type Transaction } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { UserStatus } from 'src/enum.js';
 import type { DB } from 'src/schema/index.js';
@@ -117,6 +117,113 @@ export class SuperAdministratorRepository {
         })),
         candidates,
       };
+    });
+  }
+
+  /** Whether anyone holds the role. Administrators without it see how the operator grants the first one. */
+  async hasAnyAssignment(): Promise<boolean> {
+    return !!(await this.db.selectFrom('super_administrator').select('userId').limit(1).executeTakeFirst());
+  }
+
+  /** Every Space on the server, for the super-administration page. */
+  listSpaces(actorId: string) {
+    return this.asSuperAdministrator(actorId, (trx) =>
+      trx
+        .selectFrom('shared_space')
+        .leftJoin('user as owner', 'owner.id', 'shared_space.createdById')
+        .select((eb) => [
+          'shared_space.id',
+          'shared_space.name',
+          'shared_space.createdAt',
+          'owner.name as ownerName',
+          eb
+            .selectFrom('shared_space_member')
+            .select((member) => member.fn.countAll<number>().as('count'))
+            .whereRef('shared_space_member.spaceId', '=', 'shared_space.id')
+            .as('memberCount'),
+          eb
+            .exists(
+              eb
+                .selectFrom('shared_space_member')
+                .select('shared_space_member.userId')
+                .whereRef('shared_space_member.spaceId', '=', 'shared_space.id')
+                .where('shared_space_member.userId', '=', actorId),
+            )
+            .as('isMember'),
+        ])
+        .orderBy('shared_space.name')
+        .orderBy('shared_space.id')
+        .execute(),
+    );
+  }
+
+  /**
+  The newest audit entries, newest first, with the names they refer to. A target is labelled from whichever table holds
+  its id; names of removed accounts and content come back null.
+  */
+  listActivity(actorId: string, { before, limit }: { before?: string; limit: number }) {
+    return this.asSuperAdministrator(actorId, (trx) => {
+      let query = trx
+        .selectFrom('super_administrator_audit as audit')
+        .leftJoin('user as actor', 'actor.id', 'audit.actorId')
+        .leftJoin('user as owner', 'owner.id', 'audit.ownerId')
+        .leftJoin('asset', 'asset.id', 'audit.targetId')
+        .leftJoin('album', 'album.id', 'audit.targetId')
+        .leftJoin('shared_space', 'shared_space.id', 'audit.targetId')
+        .leftJoin('stack', 'stack.id', 'audit.targetId')
+        .leftJoin('user as member', (join) =>
+          join.on(sql<boolean>`"member"."id" = ("audit"."details"->>'userId')::uuid`),
+        )
+        .leftJoin('album as detailAlbum', (join) =>
+          join.on(sql<boolean>`"detailAlbum"."id" = ("audit"."details"->>'albumId')::uuid`),
+        )
+        .select((eb) => [
+          'audit.id',
+          'audit.operation',
+          'audit.details',
+          'audit.createdAt',
+          'audit.actorId',
+          'actor.name as actorName',
+          'audit.ownerId',
+          'owner.name as ownerName',
+          'member.name as memberName',
+          'detailAlbum.albumName',
+          'audit.targetId',
+          eb
+            .case()
+            .when('asset.id', 'is not', null)
+            .then(sql.lit('asset'))
+            .when('album.id', 'is not', null)
+            .then(sql.lit('album'))
+            .when('shared_space.id', 'is not', null)
+            .then(sql.lit('space'))
+            .when('stack.id', 'is not', null)
+            .then(sql.lit('stack'))
+            .else(null)
+            .end()
+            .$castTo<'asset' | 'album' | 'space' | 'stack' | null>()
+            .as('targetType'),
+          eb.fn.coalesce('asset.originalFileName', 'album.albumName', 'shared_space.name').as('targetName'),
+        ])
+        .orderBy('audit.createdAt', 'desc')
+        .orderBy('audit.id', 'desc')
+        .limit(limit);
+      // Keyset paging on (createdAt, id), read from the cursor row itself: entries of one bulk change share a timestamp,
+      // and a client-side timestamp would lose Postgres' microseconds.
+      if (before) {
+        query = query.where((eb) =>
+          eb(
+            eb.refTuple('audit.createdAt', 'audit.id'),
+            '<',
+            eb
+              .selectFrom('super_administrator_audit as cursor')
+              .select(['cursor.createdAt', 'cursor.id'])
+              .where('cursor.id', '=', before)
+              .$asTuple('createdAt', 'id'),
+          ),
+        );
+      }
+      return query.execute();
     });
   }
 

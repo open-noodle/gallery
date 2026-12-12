@@ -23,17 +23,82 @@ const requestJson = async <T>(path: string, options: RequestInit = {}): Promise<
   return response.json();
 };
 
+export type SuperAdministrationStatus = {
+  /** The caller holds the role and may use it. */
+  available: boolean;
+  /** The server says nobody holds the role yet. False when someone does, and when the server is too old to say. */
+  unclaimed: boolean;
+};
+
+const readStatus = (status: { available?: boolean; configured?: boolean }): SuperAdministrationStatus => ({
+  available: status.available === true,
+  unclaimed: status.configured === false,
+});
+
 // An older server has no such route: the 404 reads as "not a super-administrator", so every control stays hidden.
 export const getSuperAdministrationStatusQuery = (userId: string) =>
   queryOptions({
     queryKey: ['gallery-super-administration-status', userId],
     retry: false,
     staleTime: 30_000,
-    async queryFn({ signal }): Promise<boolean> {
-      const status = await requestJson<{ available?: boolean }>('/status', { signal });
-      return status.available === true;
+    async queryFn({ signal }): Promise<SuperAdministrationStatus> {
+      return readStatus(await requestJson('/status', { signal }));
     },
   });
+
+/** Status for a page loader. Only administrators may ask; anyone else, and an older server, reads as no role. */
+export const loadSuperAdministrationStatus = async (isAdmin: boolean): Promise<SuperAdministrationStatus> => {
+  if (!isAdmin) {
+    return { available: false, unclaimed: false };
+  }
+  try {
+    return readStatus(await requestJson('/status'));
+  } catch {
+    return { available: false, unclaimed: false };
+  }
+};
+
+export type SuperAdministrationSpace = {
+  id: string;
+  name: string;
+  createdAt: string;
+  ownerName: string | null;
+  memberCount: number;
+  isMember: boolean;
+};
+
+export const listSpaces = (signal?: AbortSignal) => requestJson<SuperAdministrationSpace[]>('/spaces', { signal });
+
+export type SuperAdministrationActivityDetails = {
+  fields?: string[];
+  userId?: string;
+  role?: string;
+  count?: number;
+  albumId?: string;
+  name?: string;
+};
+
+export type SuperAdministrationActivity = {
+  id: string;
+  operation: string;
+  details: SuperAdministrationActivityDetails | null;
+  createdAt: string;
+  actorId: string;
+  actorName: string | null;
+  ownerId: string | null;
+  ownerName: string | null;
+  memberName: string | null;
+  albumName: string | null;
+  targetId: string | null;
+  targetType: 'asset' | 'album' | 'space' | 'stack' | null;
+  targetName: string | null;
+};
+
+export const listActivity = ({ before, signal }: { before?: string; signal?: AbortSignal } = {}) =>
+  requestJson<SuperAdministrationActivity[]>(
+    `/activity?limit=50${before ? `&before=${encodeURIComponent(before)}` : ''}`,
+    { signal },
+  );
 
 export type RoleHolder = {
   id: string;

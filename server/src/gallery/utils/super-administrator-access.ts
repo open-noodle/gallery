@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { AssetVisibility, Permission } from 'src/enum.js';
 import type { AccessRepository } from 'src/repositories/access.repository.js';
+import type { SuperAdministratorAuditDetails } from 'src/schema/tables/super-administrator.table.js';
 
 // Cross-user authority of a selected super-administrator (specs/2026-11-22-super-administrator-design.md). The role is
 // always on: an active administrator signed in with a session, holding a row in super_administrator, reaches every
@@ -106,12 +107,26 @@ auditSuperAdministratorAssets once every requested id has passed.
 export const superAdministratorAssets = (access: AccessRepository, auth: AuthDto, ids: Set<string>) =>
   lookupGranted(access, auth, 'asset', ids);
 
+/** The creator of a Space a super-administrator may read or manage with owner authority, or undefined. */
+export const superAdministratorSpaceOwner = async (access: AccessRepository, auth: AuthDto, spaceId: string) => {
+  const spaces = await lookupGranted(access, auth, 'space', new Set([spaceId]));
+  return spaces.get(spaceId);
+};
+
 export const auditSuperAdministratorAssets = (
   access: AccessRepository,
   auth: AuthDto,
   operation: string,
   targets: Map<string, string>,
-) => access.superAdministrator.audit(auth.user.id, operation, targets);
+  details?: SuperAdministratorAuditDetails,
+) => access.superAdministrator.audit(auth.user.id, operation, targets, details);
+
+/** The fields an edit request sets, for the activity log. Ids and unset fields are left out. */
+export const changedFields = (change: object): string[] =>
+  Object.entries(change)
+    .filter(([key, value]) => value !== undefined && key !== 'ids')
+    .map(([key]) => key)
+    .toSorted();
 
 export type AssetManageChange = {
   visibility?: AssetVisibility;
@@ -135,14 +150,11 @@ export const checkAssetManageAccess = async (
   change: AssetManageChange,
 ): Promise<Set<string>> => {
   const owned = await ownedAssets(access, auth, ids);
+  // The edit gate (requireAssetEditAccess) has already recorded the change with its fields.
   const targets = isOwnerOnlyChange(change)
     ? new Map<string, string>()
     : await superAdministratorAssets(access, auth, new Set(ids).difference(owned));
-  const allowed = owned.union(targets);
-  if (ids.every((id) => allowed.has(id))) {
-    await auditSuperAdministratorAssets(access, auth, 'asset.visibility', targets);
-  }
-  return allowed;
+  return owned.union(targets);
 };
 
 /**

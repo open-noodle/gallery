@@ -3,6 +3,7 @@ import { AuthDto } from 'src/dtos/auth.dto.js';
 import { AlbumUserRole, Permission } from 'src/enum.js';
 import {
   auditSuperAdministratorAssets,
+  changedFields,
   isOwnerOnlyChange,
   superAdministratorAssets,
   withSuperAdministratorGrant,
@@ -95,7 +96,13 @@ export const requireAssetEditAccess = async (access: AccessRepository, request: 
   if (request.ids.some((id) => !allowed.has(id))) {
     throw new BadRequestException(`Not found or no ${Permission.AssetUpdate} access`);
   }
-  await auditSuperAdministratorAssets(access, request.auth, Permission.AssetUpdate, superAdministrator);
+  await auditSuperAdministratorAssets(
+    access,
+    request.auth,
+    Permission.AssetUpdate,
+    superAdministrator,
+    request.change ? { fields: changedFields(request.change) } : undefined,
+  );
 };
 
 /**
