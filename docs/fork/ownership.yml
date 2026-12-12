@@ -52,7 +52,7 @@ features:
     title: Super-administration
     aliases: [super-administration-preview]
     risk: high
-    domains: [server, web, database, e2e]
+    domains: [server, web, database, e2e, mobile]
     owned_paths:
       - docs/docs/administration/super-administration.md
       - server/src/schema/tables/super-administrator.table.ts
@@ -71,7 +71,9 @@ features:
       - server/test/repositories/access.repository.mock.ts
       - web/src/lib/components/asset-viewer/AssetViewerNavBar.svelte
       - web/src/lib/components/layouts/AdminPageLayout.svelte
+      - web/src/lib/components/shared-components/navigation-bar/NotificationPanel.svelte
       - web/src/lib/route.ts
+      - web/src/routes/(user)/user-settings/UserSettingsList.svelte
       - web/src/routes/auth/onboarding/+page.svelte
       - web/test/common/dispatcher.ts
     exceptions: []

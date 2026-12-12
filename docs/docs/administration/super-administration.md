@@ -8,7 +8,7 @@ What a super-administrator can do with another user's photos and albums:
 - Change a photo's date, description, location and rating, rotate or crop it, and run its jobs.
 - Archive, hide or unarchive photos, move them to trash and restore them.
 - Add photos to an album, to a shared link or to a Space, and manage other users' albums and their sharing.
-- Manage any Space as its owner: change its settings, add and remove members and change their roles, add and remove photos, link albums and organize folders, or delete it.
+- Manage any Space as its owner: change its settings, add and remove members and change their roles, add and remove photos, link albums, libraries and folders, name, merge and hide its people and fix their faces, or delete it.
 - Grant the role to other administrators, and revoke the roles they granted.
 
 A super-administrator can never see or change photos in someone's locked folder, move a photo into the locked folder, or permanently delete another user's photo. Trashed photos go to their owner's trash, where the owner can restore them until the trash is emptied. Photos of deleted or deactivated accounts are not reachable.
@@ -31,11 +31,17 @@ Until someone holds the role, every administrator sees **Super-administration** 
 
 ## Managing Spaces
 
-**Administration → Super-administration** lists every Space on the server. Opening one shows the usual Space pages with a banner and the owner's controls on the Photos, Albums and Members tabs and in the Space menu, whether or not the super-administrator is a member. The super-administrator is not added as a member. Their own Space settings, such as hiding a Space from their timeline or leaving it, still follow their real membership, and naming people or fixing faces in a Space stays with its owners and editors. The mobile app shows a super-administrator only what their own membership allows.
+**Administration → Super-administration** lists every Space on the server. Opening one shows the usual Space pages with a banner and the owner's controls on the Photos, Albums, People and Members tabs and in the Space menu, whether or not the super-administrator is a member. The super-administrator is not added as a member. Their own Space settings, such as hiding a Space from their timeline or leaving it, still follow their real membership.
+
+In the mobile app, a super-administrator gets an **All Spaces** button on the Spaces tab. Opening a Space from it shows the same banner and owner controls. A Space the super-administrator is not a member of is not synced to the phone, so its photos and albums load from the server each time, and need a connection.
 
 ## Activity log
 
-The **Recent activity** section of **Administration → Super-administration** lists, newest first, every change a super-administrator made to another user's photos, albums or Spaces, and every grant and revocation. Each entry names who made the change, what they changed and whose it was, with the edited fields, the member and role, or the number of photos where that applies. Only super-administrators can see it. Owners are not notified of changes to their content.
+The **Recent activity** section of **Administration → Super-administration** lists, newest first, every change a super-administrator made to another user's photos, albums or Spaces, and every grant and revocation. Each entry names who made the change, what they changed and whose it was, and shows each changed value before and after: for example a date from 1 Jan 1970 to 14 Jun 1998, or a member's role from Viewer to Editor. Only super-administrators can see the whole log.
+
+## What owners see
+
+Every user can see the changes super-administrators made to their own photos, albums and Spaces under **Account Settings → Changes by super-administrators**, with the same before and after values. Each change also sends the owner one notification: editing 50 of someone's photos at once is one notification, not 50. Selecting it opens that settings section.
 
 ## Granting and revoking
 
