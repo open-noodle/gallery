@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/com
 import { Kysely, sql, type Transaction } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { UserStatus } from 'src/enum.js';
+import { notifyOwnersOfSuperAdministratorChange } from 'src/gallery/utils/super-administrator-notification.js';
 import type { DB } from 'src/schema/index.js';
 
 const activeAdministrators = (db: Kysely<DB>) =>
@@ -43,6 +44,7 @@ const grantRole = async (
     .executeTakeFirst();
   if (inserted) {
     await trx.insertInto('super_administrator_audit').values({ actorId, ownerId: userId, operation }).execute();
+    await notifyOwnersOfSuperAdministratorChange(trx, actorId, operation, [userId]);
   }
   return !!inserted;
 };
@@ -56,8 +58,80 @@ const revokeRole = async (trx: Transaction<DB>, userId: string, { actorId, opera
     .executeTakeFirst();
   if (removed) {
     await trx.insertInto('super_administrator_audit').values({ actorId, ownerId: userId, operation }).execute();
+    await notifyOwnersOfSuperAdministratorChange(trx, actorId, operation, [userId]);
   }
   return !!removed;
+};
+
+// One page of log entries, newest first, with the names an entry refers to. Keyset paging on (createdAt, id), read from
+// the cursor row itself: entries of one bulk change share a timestamp, and a client-side timestamp would lose Postgres'
+// microseconds.
+const activityPage = (db: Kysely<DB>, { before, limit }: { before?: string; limit: number }) => {
+  const query = db
+    .selectFrom('super_administrator_audit as audit')
+    .leftJoin('user as actor', 'actor.id', 'audit.actorId')
+    .leftJoin('user as owner', 'owner.id', 'audit.ownerId')
+    .leftJoin('asset', 'asset.id', 'audit.targetId')
+    .leftJoin('album', 'album.id', 'audit.targetId')
+    .leftJoin('shared_space', 'shared_space.id', 'audit.targetId')
+    .leftJoin('stack', 'stack.id', 'audit.targetId')
+    .leftJoin('user as member', (join) => join.on(sql<boolean>`"member"."id" = ("audit"."details"->>'userId')::uuid`))
+    .leftJoin('album as detailAlbum', (join) =>
+      join.on(sql<boolean>`"detailAlbum"."id" = ("audit"."details"->>'albumId')::uuid`),
+    )
+    .leftJoin('shared_space_person as detailPerson', (join) =>
+      join.on(sql<boolean>`"detailPerson"."id" = ("audit"."details"->>'personId')::uuid`),
+    )
+    .leftJoin('library as detailLibrary', (join) =>
+      join.on(sql<boolean>`"detailLibrary"."id" = ("audit"."details"->>'libraryId')::uuid`),
+    )
+    .select((eb) => [
+      'audit.id',
+      'audit.operation',
+      'audit.details',
+      'audit.createdAt',
+      'audit.actorId',
+      'actor.name as actorName',
+      'audit.ownerId',
+      'owner.name as ownerName',
+      'member.name as memberName',
+      'detailAlbum.albumName',
+      'detailPerson.name as personName',
+      'detailLibrary.name as libraryName',
+      'audit.targetId',
+      eb
+        .case()
+        .when('asset.id', 'is not', null)
+        .then(sql.lit('asset'))
+        .when('album.id', 'is not', null)
+        .then(sql.lit('album'))
+        .when('shared_space.id', 'is not', null)
+        .then(sql.lit('space'))
+        .when('stack.id', 'is not', null)
+        .then(sql.lit('stack'))
+        .else(null)
+        .end()
+        .$castTo<'asset' | 'album' | 'space' | 'stack' | null>()
+        .as('targetType'),
+      eb.fn.coalesce('asset.originalFileName', 'album.albumName', 'shared_space.name').as('targetName'),
+    ])
+    .orderBy('audit.createdAt', 'desc')
+    .orderBy('audit.id', 'desc')
+    .limit(limit);
+  if (!before) {
+    return query;
+  }
+  return query.where((eb) =>
+    eb(
+      eb.refTuple('audit.createdAt', 'audit.id'),
+      '<',
+      eb
+        .selectFrom('super_administrator_audit as cursor')
+        .select(['cursor.createdAt', 'cursor.id'])
+        .where('cursor.id', '=', before)
+        .$asTuple('createdAt', 'id'),
+    ),
+  );
 };
 
 @Injectable()
@@ -161,70 +235,13 @@ export class SuperAdministratorRepository {
   The newest audit entries, newest first, with the names they refer to. A target is labelled from whichever table holds
   its id; names of removed accounts and content come back null.
   */
-  listActivity(actorId: string, { before, limit }: { before?: string; limit: number }) {
-    return this.asSuperAdministrator(actorId, (trx) => {
-      let query = trx
-        .selectFrom('super_administrator_audit as audit')
-        .leftJoin('user as actor', 'actor.id', 'audit.actorId')
-        .leftJoin('user as owner', 'owner.id', 'audit.ownerId')
-        .leftJoin('asset', 'asset.id', 'audit.targetId')
-        .leftJoin('album', 'album.id', 'audit.targetId')
-        .leftJoin('shared_space', 'shared_space.id', 'audit.targetId')
-        .leftJoin('stack', 'stack.id', 'audit.targetId')
-        .leftJoin('user as member', (join) =>
-          join.on(sql<boolean>`"member"."id" = ("audit"."details"->>'userId')::uuid`),
-        )
-        .leftJoin('album as detailAlbum', (join) =>
-          join.on(sql<boolean>`"detailAlbum"."id" = ("audit"."details"->>'albumId')::uuid`),
-        )
-        .select((eb) => [
-          'audit.id',
-          'audit.operation',
-          'audit.details',
-          'audit.createdAt',
-          'audit.actorId',
-          'actor.name as actorName',
-          'audit.ownerId',
-          'owner.name as ownerName',
-          'member.name as memberName',
-          'detailAlbum.albumName',
-          'audit.targetId',
-          eb
-            .case()
-            .when('asset.id', 'is not', null)
-            .then(sql.lit('asset'))
-            .when('album.id', 'is not', null)
-            .then(sql.lit('album'))
-            .when('shared_space.id', 'is not', null)
-            .then(sql.lit('space'))
-            .when('stack.id', 'is not', null)
-            .then(sql.lit('stack'))
-            .else(null)
-            .end()
-            .$castTo<'asset' | 'album' | 'space' | 'stack' | null>()
-            .as('targetType'),
-          eb.fn.coalesce('asset.originalFileName', 'album.albumName', 'shared_space.name').as('targetName'),
-        ])
-        .orderBy('audit.createdAt', 'desc')
-        .orderBy('audit.id', 'desc')
-        .limit(limit);
-      // Keyset paging on (createdAt, id), read from the cursor row itself: entries of one bulk change share a timestamp,
-      // and a client-side timestamp would lose Postgres' microseconds.
-      if (before) {
-        query = query.where((eb) =>
-          eb(
-            eb.refTuple('audit.createdAt', 'audit.id'),
-            '<',
-            eb
-              .selectFrom('super_administrator_audit as cursor')
-              .select(['cursor.createdAt', 'cursor.id'])
-              .where('cursor.id', '=', before)
-              .$asTuple('createdAt', 'id'),
-          ),
-        );
-      }
-      return query.execute();
-    });
+  listActivity(actorId: string, page: { before?: string; limit: number }) {
+    return this.asSuperAdministrator(actorId, (trx) => activityPage(trx, page).execute());
+  }
+
+  /** What super-administrators changed on one account's own photos, albums and Spaces, for that account. */
+  listChangesForOwner(ownerId: string, page: { before?: string; limit: number }) {
+    return activityPage(this.db, page).where('audit.ownerId', '=', ownerId).execute();
   }
 
   grant(actorId: string, userId: string) {
