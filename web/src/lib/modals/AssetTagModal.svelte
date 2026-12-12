@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tagPickerOptions, tagWithOwnTags } from '#lib/gallery/utils/tag-picker-resolve.ts';
   import { handleTagAssets } from '#lib/services/asset.service.ts';
   import { getAllTags, upsertTags, type TagResponseDto } from '@immich/sdk';
   import { FormModal } from '@immich/ui';
@@ -31,7 +32,7 @@
       return;
     }
 
-    if (await handleTagAssets(assetIds, [...selectedIds])) {
+    if (await tagWithOwnTags(handleTagAssets, assetIds, [...selectedIds], tagMap)) {
       onClose(true);
     }
   };
@@ -71,7 +72,7 @@
       label={$t('tag')}
       {allowCreate}
       defaultFirstOption
-      options={allTags.map((tag) => ({ id: tag.id, label: tag.value, value: tag.id }))}
+      options={tagPickerOptions(allTags)}
       placeholder={$t('search_tags')}
       forceFocus
     />
