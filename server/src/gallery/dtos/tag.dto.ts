@@ -3,6 +3,16 @@ import z from 'zod';
 // Fork tag fields, merged into src/dtos/tag.dto.ts with one spread per schema
 // (specs/2026-11-27-bulk-tag-feedback-design.md, "API").
 
+/** TagResponseSchema */
+export const GalleryTagResponseExtension = {
+  ownerId: z
+    .uuidv4()
+    .optional()
+    .describe(
+      'ID of the user who owns the tag. Set by GET /tags, which also lists tags on assets shared with the caller through a space, so two tags can share a name (#915). Absent on other endpoints and on older servers.',
+    ),
+};
+
 /** TagBulkAssetsResponseSchema */
 export const GalleryTagBulkAssetsResponseExtension = {
   taggedAssetIds: z
