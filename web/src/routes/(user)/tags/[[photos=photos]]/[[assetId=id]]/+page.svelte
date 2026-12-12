@@ -22,6 +22,7 @@
   import { AssetAction } from '#lib/constants.ts';
   import SkipLink from '#lib/elements/SkipLink.svelte';
   import { timelineGroupingProps } from '#lib/gallery/filtered-timeline/timeline-grouping.svelte.ts';
+  import * as tagExplorer from '#lib/gallery/utils/tag-explorer.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { registerSelectionContext } from '#lib/managers/command-context-manager.svelte.ts';
   import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
@@ -43,7 +44,8 @@
   let { data }: Props = $props();
 
   let tags = $derived<TagResponseDto[]>(data.tags);
-  const tree = $derived(TreeNode.fromTags(tags));
+  const ownIds = $derived(tagExplorer.ownTagIds(tags));
+  const tree = $derived(TreeNode.fromTags(tagExplorer.orderForExplorer(tags, ownIds)));
   const tag = $derived(tree.traverse(data.path));
 
   let timelineManager = $state<TimelineManager>() as TimelineManager;
@@ -54,6 +56,7 @@
   const options = $derived({
     deferInit: !tag,
     tagId: tag?.id,
+    tagIds: tagExplorer.tagIdsOfValue(tags, tag.path),
     visibility: AssetVisibility.Timeline,
     withSharedSpaces: true,
     grouping: timelineGrouping.grouping,
@@ -106,7 +109,7 @@
     await onRefresh();
   };
 
-  const { Create, Update, Delete } = $derived(getTagActions($t, tag));
+  const { Create, Update, Delete } = $derived(tagExplorer.explorerTagActions(getTagActions($t, tag), tag, ownIds));
 </script>
 
 <OnEvents onTagCreate={onRefresh} {onTagUpdate} {onTagDelete} />
