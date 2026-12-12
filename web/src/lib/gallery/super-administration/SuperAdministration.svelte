@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SuperAdministrationRoles from '#lib/gallery/super-administration/SuperAdministrationRoles.svelte';
   import SuperAdministrationThumbnail from '#lib/gallery/super-administration/SuperAdministrationThumbnail.svelte';
   import {
     SuperAdministrationError,
@@ -14,7 +15,7 @@
   import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
 
-  const { actor }: { actor: string } = $props();
+  const { actor, actorId }: { actor: string; actorId: string } = $props();
   let token = $state('');
   let key = $state('');
   let search = $state('');
@@ -320,5 +321,7 @@
         </section>
       {/if}
     </div>
+
+    <SuperAdministrationRoles {token} {actorId} onExpire={expire} />
   {/if}
 </div>

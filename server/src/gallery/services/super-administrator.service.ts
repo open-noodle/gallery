@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { CacheControl, JobName } from 'src/enum.js';
@@ -19,7 +19,7 @@ export class SuperAdministratorService extends BaseService {
     const assignment = this.assignment(auth);
     const available =
       !!assignment &&
-      (await this.galleryRepositories.superAdministratorRepository.isActiveAdministrator(assignment.actorId));
+      (await this.galleryRepositories.superAdministratorRepository.isActiveSuperAdministrator(assignment.actorId));
     return { available };
   }
 
@@ -69,15 +69,52 @@ export class SuperAdministratorService extends BaseService {
     }
   }
 
-  private assignment(auth: AuthDto) {
-    const key = process.env.GALLERY_SUPER_ADMIN_PREVIEW_KEY;
-    const assigned = process.env.GALLERY_SUPER_ADMIN_PREVIEW_USER_IDS?.split(',').some(
-      (id) => id.trim() === auth.user.id,
+  async listRoles(auth: AuthDto, token: string | undefined) {
+    return this.galleryRepositories.superAdministratorRepository.listRoles(this.context(auth, token));
+  }
+
+  async grant(auth: AuthDto, token: string | undefined, userId: string) {
+    const granted = await this.galleryRepositories.superAdministratorRepository.grant(
+      this.context(auth, token),
+      userId,
     );
+    return { changed: granted };
+  }
+
+  async revoke(auth: AuthDto, token: string | undefined, userId: string) {
+    const context = this.context(auth, token);
+    if (userId === context.actorId) {
+      // Keeps at least one holder reachable from the web; the operator CLI can still remove the last one.
+      throw new BadRequestException('Another super-administrator or the server operator must revoke your role');
+    }
+    const revoked = await this.galleryRepositories.superAdministratorRepository.revoke(context, userId);
+    return { changed: revoked };
+  }
+
+  /** Server-local bootstrap and recovery through the admin CLI. */
+  async grantFromOperator(email: string) {
+    const user = await this.userRepository.getByEmail(email);
+    if (!user) {
+      throw new Error('User does not exist');
+    }
+    return this.galleryRepositories.superAdministratorRepository.grantFromOperator(user.id);
+  }
+
+  async revokeFromOperator(email: string) {
+    const user = await this.userRepository.getByEmail(email);
+    if (!user) {
+      throw new Error('User does not exist');
+    }
+    return this.galleryRepositories.superAdministratorRepository.revokeFromOperator(user.id);
+  }
+
+  private assignment(auth: AuthDto) {
+    // The role lives in the database; the operator key is a second factor that ordinary account management cannot
+    // reveal or reset. Every request rechecks the role inside the repository transaction.
+    const key = process.env.GALLERY_SUPER_ADMIN_KEY;
     if (
       !key ||
       !TOKEN_PATTERN.test(key) ||
-      !assigned ||
       !auth.user.isAdmin ||
       !auth.session ||
       auth.apiKey ||

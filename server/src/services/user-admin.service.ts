@@ -18,6 +18,7 @@ import {
   mapUserAdmin,
 } from 'src/dtos/user.dto.js';
 import { JobName, UserMetadataKey, UserStatus } from 'src/enum.js';
+import { guardSuperAdministratorAccount } from 'src/gallery/utils/super-administrator-protection.js';
 import { UserFindOptions } from 'src/repositories/user.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -64,6 +65,7 @@ export class UserAdminService extends BaseService {
 
   async update(auth: AuthDto, id: string, dto: UserAdminUpdateDto): Promise<UserAdminResponseDto> {
     const user = await this.findOrFail(id, {});
+    await guardSuperAdministratorAccount(this.galleryRepositories, auth, user, dto);
 
     if (dto.isAdmin !== undefined && dto.isAdmin !== auth.user.isAdmin && auth.user.id === id) {
       throw new BadRequestException('Admin status can only be changed by another admin');
@@ -112,6 +114,7 @@ export class UserAdminService extends BaseService {
     if (auth.user.id === id) {
       throw new ForbiddenException('Cannot delete your own account');
     }
+    await guardSuperAdministratorAccount(this.galleryRepositories, auth, { id });
 
     // Enumerate owned album ids BEFORE soft-deleting them: getAllIds filters out
     // soft-deleted albums, so capturing them after softDeleteAll would return nothing.

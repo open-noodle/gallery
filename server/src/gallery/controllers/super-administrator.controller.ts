@@ -28,11 +28,11 @@ import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { sendFile } from 'src/utils/file.js';
 import { UUIDParamDto } from 'src/validation.js';
 
-const PreviewRoute = () =>
+const SuperAdministrationRoute = () =>
   applyDecorators(Authenticated({ admin: true }), Header('Cache-Control', 'private, no-store'));
 const CONTEXT_HEADER = 'x-gallery-super-admin-context';
 
-// The preview is a Gallery web workflow. Its internal endpoints are excluded from generated client contracts.
+// Super-administration is a Gallery web workflow. Its internal endpoints are excluded from generated client contracts.
 @ApiExcludeController()
 @Controller('gallery/super-administration')
 export class SuperAdministratorController {
@@ -42,27 +42,27 @@ export class SuperAdministratorController {
   ) {}
 
   @Get('status')
-  @PreviewRoute()
+  @SuperAdministrationRoute()
   status(@Auth() auth: AuthDto) {
     return this.service.status(auth);
   }
 
   @Post('context')
   @HttpCode(HttpStatus.OK)
-  @PreviewRoute()
+  @SuperAdministrationRoute()
   enter(@Auth() auth: AuthDto, @Headers('x-gallery-super-admin-key') key?: string) {
     return this.service.enter(auth, key);
   }
 
   @Delete('context')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @PreviewRoute()
+  @SuperAdministrationRoute()
   exit(@Auth() auth: AuthDto, @Headers(CONTEXT_HEADER) token?: string) {
     return this.service.exit(auth, token);
   }
 
   @Get('photos')
-  @PreviewRoute()
+  @SuperAdministrationRoute()
   list(
     @Auth() auth: AuthDto,
     @Headers(CONTEXT_HEADER) token: string | undefined,
@@ -72,7 +72,7 @@ export class SuperAdministratorController {
   }
 
   @Get('photos/:id/thumbnail')
-  @PreviewRoute()
+  @SuperAdministrationRoute()
   async thumbnail(
     @Auth() auth: AuthDto,
     @Headers(CONTEXT_HEADER) token: string | undefined,
@@ -84,8 +84,26 @@ export class SuperAdministratorController {
     await sendFile(res, next, () => this.service.thumbnail(auth, token, id), this.logger);
   }
 
+  @Get('roles')
+  @SuperAdministrationRoute()
+  listRoles(@Auth() auth: AuthDto, @Headers(CONTEXT_HEADER) token: string | undefined) {
+    return this.service.listRoles(auth, token);
+  }
+
+  @Put('roles/:id')
+  @SuperAdministrationRoute()
+  grant(@Auth() auth: AuthDto, @Headers(CONTEXT_HEADER) token: string | undefined, @Param() { id }: UUIDParamDto) {
+    return this.service.grant(auth, token, id);
+  }
+
+  @Delete('roles/:id')
+  @SuperAdministrationRoute()
+  revoke(@Auth() auth: AuthDto, @Headers(CONTEXT_HEADER) token: string | undefined, @Param() { id }: UUIDParamDto) {
+    return this.service.revoke(auth, token, id);
+  }
+
   @Put('photos/:id/date')
-  @PreviewRoute()
+  @SuperAdministrationRoute()
   updateDate(
     @Auth() auth: AuthDto,
     @Headers(CONTEXT_HEADER) token: string | undefined,

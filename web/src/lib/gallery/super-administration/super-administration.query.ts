@@ -83,3 +83,26 @@ export const updatePreviewPhotoDate = (token: string, id: string, dateTimeOrigin
     headers: { ...contextHeaders(token), 'Content-Type': 'application/json' },
     body: JSON.stringify({ dateTimeOriginal }),
   });
+
+export type RoleHolder = {
+  id: string;
+  name: string;
+  email: string;
+  createdAt: string;
+  grantedByName: string | null;
+  active: boolean;
+};
+
+export type RoleCandidate = { id: string; name: string; email: string };
+
+export const listRoles = (token: string, signal?: AbortSignal) =>
+  requestJson<{ holders: RoleHolder[]; candidates: RoleCandidate[] }>('/roles', {
+    headers: contextHeaders(token),
+    signal,
+  });
+
+export const grantRole = (token: string, userId: string) =>
+  requestJson<{ changed: boolean }>(`/roles/${userId}`, { method: 'PUT', headers: contextHeaders(token) });
+
+export const revokeRole = (token: string, userId: string) =>
+  requestJson<{ changed: boolean }>(`/roles/${userId}`, { method: 'DELETE', headers: contextHeaders(token) });

@@ -112,6 +112,8 @@ export const getGalleryMocks = (loggerMock: { setContext: () => void }) => {
   };
 
   mocks.galleryAsset.getOwnedManifestAssets.mockResolvedValue([]);
+  // No account holds super-administration unless a spec says so.
+  mocks.superAdministrator.hasAssignment.mockResolvedValue(false);
   mocks.galleryAsset.getExternalAssetIds.mockResolvedValue(new Set<string>());
   // Every space person read looks up the viewer's favorites.
   mocks.galleryPerson.getFavoriteIdentityIds.mockResolvedValue(new Set<string>());
