@@ -110,7 +110,11 @@ describe('DetailPanelTags', () => {
   // has none) — offering that control would present a 403-on-click button. `canEdit` therefore
   // widens ONLY the add-tag affordance; per-tag remove stays gated on the real `isOwner`.
   it('W-tags-1: offers add-tag but no per-tag remove to a non-owner editor', async () => {
-    await renderWithTooltips(DetailPanelTags, { asset: taggedAsset(), isOwner: false, canEdit: true });
+    await renderWithTooltips(DetailPanelTags, {
+      asset: { ...taggedAsset(), canEdit: true },
+      isOwner: false,
+      canEdit: true,
+    });
 
     const section = page.getByTestId('detail-panel-tags');
     await expect.element(section).toBeInTheDocument();
