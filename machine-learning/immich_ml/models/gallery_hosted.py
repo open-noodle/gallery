@@ -37,8 +37,9 @@ class GalleryHostedModel[O: Options](InferenceModel[O]):
             )
             if not self.cached:  # as upstream: this is what sends an RKNN/ARMNN model back to ONNX
                 raise FileNotFoundError(f"Model file not found: {self.model_path}")
-        if self.model_format == ModelFormat.ONNX:
-            # every load, not only a fetch: the cache of an install from before the fold still holds the chains
+        if self.model_format == ModelFormat.ONNX and not settings.legacy_models:
+            # only where `sessions/ort.py` narrows to fp16, which a legacy install never does: the check reads the
+            # whole model. Every load, not only a fetch: an install's cache from before the fold still holds the chains
             fold_chained_casts(self.model_path)
 
     @property

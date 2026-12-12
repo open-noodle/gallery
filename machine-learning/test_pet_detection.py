@@ -777,6 +777,23 @@ class TestGalleryHostedFp16Preparation:
     identity-Cast removal orphans the second of two chained Casts. The pet-recognition exports carry two such
     chains, so the derivation failed its topological check and every pet-recognition request returned 500."""
 
+    @pytest.fixture(autouse=True)
+    def narrowing_revision(self, mocker: MockerFixture) -> None:
+        mocker.patch.object(settings, "model_revision", "v2")  # a revision is what turns fp16 narrowing on
+
+    def test_legacy_models_are_not_parsed_or_rewritten(self, tmp_path: Path, mocker: MockerFixture) -> None:
+        """Without a revision nothing narrows, so a load must not pay for reading the whole model."""
+        mocker.patch.object(settings, "model_revision", "main")
+        recognizer = PetRecognizer("pet-recognition-small", cache_dir=tmp_path)
+        _save_cast_chain(recognizer.model_path)
+        before = recognizer.model_path.read_bytes()
+        load = mocker.spy(onnx, "load")
+
+        recognizer.download()
+
+        assert recognizer.model_path.read_bytes() == before
+        load.assert_not_called()
+
     def test_download_folds_chained_casts_so_fp16_derivation_succeeds(self, tmp_path: Path) -> None:
         recognizer = PetRecognizer("pet-recognition-small", cache_dir=tmp_path)
         _save_cast_chain(recognizer.model_path)
