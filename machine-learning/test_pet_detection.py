@@ -4,10 +4,14 @@ from unittest import mock
 
 import cv2
 import numpy as np
+import onnx
+import onnxruntime as ort
 import orjson
 import pytest
 from fastapi import HTTPException
+from immich_model.onnx.f16 import derive
 from numpy.typing import NDArray
+from onnx import TensorProto, helper
 from PIL import Image
 from pytest_mock import MockerFixture
 
@@ -733,6 +737,99 @@ class TestPetRecognition:
             local_dir=recognizer.cache_dir,
             ignore_patterns=["*.armnn", "*.rknn"],
         )
+
+
+def _save_cast_chain(path: Path, first_to: int = TensorProto.INT64, second_to: int = TensorProto.INT64) -> None:
+    """The shape torch exports DINOv2's position-embedding interpolation in: an integer size Cast twice to int64.
+    The output is `x * (h // 14)`, so a model that still computes it reads 2.0 everywhere for a 28-pixel input."""
+    graph = helper.make_graph(
+        [
+            helper.make_node("Shape", ["x"], ["shape"]),
+            helper.make_node("Gather", ["shape", "two"], ["h"], axis=0),
+            helper.make_node("Div", ["h", "fourteen"], ["div"]),
+            helper.make_node("Cast", ["div"], ["cast1"], to=first_to),
+            helper.make_node("Cast", ["cast1"], ["cast2"], to=second_to),
+            helper.make_node("Unsqueeze", ["cast2", "zero"], ["n"]),
+            helper.make_node("Cast", ["n"], ["nf"], to=TensorProto.FLOAT),
+            helper.make_node("Mul", ["x", "nf"], ["y"]),
+        ],
+        "cast-chain",
+        [helper.make_tensor_value_info("x", TensorProto.FLOAT, ["batch", 3, 28, 28])],
+        [helper.make_tensor_value_info("y", TensorProto.FLOAT, ["batch", 3, 28, 28])],
+        [
+            helper.make_tensor("two", TensorProto.INT64, [], [2]),
+            helper.make_tensor("fourteen", TensorProto.INT64, [], [14]),
+            helper.make_tensor("zero", TensorProto.INT64, [1], [0]),
+        ],
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    onnx.save(helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)], ir_version=8), path.as_posix())
+
+
+def _run(path: Path) -> NDArray[np.float32]:
+    session = ort.InferenceSession(path.as_posix(), providers=["CPUExecutionProvider"])
+    (y,) = session.run(None, {"x": np.ones((1, 3, 28, 28), np.float32)})
+    return cast(NDArray[np.float32], y.astype(np.float32))
+
+
+class TestGalleryHostedFp16Preparation:
+    """Issue 1253: on every accelerator the ML service narrows a graph to fp16 with upstream's `f16.derive`, whose
+    identity-Cast removal orphans the second of two chained Casts. The pet-recognition exports carry two such
+    chains, so the derivation failed its topological check and every pet-recognition request returned 500."""
+
+    def test_download_folds_chained_casts_so_fp16_derivation_succeeds(self, tmp_path: Path) -> None:
+        recognizer = PetRecognizer("pet-recognition-small", cache_dir=tmp_path)
+        _save_cast_chain(recognizer.model_path)
+
+        recognizer.download()  # cached: no fetch, but the entry point every load goes through
+
+        narrowed = tmp_path / "fp16" / "model_fp16.onnx"
+        derive(recognizer.model_path, narrowed)
+        np.testing.assert_array_equal(_run(recognizer.model_path), 2.0)
+        np.testing.assert_array_equal(_run(narrowed), 2.0)
+
+    def test_download_leaves_a_model_without_chained_casts_byte_identical(self, tmp_path: Path) -> None:
+        recognizer = PetRecognizer("pet-recognition-small", cache_dir=tmp_path)
+        _save_cast_chain(recognizer.model_path, first_to=TensorProto.INT32)  # int32 then int64 is no identity
+        before = recognizer.model_path.read_bytes()
+
+        recognizer.download()
+
+        assert recognizer.model_path.read_bytes() == before
+
+    def test_download_folds_a_freshly_fetched_model(self, tmp_path: Path, mocker: MockerFixture) -> None:
+        recognizer = PetRecognizer("pet-recognition-small", cache_dir=tmp_path)
+        mocker.patch(
+            "immich_ml.models.gallery_hosted.snapshot_download",
+            side_effect=lambda *args, **kwargs: _save_cast_chain(recognizer.model_path),
+        )
+
+        recognizer.download()
+
+        derive(recognizer.model_path, tmp_path / "fp16" / "model_fp16.onnx")
+
+    def test_a_cast_that_is_a_graph_output_is_kept(self, tmp_path: Path) -> None:
+        recognizer = PetRecognizer("pet-recognition-small", cache_dir=tmp_path)
+        path = recognizer.model_path
+        _save_cast_chain(path)
+        model = onnx.load(path.as_posix())
+        model.graph.output.append(helper.make_tensor_value_info("cast2", TensorProto.INT64, []))
+        onnx.save(model, path.as_posix())
+
+        recognizer.download()
+
+        folded = onnx.load(path.as_posix())
+        onnx.checker.check_model(folded)
+        assert "cast2" in {output for node in folded.graph.node for output in node.output}
+
+    def test_an_unwritable_cache_does_not_fail_the_load(self, tmp_path: Path, mocker: MockerFixture) -> None:
+        recognizer = PetRecognizer("pet-recognition-small", cache_dir=tmp_path)
+        _save_cast_chain(recognizer.model_path)
+        mocker.patch("immich_ml.models.gallery_hosted.os.replace", side_effect=PermissionError("read-only"))
+
+        recognizer.download()  # must not raise: CPU never narrows, and needs no fold
+
+        assert not list(recognizer.model_dir.glob("*.folding"))
 
 
 class TestPetPipeline:
