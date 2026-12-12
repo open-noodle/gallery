@@ -383,16 +383,26 @@ const auditEntry = (c: Case, operation: Operation) => {
   ];
   switch (operation) {
     case 'rename': {
-      return entry('sharedSpace.update', { fields: ['name'] });
+      return entry('sharedSpace.update', {
+        fields: ['name'],
+        changes: { name: { from: SPACE_NAME, to: 'Renamed' } },
+      });
     }
     case 'turn on face recognition': {
-      return entry('sharedSpace.update', { fields: ['faceRecognitionEnabled'] });
+      return entry('sharedSpace.update', {
+        fields: ['faceRecognitionEnabled'],
+        changes: { faceRecognitionEnabled: { from: false, to: true } },
+      });
     }
     case 'add a member': {
       return entry('sharedSpace.member.add', { userId: c.outsider.id, role: SharedSpaceRole.Viewer });
     }
     case 'make a member an editor': {
-      return entry('sharedSpace.member.update', { userId: c.target.id, role: SharedSpaceRole.Editor });
+      return entry('sharedSpace.member.update', {
+        userId: c.target.id,
+        role: SharedSpaceRole.Editor,
+        previousRole: SharedSpaceRole.Viewer,
+      });
     }
     case 'remove a member': {
       return entry('sharedSpace.member.remove', { userId: c.target.id });

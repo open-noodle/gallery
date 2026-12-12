@@ -2427,7 +2427,7 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.updateMember.mockResolvedValue(factory.sharedSpaceMember());
       // post-update fetch
       mocks.sharedSpace.getMember.mockResolvedValueOnce(
-        makeMemberResult({ userId: 'target-user', role: SharedSpaceRole.Editor }),
+        makeMemberResult({ userId: 'target-user', name: 'Target User', role: SharedSpaceRole.Editor }),
       );
       mocks.sharedSpace.logActivity.mockResolvedValue(void 0);
 
@@ -2437,7 +2437,12 @@ describe(SharedSpaceService.name, () => {
         spaceId: 'space-1',
         userId: auth.user.id,
         type: SharedSpaceActivityType.MemberRoleChange,
-        data: { targetUserId: 'target-user', oldRole: SharedSpaceRole.Viewer, newRole: SharedSpaceRole.Editor },
+        data: {
+          targetUserId: 'target-user',
+          targetName: 'Target User',
+          oldRole: SharedSpaceRole.Viewer,
+          newRole: SharedSpaceRole.Editor,
+        },
       });
     });
 
@@ -10162,6 +10167,7 @@ describe(SharedSpaceService.name, () => {
         targetId,
         [sourceId],
         expect.any(Function),
+        { managedBySuperAdministrator: false },
       );
     });
 
@@ -10351,6 +10357,7 @@ describe(SharedSpaceService.name, () => {
         targetId,
         [sourceId],
         expect.any(Function),
+        { managedBySuperAdministrator: false },
       );
       expect(mocks.sharedSpace.reassignPersonFaces).not.toHaveBeenCalled();
       expect(mocks.sharedSpace.deletePerson).not.toHaveBeenCalled();

@@ -22,6 +22,11 @@ export class SuperAdministratorService extends BaseService {
     return this.galleryRepositories.superAdministratorRepository.listActivity(this.actor(auth), { before, limit });
   }
 
+  /** Any signed-in account reads what super-administrators changed on its own photos, albums and Spaces. */
+  listChanges(auth: AuthDto, { before, limit = 50 }: SuperAdministratorActivityQueryDto) {
+    return this.galleryRepositories.superAdministratorRepository.listChangesForOwner(auth.user.id, { before, limit });
+  }
+
   async listRoles(auth: AuthDto) {
     return this.galleryRepositories.superAdministratorRepository.listRoles(this.actor(auth));
   }

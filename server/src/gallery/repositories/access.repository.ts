@@ -1,6 +1,7 @@
 import { sql, type ExpressionBuilder, type Kysely, type ReferenceExpression } from 'kysely';
 import { Chunked, ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
 import { AlbumUserRole, AssetVisibility, SharedSpaceRole, UserStatus } from 'src/enum.js';
+import { notifyOwnersOfSuperAdministratorChange } from 'src/gallery/utils/super-administrator-notification.js';
 import { DB } from 'src/schema/index.js';
 import type { SuperAdministratorAuditDetails } from 'src/schema/tables/super-administrator.table.js';
 import { withDefaultVisibility } from 'src/utils/database.js';
@@ -661,18 +662,56 @@ export class SuperAdministratorAccess {
   }
 
   /** Records a write that only the super-administrator grant allowed: the real actor, the content owner and the target. */
+  /**
+  Records one entry per target and tells each owner reached, once per call. `details` is shared by every target, or
+  built per target when each has its own values before the change.
+  */
   async audit(
     actorId: string,
     operation: string,
     targets: Map<string, string | null>,
-    details: SuperAdministratorAuditDetails | null = null,
+    details:
+      SuperAdministratorAuditDetails | null | ((targetId: string) => SuperAdministratorAuditDetails | null) = null,
   ) {
     if (targets.size === 0) {
       return;
     }
+    const detailsFor = typeof details === 'function' ? details : () => details;
     await this.db
       .insertInto('super_administrator_audit')
-      .values([...targets].map(([targetId, ownerId]) => ({ actorId, operation, targetId, ownerId, details })))
+      .values(
+        [...targets].map(([targetId, ownerId]) => ({
+          actorId,
+          operation,
+          targetId,
+          ownerId,
+          details: detailsFor(targetId),
+        })),
+      )
+      .execute();
+    await notifyOwnersOfSuperAdministratorChange(this.db, actorId, operation, targets.values());
+  }
+
+  /** What an asset edit can change, read before the edit so the log shows each value before and after. */
+  @GenerateSql({ params: [DummyValue.UUID_SET] })
+  async getAssetValues(assetIds: Set<string>) {
+    if (assetIds.size === 0) {
+      return [];
+    }
+    return this.db
+      .selectFrom('asset')
+      .leftJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
+      .select([
+        'asset.id',
+        'asset.visibility',
+        'asset_exif.dateTimeOriginal',
+        'asset_exif.timeZone',
+        'asset_exif.description',
+        'asset_exif.latitude',
+        'asset_exif.longitude',
+        'asset_exif.rating',
+      ])
+      .where('asset.id', 'in', [...assetIds])
       .execute();
   }
 }

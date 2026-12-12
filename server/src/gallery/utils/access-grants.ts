@@ -2,8 +2,8 @@ import { BadRequestException } from '@nestjs/common';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { AlbumUserRole, Permission } from 'src/enum.js';
 import {
+  assetEditDetails,
   auditSuperAdministratorAssets,
-  changedFields,
   isOwnerOnlyChange,
   superAdministratorAssets,
   withSuperAdministratorGrant,
@@ -101,7 +101,7 @@ export const requireAssetEditAccess = async (access: AccessRepository, request: 
     request.auth,
     Permission.AssetUpdate,
     superAdministrator,
-    request.change ? { fields: changedFields(request.change) } : undefined,
+    await assetEditDetails(access, superAdministrator, request.change),
   );
 };
 
