@@ -198,6 +198,10 @@ class _SpaceAlbumDetailPageState extends ConsumerState<SpaceAlbumDetailPage> {
           onAddPhotos: widget.canEdit ? _addPhotos : () {},
           onToggleTimeline: widget.canEdit ? _toggleTimeline : () {},
           onUnlink: widget.canEdit ? _unlink : () {},
+          onCreateSharedLink: widget.canEdit
+              ? () =>
+                    unawaited(context.pushRoute(SharedLinkEditRoute(albumId: widget.albumId, spaceId: widget.spaceId)))
+              : null,
         ),
         bottomSheet: SpaceAlbumBottomSheet(
           canEdit: widget.canEdit,
@@ -227,6 +231,7 @@ class SpaceAlbumAppBar extends StatelessWidget {
     this.onAddPhotos,
     this.onToggleTimeline,
     this.onUnlink,
+    this.onCreateSharedLink,
   });
 
   final bool canEdit;
@@ -244,6 +249,9 @@ class SpaceAlbumAppBar extends StatelessWidget {
 
   /// Called when the editor taps "Unlink from space" in the kebab.
   final VoidCallback? onUnlink;
+
+  /// Called when the editor taps "Create link to share" in the kebab. Null hides the item.
+  final VoidCallback? onCreateSharedLink;
 
   @override
   Widget build(BuildContext context) {
@@ -276,6 +284,7 @@ class SpaceAlbumAppBar extends StatelessWidget {
           onAddPhotos: onAddPhotos ?? () {},
           onToggleTimeline: onToggleTimeline ?? () {},
           onUnlink: onUnlink ?? () {},
+          onCreateSharedLink: onCreateSharedLink,
         ),
       ],
     );
