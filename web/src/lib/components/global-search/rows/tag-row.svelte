@@ -1,15 +1,19 @@
 <script lang="ts">
-  import type { TagResponseDto } from '@immich/sdk';
+  import type { PaletteTag } from '#lib/managers/global-search-manager.svelte.ts';
   import { Icon } from '@immich/ui';
   import { mdiTag } from '@mdi/js';
+  import { t } from 'svelte-i18n';
 
   interface Props {
-    item: TagResponseDto;
+    item: PaletteTag;
   }
   let { item }: Props = $props();
 
   // A nested tag shows its parent path, so `travel/japan` and a top-level `japan` differ (#915).
   const parentPath = $derived(item.value?.includes('/') ? item.value.slice(0, item.value.lastIndexOf('/')) : '');
+  // Someone else's tag, reached through a space, names its owner, so it differs from the viewer's own of that name.
+  const owner = $derived(item.isOthers ? item.ownerName || $t('shared') : '');
+  const subtitle = $derived([parentPath, owner].filter(Boolean).join(' · '));
 </script>
 
 <div
@@ -24,8 +28,8 @@
   </div>
   <div class="min-w-0 flex-1">
     <div class="truncate text-sm font-medium">{item.name}</div>
-    {#if parentPath}
-      <div class="truncate text-xs text-gray-500 dark:text-gray-400" data-testid="tag-parent-path">{parentPath}</div>
+    {#if subtitle}
+      <div class="truncate text-xs text-gray-500 dark:text-gray-400" data-testid="tag-subtitle">{subtitle}</div>
     {/if}
   </div>
 </div>

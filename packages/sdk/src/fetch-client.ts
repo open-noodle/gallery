@@ -1611,6 +1611,8 @@ export type TagResponseDto = {
     id: string;
     /** Tag name */
     name: string;
+    /** ID of the user who owns the tag. Set by GET /tags, which also lists tags on assets shared with the caller through a space, so two tags can share a name (#915). Absent on other endpoints and on older servers. */
+    ownerId?: string;
     /** Parent tag ID */
     parentId?: string;
     /** Last update date */

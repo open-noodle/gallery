@@ -22,6 +22,7 @@ import {
   searchPerson,
   searchPlaces,
   searchSmart,
+  searchUsers,
   type PersonResponseDto,
   type SharedSpaceResponseDto,
 } from '@immich/sdk';
@@ -139,6 +140,7 @@ vi.mock('@immich/sdk', async () => ({
   searchPerson: vi.fn(),
   searchPlaces: vi.fn(),
   getAllTags: vi.fn(),
+  searchUsers: vi.fn(),
   getMlHealth: vi.fn(),
   getAlbumNames: vi.fn(),
   getAllSpaces: vi.fn(),
@@ -781,6 +783,53 @@ describe('tag provider', () => {
     m.setQuery('mou');
     await vi.advanceTimersByTimeAsync(200);
     expect(getAllTags).toHaveBeenCalledTimes(1);
+  });
+
+  describe("someone else's tags (#915)", () => {
+    const strand = [
+      { id: 'mine', name: 'Strand', value: 'Strand', ownerId: 'test-user' },
+      { id: 'annas', name: 'Strand', value: 'Strand', ownerId: 'anna' },
+    ];
+    const items = (m: GlobalSearchManager) => {
+      const section = m.sections.tags;
+      return section.status === 'ok' ? (section.items as Array<Record<string, unknown>>) : [];
+    };
+
+    it("marks someone else's tag with its owner's name and leaves the viewer's own alone", async () => {
+      vi.mocked(getAllTags).mockResolvedValue(strand as unknown as Awaited<ReturnType<typeof getAllTags>>);
+      vi.mocked(searchUsers).mockResolvedValue([{ id: 'anna', name: 'Anna' }] as unknown as Awaited<
+        ReturnType<typeof searchUsers>
+      >);
+      const m = new GlobalSearchManager();
+      m.setQuery('stra');
+      await vi.advanceTimersByTimeAsync(200);
+      const byId = Object.fromEntries(items(m).map((t) => [t.id, t]));
+      expect(byId.mine.isOthers).toBeUndefined();
+      expect(byId.annas).toMatchObject({ isOthers: true, ownerName: 'Anna' });
+    });
+
+    it('still marks it, without a name, when the users list fails', async () => {
+      vi.mocked(getAllTags).mockResolvedValue(strand as unknown as Awaited<ReturnType<typeof getAllTags>>);
+      vi.mocked(searchUsers).mockRejectedValue(new Error('403'));
+      const m = new GlobalSearchManager();
+      m.setQuery('stra');
+      await vi.advanceTimersByTimeAsync(200);
+      const annas = items(m).find((t) => t.id === 'annas');
+      expect(annas).toMatchObject({ isOthers: true });
+      expect(annas?.ownerName).toBeUndefined();
+    });
+
+    it("asks for no users when every tag is the viewer's own or carries no owner (an older server)", async () => {
+      vi.mocked(getAllTags).mockResolvedValue([
+        { id: 'mine', name: 'Strand', value: 'Strand', ownerId: 'test-user' },
+        { id: 'old', name: 'Strand', value: 'Strand' },
+      ] as unknown as Awaited<ReturnType<typeof getAllTags>>);
+      const m = new GlobalSearchManager();
+      m.setQuery('stra');
+      await vi.advanceTimersByTimeAsync(200);
+      expect(searchUsers).not.toHaveBeenCalled();
+      expect(items(m).every((t) => t.isOthers === undefined)).toBe(true);
+    });
   });
 
   it('close() clears cache; reopen refetches', async () => {
