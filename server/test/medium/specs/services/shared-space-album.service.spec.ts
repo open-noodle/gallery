@@ -5,6 +5,7 @@ import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repos
 import { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
 import { QueueMaintenanceRepository } from 'src/gallery/repositories/queue-maintenance.repository.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
+import { SuperAdministratorRepository } from 'src/gallery/repositories/super-administrator.repository.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AlbumUserRepository } from 'src/repositories/album-user.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
@@ -1666,7 +1667,8 @@ const setupWithUserAdminDelete = () => {
   // UserAdminService context — real repos touched by delete()/restore()
   const userAdminResult = newMediumService(UserAdminService, {
     database: defaultDatabase,
-    real: [AlbumRepository, UserRepository, SharedSpaceRepository],
+    // SuperAdministratorRepository: delete() first checks the account holds no super-administrator role.
+    real: [AlbumRepository, UserRepository, SharedSpaceRepository, SuperAdministratorRepository],
     mock: [ResourceRepository, EventRepository, JobRepository, LoggingRepository],
   });
   const jobs = userAdminResult.ctx.getMock(JobRepository);

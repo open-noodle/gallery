@@ -13,8 +13,12 @@ export async function up(db: Kysely<any>): Promise<void> {
     "ownerId" uuid,
     "targetId" uuid,
     "operation" text NOT NULL,
+    "details" jsonb,
     "createdAt" timestamptz NOT NULL DEFAULT now()
   );`.execute(db);
+  await sql`CREATE INDEX "super_administrator_audit_createdAt_idx" ON "super_administrator_audit" ("createdAt");`.execute(
+    db,
+  );
 }
 
 export async function down(db: Kysely<any>): Promise<void> {

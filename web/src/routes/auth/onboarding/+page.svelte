@@ -1,4 +1,8 @@
 <script lang="ts">
+  import {
+    galleryOnboardingSteps,
+    type GalleryOnboardingComponent,
+  } from '#lib/gallery/super-administration/onboarding-step.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
   import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
@@ -39,7 +43,8 @@
       | typeof OnboardingServerPrivacy
       | typeof OnboardingUserPrivacy
       | typeof OnboardingMobileApp
-      | typeof OnboardingLanguage;
+      | typeof OnboardingLanguage
+      | GalleryOnboardingComponent;
     role: OnboardingRole;
     title?: string;
     icon?: string;
@@ -89,6 +94,7 @@
       title: $t('admin.backup_onboarding_title'),
       icon: mdiCloudCheckOutline,
     },
+    ...galleryOnboardingSteps($t('super_administration.title')),
     {
       name: 'mobile_app',
       component: OnboardingMobileApp,

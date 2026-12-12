@@ -75,7 +75,7 @@
 </script>
 
 <main class="relative h-dvh overflow-hidden px-2 pt-(--control-bar-height) max-md:pt-(--control-bar-height-md) md:px-6">
-  {#if status.data === true}
+  {#if status.data?.available}
     <div
       class="mx-auto mt-2 flex max-w-4xl items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-sm"
       role="status"

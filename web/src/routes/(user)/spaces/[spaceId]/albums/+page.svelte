@@ -3,6 +3,7 @@
   import SpaceAlbumsControls from '#lib/components/spaces/space-albums-controls.svelte';
   import SpaceAlbumsList from '#lib/components/spaces/space-albums-list.svelte';
   import { createAlbum } from '#lib/gallery/album/album-add.ts';
+  import { spaceAuthority } from '#lib/gallery/super-administration/space-authority.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { eventManager } from '#lib/managers/event-manager.svelte.ts';
   import AlbumHideFromMyTimelineConfirmModal from '#lib/modals/AlbumHideFromMyTimelineConfirmModal.svelte';
@@ -64,10 +65,8 @@
   let groupIds = $state<string[]>([]);
   let searchQuery = $state('');
 
-  const currentMember = $derived(members.find((m) => m.userId === authManager.user.id));
-  const isEditor = $derived(
-    currentMember?.role === SharedSpaceRole.Owner || currentMember?.role === SharedSpaceRole.Editor,
-  );
+  const authority = $derived(spaceAuthority(members, authManager.user.id, data.superAdministrator));
+  const isEditor = $derived(authority.role === SharedSpaceRole.Owner || authority.role === SharedSpaceRole.Editor);
 
   const linkedAlbumIds = $derived(albums.map((a) => a.id));
 

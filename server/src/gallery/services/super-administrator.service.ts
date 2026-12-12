@@ -1,12 +1,25 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
+import type { SuperAdministratorActivityQueryDto } from 'src/gallery/dtos/super-administrator.dto.js';
 import { isSuperAdministrator } from 'src/gallery/utils/super-administrator-access.js';
 import { BaseService } from 'src/services/base.service.js';
 
 @Injectable()
 export class SuperAdministratorService extends BaseService {
   async status(auth: AuthDto) {
-    return { available: await isSuperAdministrator(this.accessRepository, auth) };
+    const [available, configured] = await Promise.all([
+      isSuperAdministrator(this.accessRepository, auth),
+      this.galleryRepositories.superAdministratorRepository.hasAnyAssignment(),
+    ]);
+    return { available, configured };
+  }
+
+  listSpaces(auth: AuthDto) {
+    return this.galleryRepositories.superAdministratorRepository.listSpaces(this.actor(auth));
+  }
+
+  listActivity(auth: AuthDto, { before, limit = 50 }: SuperAdministratorActivityQueryDto) {
+    return this.galleryRepositories.superAdministratorRepository.listActivity(this.actor(auth), { before, limit });
   }
 
   async listRoles(auth: AuthDto) {

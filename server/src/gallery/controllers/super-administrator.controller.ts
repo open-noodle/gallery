@@ -1,6 +1,7 @@
-import { Controller, Delete, Get, Header, Param, Put, applyDecorators } from '@nestjs/common';
+import { Controller, Delete, Get, Header, Param, Put, Query, applyDecorators } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
+import { SuperAdministratorActivityQueryDto } from 'src/gallery/dtos/super-administrator.dto.js';
 import { SuperAdministratorService } from 'src/gallery/services/super-administrator.service.js';
 import { Auth, Authenticated } from 'src/middleware/auth.guard.js';
 import { UUIDParamDto } from 'src/validation.js';
@@ -19,6 +20,18 @@ export class SuperAdministratorController {
   @SuperAdministrationRoute()
   status(@Auth() auth: AuthDto) {
     return this.service.status(auth);
+  }
+
+  @Get('spaces')
+  @SuperAdministrationRoute()
+  listSpaces(@Auth() auth: AuthDto) {
+    return this.service.listSpaces(auth);
+  }
+
+  @Get('activity')
+  @SuperAdministrationRoute()
+  listActivity(@Auth() auth: AuthDto, @Query() query: SuperAdministratorActivityQueryDto) {
+    return this.service.listActivity(auth, query);
   }
 
   @Get('roles')
