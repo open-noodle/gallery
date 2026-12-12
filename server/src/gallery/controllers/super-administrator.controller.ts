@@ -34,6 +34,14 @@ export class SuperAdministratorController {
     return this.service.listActivity(auth, query);
   }
 
+  // The account's own changes: open to every signed-in user, not only administrators.
+  @Get('changes')
+  @Authenticated()
+  @Header('Cache-Control', 'private, no-store')
+  listChanges(@Auth() auth: AuthDto, @Query() query: SuperAdministratorActivityQueryDto) {
+    return this.service.listChanges(auth, query);
+  }
+
   @Get('roles')
   @SuperAdministrationRoute()
   listRoles(@Auth() auth: AuthDto) {

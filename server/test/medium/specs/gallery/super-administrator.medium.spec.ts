@@ -214,12 +214,27 @@ describe('super-administrator access to other users content', () => {
       : 'denied';
 
   // The audit entry each allowed write leaves, with the fields an edit set.
-  const auditOperations: Partial<Record<ContentOperation, { operation: string; details: object | null }>> = {
-    edit: { operation: Permission.AssetUpdate, details: { fields: ['description'] } },
-    archive: { operation: Permission.AssetUpdate, details: { fields: ['visibility'] } },
+  // An edit records each value before and after; archiving an asset already archived changes no value.
+  const auditOperations = (
+    state: string,
+  ): Partial<Record<ContentOperation, { operation: string; details: object | null }>> => ({
+    edit: {
+      operation: Permission.AssetUpdate,
+      details: {
+        fields: ['description'],
+        changes: { description: { from: 'original', to: 'edited by an administrator' } },
+      },
+    },
+    archive: {
+      operation: Permission.AssetUpdate,
+      details:
+        state === AssetVisibility.Archive
+          ? { fields: ['visibility'] }
+          : { fields: ['visibility'], changes: { visibility: { from: state, to: AssetVisibility.Archive } } },
+    },
     'add to album': { operation: Permission.AssetShare, details: null },
     trash: { operation: 'asset.trash', details: null },
-  };
+  });
 
   it('grants each operation exactly as the truth table says and leaves denied assets unchanged', async () => {
     const grid: string[] = [];
@@ -279,7 +294,7 @@ describe('super-administrator access to other users content', () => {
               expect(after, label).toEqual(before);
             }
           }
-          const entry = auditOperations[operation];
+          const entry = auditOperations(state)[operation];
           expect(
             newAudit.map(({ operation, ownerId, targetId, details }) => ({ operation, ownerId, targetId, details })),
             label,
@@ -432,6 +447,9 @@ const roleSetup = () => {
   return { ctx, sut: ctx.getService(SuperAdministratorService), repository: ctx.get(SuperAdministratorRepository) };
 };
 const session = (id: string) => factory.auth({ user: { id, isAdmin: true }, session: {} });
+const ownerAuth = (id: string) => factory.auth({ user: { id, isAdmin: false }, session: {} });
+const ownerNotifications = (userId: string) =>
+  database.selectFrom('notification').select(['title', 'description', 'data']).where('userId', '=', userId).execute();
 
 describe('super-administrator role management', () => {
   it('lets only the super-administrator who granted a role revoke it, and the CLI revoke an operator grant', async () => {
@@ -557,6 +575,58 @@ describe('super-administrator role management', () => {
     await expect(sut.listRoles(session(normal.id))).rejects.toBeInstanceOf(ForbiddenException);
   });
 
+  it('shows each owner only the changes to their own items, and notifies them once per action', async () => {
+    const { ctx, sut, repository } = roleSetup();
+    const { user: alice } = await ctx.newUser({ isAdmin: true, name: 'Alice' });
+    const { user: olivia } = await ctx.newUser({ name: 'Olivia' });
+    const { user: bob } = await ctx.newUser({ name: 'Bob' });
+    await repository.grantFromOperator(alice.id);
+    const auth = session(alice.id);
+    const { asset: first } = await ctx.newAsset({ ownerId: olivia.id, originalFileName: 'one.jpg' });
+    const { asset: second } = await ctx.newAsset({ ownerId: olivia.id, originalFileName: 'two.jpg' });
+    const { asset: bobs } = await ctx.newAsset({ ownerId: bob.id, originalFileName: 'bob.jpg' });
+    const { asset: alices } = await ctx.newAsset({ ownerId: alice.id, originalFileName: 'alice.jpg' });
+    for (const { id } of [first, second, bobs, alices]) {
+      await ctx.newExif({ assetId: id, description: 'original' });
+    }
+
+    // One bulk edit across two owners, plus Alice's own photo, which needs no role and records nothing.
+    await ctx.getService(AssetService).updateAll(auth, {
+      ids: [first.id, second.id, bobs.id, alices.id],
+      description: 'fixed',
+    });
+
+    const changes = await sut.listChanges(ownerAuth(olivia.id), {});
+    expect(changes.map(({ targetName, actorName }) => `${targetName} by ${actorName}`).toSorted()).toEqual([
+      'one.jpg by Alice',
+      'two.jpg by Alice',
+    ]);
+    const bobsChanges = await sut.listChanges(ownerAuth(bob.id), {});
+    expect(bobsChanges.map(({ targetName }) => targetName)).toEqual(['bob.jpg']);
+    expect(await sut.listChanges(ownerAuth(alice.id), {})).toEqual([
+      expect.objectContaining({ operation: 'role.grant.operator' }),
+    ]);
+
+    expect(await ownerNotifications(olivia.id)).toEqual([
+      {
+        title: 'Changed by a super-administrator',
+        description: 'Alice edited 2 photos of yours.',
+        data: JSON.stringify({ superAdministration: 'changes' }),
+      },
+    ]);
+    expect(await ownerNotifications(bob.id)).toEqual([
+      expect.objectContaining({ description: 'Alice edited a photo of yours.' }),
+    ]);
+    expect(await ownerNotifications(alice.id)).toEqual([]);
+
+    // Granting the role tells the account; the operator granting it to themselves does not.
+    const { user: carol } = await ctx.newUser({ isAdmin: true, name: 'Carol' });
+    await sut.grant(auth, carol.id);
+    expect(await ownerNotifications(carol.id)).toEqual([
+      expect.objectContaining({ description: 'Alice made you a super-administrator.' }),
+    ]);
+  });
+
   it('reports whether anyone holds the role, to every administrator', async () => {
     const { ctx, sut, repository } = roleSetup();
     await database.deleteFrom('super_administrator').execute();
@@ -619,7 +689,7 @@ describe('super-administrator role management', () => {
         memberName: null,
         targetType: 'space',
         targetName: 'Family photos',
-        details: { fields: ['name'] },
+        details: { fields: ['name'], changes: { name: { from: 'Family', to: 'Family photos' } } },
       },
       {
         operation: Permission.AssetUpdate,
@@ -628,7 +698,13 @@ describe('super-administrator role management', () => {
         memberName: null,
         targetType: 'asset',
         targetName: 'beach.jpg',
-        details: { fields: ['dateTimeOriginal', 'description'] },
+        details: {
+          fields: ['dateTimeOriginal', 'description'],
+          changes: {
+            description: { from: 'original', to: 'fixed' },
+            dateTimeOriginal: { from: null, to: '2020-01-01' },
+          },
+        },
       },
       {
         operation: 'role.grant.operator',

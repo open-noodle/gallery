@@ -124,6 +124,7 @@ export const newAccessRepositoryMock = (): IAccessRepositoryMock => {
       checkSpaces: vitest.fn().mockResolvedValue(new Map()),
       checkStacks: vitest.fn().mockResolvedValue(new Map()),
       audit: vitest.fn().mockResolvedValue(undefined),
+      getAssetValues: vitest.fn().mockResolvedValue([]),
     },
   };
 };

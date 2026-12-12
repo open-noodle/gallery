@@ -10,14 +10,25 @@ import {
 } from '@immich/sql-tools';
 import { UserTable } from 'src/schema/tables/user.table.js';
 
-// What a log entry adds to its operation: the fields an edit set, the member and role a membership change affected, the
-// number of photos added or removed, the album a Space link concerned, or the name of something since deleted.
+/** A value before and after a change. A date is an ISO string; an absent value is null. */
+export type SuperAdministratorAuditChange = {
+  from: string | number | boolean | null;
+  to: string | number | boolean | null;
+};
+
+// What a log entry adds to its operation: the fields an edit set, with their values before and after where the server
+// knows them, the member and role a membership change affected, the number of photos added or removed, the album a
+// Space link concerned, or the name of something since deleted.
 export type SuperAdministratorAuditDetails = {
   fields?: string[];
+  changes?: Record<string, SuperAdministratorAuditChange>;
   userId?: string;
   role?: string;
+  previousRole?: string;
   count?: number;
   albumId?: string;
+  personId?: string;
+  libraryId?: string;
   name?: string;
 };
 
