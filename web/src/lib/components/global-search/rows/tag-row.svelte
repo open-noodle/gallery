@@ -7,6 +7,9 @@
     item: TagResponseDto;
   }
   let { item }: Props = $props();
+
+  // A nested tag shows its parent path, so `travel/japan` and a top-level `japan` differ (#915).
+  const parentPath = $derived(item.value?.includes('/') ? item.value.slice(0, item.value.lastIndexOf('/')) : '');
 </script>
 
 <div
@@ -21,5 +24,8 @@
   </div>
   <div class="min-w-0 flex-1">
     <div class="truncate text-sm font-medium">{item.name}</div>
+    {#if parentPath}
+      <div class="truncate text-xs text-gray-500 dark:text-gray-400" data-testid="tag-parent-path">{parentPath}</div>
+    {/if}
   </div>
 </div>

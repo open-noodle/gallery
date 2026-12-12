@@ -27,6 +27,21 @@ describe('tag-row', () => {
     expect(dot).toBeNull();
   });
 
+  it('shows the parent path of a nested tag (#915)', async () => {
+    await render(TagRow, {
+      props: { item: { id: 't1', name: 'japan', value: 'travel/asia/japan', color: null } as never },
+    });
+    await expect.element(page.getByText('japan', { exact: true })).toBeInTheDocument();
+    await expect.element(page.getByTestId('tag-parent-path')).toHaveTextContent('travel/asia');
+  });
+
+  it('shows no parent path for a top-level tag', async () => {
+    const { container } = await render(TagRow, {
+      props: { item: { id: 't1', name: 'japan', value: 'japan', color: null } as never },
+    });
+    expect(container.querySelector('[data-testid="tag-parent-path"]')).toBeNull();
+  });
+
   it('does NOT set role="option"', async () => {
     const { container } = await render(TagRow, {
       props: { item: { id: 't1', name: 'x', color: null } as never },
