@@ -2,7 +2,7 @@
 
 Proposal for [issue 916](https://github.com/open-noodle/gallery/issues/916). The reported inability to correct another user's uploaded photo is the starting example; the requested feature is now broader than metadata editing.
 
-Status: the role, its account protection and cross-user management of unlocked photos and albums through the ordinary interface are implemented. Space management (settings and membership without being a member) and transferring a photo to another owner are not yet built.
+Status: the role, its account protection, cross-user management of unlocked photos and albums through the ordinary interface, Space management without membership, a readable activity log and the first-administrator setup notice are implemented. Transferring a photo to another owner, and the people tools inside a Space, are not yet built.
 
 ## Implemented
 
@@ -14,6 +14,12 @@ After testing a first version that needed an operator access key and a 15-minute
 - **Revocation by the grantor.** A super-administrator revokes only the roles they granted themselves. A role the operator granted from the CLI is revoked only from the CLI. This stops a newly granted holder from removing the person who granted them.
 - **One library at a time.** A super-administrator browses one user's timeline the way Immich shows a partner's, and any album, Space or photo they open by id works.
 - **Owners are kept.** Edits never change the owner. Transferring ownership is wanted too, as a separate change.
+
+After testing that version the owner also chose (same day):
+
+- **A readable activity log.** The audit was written but never shown. Super-administrators now read it on the super-administration page, with names and what changed, rather than the copy only promising that changes are "recorded".
+- **Mention it at setup.** The first administrator's onboarding gets an optional step, and every administrator sees the setup instructions on the super-administration page while nobody holds the role.
+- **Manage Spaces.** A super-administrator manages any Space as its owner without joining it.
 
 ### Enabling it
 
@@ -36,16 +42,30 @@ Every grant runs after upstream's and the fork's own grants, over the ids they r
 | Archive, unarchive, hide | `checkAssetManageAccess` at the owner gate of `AssetService.update` / `updateAll` |
 | Move to trash, restore from trash | `requireAssetTrashAccess` in `AssetService.deleteAll` and `TrashService.restoreAssets` |
 | Add to a Space the caller can edit | `requireSpaceShareAccess` |
+| Read and manage any Space as its owner | `requireSpaceReader` / `requireSpaceManager` in `SharedSpaceService` (see Spaces) |
 
-Refused to a super-administrator on another user's content: anything on a Locked asset, moving an asset into Locked, permanent deletion (a request that mixes in another user's asset is refused before anything is written), re-linking a motion photo, duplicate grouping, stacking, memories, and Space settings or membership without being a member. Upstream's `AssetUpdate`, `AssetDelete` and `AssetCopy` keep their owner-only meaning; the grants are added only at the call sites above.
+Refused to a super-administrator on another user's content: anything on a Locked asset, moving an asset into Locked, permanent deletion (a request that mixes in another user's asset is refused before anything is written), re-linking a motion photo, duplicate grouping, stacking, memories, a Space member's own settings, and the people and face tools inside a Space they do not edit as a member. Upstream's `AssetUpdate`, `AssetDelete` and `AssetCopy` keep their owner-only meaning; the grants are added only at the call sites above.
 
 The trashed photo sits in its owner's trash, so the owner's trash retention still applies and the owner can restore it.
 
 `canManage`, an optional field on single-asset reads, tells the web viewer whether to show archive and trash for a photo the caller does not own. An older server omits it and the viewer shows those controls only to the owner, as before.
 
+### Spaces
+
+Where the caller's own membership does not allow a request, `SharedSpaceService` lets a super-administrator act with owner authority without inventing a membership row. Only the methods that call the two helpers take part, so each is a reviewed opt-in:
+
+- `requireSpaceReader` (reads, nothing recorded): `get`, `getMembers`, `getLinkedAlbums`, `getAlbumFolders`, `getActivities`, `getAssetLinkedAlbums`, and the Space people reads (`getSpacePeople`, their statistics, faces, thumbnails and assets).
+- `requireSpaceManager(minimumRole)` (writes): `update` (every setting, the owner-only ones included), `remove`, `addMember`, `updateMember`, `removeMember` of another member, `addAssets`, `removeAssets`, `linkAlbum`, `updateAlbumLink`, `setAlbumFolder`, `createAlbumFolder`, `updateAlbumFolder`, `deleteAlbumFolder`. `unlinkAlbum` checks the same authority before its album-owner arm, so the change is recorded as a Space change.
+
+Both return the caller's membership when it suffices. Otherwise they return a stand-in with the owner role that carries the Space's creator, and each write records one audit entry against the Space and its creator once it has succeeded (`recordSuperAdministrator`), so a refused or failed write records nothing. A super-administrator who is also a member below owner gets the same authority, and `get` reports the owner's member-management controls to them. Left with members: the caller's own settings (hide from my timeline, share person metadata, per-album timeline hiding, the hide previews, leaving, viewed state), "add all my photos", Space person aliases, and every people and face write (naming, merging, suggestions, face boxes), which stay with the Space's owners and editors.
+
+The Space's own activity feed records the super-administrator as the actor of member and album changes, the same as for an owner.
+
 ### Web
 
-**Administration → Super-administration** lists the other active users, each linking to `/super-administration/{userId}`: that user's timeline with a banner naming the owner, and actions applied to the whole selection (add to album or Space, trash, download, rotate, date, description, location, archive). The personal views keep their owner-only filters. In the photo viewer, `canEdit` and `canManage` light up the usual edit, archive and trash controls. The navigation entry and the page appear only when `GET /gallery/super-administration/status` says the caller holds the role; an older server answers 404 and everything stays hidden.
+**Administration → Super-administration** lists the other active users, each linking to `/super-administration/{userId}`: that user's timeline with a banner naming the owner, and actions applied to the whole selection (add to album or Space, trash, download, rotate, date, description, location, archive). The personal views keep their owner-only filters. In the photo viewer, `canEdit` and `canManage` light up the usual edit, archive and trash controls. The navigation entry and the page appear when `GET /gallery/super-administration/status` says the caller holds the role (`available`). While it says nobody holds the role (`configured: false`), every administrator sees the entry and a page that explains the role and the CLI command; the same text is an optional step of the first administrator's onboarding (`galleryOnboardingSteps`, one spread into upstream's onboarding steps). An older server answers 404, or omits `configured`, and everything stays hidden.
+
+The page also lists every Space (`GET /gallery/super-administration/spaces`), each opening the ordinary Space pages, and the activity log (see Audit). On a Space page, `spaceAuthority` (`web/src/lib/gallery/super-administration/space-authority.ts`) gives a super-administrator the owner's controls on the Photos, Albums and Members tabs and the Space menu, with a banner, while their own settings and Leave still follow their real membership. The People tab keeps the member's own role. Mobile is unchanged: it computes the role from membership, so it shows a super-administrator only what their membership allows.
 
 ### Role assignment
 
@@ -66,17 +86,21 @@ Open: without the access key, an ordinary administrator who changes the OAuth co
 
 ### Audit
 
-`super_administrator_audit` records role changes and every write that only the role allowed: the real actor, the content owner, the target and the operation (the `Permission`, or `asset.visibility`, `asset.trash`, `asset.restore`, `sharedSpaceAsset.create`). Reads are not recorded. A request the checks refuse records nothing; a request that filters a selection (adding several photos to an album) records the photos it was allowed to add.
+`super_administrator_audit` records role changes and every write that only the role allowed: the real actor, the content owner, the target, the operation and, where the operation alone does not say, `details` (jsonb): the fields an edit set, the member and role a membership change affected, the number of photos added or removed, the album a Space link concerned, or the name of a Space since deleted. Operations are the `Permission`, `asset.trash`, `asset.restore`, `sharedSpaceAsset.create`, the Space changes `sharedSpace.update`, `.delete`, `.member.add|update|remove`, `.asset.add|remove`, `.album.link|unlink|update`, `.folder.create|update|delete`, and the role changes. One edit records one entry: archiving is an `asset.update` whose fields include `visibility`. Reads are not recorded. A request the checks refuse records nothing; a request that filters a selection (adding several photos to an album) records the photos it was allowed to add.
+
+`GET /gallery/super-administration/activity` returns the newest entries first, readable by role holders only, with the actor, owner, member and linked-album names and the target's type and name looked up from whichever table holds its id (null once deleted). It pages by entry (`before` is an entry id, compared on `(createdAt, id)` read from that row), since entries of one bulk change share a timestamp. Owners do not yet see changes made to their own content.
 
 ### Compatibility and rollback
 
-The role endpoints are internal to Gallery web and excluded from the generated clients. `canManage` is an added optional field. Old Gallery apps and stock Immich clients keep their behaviour; the role only widens what the server allows. Downgrade or revert stops while `super_administrator_audit` holds rows: export it from PostgreSQL, clear it, then roll back. Role rows have no earlier home and are dropped on downgrade; re-grant through the CLI after upgrading again. Content changes stay in the standard asset, EXIF and album tables.
+The role, Space-list and activity endpoints are internal to Gallery web and excluded from the generated clients; `configured` is an added field on the status. `canManage` is an added optional field. A newer web app against an older server reads a missing `configured` as "unknown" and shows no setup text; on a Space page it shows a super-administrator owner controls only when the server says they hold the role, and an older server answers the Space requests with 403, which returns them to the Spaces list. Old Gallery apps and stock Immich clients keep their behaviour; the role only widens what the server allows. Downgrade or revert stops while `super_administrator_audit` holds rows: export it from PostgreSQL, clear it, then roll back. Role rows have no earlier home and are dropped on downgrade; re-grant through the CLI after upgrading again. Content changes stay in the standard asset, EXIF and album tables.
 
 ### Permission matrices
 
-`server/test/medium/specs/gallery/super-administrator.medium.spec.ts` runs the real services from truth tables written in the spec, checks the asset row and the audit after every request, and snapshots the outcome grids. Each gate (role check, API-key exclusion, Locked exclusion, deleted-owner exclusion, permanent-delete exclusion, owner-only change gate, grantor-only and operator-only revocation) was removed once and the suite failed.
+`server/test/medium/specs/gallery/super-administrator.medium.spec.ts` runs the real services from truth tables written in the spec, checks the asset row and the audit after every request, and snapshots the outcome grids. Each gate (role check, API-key exclusion, Locked exclusion, deleted-owner exclusion, permanent-delete exclusion, owner-only change gate, grantor-only and operator-only revocation) was removed once and the suite failed. It also pins the status, the Space list and the activity log (names, details, order and paging).
 
-| Requester | Other users' Timeline, Archive and Hidden photos | Locked photos | Albums, Spaces (read), timeline browse |
+`server/test/medium/specs/gallery/super-administrator-spaces.medium.spec.ts` runs `SharedSpaceService` over every actor (owner, editor, viewer, non-member ordinary administrator, non-member super-administrator, super-administrator who is a viewer, super-administrator via API key, revoked holder), the server's editor member-management switches off and on, and every Space read and write above plus the member's own timeline switch. It checks the Space, members, photos, albums, folders and audit after each request, and snapshots the grid. Removing the super-administrator arm of the manager, reader and unlink gates, the role check in the Space lookup, the manager's role comparison, or one write's record call each failed it.
+
+| Requester | Other users' Timeline, Archive and Hidden photos | Locked photos | Albums, timeline browse, Spaces (as owner) |
 | --- | --- | --- | --- |
 | Super-administrator, session | read, download, edit, archive, add to album, trash (not lock, not permanent delete) | nothing | allowed |
 | Super-administrator via API key or shared link; revoked, demoted or deactivated holder; ordinary administrator; normal user | nothing | nothing | nothing |
