@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { changeLines, fieldLabelList, roleLabel } from '#lib/gallery/super-administration/activity-format.ts';
   import {
+    SuperAdministrationError,
     listActivity,
+    listChanges,
     type SuperAdministrationActivity,
   } from '#lib/gallery/super-administration/super-administration.query.ts';
   import { Route } from '#lib/route.ts';
@@ -9,8 +12,10 @@
   import { onMount } from 'svelte';
   import { locale, t, type Translations } from 'svelte-i18n';
 
-  // The super-administration audit log: every change a super-administrator made to someone else's photos, albums or
-  // Spaces, and every role change, newest first. Readable by role holders only.
+  // The super-administration audit log, newest first. `all` is every change a super-administrator made to someone
+  // else's photos, albums or Spaces and every role change, readable by role holders only. `owner` is what was changed
+  // on the signed-in account's own items, readable by that account.
+  const { scope = 'all' }: { scope?: 'all' | 'owner' } = $props();
   const pageSize = 50;
 
   let entries = $state<SuperAdministrationActivity[]>([]);
@@ -22,11 +27,16 @@
     loading = true;
     failed = false;
     try {
-      const page = await listActivity({ before });
+      const page = await (scope === 'owner' ? listChanges : listActivity)({ before });
       entries = before ? [...entries, ...page] : page;
       exhausted = page.length < pageSize;
-    } catch {
-      failed = true;
+    } catch (error) {
+      // An older server has no list of an owner's changes: nothing to show, not an error.
+      if (scope === 'owner' && error instanceof SuperAdministrationError && error.status === 404) {
+        exhausted = true;
+      } else {
+        failed = true;
+      }
     } finally {
       loading = false;
     }
@@ -47,35 +57,7 @@
     return text === key ? operation : text;
   };
 
-  const fieldLabels = new Map<string, Translations>([
-    ['dateTimeOriginal', 'date'],
-    ['description', 'description'],
-    ['latitude', 'location'],
-    ['longitude', 'location'],
-    ['rating', 'rating'],
-    ['visibility', 'visibility'],
-    ['isFavorite', 'favorite'],
-    ['name', 'name'],
-  ]);
-
-  const fields = (names: string[]) => [
-    ...new Set(
-      names.map((name) => {
-        const label = fieldLabels.get(name);
-        return label ? $t(label) : name;
-      }),
-    ),
-  ];
-
-  const roleLabels = new Map<string, Translations>([
-    ['owner', 'owner'],
-    ['editor', 'role_editor'],
-    ['viewer', 'role_viewer'],
-  ]);
-  const roleLabel = (role: string) => {
-    const label = roleLabels.get(role);
-    return label ? $t(label) : role;
-  };
+  const translate = (key: Translations, options?: { values?: Record<string, string | number> }) => $t(key, options);
 
   const href = (entry: SuperAdministrationActivity) => {
     if (!entry.targetId) {
@@ -110,18 +92,18 @@
   const removed = $derived($t('super_administration.removed_account'));
 </script>
 
-<section class="border-secondary/30 rounded-xl border p-4" aria-label={$t('super_administration.activity_title')}>
-  <h2 class="font-semibold">{$t('super_administration.activity_title')}</h2>
-  <p class="mt-1 text-sm text-muted">{$t('super_administration.activity_description')}</p>
-
+{#snippet body()}
   {#if entries.length === 0 && !loading && !failed}
-    <p class="mt-4 text-sm text-muted">{$t('super_administration.activity_empty')}</p>
+    <p class="mt-4 text-sm text-muted">
+      {$t(scope === 'owner' ? 'super_administration.changes_empty' : 'super_administration.activity_empty')}
+    </p>
   {/if}
 
   <ol class="mt-4 grid gap-3" data-testid="super-administration-activity">
     {#each entries as entry (entry.id)}
       {const link = href(entry)}
       {const target = entry.targetName ?? entry.details?.name}
+      {const lines = changeLines(translate, $locale ?? 'en', entry.details?.changes)}
       <li class="grid gap-0.5 text-sm">
         <p>
           <span class="font-medium">{entry.actorName ?? removed}</span>
@@ -138,7 +120,7 @@
           {/if}
         </p>
         <p class="text-xs text-muted">
-          {#if entry.ownerId && entry.ownerId !== entry.actorId}
+          {#if scope === 'all' && entry.ownerId && entry.ownerId !== entry.actorId}
             {$t(
               entry.operation.startsWith('role.')
                 ? 'super_administration.activity_account'
@@ -146,17 +128,31 @@
               { values: { name: entry.ownerName ?? removed } },
             )} ·
           {/if}
-          {#if entry.details?.fields?.length}
+          {#if entry.details?.fields?.length && lines.length === 0}
             {$t('super_administration.activity_changed', {
-              values: { fields: fields(entry.details.fields).join(', ') },
+              values: { fields: fieldLabelList(translate, entry.details.fields).join(', ') },
             })}
             ·
           {/if}
           {#if entry.details?.userId}
             {$t('super_administration.activity_member', { values: { name: entry.memberName ?? removed } })}
-            {#if entry.details.role}
-              ({roleLabel(entry.details.role)})
+            {#if entry.details.previousRole && entry.details.role}
+              ({roleLabel(translate, entry.details.previousRole)} → {roleLabel(translate, entry.details.role)})
+            {:else if entry.details.role}
+              ({roleLabel(translate, entry.details.role)})
             {/if}
+            ·
+          {/if}
+          {#if entry.details?.personId}
+            {$t('super_administration.activity_person', {
+              values: { name: entry.personName ?? $t('super_administration.activity_target_removed') },
+            })}
+            ·
+          {/if}
+          {#if entry.details?.libraryId}
+            {$t('super_administration.activity_library', {
+              values: { name: entry.libraryName ?? $t('super_administration.activity_target_removed') },
+            })}
             ·
           {/if}
           {#if entry.details?.albumId}
@@ -170,6 +166,18 @@
           {/if}
           <time datetime={entry.createdAt} title={absolute(entry.createdAt)}>{relative(entry.createdAt)}</time>
         </p>
+        {#if lines.length > 0}
+          <ul class="mt-1 grid gap-0.5 text-xs" data-testid="super-administration-changes">
+            {#each lines as line, index (index)}
+              <li>
+                <span class="text-muted">{line.label}:</span>
+                <span class="line-through decoration-1 opacity-70">{line.from}</span>
+                →
+                <span class="font-medium">{line.to}</span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
       </li>
     {/each}
   </ol>
@@ -185,4 +193,17 @@
       </Button>
     </div>
   {/if}
-</section>
+{/snippet}
+
+{#if scope === 'owner'}
+  <div aria-label={$t('super_administration.changes_title')}>
+    <p class="text-sm text-muted">{$t('super_administration.changes_description')}</p>
+    {@render body()}
+  </div>
+{:else}
+  <section class="border-secondary/30 rounded-xl border p-4" aria-label={$t('super_administration.activity_title')}>
+    <h2 class="font-semibold">{$t('super_administration.activity_title')}</h2>
+    <p class="mt-1 text-sm text-muted">{$t('super_administration.activity_description')}</p>
+    {@render body()}
+  </section>
+{/if}

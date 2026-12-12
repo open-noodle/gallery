@@ -3,6 +3,9 @@ import 'package:immich_mobile/domain/models/person.model.dart';
 import 'package:immich_mobile/domain/models/timeline.model.dart';
 import 'package:immich_mobile/domain/models/timeline_temporal_scope.model.dart';
 import 'package:immich_mobile/domain/services/timeline.service.dart';
+import 'package:immich_mobile/gallery/search/search_scope.dart';
+import 'package:immich_mobile/gallery/super_administration/server_timeline.dart';
+import 'package:immich_mobile/gallery/super_administration/super_administration.providers.dart';
 import 'package:immich_mobile/providers/infrastructure/people.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
@@ -42,6 +45,15 @@ TimelineService buildPersonTimelineRouteService(
 
   final factory = ref.watch(timelineFactoryProvider);
   final spaceId = person.spaceId;
+  if (spaceId != null && ref.watch(spaceReadFromServerProvider(spaceId))) {
+    // A super-administrator's non-member Space: none of its photos are on the phone, so read them from the server.
+    return serverTimelineService(
+      ref,
+      SearchParams(spaceId: spaceId, spacePersonIds: [person.id]),
+      groupBy: groupBy,
+      temporalScope: temporalScope,
+    );
+  }
   if (spaceId != null) {
     final assetIds =
         ref.watch(driftSharedSpacePersonAssetIdsProvider((spaceId: spaceId, personId: person.id))).valueOrNull ??

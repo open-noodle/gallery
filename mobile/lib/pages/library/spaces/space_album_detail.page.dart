@@ -6,6 +6,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/space_album.model.dart';
 import 'package:immich_mobile/gallery/search/search_scope.dart';
+import 'package:immich_mobile/gallery/super_administration/server_timeline.dart';
+import 'package:immich_mobile/gallery/super_administration/super_administration.providers.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/presentation/widgets/spaces/space_album_bottom_sheet.widget.dart';
 import 'package:immich_mobile/presentation/widgets/spaces/space_album_empty_state.widget.dart';
@@ -51,6 +53,12 @@ class SpaceAlbumDetailPage extends ConsumerStatefulWidget {
 class _SpaceAlbumDetailPageState extends ConsumerState<SpaceAlbumDetailPage> {
   String? _spaceName;
 
+  /// Bumped after a change when the album is read from the server (a super-administrator's non-member Space), which
+  /// has no sync to refresh it.
+  int _serverTimelineGeneration = 0;
+
+  bool get _readFromServer => ref.read(spaceReadFromServerProvider(widget.spaceId));
+
   @override
   void initState() {
     super.initState();
@@ -91,6 +99,7 @@ class _SpaceAlbumDetailPageState extends ConsumerState<SpaceAlbumDetailPage> {
 
     try {
       final count = await ref.read(spaceAlbumActionsProvider).addAssets(widget.albumId, remoteAssetIds);
+      _refreshServerTimeline();
       if (mounted && count > 0) {
         ImmichToast.show(
           context: context,
@@ -172,7 +181,14 @@ class _SpaceAlbumDetailPageState extends ConsumerState<SpaceAlbumDetailPage> {
     }
   }
 
+  void _refreshServerTimeline() {
+    if (mounted && _readFromServer) {
+      setState(() => _serverTimelineGeneration++);
+    }
+  }
+
   Future<void> _triggerSync() async {
+    _refreshServerTimeline();
     try {
       await ref.read(backgroundSyncProvider).syncRemote();
     } catch (_) {
@@ -185,10 +201,21 @@ class _SpaceAlbumDetailPageState extends ConsumerState<SpaceAlbumDetailPage> {
     final albumsAsync = ref.watch(spaceAlbumsProvider(widget.spaceId));
     final album = albumsAsync.valueOrNull?.where((a) => a.id == widget.albumId).firstOrNull;
 
+    final readFromServer = ref.watch(spaceReadFromServerProvider(widget.spaceId));
+
     return TimelineRouteScope(
-      timelineServiceBuilder: (ref, scope, groupBy) => ref
-          .watch(timelineFactoryProvider)
-          .spaceAlbum(spaceId: widget.spaceId, albumId: widget.albumId, groupBy: groupBy, temporalScope: scope),
+      key: ValueKey(('space-album-timeline', readFromServer, _serverTimelineGeneration)),
+      // A super-administrator's non-member Space is never synced: its album is read from the server.
+      timelineServiceBuilder: (ref, scope, groupBy) => readFromServer
+          ? serverTimelineService(
+              ref,
+              SearchParams(albumId: widget.albumId),
+              groupBy: groupBy,
+              temporalScope: scope,
+            )
+          : ref
+                .watch(timelineFactoryProvider)
+                .spaceAlbum(spaceId: widget.spaceId, albumId: widget.albumId, groupBy: groupBy, temporalScope: scope),
       // The album only, never the space too; archived photos linked into it stay in, as the page shows them.
       search: SpaceAlbumSearchScope(widget.albumId, name: album?.name),
       child: Timeline(

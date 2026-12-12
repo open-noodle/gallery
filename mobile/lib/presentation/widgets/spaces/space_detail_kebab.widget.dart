@@ -24,6 +24,7 @@ class SpaceDetailKebab extends StatelessWidget {
     required this.onMembers,
     required this.onEdit,
     required this.onDelete,
+    this.showTimelineToggle = true,
   });
 
   final bool canEdit;
@@ -34,6 +35,10 @@ class SpaceDetailKebab extends StatelessWidget {
 
   /// A toggle is in flight; the item goes inert so a double-tap cannot fire two toggles.
   final bool timelineBusy;
+
+  /// False for a super-administrator who is not a member: showing a Space in your timeline is a member's own
+  /// setting, and there is no member row to hold it.
+  final bool showTimelineToggle;
 
   /// False only when the space has face recognition explicitly disabled.
   /// See `utils/space_face_recognition.dart`.
@@ -57,12 +62,13 @@ class SpaceDetailKebab extends StatelessWidget {
         _KebabAction.delete => onDelete(),
       },
       itemBuilder: (context) => [
-        PopupMenuItem<_KebabAction>(
-          key: const Key('space-detail-kebab-timeline'),
-          value: _KebabAction.toggleTimeline,
-          enabled: !timelineBusy,
-          child: Text(showInTimeline ? context.t.spaces_hide_from_timeline : context.t.spaces_show_on_timeline),
-        ),
+        if (showTimelineToggle)
+          PopupMenuItem<_KebabAction>(
+            key: const Key('space-detail-kebab-timeline'),
+            value: _KebabAction.toggleTimeline,
+            enabled: !timelineBusy,
+            child: Text(showInTimeline ? context.t.spaces_hide_from_timeline : context.t.spaces_show_on_timeline),
+          ),
         if (showPeople)
           PopupMenuItem<_KebabAction>(
             key: const Key('space-detail-kebab-people'),
