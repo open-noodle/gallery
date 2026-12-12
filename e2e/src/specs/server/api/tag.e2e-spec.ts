@@ -118,7 +118,8 @@ describe('/tags', () => {
       ]);
       const { status, body } = await request(app).get('/tags').set('Authorization', `Bearer ${admin.accessToken}`);
       expect(body).toHaveLength(3);
-      expect(body).toEqual([tagA, tagB, tagC]);
+      // GET /tags names each tag's owner (Gallery #915).
+      expect(body).toEqual([tagA, tagB, tagC].map((tag) => ({ ...tag, ownerId: admin.userId })));
       expect(status).toEqual(200);
     });
 
@@ -311,7 +312,7 @@ describe('/tags', () => {
       expect(status).toBe(204);
       const tags = await getAllTags({ headers: asBearerAuth(user.accessToken) });
       expect(tags.length).toBe(1);
-      expect(tags[0]).toEqual(tagA);
+      expect(tags[0]).toEqual({ ...tagA, ownerId: user.userId });
     });
   });
 
