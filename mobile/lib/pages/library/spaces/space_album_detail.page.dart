@@ -20,6 +20,11 @@ import 'package:immich_mobile/repositories/shared_space_api.repository.dart';
 import 'package:immich_mobile/routing/router.dart';
 import 'package:immich_mobile/widgets/common/immich_toast.dart';
 
+/// The editor's "Create link to share" target (#1387). The link names the space, so the server checks the
+/// caller's space role (Owner/Editor) instead of album membership, and includes the space's contributions.
+SharedLinkEditRoute spaceAlbumSharedLinkRoute(String albumId, String spaceId) =>
+    SharedLinkEditRoute(albumId: albumId, spaceId: spaceId);
+
 /// Space Album detail page — pushes a `TimelineRouteScope + Timeline` scoped
 /// to a single shared-space album.
 ///
@@ -199,8 +204,7 @@ class _SpaceAlbumDetailPageState extends ConsumerState<SpaceAlbumDetailPage> {
           onToggleTimeline: widget.canEdit ? _toggleTimeline : () {},
           onUnlink: widget.canEdit ? _unlink : () {},
           onCreateSharedLink: widget.canEdit
-              ? () =>
-                    unawaited(context.pushRoute(SharedLinkEditRoute(albumId: widget.albumId, spaceId: widget.spaceId)))
+              ? () => unawaited(context.pushRoute(spaceAlbumSharedLinkRoute(widget.albumId, widget.spaceId)))
               : null,
         ),
         bottomSheet: SpaceAlbumBottomSheet(
