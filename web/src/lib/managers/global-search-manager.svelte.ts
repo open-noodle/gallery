@@ -435,7 +435,7 @@ export class GlobalSearchManager {
   at debounce-fire time, not setQuery time — the debounce would eat most of the
   component-side 200ms grace window otherwise.
   */
-  private _batchInFlightStartedAt = 0;
+  private _batchInFlightStartedAt = $state(0);
   get batchInFlightStartedAt() {
     return this._batchInFlightStartedAt;
   }

@@ -898,7 +898,10 @@ describe('setMode', () => {
     m.setQuery('beach');
     await vi.advanceTimersByTimeAsync(50);
     m.setMode('metadata');
-    await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS + 50);
+    // The switch restarts the full wait.
+    await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS - 1);
+    expect(photosRun).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(51);
     expect(photosRun).toHaveBeenCalledOnce();
     expect(photosRun).toHaveBeenCalledWith('beach', 'metadata', expect.any(AbortSignal));
   });
@@ -1651,7 +1654,9 @@ describe('activate("command")', () => {
         manager.setInputCaret('beach person:ann'.length);
         expect(manager.liveTypedSearchStatus).toEqual({ status: 'loading', key: 'person' });
 
-        await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS);
+        await vi.advanceTimersByTimeAsync(SEARCH_DEBOUNCE_MS - 1);
+        expect(liveTypedSearchMock.resolveLiveTypedSearchSuggestions).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
 
         expect(liveTypedSearchMock.resolveLiveTypedSearchSuggestions).toHaveBeenCalledOnce();
         expect(manager.liveTypedSearchStatus).toMatchObject({ status: 'ok', key: 'person' });
@@ -4608,7 +4613,7 @@ describe('batch lifecycle: close, empty-query, grace window (review fixes)', () 
     expect(m.batchInFlightStartedAt).toBe(0);
   });
 
-  it('_batchInFlightStartedAt is +Infinity during the 150ms debounce window (grace hidden)', () => {
+  it('_batchInFlightStartedAt is +Infinity during the debounce window (grace hidden)', () => {
     const m = new GlobalSearchManager();
     m.open();
     m.setQuery('beach');
@@ -4852,7 +4857,7 @@ describe('Batch 4 post-review: route consistency, SWR cursor, debounce-window cl
 
   // CG2: reconcileCursor inside setQuery must NOT jump the highlight off a valid
   // SWR-preserved photo cursor when the user types another keystroke.
-  // UE1: close() fired during the 150ms debounce window (before runBatch ever ran).
+  // UE1: close() fired during the debounce window (before runBatch ever ran).
   // Prior tests close AFTER runBatch has fired; this one verifies the earlier state.
   it('close() during the debounce window clears pending runBatch and resets all state', () => {
     const m = new GlobalSearchManager();

@@ -707,8 +707,8 @@ test.describe('global search palette', () => {
 
       // Drop the scope prefix → scope becomes 'all', Photos section can render.
       await combobox.fill('alice');
-      // Give the 150ms debounce a beat.
-      await page.waitForTimeout(200);
+      // Give the 300ms debounce a beat.
+      await page.waitForTimeout(400);
 
       // Clear fully → empty palette state (recents/no-query).
       await combobox.fill('');
