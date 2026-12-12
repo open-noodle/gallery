@@ -12,6 +12,7 @@
   import { timelineGroupingProps } from '#lib/gallery/filtered-timeline/timeline-grouping.svelte.ts';
   import PersonSuggestionReviewModal from '#lib/gallery/people/PersonSuggestionReviewModal.svelte';
   import { confirmAndMergeSpacePerson, findSpacePersonNamed } from '#lib/gallery/people/space-person-name-merge.ts';
+  import { spaceAuthority } from '#lib/gallery/super-administration/space-authority.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
@@ -120,10 +121,9 @@
     grouping: timelineGrouping.grouping,
   });
 
-  const currentMember = $derived(members.find((member) => member.userId === authManager.user.id));
-  const isEditor = $derived(
-    currentMember?.role === SharedSpaceRole.Owner || currentMember?.role === SharedSpaceRole.Editor,
-  );
+  // A super-administrator manages any Space's people as its owner (space-authority.ts).
+  const authority = $derived(spaceAuthority(members, authManager.user.id, data.superAdministrator));
+  const isEditor = $derived(authority.role === SharedSpaceRole.Owner || authority.role === SharedSpaceRole.Editor);
   const getSpacePersonRoute = (personId: string) => Route.viewSpacePerson(space.id, personId, previousRouteParams);
   let thumbnailRefresh = $state<string | null>(null);
   const thumbnailUrl = $derived(getSpacePersonThumbnailUrl(person, thumbnailRefresh ?? person.updatedAt));

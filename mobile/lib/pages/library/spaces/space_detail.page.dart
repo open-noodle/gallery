@@ -6,6 +6,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/gallery/search/search_scope.dart';
 import 'package:immich_mobile/gallery/search/widgets/search_frame.widget.dart';
+import 'package:immich_mobile/gallery/super_administration/managed_space_banner.widget.dart';
+import 'package:immich_mobile/gallery/super_administration/server_timeline.dart';
+import 'package:immich_mobile/gallery/super_administration/super_administration.providers.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/presentation/widgets/bottom_sheet/space_bottom_sheet.widget.dart';
 import 'package:immich_mobile/presentation/widgets/spaces/space_detail_kebab.widget.dart';
@@ -30,6 +33,10 @@ import 'package:openapi/api.dart';
 // sharedSpace() query (see SharedSpaceTimelineRepository.sharedSpace), so this page
 // no longer fetches assets over the network. Metadata + member list still
 // load from the API because they are not yet mirrored in Drift.
+//
+// A super-administrator acts as the Space's owner (SpaceAuthority, like the web app). In a Space they are not a member
+// of, nothing is synced to the phone, so the timeline, albums and folders are read from the server instead and
+// refreshed after each change.
 
 @RoutePage()
 class SpaceDetailPage extends ConsumerStatefulWidget {
@@ -49,6 +56,9 @@ class _SpaceDetailPageState extends ConsumerState<SpaceDetailPage> {
   bool _loading = true;
   bool _isRefreshing = false;
   bool _togglingTimeline = false;
+
+  /// Bumped after a change in a Space read from the server, which has no sync to refresh its timeline.
+  int _serverTimelineGeneration = 0;
 
   @override
   void initState() {
@@ -107,12 +117,20 @@ class _SpaceDetailPageState extends ConsumerState<SpaceDetailPage> {
     return _members!.where((m) => m.userId == currentUser.id).firstOrNull;
   }
 
+  SpaceAuthority get _authority => spaceAuthority(
+    _currentMember?.role,
+    superAdministrator: ref.read(superAdministratorProvider).valueOrNull ?? false,
+  );
+
+  /// A super-administrator in a Space they are not a member of: its contents come from the server.
+  bool get _readFromServer => _currentMember == null && _authority.managing;
+
   bool get _isOwner {
     final space = _space;
     if (space == null) {
       return false;
     }
-    return spaceIsOwned(space, ref.read(currentUserProvider)?.id);
+    return _authority.managing || spaceIsOwned(space, ref.read(currentUserProvider)?.id);
   }
 
   bool get _canEdit {
@@ -120,15 +138,20 @@ class _SpaceDetailPageState extends ConsumerState<SpaceDetailPage> {
     if (space == null) {
       return false;
     }
-    return spaceIsWritable(space, ref.read(currentUserProvider)?.id);
+    return _authority.managing || spaceIsWritable(space, ref.read(currentUserProvider)?.id);
   }
 
-  SharedSpaceRole get _currentRole {
-    final member = _currentMember;
-    if (member == null) {
-      return SharedSpaceRole.viewer;
+  SharedSpaceRole get _currentRole => _authority.role ?? SharedSpaceRole.viewer;
+
+  /// After a change: a member's phone syncs it; a Space read from the server is read again.
+  Future<void> _afterChange() async {
+    if (_readFromServer) {
+      if (mounted) {
+        setState(() => _serverTimelineGeneration++);
+      }
+      return;
     }
-    return SharedSpaceRole.fromJson(member.role.toString()) ?? SharedSpaceRole.viewer;
+    await _triggerSpaceSync();
   }
 
   Future<void> _addPhotos() async {
@@ -155,7 +178,7 @@ class _SpaceDetailPageState extends ConsumerState<SpaceDetailPage> {
       // The websocket has no per-space asset event subscription on the gallery
       // fork, so without this nudge the user wouldn't see the photos until
       // the app is restarted (closed-from-recents and reopened).
-      await _triggerSpaceSync();
+      await _afterChange();
       await _refreshSpaceMetadata();
     } catch (e) {
       if (mounted) {
@@ -453,10 +476,24 @@ class _SpaceDetailPageState extends ConsumerState<SpaceDetailPage> {
       );
     }
 
+    // Rebuilds once the role is known; until then the page shows what the membership allows.
+    ref.watch(superAdministratorProvider);
+    final managing = _authority.managing;
+    final readFromServer = _readFromServer;
+
     return TimelineRouteScope(
-      timelineServiceBuilder: (ref, scope, groupBy) => ref
-          .watch(timelineFactoryProvider)
-          .sharedSpace(spaceId: widget.spaceId, groupBy: groupBy, temporalScope: scope),
+      // A new scope (and so a new server read) after each change in a Space read from the server.
+      key: ValueKey(('space-timeline', readFromServer, _serverTimelineGeneration)),
+      timelineServiceBuilder: (ref, scope, groupBy) => readFromServer
+          ? serverTimelineService(
+              ref,
+              SearchParams(spaceId: widget.spaceId),
+              groupBy: groupBy,
+              temporalScope: scope,
+            )
+          : ref
+                .watch(timelineFactoryProvider)
+                .sharedSpace(spaceId: widget.spaceId, groupBy: groupBy, temporalScope: scope),
       search: SpaceSearchScope(widget.spaceId, name: _space!.name),
       child: Timeline(
         withGroupingPill: true,
@@ -491,6 +528,7 @@ class _SpaceDetailPageState extends ConsumerState<SpaceDetailPage> {
           floating: true,
           pinned: false,
           snap: false,
+          bottom: managing ? const ManagedSpaceBanner() : null,
           // Adding photos is the only action that stays on the bar; everything else lives in the
           // kebab, which is why that menu is no longer hidden for viewers.
           actions: [
@@ -504,6 +542,7 @@ class _SpaceDetailPageState extends ConsumerState<SpaceDetailPage> {
               canEdit: _canEdit,
               canDelete: _isOwner,
               showInTimeline: _showInTimeline,
+              showTimelineToggle: !readFromServer,
               timelineBusy: _togglingTimeline,
               showPeople: spacePeopleVisible(_space!),
               onToggleTimeline: _toggleTimeline,
@@ -520,7 +559,7 @@ class _SpaceDetailPageState extends ConsumerState<SpaceDetailPage> {
           onAssetsRemoved: () async {
             // Same nudge as _addPhotos — pull new shared_space_asset_audit rows
             // so the deletes propagate to local Drift before the next sync.
-            await _triggerSpaceSync();
+            await _afterChange();
             await _refreshSpaceMetadata();
           },
         ),

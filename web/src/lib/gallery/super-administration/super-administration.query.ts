@@ -69,12 +69,22 @@ export type SuperAdministrationSpace = {
 
 export const listSpaces = (signal?: AbortSignal) => requestJson<SuperAdministrationSpace[]>('/spaces', { signal });
 
+/** A value before and after a change. Older servers record only which fields changed. */
+export type SuperAdministrationChange = {
+  from: string | number | boolean | null;
+  to: string | number | boolean | null;
+};
+
 export type SuperAdministrationActivityDetails = {
   fields?: string[];
+  changes?: Record<string, SuperAdministrationChange>;
   userId?: string;
   role?: string;
+  previousRole?: string;
   count?: number;
   albumId?: string;
+  personId?: string;
+  libraryId?: string;
   name?: string;
 };
 
@@ -89,16 +99,28 @@ export type SuperAdministrationActivity = {
   ownerName: string | null;
   memberName: string | null;
   albumName: string | null;
+  // Added with person and library tools; absent from older servers.
+  personName?: string | null;
+  libraryName?: string | null;
   targetId: string | null;
   targetType: 'asset' | 'album' | 'space' | 'stack' | null;
   targetName: string | null;
 };
 
-export const listActivity = ({ before, signal }: { before?: string; signal?: AbortSignal } = {}) =>
+const page = (path: string, { before, signal }: { before?: string; signal?: AbortSignal }) =>
   requestJson<SuperAdministrationActivity[]>(
-    `/activity?limit=50${before ? `&before=${encodeURIComponent(before)}` : ''}`,
+    `${path}?limit=50${before ? `&before=${encodeURIComponent(before)}` : ''}`,
     { signal },
   );
+
+/** The whole log, for super-administrators. */
+export const listActivity = (options: { before?: string; signal?: AbortSignal } = {}) => page('/activity', options);
+
+/**
+What super-administrators changed on the signed-in account's own items. An older server has no such endpoint: the
+caller treats the failure as nothing to show.
+*/
+export const listChanges = (options: { before?: string; signal?: AbortSignal } = {}) => page('/changes', options);
 
 export type RoleHolder = {
   id: string;

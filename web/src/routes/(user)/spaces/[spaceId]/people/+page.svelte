@@ -12,6 +12,7 @@
   import { confirmAndMergeSpacePerson, findSpacePersonNamed } from '#lib/gallery/people/space-person-name-merge.ts';
   import { PeopleFilterBy, PeopleSortBy, peopleViewSettings } from '#lib/gallery/stores/preferences.store.ts';
   import { clearQueryParam } from '#lib/gallery/utils/clear-query-param.ts';
+  import { spaceAuthority } from '#lib/gallery/super-administration/space-authority.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
   import PersonEditBirthDateModal from '#lib/modals/PersonEditBirthDateModal.svelte';
@@ -188,9 +189,10 @@
     loadedSpaceId = data.space.id;
   });
 
-  const currentMember = $derived(members.find((m) => m.userId === authManager.user.id));
-  const isOwner = $derived(currentMember?.role === SharedSpaceRole.Owner);
-  const isEditor = $derived(isOwner || currentMember?.role === SharedSpaceRole.Editor);
+  // A super-administrator manages any Space's people as its owner (space-authority.ts).
+  const authority = $derived(spaceAuthority(members, authManager.user.id, data.superAdministrator));
+  const isOwner = $derived(authority.role === SharedSpaceRole.Owner);
+  const isEditor = $derived(isOwner || authority.role === SharedSpaceRole.Editor);
   const canManageVisibility = $derived(isEditor && hasSpacePeople);
 
   onMount(() => {

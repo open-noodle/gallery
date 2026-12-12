@@ -4,6 +4,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/domain/models/settings_key.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
+import 'package:immich_mobile/gallery/super_administration/super_administration_spaces.page.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/pages/library/spaces/collection_sort.dart';
 import 'package:immich_mobile/presentation/widgets/spaces/space_edit_sheet.widget.dart';
@@ -174,6 +175,8 @@ class SpacesPage extends HookConsumerWidget {
         // collection tab, which puts its ＋ in the app bar for the same reason
         // that no tab page can own the bottom-right corner.
         actions: [
+          // Every Space on the server, for a super-administrator; nothing for anyone else.
+          const SuperAdministrationSpacesButton(),
           IconButton(
             key: const Key('spaces-create-button'),
             onPressed: createSpaceDialog,
