@@ -1,3 +1,6 @@
+import fcntl
+import os
+import threading
 from pathlib import Path
 from typing import Any, cast
 from unittest import mock
@@ -19,6 +22,7 @@ import immich_ml.main as ml_main
 from immich_ml.config import MaxBatchSize, settings
 from immich_ml.models.base import InferenceEntry
 from immich_ml.models.constants import get_model_source
+from immich_ml.models.gallery_hosted import fold_chained_casts
 from immich_ml.models.pet_detection import PetDetector
 from immich_ml.models.pet_recognition import PetRecognizer
 from immich_ml.schemas import (
@@ -838,6 +842,67 @@ class TestGalleryHostedFp16Preparation:
         folded = onnx.load(path.as_posix())
         onnx.checker.check_model(folded)
         assert "cast2" in {output for node in folded.graph.node for output in node.output}
+
+    def test_a_truncated_model_is_left_for_upstream_to_heal(self, tmp_path: Path) -> None:
+        """A cut-off download must not fail in `download()`: the preparing child reports it unreadable, and that is
+        what makes the service clear the cache and fetch it again."""
+        recognizer = PetRecognizer("pet-recognition-small", cache_dir=tmp_path)
+        _save_cast_chain(recognizer.model_path)
+        truncated = recognizer.model_path.read_bytes()[:-40]
+        recognizer.model_path.write_bytes(truncated)
+
+        recognizer.download()
+
+        assert recognizer.model_path.read_bytes() == truncated
+
+    def test_concurrent_folds_stage_to_their_own_files(self, tmp_path: Path, mocker: MockerFixture) -> None:
+        """Two workers loading one model at once must not write the same staging file."""
+        recognizer = PetRecognizer("pet-recognition-small", cache_dir=tmp_path)
+        _save_cast_chain(recognizer.model_path)
+        replace = mocker.spy(os, "replace")
+
+        recognizer.download()
+
+        (staged, _), _ = replace.call_args
+        assert str(os.getpid()) in Path(staged).name
+
+    def test_a_worker_that_waited_reads_the_folded_file(self, tmp_path: Path, mocker: MockerFixture) -> None:
+        """A second worker blocked behind the first's fold must see its result, not fold the file it saw earlier."""
+        recognizer = PetRecognizer("pet-recognition-small", cache_dir=tmp_path)
+        _save_cast_chain(recognizer.model_path)
+        done = tmp_path / "folded.onnx"
+        _save_cast_chain(done)
+        fold_chained_casts(done)
+        replace = mocker.spy(os, "replace")
+
+        with recognizer.model_path.with_suffix(".lock").open("w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)  # the first worker, mid-fold
+            waiting = threading.Thread(target=recognizer.download)
+            waiting.start()
+            waiting.join(timeout=0.3)
+            assert waiting.is_alive()  # blocked on the lock
+            os.replace(done, recognizer.model_path)  # the first worker's result lands
+            fcntl.flock(lock, fcntl.LOCK_UN)
+            waiting.join()
+
+        assert not [call for call in replace.call_args_list if ".folding" in str(call.args[0])]
+
+    def test_the_weights_are_carried_over_unparsed(self, tmp_path: Path) -> None:
+        """The fold rewrites the graph, never the weights: a large initializer comes through byte for byte."""
+        recognizer = PetRecognizer("pet-recognition-small", cache_dir=tmp_path)
+        _save_cast_chain(recognizer.model_path)
+        model = onnx.load(recognizer.model_path.as_posix())
+        weights = np.random.default_rng(0).standard_normal(1 << 18).astype(np.float32)
+        model.graph.initializer.append(onnx.numpy_helper.from_array(weights, "unused_weights"))
+        onnx.save(model, recognizer.model_path.as_posix())
+
+        recognizer.download()
+
+        folded = onnx.load(recognizer.model_path.as_posix())
+        kept = {tensor.name: tensor for tensor in folded.graph.initializer}
+        np.testing.assert_array_equal(onnx.numpy_helper.to_array(kept["unused_weights"]), weights)
+        assert len([node for node in folded.graph.node if node.op_type == "Cast"]) == 2  # of the original three
+        onnx.checker.check_model(folded)
 
     def test_an_unwritable_cache_does_not_fail_the_load(self, tmp_path: Path, mocker: MockerFixture) -> None:
         recognizer = PetRecognizer("pet-recognition-small", cache_dir=tmp_path)
