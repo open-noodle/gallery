@@ -2,7 +2,6 @@ import {
   Column,
   CreateDateColumn,
   ForeignKeyColumn,
-  PrimaryColumn,
   PrimaryGeneratedColumn,
   Table,
   type Generated,
@@ -12,8 +11,7 @@ import { UserTable } from 'src/schema/tables/user.table.js';
 
 @Table('super_administrator')
 export class SuperAdministratorTable {
-  @PrimaryColumn({ type: 'uuid' })
-  @ForeignKeyColumn(() => UserTable, { onDelete: 'CASCADE', nullable: false })
+  @ForeignKeyColumn(() => UserTable, { onDelete: 'CASCADE', primary: true, index: false })
   userId!: string;
 
   // The super-administrator who granted the role, or null for a server-local operator grant. No foreign key, so the
@@ -25,21 +23,6 @@ export class SuperAdministratorTable {
   createdAt!: Generated<Timestamp>;
 }
 
-@Table('super_administrator_context')
-export class SuperAdministratorContextTable {
-  @PrimaryColumn({ type: 'uuid' })
-  sessionId!: string;
-
-  @Column({ type: 'uuid' })
-  actorId!: string;
-
-  @Column({ type: 'text' })
-  tokenHash!: string;
-
-  @Column({ type: 'timestamp with time zone' })
-  expiresAt!: Timestamp;
-}
-
 @Table('super_administrator_audit')
 export class SuperAdministratorAuditTable {
   @PrimaryGeneratedColumn()
@@ -49,22 +32,18 @@ export class SuperAdministratorAuditTable {
   @Column({ type: 'uuid' })
   actorId!: string;
 
-  // The subject account: the asset owner for content changes, the affected account for role changes.
+  // The subject account: the content owner for content changes, the affected account for role changes.
   @Column({ type: 'uuid', nullable: true })
   ownerId!: string | null;
 
+  // The asset, album, Space or account acted on.
   @Column({ type: 'uuid', nullable: true })
-  assetId!: string | null;
+  targetId!: string | null;
 
+  // A role change (role.grant, role.revoke and their .operator forms from the CLI), or the Permission a
+  // super-administrator grant allowed on another user's content.
   @Column({ type: 'text' })
-  operation!:
-    | 'context.enter'
-    | 'context.exit'
-    | 'role.grant'
-    | 'role.revoke'
-    | 'role.grant.operator'
-    | 'role.revoke.operator'
-    | 'asset.date.update';
+  operation!: string;
 
   @CreateDateColumn()
   createdAt!: Generated<Timestamp>;

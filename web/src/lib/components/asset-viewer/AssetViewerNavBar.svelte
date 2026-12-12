@@ -62,6 +62,8 @@
 
   const { space } = $derived.by(getViewerSpace());
   const isOwner = $derived(authManager.authenticated && asset.ownerId === authManager.user.id);
+  // Gallery: archive and trash also for a super-administrator over another user's unlocked asset (server-authoritative).
+  const canManage = $derived(isOwner || asset.canManage === true);
   const isLocked = $derived(asset.visibility === AssetVisibility.Locked);
   // #734: a space Owner/Editor may edit a member's asset. Server-authoritative via `asset.canEdit`
   // on a single-asset read; falls back to ownership otherwise (see `canEditAsset`).
@@ -141,7 +143,7 @@
     <ActionButton action={Actions.RotateRight} />
     <ActionButton action={Actions.Edit} />
 
-    {#if isOwner}
+    {#if canManage}
       <DeleteAction {asset} {onAction} {preAction} {onUndoDelete} />
     {/if}
 
@@ -178,7 +180,7 @@
 
         <ActionMenuItem action={Actions.SetProfilePicture} />
 
-        {#if isOwner && !isLocked}
+        {#if canManage && !isLocked}
           <ArchiveAction {asset} {onAction} {preAction} />
         {/if}
         <ActionMenuItem action={Actions.ViewInTimeline} />

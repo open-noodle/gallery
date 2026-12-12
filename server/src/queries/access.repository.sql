@@ -1030,3 +1030,76 @@ where
       )
     )
   )
+
+-- AccessRepository.superAdministrator.isActive
+select
+  "user"."id"
+from
+  "super_administrator"
+  inner join "user" on "user"."id" = "super_administrator"."userId"
+where
+  "user"."id" = $1
+  and "user"."isAdmin" = $2
+  and "user"."status" = $3
+  and "user"."deletedAt" is null
+
+-- AccessRepository.superAdministrator.checkAssets
+select
+  "asset"."id",
+  "asset"."ownerId"
+from
+  "asset"
+  inner join "user" as "owner" on "owner"."id" = "asset"."ownerId"
+where
+  "asset"."id" in ($1)
+  and "asset"."visibility" != $2
+  and "owner"."status" = $3
+  and "owner"."deletedAt" is null
+
+-- AccessRepository.superAdministrator.checkAlbums
+select
+  "album"."id",
+  "album_user"."userId" as "ownerId"
+from
+  "album"
+  inner join "album_user" on "album_user"."albumId" = "album"."id"
+  and "album_user"."role" = 'owner'
+  inner join "user" as "owner" on "owner"."id" = "album_user"."userId"
+where
+  "album"."id" in ($1)
+  and "album"."deletedAt" is null
+  and "owner"."status" = $2
+  and "owner"."deletedAt" is null
+
+-- AccessRepository.superAdministrator.checkUsers
+select
+  "user"."id"
+from
+  "user"
+where
+  "user"."id" in ($1)
+  and "user"."status" = $2
+  and "user"."deletedAt" is null
+
+-- AccessRepository.superAdministrator.checkSpaces
+select
+  "shared_space"."id",
+  "shared_space"."createdById"
+from
+  "shared_space"
+where
+  "shared_space"."id" in ($1)
+
+-- AccessRepository.superAdministrator.checkStacks
+select
+  "stack"."id",
+  "stack"."ownerId"
+from
+  "stack"
+  inner join "asset" as "primary" on "primary"."id" = "stack"."primaryAssetId"
+  inner join "user" as "owner" on "owner"."id" = "stack"."ownerId"
+where
+  "stack"."id" in ($1)
+  and "primary"."visibility" != $2
+  and "owner"."status" = $3
+  and "owner"."deletedAt" is null

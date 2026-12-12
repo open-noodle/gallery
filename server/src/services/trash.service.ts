@@ -3,7 +3,8 @@ import { OnEvent, OnJob } from 'src/decorators.js';
 import { BulkIdsDto } from 'src/dtos/asset-ids.response.dto.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { TrashResponseDto } from 'src/dtos/trash.dto.js';
-import { JobName, JobStatus, Permission, QueueName } from 'src/enum.js';
+import { JobName, JobStatus, QueueName } from 'src/enum.js';
+import { requireAssetTrashAccess } from 'src/gallery/utils/super-administrator-access.js';
 import { BaseService } from 'src/services/base.service.js';
 import { batched } from 'src/utils/misc.js';
 
@@ -15,7 +16,7 @@ export class TrashService extends BaseService {
       return { count: 0 };
     }
 
-    await this.requireAccess({ auth, permission: Permission.AssetDelete, ids });
+    await requireAssetTrashAccess(this.accessRepository, auth, ids, { operation: 'asset.restore' });
     await this.trashRepository.restoreAll(ids);
     await this.galleryDuplicateRepository.deleteConflictingTombstones(auth.user.id, ids);
     await this.eventRepository.emit('AssetRestoreAll', { assetIds: ids, userId: auth.user.id });
