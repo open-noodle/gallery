@@ -22,8 +22,10 @@ describe(TagService.name, () => {
 
   describe('getAll', () => {
     it('should return all tags for a user', async () => {
-      mocks.tag.getAll.mockResolvedValue([tagStub.tag]);
-      await expect(sut.getAll(authStub.admin)).resolves.toEqual([tagResponseStub.tag1]);
+      mocks.tag.getAll.mockResolvedValue([{ ...tagStub.tag, userId: authStub.admin.user.id }]);
+      await expect(sut.getAll(authStub.admin)).resolves.toEqual([
+        { ...tagResponseStub.tag1, ownerId: authStub.admin.user.id },
+      ]);
       expect(mocks.tag.getAll).toHaveBeenCalledWith(authStub.admin.user.id);
     });
   });
