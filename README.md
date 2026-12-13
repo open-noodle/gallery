@@ -56,6 +56,7 @@ Partner Sharing is all-or-nothing and albums belong to whoever made them. There 
 - [Spaces Filtering](https://opennoodle.de/features/spaces-filtering) scopes the full filter suite (date, people, location, camera, tags) to a single Space.
 - [User Groups](https://opennoodle.de/features/user-groups) are named, color-coded groups, so you can share with a whole circle at once. ([Docs](https://docs.opennoodle.de/features/user-groups))
 - [Bulk Add to Spaces](https://opennoodle.de/features/bulk-add) adds hundreds of thousands of photos to a Space in one click, in the background.
+- Super-administration lets the server operator give selected administrators the power to fix any user's photos, albums and Spaces from the normal interface, on the web and in the app. Photos keep their owner, every change is logged with before and after values, and owners are notified. Locked folders and permanent deletion stay out of reach. ([Docs](https://docs.opennoodle.de/administration/super-administration))
 
 ### Search and discovery
 
