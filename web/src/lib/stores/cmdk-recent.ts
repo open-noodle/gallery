@@ -14,7 +14,17 @@ export type RecentEntry =
   | { kind: 'photo'; id: string; assetId: string; label: string; lastUsed: number }
   | { kind: 'person'; id: string; personId: string; label: string; lastUsed: number }
   | { kind: 'place'; id: string; latitude: number; longitude: number; label: string; lastUsed: number }
-  | { kind: 'tag'; id: string; tagId: string; label: string; lastUsed: number }
+  // value / isOthers / ownerName: what tells same-named tags apart (#915); absent on entries saved before.
+  | {
+      kind: 'tag';
+      id: string;
+      tagId: string;
+      label: string;
+      lastUsed: number;
+      value?: string;
+      isOthers?: boolean;
+      ownerName?: string;
+    }
   | {
       kind: 'album';
       id: string;

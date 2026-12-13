@@ -8,16 +8,22 @@
     /** True when nothing is left on screen (items or groups, depending on the queue). */
     empty: boolean;
     onLoadMore: () => void;
+    /**
+    Loads the next page only when the user asks, through a "Load more" button, instead of when the
+    bottom of the list comes near. For a queue with page-wide actions, so a page never grows with
+    entries the user has not been shown (#1380).
+    */
+    manual?: boolean;
   };
 
-  let { pager, empty, onLoadMore }: Props = $props();
+  let { pager, empty, onLoadMore, manual = false }: Props = $props();
 
   let visible = $state(false);
 
   // Keeps loading while the sentinel stays in view, one page at a time. A failed page stops the
   // loop until the user retries.
   $effect(() => {
-    if (visible && !pager.loading && !pager.done && !pager.failed) {
+    if (!manual && visible && !pager.loading && !pager.done && !pager.failed) {
       onLoadMore();
     }
   });
@@ -32,6 +38,21 @@
 {#if pager.failed}
   <div class="grid place-items-center py-6">
     <Button size="small" variant="outline" color="secondary" shape="round" onclick={onLoadMore}>
+      {$t('load_more')}
+    </Button>
+  </div>
+{:else if !pager.done && manual}
+  <div class="grid place-items-center py-6">
+    <Button
+      size="small"
+      variant="outline"
+      color="secondary"
+      shape="round"
+      loading={pager.loading}
+      disabled={pager.loading}
+      onclick={onLoadMore}
+      data-testid="cleanup-queue-load-more"
+    >
       {$t('load_more')}
     </Button>
   </div>

@@ -616,6 +616,24 @@ describe('S3StorageBackend', () => {
       );
     });
 
+    it.each([
+      ["Dad's photo.jpg", 'Dad%27s%20photo.jpg'],
+      ['IMG_0001 (1).HEIC', 'IMG_0001%20%281%29.HEIC'],
+      ['best*shot.jpg', 'best%2Ashot.jpg'],
+      ['Fête (Zürich) 東京.mp4', 'F%C3%AAte%20%28Z%C3%BCrich%29%20%E6%9D%B1%E4%BA%AC.mp4'],
+    ])("should percent-encode ' ( ) * and non-ASCII in the presigned disposition for %s", async (fileName, encoded) => {
+      await backend.getServeStrategy('upload/user1/photo.jpg', {
+        contentType: 'image/jpeg',
+        cacheControl: CacheControl.PrivateWithCache,
+        fileName,
+        disposition: 'inline',
+      });
+
+      expect(GetObjectCommand).toHaveBeenCalledWith(
+        expect.objectContaining({ ResponseContentDisposition: `inline; filename*=UTF-8''${encoded}` }),
+      );
+    });
+
     it('should sign a high-cardinality redirect burst without opening S3 read streams', async () => {
       const strategies = await Promise.all(
         Array.from({ length: 200 }, (_, index) =>

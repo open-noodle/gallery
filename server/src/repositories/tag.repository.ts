@@ -72,7 +72,7 @@ export class TagRepository {
   getAll(userId: string) {
     return this.db
       .selectFrom('tag')
-      .select(columns.tag)
+      .select([...columns.tag, 'tag.userId'])
       .where((eb) => this.ownedOrSpaceAccessible(eb, userId))
       .orderBy('value')
       .execute();

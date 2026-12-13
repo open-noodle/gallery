@@ -22,6 +22,11 @@ import 'package:immich_mobile/repositories/shared_space_api.repository.dart';
 import 'package:immich_mobile/routing/router.dart';
 import 'package:immich_mobile/widgets/common/immich_toast.dart';
 
+/// The editor's "Create link to share" target (#1387). The link names the space, so the server checks the
+/// caller's space role (Owner/Editor) instead of album membership, and includes the space's contributions.
+SharedLinkEditRoute spaceAlbumSharedLinkRoute(String albumId, String spaceId) =>
+    SharedLinkEditRoute(albumId: albumId, spaceId: spaceId);
+
 /// Space Album detail page — pushes a `TimelineRouteScope + Timeline` scoped
 /// to a single shared-space album.
 ///
@@ -225,6 +230,9 @@ class _SpaceAlbumDetailPageState extends ConsumerState<SpaceAlbumDetailPage> {
           onAddPhotos: widget.canEdit ? _addPhotos : () {},
           onToggleTimeline: widget.canEdit ? _toggleTimeline : () {},
           onUnlink: widget.canEdit ? _unlink : () {},
+          onCreateSharedLink: widget.canEdit
+              ? () => unawaited(context.pushRoute(spaceAlbumSharedLinkRoute(widget.albumId, widget.spaceId)))
+              : null,
         ),
         bottomSheet: SpaceAlbumBottomSheet(
           canEdit: widget.canEdit,
@@ -254,6 +262,7 @@ class SpaceAlbumAppBar extends StatelessWidget {
     this.onAddPhotos,
     this.onToggleTimeline,
     this.onUnlink,
+    this.onCreateSharedLink,
   });
 
   final bool canEdit;
@@ -271,6 +280,9 @@ class SpaceAlbumAppBar extends StatelessWidget {
 
   /// Called when the editor taps "Unlink from space" in the kebab.
   final VoidCallback? onUnlink;
+
+  /// Called when the editor taps "Create link to share" in the kebab. Null hides the item.
+  final VoidCallback? onCreateSharedLink;
 
   @override
   Widget build(BuildContext context) {
@@ -303,6 +315,7 @@ class SpaceAlbumAppBar extends StatelessWidget {
           onAddPhotos: onAddPhotos ?? () {},
           onToggleTimeline: onToggleTimeline ?? () {},
           onUnlink: onUnlink ?? () {},
+          onCreateSharedLink: onCreateSharedLink,
         ),
       ],
     );

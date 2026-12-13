@@ -56,6 +56,7 @@ import {
   searchPerson,
   searchPlaces,
   searchSmart,
+  searchUsers,
   type AlbumNameDto,
   type MetadataSearchDto,
   type PersonResponseDto,
@@ -158,10 +159,17 @@ const ALBUMS_TOP_N = 5;
 // Slice size for the spaces section. Same rationale as ALBUMS_TOP_N — pin the
 // buildProviders `topN` and the runSpaces slice to a single source of truth.
 const SPACES_TOP_N = 5;
+/** A palette tag: `isOthers` marks a tag owned by someone else, `ownerName` names them when the server says (#915). */
+export type PaletteTag = TagResponseDto & { isOthers?: boolean; ownerName?: string };
+
 // Per-provider fetch timeout. Smart search on CPU-only ML (e.g. Mac mini M1) can
 // take 6–8s for text encode; 15s gives cold-cache runs headroom without stranding
 // a stuck fetch indefinitely.
 const PROVIDER_TIMEOUT_MS = 15_000;
+
+// How long typing must pause before the palette queries the server. Every batch runs a
+// smart-search CLIP encode, so a short pause sent one query per keystroke (#1240).
+export const SEARCH_DEBOUNCE_MS = 300;
 // Narrow literal type so it can be assigned to both `ProviderStatus<unknown>` and
 // `ProviderStatus<NavigationItem>` without the generic T widening fighting the assignment.
 // Frozen so a future engineer cannot accidentally mutate the shared reference and
@@ -431,12 +439,12 @@ export class GlobalSearchManager {
   at debounce-fire time, not setQuery time — the debounce would eat most of the
   component-side 200ms grace window otherwise.
   */
-  private _batchInFlightStartedAt = 0;
+  private _batchInFlightStartedAt = $state(0);
   get batchInFlightStartedAt() {
     return this._batchInFlightStartedAt;
   }
 
-  private tagsCache: TagResponseDto[] | null = null;
+  private tagsCache: PaletteTag[] | null = null;
   private tagsDisabled = false;
   private storageListener?: (e: StorageEvent) => void;
   private mlProbed = false;
@@ -665,7 +673,7 @@ export class GlobalSearchManager {
   /**
   Synchronously filter NAVIGATION_ITEMS for a payload under a given scope. Thin wrapper
   around `filterNavAndCommands` that slices the navigation array to `providers.navigation.topN`.
-  Runs on every keystroke off the main path — bypasses the 150 ms debounce.
+  Runs on every keystroke off the main path — bypasses the debounce.
   */
   private runNavigationProvider(payload: string, scope: Scope): ProviderStatus<NavigationItem> {
     const { navigation } = this.filterNavAndCommands(payload, scope);
@@ -1311,7 +1319,13 @@ export class GlobalSearchManager {
       case 'tag': {
         return {
           kind: 'tag',
-          data: { id: entry.tagId, name: entry.label } as unknown,
+          data: {
+            id: entry.tagId,
+            name: entry.label,
+            value: entry.value,
+            isOthers: entry.isOthers,
+            ownerName: entry.ownerName,
+          } as unknown,
         };
       }
       case 'query':
@@ -1571,7 +1585,7 @@ export class GlobalSearchManager {
             this.liveTypedSearchController = null;
           }
         });
-    }, 150);
+    }, SEARCH_DEBOUNCE_MS);
   }
 
   private updateActiveTypedSearchToken() {
@@ -1963,13 +1977,16 @@ export class GlobalSearchManager {
         break;
       }
       case 'tag': {
-        const t = item as { id: string; name?: string };
+        const t = item as Partial<PaletteTag> & { id: string };
         addEntry({
           kind: 'tag',
           id: `tag:${t.id}`,
           tagId: t.id,
           label: t.name ?? '',
           lastUsed: now,
+          value: t.value,
+          isOthers: t.isOthers,
+          ownerName: t.ownerName,
         });
         this.navigateToTagResults(t.id, t.name ?? '');
         break;
@@ -2184,7 +2201,7 @@ export class GlobalSearchManager {
 
     if (this.debounceTimer !== null) {
       this.clearDebounce();
-      this.debounceTimer = setTimeout(() => this.runBatch(this.query, this.mode), 150);
+      this.debounceTimer = setTimeout(() => this.runBatch(this.query, this.mode), SEARCH_DEBOUNCE_MS);
       return;
     }
     if (this.query.trim() === '') {
@@ -2530,7 +2547,7 @@ export class GlobalSearchManager {
     // SWR (stale-while-revalidate): only flip sections that are NOT already 'ok' to
     // loading. Preserving ok content across keystrokes fixes the jitter bug where the
     // palette flashed skeletons between every character. Scope-aware: non-scope
-    // sections reset to idle synchronously so the 150ms debounce window doesn't flash
+    // sections reset to idle synchronously so the debounce window doesn't flash
     // stale photo results under an @ scope. (`Array.includes` over a tiny tuple — not
     // a Set — to satisfy svelte/prefer-svelte-reactivity.)
     const inScope = ENTITY_KEYS_BY_SCOPE[this.scope];
@@ -2547,7 +2564,7 @@ export class GlobalSearchManager {
         this.sections[key] = { status: 'loading' };
       }
     }
-    // Navigation runs synchronously on every keystroke, bypassing the 150ms debounce.
+    // Navigation runs synchronously on every keystroke, bypassing the debounce.
     // It's a pure in-memory scan — no rate-limit or network concern. runBatch does NOT
     // iterate over navigation; its async dispatch tuple is
     // `photos/people/places/tags/albums/spaces`. Pass `(payload, scope)` so the
@@ -2570,13 +2587,13 @@ export class GlobalSearchManager {
     this.reconcileCursor();
 
     this.batchInFlight = true;
-    // During the 150ms debounce window, `batchInFlight` is true but no request has
+    // During the debounce window, `batchInFlight` is true but no request has
     // actually fired. We want the component-side 200ms grace check
     // `now - batchInFlightStartedAt > 200` to be FALSE so the stripe stays hidden.
     // Setting startedAt to +Infinity makes `now - Infinity = -Infinity`, which is not
     // greater than 200. runBatch overwrites this with `performance.now()` at fire-time.
     this._batchInFlightStartedAt = Infinity;
-    this.debounceTimer = setTimeout(() => this.runBatch(text, this.mode), 150);
+    this.debounceTimer = setTimeout(() => this.runBatch(text, this.mode), SEARCH_DEBOUNCE_MS);
   }
 
   protected runBatch(_text: string, mode: SearchMode) {
@@ -2830,6 +2847,30 @@ export class GlobalSearchManager {
     };
   }
 
+  // #915: GET /tags also lists tags on photos shared through a space, so two tags can share a name. Mark each tag
+  // that is someone else's, with its owner's name where the server lists users to this viewer (`publicUsers`).
+  // An older server sends no `ownerId`: every tag then reads as the viewer's own, as before.
+  private async markTagOwners(tags: TagResponseDto[], signal: AbortSignal): Promise<PaletteTag[]> {
+    const me = authManager.authenticated ? authManager.user.id : undefined;
+    const isOthers = (tag: TagResponseDto) => !!me && !!tag.ownerId && tag.ownerId !== me;
+    if (tags.every((tag) => !isOthers(tag))) {
+      return tags;
+    }
+    // A plain lookup built once per cache fill, never mutated after: no reactivity wanted.
+    // eslint-disable-next-line svelte/prefer-svelte-reactivity
+    let names = new Map<string, string>();
+    try {
+      const users = await searchUsers({ signal });
+      // eslint-disable-next-line svelte/prefer-svelte-reactivity
+      names = new Map(users.map((user) => [user.id, user.name]));
+    } catch (error: unknown) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        throw error;
+      }
+    }
+    return tags.map((tag) => (isOthers(tag) ? { ...tag, isOthers: true, ownerName: names.get(tag.ownerId!) } : tag));
+  }
+
   private async runTagsProvider(query: string, signal: AbortSignal): Promise<ProviderStatus<TagResponseDto>> {
     if (this.tagsDisabled) {
       return tagCacheTooLarge;
@@ -2846,7 +2887,7 @@ export class GlobalSearchManager {
         if (all.length > 5000) {
           console.warn(`[cmdk] tag cache is large (${all.length} entries)`);
         }
-        this.tagsCache = all;
+        this.tagsCache = await this.markTagOwners(all, signal);
       } catch (error: unknown) {
         if (error instanceof Error && error.name === 'AbortError') {
           throw error;
@@ -2984,7 +3025,7 @@ export class GlobalSearchManager {
     };
 
     // Navigation provider is a stub. Task 10 wires runNavigationProvider into setQuery
-    // directly (synchronous, bypassing the 150ms debounce). runBatch iterates only the
+    // directly (synchronous, bypassing the debounce). runBatch iterates only the
     // entity + albums + spaces keys — navigation is explicitly excluded — so this stub
     // is never invoked at runtime. It exists to satisfy the `Record<keyof Sections,
     // Provider>` contract. Regression test in Task 12 pins this.
