@@ -678,7 +678,7 @@ export class SuperAdministratorAccess {
     }
     const detailsFor = typeof details === 'function' ? details : () => details;
     await this.db
-      .insertInto('super_administrator_audit')
+      .insertInto('super_administrator_activity')
       .values(
         [...targets].map(([targetId, ownerId]) => ({
           actorId,

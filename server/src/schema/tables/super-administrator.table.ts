@@ -46,9 +46,9 @@ export class SuperAdministratorTable {
   createdAt!: Generated<Timestamp>;
 }
 
-@Table('super_administrator_audit')
+@Table('super_administrator_activity')
 @Index({ columns: ['createdAt'] })
-export class SuperAdministratorAuditTable {
+export class SuperAdministratorActivityTable {
   @PrimaryGeneratedColumn()
   id!: Generated<string>;
 

@@ -777,14 +777,14 @@ DROP TABLE IF EXISTS "asset_data_saver_video" CASCADE;
 DROP TABLE IF EXISTS "asset_face_video_frame" CASCADE;
 -- The preview audit has no destination in Immich. Export it before cleanup.
 DO $$ BEGIN
-  IF to_regclass('super_administrator_audit') IS NOT NULL THEN
-    IF EXISTS (SELECT 1 FROM "super_administrator_audit") THEN
-      RAISE EXCEPTION 'Export and clear super_administrator_audit before reverting to Immich';
+  IF to_regclass('super_administrator_activity') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM "super_administrator_activity") THEN
+      RAISE EXCEPTION 'Export and clear super_administrator_activity before reverting to Immich';
     END IF;
   END IF;
 END $$;
 DROP TABLE IF EXISTS "super_administrator" CASCADE;
-DROP TABLE IF EXISTS "super_administrator_audit" CASCADE;
+DROP TABLE IF EXISTS "super_administrator_activity" CASCADE;
 
 -- -----------------------------------------------------------------------------
 -- 3. Drop Gallery-only functions.
@@ -1438,7 +1438,7 @@ BEGIN
        'asset_data_saver_video',
        'asset_face_video_frame',
        'person_cover', 'shared_space_person_cover',
-       'super_administrator', 'super_administrator_audit',
+       'super_administrator', 'super_administrator_activity',
        'person_identity',
        'person_pet',
        'person_group_split', 'person_group_split_share', 'person_group_split_person',

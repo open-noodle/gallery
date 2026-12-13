@@ -43,7 +43,7 @@ const grantRole = async (
     .returning('userId')
     .executeTakeFirst();
   if (inserted) {
-    await trx.insertInto('super_administrator_audit').values({ actorId, ownerId: userId, operation }).execute();
+    await trx.insertInto('super_administrator_activity').values({ actorId, ownerId: userId, operation }).execute();
     await notifyOwnersOfSuperAdministratorChange(trx, actorId, operation, [userId]);
   }
   return !!inserted;
@@ -57,7 +57,7 @@ const revokeRole = async (trx: Transaction<DB>, userId: string, { actorId, opera
     .returning('userId')
     .executeTakeFirst();
   if (removed) {
-    await trx.insertInto('super_administrator_audit').values({ actorId, ownerId: userId, operation }).execute();
+    await trx.insertInto('super_administrator_activity').values({ actorId, ownerId: userId, operation }).execute();
     await notifyOwnersOfSuperAdministratorChange(trx, actorId, operation, [userId]);
   }
   return !!removed;
@@ -68,7 +68,7 @@ const revokeRole = async (trx: Transaction<DB>, userId: string, { actorId, opera
 // microseconds.
 const activityPage = (db: Kysely<DB>, { before, limit }: { before?: string; limit: number }) => {
   const query = db
-    .selectFrom('super_administrator_audit as audit')
+    .selectFrom('super_administrator_activity as audit')
     .leftJoin('user as actor', 'actor.id', 'audit.actorId')
     .leftJoin('user as owner', 'owner.id', 'audit.ownerId')
     .leftJoin('asset', 'asset.id', 'audit.targetId')
@@ -126,7 +126,7 @@ const activityPage = (db: Kysely<DB>, { before, limit }: { before?: string; limi
       eb.refTuple('audit.createdAt', 'audit.id'),
       '<',
       eb
-        .selectFrom('super_administrator_audit as cursor')
+        .selectFrom('super_administrator_activity as cursor')
         .select(['cursor.createdAt', 'cursor.id'])
         .where('cursor.id', '=', before)
         .$asTuple('createdAt', 'id'),
