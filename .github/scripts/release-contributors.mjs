@@ -15,9 +15,6 @@ const API = "https://api.github.com";
 // backport keeps Immich's message verbatim, so the same cutoff the workflow uses keeps them out.
 const OWN_PR_MAX = 10_000;
 
-// A contributor with more PRs than this is summarised as a count instead of an unreadable run of links.
-const MAX_LISTED = 8;
-
 export function extractPrNumbers(text) {
   const found = new Set();
   for (const match of text.matchAll(/\(#(\d{1,5})\)/g)) {
@@ -79,7 +76,7 @@ export async function lookupAuthors(
   return { authors, failed };
 }
 
-// Fewest PRs first, so the maintainer who authored most of the release closes the list.
+// Most PRs first, so the biggest contributors to the release lead the list.
 export function groupByAuthor(authors) {
   const byLogin = new Map();
   for (const [number, author] of authors) {
@@ -94,22 +91,18 @@ export function groupByAuthor(authors) {
     .map(([login, prs]) => ({ login, prs: prs.sort((a, b) => a - b) }))
     .sort(
       (a, b) =>
-        a.prs.length - b.prs.length ||
+        b.prs.length - a.prs.length ||
         a.login.toLowerCase().localeCompare(b.login.toLowerCase()),
     );
 }
 
-// Real @mentions, so contributors are tagged (and linked) in the release.
-export function renderContributors(groups, { maxListed = MAX_LISTED } = {}) {
+// Real @mentions, so contributors are tagged (and linked) in the release, each with every PR they wrote.
+export function renderContributors(groups) {
   if (groups.length === 0) {
     return "";
   }
   const lines = groups.map(({ login, prs }) => {
-    const detail =
-      prs.length > maxListed
-        ? `${prs.length} changes`
-        : prs.map((n) => `#${n}`).join(", ");
-    return `- @${login}: ${detail}`;
+    return `- @${login}: ${prs.map((n) => `#${n}`).join(", ")}`;
   });
   return [
     "## Contributors",

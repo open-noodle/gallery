@@ -58,7 +58,7 @@ test("isBot recognises GitHub apps by type and by login suffix", () => {
   assert.equal(isBot(user("luminoso")), false);
 });
 
-test("groupByAuthor drops bots and orders by fewest changes, then login", () => {
+test("groupByAuthor drops bots and orders by most changes, then login", () => {
   const authors = new Map([
     [1, user("maintainer")],
     [2, user("maintainer")],
@@ -69,13 +69,13 @@ test("groupByAuthor drops bots and orders by fewest changes, then login", () => 
     [7, user("alice")],
   ]);
   assert.deepEqual(groupByAuthor(authors), [
-    { login: "Zed", prs: [4] },
-    { login: "alice", prs: [5, 7] },
     { login: "maintainer", prs: [1, 2, 3] },
+    { login: "alice", prs: [5, 7] },
+    { login: "Zed", prs: [4] },
   ]);
 });
 
-test("renderContributors @-mentions each contributor, and summarises long lists", () => {
+test("renderContributors @-mentions each contributor and lists every one of their PRs", () => {
   const long = Array.from({ length: 9 }, (_, i) => i + 1);
   const markdown = renderContributors([
     { login: "alice", prs: [1165, 1166] },
@@ -83,7 +83,7 @@ test("renderContributors @-mentions each contributor, and summarises long lists"
   ]);
   assert.match(markdown, /^## Contributors\n/);
   assert.match(markdown, /^- @alice: #1165, #1166$/m);
-  assert.match(markdown, /^- @maintainer: 9 changes$/m);
+  assert.match(markdown, /^- @maintainer: #1, #2, #3, #4, #5, #6, #7, #8, #9$/m);
 });
 
 test("renderContributors is empty when there is nobody to credit", () => {
@@ -151,8 +151,8 @@ test("buildContributorsSection produces the section end to end", async () => {
   assert.match(markdown, /^- @luminoso: #1180$/m);
   assert.match(markdown, /^- @maintainer: #1230, #1231$/m);
   assert.doesNotMatch(markdown, /dependabot/);
-  // fewest changes first, so the maintainer closes the list
-  assert.ok(markdown.indexOf("maintainer") > markdown.indexOf("luminoso"));
+  // most changes first, so the maintainer opens the list
+  assert.ok(markdown.indexOf("maintainer") < markdown.indexOf("luminoso"));
 });
 
 test("buildContributorsSection never throws when GitHub is unreachable", async () => {
