@@ -1,0 +1,19 @@
+{
+  "loginPageMessage": "",
+  "trashDays": 30,
+  "userDeleteDelay": 7,
+  "oauthButtonText": "Sign in with Test IdP",
+  "isInitialized": true,
+  "isOnboarded": false,
+  "externalDomain": "",
+  "publicUsers": true,
+  "mapDarkStyleUrl": "https://tiles.openfreemap.org/styles/dark",
+  "mapLightStyleUrl": "https://tiles.openfreemap.org/styles/positron",
+  "maintenanceMode": false,
+  "minFaces": 3,
+  "availableMemoryTypes": [
+    "on_this_day",
+    "birthday",
+    "recent_trip"
+  ]
+}

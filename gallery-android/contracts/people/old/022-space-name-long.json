@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-000000000007/people/00000000-0000-4000-8000-00000000000f",
+    "body": {
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Validation failed",
+      "errors": [
+        {
+          "origin": "string",
+          "code": "too_big",
+          "maximum": 100,
+          "inclusive": true,
+          "path": [
+            "name"
+          ],
+          "message": "Too big: expected string to have <=100 characters"
+        }
+      ]
+    }
+  }
+}

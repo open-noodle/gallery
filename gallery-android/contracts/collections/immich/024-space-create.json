@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/shared-spaces",
+    "body": {
+      "name": "Family"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "message": "Cannot POST /api/shared-spaces"
+    }
+  }
+}

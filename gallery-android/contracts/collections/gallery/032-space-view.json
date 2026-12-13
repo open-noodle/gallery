@@ -1,0 +1,9 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-00000000000c/view"
+  },
+  "response": {
+    "status": 204
+  }
+}

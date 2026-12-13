@@ -172,6 +172,7 @@ export class ServerService extends BaseService {
       searchFavoritesAcrossSpaces: true,
       ...spatialSceneServerFeatures(machineLearning),
       dataSaverVideo: ffmpeg.dataSaver.enabled,
+      rawUpload: true,
     };
   }
 

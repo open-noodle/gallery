@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/faces/00000000-0000-4000-8000-00000000000d/sightings"
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "message": "Cannot GET /api/faces/00000000-0000-4000-8000-00000000000d/sightings"
+    }
+  }
+}

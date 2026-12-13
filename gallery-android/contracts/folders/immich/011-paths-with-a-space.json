@@ -1,0 +1,10 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/view/folder/unique-paths"
+  },
+  "response": {
+    "status": 200,
+    "body": []
+  }
+}

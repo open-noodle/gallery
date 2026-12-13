@@ -1,4 +1,6 @@
 {
   "buy": "Поддержать Noodle Gallery",
+  "intent_upload_to_app": "Загрузить в Noodle Gallery",
+  "intent_view_in_app": "Открыть в Noodle Gallery",
   "purchase_button_buy_immich": "Поддержать Noodle Gallery"
 }

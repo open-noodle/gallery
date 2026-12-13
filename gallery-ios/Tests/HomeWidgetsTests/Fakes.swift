@@ -1,0 +1,97 @@
+import CoreGraphics
+import CoreModel
+import Foundation
+import Synchronization
+@testable import HomeWidgets
+
+func id(_ n: Int) -> RemoteId { RemoteId(high: 0x1000, low: UInt64(n)) }
+
+func makePicture(width: Int, height: Int) -> CGImage {
+  let context = CGContext(
+    data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+  )!
+  // Not one color, so that JPEG has something to keep.
+  for x in stride(from: 0, to: width, by: 16) {
+    context.setFillColor(CGColor(red: CGFloat(x % 255) / 255, green: 0.4, blue: 0.6, alpha: 1))
+    context.fill(CGRect(x: x, y: 0, width: 16, height: height))
+  }
+  return context.makeImage()!
+}
+
+/// A folder of its own, removed afterwards.
+func withFolder(_ body: (ShelfFolder) async throws -> Void) async throws {
+  let url = FileManager.default.temporaryDirectory.appendingPathComponent("shelf-\(UUID().uuidString)")
+  defer { try? FileManager.default.removeItem(at: url) }
+  try await body(ShelfFolder(url))
+}
+
+/// The database and the pictures, as the app's would answer.
+final class FakeLibrary: ShelfLibrary {
+  struct State {
+    var albums: [ShelfAlbum] = []
+    var sets: [String: [ShelfCandidate]] = [:]
+    var memories: [ShelfCandidate]? = []
+    /// As they are now, for a recheck.
+    var now: [RemoteId: ShelfCandidate] = [:]
+    var members: [RemoteId: Set<RemoteId>] = [:]
+    var failing: Set<RemoteId> = []
+    var fetched: [RemoteId] = []
+    var size = (width: 3000, height: 2000)
+    var holds = false
+    var waiting: [CheckedContinuation<Void, Never>] = []
+  }
+
+  let state = Mutex(State())
+
+  func set(_ key: ShelfKey, _ photos: [ShelfCandidate]) {
+    state.withLock { state in
+      if key == .memories { state.memories = photos } else { state.sets[key.name] = photos }
+      for photo in photos { state.now[photo.id] = photo }
+      if case let .album(album) = key { state.members[album, default: []].formUnion(photos.map(\.id)) }
+    }
+  }
+
+  func change(_ photo: ShelfCandidate) { state.withLock { $0.now[photo.id] = photo } }
+  var fetched: [RemoteId] { state.withLock { $0.fetched } }
+
+  func albums() async throws -> [ShelfAlbum] { state.withLock { $0.albums } }
+
+  func random(_ key: ShelfKey, count: Int) async throws -> [ShelfCandidate] {
+    state.withLock { Array(($0.sets[key.name] ?? []).prefix(count)) }
+  }
+
+  func memories(count: Int) async throws -> [ShelfCandidate]? { state.withLock { $0.memories.map { Array($0.prefix(count)) } } }
+
+  func recheck(_ key: ShelfKey, _ ids: [RemoteId]) async throws -> [ShelfCandidate] {
+    state.withLock { state in
+      ids.compactMap { id in
+        if case let .album(album) = key, state.members[album]?.contains(id) != true { return nil }
+        return state.now[id]
+      }
+    }
+  }
+
+  func picture(_ candidate: ShelfCandidate, side: Int) async throws -> CGImage {
+    let holds = state.withLock { $0.holds }
+    if holds { await withCheckedContinuation { waiting in state.withLock { $0.waiting.append(waiting) } } }
+    let (fails, size) = state.withLock { state in
+      state.fetched.append(candidate.id)
+      return (state.failing.contains(candidate.id), state.size)
+    }
+    if fails { throw URLError(.cannotConnectToHost) }
+    return makePicture(width: size.width, height: size.height)
+  }
+
+  /// Lets those through that wait, and the rest from now on.
+  func release() {
+    let waiting = state.withLock { state in
+      state.holds = false
+      defer { state.waiting = [] }
+      return state.waiting
+    }
+    for one in waiting { one.resume() }
+  }
+
+  var isWaiting: Bool { state.withLock { !$0.waiting.isEmpty } }
+}

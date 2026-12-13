@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/api/partners/00000000-0000-4000-8000-000000000002"
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Partner not found"
+    }
+  }
+}

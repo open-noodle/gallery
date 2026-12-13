@@ -1,0 +1,10 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/assets/00000000-0000-4000-8000-000000000004/depth"
+  },
+  "response": {
+    "status": 404,
+    "body": "application/json, no picture"
+  }
+}

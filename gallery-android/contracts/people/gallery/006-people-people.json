@@ -1,0 +1,49 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-000000000007/people",
+    "query": {
+      "limit": "100",
+      "offset": "0",
+      "withHidden": false,
+      "type": "person"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      {
+        "id": "00000000-0000-4000-8000-00000000000f",
+        "spaceId": "00000000-0000-4000-8000-000000000007",
+        "name": "Bella",
+        "thumbnailPath": "",
+        "isHidden": false,
+        "birthDate": null,
+        "representativeFaceId": "00000000-0000-4000-8000-000000000014",
+        "representativeFaceSource": "auto",
+        "faceCount": 2,
+        "assetCount": 2,
+        "alias": null,
+        "createdAt": "2026-12-01T19:45:09.651Z",
+        "updatedAt": "2026-12-01T19:45:09.651Z",
+        "type": "person"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000010",
+        "spaceId": "00000000-0000-4000-8000-000000000007",
+        "name": "",
+        "thumbnailPath": "",
+        "isHidden": false,
+        "birthDate": null,
+        "representativeFaceId": "00000000-0000-4000-8000-000000000016",
+        "representativeFaceSource": "auto",
+        "faceCount": 3,
+        "assetCount": 3,
+        "alias": null,
+        "createdAt": "2026-12-01T19:45:11.633Z",
+        "updatedAt": "2026-12-01T19:45:11.633Z",
+        "type": "person"
+      }
+    ]
+  }
+}

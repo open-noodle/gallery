@@ -575,13 +575,14 @@ const applyView = (view: ResponseView | undefined, path: string, body: Json): Js
   if (!view || path !== '/api/server/features' || !body || typeof body !== 'object' || Array.isArray(body)) {
     return body;
   }
+  // rawUpload (the iOS upload extension's endpoint) came after both older servers.
   if (view === 'older-gallery') {
-    return Object.fromEntries(
-      Object.entries(body).filter(([key]) => key !== 'searchOptions' && key !== 'searchFavoritesAcrossSpaces'),
-    );
+    const later = new Set(['searchOptions', 'searchFavoritesAcrossSpaces', 'rawUpload']);
+    return Object.fromEntries(Object.entries(body).filter(([key]) => !later.has(key)));
   }
   if (view === 'own-favorites-only') {
-    return Object.fromEntries(Object.entries(body).filter(([key]) => key !== 'searchFavoritesAcrossSpaces'));
+    const later = new Set(['searchFavoritesAcrossSpaces', 'rawUpload']);
+    return Object.fromEntries(Object.entries(body).filter(([key]) => !later.has(key)));
   }
   return Object.fromEntries(Object.entries(body).filter(([key]) => UPSTREAM_FEATURE_KEYS.has(key)));
 };

@@ -1,0 +1,251 @@
+---
+sidebar_position: 2
+title: Getting around
+---
+
+export const Shots = ({ children }) => <div className="flex flex-wrap gap-6 items-start my-4">{children}</div>;
+
+export const Shot = ({ src, caption }) => (
+  <figure className="m-0" style={{ width: 240 }}>
+    <img src={src} alt={caption} />
+    <figcaption className="text-sm text-center mt-1">{caption}</figcaption>
+  </figure>
+);
+
+# Getting around the native apps
+
+This page walks through the [native apps](/features/native-apps) from the tab bar inwards. Both apps are laid out the same
+way; where they differ, it says so.
+
+## The tab bar
+
+The bar at the bottom of the screen holds up to five places. On a new install, phones and tablets both show:
+
+| Tab             | What it opens                                                                                                                     |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| **Library**     | Your timeline: every photo and video, yours and those of the Spaces you show on your timeline.                                    |
+| **Albums**      | Your albums and the albums shared with you.                                                                                       |
+| **Spaces**      | Your [Spaces](/features/shared-spaces). Left out when the server has no Spaces (for example a server without Gallery's features). |
+| **Collections** | Everything else: pinned items, favorites, people, places, memories, archive, trash, folders and more.                             |
+| **Search**      | Searches the page you are on. It is a button, not a page of its own: see [Search](/features/native-apps/search).                  |
+
+**Library** is always first and **Search** always last. The three places between them are yours to choose: you can put
+People, Places, Map, Memories, Favorites, Folders, Cleanup, Archive, Trash, Shared links or Partners there instead. See
+[Arranging the tab bar](/features/native-apps/settings#arranging-the-tab-bar).
+
+On a phone the bar folds away while you scroll down and comes back when you scroll up. On a tablet it stays. On an Android
+phone turned sideways, the bar becomes a rail at the side of the screen.
+
+Your **account picture** at the top right of the Library opens the account sheet: backup status, server storage, versions,
+**Settings**, **Logs** and **Sign Out**. A small mark on the picture shows how backup is doing.
+
+## Library: the timeline
+
+<Shots>
+  <Shot src={require('./img/ios-library.webp').default} caption="iPhone: All" />
+  <Shot src={require('./img/ios-years.webp').default} caption="iPhone: Years" />
+  <Shot src={require('./img/android-months.webp').default} caption="Android: Months" />
+</Shots>
+
+The Library shows every photo newest first. The row above the tab bar switches how it is grouped:
+
+- **Years**: one card per year, with how many photos it holds, the places it was taken and a bar for each month. Tap a
+  card to open that year.
+- **Months**: one card per month with a few of its photos.
+- **All**: the full grid. Tap **All** again to jump back to the newest photo.
+
+In the grid:
+
+- **Pinch** to make the photos larger or smaller. The app remembers the size. On Android, Ctrl and the scroll wheel, or
+  Ctrl `+` and Ctrl `-`, do the same with a keyboard or mouse.
+- **Drag the scroll bar** at the right edge to move through the years quickly.
+- **Touch and hold** a photo to start selecting, then tap more photos. The bar at the bottom then offers what you can do
+  with them: share, add to an album or Space, favorite, archive, move to the locked folder, delete and more.
+- **Memories** run along the top: "1 year ago", trips, people. Tap one to play it.
+
+The marks on the photos tell you about each one: a crossed-out cloud for a photo that is only on this phone and not backed up
+yet, a heart for a favorite, a coloured dot for a photo in one of your Spaces (in that Space's colour), and a number on a
+stack. The **Photo grid** settings list what each mark means.
+
+### Display options
+
+<Shots>
+  <Shot src={require('./img/ios-display-options.webp').default} caption="iPhone: display options" />
+  <Shot src={require('./img/android-display-options.webp').default} caption="Android: display options" />
+</Shots>
+
+The button at the end of the Years / Months / All row opens the display options:
+
+- **Which photos are shown**, when you show a Space on your timeline: all of them, only your own, or only the Spaces' photos
+  (iPhone: **Everything**, **Only my photos**, **Only spaces**; Android: **Both**, **Personal**, **Spaces**).
+- **Day headings**: a heading for each day in the grid.
+- **Show memories**: the memories at the top.
+- **Larger photos** and **Smaller photos** (Android), the same as pinching.
+
+## The viewer
+
+<Shots>
+  <Shot src={require('./img/ios-viewer.webp').default} caption="iPhone" />
+  <Shot src={require('./img/android-viewer.webp').default} caption="Android" />
+</Shots>
+
+Tap a photo to open it.
+
+- **Swipe** left and right to move between photos, and **pull down** to close.
+- **Swipe up** for the details: date and time, place on a map, description, rating, tags, the people in the photo, the
+  camera, and the file. Your own photo's date, place, description, rating and tags can be changed there.
+- **Pinch** or double-tap to zoom.
+- Live Photos and motion photos play their motion; videos play by themselves (see
+  [Photo Viewer settings](/features/native-apps/settings#photo-viewer)).
+
+The viewer's buttons offer **Share**, **Favorite**, **Add to…** (an album or Space) and **Delete** or **Trash**. The
+**⋯** menu holds the rest: edit, download, upload a photo that is only on this phone, share a link, slideshow, cast, set as
+album or Space cover, stack and unstack, edit date and time or location, archive, move to the locked folder, remove from an
+album or Space, delete from this device, and finding similar photos (where the server has Smart Search). What is offered
+depends on whose photo it is and on your role in the album or Space it comes from.
+
+On iPhone and iPad with a keyboard, the arrow keys move between photos, Space plays a video or Live Photo, and Esc closes
+the viewer.
+
+### Editing
+
+**Edit** opens the editor: crop (free, original or square), rotate, flip, adjust exposure, contrast and saturation, and
+invert a film negative. For a video, the editor trims it. Edits are saved on your server, which keeps the original, so they
+need a connection.
+
+## Albums
+
+<Shots>
+  <Shot src={require('./img/ios-albums.webp').default} caption="iPhone: Albums" />
+</Shots>
+
+**Albums** lists your albums and those shared with you, filtered with **All**, **Shared with me** and **My albums**. The
+sort button sorts them by title, number of photos, last change, date created, most recent photo (the default) or oldest
+photo. **+** makes a new album.
+
+Inside an album you can add photos, share it, change its title, description and cover, and, if it is yours, invite people
+as editors or viewers.
+
+## Spaces
+
+<Shots>
+  <Shot src={require('./img/ios-spaces.webp').default} caption="iPhone: Spaces" />
+  <Shot src={require('./img/android-space.webp').default} caption="Android: a Space" />
+</Shots>
+
+[Spaces](/features/shared-spaces) are shared photo collections with members. **Spaces** lists them with their colour, their
+members and how many photos are new to you. Sort them by name, recent activity (the default), date created, members or
+photos. On Android, pinch to make the cards larger or smaller.
+
+Inside a Space you see its albums and its photos. Depending on your role (owner, editor or viewer) you can add photos and
+albums, invite members and change their roles, change the Space's name, colour and cover, show or hide its photos on your
+timeline, leave it, or delete it.
+
+## Collections
+
+<Shots>
+  <Shot src={require('./img/ios-collections.webp').default} caption="iPhone: Collections" />
+  <Shot src={require('./img/android-collections-list.webp').default} caption="Android: further down" />
+</Shots>
+
+**Collections** gathers everything else, from top to bottom:
+
+- **Pinned**: up to 12 things you open often (Favorites to start with). Tap the **+** tile to pin something: a list, an
+  album, a Space, a person or an album on this device. Touch and hold a pin to move it or unpin it.
+- **Favorites**, **Videos** and **Recently added**.
+- **People**, **Places** (with the **Map**) and **Memories**.
+- A list: **Recently taken**, **Archive**, **Locked Folder**, **Trash**, **Shared links**, **Partners**, **Folders**,
+  **On this device** (the albums on your phone), **Cleanup** (where the server offers it) and, on iPhone, **Backup**.
+
+A page you put in the tab bar is left out of Collections. If you take Collections out of the tab bar, it opens from your
+account picture instead.
+
+## People
+
+<Shots>
+  <Shot src={require('./img/android-people.webp').default} caption="Android: People" />
+  <Shot src={require('./img/android-person.webp').default} caption="Android: a pet's page" />
+</Shots>
+
+**People** shows the people and pets your server recognised, including those of Spaces you show on your timeline. Filter
+with **All**, **People** and **Pets**, and sort by most photos or by name. A person's page shows their photos; from there
+you can **Edit name** and **Add a birthday**. Hiding and merging people is done in the web app.
+
+## Places and the map
+
+<Shots>
+  <Shot src={require('./img/ios-map.webp').default} caption="iPhone: Map" />
+  <Shot src={require('./img/android-map.webp').default} caption="Android: Map" />
+</Shots>
+
+**Places** lists the cities and countries your photos were taken in. The **Map** shows them as groups that split as you
+zoom in; the photos in view are listed underneath. Its settings show only favorites, include archived photos or your
+partners' photos, limit the photos to a recent period, and switch the map to dark. The map appears only when your server has
+the map turned on.
+
+## Memories
+
+Memories appear at the top of the Library and in Collections: photos from this day in earlier years, recent trips, people
+and more, as your server makes them. Tap one to play it. **Show memories** in
+the display options or the Photo grid settings hides them.
+
+## Locked folder
+
+The **Locked Folder** in Collections keeps photos out of the timeline, search and albums. It opens with a PIN, or with Face
+ID or your fingerprint once you turn on **Use biometric**. It needs your server, and it locks again when you leave the app.
+Move photos in or out from the viewer's menu or the selection bar.
+
+## Sharing
+
+- **Share** sends photos to another app. On Android, **Default share quality** in Preferences chooses between the original
+  and a smaller copy.
+- **Share Link** makes a link anyone can open, with an expiry date, an optional password, and whether visitors may download
+  or upload.
+- **Partners** in Collections shares your whole library with another person on your server.
+- **Cast** plays photos and videos on a Google Cast device.
+
+### Sharing to Gallery from other apps
+
+Both apps appear in the system's share sheet, so you can upload photos from another app (for example a messaging app):
+
+- **iPhone and iPad:** choose **Upload to Noodle Gallery**. Up to 100 photos or videos at a time. If the app is signed in to
+  a server over https, the upload goes on after you close the share sheet; otherwise, the app uploads them the next time it
+  is opened. Sign in to the app before you share for the first time.
+- **Android:** choose **Upload to Noodle Gallery**, then optionally **Add to album or space**. Up to 500 files at a time.
+  Uploads begin when your server can be reached. **View in Noodle Gallery** opens a photo from another app in the viewer
+  without uploading it.
+
+Uploading a shared photo never changes or deletes it on the phone. On iPhone and iPad, see also
+[What is the "uploads from iPhone" API key?](/features/native-apps/faq#what-is-the-noodle-gallery-uploads-from-iphone-api-key)
+
+## Cleanup and freeing up space
+
+- **Cleanup** (in Collections, where your server offers it) helps you go through blurry and botched shots, duplicates,
+  bursts and series, screenshots and large files, and decide what to keep.
+- **Free up space** (in Backup, and in the account sheet on Android) moves photos that are safely on your server to the
+  phone's trash, to make room. You can keep favorites, keep chosen albums, and keep recent photos. See
+  [Free Up Space](/features/mobile-backup) for what this means with iCloud and with apps like WhatsApp; the same applies here.
+
+## Without a connection
+
+The apps keep your library on the phone, so the timeline, albums and people open without a connection, showing what they
+knew when they last synced. Pages that come from the server say so, for example "Offline · as of _date_". Photos you have
+looked at, and their thumbnails, are kept on the phone up to a limit you can set (see
+[Advanced](/features/native-apps/settings#advanced)). On iPhone and iPad, **Pictures on this device** also loads the
+thumbnails of your whole library in the background while you are on Wi-Fi, so the grid shows pictures even without a
+server.
+
+Changes that need the server (editing, the locked folder, sharing a link) tell you that the server cannot be reached, and
+nothing is changed until you are back online. Backup waits and goes on by itself.
+
+## Read-only mode
+
+Read-only mode lets you hand the phone to someone to look at photos without changing or deleting anything: selecting,
+sharing, casting and deleting are turned off (on iPhone and iPad, only the Library tab can be used). Turn it on in
+[Advanced](/features/native-apps/settings#advanced), or touch and hold the picture at the top of the account sheet. Touch
+and hold it again to turn it off.
+
+## Home screen widgets
+
+Both apps offer home screen widgets: a random photo and your memories. On iPhone and iPad the random photo can come from an
+album you choose.

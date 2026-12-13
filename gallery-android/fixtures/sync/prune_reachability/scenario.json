@@ -1,0 +1,1835 @@
+{
+  "format": 1,
+  "suite": "sync",
+  "id": "prune_reachability",
+  "description": "SyncCompleteV1 deletes assets no path reaches. Six paths: owner, partner, album, space, space album, space library. Each later sync removes one path.",
+  "tags": [
+    "fork"
+  ],
+  "server": {
+    "version": "5.12.0",
+    "syncRequestTypes": [
+      "AlbumsV1",
+      "AlbumsV2",
+      "AlbumUsersV1",
+      "AlbumToAssetsV1",
+      "AlbumAssetsV1",
+      "AlbumAssetsV2",
+      "AlbumAssetExifsV1",
+      "AssetsV1",
+      "AssetsV2",
+      "AssetExifsV1",
+      "AssetEditsV1",
+      "AssetMetadataV1",
+      "AssetOcrV1",
+      "AssetFavoritesV1",
+      "AuthUsersV1",
+      "AuthUsersV2",
+      "MemoriesV1",
+      "MemoriesV2",
+      "MemoryToAssetsV1",
+      "MemoryToAssetsV2",
+      "PartnersV1",
+      "PartnerAssetsV1",
+      "PartnerAssetsV2",
+      "PartnerAssetExifsV1",
+      "PartnerStacksV1",
+      "StacksV1",
+      "UsersV1",
+      "PeopleV1",
+      "AssetFacesV1",
+      "AssetFacesV2",
+      "AssetFacesV3",
+      "UserMetadataV1",
+      "SharedSpacesV1",
+      "SharedSpaceMembersV1",
+      "SharedSpaceAssetsV1",
+      "SharedSpaceAssetExifsV1",
+      "SharedSpaceToAssetsV1",
+      "SharedSpaceStacksV1",
+      "LibrariesV1",
+      "LibraryAssetsV1",
+      "LibraryAssetExifsV1",
+      "SharedSpaceLibrariesV1",
+      "SharedSpaceAlbumsV1",
+      "SharedSpaceAlbumLinksV1",
+      "SharedSpaceAlbumFoldersV1",
+      "SharedSpaceAlbumToAssetsV1",
+      "SharedSpaceAlbumAssetsV1",
+      "SharedSpaceAlbumAssetExifsV1",
+      "SharedSpaceAlbumHiddensV1"
+    ]
+  },
+  "currentUserId": "user-1",
+  "syncs": [
+    {
+      "streams": [
+        "sync-1-stream-1.ndjson"
+      ],
+      "tags": [],
+      "expected": {
+        "returned": true,
+        "requests": [
+          {
+            "types": [
+              "AuthUsersV2",
+              "UsersV1",
+              "AssetsV2",
+              "AssetExifsV1",
+              "AssetEditsV1",
+              "AssetMetadataV1",
+              "PartnersV1",
+              "PartnerAssetsV2",
+              "PartnerAssetExifsV1",
+              "AlbumsV2",
+              "AlbumUsersV1",
+              "AlbumAssetsV2",
+              "AlbumAssetExifsV1",
+              "AlbumToAssetsV1",
+              "MemoriesV2",
+              "MemoryToAssetsV2",
+              "StacksV1",
+              "PartnerStacksV1",
+              "UserMetadataV1",
+              "PeopleV1",
+              "AssetFacesV3",
+              "AssetOcrV1",
+              "SharedSpacesV1",
+              "SharedSpaceMembersV1",
+              "SharedSpaceAssetsV1",
+              "SharedSpaceAssetExifsV1",
+              "SharedSpaceToAssetsV1",
+              "LibrariesV1",
+              "LibraryAssetsV1",
+              "LibraryAssetExifsV1",
+              "SharedSpaceLibrariesV1",
+              "SharedSpaceAlbumsV1",
+              "SharedSpaceAlbumLinksV1",
+              "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1",
+              "SharedSpaceAlbumAssetExifsV1",
+              "SharedSpaceAlbumHiddensV1",
+              "SharedSpaceAlbumFoldersV1",
+              "AssetFavoritesV1",
+              "SharedSpaceStacksV1"
+            ],
+            "acks": [
+              "AuthUserV2|1",
+              "UserV1|4",
+              "PartnerV1|5",
+              "AssetV2|6",
+              "PartnerAssetV2|7",
+              "AlbumV2|8",
+              "AlbumUserV1|9",
+              "AlbumAssetCreateV2|10",
+              "AlbumToAssetV1|11",
+              "SharedSpaceV1|12",
+              "SharedSpaceMemberV1|13",
+              "SharedSpaceAssetCreateV1|14",
+              "SharedSpaceToAssetV1|15",
+              "SharedSpaceAlbumV1|16",
+              "SharedSpaceAlbumAssetCreateV1|17",
+              "SharedSpaceAlbumToAssetV1|18",
+              "LibraryV1|19",
+              "LibraryAssetCreateV1|20",
+              "SharedSpaceLibraryV1|21",
+              "AlbumAssetCreateV2|22",
+              "SyncCompleteV1|23"
+            ]
+          }
+        ],
+        "ackDeletes": [
+          "albumV1",
+          "assetExifV1",
+          "partnerAssetExifV1",
+          "albumAssetExifCreateV1",
+          "albumAssetExifUpdateV1",
+          "assetV1",
+          "partnerAssetV1",
+          "albumAssetCreateV1",
+          "albumAssetUpdateV1",
+          "assetV1",
+          "assetV2"
+        ],
+        "tables": {
+          "auth_user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "Ünï Çödé 用户 🙂",
+                "email": "user.one+tag@example.com",
+                "is_admin": true,
+                "has_profile_image": false,
+                "profile_changed_at": 1775369228901,
+                "avatar_color": "amber",
+                "quota_size_in_bytes": 5368709120,
+                "quota_usage_in_bytes": 1073741825,
+                "pin_code": "$argon2id$v=19$m=1"
+              }
+            ]
+          },
+          "library": {
+            "rows": [
+              {
+                "id": "library-1",
+                "name": "Bibliothek № 1",
+                "owner_id": "user-2",
+                "created_at": 1793267483329,
+                "updated_at": 1793549080442
+              }
+            ]
+          },
+          "partner": {
+            "rows": [
+              {
+                "shared_by_id": "user-2",
+                "shared_with_id": "user-1",
+                "in_timeline": true
+              }
+            ]
+          },
+          "remote_album_asset": {
+            "rows": [
+              {
+                "asset_id": "asset-album",
+                "album_id": "album-1"
+              }
+            ]
+          },
+          "remote_album": {
+            "rows": [
+              {
+                "id": "album-1",
+                "name": "Wanderung durch die Sächsische Schweiz — Frühling 2026 (ganz lang: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)",
+                "description": "Ωmega ✨",
+                "created_at": 1772786640402,
+                "updated_at": 1773071837515,
+                "thumbnail_asset_id": null,
+                "is_activity_enabled": true,
+                "order": "asc"
+              }
+            ]
+          },
+          "remote_album_user": {
+            "rows": [
+              {
+                "album_id": "album-1",
+                "user_id": "user-1",
+                "role": "owner"
+              }
+            ]
+          },
+          "remote_asset": {
+            "rows": [
+              {
+                "name": "asset-album.jpg",
+                "type": "image",
+                "created_at": 1819684637855,
+                "updated_at": 1835279837635,
+                "width": 1852,
+                "height": 1552,
+                "duration_ms": null,
+                "id": "asset-album",
+                "checksum": "checksum-asset-album",
+                "is_favorite": false,
+                "owner_id": "user-3",
+                "local_date_time": 1850788637415,
+                "group_date": "2028-08-25",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1866383837195,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": true
+              },
+              {
+                "name": "asset-library.jpg",
+                "type": "image",
+                "created_at": 1830109057375,
+                "updated_at": 1845617857155,
+                "width": 1042,
+                "height": 742,
+                "duration_ms": 0,
+                "id": "asset-library",
+                "checksum": "checksum-asset-library",
+                "is_favorite": false,
+                "owner_id": "user-3",
+                "local_date_time": 1861213057935,
+                "group_date": "2028-12-23",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1876721857715,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": "library-1",
+                "is_edited": true
+              },
+              {
+                "name": "asset-own.jpg",
+                "type": "image",
+                "created_at": 1827722404358,
+                "updated_at": 1843317604138,
+                "width": 1483,
+                "height": 1183,
+                "duration_ms": null,
+                "id": "asset-own",
+                "checksum": "checksum-asset-own",
+                "is_favorite": false,
+                "owner_id": "user-1",
+                "local_date_time": 1858826404918,
+                "group_date": "2028-11-26",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1874421604698,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": true
+              },
+              {
+                "name": "asset-partner.jpg",
+                "type": "image",
+                "created_at": 1821786093759,
+                "updated_at": 1837381293539,
+                "width": 1160,
+                "height": 860,
+                "duration_ms": null,
+                "id": "asset-partner",
+                "checksum": "checksum-asset-partner",
+                "is_favorite": false,
+                "owner_id": "user-2",
+                "local_date_time": 1852890093319,
+                "group_date": "2028-09-18",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1868485293099,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": true
+              },
+              {
+                "name": "asset-space.jpg",
+                "type": "image",
+                "created_at": 1830307854488,
+                "updated_at": 1845903054268,
+                "width": 1243,
+                "height": 943,
+                "duration_ms": 0,
+                "id": "asset-space",
+                "checksum": "checksum-asset-space",
+                "is_favorite": false,
+                "owner_id": "user-3",
+                "local_date_time": 1861411854048,
+                "group_date": "2028-12-26",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1877007054828,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": true
+              },
+              {
+                "name": "asset-space-album.jpg",
+                "type": "image",
+                "created_at": 1830874588714,
+                "updated_at": 1846383388494,
+                "width": 1245,
+                "height": 945,
+                "duration_ms": null,
+                "id": "asset-space-album",
+                "checksum": "checksum-asset-space-album",
+                "is_favorite": false,
+                "owner_id": "user-3",
+                "local_date_time": 1861978588274,
+                "group_date": "2029-01-01",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1877487388054,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": true
+              }
+            ]
+          },
+          "shared_space_album_asset": {
+            "rows": [
+              {
+                "album_id": "album-space",
+                "asset_id": "asset-space-album"
+              }
+            ]
+          },
+          "shared_space_album": {
+            "rows": [
+              {
+                "id": "album-space",
+                "name": "Wanderung durch die Sächsische Schweiz — Frühling 2026 (ganz lang: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)",
+                "description": "Ωmega ✨",
+                "thumbnail_asset_id": "asset-1",
+                "created_at": 1772786640402,
+                "updated_at": 1773071837515,
+                "is_activity_enabled": true,
+                "order": 0
+              }
+            ]
+          },
+          "shared_space_asset": {
+            "rows": [
+              {
+                "space_id": "space-1",
+                "asset_id": "asset-space"
+              }
+            ]
+          },
+          "shared_space": {
+            "rows": [
+              {
+                "id": "space-1",
+                "name": "Familie ❤️ Müller",
+                "description": "Fotos von allen",
+                "color": "amber",
+                "created_by_id": "user-1",
+                "thumbnail_asset_id": "asset-2",
+                "thumbnail_crop_y": 37,
+                "face_recognition_enabled": false,
+                "pets_enabled": true,
+                "last_activity_at": 1788580637295,
+                "created_at": 1788096703069,
+                "updated_at": 1788381840182
+              }
+            ]
+          },
+          "shared_space_library": {
+            "rows": [
+              {
+                "space_id": "space-1",
+                "library_id": "library-1",
+                "added_by_id": "user-2",
+                "created_at": 1795849273459
+              }
+            ]
+          },
+          "shared_space_member": {
+            "rows": [
+              {
+                "space_id": "space-1",
+                "user_id": "user-1",
+                "role": "viewer",
+                "joined_at": 1790682093199,
+                "show_in_timeline": false
+              }
+            ]
+          },
+          "user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "User One",
+                "email": "user1@example.com",
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
+              },
+              {
+                "id": "user-2",
+                "name": "مستخدم اثنان",
+                "email": "user.two@example.org",
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
+              },
+              {
+                "id": "user-3",
+                "name": "User Three",
+                "email": "user3@example.com",
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "streams": [
+        "sync-2-stream-1.ndjson"
+      ],
+      "tags": [],
+      "expected": {
+        "returned": true,
+        "requests": [
+          {
+            "types": [
+              "AuthUsersV2",
+              "UsersV1",
+              "AssetsV2",
+              "AssetExifsV1",
+              "AssetEditsV1",
+              "AssetMetadataV1",
+              "PartnersV1",
+              "PartnerAssetsV2",
+              "PartnerAssetExifsV1",
+              "AlbumsV2",
+              "AlbumUsersV1",
+              "AlbumAssetsV2",
+              "AlbumAssetExifsV1",
+              "AlbumToAssetsV1",
+              "MemoriesV2",
+              "MemoryToAssetsV2",
+              "StacksV1",
+              "PartnerStacksV1",
+              "UserMetadataV1",
+              "PeopleV1",
+              "AssetFacesV3",
+              "AssetOcrV1",
+              "SharedSpacesV1",
+              "SharedSpaceMembersV1",
+              "SharedSpaceAssetsV1",
+              "SharedSpaceAssetExifsV1",
+              "SharedSpaceToAssetsV1",
+              "LibrariesV1",
+              "LibraryAssetsV1",
+              "LibraryAssetExifsV1",
+              "SharedSpaceLibrariesV1",
+              "SharedSpaceAlbumsV1",
+              "SharedSpaceAlbumLinksV1",
+              "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1",
+              "SharedSpaceAlbumAssetExifsV1",
+              "SharedSpaceAlbumHiddensV1",
+              "SharedSpaceAlbumFoldersV1",
+              "AssetFavoritesV1",
+              "SharedSpaceStacksV1"
+            ],
+            "acks": [
+              "AlbumToAssetDeleteV1|1",
+              "SyncCompleteV1|2"
+            ]
+          }
+        ],
+        "ackDeletes": [],
+        "tables": {
+          "auth_user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "Ünï Çödé 用户 🙂",
+                "email": "user.one+tag@example.com",
+                "is_admin": true,
+                "has_profile_image": false,
+                "profile_changed_at": 1775369228901,
+                "avatar_color": "amber",
+                "quota_size_in_bytes": 5368709120,
+                "quota_usage_in_bytes": 1073741825,
+                "pin_code": "$argon2id$v=19$m=1"
+              }
+            ]
+          },
+          "library": {
+            "rows": [
+              {
+                "id": "library-1",
+                "name": "Bibliothek № 1",
+                "owner_id": "user-2",
+                "created_at": 1793267483329,
+                "updated_at": 1793549080442
+              }
+            ]
+          },
+          "partner": {
+            "rows": [
+              {
+                "shared_by_id": "user-2",
+                "shared_with_id": "user-1",
+                "in_timeline": true
+              }
+            ]
+          },
+          "remote_album": {
+            "rows": [
+              {
+                "id": "album-1",
+                "name": "Wanderung durch die Sächsische Schweiz — Frühling 2026 (ganz lang: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)",
+                "description": "Ωmega ✨",
+                "created_at": 1772786640402,
+                "updated_at": 1773071837515,
+                "thumbnail_asset_id": null,
+                "is_activity_enabled": true,
+                "order": "asc"
+              }
+            ]
+          },
+          "remote_album_user": {
+            "rows": [
+              {
+                "album_id": "album-1",
+                "user_id": "user-1",
+                "role": "owner"
+              }
+            ]
+          },
+          "remote_asset": {
+            "rows": [
+              {
+                "name": "asset-library.jpg",
+                "type": "image",
+                "created_at": 1830109057375,
+                "updated_at": 1845617857155,
+                "width": 1042,
+                "height": 742,
+                "duration_ms": 0,
+                "id": "asset-library",
+                "checksum": "checksum-asset-library",
+                "is_favorite": false,
+                "owner_id": "user-3",
+                "local_date_time": 1861213057935,
+                "group_date": "2028-12-23",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1876721857715,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": "library-1",
+                "is_edited": true
+              },
+              {
+                "name": "asset-own.jpg",
+                "type": "image",
+                "created_at": 1827722404358,
+                "updated_at": 1843317604138,
+                "width": 1483,
+                "height": 1183,
+                "duration_ms": null,
+                "id": "asset-own",
+                "checksum": "checksum-asset-own",
+                "is_favorite": false,
+                "owner_id": "user-1",
+                "local_date_time": 1858826404918,
+                "group_date": "2028-11-26",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1874421604698,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": true
+              },
+              {
+                "name": "asset-partner.jpg",
+                "type": "image",
+                "created_at": 1821786093759,
+                "updated_at": 1837381293539,
+                "width": 1160,
+                "height": 860,
+                "duration_ms": null,
+                "id": "asset-partner",
+                "checksum": "checksum-asset-partner",
+                "is_favorite": false,
+                "owner_id": "user-2",
+                "local_date_time": 1852890093319,
+                "group_date": "2028-09-18",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1868485293099,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": true
+              },
+              {
+                "name": "asset-space.jpg",
+                "type": "image",
+                "created_at": 1830307854488,
+                "updated_at": 1845903054268,
+                "width": 1243,
+                "height": 943,
+                "duration_ms": 0,
+                "id": "asset-space",
+                "checksum": "checksum-asset-space",
+                "is_favorite": false,
+                "owner_id": "user-3",
+                "local_date_time": 1861411854048,
+                "group_date": "2028-12-26",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1877007054828,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": true
+              },
+              {
+                "name": "asset-space-album.jpg",
+                "type": "image",
+                "created_at": 1830874588714,
+                "updated_at": 1846383388494,
+                "width": 1245,
+                "height": 945,
+                "duration_ms": null,
+                "id": "asset-space-album",
+                "checksum": "checksum-asset-space-album",
+                "is_favorite": false,
+                "owner_id": "user-3",
+                "local_date_time": 1861978588274,
+                "group_date": "2029-01-01",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1877487388054,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": true
+              }
+            ]
+          },
+          "shared_space_album_asset": {
+            "rows": [
+              {
+                "album_id": "album-space",
+                "asset_id": "asset-space-album"
+              }
+            ]
+          },
+          "shared_space_album": {
+            "rows": [
+              {
+                "id": "album-space",
+                "name": "Wanderung durch die Sächsische Schweiz — Frühling 2026 (ganz lang: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)",
+                "description": "Ωmega ✨",
+                "thumbnail_asset_id": "asset-1",
+                "created_at": 1772786640402,
+                "updated_at": 1773071837515,
+                "is_activity_enabled": true,
+                "order": 0
+              }
+            ]
+          },
+          "shared_space_asset": {
+            "rows": [
+              {
+                "space_id": "space-1",
+                "asset_id": "asset-space"
+              }
+            ]
+          },
+          "shared_space": {
+            "rows": [
+              {
+                "id": "space-1",
+                "name": "Familie ❤️ Müller",
+                "description": "Fotos von allen",
+                "color": "amber",
+                "created_by_id": "user-1",
+                "thumbnail_asset_id": "asset-2",
+                "thumbnail_crop_y": 37,
+                "face_recognition_enabled": false,
+                "pets_enabled": true,
+                "last_activity_at": 1788580637295,
+                "created_at": 1788096703069,
+                "updated_at": 1788381840182
+              }
+            ]
+          },
+          "shared_space_library": {
+            "rows": [
+              {
+                "space_id": "space-1",
+                "library_id": "library-1",
+                "added_by_id": "user-2",
+                "created_at": 1795849273459
+              }
+            ]
+          },
+          "shared_space_member": {
+            "rows": [
+              {
+                "space_id": "space-1",
+                "user_id": "user-1",
+                "role": "viewer",
+                "joined_at": 1790682093199,
+                "show_in_timeline": false
+              }
+            ]
+          },
+          "user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "User One",
+                "email": "user1@example.com",
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
+              },
+              {
+                "id": "user-2",
+                "name": "مستخدم اثنان",
+                "email": "user.two@example.org",
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
+              },
+              {
+                "id": "user-3",
+                "name": "User Three",
+                "email": "user3@example.com",
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "streams": [
+        "sync-3-stream-1.ndjson"
+      ],
+      "tags": [],
+      "expected": {
+        "returned": true,
+        "requests": [
+          {
+            "types": [
+              "AuthUsersV2",
+              "UsersV1",
+              "AssetsV2",
+              "AssetExifsV1",
+              "AssetEditsV1",
+              "AssetMetadataV1",
+              "PartnersV1",
+              "PartnerAssetsV2",
+              "PartnerAssetExifsV1",
+              "AlbumsV2",
+              "AlbumUsersV1",
+              "AlbumAssetsV2",
+              "AlbumAssetExifsV1",
+              "AlbumToAssetsV1",
+              "MemoriesV2",
+              "MemoryToAssetsV2",
+              "StacksV1",
+              "PartnerStacksV1",
+              "UserMetadataV1",
+              "PeopleV1",
+              "AssetFacesV3",
+              "AssetOcrV1",
+              "SharedSpacesV1",
+              "SharedSpaceMembersV1",
+              "SharedSpaceAssetsV1",
+              "SharedSpaceAssetExifsV1",
+              "SharedSpaceToAssetsV1",
+              "LibrariesV1",
+              "LibraryAssetsV1",
+              "LibraryAssetExifsV1",
+              "SharedSpaceLibrariesV1",
+              "SharedSpaceAlbumsV1",
+              "SharedSpaceAlbumLinksV1",
+              "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1",
+              "SharedSpaceAlbumAssetExifsV1",
+              "SharedSpaceAlbumHiddensV1",
+              "SharedSpaceAlbumFoldersV1",
+              "AssetFavoritesV1",
+              "SharedSpaceStacksV1"
+            ],
+            "acks": [
+              "SharedSpaceToAssetDeleteV1|1",
+              "SyncCompleteV1|2"
+            ]
+          }
+        ],
+        "ackDeletes": [],
+        "tables": {
+          "auth_user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "Ünï Çödé 用户 🙂",
+                "email": "user.one+tag@example.com",
+                "is_admin": true,
+                "has_profile_image": false,
+                "profile_changed_at": 1775369228901,
+                "avatar_color": "amber",
+                "quota_size_in_bytes": 5368709120,
+                "quota_usage_in_bytes": 1073741825,
+                "pin_code": "$argon2id$v=19$m=1"
+              }
+            ]
+          },
+          "library": {
+            "rows": [
+              {
+                "id": "library-1",
+                "name": "Bibliothek № 1",
+                "owner_id": "user-2",
+                "created_at": 1793267483329,
+                "updated_at": 1793549080442
+              }
+            ]
+          },
+          "partner": {
+            "rows": [
+              {
+                "shared_by_id": "user-2",
+                "shared_with_id": "user-1",
+                "in_timeline": true
+              }
+            ]
+          },
+          "remote_album": {
+            "rows": [
+              {
+                "id": "album-1",
+                "name": "Wanderung durch die Sächsische Schweiz — Frühling 2026 (ganz lang: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)",
+                "description": "Ωmega ✨",
+                "created_at": 1772786640402,
+                "updated_at": 1773071837515,
+                "thumbnail_asset_id": null,
+                "is_activity_enabled": true,
+                "order": "asc"
+              }
+            ]
+          },
+          "remote_album_user": {
+            "rows": [
+              {
+                "album_id": "album-1",
+                "user_id": "user-1",
+                "role": "owner"
+              }
+            ]
+          },
+          "remote_asset": {
+            "rows": [
+              {
+                "name": "asset-library.jpg",
+                "type": "image",
+                "created_at": 1830109057375,
+                "updated_at": 1845617857155,
+                "width": 1042,
+                "height": 742,
+                "duration_ms": 0,
+                "id": "asset-library",
+                "checksum": "checksum-asset-library",
+                "is_favorite": false,
+                "owner_id": "user-3",
+                "local_date_time": 1861213057935,
+                "group_date": "2028-12-23",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1876721857715,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": "library-1",
+                "is_edited": true
+              },
+              {
+                "name": "asset-own.jpg",
+                "type": "image",
+                "created_at": 1827722404358,
+                "updated_at": 1843317604138,
+                "width": 1483,
+                "height": 1183,
+                "duration_ms": null,
+                "id": "asset-own",
+                "checksum": "checksum-asset-own",
+                "is_favorite": false,
+                "owner_id": "user-1",
+                "local_date_time": 1858826404918,
+                "group_date": "2028-11-26",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1874421604698,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": true
+              },
+              {
+                "name": "asset-partner.jpg",
+                "type": "image",
+                "created_at": 1821786093759,
+                "updated_at": 1837381293539,
+                "width": 1160,
+                "height": 860,
+                "duration_ms": null,
+                "id": "asset-partner",
+                "checksum": "checksum-asset-partner",
+                "is_favorite": false,
+                "owner_id": "user-2",
+                "local_date_time": 1852890093319,
+                "group_date": "2028-09-18",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1868485293099,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": true
+              },
+              {
+                "name": "asset-space-album.jpg",
+                "type": "image",
+                "created_at": 1830874588714,
+                "updated_at": 1846383388494,
+                "width": 1245,
+                "height": 945,
+                "duration_ms": null,
+                "id": "asset-space-album",
+                "checksum": "checksum-asset-space-album",
+                "is_favorite": false,
+                "owner_id": "user-3",
+                "local_date_time": 1861978588274,
+                "group_date": "2029-01-01",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1877487388054,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": true
+              }
+            ]
+          },
+          "shared_space_album_asset": {
+            "rows": [
+              {
+                "album_id": "album-space",
+                "asset_id": "asset-space-album"
+              }
+            ]
+          },
+          "shared_space_album": {
+            "rows": [
+              {
+                "id": "album-space",
+                "name": "Wanderung durch die Sächsische Schweiz — Frühling 2026 (ganz lang: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)",
+                "description": "Ωmega ✨",
+                "thumbnail_asset_id": "asset-1",
+                "created_at": 1772786640402,
+                "updated_at": 1773071837515,
+                "is_activity_enabled": true,
+                "order": 0
+              }
+            ]
+          },
+          "shared_space": {
+            "rows": [
+              {
+                "id": "space-1",
+                "name": "Familie ❤️ Müller",
+                "description": "Fotos von allen",
+                "color": "amber",
+                "created_by_id": "user-1",
+                "thumbnail_asset_id": "asset-2",
+                "thumbnail_crop_y": 37,
+                "face_recognition_enabled": false,
+                "pets_enabled": true,
+                "last_activity_at": 1788580637295,
+                "created_at": 1788096703069,
+                "updated_at": 1788381840182
+              }
+            ]
+          },
+          "shared_space_library": {
+            "rows": [
+              {
+                "space_id": "space-1",
+                "library_id": "library-1",
+                "added_by_id": "user-2",
+                "created_at": 1795849273459
+              }
+            ]
+          },
+          "shared_space_member": {
+            "rows": [
+              {
+                "space_id": "space-1",
+                "user_id": "user-1",
+                "role": "viewer",
+                "joined_at": 1790682093199,
+                "show_in_timeline": false
+              }
+            ]
+          },
+          "user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "User One",
+                "email": "user1@example.com",
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
+              },
+              {
+                "id": "user-2",
+                "name": "مستخدم اثنان",
+                "email": "user.two@example.org",
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
+              },
+              {
+                "id": "user-3",
+                "name": "User Three",
+                "email": "user3@example.com",
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "streams": [
+        "sync-4-stream-1.ndjson"
+      ],
+      "tags": [],
+      "expected": {
+        "returned": true,
+        "requests": [
+          {
+            "types": [
+              "AuthUsersV2",
+              "UsersV1",
+              "AssetsV2",
+              "AssetExifsV1",
+              "AssetEditsV1",
+              "AssetMetadataV1",
+              "PartnersV1",
+              "PartnerAssetsV2",
+              "PartnerAssetExifsV1",
+              "AlbumsV2",
+              "AlbumUsersV1",
+              "AlbumAssetsV2",
+              "AlbumAssetExifsV1",
+              "AlbumToAssetsV1",
+              "MemoriesV2",
+              "MemoryToAssetsV2",
+              "StacksV1",
+              "PartnerStacksV1",
+              "UserMetadataV1",
+              "PeopleV1",
+              "AssetFacesV3",
+              "AssetOcrV1",
+              "SharedSpacesV1",
+              "SharedSpaceMembersV1",
+              "SharedSpaceAssetsV1",
+              "SharedSpaceAssetExifsV1",
+              "SharedSpaceToAssetsV1",
+              "LibrariesV1",
+              "LibraryAssetsV1",
+              "LibraryAssetExifsV1",
+              "SharedSpaceLibrariesV1",
+              "SharedSpaceAlbumsV1",
+              "SharedSpaceAlbumLinksV1",
+              "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1",
+              "SharedSpaceAlbumAssetExifsV1",
+              "SharedSpaceAlbumHiddensV1",
+              "SharedSpaceAlbumFoldersV1",
+              "AssetFavoritesV1",
+              "SharedSpaceStacksV1"
+            ],
+            "acks": [
+              "SharedSpaceAlbumToAssetDeleteV1|1",
+              "SyncCompleteV1|2"
+            ]
+          }
+        ],
+        "ackDeletes": [],
+        "tables": {
+          "auth_user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "Ünï Çödé 用户 🙂",
+                "email": "user.one+tag@example.com",
+                "is_admin": true,
+                "has_profile_image": false,
+                "profile_changed_at": 1775369228901,
+                "avatar_color": "amber",
+                "quota_size_in_bytes": 5368709120,
+                "quota_usage_in_bytes": 1073741825,
+                "pin_code": "$argon2id$v=19$m=1"
+              }
+            ]
+          },
+          "library": {
+            "rows": [
+              {
+                "id": "library-1",
+                "name": "Bibliothek № 1",
+                "owner_id": "user-2",
+                "created_at": 1793267483329,
+                "updated_at": 1793549080442
+              }
+            ]
+          },
+          "partner": {
+            "rows": [
+              {
+                "shared_by_id": "user-2",
+                "shared_with_id": "user-1",
+                "in_timeline": true
+              }
+            ]
+          },
+          "remote_album": {
+            "rows": [
+              {
+                "id": "album-1",
+                "name": "Wanderung durch die Sächsische Schweiz — Frühling 2026 (ganz lang: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)",
+                "description": "Ωmega ✨",
+                "created_at": 1772786640402,
+                "updated_at": 1773071837515,
+                "thumbnail_asset_id": null,
+                "is_activity_enabled": true,
+                "order": "asc"
+              }
+            ]
+          },
+          "remote_album_user": {
+            "rows": [
+              {
+                "album_id": "album-1",
+                "user_id": "user-1",
+                "role": "owner"
+              }
+            ]
+          },
+          "remote_asset": {
+            "rows": [
+              {
+                "name": "asset-library.jpg",
+                "type": "image",
+                "created_at": 1830109057375,
+                "updated_at": 1845617857155,
+                "width": 1042,
+                "height": 742,
+                "duration_ms": 0,
+                "id": "asset-library",
+                "checksum": "checksum-asset-library",
+                "is_favorite": false,
+                "owner_id": "user-3",
+                "local_date_time": 1861213057935,
+                "group_date": "2028-12-23",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1876721857715,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": "library-1",
+                "is_edited": true
+              },
+              {
+                "name": "asset-own.jpg",
+                "type": "image",
+                "created_at": 1827722404358,
+                "updated_at": 1843317604138,
+                "width": 1483,
+                "height": 1183,
+                "duration_ms": null,
+                "id": "asset-own",
+                "checksum": "checksum-asset-own",
+                "is_favorite": false,
+                "owner_id": "user-1",
+                "local_date_time": 1858826404918,
+                "group_date": "2028-11-26",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1874421604698,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": true
+              },
+              {
+                "name": "asset-partner.jpg",
+                "type": "image",
+                "created_at": 1821786093759,
+                "updated_at": 1837381293539,
+                "width": 1160,
+                "height": 860,
+                "duration_ms": null,
+                "id": "asset-partner",
+                "checksum": "checksum-asset-partner",
+                "is_favorite": false,
+                "owner_id": "user-2",
+                "local_date_time": 1852890093319,
+                "group_date": "2028-09-18",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1868485293099,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": true
+              }
+            ]
+          },
+          "shared_space_album": {
+            "rows": [
+              {
+                "id": "album-space",
+                "name": "Wanderung durch die Sächsische Schweiz — Frühling 2026 (ganz lang: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)",
+                "description": "Ωmega ✨",
+                "thumbnail_asset_id": "asset-1",
+                "created_at": 1772786640402,
+                "updated_at": 1773071837515,
+                "is_activity_enabled": true,
+                "order": 0
+              }
+            ]
+          },
+          "shared_space": {
+            "rows": [
+              {
+                "id": "space-1",
+                "name": "Familie ❤️ Müller",
+                "description": "Fotos von allen",
+                "color": "amber",
+                "created_by_id": "user-1",
+                "thumbnail_asset_id": "asset-2",
+                "thumbnail_crop_y": 37,
+                "face_recognition_enabled": false,
+                "pets_enabled": true,
+                "last_activity_at": 1788580637295,
+                "created_at": 1788096703069,
+                "updated_at": 1788381840182
+              }
+            ]
+          },
+          "shared_space_library": {
+            "rows": [
+              {
+                "space_id": "space-1",
+                "library_id": "library-1",
+                "added_by_id": "user-2",
+                "created_at": 1795849273459
+              }
+            ]
+          },
+          "shared_space_member": {
+            "rows": [
+              {
+                "space_id": "space-1",
+                "user_id": "user-1",
+                "role": "viewer",
+                "joined_at": 1790682093199,
+                "show_in_timeline": false
+              }
+            ]
+          },
+          "user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "User One",
+                "email": "user1@example.com",
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
+              },
+              {
+                "id": "user-2",
+                "name": "مستخدم اثنان",
+                "email": "user.two@example.org",
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
+              },
+              {
+                "id": "user-3",
+                "name": "User Three",
+                "email": "user3@example.com",
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "streams": [
+        "sync-5-stream-1.ndjson"
+      ],
+      "tags": [],
+      "expected": {
+        "returned": true,
+        "requests": [
+          {
+            "types": [
+              "AuthUsersV2",
+              "UsersV1",
+              "AssetsV2",
+              "AssetExifsV1",
+              "AssetEditsV1",
+              "AssetMetadataV1",
+              "PartnersV1",
+              "PartnerAssetsV2",
+              "PartnerAssetExifsV1",
+              "AlbumsV2",
+              "AlbumUsersV1",
+              "AlbumAssetsV2",
+              "AlbumAssetExifsV1",
+              "AlbumToAssetsV1",
+              "MemoriesV2",
+              "MemoryToAssetsV2",
+              "StacksV1",
+              "PartnerStacksV1",
+              "UserMetadataV1",
+              "PeopleV1",
+              "AssetFacesV3",
+              "AssetOcrV1",
+              "SharedSpacesV1",
+              "SharedSpaceMembersV1",
+              "SharedSpaceAssetsV1",
+              "SharedSpaceAssetExifsV1",
+              "SharedSpaceToAssetsV1",
+              "LibrariesV1",
+              "LibraryAssetsV1",
+              "LibraryAssetExifsV1",
+              "SharedSpaceLibrariesV1",
+              "SharedSpaceAlbumsV1",
+              "SharedSpaceAlbumLinksV1",
+              "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1",
+              "SharedSpaceAlbumAssetExifsV1",
+              "SharedSpaceAlbumHiddensV1",
+              "SharedSpaceAlbumFoldersV1",
+              "AssetFavoritesV1",
+              "SharedSpaceStacksV1"
+            ],
+            "acks": [
+              "SharedSpaceLibraryDeleteV1|1",
+              "SyncCompleteV1|2"
+            ]
+          }
+        ],
+        "ackDeletes": [],
+        "tables": {
+          "auth_user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "Ünï Çödé 用户 🙂",
+                "email": "user.one+tag@example.com",
+                "is_admin": true,
+                "has_profile_image": false,
+                "profile_changed_at": 1775369228901,
+                "avatar_color": "amber",
+                "quota_size_in_bytes": 5368709120,
+                "quota_usage_in_bytes": 1073741825,
+                "pin_code": "$argon2id$v=19$m=1"
+              }
+            ]
+          },
+          "library": {
+            "rows": [
+              {
+                "id": "library-1",
+                "name": "Bibliothek № 1",
+                "owner_id": "user-2",
+                "created_at": 1793267483329,
+                "updated_at": 1793549080442
+              }
+            ]
+          },
+          "partner": {
+            "rows": [
+              {
+                "shared_by_id": "user-2",
+                "shared_with_id": "user-1",
+                "in_timeline": true
+              }
+            ]
+          },
+          "remote_album": {
+            "rows": [
+              {
+                "id": "album-1",
+                "name": "Wanderung durch die Sächsische Schweiz — Frühling 2026 (ganz lang: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)",
+                "description": "Ωmega ✨",
+                "created_at": 1772786640402,
+                "updated_at": 1773071837515,
+                "thumbnail_asset_id": null,
+                "is_activity_enabled": true,
+                "order": "asc"
+              }
+            ]
+          },
+          "remote_album_user": {
+            "rows": [
+              {
+                "album_id": "album-1",
+                "user_id": "user-1",
+                "role": "owner"
+              }
+            ]
+          },
+          "remote_asset": {
+            "rows": [
+              {
+                "name": "asset-own.jpg",
+                "type": "image",
+                "created_at": 1827722404358,
+                "updated_at": 1843317604138,
+                "width": 1483,
+                "height": 1183,
+                "duration_ms": null,
+                "id": "asset-own",
+                "checksum": "checksum-asset-own",
+                "is_favorite": false,
+                "owner_id": "user-1",
+                "local_date_time": 1858826404918,
+                "group_date": "2028-11-26",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1874421604698,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": true
+              },
+              {
+                "name": "asset-partner.jpg",
+                "type": "image",
+                "created_at": 1821786093759,
+                "updated_at": 1837381293539,
+                "width": 1160,
+                "height": 860,
+                "duration_ms": null,
+                "id": "asset-partner",
+                "checksum": "checksum-asset-partner",
+                "is_favorite": false,
+                "owner_id": "user-2",
+                "local_date_time": 1852890093319,
+                "group_date": "2028-09-18",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1868485293099,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": true
+              }
+            ]
+          },
+          "shared_space_album": {
+            "rows": [
+              {
+                "id": "album-space",
+                "name": "Wanderung durch die Sächsische Schweiz — Frühling 2026 (ganz lang: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)",
+                "description": "Ωmega ✨",
+                "thumbnail_asset_id": "asset-1",
+                "created_at": 1772786640402,
+                "updated_at": 1773071837515,
+                "is_activity_enabled": true,
+                "order": 0
+              }
+            ]
+          },
+          "shared_space": {
+            "rows": [
+              {
+                "id": "space-1",
+                "name": "Familie ❤️ Müller",
+                "description": "Fotos von allen",
+                "color": "amber",
+                "created_by_id": "user-1",
+                "thumbnail_asset_id": "asset-2",
+                "thumbnail_crop_y": 37,
+                "face_recognition_enabled": false,
+                "pets_enabled": true,
+                "last_activity_at": 1788580637295,
+                "created_at": 1788096703069,
+                "updated_at": 1788381840182
+              }
+            ]
+          },
+          "shared_space_member": {
+            "rows": [
+              {
+                "space_id": "space-1",
+                "user_id": "user-1",
+                "role": "viewer",
+                "joined_at": 1790682093199,
+                "show_in_timeline": false
+              }
+            ]
+          },
+          "user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "User One",
+                "email": "user1@example.com",
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
+              },
+              {
+                "id": "user-2",
+                "name": "مستخدم اثنان",
+                "email": "user.two@example.org",
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
+              },
+              {
+                "id": "user-3",
+                "name": "User Three",
+                "email": "user3@example.com",
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "streams": [
+        "sync-6-stream-1.ndjson"
+      ],
+      "tags": [],
+      "expected": {
+        "returned": true,
+        "requests": [
+          {
+            "types": [
+              "AuthUsersV2",
+              "UsersV1",
+              "AssetsV2",
+              "AssetExifsV1",
+              "AssetEditsV1",
+              "AssetMetadataV1",
+              "PartnersV1",
+              "PartnerAssetsV2",
+              "PartnerAssetExifsV1",
+              "AlbumsV2",
+              "AlbumUsersV1",
+              "AlbumAssetsV2",
+              "AlbumAssetExifsV1",
+              "AlbumToAssetsV1",
+              "MemoriesV2",
+              "MemoryToAssetsV2",
+              "StacksV1",
+              "PartnerStacksV1",
+              "UserMetadataV1",
+              "PeopleV1",
+              "AssetFacesV3",
+              "AssetOcrV1",
+              "SharedSpacesV1",
+              "SharedSpaceMembersV1",
+              "SharedSpaceAssetsV1",
+              "SharedSpaceAssetExifsV1",
+              "SharedSpaceToAssetsV1",
+              "LibrariesV1",
+              "LibraryAssetsV1",
+              "LibraryAssetExifsV1",
+              "SharedSpaceLibrariesV1",
+              "SharedSpaceAlbumsV1",
+              "SharedSpaceAlbumLinksV1",
+              "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1",
+              "SharedSpaceAlbumAssetExifsV1",
+              "SharedSpaceAlbumHiddensV1",
+              "SharedSpaceAlbumFoldersV1",
+              "AssetFavoritesV1",
+              "SharedSpaceStacksV1"
+            ],
+            "acks": [
+              "PartnerDeleteV1|1",
+              "SyncCompleteV1|2"
+            ]
+          }
+        ],
+        "ackDeletes": [],
+        "tables": {
+          "auth_user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "Ünï Çödé 用户 🙂",
+                "email": "user.one+tag@example.com",
+                "is_admin": true,
+                "has_profile_image": false,
+                "profile_changed_at": 1775369228901,
+                "avatar_color": "amber",
+                "quota_size_in_bytes": 5368709120,
+                "quota_usage_in_bytes": 1073741825,
+                "pin_code": "$argon2id$v=19$m=1"
+              }
+            ]
+          },
+          "library": {
+            "rows": [
+              {
+                "id": "library-1",
+                "name": "Bibliothek № 1",
+                "owner_id": "user-2",
+                "created_at": 1793267483329,
+                "updated_at": 1793549080442
+              }
+            ]
+          },
+          "remote_album": {
+            "rows": [
+              {
+                "id": "album-1",
+                "name": "Wanderung durch die Sächsische Schweiz — Frühling 2026 (ganz lang: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)",
+                "description": "Ωmega ✨",
+                "created_at": 1772786640402,
+                "updated_at": 1773071837515,
+                "thumbnail_asset_id": null,
+                "is_activity_enabled": true,
+                "order": "asc"
+              }
+            ]
+          },
+          "remote_album_user": {
+            "rows": [
+              {
+                "album_id": "album-1",
+                "user_id": "user-1",
+                "role": "owner"
+              }
+            ]
+          },
+          "remote_asset": {
+            "rows": [
+              {
+                "name": "asset-own.jpg",
+                "type": "image",
+                "created_at": 1827722404358,
+                "updated_at": 1843317604138,
+                "width": 1483,
+                "height": 1183,
+                "duration_ms": null,
+                "id": "asset-own",
+                "checksum": "checksum-asset-own",
+                "is_favorite": false,
+                "owner_id": "user-1",
+                "local_date_time": 1858826404918,
+                "group_date": "2028-11-26",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1874421604698,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": true
+              }
+            ]
+          },
+          "shared_space_album": {
+            "rows": [
+              {
+                "id": "album-space",
+                "name": "Wanderung durch die Sächsische Schweiz — Frühling 2026 (ganz lang: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)",
+                "description": "Ωmega ✨",
+                "thumbnail_asset_id": "asset-1",
+                "created_at": 1772786640402,
+                "updated_at": 1773071837515,
+                "is_activity_enabled": true,
+                "order": 0
+              }
+            ]
+          },
+          "shared_space": {
+            "rows": [
+              {
+                "id": "space-1",
+                "name": "Familie ❤️ Müller",
+                "description": "Fotos von allen",
+                "color": "amber",
+                "created_by_id": "user-1",
+                "thumbnail_asset_id": "asset-2",
+                "thumbnail_crop_y": 37,
+                "face_recognition_enabled": false,
+                "pets_enabled": true,
+                "last_activity_at": 1788580637295,
+                "created_at": 1788096703069,
+                "updated_at": 1788381840182
+              }
+            ]
+          },
+          "shared_space_member": {
+            "rows": [
+              {
+                "space_id": "space-1",
+                "user_id": "user-1",
+                "role": "viewer",
+                "joined_at": 1790682093199,
+                "show_in_timeline": false
+              }
+            ]
+          },
+          "user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "User One",
+                "email": "user1@example.com",
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
+              },
+              {
+                "id": "user-2",
+                "name": "مستخدم اثنان",
+                "email": "user.two@example.org",
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
+              },
+              {
+                "id": "user-3",
+                "name": "User Three",
+                "email": "user3@example.com",
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

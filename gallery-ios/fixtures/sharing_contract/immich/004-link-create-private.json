@@ -1,0 +1,64 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/shared-links",
+    "body": {
+      "type": "INDIVIDUAL",
+      "assetIds": [
+        "00000000-0000-4000-8000-000000000005"
+      ],
+      "allowUpload": false,
+      "allowDownload": false,
+      "showMetadata": false
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "00000000-0000-4000-8000-000000000015",
+      "description": null,
+      "password": null,
+      "userId": "00000000-0000-4000-8000-000000000001",
+      "key": "_2cT8-x_1Le79dD6dJEPqiDQOQtXHZ0GNgO71_pUmKWH4uyfacahTSMuhrCVIZB3o5o",
+      "type": "INDIVIDUAL",
+      "createdAt": "2026-12-01T19:29:04.652Z",
+      "expiresAt": null,
+      "assets": [
+        {
+          "id": "00000000-0000-4000-8000-000000000005",
+          "createdAt": "2026-12-01T19:28:56.535756+00:00",
+          "ownerId": "00000000-0000-4000-8000-000000000001",
+          "libraryId": null,
+          "type": "IMAGE",
+          "originalPath": "/data/upload/00000000-0000-4000-8000-000000000001/60/c1/00000000-0000-4000-8000-000000000014.png",
+          "originalFileName": "p32.png",
+          "originalMimeType": "image/png",
+          "thumbhash": "FggGHwh4WJ2JZ3iMd/h4CXl0+oqHDvgI",
+          "fileCreatedAt": "2024-03-01T10:00:00+00:00",
+          "fileModifiedAt": "2024-03-01T10:00:00+00:00",
+          "localDateTime": "2024-03-01T10:00:00+00:00",
+          "updatedAt": "2026-12-01T19:28:56.654918+00:00",
+          "isFavorite": false,
+          "isArchived": false,
+          "isTrashed": false,
+          "visibility": "timeline",
+          "duration": null,
+          "livePhotoVideoId": null,
+          "people": [],
+          "checksum": "BLgXsozFkjSj/eOYfiG8ZXBJT/E=",
+          "isOffline": false,
+          "hasMetadata": true,
+          "duplicateId": null,
+          "resized": true,
+          "width": 8,
+          "height": 8,
+          "isEdited": false
+        }
+      ],
+      "allowUpload": false,
+      "allowDownload": false,
+      "showMetadata": false,
+      "slug": null
+    }
+  }
+}

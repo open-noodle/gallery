@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/timeline/buckets",
+    "query": {
+      "visibility": "locked"
+    }
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "message": "Elevated permission is required"
+    }
+  }
+}

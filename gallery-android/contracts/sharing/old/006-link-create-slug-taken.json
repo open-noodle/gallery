@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/shared-links",
+    "body": {
+      "type": "INDIVIDUAL",
+      "assetIds": [
+        "00000000-0000-4000-8000-000000000004"
+      ],
+      "slug": "00000000-0000-4000-8000-00000000000e",
+      "allowUpload": false,
+      "allowDownload": true,
+      "showMetadata": true
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Failed to save shared link"
+    }
+  }
+}
