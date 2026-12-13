@@ -8,7 +8,21 @@ import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 import PersonSidePanel from './PersonSidePanel.svelte';
 
-const { getFacesMock, deleteFaceMock, showDialogMock, setAssetIdMock, zoomImageToBase64Mock } = vi.hoisted(() => ({
+const {
+  getFacesMock,
+  deleteFaceMock,
+  showDialogMock,
+  setAssetIdMock,
+  zoomImageToBase64Mock,
+  createPersonMock,
+  reassignFacesByIdMock,
+  loadOwnedPickerPeopleMock,
+  searchOwnedPickerPeopleMock,
+} = vi.hoisted(() => ({
+  createPersonMock: vi.fn(),
+  reassignFacesByIdMock: vi.fn(),
+  loadOwnedPickerPeopleMock: vi.fn(),
+  searchOwnedPickerPeopleMock: vi.fn(),
   getFacesMock: vi.fn(),
   deleteFaceMock: vi.fn(),
   showDialogMock: vi.fn(),
@@ -22,6 +36,17 @@ vi.mock('@immich/sdk', async (importOriginal) => {
     ...actual,
     getFaces: (...args: unknown[]) => getFacesMock(...args),
     deleteFace: (...args: unknown[]) => deleteFaceMock(...args),
+    createPerson: (...args: unknown[]) => createPersonMock(...args),
+    reassignFacesById: (...args: unknown[]) => reassignFacesByIdMock(...args),
+  };
+});
+
+vi.mock('#lib/gallery/people/owned-picker-people.js', async (importOriginal) => {
+  const actual = (await importOriginal()) as Record<string, unknown>;
+  return {
+    ...actual,
+    loadOwnedPickerPeople: loadOwnedPickerPeopleMock,
+    searchOwnedPickerPeople: searchOwnedPickerPeopleMock,
   };
 });
 
@@ -146,5 +171,71 @@ describe('PersonSidePanel', () => {
 
     await vi.waitFor(() => expect(showDialogMock).toHaveBeenCalled());
     expect(deleteFaceMock).not.toHaveBeenCalled();
+  });
+
+  describe('creating a named person from the face picker (#1367)', () => {
+    beforeEach(() => {
+      createPersonMock.mockReset();
+      reassignFacesByIdMock.mockReset();
+      loadOwnedPickerPeopleMock.mockReset();
+      searchOwnedPickerPeopleMock.mockReset();
+      loadOwnedPickerPeopleMock.mockResolvedValue([]);
+      searchOwnedPickerPeopleMock.mockResolvedValue({ people: [], isComplete: true });
+      zoomImageToBase64Mock.mockResolvedValue('data:image/png;base64,AAAA');
+      createPersonMock.mockResolvedValue({ id: 'person-new', name: 'Grandma' });
+      reassignFacesByIdMock.mockResolvedValue([]);
+    });
+
+    const openPicker = async () => {
+      getFacesMock.mockResolvedValue([face({ id: 'face-1', person: null })]);
+      await renderPanel();
+      await userEvent.click(page.getByRole('button', { name: 'select_new_face' }));
+    };
+
+    it('keeps "Create person" disabled until a name is typed', async () => {
+      await openPicker();
+
+      await expect.element(page.getByTestId('create-named-person')).toBeDisabled();
+      await userEvent.fill(page.getByPlaceholder('search_people'), ' '.repeat(3));
+      await expect.element(page.getByTestId('create-named-person')).toBeDisabled();
+    });
+
+    it('stages the typed name and creates the person with it on Done', async () => {
+      await openPicker();
+
+      await userEvent.fill(page.getByPlaceholder('search_people'), '  Grandma ');
+      await userEvent.click(page.getByTestId('create-named-person'));
+
+      await expect.element(page.getByTestId('staged-person-name')).toHaveTextContent('Grandma');
+      expect(createPersonMock).not.toHaveBeenCalled();
+
+      await userEvent.click(page.getByRole('button', { name: 'done' }));
+
+      await vi.waitFor(() => expect(createPersonMock).toHaveBeenCalledWith({ personCreateDto: { name: 'Grandma' } }));
+      await vi.waitFor(() =>
+        expect(reassignFacesByIdMock).toHaveBeenCalledWith({ id: 'person-new', faceDto: { id: 'face-1' } }),
+      );
+    });
+
+    it('still creates an unnamed person from the header "+", as upstream does', async () => {
+      await openPicker();
+
+      await userEvent.click(page.getByRole('button', { name: 'create_new_person' }));
+      await expect.element(page.getByTestId('staged-person-name')).not.toBeInTheDocument();
+      await userEvent.click(page.getByRole('button', { name: 'done' }));
+
+      await vi.waitFor(() => expect(createPersonMock).toHaveBeenCalledWith({ personCreateDto: {} }));
+    });
+
+    it('drops the staged name on reset', async () => {
+      await openPicker();
+
+      await userEvent.fill(page.getByPlaceholder('search_people'), 'Grandma');
+      await userEvent.click(page.getByTestId('create-named-person'));
+      await expect.element(page.getByTestId('staged-person-name')).toBeInTheDocument();
+
+      await userEvent.click(page.getByRole('button', { name: 'reset' }));
+      await expect.element(page.getByTestId('staged-person-name')).not.toBeInTheDocument();
+    });
   });
 });
