@@ -16,6 +16,7 @@ import { personIdentityId, personIsPet } from 'src/gallery/utils/person-sidecar.
 import { SEARCH_OPTIONS_PROBE, isSearchOptionsProbeTimeout } from 'src/gallery/utils/search-options-probe.js';
 import { isActiveDistanceThreshold } from 'src/gallery/utils/smart-search.js';
 import { withTimeBucketAssetFilters } from 'src/gallery/utils/time-bucket-filter.js';
+import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
 import { TimeBucketOptions } from 'src/repositories/asset.repository.js';
 import { probes } from 'src/repositories/database.repository.js';
 import { AssetSearchBuilderOptions, SmartSearchOptions } from 'src/repositories/search.repository.js';
@@ -679,7 +680,7 @@ export class SmartFacetRepository {
       scope: scope('albums'),
       build: (scoped) =>
         scoped.select(one).where((eb) => {
-          const inAlbum = eb.exists(eb.selectFrom('album_asset').whereRef('album_asset.assetId', '=', 'asset.id'));
+          const inAlbum = inViewerAlbum(eb, options.callerId);
           return filed ? inAlbum : eb.not(inAlbum);
         }),
     });
@@ -1006,12 +1007,11 @@ export class SmartFacetRepository {
         ),
       )
       .$if(exclude !== 'albums' && !!options.isNotInAlbum && !options.albumIds?.length, (qb) =>
-        qb.where((eb) =>
-          eb.not(eb.exists(eb.selectFrom('album_asset').whereRef('album_asset.assetId', '=', 'asset.id'))),
-        ),
+        // #1162: albums the caller can see, not any album.
+        qb.where((eb) => eb.not(inViewerAlbum(eb, facetCallerId))),
       )
       .$if(exclude !== 'albums' && !!options.isInAlbum && !options.albumIds?.length, (qb) =>
-        qb.where((eb) => eb.exists(eb.selectFrom('album_asset').whereRef('album_asset.assetId', '=', 'asset.id'))),
+        qb.where((eb) => inViewerAlbum(eb, facetCallerId)),
       )
       .$if(exclude !== 'people' && !!options.personIds?.length, (qb) => hasPeople(qb, options.personIds!))
       .$if(exclude !== 'people' && !!options.identityIds?.length, (qb) =>
@@ -1318,7 +1318,7 @@ export class SmartFacetRepository {
         .select('asset.id')
         .where('asset.id', 'in', this.buildSmartFacetFilteredAssetIds(trx, options, 'albums'))
         .where((eb) => {
-          const inAlbum = eb.exists(eb.selectFrom('album_asset').whereRef('album_asset.assetId', '=', 'asset.id'));
+          const inAlbum = inViewerAlbum(eb, options.authUserId ?? options.callerId);
           return filed ? inAlbum : eb.not(inAlbum);
         })
         .limit(1)

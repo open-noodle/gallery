@@ -473,7 +473,10 @@ describe(SearchRepository.name, () => {
       const sql = compileFilteredAssetIds(suggestions, { isNotInAlbum: true });
 
       expect(sql).toContain('"album_asset"');
-      expect(sql).toContain('not exists');
+      // #1162: no album the caller can see: neither shared with them nor linked to one of their spaces.
+      expect(sql).toMatch(/not \(\s*exists/);
+      expect(sql).toContain('"album_user"');
+      expect(sql).toContain('"shared_space_member"');
       expect(sql).toContain('"album_asset"."assetId" = "asset"."id"');
     });
 
