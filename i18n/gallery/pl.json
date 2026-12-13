@@ -2014,6 +2014,7 @@
   "settings_switching_inactive": "Aplikacja nie może jeszcze odczytać nazwy Wi-Fi, więc nie przełącza adresu.",
   "settings_switching_location_off": "Lokalizacja jest wyłączona na tym urządzeniu, więc Android nie podaje nazwy Wi-Fi.",
   "settings_sync_held": "Ta wersja aplikacji nie może odczytać części danych z Twojego serwera. Czekają one tam do aktualizacji aplikacji.",
+  "setup_pin_code_ios": "Ustaw kod PIN",
   "share_continues_in_background": "Przesyłanie będzie kontynuowane po zamknięciu tego okna.",
   "share_no_space": "Na tym urządzeniu brakuje miejsca, aby je przygotować.",
   "share_sign_in_first": "Najpierw otwórz aplikację i zaloguj się, a potem udostępnij ponownie.",
