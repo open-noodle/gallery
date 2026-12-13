@@ -2012,6 +2012,7 @@
   "settings_switching_inactive": "L’application n’est pas encore autorisée à lire le nom du Wi-Fi et ne change donc pas d’adresse.",
   "settings_switching_location_off": "La localisation est désactivée sur cet appareil ; Android ne communique donc pas le nom du Wi-Fi.",
   "settings_sync_held": "Cette version de l’application ne peut pas lire certaines données de votre serveur. Elles y attendent la mise à jour de l’application.",
+  "setup_pin_code_ios": "Définir un code PIN",
   "share_continues_in_background": "L'envoi continue après la fermeture de cette fenêtre.",
   "share_no_space": "Il n'y a pas assez d'espace sur cet appareil pour les préparer.",
   "share_sign_in_first": "Ouvrez d'abord l'application et connectez-vous, puis partagez à nouveau.",
