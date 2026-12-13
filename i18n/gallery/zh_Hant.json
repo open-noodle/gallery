@@ -2022,6 +2022,7 @@
   "settings_switching_inactive": "應用程式尚未獲准讀取 Wi-Fi 名稱，因此不會切換。",
   "settings_switching_location_off": "此裝置的定位已關閉，因此 Android 不提供 Wi-Fi 名稱。",
   "settings_sync_held": "此版本的應用程式無法讀取伺服器上的部分資料。更新應用程式前，這些資料會保留在伺服器上。",
+  "setup_pin_code_ios": "設定 PIN 碼",
   "share_continues_in_background": "關閉此視窗後，上傳會繼續進行。",
   "share_no_space": "此裝置空間不足，無法準備這些內容。",
   "share_sign_in_first": "請先開啟應用程式並登入，然後再次分享。",
