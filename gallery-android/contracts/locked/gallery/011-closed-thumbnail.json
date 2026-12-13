@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/assets/00000000-0000-4000-8000-000000000002/thumbnail",
+    "query": {
+      "size": "thumbnail",
+      "edited": true
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Not found or no asset.view access"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/api/auth/pin-code",
+    "body": {
+      "password": "password"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "User does not have a PIN code"
+    }
+  }
+}

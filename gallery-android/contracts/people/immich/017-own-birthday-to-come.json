@@ -1,0 +1,24 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/people/00000000-0000-4000-8000-000000000007",
+    "body": {
+      "birthDate": "2190-01-01"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Validation failed",
+      "errors": [
+        {
+          "code": "custom",
+          "path": [
+            "birthDate"
+          ],
+          "message": "Birth date cannot be in the future"
+        }
+      ]
+    }
+  }
+}

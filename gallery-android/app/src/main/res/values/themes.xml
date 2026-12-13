@@ -1,0 +1,6 @@
+<resources>
+  <!-- Compose paints everything; this is the window behind the first frame. -->
+  <style name="Theme.Gallery" parent="android:Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">@color/window</item>
+  </style>
+</resources>

@@ -30,6 +30,7 @@ admin.transcoding_realtime en:1b8ae0be
 admin.transcoding_realtime_resolutions_description en:26d56159
 admin.transcoding_realtime_video_codecs_description en:61569b61
 background_location_permission_content exclusive
+backup_options
 errors.error_adding_assets_to_album en:1a78b5aa
 errors.error_adding_users_to_album en:cf8abc6b
 errors.error_removing_assets_from_album en:0a555bcb
@@ -41,8 +42,10 @@ errors.unable_to_remove_album_users en:29a652f6
 errors.unable_to_save_album en:3b55f0df
 errors.unable_to_update_album_cover en:8e68c919
 errors.unable_to_update_album_info en:0ef54d40
+free_up_space
 load_more
 location_permission_content exclusive
+log_detail_title
 login_form_server_empty
 login_form_server_error
 login_has_been_disabled

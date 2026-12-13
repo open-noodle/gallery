@@ -1,0 +1,65 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-000000000007/people",
+    "query": {
+      "limit": "100",
+      "offset": "0",
+      "withHidden": false,
+      "type": "person"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      {
+        "id": "00000000-0000-4000-8000-00000000000f",
+        "spaceId": "00000000-0000-4000-8000-000000000007",
+        "name": "Bella",
+        "thumbnailPath": "",
+        "isHidden": false,
+        "birthDate": null,
+        "representativeFaceId": "00000000-0000-4000-8000-000000000014",
+        "representativeFaceSource": "auto",
+        "faceCount": 2,
+        "assetCount": 2,
+        "alias": null,
+        "createdAt": "2026-12-01T19:45:48.671Z",
+        "updatedAt": "2026-12-01T19:45:48.671Z",
+        "type": "person"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000012",
+        "spaceId": "00000000-0000-4000-8000-000000000007",
+        "name": "Spaniel",
+        "thumbnailPath": "",
+        "isHidden": false,
+        "birthDate": null,
+        "representativeFaceId": "00000000-0000-4000-8000-000000000015",
+        "representativeFaceSource": "auto",
+        "faceCount": 1,
+        "assetCount": 1,
+        "alias": null,
+        "createdAt": "2026-12-01T19:45:54.081Z",
+        "updatedAt": "2026-12-01T19:45:54.081Z",
+        "type": "pet"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000010",
+        "spaceId": "00000000-0000-4000-8000-000000000007",
+        "name": "",
+        "thumbnailPath": "",
+        "isHidden": false,
+        "birthDate": null,
+        "representativeFaceId": "00000000-0000-4000-8000-000000000016",
+        "representativeFaceSource": "auto",
+        "faceCount": 3,
+        "assetCount": 3,
+        "alias": null,
+        "createdAt": "2026-12-01T19:45:50.593Z",
+        "updatedAt": "2026-12-01T19:45:50.593Z",
+        "type": "person"
+      }
+    ]
+  }
+}

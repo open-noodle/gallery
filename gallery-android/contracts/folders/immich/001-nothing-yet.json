@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/view/folder/unique-paths"
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      "/data/upload/00000000-0000-4000-8000-000000000002/e5/cd"
+    ]
+  }
+}

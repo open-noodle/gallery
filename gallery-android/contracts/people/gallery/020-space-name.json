@@ -1,0 +1,28 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-000000000007/people/00000000-0000-4000-8000-00000000000f",
+    "body": {
+      "name": "Isabella"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "00000000-0000-4000-8000-00000000000f",
+      "spaceId": "00000000-0000-4000-8000-000000000007",
+      "name": "Isabella",
+      "thumbnailPath": "",
+      "isHidden": false,
+      "birthDate": null,
+      "representativeFaceId": "00000000-0000-4000-8000-000000000014",
+      "representativeFaceSource": "auto",
+      "faceCount": 2,
+      "assetCount": 2,
+      "alias": null,
+      "createdAt": "2026-12-01T19:45:09.651Z",
+      "updatedAt": "2026-12-01T19:45:18.158Z",
+      "type": "person"
+    }
+  }
+}

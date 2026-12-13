@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/shared-spaces",
+    "body": {
+      "name": "Short",
+      "description": "lived"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "message": "Cannot POST /api/shared-spaces"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-00000000000c/album-folders/00000000-0000-4000-8000-00000000000e"
+  },
+  "response": {
+    "status": 204
+  }
+}
