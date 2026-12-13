@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { infoPlist, PERMISSIONS } from './strings.mjs';
+import { infoPlist, PERMISSIONS, systemRecognises } from './strings.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -33,4 +33,10 @@ test('the system table quotes what it is given', () => {
 
 test('a locale without a text leaves it to English', () => {
   assert.equal(infoPlist({}), '');
+});
+
+test('the system is given folders only of the locales it recognises', () => {
+  // App Store Connect turns away a localisation folder it does not recognise (ITMS-90176): Northern Khmer's kxm was one.
+  assert.equal(systemRecognises('kxm'), false);
+  for (const tag of ['de', 'zh-Hans', 'pt-BR', 'sr-Latn', 'kab', 'lmo', 'swg']) assert.equal(systemRecognises(tag), true, tag);
 });
