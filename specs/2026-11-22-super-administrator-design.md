@@ -26,6 +26,8 @@ After testing Space management the owner chose (same day):
 - **Before and after.** An entry shows what changed from what (a member's role from Viewer to Editor, a date from 1970 to 1998), in the log and in the Space's own feed.
 - **Fully featured Spaces before the PR**, on web and on mobile: the people and face tools and linked libraries too.
 - **Owners see changes to their own items** on a page in their account settings, and get one notification per action (a bulk edit of 50 photos is one notification).
+- **People-list entries name the list.** Changes on a Space's People tab read "added a person to a Space's People list" with "On the People list: Gardener", so they are not mistaken for a member being added.
+- **Onboarding back button left as Immich has it.** On the last onboarding step (Mobile app) the back button names the step before it, which is now the super-administration step. Pressing Done marks the server onboarded first, which drops the server steps, so for a moment before the page changes the button names the previous user step instead. Stock Immich does the same with its Backup step. Fixing it would add logic to upstream's onboarding page, so it stays.
 
 ### Enabling it
 
