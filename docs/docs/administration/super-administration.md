@@ -63,4 +63,4 @@ Anyone who can change the server's OAuth settings could still sign in as a super
 
 ## Audit
 
-Every grant and revocation, and every change a super-administrator makes to another user's content, is recorded in the `super_administrator_audit` table with the acting account, the content owner, the photo, album or Space, the operation, what changed and the time. The [activity log](#activity-log) shows the same entries. Gallery refuses to roll back to an earlier release, or to [switch back to Immich](/guides/switch-back-to-immich), while that table has rows. Export it from PostgreSQL first, then clear it.
+Every grant and revocation, and every change a super-administrator makes to another user's content, is recorded in the `super_administrator_activity` table with the acting account, the content owner, the photo, album or Space, the operation, what changed and the time. The [activity log](#activity-log) shows the same entries. Gallery refuses to roll back to an earlier release, or to [switch back to Immich](/guides/switch-back-to-immich), while that table has rows. Export it from PostgreSQL first, then clear it.

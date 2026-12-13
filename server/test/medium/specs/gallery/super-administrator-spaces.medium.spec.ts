@@ -263,7 +263,7 @@ const normalized = (state: State) => ({
 
 const auditOf = (actorId: string) =>
   database
-    .selectFrom('super_administrator_audit')
+    .selectFrom('super_administrator_activity')
     .select(['operation', 'ownerId', 'targetId', 'details'])
     .where('actorId', '=', actorId)
     .where('operation', 'not like', 'role.%')
