@@ -101,7 +101,7 @@ void main() {
 
     final problems = <String>[];
     final unmappedSeen = <String>{};
-    for (final type in SyncEntityType.values) {
+    for (final type in recordedEntityTypes) {
       final kind = kindOf(type)!;
       if (kind == 'empty') {
         continue;

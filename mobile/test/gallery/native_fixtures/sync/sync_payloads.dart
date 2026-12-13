@@ -5,6 +5,54 @@
 // the same bytes.
 import 'package:openapi/api.dart';
 
+/// The space people sync types of gallery 1379. Only the native apps request and store them: the Flutter app that records
+/// these fixtures never asks for them (`intentionallyUnhandled` in sync_stream_service_test.dart) and drops their lines as
+/// unknown, so it cannot compute what they should leave behind. The recordings therefore leave them out, which is what the
+/// native runners expect (iOS `SyncFixtureTests.theRecordingsHaveRowsForEveryTableThereIs`); the native apps test them in
+/// their own suites (iOS `SyncHeldTests` and `SpacePeopleSyncTests`).
+const nativeOnlyRequestTypes = {
+  SyncRequestType.sharedSpacePeopleV1,
+  SyncRequestType.sharedSpaceAssetFacesV1,
+  SyncRequestType.sharedSpacePersonFacesV1,
+  SyncRequestType.sharedSpacePersonAliasesV1,
+  SyncRequestType.spacePersonFavoritesV1,
+};
+
+/// The entity types the [nativeOnlyRequestTypes] bring.
+const nativeOnlyEntityTypes = {
+  SyncEntityType.sharedSpacePersonV1,
+  SyncEntityType.sharedSpacePersonBackfillV1,
+  SyncEntityType.sharedSpacePersonDeleteV1,
+  SyncEntityType.sharedSpaceAssetFaceCreateV1,
+  SyncEntityType.sharedSpaceAssetFaceUpdateV1,
+  SyncEntityType.sharedSpaceAssetFaceBackfillV1,
+  SyncEntityType.sharedSpacePersonFaceV1,
+  SyncEntityType.sharedSpacePersonFaceBackfillV1,
+  SyncEntityType.sharedSpacePersonFaceDeleteV1,
+  SyncEntityType.sharedSpacePersonAliasV1,
+  SyncEntityType.sharedSpacePersonAliasDeleteV1,
+  SyncEntityType.faceIdentityFavoriteV1,
+  SyncEntityType.faceIdentityFavoriteDeleteV1,
+  SyncEntityType.personIdentityV1,
+  SyncEntityType.personIdentityDeleteV1,
+};
+
+/// The tables the [nativeOnlyEntityTypes] fill. Flutter has none of them, so the committed canonical schema carries them
+/// for the native apps on top of what the Dart code exports.
+const nativeOnlyTables = [
+  'shared_space_person',
+  'shared_space_person_face',
+  'shared_space_person_alias',
+  'face_identity_favorite',
+  'person_identity',
+];
+
+/// Every entity type the Flutter app records: all of them but the [nativeOnlyEntityTypes].
+final recordedEntityTypes = SyncEntityType.values.where((t) => !nativeOnlyEntityTypes.contains(t)).toList();
+
+/// Every request type the Flutter app can be asked about: all of them but the [nativeOnlyRequestTypes].
+final recordedRequestTypes = SyncRequestType.values.where((t) => !nativeOnlyRequestTypes.contains(t)).toList();
+
 /// The DTO each entity type decodes to, by regular expression on the enum name. First match wins.
 final _kindRules = <(RegExp, String)>[
   (RegExp(r'^sync(Ack|Reset|Complete)V1$'), 'empty'),

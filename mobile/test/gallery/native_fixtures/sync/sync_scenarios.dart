@@ -221,7 +221,7 @@ List<Line> everyTypeStream({bool updated = false}) {
     return 70;
   }
 
-  final types = SyncEntityType.values.toList()
+  final types = recordedEntityTypes.toList()
     ..sort((a, b) => phase(a) != phase(b) ? phase(a).compareTo(phase(b)) : a.name.compareTo(b.name));
   return [
     // The partner row needs both users; the own user's row is the one extra line.
@@ -254,7 +254,7 @@ Map<String, Object?> _gone(Map<String, Object?> data) => {
 // --- the scenarios -------------------------------------------------------------------------------------------------
 
 List<Scenario> buildScenarios() {
-  final fullDeclared = SyncRequestType.values.map((t) => t.toJson()).toList();
+  final fullDeclared = recordedRequestTypes.map((t) => t.toJson()).toList();
   return [
     Scenario(
       'fresh_sync_basics',
@@ -533,7 +533,7 @@ List<Scenario> buildScenarios() {
   ];
 }
 
-List<String> fullDeclaredTypes() => SyncRequestType.values.map((t) => t.toJson()).toList();
+List<String> fullDeclaredTypes() => recordedRequestTypes.map((t) => t.toJson()).toList();
 
 List<Line> _pruneWorld() => [
   ..._users(),
