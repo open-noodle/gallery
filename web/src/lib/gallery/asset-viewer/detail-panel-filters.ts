@@ -2,7 +2,7 @@ import type { FilterState } from '#lib/components/filter-panel/filter-panel.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { getCameraName } from '#lib/utils/camera-utils.ts';
 import { buildContextualMapUrl } from '#lib/utils/filter-target.ts';
-import type { AssetResponseDto } from '@immich/sdk';
+import { AlbumUserRole, type AlbumResponseDto, type AssetResponseDto } from '@immich/sdk';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 
@@ -39,6 +39,23 @@ export const lensFilter = ({ exifInfo }: AssetResponseDto) =>
 /** Offered even for an empty name: the owner id is the filter, not the name. */
 export const ownerFilter = ({ owner }: AssetResponseDto): ValueFilter | undefined =>
   owner && { value: owner.name ?? '', patch: { ownerId: owner.id } };
+
+/**
+#874: upstream shows "Shared by", and with it the owner filter, only when the album has members
+besides its owner (`albumUsers.length > 1`). A space album can hold several people's photos with
+no album members at all: its contributors are space members, and a reader who reaches it only
+through the space gets `albumUsers` cut down to the owner (security-8). There, a photo owned by
+someone other than the album owner proves the album spans more than one owner, and
+`contributorCounts` (sent to viewers with direct access) says the same. A shared link sends no
+`albumUsers`, so it never qualifies.
+*/
+export const showsSpaceAlbumOwnerRow = (album: AlbumResponseDto | null | undefined, asset: AssetResponseDto) => {
+  if (!album || !asset.owner || album.albumUsers.length !== 1) {
+    return false;
+  }
+  const albumOwner = album.albumUsers.find(({ role }) => role === AlbumUserRole.Owner) ?? album.albumUsers[0];
+  return asset.owner.id !== albumOwner.user.id || (album.contributorCounts?.length ?? 0) > 1;
+};
 
 /**
 #767 class — the embedded map's "open in map view" control used to call Route.map({...latlng})

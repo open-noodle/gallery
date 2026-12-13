@@ -9,6 +9,7 @@
   import AppearsInAlbum from '#lib/gallery/asset-viewer/AppearsInAlbum.svelte';
   import FilterValue from '#lib/gallery/asset-viewer/FilterValue.svelte';
   import MapProviderLinks from '#lib/gallery/asset-viewer/MapProviderLinks.svelte';
+  import SpaceAlbumOwnerRow from '#lib/gallery/asset-viewer/SpaceAlbumOwnerRow.svelte';
   import SpacePeopleSidePanel from '#lib/gallery/asset-viewer/SpacePeopleSidePanel.svelte';
   import { useAssetSpace } from '#lib/gallery/asset-viewer/asset-space.ts';
   import {
@@ -353,6 +354,7 @@
       </div>
     </section>
   {/if}
+  <SpaceAlbumOwnerRow {asset} {currentAlbum} />
 
   {#if albums.length > 0}
     <section class="p-6 dark:text-immich-dark-fg">
