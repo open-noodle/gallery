@@ -4,6 +4,8 @@
   },
   "buy": "Soutenir Noodle Gallery",
   "install_app_title": "Installer Noodle Gallery",
+  "intent_upload_to_app": "Envoyer vers Noodle Gallery",
+  "intent_view_in_app": "Voir dans Noodle Gallery",
   "my_immich_description": "Copier un lien vers cette page",
   "my_immich_title": "Lien de la page",
   "purchase_activated_subtitle": "Merci de soutenir Noodle Gallery et les logiciels open source",

@@ -1,0 +1,19 @@
+{
+  "smartSearch": false,
+  "facialRecognition": false,
+  "duplicateDetection": false,
+  "map": true,
+  "reverseGeocoding": true,
+  "importFaces": false,
+  "sidecar": true,
+  "search": true,
+  "trash": true,
+  "oauth": true,
+  "oauthAutoLaunch": false,
+  "ocr": false,
+  "passwordLogin": true,
+  "configFile": false,
+  "email": false,
+  "realtimeTranscoding": false,
+  "peopleStatistics": false
+}

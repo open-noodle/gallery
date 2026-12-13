@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/shared-spaces"
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "message": "Cannot GET /api/shared-spaces"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-00000000000c/people",
+    "query": {
+      "limit": "100",
+      "offset": "0",
+      "withHidden": false,
+      "type": "pet"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": []
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/shared-spaces",
+    "body": {
+      "name": "Short",
+      "description": "lived"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "00000000-0000-4000-8000-00000000000d",
+      "name": "Short",
+      "description": "lived",
+      "createdById": "00000000-0000-4000-8000-000000000001",
+      "createdAt": "2026-12-01T18:35:06.452Z",
+      "updatedAt": "2026-12-01T18:35:06.452Z",
+      "thumbnailAssetId": null,
+      "thumbnailCropY": null,
+      "color": "primary",
+      "faceRecognitionEnabled": true,
+      "petsEnabled": true,
+      "lastActivityAt": null
+    }
+  }
+}

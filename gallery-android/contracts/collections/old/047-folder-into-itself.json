@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-00000000000c/album-folders/00000000-0000-4000-8000-000000000008",
+    "body": {
+      "parentId": "00000000-0000-4000-8000-000000000008"
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "message": "Cannot PATCH /api/shared-spaces/00000000-0000-4000-8000-00000000000c/album-folders/00000000-0000-4000-8000-000000000008"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+*.apk
+*.aab
+.idea/
+hs_err_pid*.log
+replay_pid*.log
+__pycache__/
+# What a failed benchmark run logged: for looking, never a result (README.md, "Performance gate").
+bench/results/**/*.failed.txt

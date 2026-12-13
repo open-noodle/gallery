@@ -1,0 +1,34 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-00000000000c",
+    "body": {
+      "name": "The family"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "00000000-0000-4000-8000-00000000000c",
+      "name": "The family",
+      "description": null,
+      "createdById": "00000000-0000-4000-8000-000000000001",
+      "createdAt": "2026-12-01T18:34:56.833Z",
+      "updatedAt": "2026-12-01T18:34:56.853Z",
+      "thumbnailAssetId": null,
+      "thumbnailCropY": null,
+      "color": "primary",
+      "faceRecognitionEnabled": true,
+      "petsEnabled": true,
+      "lastActivityAt": null,
+      "memberManagement": {
+        "editorsCanAddMembers": null,
+        "editorsCanChangeRoles": null,
+        "serverEditorsCanAddMembers": false,
+        "serverEditorsCanChangeRoles": false,
+        "canAddMembers": true,
+        "canChangeRoles": true
+      }
+    }
+  }
+}

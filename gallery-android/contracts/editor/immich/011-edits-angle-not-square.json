@@ -1,0 +1,43 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/assets/00000000-0000-4000-8000-000000000003/edits",
+    "body": {
+      "edits": [
+        {
+          "action": "rotate",
+          "parameters": {
+            "angle": 45
+          }
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Validation failed",
+      "errors": [
+        {
+          "code": "custom",
+          "path": [
+            "edits",
+            0,
+            "parameters",
+            "angle"
+          ],
+          "message": "Angle must be one of the following values: 0, 90, 180, 270"
+        },
+        {
+          "code": "custom",
+          "path": [
+            "edits",
+            0,
+            "parameters"
+          ],
+          "message": "Invalid parameters for action 'rotate', expecting keys: angle"
+        }
+      ]
+    }
+  }
+}

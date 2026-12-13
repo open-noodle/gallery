@@ -1,0 +1,63 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/people",
+    "query": {
+      "withSharedSpaces": true,
+      "withHidden": false,
+      "page": "1",
+      "size": "1000",
+      "type": "pet"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "total": 2,
+      "hidden": 0,
+      "hasNextPage": false,
+      "people": [
+        {
+          "id": "00000000-0000-4000-8000-00000000000e",
+          "name": "Rex",
+          "birthDate": null,
+          "thumbnailPath": "/data/thumbs/00000000-0000-4000-8000-000000000001/6e/2e/00000000-0000-4000-8000-00000000000e.jpeg",
+          "isHidden": false,
+          "isFavorite": false,
+          "updatedAt": "2026-12-01T19:45:03.547Z",
+          "primaryProfile": {
+            "type": "user-person",
+            "id": "00000000-0000-4000-8000-00000000000e"
+          },
+          "filterId": "person:00000000-0000-4000-8000-00000000000e",
+          "numberOfAssets": 1,
+          "type": "pet",
+          "species": null,
+          "otherPeople": [],
+          "sharedBy": [],
+          "sharedWith": []
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000012",
+          "name": "Spaniel",
+          "birthDate": null,
+          "thumbnailPath": "",
+          "isHidden": false,
+          "updatedAt": "2026-12-01T19:45:15.627Z",
+          "primaryProfile": {
+            "type": "space-person",
+            "id": "00000000-0000-4000-8000-000000000012",
+            "spaceId": "00000000-0000-4000-8000-000000000007"
+          },
+          "filterId": "space-person:00000000-0000-4000-8000-000000000012",
+          "numberOfAssets": 1,
+          "type": "pet",
+          "species": null,
+          "otherPeople": [],
+          "sharedBy": [],
+          "sharedWith": []
+        }
+      ]
+    }
+  }
+}

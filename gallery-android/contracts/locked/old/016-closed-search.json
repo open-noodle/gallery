@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/search/metadata",
+    "body": {
+      "size": 10
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "albums": {
+        "total": 0,
+        "count": 0,
+        "items": [],
+        "facets": []
+      },
+      "assets": {
+        "total": 0,
+        "count": 0,
+        "items": [],
+        "facets": [],
+        "nextPage": null
+      }
+    }
+  }
+}

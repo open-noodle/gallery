@@ -1,0 +1,158 @@
+---
+sidebar_position: 1
+title: Native apps (beta)
+---
+
+export const Shots = ({ children }) => <div className="flex flex-wrap gap-6 items-start my-4">{children}</div>;
+
+export const Shot = ({ src, caption }) => (
+  <figure className="m-0" style={{ width: 240 }}>
+    <img src={src} alt={caption} />
+    <figcaption className="text-sm text-center mt-1">{caption}</figcaption>
+  </figure>
+);
+
+# The native iPhone and Android apps (beta)
+
+Gallery has new mobile apps: one written for iPhone and iPad in Swift, and one written for Android in Kotlin. They do what
+the current [mobile app](/features/mobile-app) does, and they are built to stay fast with very large libraries, to back up
+reliably in the background, and to tell you plainly when something needs you.
+
+:::info Beta
+The native apps are in beta. They are handed to testers through TestFlight (iPhone and iPad) and Google Play's testing
+track (Android). The versions in the App Store and on Google Play are still the current mobile app, which stays available
+until the native apps replace it.
+:::
+
+These pages describe the native apps:
+
+- [Getting around](/features/native-apps/using-the-apps): the tab bar, the library, the viewer, albums, Spaces, people, places and memories.
+- [Search](/features/native-apps/search): the search field, quick filters and the Filters page.
+- [Backup](/features/native-apps/backup): what is backed up, when, and what the app tells you.
+- [Settings and customising](/features/native-apps/settings): every settings page, and what you can arrange.
+- [FAQ](/features/native-apps/faq): questions from people switching from the current app or from Immich.
+
+<Shots>
+  <Shot src={require('./img/ios-library.webp').default} caption="iPhone: Library" />
+  <Shot src={require('./img/android-library.webp').default} caption="Android: Library" />
+</Shots>
+
+## Getting the beta
+
+The native apps are released into the same store apps as the current mobile app, **Noodle Gallery**. When you are a
+tester, your next update from TestFlight or from Google Play's testing track is the native app, and it replaces the current
+app on that device.
+
+- **iPhone and iPad:** join the TestFlight beta: **[TestFlight invitation link to be added]**.
+- **Android:** join the testing track on Google Play: **[Google Play testing link to be added]**.
+
+|                 | Needs                                                                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| iPhone and iPad | iOS 26.5 or later. Uploads that iOS runs while the app is closed need iOS 27 (see [Backup](/features/native-apps/backup#iphone-and-ipad)). |
+| Android         | Android 11 or later.                                                                                                                       |
+
+## Switching from the current app
+
+The native app is a new app inside, so nothing is carried over from the current app on your phone:
+
+1. **Sign in again.** Enter your server address and sign in, as on a new phone. Your photos, albums and Spaces are on the
+   server and appear as soon as the app has synced.
+2. **Choose what to back up again.** On Android the camera folder is picked already; on iPhone and iPad you pick the albums
+   yourself. See [Backup](/features/native-apps/backup).
+3. **Let the first backup check your library.** The app reads every photo you chose once, to see whether your server already
+   has it. Photos the server already has are not uploaded again, whichever app or device uploaded them. On a large library
+   this check takes a while; Backup shows it as "Checking what your server already has" (Android) or "Preparing _N_ photos"
+   (iPhone and iPad).
+
+Settings such as the theme or the photo grid are also new, so set them again in [Settings](/features/native-apps/settings).
+
+### Going back to the current app
+
+Nothing on your server changes when you switch, so you can go back at any time:
+
+- **iPhone and iPad:** delete the beta app, then install Noodle Gallery from the App Store.
+- **Android:** leave the testing programme on the app's Google Play page, uninstall the app, then install Noodle Gallery
+  from Google Play again. Android does not install an older build over a newer one, so the uninstall is needed.
+
+Deleting the app removes only what it kept on the phone (its sign-in, its settings and its cached thumbnails). The photos in
+your phone's own library stay where they are.
+
+## Signing in
+
+<Shots>
+  <Shot src={require('./img/ios-sign-in.webp').default} caption="iPhone: the first page" />
+  <Shot src={require('./img/android-sign-in-password.webp').default} caption="Android: signing in" />
+  <Shot src={require('./img/android-plain-http.webp').default} caption="Android: an address without https" />
+</Shots>
+
+1. Enter your **server address**, the one you use in the browser, for example `https://photos.example.com` or
+   `http://192.168.1.20:2283`. You do not need to add `/api`.
+   - Without `http://` or `https://`, the app tries `https://` first. The iPhone app then tries `http://` if that fails.
+   - A port you do not type is the usual one for the scheme (443 for https, 80 for http), so type `:2283` if your server uses it.
+2. Sign in with your **email and password**, or with the **OAuth** button if your server offers one. The button shows the
+   text your server's administrator chose.
+
+What else you may see:
+
+- **Connection not encrypted.** An address with plain `http://` is fine at home, but the app asks once whether to go on,
+  because others on the same network could read what you send, including your password. Choose **Go on anyway** (Android) or
+  **Continue** (iPhone) to sign in.
+- **This network is new to the app.** If you signed in over plain `http://` and the phone moves to another network, the
+  account sheet asks before it sends anything there: **Use it on this network**.
+- **Is this the same server?** When you sign in as the same person at a different address, the app asks whether it is the
+  same server. Answer **Same server** and your backup choices carry on there.
+- **Local network (iPhone).** iOS asks whether the app may find devices on your local network. Allow it if your server is at
+  home; if you said no, the app tells you and offers **Open settings**.
+- **Try Demo** signs in to the public demo server, to look around without a server of your own.
+- **Settings** (iPhone) or **More options** (Android) opens the app's settings before signing in, for example to add custom
+  proxy headers or a client certificate (see [Advanced](/features/native-apps/settings#advanced)).
+
+On Android, the first sign-in also asks for access to your photos, for permission to show notifications (so backup can tell
+you when it stops), and for the place where photos were taken (Android hides it from apps unless you allow it, and without it
+your server would receive the photos without their location).
+
+<Shots>
+  <Shot src={require('./img/android-photo-access.webp').default} caption="Android: access to your photos" />
+  <Shot src={require('./img/android-session-ended.webp').default} caption="Android: the server ended the session" />
+</Shots>
+
+### When the server ends your session
+
+If your session ends on the server (for example, you signed out of all devices in the web app, or an administrator removed
+the session), the app opens its first page with **Please sign in again** (Android) or **Your session has ended. Please sign
+in again.** (iPhone and iPad). Nothing on the phone is lost. Backup waits until you are back, and if backup is on, the app
+also sends a notification saying so. Sign in again and everything carries on.
+
+A proxy in front of your server that turns a request away does not end your session; only your Gallery server can.
+
+## Which servers they work with
+
+The native apps work with any Gallery server and with a stock Immich server. Neither app refuses to sign in because of a
+version; at most it shows a warning such as "The server is too old for this app. Please update the server."
+
+| Server                 | What you get                                                                                                                                                                                                                      |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Current Gallery server | Everything described on these pages.                                                                                                                                                                                              |
+| Older Gallery server   | Everything that server can do. What came later stays hidden until the server is updated. The Android app says so on the sign-in page: "This server is a bit older".                                                               |
+| Stock Immich server    | Photos, albums, people, the map, memories and backup. Spaces and other things that only Gallery servers have are hidden, and search has fewer filters. The Android app says so on the sign-in page: "This is a server of Immich". |
+
+Some features also depend on your server's settings: the map, Smart Search, the trash and the Data Saver for videos only
+appear when the server offers them.
+
+## Where iPhone and Android differ
+
+The two apps share their design, their words and their behaviour, so the rest of these pages describe both. Where they differ
+it matters mostly for backup, because iOS and Android let apps work in the background in different ways.
+
+|                                   | iPhone and iPad                                                                                                                        | Android                                                                                                      |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| What is backed up at first        | Nothing until you pick albums                                                                                                          | The camera folder is picked already                                                                          |
+| Background backup                 | Short runs that iOS schedules, a longer run when you tap **Back up now**, and on iOS 27 uploads that iOS sends while the app is closed | Jobs that Android runs when new photos arrive, every few hours, and while charging                           |
+| Very large videos                 | Sent by iOS in the background                                                                                                          | Finished in a long-running transfer the next time you open the app, if background jobs could not finish them |
+| Live Photos and motion photos     | Photo and motion uploaded together; a Live Photo whose motion cannot be read waits for your choice                                     | A motion photo is one file and is uploaded as it is                                                          |
+| What "needs your attention"       | Live Photos whose motion cannot be read                                                                                                | Photos whose copy on the server is in the server's trash                                                     |
+| Address switching (home and away) | Not available                                                                                                                          | **Networking** in Settings                                                                                   |
+| Sharing from other apps           | Uploads the shared photos                                                                                                              | Uploads the shared photos, and can add them to an album or Space                                             |
+| Search after being offline        | Tap **Retry**                                                                                                                          | Searches again by itself when the server is back                                                             |
+
+Each of these is described on the page it belongs to.
