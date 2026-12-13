@@ -115,10 +115,10 @@ store. Promoting a build to the App Store is manual.
 
 ## Known issues
 
-- **Load-only test stalls, unexplained:** now and then a request to a local fake server gets no answer for the full 60 s
-  (`aQuestionOfAnOAuthAttemptIsOverOnceSomeoneElseSignedIn`, earlier a fake-proxy and an upload test), and once on CI the raw
-  server in `AttackServerTests.anAnswerThatNeverEndsIsCutOff` did not see the connection end within 8 s. Each passes alone in
-  well under a second.
+- **Upload progress under load:** about one run in 60 of `theBodyArrivesWholeWithItsLengthAndEverythingTheSessionCarries`, with
+  the machine busy, the last progress report is short of the whole body although the body arrived whole. Not yet looked into.
+  The fake servers no longer stall under load: every connection of theirs is started with `NWConnection.begin(on:)` and every
+  connection they make onward with `NWConnection.open` (`Tests/CoreHTTPTests/Support/LocalServer.swift`, where the reasons are).
 - **Memory of a first sync** varies widely between runs on a busy Mac (`SyncScaleTests` records it as a known issue);
   probably `URLSession` holding more than it should while the database writes. Not yet measured on a device.
 - Upload marks on grid tiles are not wired: `CoreAPI.TileUpload` and `FeaturePhotos.TileUpload` are two different types.
