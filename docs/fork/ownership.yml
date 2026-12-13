@@ -62,6 +62,8 @@ features:
       - web/test/medium/specs/gallery/super-administration.spec.ts
     upstream_extension_paths:
       - docs/docs/administration/server-commands.md
+      - docs/docs/administration/user-management.mdx
+      - e2e/src/specs/web/auth.e2e-spec.ts
       - server/src/commands/index.ts
       - server/src/controllers/index.spec.ts
       - server/src/repositories/access.repository.ts

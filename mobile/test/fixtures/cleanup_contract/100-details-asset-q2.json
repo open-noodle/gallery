@@ -14,6 +14,7 @@
   "response": {
     "body": {
       "canEdit": true,
+      "canManage": true,
       "checksum": "7V/icPiznwUMte5OqoZddyQUPyQ=",
       "createdAt": "2000-01-01T00:00:00.000Z",
       "duplicateId": null,
