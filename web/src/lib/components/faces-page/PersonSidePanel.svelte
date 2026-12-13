@@ -3,6 +3,8 @@
   import OnEvents from '#lib/components/OnEvents.svelte';
   import { timeBeforeShowLoadingSpinner } from '#lib/constants.ts';
   import { offerVideoFaceCombine } from '#lib/gallery/asset-viewer/video-face-combine-offer.ts';
+  import NewPersonName from '#lib/gallery/people/NewPersonName.svelte';
+  import { stageNewPersonName } from '#lib/gallery/people/new-person-name.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { eventManager } from '#lib/managers/event-manager.svelte.ts';
   import { languageManager } from '#lib/managers/language-manager.svelte.ts';
@@ -39,6 +41,7 @@
   const peopleWithFaces = $derived(query.data ?? []);
   let selectedPersonToReassign: Record<string, PersonResponseDto> = $state({});
   let selectedPersonToCreate: Record<string, string> = $state({});
+  let selectedPersonNameToCreate: Record<string, string> = $state({});
   let editedFace: AssetFaceResponseDto | undefined = $state();
 
   // loading spinners
@@ -78,6 +81,7 @@
     if (Object.hasOwn(selectedPersonToCreate, id)) {
       delete selectedPersonToCreate[id];
     }
+    delete selectedPersonNameToCreate[id];
   };
 
   const handleEditFaces = async () => {
@@ -91,7 +95,9 @@
           let personId = selectedPersonToReassign[personWithFace.id]?.id;
 
           if (!personId && Object.hasOwn(selectedPersonToCreate, personWithFace.id)) {
-            const data = await createPerson({ personCreateDto: {} });
+            const data = await createPerson({
+              personCreateDto: { name: selectedPersonNameToCreate[personWithFace.id] },
+            });
             peopleToCreate.push(data.id);
             personId = data.id;
           }
@@ -132,9 +138,10 @@
     }
   };
 
-  const handleCreatePerson = (newFeaturePhoto: string | null) => {
+  const handleCreatePerson = (newFeaturePhoto: string | null, name?: string) => {
     if (newFeaturePhoto && editedFace) {
       selectedPersonToCreate[editedFace.id] = newFeaturePhoto;
+      stageNewPersonName(selectedPersonNameToCreate, editedFace.id, name);
     }
     showSelectedFaces = false;
   };
@@ -302,7 +309,9 @@
                 {/if}
               </div>
 
-              {#if !Object.hasOwn(selectedPersonToCreate, face.id)}
+              {#if selectedPersonNameToCreate[face.id]}
+                <NewPersonName name={selectedPersonNameToCreate[face.id]} />
+              {:else if !Object.hasOwn(selectedPersonToCreate, face.id)}
                 <p class="relative mt-1 truncate font-medium" title={personName}>
                   {#if selectedPersonToReassign[face.id]?.id}
                     {selectedPersonToReassign[face.id]?.name}
