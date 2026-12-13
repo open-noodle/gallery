@@ -3,6 +3,7 @@ import { AssetStatus, TimeBucketSize } from 'src/enum.js';
 import { withAlbumStackCollapse } from 'src/gallery/utils/album-stack-collapse.js';
 import { withOwnArchiveOnly } from 'src/gallery/utils/favorites-scope.js';
 import { withLibraryView } from 'src/gallery/utils/library-view.js';
+import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
 import { getBoundingCircle, withBoundingBox, type TimeBucketOptions } from 'src/repositories/asset.repository.js';
 import { DB } from 'src/schema/index.js';
 import { withAssetFilter } from 'src/utils/asset-filter.js';
@@ -166,15 +167,10 @@ export function withTimeBucketAssetFilters<O>(
           ),
       )
       .$if(!!options.isNotInAlbum && !options.albumId, (qb) =>
-        qb.where((eb) =>
-          eb.not(eb.exists((eb) => eb.selectFrom('album_asset').whereRef('album_asset.assetId', '=', 'asset.id'))),
-        ),
+        // #1162: albums the caller can see, not any album.
+        qb.where((eb) => eb.not(inViewerAlbum(eb, options.authUserId))),
       )
-      .$if(!!options.isInAlbum && !options.albumId, (qb) =>
-        qb.where((eb) =>
-          eb.exists((eb) => eb.selectFrom('album_asset').whereRef('album_asset.assetId', '=', 'asset.id')),
-        ),
-      )
+      .$if(!!options.isInAlbum && !options.albumId, (qb) => qb.where((eb) => inViewerAlbum(eb, options.authUserId)))
       .$if(!!options.spaceId, (qb) =>
         qb.where((eb) =>
           // Fork RBAC (Fix A): the space-membership predicate is intersected with an

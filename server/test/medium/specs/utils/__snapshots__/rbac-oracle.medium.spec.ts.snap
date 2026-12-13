@@ -8870,7 +8870,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "availability": {
         "hasAssets": true,
         "hasAssetsInAlbum": true,
-        "hasAssetsNotInAlbum": true,
+        "hasAssetsNotInAlbum": false,
         "hasCameras": true,
         "hasFavorites": true,
         "hasImages": true,
@@ -9141,7 +9141,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "availability": {
         "hasAssets": true,
         "hasAssetsInAlbum": true,
-        "hasAssetsNotInAlbum": true,
+        "hasAssetsNotInAlbum": false,
         "hasCameras": true,
         "hasFavorites": true,
         "hasImages": true,
@@ -9229,7 +9229,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
     "photos": {
       "availability": {
         "hasAssets": true,
-        "hasAssetsInAlbum": true,
+        "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasCameras": true,
         "hasFavorites": true,
@@ -9485,7 +9485,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "availability": {
         "hasAssets": true,
         "hasAssetsInAlbum": true,
-        "hasAssetsNotInAlbum": true,
+        "hasAssetsNotInAlbum": false,
         "hasCameras": true,
         "hasFavorites": false,
         "hasImages": true,
@@ -9692,7 +9692,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "availability": {
         "hasAssets": true,
         "hasAssetsInAlbum": true,
-        "hasAssetsNotInAlbum": true,
+        "hasAssetsNotInAlbum": false,
         "hasCameras": true,
         "hasFavorites": true,
         "hasImages": true,
@@ -9867,7 +9867,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "availability": {
         "hasAssets": true,
         "hasAssetsInAlbum": true,
-        "hasAssetsNotInAlbum": true,
+        "hasAssetsNotInAlbum": false,
         "hasCameras": true,
         "hasFavorites": false,
         "hasImages": true,
@@ -10138,7 +10138,7 @@ exports[`viewer-scope RBAC oracle > search options with counts 1`] = `
       "availability": {
         "hasAssets": true,
         "hasAssetsInAlbum": true,
-        "hasAssetsNotInAlbum": true,
+        "hasAssetsNotInAlbum": false,
         "hasCameras": true,
         "hasFavorites": true,
         "hasImages": true,
@@ -11876,7 +11876,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceHidden",
           "stackAsset",
         ],
-        "hasAssetsInAlbum": true,
+        "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
         "hasUnnamedPeople": false,
@@ -11971,7 +11971,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "spaceHidden",
           "stackAsset",
         ],
-        "hasAssetsInAlbum": true,
+        "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
         "hasUnnamedPeople": false,
@@ -12038,7 +12038,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "dupAsset2",
           "ownAsset",
         ],
-        "hasAssetsInAlbum": true,
+        "hasAssetsInAlbum": false,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
         "hasUnnamedPeople": false,
@@ -12386,7 +12386,7 @@ exports[`viewer-scope RBAC oracle > search suggestions and filter facets 1`] = `
           "contributedAsset",
           "editorAsset",
         ],
-        "hasAssetsInAlbum": false,
+        "hasAssetsInAlbum": true,
         "hasAssetsNotInAlbum": true,
         "hasFavorites": true,
         "hasUnnamedPeople": false,
