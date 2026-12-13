@@ -1103,3 +1103,19 @@ where
   and "primary"."visibility" != $2
   and "owner"."status" = $3
   and "owner"."deletedAt" is null
+
+-- AccessRepository.superAdministrator.getAssetValues
+select
+  "asset"."id",
+  "asset"."visibility",
+  "asset_exif"."dateTimeOriginal",
+  "asset_exif"."timeZone",
+  "asset_exif"."description",
+  "asset_exif"."latitude",
+  "asset_exif"."longitude",
+  "asset_exif"."rating"
+from
+  "asset"
+  left join "asset_exif" on "asset_exif"."assetId" = "asset"."id"
+where
+  "asset"."id" in ($1)
