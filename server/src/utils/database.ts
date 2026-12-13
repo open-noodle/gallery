@@ -49,6 +49,7 @@ import {
 } from 'src/gallery/utils/database.js';
 import { personSidecarColumns } from 'src/gallery/utils/person-sidecar.js';
 import { isExpectedSearchOptionsProbeTimeout } from 'src/gallery/utils/search-options-probe.js';
+import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
 import {
   AssetSearchBuilderOptions,
   AssetSearchBuilderV3Options,
@@ -702,10 +703,10 @@ export function searchAssetBuilderLegacy(kysely: Kysely<DB>, options: AssetSearc
       qb.where('asset.livePhotoVideoId', options.isMotion ? 'is not' : 'is', null),
     )
     .$if(!!options.isNotInAlbum && (!options.albumIds || options.albumIds.length === 0), (qb) =>
-      qb.where((eb) => eb.not(eb.exists((eb) => eb.selectFrom('album_asset').whereRef('assetId', '=', 'asset.id')))),
+      qb.where((eb) => eb.not(inViewerAlbum(eb, options.authUserId))),
     )
     .$if(!!options.isInAlbum && (!options.albumIds || options.albumIds.length === 0), (qb) =>
-      qb.where((eb) => eb.exists((eb) => eb.selectFrom('album_asset').whereRef('assetId', '=', 'asset.id'))),
+      qb.where((eb) => inViewerAlbum(eb, options.authUserId)),
     )
     .$if(options.withStacked === false, (qb) => qb.where('asset.stackId', 'is', null))
     .$if(!!options.withExif, withExifInner)
