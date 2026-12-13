@@ -27,11 +27,11 @@ void main() {
   test('every SyncEntityType has a payload kind, and its line decodes with the real decoder', () async {
     final h = await SyncHarness.create();
     addTearDown(h.dispose);
-    final missing = SyncEntityType.values.where((t) => kindOf(t) == null).map((t) => t.name).toList();
+    final missing = recordedEntityTypes.where((t) => kindOf(t) == null).map((t) => t.name).toList();
     expect(missing, isEmpty, reason: 'entity types without a payload kind');
     // The real parser throws on a line it cannot decode, so one stream of one line per type proves every default payload.
     // (Each call runs against an empty database, so a line that needs a parent row may fail on a foreign key.)
-    for (final type in SyncEntityType.values) {
+    for (final type in recordedEntityTypes) {
       final result = await h.sync([
         ndjson([Line(type)]),
         if (type == SyncEntityType.syncResetV1) '',
@@ -45,6 +45,31 @@ void main() {
     }
   });
 
+  test('the Flutter app skips every native-only type, and never asks for one', () async {
+    for (final type in nativeOnlyEntityTypes) {
+      final h = await SyncHarness.create();
+      addTearDown(h.dispose);
+      // A skipped line is never decoded, so an empty payload goes through; one the app handled would be decoded and acked.
+      final result = await h.sync([
+        ndjson([Line.raw(type, const {}), complete()]),
+      ]);
+      expect(result.thrown, isNull, reason: type.name);
+      expect(result.requests.single['acks'], [
+        '${SyncEntityType.syncCompleteV1.toJson()}|2',
+      ], reason: '${type.name} is native-only, so the Flutter app must skip it');
+    }
+
+    final h = await SyncHarness.create();
+    addTearDown(h.dispose);
+    h.profile = ServerProfile(syncRequestTypes: SyncRequestType.values.map((t) => t.toJson()).toList());
+    final asked = await h.sync([
+      ndjson([complete()]),
+    ]);
+    final types = (asked.requests.single['types']! as List).cast<String>();
+    expect(types, isNotEmpty);
+    expect(types.where((t) => nativeOnlyRequestTypes.any((n) => n.toJson() == t)), isEmpty);
+  });
+
   test('every SyncEntityType has a line in a scenario', () {
     final used = {
       for (final s in scenarios)
@@ -52,7 +77,7 @@ void main() {
           for (final st in p.streams)
             for (final l in st) l.type,
     };
-    final missing = SyncEntityType.values.where((t) => !used.contains(t)).map((t) => t.name).toList();
+    final missing = recordedEntityTypes.where((t) => !used.contains(t)).map((t) => t.name).toList();
     expect(missing, isEmpty, reason: 'entity types with no fixture line');
   });
 
@@ -60,6 +85,14 @@ void main() {
     final h = await SyncHarness.create();
     addTearDown(h.dispose);
     final tables = await h.tables();
+    // The native-only tables are kept as committed: the Dart code cannot export them (see [nativeOnlyTables]).
+    final committed =
+        (jsonDecode(File('${fixturesRoot.path}/sync/canonical-schema.json').readAsStringSync()) as Map)['tables']
+            as Map;
+    for (final table in nativeOnlyTables) {
+      expect(tables.containsKey(table), isFalse, reason: 'the Flutter app now has $table: record it instead');
+      expect(committed[table], isNotNull, reason: 'the committed schema lost the native-only table $table');
+    }
     expectFixture('sync/canonical-schema.json', {
       'format': fixtureFormat,
       'suite': 'sync-canonical-schema',
@@ -68,6 +101,7 @@ void main() {
       'tables': {
         for (final e in tables.entries)
           e.key: {'columns': (e.value! as Map)['columns'], 'primaryKey': (e.value! as Map)['primaryKey']},
+        for (final table in nativeOnlyTables) table: committed[table],
       },
     });
   });
@@ -119,7 +153,7 @@ void main() {
         seen.add((jsonDecode(line) as Map)['type'] as String);
       }
     }
-    final missing = SyncEntityType.values.where((t) => !seen.contains(t.toJson())).map((t) => t.name).toList();
+    final missing = recordedEntityTypes.where((t) => !seen.contains(t.toJson())).map((t) => t.name).toList();
     expect(missing, isEmpty, reason: 'entity types with no line in the committed streams');
   });
 }
