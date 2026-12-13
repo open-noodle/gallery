@@ -63,7 +63,8 @@ extension ServerConnection {
     var from = endpoint
     for _ in 0..<Self.maxHops {
       guard let next = await hop(answer, asked, from: from, endpoint) else { throw AppError.unreachable }
-      let (there, body) = try await wire.stream(next, watch: nil)
+      // Nobody asks there whether it still answers: it has until the answer begins, as long as any request has.
+      let (there, body) = try await wire.stream(next) { [timers] giveUp in timers.after(Self.hopPatience, giveUp) }
       do {
         guard there.isRedirect else {
           if there.isForeign || there.code == 401 { throw AppError.unreachable }
@@ -78,6 +79,9 @@ extension ServerConnection {
     }
     throw AppError.unreachable
   }
+
+  /// As `Wire.request`'s system timeout.
+  static let hopPatience = 60.0
 
   private static func start(_ asked: Outgoing) -> Int64 {
     asked.headers.first { $0.0 == "Range" }.flatMap { Int64($0.1.dropFirst(6).prefix { $0 != "-" }) } ?? 0

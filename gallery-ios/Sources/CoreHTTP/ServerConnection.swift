@@ -56,6 +56,7 @@ public final class ServerConnection: ServerLinks, Sendable {
   private let reachability = Mutex<Reachability?>(nil)
   /// How long the body of an error answer to a stream may take.
   let errorPatience: Duration
+  let timers: any Timers
 
   public let link = LiveValue<ServerLink?>(nil)
 
@@ -81,6 +82,7 @@ public final class ServerConnection: ServerLinks, Sendable {
   ) {
     self.sessions = sessions
     self.errorPatience = errorPatience
+    self.timers = timers
     self.wire = wire
     plain = wire.another()
     self.headers = headers

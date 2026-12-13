@@ -126,6 +126,27 @@ struct MediaStreamTests {
     #expect(rig.other.requests.count == 5, "not for ever")
   }
 
+  /// Where it is kept may take the request and never answer: the video is then given up, as a request to the server would be,
+  /// rather than waited for as long as a stream may last.
+  @Test func whereItIsKeptGivesNoAnswerAndIsGivenUp() async throws {
+    // Only that wait is made short: the server itself is asked about with the system's timers, as everywhere else here.
+    struct ShortHop: Timers {
+      private let system = SystemTimers()
+      var now: Double { system.now }
+      func after(_ seconds: Double, _ action: @escaping @Sendable () -> Void) -> @Sendable () -> Void {
+        system.after(seconds >= ServerConnection.hopPatience ? 5 : seconds, action)
+      }
+    }
+    let rig = try await ConnectionRig(timers: ShortHop())
+    let session = try await rig.signIn()
+    rig.server.set("/api/v", .redirect(rig.other.at("bucket.test", "/v").text, 302))
+    rig.other.set("/v", .silent)
+    let start = ContinuousClock.now
+    #expect(await kind { try await rig.connection.video(session, ["v"]) } == "unreachable")
+    #expect(ContinuousClock.now - start < .seconds(20))
+    #expect(rig.other.sent("/v").count == 1)
+  }
+
   @Test func backAtTheServerItGetsNoTokenEither() async throws {
     let rig = try await rig()
     let session = try await rig.signIn()

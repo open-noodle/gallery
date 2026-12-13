@@ -154,7 +154,7 @@ final class LocalServer: Sendable {
       $0.connections.append(connection)
       $0.opened += 1
     }
-    connection.start(queue: queue)
+    connection.begin(on: queue)
     Task { [weak self] in
       let reader = Reader(connection)
       while let request = await reader.next(cuts: { [weak self] path in self?.state.withLock { $0.cut.contains(path) } ?? false }) {
@@ -209,6 +209,47 @@ private final class ConnectionBox: Sendable {
 }
 
 extension NWConnection {
+  /// Starts it, and cancels it as soon as it fails or waits; `opened` hears nil once it is ready, or why it never was. A failed
+  /// connection does not always end what is under way on it: a send that waits for room when the other side resets is now and
+  /// then never completed (measured, macOS 26: in about one run in ten of an endless answer that the client cuts off), and
+  /// whoever awaits it waits for ever. Cancelling completes every pending send and receive with an error. A connection that
+  /// waits is not coming back by itself either: the system tries again only when the network changes.
+  func begin(on queue: DispatchQueue, opened: (@Sendable (NWError?) -> Void)? = nil) {
+    stateUpdateHandler = { [weak self] state in
+      switch state {
+      case .ready: opened?(nil)
+      case let .failed(error), let .waiting(error):
+        opened?(error)
+        self?.cancel()
+      case .cancelled: opened?(.posix(.ECANCELED))
+      default: break
+      }
+    }
+    start(queue: queue)
+  }
+
+  /// A connection to a server of this process, once it is open; nil when it is refused. Left to choose its own local port, the
+  /// system now and then picks one whose pair with this port is still taken by a recent connection: the connection then waits
+  /// with "Address already in use" for ever (some forty times in a run of all of `CoreHTTPTests` beside other runs), and
+  /// another connection is given the same port again. Asked for any port of 127.0.0.1, it picks a free one (measured: 30 runs
+  /// of `AttackAddressTests` had 2120 such waits without, none with). A machine short of ports is given a moment more. The
+  /// relays of the tests answer their client only once this is open, as SOCKS proxies do, so that nothing the client sends is
+  /// left in front of a connection that never opens.
+  static func open(_ port: UInt16, on queue: DispatchQueue) async -> NWConnection? {
+    for attempt in 0..<20 {
+      if attempt > 0 { try? await Task.sleep(for: .milliseconds(50)) }
+      let parameters = NWParameters.tcp
+      parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+      let connection = NWConnection(host: "127.0.0.1", port: .init(integerLiteral: port), using: parameters)
+      let opened = Later<NWError?>()
+      connection.begin(on: queue) { opened.finish(.success($0)) }
+      guard let outcome = try? await opened.value() as NWError?? else { return nil }
+      guard let error = outcome else { return connection }
+      guard error == .posix(.EADDRINUSE) || error == .posix(.EADDRNOTAVAIL) else { return nil }
+    }
+    return nil
+  }
+
   func write(_ data: Data) async -> Bool {
     await withCheckedContinuation { done in
       send(content: data, completion: .contentProcessed { done.resume(returning: $0 == nil) })
@@ -298,7 +339,7 @@ final class Names: Sendable {
   }
 
   private func accept(_ client: NWConnection) {
-    client.start(queue: queue)
+    client.begin(on: queue)
     Task {
       guard let hello = await client.read(), hello.first == 5, await client.write(Data([5, 0])), let ask = await client.read(), ask.count > 6 else {
         return client.cancel()
@@ -313,9 +354,15 @@ final class Names: Sendable {
       let port = UInt16(bytes[rest]) << 8 | UInt16(bytes[rest + 1])
       hosts.withLock { $0.append("\(host):\(port)") }
       await onConnect.withLock { $0 }?(host)
-      let server = NWConnection(host: "127.0.0.1", port: .init(integerLiteral: port), using: .tcp)
-      server.start(queue: queue)
-      guard await client.write(Data([5, 0, 0, 1, 0, 0, 0, 0, 0, 0])) else { return client.cancel() }
+      guard let server = await NWConnection.open(port, on: queue) else {
+        // 5: refused.
+        _ = await client.write(Data([5, 5, 0, 1, 0, 0, 0, 0, 0, 0]))
+        return client.cancel()
+      }
+      guard await client.write(Data([5, 0, 0, 1, 0, 0, 0, 0, 0, 0])) else {
+        server.cancel()
+        return client.cancel()
+      }
       pipe(client, server)
       pipe(server, client)
     }
