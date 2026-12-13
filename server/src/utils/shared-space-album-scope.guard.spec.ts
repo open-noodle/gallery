@@ -113,6 +113,8 @@ const NON_DECL = new Set([
   // misattributing the enclosing membership/retention fn and defeating its VIS_ALLOWLIST entry.
   'spaceAlbumAssetExists',
   'spaceContributedAssetExists',
+  // Same reason: `inSharedAlbum(viewerId, 'asset.id'),` as the first element of `eb.or([...])` (viewer-albums.ts).
+  'inSharedAlbum',
   // SQL keywords that appear as the first token in raw sql`` template literal lines
   // and would otherwise be misidentified as TypeScript function names by DECL.
   'AND',
@@ -396,6 +398,10 @@ const VIS_ALLOWLIST: Record<string, string> = {
   // — Sync scope helper: accessibleLibraries builds a UNION of library ids (owned +
   //   space-linked) used as a subquery scope. It returns library ids, never asset rows;
   //   the asset streams that USE it (LibraryAssetSync/ExifSync) carry the visibility gate.
+  // #1162: an album-membership test on an asset row the caller has already scoped and gated; it narrows the
+  // caller's set and returns no rows of its own.
+  'viewer-albums.ts::inViewerAlbum':
+    'membership predicate on the caller\'s already-gated asset row ("Has no album"); returns no asset rows',
   'gallery-sync.repository.ts::accessibleLibraries':
     'returns library ids only (UNION of owned + space-linked), not asset rows',
 
