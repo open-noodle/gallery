@@ -2010,6 +2010,7 @@
   "settings_switching_inactive": "L’app non può ancora leggere il nome del Wi-Fi e quindi non cambia indirizzo.",
   "settings_switching_location_off": "La posizione è disattivata su questo dispositivo, quindi Android non comunica il nome del Wi-Fi.",
   "settings_sync_held": "Questa versione dell’app non può leggere alcuni dati del tuo server. Restano lì finché non aggiorni l’app.",
+  "setup_pin_code_ios": "Configura un codice PIN",
   "share_continues_in_background": "Il caricamento continua anche dopo che chiudi questa finestra.",
   "share_no_space": "Non c'è abbastanza spazio su questo dispositivo per prepararli.",
   "share_sign_in_first": "Apri prima l'app e accedi, poi condividi di nuovo.",
