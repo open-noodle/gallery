@@ -20,6 +20,7 @@ import {
   HevcProfile,
   LogLevel,
 } from 'src/enum.js';
+import { writeAtomically } from 'src/gallery/utils/atomic-write.js';
 import { bitmapPixels, saveBitmap } from 'src/gallery/utils/image-adjust.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import type {
@@ -173,7 +174,10 @@ export class MediaRepository {
 
   generateThumbnail(image: Bitmap, options: GenerateThumbnailOptions, output: string): Promise<void> {
     const { size, fit, edits, adjust, ...encode } = options;
-    return saveBitmap(image, output, encode, this.transform({ size, fit, edits }), adjust);
+    // Gallery: written beside `output` and renamed over it, so a job still decoding the old file keeps its bytes.
+    return writeAtomically(output, (path) =>
+      saveBitmap(image, path, encode, this.transform({ size, fit, edits }), adjust),
+    );
   }
 
   async generateThumbhash(image: Bitmap, options: GenerateThumbhashOptions): Promise<Buffer> {
