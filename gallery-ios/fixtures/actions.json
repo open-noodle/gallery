@@ -1,0 +1,1047 @@
+{
+ "format": 1,
+ "suite": "ios-actions",
+ "notes": "See README.md.",
+ "cases": [
+  {
+   "id": "16.9 videos: own",
+   "surface": "videos",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 2,
+    "readOnly": false
+   },
+   "selection": [
+    "own"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "delete",
+    "favorite",
+    "archive",
+    "tag",
+    "editDateTime",
+    "editLocation",
+    "lock"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.9 videos: own_merged",
+   "surface": "videos",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 2,
+    "readOnly": false
+   },
+   "selection": [
+    "own_merged"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "delete",
+    "favorite",
+    "archive",
+    "tag",
+    "editDateTime",
+    "editLocation",
+    "lock",
+    "removeDeviceCopy"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.9 videos: other",
+   "surface": "videos",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 2,
+    "readOnly": false
+   },
+   "selection": [
+    "other"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "favorite"
+   ],
+   "delete": null,
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.9 videos: local",
+   "surface": "videos",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 2,
+    "readOnly": false
+   },
+   "selection": [
+    "local"
+   ],
+   "offers": [
+    "share",
+    "delete",
+    "upload"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.9 videos: own+other",
+   "surface": "videos",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 2,
+    "readOnly": false
+   },
+   "selection": [
+    "own",
+    "other"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "delete",
+    "favorite",
+    "archive",
+    "tag",
+    "editDateTime",
+    "editLocation",
+    "lock"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.9 videos: own_archived+own_favorite",
+   "surface": "videos",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 2,
+    "readOnly": false
+   },
+   "selection": [
+    "own_archived",
+    "own_favorite"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "delete",
+    "favorite",
+    "archive",
+    "tag",
+    "editDateTime",
+    "editLocation",
+    "lock",
+    "stack"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.9 videos: own+own_stacked",
+   "surface": "videos",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 2,
+    "readOnly": false
+   },
+   "selection": [
+    "own",
+    "own_stacked"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "delete",
+    "favorite",
+    "archive",
+    "tag",
+    "editDateTime",
+    "editLocation",
+    "lock",
+    "stack"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.9 recentlyAdded: own",
+   "surface": "recentlyAdded",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 2,
+    "readOnly": false
+   },
+   "selection": [
+    "own"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "delete",
+    "favorite",
+    "archive",
+    "tag",
+    "editDateTime",
+    "editLocation",
+    "lock"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.9 recentlyAdded: own_merged",
+   "surface": "recentlyAdded",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 2,
+    "readOnly": false
+   },
+   "selection": [
+    "own_merged"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "delete",
+    "favorite",
+    "archive",
+    "tag",
+    "editDateTime",
+    "editLocation",
+    "lock",
+    "removeDeviceCopy"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.9 recentlyAdded: other",
+   "surface": "recentlyAdded",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 2,
+    "readOnly": false
+   },
+   "selection": [
+    "other"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "favorite"
+   ],
+   "delete": null,
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.9 recentlyAdded: local",
+   "surface": "recentlyAdded",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 2,
+    "readOnly": false
+   },
+   "selection": [
+    "local"
+   ],
+   "offers": [
+    "share",
+    "delete",
+    "upload"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.9 recentlyAdded: own+other",
+   "surface": "recentlyAdded",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 2,
+    "readOnly": false
+   },
+   "selection": [
+    "own",
+    "other"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "delete",
+    "favorite",
+    "archive",
+    "tag",
+    "editDateTime",
+    "editLocation",
+    "lock"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.9 recentlyAdded: own_archived+own_favorite",
+   "surface": "recentlyAdded",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 2,
+    "readOnly": false
+   },
+   "selection": [
+    "own_archived",
+    "own_favorite"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "delete",
+    "favorite",
+    "archive",
+    "tag",
+    "editDateTime",
+    "editLocation",
+    "lock",
+    "stack"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.9 recentlyAdded: own+own_stacked",
+   "surface": "recentlyAdded",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 2,
+    "readOnly": false
+   },
+   "selection": [
+    "own",
+    "own_stacked"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "delete",
+    "favorite",
+    "archive",
+    "tag",
+    "editDateTime",
+    "editLocation",
+    "lock",
+    "stack"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.9 recentlyTaken: own",
+   "surface": "recentlyTaken",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 2,
+    "readOnly": false
+   },
+   "selection": [
+    "own"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "delete",
+    "favorite",
+    "archive",
+    "tag",
+    "editDateTime",
+    "editLocation",
+    "lock"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.9 recentlyTaken: own_merged",
+   "surface": "recentlyTaken",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 2,
+    "readOnly": false
+   },
+   "selection": [
+    "own_merged"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "delete",
+    "favorite",
+    "archive",
+    "tag",
+    "editDateTime",
+    "editLocation",
+    "lock",
+    "removeDeviceCopy"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.9 recentlyTaken: other",
+   "surface": "recentlyTaken",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 2,
+    "readOnly": false
+   },
+   "selection": [
+    "other"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "favorite"
+   ],
+   "delete": null,
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.9 recentlyTaken: local",
+   "surface": "recentlyTaken",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 2,
+    "readOnly": false
+   },
+   "selection": [
+    "local"
+   ],
+   "offers": [
+    "share",
+    "delete",
+    "upload"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.9 recentlyTaken: own+other",
+   "surface": "recentlyTaken",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 2,
+    "readOnly": false
+   },
+   "selection": [
+    "own",
+    "other"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "delete",
+    "favorite",
+    "archive",
+    "tag",
+    "editDateTime",
+    "editLocation",
+    "lock"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.9 recentlyTaken: own_archived+own_favorite",
+   "surface": "recentlyTaken",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 2,
+    "readOnly": false
+   },
+   "selection": [
+    "own_archived",
+    "own_favorite"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "delete",
+    "favorite",
+    "archive",
+    "tag",
+    "editDateTime",
+    "editLocation",
+    "lock",
+    "stack"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.9 recentlyTaken: own+own_stacked",
+   "surface": "recentlyTaken",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 2,
+    "readOnly": false
+   },
+   "selection": [
+    "own",
+    "own_stacked"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "delete",
+    "favorite",
+    "archive",
+    "tag",
+    "editDateTime",
+    "editLocation",
+    "lock",
+    "stack"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.9 photos itself offers it",
+   "surface": "photos",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 2,
+    "readOnly": false
+   },
+   "selection": [
+    "own"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "delete",
+    "favorite",
+    "archive",
+    "removeFromSpaces",
+    "tag",
+    "editDateTime",
+    "editLocation",
+    "lock"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.10 photos: own",
+   "surface": "photos",
+   "role": null,
+   "env": {
+    "trash": false,
+    "tags": true,
+    "spaces": 0,
+    "readOnly": false
+   },
+   "selection": [
+    "own"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "delete",
+    "favorite",
+    "archive",
+    "tag",
+    "editDateTime",
+    "editLocation",
+    "lock"
+   ],
+   "delete": "forGood",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.10 photos: local",
+   "surface": "photos",
+   "role": null,
+   "env": {
+    "trash": false,
+    "tags": true,
+    "spaces": 0,
+    "readOnly": false
+   },
+   "selection": [
+    "local"
+   ],
+   "offers": [
+    "share",
+    "delete",
+    "upload"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.10 photos: own+local",
+   "surface": "photos",
+   "role": null,
+   "env": {
+    "trash": false,
+    "tags": true,
+    "spaces": 0,
+    "readOnly": false
+   },
+   "selection": [
+    "own",
+    "local"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "delete",
+    "favorite",
+    "archive",
+    "tag",
+    "editDateTime",
+    "editLocation",
+    "lock",
+    "upload"
+   ],
+   "delete": "forGood",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.10 photos: other",
+   "surface": "photos",
+   "role": null,
+   "env": {
+    "trash": false,
+    "tags": true,
+    "spaces": 0,
+    "readOnly": false
+   },
+   "selection": [
+    "other"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "favorite"
+   ],
+   "delete": null,
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.10 favorites: own_favorite",
+   "surface": "favorites",
+   "role": null,
+   "env": {
+    "trash": false,
+    "tags": true,
+    "spaces": 0,
+    "readOnly": false
+   },
+   "selection": [
+    "own_favorite"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "favorite",
+    "archive",
+    "download",
+    "delete",
+    "editDateTime",
+    "editLocation",
+    "lock"
+   ],
+   "delete": "forGood",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.10 archive: own_archived",
+   "surface": "archive",
+   "role": null,
+   "env": {
+    "trash": false,
+    "tags": true,
+    "spaces": 0,
+    "readOnly": false
+   },
+   "selection": [
+    "own_archived"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "archive",
+    "favorite",
+    "download",
+    "delete",
+    "editDateTime",
+    "editLocation",
+    "lock"
+   ],
+   "delete": "forGood",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.10 ownAlbum: own_merged",
+   "surface": "ownAlbum",
+   "role": null,
+   "env": {
+    "trash": false,
+    "tags": true,
+    "spaces": 0,
+    "readOnly": false
+   },
+   "selection": [
+    "own_merged"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "archive",
+    "favorite",
+    "download",
+    "delete",
+    "editDateTime",
+    "editLocation",
+    "lock",
+    "removeDeviceCopy",
+    "removeFromAlbum",
+    "setAlbumCover"
+   ],
+   "delete": "forGood",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "16.10 deviceAlbum: local",
+   "surface": "deviceAlbum",
+   "role": null,
+   "env": {
+    "trash": false,
+    "tags": true,
+    "spaces": 0,
+    "readOnly": false
+   },
+   "selection": [
+    "local"
+   ],
+   "offers": [
+    "share",
+    "delete",
+    "upload"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "trash: own_trashed",
+   "surface": "trash",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 0,
+    "readOnly": false
+   },
+   "selection": [
+    "own_trashed"
+   ],
+   "offers": [
+    "delete",
+    "restore"
+   ],
+   "delete": "forGood",
+   "picker": "none"
+  },
+  {
+   "id": "locked: own_locked",
+   "surface": "locked",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 0,
+    "readOnly": false
+   },
+   "selection": [
+    "own_locked"
+   ],
+   "offers": [
+    "share",
+    "download",
+    "delete",
+    "lock"
+   ],
+   "delete": "forGood",
+   "picker": "none"
+  },
+  {
+   "id": "photos: own+own_trashed",
+   "surface": "photos",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 0,
+    "readOnly": false
+   },
+   "selection": [
+    "own",
+    "own_trashed"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "delete",
+    "favorite",
+    "archive",
+    "tag",
+    "editDateTime",
+    "editLocation",
+    "lock",
+    "stack"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "photos: own_locked+own_trashed",
+   "surface": "photos",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 0,
+    "readOnly": false
+   },
+   "selection": [
+    "own_locked",
+    "own_trashed"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "delete",
+    "favorite",
+    "archive",
+    "tag",
+    "editDateTime",
+    "editLocation",
+    "lock",
+    "stack"
+   ],
+   "delete": "forGood",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "tags off",
+   "surface": "photos",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": false,
+    "spaces": 0,
+    "readOnly": false
+   },
+   "selection": [
+    "own"
+   ],
+   "offers": [
+    "share",
+    "shareLink",
+    "download",
+    "delete",
+    "favorite",
+    "archive",
+    "editDateTime",
+    "editLocation",
+    "lock"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  },
+  {
+   "id": "12.5 read-only photos",
+   "surface": "photos",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 1,
+    "readOnly": true
+   },
+   "selection": [
+    "own"
+   ],
+   "offers": [],
+   "delete": "trash",
+   "picker": "none"
+  },
+  {
+   "id": "12.5 read-only space",
+   "surface": "space",
+   "role": "owner",
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 1,
+    "readOnly": true
+   },
+   "selection": [
+    "own"
+   ],
+   "offers": [],
+   "delete": "trash",
+   "picker": "none"
+  },
+  {
+   "id": "12.5 read-only ownAlbum",
+   "surface": "ownAlbum",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 1,
+    "readOnly": true
+   },
+   "selection": [
+    "own"
+   ],
+   "offers": [],
+   "delete": "trash",
+   "picker": "none"
+  },
+  {
+   "id": "12.5 read-only locked",
+   "surface": "locked",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 1,
+    "readOnly": true
+   },
+   "selection": [
+    "own"
+   ],
+   "offers": [],
+   "delete": "trash",
+   "picker": "none"
+  },
+  {
+   "id": "a space role from a newer server",
+   "surface": "space",
+   "role": "curator",
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 0,
+    "readOnly": false
+   },
+   "selection": [
+    "own"
+   ],
+   "offers": [
+    "share",
+    "download",
+    "favorite"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndOtherSpaces"
+  },
+  {
+   "id": "a space album without a known role",
+   "surface": "spaceAlbum",
+   "role": null,
+   "env": {
+    "trash": true,
+    "tags": true,
+    "spaces": 0,
+    "readOnly": false
+   },
+   "selection": [
+    "own"
+   ],
+   "offers": [
+    "share",
+    "download"
+   ],
+   "delete": "trash",
+   "picker": "albumsAndSpaces"
+  }
+ ]
+}

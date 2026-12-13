@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/shared-links/00000000-0000-4000-8000-000000000008",
+    "body": {
+      "description": "No",
+      "slug": null
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Shared link not found"
+    }
+  }
+}

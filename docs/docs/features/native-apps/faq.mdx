@@ -1,0 +1,154 @@
+---
+sidebar_position: 6
+title: FAQ
+---
+
+# Native apps FAQ
+
+Questions about the [native apps](/features/native-apps). For the current mobile app, see the [main FAQ](/FAQ#mobile-app).
+
+## Getting started
+
+### Where do I get the native apps?
+
+They are in beta, for testers: through TestFlight on iPhone and iPad, and through Google Play's testing track on Android.
+See [Getting the beta](/features/native-apps#getting-the-beta). The App Store and Google Play still give everyone else the
+current mobile app.
+
+### Do I need a new server?
+
+No. The native apps work with your Gallery server, and also with servers that lack Gallery's features, where Spaces and the
+other things only Gallery servers have are hidden ([which servers](/features/native-apps#which-servers-they-work-with)). A current Gallery server gives you everything, including uploads that iOS 27 sends
+while the app is closed.
+
+### Why do I have to sign in again after the update?
+
+The native app is a new app inside and keeps its sign-in in its own place, so it cannot reuse the current app's. Sign in
+once, and choose what to back up again. See [Switching from the current app](/features/native-apps#switching-from-the-current-app).
+
+### Will my whole library be uploaded again?
+
+No. The first backup reads each photo once to work out its fingerprint, and the server says which ones it already has.
+Those are not sent again. On a large library this check takes a while, and the phone works harder than usual while it runs.
+
+### How do I go back to the current app?
+
+See [Going back to the current app](/features/native-apps#going-back-to-the-current-app). Nothing on your server changes
+when you switch either way.
+
+### The app asks whether to "Go on anyway" when I sign in. Is something wrong?
+
+Your server address starts with `http://`, so what the phone sends is not encrypted. That is common and fine at home. If
+your server is reachable from the internet, give it an `https://` address. On iPhone, background uploads that continue with
+the app closed also need https.
+
+## Customising
+
+### How do I put Map in the tab bar?
+
+Go to **Settings › Preferences › Navigation bar** and add **Map**. The bar holds five pages, Library and Search included,
+so take another page out first if it is full. Map then leaves Collections, since it is in the bar. See
+[Arranging the tab bar](/features/native-apps/settings#arranging-the-tab-bar).
+
+### I removed Collections from the tab bar. Where is it now?
+
+Tap your account picture: Collections opens from there.
+
+### Why does my iPad (or tablet) have a different tab bar from my phone?
+
+Larger screens are arranged apart, so a tablet can show more of what suits it. Arrange each one on that device.
+
+### How do I make the photos larger or smaller?
+
+Pinch the grid. On Android you can also set the number of photos per row in **Settings › Photo grid**.
+
+### How do I hide my Spaces' photos from the Library, or show only them?
+
+Use the display options button at the end of the **Years / Months / All** row in the Library, and choose which photos are
+shown. To hide one Space completely, open the Space and turn off showing it on your timeline.
+
+### How do I change which filters appear next to the search field?
+
+Open **Search**, tap **Filters**, then **Edit**. Under **Quick filters in the search bar**, add or remove filters (up to
+five). See [Arranging the filters](/features/native-apps/search#arranging-the-filters).
+
+## Search
+
+### Why does search say offline?
+
+Search asks your server, so it needs a connection to it. If the phone cannot reach the server (no network, the server is
+down, or you are away from home with a local-only address), Android shows **Offline** and searches again by itself when the
+server is back; iPhone and iPad show "The photos cannot be read" with **Retry**. Your timeline, albums and people still open
+from what the app keeps on the phone.
+
+### Why does "Photos that look like…" find nothing, or say Smart Search is unavailable?
+
+Smart Search needs machine learning on your server, with Smart Search turned on and the photos processed. Ask your server's
+administrator, or see [Smart Search](/features/searching).
+
+### Why can I not find the Albums filter?
+
+It needs a Gallery server. On a server without Gallery's features, filters whose choices come from the server are not offered.
+
+### Can I search with a keyboard on the iPad?
+
+Yes: tap the search field and type. There is no keyboard shortcut to open search.
+
+## Backup
+
+### Why did a photo not back up?
+
+Open **Backup**: the top line says what backup is waiting for (Wi-Fi, the charger, your server, your permission) and the
+cards below say what needs you. Common reasons: the photo is in an album you have not chosen, the phone only allowed Gallery
+to see some photos, or the phone is on mobile data and backup is set to Wi-Fi only. See
+[Backup](/features/native-apps/backup).
+
+### Why does it say "_N_ photos need your attention"?
+
+On iPhone and iPad, iOS could not hand over the motion part of some Live Photos. Choose to back them up without motion, try
+again, or leave them out. On Android, your server already has a copy of these photos in its trash: restore that copy, or
+upload the photo again. See [Needs your attention](/features/native-apps/backup#needs-your-attention).
+
+### Backup on my iPhone only seems to run while the app is open. Why?
+
+iOS decides when apps run in the background, and gives most time to apps you use often. Gallery uses every way iOS allows,
+and on iOS 27 iOS sends new photos even while the app is closed (with a current Gallery server and an https address). If
+backup is behind, open the app for a while or tap **Back up now**. While Low Power Mode is on, iOS runs nearly nothing in
+the background; backup goes on while Gallery is open.
+
+### Backup on my Android phone stops in the background. Why?
+
+Some phone makers stop apps in the background more than Android itself does. If the Backup page shows **Android may put
+Gallery to sleep**, tap **Keep Gallery awake**. Also check **Only while charging** and the mobile data options.
+
+### Are Live Photos and motion photos backed up with their motion?
+
+Yes. On iPhone and iPad the photo and its motion are uploaded together. On Android, a motion photo is one file and is
+uploaded as it is.
+
+### Does backup delete anything?
+
+No. Backup only copies. Deleting photos from the phone happens only when you use **Free up space**, or when you choose
+**Delete from device** for photos you deleted on your server; the phone asks first, and the photos go to its trash.
+
+## Sharing
+
+### What is the "Noodle Gallery uploads from iPhone" API key?
+
+When you share photos to Gallery from another app on iPhone or iPad, the share sheet uploads them itself, so the upload
+can finish even after the share sheet closes. For that it needs a key of its own, which the app creates on your server
+under your account: "Noodle Gallery uploads from iPhone" (or iPad), followed by a short code for the device. You can see it
+in the web app under **Account Settings › API Keys**.
+
+- It can only upload photos. It cannot read, change or delete anything.
+- There is one per device. When the app makes a new one, it removes the older one.
+- It is made only for servers with an https address, without a client certificate.
+- If you delete it, sharing still works: the app uploads what you share the next time it is opened, and makes a new key
+  when it needs one.
+
+The Android app does not make such a key.
+
+### Can I add shared photos to an album?
+
+On Android, yes: **Upload to Noodle Gallery** offers **Add to album or space**. On iPhone and iPad, shared photos are
+uploaded to your timeline; add them to an album in the app afterwards.

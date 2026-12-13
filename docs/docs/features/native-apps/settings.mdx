@@ -1,0 +1,214 @@
+---
+sidebar_position: 5
+title: Settings and customising
+---
+
+export const Shots = ({ children }) => <div className="flex flex-wrap gap-6 items-start my-4">{children}</div>;
+
+export const Shot = ({ src, caption }) => (
+  <figure className="m-0" style={{ width: 240 }}>
+    <img src={src} alt={caption} />
+    <figcaption className="text-sm text-center mt-1">{caption}</figcaption>
+  </figure>
+);
+
+# Settings and customising the native apps
+
+This page lists what you can arrange in the [native apps](/features/native-apps), then every settings page, in the order
+the apps show them. Settings are kept on the phone, so set them again on each device.
+
+## What you can arrange
+
+| What                   | Where                                           | What you can do                                                                                                                                                                             |
+| ---------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The tab bar            | Settings › Preferences › **Navigation bar**     | Choose up to five pages and their order. See [below](#arranging-the-tab-bar).                                                                                                               |
+| Pinned items           | **Collections**, the Pinned row                 | Pin up to 12 lists, albums, Spaces, people or phone albums; touch and hold to move or unpin.                                                                                                |
+| Timeline grouping      | The **Years / Months / All** row in the Library | Group by year, by month, or show every photo.                                                                                                                                               |
+| Photo size             | Pinch the grid                                  | iPhone and iPad step through seven sizes. Android sets 2 to 6 photos per row, also in **Photo grid** settings.                                                                              |
+| What the Library shows | The display options button in the Library       | Your photos, your Spaces' photos or both; day headings; memories.                                                                                                                           |
+| Quick filters          | Search › **Filters** › **Edit**                 | Up to five filters as icons next to the search field. See [Search](/features/native-apps/search#arranging-the-filters).                                                                     |
+| The Filters page       | Search › **Filters** › **Edit**                 | Order, size and which cards are shown.                                                                                                                                                      |
+| Sorting                | The sort button on Albums, Spaces and People    | Albums by title, photo count, last change, date created or photo dates; Spaces by name, activity, date created, members or photos; People by most photos or name. The choice is remembered. |
+| Colour and theme       | Settings › Preferences                          | Light, dark or automatic; one of ten accent colours; a colourful interface.                                                                                                                 |
+
+## Arranging the tab bar
+
+<Shots>
+  <Shot src={require('./img/ios-navigation-bar.webp').default} caption="iPhone: Navigation bar" />
+  <Shot src={require('./img/android-navigation-bar.webp').default} caption="Android: Navigation bar" />
+</Shots>
+
+Open **Settings › Preferences › Navigation bar**. The bar at the top of the page shows how it will look, and the list under
+it holds every page you can put in it.
+
+- **Library** always stays first and **Search** always stays last.
+- The places in between are yours: **Albums**, **Spaces**, **Collections**, **People**, **Places**, **Map**, **Memories**,
+  **Favorites**, **Folders**, **Cleanup**, **Archive**, **Trash**, **Shared links** or **Partners**.
+- The bar has room for **five** pages, Library and Search included. To add another, take one out first.
+- **iPhone and iPad:** drag a page into the bar to add it, along the bar to move it, or onto the list to remove it. With
+  VoiceOver or Voice Control, use the list's controls instead.
+- **Android:** use the list: add or remove a page, and drag it by its handle to move it.
+- If you take **Collections** out, it opens from your account picture instead, so nothing is out of reach.
+- A page in the bar is left out of Collections, so it is not shown twice.
+
+Phones and tablets are arranged apart: on an iPad, or an Android tablet, the page arranges the bar of the larger screen,
+and your phone keeps its own. The change applies at once.
+
+## The settings pages
+
+Open **Settings** from your account picture. You can also open the settings before signing in, from **Settings** (iPhone)
+or **More options** (Android) on the first page.
+
+<Shots>
+  <Shot src={require('./img/ios-settings.webp').default} caption="iPhone: Settings" />
+  <Shot src={require('./img/android-settings.webp').default} caption="Android: Settings" />
+</Shots>
+
+- **iPhone and iPad:** Preferences, Photo Grid, Photo Viewer, Language, Notifications, Sync Status, Advanced, What's new
+  and Logs. Backup has its own page.
+- **Android:** Preferences, Photo grid, Asset Viewer, Backup, Notifications, Language, Networking, Advanced, Sync Status,
+  On this device, Logs and What's new.
+
+### Preferences
+
+<Shots>
+  <Shot src={require('./img/ios-preferences.webp').default} caption="iPhone: Preferences" />
+  <Shot src={require('./img/android-preferences.webp').default} caption="Android: Preferences" />
+</Shots>
+
+| Setting                              | What it does                                                                                                        | Platforms |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------- | --------- |
+| **Theme**                            | **Automatic (Follow system setting)**, or always light or dark.                                                     | Both      |
+| **Primary color**                    | The colour of buttons and accents: indigo, deep purple, pink, red, orange, yellow, lime, green, cyan or slate gray. | Both      |
+| **Use system color**                 | Takes the colour from your wallpaper (Material You).                                                                | Android   |
+| **Colorful interface**               | Tints the backgrounds with the primary colour. On by default on Android, off on iPhone and iPad.                    | Both      |
+| **Navigation bar**                   | Arranges the tab bar, see [above](#arranging-the-tab-bar).                                                          | Both      |
+| **Add only my own photos to spaces** | When a selection holds photos of other members, only yours are added to a Space.                                    | Android   |
+| **Haptic feedback**                  | Small vibrations as you use the app.                                                                                | Both      |
+| **Default share quality**            | Share the original file, or a smaller preview.                                                                      | Android   |
+
+### Photo grid
+
+<Shots>
+  <Shot src={require('./img/ios-photo-grid.webp').default} caption="iPhone: Photo Grid" />
+  <Shot src={require('./img/android-photo-grid.webp').default} caption="Android: Photo grid" />
+</Shots>
+
+| Setting                                                       | What it does                                                     | Platforms                        |
+| ------------------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------- |
+| **Number of assets per row**                                  | 2 to 6. Pinching changes it too.                                 | Android (iPhone: pinch the grid) |
+| **Show backup status on photos** / **Show storage indicator** | Marks photos that are only on this phone.                        | Both                             |
+| **Show space icons on photos**                                | Marks photos in one of your Spaces with the Space's colour.      | Both                             |
+| **Day headings**                                              | A heading for each day in the grid.                              | Both                             |
+| **Show memories**                                             | Memories at the top of the Library.                              | Both                             |
+| **Remember position in albums and spaces**                    | Albums and Spaces open where you left them, not at the top.      | iPhone and iPad                  |
+| **Smooth timeline scrubbing**                                 | The scroll bar moves smoothly instead of jumping month by month. | Android                          |
+
+On iPhone and iPad the page also explains **What the marks on photos mean**.
+
+### Photo Viewer
+
+Android calls this page **Asset Viewer**.
+
+<Shots>
+  <Shot src={require('./img/ios-photo-viewer-settings.webp').default} caption="iPhone: Photo Viewer" />
+</Shots>
+
+| Setting                       | What it does                                                                                                                           | Platforms       |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| **Load original image**       | Loads each photo's full-resolution original. Turn it off to use less data.                                                             | Both            |
+| **Live Text**                 | Select, copy, translate and look up text in photos, read on the phone.                                                                 | iPhone and iPad |
+| **View Full HDR**             | Shows HDR photos at their full brightness.                                                                                             | iPhone and iPad |
+| **Tap to Navigate**           | Tap the left or right edge of a photo to move to the previous or next one.                                                             | Both            |
+| **Auto play videos**          | Videos start as soon as they are opened.                                                                                               | Both            |
+| **Looping**                   | Videos start again when they end.                                                                                                      | Both            |
+| **Start videos muted**        | Videos play without sound until you turn it on.                                                                                        | iPhone and iPad |
+| **Force original video**      | Plays the original video file even when the server has a smaller copy.                                                                 | Both            |
+| **Data Saver on mobile data** | Streams a smaller copy of videos when you are not on Wi-Fi. Only shown when your server offers it.                                     | Both            |
+| **Slideshow**                 | Repeat, how long each photo shows, how photos are fitted (iPhone: blurred background, contain or cover), and the direction or shuffle. | Both            |
+
+### Notifications
+
+- **iPhone and iPad:** whether the app may send notifications, with a button to the system settings. Backup uses them to
+  tell you when your session has ended or background backup has not run for three days.
+- **Android:** the backup notifications: **When backup has stopped** (sent once, after three days without backup), and the
+  system's channels for backup progress and backup problems.
+
+### Language
+
+Chooses the app's language, independent of the phone's language.
+
+### Networking (Android)
+
+<Shots>
+  <Shot src={require('./img/android-networking.webp').default} caption="Android: Networking" />
+</Shots>
+
+**Automatic URL switching** uses a local address at home and another address elsewhere:
+
+- **Local network:** the name of your home Wi-Fi and the server's address on it (**Use current connection** fills both in).
+- **External network:** the addresses to try elsewhere, in order. **Check now** tests each one.
+- If none of them answers, the address you signed in with is used.
+
+Android only tells apps the Wi-Fi name with location permission, so the page asks for it. Without location permission all
+the time, the app switches only while it is open. The iPhone app does not have this page: use one address that works both
+at home and away.
+
+### Advanced
+
+<Shots>
+  <Shot src={require('./img/ios-advanced.webp').default} caption="iPhone: Advanced" />
+  <Shot src={require('./img/android-advanced.webp').default} caption="Android: Advanced" />
+</Shots>
+
+| Setting                                           | What it does                                                                                                                                                                                                                                              | Platforms       |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| **Troubleshooting**                               | Shows extra information for finding problems.                                                                                                                                                                                                             | Both            |
+| **Log level**                                     | How much the app writes to its logs.                                                                                                                                                                                                                      | Both            |
+| **Prefer remote images**                          | Shows the server's thumbnails instead of the phone's own, for phones that are slow to make them.                                                                                                                                                          | Both            |
+| **Mirror your server's trash**                    | When one of your photos goes to your server's trash, its copy on the phone goes to the phone's trash. Needs **Media Management Access**.                                                                                                                  | Android         |
+| **Server Endpoint URL**, **Custom proxy headers** | Headers sent with every request, for a proxy in front of your server (for example an access token). Sent to this server only.                                                                                                                             | Both            |
+| **Client certificate**                            | Imports a PKCS #12 certificate (`.p12`, `.pfx`) for a server that asks for one (Android: marked experimental, or choose one installed on the phone).                                                                                                      | Both            |
+| **Read-only mode**                                | Photos can only be looked at; see [Read-only mode](/features/native-apps/using-the-apps#read-only-mode).                                                                                                                                                  | Both            |
+| **Pictures on this device**                       | How much space thumbnails and previews may take (500 MB to 10 GB, 1 GB by default). On Wi-Fi, while the app is open, it also loads the thumbnails of your whole library in the background, newest first, so the grid shows pictures without a connection. | iPhone and iPad |
+| **Space for pictures**                            | How much space thumbnails and previews may take (256 MB to 4 GB).                                                                                                                                                                                         | Android         |
+| **Clear Image Cache**                             | Removes the thumbnails and previews kept on the phone; they are downloaded again when needed.                                                                                                                                                             | Both            |
+
+### Sync Status
+
+<Shots>
+  <Shot src={require('./img/ios-sync-status.webp').default} caption="iPhone: Sync Status" />
+  <Shot src={require('./img/android-sync-status.webp').default} caption="Android: Sync Status" />
+</Shots>
+
+Shows how many photos, albums and memories the app knows about, on the phone and on the server, and how many photos it has
+fingerprinted for backup. Below are the sync jobs, which you can start by hand, and two buttons for when something seems
+wrong:
+
+- **Clear File Cache** removes downloaded files.
+- **Reset SQLite Database** removes what the app has stored about your library, and syncs it again from the server and the
+  phone. Your photos are not touched, but the next sync and the next backup check take a while.
+
+### What's new, Logs, On this device
+
+- **What's new** lists the changes in recent versions.
+- **Logs** shows what the app has written to its logs, to share when you report a problem.
+- **On this device** (Android) lists facts for finding a problem: what Android allows the app, and what runs in the
+  background, with buttons to grant a missing permission or start a backup.
+
+## The account sheet
+
+<Shots>
+  <Shot src={require('./img/android-account.webp').default} caption="Android: the account sheet" />
+</Shots>
+
+Tap your account picture to open the account sheet. It shows:
+
+- your name and email, and how much of your server's storage you use;
+- **Backup**, with how it stands, and **Free up space** (Android);
+- the app's and the server's versions, the server's address, and whether it is online;
+- **Settings**, **Logs**, **Documentation**, **GitHub** and **Licenses**;
+- **Sign Out**.
+
+**Sign Out** asks first. The photos on the phone and on your server are not touched. Backup stops until you sign in
+again.

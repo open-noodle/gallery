@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/assets/00000000-0000-4000-8000-000000000003/adjust",
+    "body": {
+      "exposure": 20,
+      "contrast": -10,
+      "saturation": 35.5,
+      "invert": false
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "exposure": 20,
+      "contrast": -10,
+      "saturation": 35.5,
+      "invert": false
+    }
+  }
+}

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+  <!-- Locked photos handed to another app, for a few minutes. -->
+  <cache-path name="photos" path="outgoing-locked/" />
+</paths>

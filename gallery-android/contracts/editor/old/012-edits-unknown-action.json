@@ -1,0 +1,125 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/assets/00000000-0000-4000-8000-000000000003/edits",
+    "body": {
+      "edits": [
+        {
+          "action": "adjust",
+          "parameters": {
+            "exposure": 10
+          }
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Validation failed",
+      "errors": [
+        {
+          "code": "invalid_value",
+          "values": [
+            "crop",
+            "rotate",
+            "mirror",
+            "trim"
+          ],
+          "path": [
+            "edits",
+            0,
+            "action"
+          ],
+          "message": "Invalid option: expected one of \"crop\"|\"rotate\"|\"mirror\"|\"trim\""
+        },
+        {
+          "code": "invalid_union",
+          "errors": [
+            [
+              {
+                "expected": "number",
+                "code": "invalid_type",
+                "path": [
+                  "x"
+                ],
+                "message": "Invalid input: expected number, received undefined"
+              },
+              {
+                "expected": "number",
+                "code": "invalid_type",
+                "path": [
+                  "y"
+                ],
+                "message": "Invalid input: expected number, received undefined"
+              },
+              {
+                "expected": "number",
+                "code": "invalid_type",
+                "path": [
+                  "width"
+                ],
+                "message": "Invalid input: expected number, received undefined"
+              },
+              {
+                "expected": "number",
+                "code": "invalid_type",
+                "path": [
+                  "height"
+                ],
+                "message": "Invalid input: expected number, received undefined"
+              }
+            ],
+            [
+              {
+                "expected": "number",
+                "code": "invalid_type",
+                "path": [
+                  "angle"
+                ],
+                "message": "Invalid input: expected number, received undefined"
+              }
+            ],
+            [
+              {
+                "code": "invalid_value",
+                "values": [
+                  "horizontal",
+                  "vertical"
+                ],
+                "path": [
+                  "axis"
+                ],
+                "message": "Invalid option: expected one of \"horizontal\"|\"vertical\""
+              }
+            ],
+            [
+              {
+                "expected": "number",
+                "code": "invalid_type",
+                "path": [
+                  "startTime"
+                ],
+                "message": "Invalid input: expected number, received undefined"
+              },
+              {
+                "expected": "number",
+                "code": "invalid_type",
+                "path": [
+                  "endTime"
+                ],
+                "message": "Invalid input: expected number, received undefined"
+              }
+            ]
+          ],
+          "path": [
+            "edits",
+            0,
+            "parameters"
+          ],
+          "message": "Invalid parameters for action, expected keys by action: crop: [x, y, width, height]; rotate: [angle]; mirror: [axis]; trim: [startTime, endTime]"
+        }
+      ]
+    }
+  }
+}

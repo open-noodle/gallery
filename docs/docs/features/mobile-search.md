@@ -4,6 +4,10 @@ The Gallery mobile app searches your library without leaving the timeline. Resul
 
 This page covers the app. For the web app, see [Searching](/features/searching) and the [Search Palette](/features/search-palette).
 
+:::info Native apps in beta
+New native apps for iPhone, iPad and Android are in beta. This page describes the current mobile app. See [Searching in the native apps](/features/native-apps/search).
+:::
+
 :::note Server version
 Search works best with a Gallery server from v5.10.0 on. Connected to an older Gallery server, the filters still work, but the options show no photo counts.
 :::

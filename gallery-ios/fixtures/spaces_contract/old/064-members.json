@@ -1,0 +1,39 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-00000000000c/members"
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      {
+        "userId": "00000000-0000-4000-8000-000000000001",
+        "name": "Me",
+        "email": "me@test.local",
+        "role": "owner",
+        "joinedAt": "2026-12-01T18:35:06.445Z",
+        "profileImagePath": "",
+        "profileChangedAt": "2026-12-01T18:34:57.597Z",
+        "showInTimeline": false,
+        "sharePersonMetadata": true,
+        "contributionCount": 1,
+        "lastActiveAt": null,
+        "recentAssetId": null
+      },
+      {
+        "userId": "00000000-0000-4000-8000-000000000002",
+        "name": "Ben",
+        "email": "ben@test.local",
+        "role": "editor",
+        "joinedAt": "2026-12-01T18:35:06.560Z",
+        "profileImagePath": "",
+        "profileChangedAt": "2026-12-01T18:34:57.749Z",
+        "showInTimeline": true,
+        "sharePersonMetadata": true,
+        "contributionCount": 1,
+        "lastActiveAt": "2026-12-01T18:35:06.781Z",
+        "recentAssetId": "00000000-0000-4000-8000-000000000007"
+      }
+    ]
+  }
+}

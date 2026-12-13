@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- Another app that shares files with this one: the test package is a package of its own, and so is its provider. -->
+    <provider
+      android:name="de.opennoodle.gallery.app.SenderProvider"
+      android:authorities="de.opennoodle.gallery.test.sender"
+      android:exported="true" />
+  </application>
+</manifest>

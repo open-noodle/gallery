@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "suite": "backup-queries",
+  "source": "mobile/lib/infrastructure/repositories/backup.repository.dart",
+  "tables": {
+    "local_asset_entity": "CREATE TABLE \"local_asset_entity\" (\"name\" TEXT NOT NULL, \"type\" INTEGER NOT NULL, \"created_at\" TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP), \"updated_at\" TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP), \"width\" INTEGER NULL, \"height\" INTEGER NULL, \"duration_ms\" INTEGER NULL, \"id\" TEXT NOT NULL, \"checksum\" TEXT NULL, \"is_favorite\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_favorite\" IN (0, 1)), \"orientation\" INTEGER NOT NULL DEFAULT 0, \"i_cloud_id\" TEXT NULL, \"adjustment_time\" TEXT NULL, \"group_date\" TEXT NULL, \"latitude\" REAL NULL, \"longitude\" REAL NULL, \"playback_style\" INTEGER NOT NULL DEFAULT 0, \"previous_checksum\" TEXT NULL, PRIMARY KEY (\"id\")) WITHOUT ROWID, STRICT",
+    "local_album_entity": "CREATE TABLE \"local_album_entity\" (\"id\" TEXT NOT NULL, \"name\" TEXT NOT NULL, \"updated_at\" TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP), \"backup_selection\" INTEGER NOT NULL, \"is_ios_shared_album\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_ios_shared_album\" IN (0, 1)), \"linked_remote_album_id\" TEXT NULL REFERENCES remote_album_entity (id) ON DELETE SET NULL, \"marker\" INTEGER NULL CHECK (\"marker\" IN (0, 1)), PRIMARY KEY (\"id\")) WITHOUT ROWID, STRICT",
+    "local_album_asset_entity": "CREATE TABLE \"local_album_asset_entity\" (\"asset_id\" TEXT NOT NULL REFERENCES local_asset_entity (id) ON DELETE CASCADE, \"album_id\" TEXT NOT NULL REFERENCES local_album_entity (id) ON DELETE CASCADE, \"marker\" INTEGER NULL CHECK (\"marker\" IN (0, 1)), PRIMARY KEY (\"asset_id\", \"album_id\")) WITHOUT ROWID, STRICT",
+    "remote_asset_entity": "CREATE TABLE \"remote_asset_entity\" (\"name\" TEXT NOT NULL, \"type\" INTEGER NOT NULL, \"created_at\" TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP), \"updated_at\" TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP), \"width\" INTEGER NULL, \"height\" INTEGER NULL, \"duration_ms\" INTEGER NULL, \"id\" TEXT NOT NULL, \"checksum\" TEXT NOT NULL, \"is_favorite\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_favorite\" IN (0, 1)), \"owner_id\" TEXT NOT NULL REFERENCES user_entity (id) ON DELETE CASCADE, \"local_date_time\" TEXT NULL, \"group_date\" TEXT NULL, \"thumb_hash\" TEXT NULL, \"deleted_at\" TEXT NULL, \"uploaded_at\" TEXT NULL, \"live_photo_video_id\" TEXT NULL, \"visibility\" INTEGER NOT NULL, \"stack_id\" TEXT NULL, \"library_id\" TEXT NULL, \"is_edited\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_edited\" IN (0, 1)), PRIMARY KEY (\"id\")) WITHOUT ROWID, STRICT"
+  },
+  "getCandidates": {
+    "sql": "SELECT * FROM \"local_asset_entity\" WHERE ((EXISTS (SELECT \"local_album_asset_entity\".\"asset_id\" AS \"local_album_asset_entity.asset_id\" FROM \"local_album_asset_entity\" WHERE \"local_album_asset_entity\".\"album_id\" IN (SELECT DISTINCT \"local_album_entity\".\"id\" AS \"local_album_entity.id\" FROM \"local_album_entity\" WHERE \"local_album_entity\".\"backup_selection\" IS NOT NULL AND \"local_album_entity\".\"backup_selection\" = ?) AND \"local_album_asset_entity\".\"asset_id\" = \"local_asset_entity\".\"id\") AND NOT EXISTS (SELECT \"remote_asset_entity\".\"checksum\" AS \"remote_asset_entity.checksum\" FROM \"remote_asset_entity\" WHERE \"remote_asset_entity\".\"checksum\" = \"local_asset_entity\".\"checksum\" AND \"remote_asset_entity\".\"owner_id\" = ?)) AND \"id\" NOT IN (SELECT \"local_album_asset_entity\".\"asset_id\" AS \"local_album_asset_entity.asset_id\" FROM \"local_album_asset_entity\" INNER JOIN \"local_album_entity\" ON \"local_album_asset_entity\".\"album_id\" = \"local_album_entity\".\"id\" WHERE \"local_album_entity\".\"backup_selection\" IS NOT NULL AND \"local_album_entity\".\"backup_selection\" = ?)) AND \"local_asset_entity\".\"checksum\" IS NOT NULL ORDER BY \"local_asset_entity\".\"created_at\" DESC;",
+    "args": [
+      0,
+      "USER",
+      2
+    ]
+  },
+  "getCandidatesUnhashed": {
+    "sql": "SELECT * FROM \"local_asset_entity\" WHERE (EXISTS (SELECT \"local_album_asset_entity\".\"asset_id\" AS \"local_album_asset_entity.asset_id\" FROM \"local_album_asset_entity\" WHERE \"local_album_asset_entity\".\"album_id\" IN (SELECT DISTINCT \"local_album_entity\".\"id\" AS \"local_album_entity.id\" FROM \"local_album_entity\" WHERE \"local_album_entity\".\"backup_selection\" IS NOT NULL AND \"local_album_entity\".\"backup_selection\" = ?) AND \"local_album_asset_entity\".\"asset_id\" = \"local_asset_entity\".\"id\") AND NOT EXISTS (SELECT \"remote_asset_entity\".\"checksum\" AS \"remote_asset_entity.checksum\" FROM \"remote_asset_entity\" WHERE \"remote_asset_entity\".\"checksum\" = \"local_asset_entity\".\"checksum\" AND \"remote_asset_entity\".\"owner_id\" = ?)) AND \"id\" NOT IN (SELECT \"local_album_asset_entity\".\"asset_id\" AS \"local_album_asset_entity.asset_id\" FROM \"local_album_asset_entity\" INNER JOIN \"local_album_entity\" ON \"local_album_asset_entity\".\"album_id\" = \"local_album_entity\".\"id\" WHERE \"local_album_entity\".\"backup_selection\" IS NOT NULL AND \"local_album_entity\".\"backup_selection\" = ?) ORDER BY \"local_asset_entity\".\"created_at\" DESC;",
+    "args": [
+      0,
+      "USER",
+      2
+    ]
+  },
+  "getAllCounts": {
+    "sql": "        SELECT\n        COUNT(*) AS total_count,\n        COUNT(*) FILTER (WHERE lae.checksum IS NULL) AS processing_count,\n        COUNT(*) FILTER (WHERE rae.id IS NULL) AS remainder_count\n        FROM local_asset_entity lae\n        LEFT JOIN main.remote_asset_entity rae\n            ON lae.checksum = rae.checksum AND rae.owner_id = ?1\n        WHERE EXISTS (\n            SELECT 1\n            FROM local_album_asset_entity laa\n            INNER JOIN main.local_album_entity la on laa.album_id = la.id\n            WHERE laa.asset_id = lae.id\n                AND la.backup_selection = ?2\n        )\n        AND NOT EXISTS (\n            SELECT 1\n            FROM local_album_asset_entity laa\n            INNER JOIN main.local_album_entity la on laa.album_id = la.id\n            WHERE laa.asset_id = lae.id\n                AND la.backup_selection = ?3\n        );\n      ",
+    "args": [
+      "USER",
+      0,
+      2
+    ]
+  }
+}

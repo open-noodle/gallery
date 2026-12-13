@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/people/00000000-0000-4000-8000-000000000009",
+    "body": {
+      "name": "Anna"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "name": "Anna",
+      "birthDate": "1990-01-02",
+      "thumbnailPath": "",
+      "isHidden": false,
+      "isFavorite": false,
+      "updatedAt": "2026-12-01T19:45:55.975Z",
+      "type": "person",
+      "species": null
+    }
+  }
+}

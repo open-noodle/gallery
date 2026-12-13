@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-000000000008/albums/00000000-0000-4000-8000-00000000000b"
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "message": "Cannot PUT /api/shared-spaces/00000000-0000-4000-8000-000000000008/albums/00000000-0000-4000-8000-00000000000b"
+    }
+  }
+}

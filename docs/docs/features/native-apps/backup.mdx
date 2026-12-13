@@ -1,0 +1,189 @@
+---
+sidebar_position: 4
+title: Backup
+---
+
+export const Shots = ({ children }) => <div className="flex flex-wrap gap-6 items-start my-4">{children}</div>;
+
+export const Shot = ({ src, caption }) => (
+  <figure className="m-0" style={{ width: 240 }}>
+    <img src={src} alt={caption} />
+    <figcaption className="text-sm text-center mt-1">{caption}</figcaption>
+  </figure>
+);
+
+# Backup in the native apps
+
+The [native apps](/features/native-apps) copy the photos and videos on your phone to your server, in the background, and
+tell you when something needs you. Backup only copies: it never changes or deletes a photo on the phone, and it never
+deletes anything on your server.
+
+Open **Backup** from your account picture (the account sheet), or from **Collections** on iPhone and iPad.
+
+## Turning backup on
+
+<Shots>
+  <Shot src={require('./img/ios-backup-first-run.webp').default} caption="iPhone: first run" />
+  <Shot src={require('./img/ios-backup-albums.webp').default} caption="iPhone: choosing albums" />
+  <Shot src={require('./img/android-backup-intro.webp').default} caption="Android: first run" />
+</Shots>
+
+Backup is off until you turn it on.
+
+1. **Choose what to back up.** Backup works by album (Android: by folder on the phone).
+   - **iPhone and iPad:** nothing is chosen at first. Tap an album to include it, double-tap to exclude it. A photo in an
+     included album is backed up unless it is also in an excluded one, so you can include **Recents** and exclude, say,
+     **Screenshots**. Pick at least one album.
+   - **Android:** your camera folder is picked already. For every other folder choose **Back up** or **Leave out**.
+2. **Turn on** "Back up this phone" (Android) or "Back up this device" (iPhone and iPad).
+
+From then on, new photos in the chosen albums are backed up by themselves.
+
+Gallery needs to see your photos to back them up. If you allowed only some photos, Gallery sees only those, and new photos
+you take are not backed up until you allow access to all of them.
+
+### Photos your server already has
+
+Before uploading, the app works out a fingerprint (a checksum) of each photo and asks the server which ones it already has.
+Those are marked as backed up and not sent again, whoever uploaded them: the current mobile app, the web app, another phone
+or another app that uploads to your server. This check runs once for every photo, so the first backup of a large library takes a while before uploads
+start ("Checking what your server already has" on Android, "Preparing _N_ photos" on iPhone and iPad).
+
+## What the Backup page shows
+
+<Shots>
+  <Shot src={require('./img/ios-backup-uploading.webp').default} caption="iPhone: uploading" />
+  <Shot src={require('./img/ios-backup-done.webp').default} caption="iPhone: everything backed up" />
+  <Shot src={require('./img/android-backup-uploading.webp').default} caption="Android: uploading" />
+  <Shot src={require('./img/android-backup-done.webp').default} caption="Android: everything backed up" />
+</Shots>
+
+The top of the page says how backup stands: how many photos are left and how long it should take, that everything is backed
+up, or what backup is waiting for (Wi-Fi, the charger, your server, space on your server, your permission, or photos that
+cannot be read yet). Under it are the photos being sent now, and **Back up now** to start straight away.
+
+The cards below appear only when there is something to know or to do. They are described [further down](#notices).
+
+## Options
+
+<Shots>
+  <Shot src={require('./img/ios-backup-options.webp').default} caption="iPhone: Backup options" />
+  <Shot src={require('./img/android-backup-options.webp').default} caption="Android: Backup options" />
+</Shots>
+
+**Backup options** sit at the bottom of the Backup page.
+
+| Option                    | iPhone and iPad                                                                                                                                       | Android                                                                                                          |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Back up over mobile data  | **Use cellular data to backup photos** and **…videos**, separately. Otherwise only over Wi-Fi; personal hotspots and Low Data Mode count as cellular. | **Photos on mobile data** and **Videos on mobile data**.                                                         |
+| Only while charging       | Not available. While Low Power Mode is on, a card says that iOS runs nearly nothing in the background.                                                | **Only while charging** (applies in the background).                                                             |
+| Wait after taking a photo | Not available.                                                                                                                                        | **5 s**, **30 s** (the default), **2 min** or **10 min**: gives you time to delete a shot before it is uploaded. |
+| Sync albums               | Makes an album on the server for each album you back up, and keeps the photos in it.                                                                  | The same.                                                                                                        |
+| Organize into albums      | Chooses which server album each phone album goes into.                                                                                                | The same.                                                                                                        |
+| Notifications             | In the app's [Notifications settings](/features/native-apps/settings#notifications).                                                                  | **Notifications**: when backup has stopped, and the notification channels.                                       |
+
+## When backup runs
+
+### iPhone and iPad
+
+iOS decides when apps may work in the background, so Gallery uses every way iOS offers:
+
+- **While the app is open**, backup runs all the time.
+- **After you leave the app**, iOS gives Gallery a short while to go on. Uploads that iOS can carry on by itself continue
+  after that, even with the app closed. This needs your server to use https, without a client certificate.
+- **In the background**, iOS wakes Gallery now and then for a short run, more often when you use the app often, and
+  sometimes for a longer run.
+- **From iOS 27**, iOS also sends new photos while Gallery is closed, using an upload extension. This needs a current
+  Gallery server, full access to your photo library and an https address; the Backup page says whether it is on. If any
+  condition is missing, the background runs above carry on as before.
+- **iCloud Photos:** photos that are only in iCloud are fetched one at a time, keeping at least 2 GB free on the phone.
+
+If you have not opened the app for a while and backup is behind, open it and keep it open for a bit, or tap **Back up
+now**.
+
+### Android
+
+Android runs Gallery's backup as scheduled jobs:
+
+- when new photos arrive (after the wait you chose);
+- every few hours, and more often while charging;
+- only over a network without a data limit, unless you allow mobile data.
+
+**Back up now**, a first backup of many photos, and very large videos run as one long transfer that Android shows as a
+notification. A file that background jobs could not finish (often a very large video) is finished in such a transfer the
+next time you open the app.
+
+Some phones stop apps in the background more than others. If Gallery's backup falls behind, the Backup page may show
+**Android may put Gallery to sleep**, with **Keep Gallery awake** to exempt it.
+
+## Live Photos and motion photos
+
+- **iPhone and iPad:** a Live Photo is uploaded as its photo and its short video together, so the server shows it as a
+  Live Photo.
+- **Android:** a motion photo is a single file, and it is uploaded as it is.
+
+Sometimes iOS cannot hand over the motion part of a Live Photo, for example while it is still in iCloud or when it is
+damaged. Gallery then does not upload the photo without its motion on its own; it waits and asks you. See
+[Needs your attention](#needs-your-attention).
+
+## Notices
+
+<Shots>
+  <Shot src={require('./img/ios-backup-stale.webp').default} caption="iPhone: backup has not finished" />
+  <Shot src={require('./img/android-backup-stale.webp').default} caption="Android: backup has not finished" />
+  <Shot src={require('./img/ios-backup-icloud.webp').default} caption="iPhone: photos in iCloud" />
+</Shots>
+
+Cards on the Backup page, and the mark on your account picture, tell you what you might need to know:
+
+- **Backup has not finished for _N_ days.** Backup has been behind for three days or more. The card says what it waits
+  for. Both apps also send one notification when background backup has not run for three days.
+- **_N_ photos could not be read yet.** The phone would not hand them over, for example because another app is using them,
+  or because iOS is still downloading them from iCloud. Gallery tries again by itself. Nothing is skipped for good.
+- **Your server cannot be reached.** Backup goes on by itself when it is back.
+- **_N_ photos deleted on your server are still on this device.** Photos you backed up and then deleted on the server
+  (for example in the web app) are still on the phone. Choose **Delete from device** or **Keep on device**. Kept photos
+  are not uploaded again. The phone asks before anything is deleted.
+- **Allow all photos**, **Allow notifications** and similar cards appear when a permission is missing.
+- **Your session has ended.** Your server signed this device out. Nothing is backed up until you sign in again; then
+  backup goes on where it stopped.
+
+### Needs your attention
+
+<Shots>
+  <Shot src={require('./img/ios-backup-attention.webp').default} caption="iPhone: the card" />
+  <Shot src={require('./img/ios-backup-motion-review.webp').default} caption="iPhone: Motion can't be read" />
+  <Shot src={require('./img/android-backup-attention.webp').default} caption="Android: a copy in the server's trash" />
+</Shots>
+
+A few photos cannot be backed up without a choice from you. The headline then reads **_N_ photos need your attention**.
+
+**iPhone and iPad: Live Photos whose motion cannot be read.** The card "The motion part of _N_ Live Photos can't be read"
+opens **Motion can't be read**, which lists them. For each one, or for all at once:
+
+- **Back up without motion** uploads the still photo.
+- **Try again** asks iOS for the motion again.
+- **Don't upload again** leaves the photo out of backup. It is not offered for a photo the server already has.
+
+Gallery also looks again by itself once a day, so many of these sort themselves out.
+
+**Android: a copy in the server's trash.** Your server already has a copy of this photo, and that copy is in the server's
+trash, so the server does not take the photo again. Choose:
+
+- **Restore that copy** takes it out of the server's trash.
+- **Upload again** sends the photo from the phone once the copy is gone.
+
+## Freeing up space
+
+**Free up space** removes photos from the phone once they are safely on your server. You choose what stays on the phone (photos
+from the last days or years, favorites, chosen albums, and always all photos or all videos), see how many photos can go
+and how much space that frees, and confirm. Only photos your server already has can go. The photos go to the phone's own trash
+(Recently Deleted on iPhone), so you can still get them back from there for a while. With iCloud Photos, removing a photo
+from the iPhone also removes it from iCloud. See [Free Up Space](/features/mobile-backup) for what this means with apps
+like WhatsApp; the same applies here.
+
+## Backup and the current app
+
+The native app keeps its own record of what it has backed up. After switching from the current app, it checks your library
+once against the server, as described [above](#photos-your-server-already-has), and uploads only what is missing. Do not run
+the current app's backup and the native app's backup on the same phone; the native app replaces the current one on update.

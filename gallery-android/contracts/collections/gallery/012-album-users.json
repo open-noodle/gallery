@@ -1,0 +1,70 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/albums/00000000-0000-4000-8000-000000000009/users",
+    "body": {
+      "albumUsers": [
+        {
+          "userId": "00000000-0000-4000-8000-000000000002"
+        },
+        {
+          "userId": "00000000-0000-4000-8000-000000000003"
+        }
+      ]
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "albumName": "Alps 2024",
+      "description": "",
+      "albumThumbnailAssetId": "00000000-0000-4000-8000-000000000004",
+      "createdAt": "2020-05-06T07:08:09.000Z",
+      "updatedAt": "2026-12-01T18:34:56.746Z",
+      "id": "00000000-0000-4000-8000-000000000009",
+      "albumUsers": [
+        {
+          "user": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "email": "me@test.local",
+            "name": "Me",
+            "profileImagePath": "",
+            "avatarColor": "primary",
+            "profileChangedAt": "2026-12-01T18:34:48.302643+00:00"
+          },
+          "role": "owner"
+        },
+        {
+          "user": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "email": "ben@test.local",
+            "name": "Ben",
+            "profileImagePath": "",
+            "avatarColor": "pink",
+            "profileChangedAt": "2026-12-01T18:34:48.413734+00:00"
+          },
+          "role": "editor"
+        },
+        {
+          "user": {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "email": "eve@test.local",
+            "name": "Eve",
+            "profileImagePath": "",
+            "avatarColor": "gray",
+            "profileChangedAt": "2026-12-01T18:34:48.53066+00:00"
+          },
+          "role": "editor"
+        }
+      ],
+      "shared": true,
+      "hasSharedLink": false,
+      "startDate": "2024-03-01T00:00:00.000Z",
+      "endDate": "2024-03-01T00:00:00.000Z",
+      "assetCount": 2,
+      "isActivityEnabled": false,
+      "order": "asc",
+      "lastModifiedAssetTimestamp": "2026-12-01T18:34:48.653Z"
+    }
+  }
+}

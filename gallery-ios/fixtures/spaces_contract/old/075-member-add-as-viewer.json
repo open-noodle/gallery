@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-00000000000e/members",
+    "body": {
+      "userId": "00000000-0000-4000-8000-000000000003",
+      "role": "viewer"
+    }
+  },
+  "response": {
+    "status": 403,
+    "body": {
+      "message": "Insufficient role"
+    }
+  }
+}

@@ -1,0 +1,4 @@
+<resources>
+  <!-- Android 14 and later have transfer jobs for what a service does before. -->
+  <bool name="backup_service">true</bool>
+</resources>

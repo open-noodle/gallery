@@ -1,0 +1,73 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/assets/00000000-0000-4000-8000-000000000004"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "createdAt": "2026-12-03T03:56:22.514Z",
+      "ownerId": "00000000-0000-4000-8000-000000000001",
+      "owner": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "email": "me@test.local",
+        "name": "Me",
+        "profileImagePath": "",
+        "avatarColor": "yellow",
+        "profileChangedAt": "2026-12-03T03:56:22.357968+00:00"
+      },
+      "libraryId": null,
+      "type": "IMAGE",
+      "originalPath": "/data/upload/00000000-0000-4000-8000-000000000001/a0/b5/00000000-0000-4000-8000-00000000000b.png",
+      "originalFileName": "p62.png",
+      "originalMimeType": "image/png",
+      "thumbhash": "IQgGJwbIZk+Dl4SINH5pRZiakQ24ICIN",
+      "fileCreatedAt": "2024-03-01T10:00:00.000Z",
+      "fileModifiedAt": "2024-03-01T10:00:00.000Z",
+      "localDateTime": "2024-03-01T10:00:00.000Z",
+      "updatedAt": "2026-12-03T03:56:22.544Z",
+      "isFavorite": false,
+      "isArchived": false,
+      "isTrashed": false,
+      "visibility": "timeline",
+      "duration": null,
+      "exifInfo": {
+        "make": null,
+        "model": null,
+        "exifImageWidth": 8,
+        "exifImageHeight": 8,
+        "fileSizeInByte": 268,
+        "orientation": null,
+        "dateTimeOriginal": "2024-03-01T10:00:00+00:00",
+        "modifyDate": "2024-03-01T10:00:00+00:00",
+        "timeZone": null,
+        "lensModel": null,
+        "fNumber": null,
+        "focalLength": null,
+        "iso": null,
+        "exposureTime": null,
+        "latitude": null,
+        "longitude": null,
+        "city": null,
+        "state": null,
+        "country": null,
+        "description": "",
+        "projectionType": null,
+        "rating": null
+      },
+      "livePhotoVideoId": null,
+      "tags": [],
+      "people": [],
+      "checksum": "o0S22t2++hB2OSEgcGzmViHtzB0=",
+      "stack": null,
+      "isOffline": false,
+      "hasMetadata": true,
+      "duplicateId": null,
+      "resized": true,
+      "width": 8,
+      "height": 8,
+      "isEdited": false
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/assets/00000000-0000-4000-8000-000000000004/trim"
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "message": "Asset is not trimmed"
+    }
+  }
+}

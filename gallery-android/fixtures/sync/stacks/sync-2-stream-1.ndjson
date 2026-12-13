@@ -1,0 +1,3 @@
+{"type":"StackDeleteV1","data":{"stackId":"stack-1"},"ack":"StackDeleteV1|1"}
+{"type":"PartnerStackDeleteV1","data":{"stackId":"stack-p1"},"ack":"PartnerStackDeleteV1|2"}
+{"type":"SyncCompleteV1","data":{},"ack":"SyncCompleteV1|3"}

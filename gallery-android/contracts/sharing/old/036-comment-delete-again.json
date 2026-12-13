@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/api/activities/00000000-0000-4000-8000-000000000010"
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Not found or no activity.delete access"
+    }
+  }
+}

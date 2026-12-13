@@ -1,0 +1,146 @@
+---
+sidebar_position: 3
+title: Search
+---
+
+export const Shots = ({ children }) => <div className="flex flex-wrap gap-6 items-start my-4">{children}</div>;
+
+export const Shot = ({ src, caption }) => (
+  <figure className="m-0" style={{ width: 240 }}>
+    <img src={src} alt={caption} />
+    <figcaption className="text-sm text-center mt-1">{caption}</figcaption>
+  </figure>
+);
+
+# Searching in the native apps
+
+Search in the [native apps](/features/native-apps) narrows the photos on the page you are on. You build a search from
+filters (people, dates, places and more), from words you type, or both, and the photos behind it change as you go. This page
+describes the native apps; for the current mobile app see [Searching in the Mobile App](/features/mobile-search), and for
+the web app [Searching](/features/searching).
+
+## Starting a search
+
+<Shots>
+  <Shot src={require('./img/ios-search.webp').default} caption="iPhone: search in the Library" />
+  <Shot src={require('./img/android-search.webp').default} caption="Android: search in the Library" />
+</Shots>
+
+Tap **Search**, the last place in the tab bar. The tab bar makes way for:
+
+- a **search field** at the bottom of the screen, with **✕** beside it to leave search;
+- the **quick filters** just above it: the **Filters** button, then up to five filters as icons (People, When and Places to
+  start with).
+
+The keyboard only opens when you tap the field, so you can search with filters alone.
+
+Search always works on the page you are on. In the Library it searches all your photos ("Search in Library"). Opened from an
+album, a Space, a person, a place, Favorites, the Archive, Videos, Recently added or Recently taken, it searches only those
+photos, and the field says so ("Search in Dolomites", "Search Sophie's photos", "Search favorites"). On the Albums, Spaces,
+People and Places pages, Search filters the list itself ("Search albums").
+
+Above the photos, the number of photos found is also a menu: it switches between **Years**, **Months** and **All**, and
+sorts the results **Newest first**, **Oldest first** or by **Relevance**.
+
+Tap **✕** to leave search. Your photos come back as they were.
+
+## Quick filters
+
+<Shots>
+  <Shot src={require('./img/ios-search-people.webp').default} caption="iPhone: People" />
+  <Shot src={require('./img/android-search-people.webp').default} caption="Android: People" />
+</Shots>
+
+Tap a quick filter to open it as a sheet. Every choice shows how many photos it would leave, and the photos behind the sheet
+change as soon as you choose.
+
+- **People**: pick one or more people to see photos that have all of them. A search box finds a person by name, **All /
+  People / Pets** narrows the list, recent choices are at the top, and the sort button sorts by most photos or by name.
+- **When**: **Today**, **This week**, **This month** and **This year**, then every year with photos in it, and the months
+  of a year. For any other period, use **Date range** on the Filters page.
+- **Places**: countries with their photo counts. Open a country to pick one of its cities.
+
+A filter that is in use is highlighted, and appears as a token in the search field ("Sophie", "Italy"). Tap a token's ✕ to
+remove it.
+
+## The Filters page
+
+<Shots>
+  <Shot src={require('./img/ios-search-filters.webp').default} caption="iPhone: Filters" />
+  <Shot src={require('./img/android-search-filters.webp').default} caption="Android: Filters" />
+  <Shot src={require('./img/android-search-results.webp').default} caption="Android: Italy and #City" />
+</Shots>
+
+The **Filters** button opens every filter at once, as a page of cards. Each card shows what you can pick, with counts, and
+choices that would leave no photos are greyed out: with Sophie picked, only the places and years that have photos of Sophie
+remain.
+
+| Filter          | What it does                                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------------------------------- |
+| **People**      | Photos with all the people you pick.                                                                          |
+| **When**        | A year, a month, a recent period or a date range.                                                             |
+| **Places**      | A country or a city.                                                                                          |
+| **Favorites**   | Only your favorites.                                                                                          |
+| **Media type**  | Only photos, or only videos.                                                                                  |
+| **Archived**    | Only archived photos.                                                                                         |
+| **Star rating** | Photos with at least the rating you pick.                                                                     |
+| **Tags**        | Photos with the tags you pick.                                                                                |
+| **Camera**      | A camera make, then a model.                                                                                  |
+| **Text**        | Text **In the photo** (text the server read in the picture), in the **File name**, or in the **Description**. |
+| **Albums**      | Photos that are in an album, or in none. Only with a Gallery server.                                          |
+| **Untagged**    | Photos without any tag.                                                                                       |
+
+The button at the bottom shows how many photos your filters leave: **Show _N_ photos**.
+
+Some cards only appear when your server can answer them: the Albums filter needs a Gallery server, and on a server
+without Gallery's features the filters whose choices come from the server are not offered.
+
+### Arranging the filters
+
+<Shots>
+  <Shot src={require('./img/ios-search-edit.webp').default} caption="iPhone: Edit" />
+  <Shot src={require('./img/android-search-edit.webp').default} caption="Android: Edit" />
+</Shots>
+
+Tap **Edit** (the pencil on Android) on the Filters page to arrange it:
+
+- **Quick filters in the search bar**: add a filter with **+** or remove one with **−**. Up to five fit; to add another,
+  remove one first.
+- **Widgets**: drag the cards into the order you like, make each one larger or smaller with the handle at its corner, or
+  remove (hide) the ones you never use. Hidden cards can be added back.
+- **Reset Layout** puts everything back as it was.
+
+The layout is kept on the phone, for every account you sign in with.
+
+## Typing a search
+
+<Shots>
+  <Shot src={require('./img/ios-search-typing.webp').default} caption="iPhone: typing" />
+  <Shot src={require('./img/ios-search-smart.webp').default} caption="iPhone: Smart Search results" />
+  <Shot src={require('./img/android-search-smart.webp').default} caption="Android: Smart Search results" />
+</Shots>
+
+Tap the field and type. Suggestions appear above it, and each one becomes a filter when you pick it:
+
+- **People**, **Tags**, **Places** and dates that match what you typed.
+- Start with **`@`** to look only for people, **`#`** only for tags, **`/`** for albums and Spaces (to search inside one,
+  keeping your filters), and **`>`** for actions and pages to go to.
+- **Photos that look like "…"** runs a **Smart Search**: the server finds photos whose content matches the words, such as
+  "beach", "red car" or "birthday cake". Pressing Return or Enter does the same.
+- On Android, **File names containing "…"** finds photos by file name. On iPhone and iPad, use the **Text** filter for file
+  names.
+
+With the field empty, the panel shows your **Recent** searches and the albums and Spaces you **Recently opened**. They are
+kept per account.
+
+Smart Search results come in order of **Relevance**, best match first; switch to newest or oldest first with the photo-count
+menu. Smart Search needs the server to have it turned on; without it, the suggestion says "Smart search is unavailable". While
+a Smart Search is active, the file name and description filters do not apply.
+
+## When the server cannot be reached
+
+Search asks your server, so it needs a connection. The two apps handle a lost connection differently:
+
+- **Android** shows **Offline** above the results. A search that failed while the server was away runs again by itself as
+  soon as the server is back.
+- **iPhone and iPad** show "The photos cannot be read" with a **Retry** button. Tap it once you are back online.

@@ -1,0 +1,68 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-00000000000c"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "00000000-0000-4000-8000-00000000000c",
+      "name": "The family",
+      "description": "",
+      "createdById": "00000000-0000-4000-8000-000000000001",
+      "createdAt": "2026-12-01T18:34:56.833Z",
+      "updatedAt": "2026-12-01T18:34:57.162Z",
+      "thumbnailAssetId": null,
+      "thumbnailCropY": null,
+      "color": "green",
+      "faceRecognitionEnabled": true,
+      "petsEnabled": true,
+      "lastActivityAt": "2026-12-01T18:34:57.162Z",
+      "memberManagement": {
+        "editorsCanAddMembers": true,
+        "editorsCanChangeRoles": null,
+        "serverEditorsCanAddMembers": false,
+        "serverEditorsCanChangeRoles": false,
+        "canAddMembers": true,
+        "canChangeRoles": true
+      },
+      "memberCount": 2,
+      "assetCount": 2,
+      "recentAssetIds": [
+        "00000000-0000-4000-8000-000000000007",
+        "00000000-0000-4000-8000-000000000004"
+      ],
+      "recentAssetThumbhashes": [
+        "YzgGHwSKx0h0dkiPZwhlpnphxpkJklcA",
+        "n+cFJwigG32Yd5h5eWZ7iWaJ1GP8P5kM"
+      ],
+      "members": [
+        {
+          "userId": "00000000-0000-4000-8000-000000000001",
+          "name": "Me",
+          "email": "me@test.local",
+          "role": "owner",
+          "joinedAt": "2026-12-01T18:34:56.834Z",
+          "profileImagePath": "",
+          "profileChangedAt": "2026-12-01T18:34:48.302Z",
+          "showInTimeline": false,
+          "sharePersonMetadata": true
+        },
+        {
+          "userId": "00000000-0000-4000-8000-000000000002",
+          "name": "Ben",
+          "email": "ben@test.local",
+          "role": "editor",
+          "joinedAt": "2026-12-01T18:34:56.904Z",
+          "profileImagePath": "",
+          "profileChangedAt": "2026-12-01T18:34:48.413Z",
+          "showInTimeline": true,
+          "sharePersonMetadata": true
+        }
+      ],
+      "newAssetCount": 1,
+      "lastViewedAt": "2026-12-01T18:34:56.896Z",
+      "hasPets": false
+    }
+  }
+}

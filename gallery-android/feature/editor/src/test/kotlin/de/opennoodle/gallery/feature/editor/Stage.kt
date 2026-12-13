@@ -1,0 +1,166 @@
+package de.opennoodle.gallery.feature.editor
+
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.view.TextureView
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.DarkMode
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.LayoutDirection
+import androidx.compose.ui.test.Locales
+import androidx.compose.ui.test.then
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.AppException
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.rest.editor.Adjust
+import de.opennoodle.gallery.core.rest.editor.EditAction
+import de.opennoodle.gallery.core.rest.editor.EditCalls
+import de.opennoodle.gallery.core.rest.editor.EditSession
+import de.opennoodle.gallery.core.rest.editor.EditTools
+import de.opennoodle.gallery.core.rest.editor.EditedPhoto
+import de.opennoodle.gallery.core.rest.editor.PhotoSize
+import de.opennoodle.gallery.core.rest.editor.Trim
+import de.opennoodle.gallery.ui.design.strings.ProvideStrings
+import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
+import de.opennoodle.gallery.ui.design.theme.GalleryTheme
+import de.opennoodle.gallery.ui.motion.Haptics
+import de.opennoodle.gallery.ui.motion.LocalHaptics
+import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
+import de.opennoodle.gallery.ui.motion.MotionPolicy
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+
+val Phone = DpSize(412.dp, 915.dp)
+val Tablet = DpSize(1280.dp, 800.dp)
+
+@Composable
+fun Window(size: DpSize = Phone, dark: Boolean = false, fontScale: Float = 1f, language: String = "en", content: @Composable () -> Unit) {
+  DeviceConfigurationOverride(
+    DeviceConfigurationOverride.ForcedSize(size) then DeviceConfigurationOverride.FontScale(fontScale) then DeviceConfigurationOverride.DarkMode(dark) then
+      DeviceConfigurationOverride.Locales(LocaleList(language)) then
+      DeviceConfigurationOverride.LayoutDirection(if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr),
+  ) {
+    ProvideStrings(rememberStringsLoader()) {
+      CompositionLocalProvider(LocalMotionPolicy provides MotionPolicy.Reduced, LocalHaptics provides Haptics(LocalView.current)) {
+        GalleryTheme { Box(Modifier.testTag("window")) { content() } }
+      }
+    }
+  }
+}
+
+val PHOTO = RemoteId(3, 4)
+
+/** A server that keeps what it is sent, says what the test says, and remembers what it was asked. */
+class FakeCalls(
+  var size: PhotoSize? = PhotoSize(400, 300),
+  var edits: List<EditAction> = emptyList(),
+  var adjust: Adjust = Adjust.Neutral,
+  var trim: Trim? = null,
+  var lengthMs: Long = 4_000,
+) : EditCalls {
+  val calls = mutableListOf<String>()
+  var failing: AppError? = null
+  var refuseSaves: AppError? = null
+
+  private fun check() = failing?.let { throw AppException(it) }
+
+  private fun saving(what: String) {
+    check()
+    refuseSaves?.let { throw AppException(it) }
+    calls += what
+  }
+
+  override suspend fun photo(id: RemoteId): EditedPhoto {
+    check()
+    return EditedPhoto(size, trim != null || lengthMs != 4_000L, lengthMs)
+  }
+
+  override suspend fun edits(id: RemoteId) = edits.also { check() }
+
+  override suspend fun saveEdits(id: RemoteId, actions: List<EditAction>) {
+    saving("edits $actions")
+    edits = actions
+  }
+
+  override suspend fun adjust(id: RemoteId) = adjust.also { check() }
+
+  override suspend fun saveAdjust(id: RemoteId, adjust: Adjust) {
+    saving("adjust $adjust")
+    this.adjust = adjust
+  }
+
+  override suspend fun trim(id: RemoteId) = trim.also { check() }
+
+  override suspend fun saveTrim(id: RemoteId, trim: Trim) {
+    saving("trim ${trim.startMs}-${trim.endMs}")
+    this.trim = trim.takeIf { !it.isWhole }
+  }
+}
+
+/** A clip that plays nothing and says where it is. */
+class FakeClip : EditorClip {
+  var playing = false
+  var at = 0L
+  var released = false
+  override fun start(into: TextureView, onReady: () -> Unit) = onReady()
+  override fun play(on: Boolean) {
+    playing = on
+  }
+  override val isPlaying get() = playing
+  override val position get() = at
+  override fun seek(to: Long) {
+    at = to
+  }
+  override fun release() {
+    released = true
+  }
+}
+
+class FakePorts(val calls: FakeCalls = FakeCalls()) : EditorPorts {
+  override val online = MutableStateFlow(true)
+  val edited = MutableSharedFlow<RemoteId>(extraBufferCapacity = 8)
+  val saved = mutableListOf<RemoteId>()
+  val clip = FakeClip()
+  var pictureAsked = 0
+
+  override fun session(photo: RemoteId, tools: EditTools, kept: EditSession.Kept?, scope: CoroutineScope) =
+    EditSession(photo, tools, calls, edited, scope, kept, patienceMs = 50)
+
+  override suspend fun picture(photo: RemoteId, longest: Int): Bitmap {
+    pictureAsked++
+    return picture()
+  }
+
+  override fun clip(photo: RemoteId): EditorClip = clip
+
+  override fun saved(photo: RemoteId) {
+    saved += photo
+  }
+}
+
+/** Four colours in four quarters, so that a turn or a mirror shows. */
+fun picture(width: Int = 400, height: Int = 300): Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
+  for (y in 0 until height) for (x in 0 until width) {
+    setPixel(
+      x, y,
+      when {
+        x < width / 2 && y < height / 2 -> Color.rgb(220, 60, 50)
+        x >= width / 2 && y < height / 2 -> Color.rgb(60, 160, 80)
+        x < width / 2 -> Color.rgb(50, 90, 200)
+        else -> Color.rgb(230, 200, 60)
+      },
+    )
+  }
+}

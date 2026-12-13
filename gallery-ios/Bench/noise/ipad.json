@@ -1,0 +1,2951 @@
+{
+ "runs": 10,
+ "scenes": {
+  "1 scroll z2": {
+   "fps": {
+    "median": 60.003525207104445,
+    "spread": 0.00015001780398193887
+   },
+   "p99": {
+    "median": 16.6656875226181,
+    "spread": 0.000041676685214042664
+   },
+   "gap": {
+    "median": 16.6656875226181,
+    "spread": 0.000041676685214042664
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 66,
+    "spread": 1
+   },
+   "peak": {
+    "median": 67,
+    "spread": 0
+   }
+  },
+  "1 fling z2": {
+   "fps": {
+    "median": 60.003525207104445,
+    "spread": 0.00015001722505303405
+   },
+   "p99": {
+    "median": 16.6656875226181,
+    "spread": 0.000041676685214042664
+   },
+   "gap": {
+    "median": 16.6656875226181,
+    "spread": 0.000041676685214042664
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 69,
+    "spread": 1
+   },
+   "peak": {
+    "median": 70,
+    "spread": 0
+   }
+  },
+  "1 scrub z2": {
+   "fps": {
+    "median": 60.003525207104445,
+    "spread": 0.00015001780398193887
+   },
+   "p99": {
+    "median": 16.6656875226181,
+    "spread": 0.000041676685214042664
+   },
+   "gap": {
+    "median": 16.6656875226181,
+    "spread": 0.000041676685214042664
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 70,
+    "spread": 0
+   },
+   "peak": {
+    "median": 71.5,
+    "spread": 1
+   }
+  },
+  "1 scroll z0": {
+   "fps": {
+    "median": 60.003525207104445,
+    "spread": 0.00015001722505303405
+   },
+   "p99": {
+    "median": 16.6656875226181,
+    "spread": 0.000041676685214042664
+   },
+   "gap": {
+    "median": 16.6656875226181,
+    "spread": 0.000041676685214042664
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 67.5,
+    "spread": 1
+   },
+   "peak": {
+    "median": 70,
+    "spread": 1
+   }
+  },
+  "1 fling z0": {
+   "fps": {
+    "median": 60.003525207104445,
+    "spread": 0.00015001722505303405
+   },
+   "p99": {
+    "median": 16.6656875226181,
+    "spread": 0.000041676685214042664
+   },
+   "gap": {
+    "median": 16.6656875226181,
+    "spread": 0.000041676685214042664
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 65,
+    "spread": 0
+   },
+   "peak": {
+    "median": 67.5,
+    "spread": 1
+   }
+  },
+  "1 scrub z0": {
+   "fps": {
+    "median": 60.00345019849192,
+    "spread": 0.002596608347936069
+   },
+   "p99": {
+    "median": 16.665708360960707,
+    "spread": 0.000041676685214042664
+   },
+   "gap": {
+    "median": 16.665708360960707,
+    "spread": 0.1303332974202931
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 66,
+    "spread": 1
+   },
+   "peak": {
+    "median": 66,
+    "spread": 0
+   }
+  },
+  "1 scroll z3": {
+   "fps": {
+    "median": 60.00345019849192,
+    "spread": 0.0024714528542659764
+   },
+   "p99": {
+    "median": 16.665708360960707,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665708360960707,
+    "spread": 0.13020832557231188
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 99,
+    "spread": 1
+   },
+   "peak": {
+    "median": 99,
+    "spread": 0
+   }
+  },
+  "1 fling z3": {
+   "fps": {
+    "median": 60.00345019849192,
+    "spread": 0
+   },
+   "p99": {
+    "median": 16.665708360960707,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665708360960707,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 99,
+    "spread": 2
+   },
+   "peak": {
+    "median": 111.5,
+    "spread": 1
+   }
+  },
+  "1 scrub z3": {
+   "fps": {
+    "median": 60.00345019849192,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665708360960707,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665708360960707,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 71.5,
+    "spread": 1
+   },
+   "peak": {
+    "median": 97,
+    "spread": 0
+   }
+  },
+  "1 scroll z5": {
+   "fps": {
+    "median": 60.00345019849192,
+    "spread": 0
+   },
+   "p99": {
+    "median": 16.665708360960707,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665708360960707,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 106.5,
+    "spread": 3
+   },
+   "peak": {
+    "median": 106.5,
+    "spread": 2
+   }
+  },
+  "1 fling z5": {
+   "fps": {
+    "median": 60.00345019849192,
+    "spread": 0
+   },
+   "p99": {
+    "median": 16.665708360960707,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665708360960707,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 102.5,
+    "spread": 1
+   },
+   "peak": {
+    "median": 119,
+    "spread": 1
+   }
+  },
+  "1 scrub z5": {
+   "fps": {
+    "median": 60.00345019849192,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665708360960707,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665708360960707,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 72,
+    "spread": 1
+   },
+   "peak": {
+    "median": 102.5,
+    "spread": 1
+   }
+  },
+  "1 zoom in and out": {
+   "fps": {
+    "median": 60.003450198484714,
+    "spread": 4.348024162936781e-10
+   },
+   "p99": {
+    "median": 16.665708360960707,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665708360960707,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 108,
+    "spread": 2
+   },
+   "peak": {
+    "median": 133.5,
+    "spread": 5
+   }
+  },
+  "1 moving list z2": {
+   "fps": {
+    "median": 60.00345019849192,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665708360960707,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665708360960707,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 89,
+    "spread": 3
+   },
+   "peak": {
+    "median": 90,
+    "spread": 2
+   }
+  },
+  "1 moving list z5": {
+   "fps": {
+    "median": 60.00345019849192,
+    "spread": 0
+   },
+   "p99": {
+    "median": 16.665708360960707,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665708360960707,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 129.5,
+    "spread": 5
+   },
+   "peak": {
+    "median": 128.5,
+    "spread": 4
+   }
+  },
+  "1 scrubber glass z2": {
+   "fps": {
+    "median": 60.00345019849192,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665708360960707,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665708360960707,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 74.5,
+    "spread": 2
+   },
+   "peak": {
+    "median": 76.5,
+    "spread": 2
+   }
+  },
+  "1 pinch z2 to z5": {
+   "fps": {
+    "median": 60.003450198484714,
+    "spread": 0
+   },
+   "p99": {
+    "median": 16.665708360960707,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665708360960707,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 73.5,
+    "spread": 2
+   },
+   "peak": {
+    "median": 135.5,
+    "spread": 2
+   }
+  },
+  "1 select z5": {
+   "fps": {
+    "median": 60.00345019850627,
+    "spread": 0
+   },
+   "p99": {
+    "median": 16.665708360960707,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665708360960707,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 94.5,
+    "spread": 2
+   },
+   "peak": {
+    "median": 95,
+    "spread": 3
+   }
+  },
+  "1 months scroll": {
+   "fps": {
+    "median": 59.34057700891346,
+    "spread": 0.00014836014868535585
+   },
+   "p99": {
+    "median": 19.541291665518656,
+    "spread": 1.5822083223611116
+   },
+   "gap": {
+    "median": 46.933333345805295,
+    "spread": 5.754916666774079
+   },
+   "over33": {
+    "median": 0.5586592178770949,
+    "spread": 0
+   },
+   "over16": {
+    "median": 1.1173184357541899,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 100,
+    "spread": 3
+   },
+   "peak": {
+    "median": 101,
+    "spread": 2
+   }
+  },
+  "1 months scrub": {
+   "fps": {
+    "median": 59.672088612890946,
+    "spread": 0.3315116034017578
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 33.331333339447156,
+    "spread": 16.665666655171663
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0.5555555555555556,
+    "spread": 0.5555555555555556
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 102,
+    "spread": 3
+   },
+   "peak": {
+    "median": 103,
+    "spread": 2
+   }
+  },
+  "1 years scroll": {
+   "fps": {
+    "median": 60.00360021600643,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 165,
+    "spread": 3
+   },
+   "peak": {
+    "median": 234,
+    "spread": 33
+   }
+  },
+  "1 years scrub": {
+   "fps": {
+    "median": 60.00360021571697,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 187.5,
+    "spread": 3
+   },
+   "peak": {
+    "median": 189.5,
+    "spread": 3
+   }
+  },
+  "1 years months all": {
+   "fps": {
+    "median": 58.75871224480586,
+    "spread": 0.49795518851530574
+   },
+   "p99": {
+    "median": 36.80168749997392,
+    "spread": 9.913166664773598
+   },
+   "gap": {
+    "median": 44.33927082573064,
+    "spread": 6.6559999831952155
+   },
+   "over33": {
+    "median": 1.271186440677966,
+    "spread": 0.4327138881407667
+   },
+   "over16": {
+    "median": 2.1186440677966103,
+    "spread": 0.8654277762815334
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 106.5,
+    "spread": 2
+   },
+   "peak": {
+    "median": 232,
+    "spread": 39
+   }
+  },
+  "1 rest all": {
+   "fps": {
+    "median": 60.00360021571697,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 106,
+    "spread": 3
+   },
+   "peak": {
+    "median": 107,
+    "spread": 2
+   }
+  },
+  "1 rest months": {
+   "fps": {
+    "median": 60.00360021600643,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 106.5,
+    "spread": 2
+   },
+   "peak": {
+    "median": 106.5,
+    "spread": 3
+   }
+  },
+  "1 rest years": {
+   "fps": {
+    "median": 60.00360021571697,
+    "spread": 0.00015001780398193887
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0.000041676685214042664
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0.000041676685214042664
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 116.5,
+    "spread": 2
+   },
+   "peak": {
+    "median": 216,
+    "spread": 46
+   }
+  },
+  "1 rest viewer": {
+   "fps": {
+    "median": 60.00360021600643,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 109.5,
+    "spread": 2
+   },
+   "peak": {
+    "median": 111,
+    "spread": 2
+   }
+  },
+  "1 select z2": {
+   "fps": {
+    "median": 59.01180517094202,
+    "spread": 0
+   },
+   "p99": {
+    "median": 22.338291673804633,
+    "spread": 1.1171666847076267
+   },
+   "gap": {
+    "median": 44.32437500508968,
+    "spread": 1.1171666556037962
+   },
+   "over33": {
+    "median": 0.8403361344537815,
+    "spread": 0
+   },
+   "over16": {
+    "median": 1.680672268907563,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 86.5,
+    "spread": 3
+   },
+   "peak": {
+    "median": 89,
+    "spread": 2
+   }
+  },
+  "1 pinch z2 to z0": {
+   "fps": {
+    "median": 60.003600216094114,
+    "spread": 4.347953108663205e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 127,
+    "spread": 3
+   },
+   "peak": {
+    "median": 141.5,
+    "spread": 3
+   }
+  },
+  "1 remove 24": {
+   "fps": {
+    "median": 60.0036002162959,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 101,
+    "spread": 7
+   },
+   "peak": {
+    "median": 101,
+    "spread": 7
+   }
+  },
+  "1 viewer open and close": {
+   "fps": {
+    "median": 58.50973465012423,
+    "spread": 0.49810084876676086
+   },
+   "p99": {
+    "median": 33.58920833852608,
+    "spread": 0.6067916692700237
+   },
+   "gap": {
+    "median": 55.83135416964069,
+    "spread": 8.421416685450822
+   },
+   "over33": {
+    "median": 1.2738910926794085,
+    "spread": 0.4309874522640481
+   },
+   "over16": {
+    "median": 2.127659574468085,
+    "spread": 0.8691873098652763
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 93,
+    "spread": 3
+   },
+   "peak": {
+    "median": 102,
+    "spread": 5
+   }
+  },
+  "1 viewer page": {
+   "fps": {
+    "median": 60.00360021565932,
+    "spread": 4.347953108663205e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 93,
+    "spread": 3
+   },
+   "peak": {
+    "median": 93.5,
+    "spread": 3
+   }
+  },
+  "1 viewer zoom": {
+   "fps": {
+    "median": 60.00345019849192,
+    "spread": 0.00015001838291084368
+   },
+   "p99": {
+    "median": 16.665708360960707,
+    "spread": 0.000041676685214042664
+   },
+   "gap": {
+    "median": 16.665708360960707,
+    "spread": 0.000041676685214042664
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 94,
+    "spread": 3
+   },
+   "peak": {
+    "median": 94,
+    "spread": 3
+   }
+  },
+  "1 search open and close": {
+   "fps": {
+    "median": 58.136268259161724,
+    "spread": 0.9959103770306115
+   },
+   "p99": {
+    "median": 38.13352083670907,
+    "spread": 8.603416674304754
+   },
+   "gap": {
+    "median": 55.62356249720324,
+    "spread": 8.182416670024395
+   },
+   "over33": {
+    "median": 1.7094329284996803,
+    "spread": 0.4529514903565166
+   },
+   "over16": {
+    "median": 2.784197204798063,
+    "spread": 1.7533606078316772
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 238.5,
+    "spread": 95
+   },
+   "peak": {
+    "median": 282,
+    "spread": 24
+   }
+  },
+  "1 search type": {
+   "fps": {
+    "median": 53.041856544536074,
+    "spread": 0.6631549898906997
+   },
+   "p99": {
+    "median": 45.233500000904314,
+    "spread": 2.194041677284986
+   },
+   "gap": {
+    "median": 56.307812497834675,
+    "spread": 3.553250018740073
+   },
+   "over33": {
+    "median": 6.211180124223603,
+    "spread": 2.643312101910828
+   },
+   "over16": {
+    "median": 12.5,
+    "spread": 1.4063049337864761
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 100,
+    "spread": 3
+   },
+   "peak": {
+    "median": 259.5,
+    "spread": 28
+   }
+  },
+  "1 search results": {
+   "fps": {
+    "median": 60.003525207104445,
+    "spread": 0.6630232068099033
+   },
+   "p99": {
+    "median": 16.6656875226181,
+    "spread": 9.691124985693023
+   },
+   "gap": {
+    "median": 16.6656875226181,
+    "spread": 23.640208324650303
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0.5586592178770949
+   },
+   "over16": {
+    "median": 0,
+    "spread": 1.1173184357541899
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 142,
+    "spread": 9
+   },
+   "peak": {
+    "median": 145,
+    "spread": 8
+   }
+  },
+  "1 search filters": {
+   "fps": {
+    "median": 59.754473226706764,
+    "spread": 0.49795518851530574
+   },
+   "p99": {
+    "median": 16.6656875226181,
+    "spread": 0.000041676685214042664
+   },
+   "gap": {
+    "median": 35.98343749763444,
+    "spread": 24.98066663974896
+   },
+   "over33": {
+    "median": 0.4166666666666667,
+    "spread": 0.41841004184100417
+   },
+   "over16": {
+    "median": 0.4166666666666667,
+    "spread": 0.8368200836820083
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 264,
+    "spread": 8
+   },
+   "peak": {
+    "median": 305,
+    "spread": 34
+   }
+  },
+  "1 search fling": {
+   "fps": {
+    "median": 60.0036002162959,
+    "spread": 0.00015001855410901044
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0.000041676685214042664
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0.000041676685214042664
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 110,
+    "spread": 7
+   },
+   "peak": {
+    "median": 266.5,
+    "spread": 21
+   }
+  },
+  "1 memory lane": {
+   "fps": {
+    "median": 60.0036002162959,
+    "spread": 0.00015001855410901044
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0.000041676685214042664
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0.000041676685214042664
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 104.5,
+    "spread": 6
+   },
+   "peak": {
+    "median": 105.5,
+    "spread": 5
+   }
+  },
+  "1 memory open": {
+   "fps": {
+    "median": 59.340577009199734,
+    "spread": 0.33151160397748214
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 8.288499986520037
+   },
+   "gap": {
+    "median": 44.225958350580186,
+    "spread": 15.912333328742534
+   },
+   "over33": {
+    "median": 0.5586592178770949,
+    "spread": 0.0031036623215393577
+   },
+   "over16": {
+    "median": 0.5586592178770949,
+    "spread": 0.5617628801986343
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 105,
+    "spread": 6
+   },
+   "peak": {
+    "median": 105.5,
+    "spread": 5
+   }
+  },
+  "1 memory play": {
+   "fps": {
+    "median": 60.003600216094114,
+    "spread": 0
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 105,
+    "spread": 6
+   },
+   "peak": {
+    "median": 105.5,
+    "spread": 5
+   }
+  },
+  "1 memory back": {
+   "fps": {
+    "median": 60.003600215831796,
+    "spread": 0.49589752244489205
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 16.665666655171663
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0.8333333333333334
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 104.5,
+    "spread": 5
+   },
+   "peak": {
+    "median": 105,
+    "spread": 6
+   }
+  },
+  "1 tab cycle": {
+   "fps": {
+    "median": 56.47397667360277,
+    "spread": 1.037982340138825
+   },
+   "p99": {
+    "median": 54.69997916952707,
+    "spread": 10.259375005261973
+   },
+   "gap": {
+    "median": 87.35145833634306,
+    "spread": 18.27087500714697
+   },
+   "over33": {
+    "median": 2.5782776210115044,
+    "spread": 0.4192331696198406
+   },
+   "over16": {
+    "median": 4.236080963750814,
+    "spread": 1.926573141942311
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 109,
+    "spread": 6
+   },
+   "peak": {
+    "median": 110,
+    "spread": 6
+   }
+  },
+  "2 scroll z2": {
+   "fps": {
+    "median": 60.0036002162959,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0.000041676685214042664
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0.000041676685214042664
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 108,
+    "spread": 5
+   },
+   "peak": {
+    "median": 110,
+    "spread": 6
+   }
+  },
+  "2 fling z2": {
+   "fps": {
+    "median": 60.0036002162959,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 108.5,
+    "spread": 5
+   },
+   "peak": {
+    "median": 108.5,
+    "spread": 6
+   }
+  },
+  "2 scrub z2": {
+   "fps": {
+    "median": 60.00360021571697,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 108,
+    "spread": 4
+   },
+   "peak": {
+    "median": 109.5,
+    "spread": 5
+   }
+  },
+  "2 scroll z0": {
+   "fps": {
+    "median": 60.00360021571697,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 107,
+    "spread": 5
+   },
+   "peak": {
+    "median": 108,
+    "spread": 5
+   }
+  },
+  "2 fling z0": {
+   "fps": {
+    "median": 60.00360021600643,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 106.5,
+    "spread": 6
+   },
+   "peak": {
+    "median": 107,
+    "spread": 5
+   }
+  },
+  "2 scrub z0": {
+   "fps": {
+    "median": 60.00360021571697,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 107.5,
+    "spread": 6
+   },
+   "peak": {
+    "median": 108,
+    "spread": 5
+   }
+  },
+  "2 scroll z3": {
+   "fps": {
+    "median": 60.0036002162959,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 140,
+    "spread": 5
+   },
+   "peak": {
+    "median": 140.5,
+    "spread": 5
+   }
+  },
+  "2 fling z3": {
+   "fps": {
+    "median": 60.00360021600643,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 140,
+    "spread": 5
+   },
+   "peak": {
+    "median": 153,
+    "spread": 6
+   }
+  },
+  "2 scrub z3": {
+   "fps": {
+    "median": 60.00360021571697,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 107,
+    "spread": 5
+   },
+   "peak": {
+    "median": 138,
+    "spread": 5
+   }
+  },
+  "2 scroll z5": {
+   "fps": {
+    "median": 60.00360021600643,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 140,
+    "spread": 6
+   },
+   "peak": {
+    "median": 141.5,
+    "spread": 6
+   }
+  },
+  "2 fling z5": {
+   "fps": {
+    "median": 60.00360021600643,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 137.5,
+    "spread": 6
+   },
+   "peak": {
+    "median": 154,
+    "spread": 5
+   }
+  },
+  "2 scrub z5": {
+   "fps": {
+    "median": 60.00360021571697,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 107,
+    "spread": 5
+   },
+   "peak": {
+    "median": 137.5,
+    "spread": 6
+   }
+  },
+  "2 zoom in and out": {
+   "fps": {
+    "median": 60.003600216094114,
+    "spread": 0
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 140,
+    "spread": 6
+   },
+   "peak": {
+    "median": 170,
+    "spread": 5
+   }
+  },
+  "2 moving list z2": {
+   "fps": {
+    "median": 60.003525207104445,
+    "spread": 0.0027432979385793033
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0.000041676685214042664
+   },
+   "gap": {
+    "median": 16.6656875226181,
+    "spread": 0.13054165174253285
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 112,
+    "spread": 6
+   },
+   "peak": {
+    "median": 112.5,
+    "spread": 4
+   }
+  },
+  "2 moving list z5": {
+   "fps": {
+    "median": 60.003525207104445,
+    "spread": 0.00015001838291084368
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0.000041676685214042664
+   },
+   "gap": {
+    "median": 16.6656875226181,
+    "spread": 0.000041676685214042664
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 159.5,
+    "spread": 7
+   },
+   "peak": {
+    "median": 157.5,
+    "spread": 7
+   }
+  },
+  "2 scrubber glass z2": {
+   "fps": {
+    "median": 60.003525207104445,
+    "spread": 0.00015001780398193887
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0.000041676685214042664
+   },
+   "gap": {
+    "median": 16.6656875226181,
+    "spread": 0.000041676685214042664
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 104,
+    "spread": 3
+   },
+   "peak": {
+    "median": 106,
+    "spread": 5
+   }
+  },
+  "2 pinch z2 to z5": {
+   "fps": {
+    "median": 60.003525207289414,
+    "spread": 0.00015001804420222697
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0.000041676685214042664
+   },
+   "gap": {
+    "median": 16.6656875226181,
+    "spread": 0.000041676685214042664
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 103,
+    "spread": 4
+   },
+   "peak": {
+    "median": 164.5,
+    "spread": 9
+   }
+  },
+  "2 select z5": {
+   "fps": {
+    "median": 60.003600215831796,
+    "spread": 0.0001500181915261578
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0.000041676685214042664
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0.000041676685214042664
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 122.5,
+    "spread": 3
+   },
+   "peak": {
+    "median": 122.5,
+    "spread": 3
+   }
+  },
+  "2 months scroll": {
+   "fps": {
+    "median": 59.5062582167003,
+    "spread": 0.33151160282921666
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 3.569583292119205
+   },
+   "gap": {
+    "median": 37.08683334116358,
+    "spread": 15.614041680237278
+   },
+   "over33": {
+    "median": 0.5571073867163252,
+    "spread": 0.0031036623215393577
+   },
+   "over16": {
+    "median": 0.5571073867163252,
+    "spread": 0.5617628801986343
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 128.5,
+    "spread": 2
+   },
+   "peak": {
+    "median": 128.5,
+    "spread": 3
+   }
+  },
+  "2 months scrub": {
+   "fps": {
+    "median": 59.83784441401609,
+    "spread": 0.3315116039806867
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 24.998500011861324,
+    "spread": 17.636624979786575
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0.5555555555555556
+   },
+   "over16": {
+    "median": 0.2777777777777778,
+    "spread": 0.5555555555555556
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 128.5,
+    "spread": 4
+   },
+   "peak": {
+    "median": 129.5,
+    "spread": 3
+   }
+  },
+  "2 years scroll": {
+   "fps": {
+    "median": 60.00360021600643,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 186.5,
+    "spread": 3
+   },
+   "peak": {
+    "median": 265,
+    "spread": 30
+   }
+  },
+  "2 years scrub": {
+   "fps": {
+    "median": 60.0036002162959,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 210,
+    "spread": 4
+   },
+   "peak": {
+    "median": 212,
+    "spread": 3
+   }
+  },
+  "2 years months all": {
+   "fps": {
+    "median": 58.883201041720895,
+    "spread": 0.24897759425765287
+   },
+   "p99": {
+    "median": 33.331333339447156,
+    "spread": 10.353874997235835
+   },
+   "gap": {
+    "median": 41.2768541573314,
+    "spread": 8.876791660441086
+   },
+   "over33": {
+    "median": 0.8456697418293642,
+    "spread": 0.42730458413788164
+   },
+   "over16": {
+    "median": 1.9032038904383897,
+    "spread": 0.4308803547164415
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 128.5,
+    "spread": 4
+   },
+   "peak": {
+    "median": 260.5,
+    "spread": 37
+   }
+  },
+  "2 rest all": {
+   "fps": {
+    "median": 60.0036002162959,
+    "spread": 0.00015001913304502068
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0.000041676685214042664
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0.000041676685214042664
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 129.5,
+    "spread": 4
+   },
+   "peak": {
+    "median": 130.5,
+    "spread": 3
+   }
+  },
+  "2 rest months": {
+   "fps": {
+    "median": 60.0036002162959,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 130,
+    "spread": 4
+   },
+   "peak": {
+    "median": 131,
+    "spread": 4
+   }
+  },
+  "2 rest years": {
+   "fps": {
+    "median": 60.0036002162959,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 140.5,
+    "spread": 3
+   },
+   "peak": {
+    "median": 271,
+    "spread": 37
+   }
+  },
+  "2 rest viewer": {
+   "fps": {
+    "median": 60.00360021571697,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 129.5,
+    "spread": 3
+   },
+   "peak": {
+    "median": 131.5,
+    "spread": 3
+   }
+  },
+  "2 select z2": {
+   "fps": {
+    "median": 59.01180517094202,
+    "spread": 0
+   },
+   "p99": {
+    "median": 21.29881249857135,
+    "spread": 4.520999966189265
+   },
+   "gap": {
+    "median": 45.363854165771045,
+    "spread": 4.520999966189265
+   },
+   "over33": {
+    "median": 0.8403361344537815,
+    "spread": 0
+   },
+   "over16": {
+    "median": 1.680672268907563,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 106.5,
+    "spread": 3
+   },
+   "peak": {
+    "median": 110,
+    "spread": 4
+   }
+  },
+  "2 pinch z2 to z0": {
+   "fps": {
+    "median": 60.003600216094114,
+    "spread": 0
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 150,
+    "spread": 4
+   },
+   "peak": {
+    "median": 158.5,
+    "spread": 4
+   }
+  },
+  "2 remove 24": {
+   "fps": {
+    "median": 60.0036002162959,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 113,
+    "spread": 5
+   },
+   "peak": {
+    "median": 113.5,
+    "spread": 4
+   }
+  },
+  "2 viewer open and close": {
+   "fps": {
+    "median": 58.50980779206753,
+    "spread": 0.4979551889374747
+   },
+   "p99": {
+    "median": 33.331333339447156,
+    "spread": 0.39187498623505235
+   },
+   "gap": {
+    "median": 56.870000014896505,
+    "spread": 13.747999997576699
+   },
+   "over33": {
+    "median": 0.851063829787234,
+    "spread": 0.4291381175622071
+   },
+   "over16": {
+    "median": 2.127659574468085,
+    "spread": 0.445458496305954
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 109,
+    "spread": 4
+   },
+   "peak": {
+    "median": 113,
+    "spread": 4
+   }
+  },
+  "2 viewer page": {
+   "fps": {
+    "median": 60.00360021565932,
+    "spread": 4.347953108663205e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 109.5,
+    "spread": 4
+   },
+   "peak": {
+    "median": 109.5,
+    "spread": 4
+   }
+  },
+  "2 viewer zoom": {
+   "fps": {
+    "median": 60.00360021571697,
+    "spread": 0.00015001722505303405
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0.000041676685214042664
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0.000041676685214042664
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 109.5,
+    "spread": 4
+   },
+   "peak": {
+    "median": 109.5,
+    "spread": 4
+   }
+  },
+  "2 search open and close": {
+   "fps": {
+    "median": 58.0117794620329,
+    "spread": 0
+   },
+   "p99": {
+    "median": 44.003229166264646,
+    "spread": 4.859333363128826
+   },
+   "gap": {
+    "median": 51.56743749103043,
+    "spread": 7.970041682710871
+   },
+   "over33": {
+    "median": 1.7167381974248928,
+    "spread": 0
+   },
+   "over16": {
+    "median": 3.004291845493562,
+    "spread": 0.42918454935622297
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 197,
+    "spread": 73
+   },
+   "peak": {
+    "median": 296,
+    "spread": 17
+   }
+  },
+  "2 search type": {
+   "fps": {
+    "median": 53.041856544536074,
+    "spread": 0.9945348107234082
+   },
+   "p99": {
+    "median": 41.848770837532356,
+    "spread": 1.0350416705477983
+   },
+   "gap": {
+    "median": 52.60860415000934,
+    "spread": 5.30066664214246
+   },
+   "over33": {
+    "median": 7.1875,
+    "spread": 3.866759841602609
+   },
+   "over16": {
+    "median": 12.5,
+    "spread": 2.0964360587002098
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 113,
+    "spread": 5
+   },
+   "peak": {
+    "median": 278.5,
+    "spread": 32
+   }
+  },
+  "2 search results": {
+   "fps": {
+    "median": 60.00360021600643,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 155,
+    "spread": 10
+   },
+   "peak": {
+    "median": 158,
+    "spread": 9
+   }
+  },
+  "2 search filters": {
+   "fps": {
+    "median": 60.003600216094114,
+    "spread": 0.49810396116529176
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0.000041676685214042664
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 26.133416627999395
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0.41841004184100417
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0.8368200836820083
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 268.5,
+    "spread": 12
+   },
+   "peak": {
+    "median": 322,
+    "spread": 25
+   }
+  },
+  "2 search fling": {
+   "fps": {
+    "median": 60.0036002162959,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 117,
+    "spread": 6
+   },
+   "peak": {
+    "median": 264,
+    "spread": 20
+   }
+  },
+  "2 memory lane": {
+   "fps": {
+    "median": 60.0036002162959,
+    "spread": 5.789289048152568e-10
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 111.5,
+    "spread": 5
+   },
+   "peak": {
+    "median": 111.5,
+    "spread": 5
+   }
+  },
+  "2 memory open": {
+   "fps": {
+    "median": 59.672088612315214,
+    "spread": 0.33166079255154557
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 4.468124971026555
+   },
+   "gap": {
+    "median": 34.42518749216106,
+    "spread": 12.197583360830322
+   },
+   "over33": {
+    "median": 0.5555555555555556,
+    "spread": 0.5586592178770949
+   },
+   "over16": {
+    "median": 0.5555555555555556,
+    "spread": 0.5617628801986343
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 112,
+    "spread": 4
+   },
+   "peak": {
+    "median": 112.5,
+    "spread": 5
+   }
+  },
+  "2 memory play": {
+   "fps": {
+    "median": 60.003600216094114,
+    "spread": 0.0001500183595410931
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0.000041676685214042664
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0.000041676685214042664
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 112,
+    "spread": 5
+   },
+   "peak": {
+    "median": 112.5,
+    "spread": 5
+   }
+  },
+  "2 memory back": {
+   "fps": {
+    "median": 60.0036002162648,
+    "spread": 0.0001500180756579539
+   },
+   "p99": {
+    "median": 16.665666684275493,
+    "spread": 0.000041676685214042664
+   },
+   "gap": {
+    "median": 16.665666684275493,
+    "spread": 0.000041676685214042664
+   },
+   "over33": {
+    "median": 0,
+    "spread": 0
+   },
+   "over16": {
+    "median": 0,
+    "spread": 0
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 111.5,
+    "spread": 5
+   },
+   "peak": {
+    "median": 112,
+    "spread": 5
+   }
+  },
+  "2 tab cycle": {
+   "fps": {
+    "median": 57.40828878803501,
+    "spread": 0.8304996573135313
+   },
+   "p99": {
+    "median": 46.22102083521895,
+    "spread": 11.177124979440123
+   },
+   "gap": {
+    "median": 56.2026458355831,
+    "spread": 8.67233332246542
+   },
+   "over33": {
+    "median": 2.5316538481661697,
+    "spread": 0.7556935817805384
+   },
+   "over16": {
+    "median": 3.9783131899754096,
+    "spread": 1.165276329509906
+   },
+   "stalls": {
+    "median": 0,
+    "spread": 0
+   },
+   "memory": {
+    "median": 111,
+    "spread": 5
+   },
+   "peak": {
+    "median": 112,
+    "spread": 4
+   }
+  },
+  "start photos": {
+   "wait": {
+    "median": 297.04153537750244,
+    "spread": 19.700288772583008
+   }
+  },
+  "(whole run)": {
+   "peak": {
+    "median": 356,
+    "spread": 42
+   }
+  }
+ },
+ "format": 2,
+ "device": "iPad16,8",
+ "os": "27.2.1",
+ "hz": 60,
+ "simulator": false,
+ "build": "release",
+ "photos": 200000,
+ "width": 820,
+ "height": 1180,
+ "lowPower": false
+}

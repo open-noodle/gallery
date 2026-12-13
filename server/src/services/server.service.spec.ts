@@ -165,6 +165,7 @@ describe(ServerService.name, () => {
         searchFavoritesAcrossSpaces: true,
         spatialScene: false,
         dataSaverVideo: false,
+        rawUpload: true,
       });
       expect(mocks.systemMetadata.get).toHaveBeenCalled();
     });

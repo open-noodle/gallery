@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/people/00000000-0000-4000-8000-000000000009",
+    "body": {
+      "birthDate": "1991-02-03"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "name": "Anna",
+      "birthDate": "1991-02-03",
+      "thumbnailPath": "/data/thumbs/00000000-0000-4000-8000-000000000001/55/c4/00000000-0000-4000-8000-000000000009.jpeg",
+      "isHidden": false,
+      "isFavorite": false,
+      "updatedAt": "2026-12-01T19:45:18.105Z",
+      "type": "person",
+      "species": null,
+      "otherPeople": [],
+      "sharedBy": [],
+      "sharedWith": []
+    }
+  }
+}

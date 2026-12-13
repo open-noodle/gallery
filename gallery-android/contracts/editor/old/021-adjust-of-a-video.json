@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/assets/00000000-0000-4000-8000-000000000004/adjust",
+    "body": {
+      "exposure": 10,
+      "contrast": 0,
+      "saturation": 0,
+      "invert": false
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "message": "Cannot PUT /api/assets/00000000-0000-4000-8000-000000000004/adjust"
+    }
+  }
+}

@@ -1,0 +1,2 @@
+{"type":"SharedSpaceLibraryDeleteV1","data":{"spaceId":"space-1","libraryId":"library-1"},"ack":"SharedSpaceLibraryDeleteV1|1"}
+{"type":"SyncCompleteV1","data":{},"ack":"SyncCompleteV1|2"}

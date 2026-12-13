@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/assets",
+    "body": {
+      "ids": [
+        "00000000-0000-4000-8000-000000000002"
+      ],
+      "visibility": "timeline"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Not found or no asset.update access"
+    }
+  }
+}

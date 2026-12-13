@@ -1,0 +1,3 @@
+<resources>
+  <bool name="backup_service">false</bool>
+</resources>

@@ -1,0 +1,162 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/people",
+    "query": {
+      "withSharedSpaces": true,
+      "withHidden": false,
+      "page": "1",
+      "size": "1000"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "total": 9,
+      "hidden": 2,
+      "hasNextPage": false,
+      "people": [
+        {
+          "id": "00000000-0000-4000-8000-00000000000a",
+          "name": "Fay",
+          "birthDate": null,
+          "thumbnailPath": "/data/thumbs/00000000-0000-4000-8000-000000000001/c4/50/00000000-0000-4000-8000-00000000000a.jpeg",
+          "isHidden": false,
+          "isFavorite": true,
+          "updatedAt": "2026-12-01T19:45:03.319Z",
+          "primaryProfile": {
+            "type": "user-person",
+            "id": "00000000-0000-4000-8000-00000000000a"
+          },
+          "filterId": "person:00000000-0000-4000-8000-00000000000a",
+          "numberOfAssets": 1,
+          "type": "person",
+          "species": null,
+          "otherPeople": [],
+          "sharedBy": [],
+          "sharedWith": []
+        },
+        {
+          "id": "00000000-0000-4000-8000-00000000001a",
+          "name": "Bella",
+          "birthDate": "1991-02-03",
+          "thumbnailPath": "",
+          "isHidden": false,
+          "updatedAt": "2026-12-01T19:45:18.190Z",
+          "primaryProfile": {
+            "type": "space-person",
+            "id": "00000000-0000-4000-8000-00000000001a",
+            "spaceId": "00000000-0000-4000-8000-000000000008"
+          },
+          "filterId": "space-person:00000000-0000-4000-8000-00000000001a",
+          "numberOfAssets": 2,
+          "type": "person",
+          "species": null,
+          "otherPeople": [],
+          "sharedBy": [],
+          "sharedWith": []
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000013",
+          "name": "Carl",
+          "birthDate": null,
+          "thumbnailPath": "",
+          "isHidden": false,
+          "updatedAt": "2026-12-01T19:45:17.527Z",
+          "primaryProfile": {
+            "type": "space-person",
+            "id": "00000000-0000-4000-8000-000000000013",
+            "spaceId": "00000000-0000-4000-8000-000000000008"
+          },
+          "filterId": "space-person:00000000-0000-4000-8000-000000000013",
+          "numberOfAssets": 1,
+          "type": "person",
+          "species": null,
+          "otherPeople": [],
+          "sharedBy": [],
+          "sharedWith": []
+        },
+        {
+          "id": "00000000-0000-4000-8000-00000000000e",
+          "name": "Rex",
+          "birthDate": null,
+          "thumbnailPath": "/data/thumbs/00000000-0000-4000-8000-000000000001/6e/2e/00000000-0000-4000-8000-00000000000e.jpeg",
+          "isHidden": false,
+          "isFavorite": false,
+          "updatedAt": "2026-12-01T19:45:03.547Z",
+          "primaryProfile": {
+            "type": "user-person",
+            "id": "00000000-0000-4000-8000-00000000000e"
+          },
+          "filterId": "person:00000000-0000-4000-8000-00000000000e",
+          "numberOfAssets": 1,
+          "type": "pet",
+          "species": null,
+          "otherPeople": [],
+          "sharedBy": [],
+          "sharedWith": []
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000012",
+          "name": "Spaniel",
+          "birthDate": "2190-01-01",
+          "thumbnailPath": "",
+          "isHidden": false,
+          "updatedAt": "2026-12-01T19:45:18.190Z",
+          "primaryProfile": {
+            "type": "space-person",
+            "id": "00000000-0000-4000-8000-000000000012",
+            "spaceId": "00000000-0000-4000-8000-000000000007"
+          },
+          "filterId": "space-person:00000000-0000-4000-8000-000000000012",
+          "numberOfAssets": 1,
+          "type": "pet",
+          "species": null,
+          "otherPeople": [],
+          "sharedBy": [],
+          "sharedWith": []
+        },
+        {
+          "id": "00000000-0000-4000-8000-00000000000b",
+          "name": "",
+          "birthDate": null,
+          "thumbnailPath": "/data/thumbs/00000000-0000-4000-8000-000000000001/80/be/00000000-0000-4000-8000-00000000000b.jpeg",
+          "isHidden": false,
+          "isFavorite": false,
+          "updatedAt": "2026-12-01T19:45:03.349Z",
+          "primaryProfile": {
+            "type": "user-person",
+            "id": "00000000-0000-4000-8000-00000000000b"
+          },
+          "filterId": "person:00000000-0000-4000-8000-00000000000b",
+          "numberOfAssets": 3,
+          "type": "person",
+          "species": null,
+          "otherPeople": [],
+          "sharedBy": [],
+          "sharedWith": []
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000010",
+          "name": "",
+          "birthDate": null,
+          "thumbnailPath": "",
+          "isHidden": false,
+          "updatedAt": "2026-12-01T19:45:11.633Z",
+          "primaryProfile": {
+            "type": "space-person",
+            "id": "00000000-0000-4000-8000-000000000010",
+            "spaceId": "00000000-0000-4000-8000-000000000007"
+          },
+          "filterId": "space-person:00000000-0000-4000-8000-000000000010",
+          "numberOfAssets": 3,
+          "type": "person",
+          "species": null,
+          "otherPeople": [],
+          "sharedBy": [],
+          "sharedWith": []
+        }
+      ]
+    }
+  }
+}

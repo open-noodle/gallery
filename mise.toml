@@ -7,6 +7,7 @@ config_roots = [
   "packages/cli",
   "deployment",
   "mobile",
+  "gallery-android",
   "e2e",
   "web",
   "docs",
