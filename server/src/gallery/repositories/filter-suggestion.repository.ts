@@ -5,6 +5,7 @@ import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { AssetAspectClass, AssetType, AssetVisibility } from 'src/enum.js';
 import { ASPECT_CLASSES } from 'src/gallery/utils/aspect-class-sql.js';
 import { personIdentityId, personIsPet } from 'src/gallery/utils/person-sidecar.js';
+import { inViewerAlbum } from 'src/gallery/utils/viewer-albums.js';
 import { DB } from 'src/schema/index.js';
 import { aspectClassCondition, withAssetFilter } from 'src/utils/asset-filter.js';
 import { anyUuid, asUuid, hasPeople } from 'src/utils/database.js';
@@ -506,8 +507,8 @@ export class FilterSuggestionRepository {
       'select distinct\n  "rating"',
       'select distinct\n  "type"',
       'and "asset"."isFavorite" = $',
-      '  and exists (\n    select\n    from\n      "album_asset"',
-      '  and not exists (\n    select\n    from\n      "album_asset"',
+      '  and (\n    exists (\n      select\n        1 as "exists"\n      from\n        "album_asset"',
+      '  and not (\n    exists (\n      select\n        1 as "exists"\n      from\n        "album_asset"',
       'as "landscape"',
     ],
   })
@@ -682,15 +683,10 @@ export class FilterSuggestionRepository {
     )
       .$if(!!options.forceEmptyResult, (qb) => qb.where(sql<SqlBool>`false`))
       .$if(!!options.isNotInAlbum && !options.albumId, (qb) =>
-        qb.where((eb) =>
-          eb.not(eb.exists((eb) => eb.selectFrom('album_asset').whereRef('album_asset.assetId', '=', 'asset.id'))),
-        ),
+        // #1162: albums the caller (userIds[0], see isFavorite below) can see, not any album.
+        qb.where((eb) => eb.not(inViewerAlbum(eb, userIds[0]))),
       )
-      .$if(!!options.isInAlbum && !options.albumId, (qb) =>
-        qb.where((eb) =>
-          eb.exists((eb) => eb.selectFrom('album_asset').whereRef('album_asset.assetId', '=', 'asset.id')),
-        ),
-      )
+      .$if(!!options.isInAlbum && !options.albumId, (qb) => qb.where((eb) => inViewerAlbum(eb, userIds[0])))
       .$call((qb) => withAssetFilter(qb, options))
       .$if(options.ownerId !== undefined, (qb) => qb.where('asset.ownerId', '=', asUuid(options.ownerId!)))
       .$if(!!options.personIds?.length && !!options.spaceId, (qb) => hasSpacePeople(qb, options.personIds!))
@@ -950,7 +946,7 @@ export class FilterSuggestionRepository {
         .select('asset.id')
         .where('asset.id', 'in', this.buildFilteredAssetIds(userIds, options))
         .where((eb) => {
-          const inAlbum = eb.exists(eb.selectFrom('album_asset').whereRef('album_asset.assetId', '=', 'asset.id'));
+          const inAlbum = inViewerAlbum(eb, userIds[0]);
           return filed ? inAlbum : eb.not(inAlbum);
         })
         .limit(1)
