@@ -228,7 +228,7 @@ final class SyncServerModel: Sendable {
 
   private func accept(_ connection: NWConnection) {
     state.withLock { $0.connections.append(connection) }
-    connection.start(queue: queue)
+    connection.begin(on: queue)
     Task { [weak self] in
       let reader = HTTPReader(connection)
       while let request = await reader.next() {

@@ -33,7 +33,7 @@ final class RawServer: Sendable {
     (self.connections, self.ended) = (connections, ended)
     (listener, port) = try await listen(queue) { connection in
       connections.change { $0.append(connection) }
-      connection.start(queue: queue)
+      connection.begin(on: queue)
       Task {
         guard let data = await connection.read() else { return }
         await talk(connection, String(decoding: data, as: UTF8.self))
@@ -74,7 +74,7 @@ final class Relay: Sendable {
     let count = Shared(0)
     self.count = count
     (listener, port) = try await listen(queue) { client in
-      client.start(queue: queue)
+      client.begin(on: queue)
       Task { await Self.serve(client, queue, count, route) }
     }
   }
@@ -104,9 +104,15 @@ final class Relay: Sendable {
       _ = await client.write(Data([5, 2, 0, 1, 0, 0, 0, 0, 0, 0]))
       return client.cancel()
     }
-    let server = NWConnection(host: "127.0.0.1", port: .init(integerLiteral: to), using: .tcp)
-    server.start(queue: queue)
-    guard await client.write(Data([5, 0, 0, 1, 0, 0, 0, 0, 0, 0])) else { return client.cancel() }
+    guard let server = await NWConnection.open(to, on: queue) else {
+      // 5: refused.
+      _ = await client.write(Data([5, 5, 0, 1, 0, 0, 0, 0, 0, 0]))
+      return client.cancel()
+    }
+    guard await client.write(Data([5, 0, 0, 1, 0, 0, 0, 0, 0, 0])) else {
+      server.cancel()
+      return client.cancel()
+    }
     pipe(client, server)
     pipe(server, client)
   }
