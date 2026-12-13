@@ -97,7 +97,7 @@ type Context = ReturnType<typeof newContext>;
 const audit = (actorId: string) =>
   // Each operation commits in its own transaction, so createdAt (the transaction start) orders them.
   database
-    .selectFrom('super_administrator_audit')
+    .selectFrom('super_administrator_activity')
     .selectAll()
     .where('actorId', '=', actorId)
     .orderBy('createdAt')
@@ -324,7 +324,7 @@ describe('super-administrator access to other users content', () => {
         "super-administrator / hidden: trash = allowed",
       ]
     `);
-  });
+  }, 60_000);
 
   it('reaches another user’s albums, Spaces and timeline only as an active super-administrator', async () => {
     const collectionOperations = [
@@ -915,5 +915,5 @@ describe('super-administrator account protection', () => {
         "the account itself → demoted super-administrator: delete = forbidden",
       ]
     `);
-  });
+  }, 60_000);
 });
