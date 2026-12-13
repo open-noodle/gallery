@@ -18,6 +18,7 @@
   import { createAlbumPickerFilters, createAlbumTimeline } from '#lib/gallery/filtered-timeline/album-timeline.ts';
   import AlbumStackEvents from '#lib/gallery/stack/AlbumStackEvents.svelte';
   import AlbumStackMenuOptions from '#lib/gallery/stack/AlbumStackMenuOptions.svelte';
+  import { spaceAuthority } from '#lib/gallery/super-administration/space-authority.ts';
   import { AssetMultiSelectManager, assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { globalSearchManager } from '#lib/managers/global-search-manager.svelte.ts';
@@ -100,10 +101,9 @@
   });
   const picker = createAlbumPickerFilters();
 
-  const currentMember = $derived(members.find((m) => m.userId === authManager.user.id));
-  const isSpaceEditor = $derived(
-    currentMember?.role === SharedSpaceRole.Owner || currentMember?.role === SharedSpaceRole.Editor,
-  );
+  // A super-administrator manages any Space's albums as its owner (space-authority.ts).
+  const authority = $derived(spaceAuthority(members, authManager.user.id, data.superAdministrator));
+  const isSpaceEditor = $derived(authority.role === SharedSpaceRole.Owner || authority.role === SharedSpaceRole.Editor);
   const isAlbumEditor = $derived(
     album.albumUsers.some(
       (au) =>

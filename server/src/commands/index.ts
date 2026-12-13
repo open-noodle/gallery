@@ -11,6 +11,7 @@ import { DisablePasswordLoginCommand, EnablePasswordLoginCommand } from 'src/com
 import { PromptPasswordResetQuestions, ResetAdminPasswordCommand } from 'src/commands/reset-admin-password.command.js';
 import { SchemaCheck } from 'src/commands/schema-check.js';
 import { VersionCommand } from 'src/commands/version.command.js';
+import { galleryCommands } from 'src/gallery/commands/super-administrator.command.js';
 
 export const commandsAndQuestions = [
   ResetAdminPasswordCommand,
@@ -30,4 +31,5 @@ export const commandsAndQuestions = [
   PromptMediaLocationQuestions,
   PromptConfirmMoveQuestions,
   SchemaCheck,
+  ...galleryCommands,
 ];

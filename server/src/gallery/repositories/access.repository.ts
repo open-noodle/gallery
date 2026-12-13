@@ -1,7 +1,9 @@
-import { type ExpressionBuilder, type Kysely, type ReferenceExpression } from 'kysely';
-import { ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
-import { AssetVisibility, SharedSpaceRole } from 'src/enum.js';
+import { sql, type ExpressionBuilder, type Kysely, type ReferenceExpression } from 'kysely';
+import { Chunked, ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
+import { AlbumUserRole, AssetVisibility, SharedSpaceRole, UserStatus } from 'src/enum.js';
+import { notifyOwnersOfSuperAdministratorChange } from 'src/gallery/utils/super-administrator-notification.js';
 import { DB } from 'src/schema/index.js';
+import type { SuperAdministratorAuditDetails } from 'src/schema/tables/super-administrator.table.js';
 import { withDefaultVisibility } from 'src/utils/database.js';
 import {
   sharedWithViewer,
@@ -537,5 +539,179 @@ export class SharedSpaceAccess {
       .where((eb) => sharedWithViewer(eb, { scope: { memberUserId: userId }, albumTimelineGate: 'none' }))
       .execute()
       .then((rows) => new Set(rows.map((row) => row.tagId)));
+  }
+}
+
+// Merges the per-chunk id → owner maps of SuperAdministratorAccess.
+const ChunkedMap = Chunked({
+  paramIndex: 0,
+  mergeFn: (maps: Map<string, string>[]) => new Map(maps.flatMap((map) => [...map])),
+});
+
+// The cross-user grants of a selected super-administrator (specs/2026-11-22-super-administrator-design.md). Each check
+// covers every user's content except Locked assets, and content whose owner is deleted or deactivated. Only
+// src/gallery/utils/super-administrator-access.ts calls these, after it has confirmed the caller holds the role.
+export class SuperAdministratorAccess {
+  constructor(private db: Kysely<DB>) {}
+
+  @GenerateSql({ params: [DummyValue.UUID] })
+  async isActive(userId: string) {
+    const row = await this.db
+      .selectFrom('super_administrator')
+      .innerJoin('user', 'user.id', 'super_administrator.userId')
+      .select('user.id')
+      .where('user.id', '=', userId)
+      .where('user.isAdmin', '=', true)
+      .where('user.status', '=', UserStatus.Active)
+      .where('user.deletedAt', 'is', null)
+      .executeTakeFirst();
+    return !!row;
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID_SET] })
+  @ChunkedMap
+  async checkAssets(assetIds: Set<string>) {
+    if (assetIds.size === 0) {
+      return new Map<string, string>();
+    }
+
+    const rows = await this.db
+      .selectFrom('asset')
+      .innerJoin('user as owner', 'owner.id', 'asset.ownerId')
+      .select(['asset.id', 'asset.ownerId'])
+      .where('asset.id', 'in', [...assetIds])
+      .where('asset.visibility', '!=', AssetVisibility.Locked)
+      .where('owner.status', '=', UserStatus.Active)
+      .where('owner.deletedAt', 'is', null)
+      .execute();
+    return new Map(rows.map((row) => [row.id, row.ownerId]));
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID_SET] })
+  @ChunkedMap
+  async checkAlbums(albumIds: Set<string>) {
+    if (albumIds.size === 0) {
+      return new Map<string, string>();
+    }
+
+    const rows = await this.db
+      .selectFrom('album')
+      .innerJoin('album_user', (join) =>
+        join.onRef('album_user.albumId', '=', 'album.id').on('album_user.role', '=', sql.lit(AlbumUserRole.Owner)),
+      )
+      .innerJoin('user as owner', 'owner.id', 'album_user.userId')
+      .select(['album.id', 'album_user.userId as ownerId'])
+      .where('album.id', 'in', [...albumIds])
+      .where('album.deletedAt', 'is', null)
+      .where('owner.status', '=', UserStatus.Active)
+      .where('owner.deletedAt', 'is', null)
+      .execute();
+    return new Map(rows.map((row) => [row.id, row.ownerId]));
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID_SET] })
+  @ChunkedMap
+  async checkUsers(userIds: Set<string>) {
+    if (userIds.size === 0) {
+      return new Map<string, string>();
+    }
+
+    const rows = await this.db
+      .selectFrom('user')
+      .select('user.id')
+      .where('user.id', 'in', [...userIds])
+      .where('user.status', '=', UserStatus.Active)
+      .where('user.deletedAt', 'is', null)
+      .execute();
+    return new Map(rows.map((row) => [row.id, row.id]));
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID_SET] })
+  @ChunkedMap
+  async checkSpaces(spaceIds: Set<string>) {
+    if (spaceIds.size === 0) {
+      return new Map<string, string>();
+    }
+
+    const rows = await this.db
+      .selectFrom('shared_space')
+      .select(['shared_space.id', 'shared_space.createdById'])
+      .where('shared_space.id', 'in', [...spaceIds])
+      .execute();
+    return new Map(rows.map((row) => [row.id, row.createdById]));
+  }
+
+  @GenerateSql({ params: [DummyValue.UUID_SET] })
+  @ChunkedMap
+  async checkStacks(stackIds: Set<string>) {
+    if (stackIds.size === 0) {
+      return new Map<string, string>();
+    }
+
+    const rows = await this.db
+      .selectFrom('stack')
+      .innerJoin('asset as primary', 'primary.id', 'stack.primaryAssetId')
+      .innerJoin('user as owner', 'owner.id', 'stack.ownerId')
+      .select(['stack.id', 'stack.ownerId'])
+      .where('stack.id', 'in', [...stackIds])
+      .where('primary.visibility', '!=', AssetVisibility.Locked)
+      .where('owner.status', '=', UserStatus.Active)
+      .where('owner.deletedAt', 'is', null)
+      .execute();
+    return new Map(rows.map((row) => [row.id, row.ownerId]));
+  }
+
+  /** Records a write that only the super-administrator grant allowed: the real actor, the content owner and the target. */
+  /**
+  Records one entry per target and tells each owner reached, once per call. `details` is shared by every target, or
+  built per target when each has its own values before the change.
+  */
+  async audit(
+    actorId: string,
+    operation: string,
+    targets: Map<string, string | null>,
+    details:
+      SuperAdministratorAuditDetails | null | ((targetId: string) => SuperAdministratorAuditDetails | null) = null,
+  ) {
+    if (targets.size === 0) {
+      return;
+    }
+    const detailsFor = typeof details === 'function' ? details : () => details;
+    await this.db
+      .insertInto('super_administrator_activity')
+      .values(
+        [...targets].map(([targetId, ownerId]) => ({
+          actorId,
+          operation,
+          targetId,
+          ownerId,
+          details: detailsFor(targetId),
+        })),
+      )
+      .execute();
+    await notifyOwnersOfSuperAdministratorChange(this.db, actorId, operation, targets.values());
+  }
+
+  /** What an asset edit can change, read before the edit so the log shows each value before and after. */
+  @GenerateSql({ params: [DummyValue.UUID_SET] })
+  async getAssetValues(assetIds: Set<string>) {
+    if (assetIds.size === 0) {
+      return [];
+    }
+    return this.db
+      .selectFrom('asset')
+      .leftJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
+      .select([
+        'asset.id',
+        'asset.visibility',
+        'asset_exif.dateTimeOriginal',
+        'asset_exif.timeZone',
+        'asset_exif.description',
+        'asset_exif.latitude',
+        'asset_exif.longitude',
+        'asset_exif.rating',
+      ])
+      .where('asset.id', 'in', [...assetIds])
+      .execute();
   }
 }

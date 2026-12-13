@@ -190,12 +190,17 @@ export class IdentityMergePropagationService {
     await this.queueFollowUpsBestEffort(plan, followUps);
   }
 
+  /**
+  `managedBySuperAdministrator`: the caller manages this Space through super-administration rather than a
+  membership, so a collapse in it is an owner's own repair. Fan-out into other Spaces still needs a real role there.
+  */
   async mergeSpacePeople(
     auth: AuthDto,
     spaceId: string,
     targetPersonId: string,
     sourcePersonIds: string[],
     authorize?: MergeAuthorizer,
+    { managedBySuperAdministrator = false }: { managedBySuperAdministrator?: boolean } = {},
   ): Promise<void> {
     const { plan, followUps } = await this.runMergeTransaction(async (db) => {
       await this.lockMergePropagation(db);
@@ -205,6 +210,7 @@ export class IdentityMergePropagationService {
           spaceId,
           targetPersonId,
           sourcePersonIds,
+          managedSpaceIds: managedBySuperAdministrator ? [spaceId] : [],
         },
         db,
       );
@@ -616,6 +622,8 @@ export class IdentityMergePropagationService {
       ensuredTarget: MergeOriginProfile;
       ensuredSources: MergeOriginProfile[];
       sourceProfileIds: string[];
+      // Spaces the actor manages through super-administration (mergeSpacePeople): editable without a role.
+      managedSpaceIds?: string[];
     },
     db?: DbOrTransaction,
   ): Promise<IdentityMergePropagationPlan> {
@@ -702,10 +710,13 @@ export class IdentityMergePropagationService {
     // the actor is not an Owner/Editor is flagged for the policy to hard-block (issue #733 follow-up). Re-points
     // (the else-branch above) are non-destructive and never flagged.
     const collapsedSpaceIds = spaceProfileMerges.map((step) => step.spaceId);
-    const unrepairableSpaceCollapseIds =
+    const unrepairableCollapses =
       collapsedSpaceIds.length > 0
         ? await this.resolveUnrepairableSpaceCollapses(actorUserId, collapsedSpaceIds, db)
         : [];
+    const unrepairableSpaceCollapseIds = unrepairableCollapses.filter(
+      (spaceId) => !input.managedSpaceIds?.includes(spaceId),
+    );
 
     const sortedAffectedOwnerIds = [...affectedOwnerIds].toSorted();
     const sortedAffectedSpaceIds = [...affectedSpaceIds].toSorted();
@@ -773,6 +784,7 @@ export class IdentityMergePropagationService {
       spaceId: string;
       targetPersonId: string;
       sourcePersonIds: string[];
+      managedSpaceIds?: string[];
     },
     db?: DbOrTransaction,
   ): Promise<IdentityMergePropagationPlan> {
@@ -804,6 +816,7 @@ export class IdentityMergePropagationService {
         ensuredTarget: ensuredOriginProfiles[0],
         ensuredSources: ensuredOriginProfiles.slice(1),
         sourceProfileIds: sourcePersonIds,
+        managedSpaceIds: input.managedSpaceIds,
       },
       db,
     );

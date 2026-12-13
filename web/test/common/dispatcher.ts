@@ -1,6 +1,6 @@
 import type { MockData } from '#test/common/data.ts';
 import { Spy } from '#test/common/expectations.ts';
-import { galleryHandlers, galleryReadOperations } from '#test/common/gallery/handlers.ts';
+import { galleryHandlers, galleryReadOperations, getGalleryInternalResponse } from '#test/common/gallery/handlers.ts';
 import { createHandlers } from '#test/common/handlers.ts';
 import { getOperation, hasOperation, matchOperation, toCall } from '#test/common/spec.ts';
 import type { Call, Handler, Handlers, OperationId } from '#test/common/types.ts';
@@ -105,6 +105,10 @@ export class Dispatcher {
   async dispatch(method: string, url: URL, body: unknown): Promise<Response> {
     const match = matchOperation(method, url.pathname);
     if (!match) {
+      const internalResponse = getGalleryInternalResponse(method, url.pathname);
+      if (internalResponse) {
+        return internalResponse;
+      }
       this.unhandled.push(`${method} ${url.pathname}${url.search} (no matching OpenAPI operation)`);
       return { status: 501, json: { message: 'No matching OpenAPI operation' } };
     }

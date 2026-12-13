@@ -23,7 +23,16 @@ test.describe('Onboarding on a phone', () => {
     await page.goto('/auth/onboarding');
     const card = page.locator('#onboarding-card');
     const nextButton = card.locator(':scope > div:last-child button').last();
-    const steps = ['theme', 'language', 'server_privacy', 'user_privacy', 'storage_template', 'backup', 'mobile_app'];
+    const steps = [
+      'theme',
+      'language',
+      'server_privacy',
+      'user_privacy',
+      'storage_template',
+      'backup',
+      'super_administration',
+      'mobile_app',
+    ];
 
     for (const step of [undefined, ...steps]) {
       if (step) {

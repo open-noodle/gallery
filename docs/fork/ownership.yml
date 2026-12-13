@@ -37,6 +37,38 @@ fork_surface:
       - .github/workflows/gallery-*.yml
 
 features:
+  super-administration:
+    title: Super-administration
+    aliases: [super-administration-preview]
+    risk: high
+    domains: [server, web, database, e2e, mobile]
+    owned_paths:
+      - docs/docs/administration/super-administration.md
+      - server/src/schema/tables/super-administrator.table.ts
+      - web/src/routes/(user)/super-administration/**
+      - web/src/routes/admin/super-administration/**
+      - web/test/common/gallery/handlers.ts
+      - web/test/medium/specs/gallery/super-administration.spec.ts
+    upstream_extension_paths:
+      - docs/docs/administration/server-commands.md
+      - docs/docs/administration/user-management.mdx
+      - e2e/src/specs/web/auth.e2e-spec.ts
+      - server/src/commands/index.ts
+      - server/src/controllers/index.spec.ts
+      - server/src/repositories/access.repository.ts
+      - server/src/services/asset.service.ts
+      - server/src/services/trash.service.ts
+      - server/src/services/user-admin.service.ts
+      - server/test/repositories/access.repository.mock.ts
+      - web/src/lib/components/asset-viewer/AssetViewerNavBar.svelte
+      - web/src/lib/components/layouts/AdminPageLayout.svelte
+      - web/src/lib/components/shared-components/navigation-bar/NotificationPanel.svelte
+      - web/src/lib/route.ts
+      - web/src/routes/(user)/user-settings/UserSettingsList.svelte
+      - web/src/routes/auth/onboarding/+page.svelte
+      - web/test/common/dispatcher.ts
+    exceptions: []
+
   shared-spaces:
     title: Shared Spaces And Space Identity
     aliases:

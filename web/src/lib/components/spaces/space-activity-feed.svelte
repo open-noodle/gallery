@@ -43,6 +43,23 @@
     return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   }
 
+  function roleName(role: string, $t: MessageFormatter): string {
+    switch (role) {
+      case 'owner': {
+        return $t('owner');
+      }
+      case 'editor': {
+        return $t('role_editor');
+      }
+      case 'viewer': {
+        return $t('role_viewer');
+      }
+      default: {
+        return role;
+      }
+    }
+  }
+
   function getDescription(activity: SharedSpaceActivityResponseDto, $t: MessageFormatter): string {
     const data = activity.data as Record<string, unknown>;
     const name = activity.userName ?? $t('spaces_activity_someone');
@@ -73,6 +90,17 @@
         return $t('spaces_activity_was_removed', { values: { name } });
       }
       case 'member_role_change': {
+        // Newer entries name the member and both roles; older ones carry only the new role.
+        if (typeof data.targetName === 'string' && typeof data.oldRole === 'string') {
+          return $t('spaces_activity_changed_member_role', {
+            values: {
+              name,
+              member: data.targetName,
+              from: roleName(data.oldRole, $t),
+              to: roleName(String(data.newRole ?? ''), $t),
+            },
+          });
+        }
         return $t('spaces_activity_changed_role', {
           values: { name, role: String(data.newRole ?? $t('spaces_role_member')) },
         });

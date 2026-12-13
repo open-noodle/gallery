@@ -74,15 +74,22 @@ import {
   type ServerMemberPermissionSettings,
   type SpaceMemberPermissionSettings,
 } from 'src/gallery/utils/space-member-management.js';
+import {
+  changedFields,
+  superAdministratorSpaceOwner,
+  valueChanges,
+} from 'src/gallery/utils/super-administrator-access.js';
 import { frameTimeForPlayer } from 'src/gallery/utils/video-faces.js';
 import { AlbumAssetCount } from 'src/repositories/album.repository.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import {
   SHARED_SPACE_ALBUM_FOLDER_MAX_DEPTH,
+  SharedSpaceRepository,
   visibleSpaceAssetVisibilities,
   type SpaceFaceAssignment,
 } from 'src/repositories/shared-space.repository.js';
 import { DB } from 'src/schema/index.js';
+import type { SuperAdministratorAuditDetails } from 'src/schema/tables/super-administrator.table.js';
 import {
   buildAutomaticReconciliationClaim,
   chooseAutomaticTargetIdentity,
@@ -241,6 +248,19 @@ const SHARED_SPACE_ALBUM_FOLDER_NAME_CONSTRAINTS = new Set([
   'shared_space_album_folder_root_name_key',
 ]);
 
+// The caller of a Space read or management request: their own membership, or a super-administrator acting with owner
+// authority, who carries the Space creator so the change is recorded against them.
+// A birthday as the log shows it: a date without a time. The column and the request both carry one.
+const asDateOnly = (value: Date | string | null | undefined) =>
+  value === undefined ? undefined : value === null ? null : new Date(value).toISOString().slice(0, 10);
+
+type SpaceCaller = Pick<
+  NonNullable<Awaited<ReturnType<SharedSpaceRepository['getMember']>>>,
+  'role' | 'lastViewedAt'
+> & {
+  superAdministratorOwnerId?: string;
+};
+
 type SpacePersonMatchResult = {
   id: string;
   identityId?: string | null;
@@ -365,7 +385,7 @@ export class SharedSpaceService extends BaseService {
   }
 
   async get(auth: AuthDto, id: string): Promise<SharedSpaceResponseDto> {
-    const membership = await this.requireMembership(auth, id);
+    const membership = await this.requireSpaceReader(auth, id);
 
     // Independent reads; the asset summary dominates, so run them side by side.
     const [space, members, { count: assetCount, recentAssets }, newAssetCount] = await Promise.all([
@@ -422,7 +442,7 @@ export class SharedSpaceService extends BaseService {
 
     return {
       ...this.mapSpace(space),
-      memberManagement: await this.memberManagementFor(membership.role as SharedSpaceRole, space),
+      memberManagement: await this.memberManagementFor(await this.effectiveSpaceRole(auth, id, membership), space),
       thumbnailAssetId,
       memberCount: members.length,
       assetCount,
@@ -450,7 +470,7 @@ export class SharedSpaceService extends BaseService {
       dto.editorsCanAddMembers !== undefined ||
       dto.editorsCanChangeRoles !== undefined;
     const minimumRole = isOwnerOnlySettingsUpdate ? SharedSpaceRole.Owner : SharedSpaceRole.Editor;
-    const callerMembership = await this.requireRole(auth, id, minimumRole);
+    const callerMembership = await this.requireSpaceManager(auth, id, minimumRole);
 
     // Validate thumbnail asset belongs to the space
     if (dto.thumbnailAssetId !== undefined && dto.thumbnailAssetId !== null) {
@@ -540,6 +560,13 @@ export class SharedSpaceService extends BaseService {
       }
     }
 
+    // The crop offset follows the cover, so the log shows the cover change alone.
+    const { thumbnailCropY: _cropY, ...logged } = updatePayload;
+    await this.recordSuperAdministrator(auth, callerMembership, id, 'sharedSpace.update', {
+      fields: changedFields(dto),
+      changes: valueChanges(existing, logged),
+    });
+
     return {
       ...this.mapSpace(space),
       memberManagement: await this.memberManagementFor(callerMembership.role as SharedSpaceRole, space),
@@ -547,17 +574,21 @@ export class SharedSpaceService extends BaseService {
   }
 
   async remove(auth: AuthDto, id: string): Promise<void> {
-    await this.requireRole(auth, id, SharedSpaceRole.Owner);
+    const caller = await this.requireSpaceManager(auth, id, SharedSpaceRole.Owner);
+    // The Space row is gone after the delete, so the activity log keeps its name.
+    const space =
+      caller.superAdministratorOwnerId === undefined ? undefined : await this.sharedSpaceRepository.getById(id);
     // Capture the space's linked albums BEFORE the cascade delete removes the link rows,
     // so the post-commit reconcile can target them.
     const affectedAlbumIds = (await this.sharedSpaceRepository.getLinkedAlbumIds(id)) ?? [];
     await this.sharedSpaceRepository.remove(id);
     await this.queueAlbumGrantReconcile(affectedAlbumIds);
     await this.queueSpacePersonMetadataBackfill();
+    await this.recordSuperAdministrator(auth, caller, id, 'sharedSpace.delete', { name: space?.name });
   }
 
   async getMembers(auth: AuthDto, spaceId: string): Promise<SharedSpaceMemberResponseDto[]> {
-    await this.requireMembership(auth, spaceId);
+    await this.requireSpaceReader(auth, spaceId);
 
     const [members, contributions, activity] = await Promise.all([
       this.sharedSpaceRepository.getMembers(spaceId),
@@ -593,7 +624,7 @@ export class SharedSpaceService extends BaseService {
     spaceId: string,
     dto: SharedSpaceMemberCreateDto,
   ): Promise<SharedSpaceMemberResponseDto> {
-    const caller = await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
 
     // The permission gate runs before the existing-member check, so an editor without permission cannot probe
     // who is a member through the 400 below.
@@ -645,6 +676,8 @@ export class SharedSpaceService extends BaseService {
     }
     await this.queueSpaceIdentityReconciliation({ spaceId, userId: dto.userId });
 
+    await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.member.add', { userId: dto.userId, role });
+
     return this.mapMember(member);
   }
 
@@ -654,7 +687,7 @@ export class SharedSpaceService extends BaseService {
     userId: string,
     dto: SharedSpaceMemberUpdateDto,
   ): Promise<SharedSpaceMemberResponseDto> {
-    const caller = await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
     const callerIsOwner = caller.role === SharedSpaceRole.Owner;
 
     if (!callerIsOwner) {
@@ -707,14 +740,21 @@ export class SharedSpaceService extends BaseService {
       throw new BadRequestException('Member not found');
     }
 
+    // targetName lets the Space's activity feed name the member; older entries have only the id.
     await this.sharedSpaceRepository.logActivity({
       spaceId,
       userId: auth.user.id,
       type: SharedSpaceActivityType.MemberRoleChange,
-      data: { targetUserId: userId, oldRole, newRole: dto.role },
+      data: { targetUserId: userId, targetName: member.name, oldRole, newRole: dto.role },
     });
 
     await this.queueSpacePersonMetadataBackfill();
+
+    await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.member.update', {
+      userId,
+      role: dto.role,
+      previousRole: oldRole,
+    });
 
     return this.mapMember(member);
   }
@@ -925,7 +965,7 @@ export class SharedSpaceService extends BaseService {
       return;
     }
 
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Owner);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Owner);
     // rbac-4: a promoted co-Owner must not be able to remove the space creator
     // (the creator is always an Owner member, so their sync/grants would otherwise
     // survive removal forever). Deleting the whole space via remove() is still allowed.
@@ -949,6 +989,7 @@ export class SharedSpaceService extends BaseService {
     await this.logDepartingMemberAlbumUnlinks(spaceId, auth.user.id, unlinkedAlbumIds);
     await this.queueSpacePersonMetadataBackfill();
     await this.queueAlbumGrantReconcile(affectedAlbumIds);
+    await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.member.remove', { userId });
   }
 
   // L16: cleanupDepartingMemberAlbums (removeMemberAndOwnedAlbumsAtomically /
@@ -988,7 +1029,7 @@ export class SharedSpaceService extends BaseService {
   }
 
   async addAssets(auth: AuthDto, spaceId: string, dto: SharedSpaceAssetAddDto): Promise<void> {
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
     // Stacks are atomic in a space: contributing any member contributes the
     // whole stack. Otherwise a stack child can be added without its
     // collapse-primary and would count toward the space but never render in the
@@ -1026,6 +1067,7 @@ export class SharedSpaceService extends BaseService {
         })),
       );
     }
+    await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.asset.add', { count: inserted.length });
   }
 
   async queueBulkAdd(auth: AuthDto, spaceId: string): Promise<{ spaceId: string }> {
@@ -1042,8 +1084,14 @@ export class SharedSpaceService extends BaseService {
       throw new ForbiddenException('Only admins can link libraries to spaces');
     }
 
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
+    await this.linkLibraryUnchecked(auth, spaceId, dto);
+    await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.library.link', {
+      libraryId: dto.libraryId,
+    });
+  }
 
+  private async linkLibraryUnchecked(auth: AuthDto, spaceId: string, dto: SharedSpaceLibraryLinkDto): Promise<void> {
     const library = await this.libraryRepository.get(dto.libraryId);
     if (!library) {
       throw new BadRequestException('Library not found');
@@ -1069,7 +1117,7 @@ export class SharedSpaceService extends BaseService {
   }
 
   async linkAlbum(auth: AuthDto, spaceId: string, albumId: string, folderId?: string | null): Promise<void> {
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
     // Actor must own or be an editor of the album (cannot re-share a read-only album).
     // AlbumUpdate = owner ∪ album_user-editor and is NOT extended by the space grant → no circularity.
     await this.requireAccess({ auth, permission: Permission.AlbumUpdate, ids: [albumId] });
@@ -1131,6 +1179,7 @@ export class SharedSpaceService extends BaseService {
         'Folder not found',
       );
     }
+    await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.album.link', { albumId });
   }
 
   async unlinkAlbum(auth: AuthDto, spaceId: string, albumId: string): Promise<void> {
@@ -1139,7 +1188,9 @@ export class SharedSpaceService extends BaseService {
     // discover or undo an editor's link). The Editor path short-circuits, so it is not weakened.
     const member = await this.sharedSpaceRepository.getMember(spaceId, auth.user.id);
     const isSpaceEditor = !!member && getSharedSpaceRoleScore(member.role) >= ROLE_HIERARCHY[SharedSpaceRole.Editor];
-    if (!isSpaceEditor) {
+    // A super-administrator who is not an editor manages the link with owner authority, recorded below.
+    const caller = isSpaceEditor ? undefined : await this.superAdministratorCaller(auth, spaceId);
+    if (!isSpaceEditor && !caller) {
       const ownedAlbums = await this.checkAccess({ auth, permission: Permission.AlbumDelete, ids: [albumId] });
       if (!ownedAlbums.has(albumId)) {
         throw new ForbiddenException('Insufficient role');
@@ -1172,6 +1223,7 @@ export class SharedSpaceService extends BaseService {
     // correctness-4: reconcile grants for the just-unlinked album (its grant revocation
     // in shared_space_album_delete_audit could have lost a delete to a concurrent revocation).
     await this.queueAlbumGrantReconcile([albumId]);
+    await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.album.unlink', { albumId });
   }
 
   async updateAlbumLink(
@@ -1180,8 +1232,9 @@ export class SharedSpaceService extends BaseService {
     albumId: string,
     dto: SharedSpaceAlbumLinkUpdateDto,
   ): Promise<void> {
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
     await this.sharedSpaceRepository.setAlbumShowInTimeline(spaceId, albumId, dto.showInTimeline);
+    await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.album.update', { albumId });
   }
 
   async setAlbumFolder(
@@ -1193,7 +1246,7 @@ export class SharedSpaceService extends BaseService {
     // Space Editor only — album ownership is deliberately not required. Folders are
     // space-scoped metadata, so any editor may reorganise any linked album. Matches
     // updateAlbumLink, which gates on space Editor alone.
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
 
     const folderId = dto.folderId ?? null;
 
@@ -1216,10 +1269,11 @@ export class SharedSpaceService extends BaseService {
     if (!updated) {
       throw new BadRequestException('Album is not linked to this space');
     }
+    await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.album.update', { albumId });
   }
 
   async getLinkedAlbums(auth: AuthDto, spaceId: string): Promise<SharedSpaceLinkedAlbumDto[]> {
-    await this.requireMembership(auth, spaceId);
+    await this.requireSpaceReader(auth, spaceId);
     const rows = await this.sharedSpaceRepository.getLinkedAlbums(spaceId);
     if (rows.length === 0) {
       return [];
@@ -1256,7 +1310,7 @@ export class SharedSpaceService extends BaseService {
   async getAlbumFolders(auth: AuthDto, spaceId: string): Promise<SharedSpaceAlbumFolderDto[]> {
     // Membership first: a folder name is itself information, so a non-member gets 403 rather
     // than an empty list that would confirm the space exists.
-    await this.requireMembership(auth, spaceId);
+    await this.requireSpaceReader(auth, spaceId);
     const rows = await this.sharedSpaceRepository.getAlbumFoldersBySpace(spaceId);
     return rows.map((row) => this.mapAlbumFolder(row));
   }
@@ -1266,7 +1320,7 @@ export class SharedSpaceService extends BaseService {
     spaceId: string,
     dto: SharedSpaceAlbumFolderCreateDto,
   ): Promise<SharedSpaceAlbumFolderDto> {
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
 
     const name = this.normalizeAlbumFolderName(dto.name);
     const parentId = dto.parentId ?? null;
@@ -1306,6 +1360,8 @@ export class SharedSpaceService extends BaseService {
     if (result.outcome === 'cap') {
       throw new BadRequestException(SHARED_SPACE_ALBUM_FOLDER_CAP_MESSAGE);
     }
+    await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.folder.create', { name });
+
     return this.mapAlbumFolder(result.folder);
   }
 
@@ -1315,7 +1371,7 @@ export class SharedSpaceService extends BaseService {
     folderId: string,
     dto: SharedSpaceAlbumFolderUpdateDto,
   ): Promise<void> {
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
 
     const folder = await this.sharedSpaceRepository.getAlbumFolderById(spaceId, folderId);
     if (!folder) {
@@ -1386,6 +1442,7 @@ export class SharedSpaceService extends BaseService {
       if (typeof outcome === 'object') {
         throw new BadRequestException(sharedSpaceAlbumFolderDepthMessage(outcome.depth));
       }
+      await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.folder.update');
       return;
     }
 
@@ -1405,10 +1462,11 @@ export class SharedSpaceService extends BaseService {
     if (!updated) {
       throw new BadRequestException('Folder not found');
     }
+    await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.folder.update');
   }
 
   async deleteAlbumFolder(auth: AuthDto, spaceId: string, folderId: string): Promise<void> {
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
 
     // Promotion happens inside the repository transaction: direct children move up one level,
     // then the row is deleted. Grandchildren keep their parents, and no album is ever unlinked.
@@ -1423,6 +1481,7 @@ export class SharedSpaceService extends BaseService {
     if (result.outcome === 'conflict') {
       throw new BadRequestException(sharedSpaceAlbumFolderPromotionConflictMessage(result.name, result.reason));
     }
+    await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.folder.delete');
   }
 
   // `??` (not a default parameter) also covers a null name.
@@ -1527,8 +1586,12 @@ export class SharedSpaceService extends BaseService {
       throw new ForbiddenException('Only admins can unlink libraries from spaces');
     }
 
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
+    await this.unlinkLibraryUnchecked(auth, spaceId, libraryId);
+    await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.library.unlink', { libraryId });
+  }
 
+  private async unlinkLibraryUnchecked(auth: AuthDto, spaceId: string, libraryId: string): Promise<void> {
     await this.sharedSpaceRepository.removeLibrary(spaceId, libraryId);
     await this.sharedSpaceRepository.removePersonFacesByLibrary(spaceId, libraryId);
     await this.sharedSpaceRepository.deleteOrphanedPersons(spaceId);
@@ -1563,7 +1626,7 @@ export class SharedSpaceService extends BaseService {
     spaceId: string,
     query: { limit?: number; offset?: number },
   ): Promise<SharedSpaceActivityResponseDto[]> {
-    await this.requireMembership(auth, spaceId);
+    await this.requireSpaceReader(auth, spaceId);
 
     const activities = await this.sharedSpaceRepository.getActivities(spaceId, query.limit ?? 50, query.offset ?? 0);
 
@@ -1619,7 +1682,7 @@ export class SharedSpaceService extends BaseService {
   }
 
   async removeAssets(auth: AuthDto, spaceId: string, dto: SharedSpaceAssetRemoveDto): Promise<string[]> {
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
 
     const space = await this.sharedSpaceRepository.getById(spaceId);
     if (!space) {
@@ -1672,6 +1735,10 @@ export class SharedSpaceService extends BaseService {
       await this.queueSpacePersonMetadataBackfill();
     }
 
+    await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.asset.remove', {
+      count: removedAssetIds.length,
+    });
+
     return removedAssetIds;
   }
 
@@ -1686,7 +1753,7 @@ export class SharedSpaceService extends BaseService {
     spaceId: string,
     dto: SharedSpaceAssetRemoveDto,
   ): Promise<SharedSpaceAssetLinkedAlbumDto[]> {
-    await this.requireMembership(auth, spaceId);
+    await this.requireSpaceReader(auth, spaceId);
     if (dto.assetIds.length === 0) {
       return [];
     }
@@ -1805,7 +1872,7 @@ export class SharedSpaceService extends BaseService {
     spaceId: string,
     query?: SpacePeopleQueryDto,
   ): Promise<SharedSpacePersonResponseDto[]> {
-    await this.requireMembership(auth, spaceId);
+    await this.requireSpaceReader(auth, spaceId);
 
     const space = await this.sharedSpaceRepository.getById(spaceId);
     if (!space?.faceRecognitionEnabled) {
@@ -1849,7 +1916,7 @@ export class SharedSpaceService extends BaseService {
     spaceId: string,
     query?: SpacePeopleQueryDto,
   ): Promise<SharedSpacePeopleStatisticsResponseDto> {
-    await this.requireMembership(auth, spaceId);
+    await this.requireSpaceReader(auth, spaceId);
 
     const space = await this.sharedSpaceRepository.getById(spaceId);
     if (!space?.faceRecognitionEnabled) {
@@ -1873,7 +1940,7 @@ export class SharedSpaceService extends BaseService {
     spaceId: string,
     query?: SpacePeopleQueryDto,
   ): Promise<PeopleFaceStatisticsResponseDto> {
-    await this.requireMembership(auth, spaceId);
+    await this.requireSpaceReader(auth, spaceId);
 
     const space = await this.sharedSpaceRepository.getById(spaceId);
     if (!space?.faceRecognitionEnabled) {
@@ -1903,7 +1970,7 @@ export class SharedSpaceService extends BaseService {
     personId: string,
     dto: PersonFacePageQueryDto,
   ): Promise<PersonFacePageResponseDto> {
-    await this.requireMembership(auth, spaceId);
+    await this.requireSpaceReader(auth, spaceId);
     const person = await this.sharedSpaceRepository.getPersonById(personId);
     if (!person || person.spaceId !== spaceId) {
       throw new BadRequestException('Person not found');
@@ -1938,7 +2005,7 @@ export class SharedSpaceService extends BaseService {
     personId: string,
     dto: PersonFaceSuggestionPageQueryDto,
   ): Promise<PersonFaceSuggestionPageResponseDto> {
-    const member = await this.requireMembership(auth, spaceId);
+    const member = await this.requireSpaceReader(auth, spaceId);
     if (ROLE_HIERARCHY[member.role as SharedSpaceRole] < ROLE_HIERARCHY[SharedSpaceRole.Editor]) {
       return { total: 0, items: [] };
     }
@@ -1982,7 +2049,20 @@ export class SharedSpaceService extends BaseService {
     personId: string,
     assetFaceId: string,
   ): Promise<boolean> {
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
+    const result = await this.confirmSpacePersonFaceSuggestionUnchecked(auth, spaceId, personId, assetFaceId);
+    if (result) {
+      await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.person.face.confirm', { personId });
+    }
+    return result;
+  }
+
+  private async confirmSpacePersonFaceSuggestionUnchecked(
+    auth: AuthDto,
+    spaceId: string,
+    personId: string,
+    assetFaceId: string,
+  ): Promise<boolean> {
     const person = await this.requireSpacePersonInSpace(spaceId, personId);
 
     if (!(await this.areSpacePersonSuggestionsEnabled({ withCache: true }))) {
@@ -2137,7 +2217,20 @@ export class SharedSpaceService extends BaseService {
     personId: string,
     assetFaceId: string,
   ): Promise<boolean> {
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
+    const result = await this.attachFaceToSpacePersonUnchecked(auth, spaceId, personId, assetFaceId);
+    if (result) {
+      await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.person.face.assign', { personId });
+    }
+    return result;
+  }
+
+  private async attachFaceToSpacePersonUnchecked(
+    auth: AuthDto,
+    spaceId: string,
+    personId: string,
+    assetFaceId: string,
+  ): Promise<boolean> {
     const person = await this.requireSpacePersonInSpace(spaceId, personId);
 
     if (!(await this.facePersonVerdictRepository.isFaceAssignableInSpace(spaceId, assetFaceId))) {
@@ -2243,7 +2336,20 @@ export class SharedSpaceService extends BaseService {
     personId: string,
     assetFaceId: string,
   ): Promise<boolean> {
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
+    const result = await this.detachFaceFromSpacePersonUnchecked(auth, spaceId, personId, assetFaceId);
+    if (result) {
+      await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.person.face.unassign', { personId });
+    }
+    return result;
+  }
+
+  private async detachFaceFromSpacePersonUnchecked(
+    auth: AuthDto,
+    spaceId: string,
+    personId: string,
+    assetFaceId: string,
+  ): Promise<boolean> {
     const person = await this.requireSpacePersonInSpace(spaceId, personId);
 
     if (!(await this.facePersonVerdictRepository.isFaceAssignableInSpace(spaceId, assetFaceId))) {
@@ -2337,8 +2443,20 @@ export class SharedSpaceService extends BaseService {
     spaceId: string,
     dto: { name?: string; assetFaceId?: string },
   ): Promise<SharedSpacePersonResponseDto> {
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
+    const result = await this.createSpacePersonUnchecked(auth, spaceId, dto);
+    await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.person.create', {
+      personId: result.id,
+      name: result.name,
+    });
+    return result;
+  }
 
+  private async createSpacePersonUnchecked(
+    auth: AuthDto,
+    spaceId: string,
+    dto: { name?: string; assetFaceId?: string },
+  ): Promise<SharedSpacePersonResponseDto> {
     const name = dto.name?.trim() ? dto.name : '';
     if (!dto.assetFaceId) {
       let created = await this.sharedSpaceRepository.createPerson({ spaceId, name: '' });
@@ -2415,7 +2533,7 @@ export class SharedSpaceService extends BaseService {
   so an edited member asset is an ordinary case here, not an exotic one.
   */
   async getSpaceAssetFaces(auth: AuthDto, spaceId: string, assetId: string): Promise<SpaceAssetFaceResponseDto[]> {
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
 
     if (!(await this.sharedSpaceRepository.isAssetInSpace(spaceId, assetId))) {
       // Deliberate non-disclosure, matching attachFaceToSpacePerson's 'Face not found' — an editor
@@ -2487,8 +2605,28 @@ export class SharedSpaceService extends BaseService {
       spacePersonId: string;
     },
   ): Promise<SpaceAssetFaceResponseDto> {
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
+    const result = await this.createSpaceAssetFaceUnchecked(auth, spaceId, assetId, dto);
+    await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.face.create', {
+      personId: dto.spacePersonId,
+    });
+    return result;
+  }
 
+  private async createSpaceAssetFaceUnchecked(
+    auth: AuthDto,
+    spaceId: string,
+    assetId: string,
+    dto: {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      imageWidth: number;
+      imageHeight: number;
+      spacePersonId: string;
+    },
+  ): Promise<SpaceAssetFaceResponseDto> {
     if (!(await this.sharedSpaceRepository.isAssetInSpace(spaceId, assetId))) {
       // Deliberate non-disclosure, matching getSpaceAssetFaces/attachFaceToSpacePerson's
       // 'Asset not found' / 'Face not found' — an editor probing ids learns nothing about
@@ -2569,8 +2707,12 @@ export class SharedSpaceService extends BaseService {
   affected space person is snapshotted first and recounted afterward (mirrors §6.4's detach).
   */
   async deleteSpaceAssetFace(auth: AuthDto, spaceId: string, assetFaceId: string): Promise<void> {
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
+    await this.deleteSpaceAssetFaceUnchecked(auth, spaceId, assetFaceId);
+    await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.face.delete');
+  }
 
+  private async deleteSpaceAssetFaceUnchecked(auth: AuthDto, spaceId: string, assetFaceId: string): Promise<void> {
     if (!(await this.facePersonVerdictRepository.isFaceReachableInSpace(spaceId, assetFaceId))) {
       // Deliberate non-disclosure, matching the sibling attach/detach/draw routes.
       throw new BadRequestException('Face not found');
@@ -2607,7 +2749,27 @@ export class SharedSpaceService extends BaseService {
     assetFaceId: string,
     action: 'rejected' | 'ignored',
   ): Promise<boolean> {
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
+    const result = await this.resolveSpacePersonFaceSuggestionUnchecked(auth, spaceId, personId, assetFaceId, action);
+    if (result) {
+      await this.recordSuperAdministrator(
+        auth,
+        caller,
+        spaceId,
+        action === 'rejected' ? 'sharedSpace.person.face.reject' : 'sharedSpace.person.face.ignore',
+        { personId },
+      );
+    }
+    return result;
+  }
+
+  private async resolveSpacePersonFaceSuggestionUnchecked(
+    auth: AuthDto,
+    spaceId: string,
+    personId: string,
+    assetFaceId: string,
+    action: 'rejected' | 'ignored',
+  ): Promise<boolean> {
     const person = await this.requireSpacePersonInSpace(spaceId, personId);
     const reachable = await this.facePersonVerdictRepository.isFaceReachableInSpace(spaceId, assetFaceId);
     if (!reachable) {
@@ -2655,7 +2817,21 @@ export class SharedSpaceService extends BaseService {
     personId: string,
     dto: SpaceRepresentativeFaceUpdateDto,
   ): Promise<SharedSpacePersonResponseDto> {
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
+    const result = await this.updateSpacePersonRepresentativeFaceUnchecked(auth, spaceId, personId, dto);
+    await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.person.update', {
+      personId,
+      fields: ['representativeFace'],
+    });
+    return result;
+  }
+
+  private async updateSpacePersonRepresentativeFaceUnchecked(
+    auth: AuthDto,
+    spaceId: string,
+    personId: string,
+    dto: SpaceRepresentativeFaceUpdateDto,
+  ): Promise<SharedSpacePersonResponseDto> {
     const person = await this.sharedSpaceRepository.getPersonById(personId);
     if (!person || person.spaceId !== spaceId) {
       throw new BadRequestException('Person not found');
@@ -2702,7 +2878,7 @@ export class SharedSpaceService extends BaseService {
   }
 
   async getSpacePerson(auth: AuthDto, spaceId: string, personId: string): Promise<SharedSpacePersonResponseDto> {
-    await this.requireMembership(auth, spaceId);
+    await this.requireSpaceReader(auth, spaceId);
 
     const person = await this.sharedSpaceRepository.getPersonById(personId);
     if (!person || person.spaceId !== spaceId) {
@@ -2724,7 +2900,7 @@ export class SharedSpaceService extends BaseService {
     spaceId: string,
     personId: string,
   ): Promise<PersonStatisticsResponseDto> {
-    await this.requireMembership(auth, spaceId);
+    await this.requireSpaceReader(auth, spaceId);
 
     const person = await this.sharedSpaceRepository.getPersonById(personId);
     if (!person || person.spaceId !== spaceId) {
@@ -2740,7 +2916,7 @@ export class SharedSpaceService extends BaseService {
   }
 
   async getSpacePersonThumbnail(auth: AuthDto, spaceId: string, personId: string): Promise<ImmichMediaResponse> {
-    await this.requireMembership(auth, spaceId);
+    await this.requireSpaceReader(auth, spaceId);
 
     const person = await this.sharedSpaceRepository.getPersonById(personId);
     if (!person || person.spaceId !== spaceId) {
@@ -2818,7 +2994,7 @@ export class SharedSpaceService extends BaseService {
     personId: string,
     faceId: string,
   ): Promise<ImmichMediaResponse> {
-    await this.requireMembership(auth, spaceId);
+    await this.requireSpaceReader(auth, spaceId);
     const face = await this.sharedSpaceRepository.getSpaceRepresentativeFaceForUpdate({
       spaceId,
       personId,
@@ -2842,7 +3018,7 @@ export class SharedSpaceService extends BaseService {
     personId: string,
     dto: SharedSpacePersonUpdateDto,
   ): Promise<SharedSpacePersonResponseDto> {
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
 
     const person = await this.sharedSpaceRepository.getPersonById(personId);
     if (!person || person.spaceId !== spaceId) {
@@ -2914,11 +3090,21 @@ export class SharedSpaceService extends BaseService {
       data: { personId, personName: enriched.name ?? '' },
     });
 
+    const { name, birthDate, isHidden } = dto;
+    await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.person.update', {
+      personId,
+      fields: changedFields({ name, birthDate, isHidden, representativeFace: dto.representativeFaceId }),
+      changes: valueChanges(
+        { name: person.name, birthDate: asDateOnly(person.birthDate), isHidden: person.isHidden },
+        { name, birthDate: asDateOnly(birthDate), isHidden },
+      ),
+    });
+
     return this.mapSpacePerson(enriched, alias?.alias ?? null, await this.isSpacePersonFavorite(auth, enriched));
   }
 
   async deleteSpacePerson(auth: AuthDto, spaceId: string, personId: string): Promise<void> {
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
 
     const person = await this.sharedSpaceRepository.getPersonById(personId);
     if (!person || person.spaceId !== spaceId) {
@@ -2936,15 +3122,17 @@ export class SharedSpaceService extends BaseService {
       type: SharedSpaceActivityType.PersonDelete,
       data: { personId, personName: person.name || '' },
     });
+    await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.person.delete', { name: person.name });
   }
 
   async deduplicateSpacePeople(auth: AuthDto, spaceId: string): Promise<void> {
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Owner);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Owner);
 
     await this.jobRepository.queue({
       name: JobName.SharedSpacePersonDedup,
       data: { spaceId },
     });
+    await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.person.deduplicate');
   }
 
   async backfillSpacePersonMetadata(input: {
@@ -3184,8 +3372,27 @@ export class SharedSpaceService extends BaseService {
     targetPersonId: string,
     dto: SharedSpacePersonMergeDto,
   ): Promise<void> {
-    await this.requireRole(auth, spaceId, SharedSpaceRole.Editor);
+    const caller = await this.requireSpaceManager(auth, spaceId, SharedSpaceRole.Editor);
+    await this.mergeSpacePeopleUnchecked(
+      auth,
+      spaceId,
+      targetPersonId,
+      dto,
+      caller.superAdministratorOwnerId !== undefined,
+    );
+    await this.recordSuperAdministrator(auth, caller, spaceId, 'sharedSpace.person.merge', {
+      personId: targetPersonId,
+      count: dto.ids.length,
+    });
+  }
 
+  private async mergeSpacePeopleUnchecked(
+    auth: AuthDto,
+    spaceId: string,
+    targetPersonId: string,
+    dto: SharedSpacePersonMergeDto,
+    managedBySuperAdministrator = false,
+  ): Promise<void> {
     if (dto.ids.length === 0) {
       throw new BadRequestException('No source people provided');
     }
@@ -3229,6 +3436,7 @@ export class SharedSpaceService extends BaseService {
       targetPersonId,
       dto.ids,
       createCrossOwnerMergeAuthorizer(() => Promise.resolve(server), dto),
+      { managedBySuperAdministrator },
     );
 
     await this.facePersonVerdictRepository.drainPendingForFaces(movedFaceIds.map(({ assetFaceId }) => assetFaceId));
@@ -3266,7 +3474,7 @@ export class SharedSpaceService extends BaseService {
   }
 
   async getSpacePersonAssets(auth: AuthDto, spaceId: string, personId: string): Promise<string[]> {
-    await this.requireMembership(auth, spaceId);
+    await this.requireSpaceReader(auth, spaceId);
 
     const person = await this.sharedSpaceRepository.getPersonById(personId);
     if (!person || person.spaceId !== spaceId) {
@@ -4653,6 +4861,76 @@ export class SharedSpaceService extends BaseService {
       throw new ForbiddenException('Insufficient role');
     }
     return member;
+  }
+
+  // Super-administration (specs/2026-11-22-super-administrator-design.md). Where the caller's own membership does not
+  // allow a request, a super-administrator reads or manages the Space with owner authority without joining it. Only
+  // the methods that call these take part; a member's own settings and the people tools stay with members.
+  private async requireSpaceReader(auth: AuthDto, spaceId: string): Promise<SpaceCaller> {
+    const member = await this.sharedSpaceRepository.getMember(spaceId, auth.user.id);
+    if (member) {
+      return member;
+    }
+    const caller = await this.superAdministratorCaller(auth, spaceId);
+    if (!caller) {
+      throw new ForbiddenException('Not a member of this space');
+    }
+    return caller;
+  }
+
+  private async requireSpaceManager(
+    auth: AuthDto,
+    spaceId: string,
+    minimumRole: SharedSpaceRole,
+  ): Promise<SpaceCaller> {
+    const member = await this.sharedSpaceRepository.getMember(spaceId, auth.user.id);
+    if (member && ROLE_HIERARCHY[member.role as SharedSpaceRole] >= ROLE_HIERARCHY[minimumRole]) {
+      return member;
+    }
+    const caller = await this.superAdministratorCaller(auth, spaceId, member?.lastViewedAt);
+    if (!caller) {
+      throw new ForbiddenException(member ? 'Insufficient role' : 'Not a member of this space');
+    }
+    return caller;
+  }
+
+  private async superAdministratorCaller(
+    auth: AuthDto,
+    spaceId: string,
+    lastViewedAt: SpaceCaller['lastViewedAt'] = null,
+  ): Promise<SpaceCaller | undefined> {
+    const ownerId = await superAdministratorSpaceOwner(this.accessRepository, auth, spaceId);
+    return ownerId === undefined
+      ? undefined
+      : { role: SharedSpaceRole.Owner, lastViewedAt, superAdministratorOwnerId: ownerId };
+  }
+
+  /** The caller's role for the controls a Space shows: owner for a super-administrator, whatever their membership. */
+  private async effectiveSpaceRole(auth: AuthDto, spaceId: string, caller: SpaceCaller): Promise<SharedSpaceRole> {
+    if (caller.role === SharedSpaceRole.Owner) {
+      return SharedSpaceRole.Owner;
+    }
+    const ownerId = await superAdministratorSpaceOwner(this.accessRepository, auth, spaceId);
+    return ownerId === undefined ? (caller.role as SharedSpaceRole) : SharedSpaceRole.Owner;
+  }
+
+  /** Records a change only the super-administrator authority allowed, once it has been made. */
+  private async recordSuperAdministrator(
+    auth: AuthDto,
+    caller: SpaceCaller | undefined,
+    spaceId: string,
+    operation: string,
+    details?: SuperAdministratorAuditDetails,
+  ) {
+    if (caller?.superAdministratorOwnerId === undefined) {
+      return;
+    }
+    await this.accessRepository.superAdministrator.audit(
+      auth.user.id,
+      operation,
+      new Map([[spaceId, caller.superAdministratorOwnerId]]),
+      details,
+    );
   }
 
   // #1041: our write path INSERTs into shared_space_album_hidden, which carries a composite FK to
