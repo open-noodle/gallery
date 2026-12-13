@@ -32,6 +32,16 @@ export function locales(dart) {
   });
 }
 
+/**
+ * Locales App Store Connect does not recognise as a localisation folder (ITMS-90176). The app still offers them from its
+ * own catalogs; the system's folders, the permission texts and the widgets, leave them out and fall back to English.
+ */
+const UNRECOGNISED = new Set(['kxm']);
+
+export function systemRecognises(tag) {
+  return !UNRECOGNISED.has(tag);
+}
+
 export function flatten(json) {
   const all = {};
   const walk = (prefix, node) => {
@@ -103,6 +113,8 @@ function main() {
     for (const [file, tag] of list) {
       const values = read(file);
       writeFileSync(join(out, 'strings', `${tag}.json`), JSON.stringify(keys.map((k) => values[k] ?? null)));
+      rules[tag] = [plurals(tag, 'cardinal'), plurals(tag, 'ordinal')];
+      if (!systemRecognises(tag)) continue;
       const permissions = infoPlist(values);
       if (permissions) {
         mkdirSync(join(bundle, `${tag}.lproj`), { recursive: true });
@@ -110,7 +122,6 @@ function main() {
       }
       mkdirSync(join(widgets, `${tag}.lproj`), { recursive: true });
       writeFileSync(join(widgets, `${tag}.lproj`, 'Localizable.strings'), widgetStrings(values, english));
-      rules[tag] = [plurals(tag, 'cardinal'), plurals(tag, 'ordinal')];
     }
     writeFileSync(join(out, 'strings', 'plurals.json'), JSON.stringify(rules));
     writeFileSync(join(out, 'strings', 'locales.json'), JSON.stringify(list.map(([, tag]) => tag)));
