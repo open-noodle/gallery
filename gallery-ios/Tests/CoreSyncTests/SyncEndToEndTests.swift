@@ -126,6 +126,9 @@ struct SyncEndToEndTests {
 
   private func restart(_ server: Variant) async throws {
     try await docker("restart", "-t", "1", container(server, "server"))
+    // The identity provider lives in the server's network, which a restart replaces: without its own restart it is left in
+    // the old one, and every OAuth test after this one finds no provider (as `testserver.sh start` does).
+    try await docker("restart", "-t", "1", container(server, "idp"))
     for _ in 1...600 {
       if (try? await Api(server: server).call("GET", "/server/ping")) != nil { return }
       try await Task.sleep(for: .milliseconds(200))
