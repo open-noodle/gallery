@@ -126,16 +126,20 @@ class ShellMotionTest {
 
   @Test
   fun `the highlight slides to the tab`() {
-    // Three places, so that Library is two places away.
-    stage.bar = SpacesOnly
+    // Five places with Search, so that Spaces is two places away and not at the end, where the bar stops the spring.
+    stage.hasSearch = true
     show()
     val from = seen("dock-highlight").left.value
-    compose.onNodeWithTag("tab:Library").performClick()
+    compose.onNodeWithTag("tab:Spaces").performClick()
     val lefts = frames(70) { seen("dock-highlight").left.value }
-    assertTrue("$lefts", lefts.any { it in (from + 60)..(from + 180) })
-    // Two places on: 352 / 3 each, the bar's 10 of padding at either end.
-    assertEquals(from + 352f / 3 * 2, lefts.last(), 1.5f)
-    assertTrue("springy", lefts.max() > from + 352f / 3 * 2 + 2)
+    assertTrue("$lefts", lefts.any { it in (from + 40)..(from + 110) })
+    // Two places on: 352 / 5 each.
+    assertEquals(from + 140.8f, lefts.last(), 1.5f)
+    assertTrue("springy", lefts.max() > from + 142.8f)
+    // At the end of the bar the spring meets its edge instead.
+    compose.onNodeWithTag("tab:Photos").performClick()
+    val back = frames(70) { seen("dock-highlight").left.value }
+    assertTrue("never past the bar: ${back.min()}", back.min() >= from - .01f)
   }
 
   // Held and slid, as iOS's tab bar. Three places, 352 / 3 wide from 10 in: their middles are 68.7, 186 and 303.3 into the bar.
@@ -192,6 +196,21 @@ class ShellMotionTest {
     frames(60) { 0f }
     assertEquals(303.3f, highlightMiddle(), 1.5f)
     touch { up() }
+  }
+
+  @Test
+  fun `slid onto Search, the highlight goes there too, and letting go opens search`() {
+    stage.hasSearch = true
+    show()
+    // Five places with Search, 352 / 5 wide from 10 in: Search's middle is 326.8 into the bar. The finger goes past it, to the
+    // bar's end, and the highlight stays on Search.
+    touch { down(Offset(45f, 32f)) }
+    for (x in listOf(100f, 160f, 220f, 280f, 330f, 370f)) touch { moveTo(Offset(x, 32f)) }
+    frames(60) { 0f }
+    assertEquals("on Search", 326.8f, highlightMiddle(), 1.5f)
+    touch { up() }
+    frames(5) { 0f }
+    assertTrue(stage.navigation.searching)
   }
 
   @Test

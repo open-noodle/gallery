@@ -79,8 +79,9 @@ internal class DockGeometry(val width: Float, val places: Int, private val hasSe
   /** The highlight under the selected tab, [at] a place or between two. It shrinks away into the circle. */
   fun highlight(at: Float, fold: Float): Rect {
     // As wide as its place and a little more, so that a label filling its place has room on both sides. The bar's padding [pad]
-    // keeps it inside at both ends, at the same width and under the middle of its place. Folding, it moves to the circle's middle.
-    val center = mix(pad + slot * (at + .5f), circle / 2, fold)
+    // keeps it inside at both ends, at the same width and under the middle of its place; a spring or a finger that carries it
+    // further meets the end of the bar. Folding, it moves to the circle's middle.
+    val center = mix((pad + slot * (at + .5f)).coerceIn(pad + slot / 2, width - pad - slot / 2), circle / 2, fold)
     val half = mix(slot / 2 + beyond, circle / 2 - inset, fold)
     return Rect(center - half, height - tabHeight + inset, center + half, height - inset)
   }

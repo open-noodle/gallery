@@ -42,7 +42,9 @@ class DockGeometryTest {
       assertEquals("centred under its place $k", place.center.x, h.center.x, .01f)
       assertEquals("as wide at the ends as between them", dock.slot + 12, h.width, .01f)
     }
-    // The bar's padding holds the first and the last inside it.
+    // The bar's padding holds the first and the last inside it, and a spring that carries it past them meets the end.
+    assertRect(dock.highlight(3f, 0f), dock.highlight(3.2f, 0f))
+    assertRect(dock.highlight(0f, 0f), dock.highlight(-.2f, 0f))
     // Its corners follow the bar's: 32 round, 4 in.
     assertEquals(28f, HighlightRadius.value, 0f)
   }

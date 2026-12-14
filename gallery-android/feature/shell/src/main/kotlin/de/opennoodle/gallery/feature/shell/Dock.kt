@@ -109,6 +109,7 @@ internal fun Dock(
   val scope = rememberCoroutineScope()
   val haptics = LocalHaptics.current
   val tabChosen = rememberUpdatedState(onTab)
+  val searchChosen = rememberUpdatedState(onSearch)
   LaunchedEffect(one) { fold.animateTo(if (one) 1f else 0f, policy.movement(Spring.Dock)) }
   LaunchedEffect(hasRow) { row.animateTo(if (hasRow) 1f else 0f, policy.movement(Spring.Dock)) }
   LaunchedEffect(state.searching, steady) { search.animateTo(if (state.searching && !steady) 1f else 0f, policy.movement(Spring.Dock)) }
@@ -142,7 +143,8 @@ internal fun Dock(
             scaleY = scale
           }.background(colors.secondaryContainer, RoundedCornerShape(HighlightRadius)),
         )
-        val tabs = places.indices.filter { places[it].tab != null }
+        // Every place, Search too, as on iOS: letting go on it opens search, as its tap does.
+        val tabs = places.indices.toList()
         val shown = held?.let { tabs.closestTo(it) } ?: at
         Box(
           Modifier.fillMaxSize().selectableGroup().then(
@@ -159,7 +161,7 @@ internal fun Dock(
                 },
                 onLet = { place, slid ->
                   held = null
-                  if (slid && place != null) places[tabs.closestTo(place)].let { if (it.enabled) it.tab?.let(tabChosen.value) }
+                  if (slid && place != null) places[tabs.closestTo(place)].let { if (it.enabled) it.tab?.let(tabChosen.value) ?: searchChosen.value() }
                 },
               )
             },
@@ -168,7 +170,7 @@ internal fun Dock(
           places.forEachIndexed { index, place ->
             key(place.tab) {
               DockPlace(
-                place, labels, selected = index == at, lit = index == shown && (steady || place.tab != null), compact = one, searching = state.searching && !steady,
+                place, labels, selected = index == at, lit = index == shown && (steady || holding || place.tab != null), compact = one, searching = state.searching && !steady,
                 { dock.place(index, fold.value) }, { fold.value }, { search.value },
               ) {
                 when {
@@ -314,8 +316,6 @@ private suspend fun PointerInputScope.holdAndSlide(
   val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
   val bar = dock.tabs(0f)
   if (down.position.y < bar.top) return@awaitEachGesture
-  // Search keeps its own tap: a finger put down on it is not a tab's.
-  if (dock.at(down.position.x).roundToInt() > tabs.last()) return@awaitEachGesture
   onHeld(dock.at(down.position.x), false)
   // Far enough above the bar, the finger has left it: letting go there keeps the tab that was selected.
   val away = bar.top - bar.height
