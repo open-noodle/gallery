@@ -227,6 +227,10 @@ struct BackupEndToEndTests {
       try await app.runs("in the trash") { try await app.totals().inServerTrash == 1 }
       #expect(try await api.has(content)[0] == id)
       try await api.call("DELETE", "/assets", ["ids": [id], "force": true])
+      // Deleted for good on purpose: held for the user's answer, not uploaded again by itself. "Upload again" brings it back.
+      try await app.runs("held") { try await app.totals().heldForAnswer == 1 }
+      #expect(try await api.has(content)[0] == nil)
+      try await app.engine.allowAgain(try await app.engine.deletedOnServer().map(\.device))
       try await app.runs("back") { try await app.totals().backedUp == 1 }
       let again = try #require(try await api.has(content)[0])
       #expect(again != id)
@@ -356,6 +360,10 @@ struct BackupEndToEndTests {
       process.waitUntilExit()
       try #require(process.terminationStatus == 0, "\(said)")
       try await api.call("DELETE", "/assets", ["ids": [try #require(ids[1])], "force": true])
+      // Its own bytes are gone for good, so it is held for the user's answer first; asked to upload it again, the server
+      // answers with the one that was kept.
+      try await app.runs("held") { try await app.totals().heldForAnswer == 1 }
+      try await app.engine.allowAgain(try await app.engine.deletedOnServer().map(\.device))
       try await app.runs("kept instead") { try await app.totals().keptAsDuplicate == 1 }
       #expect(try await api.has(gone)[0] == ids[0])
       _ = (keptPhoto, gonePhoto)
