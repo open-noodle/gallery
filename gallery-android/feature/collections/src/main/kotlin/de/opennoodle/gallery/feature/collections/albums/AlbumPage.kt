@@ -105,6 +105,8 @@ class CollectionHooks(
   val slideshow: ((TimelineScope) -> Unit)? = null,
   /** A photo of a space's page, among the space's photos. Null where they open alone, through [openPhoto]. */
   val openSpacePhoto: ((RemoteId, space: RemoteId) -> Unit)? = null,
+  /** A space's notification bell, on its page. Null where the server has no notifications. */
+  val spaceBell: (@androidx.compose.runtime.Composable (space: RemoteId) -> Unit)? = null,
 )
 
 /** An album: its photos, and what its owner and members may do with it. */

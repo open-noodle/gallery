@@ -128,12 +128,6 @@ fun OptionsScreen(state: BackupOptions?, actions: OptionsActions, modifier: Modi
   }
 }
 
-/** Of the settings: what the app may say, and where Android lets one choose how. */
-@Composable
-fun NotificationsScreen(staleNotice: Boolean, notifications: Boolean, actions: OptionsActions, modifier: Modifier = Modifier, hasBack: Boolean = true) {
-  LargePage(tr(S.notifications), if (hasBack) actions::back else null, modifier) { Reading { Notices(staleNotice, notifications, true, actions) } }
-}
-
 @Composable
 private fun Notices(staleNotice: Boolean, notifications: Boolean, enabled: Boolean, actions: OptionsActions) {
   Group {

@@ -166,6 +166,7 @@ private fun LinkNotices(model: MainViewModel, modifier: Modifier) {
         LinkNotice.Unsupported -> S.open_link_unsupported
         LinkNotice.ReadOnly -> S.open_link_read_only
         LinkNotice.NotHere -> S.open_link_not_here
+        LinkNotice.Unavailable -> S.notify_unavailable
       },
     )
   }
@@ -278,6 +279,7 @@ private fun SignedIn(
   LaunchedEffect(core, navigation) { core.incoming.follow(navigation) }
   LaunchedEffect(core, navigation.isInLocked) { if (!navigation.isInLocked) core.locked.left() }
   (core.sessions.state.collectAsStateWithLifecycle().value as? SessionState.Active)?.let { News(core, it.session, navigation, settings, capabilities) }
+  if (core.sessions.state.collectAsStateWithLifecycle().value is SessionState.Active) NoticeTurningOn(core, activity, model, navigation, settings)
   if (casting) CastDialog(core.casting, link?.isAvailable == true) { casting = false }
   val sheet = remember(core, activity) { AccountSheetModel(graph, core, model, activity, toggleReadOnly) }
   if (account) {

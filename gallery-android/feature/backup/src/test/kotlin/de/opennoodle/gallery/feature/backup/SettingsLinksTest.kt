@@ -35,7 +35,7 @@ class SettingsLinksTest {
 
   @Test
   fun `the channels never change their names`() {
-    assertEquals(listOf("backup.progress", "backup.problems"), NoticeChannel.entries.map { it.id })
+    assertEquals(listOf("backup.progress", "backup.problems", "backup.completed"), NoticeChannel.entries.map { it.id })
   }
 
   class Phone : Activity() {

@@ -27,7 +27,10 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import de.opennoodle.gallery.app.background.AndroidNoticePoster
 import de.opennoodle.gallery.app.background.BackupNotices
+import de.opennoodle.gallery.core.rest.notifications.Destination
+import de.opennoodle.gallery.core.rest.notifications.Opening
 import de.opennoodle.gallery.app.platform.LanguageSetting
 import de.opennoodle.gallery.app.platform.aboutDevice
 import de.opennoodle.gallery.core.api.AppSettings
@@ -135,13 +138,25 @@ class MainActivity : ComponentActivity() {
 
   private fun open(intent: Intent) {
     // Recents start the app again with what started it: a link is not followed twice, and nothing is uploaded or shown twice.
-    if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0 && intent.action in FROM_OTHERS) return
+    if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0 && (intent.action in FROM_OTHERS || intent.action == AndroidNoticePoster.OPEN)) return
     when (intent.action) {
       Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE -> receive(intent)
       Intent.ACTION_VIEW -> if (intent.data?.scheme.equals("content", ignoreCase = true)) receive(intent) else intent.dataString?.let(model::open)
       OAuthCallbackActivity.ACTION -> answered(intent.dataString)
       BackupNotices.SHOW -> model.open(Route.Backup)
       BackupNotices.SHOW_FAILED -> model.open(Route.BackupPhotos(BackupGroup.Failed.name))
+      AndroidNoticePoster.OPEN -> openNotice(intent.getStringExtra(AndroidNoticePoster.TAG), Destination.decode(intent.getStringExtra(AndroidNoticePoster.DESTINATION)))
+    }
+  }
+
+  /** A notification of Gallery's: its rows are read, and what it tells of opens, unless the server says it is gone. */
+  private fun openNotice(tag: String?, destination: Destination?) {
+    if (tag == null || destination == null) return
+    lifecycleScope.launch {
+      when (val opening = graph.core.await().galleryNotices.opened(tag, destination)) {
+        Opening.Unavailable -> model.tell(LinkNotice.Unavailable)
+        is Opening.Go -> routeOf(opening.destination)?.let(model::open)
+      }
     }
   }
 
@@ -174,4 +189,12 @@ class MainActivity : ComponentActivity() {
       }
     })
   }
+}
+
+/** Where a notification of Gallery's goes; [Destination.App]: the app as it was. */
+internal fun routeOf(destination: Destination): Route? = when (destination) {
+  is Destination.Space -> Route.Space(destination.id)
+  is Destination.Memory -> Route.Memory(destination.id)
+  Destination.Cleanup -> Route.Cleanup
+  Destination.App -> null
 }

@@ -64,6 +64,7 @@ fun collectionHooks(core: AppCore, scope: CoroutineScope, navigate: ((Navigation
   // Over everything, from where the page is.
   slideshow = { photos: TimelineScope -> core.viewer?.play(photos) },
   openSpacePhoto = { id: RemoteId, space: RemoteId -> navigate { it.push(Route.Asset(id, space = space)) } }.takeIf { Registry.canOpen(Route.Asset(RemoteId(0, 0))) },
+  spaceBell = { space: RemoteId -> NoticeBell(core, space) },
 )
 
 private fun launchLink(scope: CoroutineScope, block: suspend () -> Unit) {

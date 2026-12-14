@@ -29,6 +29,9 @@ enum class Capability {
 
   /** Crop, rotate and mirror on the server (`/assets/{id}/edits`), from Immich 2.6.0. */
   AssetEdits,
+
+  /** Gallery's notifications on the phone: its settings, the device check-in and the rows to post. */
+  Notifications,
 }
 
 /**

@@ -65,6 +65,27 @@ data class AppSettings(
   val freeUp: FreeUpSettings = FreeUpSettings(),
   /** Device trash mirroring (Flutter's `manageLocalMediaAndroid`): off until the user turns it on. */
   val mirrorServerTrash: Boolean = false,
+  /** What this phone does with notifications: when they come, and backup's own. */
+  val notifications: NotificationSettings = NotificationSettings(),
+)
+
+/**
+ * Of this phone, not the account (`specs/2026-12-14-mobile-notifications-design.md`, "Control: whether and when"): minutes of the day,
+ * device-local. A window whose start is its end is all day.
+ */
+@Serializable
+data class NotificationSettings(
+  val deliverFrom: Int = 8 * 60,
+  val deliverUntil: Int = 21 * 60,
+  val memoryAt: Int = 9 * 60,
+  /** Tell when photos could not be backed up, or backup cannot go on. */
+  val backupFailed: Boolean = true,
+  /** Tell when a run has backed photos up. */
+  val backupCompleted: Boolean = false,
+  /** The one-time card that says what Gallery now tells of, shown. */
+  val cardSeen: Boolean = false,
+  /** Asked for the permission once, at a moment it is worth something: after the first backup or the first memory. */
+  val askedAtMoment: Boolean = false,
 )
 
 /**

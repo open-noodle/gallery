@@ -13,7 +13,16 @@ enum class NoticeChannel(val id: String, val title: StringKey) {
 
   /** Backup has stopped, or some photos cannot be backed up. */
   Problems("backup.problems", S.backup_channel_problems),
+
+  /** A run backed photos up, where that is wanted (`NotificationSettings.backupCompleted`). */
+  Completed("backup.completed", S.notify_kind_backup_completed),
 }
+
+/** "Backup completed", where it is wanted: a run that backed photos up, while no screen of the app is up. */
+fun tellsCompleted(uploaded: Int, wanted: Boolean, visible: Boolean): Boolean = wanted && uploaded > 0 && !visible
+
+/** Told only where "Backup failed" is wanted; that backup has stopped for days has a switch of its own (`staleNotice`). */
+fun BackupNotice.isWanted(failedWanted: Boolean): Boolean = failedWanted || this is BackupNotice.Stale
 
 /** What to tell while no screen shows it. */
 sealed interface BackupNotice {

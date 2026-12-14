@@ -36,6 +36,9 @@ enum class LinkNotice {
 
   /** A photo that is not here, or not to be seen from a link. */
   NotHere,
+
+  /** What a notification told of is gone, or no longer to be seen. */
+  Unavailable,
 }
 
 /**
