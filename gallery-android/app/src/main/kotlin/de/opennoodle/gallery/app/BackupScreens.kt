@@ -17,6 +17,7 @@ import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.feature.backup.Background
 import de.opennoodle.gallery.feature.backup.NoticeChannel
 import de.opennoodle.gallery.feature.backup.Situation
+import de.opennoodle.gallery.feature.backup.steadyBetweenUploads
 import de.opennoodle.gallery.feature.backup.Speed
 import de.opennoodle.gallery.feature.backup.SystemFacts
 import de.opennoodle.gallery.feature.backup.OrganizeRun
@@ -77,7 +78,7 @@ class BackupScreens(
   }
 
   private val situations: Flow<Situation> = combine(
-    combine(engine.statuses(REST), albums, device.index, device.hashing) { status, albums, index, hashing -> Situation.Unknown.copy(status = status, albums = albums, index = index, hashing = hashing) },
+    combine(engine.statuses(REST).steadyBetweenUploads(clock), albums, device.index, device.hashing) { status, albums, index, hashing -> Situation.Unknown.copy(status = status, albums = albums, index = index, hashing = hashing) },
     combine(link, sync.status, unseen) { link, sync, unseen -> Triple(link, sync, unseen) },
     ticks,
   ) { known, (link, sync, unseen), _ -> known.copy(link = link, sync = sync, background = unseen, now = clock()) }.conflate()

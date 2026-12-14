@@ -404,6 +404,8 @@ struct RunningRow: View {
     case .fetching: return tr(S.downloading_from_icloud)
     case .sending, .sendingVideo:
       guard let total = upload.total else { return " " }
+      // No speed: between two uploads (`BetweenUploads`), or not started; "Zero kB/s" says nothing.
+      guard upload.speed > 0 else { return total.formatted(.byteCount(style: .file)) }
       return "\(total.formatted(.byteCount(style: .file))) · \(Int64(upload.speed).formatted(.byteCount(style: .file)))/s"
     }
   }
