@@ -28,6 +28,9 @@ export type SharedSpaceMember = {
   showInTimeline: boolean;
   sharePersonMetadata: boolean;
   lastViewedAt: Date | null;
+  notifyNewAssets: boolean;
+  notifyMutedUntil: Date | null;
+  notifiedUpTo: Date | null;
   createdAt: Date;
   updatedAt: Date;
   createId: string;

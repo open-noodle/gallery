@@ -355,7 +355,7 @@ export class SharedSpaceService extends BaseService {
         albumCount,
         recentAssetIds,
         recentAssetThumbhashes,
-        members: members.map((m) => this.mapMember(m)),
+        members: members.map((m) => this.mapMember(m, auth.user.id)),
         newAssetCount,
         lastContributor,
         linkedLibraries,
@@ -428,7 +428,7 @@ export class SharedSpaceService extends BaseService {
       assetCount,
       recentAssetIds,
       recentAssetThumbhashes,
-      members: members.map((m) => this.mapMember(m)),
+      members: members.map((m) => this.mapMember(m, auth.user.id)),
       newAssetCount,
       lastViewedAt: membership.lastViewedAt ? (membership.lastViewedAt as unknown as Date).toISOString() : null,
       linkedLibraries,
@@ -569,7 +569,7 @@ export class SharedSpaceService extends BaseService {
     const activityMap = new Map(activity.map((a) => [a.addedById, a]));
 
     const enriched = members.map((member) => ({
-      ...this.mapMember(member),
+      ...this.mapMember(member, auth.user.id),
       contributionCount: countMap.get(member.userId) ?? 0,
       lastActiveAt: activityMap.get(member.userId)?.lastAddedAt
         ? (activityMap.get(member.userId)!.lastAddedAt as unknown as Date).toISOString()
@@ -645,7 +645,7 @@ export class SharedSpaceService extends BaseService {
     }
     await this.queueSpaceIdentityReconciliation({ spaceId, userId: dto.userId });
 
-    return this.mapMember(member);
+    return this.mapMember(member, auth.user.id);
   }
 
   async updateMember(
@@ -716,7 +716,7 @@ export class SharedSpaceService extends BaseService {
 
     await this.queueSpacePersonMetadataBackfill();
 
-    return this.mapMember(member);
+    return this.mapMember(member, auth.user.id);
   }
 
   async updateMemberTimeline(
@@ -741,9 +741,20 @@ export class SharedSpaceService extends BaseService {
     if (dto.sharePersonMetadata !== undefined) {
       updates.sharePersonMetadata = dto.sharePersonMetadata;
     }
+    // The caller's own notification settings for this space (specs/2026-12-14-mobile-notifications-design.md). They
+    // change nothing anyone else sees, so they need no backfill.
+    const notifyUpdates: { notifyNewAssets?: boolean; notifyMutedUntil?: Date | null } = {};
+    if (dto.notifyNewAssets !== undefined) {
+      notifyUpdates.notifyNewAssets = dto.notifyNewAssets;
+    }
+    if (dto.notifyMutedUntil !== undefined) {
+      notifyUpdates.notifyMutedUntil = dto.notifyMutedUntil;
+    }
 
+    if (Object.keys(updates).length > 0 || Object.keys(notifyUpdates).length > 0) {
+      await this.sharedSpaceRepository.updateMember(spaceId, auth.user.id, { ...updates, ...notifyUpdates });
+    }
     if (Object.keys(updates).length > 0) {
-      await this.sharedSpaceRepository.updateMember(spaceId, auth.user.id, updates);
       await this.queueSpacePersonMetadataBackfill();
     }
 
@@ -752,7 +763,7 @@ export class SharedSpaceService extends BaseService {
       throw new BadRequestException('Member not found');
     }
 
-    return this.mapMember(member);
+    return this.mapMember(member, auth.user.id);
   }
 
   // The per-member half of "hide from timeline" (#1041). Deliberately gated on MEMBERSHIP, not on
@@ -898,7 +909,7 @@ export class SharedSpaceService extends BaseService {
       throw new BadRequestException('Member not found');
     }
 
-    return this.mapMember(member);
+    return this.mapMember(member, auth.user.id);
   }
 
   async removeMember(auth: AuthDto, spaceId: string, userId: string): Promise<void> {
@@ -4704,18 +4715,25 @@ export class SharedSpaceService extends BaseService {
     return this.memberManagementFor(role, space);
   }
 
-  private mapMember(member: {
-    userId: string;
-    name: string;
-    email: string;
-    role: string;
-    joinedAt: unknown;
-    profileImagePath: string;
-    profileChangedAt: unknown;
-    avatarColor: string | null;
-    showInTimeline: boolean;
-    sharePersonMetadata: boolean;
-  }): SharedSpaceMemberResponseDto {
+  // `viewerId` is the caller: a member's notification settings go only on their own row.
+  private mapMember(
+    member: {
+      userId: string;
+      name: string;
+      email: string;
+      role: string;
+      joinedAt: unknown;
+      profileImagePath: string;
+      profileChangedAt: unknown;
+      avatarColor: string | null;
+      showInTimeline: boolean;
+      sharePersonMetadata: boolean;
+      notifyNewAssets?: boolean;
+      notifyMutedUntil?: unknown;
+    },
+    viewerId: string,
+  ): SharedSpaceMemberResponseDto {
+    const own = member.userId === viewerId;
     return {
       userId: member.userId,
       name: member.name,
@@ -4727,6 +4745,10 @@ export class SharedSpaceService extends BaseService {
       avatarColor: member.avatarColor ?? undefined,
       showInTimeline: member.showInTimeline,
       sharePersonMetadata: member.sharePersonMetadata,
+      ...(own && {
+        notifyNewAssets: member.notifyNewAssets,
+        notifyMutedUntil: member.notifyMutedUntil ? (member.notifyMutedUntil as Date).toISOString() : null,
+      }),
     };
   }
 
