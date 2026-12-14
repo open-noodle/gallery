@@ -11,6 +11,8 @@ public enum Capability: CaseIterable, Sendable {
   case lockedFolder
   /// An album's owner pins it, and pinned albums are listed first: Immich 4's feature level 4 (`ServerFeatureLevel.albumPinning`).
   case albumPinning
+  /// The server writes Gallery notifications for this account's phones and keeps their settings. Declared only.
+  case galleryNotifications
 }
 
 /// Absent means "no" and "not known yet" alike, so a control is hidden until the server says otherwise. `loaded` tells the

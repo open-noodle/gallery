@@ -11,7 +11,14 @@ import UserNotifications
 // What the settings of 29 act on: the system's notification permission, and the sync status page's jobs and actions.
 
 extension NotificationAccess {
-  static let system = NotificationAccess(
+  /// With the server's half of the settings, where it has one.
+  static func system(_ notices: (any NoticeSettingsPort)?) -> NotificationAccess {
+    var access = system
+    access.notices = notices
+    return access
+  }
+
+  private static let system = NotificationAccess(
     status: { Self.permission(await UNUserNotificationCenter.current().notificationSettings().authorizationStatus) },
     request: {
       // Asks only while the system still may; afterwards it answers at once.
@@ -25,7 +32,8 @@ extension NotificationAccess {
 
   private static func permission(_ status: UNAuthorizationStatus) -> NotificationPermission {
     switch status {
-    case .authorized, .provisional, .ephemeral: .allowed
+    case .authorized, .ephemeral: .allowed
+    case .provisional: .provisional
     case .notDetermined: .notAsked
     default: .denied
     }

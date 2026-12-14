@@ -215,7 +215,7 @@ public struct SettingsScreen: View {
     case .gridSettings: GridScreen(tools.app, hasSpaces: hasSpaces)
     case .viewerSettings: ViewerScreen(tools.app, offersDataSaver: tools.offersDataSaver)
     case .languageSettings: LanguageScreen(language: language)
-    case .notificationSettings: if let notifications = tools.notifications { NotificationScreen(notifications) }
+    case .notificationSettings: if let notifications = tools.notifications { NotificationScreen(notifications, settings: tools.app) }
     // Gone with the session, as the row is.
     case .syncStatus: if isSignedIn, let sync = tools.sync { SyncStatusScreen(sync, onReset: done) }
     case .advancedSettings: AdvancedScreen(tools: tools, server: server)
