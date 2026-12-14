@@ -44,6 +44,10 @@ beforeAll(async () => {
   defaultDatabase = await getKyselyDB();
 });
 
+afterAll(async () => {
+  await defaultDatabase.destroy();
+});
+
 afterEach(() => {
   vi.useRealTimers();
 });
