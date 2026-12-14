@@ -85,6 +85,7 @@ final Map<String, Map<String, Object?>> openApiPatches = {
   'AdminConfigNotificationsDto': {
     'apprise': {'enabled': false, 'url': '', 'configId': '', 'username': '', 'password': '', 'timeout': 20},
   },
+  'AdminConfigNightlyTasksDto': {'removeStaleUploads': true},
   'UserConfigDto': {
     'notifications': UserConfigNotificationsDto(
       smtp: UserConfigSmtpDto(enabled: false),

@@ -329,7 +329,11 @@ export class BackendMediaServer {
   so the caller removes the asset row and the local files. On success `file` and `sidecarFile` name the keys, so a
   later failure in the caller queues the uploaded objects (not the already-queued local files) for deletion.
   */
-  async moveUploadToBackend(asset: { id: string; ownerId: string }, file: UploadFile, sidecarFile?: UploadFile) {
+  async moveUploadToBackend(
+    asset: { id: string; ownerId: string },
+    file: Pick<UploadFile, 'originalPath'>,
+    sidecarFile?: Pick<UploadFile, 'originalPath'>,
+  ) {
     const writeBackend = await this.getRemoteWriteBackend();
     if (!writeBackend) {
       return;
@@ -383,6 +387,29 @@ export class BackendMediaServer {
     file.originalPath = backendFiles[0];
     if (sidecarFile) {
       sidecarFile.originalPath = backendFiles[1];
+    }
+  }
+
+  /**
+  Resumable uploads (immich-34070) finish on disk in the upload folder, as multipart uploads do, but after the asset
+  row exists. Move them to the write backend the same way. A sidecar sits next to the file as `<path>.xmp`. A failed
+  move leaves the asset on disk, where it is still served, rather than failing an upload the client already finished.
+  */
+  async moveResumableUploadToBackend(asset: { id: string; ownerId: string }, path: string) {
+    if (!(await this.getRemoteWriteBackend())) {
+      return;
+    }
+
+    const sidecarPath = `${path}.xmp`;
+    const hasSidecar = await this.deps.storageRepository.checkFileExists(sidecarPath);
+    try {
+      await this.moveUploadToBackend(
+        asset,
+        { originalPath: path },
+        hasSidecar ? { originalPath: sidecarPath } : undefined,
+      );
+    } catch (error: Error | any) {
+      this.deps.logger.error(`Failed to move upload ${asset.id} to the storage backend: ${error}`, error?.stack);
     }
   }
 
