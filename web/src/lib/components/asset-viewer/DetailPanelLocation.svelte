@@ -1,5 +1,10 @@
 <script lang="ts">
   import { localizeCountry } from '#lib/gallery/utils/country-names.ts';
+  import {
+    findSavedLocationsByProximity,
+    type SavedLocationDto,
+  } from '#lib/gallery/api/saved-locations.ts';
+  import { getSavedLocationIconSvg } from '#lib/gallery/utils/saved-location-icons.ts';
   import GeolocationPointPickerModal from '#lib/modals/GeolocationPointPickerModal.svelte';
   import { updateAssetMutation } from '#lib/queries/asset.query.ts';
   import { executeMutation } from '#lib/queries/client.ts';
@@ -21,6 +26,31 @@
   };
 
   let { isOwner, canFilter = false, asset = $bindable() }: Props = $props();
+
+  let matchedLocations = $state<SavedLocationDto[]>([]);
+
+  $effect(() => {
+    const lat = asset.exifInfo?.latitude;
+    const lng = asset.exifInfo?.longitude;
+    if (lat && lng) {
+      let cancelled = false;
+      findSavedLocationsByProximity(lat, lng)
+        .then((locations) => {
+          if (!cancelled) {
+            matchedLocations = locations;
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            matchedLocations = [];
+          }
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+    matchedLocations = [];
+  });
 
   // R9/E7 — a value that trims to nothing produces a patch that trims to nothing: the click would
   // close the asset viewer and apply NO filter. Such a value is rendered as plain text.
@@ -165,4 +195,25 @@
       <Icon icon={mdiPencil} size="20" />
     </div>
   </button>
+{/if}
+
+{#if matchedLocations.length > 0}
+  <div class="flex flex-col gap-1.5 py-2">
+    {#each matchedLocations as loc (loc.id)}
+      <div
+        class="flex items-center gap-2.5 rounded-lg border border-primary/10 bg-primary/5 px-2 py-1.5 transition-colors dark:border-primary/20 dark:bg-primary/10"
+        title="{loc.name} — радиус {loc.radius}м"
+      >
+        <div class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 dark:bg-primary/20">
+          <Icon icon={getSavedLocationIconSvg(loc.icon)} size="16" class="text-primary dark:text-primary" />
+        </div>
+        <span class="truncate text-sm font-medium text-primary dark:text-immich-dark-primary">
+          {loc.label}
+        </span>
+        <span class="ml-auto shrink-0 text-[10px] text-gray-400 tabular-nums dark:text-zinc-500">
+          {loc.radius}м
+        </span>
+      </div>
+    {/each}
+  </div>
 {/if}

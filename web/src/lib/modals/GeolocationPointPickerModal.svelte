@@ -13,9 +13,13 @@
   import { delay } from '#lib/utils/asset-utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { lazyComponent } from '#lib/utils/lazy-component.svelte.ts';
-  import type { AssetResponseDto, PlacesResponseDto } from '@immich/sdk';
-  import { ConfirmModal, LoadingSpinner } from '@immich/ui';
-  import { mdiMapMarkerMultipleOutline } from '@mdi/js';
+  import {
+    findSavedLocationsByProximity,
+    type SavedLocationDto,
+  } from '#lib/gallery/api/saved-locations.ts';
+  import { searchPlaces, type AssetResponseDto, type PlacesResponseDto } from '@immich/sdk';
+  import { ConfirmModal, Icon, LoadingSpinner } from '@immich/ui';
+  import { mdiMapMarkerMultipleOutline, mdiMapMarkerRadius } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
   type Props = {
@@ -51,6 +55,39 @@
   let point = $state<LatLng | undefined>(initialPoint ?? assetPoint);
   let zoom = $state(point ? 12.5 : 1);
   let center = $state(point ?? geolocationManager.lastPoint);
+  let matchedLocations = $state<SavedLocationDto[]>([]);
+
+  $effect(() => {
+    if (!point) {
+      matchedLocations = [];
+      return;
+    }
+
+    const currentPoint = point;
+    let cancelled = false;
+    findSavedLocationsByProximity(currentPoint.lat, currentPoint.lng)
+      .then((locations) => {
+        if (!cancelled) {
+          matchedLocations = locations;
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          matchedLocations = [];
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  });
+
+  const snapToLocation = (loc: SavedLocationDto) => {
+    point = { lat: loc.latitude, lng: loc.longitude };
+    mapElement?.addClipMapMarker(loc.longitude, loc.latitude);
+    center = { lat: loc.latitude, lng: loc.longitude };
+    zoom = 15;
+  };
 
   $effect(() => {
     if (mapElement && initialPoint) {
@@ -193,7 +230,21 @@
         </div>
       </div>
 
-      <span>{$t('pick_a_location')}</span>
+      <div class="flex flex-wrap items-center gap-2">
+        <span>{$t('pick_a_location')}</span>
+        {#each matchedLocations as loc (loc.id)}
+          <button
+            type="button"
+            onclick={() => snapToLocation(loc)}
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary transition-all hover:scale-105 hover:bg-primary/20 active:scale-95 dark:border-primary/30 dark:bg-primary/20 dark:text-immich-dark-primary dark:hover:bg-primary/30"
+            title="Привязать к точным координатам: {loc.latitude.toFixed(6)}, {loc.longitude.toFixed(6)} (радиус {loc.radius}м)"
+          >
+            <Icon icon={mdiMapMarkerRadius} size="14" />
+            {loc.label}
+            <span class="text-[10px] opacity-60">{loc.radius}м</span>
+          </button>
+        {/each}
+      </div>
       <div class="z-0 h-125 min-h-75 w-full">
         {#if LazyMap.current}
           {const Map = $derived(LazyMap.current)}
