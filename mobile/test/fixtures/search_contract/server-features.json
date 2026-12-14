@@ -16,6 +16,7 @@
       "duplicateDetection": false,
       "email": false,
       "facialRecognition": false,
+      "galleryNotifications": true,
       "importFaces": false,
       "localTakenRange": true,
       "map": true,
