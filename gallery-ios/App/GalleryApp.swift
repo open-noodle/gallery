@@ -229,7 +229,7 @@ private struct ReadyView: View {
   private func follow(_ route: Route) {
     switch route {
     case .settings: settingsPath = []
-    case .logs, .preferenceSettings, .gridSettings, .languageSettings, .advancedSettings, .viewerSettings, .notificationSettings,
+    case .logs, .preferenceSettings, .gridSettings, .languageSettings, .advancedSettings, .networkingSettings, .viewerSettings, .notificationSettings,
       .syncStatus, .whatsNew:
       settingsPath = [route]
     case let .memory(id): if let main { Task { await main.features.memories.follow(id) } }

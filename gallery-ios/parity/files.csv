@@ -82,8 +82,8 @@ mobile/test/gallery/native_fixtures/collection_sort_fixture_test.dart,94a1bf5605
 mobile/test/gallery/native_fixtures/scroll_drain_fixture_test.dart,bcc45ebc0326,pure,4,na,Fixture exporter: it records what the Dart code does so the native apps can replay it; it tests no behaviour of its own,
 mobile/test/gallery/native_fixtures/sync/sync_fixture_test.dart,b9ad4d103681,pure,4,na,Fixture exporter: it records what the Dart code does so the native apps can replay it; it tests no behaviour of its own,
 mobile/test/gallery/native_fixtures/sync/sync_mutation_test.dart,2fa37b2a0d7e,pure,4,na,Fixture exporter: it records what the Dart code does so the native apps can replay it; it tests no behaviour of its own,
-mobile/test/gallery/networking/external_endpoints_test.dart,17c754d97b66,pure,29,todo,,
-mobile/test/gallery/networking/external_network_preference_test.dart,97f4d5e29f17,database,29,todo,,
+mobile/test/gallery/networking/external_endpoints_test.dart,17c754d97b66,pure,29,changed,"A host without a scheme is taken as https, as at sign-in; an address without a host is refused",swift_test: AddressSwitcherTests
+mobile/test/gallery/networking/external_network_preference_test.dart,97f4d5e29f17,database,29,changed,"An address is edited in a sheet and its state is the switcher's, not the row's; headers belong to their address and are not resent","swift_test: AddressSwitcherTests, NetworkingTests"
 mobile/test/gallery/passkeys_test.dart,63b560cf005a,pure,5,na,Not carried: passkeys,
 mobile/test/gallery/remove_from_spaces_action_test.dart,37675504ff36,widget,18,todo,,
 mobile/test/gallery/search/filters_sheet_e2e_test.dart,812d0c3df9ff,widget,21,todo,,screen; its requests and answers are in SearchContractTests
@@ -376,5 +376,5 @@ mobile/test/widgets/memory/memory_card_widget_test.dart,d23094b40d36,widget,25,c
 mobile/test/widgets/settings/asset_list_group_settings_test.dart,9a3dd5d0b301,database,29,todo,,
 mobile/test/widgets/settings/beta_sync_settings/sync_status_and_actions_test.dart,88cd1b74546f,database,6,todo,,
 mobile/test/widgets/settings/nav_setting_test.dart,599f1241f15d,database,29,todo,,
-mobile/test/widgets/settings/networking_settings_test.dart,e376735a73d6,database,29,todo,,
+mobile/test/widgets/settings/networking_settings_test.dart,e376735a73d6,database,29,changed,"Asked when switching is turned on or from the notice that says it is inactive, not at every visit; iOS asks for the location while in use only, and says when precise location or Location Services are off",swift_test: NetworkingTests
 mobile/test/widgets/spaces/space_card_test.dart,0ec83efd3f75,widget,18,changed,"The long press is the system's context menu, which never also opens the card","swift_test: SpacesModelTests, SpacePolicyTests"
