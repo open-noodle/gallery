@@ -39,6 +39,8 @@
     {const asset = $derived(viewerAsset.asset!)}
 
     <!-- note: don't remove data-asset-id - its used by web e2e tests -->
+    <!-- Gallery #1409: a local outro, not `|global`. A month removal must not play tile outros: Svelte <5.60 never
+         removes a reload's months when some outros finish at once and others animate (sveltejs/svelte 19042). -->
     <div
       data-asset-id={asset.id}
       class="absolute"
@@ -46,7 +48,7 @@
       style:inset-inline-start={position.left + 'px'}
       style:width={position.width + 'px'}
       style:height={position.height + 'px'}
-      out:scale|global={{ start: 0.1, duration: scaleDuration }}
+      out:scale={{ start: 0.1, duration: scaleDuration }}
       animate:flip={{ duration: transitionDuration }}
     >
       {@render thumbnail({ asset, position })}
