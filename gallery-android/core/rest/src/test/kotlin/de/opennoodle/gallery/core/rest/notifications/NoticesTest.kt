@@ -177,6 +177,16 @@ class NoticesTest {
   }
 
   @Test
+  fun `sign-out withdraws what it posted by name, which Android may not list yet`() = runBlocking {
+    space()
+    val row = invite()
+    notices.run()
+    events.clear()
+    notices.signedOut(me.account)
+    assertEquals(setOf("withdraw space:$family", "withdraw invite:${row.id}"), events.filter { it.startsWith("withdraw ") && it != "withdraw all" }.toSet())
+  }
+
+  @Test
   fun `nobody signed in is nothing`() = runBlocking {
     signedIn = null
     assertEquals(RunOutcome.NoSession, notices.run())

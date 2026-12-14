@@ -2,14 +2,12 @@ package de.opennoodle.gallery.app
 
 import android.Manifest
 import android.app.Notification
-import android.app.NotificationManager
 import android.content.Intent
 
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
-import de.opennoodle.gallery.app.background.AndroidNoticePoster
 import de.opennoodle.gallery.core.backup.RunKind
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.RemoteId
@@ -51,7 +49,6 @@ class NotificationsOnDeviceTest {
   private val context = instrumentation.targetContext
   private val http = OkHttpClient()
   private val type = "application/json".toMediaType()
-  private val manager = context.getSystemService(NotificationManager::class.java)
 
   private fun call(address: String, method: String, path: String, token: String?, body: String? = null): String =
     http.newCall(
@@ -64,7 +61,10 @@ class NotificationsOnDeviceTest {
 
   private fun json(text: String) = Json.parseToJsonElement(text).jsonObject
 
-  private fun shown() = manager.activeNotifications.filter { it.id == AndroidNoticePoster.ID }
+  private val shade = NoticeShade(context)
+
+  /** Once Android has taken in everything posted and withdrawn before. */
+  private fun shown() = shade.seen()
 
   private fun text(notification: Notification) = notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
 
@@ -138,17 +138,17 @@ class NotificationsOnDeviceTest {
 
       // Read on another device: withdrawn here at the next run.
       val cleanup = row("12 new photos to tidy up", """{"v":1,"kind":"cleanup","newCount":12}""")
-      core.galleryNotices.run()
+      assertEquals(RunOutcome.Delivered, core.galleryNotices.run())
       assertEquals(listOf("12 new photos to tidy up"), shown().map { text(it.notification) })
       call(address, "PUT", "/notifications", token, """{"ids":["$cleanup"],"readAt":"2026-01-01T00:00:00.000Z"}""")
-      core.galleryNotices.run()
+      assertEquals(RunOutcome.Delivered, core.galleryNotices.run())
       assertEquals(emptyList<Any>(), shown())
 
       // More than five new at once: one summary.
       val invites = (1..6).map {
         row("Anna invited you", """{"v":1,"kind":"spaceInvite","spaceId":"${UUID.randomUUID()}","spaceName":"Space $it","inviterName":"Anna"}""")
       }
-      core.galleryNotices.run()
+      assertEquals(RunOutcome.Delivered, core.galleryNotices.run())
       val summary = shown().single()
       assertEquals("You have 6 updates", text(summary.notification))
 
@@ -157,7 +157,7 @@ class NotificationsOnDeviceTest {
       assertEquals(emptySet<String>(), unread(address, token).intersect(invites.toSet()))
       val elsewhere = UUID.randomUUID().toString()
       val gone = row("Anna invited you", """{"v":1,"kind":"spaceInvite","spaceId":"$elsewhere","spaceName":"Elsewhere","inviterName":"Anna"}""")
-      core.galleryNotices.run()
+      assertEquals(RunOutcome.Delivered, core.galleryNotices.run())
       val invite = shown().single()
       assertEquals("Anna invited you to Elsewhere", text(invite.notification))
       assertEquals(Opening.Unavailable, core.galleryNotices.opened(invite.tag, Destination.Space(RemoteId.parse(elsewhere)!!)))
@@ -186,12 +186,11 @@ class NotificationsOnDeviceTest {
 
       // Signing out takes every one of them along.
       row("12 new photos to tidy up", """{"v":1,"kind":"cleanup","newCount":12}""")
-      val outcome = core.galleryNotices.run()
-      val log = context.noBackupFilesDir.resolve("log").walk().filter { it.isFile }.flatMap { it.readLines() }.filter { "notif" in it }.toList().takeLast(10)
-      assertEquals("$outcome $log", 1, shown().size)
+      assertEquals(RunOutcome.Delivered, core.galleryNotices.run())
+      assertEquals(listOf("12 new photos to tidy up"), shown().map { text(it.notification) })
     } finally {
       core.signIn.signOut()
     }
-    withTimeout(10_000) { while (shown().isNotEmpty()) delay(100) }
+    assertEquals("withdrawn at sign-out", emptyList<Any>(), shown())
   }
 }
