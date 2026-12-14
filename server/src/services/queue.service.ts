@@ -26,6 +26,7 @@ import {
   QueueCommand,
   QueueName,
 } from 'src/enum.js';
+import { queueNotificationNightlyJobs } from 'src/gallery/utils/notification-jobs.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { ConcurrentQueueName, JobItem } from 'src/types.js';
@@ -362,5 +363,6 @@ export class QueueService extends BaseService {
     }
 
     await this.jobRepository.queueAll(jobs);
+    await queueNotificationNightlyJobs(this.jobRepository);
   }
 }
