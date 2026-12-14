@@ -36,6 +36,16 @@ import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import de.opennoodle.gallery.ui.motion.Haptic
+import de.opennoodle.gallery.ui.motion.LocalHaptics
+import kotlin.math.abs
+import kotlinx.coroutines.launch
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -93,10 +103,19 @@ internal fun Dock(
   val row = remember { Animatable(if (hasRow) 1f else 0f) }
   val search = remember { Animatable(if (state.searching && !steady) 1f else 0f) }
   val pick = remember { Animatable(at.toFloat()) }
+  // A finger held on the tabs: where it is, in places (see DockGeometry.at), and the lens it raises.
+  var held by remember { mutableStateOf<Float?>(null) }
+  val lens = remember { Animatable(0f) }
+  val scope = rememberCoroutineScope()
+  val haptics = LocalHaptics.current
+  val tabChosen = rememberUpdatedState(onTab)
   LaunchedEffect(one) { fold.animateTo(if (one) 1f else 0f, policy.movement(Spring.Dock)) }
   LaunchedEffect(hasRow) { row.animateTo(if (hasRow) 1f else 0f, policy.movement(Spring.Dock)) }
   LaunchedEffect(state.searching, steady) { search.animateTo(if (state.searching && !steady) 1f else 0f, policy.movement(Spring.Dock)) }
-  LaunchedEffect(at) { pick.animateTo(at.toFloat(), policy.movement(Spring.Dock)) }
+  val holding = held != null
+  LaunchedEffect(at, holding) { if (!holding) pick.animateTo(at.toFloat(), policy.movement(Spring.Dock)) }
+  LaunchedEffect(holding) { lens.animateTo(if (holding) 1f else 0f, policy.movement(Spring.Dock)) }
+  if (one && holding) held = null
   // The row keeps its words while it fades.
   var lastGrouping by remember { mutableStateOf(grouping) }
   if (grouping != null) lastGrouping = grouping
@@ -118,16 +137,38 @@ internal fun Dock(
         Box(
           Modifier.place { dock.highlight(pick.value, fold.value) }.testTag("dock-highlight").graphicsLayer {
             alpha = (1 - fold.value * 2.2f).coerceIn(0f, 1f)
-            val scale = mix(1f, .6f, fold.value)
+            val scale = mix(1f, .6f, fold.value) * (1 + LensGrowth * lens.value)
             scaleX = scale
             scaleY = scale
           }.background(colors.secondaryContainer, RoundedCornerShape(HighlightRadius)),
         )
-        Box(Modifier.fillMaxSize().selectableGroup()) {
+        val tabs = places.indices.filter { places[it].tab != null }
+        val shown = held?.let { tabs.closestTo(it) } ?: at
+        Box(
+          Modifier.fillMaxSize().selectableGroup().then(
+            if (one || tabs.isEmpty()) Modifier else Modifier.pointerInput(dock, places, steady) {
+              holdAndSlide(
+                dock, tabs,
+                onHeld = { place, moved ->
+                  val before = held?.let(tabs::closestTo)
+                  if (before != null && before != tabs.closestTo(place)) haptics.play(Haptic.Tick)
+                  held = place
+                  // Put down, it goes to the tab under the finger; slid, it stays under the finger, held to the tabs.
+                  val to = if (moved) place.coerceIn(tabs.first().toFloat(), tabs.last().toFloat()) else tabs.closestTo(place).toFloat()
+                  scope.launch { pick.animateTo(to, policy.movement(if (moved) Spring.Density else Spring.Dock)) }
+                },
+                onLet = { place, slid ->
+                  held = null
+                  if (slid && place != null) places[tabs.closestTo(place)].let { if (it.enabled) it.tab?.let(tabChosen.value) }
+                },
+              )
+            },
+          ),
+        ) {
           places.forEachIndexed { index, place ->
             key(place.tab) {
               DockPlace(
-                place, labels, selected = index == at, lit = index == at && (steady || place.tab != null), compact = one, searching = state.searching && !steady,
+                place, labels, selected = index == at, lit = index == shown && (steady || place.tab != null), compact = one, searching = state.searching && !steady,
                 { dock.place(index, fold.value) }, { fold.value }, { search.value },
               ) {
                 when {
@@ -248,6 +289,53 @@ private const val FixedUpTo = 1.3f
 internal fun Label(text: String, style: TextStyle, weight: FontWeight, ink: ColorProducer, modifier: Modifier = Modifier) {
   Box(modifier.height(22.dp), Alignment.Center) {
     FittingText(text, LocalTextStyle.current.merge(style).copy(fontWeight = weight, lineHeight = 1.2.em), ink)
+  }
+}
+
+/** How much the highlight grows under a held finger, like iOS's glass lens. */
+private const val LensGrowth = .06f
+
+/** Of these places, the one nearest [place]. */
+private fun List<Int>.closestTo(place: Float) = minBy { abs(it - place) }
+
+/**
+ * A finger held on the tabs, and slid along them: as iOS's tab bar, the highlight goes under it at once and follows it, and
+ * letting go selects the tab under it. A tap is left to the tab's own click, which also serves the screen reader; once the
+ * finger slides past the touch slop the slide takes over and the click is cancelled. [onHeld]: where the finger is, in places,
+ * and whether it has slid yet. [onLet]: where it was let go, or null where it left the bar (then nothing is selected), and
+ * whether it slid.
+ */
+private suspend fun PointerInputScope.holdAndSlide(
+  dock: DockGeometry,
+  tabs: List<Int>,
+  onHeld: (place: Float, moved: Boolean) -> Unit,
+  onLet: (place: Float?, slid: Boolean) -> Unit,
+) = awaitEachGesture {
+  val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+  val bar = dock.tabs(0f)
+  if (down.position.y < bar.top) return@awaitEachGesture
+  // Search keeps its own tap: a finger put down on it is not a tab's.
+  if (dock.at(down.position.x).roundToInt() > tabs.last()) return@awaitEachGesture
+  onHeld(dock.at(down.position.x), false)
+  // Far enough above the bar, the finger has left it: letting go there keeps the tab that was selected.
+  val away = bar.top - bar.height
+  var slid = false
+  var last = down.position
+  while (true) {
+    val event = awaitPointerEvent(PointerEventPass.Initial)
+    val change = event.changes.firstOrNull { it.id == down.id }
+    if (change == null) { onLet(null, false); break }
+    if (!change.pressed) {
+      if (slid) change.consume()
+      onLet(if (last.y < away) null else dock.at(last.x), slid)
+      break
+    }
+    last = change.position
+    if (!slid && abs(change.position.x - down.position.x) > viewConfiguration.touchSlop) slid = true
+    if (slid) {
+      change.consume()
+      onHeld(dock.at(change.position.x), true)
+    }
   }
 }
 

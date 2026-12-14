@@ -73,6 +73,9 @@ internal class DockGeometry(val width: Float, val places: Int, private val hasSe
     return Rect(center - half, height - barHeight(fold), center + half, height)
   }
 
+  /** The place under [x], unfolded, as [highlight] takes it: 0 under the middle of the first place, 1 under the next. */
+  fun at(x: Float) = (x - pad) / slot - .5f
+
   /** The highlight under the selected tab, [at] a place or between two. It shrinks away into the circle. */
   fun highlight(at: Float, fold: Float): Rect {
     // As wide as its place and a little more, so that a label filling its place has room on both sides. The bar's padding [pad]

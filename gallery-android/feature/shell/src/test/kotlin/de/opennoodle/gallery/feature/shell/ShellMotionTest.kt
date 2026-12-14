@@ -4,6 +4,12 @@ import android.view.View
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.performTouchInput
+import de.opennoodle.gallery.ui.motion.Haptic
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -39,6 +45,8 @@ class ShellMotionTest {
     compose.waitForIdle()
     compose.mainClock.autoAdvance = false
   }
+
+  private fun tab(tab: Tab) = compose.onNodeWithTag("tab:$tab")
 
   private fun seen(tag: String): DpRect = compose.onNodeWithTag(tag, useUnmergedTree = true).getBoundsInRoot()
 
@@ -128,6 +136,88 @@ class ShellMotionTest {
     // Two places on: 352 / 3 each, the bar's 10 of padding at either end.
     assertEquals(from + 352f / 3 * 2, lefts.last(), 1.5f)
     assertTrue("springy", lefts.max() > from + 352f / 3 * 2 + 2)
+  }
+
+  // Held and slid, as iOS's tab bar. Three places, 352 / 3 wide from 10 in: their middles are 68.7, 186 and 303.3 into the bar.
+
+  private fun highlightMiddle() = seen("dock-highlight").let { (it.left.value + it.right.value) / 2 } - seen("dock-tabs").left.value
+
+  private fun touch(block: TouchInjectionScope.() -> Unit) {
+    compose.onNodeWithTag("dock-tabs", useUnmergedTree = true).performTouchInput(block)
+    frame()
+  }
+
+  @Test
+  fun `a finger held on a tab takes the highlight there at once, and the tab is chosen when it lets go`() {
+    stage.bar = SpacesOnly
+    show()
+    touch { down(Offset(303f, 32f)) }
+    frames(70) { 0f }
+    assertEquals("under the finger before it lets go", 303.3f, highlightMiddle(), 1.5f)
+    tab(Tab.Photos).assertIsSelected()
+    touch { up() }
+    frames(70) { 0f }
+    tab(Tab.Library).assertIsSelected()
+    assertEquals(303.3f, highlightMiddle(), 1.5f)
+  }
+
+  @Test
+  fun `slid along the tabs, the highlight follows the finger and ticks at each tab, and letting go chooses the tab under it`() {
+    stage.bar = SpacesOnly
+    show()
+    val was = view.lastHaptic
+    touch { down(Offset(68f, 32f)) }
+    for (x in listOf(90f, 120f, 150f, 180f, 210f, 240f)) {
+      touch { moveTo(Offset(x, 32f)) }
+      frames(2) { 0f }
+    }
+    frames(60) { 0f }
+    assertEquals("it rests under the finger, between two tabs too", 240f, highlightMiddle(), 2f)
+    assertEquals("a tick for each tab it reaches", Haptic.Tick.constant(), view.lastHaptic)
+    assertTrue(was != view.lastHaptic)
+    tab(Tab.Photos).assertIsSelected()
+    touch { moveTo(Offset(290f, 32f)) }
+    touch { up() }
+    frames(70) { 0f }
+    tab(Tab.Library).assertIsSelected()
+    assertEquals("and settles in its middle", 303.3f, highlightMiddle(), 1.5f)
+  }
+
+  @Test
+  fun `slid past the last tab, the highlight stops at it`() {
+    stage.bar = SpacesOnly
+    show()
+    touch { down(Offset(68f, 32f)) }
+    for (x in listOf(120f, 200f, 280f, 360f, 371f)) touch { moveTo(Offset(x, 32f)) }
+    frames(60) { 0f }
+    assertEquals(303.3f, highlightMiddle(), 1.5f)
+    touch { up() }
+  }
+
+  @Test
+  fun `let go far above the bar, the slide chooses nothing and the highlight goes back`() {
+    stage.bar = SpacesOnly
+    show()
+    touch { down(Offset(68f, 32f)) }
+    for (x in listOf(120f, 200f, 300f)) touch { moveTo(Offset(x, 32f)) }
+    touch { moveTo(Offset(300f, -120f)) }
+    touch { up() }
+    frames(70) { 0f }
+    tab(Tab.Photos).assertIsSelected()
+    tab(Tab.Library).assertIsNotSelected()
+    assertEquals(68.7f, highlightMiddle(), 1.5f)
+  }
+
+  @Test
+  fun `a slide is not also a tap on the tab it started on`() {
+    stage.bar = SpacesOnly
+    show()
+    touch { down(Offset(186f, 32f)) }
+    for (x in listOf(210f, 250f, 290f)) touch { moveTo(Offset(x, 32f)) }
+    touch { up() }
+    frames(70) { 0f }
+    tab(Tab.Library).assertIsSelected()
+    tab(Tab.Spaces).assertIsNotSelected()
   }
 
   @Test
