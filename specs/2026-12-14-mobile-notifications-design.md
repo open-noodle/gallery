@@ -1,6 +1,6 @@
 # Mobile notifications: opt-out notifications that bring people back
 
-Status: draft r2, 2026-12-14 (revised after review). Native apps only (`gallery-ios/`, `gallery-android/` on `feat/native-apps`); the server half ships on `main`; the Flutter app is out of scope.
+Status: approved 2026-12-14 (r2, revised after review). Native apps only (`gallery-ios/`, `gallery-android/` on `feat/native-apps`); the server half ships on `main`; the Flutter app is out of scope.
 
 ## Why
 
@@ -209,6 +209,16 @@ Each migration's `down()` drops what it added: there is nowhere upstream to move
   - "Turn off" and "Mute for a week";
   - delivery-hours holding;
   - capability gating against an older server.
+
+## Slices
+
+1. **Server foundation** (`main`): `notification_device`, `notification_preference`, `notification_state`, the `shared_space_member` columns, the kind registry, preferences `GET`/`PATCH`, device check-in, the member-preferences fields, the capability, revert script and spec, FK registry, and the rule 7 matrix for settings writes. Creates no rows.
+2. **Server: space producers** (`main`, after 1): debounced per-space job with max wait, unseen counting, invite rows, opening a space marks it seen, removal/deletion handling, `on_notification`, and the recipient matrix.
+3. **Server: memory, cleanup, retention** (`main`, after 1): daily/weekly memory rows, cleanup growth reminders, retention job.
+4. **Web bell** (`main`, after 1): click hook, deep links, localized rendering of `data.gallery`.
+5. **iOS** (`feat/native-apps`, after 1; useful after 2): check-in and polling in `alsoRun`, flood cap, collapsing, actions, outbox, withdrawal, delivery hours, the `UNUserNotificationCenterDelegate`, the screen, the space bell, the one-time card, and the permission request with sound.
+6. **Android** (`feat/native-apps`, after 1; useful after 2): the same as iOS, plus channels per kind and reading their state.
+7. **Backup switches** (`feat/native-apps`, independent): backup failed / completed on both platforms.
 
 ## Left to the builder
 
