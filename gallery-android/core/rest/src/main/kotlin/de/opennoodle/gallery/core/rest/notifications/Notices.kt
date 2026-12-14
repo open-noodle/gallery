@@ -136,6 +136,8 @@ class Notices(
 
   /** What was shown and kept of [account] goes with its session. */
   suspend fun signedOut(account: AccountKey) = turn.withLock {
+    // By name first: Android lists a notification only once it has taken it in, a moment after it was posted.
+    store(account).read().posted.keys.forEach(poster::withdraw)
     poster.withdrawAll()
     poster.wakeAt(null)
     store(account).clear()
