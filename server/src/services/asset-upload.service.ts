@@ -360,6 +360,7 @@ export class AssetUploadService extends BaseService {
       return { id: duplicateId, status: AssetMediaStatus.DUPLICATE };
     }
 
+    await this.backendMedia.moveResumableUploadToBackend({ id, ownerId: auth.user.id }, path);
     await this.eventRepository.emit('AssetCreate', { asset: { id, ownerId: auth.user.id } });
     const promises = [this.jobRepository.queue({ name: JobName.AssetExtractMetadata, data: { id, source: 'upload' } })];
     if (motionId) {

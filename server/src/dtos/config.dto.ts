@@ -930,6 +930,7 @@ export const defaults = Object.freeze<SystemConfig>({
     missingThumbnails: true,
     clusterNewFaces: true,
     clusterNewPets: true,
+    removeStaleUploads: true,
   },
   trash: {
     enabled: true,
