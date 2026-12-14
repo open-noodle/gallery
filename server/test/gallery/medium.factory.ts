@@ -15,6 +15,7 @@ import { PetFaceRepository } from 'src/gallery/repositories/pet-face.repository.
 import { QueueMaintenanceRepository } from 'src/gallery/repositories/queue-maintenance.repository.js';
 import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
+import { SpaceNotificationRepository } from 'src/gallery/repositories/space-notification.repository.js';
 import { SpatialSceneRepository } from 'src/gallery/repositories/spatial-scene.repository.js';
 import { StorageUsageRepository } from 'src/gallery/repositories/storage-usage.repository.js';
 import { VideoFaceRepository } from 'src/gallery/repositories/video-face.repository.js';
@@ -27,6 +28,7 @@ import { FaceRepairDeclineRepository } from 'src/repositories/face-repair-declin
 import { FaceRepairScanRepository } from 'src/repositories/face-repair-scan.repository.js';
 import { FaceRepairRepository } from 'src/repositories/face-repair.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { PersonRepository } from 'src/repositories/person.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { DB } from 'src/schema/index.js';
 import { BASE_SERVICE_DEPENDENCIES } from 'src/services/base.service.js';
@@ -39,6 +41,24 @@ import { automock } from 'test/utils.js';
 export type Dep = (typeof BASE_SERVICE_DEPENDENCIES)[number] | (typeof GALLERY_REPOSITORY_DEPENDENCIES)[number];
 
 // `instances[i]` belongs to `deps[i]`; a repository listed in both dependency lists resolves to one instance.
+/**
+Fork repositories a medium test gets alongside an upstream one it lists (in the same list, `real` or `mock`):
+- GalleryPersonRepository holds the fork methods moved out of PersonRepository, so it follows PersonRepository.
+- SharedSpaceService's notification hooks (specs/2026-12-14-mobile-notifications-design.md) run on its member, view,
+  add and delete paths, so SpaceNotificationRepository and NotificationSettingsRepository follow SharedSpaceRepository
+  unless the test lists them itself.
+*/
+export const withGalleryCompanions = (list: Dep[], other: Dep[]): Dep[] => {
+  const withPerson = list.includes(PersonRepository) ? [...list, GalleryPersonRepository] : list;
+  if (!list.includes(SharedSpaceRepository)) {
+    return withPerson;
+  }
+  const notifications = [SpaceNotificationRepository, NotificationSettingsRepository].filter(
+    (dep) => !list.includes(dep) && !other.includes(dep),
+  );
+  return [...withPerson, ...notifications];
+};
+
 export const withGalleryRepositories = (deps: Dep[], instances: unknown[]) => {
   const byDep = new Map<Dep, unknown>(deps.map((dep) => [dep, instances[deps.indexOf(dep)]]));
   const galleryRepositories = GALLERY_REPOSITORY_DEPENDENCIES.map((dep) => byDep.get(dep));
@@ -73,7 +93,8 @@ export const newGalleryRealRepository = <T extends ClassConstructor<any>>(key: T
     case DataSaverVideoRepository:
     case VideoFaceRepository:
     case PersonCoverRepository:
-    case NotificationSettingsRepository: {
+    case NotificationSettingsRepository:
+    case SpaceNotificationRepository: {
       return new key(db) as InstanceType<T>;
     }
 
@@ -111,7 +132,8 @@ export const newGalleryMockRepository = <T>(key: ClassConstructor<T>) => {
     case DataSaverVideoRepository:
     case VideoFaceRepository:
     case PersonCoverRepository:
-    case NotificationSettingsRepository: {
+    case NotificationSettingsRepository:
+    case SpaceNotificationRepository: {
       return automock(key);
     }
 

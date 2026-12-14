@@ -7,15 +7,14 @@ import type {
   NotificationPreferencesUpdateDto,
 } from 'src/gallery/dtos/notification.dto.js';
 import {
-  NOTIFICATION_ELIGIBILITY_DAYS,
-  effectiveNotificationValue,
-  notificationKind,
   planNotificationPreferencePatch,
   resolveNotificationPreferences,
 } from 'src/gallery/utils/notification-kinds.js';
+import {
+  getEffectiveNotificationPreference,
+  isUserEligibleForNotifications,
+} from 'src/gallery/utils/notification-recipients.js';
 import { BaseService } from 'src/services/base.service.js';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
 Mobile notification settings (specs/2026-12-14-mobile-notifications-design.md): the phones' check-in, each user's
@@ -59,17 +58,11 @@ export class NotificationSettingsService extends BaseService {
   notifications (or delivers them quietly) and checked in within the last 30 days.
   */
   isUserEligible(userId: string, now = new Date()): Promise<boolean> {
-    const since = new Date(now.getTime() - NOTIFICATION_ELIGIBILITY_DAYS * DAY_MS);
-    return this.notificationSettingsRepository.hasEligibleDevice(userId, since);
+    return isUserEligibleForNotifications(this.notificationSettingsRepository, userId, now);
   }
 
   /** The user's value for a registered kind: the stored one, or the kind's default. */
-  async getEffectivePreference(userId: string, kind: string): Promise<string> {
-    const entry = notificationKind(kind);
-    if (!entry) {
-      throw new Error(`Unknown notification kind: ${kind}`);
-    }
-    const stored = await this.notificationSettingsRepository.getPreference(userId, kind);
-    return effectiveNotificationValue(entry, stored);
+  getEffectivePreference(userId: string, kind: string): Promise<string> {
+    return getEffectiveNotificationPreference(this.notificationSettingsRepository, userId, kind);
   }
 }

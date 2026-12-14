@@ -104,6 +104,11 @@ export interface ISharedSpaceBulkAddAssetsJob extends IBaseJob {
   userId: string;
 }
 
+/** One debounced pass over a space's members for new-photo notifications (specs/2026-12-14-mobile-notifications-design.md). */
+export interface ISpaceNewAssetsNotifyJob extends IBaseJob {
+  spaceId: string;
+}
+
 export interface ISharedSpaceAlbumGrantReconcileJob extends IBaseJob {
   albumIds: string[];
 }
@@ -192,6 +197,9 @@ export type GalleryJobItem =
 
   // Shared Space Bulk Operations
   | { name: JobName.SharedSpaceBulkAddAssets; data: ISharedSpaceBulkAddAssetsJob }
+
+  // Mobile notifications: new photos in a space
+  | { name: JobName.SpaceNewAssetsNotify; data: ISpaceNewAssetsNotifyJob }
 
   // Shared Space Album Grant Reconciliation
   | { name: JobName.SharedSpaceAlbumGrantReconcile; data: ISharedSpaceAlbumGrantReconcileJob }
