@@ -125,9 +125,9 @@ class ShellMotionTest {
     compose.onNodeWithTag("tab:Library").performClick()
     val lefts = frames(70) { seen("dock-highlight").left.value }
     assertTrue("$lefts", lefts.any { it in (from + 60)..(from + 180) })
-    // From the first place, held inside the bar, to a place it reaches 4 beyond on each side.
-    assertEquals(from + 238, lefts.last(), 1.5f)
-    assertTrue("springy", lefts.max() > from + 240)
+    // Two places on: 352 / 3 each, the bar's 10 of padding at either end.
+    assertEquals(from + 352f / 3 * 2, lefts.last(), 1.5f)
+    assertTrue("springy", lefts.max() > from + 352f / 3 * 2 + 2)
   }
 
   @Test

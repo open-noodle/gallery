@@ -228,14 +228,20 @@ private val DockLabel = TextStyle(fontSize = 10.sp, letterSpacing = 0.sp)
 @Composable
 private fun dockLabels(labels: List<String>, slot: Float): TextStyle {
   val measurer = rememberTextMeasurer()
-  val base = LocalTextStyle.current.merge(DockLabel).copy(fontWeight = FontWeight.SemiBold, lineHeight = 1.2.em)
+  // As iOS's tab bar: the system's font size leaves the labels as they are until it is large ([FixedUpTo]), and only then do they grow.
+  val fontScale = LocalDensity.current.fontScale
+  val size = DockLabel.fontSize * (maxOf(fontScale, FixedUpTo) / FixedUpTo / fontScale)
+  val base = LocalTextStyle.current.merge(DockLabel).copy(fontSize = size, fontWeight = FontWeight.SemiBold, lineHeight = 1.2.em)
   val room = slot - with(LocalDensity.current) { LabelSide.toPx() } * 2
   val scale = labels.minOfOrNull { label ->
     val width = measurer.measure(label, base, maxLines = 1, softWrap = false).size.width
     if (width <= 0) 1f else room / width
   }?.coerceIn(.5f, 1f) ?: 1f
-  return DockLabel.copy(fontSize = DockLabel.fontSize * scale)
+  return DockLabel.copy(fontSize = size * scale)
 }
+
+/** The system font scale up to which the dock's labels keep their size. */
+private const val FixedUpTo = 1.3f
 
 /** One line that shrinks before it is cut, and never grows out of its place, however large the font. */
 @Composable

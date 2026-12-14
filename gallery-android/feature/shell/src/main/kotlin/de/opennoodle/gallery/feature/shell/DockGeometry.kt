@@ -40,7 +40,13 @@ internal class DockGeometry(val width: Float, val places: Int, private val hasSe
   private val beyond = HIGHLIGHT_BEYOND * density
 
   val height = tabHeight + gap + rowHeight
-  val slot = width / places
+
+  /** The bar's padding before its first place and after its last: what the highlight reaches past a place, and its inset. */
+  private val pad = inset + beyond
+  val slot = (width - 2 * pad) / places
+
+  /** The middle of place [index], unfolded. */
+  private fun middle(index: Int) = pad + slot * (index + .5f)
 
   private fun barHeight(fold: Float) = mix(tabHeight, circle, fold)
 
@@ -49,7 +55,7 @@ internal class DockGeometry(val width: Float, val places: Int, private val hasSe
 
   /** The last place, which leaves the pill and becomes a circle of its own. In search it goes. */
   fun search(fold: Float, searching: Float) = Rect(
-    mix(width - slot, width - circle + searching * circle, fold), height - barHeight(fold), width + searching * circle * .4f, height,
+    mix(width - pad - slot, width - circle + searching * circle, fold), height - barHeight(fold), width + searching * circle * .4f, height,
   )
 
   /** Years, Months, All. Without a search button it reaches the end of the dock, as it does in search. */
@@ -62,18 +68,18 @@ internal class DockGeometry(val width: Float, val places: Int, private val hasSe
   /** What a finger can press of one place. The tabs meet in the circle. */
   fun place(index: Int, fold: Float): Rect {
     val last = hasSearch && index == places - 1
-    val center = mix(slot * (index + .5f), if (last) width - circle / 2 else circle / 2, fold)
+    val center = mix(middle(index), if (last) width - circle / 2 else circle / 2, fold)
     val half = mix(slot, circle, fold) / 2
     return Rect(center - half, height - barHeight(fold), center + half, height)
   }
 
   /** The highlight under the selected tab, [at] a place or between two. It shrinks away into the circle. */
   fun highlight(at: Float, fold: Float): Rect {
-    // As wide as its place and a little more, so that a label filling its place has room on both sides; never out of the bar.
-    val center = at * slot * (1 - fold) + slot / 2
-    val half = slot / 2 + beyond
-    val end = tabs(fold).right - inset
-    return Rect((center - half).coerceIn(inset, end), height - tabHeight + inset, (center + half).coerceIn(inset, end), height - inset)
+    // As wide as its place and a little more, so that a label filling its place has room on both sides. The bar's padding [pad]
+    // keeps it inside at both ends, at the same width and under the middle of its place. Folding, it moves to the circle's middle.
+    val center = mix(pad + slot * (at + .5f), circle / 2, fold)
+    val half = mix(slot / 2 + beyond, circle / 2 - inset, fold)
+    return Rect(center - half, height - tabHeight + inset, center + half, height - inset)
   }
 }
 
