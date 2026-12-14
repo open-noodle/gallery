@@ -1138,6 +1138,17 @@ END $$;
 -- everything up to 1792568637987-AddAssetOwnerIdUpdateIdIndex). Each rollback mirrors the
 -- migration's own down(), newest first.
 
+-- 1797014469784-CreateAssetUploadTable: resumable uploads (immich-34070). An upload still in
+-- progress is lost; its partial file stays in the upload folder. The config it adds (`upload`,
+-- `nightlyTasks.removeStaleUploads`) would only draw 3.4.2's unknown-key warning, but goes too.
+DROP TABLE IF EXISTS "asset_upload";
+UPDATE "system_metadata"
+   SET "value" = "value" #- '{upload}' #- '{nightlyTasks,removeStaleUploads}'
+ WHERE "key" = 'system-config';
+
+-- 1797011494026-AddAssetVideoTimeBaseNum.
+ALTER TABLE "asset_video" DROP COLUMN IF EXISTS "timeBaseNum";
+
 -- 1796659651844-MarkSetupCompleteForExistingInstances: the `setup` system_metadata row, which 3.4.2
 -- does not know (it decides setup by whether an admin exists).
 DELETE FROM "system_metadata" WHERE "key" = 'setup';
@@ -1412,7 +1423,9 @@ DELETE FROM "kysely_migrations"
    '1796376249454-KeepClipModelForExistingInstances',
    '1796382226277-InlineVectors',
    '1796389612254-RemoveBackupsBetaConfig',
-   '1796659651844-MarkSetupCompleteForExistingInstances'
+   '1796659651844-MarkSetupCompleteForExistingInstances',
+   '1797011494026-AddAssetVideoTimeBaseNum',
+   '1797014469784-CreateAssetUploadTable'
  );
 
 -- Gallery builds since the ledger split record fork migrations in their own table instead. The
