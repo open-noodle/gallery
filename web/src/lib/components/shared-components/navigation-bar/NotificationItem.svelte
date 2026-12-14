@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { galleryNotificationView } from '#lib/gallery/notifications.ts';
   import { NotificationLevel, NotificationType, type NotificationDto } from '@immich/sdk';
   import { IconButton, Stack, Text } from '@immich/ui';
   import {
@@ -17,6 +18,7 @@
   }
 
   let { notification, onclick }: Props = $props();
+  const view = $derived($galleryNotificationView(notification));
 
   const getAlertColor = (level: NotificationLevel) => {
     switch (level) {
@@ -118,9 +120,9 @@
     </div>
 
     <Stack class="text-left" gap={1}>
-      <Text size="tiny" class="text-base text-black dark:text-white" fontWeight="semi-bold">{notification.title}</Text>
-      {#if notification.description}
-        <Text class="overflow-hidden text-gray-600 dark:text-gray-300">{notification.description}</Text>
+      <Text size="tiny" class="text-base text-black dark:text-white" fontWeight="semi-bold">{view.title}</Text>
+      {#if view.description}
+        <Text class="overflow-hidden text-gray-600 dark:text-gray-300">{view.description}</Text>
       {/if}
 
       <Text size="tiny" color="muted">{formatRelativeTime(notification.createdAt)}</Text>
