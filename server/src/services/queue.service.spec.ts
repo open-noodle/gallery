@@ -425,6 +425,7 @@ describe(QueueService.name, () => {
           missingThumbnails: true,
           clusterNewFaces: false,
           clusterNewPets: false,
+          removeStaleUploads: false,
         },
       });
 
@@ -582,6 +583,7 @@ describe(QueueService.name, () => {
           missingThumbnails: false,
           clusterNewFaces: false,
           clusterNewPets: false,
+          removeStaleUploads: false,
         },
       });
 
