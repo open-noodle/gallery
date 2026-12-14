@@ -258,3 +258,39 @@ Fork sync:
 Verification (local): server `tsc`, lint, prettier, unit tests (all pass; suites that load the native addon need Linux and run in
 CI); web `tsc`, `svelte-check` (0 errors), lint, prettier; `merge.mjs --check`; `commit-autolink-check`; `fork-patches-check`;
 `ci-invariants-check`. Mobile codegen does not run locally (mise 2026.8.0 cannot verify the Ruby the lockfile pins); CI compiles it.
+
+## Chunk 10: `release/v4.0` after rc.1 (6 commits, up to `7fe0d0afff7`)
+
+Backup `backup/rolling-v40-pre-34083` (`a9fa129dab4`). Same method as rc.0 and rc.1: the merge resolved once, the 2006 fork commits
+replayed onto `7fe0d0afff7`, one reconcile commit sets the tree to the merge. No tag yet; `upstream.version` stays 3.4.2.
+
+| Commit | Change | Fork impact |
+| --- | --- | --- |
+| immich-34032 | valid OpenAPI spec (`validation.ts`, auth and preferences DTOs) | none; spec regenerated |
+| immich-34034 | `asset_video.timeBaseNum` (migration `1797011494026`) | revert script |
+| immich-34037 | webp full-size capped at 16383 px | none |
+| immich-34070 | resumable uploads: `/uploads`, `asset_upload` table (migration `1797014469784`), `LockRepository`, upload config, nightly `removeStaleUploads`, `ServerFeatureLevel.ResumableUploads` | S3 hook, revert script, two fork tests |
+| immich-34073 | upload API docs | spec regenerated |
+| immich-34083 | shared link slug trimmed on create | none |
+
+Product gate: resumable uploads are a new upload transport, not a second sharing, album or storage model, and the fork has no
+competing feature, so the batch was taken. Conflicts: `server/test/utils.ts` (Gallery's ML repository mock beside upstream's lock
+mock), `config.dto.ts` (`clusterNewPets` beside `removeStaleUploads`), and the generated spec and SDK, regenerated.
+
+- **S3**: a multipart upload lands on disk and `AssetMediaService` calls `BackendMediaServer.moveUploadToBackend`, which puts the
+  original (and sidecar) on the write backend. The resumable path (`AssetUploadService.onComplete`) creates the asset straight from
+  the upload folder and had no such call, so on an S3 instance its originals would have stayed on local disk. It now calls
+  `moveResumableUploadToBackend` after the asset row exists and before `AssetCreate`; the sidecar is found at `<path>.xmp`. A failed
+  move is logged and leaves the asset on disk, where it is still served, because the client has already finished the upload.
+  `asset-upload.service.gallery.spec.ts` fails with the call removed; `backend-media-server.spec.ts` covers disk mode, file plus
+  sidecar, file alone and a failed move.
+- **Stock clients** read `featureLevel` 5 from a Gallery server and may use resumable uploads; that path now honours S3 too. Gallery
+  apps do not use it yet.
+- **revert-to-immich.sql**: both migrations join the post-tag list; `asset_upload`, `asset_video.timeBaseNum` and the `upload` /
+  `nightlyTasks.removeStaleUploads` config keys are removed. An upload still in progress at revert time is lost.
+- **Fork tests**: the two `queue.service.spec.ts` cases that switch every nightly task off now list `removeStaleUploads`.
+- **SQL query docs**: regenerated against a migrated database; unchanged.
+
+Verification (local): server build, `tsc`, lint, prettier, unit tests (8754 pass; the 25 failing tests load the native image addon,
+which needs libvips and runs in CI on Linux); e2e and web `tsc`; `merge.mjs --check`; `commit-autolink-check`;
+`fork-patches-check`; `ci-invariants-check`; revert-script coverage detector.
