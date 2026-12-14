@@ -11,6 +11,7 @@ import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.rep
 import { ImageAdjustRepository } from 'src/gallery/repositories/image-adjust.repository.js';
 import { GalleryRepositories } from 'src/gallery/repositories/index.js';
 import { MemoryRuleAssetRepository } from 'src/gallery/repositories/memory-rule-asset.repository.js';
+import { NotificationProducerRepository } from 'src/gallery/repositories/notification-producer.repository.js';
 import { NotificationSettingsRepository } from 'src/gallery/repositories/notification-settings.repository.js';
 import { PersonCoverRepository } from 'src/gallery/repositories/person-cover.repository.js';
 import { PetFaceRepository } from 'src/gallery/repositories/pet-face.repository.js';
@@ -74,6 +75,7 @@ export type GalleryServiceOverrides = {
   personCover: PersonCoverRepository;
   notificationSettings: NotificationSettingsRepository;
   spaceNotification: SpaceNotificationRepository;
+  notificationProducer: NotificationProducerRepository;
 };
 
 export const getGalleryMocks = (loggerMock: { setContext: () => void }) => {
@@ -112,6 +114,7 @@ export const getGalleryMocks = (loggerMock: { setContext: () => void }) => {
     personCover: automock(PersonCoverRepository, { strict: false }),
     notificationSettings: automock(NotificationSettingsRepository, { strict: false }),
     spaceNotification: automock(SpaceNotificationRepository, { strict: false }),
+    notificationProducer: automock(NotificationProducerRepository, { strict: false }),
   };
 
   mocks.galleryAsset.getOwnedManifestAssets.mockResolvedValue([]);
@@ -167,4 +170,5 @@ export const newGalleryRepositories = (
     overrides.personCover || (mocks.personCover as As<PersonCoverRepository>),
     overrides.notificationSettings || (mocks.notificationSettings as As<NotificationSettingsRepository>),
     overrides.spaceNotification || (mocks.spaceNotification as As<SpaceNotificationRepository>),
+    overrides.notificationProducer || (mocks.notificationProducer as As<NotificationProducerRepository>),
   );

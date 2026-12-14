@@ -64,7 +64,8 @@ const plural = (count: number, one: string, other: string) => `${count} ${count 
 
 type Person = { id: string; name: string };
 
-const galleryRow = (
+/** A Gallery row: upstream's Custom type, an English title, and `data.gallery` (v1) for the apps and the web bell. */
+export const galleryRow = (
   userId: string,
   title: string,
   gallery: Record<string, unknown>,

@@ -31,6 +31,7 @@ import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.rep
 import { ImageAdjustRepository } from 'src/gallery/repositories/image-adjust.repository.js';
 import { GalleryRepositories } from 'src/gallery/repositories/index.js';
 import { MemoryRuleAssetRepository } from 'src/gallery/repositories/memory-rule-asset.repository.js';
+import { NotificationProducerRepository } from 'src/gallery/repositories/notification-producer.repository.js';
 import { NotificationSettingsRepository } from 'src/gallery/repositories/notification-settings.repository.js';
 import { PersonCoverRepository } from 'src/gallery/repositories/person-cover.repository.js';
 import { PetFaceRepository } from 'src/gallery/repositories/pet-face.repository.js';
@@ -51,6 +52,7 @@ import { GalleryAssetService } from 'src/gallery/services/gallery-asset.service.
 import { GalleryPeopleService } from 'src/gallery/services/gallery-people.service.js';
 import { GallerySearchService } from 'src/gallery/services/gallery-search.service.js';
 import { GalleryStackService } from 'src/gallery/services/gallery-stack.service.js';
+import { NotificationProducerService } from 'src/gallery/services/notification-producer.service.js';
 import { NotificationSettingsService } from 'src/gallery/services/notification-settings.service.js';
 import { PersonCoverService } from 'src/gallery/services/person-cover.service.js';
 import { GalleryRawUploadService } from 'src/gallery/services/raw-upload.service.js';
@@ -150,6 +152,7 @@ export const galleryRepositories = [
   PersonCoverRepository,
   NotificationSettingsRepository,
   SpaceNotificationRepository,
+  NotificationProducerRepository,
 ];
 
 export const galleryServices = [
@@ -170,6 +173,7 @@ export const galleryServices = [
   GalleryStackService,
   LibraryManifestService,
   NotificationSettingsService,
+  NotificationProducerService,
   PersonCoverService,
   PetDetectionService,
   SpaceNotificationService,
