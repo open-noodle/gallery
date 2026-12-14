@@ -141,7 +141,6 @@ internal object Pages {
     put("options-organize-offline") { OptionsScreen(options.copy(syncAlbums = true, organizing = Organizing.Failed(away = true)), nothing) }
     put("options-off") { OptionsScreen(options.copy(enabled = false), nothing) }
     put("options-silent") { OptionsScreen(options.copy(notifications = false, background = null), nothing) }
-    put("notifications") { NotificationsScreen(staleNotice = true, notifications = true, nothing) }
     put("intro-photos", intro(MediaAccess.None, asked = false))
     put("intro-photos-none", intro(MediaAccess.None, asked = true))
     put("intro-photos-some", intro(MediaAccess.Partial, asked = true))

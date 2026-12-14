@@ -205,6 +205,21 @@ class BackgroundBackupTest : BackupTest() {
   }
 
   @Test
+  fun `a periodic run also runs what the app hooks in, once it has ended, and a run for new photos does not`() = app {
+    setUp(me)
+    begin()
+    until("armed") { RunKind.NewPhotos in kinds() && RunKind.Periodic in kinds() }
+    phone.add("a.jpg")
+    system.photo()
+    ticking("uploaded") { names() == listOf("a.jpg") }
+    settled()
+    assertEquals("not for photos", emptyList<String>(), alsoRan)
+    system.period()
+    ticking("the periodic one ran") { alsoRan.any { it.startsWith("${RunKind.Periodic}") } }
+    assertEquals("${RunKind.Periodic} after ${RunEnded.Done}", alsoRan.first { it.startsWith("${RunKind.Periodic}") })
+  }
+
+  @Test
   fun `a choice takes effect at once`() = app {
     setUp(me)
     begin()
