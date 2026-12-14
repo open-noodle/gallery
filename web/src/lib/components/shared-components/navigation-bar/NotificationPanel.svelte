@@ -2,6 +2,7 @@
   import { focusTrap } from '#lib/actions/focus-trap.ts';
   import NotificationItem from '#lib/components/shared-components/navigation-bar/NotificationItem.svelte';
   import { OpenQueryParam } from '#lib/constants.ts';
+  import { handleGalleryNotificationAction } from '#lib/gallery/notifications.ts';
   import { executeMutation } from '#lib/queries/client.ts';
   import {
     getNotificationsQuery,
@@ -53,6 +54,7 @@
       }
 
       default: {
+        await handleGalleryNotificationAction(notification);
         break;
       }
     }
