@@ -24,9 +24,10 @@ class DockGeometryTest {
     assertEquals(64f + 10 + 46, dock.height, 0f)
     assertRect(Rect(0f, 56f, 372f, 120f), dock.tabs(0f))
     assertRect(Rect(0f, 0f, 372f, 46f), dock.row(0f, 0f))
-    assertRect(Rect(279f, 56f, 372f, 120f), dock.search(0f, 0f))
-    for (k in 0..3) assertRect(Rect(93f * k, 56f, 93f * (k + 1), 120f), dock.place(k, 0f))
-    assertRect(Rect(93f - 4, 62f, 186f + 4, 114f), dock.highlight(1f, 0f))
+    // The places start 10 in from each end, where the highlight of the first and the last reaches.
+    assertRect(Rect(274f, 56f, 372f, 120f), dock.search(0f, 0f))
+    for (k in 0..3) assertRect(Rect(10f + 88 * k, 56f, 10f + 88 * (k + 1), 120f), dock.place(k, 0f))
+    assertRect(Rect(98f - 6, 60f, 186f + 6, 116f), dock.highlight(1f, 0f))
   }
 
   @Test
@@ -36,13 +37,31 @@ class DockGeometryTest {
     val side = LabelSide.value
     for (k in 0..3) {
       val h = dock.highlight(k.toFloat(), 0f)
-      assertTrue("$k $h", h.left <= dock.slot * k + side && h.right >= dock.slot * (k + 1) - side)
+      val place = dock.place(k, 0f)
+      assertTrue("$k $h", h.left <= place.left + side && h.right >= place.right - side)
+      assertEquals("centred under its place $k", place.center.x, h.center.x, .01f)
+      assertEquals("as wide at the ends as between them", dock.slot + 12, h.width, .01f)
     }
-    assertEquals(dock.slot + 8, dock.highlight(1f, 0f).width, .01f)
-    assertEquals(6f, dock.highlight(0f, 0f).left, .01f)
-    assertEquals(372f - 6, dock.highlight(3f, 0f).right, .01f)
-    // Its corners follow the bar's: 32 round, 6 in.
-    assertEquals(26f, HighlightRadius.value, 0f)
+    // The bar's padding holds the first and the last inside it, and a spring that carries it past them meets the end.
+    assertRect(dock.highlight(3f, 0f), dock.highlight(3.2f, 0f))
+    assertRect(dock.highlight(0f, 0f), dock.highlight(-.2f, 0f))
+    // Its corners follow the bar's: 32 round, 4 in.
+    assertEquals(28f, HighlightRadius.value, 0f)
+  }
+
+  @Test
+  fun `a label as wide as its place allows stays clear of the highlight's rounded corners`() {
+    val dock = dock()
+    val h = dock.highlight(1f, 0f)
+    val r = HighlightRadius.value
+    // The label's line (10sp, 1.2em) sits in a 22dp box 14dp below the place's middle: its foot is 20dp down.
+    val middle = (h.top + h.bottom) / 2
+    val foot = middle + 14 + 6f
+    val left = dock.place(1, 0f).left + LabelSide.value
+    // Where the corner's circle crosses the label's foot.
+    val dy = foot - (h.bottom - r)
+    val curve = h.left + r - kotlin.math.sqrt(r * r - dy * dy)
+    assertTrue("label foot at $left, curve at $curve", left - curve >= LabelClearance.value)
   }
 
   @Test
@@ -66,7 +85,7 @@ class DockGeometryTest {
   @Test
   fun `without search there are only tabs, and the folded row reaches the end`() {
     val dock = dock(places = 3, search = false)
-    for (k in 0..2) assertRect(Rect(124f * k, 56f, 124f * (k + 1), 120f), dock.place(k, 0f))
+    for (k in 0..2) assertRect(Rect(10f + 352f / 3 * k, 56f, 10f + 352f / 3 * (k + 1), 120f), dock.place(k, 0f))
     for (k in 0..2) assertRect(Rect(0f, 64f, 56f, 120f), dock.place(k, 1f))
     assertRect(Rect(66f, 69f, 372f, 115f), dock.row(1f, 0f))
     assertRect(Rect(0f, 0f, 372f, 46f), dock.row(0f, 0f))
