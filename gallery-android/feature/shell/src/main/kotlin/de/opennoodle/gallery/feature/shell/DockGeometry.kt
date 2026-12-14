@@ -10,8 +10,15 @@ internal val RowGap = 10.dp
 internal val FoldSize = 56.dp
 private val HighlightInset = 6.dp
 
-/** What a label leaves free of its place on each side: as much as the highlight's inset, so that it never reaches past it. */
-internal val LabelSide = HighlightInset
+/**
+ * What a label leaves free of its place on each side. The highlight's corners are half its height round, so at the foot of a
+ * label they come in some 9dp: a label as wide as [HighlightInset] allowed ("Bibliothek") touched them. This keeps a full-width
+ * label [LabelClearance] clear of the curve; a longer one shrinks.
+ */
+internal val LabelSide = 10.dp
+
+/** The least room between a label's lower corners and the highlight's curve. */
+internal val LabelClearance = 5.dp
 
 /** The bar's own curve, [HighlightInset] in: the highlight's corners run along the bar's. */
 internal val HighlightRadius = TabHeight / 2 - HighlightInset

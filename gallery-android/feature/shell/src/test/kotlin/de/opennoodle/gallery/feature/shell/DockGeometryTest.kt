@@ -46,6 +46,21 @@ class DockGeometryTest {
   }
 
   @Test
+  fun `a label as wide as its place allows stays clear of the highlight's rounded corners`() {
+    val dock = dock()
+    val h = dock.highlight(1f, 0f)
+    val r = HighlightRadius.value
+    // The label's line (labelSmall, 1.2em) sits in a 22dp box 13dp below the place's middle: its foot is about 19.6dp down.
+    val middle = (h.top + h.bottom) / 2
+    val foot = middle + 13 + 6.6f
+    val left = dock.slot + LabelSide.value
+    // Where the corner's circle crosses the label's foot.
+    val dy = foot - (h.bottom - r)
+    val curve = h.left + r - kotlin.math.sqrt(r * r - dy * dy)
+    assertTrue("label foot at $left, curve at $curve", left - curve >= LabelClearance.value)
+  }
+
+  @Test
   fun `folded, a circle, the row between, a search circle, all on one line`() {
     val dock = dock()
     assertRect(Rect(0f, 64f, 56f, 120f), dock.tabs(1f))
