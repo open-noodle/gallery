@@ -86,4 +86,49 @@ describe(BackendMediaServer.name, () => {
       expect(s3.put).not.toHaveBeenCalled();
     });
   });
+  describe('moveResumableUploadToBackend', () => {
+    const asset = { id: 'asset-1', ownerId: 'user-1' };
+
+    it('does nothing when the write backend is disk', async () => {
+      const move = vi.spyOn(sut, 'moveUploadToBackend');
+
+      await sut.moveResumableUploadToBackend(asset, '/upload/asset-1.jpg');
+
+      expect(move).not.toHaveBeenCalled();
+      expect(mocks.storage.checkFileExists).not.toHaveBeenCalled();
+    });
+
+    it('moves the file and its sidecar when the write backend is remote', async () => {
+      vi.spyOn(StorageService, 'getWriteBackend').mockReturnValue({ put: vi.fn() } as any);
+      mocks.storage.checkFileExists.mockResolvedValue(true);
+      const move = vi.spyOn(sut, 'moveUploadToBackend').mockResolvedValue(void 0);
+
+      await sut.moveResumableUploadToBackend(asset, '/upload/asset-1.jpg');
+
+      expect(mocks.storage.checkFileExists).toHaveBeenCalledWith('/upload/asset-1.jpg.xmp');
+      expect(move).toHaveBeenCalledWith(
+        asset,
+        { originalPath: '/upload/asset-1.jpg' },
+        { originalPath: '/upload/asset-1.jpg.xmp' },
+      );
+    });
+
+    it('moves the file alone when there is no sidecar', async () => {
+      vi.spyOn(StorageService, 'getWriteBackend').mockReturnValue({ put: vi.fn() } as any);
+      mocks.storage.checkFileExists.mockResolvedValue(false);
+      const move = vi.spyOn(sut, 'moveUploadToBackend').mockResolvedValue(void 0);
+
+      await sut.moveResumableUploadToBackend(asset, '/upload/asset-1.jpg');
+
+      expect(move).toHaveBeenCalledWith(asset, { originalPath: '/upload/asset-1.jpg' }, undefined);
+    });
+
+    it('keeps the finished upload on disk when the move fails', async () => {
+      vi.spyOn(StorageService, 'getWriteBackend').mockReturnValue({ put: vi.fn() } as any);
+      mocks.storage.checkFileExists.mockResolvedValue(false);
+      vi.spyOn(sut, 'moveUploadToBackend').mockRejectedValue(new Error('S3 down'));
+
+      await expect(sut.moveResumableUploadToBackend(asset, '/upload/asset-1.jpg')).resolves.toBeUndefined();
+    });
+  });
 });

@@ -3,7 +3,7 @@ import { Insertable } from 'kysely';
 import sanitize from 'sanitize-filename';
 import { SALT_ROUNDS } from 'src/constants.js';
 import { StorageCore } from 'src/cores/storage.core.js';
-import { UserAdmin } from 'src/database.js';
+import { AuthSharedLink, UserAdmin } from 'src/database.js';
 import { mapLoginResponse } from 'src/dtos/auth.dto.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
 import { SystemMetadataKey } from 'src/enum.js';
