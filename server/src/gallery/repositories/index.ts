@@ -16,6 +16,7 @@ import { PetFaceRepository } from 'src/gallery/repositories/pet-face.repository.
 import { QueueMaintenanceRepository } from 'src/gallery/repositories/queue-maintenance.repository.js';
 import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
+import { SpaceNotificationRepository } from 'src/gallery/repositories/space-notification.repository.js';
 import { SpatialSceneRepository } from 'src/gallery/repositories/spatial-scene.repository.js';
 import { StorageUsageRepository } from 'src/gallery/repositories/storage-usage.repository.js';
 import { VideoFaceRepository } from 'src/gallery/repositories/video-face.repository.js';
@@ -66,6 +67,7 @@ export const GALLERY_REPOSITORY_DEPENDENCIES = [
   VideoFaceRepository,
   PersonCoverRepository,
   NotificationSettingsRepository,
+  SpaceNotificationRepository,
 ] as const;
 
 // Every fork repository a service needs, injected into upstream's BaseService as one constructor parameter.
@@ -104,5 +106,6 @@ export class GalleryRepositories {
     public videoFaceRepository: VideoFaceRepository,
     public personCoverRepository: PersonCoverRepository,
     public notificationSettingsRepository: NotificationSettingsRepository,
+    public spaceNotificationRepository: SpaceNotificationRepository,
   ) {}
 }

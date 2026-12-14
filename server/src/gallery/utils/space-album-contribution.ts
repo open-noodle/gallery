@@ -2,6 +2,7 @@ import { BulkIdErrorReason, BulkIdResponseDto } from 'src/dtos/asset-ids.respons
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { JobName } from 'src/enum.js';
 import type { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
+import { queueSpaceNewAssetsNotifications } from 'src/gallery/utils/space-notifications.js';
 import type { EventRepository } from 'src/repositories/event.repository.js';
 import type { JobRepository } from 'src/repositories/job.repository.js';
 import type { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
@@ -89,6 +90,7 @@ export const tryContributeDeniedAssets = async (
   // reconcile trigger — enqueue the targeted per-asset match, mirroring the space-pool add path
   // (SharedSpaceService.addAssets). The handler re-guards on space + faceRecognitionEnabled.
   const spaceIds = [...new Set(toInsert.map(({ spaceId }) => spaceId))];
+  await queueSpaceNewAssetsNotifications(deps.job, spaceIds);
   const spaces = await Promise.all(spaceIds.map((spaceId) => deps.sharedSpace.getById(spaceId)));
   const faceEnabled = new Set(spaces.filter((space) => space?.faceRecognitionEnabled).map((space) => space!.id));
   const jobs = toInsert

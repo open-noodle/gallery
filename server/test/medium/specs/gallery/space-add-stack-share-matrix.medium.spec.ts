@@ -63,6 +63,8 @@ const buildWorld = async (role: Role, relation: Relation, state: State) => {
   });
   const jobs = ctx.getMock(JobRepository);
   jobs.queueAll.mockResolvedValue();
+  // the space's new-photos notification pass (specs/2026-12-14-mobile-notifications-design.md)
+  jobs.queue.mockResolvedValue();
   const { user: host } = await ctx.newUser();
   const { user: actor } = await ctx.newUser({ isAdmin: role === 'admin' });
   let assetOwner = actor;

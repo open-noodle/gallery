@@ -17,6 +17,7 @@ import { PetFaceRepository } from 'src/gallery/repositories/pet-face.repository.
 import { QueueMaintenanceRepository } from 'src/gallery/repositories/queue-maintenance.repository.js';
 import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
+import { SpaceNotificationRepository } from 'src/gallery/repositories/space-notification.repository.js';
 import { SpatialSceneRepository } from 'src/gallery/repositories/spatial-scene.repository.js';
 import { StorageUsageRepository } from 'src/gallery/repositories/storage-usage.repository.js';
 import { VideoFaceRepository } from 'src/gallery/repositories/video-face.repository.js';
@@ -72,6 +73,7 @@ export type GalleryServiceOverrides = {
   videoFace: VideoFaceRepository;
   personCover: PersonCoverRepository;
   notificationSettings: NotificationSettingsRepository;
+  spaceNotification: SpaceNotificationRepository;
 };
 
 export const getGalleryMocks = (loggerMock: { setContext: () => void }) => {
@@ -109,6 +111,7 @@ export const getGalleryMocks = (loggerMock: { setContext: () => void }) => {
     videoFace: automock(VideoFaceRepository, { strict: false }),
     personCover: automock(PersonCoverRepository, { strict: false }),
     notificationSettings: automock(NotificationSettingsRepository, { strict: false }),
+    spaceNotification: automock(SpaceNotificationRepository, { strict: false }),
   };
 
   mocks.galleryAsset.getOwnedManifestAssets.mockResolvedValue([]);
@@ -163,4 +166,5 @@ export const newGalleryRepositories = (
     overrides.videoFace || (mocks.videoFace as As<VideoFaceRepository>),
     overrides.personCover || (mocks.personCover as As<PersonCoverRepository>),
     overrides.notificationSettings || (mocks.notificationSettings as As<NotificationSettingsRepository>),
+    overrides.spaceNotification || (mocks.spaceNotification as As<SpaceNotificationRepository>),
   );
