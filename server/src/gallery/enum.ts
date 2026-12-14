@@ -70,3 +70,26 @@ export const AssetAspectClassSchema = z
   .meta({ id: 'AssetAspectClass' });
 
 export type AssetAspectClass = z.infer<typeof AssetAspectClassSchema>;
+
+/** The phone platform a notification device checks in from (specs/2026-12-14-mobile-notifications-design.md). */
+export enum NotificationDevicePlatform {
+  Ios = 'ios',
+  Android = 'android',
+}
+
+export const NotificationDevicePlatformSchema = z
+  .enum(NotificationDevicePlatform)
+  .describe('Phone platform')
+  .meta({ id: 'NotificationDevicePlatform' });
+
+/** The OS notification permission a device reports at check-in. */
+export enum NotificationDevicePermission {
+  Allowed = 'allowed',
+  Provisional = 'provisional',
+  Denied = 'denied',
+}
+
+export const NotificationDevicePermissionSchema = z
+  .enum(NotificationDevicePermission)
+  .describe('Notification permission the operating system grants the app')
+  .meta({ id: 'NotificationDevicePermission' });

@@ -2,6 +2,7 @@ import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 import { AlbumResponseSchema } from 'src/dtos/album.dto.js';
 import { SharedSpaceRole, UserAvatarColor, UserAvatarColorSchema } from 'src/enum.js';
+import { isoDatetimeToDate } from 'src/validation.js';
 
 const SharedSpaceRoleSchema = z.enum(SharedSpaceRole).meta({ id: 'SharedSpaceRole' });
 
@@ -69,6 +70,18 @@ const SharedSpaceMemberResponseSchema = z
     contributionCount: z.int().optional().describe('Number of photos contributed by this member'),
     lastActiveAt: z.string().nullable().optional().describe('Last time this member added a photo'),
     recentAssetId: z.string().nullable().optional().describe('Most recently added asset ID by this member'),
+    notifyNewAssets: z
+      .boolean()
+      .optional()
+      .describe('Whether this member is notified of new photos in the space. Present only on the caller’s own row.'),
+    notifyMutedUntil: z
+      .string()
+      .meta({ format: 'date-time' })
+      .nullable()
+      .optional()
+      .describe(
+        'Until when this member’s notifications for the space are muted (null: not muted). Present only on the caller’s own row.',
+      ),
   })
   .meta({ id: 'SharedSpaceMemberResponseDto' });
 
@@ -144,6 +157,11 @@ const SharedSpaceMemberPreferencesSchema = z
   .object({
     showInTimeline: z.boolean().optional().describe('Show space assets in personal timeline'),
     sharePersonMetadata: z.boolean().optional().describe('Share person names and birth dates with this space'),
+    notifyNewAssets: z.boolean().optional().describe('Notify me of new photos in this space'),
+    notifyMutedUntil: isoDatetimeToDate
+      .nullable()
+      .optional()
+      .describe('Mute my notifications for this space until this time (null: unmute)'),
   })
   .meta({ id: 'SharedSpaceMemberPreferencesDto' });
 

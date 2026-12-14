@@ -78,6 +78,15 @@
         "person_pet_personGroupId_fkey"
       ]
     },
+    "session_pkey": {
+      "table": "session",
+      "columns": [
+        "id"
+      ],
+      "forkForeignKeys": [
+        "notification_device_sessionId_fkey"
+      ]
+    },
     "shared_link_pkey": {
       "table": "shared_link",
       "columns": [
@@ -105,6 +114,8 @@
         "face_repair_decline_declinedBy_fkey",
         "face_repair_scan_requestedBy_fkey",
         "library_user_userId_fkey",
+        "notification_preference_userId_fkey",
+        "notification_state_userId_fkey",
         "person_group_split_ownerId_fkey",
         "person_group_split_person_ownerId_fkey",
         "person_group_split_share_sharedById_fkey",

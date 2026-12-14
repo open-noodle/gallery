@@ -40,6 +40,12 @@ export const GalleryServerFeaturesExtension = {
     .describe(
       'Whether a favourites browse (isFavorite=true) may combine withSharedSpaces/withPartners with an unset visibility: own favourites incl. archived, plus partners and member spaces in timeline visibility. Absent on older servers.',
     ),
+  galleryNotifications: z
+    .boolean()
+    .optional()
+    .describe(
+      'Whether the mobile notification endpoints under /gallery/notifications exist and the server writes Gallery notifications. Absent on older servers, which a client reads as no server notifications.',
+    ),
   ...SpatialSceneServerFeatures,
   ...DataSaverVideoServerFeatures,
   ...RawUploadServerFeatures,

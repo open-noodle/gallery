@@ -11018,6 +11018,162 @@
         "x-immich-state": "Beta"
       }
     },
+    "/gallery/notifications/devices/check-in": {
+      "post": {
+        "description": "Records the calling session's phone and the notification permission the operating system grants it, or refreshes them. A phone checks in on every background run and foreground start; only users with a phone that allows notifications and checked in within 30 days get notifications. Needs a signed-in session: a request with an API key or a shared link gets a 400.",
+        "operationId": "checkInNotificationDevice",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationDeviceCheckInDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationDeviceCheckInResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Check in a notification device",
+        "tags": [
+          "Notifications"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v1",
+            "state": "Added"
+          },
+          {
+            "version": "v1",
+            "state": "Beta"
+          }
+        ],
+        "x-immich-permission": "userPreference.update",
+        "x-immich-state": "Beta"
+      }
+    },
+    "/gallery/notifications/preferences": {
+      "get": {
+        "description": "Lists every notification kind the server sends, with the user's value, the values it accepts and its default.",
+        "operationId": "getNotificationPreferences",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferencesResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Get notification preferences",
+        "tags": [
+          "Notifications"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v1",
+            "state": "Added"
+          },
+          {
+            "version": "v1",
+            "state": "Beta"
+          }
+        ],
+        "x-immich-permission": "userPreference.read",
+        "x-immich-state": "Beta"
+      },
+      "patch": {
+        "description": "Sets the given kinds to the given values and leaves the others as they are. An unknown kind or a value the kind does not accept rejects the request and changes nothing.",
+        "operationId": "updateNotificationPreferences",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationPreferencesUpdateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferencesResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Update notification preferences",
+        "tags": [
+          "Notifications"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v1",
+            "state": "Added"
+          },
+          {
+            "version": "v1",
+            "state": "Beta"
+          }
+        ],
+        "x-immich-permission": "userPreference.update",
+        "x-immich-state": "Beta"
+      }
+    },
     "/jobs": {
       "get": {
         "deprecated": true,
@@ -41015,6 +41171,51 @@
         ],
         "type": "object"
       },
+      "NotificationDeviceCheckInDto": {
+        "properties": {
+          "permission": {
+            "$ref": "#/components/schemas/NotificationDevicePermission"
+          },
+          "platform": {
+            "$ref": "#/components/schemas/NotificationDevicePlatform"
+          }
+        },
+        "required": [
+          "permission",
+          "platform"
+        ],
+        "type": "object"
+      },
+      "NotificationDeviceCheckInResponseDto": {
+        "properties": {
+          "registeredAt": {
+            "description": "When this session first checked in. A phone posts only notifications created after it.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "registeredAt"
+        ],
+        "type": "object"
+      },
+      "NotificationDevicePermission": {
+        "description": "Notification permission the operating system grants the app",
+        "enum": [
+          "allowed",
+          "provisional",
+          "denied"
+        ],
+        "type": "string"
+      },
+      "NotificationDevicePlatform": {
+        "description": "Phone platform",
+        "enum": [
+          "ios",
+          "android"
+        ],
+        "type": "string"
+      },
       "NotificationDto": {
         "properties": {
           "createdAt": {
@@ -41078,6 +41279,66 @@
           "info"
         ],
         "type": "string"
+      },
+      "NotificationPreferenceItemDto": {
+        "properties": {
+          "allowedValues": {
+            "description": "Values this kind accepts",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "default": {
+            "description": "Value of this kind for a user who never changed it",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Notification kind, for example spaceNewAssets or memory",
+            "type": "string"
+          },
+          "value": {
+            "description": "The user's value for this kind (the default when they never changed it)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "allowedValues",
+          "default",
+          "kind",
+          "value"
+        ],
+        "type": "object"
+      },
+      "NotificationPreferencesResponseDto": {
+        "properties": {
+          "kinds": {
+            "description": "Every server-sourced notification kind",
+            "items": {
+              "$ref": "#/components/schemas/NotificationPreferenceItemDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "kinds"
+        ],
+        "type": "object"
+      },
+      "NotificationPreferencesUpdateDto": {
+        "properties": {
+          "values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Kind to new value. Kinds left out keep their value. An unknown kind or a value the kind does not allow rejects the whole request.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "type": "object"
       },
       "NotificationType": {
         "description": "Notification type",
@@ -45813,6 +46074,10 @@
             "description": "Whether facial recognition is enabled",
             "type": "boolean"
           },
+          "galleryNotifications": {
+            "description": "Whether the mobile notification endpoints under /gallery/notifications exist and the server writes Gallery notifications. Absent on older servers, which a client reads as no server notifications.",
+            "type": "boolean"
+          },
           "importFaces": {
             "description": "Whether face import is enabled",
             "type": "boolean"
@@ -47236,6 +47501,18 @@
       },
       "SharedSpaceMemberPreferencesDto": {
         "properties": {
+          "notifyMutedUntil": {
+            "description": "Mute my notifications for this space until this time (null: unmute)",
+            "example": "2024-01-01T00:00:00.000Z",
+            "format": "date-time",
+            "nullable": true,
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "type": "string"
+          },
+          "notifyNewAssets": {
+            "description": "Notify me of new photos in this space",
+            "type": "boolean"
+          },
           "sharePersonMetadata": {
             "description": "Share person names and birth dates with this space",
             "type": "boolean"
@@ -47277,6 +47554,16 @@
           "name": {
             "description": "User name",
             "type": "string"
+          },
+          "notifyMutedUntil": {
+            "description": "Until when this member’s notifications for the space are muted (null: not muted). Present only on the caller’s own row.",
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "notifyNewAssets": {
+            "description": "Whether this member is notified of new photos in the space. Present only on the caller’s own row.",
+            "type": "boolean"
           },
           "profileChangedAt": {
             "description": "Profile change date",

@@ -102,6 +102,19 @@ export class SharedSpaceMemberTable {
   @Column({ type: 'timestamp with time zone', nullable: true })
   lastViewedAt!: Timestamp | null;
 
+  // The member's own notification settings for this space (specs/2026-12-14-mobile-notifications-design.md): written
+  // only through the caller-only member preferences endpoint, never by another member.
+  @Column({ type: 'boolean', default: true })
+  notifyNewAssets!: Generated<boolean>;
+
+  @Column({ type: 'timestamp with time zone', nullable: true })
+  notifyMutedUntil!: Timestamp | null;
+
+  // Up to when this member has been told about new photos here: the space producer counts from the later of this and
+  // lastViewedAt.
+  @Column({ type: 'timestamp with time zone', nullable: true })
+  notifiedUpTo!: Timestamp | null;
+
   @CreateIdColumn({ index: true })
   createId!: Generated<string>;
 
