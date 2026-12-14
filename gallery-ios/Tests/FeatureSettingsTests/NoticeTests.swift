@@ -149,6 +149,21 @@ final class FakeNoticeSettings: NoticeSettingsPort, @unchecked Sendable {
     #expect(server.state.withLock { $0.writes } == ["space \(family) false -", "space \(family) true \(1_000 + 7 * 86_400_000)", "space \(family) true -"])
   }
 
+  /// Each space once, by its id: loading again replaces the list, and two spaces of the same name are two rows.
+  @Test func eachSpaceIsOneRowWhateverItsNameAndHoweverOftenItLoads() async {
+    let server = FakeNoticeSettings(), other = RemoteId(high: 0, low: 8)
+    server.state.withLock { $0.spaces.append(SpaceNotice(id: other, name: "Family", isOn: false, mutedUntil: nil)) }
+    let screen = model(server)
+    await screen.load()
+    await screen.load()
+    await screen.load()
+    #expect(screen.spaces.map(\.id) == [family, other] && screen.spaces.map(\.name) == ["Family", "Family"])
+    #expect(screen.spaces.map(\.isOn) == [true, false], "each row says its own space")
+    server.state.withLock { $0.spaces.removeFirst() }
+    await screen.load()
+    #expect(screen.spaces.map(\.id) == [other], "a space left elsewhere goes")
+  }
+
   /// "New photos in a space" off: every space's own switch is off limits. Permission denied: every switch is.
   @Test func theMasterSwitchAndTheSystemsAnswerTurnTheOthersOff() async {
     let server = FakeNoticeSettings(), screen = model(server)
