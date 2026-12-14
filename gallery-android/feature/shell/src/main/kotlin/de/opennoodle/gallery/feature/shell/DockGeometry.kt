@@ -8,7 +8,7 @@ internal val TabHeight = 64.dp
 internal val RowHeight = 46.dp
 internal val RowGap = 10.dp
 internal val FoldSize = 56.dp
-private val HighlightInset = 6.dp
+private val HighlightInset = 4.dp
 
 /**
  * What a label leaves free of its place on each side. The highlight's corners are half its height round, so at the foot of a
@@ -78,6 +78,6 @@ internal class DockGeometry(val width: Float, val places: Int, private val hasSe
 }
 
 /** dp beyond its place on each side. */
-private const val HIGHLIGHT_BEYOND = 4f
+private const val HIGHLIGHT_BEYOND = 6f
 
 internal fun mix(a: Float, b: Float, f: Float) = a + (b - a) * f

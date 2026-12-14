@@ -45,10 +45,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.ui.design.components.FittingText
 import de.opennoodle.gallery.ui.design.components.Press
@@ -108,6 +110,7 @@ internal fun Dock(
       val dock = remember(constraints.maxWidth, places.size, state.hasSearch, density) {
         DockGeometry(constraints.maxWidth.toFloat(), places.size, state.hasSearch, density.density)
       }
+      val labels = dockLabels(places.map { it.label }, dock.slot)
       Box(Modifier.fillMaxWidth().height(with(density) { dock.height.toDp() })) {
         // Under the tabs' pill until it comes out of it.
         if (state.hasSearch) Glass({ dock.search(fold.value, search.value) }, { if (fold.value > .02f) (1 - search.value).coerceIn(0f, 1f) else 0f }, "dock-search")
@@ -124,7 +127,7 @@ internal fun Dock(
           places.forEachIndexed { index, place ->
             key(place.tab) {
               DockPlace(
-                place, selected = index == at, lit = index == at && (steady || place.tab != null), compact = one, searching = state.searching && !steady,
+                place, labels, selected = index == at, lit = index == at && (steady || place.tab != null), compact = one, searching = state.searching && !steady,
                 { dock.place(index, fold.value) }, { fold.value }, { search.value },
               ) {
                 when {
@@ -162,6 +165,8 @@ internal fun Dock(
 @Composable
 private fun BoxScope.DockPlace(
   place: Place,
+  /** One size for every label, as iOS's tab bar has: see [dockLabels]. */
+  labelStyle: TextStyle,
   selected: Boolean,
   lit: Boolean,
   /** The tabs are one circle. */
@@ -199,11 +204,11 @@ private fun BoxScope.DockPlace(
     Alignment.Center,
   ) {
     val ink = { lerp(colors.onSurfaceVariant, colors.onSecondaryContainer, on.value) }
-    Icon(if (selected) place.on else place.off, null, Modifier.size(24.dp).graphicsLayer { translationY = -9.dp.toPx() * (1 - fold()) }, tint = ink())
+    Icon(if (selected) place.on else place.off, null, Modifier.size(26.dp).graphicsLayer { translationY = -8.dp.toPx() * (1 - fold()) }, tint = ink())
     Label(
-      place.label, MaterialTheme.typography.labelSmall, if (selected) FontWeight.Bold else FontWeight.Medium, ink,
+      place.label, labelStyle, if (selected) FontWeight.SemiBold else FontWeight.Medium, ink,
       Modifier.padding(horizontal = LabelSide).graphicsLayer {
-        translationY = 13.dp.toPx()
+        translationY = 14.dp.toPx()
         alpha = (1 - fold() * 2.6f).coerceIn(0f, 1f)
         val scale = mix(1f, .8f, fold())
         scaleX = scale
@@ -211,6 +216,25 @@ private fun BoxScope.DockPlace(
       },
     )
   }
+}
+
+/** A tab's name: smaller than Material's labelSmall and without its 0.5sp tracking, which spreads German names past their place. */
+private val DockLabel = TextStyle(fontSize = 10.sp, letterSpacing = 0.sp)
+
+/**
+ * The labels' style: [DockLabel], made smaller for all of them alike when one would not fit its place ([slot] px less [LabelSide]
+ * on each side), so that the bar reads as one row of words. Measured in the selected weight, the widest.
+ */
+@Composable
+private fun dockLabels(labels: List<String>, slot: Float): TextStyle {
+  val measurer = rememberTextMeasurer()
+  val base = LocalTextStyle.current.merge(DockLabel).copy(fontWeight = FontWeight.SemiBold, lineHeight = 1.2.em)
+  val room = slot - with(LocalDensity.current) { LabelSide.toPx() } * 2
+  val scale = labels.minOfOrNull { label ->
+    val width = measurer.measure(label, base, maxLines = 1, softWrap = false).size.width
+    if (width <= 0) 1f else room / width
+  }?.coerceIn(.5f, 1f) ?: 1f
+  return DockLabel.copy(fontSize = DockLabel.fontSize * scale)
 }
 
 /** One line that shrinks before it is cut, and never grows out of its place, however large the font. */
