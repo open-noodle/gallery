@@ -210,6 +210,24 @@ Each migration's `down()` drops what it added: there is nowhere upstream to move
   - delivery-hours holding;
   - capability gating against an older server.
 
+## API contract
+
+Fixed so the server and both apps can be built in parallel. Every field is additive (rule 6).
+
+- **Capability:** `GET /server/features` gains `galleryNotifications: boolean` (in `GalleryServerFeaturesExtension`). Absent or false: the apps show only the Backup section.
+- **`POST /gallery/notifications/devices/check-in`**, body `{ "platform": "ios" | "android", "permission": "allowed" | "provisional" | "denied" }`. It upserts the caller's session's device and stamps `lastSeenAt`, and answers `{ "registeredAt": ISO-8601 }`. A request without a session (API key, shared link) gets a 400.
+- **`GET /gallery/notifications/preferences`** answers `{ "kinds": [ { "kind": string, "value": string, "allowedValues": string[], "default": string } ] }`, covering every server-sourced kind in the registry: `spaceNewAssets` (`on`/`off`), `spaceInvite` (`on`/`off`), `memory` (`daily`/`weekly`/`off`), `cleanup` (`on`/`off`).
+- **`PATCH /gallery/notifications/preferences`**, body `{ "values": { "<kind>": "<value>" } }`. Partial. An unknown kind or a value not allowed gives a 400 and changes nothing. A value equal to the default deletes the stored row. It answers like `GET`.
+- **Per space:** `PATCH /shared-spaces/{id}/members/me/preferences` accepts optional `notifyNewAssets: boolean` and `notifyMutedUntil: ISO-8601 | null`. `SharedSpaceMemberResponseDto` gains optional `notifyNewAssets` and `notifyMutedUntil` (sent for the caller's own member row; other members' rows may omit them).
+- **Rows:** `GET /notifications?unread=true&type=Custom` (upstream). A Gallery row has `type: "Custom"` and `data.gallery`:
+  - common: `v: 1`, `kind`, optional `expiresAt` (ISO-8601);
+  - `spaceNewAssets`: `spaceId`, `spaceName`, `actorIds: string[]`, `actorNames: string[]` (at most 3, newest first), `actorCount`, `count`;
+  - `spaceInvite`: `spaceId`, `spaceName`, `inviterId`, `inviterName`;
+  - `memory`: `memoryId`, `memoryType`, `showAt`, `hideAt`, `yearsAgo?`, `assetCount`;
+  - `cleanup`: `newCount`, `queues: { "<queue>": number }`.
+- **Marking read:** upstream `PUT /notifications` with `{ "ids": [...], "readAt": ISO-8601 }`.
+- **Deep links** (both apps and web): `spaceNewAssets` and `spaceInvite` open the space; `memory` opens that memory; `cleanup` opens Cleanup.
+
 ## Slices
 
 1. **Server foundation** (`main`): `notification_device`, `notification_preference`, `notification_state`, the `shared_space_member` columns, the kind registry, preferences `GET`/`PATCH`, device check-in, the member-preferences fields, the capability, revert script and spec, FK registry, and the rule 7 matrix for settings writes. Creates no rows.
