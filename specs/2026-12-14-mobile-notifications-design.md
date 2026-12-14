@@ -1,153 +1,235 @@
 # Mobile notifications: opt-out notifications that bring people back
 
-Status: draft, 2026-12-14. Native apps only (`gallery-ios/`, `gallery-android/` on `feat/native-apps`); the Flutter app is out of scope.
+Status: draft r2, 2026-12-14 (revised after review). Native apps only (`gallery-ios/`, `gallery-android/` on `feat/native-apps`); the server half ships on `main`; the Flutter app is out of scope.
 
 ## Why
 
-People should open Gallery more often: a new memory, new photos in a space someone shares with them, a cleanup waiting, a backup that failed. Each of these is a reason to come back, so the apps should say so. The other half of the brief is equally firm: everyone must be able to turn any kind of notification off, easily, without turning off the app.
+People should open Gallery more often: a new memory, new photos in a space someone shares with them, a cleanup waiting, a backup that failed. Each is a reason to come back, so the apps should say so. Equally firm: everyone must be able to decide whether and when they are notified, per kind and per space, and turn any of it off without turning off the app.
 
 Success: people who allow notifications open the app more often, and the notifications are rare and relevant enough that few of them turn them off again.
 
 ## Goals
 
-- A Notifications screen on iOS and Android with one switch per kind of notification.
-- Per-space control over new-photo notifications.
-- "Seen in one place, quiet everywhere": a notification read in the web's bell never fires on the phone, and one opened or dismissed on the phone is marked read on the server (and so disappears from the web bell and from the user's other phones).
-- Opting out is possible at the moment of annoyance: from the notification itself, not only from settings.
+- A Notifications screen on iOS and Android: one control per kind, per space, how often (memories), and when (delivery hours).
+- "Seen in one place, quiet everywhere": a notification read in the web's bell or by opening the thing it is about never fires on a phone; one opened or dismissed on a phone is marked read on the server and disappears from the web bell and the user's other phones.
+- Opting out at the moment of annoyance: "Turn off" and "Mute for a week" on the notification itself.
+- New kinds of notification can be added later without a migration per kind, and older apps stay correct when a newer server adds one.
 
 ## Non-goals
 
-- Real-time push (APNs / FCM, a relay service). Notifications arrive when the OS next gives the app background time: on iOS that can be hours. The owner accepted this on 2026-12-14. Nothing here should make adding push later harder.
-- Web settings for these notifications in the first version (the web bell shows the rows; it does not configure them).
+- Real-time push (APNs / FCM, a relay). Notifications arrive when the OS next gives the app background time: iOS `BGTaskScheduler` refresh (it backs off up to 4 h), Android `JobScheduler` (every 6 h, hourly on a charger; `Schedule.kt`). Accepted by the owner. The device table below is where a push token goes later.
+- Web settings for these notifications in this version. The web bell shows the rows; it does not configure them. There is no "phone only, not the web bell" choice: when a user's phone is active, their web bell gets the same rows.
 - The Flutter app.
 
 ## Anti-goals (a failure even if it works)
 
-- Noise: one notification per photo, the same event twice, an event already seen on the web, a daily nag when there is nothing to do.
-- Changing the experience of users who never allowed notifications on a phone: no new rows in their web bell, no emails.
-- Breaking stock Immich apps or older Gallery apps that read `GET /notifications`.
-- A notification on a locked screen that shows a private file name or image the user could not otherwise see.
+- Noise: one notification per photo, the same event twice, a flood after days offline, an event already seen on the web or in the app, a daily nag about a standing backlog.
+- Changing anything for users who have no phone with notifications allowed: no rows in their web bell, no emails.
+- Breaking stock Immich clients or older Gallery apps.
+- Private details on a locked screen: names of people or spaces, file names, images.
 
 ## Kinds in the first version
 
-| Kind | Source | Default once the user allows notifications | Per space? |
+| Kind (`kind` key) | Source | Values | Default |
 | --- | --- | --- | --- |
-| New photos in a space | server | on | yes (on / off per space) |
-| Invited to a space | server | on | no |
-| New memory | server | once a week (user can pick daily, weekly or off) | no |
-| Daily cleanup reminder | server | off | no |
-| Backup failed | phone | on | no |
-| Backup completed | phone | off | no |
+| New photos in a space (`spaceNewAssets`) | server | on / off, plus per space: on / off / muted until | on; each space on |
+| Invited to a space (`spaceInvite`) | server | on / off | on |
+| New memory (`memory`) | server | daily / weekly / off | weekly |
+| Cleanup reminder (`cleanup`) | server | on / off | off |
+| Backup failed (`backupFailed`) | phone | on / off | on |
+| Backup completed (`backupCompleted`) | phone | on / off | off |
 
-Later (designed for, not built): new photos of a favourite person, people-review suggestions, storage low (phone or server quota), new server version, weekly "years ago". Also later: surfacing upstream's existing rows (album invite / album update, `AlbumInvite` / `AlbumUpdate`) on the phone.
+Later (the model below absorbs them without a migration): new photos of a favourite person (scoped per person), people-review suggestions, storage low, new server version, weekly "years ago", and upstream's own `AlbumInvite` / `AlbumUpdate` rows on the phone.
 
 ## Approaches considered
 
-- **A. Everything on the phone.** Background runs diff the synced data and post local notifications; settings per device. No server change and no version-mixing work, but the logic is written twice (Swift, Kotlin) and nothing ties phone and web together.
-- **B. The server decides, the phone delivers (chosen).** Server-known events become rows in Immich's existing per-user `notification` table (it has `readAt`, an unread filter and a web bell, `NotificationPanel.svelte`). The phone fetches unread rows in its background run, shows each once, and marks it read when opened or dismissed. Phone-only facts (backup) stay local notifications. Chosen by the owner because it de-duplicates across web and phones: read anywhere means quiet everywhere.
-- **C. Real push through a relay.** Rejected for now: delay is acceptable, and push needs Apple/Google credentials a self-hosted server cannot hold.
+- **A. Everything on the phone.** Background runs diff synced data and post local notifications; settings per device. No server work, but logic twice (Swift, Kotlin) and no link between phone and web.
+- **B. The server decides, the phone delivers (chosen).** Server-known events become rows in Immich's per-user `notification` table (it has `readAt`, an unread filter and the web bell). Phones fetch unread rows in their background runs and post them; reading anywhere marks the row read. Phone-only facts (backup) stay local. Chosen by the owner for the cross-device de-duplication.
+- **C. Real push through a relay.** Rejected for now: hours of delay are acceptable, and push needs Apple/Google credentials a self-hosted server cannot hold.
+
+## Control: whether and when
+
+| Control | Where it is stored | Scope |
+| --- | --- | --- |
+| Any notifications on this phone at all | OS permission | device |
+| Per kind (on/off, memory frequency) | server, `notification_preference` | account: same on every phone |
+| Per space (on / off / muted until a date) | server, `shared_space_member` | account |
+| Delivery hours (default 08:00–21:00 local) and memory hour (default 09:00) | phone | device |
+| Backup failed / completed | phone | device |
+| Android system controls | one channel per kind | device; the screen reads channel state and shows a kind turned off there as off, with a link to the system page |
+
+iOS has no per-kind system switch; the in-app controls are the only grain there. A per-kind "not on this phone" mute is left for later; the model allows it as a device-scoped value.
+
+The screen:
+
+```
+Notifications
+  Notifications on this phone ........ Allowed   [Open Settings]
+  Deliver between ................... 08:00 – 21:00
+  Spaces
+    New photos in a space ..................... [on]
+      Family [on] · Holidays 2026 [muted until 21 Dec] · Book club [off]
+    Invited to a space ........................ [on]
+  Memories
+    New memory ...................... [Weekly ▾]  (Daily · Weekly · Off)
+    Notify at ................................. 09:00
+  Cleanup
+    Cleanup reminder ......................... [off]
+  Backup (this phone)
+    Backup failed ............................. [on]
+    Backup completed ......................... [off]
+```
+
+"New photos in a space" is a master switch. While it is off, each space's bell on the space page and the per-space list show disabled with "Turned off in Notifications". When permission is denied, every switch shows disabled under the existing "Allow in Settings" row.
 
 ## Design
 
 ### Turning it on
 
-Nothing is created for a user until they allow notifications on a phone. The app asks for the system permission at a moment of value, not at first launch: after the first backup completes, or when the first memory appears (Android 13+ `POST_NOTIFICATIONS` is asked at the same moments). When the user allows, the app writes the default settings above to the server. Until then the server holds no settings row for the user and creates no Gallery notification rows for them, so web-only users see no change.
+- **New installs or users never asked:** the app asks for permission at a moment of value: after the first backup completes, or when the first memory appears. On iOS, provisional authorization (quiet delivery to Notification Center without a prompt) is used until then, so the first notifications can earn the full prompt. Options now include `.sound`; today's request (`FeatureBackup/System.swift:163`) asks only `[.alert, .badge]`.
+- **Existing installs where permission is already allowed** (every current backup user: the iOS app already requests it and Android declares `POST_NOTIFICATIONS`): on the first launch of the new version, the app registers the device and the defaults apply. A one-time in-app card says what Gallery will now notify about, with "Manage" opening the screen. This follows the owner's opt-out decision.
+- Registering is `POST` check-in of the device (below). The server stores no preference rows until a user changes something: an absent row means the default from the server's registry.
 
-The existing permission-only screen (`gallery-ios/Sources/FeatureSettings/NotificationScreen.swift`, Android's counterpart in `feature/settings`) grows into the full screen:
+### Server storage
 
-```
-Notifications
-  System permission ............. Allowed   [Open Settings]
-  Spaces
-    New photos in a space ...................... [on]
-      Family · Holidays 2026 · Book club   >     (per-space list)
-    Invited to a space ......................... [on]
-  Memories
-    New memory .............. [Weekly ▾]  (Daily · Weekly · Off)
-  Cleanup
-    Daily cleanup reminder ..................... [off]
-  Backup (this device)
-    Backup failed .............................. [on]
-    Backup completed ........................... [off]
-```
+All fork tables, keyed to Immich ids; their FKs are listed in `server/src/schema/gallery-upstream-fks.json`.
 
-When permission is denied, the switches are shown disabled under the existing "allow in Settings" row.
+- **`notification_device`**: `sessionId` (PK, FK `session.id` ON DELETE CASCADE), `platform`, `permission` (`allowed` / `provisional` / `denied`), `registeredAt`, `lastSeenAt`. Written by an explicit `POST` check-in on every background run and foreground start, which reports the OS permission. Signing out deletes the session and with it the device. A future push token is a column here.
+- **Eligibility:** the server creates Gallery rows for a user only if they have a device with permission `allowed` or `provisional` and `lastSeenAt` within 30 days. Web-only users, and users whose last phone was signed out, revoked or uninstalled, get nothing.
+- **`notification_preference`**: `(userId FK user.id CASCADE, kind text, value text, updatedAt)`, PK `(userId, kind)`. A row exists only for values the user changed. A server-side registry (`server/src/gallery/utils/notification-kinds.ts`) lists each kind with its allowed values and default. Adding a kind is a registry entry, not a migration.
+- **Per space:** two columns on the fork table `shared_space_member`: `notifyNewAssets boolean default true`, `notifyMutedUntil timestamptz null`. They are set through the existing caller-only `PATCH /shared-spaces/:id/members/me/preferences` (`shared-space.controller.ts`, `updateMemberPreferences`) and returned as optional fields of `SharedSpaceMemberResponseDto`. Never through `updateMember`, which editors can call on other members. A third column `notifiedUpTo timestamptz null` is the space watermark (below).
+- **`notification_state`**: `(userId, kind)` → `watermark timestamptz`, `data jsonb`, for the memory and cleanup producers.
+- **Endpoints** (fork controller under `server/src/gallery/`):
+  - `GET /gallery/notifications/preferences` returns `{ kinds: [{ kind, value, allowedValues, default }] }`.
+  - `PATCH` takes a partial map of kind to value. It is per key, so an older app never resets a kind it does not know.
+  - `POST /gallery/notifications/devices/check-in` takes `{ platform, permission }`.
+  - The capability is advertised as a server feature the apps already read (`ServerFacts`).
 
-Each space's page also gets a bell (New photos: on / off) that writes the same per-space setting.
+### Row format
 
-### Settings storage (server)
+Rows go into upstream's `notification` table with `type = Custom` and `data.gallery = { v: 1, kind, …target, expiresAt? }`, e.g. `{ "v": 1, "kind": "spaceNewAssets", "spaceId": "…", "actorIds": ["…"], "count": 23 }`. `title` and `description` hold an English rendering, which is what stock Immich web and older Gallery web show. `NotificationType` stays upstream's. No mobile client reads `/notifications` today, so no app is affected by the new rows until it learns the kinds.
 
-- User-level switches: a new fork table, e.g. `notification_setting` (`userId` FK to `user.id` ON DELETE CASCADE, one boolean per server-sourced kind except memories, `memoryFrequency` text `daily` | `weekly` | `off`, the watermarks `memoryNotifiedAt` and `cleanupRemindedAt`, `lastSeenAt`, `createdAt`/`updatedAt`). No row means "never allowed notifications on a phone": nothing is created. Rule 1: this is a fork table keyed to an Immich id, not a new key in upstream's `user_metadata`; its FK is listed in `server/src/schema/gallery-upstream-fks.json`.
-- Per-space switch: a new column on the fork table `shared_space_member`, e.g. `notifyNewAssets boolean default true`. It only matters when the user-level "New photos in a space" switch is on.
-- Endpoints: `GET` / `PUT` for the caller's settings, and the per-space switch on the caller's own membership. A fork controller under `server/src/gallery/`. A member can only change their own row.
-- Backup switches are device facts and stay in the app's local settings.
+Producers create rows and emit upstream's `on_notification` socket event, so an open web bell refreshes.
 
-### Creating rows (server)
+### Producers (server)
 
-All rows go into upstream's `notification` table with `type = Custom` and the Gallery kind in `data`, e.g. `{ "gallery": { "kind": "spaceNewAssets", "spaceId": "…", "actorId": "…", "count": 23 } }`. `title` and `description` hold an English rendering. Why `Custom`: stock Immich web and apps, and older Gallery apps, decode it and show the title and text; a new enum value would be a type they cannot decode (rule 2). `NotificationType` stays upstream's.
+- **New photos in a space.**
+  - Fork listeners on space asset additions with a human actor (adding assets; linking or contributing an album) queue one debounced job per space (delay about 5 minutes, re-armed on each add, and a maximum wait of 30 minutes from the first pending add). External-library scans into library-linked spaces and face-match auto-adds do not notify.
+  - When the job fires, it goes through each member who is eligible, has the kind on, has the space on and is not muted. It counts assets added by people other than that member since `greatest(notifiedUpTo, lastViewedAt)`. The count uses a variant of `getNewAssetCount` (`shared-space.repository.ts`) without its library arm, with deleted assets already excluded. When the count is 0 it writes nothing (the member has already looked). Otherwise it writes one row and sets `notifiedUpTo`.
+  - Text: "Anna added 23 photos to Family" or "Anna and 2 others…". Rows are never edited after they are written.
+- **Opening a space marks it seen.** Where `lastViewedAt` is stamped, the user's unread `spaceNewAssets` rows for that space are marked read. Looking at the space on the web or on any phone silences the notification everywhere.
+- **Invited to a space.** When a member is added: one row for them, if they are eligible and the kind is on.
+- **Membership and deletion.** When a member is removed or a space deleted, that user's unread rows for the space are marked read (not deleted, so the phones withdraw them cleanly).
+- **New memory.** A daily job, separate from generation. Generation only prepares today −3 to +3 days (`memory.service.ts`, `DAYS = 3`), on UTC day boundaries.
+  - `daily`: one row each day that has a visible memory.
+  - `weekly`: one row on the first day at least 7 days after the `memory` watermark that has a visible memory, naming that day's richest one (most assets, then most years back).
+  - The row carries `memoryId`, `showAt` and `hideAt`; `expiresAt = hideAt`. Copy for birthday memories does not say "today", since they show 3 days early.
+- **Cleanup reminder.** A daily job counts each cleanup queue with the defaults the apps' cleanup screen uses (`cleanup.repository.ts` `countQueue`). The last counts are kept in `notification_state.data`. A row is written only when a queue grew since the last reminder: "12 new photos to tidy up". A previous unread reminder is marked read when a new one is written. At most one a day.
+- **Retention.** A fork job deletes Gallery rows read more than 7 days ago and unread ones past `expiresAt` or older than 30 days. Upstream's own cleanup never removes a row read long ago (`notification.repository.ts:22-26`), and these rows are more frequent than upstream's. No upstream edit.
 
-- **New photos in a space.** When assets are added to a space (`SharedSpaceService.addAssets`, album links into a space, and any other path that adds assets to a space), queue a debounced job per (space, recipient), following upstream's album-update pattern (`removeJob` + delayed `queue` in `notification.service.ts`). When it fires it writes one row summarising everything added since the recipient's last row for that space: "Anna added 23 photos to Family" (or "Anna and 2 others…"). Recipients: members other than the adder whose user-level switch and per-space switch are on. Rows are never edited after they are written: each batch is a new row, and the phone collapses a space's unread rows into one notification (see Delivering). Only paths with a human actor notify: adding assets, linking or contributing an album. External-library scans into library-linked spaces (`shared_space_library`) and face-match auto-adds do not notify in this version.
-- **Invited to a space.** When a member is added, one row for them if their switch is on.
-- **New memory.** A daily job, separate from generation (`memory.service.ts` prepares memories days ahead, each with `showAt`/`hideAt` on UTC day boundaries, so the notification keys on `showAt`, not on the generation run). For `daily` users: one row on each UTC day that has memories becoming visible. For `weekly` users (the default): one row per 7 days, on the day in the coming week whose visible memories are richest (most assets, then most years back), chosen from the memories already prepared; `memoryNotifiedAt` keeps it to one per week. The row names the best memory ("5 years ago today: 48 photos") and deep-links to it. All memory types count.
-- **Daily cleanup reminder.** A daily job writes one row per opted-in user when the cleanup queues (`server/src/gallery/services/cleanup.service.ts`) gained items since that user's last reminder: "12 new photos to tidy up". The queues are standing backlogs that are rarely empty, so reminding on the backlog itself would nag every day; the watermark (`cleanupRemindedAt` on `notification_setting`) prevents that. At most one per day; an unread previous reminder is deleted when a new one is written.
+### Delivering (phones)
 
-No emails are sent for any of these.
-
-### Delivering on the phone
-
-- **Phone liveness.** Every background run and foreground start calls the settings `GET`, which stamps `lastSeenAt` on the user's `notification_setting` row. The server creates no rows for a user whose `lastSeenAt` is older than 30 days, so someone who uninstalled the app or revoked permission stops filling their web bell. A second phone that is allowed notifications writes defaults only when no row exists; it never resets another phone's choices. When a phone sees permission revoked, it stops polling (and so stops stamping).
-- The background runs the apps already have (iOS `BGTaskScheduler` in `gallery-ios/Sources/FeatureBackup/System.swift`; Android WorkManager in `app/.../background/AndroidJobs.kt`) also call `GET /notifications?unread=true`, keep the rows whose `data.gallery.kind` the app knows, and post one local notification for each row not posted before. The app stores the ids it has posted.
-- Unread space rows for the same space collapse into one notification (iOS: same identifier per space, `threadIdentifier` = space; Android: tag = space id with `setOnlyAlertOnce`), its text summing the rows ("Anna and Tom added 40 photos to Family"). A later batch updates that notification silently; it alerts again only once the previous one was opened or dismissed. Opening, dismissing or "Turn off" marks every row behind it read.
-- Text is rendered on the phone from `data` in the user's app language; the server's English `title` is the fallback.
-- Opening the notification deep-links to its target (the space, the memories, cleanup) and marks the row read (`PUT /notifications/{id}` with `readAt`). Dismissing it also marks it read (iOS: a category with `customDismissAction`; Android: `deleteIntent`).
-- Each notification has a "Turn off" action that turns off that kind (for a space: that space) and marks the row read.
-- On each run, and when the app comes to the foreground, notifications already posted whose rows are now read or gone are withdrawn (iOS `removeDeliveredNotifications`, Android `cancel`), so reading on the web clears the phone.
-- Android: one notification channel per kind, so the system's per-channel switches also work. The existing backup channels keep their ids.
-- Lock screen: show text only, never a thumbnail and never a file name.
+- **Hook:** iOS `alsoRun` in `CoreBackup/BackgroundBackup.swift`; Android's `JobScheduler` jobs (`app/.../background/AndroidJobs.kt`). Each run: check in, fetch preferences, fetch `GET /notifications?unread=true&type=Custom`, keep known `kind`s.
+- **No floods:**
+  - The phone posts only rows created after this device registered and within the last 3 days, and skips rows past `expiresAt`.
+  - When more than 5 qualify, it posts one summary ("5 updates in Gallery") that opens the app.
+  - Older rows stay in the web bell.
+  - The posted-id store is kept per account and cleared on sign-out, when the phone also withdraws everything it posted.
+- **Timing:** rows that arrive outside the delivery hours are held until the window opens. Memory rows are scheduled for the memory hour (`UNCalendarNotificationTrigger`; `AlarmManager` on Android), so a weekly memory does not arrive at 3 a.m. UTC.
+- **Collapsing:** a space's unread rows collapse into one notification. On iOS it uses the same identifier and `threadIdentifier`; on Android, tag = space id with `setOnlyAlertOnce`. The text sums them ("Anna and Tom added 40 photos to Family"), and a later batch updates it silently.
+- **Actions:**
+  - Opening deep-links to the space, memory or cleanup.
+  - "Turn off" sets the kind off (for a space notification, that space).
+  - "Mute for a week" (spaces) sets `notifyMutedUntil`.
+  - Opening, dismissing or either action marks every row behind the notification read.
+  - A 403/404 on a deep link marks the row read and shows the "no longer available" state.
+- **Marking read:**
+  - `PUT /notifications` with the ids, through a local outbox flushed on the next run or foreground.
+  - A 4xx on a batch falls back to per id, and a 4xx on one id counts as done.
+  - Dismiss handlers run briefly and possibly offline; "Clear All" and auto-expiry may never report. Dismissing therefore does not guarantee the row is marked read. Accepted.
+- **Withdrawing:** on every run and foreground, notifications whose rows are now read or gone are withdrawn (iOS `removeDeliveredNotifications`, Android `cancel`). Two phones may both show a row until the second one's next run. Accepted.
+- **iOS** has no `UNUserNotificationCenterDelegate` today. The delegate, categories with `customDismissAction`, cold-launch deep links and `willPresent` (do not show a banner for the space the user is looking at) are new work.
+- **Lock screen:**
+  - Android: `VISIBILITY_PRIVATE` with a generic `publicVersion` ("New photos in a space").
+  - iOS: `hiddenPreviewsBodyPlaceholder`, with the content relying on "Show Previews: When Unlocked".
+  - No thumbnails and no file names anywhere.
+- **Text** is rendered on the phone from `data.gallery` in the app language; the row's English `title` is the fallback.
+- **Android channels:** one per kind; the existing backup channels keep their ids.
 
 ### Backup (phone only)
 
-The existing backup notices (`BackupNotifications.kt`, iOS equivalent) gain two switches: "Backup failed" (on) and "Backup completed" (off). They are local notifications and never create server rows.
+The existing backup notices (`BackupNotifications.kt`, the iOS equivalent) gain the two switches. They stay local and never create server rows.
 
-## Where it lands
+### Web
 
-The server half (table, column, endpoints, producers, capability flag, revert and matrix tests) goes to `main` as its own PR: it creates nothing until an app writes a settings row, so it is safe to ship ahead of the apps. The app halves land on `feat/native-apps`. (Builder's call; owner may override.)
+One hook line in the `default:` branch of the click handler in `NotificationPanel.svelte` calls `web/src/lib/gallery/notifications.ts`. It deep-links from `data.gallery` and renders the text through the i18n overlay, falling back to `title`. Today a `Custom` row's click only marks it read.
 
 ## Versions and compatibility (rule 6)
 
-- **New app, older Gallery server or stock Immich:** the server does not advertise the feature (a new entry in the capabilities the apps already read, e.g. `ServerFacts`), so the app shows only the Backup section. It fails closed: no settings calls, no polling.
-- **Older Gallery app, new server:** the old app never writes a settings row, so nothing is created for users who only use it. A user with both an old and a new phone gets rows; the old app does not deliver them, and the web bell shows them as `Custom` notifications.
-- **Stock Immich clients:** `Custom` rows are shown as plain notifications with title and text; nothing fails to decode.
-- **Web:** the bell shows the rows; marking them read there silences the phone.
+- **New app, older Gallery server or stock Immich:** no capability, so only the Backup section shows. No check-in, no polling.
+- **Older Gallery app, new server:** it never checks in, so nothing is created for users who only use it.
+- **Newer server adds a kind an app does not know:** the preferences `GET` lists it, and the app ignores it. Its rows reach that user's web bell and the phones that know the kind; older phones drop them. The kind's default comes from the registry. A user cannot change it from an app that does not know it, which is acceptable because that app never shows it.
+- **Stock Immich web:** `Custom` rows show as plain notifications with the English title.
+- **Same user on web and phone:**
+  - Opening the space or memory, or reading the row in the bell, marks the row read, and the phone withdraws or never posts it.
+  - Opening or dismissing on the phone marks the row read, and the bell drops it on its next fetch. (Upstream's `update` emits no socket event, so an open bell is stale until refetched. Accepted.)
 
 ## Switching back to Immich (rule 3)
 
-`scripts/revert-to-immich.sql` drops `notification_setting`, drops `shared_space_member.notifyNewAssets` with the table it lives on (already fork), and deletes `notification` rows whose `data` carries a `gallery` key. The new migrations' `down()` drop the table and column; there is nowhere upstream to move notification settings back to.
+`scripts/revert-to-immich.sql`:
+- drops `notification_device`, `notification_preference` and `notification_state`;
+- drops the `shared_space_member` columns along with that fork table;
+- deletes `notification` rows where `data ? 'gallery'`.
+
+Each migration's `down()` drops what it added: there is nowhere upstream to move notification settings back to.
 
 ## Tests that must exist
 
-- Server unit tests for each producer: debounce and merge of space rows, recipients exclude the adder and opted-out members, one memory row per day, no cleanup row when empty.
-- An enumerating medium matrix (rule 7) for the settings writes: actor (each space role, non-member, server admin who is not a member) x operation (read/write own user settings, set own per-space switch, set another member's per-space switch). Only the member themself may change their row.
-- A medium test that every recipient of a space row can see the space (no row for a removed member).
-- Revert spec covers the new table, column and rows.
-- App tests: deduplication of posted ids, withdrawal of read rows, "Turn off" action, capability gating against an older server.
+- **Server unit tests:**
+  - debounce and max-wait;
+  - counting since `greatest(notifiedUpTo, lastViewedAt)`, with zero writing nothing;
+  - library and face-match adds not notifying;
+  - weekly memory spacing;
+  - cleanup reminding only on growth;
+  - eligibility via devices;
+  - retention.
+- **Enumerating medium matrix (rule 7)** over:
+  - actor: each space role, non-member, removed member, server admin who is not a member;
+  - settings: kind on/off, space on/off/muted, device eligible or not;
+  - event: add assets, link album, library scan, invite, preference writes on your own and another member's row.
+
+  It asserts the rows written and the preference rows changed, snapshots the grid, and is mutation-checked once with the membership filter removed.
+- **Revert spec:** covers the new tables, columns and rows.
+- **App tests:**
+  - flood cap and summary;
+  - per-account posted ids and sign-out withdrawal;
+  - collapsing;
+  - the outbox with 4xx handling;
+  - withdrawing read rows;
+  - "Turn off" and "Mute for a week";
+  - delivery-hours holding;
+  - capability gating against an older server.
 
 ## Left to the builder
 
-- Exact table and column names, the capability name, and the debounce window (upstream's album update uses a short delay; a few minutes is a reasonable start).
-- Where the space bell sits on each platform's space page.
-- How many posted ids the apps keep, and for how long.
-- Copy for each kind (English in `i18n/gallery/en.json` plus the nine maintained locales).
+- Exact table, column, capability and endpoint names; the debounce delay; the weekly memory "richest" tie-breaks.
+- Where the space bell sits on each platform's space page; the one-time card's design.
+- How long posted ids are kept.
+- Copy for each kind: English in `i18n/gallery/en.json` plus the nine maintained locales, used by web and both apps.
 
 ## Decisions and their reasons
 
-- Memories notify weekly by default, with a per-user choice of daily, weekly or off: a library of a few years has an "On this day" memory almost every day, and a daily default would nag. (Owner, 2026-12-14.)
-- Opt-out after permission rather than opt-in per kind: the point is reach, and the system permission prompt is the real consent. (Owner, 2026-12-14.)
-- Server rows plus phone delivery (B) rather than phone-only (A): de-duplication across web and phones. (Owner, 2026-12-14.)
-- No push in this version: delay of hours is acceptable. (Owner, 2026-12-14.)
-- Per-space setting is on / off only. "Only when I'm in them" was dropped for now: the server has no reliable notion of which person in a space is the viewer. (Builder's call during design.)
-- Server rows are immutable; the phone collapses a space's rows into one notification. Avoids the phone missing an edited row (`NotificationDto` has no `updatedAt`). (Builder's call.)
-- Cleanup reminds only on new items since the last reminder, not on the standing backlog. (Builder's call.)
-- Only human-actor adds notify; library scans and face-match auto-adds do not. (Builder's call.)
-- Rows stop after 30 days without a phone checking in (`lastSeenAt`). (Builder's call.)
-- `Custom` type with a `data.gallery.kind` payload, so no upstream enum changes and stock clients decode every row. (Builder's call during design.)
+- **Opt-out after permission, rather than opt-in per kind:** the point is reach, and the system permission prompt is the real consent. Existing installs that already allowed it get the defaults plus a one-time card. (Owner, 2026-12-14; the card is the builder's call.)
+- **Server rows plus phone delivery (B):** de-duplication across web and phones. (Owner.)
+- **No push in this version:** delay of hours is acceptable. (Owner.)
+- **Memories weekly by default, daily or off by choice:** a library of a few years has a memory almost every day. (Owner.)
+- **Keyed preference table plus a kind registry, instead of a column per kind:** new kinds without migrations, and partial writes so older apps never reset newer kinds. (Review.)
+- **A device table keyed by session:** eligibility per phone, clean sign-out, and a home for push tokens later. (Review.)
+- **Delivery hours and memory hour stored per device, not on the server:** they depend on where the phone is. (Builder's call.)
+- **Per-space control is on/off plus mute-until, reusing the caller-only member-preferences endpoint.** "Only when I'm in them" is dropped: the server has no reliable notion of which person in a space is the viewer. (Builder's call.)
+- **Rows are immutable; the phone collapses a space's rows.** `NotificationDto` has no `updatedAt`, so an edited row would go unseen. (Builder's call.)
+- **Opening a space marks its rows read:** "seen" means seen, wherever. (Review.)
+- **Cleanup reminds only when a queue grew:** the queues are standing backlogs. (Builder's call.)
+- **Only adds with a human actor notify:** library scans and face-match auto-adds do not. (Builder's call.)
+- **`Custom` type with a versioned `data.gallery` payload:** no upstream enum change. (Builder's call.)
+- **The server half lands on `main` first:** it creates nothing until a device checks in. The apps land on `feat/native-apps`. (Builder's call; owner may override.)
