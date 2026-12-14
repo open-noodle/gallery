@@ -22,6 +22,9 @@ public protocol BackgroundSystem: Sendable {
 
   /// Network, power and what the user allows, in plain words for the log.
   func conditions() -> String
+
+  /// A run while no screen of the app was up sent `uploaded` photos: said if the user asked for it (Backup completed).
+  func completed(_ uploaded: Int)
 }
 
 /// What the system gave a run. `finish` tells it that it is over.
@@ -263,6 +266,7 @@ public final class BackgroundBackup: BackgroundBackups {
       end = RunEnd(.failed, "\(type(of: error))")
     }
     if wasExpired(kind, id) { end = RunEnd(.expired) }
+    if result.uploaded > 0, foreground.value == false { system.completed(result.uploaded) }
     if let run {
       do {
         try await journal.runEnded(run, end, result, now: now)

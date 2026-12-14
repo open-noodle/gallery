@@ -55,6 +55,8 @@ public struct ServerFeatures: Hashable, Codable, Sendable {
   public var dataSaverVideo: Bool?
   /// `POST /assets/raw`, which the upload extension needs. Absent on older Gallery servers and stock Immich: 9b uploads.
   public var rawUpload: Bool?
+  /// Device check-in, the notification settings and the rows of Gallery's notifications. Absent: only backup's own notices.
+  public var galleryNotifications: Bool?
 
   public init(passwordLogin: Bool? = nil, oauth: Bool? = nil, syncRequestTypes: Set<String>? = nil) {
     self.passwordLogin = passwordLogin
@@ -76,6 +78,7 @@ public struct ServerFeatures: Hashable, Codable, Sendable {
     spatialScene = box.lenient(Bool.self, .spatialScene)
     dataSaverVideo = box.lenient(Bool.self, .dataSaverVideo)
     rawUpload = box.lenient(Bool.self, .rawUpload)
+    galleryNotifications = box.lenient(Bool.self, .galleryNotifications)
   }
 }
 
@@ -155,6 +158,7 @@ public struct ServerFacts: Hashable, Codable, Sendable {
     if syncs("SharedSpaceAlbumsV1") { available.insert(.spaceAlbums) }
     // Only a server that declares the folders has them: 5.1 takes the calls' neighbours and answers 404 to these.
     if features.syncRequestTypes?.contains("SharedSpaceAlbumFoldersV1") == true { available.insert(.spaceAlbumFolders) }
+    if features.galleryNotifications == true { available.insert(.galleryNotifications) }
     return Capabilities(available, loaded: true)
   }
 

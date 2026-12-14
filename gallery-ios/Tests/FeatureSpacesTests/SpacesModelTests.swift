@@ -750,3 +750,76 @@ struct SpacesListSearchTests {
     }
   }
 }
+
+/// The viewer's notifications for one space, kept by the server.
+private final class Bells: NoticeSettingsPort, @unchecked Sendable {
+  let s = Mutex((available: true, master: "on", space: SpaceNotice(id: id(1), name: "Family", isOn: true, mutedUntil: nil), writes: [String](), refuses: false, looking: [RemoteId?]()))
+  var isAvailable: Bool { s.withLock { $0.available } }
+  func preferences() async throws -> [NoticePreference] {
+    [NoticePreference(kind: "spaceNewAssets", value: s.withLock { $0.master }, allowed: ["on", "off"], standard: "on")]
+  }
+  func set(_: String, _: String) async throws -> [NoticePreference] { [] }
+  func spaces() async throws -> [SpaceNotice] { [s.withLock { $0.space }] }
+  func space(_: RemoteId) async throws -> SpaceNotice? { s.withLock { $0.space } }
+  func setSpace(_ id: RemoteId, isOn: Bool, mutedUntil: Int64?) async throws {
+    try s.withLock { s in
+      s.writes.append("\(isOn) \(mutedUntil.map(String.init) ?? "-")")
+      if s.refuses { throw AppError.offline }
+    }
+  }
+  func looking(at space: RemoteId?) { s.withLock { $0.looking.append(space) } }
+}
+
+/// The bell on a space's page: on or off, what mutes it, and Notifications' switch above it.
+@MainActor
+struct SpaceBellTests {
+  private func page(_ bells: Bells?, _ body: @MainActor (SpacePageModel) async throws -> Void) async throws {
+    let desk = Desk()
+    desk.one.set(makeSpace(1, "Family"))
+    var ports = desk.ports
+    ports.notices = bells
+    let model = SpacePageModel(id(1), ports)
+    try await running { await model.run() } _: { try await body(model) }
+  }
+
+  /// An older Gallery or stock Immich: no bell.
+  @Test func noBellWithoutTheServersNotifications() async throws {
+    let bells = Bells()
+    bells.s.withLock { $0.available = false }
+    try await page(bells) { model in
+      try await eventually { model.space != nil }
+      try await Task.sleep(for: .milliseconds(100))
+      #expect(model.bell == nil)
+    }
+    try await page(nil) { model in
+      try await eventually { model.space != nil }
+      #expect(model.bell == nil)
+    }
+  }
+
+  @Test func theBellRingsOrNotAndAnswersAtOnce() async throws {
+    let bells = Bells()
+    bells.s.withLock { $0.space.mutedUntil = 5_000_000_000_000 }
+    try await page(bells) { model in
+      try await eventually { model.bell != nil }
+      #expect(model.bell?.isMuted(at: 1_000) == true && model.bell?.rings(at: 1_000) == false)
+      #expect(bells.s.withLock { $0.looking } == [id(1)], "its notification goes while the page is up")
+      #expect(await model.ring(true) == nil)
+      #expect(model.bell?.rings(at: 1_000) == true, "turned on, no longer muted")
+      bells.s.withLock { $0.refuses = true }
+      #expect(await model.ring(false) != nil)
+      #expect(model.bell?.isOn == true, "back when the server refuses")
+      #expect(bells.s.withLock { $0.writes } == ["true -", "false -"])
+    }
+    try await eventually("and shows again once the page is gone") { bells.s.withLock { $0.looking }.last == .some(nil) }
+  }
+
+  @Test func offInNotificationsEveryBellIsOff() async throws {
+    let bells = Bells()
+    bells.s.withLock { $0.master = "off" }
+    try await page(bells) { model in
+      try await eventually { model.bell != nil }
+      #expect(model.bell?.isMasterOn == false && model.bell?.rings(at: 0) == false)
+    }
+  }
+}

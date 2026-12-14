@@ -20,12 +20,20 @@ public final class SystemBackground: BackgroundSystem, BackupDevice {
   public let facts = LiveValue(SystemFacts())
   private static let staleNotice = "backup.stale"
   private static let sessionNotice = "backup.session.ended"
+  private static let completedNotice = "backup.completed"
+  /// What the user chose to be told (Settings > Notifications, Backup): until the app says, as the defaults.
+  private let choices = Mutex<@Sendable () -> AppSettings>({ AppSettings() })
 
   public init(strings: Strings, bundle: String = Bundle.main.bundleIdentifier ?? "gallery") {
     prefix = bundle + "."
     self.strings = strings
     early = EarlyRuns(began: { $0.began($1, $2) }, expired: { $0.expired($1) }, needed: { [start] in start.call() })
   }
+
+  /// Where Backup failed and Backup completed are read, each time a notice would be posted.
+  public func noticesFollow(_ settings: @escaping @Sendable () -> AppSettings) { choices.withLock { $0 = settings } }
+
+  private func allows(_ notice: BackupNotice) -> Bool { notice.isAllowed(by: choices.withLock { $0 }()) }
 
   /// Called when the system hands over a task before the backup is there: the app builds it then, with no screen up.
   public func whenNeeded(_ call: @escaping @Sendable () -> Void) { start.set(call) }
@@ -111,7 +119,7 @@ public final class SystemBackground: BackgroundSystem, BackupDevice {
   public func remind(at: Int64?) {
     let center = UNUserNotificationCenter.current()
     center.removePendingNotificationRequests(withIdentifiers: [Self.staleNotice])
-    guard let at else { return }
+    guard let at, allows(.failed) else { return }
     let content = UNMutableNotificationContent()
     content.title = strings(S.backup_background_stale_title)
     content.body = strings(S.backup_background_stale_body)
@@ -123,7 +131,7 @@ public final class SystemBackground: BackgroundSystem, BackupDevice {
   /// At once, in the words of the backup page.
   public func sessionEnded(_ isShown: Bool) {
     let center = UNUserNotificationCenter.current()
-    guard isShown else {
+    guard isShown, allows(.failed) else {
       center.removePendingNotificationRequests(withIdentifiers: [Self.sessionNotice])
       center.removeDeliveredNotifications(withIdentifiers: [Self.sessionNotice])
       return
@@ -132,6 +140,14 @@ public final class SystemBackground: BackgroundSystem, BackupDevice {
     content.title = strings(S.backup_say_nothing)
     content.body = strings(S.backup_detail_session_ended)
     center.add(UNNotificationRequest(identifier: Self.sessionNotice, content: content, trigger: nil))
+  }
+
+  public func completed(_ uploaded: Int) {
+    guard uploaded > 0, allows(.completed) else { return }
+    let content = UNMutableNotificationContent()
+    content.title = strings(S.notify_kind_backup_completed)
+    content.threadIdentifier = "backup"
+    UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.completedNotice, content: content, trigger: nil))
   }
 
   public func conditions() -> String {
@@ -160,7 +176,7 @@ public final class SystemBackground: BackgroundSystem, BackupDevice {
 
   public func askForNotices() async {
     if facts.value.notices == .denied { return openSettings() }
-    _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge])
+    _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])
     await refresh()
   }
 }

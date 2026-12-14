@@ -18,6 +18,8 @@ final class FakeBackground: BackgroundSystem {
     var cancelled = 0
     /// Each time the notice that the server ended the session is shown (true) or taken away (false).
     var sessionEnded: [Bool] = []
+    /// What each run that sent photos without a screen up said it sent.
+    var completed: [Int] = []
   }
 
   let state = Mutex(State())
@@ -55,6 +57,8 @@ final class FakeBackground: BackgroundSystem {
   func sessionEnded(_ isShown: Bool) { state.withLock { $0.sessionEnded.append(isShown) } }
 
   func conditions() -> String { "fake" }
+
+  func completed(_ uploaded: Int) { state.withLock { $0.completed.append(uploaded) } }
 }
 
 final class FakeExecution: Execution {
@@ -151,6 +155,22 @@ struct BackgroundBackupTests {
       #expect(rig.cloud.uploads.count == 3 && rig.system.files.isEmpty)
       #expect(rig.cloud.state.withLock { $0.most } == 1)
       #expect(try await runs(app).first?.uploaded == 3)
+    }
+  }
+
+  /// Backup completed (slice 7): a run without a screen up that sent photos says how many; one that sent none, or one while the
+  /// app is in front, says nothing. Whether the user wants to hear it is the system's half to decide.
+  @Test func aRunThatSentPhotosWithoutAScreenSaysHowMany() async throws {
+    try await rig(["a.HEIC", "b.HEIC"]) { rig, app, background async throws in
+      #expect(try await run(background, .processing))
+      #expect(rig.jobs.now.completed == [2])
+      #expect(try await run(background, .processing))
+      #expect(rig.jobs.now.completed == [2], "nothing more was sent")
+      app.phone.add("c.HEIC")
+      try await app.scan()
+      app.foreground.set(true)
+      #expect(try await run(background, .processing))
+      #expect(rig.jobs.now.completed == [2], "the app was in front")
     }
   }
 

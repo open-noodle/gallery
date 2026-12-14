@@ -9,6 +9,8 @@ public enum Capability: CaseIterable, Sendable {
   case spaceAlbumFolders
   /// Photos that only a PIN shows, from Immich 1.133 on.
   case lockedFolder
+  /// The server writes Gallery notifications for this account's phones and keeps their settings. Declared only.
+  case galleryNotifications
 }
 
 /// Absent means "no" and "not known yet" alike, so a control is hidden until the server says otherwise. `loaded` tells the
