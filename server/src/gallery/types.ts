@@ -200,6 +200,10 @@ export type GalleryJobItem =
 
   // Mobile notifications: new photos in a space
   | { name: JobName.SpaceNewAssetsNotify; data: ISpaceNewAssetsNotifyJob }
+  // Mobile notifications: the daily producers and retention
+  | { name: JobName.MemoryNotify; data?: IBaseJob }
+  | { name: JobName.CleanupNotify; data?: IBaseJob }
+  | { name: JobName.NotificationRetention; data?: IBaseJob }
 
   // Shared Space Album Grant Reconciliation
   | { name: JobName.SharedSpaceAlbumGrantReconcile; data: ISharedSpaceAlbumGrantReconcileJob }

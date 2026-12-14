@@ -1,0 +1,34 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`memory and cleanup notifications: recipient × setting × producer (rule 7) > grid snapshot 1`] = `
+{
+  "cleanup / kind-off": {
+    "admin": "-",
+    "owner": "-",
+    "partner": "-",
+    "space-member": "-",
+    "stranger": "-",
+  },
+  "cleanup / kind-on": {
+    "admin": "-",
+    "owner": "row",
+    "partner": "-",
+    "space-member": "-",
+    "stranger": "-",
+  },
+  "memory / kind-off": {
+    "admin": "-",
+    "owner": "-",
+    "partner": "-",
+    "space-member": "-",
+    "stranger": "-",
+  },
+  "memory / kind-on": {
+    "admin": "-",
+    "owner": "row",
+    "partner": "-",
+    "space-member": "-",
+    "stranger": "-",
+  },
+}
+`;

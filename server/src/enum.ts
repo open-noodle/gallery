@@ -1115,6 +1115,10 @@ export enum JobName {
 
   // Mobile notifications: the debounced new-photos pass of one space
   SpaceNewAssetsNotify = 'SpaceNewAssetsNotify',
+  // Mobile notifications: the daily memory and cleanup producers, and retention of their rows
+  MemoryNotify = 'MemoryNotify',
+  CleanupNotify = 'CleanupNotify',
+  NotificationRetention = 'NotificationRetention',
 
   // Shared Space Album Grant Reconciliation
   SharedSpaceAlbumGrantReconcile = 'SharedSpaceAlbumGrantReconcile',

@@ -260,6 +260,11 @@ Fixed so the server and both apps can be built in parallel. Every field is addit
 - **Rows are immutable; the phone collapses a space's rows.** `NotificationDto` has no `updatedAt`, so an edited row would go unseen. (Builder's call.)
 - **Opening a space marks its rows read:** "seen" means seen, wherever. (Review.)
 - **Cleanup reminds only when a queue grew:** the queues are standing backlogs. (Builder's call.)
+  - The first run for a user only stores the counts; it never notifies.
+  - The stored counts are those of the last reminder, lowered on each later run to where the user tidied, so photos that arrive after tidying count as new. `queues` holds the growth of each queue that grew, and `newCount` their sum.
+  - The counts use the filters the apps' cleanup screen starts with: blurry at balanced strictness, every reason, faces hidden; space hogs videos from 100 MiB (the apps' default, where the server's own default is every type).
+- **Memory rows name only memories that started showing after the last memory row:** a birthday memory shows for four days and must not be announced on each of them. Memories with no `showAt`, with no photo left on the timeline, of a type the user or the admin turned off, or of a user who turned memories off, are never named. (Builder's call.)
+- **The daily jobs ride the nightly run** (`QueueService.handleNightlyJobs`, one call into `src/gallery/utils/notification-jobs.ts`) and are not behind an admin nightly-task switch: each user chooses per kind, and retention removes only Gallery rows. (Builder's call.)
 - **Only adds with a human actor notify:** library scans and face-match auto-adds do not. (Builder's call.)
 - **`Custom` type with a versioned `data.gallery` payload:** no upstream enum change. (Builder's call.)
 - **One branch for server, web and apps:** the native apps are on `main` since #1393, so the whole feature is one PR. The server half is still safe on its own: it creates nothing until a device checks in. (Builder's call.)
