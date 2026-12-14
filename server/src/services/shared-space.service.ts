@@ -74,6 +74,11 @@ import {
   type ServerMemberPermissionSettings,
   type SpaceMemberPermissionSettings,
 } from 'src/gallery/utils/space-member-management.js';
+import {
+  SPACE_SEEN_KINDS,
+  notifySpaceInvite,
+  queueSpaceNewAssetsNotifications,
+} from 'src/gallery/utils/space-notifications.js';
 import { frameTimeForPlayer } from 'src/gallery/utils/video-faces.js';
 import { AlbumAssetCount } from 'src/repositories/album.repository.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
@@ -551,7 +556,13 @@ export class SharedSpaceService extends BaseService {
     // Capture the space's linked albums BEFORE the cascade delete removes the link rows,
     // so the post-commit reconcile can target them.
     const affectedAlbumIds = (await this.sharedSpaceRepository.getLinkedAlbumIds(id)) ?? [];
+    const members = await this.sharedSpaceRepository.getMembers(id);
     await this.sharedSpaceRepository.remove(id);
+    // Read, not deleted: the phones withdraw what they showed about the space.
+    await this.spaceNotificationRepository.markSpaceRowsRead(
+      members.map(({ userId }) => userId),
+      id,
+    );
     await this.queueAlbumGrantReconcile(affectedAlbumIds);
     await this.queueSpacePersonMetadataBackfill();
   }
@@ -644,6 +655,9 @@ export class SharedSpaceService extends BaseService {
       });
     }
     await this.queueSpaceIdentityReconciliation({ spaceId, userId: dto.userId });
+    if (space) {
+      await this.notifySpaceInvite(auth, { id: space.id, name: space.name }, dto.userId);
+    }
 
     return this.mapMember(member, auth.user.id);
   }
@@ -923,6 +937,7 @@ export class SharedSpaceService extends BaseService {
         throw new BadRequestException('Owner cannot leave the space');
       }
       const unlinkedAlbumIds = await this.removeMemberAndOwnedAlbumsAtomically(spaceId, userId);
+      await this.spaceNotificationRepository.markSpaceRowsRead([userId], spaceId);
       await this.cleanupDepartingMemberFaces(spaceId, unlinkedAlbumIds, space?.faceRecognitionEnabled ?? false);
       await this.sharedSpaceRepository.logActivity({
         spaceId,
@@ -950,6 +965,7 @@ export class SharedSpaceService extends BaseService {
       throw new ForbiddenException('Cannot remove the space creator');
     }
     const unlinkedAlbumIds = await this.removeMemberAndOwnedAlbumsAtomically(spaceId, userId);
+    await this.spaceNotificationRepository.markSpaceRowsRead([userId], spaceId);
     await this.cleanupDepartingMemberFaces(spaceId, unlinkedAlbumIds, space?.faceRecognitionEnabled ?? false);
     await this.sharedSpaceRepository.logActivity({
       spaceId,
@@ -1027,6 +1043,9 @@ export class SharedSpaceService extends BaseService {
       type: SharedSpaceActivityType.AssetAdd,
       data: { count: inserted.length, assetIds: dto.assetIds.slice(0, 4) },
     });
+    if (inserted.length > 0) {
+      await queueSpaceNewAssetsNotifications(this.jobRepository, [spaceId]);
+    }
 
     const space = await this.sharedSpaceRepository.getById(spaceId);
     if (space?.faceRecognitionEnabled) {
@@ -1126,6 +1145,7 @@ export class SharedSpaceService extends BaseService {
         type: SharedSpaceActivityType.AlbumLink,
         data: { albumId, albumName: album?.albumName ?? '' },
       });
+      await queueSpaceNewAssetsNotifications(this.jobRepository, [spaceId]);
       // M7: a member-join and this album-link can land in overlapping transactions and each
       // create-side trigger can miss the other's just-committed row, leaving a member of this
       // space without a grant for the newly-linked album. The reconcile self-heals it.
@@ -1549,6 +1569,23 @@ export class SharedSpaceService extends BaseService {
   async markSpaceViewed(auth: AuthDto, spaceId: string): Promise<void> {
     await this.requireMembership(auth, spaceId);
     await this.sharedSpaceRepository.updateMemberLastViewed(spaceId, auth.user.id);
+    await this.spaceNotificationRepository.markSpaceRowsRead([auth.user.id], spaceId, SPACE_SEEN_KINDS);
+  }
+
+  /** A failed invite notification must not fail adding the member. */
+  private async notifySpaceInvite(auth: AuthDto, space: { id: string; name: string }, inviteeId: string) {
+    try {
+      await notifySpaceInvite(
+        {
+          notification: this.notificationRepository,
+          notificationSettings: this.notificationSettingsRepository,
+          websocket: this.websocketRepository,
+        },
+        { space, inviter: { id: auth.user.id, name: auth.user.name || auth.user.email }, inviteeId },
+      );
+    } catch (error) {
+      this.logger.error(`Failed to notify ${inviteeId} of their invite to space ${space.id}: ${error}`);
+    }
   }
 
   // C3: the space activity feed is readable by any member (SharedSpaceRead + membership). Most
@@ -4056,6 +4093,7 @@ export class SharedSpaceService extends BaseService {
       type: SharedSpaceActivityType.AssetAdd,
       data: { count, bulk: true },
     });
+    await queueSpaceNewAssetsNotifications(this.jobRepository, [spaceId]);
 
     if (space.faceRecognitionEnabled) {
       await this.jobRepository.queue({

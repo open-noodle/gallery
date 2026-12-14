@@ -62,6 +62,8 @@ const setup = () => {
   // on job enqueue behavior aren't tripped by the strict auto-mock. The FACE MATCH ENQUEUE describe
   // below re-asserts on this mock directly.
   result.ctx.getMock(JobRepository).queueAll.mockResolvedValue(void 0);
+  // A contribution also queues the space's new-photos notification pass (specs/2026-12-14-mobile-notifications-design.md).
+  result.ctx.getMock(JobRepository).queue.mockResolvedValue(void 0);
   return result;
 };
 

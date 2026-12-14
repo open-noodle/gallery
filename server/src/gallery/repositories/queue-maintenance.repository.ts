@@ -5,6 +5,11 @@ import { JobsOptions, Queue, WorkerOptions } from 'bullmq';
 import type { Redis } from 'ioredis';
 import { setTimeout } from 'node:timers/promises';
 import { ImmichWorker, JobName, QueueName } from 'src/enum.js';
+import {
+  SPACE_NEW_ASSETS_DEBOUNCE_MS,
+  spaceNewAssetsDelay,
+  spaceNewAssetsJobIds,
+} from 'src/gallery/utils/space-notifications.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import type { JobCounts, JobItem, JobOf, JobTypeCounts } from 'src/types.js';
 
@@ -365,6 +370,11 @@ export class QueueMaintenanceRepository {
       case JobName.FaceSuggestionMaintenance: {
         return { jobId: 'face-suggestion-maintenance', removeOnComplete: true, removeOnFail: true };
       }
+      case JobName.SpaceNewAssetsNotify: {
+        // One debounced job per space; prepareStableJobAdd re-arms it instead of adding a second one.
+        const [jobId] = spaceNewAssetsJobIds((item.data as { spaceId: string }).spaceId);
+        return { jobId, delay: SPACE_NEW_ASSETS_DEBOUNCE_MS, removeOnComplete: true, removeOnFail: true };
+      }
       case JobName.PersonSuggestionScanQueueAll: {
         return { jobId: 'person-suggestion-scan/all', removeOnComplete: true, removeOnFail: true };
       }
@@ -487,6 +497,9 @@ export class QueueMaintenanceRepository {
     options: JobsOptions,
   ): Promise<JobsOptions | undefined> {
     const queue = this.getQueue(queueName);
+    if (item.name === JobName.SpaceNewAssetsNotify) {
+      return this.armSpaceNewAssetsJob(queue, item.data.spaceId, options);
+    }
     if (item.name === JobName.FacialRecognitionQueueAll) {
       const action = await this.prepareFacialRecognitionQueueAll(queue, item.data, options);
       if (!action.add) {
@@ -507,6 +520,54 @@ export class QueueMaintenanceRepository {
     }
 
     return options;
+  }
+
+  /**
+  The new-photos debounce of a space (specs/2026-12-14-mobile-notifications-design.md, "Producers"). A pending job is
+  re-armed to fire five minutes from now, but at most thirty minutes after it was first added (its `timestamp`), so a
+  steady trickle of adds still notifies. A job that is waiting to run has not counted yet and will see this add. A
+  running one may have counted already, so the add arms the follow-up slot. Returns the options to add a new job
+  with, or undefined when an existing job covers the add.
+  */
+  private async armSpaceNewAssetsJob(
+    queue: Queue,
+    spaceId: string,
+    options: JobsOptions,
+  ): Promise<JobsOptions | undefined> {
+    for (const jobId of spaceNewAssetsJobIds(spaceId)) {
+      const existing = await queue.getJob(jobId);
+      if (!existing) {
+        return { ...options, jobId };
+      }
+
+      const state = (await existing.getState()) as string;
+      switch (state) {
+        case 'delayed': {
+          try {
+            await existing.changeDelay(spaceNewAssetsDelay(Date.now(), existing.timestamp));
+          } catch {
+            // It left the delayed state meanwhile: it runs now and counts this add.
+          }
+          return;
+        }
+        case 'active': {
+          continue;
+        }
+        case 'completed':
+        case 'failed': {
+          await existing.remove();
+          return { ...options, jobId };
+        }
+        default: {
+          // waiting or prioritized: it has not counted yet
+          return;
+        }
+      }
+    }
+
+    // Both slots running (rare): if the follow-up counted before this add, the next add's notification reports it.
+    this.logger.debug(`New-photos notification jobs of space ${spaceId} are both running`);
+    return;
   }
 
   private async removeFailedStableJob(queue: Queue, jobId: string) {
