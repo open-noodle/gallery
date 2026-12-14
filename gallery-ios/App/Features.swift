@@ -203,13 +203,13 @@ import UITimeline
       ),
       main.pictures, strings: strings
     )
-    spaces = SpacesFeature(
-      SpacesPorts(
-        spaces: spacesPort, timelines: timelines, uploads: uploads, settings: settings, session: core.sessions.state, link: link,
-        facts: facts, sync: sync, portrait: portrait, spaceAlbums: spaceAlbums
-      ),
-      main.pictures, strings: strings
+    var spacesPorts = SpacesPorts(
+      spaces: spacesPort, timelines: timelines, uploads: uploads, settings: settings, session: core.sessions.state, link: link,
+      facts: facts, sync: sync, portrait: portrait, spaceAlbums: spaceAlbums
     )
+    // The bell on a space's page.
+    spacesPorts.notices = core.notices
+    spaces = SpacesFeature(spacesPorts, main.pictures, strings: strings)
     let toasts = toasts
     addTo = AddToPresenter(albums, window: window, accent: { Accent.named(look.value.accent.rawValue) }) { toasts.say($0) }
 

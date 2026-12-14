@@ -6,11 +6,13 @@ import CoreREST
 import FeatureConnect
 import FeatureSettings
 import FeatureShell
+import GalleryStrings
 import ShareHandOver
 import SwiftUI
 import Synchronization
 import UIDesign
 import UIMotion
+import UserNotifications
 
 /// Wires everything; the only place that sees implementations.
 @main
@@ -25,8 +27,10 @@ struct GalleryApp: App {
     let language = AppLanguage()
     _language = State(initialValue: language)
     let base = AppBase(strings: language.strings)
-    // Before launching ends, or the system never hands the app its tasks.
+    // Before launching ends, or the system never hands the app its tasks, nor the answer to a notification that launched it.
     base.system.register()
+    base.notices.register()
+    UNUserNotificationCenter.current().delegate = NoticeDelegate.shared
     _base = State(initialValue: base)
     let startup = Startup(
       saysLocked: { $0 as? VaultError == .locked }, isUnlocked: { UIApplication.shared.isProtectedDataAvailable },
@@ -37,6 +41,7 @@ struct GalleryApp: App {
     let start: @Sendable () -> Void = { Task { @MainActor in startup.start() } }
     base.system.whenNeeded(start)
     AppDelegate.whenNeeded(start)
+    NoticeDelegate.shared.whenNeeded(start)
   }
 
   var body: some Scene {
@@ -104,6 +109,10 @@ private struct ReadyView: View {
   @State private var settingsPath: [Route]?
   @State private var isShowingWhatsNew = false
   @State private var sharing: SharingWiring
+  /// Where a tapped notification leads, until there is a main screen to go there.
+  @State private var noticeRoute: Route?
+  @State private var isShowingUnavailable = false
+  @State private var isShowingNoticeCard = false
   @SceneStorage("connect") private var savedConnect = ""
   @SceneStorage("main") private var savedMain = ""
   @SceneStorage("link") private var savedLink = ""
@@ -191,6 +200,30 @@ private struct ReadyView: View {
     .task { for await now in core.connection.link.values() { link = now } }
     .task { for await now in core.facts.state.values() { hasSpaces = now.capabilities.contains(.sharedSpaces) } }
     .task { for await now in core.appSettings.state.values() { look = now } }
+    .task { for await opening in NoticeDelegate.shared.openings() { opened(opening) } }
+    // Once, over the photos, for an install that allowed notifications before Gallery's own came.
+    .task(id: main == nil) { if main != nil, await NoticeCard.due(core) { isShowingNoticeCard = true } }
+    .alert(
+      language.strings(S.notify_card_title),
+      isPresented: Binding { isShowingNoticeCard && !isShowingWhatsNew && !sharing.isShowing } set: { if !$0 { isShowingNoticeCard = false } }
+    ) {
+      Button(language.strings(S.notify_card_manage)) { settingsPath = [.notificationSettings] }
+      Button(language.strings(S.close), role: .cancel) {}
+    } message: {
+      Text(language.strings(S.notify_card_body))
+    }
+    .alert(language.strings(S.notify_unavailable), isPresented: $isShowingUnavailable) {
+      Button(language.strings(S.ok), role: .cancel) {}
+    }
+  }
+
+  /// A notification was opened: where it leads, once somebody is signed in and the main screen is up.
+  private func opened(_ opening: NoticeOpening) {
+    switch opening {
+    case let .route(route): if active != nil, main != nil { follow(route) } else { noticeRoute = route }
+    case .unavailable: isShowingUnavailable = true
+    case .app, .none: break
+    }
   }
 
   private func makeConnect() {
@@ -218,6 +251,10 @@ private struct ReadyView: View {
       MainModel(core, session, strings: language.strings, isWide: width == .regular, saved: kept ?? .init())
     }
     if let route = pending.signedIn() { follow(route) }
+    if let route = noticeRoute {
+      noticeRoute = nil
+      follow(route)
+    }
     savedLink = ""
   }
 
