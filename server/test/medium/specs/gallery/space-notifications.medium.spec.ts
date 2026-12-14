@@ -46,6 +46,10 @@ beforeAll(async () => {
   defaultDatabase = await getKyselyDB();
 });
 
+afterAll(async () => {
+  await defaultDatabase.destroy();
+});
+
 const setup = () => {
   const { sut, ctx } = newMediumService(SpaceNotificationService, {
     database: defaultDatabase,
