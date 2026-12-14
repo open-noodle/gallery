@@ -35,6 +35,14 @@ private final class NoticeServer: HTTPTransport {
       if let error = refuse.value(ids) { throw error }
       read.change { $0 += ids }
       return Data()
+    case ("GET", "shared-spaces"):
+      // Two spaces of one name; only the viewer's own member row carries its settings.
+      let me = RemoteId.number(1), anna = RemoteId.number(2)
+      return Data(#"""
+        [{"id":"\#(family)","name":"Family","members":[{"userId":"\#(anna)"},{"userId":"\#(me)","notifyNewAssets":true,"notifyMutedUntil":"2026-12-21T00:00:00.000Z"}]},
+         {"id":"\#(RemoteId.number(8))","name":"Family","members":[{"userId":"\#(me)","notifyNewAssets":false,"notifyMutedUntil":null}]},
+         {"id":"\#(RemoteId.number(9))","name":"Book club","members":[]}]
+        """#.utf8)
     case ("GET", "shared-spaces/\(family)"):
       if let error = spaceAnswer.value { throw error }
       return Data(#"{"id":"\#(family)","name":"Family","members":[{"userId":"\#(RemoteId.number(1))","notifyNewAssets":false,"notifyMutedUntil":"2026-12-21T00:00:00.000Z"}]}"#.utf8)
@@ -256,6 +264,16 @@ struct NoticesTests {
     await notices.run()
     #expect(system.shown.isEmpty)
     await eventually("told") { server.read.value.contains("a") }
+  }
+
+  /// One row per space of the server's list, each with the viewer's own choice; a space without the viewer's row is on.
+  @Test func eachSpaceOfTheListIsOneRowWithItsOwnChoice() async throws {
+    let spaces = try await notices.spaces()
+    #expect(spaces == [
+      SpaceNotice(id: family, name: "Family", isOn: true, mutedUntil: 1_797_811_200_000),
+      SpaceNotice(id: .number(8), name: "Family", isOn: false, mutedUntil: nil),
+      SpaceNotice(id: .number(9), name: "Book club", isOn: true, mutedUntil: nil),
+    ])
   }
 
   @Test func theSettingsReadTheViewersOwnRow() async throws {
