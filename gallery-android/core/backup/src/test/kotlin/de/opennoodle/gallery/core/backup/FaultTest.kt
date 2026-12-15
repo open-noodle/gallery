@@ -215,11 +215,13 @@ class FaultTest {
     if (chance(10)) app.sessions.signOut()
     if (chance(15)) {
       val user = if (chance(70)) me else you
+      // A camera folder nobody chose for is backed up: the other one turns it off. Before the sign-in, so that no death and no
+      // run falls between the two: a sign-in that a death cut short left `you` signed in with the camera chosen by default, and
+      // its photos went to `you` once backup was on.
+      app.choose(camera, if (user == me) AlbumSelection.Selected else AlbumSelection.None, user.key)
+      app.choose(holiday, account = user.key)
       app.signIn(user)
       app.turn(true)
-      // A camera folder nobody chose for is backed up: the other one turns it off.
-      app.choose(camera, if (user == me) AlbumSelection.Selected else AlbumSelection.None)
-      app.choose(holiday)
     }
   }
 

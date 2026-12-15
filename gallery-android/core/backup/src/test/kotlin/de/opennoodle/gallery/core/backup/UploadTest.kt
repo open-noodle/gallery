@@ -746,6 +746,36 @@ class UploadTest : BackupTest() {
     assertEquals(3, totals().backedUp)
   }
 
+  /**
+   * Found by FaultTest under load (seed 1451): a send that a death cut short left its try behind, and the server answered for its
+   * bytes through another file by keeping another photo instead. The plan passed over the file from then on, as it does over all
+   * whose bytes are answered for, and its try stayed for good.
+   */
+  @Test
+  fun `a send that a death cut short is over once another file with its bytes is answered for by a photo the server keeps instead`() {
+    app {
+      phone.add("first.jpg", content = "same")
+      setUp(me)
+      index()
+      syncs()
+      install.crash()
+    }
+    runBlocking {
+      App(install, cloud.address, killAt = { it == "upload: before" }).use { assertTrue(runCatching { it.run() }.exceptionOrNull() is Killed) }
+    }
+    // Another app sent the same bytes meanwhile, and the server keeps another photo in their place.
+    cloud.resolve(cloud.store(me, "kept".toByteArray()), cloud.store(me, "same".toByteArray()))
+    app {
+      phone.now += 10
+      phone.add("newer.jpg", content = "same")
+      index()
+      syncs()
+      assertDone(0, run())
+      assertEquals(emptyList<Attempt>(), journal.attempts(account))
+      assertEquals(listOf(Relation.Other), journal.accepted(account).map { it.relation })
+    }
+  }
+
   @Test
   fun `a file that was renamed after it was asked for uploads once, and its bytes decide`() = app {
     val photo = phone.add("a.jpg")

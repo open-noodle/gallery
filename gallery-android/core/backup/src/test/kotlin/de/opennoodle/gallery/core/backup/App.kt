@@ -241,7 +241,7 @@ class App(
 
   suspend fun turn(on: Boolean, rules: NetworkRules = NetworkRules()) = engine.choose(account, BackupSettings(on, rules))
 
-  suspend fun choose(folder: String, selection: AlbumSelection = AlbumSelection.Selected) =
+  suspend fun choose(folder: String, selection: AlbumSelection = AlbumSelection.Selected, account: AccountKey = this.account) =
     device.choose(account, mapOf(DeviceAlbumId(Phone.PRIMARY, Phone.bucket(folder)) to selection))
 
   /** The index and the checksums are as the phone is now. */
