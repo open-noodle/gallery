@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gallery widgets: ideas</title>
+<meta name="claude:search" content="A mock-up catalogue of home screen and lock screen widget ideas for a photo gallery app on iPhone and Android. Each idea is drawn at every widget size, and the page switches between iOS and Android styling and light, dark and tinted looks. It includes a birthdays widget and sketches how one source-and-view model lets the widgets show albums, shared spaces, people and a future notification feed.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Roboto+Flex:opsz,wght@8..144,400;8..144,500;8..144,600;8..144,700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1018);--ink:light-dark(#15171f,#e9ebf3);--mute:light-dark(#5b5f6e,#a2a7b8);--line:light-dark(#e4e6ee,#262a38);--acc:light-dark(#4150af,#accbfa);--band:#2b3488;--card:light-dark(#f5f6fa,#161925)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.08;margin:0}
+h2{font-size:clamp(26px,3.4vw,36px);font-weight:800;letter-spacing:-.01em}
+h3{font-size:22px;font-weight:700}
+p{margin:.5em 0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+
+/* top bar */
+.bar{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding-block:10px}
+.bar b{font-weight:800;margin-inline-end:auto;display:flex;gap:10px;align-items:center}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;color:var(--mute);padding:0 14px;min-height:38px;border-radius:999px;font-weight:600;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--acc);color:light-dark(#fff,#10163d)}
+.nav{display:flex;gap:14px;overflow-x:auto;width:100%;font-size:14px;padding-bottom:2px}
+.nav a{color:var(--mute);text-decoration:none;white-space:nowrap;padding:4px 0}
+.nav a:hover{color:var(--ink)}
+
+/* hero */
+.hero{background:var(--band);color:#fff;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) auto;gap:40px;align-items:center;padding-block:48px}
+.hero h1{font-size:clamp(34px,5vw,52px);font-weight:800;letter-spacing:-.02em;max-width:14em}
+.hero p{font-size:18px;color:#d6dbff;max-width:34em}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:1fr}.phone{justify-self:center}}
+
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--tc);color:var(--tt);white-space:nowrap}
+.tag::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--td)}
+.t-today{--tc:#e6f4df;--tt:#2b5a1c;--td:#6fc154}
+.t-new{--tc:#e3ebff;--tt:#23408f;--td:#4e82f3}
+.t-notif{--tc:#f0e6ff;--tt:#5a2f9c;--td:#b17dff}
+.t-later{--tc:#f6ecd6;--tt:#6d4f0c;--td:#ecb32a}
+
+/* phone */
+.phone{width:376px;max-width:100%;border-radius:52px;padding:12px;background:#0b0b10;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.screen{border-radius:42px;overflow:hidden;padding:48px 16px 22px;position:relative;min-height:640px}
+.status{position:absolute;top:14px;left:30px;right:30px;display:flex;justify-content:space-between;font:600 15px var(--wf);color:#fff}
+.home{display:grid;grid-template-columns:repeat(2,auto);gap:16px;justify-content:center}
+.home .span{grid-column:1/-1}
+.apps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 0;justify-items:center;margin-top:18px}
+.app{width:56px;height:56px;border-radius:14px}
+.android .app{border-radius:50%}
+.dock{margin-top:22px;display:flex;justify-content:space-around;padding:12px;border-radius:30px;background:rgba(255,255,255,.18)}
+.android .dock{border-radius:999px;background:rgba(255,255,255,.85);color:#444;font:500 15px var(--wf);justify-content:flex-start;gap:10px;padding:14px 20px}
+
+/* widget looks */
+.wall{--wb:#fff;--wi:#121216;--wm:#6c6c72;--wacc:#4150af;--wsoft:#eef0f6}
+.look-dark .wall,.look-dark.wall{--wb:#1c1c1e;--wi:#f2f2f7;--wm:#9a9aa1;--wacc:#9db6ff;--wsoft:#2c2c30}
+.look-tint .wall,.look-tint.wall{--wb:rgba(28,36,82,.5);--wi:#d8e3ff;--wm:#9fb0dc;--wacc:#d8e3ff;--wsoft:rgba(255,255,255,.12)}
+.android .look-tint .wall,.android .look-tint.wall,.android.look-tint .wall{--wb:#dfe3ff;--wi:#141b4d;--wm:#4a5285;--wacc:#3949ab;--wsoft:#c7cdf5}
+.ios{--wf:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;--wr:22px}
+.android{--wf:"Roboto Flex",Roboto,system-ui,sans-serif;--wr:26px}
+.wall{background:linear-gradient(160deg,#87a6d8,#c7a3c9 55%,#f0c3a5)}
+.look-dark .wall{background:linear-gradient(160deg,#141a33,#2b2140 60%,#3b2430)}
+.look-tint .wall{background:linear-gradient(160deg,#2a3a78,#4a3a7a 60%,#5d3d62)}
+
+.w{position:relative;overflow:hidden;border-radius:var(--wr);background:var(--wb);color:var(--wi);font-family:var(--wf);flex:none;font-size:13px;line-height:1.25;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.look-tint .w{backdrop-filter:blur(20px)}
+.android .look-tint .w{backdrop-filter:none}
+.ios .w.s{width:158px;height:158px}.ios .w.m{width:338px;height:158px}.ios .w.l{width:338px;height:354px}
+.android .w.s{width:164px;height:164px}.android .w.m{width:344px;height:164px}.android .w.l{width:344px;height:356px}
+.w .pad{position:absolute;inset:0;padding:14px;display:flex;flex-direction:column}
+.android .w .pad{padding:16px}
+.ph{position:absolute;inset:0;background-size:cover;background-position:center}
+.look-tint .ph,.look-tint .thumb,.look-tint .face{filter:grayscale(1) brightness(.85) sepia(.2) hue-rotate(190deg)}
+.android .look-tint .ph,.android .look-tint .thumb,.android .look-tint .face{filter:none}
+.shade{position:absolute;inset:0;background:linear-gradient(transparent 45%,rgba(0,0,0,.6))}
+.cap{position:absolute;left:12px;bottom:12px;right:12px;color:#fff;font-weight:600;font-size:13px;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.cap small{display:block;font-weight:500;opacity:.85;font-size:12px}
+.badge{position:absolute;top:10px;left:10px;display:flex;gap:6px;align-items:center;padding:4px 9px;border-radius:999px;background:rgba(0,0,0,.35);backdrop-filter:blur(8px);color:#fff;font-weight:600;font-size:12px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--c,#4e82f3);flex:none}
+.big{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1}
+.mid{font-size:17px;font-weight:700;line-height:1.1}
+.mu{color:var(--wm)}
+.acc{color:var(--wacc)}
+.row{display:flex;gap:8px;align-items:center}
+.col{display:flex;flex-direction:column}
+.grow{flex:1}
+.thumb{border-radius:10px;background-size:cover;background-position:center;flex:none}
+.android .thumb{border-radius:12px}
+.face{border-radius:50%;background-size:cover;background-position:center 30%;flex:none}
+.av{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:700;color:#fff;border:2px solid var(--wb);margin-inline-start:-7px;flex:none}
+.av:first-child{margin-inline-start:0}
+.ico{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.wbtn{border:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:999px;background:var(--wacc);color:var(--wb);font:600 13px var(--wf);padding:7px 14px;min-height:32px}
+.look-tint .wbtn{background:rgba(255,255,255,.2);color:var(--wi)}
+.android .look-tint .wbtn{background:var(--wacc);color:#fff}
+.ctl{position:absolute;bottom:12px;right:12px;display:flex;gap:8px}
+.ctl button{width:36px;height:36px;border-radius:50%;border:0;background:rgba(0,0,0,.35);backdrop-filter:blur(8px);color:#fff;display:grid;place-items:center}
+.grid{display:grid;gap:3px;position:absolute;inset:0}
+.grid div{background-size:cover;background-position:center}
+.list{display:flex;flex-direction:column;gap:9px}
+.li{display:flex;gap:10px;align-items:center}
+.li .t{flex:1;min-width:0}
+.li .t b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li .t span{font-size:12px;color:var(--wm);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.count{min-width:24px;height:22px;padding:0 7px;border-radius:999px;background:var(--c,#4e82f3);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center}
+.ibox{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--wsoft);flex:none}
+.ring circle{fill:none;stroke-width:9}
+.ring .bg{stroke:var(--wsoft)}
+.ring .fg{stroke:var(--wacc);stroke-linecap:round;transition:stroke-dasharray .9s ease}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;position:absolute;inset:12px}
+.tile{border-radius:14px;background:var(--wsoft);display:flex;flex-direction:column;justify-content:space-between;padding:9px;font-weight:600;font-size:12px}
+.tile .ico{color:var(--wacc)}
+
+/* catalogue */
+section{padding-block:56px;border-bottom:1px solid var(--line)}
+.lead{color:var(--mute);font-size:18px;max-width:46em}
+.idea{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:28px;padding-block:34px;border-top:1px solid var(--line)}
+.idea:first-of-type{border-top:0}
+@media(max-width:900px){.idea{grid-template-columns:1fr}}
+.idea h3{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.meta{font-size:14px;color:var(--mute);margin-top:12px;display:grid;gap:6px}
+.meta b{color:var(--ink);font-weight:600}
+.shelf{border-radius:24px;padding:22px;display:flex;flex-wrap:wrap;gap:22px 18px;align-items:flex-end;overflow-x:auto}
+.sz{display:flex;flex-direction:column;gap:8px}
+.sz>span{font:600 12px Inter,sans-serif;color:rgba(255,255,255,.9);text-shadow:0 1px 2px rgba(0,0,0,.3)}
+
+/* lock + system */
+.sys{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px;margin-top:26px}
+.panel{border-radius:24px;overflow:hidden;background:var(--card);border:1px solid var(--line)}
+.panel .cap2{padding:14px 18px;font-size:14px;color:var(--mute)}
+.panel .cap2 b{color:var(--ink);display:block;font-size:16px}
+.lock{position:relative;height:420px;padding:26px 22px;color:#fff;font-family:var(--wf);display:flex;flex-direction:column;align-items:center;background-size:cover;background-position:center}
+.lock .inl{font-size:15px;font-weight:600;display:flex;gap:6px;align-items:center;opacity:.95}
+.lock .clock{font-size:86px;font-weight:700;letter-spacing:-.03em;line-height:1;margin:2px 0 14px}
+.lw{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.lc{width:72px;height:72px;border-radius:50%;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);display:grid;place-items:center;text-align:center;font-weight:700;font-size:14px;line-height:1}
+.lc small{display:block;font-size:10px;font-weight:600;opacity:.85;margin-top:2px}
+.lr{width:160px;height:72px;border-radius:18px;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:9px 12px;font-size:13px;line-height:1.25}
+.lr b{display:flex;gap:5px;align-items:center;font-size:13px}
+.cc{display:grid;grid-template-columns:repeat(4,64px);gap:14px;justify-content:center;padding:30px 18px;background:linear-gradient(160deg,#2b2f45,#3e3550);min-height:240px;align-content:center}
+.cc div{width:64px;height:64px;border-radius:20px;background:rgba(255,255,255,.18);display:grid;place-items:center;color:#fff}
+.cc div.on{background:#fff;color:#4150af}
+.cc .wide{grid-column:span 2;width:auto;border-radius:20px;display:flex;gap:8px;padding:0 12px;font:600 13px var(--wf);justify-content:flex-start}
+.qs{padding:30px 18px;background:#1d1f2b;min-height:240px;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:center}
+.qs div{border-radius:999px;background:#2e3142;color:#e5e7f5;padding:14px 16px;display:flex;gap:10px;align-items:center;font:500 14px var(--wf)}
+.qs div.on{background:#c3cdff;color:#16206b}
+.qs small{display:block;font-size:12px;opacity:.75}
+.standby{background:#000;height:240px;display:flex;gap:14px;align-items:center;justify-content:center;padding:16px}
+.standby .w{border-radius:26px}
+.menu{padding:30px 18px;min-height:240px;display:flex;gap:18px;align-items:center;justify-content:center;background:linear-gradient(160deg,#87a6d8,#c7a3c9 55%,#f0c3a5)}
+.menu ul{list-style:none;margin:0;padding:8px;border-radius:22px;background:#f4f5fb;color:#1b1d28;font:500 14px var(--wf);width:200px}
+.menu li{display:flex;gap:10px;align-items:center;padding:10px 12px}
+.menu li+li{border-top:1px solid #e2e4ee}
+
+/* model */
+.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:26px;align-items:stretch}
+@media(max-width:820px){.flow{grid-template-columns:1fr}}
+.box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;position:relative}
+.box h4{margin:0 0 8px;font-size:17px}
+.box ul{margin:0;padding-inline-start:18px;color:var(--mute);font-size:15px}
+.box li{margin:4px 0}
+.box code{font-size:13px;background:light-dark(#e9ebf4,#22263a);padding:1px 5px;border-radius:5px}
+.matrix{margin-top:28px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;min-width:560px}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:center}
+th:first-child,td:first-child{text-align:start}
+th{font-weight:600;font-size:13px;color:var(--mute)}
+td .y{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--acc)}
+td .n{color:var(--mute)}
+.cut{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-top:24px}
+.cut .box b{font-size:28px;display:block;color:var(--acc)}
+.q{counter-reset:q;display:grid;gap:12px;margin-top:20px;max-width:62em}
+.q div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px}
+.q div b{display:block}
+.note{font-size:13px;color:var(--mute);margin-top:12px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body class="ios">
+<div class="bar"><div class="wrap">
+  <b><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="5" fill="#4E82F3"/><circle cx="16" cy="8" r="5" fill="#6FC154" opacity=".9"/><circle cx="16" cy="16" r="5" fill="#ECB32A" opacity=".9"/><circle cx="8" cy="16" r="5" fill="#D72D26" opacity=".85"/></svg>Gallery widgets: ideas</b>
+  <div class="seg" role="group" aria-label="Platform"><button id="p-ios" data-plat="ios">iOS</button><button id="p-android" data-plat="android">Android</button></div>
+  <div class="seg" role="group" aria-label="Widget look"><button id="l-light" data-look="light">Light</button><button id="l-dark" data-look="dark">Dark</button><button id="l-tint" data-look="tint">Tinted</button></div>
+  <nav class="nav"><a href="#catalogue">Widgets</a><a href="#system">Lock screen and system</a><a href="#model">How it fits together</a><a href="#cut">First cut</a><a href="#questions">Questions</a></nav>
+</div></div>
+
+<header class="hero"><div class="wrap">
+  <div>
+    <h1>Eleven widget ideas, built from one rule: pick a source, pick a view.</h1>
+    <p>Albums, Spaces, people, places and memories are all sources. A photo frame, a mosaic, a “what's new” pulse, a feed and a status ring are views. A widget is one of each, so a Space or a notification feed needs a new pair, not a new kind of widget.</p>
+    <p>Switch between iOS and Android and between light, dark and tinted looks at the top. Every widget below is drawn at its real point size.</p>
+    <div class="legend"><span class="tag t-today">Exists today, extended</span><span class="tag t-new">New</span><span class="tag t-notif">Needs notifications</span><span class="tag t-later">Later</span></div>
+  </div>
+  <div class="phone"><div class="screen wall" id="hero"></div></div>
+</div></header>
+
+<main>
+<section id="catalogue"><div class="wrap">
+  <h2>The widgets</h2>
+  <p class="lead">Each one at every size it supports. The photos are drawn placeholders, and the names, counts and dates are sample data. Buttons marked as interactive work here too.</p>
+  <div id="ideas"></div>
+</div></section>
+
+<section id="system"><div class="wrap">
+  <h2 id="sys-title">Lock screen, Control Center and StandBy</h2>
+  <p class="lead" id="sys-lead"></p>
+  <div class="sys" id="sys"></div>
+</div></section>
+
+<section id="model"><div class="wrap">
+  <h2>How it fits together</h2>
+  <p class="lead">The rule the current widgets already follow stays: the widget holds no token and never calls the server. The app writes everything a widget may show, and the widget draws it. What changes is what the app writes.</p>
+  <div class="flow">
+    <div class="box"><h4>1. The app, on its existing runs</h4><ul>
+      <li>Sync, backup and the background refresh already know the Spaces' new-photo counts, today's memories, backup state and albums.</li>
+      <li>The notifications run on <code>feat/notifications</code> fetches unread Gallery rows (<code>spaceNewAssets</code>, <code>spaceInvite</code>, <code>memory</code>, <code>cleanup</code>) and could hand the same rows over.</li>
+      <li>After each run it rewrites the shelf and asks the system to reload the widgets.</li></ul></div>
+    <div class="box"><h4>2. The shelf, version 2</h4><ul>
+      <li><b>Sources</b>: <code>all</code>, <code>favorites</code>, <code>memories</code>, <code>album:id</code> as today, plus <code>space:id</code>, <code>person:id</code>, <code>place:id</code>.</li>
+      <li><b>Photos</b> per source, as today: 12, already scaled.</li>
+      <li><b>Facts</b> per source: name, colour, count, new count, who added, last change.</li>
+      <li><b>Feed</b>: a short list of typed items (kind, text, picture, link). Each kind renders itself, and a widget skips kinds it doesn't know.</li>
+      <li><b>Status</b>: backup and cleanup numbers.</li></ul></div>
+    <div class="box"><h4>3. The widgets</h4><ul>
+      <li>Each widget is a view plus a source picked in its settings, the way the Random widget picks an album today.</li>
+      <li>A tap opens a link: the photo, Space, album, person, memory or the cleanup screen.</li>
+      <li>Buttons (next photo, back up now) are App Intents on iOS and actions on Android.</li>
+      <li>Shelf format 1 keeps working until both apps have moved to format 2.</li></ul></div>
+  </div>
+  <div class="matrix">
+    <table><thead><tr><th>Source</th><th>Frame</th><th>Mosaic</th><th>Pulse</th><th>Feed</th><th>Status</th></tr></thead><tbody id="mx"></tbody></table>
+  </div>
+  <p class="note">A filled dot marks a pairing worth offering. Feed and Status take no source of their own: they read the whole account, or the phone.</p>
+</div></section>
+
+<section id="cut"><div class="wrap">
+  <h2>A possible first cut</h2>
+  <p class="lead">Build on iOS first and port to Android once we like it, as you suggested. Most of the cost sits in the shelf and the app's writer, which both widgets share, so the second batch is mostly drawing.</p>
+  <div class="cut">
+    <div class="box"><b>Batch 1</b><h4>Shelf v2 and the photo widgets</h4><ul><li>Photo frame with Space, person and place sources</li><li>On this day, redrawn</li><li>Space pulse</li><li>Backup, with its lock screen and Control Center versions</li></ul></div>
+    <div class="box"><b>Batch 2</b><h4>Collections and shortcuts</h4><ul><li>Album and Space mosaic</li><li>Person</li><li>Birthdays</li><li>Quick actions</li><li>Cleanup</li></ul></div>
+    <div class="box"><b>After notifications lands</b><h4>The Inbox</h4><ul><li>Feed items written from the notification rows</li><li>Lock screen rectangle for the newest item</li><li>Places, if we still want it</li></ul></div>
+  </div>
+</div></section>
+
+<section id="questions"><div class="wrap">
+  <h2>Questions for you</h2>
+  <div class="q">
+    <div><b>Which of these would you actually put on your home screen?</b>That decides batch 1 more than anything here.</div>
+    <div><b>Should Space pulse count only other members' photos?</b>That would match the notification (“added by people other than you”) and the Spaces page's new count.</div>
+    <div><b>Privacy on StandBy and the lock screen.</b>Photos show on StandBy while the phone is locked. Hide them when locked by default, or leave it to a setting?</div>
+    <div><b>Back up now from a widget.</b>It can open the app and start, or ask the background upload to run without opening it. The second is nicer but needs checking against what iOS allows.</div>
+  </div>
+</div></section>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const st={plat:'ios',look:'light'};
+try{Object.assign(st,JSON.parse(localStorage.getItem('gw-mock')||'{}'))}catch(e){}
+
+/* drawn placeholder photos */
+const g=(id,a,b)=>`<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>`;
+const trees=(y,c,n,h)=>{let s='';for(let i=0;i<n;i++){const x=i*(300/(n-1)),hh=h+((i*37)%23);s+=`<path d="M${x-14} ${y} L${x} ${y-hh} L${x+14} ${y}z" fill="${c}"/>`}return s};
+const bokeh=(cs,n)=>{let s='';for(let i=0;i<n;i++)s+=`<circle cx="${(i*71)%300}" cy="${(i*113)%300}" r="${14+(i*17)%30}" fill="${cs[i%cs.length]}" opacity=".35"/>`;return s};
+const person=(skin,hair,shirt,bg)=>g('a',bg[0],bg[1])+`<rect width="300" height="300" fill="url(#a)"/>`+bokeh(['#fff','#ffe7b3','#ffd0d0'],9)+`<path d="M58 300 Q66 205 150 198 Q234 205 242 300z" fill="${shirt}"/><rect x="134" y="160" width="32" height="44" fill="${skin}"/><circle cx="150" cy="132" r="46" fill="${skin}"/><path d="M102 128 Q104 72 152 74 Q200 76 198 128 Q190 96 150 96 Q112 98 102 128z" fill="${hair}"/>`;
+const SC={
+ beach:g('a','#8fd3fe','#e8f7ff')+'<rect width="300" height="300" fill="url(#a)"/><circle cx="222" cy="78" r="26" fill="#fff6cf"/>'+g('b','#2a9fd6','#165f93')+'<rect y="165" width="300" height="90" fill="url(#b)"/><path d="M0 238 Q150 208 300 228 V300 H0z" fill="#f1d9a6"/><path d="M20 190h40M120 202h60M220 186h50" stroke="#fff" stroke-opacity=".5" stroke-width="3"/>',
+ sunset:g('a','#ff7e5f','#feb47b')+'<rect width="300" height="300" fill="url(#a)"/><circle cx="150" cy="185" r="44" fill="#ffd98a"/><rect y="185" width="300" height="115" fill="#3d4f8a"/><path d="M110 205h80M125 222h50M138 238h24" stroke="#ffd98a" stroke-width="4" opacity=".7"/>',
+ mount:g('a','#f6b48a','#fbe3c8')+'<rect width="300" height="300" fill="url(#a)"/><path d="M0 190 L60 108 L110 160 L170 74 L240 150 L300 100 V300 H0z" fill="#8a77a8"/><path d="M152 100 L170 74 L188 98 L176 94 L168 104 L160 96z" fill="#fff"/><path d="M0 232 L80 160 L150 212 L220 168 L300 222 V300 H0z" fill="#4b3f6b"/><rect y="256" width="300" height="44" fill="#352b50"/>',
+ lake:g('a','#a9d8f0','#e6f5fb')+'<rect width="300" height="300" fill="url(#a)"/><path d="M0 170 Q70 120 150 160 Q220 120 300 160 V190 H0z" fill="#6fae6a"/>'+trees(178,'#2f6b4f',9,30)+'<rect y="186" width="300" height="114" fill="#5aa0c8"/><path d="M0 200 Q70 240 150 208 Q220 240 300 205" stroke="#8cc6e2" stroke-width="10" fill="none" opacity=".6"/>',
+ forest:g('a','#cfe8e0','#f2faf6')+'<rect width="300" height="300" fill="url(#a)"/>'+trees(210,'#3f8461',8,90)+trees(260,'#24573f',10,110)+'<rect y="255" width="300" height="45" fill="#2a4f39"/>',
+ city:g('a','#1a2140','#3b3f7a')+'<rect width="300" height="300" fill="url(#a)"/><circle cx="240" cy="60" r="18" fill="#f3efd2"/>'+[0,1,2,3,4,5,6].map(i=>{const x=i*44,h=110+(i*53)%110;let w=`<rect x="${x}" y="${300-h}" width="40" height="${h}" fill="#12162b"/>`;for(let r=0;r<h/22-1;r++)for(let c=0;c<3;c++)if((i+r+c)%3)w+=`<rect x="${x+6+c*11}" y="${300-h+10+r*22}" width="6" height="9" fill="#ffd77a" opacity=".85"/>`;return w}).join(''),
+ snow:g('a','#bcd6ec','#eef5fb')+'<rect width="300" height="300" fill="url(#a)"/><path d="M0 200 L90 90 L150 160 L210 70 L300 190 V300 H0z" fill="#fff"/><path d="M210 70 L300 190 H240z M90 90 L150 160 H110z" fill="#d3e0ee"/>'+trees(260,'#2d4a43',9,70)+'<rect y="258" width="300" height="42" fill="#f7fbff"/>',
+ desert:g('a','#ffd59e','#ffefd5')+'<rect width="300" height="300" fill="url(#a)"/><circle cx="80" cy="90" r="30" fill="#fff3d6"/><path d="M0 200 Q100 150 190 196 T300 180 V300 H0z" fill="#e0a060"/><path d="M0 250 Q120 205 300 246 V300 H0z" fill="#c98345"/>',
+ field:g('a','#9ed2ff','#e5f4ff')+'<rect width="300" height="300" fill="url(#a)"/><rect y="180" width="300" height="120" fill="#f2c94c"/><path d="M0 210h300M0 240h300M0 272h300" stroke="#d9a92e" stroke-width="4"/><rect x="206" y="120" width="10" height="64" fill="#6b4a2b"/><circle cx="211" cy="112" r="34" fill="#4f8d3f"/>',
+ dog:g('a','#bfe3a6','#86c06b')+'<rect width="300" height="300" fill="url(#a)"/><ellipse cx="150" cy="215" rx="80" ry="48" fill="#b0763f"/><circle cx="150" cy="140" r="52" fill="#c48a52"/><ellipse cx="104" cy="132" rx="18" ry="38" fill="#7a4d26"/><ellipse cx="196" cy="132" rx="18" ry="38" fill="#7a4d26"/><circle cx="132" cy="134" r="6" fill="#222"/><circle cx="168" cy="134" r="6" fill="#222"/><ellipse cx="150" cy="160" rx="12" ry="9" fill="#2b1b10"/>',
+ party:g('a','#221a3a','#40214a')+'<rect width="300" height="300" fill="url(#a)"/>'+bokeh(['#4E82F3','#6FC154','#ECB32A','#D72D26','#B17DFF'],14)+'<circle cx="90" cy="190" r="26" fill="#120c1e"/><path d="M40 300 Q50 222 90 220 Q130 222 140 300z" fill="#120c1e"/><circle cx="200" cy="180" r="28" fill="#120c1e"/><path d="M146 300 Q156 214 200 212 Q244 214 254 300z" fill="#120c1e"/>',
+ mia:person('#e9b48f','#6b3e26','#4E82F3',['#ffe9d6','#f6c9b0']),
+ ana:person('#c98f6b','#2b1d15','#D72D26',['#dfe8ff','#b8c8ef']),
+ tom:person('#f0c7a8','#c9a24a','#6FC154',['#e9f6e1','#c6e2b4']),
+ map:'<rect width="300" height="300" fill="#a8d4ea"/><path d="M0 0 H190 Q170 60 200 110 Q240 150 210 210 Q190 260 230 300 H0z" fill="#ece6d2"/><path d="M40 40 Q90 120 70 200 T120 300 M0 150 Q100 130 200 160" stroke="#fff" stroke-width="5" fill="none"/><path d="M120 0 Q140 90 110 160" stroke="#f3d27a" stroke-width="4" fill="none"/>',
+};
+const cache={};
+const U=k=>cache[k]||(cache[k]=`url(&quot;data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300' preserveAspectRatio='xMidYMid slice'>${SC[k]}</svg>`)}&quot;)`);
+
+/* icons */
+const IP={cloud:'<path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.3 9.2 4.5 4.5 0 0 0 7 18z"/><path d="M12 15V10m-2.5 2.5L12 10l2.5 2.5"/>',search:'<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',bell:'<path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',spaces:'<circle cx="9" cy="8" r="3"/><path d="M3 19a6 6 0 0 1 12 0"/><path d="M16 5.5a2.5 2.5 0 1 1 0 5M17.5 14a5 5 0 0 1 3.5 5"/>',spark:'<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',clean:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',pin:'<path d="M12 21s-6-5.5-6-11a6 6 0 1 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2"/>',next:'<path d="m9 6 6 6-6 6"/>',prev:'<path d="m15 6-6 6 6 6"/>',shuffle:'<path d="M4 7h3l10 10h3M4 17h3l3-3M14 10l3-3h3M18 5l2 2-2 2M18 15l2 2-2 2"/>',heart:'<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',alert:'<path d="M12 9v4M12 16.5v.5M10.3 4.3 2.6 18a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0z"/>',gift:'<path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7c-2-4-6-3-4 0M12 7c2-4 6-3 4 0"/>',invite:'<circle cx="10" cy="8" r="3.5"/><path d="M3 20a7 7 0 0 1 12-5M18 14v6M15 17h6"/>',album:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m4 16 5-5 4 4 3-3 4 4"/>'};
+const I=(n,s='')=>`<svg class="ico" viewBox="0 0 24 24" style="${s}" aria-hidden="true">${IP[n]}</svg>`;
+
+const C={blue:'#4E82F3',green:'#6FC154',yellow:'#ECB32A',red:'#D72D26',purple:'#B17DFF'};
+const av=(t,c)=>`<span class="av" style="background:${c}">${t}</span>`;
+const ph=(k,s='')=>`<div class="ph" style="background-image:${U(k)};${s}"></div>`;
+const th=(k,w,h=w,s='')=>`<div class="thumb" style="width:${w}px;height:${h}px;background-image:${U(k)};${s}"></div>`;
+const fc=(k,w)=>`<div class="face" style="width:${w}px;height:${w}px;background-image:${U(k)}"></div>`;
+const ring=(p,r=36,lbl='')=>{const c=2*Math.PI*r;return `<svg class="ring" width="${r*2+12}" height="${r*2+12}" viewBox="0 0 ${r*2+12} ${r*2+12}"><circle class="bg" cx="${r+6}" cy="${r+6}" r="${r}"/><circle class="fg" cx="${r+6}" cy="${r+6}" r="${r}" stroke-dasharray="${c*p} ${c}" transform="rotate(-90 ${r+6} ${r+6})"/><text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle" fill="currentColor" style="font:700 ${r/2.2}px var(--wf)">${lbl}</text></svg>`};
+const w=(sz,inner,lbl)=>`<div class="w ${sz}" ${lbl?`role="img" aria-label="${lbl}"`:''}>${inner}</div>`;
+
+const frames=['sunset','beach','mount','lake','snow','city','field','desert'];
+let fi=0;
+
+/* each widget: id, name, status, line, sources, tap, interactive, sizes: [[label, html]] */
+const IDEAS=[
+{id:'frame',name:'Photo frame',st:'today',line:'One photo at a time, changing every 20 minutes. It is today\'s Random widget with more sources and an optional caption of place and date.',src:'All photos, Favorites, an album, a Space, a person, a place',tap:'The photo, opened inside its source',int:'Large: previous, shuffle, next',
+ s:()=>[
+ ['s',ph('beach')+'<div class="shade"></div><div class="cap">Algarve<small>Aug 2023</small></div>'],
+ ['m',ph('mount')+`<div class="badge"><span class="dot" style="--c:${C.green}"></span>Climbing crew</div><div class="shade"></div><div class="cap">Dolomites<small>Sep 2025 · added by Tom</small></div>`],
+ ['l',`<div id="fr">${ph(frames[fi])}</div><div class="badge">${I('heart','width:13px;height:13px')}Favorites</div><div class="shade"></div><div class="cap" style="right:140px">Lisbon<small>May 2024</small></div><div class="ctl"><button data-fr="-1" aria-label="Previous photo">${I('prev')}</button><button data-fr="0" aria-label="Shuffle">${I('shuffle')}</button><button data-fr="1" aria-label="Next photo">${I('next')}</button></div>`]]},
+{id:'memories',name:'On this day',st:'today',line:'Today\'s memories, led by how long ago they were. The medium and large sizes list each year, so a day with three memories shows all three.',src:'Memories (the memory types you have turned on)',tap:'That memory, playing',int:'None',
+ s:()=>[
+ ['s',ph('snow')+'<div class="shade"></div><div class="cap"><span style="font-size:20px;font-weight:700;display:block;line-height:1.05">3 years ago</span><small>Snow day · 15 Dec 2023</small></div>'],
+ ['m',`<div style="position:absolute;inset:0 50% 0 0">${ph('snow')}<div class="badge">${I('spark','width:13px;height:13px')}On this day</div></div><div class="pad" style="left:50%;justify-content:center"><div class="list">${[['2023','Snow day','24 photos','snow'],['2021','Vienna markets','61 photos','city'],['2019','Mia\'s first winter','12 photos','mia']].map(r=>`<div class="li">${th(r[3],34)}<div class="t"><b>${r[1]}</b><span>${r[0]} · ${r[2]}</span></div></div>`).join('')}</div></div>`],
+ ['l',`<div style="position:absolute;inset:0 0 38% 0">${ph('snow')}<div class="shade"></div><div class="cap"><span style="font-size:22px;font-weight:700;display:block">3 years ago</span><small>Snow day · 24 photos</small></div></div><div class="pad" style="top:62%;justify-content:center"><div class="row" style="justify-content:space-between">${[['2023','snow'],['2021','city'],['2019','mia'],['2016','lake']].map(r=>`<div class="col" style="align-items:center;gap:5px">${th(r[1],66,72)}<span class="mu" style="font-size:12px;font-weight:600">${r[0]}</span></div>`).join('')}</div></div>`]]},
+{id:'pulse',name:'Space pulse',st:'new',line:'What is new in a Space since you last looked: how many photos, who added them, and the newest ones. It is the same count as the Spaces page, so opening the Space clears it.',src:'One Space, or every Space (large)',tap:'The Space, scrolled to what is new',int:'None',
+ s:()=>[
+ ['s',`<div class="pad"><div class="row" style="font-weight:600"><span class="dot" style="--c:${C.blue}"></span>Family</div><div class="grow"></div><div class="big acc">23</div><div class="mu" style="margin:2px 0 8px">new photos</div><div class="row" style="gap:0">${av('A',C.red)}${av('T',C.green)}${av('M',C.purple)}</div></div>`],
+ ['m',`<div class="pad" style="right:50%"><div class="row" style="font-weight:600"><span class="dot" style="--c:${C.blue}"></span>Family</div><div class="grow"></div><div class="big acc">23</div><div class="mu" style="margin:2px 0 8px">new from Ana and Tom</div><div class="row mu" style="font-size:12px">Last added 2 h ago</div></div><div class="grid" style="left:50%;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr"><div style="background-image:${U('beach')}"></div><div style="background-image:${U('mia')}"></div><div style="background-image:${U('dog')}"></div><div style="background-image:${U('field')};position:relative"><span style="position:absolute;inset:0;background:rgba(0,0,0,.45);color:#fff;display:grid;place-items:center;font-weight:700;font-size:17px">+19</span></div></div>`],
+ ['l',`<div class="pad"><div class="row" style="justify-content:space-between;margin-bottom:12px"><span class="mid">Spaces</span><span class="mu" style="font-size:12px">3 with new photos</span></div><div class="list" style="gap:12px">${[['Family','beach','Ana added 23 · 2 h ago',23,C.blue],['Climbing crew','mount','Tom added 8 · yesterday',8,C.green],['Wedding 2026','party','Ana added 41 · Sunday',41,C.purple],['Garden','field','Up to date',0,C.yellow],['Book club','city','Up to date',0,C.red]].map(r=>`<div class="li">${th(r[1],44)}<div class="t"><b>${r[0]}</b><span>${r[2]}</span></div>${r[3]?`<span class="count" style="--c:${r[4]}">${r[3]}</span>`:''}</div>`).join('')}</div></div>`]]},
+{id:'mosaic',name:'Album or Space mosaic',st:'new',line:'A collection at a glance: its newest photos in a grid, with the name and count. It fits a shared album or Space you keep adding to, such as a trip in progress.',src:'An album or a Space',tap:'The album or Space; a tapped photo opens that photo',int:'None',
+ s:()=>[
+ ['s',`<div class="grid" style="grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr">${['beach','sunset','city','desert'].map(k=>`<div style="background-image:${U(k)}"></div>`).join('')}</div><div class="shade"></div><div class="cap">Lisbon 2024<small>214 photos</small></div>`],
+ ['m',`<div class="grid" style="grid-template-columns:2fr 1fr 1fr;grid-template-rows:1fr 1fr"><div style="background-image:${U('sunset')};grid-row:span 2"></div>${['beach','city','desert','lake'].map(k=>`<div style="background-image:${U(k)}"></div>`).join('')}</div><div class="badge">${I('album','width:13px;height:13px')}Lisbon 2024 · 214</div>`],
+ ['l',`<div class="pad" style="bottom:auto;height:60px;flex-direction:row;align-items:center;gap:10px"><span class="dot" style="--c:${C.purple};width:12px;height:12px"></span><div class="grow"><div class="mid">Wedding 2026</div><div class="mu" style="font-size:12px">612 photos · Ana added 41 on Sunday</div></div></div><div class="grid" style="top:60px;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:0 3px 3px">${['party','ana','tom','sunset','party','field','mia','lake','beach'].map((k,i)=>`<div style="background-image:${U(k)};border-radius:${[0,2,6,8].includes(i)?'10px':'3px'}"></div>`).join('')}</div>`]]},
+{id:'person',name:'Person',st:'new',line:'Someone you love, their newest photos, and a birthday countdown when one is close. Works for a person in your library or one in a Space you can see.',src:'A person (your own or a Space person)',tap:'That person\'s page',int:'None',
+ s:()=>[
+ ['s',`${ph('mia','filter:blur(14px) saturate(1.2);transform:scale(1.3)')}<div class="pad" style="align-items:center;justify-content:center;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.4)">${fc('mia',74)}<div class="mid" style="margin-top:8px">Mia</div><div style="font-size:12px;opacity:.9">342 photos</div></div>`],
+ ['s',`<div class="pad"><div class="row acc" style="font-weight:600">${I('gift','width:16px;height:16px')}Birthday</div><div class="grow"></div><div class="row" style="gap:10px">${fc('mia',46)}<div><div class="mid">Mia turns 4</div><div class="mu">on Saturday</div></div></div></div>`,'birthday'],
+ ['m',`<div class="pad" style="flex-direction:row;gap:14px;align-items:center">${fc('mia',96)}<div class="col" style="width:92px"><div class="mid">Mia</div><div class="mu" style="font-size:12px">Turns 4 on Saturday</div><div class="acc" style="font-size:12px;margin-top:6px;font-weight:600">12 new this week</div></div><div class="row" style="gap:6px">${th('field',62,126)}${th('dog',62,126)}</div></div>`]]},
+{id:'birthdays',name:'Birthdays',st:'new',line:'Who has a birthday today or tomorrow, from your people and the Space people you can see. On a quiet day it says who is next, small, and iOS can raise it to the top of a Smart Stack on the day itself.',src:'Every person with a birthday; optionally only favorites, or one Space\'s people',tap:'That person\'s page',int:'None',
+ s:()=>{const bl=(r)=>`<div class="li">${fc(r[0],34)}<div class="t"><b>${r[1]}</b><span>${r[2]}</span></div>${r[3]?`<span class="count" style="--c:${r[4]}">${r[3]}</span>`:''}</div>`;
+ return [
+ ['s',`<div class="pad"><div class="row acc" style="font-weight:600">${I('gift','width:16px;height:16px')}Today</div><div class="grow"></div>${fc('mia',52)}<div class="mid" style="margin-top:8px">Mia turns 4</div><div class="mu" style="font-size:12px">and Tom tomorrow</div></div>`],
+ ['s',`<div class="pad"><div class="row mu" style="font-weight:600">${I('gift','width:16px;height:16px')}Birthdays</div><div class="grow"></div><div style="font-weight:600">None today or tomorrow</div><div class="mu" style="font-size:12px;margin-top:6px">Next: Ana, 22 Dec</div></div>`,'quiet day'],
+ ['m',`<div class="pad"><div class="row" style="justify-content:space-between;margin-bottom:10px"><span class="row acc" style="font-weight:600">${I('gift','width:16px;height:16px')}Birthdays</span><span class="mu" style="font-size:12px">Tue 15 Dec</span></div><div class="list">${[['mia','Mia turns 4','Family','Today',C.red],['tom','Tom turns 35','Your people','Tomorrow',C.blue]].map(bl).join('')}</div></div>`],
+ ['l',`<div class="pad"><div class="row" style="justify-content:space-between;margin-bottom:12px"><span class="mid">Birthdays</span><span class="mu" style="font-size:12px">Next 30 days</span></div><div class="list" style="gap:12px">${[['mia','Mia turns 4','Family','Today',C.red],['tom','Tom turns 35','Climbing crew','Tomorrow',C.blue],['ana','Ana turns 38','Tue 22 Dec','',0],['mia','Grandma turns 80','Sat 2 Jan · Family','',0],['tom','Leo turns 7','Thu 14 Jan','',0]].map(bl).join('')}</div></div>`]]}},
+{id:'inbox',name:'Inbox',st:'notif',line:'Your newest Gallery notifications as a feed: new Space photos, invites, a new memory, cleanup waiting, a paused backup. Until notifications lands it can show only what the phone already knows.',src:'The account\'s unread notifications; no source to pick',tap:'Each item opens what it is about',int:'None (maybe “Mark all read”)',
+ s:()=>{const rows=[['img','ana','Ana added 23 photos','Family · 2 h ago'],['ico','spark','A new memory: Snow day','2023 · 8:00'],['ico','alert','Backup paused','12 photos waiting for Wi-Fi'],['img','tom','Tom invited you','Climbing crew · yesterday'],['ico','clean','38 blurry photos to review','Cleanup · Sunday'],['img','party','Ana added 41 photos','Wedding 2026 · Sunday']];
+ const li=r=>`<div class="li">${r[0]=='img'?th(r[1],32,32,'border-radius:50%'):`<span class="ibox acc">${I(r[1])}</span>`}<div class="t"><b>${r[2]}</b><span>${r[3]}</span></div></div>`;
+ return [
+ ['s',`<div class="pad"><div class="row acc" style="font-weight:600">${I('bell','width:16px;height:16px')}Gallery</div><div class="grow"></div><div class="big">4</div><div class="mu" style="margin:2px 0 6px">new</div><div style="font-size:12px;font-weight:600">Ana added 23 photos to Family</div></div>`],
+ ['m',`<div class="pad"><div class="row" style="justify-content:space-between;margin-bottom:9px"><span class="row acc" style="font-weight:600">${I('bell','width:16px;height:16px')}Gallery</span><span class="mu" style="font-size:12px">4 new</span></div><div class="list">${rows.slice(0,3).map(li).join('')}</div></div>`],
+ ['l',`<div class="pad"><div class="row" style="justify-content:space-between;margin-bottom:12px"><span class="mid">Notifications</span><span class="mu" style="font-size:12px">4 new</span></div><div class="list" style="gap:11px">${rows.map(li).join('')}</div></div>`]]}},
+{id:'backup',name:'Backup',st:'new',line:'Whether everything on this phone is safe: a ring, what is waiting, when it last ran, and what is stopping it. It is the one widget whose data lives only on the phone.',src:'This phone',tap:'The backup screen',int:'Back up now (medium)',
+ s:()=>[
+ ['s',`<div class="pad" style="align-items:center;text-align:center">${ring(.96,34,'96%')}<div style="font-weight:600;margin-top:4px">12 waiting</div><div class="mu" style="font-size:12px">Backed up 4 min ago</div></div>`],
+ ['s',`<div class="pad" style="align-items:center;text-align:center;--wacc:#e0453a">${ring(.82,34,'82%')}<div style="font-weight:600;margin-top:4px;color:#e0453a">Paused</div><div class="mu" style="font-size:12px">Waiting for Wi-Fi</div></div>`,'paused'],
+ ['m',`<div class="pad" style="flex-direction:row;align-items:center;gap:16px"><div id="bring">${ring(.96,48,'96%')}</div><div class="col grow" style="gap:3px"><div class="mid" id="btitle">12 photos waiting</div><div class="mu" style="font-size:12px" id="bsub">2,341 of 2,353 backed up · 4 min ago</div><div style="margin-top:10px"><button class="wbtn" id="bnow">${I('cloud','width:16px;height:16px')}Back up now</button></div></div></div>`]]},
+{id:'cleanup',name:'Cleanup',st:'new',line:'Room you could free, and why: blurry shots, near-duplicates, large videos. It is the same numbers as the cleanup notification, so the two never disagree.',src:'Your library',tap:'The cleanup screen, on the reason tapped',int:'Review',
+ s:()=>[
+ ['s',`<div class="pad"><span class="ibox acc">${I('clean')}</span><div class="grow"></div><div class="big">1.8 GB</div><div class="mu" style="margin:2px 0 8px">you could free</div><div><button class="wbtn" style="padding:5px 12px;min-height:28px">Review</button></div></div>`],
+ ['m',`<div class="pad"><div class="row" style="justify-content:space-between;margin-bottom:10px"><span class="row acc" style="font-weight:600">${I('clean','width:16px;height:16px')}Cleanup</span><span style="font-weight:700">1.8 GB to free</span></div><div class="row" style="gap:8px">${[['Blurry','38','city'],['Similar','12','beach'],['Large videos','6 · 1.2 GB','sunset']].map(r=>`<div class="col grow" style="gap:5px">${th(r[2],'100%',58,'width:100%')}<span style="font-size:12px;font-weight:600">${r[0]}</span><span class="mu" style="font-size:12px;margin-top:-3px">${r[1]}</span></div>`).join('')}</div></div>`]]},
+{id:'places',name:'Places',st:'later',line:'Where your photos were taken this year, or your last trip, on a small map. A nice-to-have; drawing a map offline is the expensive part.',src:'All photos, a Space, an album',tap:'The map, at that place',int:'None',
+ s:()=>{const pins=[[60,40],[90,110],[52,170],[150,70],[120,200],[70,240]];const pn=(c)=>pins.map((p,i)=>`<span style="position:absolute;left:${p[0]/3}%;top:${p[1]/3}%;width:14px;height:14px;border-radius:50%;background:${Object.values(C)[i%5]};border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.3)"></span>`).join('');
+ return [
+ ['s',`${ph('map')}${pn()}<div class="badge" style="top:auto;bottom:10px">${I('pin','width:13px;height:13px')}Porto · 86 photos</div>`],
+ ['m',`<div style="position:absolute;inset:0 0 0 42%">${ph('map')}${pn()}</div><div class="pad" style="right:58%"><span class="ibox acc">${I('pin')}</span><div class="grow"></div><div class="mid">2026 in places</div><div class="mu" style="font-size:12px">14 places · 5 countries</div><div style="font-size:12px;margin-top:6px;font-weight:600">Last: Porto, Nov</div></div>`]]}},
+{id:'quick',name:'Quick actions',st:'new',line:'Gallery\'s four most used doors, one tap each. Cheap to build, and it pairs with the lock screen and Control Center buttons below.',src:'None',tap:'Search, Spaces, backup or memories',int:'Every tile',
+ s:()=>{const t=[['search','Search'],['spaces','Spaces'],['cloud','Back up'],['spark','Memories']].map(x=>`<div class="tile">${I(x[0])}<span>${x[1]}</span></div>`).join('');
+ return [
+ ['s',`<div class="tiles">${t}</div>`],
+ ['m',`<div class="pad" style="gap:10px"><div class="row" style="background:var(--wsoft);border-radius:999px;padding:10px 14px;color:var(--wm)">${I('search','width:16px;height:16px')}Search “beach at sunset”</div><div class="tiles" style="position:static;grid-template-columns:repeat(4,1fr);flex:1">${t}</div></div>`]]}},
+];
+const ST={today:['t-today','Exists today, extended'],new:['t-new','New'],notif:['t-notif','Needs notifications'],later:['t-later','Later']};
+const SZ={ios:{s:'Small',m:'Medium',l:'Large'},android:{s:'2 × 2',m:'4 × 2',l:'4 × 4'}};
+
+const lookCls=()=>`look-${st.look}`;
+function render(){
+ document.body.className=st.plat;
+ for(const b of document.querySelectorAll('[data-plat]'))b.setAttribute('aria-pressed',b.dataset.plat==st.plat);
+ for(const b of document.querySelectorAll('[data-look]')){b.setAttribute('aria-pressed',b.dataset.look==st.look);if(b.dataset.look=='tint')b.textContent=st.plat=='ios'?'Tinted':'Dynamic colour'}
+ const byId=Object.fromEntries(IDEAS.map(i=>[i.id,i.s()]));
+ const pick=(id,n)=>byId[id][n];
+ /* hero */
+ const hw=(id,n)=>{const [sz,h]=pick(id,n);return w(sz,h)};
+ const icons=['#4E82F3','#6FC154','#ECB32A','#D72D26','#B17DFF','#2c3e66','#e7e3da','#79c6c9'];
+ $('#hero').className='screen wall';
+ $('#hero').parentElement.className='phone '+lookCls();
+ $('#hero').innerHTML=`<div class="status"><span>9:41</span><span>${st.plat=='ios'?'●●● ◼':'▲ ◼ 92%'}</span></div><div class="home"><div class="span">${hw('memories',1)}</div>${hw('pulse',0)}${hw('backup',0)}<div class="span">${hw('frame',1)}</div></div><div class="apps">${icons.slice(0,4).map(c=>`<div class="app" style="background:${c}"></div>`).join('')}</div>${st.plat=='ios'?`<div class="dock">${icons.slice(4).map(c=>`<div class="app" style="background:${c}"></div>`).join('')}</div>`:`<div class="dock">${I('search')}Search</div>`}`;
+ /* catalogue */
+ $('#ideas').innerHTML=IDEAS.map(i=>`<article class="idea" id="w-${i.id}"><div><h3>${i.name} <span class="tag ${ST[i.st][0]}">${ST[i.st][1]}</span></h3><p>${i.line}</p><div class="meta"><div><b>Sources:</b> ${i.src}</div><div><b>Tap:</b> ${i.tap}</div><div><b>Interactive:</b> ${i.int}</div></div></div><div class="shelf wall ${lookCls()}">${byId[i.id].map(([sz,h,v])=>`<div class="sz"><span>${SZ[st.plat][sz]}${v?' · '+v:''}</span>${w(sz,h,i.name+' widget, '+SZ[st.plat][sz])}</div>`).join('')}</div></article>`).join('');
+ /* system */
+ const L=$('#sys');
+ if(st.plat=='ios'){
+  $('#sys-title').textContent='Lock screen, Control Center and StandBy';
+  $('#sys-lead').textContent='Lock screen widgets are monochrome and show no photos, so they carry the counts: what is waiting to back up, what is new in a Space, what today\'s memory is. StandBy shows home screen widgets while the phone charges, locked, which is the privacy question below.';
+  L.innerHTML=`
+  <div class="panel"><div class="lock" style="background-image:linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,.3)),${U('lake')}"><div class="inl">${I('cloud','width:16px;height:16px')}12 waiting to back up</div><div class="clock">9:41</div><div class="lw"><div class="lc">${ring(.96,26,'96%').replace('class="ring"','class="ring" style="--wacc:#fff;--wsoft:rgba(255,255,255,.25)"')}</div><div class="lc">23<small>Family</small></div><div class="lr"><b>${I('spark','width:13px;height:13px')}On this day</b>Snow day, 2023<br><span style="opacity:.8">and 2 more</span></div></div></div><div class="cap2"><b>Lock screen: backup ring, Space count, memory</b>Inline above the clock, two circles and a rectangle below it.</div></div>
+  <div class="panel"><div class="lock" style="background-image:linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,.3)),${U('sunset')}"><div class="inl">${I('bell','width:16px;height:16px')}4 new in Gallery</div><div class="clock">9:41</div><div class="lw"><div class="lr"><b>${I('spaces','width:13px;height:13px')}Family</b>Ana added 23 photos<br><span style="opacity:.8">2 h ago</span></div><div class="lr"><b>${I('gift','width:13px;height:13px')}Mia turns 4 today</b>Tom tomorrow<br><span style="opacity:.8">Birthdays</span></div></div></div><div class="cap2"><b>Lock screen: Inbox and Birthdays</b>The Inbox rectangle shows the newest notification once that lands.</div></div>
+  <div class="panel"><div class="cc"><div class="on">${I('cloud')}</div><div>${I('search')}</div><div class="wide">${I('spark')}On this day</div><div class="wide">${I('spaces')}Family · 23</div><div>${I('clean')}</div><div>${I('heart')}</div></div><div class="cap2"><b>Control Center controls</b>Back up now, search photos, open a Space; the same controls can sit on the lock screen or the Action button.</div></div>
+  <div class="panel"><div class="standby ${lookCls()} look-dark">${w('s',ph('sunset')+'<div class="shade"></div><div class="cap">Lisbon<small>May 2024</small></div>').replace('class="w s"','class="w s" style="width:170px;height:170px"')}${w('s',`<div class="pad" style="align-items:center;text-align:center;--wb:#000;--wi:#fff;--wm:#999;--wsoft:#333;--wacc:#ff6b5b">${ring(.96,34,'96%')}<div style="font-weight:600;margin-top:4px">12 waiting</div><div class="mu" style="font-size:12px">4 min ago</div></div>`).replace('class="w s"','class="w s" style="width:170px;height:170px;background:#000;color:#fff"')}</div><div class="cap2"><b>StandBy</b>Photo frame and Backup side by side while charging. At night StandBy turns them red; photos may need hiding when locked.</div></div>`;
+ }else{
+  $('#sys-title').textContent='Quick Settings, shortcuts and resizing';
+  $('#sys-lead').textContent='Android phones have no lock screen widgets, so the counts go to a Quick Settings tile and the app icon\'s long-press shortcuts. Android widgets also resize freely, so each one picks the nearest of its three layouts.';
+  L.innerHTML=`
+  <div class="panel"><div class="qs"><div class="on">${I('cloud')}<span>Back up<small>12 waiting</small></span></div><div>${I('search')}<span>Search photos</span></div><div>${I('spaces')}<span>Family<small>23 new</small></span></div><div>${I('spark')}<span>On this day</span></div></div><div class="cap2"><b>Quick Settings tiles</b>Back up now, with what is waiting, is the obvious one; a Space tile is possible too.</div></div>
+  <div class="panel"><div class="menu"><div class="app" style="background:#4E82F3;width:64px;height:64px;flex:none"></div><ul><li>${I('search')}Search</li><li>${I('spaces')}Family · 23 new</li><li>${I('cloud')}Back up now</li><li>${I('spark')}On this day</li></ul></div><div class="cap2"><b>App shortcuts</b>Long-press the icon. Dynamic shortcuts can name the busiest Space.</div></div>
+  <div class="panel"><div class="menu ${lookCls()} wall" style="gap:12px;flex-wrap:wrap">${w('m',pick('pulse',1)[1]).replace('class="w m"','class="w m" style="width:250px;height:164px"')}<span style="font:600 12px Inter;color:#fff">3 × 2: the medium layout, narrower</span></div><div class="cap2"><b>Resizable</b>A widget dragged to 3 × 2 or 5 × 3 picks the closest layout and keeps its source.</div></div>`;
+ }
+ /* matrix */
+ const MX=[['All photos','yyynn'],['Favorites','yynnn'],['Memories','ynnnn'],['Album','yyynn'],['Space','yyyyn'],['Person','yyynn'],['Birthdays (people)','nnyyn'],['Place','yynnn'],['Account (notifications)','nnnyn'],['This phone (backup)','nnnny'],['Library (cleanup)','nnnny']];
+ $('#mx').innerHTML=MX.map(r=>`<tr><td>${r[0]}</td>${[...r[1]].map(c=>`<td>${c=='y'?'<span class="y" role="img" aria-label="yes"></span>':'<span class="n">–</span>'}</td>`).join('')}</tr>`).join('');
+ try{localStorage.setItem('gw-mock',JSON.stringify(st))}catch(e){}
+}
+document.addEventListener('click',e=>{
+ const p=e.target.closest('[data-plat]'),l=e.target.closest('[data-look]'),f=e.target.closest('[data-fr]'),b=e.target.closest('#bnow');
+ if(p){st.plat=p.dataset.plat;render()}
+ if(l){st.look=l.dataset.look;render()}
+ if(f){const d=+f.dataset.fr;fi=d?(fi+d+frames.length)%frames.length:Math.floor(Math.random()*frames.length);const el=$('#fr');if(el)el.innerHTML=ph(frames[fi])}
+ if(b){const r=$('#bring');if(!r)return;b.disabled=true;b.textContent='Backing up…';
+  const c=r.querySelector('.fg');const R=+c.getAttribute('r'),L=2*Math.PI*R;
+  requestAnimationFrame(()=>{c.setAttribute('stroke-dasharray',`${L} ${L}`);r.querySelector('text').textContent='100%'});
+  setTimeout(()=>{$('#btitle').textContent='All backed up';$('#bsub').textContent='2,353 of 2,353 · just now';b.textContent='Done'},1000)}
+});
+render();
+}
+</script>
+</body>
+</html>
