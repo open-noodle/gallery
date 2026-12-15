@@ -60,7 +60,7 @@ class Seed(
         for (member in members.take(1 + i % 8)) upsert(RemoteTable.SharedSpaceMember, space, member, "viewer", 0L, true)
       }
       albumIds.forEachIndexed { i, album ->
-        upsert(RemoteTable.RemoteAlbum, album, "Album $i", "", 0L, 0L, null, true, "desc")
+        upsert(RemoteTable.RemoteAlbum, album, "Album $i", "", 0L, 0L, null, true, false, "desc")
         // One album in twenty is linked into a space; every tenth of those the viewer hid.
         if (i % 20 == 0) {
           val space = spaceIds[(i / 20) % spaces]

@@ -10,6 +10,22 @@ private fun Any?.node(): Node = this as? Node ?: emptyMap()
 private fun Any?.list(): List<Any?> = this as? List<Any?> ?: emptyList()
 
 /**
+ * OpenAPI 3.1 writes null as a type of its own: `type: [T, "null"]`, or `anyOf` one schema and `{type: "null"}`. Here that is T
+ * with 3.0's `nullable`, which is what the rest of this reads.
+ */
+private fun unnull(schema: Node): Node {
+  val type = schema["type"]
+  if (type is List<*> && "null" in type) {
+    val rest = type.filter { it != "null" }
+    return schema + mapOf("type" to (rest.singleOrNull() ?: rest), "nullable" to true)
+  }
+  val choices = schema["anyOf"].list().map { it.node() }
+  val value = choices.filter { it["type"] != "null" }
+  if (choices.size == 2 && value.size == 1) return (schema - "anyOf") + unnull(value.single()) + ("nullable" to true)
+  return schema
+}
+
+/**
  * Kotlin models and calls for the server's API, from the OpenAPI document.
  *
  * Written for this spec instead of using OpenAPI Generator, whose Kotlin output gives an absent and a null field the same
@@ -18,7 +34,8 @@ private fun Any?.list(): List<Any?> = this as? List<Any?> ?: emptyList()
  * string and integer enums.
  *
  * - Enum: a value class over the wire value, so a value from a newer server is kept and can be sent back.
- * - Optional and nullable: `Field<T>`, which is absent, null or a value. Optional only, or nullable only: `T?`.
+ * - Optional and nullable: `Field<T>`, which is absent, null or a value. Optional only, or nullable only: `T?`. Nullable is 3.0's
+ *   `nullable` or 3.1's null type ([unnull]).
  * - Not generated: calls that are not JSON in and out ([SKIPPED]); those belong to the upload, image and sync code.
  */
 class OpenApi(specText: String, private val packageName: String) {
@@ -83,7 +100,7 @@ class OpenApi(specText: String, private val packageName: String) {
 
   private fun dataClass(name: String, schema: Node): String {
     val required = schema["required"].list().toSet()
-    val properties = schema["properties"].node().mapValues { it.value.node() }
+    val properties = schema["properties"].node().mapValues { unnull(it.value.node()) }
     if (properties.isEmpty()) return "typealias $name = JsonObject\n"
     var needsOptIn = false
     // Kotlin wants arguments without a default first only for readability; order stays the spec's.
@@ -113,7 +130,8 @@ class OpenApi(specText: String, private val packageName: String) {
     }
   }
 
-  private fun type(schema: Node, inlineName: String): String {
+  private fun type(raw: Node, inlineName: String): String {
+    val schema = unnull(raw)
     (schema["\$ref"] as String?)?.let { return it.substringAfterLast('/') }
     schema["allOf"].list().singleOrNull()?.let { return type(it.node(), inlineName) }
     if ("enum" in schema || (schema["type"] == "object" && "properties" in schema)) {
@@ -133,7 +151,7 @@ class OpenApi(specText: String, private val packageName: String) {
     }
   }
 
-  private fun nullableItem(schema: Node, name: String) = type(schema, name) + if (schema["nullable"] == true) "?" else ""
+  private fun nullableItem(schema: Node, name: String) = type(schema, name) + if (unnull(schema)["nullable"] == true) "?" else ""
 
   // Calls
 
@@ -206,7 +224,7 @@ class OpenApi(specText: String, private val packageName: String) {
   }
 
   private fun parameterType(parameter: Node): String {
-    val schema = parameter["schema"].node()
+    val schema = unnull(parameter["schema"].node())
     // Enums declared in place in a parameter are sent as their plain value.
     if ("enum" in schema) return if (schema["type"] == "integer") "Int" else "String"
     if (schema["type"] == "array" && "enum" in schema["items"].node()) return "List<String>"

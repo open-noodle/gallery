@@ -94,12 +94,26 @@ class SyncRequestsTest {
     assertTrue("AssetEditsV1" in types("2.6.0"))
   }
 
+  /** By the feature level alone, as the Flutter app asks (fixtures/sync, request_types_gallery_declared declares both at level 1). */
   @Test
   fun `a single type reset is asked for from Immich 4 on`() {
     assertFalse("PendingResetV1" in types("5.12.0", all))
     assertTrue("PendingResetV1" in types("4.0.0", featureLevel = 3))
-    assertTrue("PendingResetV1" in types("6.0.0", all + "PendingResetV1"))
+    assertTrue("PendingResetV1" in types("6.0.0", all + "PendingResetV1", featureLevel = 3))
+    assertFalse("PendingResetV1" in types("6.0.0", all + "PendingResetV1", featureLevel = 2))
     assertFalse("PendingResetV1" in types("4.0.0", featureLevel = 2))
+  }
+
+  @Test
+  fun `pinned albums are asked for from Immich 4's album pinning on, instead of the second version`() {
+    for ((level, declared) in listOf(4 to null, 4 to all, 5 to emptySet())) {
+      val types = types("6.0.0", declared, featureLevel = level)
+      assertEquals("$level", setOf("AlbumsV3"), types.filter { it.startsWith("Albums") }.toSet())
+    }
+    for (level in 0..3) {
+      assertEquals("$level", setOf("AlbumsV2"), types("6.0.0", all, featureLevel = level).filter { it.startsWith("Albums") }.toSet())
+    }
+    assertEquals(setOf("AlbumsV1"), types("2.5.0").filter { it.startsWith("Albums") }.toSet())
   }
 
   @Test

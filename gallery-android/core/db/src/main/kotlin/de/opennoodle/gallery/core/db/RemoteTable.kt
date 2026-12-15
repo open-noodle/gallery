@@ -87,7 +87,7 @@ enum class RemoteTable(val table: String, val key: List<String>, val columns: Li
   RemoteAlbum("remote_album", listOf("id"), listOf(
     Column("id", Kind.Id), Column("name", Kind.Text), Column("description", Kind.Text), Column("created_at", Kind.Time),
     Column("updated_at", Kind.Time), Column("thumbnail_asset_id", Kind.Id, true), Column("is_activity_enabled", Kind.Bool),
-    Column("asset_order", Kind.Enum, canonical = "order"),
+    Column("is_pinned", Kind.Bool), Column("asset_order", Kind.Enum, canonical = "order"),
   )),
   RemoteAlbumAsset("remote_album_asset", listOf("album_id", "asset_id"), listOf(
     Column("album_id", Kind.Id), Column("asset_id", Kind.Id),

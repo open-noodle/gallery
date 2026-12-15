@@ -101,7 +101,7 @@ fun viewerBar(context: ViewerContext, mayEdit: Boolean): List<ViewerButton> = if
 
 private val HARMLESS = setOf(ViewerAction.OpenInfo, ViewerAction.Cast, ViewerAction.ViewInTimeline, ViewerAction.Slideshow)
 private val NOT_IN_TIMELINE = setOf(
-  ViewerOrigin.Main, ViewerOrigin.DeepLink, ViewerOrigin.Trash, ViewerOrigin.Locked, ViewerOrigin.Archive, ViewerOrigin.DeviceAlbum,
+  ViewerOrigin.Main, ViewerOrigin.Trash, ViewerOrigin.Locked, ViewerOrigin.Archive, ViewerOrigin.DeviceAlbum,
 )
 private val WITHOUT_SERVER = setOf(
   ViewerAction.OpenInfo, ViewerAction.ViewInTimeline, ViewerAction.Slideshow, ViewerAction.Troubleshoot,

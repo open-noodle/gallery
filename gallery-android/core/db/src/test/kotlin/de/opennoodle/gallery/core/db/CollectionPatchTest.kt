@@ -44,7 +44,7 @@ class CollectionPatchTest {
     Case(name, before, after, other, change, { row(table, field, *key)?.single() }, line)
 
   private suspend fun World.albumLine(title: String = "album", description: String = "", created: Long = 1, order: String = "desc", activity: Boolean = true, cover: String? = "c") =
-    db.write { upsert(RemoteTable.RemoteAlbum, id("album"), title, description, created, 2L, cover?.let { id(it) }, activity, order) }
+    db.write { upsert(RemoteTable.RemoteAlbum, id("album"), title, description, created, 2L, cover?.let { id(it) }, activity, false, order) }
 
   private suspend fun World.spaceLine(title: String = "space", description: String? = "about space", color: String? = null) =
     db.write { upsert(RemoteTable.SharedSpace, id("space"), title, description, color, id(viewer), null, 30, true, true, null, 1L, 2L) }
@@ -313,7 +313,7 @@ class CollectionPatchTest {
     whole()
     begin()
     db.write {
-      upsert(RemoteTable.RemoteAlbum, id("new"), "New", "", 5L, 6L, id("b"), true, "desc")
+      upsert(RemoteTable.RemoteAlbum, id("new"), "New", "", 5L, 6L, id("b"), true, false, "desc")
       upsert(RemoteTable.RemoteAlbumUser, id("new"), id(viewer), "owner")
       for (name in listOf("a", "b")) upsert(RemoteTable.RemoteAlbumAsset, id("new"), id(name))
     }

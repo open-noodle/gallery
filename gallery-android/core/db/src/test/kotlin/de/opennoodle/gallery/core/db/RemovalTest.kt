@@ -54,8 +54,8 @@ class RemovalTest {
   fun `an album whose cover is deleted has none, one whose cover never arrived keeps it`() = world {
     asset("cover")
     db.write {
-      upsert(RemoteTable.RemoteAlbum, id("a"), "a", "", 0L, 0L, id("cover"), true, "desc")
-      upsert(RemoteTable.RemoteAlbum, id("b"), "b", "", 0L, 0L, id("not here yet"), true, "desc")
+      upsert(RemoteTable.RemoteAlbum, id("a"), "a", "", 0L, 0L, id("cover"), true, false, "desc")
+      upsert(RemoteTable.RemoteAlbum, id("b"), "b", "", 0L, 0L, id("not here yet"), true, false, "desc")
       deleteAssets(listOf(id("cover")))
     }
     val covers = db.read { query("SELECT id, thumbnail_asset_id FROM remote_album") { nameOf(it.id(0)) to it.idOrNull(1)?.let(::nameOf) } }.toMap()
@@ -125,7 +125,7 @@ class RemovalTest {
         upsert(RemoteTable.Library, id("library of $owner"), "", id(owner), 0L, 0L)
         upsert(RemoteTable.SharedSpace, id("space of $owner"), "", null, null, id(owner), null, null, true, true, null, 0L, 0L)
         upsert(RemoteTable.SharedSpaceMember, id("space of $owner"), id("someone"), "viewer", 0L, true)
-        upsert(RemoteTable.RemoteAlbum, id("album of $owner"), "", "", 0L, 0L, null, true, "desc")
+        upsert(RemoteTable.RemoteAlbum, id("album of $owner"), "", "", 0L, 0L, null, true, false, "desc")
       }
     }
     partner("peer")
@@ -173,7 +173,7 @@ class RemovalTest {
   fun `an album, a space album and a memory take their links along`() = world {
     db.write {
       for (name in listOf("gone", "kept")) {
-        upsert(RemoteTable.RemoteAlbum, id(name), "", "", 0L, 0L, null, true, "desc")
+        upsert(RemoteTable.RemoteAlbum, id(name), "", "", 0L, 0L, null, true, false, "desc")
         upsert(RemoteTable.RemoteAlbumAsset, id(name), id("x"))
         upsert(RemoteTable.RemoteAlbumUser, id(name), id("u"), "viewer")
         upsert(RemoteTable.SharedSpaceAlbum, id(name), "", null, null, 0L, 0L, true, "desc")

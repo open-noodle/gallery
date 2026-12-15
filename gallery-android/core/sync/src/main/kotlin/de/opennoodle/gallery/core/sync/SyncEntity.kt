@@ -100,6 +100,7 @@ internal enum class SyncEntity(val read: (Payload) -> Change) {
 
   AlbumV1(::album),
   AlbumV2(::album),
+  AlbumV3(::album),
   AlbumDeleteV1(remove("albumId") { id, _ -> deleteAlbum(id) }),
   AlbumUserV1(::albumUser),
   AlbumUserBackfillV1(::albumUser),
@@ -341,13 +342,13 @@ private fun stack(p: Payload) = put(
 
 private fun order(p: Payload) = if (p.text("order") == "asc") "asc" else "desc"
 
-/** The first version names the owner here, the second among the album's users. */
+/** The first version names the owner here, the second among the album's users. Only the third says whether it is pinned. */
 private fun album(p: Payload): Change {
   val id = p.id("id")
   val owner = p.idOrNull("ownerId")
   val values = arrayOf<Any?>(
     id, p.text("name"), p.text("description"), p.time("createdAt"), p.time("updatedAt"), p.idOrNull("thumbnailAssetId"),
-    p.bool("isActivityEnabled", true), order(p),
+    p.bool("isActivityEnabled", true), p.bool("isPinned", false), order(p),
   )
   return Change.Write {
     upsert(RemoteTable.RemoteAlbum, *values)

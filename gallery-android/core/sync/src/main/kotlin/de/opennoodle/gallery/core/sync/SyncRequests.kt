@@ -16,6 +16,7 @@ internal enum class SyncRequest(vararg val brings: SyncEntity) {
   PartnerAssetExifsV1(SyncEntity.PartnerAssetExifV1, SyncEntity.PartnerAssetExifBackfillV1),
   AlbumsV1(SyncEntity.AlbumV1, SyncEntity.AlbumDeleteV1),
   AlbumsV2(SyncEntity.AlbumV2, SyncEntity.AlbumDeleteV1),
+  AlbumsV3(SyncEntity.AlbumV3, SyncEntity.AlbumDeleteV1),
   AlbumUsersV1(SyncEntity.AlbumUserV1, SyncEntity.AlbumUserBackfillV1, SyncEntity.AlbumUserDeleteV1),
   AlbumAssetsV1(SyncEntity.AlbumAssetCreateV1, SyncEntity.AlbumAssetUpdateV1, SyncEntity.AlbumAssetBackfillV1),
   AlbumAssetsV2(SyncEntity.AlbumAssetCreateV2, SyncEntity.AlbumAssetUpdateV2, SyncEntity.AlbumAssetBackfillV2),
@@ -142,7 +143,7 @@ internal fun requestTypes(server: SyncServerFacts): List<SyncRequest> {
     add(SyncRequest.PartnersV1)
     add(newest(SyncRequest.PartnerAssetsV2, SyncRequest.PartnerAssetsV1, v2))
     add(SyncRequest.PartnerAssetExifsV1)
-    add(newest(SyncRequest.AlbumsV2, SyncRequest.AlbumsV1, v2))
+    add(if (server.featureLevel >= ALBUM_PINNING) SyncRequest.AlbumsV3 else newest(SyncRequest.AlbumsV2, SyncRequest.AlbumsV1, v2))
     add(SyncRequest.AlbumUsersV1)
     add(newest(SyncRequest.AlbumAssetsV2, SyncRequest.AlbumAssetsV1, v2))
     add(SyncRequest.AlbumAssetExifsV1)
@@ -155,7 +156,7 @@ internal fun requestTypes(server: SyncServerFacts): List<SyncRequest> {
     add(SyncRequest.PeopleV1)
     add(newest(SyncRequest.AssetFacesV3, newest(SyncRequest.AssetFacesV2, SyncRequest.AssetFacesV1, server.atLeast(2, 6))))
     if (v2) add(SyncRequest.AssetOcrV1)
-    if (declares(SyncRequest.PendingResetV1) || server.featureLevel >= PENDING_RESET) add(SyncRequest.PendingResetV1)
+    if (server.featureLevel >= PENDING_RESET) add(SyncRequest.PendingResetV1)
     if (server.declared != null) {
       addAll((FORK + DECLARED_ONLY).filter(::declares))
     } else if (server.isGallery) {
@@ -166,5 +167,10 @@ internal fun requestTypes(server: SyncServerFacts): List<SyncRequest> {
   }
 }
 
-/** Immich 4's feature level for `PendingResetV1`. */
+/**
+ * Immich 4's feature levels for `PendingResetV1` and `AlbumsV3`. Like the Flutter app (`ServerVersion.supportsSyncPendingReset`,
+ * `supportsAlbumPinning`) these go by the level alone, not by a declaration: a Gallery server's level is Immich's, so it does not
+ * lie as its version does, and fixtures/sync records a server that declares both at level 1 being asked for neither.
+ */
 private const val PENDING_RESET = 3
+private const val ALBUM_PINNING = 4

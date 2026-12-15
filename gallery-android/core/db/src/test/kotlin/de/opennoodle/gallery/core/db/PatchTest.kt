@@ -66,7 +66,7 @@ class PatchTest {
     ) { stack("t", it as String) },
     Case(
       "the cover of an album", null, "a", { db.write { patchAlbumCover(id("album"), id("a"), at) } }, { value("remote_album", "thumbnail_asset_id", "album") }, "b",
-    ) { cover -> db.write { upsert(RemoteTable.RemoteAlbum, id("album"), "album", "", 0L, 0L, (cover as String?)?.let { id(it) }, true, "desc") } },
+    ) { cover -> db.write { upsert(RemoteTable.RemoteAlbum, id("album"), "album", "", 0L, 0L, (cover as String?)?.let { id(it) }, true, false, "desc") } },
     Case(
       "out of an album", 1L, 0L, { db.write { patchRemovedFromAlbum(id("album"), listOf(id("a")), at) } },
       { db.read { long("SELECT count(*) FROM remote_album_asset WHERE asset_id = ?1", id("a")) } }, 1L,

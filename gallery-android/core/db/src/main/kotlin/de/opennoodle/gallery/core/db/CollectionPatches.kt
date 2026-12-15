@@ -45,7 +45,7 @@ class NewAlbum(
 fun Transaction.patchAlbumCreated(album: NewAlbum, owner: RemoteId, assets: Collection<RemoteId>, at: Long) {
   upsert(
     RemoteTable.RemoteAlbum, album.id, album.name, album.description, album.createdAt, album.updatedAt, album.thumbnail ?: assets.firstOrNull(),
-    album.isActivityEnabled, album.order,
+    album.isActivityEnabled, false, album.order,
   )
   patchAdded(RemoteTable.RemoteAlbumUser, at, album.id, owner, "owner")
   for (asset in assets) patchAdded(RemoteTable.RemoteAlbumAsset, at, album.id, asset)

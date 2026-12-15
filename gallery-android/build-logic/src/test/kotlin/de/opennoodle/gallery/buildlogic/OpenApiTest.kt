@@ -24,7 +24,7 @@ class OpenApiTest {
       "Kind": {"type": "string", "enum": ["image", "live-photo", "3gp"]},
       "Level": {"type": "integer", "enum": [1, 2], "x-enum-varnames": ["One", "Two"]},
       "Things": {"type": "array", "items": {"${'$'}ref": "#/components/schemas/Thing"}},
-      "Thing": {"type": "object", "required": ["id", "owner", "kind"], "properties": {
+      "Thing": {"type": "object", "required": ["id", "owner", "kind", "cover", "stack"], "properties": {
         "id": {"type": "string"},
         "owner": {"nullable": true, "allOf": [{"${'$'}ref": "#/components/schemas/Level"}]},
         "kind": {"${'$'}ref": "#/components/schemas/Kind"},
@@ -32,7 +32,12 @@ class OpenApiTest {
         "album": {"type": "string", "nullable": true},
         "mode": {"type": "string", "enum": ["a"]},
         "free": {"type": "object", "additionalProperties": {"type": "integer"}},
-        "any": {}}}}}}
+        "any": {},
+        "cover": {"type": ["string", "null"]},
+        "stack": {"anyOf": [{"${'$'}ref": "#/components/schemas/Level"}, {"type": "null"}]},
+        "tags": {"type": ["array", "null"], "items": {"type": ["string", "null"]}},
+        "edit": {"anyOf": [{"type": "object", "properties": {"x": {"type": "number"}}}, {"type": "null"}]},
+        "union": {"anyOf": [{"${'$'}ref": "#/components/schemas/Level"}, {"${'$'}ref": "#/components/schemas/Kind"}]}}}}}}
     """,
     "p",
   ).generate()
@@ -53,6 +58,16 @@ class OpenApiTest {
     assertLine("@SerialName(\"free\") val `free`: Map<String, Long>? = null", "p/model/Thing.kt")
     assertLine("@SerialName(\"any\") val `any`: JsonElement? = null", "p/model/Thing.kt")
     assertTrue("a required null is sent", "ALWAYS)\n  @SerialName(\"owner\")" in file("p/model/Thing.kt"))
+  }
+
+  @Test
+  fun `a null type of OpenAPI 3_1 is nullable`() {
+    assertLine("@SerialName(\"cover\") val `cover`: String? = null", "p/model/Thing.kt")
+    assertLine("@SerialName(\"stack\") val `stack`: Level? = null", "p/model/Thing.kt")
+    assertLine("@SerialName(\"tags\") val `tags`: Field<List<String?>> = Field.Absent", "p/model/Thing.kt")
+    assertLine("@SerialName(\"edit\") val `edit`: Field<ThingEdit> = Field.Absent", "p/model/Thing.kt")
+    assertLine("@SerialName(\"union\") val `union`: JsonElement? = null", "p/model/Thing.kt")
+    assertTrue("a required null is sent", "ALWAYS)\n  @SerialName(\"cover\")" in file("p/model/Thing.kt"))
   }
 
   @Test

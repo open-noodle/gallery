@@ -200,7 +200,7 @@ class PeopleTest {
       assertEquals("not for every line", 1, count.get())
       app.sync.status.value = SyncStatus(completedAt = 1)
       until(count, 2)
-      rig.db.write { upsert(RemoteTable.RemoteAlbum, id("album"), "a", "", 0L, 0L, null, true, "desc") }
+      rig.db.write { upsert(RemoteTable.RemoteAlbum, id("album"), "a", "", 0L, 0L, null, true, false, "desc") }
       app.sync.status.value = SyncStatus(completedAt = 2)
       until(count, 2)
     }
