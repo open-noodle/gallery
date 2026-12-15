@@ -34,7 +34,7 @@ import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import java.util.TimeZone
 
-/** The Space pulse, Backup, mosaic and person widgets as a launcher draws them, each size and state, in light, dark, right to left and the largest type. */
+/** The Space pulse, Backup, mosaic, person and Birthdays widgets as a launcher draws them, each size and state, in light, dark, right to left and the largest type. */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w800dp-h800dp-xhdpi")
 class StatusPicturesTest {
@@ -89,6 +89,12 @@ class StatusPicturesTest {
     picture(name, size, dark, language, fontScale) { strings ->
       val family = WidgetRefresher.familyOf(size.width.value.toInt(), size.height.value.toInt())
       PersonContent(PersonData.plan(source, family), strings, widgetColors(ColorPreset.Indigo), NOW, PersonData.pictures(source, family)) { open }
+    }
+
+  private fun birthdays(name: String, size: DpSize, shown: ShelfContents = BirthdaysData.contents, dark: Boolean = false, language: String = "en", fontScale: Float = 1f) =
+    picture(name, size, dark, language, fontScale) { strings ->
+      val family = WidgetRefresher.familyOf(size.width.value.toInt(), size.height.value.toInt())
+      BirthdaysContent(BirthdaysData.plan(family, shown), strings, widgetColors(ColorPreset.Indigo), NOW, BirthdaysData.faces()) { open }
     }
 
   private val family = StatusData.family.source
@@ -162,4 +168,25 @@ class StatusPicturesTest {
   @Test fun personMediumWithoutFace() = person("person-medium-no-face", PersonData.ben, medium)
   @Test fun personEmpty() = person("person-empty", PersonData.nobody, small)
   @Test fun personMissing() = person("person-missing", null, medium, dark = true)
+
+  @Test fun birthdaysSmall() = birthdays("birthdays-small", small)
+  @Test fun birthdaysSmallRoomy() = birthdays("birthdays-small-roomy", DpSize(170.dp, 170.dp))
+  @Test fun birthdaysSmallDark() = birthdays("birthdays-small-dark", small, dark = true)
+  @Test fun birthdaysSmallRightToLeft() = birthdays("birthdays-small-rtl", small, language = "ar")
+  @Test fun birthdaysSmallLargestFont() = birthdays("birthdays-small-font-200", small, language = "de", fontScale = 2f)
+  @Test fun birthdaysSmallQuiet() = birthdays("birthdays-small-quiet", small, BirthdaysData.quiet)
+  @Test fun birthdaysSmallQuietLargestFont() = birthdays("birthdays-small-quiet-font-200", small, BirthdaysData.quiet, language = "de", fontScale = 2f)
+  @Test fun birthdaysSmallNobody() = birthdays("birthdays-small-nobody", small, BirthdaysData.nobody, dark = true)
+  @Test fun birthdaysMedium() = birthdays("birthdays-medium", medium)
+  @Test fun birthdaysMediumDark() = birthdays("birthdays-medium-dark", medium, dark = true)
+  @Test fun birthdaysMediumRightToLeft() = birthdays("birthdays-medium-rtl", medium, language = "ar")
+  @Test fun birthdaysMediumLargestFont() = birthdays("birthdays-medium-font-200", medium, language = "de", fontScale = 2f)
+  @Test fun birthdaysMediumLow() = birthdays("birthdays-medium-low", DpSize(250.dp, 110.dp))
+  @Test fun birthdaysMediumQuiet() = birthdays("birthdays-medium-quiet", medium, BirthdaysData.quiet)
+  @Test fun birthdaysLarge() = birthdays("birthdays-large", large)
+  @Test fun birthdaysLargeDark() = birthdays("birthdays-large-dark", large, dark = true)
+  @Test fun birthdaysLargeRightToLeft() = birthdays("birthdays-large-rtl", large, language = "ar")
+  @Test fun birthdaysLargeLargestFont() = birthdays("birthdays-large-font-200", large, language = "de", fontScale = 2f)
+  @Test fun birthdaysLargeNobody() = birthdays("birthdays-large-nobody", large, BirthdaysData.nobody)
+  @Test fun birthdaysWaiting() = birthdays("birthdays-waiting", medium, BirthdaysData.unwritten, dark = true)
 }

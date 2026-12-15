@@ -33,8 +33,12 @@ class WidgetShelfTest {
   private val library = FakeLibrary()
   private val mosaics = HashSet<WidgetSource>()
   private val persons = HashSet<WidgetSource>()
+  private val birthdays = HashSet<WidgetSource>()
   private val writer by lazy {
-    ShelfWriter(sessions, shelf, photos, server, { albums.toList() }, { "$it years ago" }, { today }, ::now, library = library, mosaics = { mosaics.toSet() }, people = { persons.toSet() })
+    ShelfWriter(
+      sessions, shelf, photos, server, { albums.toList() }, { "$it years ago" }, { today }, ::now, library = library, mosaics = { mosaics.toSet() }, people = { persons.toSet() },
+      birthdays = { birthdays.toSet() },
+    )
   }
 
   private fun write(vararg wanted: WidgetSource) = blocking { writer.write(wanted.toSet()) }
@@ -388,5 +392,75 @@ class WidgetShelfTest {
     library.people = emptyList()
     write()
     assertNull(written.facts["person:$mia"])
+  }
+
+  // Batch 2: birthdays
+
+  private val everyone = WidgetSource.Birthdays(null)
+
+  @Test
+  fun `a Birthdays widget for everyone gets the People list's birthdays, the next first, favourites and pets marked, faces named, nameless and dateless left out`() {
+    library.spaces = listOf(ShelfSpace(space, "Climbing crew"))
+    library.people = listOf(
+      ShelfPerson(mia, "Mia", birthDate = LocalDate.of(2022, 3, 9), updatedAt = 5, isFavorite = true),
+      ShelfPerson(tom, "Tom", space, "Climbing crew", LocalDate.of(1990, 3, 8)),
+      ShelfPerson(id(72), "Rex", birthDate = LocalDate.of(2019, 3, 12), isPet = true),
+      ShelfPerson(id(73), "Ana"),
+      ShelfPerson(id(74), " ", birthDate = LocalDate.of(2000, 3, 10)),
+    )
+    write()
+    assertNull("no Birthdays widget, no list and no People list asked for", written.birthdays[BirthdaysPlanner.EVERYONE])
+    assertEquals(emptyList<String>(), library.asked)
+    birthdays += WidgetSource.Birthdays(WidgetSource.Birthdays.Whose.Favorites)
+    write()
+    assertEquals(listOf("people"), library.asked)
+    assertEquals(
+      listOf(
+        ShelfBirthday("person:$mia", "Mia", "2022-03-09", ShelfWriter.faceOf(mia, 5), isFavorite = true),
+        ShelfBirthday("person:${id(72)}", "Rex", "2019-03-12", ShelfWriter.faceOf(id(72), null), isPet = true),
+        ShelfBirthday("space-person:$space:$tom", "Tom", "1990-03-08", ShelfWriter.faceOf(tom, null), "Climbing crew"),
+      ),
+      written.birthdays[BirthdaysPlanner.EVERYONE],
+    )
+    assertEquals("one list for everyone's and the favorites'", setOf(BirthdaysPlanner.EVERYONE), written.birthdays.keys)
+  }
+
+  @Test
+  fun `without the People list the list stays, a Space left takes its people from it, and a list holds the next hundred at most`() {
+    birthdays += everyone
+    library.spaces = listOf(ShelfSpace(space, "Climbing crew"))
+    library.people = listOf(ShelfPerson(mia, "Mia", birthDate = LocalDate.of(2022, 3, 9)), ShelfPerson(tom, "Tom", space, "Climbing crew", LocalDate.of(1990, 3, 8)))
+    write()
+    library.people = null
+    write()
+    assertEquals(listOf("person:$mia", "space-person:$space:$tom"), written.birthdays.getValue(BirthdaysPlanner.EVERYONE).map { it.identity })
+    library.spaces = emptyList()
+    write()
+    assertEquals(listOf("person:$mia"), written.birthdays.getValue(BirthdaysPlanner.EVERYONE).map { it.identity })
+    library.people = (1..150).map { ShelfPerson(id(1000 + it), "P$it", birthDate = today.minusYears(30).plusDays(it.toLong())) }
+    write()
+    val list = written.birthdays.getValue(BirthdaysPlanner.EVERYONE)
+    assertEquals(ShelfWriter.BIRTHDAYS, list.size)
+    assertEquals("the next first", "P1" to "P${ShelfWriter.BIRTHDAYS}", list.first().name to list.last().name)
+  }
+
+  @Test
+  fun `a Space's Birthdays widget gets that Space's own people, asked of the server for four Spaces a write, and none once the viewer left`() {
+    val spaces = (0..4).map { id(60 + it) }
+    library.spaces = spaces.map { ShelfSpace(it, "Space ${it.low}") }
+    spaces.forEach { s -> library.ofSpaces[s] = listOf(ShelfPerson(tom, "Tom", birthDate = LocalDate.of(1990, 3, 10))) }
+    birthdays += spaces.map { WidgetSource.Birthdays(WidgetSource.Birthdays.Whose.Space(it)) }
+    write()
+    assertEquals("no People list for a Space's alone; four Spaces asked", 4, library.asked.count { it.startsWith("space people") })
+    assertEquals(listOf("space people 60", "space people 61", "space people 62", "space people 63"), library.asked)
+    val family = "birthdays:space:$space"
+    assertEquals(listOf(ShelfBirthday("space-person:$space:$tom", "Tom", "1990-03-10", ShelfWriter.faceOf(tom, null), "Space 60")), written.birthdays[family])
+    assertEquals(4, written.birthdays.size)
+    library.ofSpaces[space] = null
+    write()
+    assertEquals("without the server it stays", "Tom", written.birthdays[family]?.single()?.name)
+    library.spaces = library.spaces!!.drop(1)
+    write()
+    assertNull("left: nothing of it stays", written.birthdays[family])
   }
 }

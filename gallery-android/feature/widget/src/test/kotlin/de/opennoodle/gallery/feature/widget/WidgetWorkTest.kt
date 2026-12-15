@@ -736,6 +736,102 @@ class WidgetWorkTest {
   }
 
   @Test
+  fun `a Birthdays widget, the writer fills its list, the work draws tomorrow's, and at midnight the alarm comes and it draws today's`() {
+    val zone = TimeZone.getDefault()
+    TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+    try {
+      // Friday 15 January 2027, 08:00 UTC. Mia turns 4 tomorrow; Lea, of the Space, 6 on Monday; Rex the dog in March; Ana has no birthday.
+      val widget = bind(WidgetKind.Birthdays)
+      val space = id(60)
+      val (mia, lea, rex) = Triple(id(80), id(81), id(82))
+      people.value = PeopleList(
+        listOf(
+          Person(PersonRef(mia), "Mia", LocalDate.of(2023, 1, 16), updatedAt = 7, isFavorite = true),
+          Person(PersonRef(lea, space), "Lea", LocalDate.of(2021, 1, 18)),
+          Person(PersonRef(rex), "Rex", LocalDate.of(2019, 3, 2), isPet = true),
+          Person(PersonRef(id(83)), "Ana"),
+        ),
+        PeopleOrigin.Server, readAt = clock,
+      )
+      val widgets = blocking { app.widgets() }
+      blocking { widgets.store.set(widget, anna, WidgetSettings(choice = PhotoChoice.Birthdays(null))) }
+      blocking { widgets.write(background = true) }
+      val list = (shelf.contents.value as ShelfContents.Ready).shelf.birthdays.getValue(BirthdaysPlanner.EVERYONE)
+      assertEquals(listOf("Mia", "Lea", "Rex"), list.map { it.name })
+      assertEquals(ShelfBirthday("space-person:$space:$lea", "Lea", "2021-01-18", ShelfWriter.faceOf(lea, null), "Climbing crew"), list[1])
+      // The work draws it, and the phone is to wake it when the day ends.
+      assertEquals(Result.success(), run(widget, WidgetKind.Birthdays))
+      val alarms = shadowOf(app.getSystemService(android.app.AlarmManager::class.java))
+      assertEquals("at the next midnight, Saturday 00:00 UTC", java.time.Instant.parse("2027-01-16T00:00:00Z").toEpochMilli(), alarms.peekNextScheduledAlarm()?.triggerAtMs)
+      assertEquals(android.app.AlarmManager.RTC, alarms.peekNextScheduledAlarm()?.getType())
+      fun drawn(size: DpSize): List<String> {
+        val family = WidgetRefresher.familyOf(size.width.value.toInt(), size.height.value.toInt())
+        val plans = listOf(WidgetRefresher.SMALL, WidgetRefresher.MEDIUM, WidgetRefresher.LARGE).associateWith { BirthdaysPlanner.plan(WidgetSource.Birthdays(null), widgets.shelf.contents.value, it, clock) }
+        val faces = blocking { birthdayFaces(plans) { row -> widgets.face(row.source, row.face!!, BirthdaysWidget.FACE_DP) } }
+        return texts(size) { BirthdaysContent(plans.getValue(family), widgets.strings(), widgetColors(ColorPreset.Indigo), clock, faces) { actionStartActivity(Intent(it)) } }
+      }
+      assertEquals(listOf("Tomorrow", "Mia turns 4"), drawn(DpSize(110.dp, 110.dp)))
+      assertTrue(fetched.toString(), "people/$mia/thumbnail" in fetched)
+      assertTrue(fetched.toString(), "shared-spaces/$space/people/$lea/thumbnail" in fetched)
+      // Midnight: the alarm comes, the work is asked for at once, and draws the day that began.
+      clock = java.time.Instant.parse("2027-01-16T00:01:00Z").toEpochMilli()
+      val before = work(WidgetWork.once(widget)).map { it.id }
+      MidnightReceiver().onReceive(app, Intent(Midnight.ACTION))
+      eventually("the work after midnight") { work(WidgetWork.once(widget)).map { it.id }.let { it.isNotEmpty() && it != before } }
+      assertEquals(Result.success(), run(widget, WidgetKind.Birthdays))
+      assertEquals("the next midnight", java.time.Instant.parse("2027-01-17T00:00:00Z").toEpochMilli(), alarms.peekNextScheduledAlarm()?.triggerAtMs)
+      assertEquals(listOf("Today", "Mia turns 4"), drawn(DpSize(110.dp, 110.dp)))
+      assertEquals(listOf("Birthdays", "Sat, Jan 16", "Mia turns 4", "Today"), drawn(DpSize(330.dp, 150.dp)))
+      assertEquals(
+        listOf("Birthdays", "Next 30 days", "Mia turns 4", "Today", "Lea turns 6", "Mon, Jan 18 · Climbing crew"), drawn(DpSize(330.dp, 330.dp)),
+      )
+    } finally {
+      TimeZone.setDefault(zone)
+    }
+  }
+
+  @Test
+  fun `the clock set, another time zone, a start of the phone or an update, the widgets that say the day are drawn anew, which sets the alarm again`() {
+    val person = bind(WidgetKind.Person)
+    val frame = bind(WidgetKind.Random)
+    fun ids(widget: Int) = work(WidgetWork.once(widget)).map { it.id }.toSet()
+    val actions = listOf(Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Midnight.ACTION)
+    for (action in actions) {
+      val before = ids(person)
+      MidnightReceiver().onReceive(app, Intent(action))
+      eventually(action) { (ids(person) - before).isNotEmpty() }
+    }
+    val before = ids(person)
+    MidnightReceiver().onReceive(app, Intent(Intent.ACTION_DATE_CHANGED))
+    assertEquals("not the date's broadcast, which a manifest receiver does not get", before, ids(person))
+    assertEquals("a photo frame has its own clock", emptySet<java.util.UUID>(), ids(frame))
+  }
+
+  @Test
+  fun `when the app starts, the midnight alarm is set for a birthday that is close`() {
+    val zone = TimeZone.getDefault()
+    TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+    try {
+      val widget = bind(WidgetKind.Person)
+      val mia = WidgetSource.Person(id(80))
+      blocking { store.set(widget, anna, WidgetSettings(choice = PhotoChoice.Person(id(80)))) }
+      val photo = ShelfPhoto(id(90), ShelfWriter.fileOf(id(90)), "asset?id=${id(90)}")
+      // Friday 15 January 2027; Mia turns 6 on Monday.
+      blocking {
+        shelf.write(
+          Shelf(clock, anna.local, collections = listOf(ShelfCollection(mia.identity, "Mia", ShelfCollection.PERSON)), facts = mapOf(mia.identity to ShelfFacts("Mia", birthDate = "2021-01-18", recent = listOf(photo)))),
+        )
+      }
+      val alarms = shadowOf(app.getSystemService(android.app.AlarmManager::class.java))
+      assertNull(alarms.peekNextScheduledAlarm())
+      app.widgets!!.start()
+      assertEquals(java.time.Instant.parse("2027-01-16T00:00:00Z").toEpochMilli(), alarms.peekNextScheduledAlarm()?.triggerAtMs)
+    } finally {
+      TimeZone.setDefault(zone)
+    }
+  }
+
+  @Test
   fun `no person widget placed, no alarm and no people list`() {
     bind(WidgetKind.Random)
     blocking { app.widgets().write(background = true) }

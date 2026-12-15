@@ -86,7 +86,7 @@ internal class FakePhotos(val library: MutableList<AssetDetails> = ArrayList()) 
     is PhotoChoice.Album -> albums[choice.id].orEmpty()
     is PhotoChoice.Space -> spaces[choice.id].orEmpty()
     is PhotoChoice.Person -> people[choice.id].orEmpty()
-    is PhotoChoice.SpacePerson, is PhotoChoice.Unknown, PhotoChoice.Spaces -> emptyList()
+    is PhotoChoice.SpacePerson, is PhotoChoice.Birthdays, is PhotoChoice.Unknown, PhotoChoice.Spaces -> emptyList()
   }.take(count)
 
   /** An album's, a Space's or a person's, newest added first. */
@@ -180,6 +180,14 @@ internal class FakeLibrary : ShelfLibrary {
   override suspend fun people(): List<ShelfPerson>? {
     asked += "people"
     return people
+  }
+
+  /** A Space's own people, by Space. */
+  val ofSpaces = HashMap<RemoteId, List<ShelfPerson>?>()
+
+  override suspend fun spacePeople(space: RemoteId): List<ShelfPerson>? {
+    asked += "space people ${space.low}"
+    return ofSpaces[space]
   }
 
   override suspend fun spacePersonPhotos(space: RemoteId, person: RemoteId): List<RemoteId>? {

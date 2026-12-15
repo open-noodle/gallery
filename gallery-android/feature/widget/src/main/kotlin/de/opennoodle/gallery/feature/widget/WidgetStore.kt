@@ -36,7 +36,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 /** Its name is in the work that waits on phones: names stay. */
-enum class WidgetKind { Random, Memories, Pulse, Backup, Mosaic, Person }
+enum class WidgetKind { Random, Memories, Pulse, Backup, Mosaic, Person, Birthdays }
 
 /** Which photos a random widget shows. */
 @Serializable(with = PhotoChoiceSerializer::class)
@@ -58,6 +58,9 @@ sealed interface PhotoChoice {
 
   /** A person of a Space, while the viewer is in it. */
   data class SpacePerson(val space: RemoteId, val id: RemoteId) : PhotoChoice
+
+  /** Whose birthdays a Birthdays widget shows: everyone's the People page shows (null), the favorites', or one Space's. */
+  data class Birthdays(val of: WidgetSource.Birthdays.Whose?) : PhotoChoice
 
   /** Of a later version: kept as it was written, and shown as not found. */
   data class Unknown(val raw: JsonElement) : PhotoChoice
@@ -89,6 +92,14 @@ internal object PhotoChoiceSerializer : KSerializer<PhotoChoice> {
         put("space", value.space.toString())
         put("id", value.id.toString())
       }
+      is PhotoChoice.Birthdays -> buildJsonObject {
+        put(TYPE, "birthdays")
+        when (val whose = value.of) {
+          null -> Unit
+          WidgetSource.Birthdays.Whose.Favorites -> put("of", "favorites")
+          is WidgetSource.Birthdays.Whose.Space -> put("space", whose.id.toString())
+        }
+      }
       is PhotoChoice.Unknown -> value.raw
     },
   )
@@ -105,6 +116,15 @@ internal object PhotoChoiceSerializer : KSerializer<PhotoChoice> {
       "spaces" -> PhotoChoice.Spaces
       "person" -> id("id")?.let { PhotoChoice.Person(it) }
       "space-person" -> id("space")?.let { space -> id("id")?.let { PhotoChoice.SpacePerson(space, it) } }
+      "birthdays" -> {
+        val of = (fields["of"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        when {
+          of == "favorites" && "space" !in fields -> PhotoChoice.Birthdays(WidgetSource.Birthdays.Whose.Favorites)
+          of != null -> null
+          "space" in fields -> id("space")?.let { PhotoChoice.Birthdays(WidgetSource.Birthdays.Whose.Space(it)) }
+          else -> PhotoChoice.Birthdays(null)
+        }
+      }
       else -> null
     } ?: PhotoChoice.Unknown(raw)
   }

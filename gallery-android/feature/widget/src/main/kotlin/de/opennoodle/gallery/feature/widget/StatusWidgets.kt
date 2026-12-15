@@ -52,6 +52,7 @@ internal fun WidgetText.text(strings: Strings, now: Long): String {
       is WidgetTime -> ago(value.at, now, strings.locale.locale)
       is WidgetDay -> day(value.at, now, strings.locale.locale)
       is WidgetWeekday -> Instant.ofEpochMilli(value.at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("EEEE", strings.locale.locale))
+      is WidgetDate -> date(value.at, strings.locale.locale)
       else -> value
     }
   }
@@ -90,6 +91,10 @@ internal fun day(at: Long, now: Long, locale: Locale, zone: ZoneId = ZoneId.syst
   }
 }
 
+/** "22 Dec": a day by its date and abbreviated month, in the order the viewer's language puts them. */
+internal fun date(at: Long, locale: Locale, zone: ZoneId = ZoneId.systemDefault()): String =
+  Instant.ofEpochMilli(at).atZone(zone).format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMM"), locale))
+
 /** A status widget's type grows with the user's up to this much: past it, a cell has no room for its words. */
 private const val MOST_SCALE = 1.3f
 
@@ -121,6 +126,8 @@ internal fun StatusMessageView(strings: Strings?, message: StatusMessage?, icon:
           StatusMessage.SpaceEmpty -> S.widget_space_empty
           StatusMessage.PersonMissing -> S.widget_person_missing
           StatusMessage.PersonEmpty -> S.widget_person_empty
+          StatusMessage.BirthdaysWaiting -> S.widget_birthdays_waiting
+          StatusMessage.BirthdaysMissing -> S.widget_birthdays_missing
         },
       ),
       GlanceModifier.semantics { testTag = "message" },

@@ -34,7 +34,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
-/** What the launcher opens for a photo frame, a Space pulse, a mosaic or a person widget, when it is added and from its menu. */
+/** What the launcher opens for a photo frame, a Space pulse, a mosaic, a person or a Birthdays widget, when it is added and from its menu. */
 class WidgetConfigureActivity : ComponentActivity() {
   override fun attachBaseContext(base: Context) = super.attachBaseContext((base.applicationContext as? WidgetHost)?.localized(base) ?: base)
 
@@ -45,7 +45,7 @@ class WidgetConfigureActivity : ComponentActivity() {
     // Whoever leaves by going back has added nothing.
     result(id, Activity.RESULT_CANCELED)
     // Any app may start it, and for a widget that is not ours there is nothing to set.
-    val kind = boundWidgets(this)[id]?.takeIf { it == WidgetKind.Random || it == WidgetKind.Pulse || it == WidgetKind.Mosaic || it == WidgetKind.Person } ?: return finish()
+    val kind = boundWidgets(this)[id]?.takeIf { it == WidgetKind.Random || it == WidgetKind.Pulse || it == WidgetKind.Mosaic || it == WidgetKind.Person || it == WidgetKind.Birthdays } ?: return finish()
     setContent {
       val widgets by produceState<Result<Widgets>?>(null) {
         value = try {
@@ -81,8 +81,12 @@ class WidgetConfigureActivity : ComponentActivity() {
     val people by remember(account) { widgets.people }.collectAsState(null)
     // What was chosen and not kept yet is still there after the screen was turned.
     var edited by rememberSaveable { mutableStateOf<String?>(null) }
-    // A pulse shows All Spaces until one is chosen.
-    val fresh = if (kind == WidgetKind.Pulse) WidgetSettings(choice = PhotoChoice.Spaces) else WidgetSettings()
+    // A pulse shows All Spaces until one is chosen, a Birthdays widget everyone's.
+    val fresh = when (kind) {
+      WidgetKind.Pulse -> WidgetSettings(choice = PhotoChoice.Spaces)
+      WidgetKind.Birthdays -> WidgetSettings(choice = PhotoChoice.Birthdays(null))
+      else -> WidgetSettings()
+    }
     val settings = edited?.let { Json.decodeFromString<WidgetSettings>(it) } ?: account?.let { widgets.store[id].settings[it.local] } ?: fresh
     val state = configureState(account != null, albums, spaces, people?.takeIf { it.origin != PeopleOrigin.Nowhere }?.people)
     val scope = rememberCoroutineScope()
@@ -98,6 +102,7 @@ class WidgetConfigureActivity : ComponentActivity() {
               kind == WidgetKind.Pulse -> settings.amongSpaces(state)
               kind == WidgetKind.Mosaic -> settings.amongCollections(state) ?: return@launch run { saving = false }
               kind == WidgetKind.Person -> settings.amongPeople(state) ?: return@launch run { saving = false }
+              kind == WidgetKind.Birthdays -> settings.amongBirthdays(state)
               else -> settings
             }
             widgets.set(id, kept)

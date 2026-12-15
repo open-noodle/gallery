@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- The midnight alarm is set again after a start of the phone. -->
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
   <application>
     <receiver
       android:name=".RandomWidgetReceiver"
@@ -73,10 +76,30 @@
         android:resource="@xml/person_widget" />
     </receiver>
 
-    <!-- The person widgets' alarm at local midnight while a birthday is close: the app's own, nobody else's. -->
+    <receiver
+      android:name=".BirthdaysWidgetReceiver"
+      android:exported="true"
+      android:label="@string/widget_birthdays_title">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/birthdays_widget" />
+    </receiver>
+
+    <!-- The alarm at local midnight of the widgets that name the day: the app's own, nobody else's. Set again when the clock, the
+         time zone, the phone or the app changes; the system's broadcasts reach it all the same. -->
     <receiver
       android:name=".MidnightReceiver"
-      android:exported="false" />
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+      </intent-filter>
+    </receiver>
 
     <!-- Active: drawn when the app asks (requestListeningState), as backup moves, not each time the panel opens. -->
     <service

@@ -88,6 +88,22 @@ data class ShelfFacts(
   val face: String? = null,
 )
 
+/**
+ * Someone whose birthday a Birthdays widget may show, as the People page lists them: [identity] `person:` or `space-person:`, [birthDate]
+ * `yyyy-MM-dd`, or `--MM-dd` without a year, [face] a plain file name as [ShelfFacts.face] is, [spaceName] the Space they are of.
+ */
+data class ShelfBirthday(
+  val identity: String,
+  val name: String,
+  val birthDate: String,
+  val face: String? = null,
+  val spaceName: String? = null,
+  val isPet: Boolean = false,
+  val isFavorite: Boolean = false,
+) {
+  val source: WidgetSource get() = WidgetSource.of(identity)
+}
+
 /** This phone's backup. [state]: `running`, `idle`, `paused`, `failed`, `off`, or another of a later version, read as `unknown`. */
 data class ShelfBackup(
   val total: Int,
@@ -115,6 +131,8 @@ data class Shelf(
   val collections: List<ShelfCollection> = emptyList(),
   val facts: Map<String, ShelfFacts> = emptyMap(),
   val backup: ShelfBackup? = null,
+  /** Who a Birthdays widget may show, by the list's identity: `birthdays` (everyone, favorites marked) or `birthdays:space:<id>`. */
+  val birthdays: Map<String, List<ShelfBirthday>> = emptyMap(),
 ) {
   operator fun get(source: WidgetSource): ShelfSet? = if (source.hasPhotoSet) sets[source.identity] else null
 
@@ -183,6 +201,9 @@ object ShelfFile {
         collections = (root["collections"] as? JsonArray).orEmpty().mapNotNull(::collection),
         facts = (root["facts"] as? JsonObject).orEmpty().mapNotNull { (identity, facts) -> facts(facts)?.let { identity to it } }.toMap(),
         backup = backup(root["backup"]),
+        birthdays = (root["birthdays"] as? JsonObject).orEmpty().mapNotNull { (identity, list) ->
+          (list as? JsonArray)?.let { people -> identity to people.mapNotNull(::birthday) }
+        }.toMap(),
       )
     }
     return ShelfContents.Ready(
@@ -194,6 +215,7 @@ object ShelfFile {
             face = facts.face?.takeIf(::isPlain),
           )
         },
+        birthdays = shelf.birthdays.mapValues { (_, people) -> people.map { it.copy(face = it.face?.takeIf(::isPlain)) } },
         // A family of a later version is not one a widget can be set to here.
         collections = shelf.collections.filter { it.family in ShelfCollection.families },
       ),
@@ -208,6 +230,7 @@ object ShelfFile {
     put("collections", buildJsonArray { shelf.collections.forEach { add(collection(it)) } })
     if (shelf.facts.isNotEmpty()) put("facts", JsonObject(shelf.facts.mapValues { facts(it.value) }))
     shelf.backup?.let { put("backup", backup(it)) }
+    if (shelf.birthdays.isNotEmpty()) put("birthdays", JsonObject(shelf.birthdays.mapValues { (_, people) -> buildJsonArray { people.forEach { add(birthday(it)) } } }))
   }.toString()
 
   /** A name of a file in the shelf's folder, and nothing else. */
@@ -312,6 +335,15 @@ object ShelfFile {
     )
   }
 
+  private fun birthday(e: JsonElement): ShelfBirthday? = tolerant {
+    val fields = e as? JsonObject ?: return@tolerant null
+    ShelfBirthday(
+      string(fields["identity"]) ?: return@tolerant null, string(fields["name"]) ?: return@tolerant null, string(fields["birthDate"]) ?: return@tolerant null,
+      optional(fields["face"], ::string), optional(fields["spaceName"], ::string), optional(fields["isPet"], ::bool) ?: false,
+      optional(fields["isFavorite"], ::bool) ?: false,
+    )
+  }
+
   private fun backup(e: JsonElement?): ShelfBackup? = tolerant {
     val fields = e as? JsonObject ?: return@tolerant null
     ShelfBackup(
@@ -383,6 +415,16 @@ object ShelfFile {
     maybe("addedThisWeek", facts.addedThisWeek)
     facts.newest?.let { newest -> put("newest", buildJsonArray { newest.forEach { add(photo(it)) } }) }
     maybe("face", facts.face)
+  }
+
+  private fun birthday(person: ShelfBirthday) = buildJsonObject {
+    put("identity", person.identity)
+    put("name", person.name)
+    put("birthDate", person.birthDate)
+    maybe("face", person.face)
+    maybe("spaceName", person.spaceName)
+    if (person.isPet) put("isPet", true)
+    if (person.isFavorite) put("isFavorite", true)
   }
 
   private fun backup(backup: ShelfBackup) = buildJsonObject {
