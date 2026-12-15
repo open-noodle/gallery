@@ -403,6 +403,13 @@ private struct AddressRow: View {
   let onEdit: () -> Void
   @Environment(\.strings) private var tr
   @Environment(\.isEnabled) private var isEnabled
+  #if os(iOS)
+  @Environment(\.editMode) private var editMode
+  /// Reordering, where the row has room for its address alone.
+  private var isEditing: Bool { editMode?.wrappedValue.isEditing == true }
+  #else
+  private let isEditing = false
+  #endif
 
   var body: some View {
     let check = check ?? .unchecked
@@ -427,7 +434,7 @@ private struct AddressRow: View {
       }
       .buttonStyle(.plain)
       .accessibilityHint(tr(S.edit))
-      if check != .checking {
+      if check != .checking, !isEditing {
         Button(tr(S.settings_address_check), action: onCheck)
           .buttonStyle(.borderless)
           .font(.subheadline)
@@ -570,7 +577,8 @@ private struct ValueRow: View {
     LabeledContent {
       Text(value ?? hint).foregroundStyle(value == nil ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.secondary))
     } label: {
-      Text(title).foregroundStyle(isEnabled ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+      // Inside a button `.primary` is the tint.
+      Text(title).foregroundStyle(isEnabled ? Color.primary : Color.secondary)
     }
   }
 
