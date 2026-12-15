@@ -4,13 +4,11 @@ import java.io.File
 
 /** Every suite the Kotlin side runs, and the ones whose runner a later slice adds. */
 object Suites {
-  val runners: List<SuiteRunner> = listOf(CollectionSortRunner, ScrollDrainRunner)
+  val runners: List<SuiteRunner> = listOf(CollectionSortRunner, ScrollDrainRunner, WidgetGridRunner)
 
   /** Suite to the slice that adds its runner. An entry goes when its runner lands: Coverage fails on a stale one. */
   val pending = mapOf(
-    // The customizable Collections page (#1425): written from the iOS tests, replayed here when the Android engine and
-    // model land.
-    "widget_grid" to "slice 7 (#1425 grid engine, Android)",
+    // The customizable Collections page (#1425): written from the iOS tests, replayed here when the Android model lands.
     "collections_layout" to "slice 8 (#1425 Collections layout model, Android)",
   )
 

@@ -241,8 +241,8 @@ Written, like the search files, from the assertions of the iOS build's tests, on
 `widget_grid` from `gallery-ios/Tests/CoreModelTests/WidgetGridLayoutTests.swift` and the band-free geometry recorded before the grid
 was extracted (`SearchLayoutGoldenTests.gridGeometryIsAsBefore`), `collections_layout` from
 `gallery-ios/Tests/FeatureLibraryTests/CollectionsLayout{,Storage}Tests.swift` and `AppSettingsTests`. iOS replays both
-(`WidgetGridFixtureTests`, `CollectionsLayoutFixtureTests`); Android replays them in the slices that port the engine and the model
-(`Suites.pending`). A property over random layouts (`withoutBandsThePackerIsUnchanged`) stays a test in each app.
+(`WidgetGridFixtureTests`, `CollectionsLayoutFixtureTests`). Android replays `widget_grid` in `testing:fixtures`
+(`WidgetGridFixtureTest`, against `core:model`'s `grid`), and `collections_layout` in the slice that ports the model (`Suites.pending`). A property over random layouts (`withoutBandsThePackerIsUnchanged`) stays a test in each app.
 
 **`widget_grid`.** Ids come from the `catalogue` dataset: `a`, `c`, `e` are cells (`tile strip small medium`, default `tile`), `b`
 and `d` bands at `row` (`small row`, default `row`), and `pin:<any text>` a cell widget removed rather than hidden (`tile strip
