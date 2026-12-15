@@ -56,6 +56,7 @@ public struct ShelfFolder: Sendable {
       shelf.facts[identity]?.cover = facts.cover.flatMap { Self.isPlain($0.file) ? $0 : nil }
       shelf.facts[identity]?.recent = facts.recent?.filter { Self.isPlain($0.file) }
       shelf.facts[identity]?.newest = facts.newest?.filter { Self.isPlain($0.file) }
+      shelf.facts[identity]?.face = facts.face.flatMap { Self.isPlain($0) ? $0 : nil }
     }
     // A family of a later build is not one a widget can be set to here.
     shelf.collections.removeAll { if case .unknown = $0.family { true } else { false } }
@@ -70,7 +71,10 @@ public struct ShelfFolder: Sendable {
     return nil
   }
 
-  public func picture(_ photo: ShelfPhoto) -> URL? { Self.isPlain(photo.file) ? url.appendingPathComponent(photo.file) : nil }
+  public func picture(_ photo: ShelfPhoto) -> URL? { picture(photo.file) }
+
+  /// A picture of the folder by its name, such as a face.
+  public func picture(_ file: String) -> URL? { Self.isPlain(file) ? url.appendingPathComponent(file) : nil }
 
   /// The language the app speaks, for what the widgets say. Nil: the system's.
   public func language() -> String? {

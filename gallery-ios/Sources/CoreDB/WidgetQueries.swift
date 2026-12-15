@@ -57,6 +57,22 @@ public struct WidgetPerson: Hashable, Sendable {
   public let spaceName: String?
 }
 
+/// Somebody as the person widget shows them.
+public struct WidgetPersonFacts: Hashable, Sendable {
+  /// As the viewer named them (a Space person's alias wins).
+  public let name: String
+  /// `yyyy-MM-dd`.
+  public let birthDate: String?
+  /// Changes with their face's picture.
+  public let updatedAt: Int64
+  /// What the People page counts of them: the viewer's own from their faces, a Space person's the server's.
+  public let count: Int
+  /// Of their photos, those uploaded since the time asked.
+  public let addedThisWeek: Int
+  /// Their newest still images by date taken, up to four.
+  public let recent: [WidgetPhotoRow]
+}
+
 /// What the widgets' shelf is made of: random photos of the viewer's own timeline, of its favorites or of an album, and the albums
 /// a widget can be set to. Locked photos have no facts here at all (`photoFacts`).
 public struct DatabaseWidgetPhotos: Sendable {
@@ -96,6 +112,37 @@ public struct DatabaseWidgetPhotos: Sendable {
       default: []
       }
       return try Self.rows(sql, keys)
+    }
+  }
+
+  /// The person widget's: somebody's name, birth date, count, photos uploaded since `since` and newest four by date taken. Nil for
+  /// a hidden person, another viewer's, or somebody of a Space the viewer is not in. A Space person's photos are `listed` (as the
+  /// server listed them) where given, else their faces in the Space.
+  public func personFacts(_ pick: Pick, viewer: RemoteId, since: Int64, listed: [RemoteId]? = nil) async throws -> WidgetPersonFacts? {
+    try await db.read { sql in
+      typealias Head = (name: String, birthDate: Int64?, updatedAt: Int64, count: Int64?)
+      let head: Head?, shown: String, args: [(any Bindable)?]
+      switch pick {
+      case let .person(person):
+        head = try sql.single(Self.personHead, person, viewer) { ($0.text(0), $0.longOrNil(1), $0.long(2), nil) }
+        (shown, args) = (Self.personShown, [person])
+      case let .spacePerson(space, person):
+        head = try sql.single(Self.spacePersonHead, space, person, viewer) { ($0.text(0), $0.longOrNil(1), $0.long(2), $0.long(3)) }
+        if let listed {
+          (shown, args) = (Self.listedShown, [space, person, viewer, Self.hex(listed)])
+        } else {
+          (shown, args) = (Self.spacePersonShown, [space, person, viewer])
+        }
+      default: return nil
+      }
+      guard let head else { return nil }
+      // Newest taken first.
+      let all = try sql.query(shown + " ORDER BY taken DESC, row_key DESC", args) { (key: $0.long(0), isImage: $0.text(1) == "image", up: $0.long(2)) }
+      let keys = all.filter(\.isImage).prefix(4).map(\.key)
+      return WidgetPersonFacts(
+        name: head.name, birthDate: head.birthDate.map { Self.date(Int64(floor(Double($0) / 86_400_000))) }, updatedAt: head.updatedAt,
+        count: Int(head.count ?? Int64(all.count)), addedThisWeek: all.filter { $0.up >= since }.count, recent: try Self.rows(sql, keys)
+      )
     }
   }
 
@@ -316,6 +363,39 @@ public struct DatabaseWidgetPhotos: Sendable {
   static let ofSpacePerson = """
     SELECT r.row_key FROM json_each(?1) k CROSS JOIN remote_asset r ON r.id = unhex(k.value)
     WHERE \(inSpace("?2", "?4")) AND \(spacePersonFace("?2", "?3"))
+    """
+
+  static let personHead = """
+    SELECT name, birth_date, updated_at FROM person WHERE id = ?1 AND owner_id = ?2 AND is_hidden = 0
+    """
+
+  static let spacePersonHead = """
+    SELECT CASE WHEN trim(a.alias) <> '' THEN a.alias ELSE sp.name END, sp.birth_date, sp.updated_at, sp.asset_count
+    FROM shared_space_person sp CROSS JOIN shared_space_member m ON m.space_id = sp.space_id AND m.user_id = ?3
+    LEFT JOIN shared_space_person_alias a ON a.person_id = sp.id AND a.user_id = ?3
+    WHERE sp.id = ?2 AND sp.space_id = ?1 AND sp.is_hidden = 0
+    """
+
+  /// Their photos in the timeline, for the person widget, any type (the People page counts videos): their key, type, upload time and
+  /// date taken. `?1` the person or the Space, `?2` the Space person, `?3` the viewer, `?4` the server's list.
+  static let personShown = """
+    SELECT DISTINCT r.row_key, r.type, coalesce(r.uploaded_at, r.created_at), coalesce(r.local_date_time, r.created_at) AS taken
+    FROM asset_face f CROSS JOIN remote_asset r ON r.id = f.asset_id
+    WHERE f.person_id = ?1 AND f.is_visible = 1 AND f.deleted_at IS NULL AND r.deleted_at IS NULL AND r.visibility = 'timeline'
+    """
+
+  static let spacePersonShown = """
+    SELECT DISTINCT r.row_key, r.type, coalesce(r.uploaded_at, r.created_at), coalesce(r.local_date_time, r.created_at) AS taken
+    FROM shared_space_person_face l CROSS JOIN asset_face f ON f.id = l.asset_face_id CROSS JOIN remote_asset r ON r.id = f.asset_id
+    WHERE l.person_id = ?2 AND f.is_visible = 1 AND f.deleted_at IS NULL AND r.deleted_at IS NULL AND r.visibility = 'timeline'
+      AND \(inSpace("?1", "?3"))
+    """
+
+  /// As the server listed them (`?4`), while they are in the Space.
+  static let listedShown = """
+    SELECT DISTINCT r.row_key, r.type, coalesce(r.uploaded_at, r.created_at), coalesce(r.local_date_time, r.created_at) AS taken
+    FROM json_each(?4) k CROSS JOIN remote_asset r ON r.id = unhex(k.value)
+    WHERE r.deleted_at IS NULL AND r.visibility = 'timeline' AND \(inSpace("?1", "?3"))
     """
 
   static let spaces = """

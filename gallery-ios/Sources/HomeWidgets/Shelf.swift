@@ -292,11 +292,13 @@ public struct ShelfFacts: Hashable, Sendable, Codable {
   public var birthDate: String?
   /// Photos of them uploaded in the last 7 days.
   public var addedThisWeek: Int?
+  /// Their face's picture in the shelf's folder, written for somebody a person widget is set to.
+  public var face: String?
 
   public init(
     name: String? = nil, color: String? = nil, count: Int? = nil, cover: ShelfPhoto? = nil, newCount: Int? = nil,
     lastContributor: ShelfContributor? = nil, lastActivityAt: Int64? = nil, recent: [ShelfPhoto]? = nil, neverOpened: Bool? = nil,
-    newest: [ShelfPhoto]? = nil, birthDate: String? = nil, addedThisWeek: Int? = nil
+    newest: [ShelfPhoto]? = nil, birthDate: String? = nil, addedThisWeek: Int? = nil, face: String? = nil
   ) {
     self.name = name
     self.color = color
@@ -310,10 +312,11 @@ public struct ShelfFacts: Hashable, Sendable, Codable {
     self.newest = newest
     self.birthDate = birthDate
     self.addedThisWeek = addedThisWeek
+    self.face = face
   }
 
   enum CodingKeys: String, CodingKey {
-    case name, color, count, cover, newCount, lastContributor, lastActivityAt, recent, neverOpened, newest, birthDate, addedThisWeek
+    case name, color, count, cover, newCount, lastContributor, lastActivityAt, recent, neverOpened, newest, birthDate, addedThisWeek, face
   }
 
   public init(from decoder: any Decoder) throws {
@@ -330,6 +333,7 @@ public struct ShelfFacts: Hashable, Sendable, Codable {
     newest = (try? box.decodeIfPresent([Tolerant<ShelfPhoto>].self, forKey: .newest))?.compactMap(\.value)
     birthDate = try? box.decodeIfPresent(String.self, forKey: .birthDate)
     addedThisWeek = try? box.decodeIfPresent(Int.self, forKey: .addedThisWeek)
+    face = try? box.decodeIfPresent(String.self, forKey: .face)
   }
 
   var photos: [ShelfPhoto] { (cover.map { [$0] } ?? []) + (recent ?? []) + (newest ?? []) }
@@ -438,7 +442,7 @@ public struct Shelf: Hashable, Sendable, Codable {
   public func collection(_ source: WidgetSource) -> ShelfCollection? { collections.first { $0.identity == source.identity } }
 
   public var files: Set<String> {
-    Set(sets.values.flatMap { $0.photos.map(\.file) } + facts.values.flatMap { $0.photos.map(\.file) })
+    Set(sets.values.flatMap { $0.photos.map(\.file) } + facts.values.flatMap { $0.photos.map(\.file) + ($0.face.map { [$0] } ?? []) })
   }
 
   enum CodingKeys: String, CodingKey { case format, writtenAt, account, sets, albums, collections, facts, backup }
