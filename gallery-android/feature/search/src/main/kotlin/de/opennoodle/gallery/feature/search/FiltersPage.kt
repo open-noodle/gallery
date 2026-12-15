@@ -77,12 +77,33 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.rest.search.Filters
-import de.opennoodle.gallery.core.rest.search.PackedWidget
 import de.opennoodle.gallery.core.rest.search.SearchLayout
 import de.opennoodle.gallery.core.rest.search.SearchWidgetId
 import de.opennoodle.gallery.core.rest.search.WidgetEntry
 import de.opennoodle.gallery.core.rest.search.activeWidgets
 import de.opennoodle.gallery.ui.design.components.LargePage
+import de.opennoodle.gallery.ui.design.grid.AddRow
+import de.opennoodle.gallery.ui.design.grid.EditFrames
+import de.opennoodle.gallery.ui.design.grid.EditGestures
+import de.opennoodle.gallery.ui.design.grid.EditHeading
+import de.opennoodle.gallery.ui.design.grid.EditWords
+import de.opennoodle.gallery.ui.design.grid.Gap
+import de.opennoodle.gallery.ui.design.grid.GridWords
+import de.opennoodle.gallery.ui.design.grid.HideBadge
+import de.opennoodle.gallery.ui.design.grid.LiftedCopy
+import de.opennoodle.gallery.ui.design.grid.ResetRow
+import de.opennoodle.gallery.ui.design.grid.ResizeHandle
+import de.opennoodle.gallery.ui.design.grid.SizePill
+import de.opennoodle.gallery.ui.design.grid.WidgetGrid
+import de.opennoodle.gallery.ui.design.grid.WidgetMenu
+import de.opennoodle.gallery.ui.design.grid.editFrame
+import de.opennoodle.gallery.ui.design.grid.holdForMenu
+import de.opennoodle.gallery.ui.design.grid.inert
+import de.opennoodle.gallery.ui.design.grid.liftingWidgets
+import de.opennoodle.gallery.ui.design.grid.overlapped
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.QuietButton
 import de.opennoodle.gallery.ui.design.components.largePageTop
@@ -117,6 +138,11 @@ fun FiltersPage(
 ) {
   val strings = LocalStrings.current
   val words = Words(strings)
+  // The engine's words and tags: exactly the Filters page's own.
+  val gridWords = GridWords(
+    PAGE, { words.key(it.name) }, words::sizeLabel, words::sizeSpoken, tr(S.search_edit_filters), tr(S.size), tr(S.search_edit_hide),
+    tr(S.search_edit_reset_layout_ask),
+  )
   val haptics = LocalHaptics.current
   val density = LocalDensity.current
   val scope = rememberCoroutineScope()
@@ -128,7 +154,7 @@ fun FiltersPage(
   val columns = gridColumns()
   val cell = cellHeight()
   val editor = remember(model) { LayoutEditor(model.layout.value) { next -> model.prefs { it.copy(searchLayout = next.toStore) } } }
-  val gestures = remember(model) { EditGestures(density, haptics) }
+  val gestures = remember(model) { EditGestures<SearchWidgetId>(density, haptics) }
   val scroll = rememberScrollState()
   var editing by remember { mutableStateOf(startsEditing) }
   var addsQuick by remember { mutableStateOf(false) }
@@ -142,6 +168,7 @@ fun FiltersPage(
   editor.columns = columns
   gestures.columns = columns
   gestures.cell = cell
+  gestures.gap = GAP
   gestures.inset = OUTSET
   gestures.scroll = scroll
   gestures.dropped = { order -> editor.arrange(order) }
@@ -253,7 +280,7 @@ fun FiltersPage(
             Modifier.widthIn(max = MAX_WIDTH + OUTSET * 2).fillMaxWidth().padding(horizontal = 24.dp - OUTSET).onGloballyPositioned { gestures.grid = it }
               .liftingWidgets(gestures, { gestures.entries(editor.layout.drawn { it in editor.shown }) }, { editing }),
           ) {
-            WidgetGrid(packed, columns, cell, inset = OUTSET) { p, place ->
+            WidgetGrid(packed, columns, cell, PAGE, GAP, inset = OUTSET) { p, place ->
               val shown = states[p.id] ?: return@WidgetGrid
               val entry = WidgetEntry(p.id, p.size)
               val name = words.key(p.id.descriptor.name)
@@ -282,7 +309,7 @@ fun FiltersPage(
                   ),
               ) {
                 if (gestures.lift?.id == p.id) {
-                  Gap()
+                  Gap("$PAGE-gap")
                 } else {
                   WidgetCard(
                     model, entry, shown, state, options, words, isEditing = editing, onOpen = { onPicker(p.id) }, modifier = Modifier.fillMaxSize(),
@@ -300,32 +327,42 @@ fun FiltersPage(
                   if (editing) Box(Modifier.matchParentSize().inert())
                 }
                 WidgetMenu(
-                  menu == p.id, { menu = null }, entry, columns, p.id in editor.layout.quickIds, editor.isQuickFull, words,
+                  menu == p.id, { menu = null }, entry, columns, gridWords,
                   onEdit = ::enter,
                   onSize = { size ->
                     menu = null
                     editor.resize(p.id, size)
                   },
-                  onBar = {
+                  onHide = { hide(p.id) },
+                ) {
+                  // Add to search bar or Remove from search bar, Add greyed while the bar is full.
+                  val onBar: () -> Unit = {
                     menu = null
                     if (p.id in editor.layout.quickIds) editor.removeQuick(p.id) else addQuick(p.id)
-                  },
-                  onHide = { hide(p.id) },
-                )
+                  }
+                  if (p.id in editor.layout.quickIds) {
+                    DropdownMenuItem({ Text(tr(S.search_edit_remove_from_bar)) }, onBar, Modifier.testTag("menu-bar"), leadingIcon = { Icon(Icons.RemoveCircle, null) })
+                  } else {
+                    DropdownMenuItem(
+                      { Text(tr(S.search_edit_add_to_bar)) }, onBar, Modifier.testTag("menu-bar"), enabled = !editor.isQuickFull,
+                      leadingIcon = { Icon(Icons.AddCircle, null) },
+                    )
+                  }
+                }
               }
             }
             // The − and the handles over every widget, the handles last: where two touch areas overlap, the handle wins.
             if (editing) {
               for (handles in listOf(false, true)) {
-                WidgetGrid(packed, columns, cell, inset = OUTSET, grow = OUTSET) { p, place ->
+                WidgetGrid(packed, columns, cell, PAGE, GAP, inset = OUTSET, grow = OUTSET) { p, place ->
                   if (gestures.lift?.id == p.id) return@WidgetGrid
                   val entry = WidgetEntry(p.id, p.size)
                   Box(place) {
                     if (!handles) {
-                      Box(Modifier.align(Alignment.TopStart)) { HideBadge(words.key(p.id.descriptor.name), p.id) { hide(p.id) } }
+                      Box(Modifier.align(Alignment.TopStart)) { HideBadge(words.key(p.id.descriptor.name), p.id, gridWords) { hide(p.id) } }
                     } else if (p.id.descriptor.sizes.size > 1) {
                       Box(Modifier.align(Alignment.BottomEnd)) {
-                        ResizeHandle(gestures, entry, columns, words) { size ->
+                        ResizeHandle(gestures, entry, columns, gridWords) { size ->
                           editor.resize(p.id, size)
                           announcement = words.sizeSpoken(size, columns)
                         }
@@ -354,11 +391,11 @@ fun FiltersPage(
                   }
                 }
               }
-              ResetRow { asksReset = true }
+              ResetRow(gridWords) { asksReset = true }
             }
           }
         }
-        LiftedCopy(gestures, page) {
+        LiftedCopy(gestures, page, gridWords) {
           val id = gestures.lift?.id
           val shown = id?.let { states[it] }
           if (id != null && shown != null) {
@@ -366,7 +403,7 @@ fun FiltersPage(
           }
         }
         gestures.sizeLabel?.let { size ->
-          SizePill(words.sizeLabel(size, columns), Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 8.dp))
+          SizePill(words.sizeLabel(size, columns), gridWords, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom + 8.dp))
         }
         if (!editing) {
           // "Show N photos" over a short fade of the page's colour (52 high, 24 at the sides, 40 from the bottom).
@@ -418,30 +455,6 @@ internal fun gridColumns(): Int = if (LocalDensity.current.fontScale >= LARGE_TE
 /** A row of the grid: 64 dp, growing with the text so that the widgets' words fit. */
 @Composable
 internal fun cellHeight(): Dp = CELL * LocalDensity.current.fontScale.coerceIn(1f, 2f)
-
-/**
- * The page's grid: each widget at its packed cell, [cell] high with 8 dp between, the columns sharing the width. A widget that
- * moves or changes size goes there on `Snappy`. [inset] leaves room on every side, for edit mode's badges to take their touches in.
- */
-@Composable
-internal fun WidgetGrid(packed: List<PackedWidget>, columns: Int, cell: Dp, inset: Dp = 0.dp, grow: Dp = 0.dp, item: @Composable (PackedWidget, Modifier) -> Unit) {
-  val policy = LocalMotionPolicy.current
-  BoxWithConstraints(Modifier.fillMaxWidth().testTag(if (grow > 0.dp) "filters-badges" else "filters-grid")) {
-    val pitch = (maxWidth - inset * 2 + GAP) / columns
-    val rows = packed.maxOfOrNull { it.row + it.rows } ?: 0
-    val height by animateDpAsState(if (rows == 0) 0.dp else cell * rows + GAP * (rows - 1), policy.movement(Spring.Snappy), label = "grid")
-    Box(Modifier.fillMaxWidth().height(height + inset * 2)) {
-      for (p in packed) key(p.id) {
-        val x by animateDpAsState(pitch * p.column, policy.movement(Spring.Snappy), label = "x")
-        val y by animateDpAsState((cell + GAP) * p.row, policy.movement(Spring.Snappy), label = "y")
-        val w by animateDpAsState(pitch * p.columns - GAP, policy.movement(Spring.Snappy), label = "w")
-        val h by animateDpAsState((cell + GAP) * p.rows - GAP, policy.movement(Spring.Snappy), label = "h")
-        // [grow] widens each slot past its cells on every side: room for edit mode's badges, inside the grid's touches.
-        item(p, Modifier.offset { IntOffset((inset + x - grow).roundToPx(), (inset + y - grow).roundToPx()) }.size(w + grow * 2, h + grow * 2))
-      }
-    }
-  }
-}
 
 /**
  * The page growing out of the Filters button as a container transform on `Photo`, and going back into it when it closes. Back

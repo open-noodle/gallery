@@ -80,6 +80,7 @@ import de.opennoodle.gallery.core.rest.search.WidgetSize
 import de.opennoodle.gallery.core.rest.search.WordsIn
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.Skeleton
+import de.opennoodle.gallery.ui.design.grid.EditWords
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.Haptic
