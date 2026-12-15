@@ -59,10 +59,14 @@ export function clusterSelectionBBox(ids: string[], markers: ClusterMarker[]): S
     return undefined;
   }
 
-  return {
-    west: Math.min(...members.map((marker) => marker.lon)),
-    south: Math.min(...members.map((marker) => marker.lat)),
-    east: Math.max(...members.map((marker) => marker.lon)),
-    north: Math.max(...members.map((marker) => marker.lat)),
-  };
+  // A loop, not Math.min(...spread): at world zoom every marker is a member, and spreading
+  // hundreds of thousands of arguments overflows the call stack.
+  const bbox = { west: Infinity, south: Infinity, east: -Infinity, north: -Infinity };
+  for (const { lat, lon } of members) {
+    bbox.west = Math.min(bbox.west, lon);
+    bbox.south = Math.min(bbox.south, lat);
+    bbox.east = Math.max(bbox.east, lon);
+    bbox.north = Math.max(bbox.north, lat);
+  }
+  return bbox;
 }

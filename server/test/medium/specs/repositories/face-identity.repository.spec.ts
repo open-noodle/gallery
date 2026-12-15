@@ -59,6 +59,32 @@ const seedCharacterisationIdentity = async (
   return { person, identity };
 };
 
+// #1417: a library where the alphabetical and photo-count orders disagree across a page of two.
+const seedSortLibrary = async (ctx: ReturnType<typeof setup>['ctx'], sut: FaceIdentityRepository, userId: string) => {
+  await seedCharacterisationIdentity(ctx, sut, { userId, name: 'Anna', assets: 1 });
+  await seedCharacterisationIdentity(ctx, sut, { userId, name: 'Bob', assets: 2 });
+  await seedCharacterisationIdentity(ctx, sut, { userId, name: 'Carl', assets: 2 });
+  await seedCharacterisationIdentity(ctx, sut, { userId, name: 'Zoe', assets: 5 });
+  // Unnamed, with more photos than most named people: still after every named one.
+  await seedCharacterisationIdentity(ctx, sut, { userId, name: '', assets: 4 });
+};
+
+/** The names on each page of two, as `getAccessiblePeople` returns them. */
+const listSortedPages = async (sut: FaceIdentityRepository, userId: string, sortBy?: 'name' | 'photoCount') => {
+  const pages: Array<Array<string | undefined>> = [];
+  for (let page = 1; page <= 3; page++) {
+    const result = await sut.getAccessiblePeople(userId, {
+      withHidden: false,
+      page,
+      size: 2,
+      minimumFaceCount: 3,
+      sortBy,
+    });
+    pages.push(result.people.map((person) => person.name));
+  }
+  return pages;
+};
+
 // Seeds an owned person of a given type with `assets` timeline photos, for the People-page type
 // filter cases below.
 const seedTypedIdentity = async (
@@ -2785,6 +2811,55 @@ describe(FaceIdentityRepository.name, () => {
       } finally {
         await ctx.database.deleteFrom('user').where('id', '=', owner.id).execute();
         await ctx.database.deleteFrom('user').where('id', '=', member.id).execute();
+      }
+    });
+  });
+
+  // #1417: the People page sorts by photo count, and pages of it are fetched one at a time. The
+  // order has to be applied before LIMIT/OFFSET, or page 1 is the first A–Z slice re-sorted.
+  describe('getAccessiblePeople sortBy', () => {
+    it('orders by photo count across pages, named people first, ties by name', async () => {
+      const { ctx, sut } = setup();
+      const { user } = await ctx.newUser();
+
+      try {
+        await seedSortLibrary(ctx, sut, user.id);
+
+        expect(await listSortedPages(sut, user.id, 'photoCount')).toEqual([['Zoe', 'Bob'], ['Carl', 'Anna'], ['']]);
+      } finally {
+        await ctx.database.deleteFrom('user').where('id', '=', user.id).execute();
+      }
+    });
+
+    it.each([undefined, 'name' as const])('keeps alphabetical order when sortBy is %s', async (sortBy) => {
+      const { ctx, sut } = setup();
+      const { user } = await ctx.newUser();
+
+      try {
+        await seedSortLibrary(ctx, sut, user.id);
+
+        expect(await listSortedPages(sut, user.id, sortBy)).toEqual([['Anna', 'Bob'], ['Carl', 'Zoe'], ['']]);
+      } finally {
+        await ctx.database.deleteFrom('user').where('id', '=', user.id).execute();
+      }
+    });
+
+    it('keeps favorites first when sorting by photo count', async () => {
+      const { ctx, sut } = setup();
+      const { user } = await ctx.newUser();
+
+      try {
+        await seedSortLibrary(ctx, sut, user.id);
+        await ctx.database
+          .updateTable('person')
+          .set({ isFavorite: true })
+          .where('ownerId', '=', user.id)
+          .where('name', '=', 'Anna')
+          .execute();
+
+        expect(await listSortedPages(sut, user.id, 'photoCount')).toEqual([['Anna', 'Zoe'], ['Bob', 'Carl'], ['']]);
+      } finally {
+        await ctx.database.deleteFrom('user').where('id', '=', user.id).execute();
       }
     });
   });

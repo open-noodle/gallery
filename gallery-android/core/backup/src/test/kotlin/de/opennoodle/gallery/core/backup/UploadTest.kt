@@ -2,10 +2,13 @@ package de.opennoodle.gallery.core.backup
 
 import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.api.Backoff
+import de.opennoodle.gallery.core.api.BackupCursor
+import de.opennoodle.gallery.core.api.BackupFacts
 import de.opennoodle.gallery.core.api.MediaAccess
 import de.opennoodle.gallery.core.api.MediaReadException
 import de.opennoodle.gallery.core.device.Phone
 import de.opennoodle.gallery.core.device.Phone.Companion.CAMERA
+import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.testing.conformance.LONG
 import kotlinx.coroutines.CompletableDeferred
@@ -35,6 +38,33 @@ import java.util.concurrent.atomic.AtomicInteger
 class UploadTest : BackupTest() {
   private val page = { code: Int -> MockResponse.Builder().code(code).addHeader("Content-Type", "text/html").body("<html>").build() }
   private val cut = { MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build() }
+
+  /**
+   * Found when a transfer under load ended with its photo still waiting: the server went while the plan was read, so every photo
+   * was passed over for it, and the run said that nothing was left instead of what was in the way.
+   */
+  @Test
+  fun `what comes in the way while the plan is read stops the run, and is not taken for nothing to do`() = runBlocking {
+    var going: App? = null
+    val lateNews = { facts: BackupFacts ->
+      object : BackupFacts by facts {
+        // After the run has looked whether anything is in the way, before it looks at each photo.
+        override suspend fun work(session: Session, after: BackupCursor?, limit: Int) = facts.work(session, after, limit).also { going?.network(NetworkKind.None) }
+      }
+    }
+    App(install, cloud.address, wrapFacts = lateNews).use { app ->
+      app.phone.add("a.jpg")
+      app.setUp(me)
+      app.index()
+      app.syncs()
+      going = app
+      val result = app.run()
+      assertEquals(Stop.Blocked(GlobalReason.Offline) to 0, result.stop to result.uploaded)
+      going = null
+      app.network(NetworkKind.Unmetered)
+      assertDone(1, app.run())
+    }
+  }
 
   @Test
   fun `new photos are uploaded, the newest first, with all that is sent with them`() = app {
@@ -714,6 +744,36 @@ class UploadTest : BackupTest() {
     assertDone(2, backUp())
     assertEquals(2, uploads().size)
     assertEquals(3, totals().backedUp)
+  }
+
+  /**
+   * Found by FaultTest under load (seed 1451): a send that a death cut short left its try behind, and the server answered for its
+   * bytes through another file by keeping another photo instead. The plan passed over the file from then on, as it does over all
+   * whose bytes are answered for, and its try stayed for good.
+   */
+  @Test
+  fun `a send that a death cut short is over once another file with its bytes is answered for by a photo the server keeps instead`() {
+    app {
+      phone.add("first.jpg", content = "same")
+      setUp(me)
+      index()
+      syncs()
+      install.crash()
+    }
+    runBlocking {
+      App(install, cloud.address, killAt = { it == "upload: before" }).use { assertTrue(runCatching { it.run() }.exceptionOrNull() is Killed) }
+    }
+    // Another app sent the same bytes meanwhile, and the server keeps another photo in their place.
+    cloud.resolve(cloud.store(me, "kept".toByteArray()), cloud.store(me, "same".toByteArray()))
+    app {
+      phone.now += 10
+      phone.add("newer.jpg", content = "same")
+      index()
+      syncs()
+      assertDone(0, run())
+      assertEquals(emptyList<Attempt>(), journal.attempts(account))
+      assertEquals(listOf(Relation.Other), journal.accepted(account).map { it.relation })
+    }
   }
 
   @Test

@@ -247,7 +247,7 @@ public struct SearchLayer: View {
     .frame(height: Approved.Search.field)
     .padding(.leading, session.scope.hasScopeControl ? 6 : 10)
     .padding(.trailing, 10)
-    .glassEffect(.regular.tint(SearchFieldBox.glassTint).interactive(), in: .capsule)
+    .glassEffect(.regular.interactive(), in: .capsule)
   }
 
   /// Where an album, space or space-album page searches: its symbol, name and a chevron at the field's leading edge,
@@ -295,7 +295,8 @@ public struct SearchLayer: View {
       accent: UIColor(accent.color),
       removeLabel: { tr(S.filter_remove_chip, ["label": .text($0)]) },
       submit: { model.submit() },
-      removed: { shown in model.remove(shown.token) }
+      removed: { shown in model.remove(shown.token) },
+      cleared: { model.clear() }
     )
   }
 
@@ -376,6 +377,62 @@ final class TokenField: UISearchTextField {
   override func layoutSubviews() {
     if leftView != nil { leftView = nil }
     super.layoutSubviews()
+    fitTokens()
+  }
+
+  /// A token as it should read, before it is fitted to the field's width (`TokenFit`).
+  struct Wanted {
+    let key: String
+    let text: String
+    let icon: UIImage?
+  }
+
+  /// The tokens to show, in full; the field shortens them to fit on its one line.
+  var wanted: [Wanted] = [] {
+    didSet {
+      fitted = nil
+      // At once, not at the next layout: the field reports an edit or a selection in between, and the coordinator took a
+      // token it had just been given and the field did not have yet for one taken away.
+      fitTokens()
+      setNeedsLayout()
+    }
+  }
+
+  /// What the tokens were last fitted to: the keys, the width and the text size.
+  private var fitted: (keys: [String], room: CGFloat, size: UIContentSizeCategory)?
+  private lazy var ruler = TokenRuler()
+  /// The words the tokens show now.
+  private var fittedTexts: [String] = []
+
+  /// The system's field never shortens its tokens: those wider than the field wrapped below it. Here the longest give way
+  /// first, down to their symbol alone, before any wraps. The clear button's room is kept while typing or not, so that the
+  /// tokens do not change when typing begins.
+  private func fitTokens() {
+    let text = textRect(forBounds: bounds), clear = clearButtonRect(forBounds: bounds)
+    let room = floor(text.width - (clear.width > 0 ? clear.width + 6 : 34))
+    let size = traitCollection.preferredContentSizeCategory
+    guard fitted.map({ $0.keys != wanted.map(\.key) || $0.room != room || $0.size != size }) ?? true else { return }
+    let wanted = wanted
+    let texts: [String]
+    if room > 0 {
+      fitted = (wanted.map(\.key), room, size)
+      let ruler = ruler
+      ruler.font = font
+      texts = TokenFit.fit(wanted.map(\.text), room: room) { shown in
+        ruler.width(shown.map { (wanted[$0.0].icon, $0.1) }, at: traitCollection)
+      }
+    } else {
+      // Not laid out yet: in full, fitted once the field has its width.
+      texts = wanted.map(\.text)
+    }
+    let keys = tokens.map { $0.representedObject as? String }
+    guard keys != wanted.map(\.key) || fittedTexts != texts else { return }
+    fittedTexts = texts
+    tokens = zip(wanted, texts).map { want, text in
+      let token = UISearchToken(icon: want.icon, text: text)
+      token.representedObject = want.key
+      return token
+    }
   }
 
   // Without its glass the system's field still keeps the glass's room before the text: the text would start a wide gap after
@@ -412,16 +469,37 @@ final class TokenField: UISearchTextField {
   }
 }
 
+/// Measures tokens as the system's field draws them, out of sight and wide enough that none is shortened or wraps.
+@MainActor final class TokenRuler {
+  private let field = UISearchTextField(frame: CGRect(x: 0, y: 0, width: 20_000, height: 44))
+  var font: UIFont? {
+    get { field.font }
+    set { if field.font != newValue { field.font = newValue } }
+  }
+
+  /// From the first token's leading edge to the last one's trailing edge.
+  func width(_ tokens: [(UIImage?, String)], at traits: UITraitCollection) -> CGFloat {
+    field.traitOverrides.preferredContentSizeCategory = traits.preferredContentSizeCategory
+    field.tokens = tokens.map { UISearchToken(icon: $0.0, text: $0.1) }
+    field.setNeedsLayout()
+    field.layoutIfNeeded()
+    let rects = field.tokens.indices.compactMap { at -> CGRect? in
+      let start = field.positionOfToken(at: at)
+      guard let end = field.position(from: start, offset: 1), let range = field.textRange(from: start, to: end) else { return nil }
+      let rect = field.firstRect(for: range)
+      return rect.isNull || rect.isInfinite ? nil : rect
+    }
+    guard let first = rects.first, let last = rects.last else { return 0 }
+    return max(first.maxX, last.maxX) - min(first.minX, last.minX)
+  }
+}
+
 /// The field with our own magnifying glass at its leading edge. The system's field drops its glass at accessibility text
 /// sizes, with or without a token (B16); ours stays at every size, grows with the text, and stands at the right and mirrored
 /// when the language reads from right to left. Its ink is the field's placeholder ink, which reads over the glass.
 final class SearchFieldBox: UIView {
   let field = TokenField()
   let glass = UIImageView()
-
-  /// The field's glass takes this much of the page's colour, light or dark, so that the placeholder and the glass read over a
-  /// bright or busy photo.
-  static let glassTint = Color(uiColor: .systemBackground).opacity(Approved.Search.fieldTint)
 
   /// The glass's and the placeholder's ink: the label colour, a little softer than the text typed.
   static let ink = UIColor.label.withAlphaComponent(Approved.Search.placeholderInk)
@@ -503,6 +581,8 @@ struct SystemSearchField: UIViewRepresentable {
   /// True when something ran: the keyboard goes.
   let submit: () -> Bool
   let removed: (FieldTokenShown) -> Void
+  /// The field's ✕: the text and every token go, in one tap (issue 1420). The text is emptied here.
+  let cleared: () -> Void
 
   func makeUIView(context: Context) -> SearchFieldBox {
     let box = SearchFieldBox()
@@ -519,6 +599,8 @@ struct SystemSearchField: UIViewRepresentable {
     field.font = .preferredFont(forTextStyle: .body)
     field.adjustsFontForContentSizeCategory = true
     field.allowsDeletingTokens = true
+    // With a filter and nothing typed too: the ✕ is the one way to start the search over.
+    field.clearButtonMode = .always
     field.accessibilityIdentifier = "search-field"
     field.setContentHuggingPriority(.defaultLow, for: .horizontal)
     field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -543,11 +625,9 @@ struct SystemSearchField: UIViewRepresentable {
     if coordinator.shown != tokens {
       coordinator.shown = tokens
       field.spokenTokens = tokens.map(\.text)
-      field.tokens = tokens.map { shown in
+      field.wanted = tokens.map { shown in
         let icon = shown.picture.map { Self.round(UIImage(cgImage: $0.image)) } ?? UIImage(systemName: shown.symbol)
-        let token = UISearchToken(icon: icon, text: shown.text)
-        token.representedObject = shown.key
-        return token
+        return TokenField.Wanted(key: shown.key, text: shown.text, icon: icon)
       }
       field.accessibilityCustomActions = tokens.map { shown in
         UIAccessibilityCustomAction(name: removeLabel(shown.text)) { [weak coordinator, weak field] _ in
@@ -646,10 +726,12 @@ struct SystemSearchField: UIViewRepresentable {
       return false
     }
 
-    /// The field's clear button empties the text, never the filters.
+    /// The field's clear button empties the text and takes every filter off: one tap starts the search over. The round ✕ beside
+    /// the field closes search.
     func textFieldShouldClear(_ field: UITextField) -> Bool {
       field.text = ""
       parent.text = ""
+      parent.cleared()
       return false
     }
 

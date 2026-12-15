@@ -107,8 +107,9 @@ targets:
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         ITSAppUsesNonExemptEncryption: false
         NSPhotoLibraryAddUsageDescription: Saves the photos and videos you download to your photo library.
-        # "Show my location" on the map; the place only moves the map.
-        NSLocationWhenInUseUsageDescription: Shows where you are on the map of your photos. Your location stays on this device.
+        # "Show my location" on the map, which only moves the map; and the name of the Wi-Fi for automatic URL switching, which
+        # iOS tells an app only with the precise location.
+        NSLocationWhenInUseUsageDescription: Shows where you are on the map of your photos, and reads the name of your Wi-Fi network to choose your server's address. Your location stays on this device.
         # Self-hosted servers are often plain http at home. The app warns before credentials go over it.
         NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
         # The URL schemes follow the identity: Config/Signing.xcconfig says which.
@@ -127,6 +128,8 @@ targets:
       properties:
         com.apple.security.application-groups: [$(GROUP_ID)]
         keychain-access-groups: [$(AppIdentifierPrefix)$(APP_ID)]
+        # The name of the Wi-Fi, for automatic URL switching. The real app's record has it already (the Flutter app's).
+        com.apple.developer.networking.wifi-info: true
     # The icon is the Flutter app's (branding/assets/mobile/ios/AppIcon/1024.png), one size that Xcode scales.
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID), ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon } }
   # The grid on the bundled library, its benchmark and the tests that need a screen. Never shipped. Without the photos, which

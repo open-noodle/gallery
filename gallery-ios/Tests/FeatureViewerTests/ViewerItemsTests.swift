@@ -31,7 +31,7 @@ struct ViewerBarsTests {
   @Test func theMenuHoldsTheRestEditFirst() {
     let b = bars(.normal, context { $0.album = .init(isShared: true, isActivityEnabled: true); $0.isStacked = true; $0.troubleshooting = true })
     let rest: [ViewerAction] = [
-      .openInfo, .likeActivity, .shareLink, .cast, .setAlbumCover, .similarPhotos, .setProfilePicture, .viewInTimeline, .slideshow,
+      .likeActivity, .shareLink, .cast, .setAlbumCover, .similarPhotos, .setProfilePicture, .viewInTimeline, .slideshow,
       .openInBrowser, .unstack, .removeFromAlbum, .deleteLocal, .advancedInfo
     ]
     let menu: [ViewerItemID] = [.edit, .spatialScene] + rest.map { .action($0) }
@@ -47,6 +47,8 @@ struct ViewerBarsTests {
           let items = b.bar.compactMap { if case .item(let id) = $0 { id } else { nil } }
           let all = items + b.add + b.menu
           #expect(Set(all).count == all.count)
+          // Details once: the menu has it only where the bar has no button for it (issue 1423).
+          #expect(b.menu.contains(.action(.openInfo)) != b.bar.contains(.info), "\(kind)")
           let misplaced = b.menu.filter { ViewerBars.underAdd.contains($0) }
           if kind == .normal { #expect(misplaced.isEmpty) }
         }
@@ -66,6 +68,7 @@ struct ViewerBarsTests {
   @Test func theLockedFolderShowsShareAndTheMenuOnly() {
     let b = bars(.locked, context { $0.isInLockedView = true; $0.origin = .locked })
     #expect(b.bar == [.item(.action(.share))] && b.add.isEmpty)
+    #expect(b.menu.contains(.action(.openInfo)), "no Details button in the bar, so the menu has it")
     #expect(b.menu.contains(.action(.removeFromLockFolder)) && b.menu.contains(.action(.delete)) && !b.menu.contains(.edit))
     #expect(!b.menu.contains(.addTo))
     for gone in [ViewerAction.shareLink, .download, .moveToLockFolder, .archive, .setProfilePicture, .openInBrowser] {
@@ -77,7 +80,7 @@ struct ViewerBarsTests {
 
   @Test func whatNobodyRegisteredIsNotShown() {
     let b = bars(.normal, context(), has: [])
-    #expect(b.bar == [.info] && b.add.isEmpty && b.menu == [.action(.openInfo)], "the details are this slice's")
+    #expect(b.bar == [.info] && b.add.isEmpty && b.menu.isEmpty, "the details are this slice's, in the bar")
     let one = bars(.normal, context(), has: [.action(.share)])
     #expect(one.bar == [.item(.action(.share)), .info])
   }

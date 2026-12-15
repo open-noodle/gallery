@@ -110,6 +110,14 @@ class AddressSwitcher(
   init {
     now.all.forEach(::redact)
     scope.launch { asked.receiveAsFlow().collectLatest { choose() } }
+    // What was said of an address that is gone is not said of the next one with its number: numbers start again after a sign-out.
+    scope.launch {
+      stored.state.map { state -> state.addresses.all.map { it.id }.toSet() }.distinctUntilChanged().collect { ids ->
+        results.update { it.filterKeys(ids::contains) }
+        targets.keys.retainAll(ids)
+        running.keys.retainAll(ids)
+      }
+    }
     scope.launch { network.changes.collect { asked.trySend(Unit) } }
     scope.launch {
       // A process without a screen looks once, when it starts.
@@ -259,7 +267,7 @@ class AddressSwitcher(
       return null
     }
     val url = parse(text) ?: return null
-    now.local?.let { if (url.forDisplay() == it.shown().address) return it.id }
+    now.local?.let { if (isSame(url, it)) return it.id }
     return put(text, url) { all, one -> all.copy(local = one) }
   }
 
@@ -268,13 +276,17 @@ class AddressSwitcher(
   override suspend fun changeExternal(id: Int, text: String): Boolean {
     val url = parse(text) ?: return false
     val before = now.external.firstOrNull { it.id == id } ?: return false
-    if (url.forDisplay() == before.shown().address) return true
+    if (isSame(url, before)) return true
     redactor.remember(url)
     results.update { it - id }
     change { all -> all.edit(id) { StoredAddress(id, text.trim()) } }
     asked.trySend(Unit)
     return true
   }
+
+  /** The address as it was shown, which hides a proxy's password, keeps the one that was saved; a password typed is new. */
+  private fun isSame(url: HttpUrl, one: StoredAddress) =
+    url.forDisplay() == one.shown().address && (url.password.isEmpty() || parse(one.address)?.password == url.password)
 
   private suspend fun put(text: String, url: HttpUrl, into: (StoredAddresses, StoredAddress) -> StoredAddresses): Int {
     redactor.remember(url)

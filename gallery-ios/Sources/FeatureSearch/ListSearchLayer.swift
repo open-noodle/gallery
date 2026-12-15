@@ -62,11 +62,12 @@ public struct ListSearchLayer: View {
       accent: UIColor(accent.color),
       removeLabel: { tr(S.filter_remove_chip, ["label": .text($0)]) },
       submit: { model.submit() },
-      removed: { shown in model.remove(shown.key) }
+      removed: { shown in model.remove(shown.key) },
+      cleared: { model.removeAll() }
     )
     .frame(height: Approved.Search.field)
     .padding(.horizontal, 10)
-    .glassEffect(.regular.tint(SearchFieldBox.glassTint).interactive(), in: .capsule)
+    .glassEffect(.regular.interactive(), in: .capsule)
   }
 
   /// "@": the people to pick, in typing's panel, between the top of the screen and the field.
