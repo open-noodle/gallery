@@ -179,6 +179,7 @@ struct PlaceQueriesTests {
       #expect(places.map(\.city) == ["Paris", "Zürich", "Évora"])
       #expect(places.first.map { w.name($0.cover) } == "p2", "its newest photo")
       #expect(places.map(\.count) == [2, 1, 1], "its photos the list shows, the others' and the hidden ones not counted")
+      #expect(places.first?.newest == millis("2025-01-01T12:00:00Z"), "when its newest photo was taken, for the newest places first")
     }
   }
 

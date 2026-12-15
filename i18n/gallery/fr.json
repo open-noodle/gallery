@@ -1800,6 +1800,7 @@
   "pin_codes_do_not_match": "Les codes PIN ne correspondent pas",
   "places_empty_description": "Les photos dont le lieu de prise de vue est connu apparaissent ici.",
   "places_photo_count": "{count, plural, one {# photo} other {# photos}}",
+  "places_see_all": "Tout voir",
   "preparing_assets": "Préparation des éléments...",
   "primary_color_cyan": "Cyan",
   "primary_color_deep_purple": "Violet foncé",

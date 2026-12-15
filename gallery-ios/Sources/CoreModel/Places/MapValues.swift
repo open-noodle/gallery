@@ -147,13 +147,16 @@ public struct Place: Hashable, Sendable, Identifiable {
   public let country: String?
   /// How many of the viewer's photos are there: the photos its page shows.
   public let count: Int
+  /// When its newest photo was taken (milliseconds since 1970, as synced): the newest places come first where a few show.
+  public let newest: Int64
   public var id: String { city }
 
-  public init(city: String, cover: RemoteId, country: String? = nil, count: Int = 0) {
+  public init(city: String, cover: RemoteId, country: String? = nil, count: Int = 0, newest: Int64 = 0) {
     self.city = city
     self.cover = cover
     self.country = country
     self.count = count
+    self.newest = newest
   }
 }
 

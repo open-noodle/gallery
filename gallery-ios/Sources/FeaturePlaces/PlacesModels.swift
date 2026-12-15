@@ -362,3 +362,32 @@ enum MapFit {
     return false
   }
 }
+
+/// Places at large and extra large (#1425): no map, its places as square cards of their cover, name and how many photos, in
+/// rows that fill the widget and run sideways, ending with See all. Two rows at large; at extra large the most rows whose cards
+/// are no smaller than a large one's, about `card` points on a phone. The newest places first, by when their newest photo
+/// was taken; eight columns of them.
+public enum PlacesCards {
+  /// Between two cards, both ways.
+  public static let gap = 10.0
+  /// About a card's side at large on a phone: four rows of cells less the title, in two rows.
+  public static let card = 100.0
+
+  /// By when their newest photo was taken, the newest first; those taken at the same time in the order given (the Places
+  /// page's).
+  public static func newestFirst(_ places: [Place]) -> [Place] {
+    places.enumerated().sorted { ($0.element.newest, $1.offset) > ($1.element.newest, $0.offset) }.map(\.element)
+  }
+
+  public static func rows(_ size: WidgetSize, height: Double) -> Int {
+    guard size == .xlarge else { return 2 }
+    return max(2, Int(((height + gap) / (card + gap)).rounded(.down)))
+  }
+
+  /// The rows and the gaps between them fill the height.
+  public static func side(rows: Int, height: Double) -> Double {
+    max(0, (height - gap * Double(rows - 1)) / Double(max(rows, 1)))
+  }
+
+  public static func most(rows: Int) -> Int { rows * 8 }
+}

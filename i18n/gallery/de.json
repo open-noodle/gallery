@@ -1801,6 +1801,7 @@
   "pin_codes_do_not_match": "Die PIN-Codes stimmen nicht überein",
   "places_empty_description": "Fotos, die wissen, wo sie aufgenommen wurden, erscheinen hier.",
   "places_photo_count": "{count, plural, one {# Foto} other {# Fotos}}",
+  "places_see_all": "Alle ansehen",
   "preparing_assets": "Objekte werden vorbereitet...",
   "primary_color_cyan": "Cyan",
   "primary_color_deep_purple": "Dunkelviolett",

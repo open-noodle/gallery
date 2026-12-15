@@ -248,15 +248,15 @@ final class CollectionsSizesTests: XCTestCase {
     open("albums", "album")
     open("spaces", "space") { String($0.split(separator: ",").first ?? "") }
     open("people", "person")
-    open("places", "places-widget") { _ in "Map" }
+    open("places", "places-card")
     openMemory()
   }
 
-  /// Given Places at small, then large, then extra large, when Collections opens, then its map shows the viewer's photos as
-  /// the Map page does, all of them in sight: the map says how many it shows, more than none, and as many at every size.
+  /// Given Places at small, when Collections opens, then its map shows the viewer's photos as the Map page does, all of them
+  /// in sight: the map says how many it shows, more than none.
   func testThePlacesMapShowsEveryPhotoAtEverySize() throws {
     var counts: [String: String] = [:]
-    for size in ["small", "large", "xlarge"] {
+    for size in ["small"] {
       _ = try launch(Self.layout([
         ("pinned", "row"), ("albums", "medium"), ("spaces", "medium"), ("favorites", "tile"), ("videos", "tile"),
         ("recentlyAdded", "tile"), ("people", "medium"), ("places", size), ("memories", "medium"),
@@ -271,11 +271,11 @@ final class CollectionsSizesTests: XCTestCase {
     XCTAssertEqual(Set(counts.values).count, 1, "every photo in sight at every size: \(counts)")
   }
 
-  /// Given Places at large, then at extra large, when Collections opens, then its map is a strip at the top, one button that
-  /// opens the Map page, and under it the places in the Places page's order, as many as fit and ending the widget, each a
-  /// button with its name and how many photos, that opens the place's photos; extra large lists more of them. The title keeps
-  /// Map beside it.
-  func testPlacesAtItsLargerSizesIsAMapStripOverItsPlaces() throws {
+  /// Given Places at large, then at extra large, when Collections opens, then there is no map: Map beside the title opens the
+  /// Map page, and the places are square cards, each a button with its name and how many photos, in rows that fill the widget
+  /// (two at large, more at extra large), running sideways to See all, which opens the Places page. A card opens its place's
+  /// photos, and a vertical swipe on the cards scrolls the page.
+  func testPlacesAtItsLargerSizesIsRowsOfPlaceCards() throws {
     var rows: [String: Int] = [:]
     for size in ["large", "xlarge"] {
       _ = try launch(Self.layout([
@@ -286,30 +286,51 @@ final class CollectionsSizesTests: XCTestCase {
       // The whole widget in sight, for its rows to be counted.
       for _ in 0..<4 where widget.frame.maxY > app.windows.firstMatch.frame.maxY - 90 { app.swipeUp(velocity: .slow) }
       for _ in 0..<3 where widget.frame.minY < 140 { app.swipeDown(velocity: .slow) }
-      let strip = widget.descendants(matching: .any).matching(identifier: "places-widget").firstMatch
-      XCTAssertTrue(strip.waitToExist(timeout: 15), "\(size): the map strip")
-      XCTAssertEqual(strip.label, "Map", "\(size): the strip is one button, the map")
+      XCTAssertFalse(widget.descendants(matching: .any).matching(identifier: "places-widget").firstMatch.exists, "\(size): no map")
       XCTAssertTrue(widget.buttons["Map"].exists, "\(size): Map beside the title")
-      XCTAssertGreaterThanOrEqual(strip.frame.height, 84, "\(size): a strip that reads as a map")
 
-      let places = widget.descendants(matching: .any).matching(identifier: "places-place")
-      XCTAssertTrue(places.firstMatch.waitToExist(timeout: 15), "\(size): places under the map")
-      let list = places.allElementsBoundByIndex
-      rows[size] = list.count
-      for place in list {
-        XCTAssertGreaterThan(place.frame.minY, strip.frame.maxY - 1, "\(size): \(place.label) under the map")
-        XCTAssertLessThanOrEqual(place.frame.maxY, widget.frame.maxY + 1, "\(size): \(place.label) inside the widget")
-        XCTAssertTrue((place.value as? String)?.range(of: #"^[1-9][0-9]* photos?$"#, options: .regularExpression) != nil,
-          "\(size): \(place.label) says how many photos: \(place.value ?? "nil")")
+      let cards = widget.descendants(matching: .any).matching(identifier: "places-card")
+      XCTAssertTrue(cards.firstMatch.waitToExist(timeout: 15), "\(size): the places' cards")
+      let shown = cards.allElementsBoundByIndex.filter { $0.frame.minX < widget.frame.maxX }
+      let all = widget.descendants(matching: .any).matching(identifier: "places-see-all").firstMatch
+      for card in shown {
+        XCTAssertEqual(card.frame.width, card.frame.height, accuracy: 1, "\(size): \(card.label) square")
+        XCTAssertTrue((card.value as? String)?.range(of: #"^[1-9][0-9]* photos?$"#, options: .regularExpression) != nil,
+          "\(size): \(card.label) says how many photos: \(card.value ?? "nil")")
+        XCTAssertGreaterThanOrEqual(card.frame.minX, widget.frame.minX - 1, "\(size): \(card.label) starts inside the widget")
       }
-      XCTAssertEqual(list.map(\.frame.maxY).max() ?? 0, widget.frame.maxY, accuracy: 2, "\(size): the map takes the rest, the last place ends the widget")
-      let names = list.map(\.label)
-      XCTAssertEqual(names, names.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }, "\(size): the Places page's order")
-      shot("places-strip-\(size)")
-      open("places", "places-place")
-      open("places", "places-widget") { _ in "Map" }
+      let items = shown + (all.exists && all.frame.minX < widget.frame.maxX ? [all] : [])
+      let tops = Set(items.map { Int($0.frame.minY.rounded()) })
+      rows[size] = tops.count
+      // Filled a column at a time: a second column means the first is whole, its last ending the widget.
+      if Set(items.map { Int($0.frame.minX.rounded()) }).count > 1 {
+        XCTAssertEqual(items.map(\.frame.maxY).max() ?? 0, widget.frame.maxY, accuracy: 2, "\(size): the rows fill the widget")
+      }
+      shot("places-cards-\(size)")
+
+      // A vertical swipe on the cards scrolls the page.
+      let before = widget.frame.minY
+      cards.firstMatch.swipeUp(velocity: .slow)
+      settleScreen(1)
+      XCTAssertGreaterThan(before - widget.frame.minY, 40, "\(size): a vertical swipe on the cards scrolled the page")
+      open("places", "places-card")
+
+      // See all ends the row, sideways.
+      let row = section("places").descendants(matching: .any).matching(identifier: "places-cards").firstMatch
+      for _ in 0..<12 where !all.exists || !all.isHittable || all.frame.maxX > widget.frame.maxX + 1 { row.swipeLeft(velocity: .fast) }
+      XCTAssertTrue(all.exists, "\(size): See all ends the row")
+      XCTAssertEqual(all.label, "See all")
+      XCTAssertLessThanOrEqual(all.frame.maxX, app.windows.firstMatch.frame.maxX, "\(size): See all scrolled into sight")
+      shot("places-cards-\(size)-end")
+      open("places", "places-see-all") { _ in "Places" }
+      section("places").buttons["Map"].tap()
+      let back = app.buttons["BackButton"]
+      XCTAssertTrue(back.waitToExist(timeout: 15), "\(size): Map opened the Map page")
+      back.tap()
+      XCTAssertTrue(back.waitToGo(timeout: 10))
     }
-    XCTAssertGreaterThan(rows["xlarge"] ?? 0, rows["large"] ?? 0, "extra large lists more places: \(rows)")
+    XCTAssertEqual(rows["large"], 2, "large: two rows \(rows)")
+    XCTAssertGreaterThan(rows["xlarge"] ?? 0, 2, "extra large: more rows than large \(rows)")
   }
 
   /// Given the Map page opened with the bars folded (Collections scrolled down to Places), when its photos are pulled down,

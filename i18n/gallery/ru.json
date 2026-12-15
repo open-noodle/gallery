@@ -1800,6 +1800,7 @@
   "pin_codes_do_not_match": "PIN-коды не совпадают",
   "places_empty_description": "Здесь появляются фото, о которых известно, где они сделаны.",
   "places_photo_count": "{count, plural, one {# фото} few {# фото} many {# фото} other {# фото}}",
+  "places_see_all": "Показать все",
   "preparing_assets": "Подготовка объектов...",
   "primary_color_cyan": "Циан",
   "primary_color_deep_purple": "Тёмно-фиолетовый",

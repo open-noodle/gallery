@@ -61,13 +61,13 @@ extension Registry {
     v.register(.people, .xlarge) { AnyView(PeopleWidget(f.peopleShelf, size: .xlarge) { nav.open(.people()) }) }
 
     v.register(.places, .medium) { AnyView(PlacesOnShelf(places: f.places, nav: nav, strings: main.strings)) }
-    // Small is the map alone; large and extra large a strip of it over the places, each opening its photos.
-    let map = { (place: ((String) -> Void)?) in
-      AnyView(PlacesMapWidget(f.places, openMap: { nav.open(.map) }, openPlaces: { nav.open(.places) }, openPlace: place))
+    // Small is the map; large and extra large the places as cards, the newest first, each opening its photos.
+    v.register(.places, .small) { AnyView(PlacesMapWidget(f.places, openMap: { nav.open(.map) }) { nav.open(.places) }) }
+    let cards = { (size: WidgetSize) in
+      AnyView(PlacesCardsWidget(f.places, size: size, openMap: { nav.open(.map) }, openPlaces: { nav.open(.places) }) { nav.open(.place($0)) })
     }
-    v.register(.places, .small) { map(nil) }
-    v.register(.places, .large) { map { nav.open(.place($0)) } }
-    v.register(.places, .xlarge) { map { nav.open(.place($0)) } }
+    v.register(.places, .large) { cards(.large) }
+    v.register(.places, .xlarge) { cards(.xlarge) }
 
     v.register(.memories, .medium) { AnyView(MemoriesShelf(f.memories) { nav.open(.memories) }) }
     v.register(.memories, .small) { AnyView(MemoriesWidget(f.memories, size: .small) { nav.open(.memories) }) }

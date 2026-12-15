@@ -296,18 +296,22 @@ import UIMotion
     #expect(!model.isSearching && model.search.isEmpty && model.shown == before)
   }
 
-  /// Given Places at large or extra large, then the map is a strip about a third of the height, 84 to 180 points, and under it
-  /// as many whole rows of places as fit, the map taking the rest: what a row would not fill, the rows fewer places leave, and
-  /// the whole of it without any.
-  @Test func theLargerSizesShareTheirHeightBetweenTheMapAndThePlaces() {
-    // A phone's large (four rows of cells, less the title) and extra large (ten), with 46-point rows.
-    let large = PlacesStrip.fit(height: 211, row: 46, places: 20)
-    #expect(large.rows == 2 && large.strip == 211 - 8 - 92, "\(large)")
-    let xlarge = PlacesStrip.fit(height: 607, row: 46, places: 20)
-    #expect(xlarge.rows == 9 && xlarge.strip == 607 - 8 - 9 * 46 && xlarge.strip <= 180 + 46, "\(xlarge)")
-    #expect(PlacesStrip.fit(height: 607, row: 46, places: 3) == (strip: 607 - 8 - 138, rows: 3), "a few places: the map the rest")
-    #expect(PlacesStrip.fit(height: 211, row: 46, places: 0) == (strip: 211, rows: 0), "no place: the map alone")
-    // At the largest text, rows as tall as the room: the map keeps its least.
-    #expect(PlacesStrip.fit(height: 211, row: 130, places: 5).rows == 0)
+  /// Given Places at large or extra large, then its places are square cards in rows that fill its height, two rows at large
+  /// and at extra large the most whose cards are no smaller than a large one's (never fewer than two), the newest places first (those
+  /// taken at the same time in the Places page's order), eight columns of them before See all.
+  @Test func theLargerSizesAreRowsOfCardsOfTheNewestPlaces() {
+    let cover = RemoteId(high: 5, low: 1)
+    // The Places page's order, by the bytes of the name.
+    let page = [("Oslo", 200), ("Paris", 100), ("Zürich", 300), ("Évora", 300)].map {
+      Place(city: $0.0, cover: cover, newest: Int64($0.1))
+    }
+    #expect(PlacesCards.newestFirst(page).map(\.city) == ["Zürich", "Évora", "Oslo", "Paris"])
+    // A phone's large (four rows of cells, less the title) and extra large (ten).
+    #expect(PlacesCards.rows(.large, height: 211) == 2)
+    #expect(PlacesCards.side(rows: 2, height: 211) == 100.5)
+    #expect(PlacesCards.rows(.xlarge, height: 607) == 5, "five cards of 113 points: six would be smaller than large's")
+    #expect(PlacesCards.side(rows: 5, height: 607) == 113.4)
+    #expect(PlacesCards.rows(.xlarge, height: 150) == 2, "at the largest text, as many rows as large at least")
+    #expect(PlacesCards.most(rows: 2) == 16 && PlacesCards.most(rows: 5) == 40)
   }
 }
