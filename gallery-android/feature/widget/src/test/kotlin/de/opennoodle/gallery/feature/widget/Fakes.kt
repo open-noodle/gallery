@@ -7,6 +7,8 @@ import de.opennoodle.gallery.core.api.AssetVisibility
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.Outcome
 import de.opennoodle.gallery.core.api.RowChange
+import de.opennoodle.gallery.core.api.ServerList
+import de.opennoodle.gallery.core.api.ServerListState
 import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.api.SessionSecret
 import de.opennoodle.gallery.core.api.TileFlags
@@ -84,7 +86,7 @@ internal class FakePhotos(val library: MutableList<AssetDetails> = ArrayList()) 
     is PhotoChoice.Album -> albums[choice.id].orEmpty()
     is PhotoChoice.Space -> spaces[choice.id].orEmpty()
     is PhotoChoice.Person -> people[choice.id].orEmpty()
-    is PhotoChoice.SpacePerson, is PhotoChoice.Unknown -> emptyList()
+    is PhotoChoice.SpacePerson, is PhotoChoice.Unknown, PhotoChoice.Spaces -> emptyList()
   }.take(count)
 
   /** Those of every list that are here. */
@@ -178,4 +180,21 @@ internal class FakeLibrary : ShelfLibrary {
   }
 
   override suspend fun facts(asset: RemoteId) = facts[asset]
+}
+
+/** A list of the server's that holds [value] and reads nothing; [refreshes] counts the reads asked for. */
+class FakeServerList<T>(value: T? = null) : ServerList<T> {
+  override val state = MutableStateFlow(ServerListState(value))
+  var refreshes = 0
+  var next: T? = null
+
+  override suspend fun refresh(): AppError? {
+    refreshes++
+    next?.let { state.value = ServerListState(it) }
+    return null
+  }
+
+  override suspend fun loadMore(): AppError? = null
+
+  override suspend fun patch(change: (T) -> T) = Unit
 }

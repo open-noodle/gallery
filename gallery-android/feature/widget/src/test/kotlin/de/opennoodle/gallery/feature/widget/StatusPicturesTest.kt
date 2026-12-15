@@ -1,0 +1,115 @@
+package de.opennoodle.gallery.feature.widget
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.os.Looper
+import android.view.View
+import android.widget.FrameLayout
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
+import androidx.glance.appwidget.GlanceRemoteViews
+import androidx.glance.appwidget.action.actionStartActivity
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.dropbox.differ.SimpleImageComparator
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.captureRoboImage
+import de.opennoodle.gallery.feature.widget.StatusData.NOW
+import de.opennoodle.gallery.feature.widget.StatusData.source
+import de.opennoodle.gallery.ui.design.strings.AppLocale
+import de.opennoodle.gallery.ui.design.strings.Strings
+import de.opennoodle.gallery.ui.design.strings.StringsLoader
+import de.opennoodle.gallery.ui.design.theme.ColorPreset
+import kotlinx.coroutines.runBlocking
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows
+import org.robolectric.annotation.Config
+import java.util.TimeZone
+
+/** The Space pulse and Backup widgets as a launcher draws them, each size and state, in light, dark, right to left and the largest type. */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w800dp-h800dp-xhdpi")
+class StatusPicturesTest {
+  private val small = DpSize(110.dp, 110.dp)
+  private val medium = DpSize(330.dp, 150.dp)
+  private val large = DpSize(330.dp, 330.dp)
+
+  @Before
+  fun zone() = TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+
+  @OptIn(ExperimentalGlanceRemoteViewsApi::class, ExperimentalRoborazziApi::class)
+  private fun picture(name: String, size: DpSize, dark: Boolean = false, language: String = "en", fontScale: Float = 1f, content: @Composable (Strings) -> Unit) {
+    RuntimeEnvironment.setQualifiers("+$language-${if (language == "ar") "ldrtl" else "ldltr"}-${if (dark) "night" else "notnight"}")
+    RuntimeEnvironment.setFontScale(fontScale)
+    val activity = Robolectric.buildActivity(Activity::class.java).apply { get().setTheme(android.R.style.Theme_Material_Light_NoActionBar) }.setup().get()
+    val context: Context = activity
+    activity.applicationInfo.flags = activity.applicationInfo.flags or ApplicationInfo.FLAG_SUPPORTS_RTL
+    val strings = StringsLoader(context).load(AppLocale(language))
+    val views = runBlocking { GlanceRemoteViews().compose(context, size) { content(strings) }.remoteViews }
+    val density = activity.resources.displayMetrics.density
+    val frame = FrameLayout(activity)
+    frame.layoutDirection = if (language == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+    val drawn = views.apply(context, frame)
+    frame.addView(drawn, FrameLayout.LayoutParams((size.width.value * density).toInt(), (size.height.value * density).toInt()))
+    activity.setContentView(frame, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+    Shadows.shadowOf(Looper.getMainLooper()).idle()
+    val compare = RoborazziOptions.CompareOptions(changeThreshold = .003f, imageComparator = SimpleImageComparator(maxDistance = .1f, hShift = 1, vShift = 1))
+    drawn.captureRoboImage("src/test/pictures/$name.png", RoborazziOptions(compareOptions = compare))
+  }
+
+  private val open = actionStartActivity(Intent("open").setClassName("app", "Main"))
+
+  private fun pulse(name: String, source: WidgetSource, size: DpSize, dark: Boolean = false, language: String = "en", fontScale: Float = 1f, contents: ShelfContents = StatusData.spaces) =
+    picture(name, size, dark, language, fontScale) { strings ->
+      val family = WidgetRefresher.familyOf(size.width.value.toInt(), size.height.value.toInt())
+      PulseContent(StatusData.pulse(source, family, contents), strings, widgetColors(ColorPreset.Indigo), NOW, StatusData.pictures()) { open }
+    }
+
+  private fun backup(name: String, backup: ShelfBackup?, size: DpSize, dark: Boolean = false, language: String = "en", fontScale: Float = 1f) =
+    picture(name, size, dark, language, fontScale) { strings ->
+      val family = WidgetRefresher.familyOf(size.width.value.toInt(), size.height.value.toInt())
+      BackupContent(StatusData.backup(backup, family), strings, widgetColors(ColorPreset.Indigo), NOW) { _, _ -> open }
+    }
+
+  private val family = StatusData.family.source
+  private val all = WidgetSource.Spaces
+
+  @Test fun pulseSmall() = pulse("pulse-small", family, small)
+  @Test fun pulseSmallUpToDate() = pulse("pulse-small-up-to-date", StatusData.garden.source, small)
+  @Test fun pulseSmallNewToYou() = pulse("pulse-small-new-to-you", StatusData.trip.source, small)
+  @Test fun pulseSmallDark() = pulse("pulse-small-dark", family, small, dark = true)
+  @Test fun pulseSmallLargestFont() = pulse("pulse-small-font-200", family, small, language = "de", fontScale = 2f)
+  @Test fun pulseMedium() = pulse("pulse-medium", family, medium)
+  @Test fun pulseMediumOnePhoto() = pulse("pulse-medium-one-photo", StatusData.climbing.source, medium)
+  @Test fun pulseMediumNobody() = pulse("pulse-medium-nobody", StatusData.wedding.source, medium)
+  @Test fun pulseMediumRightToLeft() = pulse("pulse-medium-rtl", family, medium, language = "ar")
+  @Test fun pulseMediumLargestFont() = pulse("pulse-medium-font-200", family, medium, language = "de", fontScale = 2f)
+  @Test fun pulseLargeOne() = pulse("pulse-large-space", family, large)
+  @Test fun pulseLargeAll() = pulse("pulse-large-all", all, large)
+  @Test fun pulseLargeAllDark() = pulse("pulse-large-all-dark", all, large, dark = true)
+  @Test fun pulseLargeAllRightToLeft() = pulse("pulse-large-all-rtl", all, large, language = "ar")
+  @Test fun pulseLargeAllLargestFont() = pulse("pulse-large-all-font-200", all, large, language = "de", fontScale = 2f)
+  @Test fun pulseMissing() = pulse("pulse-missing", WidgetSource.Space(id(99)), medium, dark = true)
+
+  @Test fun backupSmall() = backup("backup-small", StatusData.idle, small)
+  @Test fun backupSmallDone() = backup("backup-small-done", StatusData.done, small)
+  @Test fun backupSmallPaused() = backup("backup-small-paused", StatusData.paused, small)
+  @Test fun backupSmallOff() = backup("backup-small-off", StatusData.off, small)
+  @Test fun backupSmallDark() = backup("backup-small-dark", StatusData.paused, small, dark = true)
+  @Test fun backupSmallLargestFont() = backup("backup-small-font-200", StatusData.idle, small, language = "de", fontScale = 2f)
+  @Test fun backupMedium() = backup("backup-medium", StatusData.running, medium)
+  @Test fun backupMediumFailed() = backup("backup-medium-failed", StatusData.failed, medium)
+  @Test fun backupMediumOff() = backup("backup-medium-off", StatusData.off, medium)
+  @Test fun backupMediumDark() = backup("backup-medium-dark", StatusData.idle, medium, dark = true)
+  @Test fun backupMediumRightToLeft() = backup("backup-medium-rtl", StatusData.idle, medium, language = "ar")
+  @Test fun backupMediumLargestFont() = backup("backup-medium-font-200", StatusData.idle, medium, language = "de", fontScale = 2f)
+  @Test fun backupWaiting() = backup("backup-waiting", null, small)
+}

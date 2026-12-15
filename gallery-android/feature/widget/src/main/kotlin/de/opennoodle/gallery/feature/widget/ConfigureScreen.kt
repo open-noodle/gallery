@@ -108,6 +108,13 @@ internal fun WidgetSettings.among(state: ConfigureState.Ready): WidgetSettings {
   return if (listed.none { it.choice == choice }) copy(choice = PhotoChoice.All) else this
 }
 
+/** A pulse's: one Space, or All Spaces, which is also what a Space no longer listed and anything else becomes. */
+internal fun WidgetSettings.amongSpaces(state: ConfigureState.Ready): WidgetSettings = when (val chosen = choice) {
+  PhotoChoice.Spaces -> this
+  is PhotoChoice.Space -> if (state.spaces == null || state.spaces.any { it.choice == chosen }) this else copy(choice = PhotoChoice.Spaces)
+  else -> copy(choice = PhotoChoice.Spaces)
+}
+
 /** Whether [row] is found by [query], whatever its case and accents, by its name or its Space's. */
 internal fun ChoiceRow.matches(query: String): Boolean {
   val wanted = fold(query)
@@ -118,11 +125,13 @@ private fun fold(text: String) = Normalizer.normalize(text.trim().lowercase(), N
 
 private val MARKS = Regex("\\p{Mn}+")
 
+/** [kind]: a photo frame's choices and caption, or a pulse's Spaces. */
 @Composable
 internal fun ConfigureScreen(
   state: ConfigureState, settings: WidgetSettings, onChange: (WidgetSettings) -> Unit, onDone: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier,
+  kind: WidgetKind = WidgetKind.Random,
 ) {
-  LargePage(tr(S.widget_photo_frame_title), onBack, modifier.semantics { testTagsAsResourceId = true }) {
+  LargePage(tr(if (kind == WidgetKind.Pulse) S.widget_pulse_title else S.widget_photo_frame_title), onBack, modifier.semantics { testTagsAsResourceId = true }) {
     Column(
       Modifier.padding(top = largePageTop()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
       horizontalAlignment = Alignment.CenterHorizontally,
@@ -136,7 +145,9 @@ internal fun ConfigureScreen(
           Text(tr(S.widget_sign_in), Modifier.fillMaxWidth().testTag("signed-out"), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
           MainButton(tr(S.done), onDone, Modifier.testTag("done"))
         }
-        is ConfigureState.Ready -> Ready(state, settings.among(state), onChange, onDone, Modifier.page().weight(1f))
+        is ConfigureState.Ready ->
+          if (kind == WidgetKind.Pulse) Spaces(state, settings.amongSpaces(state), onChange, onDone, Modifier.page().weight(1f))
+          else Ready(state, settings.among(state), onChange, onDone, Modifier.page().weight(1f))
       }
     }
   }
@@ -186,6 +197,25 @@ private fun Ready(state: ConfigureState.Ready, settings: WidgetSettings, onChang
         }
       }
     }
+  }
+  MainButton(tr(S.save), onDone, Modifier.page().padding(horizontal = 24.dp, vertical = 12.dp).testTag("done"))
+}
+
+/** All Spaces, then each, found by a search. */
+@Composable
+private fun Spaces(state: ConfigureState.Ready, settings: WidgetSettings, onChange: (WidgetSettings) -> Unit, onDone: () -> Unit, modifier: Modifier) {
+  var query by rememberSaveable { mutableStateOf("") }
+  val rows = state.spaces.orEmpty().filter { it.matches(query) }
+  LazyColumn(modifier.testTag("choices").selectableGroup()) {
+    item("search") {
+      OutlinedTextField(
+        query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp).testTag("search"), singleLine = true,
+        placeholder = { Text(tr(S.search)) }, leadingIcon = { Icon(Icons.Search, null) }, shape = CircleShape,
+      )
+    }
+    item("all") { Choice(tr(S.widget_all_spaces), null, settings.choice == PhotoChoice.Spaces, "spaces") { onChange(settings.copy(choice = PhotoChoice.Spaces)) } }
+    if (rows.isNotEmpty()) item("heading") { GroupHeading(tr(S.spaces), Modifier.padding(start = 18.dp, end = 24.dp)) }
+    items(rows, { it.choice.source.identity }) { row -> Choice(row.name, null, settings.choice == row.choice, row.tag) { onChange(settings.copy(choice = row.choice)) } }
   }
   MainButton(tr(S.save), onDone, Modifier.page().padding(horizontal = 24.dp, vertical = 12.dp).testTag("done"))
 }

@@ -89,8 +89,36 @@ class WidgetShelf(
 /** The shelf as one account may read it: another account's is not there yet. */
 fun ShelfContents.of(account: String): ShelfContents = if (this is ShelfContents.Ready && shelf.account != account) ShelfContents.Waiting else this
 
-/** A Space the viewer is in, as the writer lists it. */
-data class ShelfSpace(val id: RemoteId, val name: String, val color: String? = null, val count: Int? = null)
+/**
+ * A Space the viewer is in, as the writer lists it, with what the Spaces list says of it (`specs/2026-12-15-native-widgets-design.md`,
+ * "facts"): [newCount] since the viewer last looked and [lastContributor] who added the last of them, both null where the server does
+ * not say; [recent] the photos it names, newest added first; [cover] the chosen one.
+ */
+data class ShelfSpace(
+  val id: RemoteId,
+  val name: String,
+  val color: String? = null,
+  val count: Int? = null,
+  val newCount: Int? = null,
+  val lastContributor: ShelfContributor? = null,
+  /** Epoch milliseconds. */
+  val lastActivityAt: Long? = null,
+  val recent: List<RemoteId> = emptyList(),
+  val cover: RemoteId? = null,
+  val neverOpened: Boolean? = null,
+) {
+  companion object {
+    /**
+     * The Spaces list does not say when the viewer last looked. Before the first time every photo is new and nobody is named
+     * (`shared-space.service.ts`, `getAll`); once the viewer has looked, new photos always come with who added them. Null: the server
+     * says nothing of what is new.
+     */
+    fun neverOpened(newCount: Int?, assetCount: Int?, contributor: RemoteId?): Boolean? {
+      if (newCount == null) return null
+      return newCount > 0 && newCount == assetCount && contributor == null
+    }
+  }
+}
 
 /** A person the People page shows: the viewer's own, or with [space] a Space's, [spaceName] its name. */
 data class ShelfPerson(val id: RemoteId, val name: String, val space: RemoteId? = null, val spaceName: String? = null)
@@ -112,6 +140,9 @@ interface ShelfLibrary {
   suspend fun spacePersonPhotos(space: RemoteId, person: RemoteId): List<RemoteId>? = null
 
   suspend fun facts(asset: RemoteId): ShelfPhotoFacts? = null
+
+  /** This phone's backup, as the Backup widget shows it. */
+  suspend fun backup(): ShelfBackup? = null
 
   object None : ShelfLibrary
 }
@@ -143,6 +174,26 @@ class ShelfWriter(
   suspend fun write(wanted: Set<WidgetSource>) {
     val session = (sessions.state.value as? SessionState.Active)?.session ?: return
     sessions.run(session, { prepare(session, wanted) }) { prepared ->
+      try {
+        shelf.write(prepared)
+      } catch (e: IOException) {
+        problem(e)
+      }
+    }
+  }
+
+  /**
+   * The backup section alone, as backup moves: the rest stays as it was, and so does when it was written, which says of the rest
+   * how old it is. Before the first shelf of the account, a shelf of nothing else.
+   */
+  suspend fun writeBackup(backup: ShelfBackup) {
+    val session = (sessions.state.value as? SessionState.Active)?.session ?: return
+    sessions.run(session, {
+      preparing.withLock {
+        val before = (shelf.contents.value.of(session.account.local) as? ShelfContents.Ready)?.shelf
+        (before ?: Shelf(writtenAt = 0, account = session.account.local)).copy(backup = backup)
+      }
+    }) { prepared ->
       try {
         shelf.write(prepared)
       } catch (e: IOException) {
@@ -201,12 +252,38 @@ class ShelfWriter(
       val source = if (person.space == null) WidgetSource.Person(person.id) else WidgetSource.SpacePerson(person.space, person.id)
       ShelfCollection(source.identity, person.name, ShelfCollection.PERSON, PEOPLE)
     } ?: before?.collections?.filter { it.family == ShelfCollection.PERSON && (it.source as? WidgetSource.SpacePerson)?.space?.let(::isIn) != false }.orEmpty()
-    val facts = spaces?.associate { WidgetSource.Space(it.id).identity to ShelfFacts(name = it.name, color = it.color, count = it.count) }
-      ?: before?.facts?.filterKeys { WidgetSource.of(it) is WidgetSource.Space }.orEmpty()
+    val facts = spaces?.let { spaceFacts(it, session) } ?: before?.facts?.filterKeys { WidgetSource.of(it) is WidgetSource.Space }.orEmpty()
     Shelf(
       writtenAt = now(), account = account.local, sets = sets, collections = (listedAlbums + listedSpaces + listedPeople).take(LISTED), facts = facts,
+      backup = library.backup() ?: before?.backup,
     )
   }
+
+  /**
+   * What a pulse shows of each Space (spec, "facts"): what is new and who added it, its newest photos by date taken, up to four, and
+   * its cover, those of them that may be shown and are here. One look into the database for all of them.
+   */
+  private suspend fun spaceFacts(spaces: List<ShelfSpace>, session: Session): Map<String, ShelfFacts> {
+    val here = photos.among(spaces.flatMapTo(LinkedHashSet()) { it.recent + listOfNotNull(it.cover) }).associateBy { it.ref.remote }
+    return spaces.associate { space ->
+      val source = WidgetSource.Space(space.id)
+      fun cell(id: RemoteId) = here[id]?.let { allowed(listOf(it), source, session).firstOrNull() }?.let { cellPhoto(it, source) }
+      val recent = space.recent.mapNotNull { id -> here[id]?.let { allowed(listOf(it), source, session).firstOrNull() } }
+        .sortedByDescending { it.localDateTime ?: it.createdAt }.take(RECENT).map { cellPhoto(it, source) }
+      source.identity to ShelfFacts(
+        name = space.name, color = space.color, count = space.count, cover = space.cover?.let(::cell), newCount = space.newCount,
+        lastContributor = space.lastContributor, lastActivityAt = space.lastActivityAt, recent = recent.ifEmpty { null }, neverOpened = space.neverOpened,
+      )
+    }
+  }
+
+  /** A photo as a cell of a list draws it: where a tap goes and when it was taken, without asking anything of the server. */
+  private fun cellPhoto(photo: AssetDetails, source: WidgetSource): ShelfPhoto {
+    val id = checkNotNull(photo.ref.remote)
+    return ShelfPhoto(id, fileOf(id), linkOf(source, id), takenAt = takenAt(photo))
+  }
+
+  private fun takenAt(photo: AssetDetails) = Instant.ofEpochMilli(photo.localDateTime ?: photo.createdAt).atOffset(ZoneOffset.UTC).toLocalDate().toString()
 
   /**
    * Today's, in the server's order, and in each its photos in turn: asked of the server at the first write of a day, and kept for the
@@ -254,7 +331,7 @@ class ShelfWriter(
       file = fileOf(id),
       link = linkOf(source, id, memory?.id),
       caption = caption,
-      takenAt = Instant.ofEpochMilli(photo.localDateTime ?: photo.createdAt).atOffset(ZoneOffset.UTC).toLocalDate().toString(),
+      takenAt = takenAt(photo),
       place = facts?.place?.takeIf { it.isNotBlank() },
       ownerName = facts?.ownerName?.takeIf { it.isNotBlank() && photo.owner != session.account.userId },
       memory = memory,
@@ -267,6 +344,9 @@ class ShelfWriter(
 
     /** Collections a widget can be set to. */
     const val LISTED = 500
+
+    /** A Space's newest photos a pulse shows, as the server names them. */
+    const val RECENT = 4
 
     /** Sets the server is asked for in one write: iOS writes the pictures of as many (`ShelfBounds.albums`). */
     const val SERVER_SETS = 4

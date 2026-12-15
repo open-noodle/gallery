@@ -19,7 +19,12 @@ class WidgetManifestTest {
 
   @Test
   fun `launchers remember these names`() {
-    assertEquals(listOf(".RandomWidgetReceiver", ".MemoriesWidgetReceiver"), receivers.map { it.getAttribute("android:name") })
+    assertEquals(
+      listOf(".RandomWidgetReceiver", ".MemoriesWidgetReceiver", ".PulseWidgetReceiver", ".BackupWidgetReceiver"), receivers.map { it.getAttribute("android:name") },
+    )
+    assertEquals("de.opennoodle.gallery.feature.widget.PulseWidgetReceiver", PulseWidgetReceiver::class.java.name)
+    assertEquals("de.opennoodle.gallery.feature.widget.BackupWidgetReceiver", BackupWidgetReceiver::class.java.name)
+    assertEquals("quick settings keep the tile by it", "de.opennoodle.gallery.feature.widget.BackupTile", BackupTile::class.java.name)
     assertEquals("de.opennoodle.gallery.feature.widget.RandomWidgetReceiver", RandomWidgetReceiver::class.java.name)
     assertEquals("de.opennoodle.gallery.feature.widget.MemoriesWidgetReceiver", MemoriesWidgetReceiver::class.java.name)
     assertEquals("de.opennoodle.gallery.feature.widget.WidgetConfigureActivity", WidgetConfigureActivity::class.java.name)
@@ -28,7 +33,7 @@ class WidgetManifestTest {
 
   @Test
   fun `two cells by two, and every way larger`() {
-    for (name in listOf("random", "memories")) {
+    for (name in listOf("random", "memories", "pulse", "backup")) {
       val widget = xml("res/xml/${name}_widget.xml")
       fun of(attribute: String) = widget.getAttribute("android:$attribute")
       assertEquals(listOf("110dp", "110dp", "110dp", "110dp"), listOf("minWidth", "minHeight", "minResizeWidth", "minResizeHeight").map(::of))
@@ -37,6 +42,7 @@ class WidgetManifestTest {
       assertEquals("home_screen", of("widgetCategory"))
       assertEquals("the phone is not woken", "0", of("updatePeriodMillis"))
       assertEquals("", of("maxResizeWidth"))
+      assertEquals("nothing more to show past four by two", if (name == "backup") "180dp" else "", of("maxResizeHeight"))
       assertTrue(of("previewImage").isNotEmpty() && of("previewLayout").isNotEmpty() && of("description").startsWith("@string/"))
     }
   }
@@ -48,5 +54,22 @@ class WidgetManifestTest {
     assertEquals("reconfigurable|configuration_optional", random.getAttribute("android:widgetFeatures"))
     val memories = xml("res/xml/memories_widget.xml")
     assertEquals("" to "", memories.getAttribute("android:configure") to memories.getAttribute("android:widgetFeatures"))
+    val pulse = xml("res/xml/pulse_widget.xml")
+    assertEquals("All Spaces until one is chosen", WidgetConfigureActivity::class.java.name, pulse.getAttribute("android:configure"))
+    assertEquals("reconfigurable|configuration_optional", pulse.getAttribute("android:widgetFeatures"))
+    val backup = xml("res/xml/backup_widget.xml")
+    assertEquals("" to "", backup.getAttribute("android:configure") to backup.getAttribute("android:widgetFeatures"))
+  }
+
+  @Test
+  fun `the tile is the system's to bind, and drawn when the app asks`() {
+    val tile = xml("AndroidManifest.xml").getElementsByTagName("service").elements().single { it.getAttribute("android:name") == ".BackupTile" }
+    assertEquals("android.permission.BIND_QUICK_SETTINGS_TILE", tile.getAttribute("android:permission"))
+    assertEquals("true", tile.getAttribute("android:exported"))
+    assertEquals("@string/widget_backup_tile", tile.getAttribute("android:label"))
+    val action = tile.getElementsByTagName("action").elements().single()
+    assertEquals("android.service.quicksettings.action.QS_TILE", action.getAttribute("android:name"))
+    val meta = tile.getElementsByTagName("meta-data").elements().associate { it.getAttribute("android:name") to it.getAttribute("android:value") }
+    assertEquals(mapOf("android.service.quicksettings.ACTIVE_TILE" to "true"), meta)
   }
 }

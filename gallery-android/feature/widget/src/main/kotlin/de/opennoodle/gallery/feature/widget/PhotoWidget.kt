@@ -130,9 +130,11 @@ class RandomWidget : PhotoWidget(WidgetKind.Random)
 
 class MemoriesWidget : PhotoWidget(WidgetKind.Memories)
 
-internal fun widgetOf(kind: WidgetKind): PhotoWidget = when (kind) {
+internal fun widgetOf(kind: WidgetKind): GlanceAppWidget = when (kind) {
   WidgetKind.Random -> RandomWidget()
   WidgetKind.Memories -> MemoriesWidget()
+  WidgetKind.Pulse -> PulseWidget()
+  WidgetKind.Backup -> BackupWidget()
 }
 
 /** What a photo frame's button runs. */
@@ -185,7 +187,7 @@ internal fun WidgetContent(
 }
 
 @Composable
-private fun WidgetFrame(open: Action?, content: @Composable () -> Unit) {
+internal fun WidgetFrame(open: Action?, content: @Composable () -> Unit) {
   Box(
     GlanceModifier.fillMaxSize().appWidgetBackground().background(GlanceTheme.colors.widgetBackground).systemCorners()
       .semantics { testTag = "widget" }.run { if (open == null) this else clickable(open) },
@@ -195,7 +197,7 @@ private fun WidgetFrame(open: Action?, content: @Composable () -> Unit) {
 
 /** The family, as iOS names it, of the size drawn now. */
 @Composable
-private fun drawnFamily(): String {
+internal fun drawnFamily(): String {
   val size = LocalSize.current
   return WidgetRefresher.familyOf(size.width.value.toInt(), size.height.value.toInt())
 }
@@ -398,7 +400,7 @@ private fun Message(strings: Strings?, reason: NoPhoto?, family: String? = null)
 
 /** The launcher's, from Android 12 on. Before that it does not round widgets. */
 @SuppressLint("InlinedApi")
-private fun GlanceModifier.systemCorners() =
+internal fun GlanceModifier.systemCorners() =
   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) cornerRadius(android.R.dimen.system_app_widget_background_radius) else this
 
 internal fun PhotoTitle.text(strings: Strings): String = when (this) {
@@ -419,7 +421,7 @@ internal fun dayOf(day: Long, strings: Strings): String =
   LocalDate.ofEpochDay(day).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(strings.locale.locale))
 
 /** A Space's colour as the server names it; blue for the rest. */
-private fun spaceColor(name: String?): ColorProvider = ColorProvider(name?.let(::avatarColor) ?: avatarColor("blue")!!)
+internal fun spaceColor(name: String?): ColorProvider = ColorProvider(name?.let(::avatarColor) ?: avatarColor("blue")!!)
 
 internal fun ShownPhoto.description(strings: Strings): String = when (val day = takenOn) {
   null -> strings.get(S.image)
@@ -430,6 +432,6 @@ internal fun ShownPhoto.description(strings: Strings): String = when (val day = 
 }
 
 /** Legible over any photo. */
-private val ON_PHOTO = ColorProvider(OnPhoto.content)
-private val ON_PHOTO_SOFT = ColorProvider(OnPhoto.content.copy(alpha = .85f))
-private val BADGE = ColorProvider(OnPhoto.scrim.copy(alpha = .35f))
+internal val ON_PHOTO = ColorProvider(OnPhoto.content)
+internal val ON_PHOTO_SOFT = ColorProvider(OnPhoto.content.copy(alpha = .85f))
+internal val BADGE = ColorProvider(OnPhoto.scrim.copy(alpha = .35f))

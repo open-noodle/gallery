@@ -27,6 +27,8 @@ data class ServerSpace(
   val hasPeople: Boolean? = null,
   val hasPets: Boolean? = null,
   val management: ServerManagement? = null,
+  /** Who [lastContributor] is. */
+  val lastContributorId: RemoteId? = null,
 )
 
 @Serializable
@@ -120,7 +122,7 @@ fun Space.with(server: ServerSpace?, members: List<ServerMember>? = null, detail
       SpaceMember(member.user, member.role, member.joinedAt, member.showsInTimeline, more.contributions, more.lastActiveAt)
     },
     photos, albums, recent, role, showsInTimeline, server?.newPhotos, server?.lastContributor,
-    (details?.management ?: server?.management)?.toManagement(),
+    (details?.management ?: server?.management)?.toManagement(), server?.lastContributorId,
   )
 }
 
@@ -131,6 +133,6 @@ fun ServerSpace.unsynced(viewer: RemoteId): Space {
     id, name, description, color, createdBy, null, null, hasPeople ?: true, hasPets ?: true, lastActivityAt, createdAt, updatedAt,
     members.map { SpaceMember(CollectionUser(it.user, it.name, it.email, it.avatarColor ?: "primary", it.hasPicture, it.pictureChangedAt), it.spaceRole, it.joinedAt, it.showsInTimeline) },
     photos ?: 0, albums ?: 0, emptyList(), spaceRole(createdBy, mine?.spaceRole, viewer), mine?.showsInTimeline ?: true, newPhotos, lastContributor,
-    management?.toManagement(),
+    management?.toManagement(), lastContributorId,
   )
 }

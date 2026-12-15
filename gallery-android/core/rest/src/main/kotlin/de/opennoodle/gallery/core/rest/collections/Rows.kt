@@ -28,7 +28,7 @@ internal fun space(json: JsonObject): ServerSpace? {
     json.time("createdAt") ?: 0, json.time("updatedAt") ?: 0, json.time("lastActivityAt"), json.int("assetCount"), json.int("albumCount"),
     (json["recentAssetIds"] as? JsonArray).orEmpty().mapNotNull(::id), json.rows("members").mapNotNull(::member), json.int("newAssetCount"),
     (json["lastContributor"] as? JsonObject)?.text("name")?.ifEmpty { null }, json.bool("faceRecognitionEnabled"), json.bool("petsEnabled"),
-    (json["memberManagement"] as? JsonObject)?.let(::management),
+    (json["memberManagement"] as? JsonObject)?.let(::management), (json["lastContributor"] as? JsonObject)?.id("id"),
   )
 }
 

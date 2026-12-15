@@ -123,18 +123,20 @@ val PhotoChoice.source: WidgetSource
     PhotoChoice.Favorites -> WidgetSource.Favorites
     is PhotoChoice.Album -> WidgetSource.Album(id)
     is PhotoChoice.Space -> WidgetSource.Space(id)
+    PhotoChoice.Spaces -> WidgetSource.Spaces
     is PhotoChoice.Person -> WidgetSource.Person(id)
     is PhotoChoice.SpacePerson -> WidgetSource.SpacePerson(space, id)
     is PhotoChoice.Unknown -> WidgetSource.Unknown(raw.toString())
   }
 
-/** The choice a photo frame stores for [this]; null for a source no photo frame shows. */
+/** The choice a widget stores for [this]; null for a source no widget can be set to. */
 val WidgetSource.choice: PhotoChoice?
   get() = when (this) {
     WidgetSource.All -> PhotoChoice.All
     WidgetSource.Favorites -> PhotoChoice.Favorites
     is WidgetSource.Album -> PhotoChoice.Album(id)
     is WidgetSource.Space -> PhotoChoice.Space(id)
+    WidgetSource.Spaces -> PhotoChoice.Spaces
     is WidgetSource.Person -> PhotoChoice.Person(id)
     is WidgetSource.SpacePerson -> PhotoChoice.SpacePerson(space, person)
     else -> null

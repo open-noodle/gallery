@@ -73,6 +73,8 @@ internal class TimelinePhotos(private val timelines: TimelinePort, private val r
       is PhotoChoice.Person -> TimelineScope.Person(id)
       // Only the server knows them: the writer asks it.
       is PhotoChoice.SpacePerson, is PhotoChoice.Unknown -> null
+      // A pulse's: no photos of their own.
+      PhotoChoice.Spaces -> null
     }
 
   private companion object {

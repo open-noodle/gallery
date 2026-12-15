@@ -4,8 +4,12 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.os.PowerManager
 import android.view.WindowManager
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.CollectionsPort
 import de.opennoodle.gallery.core.api.PeopleList
 import de.opennoodle.gallery.core.api.PeopleOrigin
@@ -29,15 +33,20 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
@@ -75,6 +84,14 @@ class Widgets(
   /** Asks whether the server is there, when no screen does. */
   private val reach: suspend () -> Unit,
   private val problem: (Throwable) -> Unit,
+  /**
+   * This phone's backup as the Backup widget and the tile show it; null while it is not known. Read only while one of them is there:
+   * it keeps backup's screens' sources going.
+   */
+  private val backup: Flow<ShelfBackup?> = flowOf(null),
+  /** Whether the screen is on: progress is drawn only then. */
+  private val interactive: () -> Boolean = { context.getSystemService(PowerManager::class.java)?.isInteractive != false },
+  private val clock: () -> Long = System::currentTimeMillis,
 ) {
   internal val session: StateFlow<SessionState> get() = sessions.state
 
@@ -82,13 +99,29 @@ class Widgets(
 
   internal val spaces = collections.spaces
 
+  private val spacesList by lazy { collections.lists.spaces }
+
   /** Everybody the People page shows, those of Spaces too. */
   internal val people: Flow<PeopleList> by lazy { collections.people.list(PeopleQuery()) }
 
   private val photos = TimelinePhotos(timelines)
 
   private val library = object : ShelfLibrary {
-    override suspend fun spaces() = withTimeoutOrNull(5.seconds) { collections.spaces.first() }?.map { ShelfSpace(it.id, it.name, it.color, it.photos) }
+    override suspend fun spaces(): List<ShelfSpace>? {
+      val spaces = withTimeoutOrNull(5.seconds) { collections.spaces.first() } ?: return null
+      val listed = spacesList.state.value.value?.associateBy { it.id }.orEmpty()
+      return spaces.map { space ->
+        val server = listed[space.id]
+        val who = space.lastContributorId?.let { id ->
+          space.lastContributor?.let { name -> ShelfContributor(id, name, space.members.firstOrNull { it.user.id == id }?.user?.avatarColor) }
+        }
+        ShelfSpace(
+          space.id, space.name, space.color, space.photos, space.newPhotos, who, space.lastActivityAt,
+          server?.recent ?: space.recent.mapNotNull { it.ref.remote }, space.cover?.ref?.remote,
+          ShelfSpace.neverOpened(space.newPhotos, server?.photos, space.lastContributorId),
+        )
+      }
+    }
 
     override suspend fun people(): List<ShelfPerson>? {
       val names = spaces()?.associate { it.id to it.name }.orEmpty()
@@ -102,6 +135,8 @@ class Widgets(
       if (list.refresh() != null) return null
       return list.state.value.value
     }
+
+    override suspend fun backup(): ShelfBackup? = if (isBackupShown()) withTimeoutOrNull(2.seconds) { backup.filterNotNull().first() } else null
 
     override suspend fun facts(asset: RemoteId): ShelfPhotoFacts? = withTimeoutOrNull(2.seconds) { collections.photoInfo(asset).first() }?.let { info ->
       ShelfPhotoFacts(info.exif?.city?.takeIf { it.isNotBlank() } ?: info.exif?.country, info.ownerName)
@@ -122,6 +157,28 @@ class Widgets(
     problem = problem,
   )
 
+  private val cellPicture: suspend (AssetDetails, Int) -> Bitmap = { photo, side -> images.loader.load(ImageRequest(ImageSubject.Photo.of(photo), ImagePurpose.Cell, side)).picture }
+
+  /**
+   * The pictures of [ids] that are here, at [sideDp] a side at most, for a pulse's cells: each once for all its sizes. A photo that
+   * cannot be drawn is left out, and its cell stays empty.
+   */
+  internal suspend fun cells(ids: Collection<RemoteId>, sideDp: Int): Map<RemoteId, Bitmap> {
+    if (ids.isEmpty()) return emptyMap()
+    val side = (sideDp * context.resources.displayMetrics.density).toInt()
+    return photos.among(ids.toList()).mapNotNull { photo ->
+      val id = photo.ref.remote ?: return@mapNotNull null
+      try {
+        id to cellPicture(photo, side)
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        problem(e)
+        null
+      }
+    }.toMap()
+  }
+
   private suspend fun synced() = sync.status.value.completedAt != null || (withTimeoutOrNull(5.seconds) { sync.counts.first() }?.albums ?: 0) > 0
 
   internal fun view(id: Int): WidgetView = widgetView(session.value, store[id])
@@ -130,12 +187,36 @@ class Widgets(
   internal suspend fun refresh(id: Int, kind: WidgetKind, again: Boolean): Boolean {
     val bound = boundWidgets(context)
     store.keepOnly(bound.keys)
+    recheck()
     if (bound[id] != kind) return false
-    reach()
-    refresher.refresh(id, kind, boxOf(id), again, familyOf(id))
+    when (kind) {
+      WidgetKind.Random, WidgetKind.Memories -> {
+        reach()
+        refresher.refresh(id, kind, boxOf(id), again, familyOf(id))
+      }
+      // What they show is the shelf's: written first where there is none of this account's yet.
+      WidgetKind.Pulse, WidgetKind.Backup -> {
+        val account = accountKey
+        // A shelf of backup alone has no Spaces yet.
+        val written = (shelf.contents.value.of(account ?: "") as? ShelfContents.Ready)?.shelf
+        if (account != null && (written == null || written.writtenAt == 0L && kind == WidgetKind.Pulse)) write()
+      }
+    }
     draw(setOf(id))
     return true
   }
+
+  /** A Backup widget is placed, or the tile is in the quick settings. */
+  private fun isBackupShown() = WidgetKind.Backup in boundWidgets(context).values || BackupTile.isAdded(context)
+
+  private val backupShown = MutableStateFlow(false)
+
+  /** Placed widgets or the tile changed: backup is followed while one of them is there. */
+  internal fun recheck() {
+    backupShown.value = isBackupShown()
+  }
+
+  private val accountKey: String? get() = (session.value as? SessionState.Active)?.session?.account?.local
 
   /**
    * A photo frame's previous, next or shuffle: its state moves, as on iOS, for every widget alike, and this one shows the photo the
@@ -155,15 +236,17 @@ class Widgets(
     (session.value as? SessionState.Active)?.let { store.set(id, it.session.account, settings) }
     val kind = boundWidgets(context)[id] ?: return
     draw(setOf(id))
-    WidgetWork.schedule(context, id, kind)
+    // A pulse is drawn when the shelf is written, not by a clock.
+    if (kind == WidgetKind.Random || kind == WidgetKind.Memories) WidgetWork.schedule(context, id, kind)
     WidgetWork.now(context, id, kind)
   }
 
   /**
    * Writes the shelf for the widgets that are placed: when a sync completes, at sign-in, and in each background run. Nothing while
-   * none is placed.
+   * none is placed. [background]: a background run, which asks the server for the Spaces list first while a pulse is placed, since no
+   * screen does. Then the widgets that draw the shelf's facts are drawn anew.
    */
-  suspend fun write() {
+  suspend fun write(background: Boolean = false) {
     val placed = boundWidgets(context)
     if (placed.isEmpty()) return
     val account = (session.value as? SessionState.Active)?.session?.account ?: return
@@ -171,9 +254,13 @@ class Widgets(
       when (kind) {
         WidgetKind.Random -> listOf(store[id].settingsOf(account).choice.source)
         WidgetKind.Memories -> listOf(WidgetSource.Memories)
+        // The facts of every Space are written anyway; a pulse has no photos of its own.
+        WidgetKind.Pulse, WidgetKind.Backup -> emptyList()
       }
     }
+    if (background && WidgetKind.Pulse in placed.values) withTimeoutOrNull(20.seconds) { spacesList.refresh() }
     writer.write(wanted)
+    draw(placed.filterValues { it == WidgetKind.Pulse }.keys)
   }
 
   /**
@@ -201,12 +288,35 @@ class Widgets(
       link.map { it?.isAvailable == true }.distinctUntilChanged().drop(1).filter { it }
         .collect { refreshAll { it.shown == null && it.without == NoPhoto.Unreachable } }
     }
+    recheck()
+    scope.launch { followBackup() }
     scope.launch {
       gone().collect { assets ->
         val ids = store.drop(assets)
         draw(ids)
         boundWidgets(context).forEach { (id, kind) -> if (id in ids) WidgetWork.now(context, id, kind) }
       }
+    }
+  }
+
+  /**
+   * Draws the Backup widgets and the tile as backup moves, while one of them is there and this process runs: at once when its state
+   * changes, which includes the end of a run, and its counts at most once a [PROGRESS_MS] while the screen is on. Nothing is drawn per
+   * upload, and nothing with the screen off but the state.
+   */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  private suspend fun followBackup() {
+    var drawn: ShelfBackup? = null
+    var drawnAt = 0L
+    backupShown.flatMapLatest { shown -> if (shown) backup.filterNotNull() else emptyFlow() }.distinctUntilChanged().collect { next ->
+      val at = clock()
+      val moved = drawn?.stateName != next.stateName
+      if (!moved && (at - drawnAt < PROGRESS_MS || !interactive())) return@collect
+      drawn = next
+      drawnAt = at
+      writer.writeBackup(next)
+      draw(boundWidgets(context).filterValues { it == WidgetKind.Backup }.keys)
+      BackupTile.ask(context)
     }
   }
 
@@ -262,13 +372,22 @@ class Widgets(
   companion object {
     private const val LEAST_DP = 180
 
+    /** The intent action of a Backup widget's "Back up now": the app opens on backup and starts a run. */
+    const val BACK_UP_NOW = "de.opennoodle.gallery.widget.BACK_UP_NOW"
+
+    /** Of backup's counts while it runs. */
+    const val PROGRESS_MS = 60_000L
+
     /** Draws every widget anew, before there are any. */
     suspend fun redraw(context: Context, problem: (Throwable) -> Unit) = draw(context, boundWidgets(context).keys, problem)
 
     private suspend fun draw(context: Context, ids: Set<Int>, problem: (Throwable) -> Unit) {
       val kinds = boundWidgets(context)
+      val manager = AppWidgetManager.getInstance(context)
       for (id in ids) {
         val widget = widgetOf(kinds[id] ?: continue)
+        // Taken away since, or not set up yet: there is nothing to draw.
+        if (manager.getAppWidgetInfo(id) == null) continue
         try {
           widget.update(context, GlanceAppWidgetManager(context).getGlanceIdBy(id))
         } catch (e: CancellationException) {
@@ -289,7 +408,9 @@ internal fun boundWidgets(context: Context): Map<Int, WidgetKind> {
   return WidgetKind.entries.flatMap { kind -> manager.getAppWidgetIds(ComponentName(context, receiverOf(kind))).map { it to kind } }.toMap()
 }
 
-private fun receiverOf(kind: WidgetKind) = when (kind) {
+internal fun receiverOf(kind: WidgetKind): Class<out GlanceAppWidgetReceiver> = when (kind) {
   WidgetKind.Random -> RandomWidgetReceiver::class.java
   WidgetKind.Memories -> MemoriesWidgetReceiver::class.java
+  WidgetKind.Pulse -> PulseWidgetReceiver::class.java
+  WidgetKind.Backup -> BackupWidgetReceiver::class.java
 }

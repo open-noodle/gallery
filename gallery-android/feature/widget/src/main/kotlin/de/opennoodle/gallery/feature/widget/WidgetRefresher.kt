@@ -143,6 +143,8 @@ class WidgetRefresher(
       val found = when (kind) {
         WidgetKind.Random -> chosen()
         WidgetKind.Memories -> remembered()
+        // They show no photo of their own: Widgets draws them from the shelf.
+        WidgetKind.Pulse, WidgetKind.Backup -> null
       }
       return found ?: if (silent || missed) kept() else Found.None(NoPhoto.Empty)
     }
@@ -160,6 +162,7 @@ class WidgetRefresher(
     private fun wanted(): Set<WidgetSource> = when (kind) {
       WidgetKind.Random -> setOf(store[id].settingsOf(account).choice.source)
       WidgetKind.Memories -> setOf(WidgetSource.Memories)
+      WidgetKind.Pulse, WidgetKind.Backup -> emptySet()
     }
 
     private fun state(source: WidgetSource): WidgetState {
@@ -340,4 +343,6 @@ val WidgetKind.key: String
   get() = when (this) {
     WidgetKind.Random -> "random"
     WidgetKind.Memories -> "memories"
+    WidgetKind.Pulse -> "pulse"
+    WidgetKind.Backup -> "backup"
   }

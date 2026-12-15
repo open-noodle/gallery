@@ -229,4 +229,43 @@ class WidgetShelfTest {
     assertEquals(listOf(id(90), id(91), id(92)), set.mapNotNull { it.memory?.id }.distinct())
     assertEquals((1..10).toList() + listOf(15, 17), ids(WidgetSource.Memories))
   }
+
+  // Batch 1: Space pulse
+
+  @Test
+  fun `a Space's pulse facts, what is new, who added it, its newest photos by date taken and its cover, as the Spaces list says`() {
+    val who = ShelfContributor(ben.userId, "Ben", "red")
+    library.spaces = listOf(
+      ShelfSpace(
+        space, "Climbing crew", "green", 30, newCount = 23, lastContributor = who, lastActivityAt = 1_799_000_000_000,
+        recent = listOf(id(10), id(11), id(12), id(13), id(14), id(15)), cover = id(16),
+      ),
+      ShelfSpace(id(61), "Book club", "red", 612, newCount = 612, neverOpened = true),
+    )
+    photos.elsewhere += listOf(
+      photo(10, owner = ben), photo(11, owner = ben), photo(12, visibility = AssetVisibility.Locked), photo(13, owner = ben, visibility = AssetVisibility.Archive),
+      photo(14, owner = ben), photo(16, owner = ben),
+    )
+    write()
+    val facts = written.facts.getValue("space:$space")
+    assertEquals(listOf(23, 30), listOf(facts.newCount, facts.count))
+    assertEquals(who, facts.lastContributor)
+    assertEquals(1_799_000_000_000, facts.lastActivityAt)
+    assertEquals("the newest four by date taken, as they may be shown, here", listOf(14, 13, 11, 10), facts.recent?.map { it.id.low.toInt() })
+    assertEquals("asset?id=${id(14)}&in=space:$space", facts.recent?.first()?.link)
+    assertEquals(id(16), facts.cover?.id)
+    assertNull("a pulse has no set of its own", ids(WidgetSource.Space(space)))
+    val never = written.facts.getValue("space:${id(61)}")
+    assertEquals(true to 612, never.neverOpened to never.newCount)
+    assertNull(never.recent)
+  }
+
+  @Test
+  fun `a Space never opened is told by the Spaces list, everything new, and nobody who added it`() {
+    assertEquals(true, ShelfSpace.neverOpened(newCount = 612, assetCount = 612, contributor = null))
+    assertEquals(false, ShelfSpace.neverOpened(newCount = 23, assetCount = 612, contributor = null))
+    assertEquals("all new since the viewer looked, by somebody", false, ShelfSpace.neverOpened(newCount = 612, assetCount = 612, contributor = ben.userId))
+    assertEquals("nothing in it", false, ShelfSpace.neverOpened(newCount = 0, assetCount = 0, contributor = null))
+    assertNull("an older server says nothing", ShelfSpace.neverOpened(newCount = null, assetCount = 612, contributor = null))
+  }
 }
