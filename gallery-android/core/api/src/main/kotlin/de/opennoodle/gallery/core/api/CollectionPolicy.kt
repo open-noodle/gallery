@@ -29,6 +29,9 @@ sealed interface CollectionAccess {
 enum class AlbumOperation {
   View, Edit, AddPhotos, RemovePhotos, SetCover, ChangeOrder, SetActivity, AddUsers, RemoveUsers, Leave, ShareLink, LinkToSpace,
   UnlinkFromSpace, Delete,
+
+  /** Keeping it at the top of the list, from Immich 4 on (`ServerFeatureLevel.albumPinning`). */
+  Pin,
 }
 
 fun albumAccess(operation: AlbumOperation, role: AlbumRole?, context: CollectionContext): CollectionAccess {
@@ -41,6 +44,7 @@ fun albumAccess(operation: AlbumOperation, role: AlbumRole?, context: Collection
     AlbumOperation.AddPhotos -> isOwner || role == AlbumRole.Editor
     AlbumOperation.Leave -> role == AlbumRole.Editor || role == AlbumRole.Viewer
     AlbumOperation.LinkToSpace, AlbumOperation.UnlinkFromSpace -> isOwner && Capability.SpaceAlbums in context.capabilities
+    AlbumOperation.Pin -> isOwner && Capability.AlbumPinning in context.capabilities
     AlbumOperation.RemovePhotos, AlbumOperation.SetCover, AlbumOperation.ChangeOrder, AlbumOperation.SetActivity, AlbumOperation.AddUsers,
     AlbumOperation.RemoveUsers, AlbumOperation.ShareLink, AlbumOperation.Delete,
     -> isOwner

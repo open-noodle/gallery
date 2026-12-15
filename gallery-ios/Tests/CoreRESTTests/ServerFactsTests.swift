@@ -112,6 +112,30 @@ struct ServerFactsTests {
     #expect(candidate == ServerVersion(5, 12, 0, prerelease: 1))
   }
 
+  /// Album pinning is Immich 4's feature level 4, said beside the version, as the sync asks for `AlbumsV3` and the Flutter app's
+  /// `supportsAlbumPinning` has it. Nothing said, or of another form, is no pinning; what was kept keeps the level of its version.
+  @Test func pinningIsFeatureLevelFourSaidWithTheVersion() async throws {
+    struct Said: HTTPTransport {
+      let version: String
+      func execute(_ request: ApiRequest) async throws -> Data { Data((request.path.last == "version" ? version : "{}").utf8) }
+    }
+    func load(_ level: String?) async -> ServerFacts {
+      await ServerFacts.load(Said(version: #"{"major":5,"minor":12,"patch":0"# + (level.map { #","featureLevel":\#($0)"# } ?? "") + "}"))
+    }
+    for (level, pins) in [("2", false), ("3", false), ("4", true), ("5", true), (#""4""#, false), (nil, false)] as [(String?, Bool)] {
+      let facts = await load(level)
+      #expect(facts.capabilities.loaded && facts.capabilities.contains(.albumPinning) == pins, "\(level ?? "none")")
+    }
+    let rc6 = await load("5")
+    #expect(rc6.featureLevel == 5)
+    #expect(rc6.updated(by: ServerFacts(features: ServerFeatures())).capabilities.contains(.albumPinning), "kept with its version")
+    #expect(!rc6.updated(by: await load(nil)).capabilities.contains(.albumPinning), "a version said again without it")
+    let kept = try JSONDecoder().decode(ServerFacts.self, from: JSONEncoder().encode(rc6))
+    #expect(kept == rc6, "remembered for the next start")
+    let before = try JSONDecoder().decode(ServerFacts.self, from: Data(#"{"version":{"major":5,"minor":12,"patch":0},"features":{}}"#.utf8))
+    #expect(before.featureLevel == nil && !before.capabilities.contains(.albumPinning), "what an older app kept")
+  }
+
   @Test(.timeLimit(.minutes(1))) func theLiveFactsFollowTheServerAsItComesAndTheAccountAsItGoes() async throws {
     let server = try await LocalServer()
     server.accounts(.number(1), "t0ken")

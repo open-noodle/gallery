@@ -11,6 +11,8 @@ public enum AlbumRole: String, CaseIterable, Sendable {
 public enum AlbumOperation: CaseIterable, Sendable {
   case edit, addPhotos, removePhotos, setCover, changeOrder, setActivity, addUsers, removeUsers, leave, shareLink, linkToSpace
   case unlinkFromSpace, delete
+  /// Pin or unpin it (`remote_album.page.dart` `canPin`).
+  case pin
 }
 
 public enum AlbumAccess: Hashable, Sendable {
@@ -24,12 +26,14 @@ public enum AlbumAccess: Hashable, Sendable {
 public struct AlbumContext: Hashable, Sendable {
   public var canEditorsEdit: Bool
   public var hasSpaceAlbums: Bool
+  public var canPin: Bool
   public var readOnly: Bool
   public var isOnline: Bool
 
   public init(_ capabilities: Capabilities = .unknown, readOnly: Bool = false, isOnline: Bool = true) {
     canEditorsEdit = capabilities.contains(.albumEditors)
     hasSpaceAlbums = capabilities.contains(.spaceAlbums)
+    canPin = capabilities.contains(.albumPinning)
     self.readOnly = readOnly
     self.isOnline = isOnline
   }
@@ -44,6 +48,7 @@ public func albumAccess(_ operation: AlbumOperation, _ role: AlbumRole?, _ conte
   case .addPhotos: isOwner || role == .editor
   case .leave: role == .editor || role == .viewer
   case .linkToSpace, .unlinkFromSpace: isOwner && context.hasSpaceAlbums
+  case .pin: isOwner && context.canPin
   case .removePhotos, .setCover, .changeOrder, .setActivity, .addUsers, .removeUsers, .shareLink, .delete: isOwner
   }
   if !offered || context.readOnly { return .hidden }

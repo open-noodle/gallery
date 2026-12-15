@@ -249,6 +249,40 @@ class CollectionsTest {
     assertEquals("album", albumName())
   }
 
+  // Pinning (specs/2026-12-15-native-album-pinning-design.md)
+
+  /** "album" was changed last, so it leads the list until "beta" is pinned. */
+  private suspend fun World.pinWorld() = rig.db.write {
+    upsert(RemoteTable.RemoteAlbum, id("beta"), "beta", "", 1L, 0L, null, true, false, "desc")
+    upsert(RemoteTable.RemoteAlbumUser, id("beta"), id("viewer"), "owner")
+  }
+
+  private suspend fun World.order() = de.opennoodle.gallery.core.api.sortAlbums(albums(), de.opennoodle.gallery.core.api.AlbumSortMode.LastModified).map { it.name }
+
+  @Test
+  fun `a pinned album is written to the server, then here, and leads the list at once`() = world {
+    pinWorld()
+    assertEquals(listOf("album", "beta"), order())
+    assertTrue(start(CollectionChange.EditAlbum(id("beta"), isPinned = true)).isSuccess)
+    assertEquals("PATCH /albums/${id("beta")} {\"isPinned\":true}", calls.single())
+    assertTrue(albums().single { it.id == id("beta") }.isPinned)
+    assertEquals(listOf("beta", "album"), order())
+    assertTrue(start(CollectionChange.EditAlbum(id("beta"), isPinned = false)).isSuccess)
+    assertEquals("PATCH /albums/${id("beta")} {\"isPinned\":false}", calls.last())
+    assertEquals(listOf("album", "beta"), order())
+  }
+
+  @Test
+  fun `a pin the server refuses leaves the album and the list as they were`() = world {
+    pinWorld()
+    for (refusal in listOf(failed(400, "Album not found"), failed(403), failed(500))) {
+      answer = { refusal }
+      assertFalse(start(CollectionChange.EditAlbum(id("beta"), isPinned = true)).isSuccess)
+      assertFalse(albums().single { it.id == id("beta") }.isPinned)
+      assertEquals(listOf("album", "beta"), order())
+    }
+  }
+
   @Test
   fun `a space's new cover is sent as its thumbnail and shows uncropped once the server took it`() = world {
     rig.db.write { execute("UPDATE shared_space SET thumbnail_crop_y = 40 WHERE id = ?1", id("space")) }

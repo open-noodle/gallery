@@ -103,6 +103,8 @@ fun faceInitial(name: String): String = name.trim().let { if (it.isEmpty()) "" e
 @Composable
 fun CoverRow(
   name: String, line: String, tag: String, onOpen: () -> Unit, modifier: Modifier = Modifier, actions: List<CustomAccessibilityAction> = emptyList(),
+  /** A mark right after the name, as a pinned album's pin. */
+  afterName: (@Composable () -> Unit)? = null,
   cover: @Composable (Modifier) -> Unit,
 ) {
   val source = remember { MutableInteractionSource() }
@@ -116,7 +118,11 @@ fun CoverRow(
   ) {
     cover(Modifier.size(60.dp))
     Column(Modifier.weight(1f)) {
-      Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      if (afterName == null) Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        afterName()
+      }
       Text(line, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
     }
   }

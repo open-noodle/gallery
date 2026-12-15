@@ -25,7 +25,8 @@ final class BenchMemoryStore: SettingsStore, @unchecked Sendable {
 }
 
 /// Albums over the bundled library, as a server of one's own would have them: `-albumsState empty|offline|arriving|failed|many`
-/// shows the other states, `-refuse 1` a server that says no, `-role viewer|editor` whose they are.
+/// shows the other states, `-refuse 1` a server that says no, `-role viewer|editor` whose they are, `-pinned NAME` an album that
+/// is pinned, `-featureLevel 3` a server without pinning.
 @MainActor final class BenchAlbums {
   let feature: AlbumsFeature
   let library: BenchAlbumLibrary
@@ -34,12 +35,14 @@ final class BenchMemoryStore: SettingsStore, @unchecked Sendable {
     let library = BenchAlbumLibrary(t.account, t.index.snapshot)
     self.library = library
     let offline = library.state == "offline"
+    let level = UserDefaults.standard.object(forKey: "featureLevel") == nil ? 5 : UserDefaults.standard.integer(forKey: "featureLevel")
+    let capabilities: Set<Capability> = level >= 4 ? [.albumEditors, .spaceAlbums, .albumPinning] : [.albumEditors, .spaceAlbums]
     let ports = AlbumsPorts(
       albums: library, timelines: library, uploads: library, settings: AppSettingsPort(BenchMemoryStore()),
       status: {
         AsyncStream { put in
           put.yield(AlbumsStatus(
-            AlbumContext(Capabilities([.albumEditors, .spaceAlbums], loaded: true), isOnline: !offline), hasSynced: library.state != "arriving"
+            AlbumContext(Capabilities(capabilities, loaded: true), isOnline: !offline), hasSynced: library.state != "arriving"
           ))
         }
       },
@@ -106,6 +109,7 @@ final class BenchAlbumLibrary: AlbumsPort, TimelinePort, CollectionUploads, @unc
       let owner = AlbumMember(album.owner!, .owner)
       let members = [owner] + (album.role == .owner ? others : [people[0]] + others.filter { $0.id != people[1].id }).map { AlbumMember($0, .editor) }
       album.isShared = members.count > 1
+      album.isPinned = album.name == UserDefaults.standard.string(forKey: "pinned")
       all.append(AlbumDetails(album, members: members))
     }
     for n in all.indices { count(n) }
@@ -202,6 +206,7 @@ final class BenchAlbumLibrary: AlbumsPort, TimelinePort, CollectionUploads, @unc
             if let order = new.order { $0.album.order = order }
             if let on = new.isActivityEnabled { $0.album.isActivityEnabled = on }
             if let cover = new.cover { $0.album.cover = RowKey(low: Int64(cover.low)) }
+            if let pinned = new.isPinned { $0.album.isPinned = pinned }
           }
         case let .delete(id), let .leave(id): all.removeAll { $0.album.id == id }
         case let .addUsers(id, users):

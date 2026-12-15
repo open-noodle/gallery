@@ -46,6 +46,8 @@ class Album(
   val role: AlbumRole?,
   /** With anybody besides its owner. */
   val isShared: Boolean,
+  /** Its owner keeps it at the top of everybody's list (`AlbumsV3`; false where the server has no pinning). */
+  val isPinned: Boolean = false,
 )
 
 class AlbumMember(val user: CollectionUser, val role: AlbumRole?)
@@ -212,7 +214,7 @@ sealed interface CollectionChange {
   /** Null leaves a thing as it is; an empty [description] clears it. */
   data class EditAlbum(
     val album: RemoteId, val name: String? = null, val description: String? = null, val createdAt: Long? = null,
-    val order: AlbumOrder? = null, val isActivityEnabled: Boolean? = null, val cover: RemoteId? = null,
+    val order: AlbumOrder? = null, val isActivityEnabled: Boolean? = null, val cover: RemoteId? = null, val isPinned: Boolean? = null,
   ) : CollectionChange
 
   data class DeleteAlbum(val album: RemoteId) : CollectionChange

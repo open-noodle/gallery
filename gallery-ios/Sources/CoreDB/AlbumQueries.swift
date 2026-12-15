@@ -140,7 +140,8 @@ extension Sql {
       album.firstAt = row.longOrNil(17)
       album.lastAt = row.longOrNil(18)
       album.cover = row.longOrNil(19).map { RowKey(low: $0) }
-      album.coverColor = UInt32(truncatingIfNeeded: row.long(20)) & 0xFF_FFFF
+      album.isPinned = row.bool(20)
+      album.coverColor = UInt32(truncatingIfNeeded: row.long(21)) & 0xFF_FFFF
       return album
     }
   }
@@ -177,7 +178,7 @@ private let albumsStatement = """
   SELECT c.*, (SELECT k.color FROM remote_asset k WHERE k.row_key = c.cover) FROM (
     SELECT a.id, a.name, a.description, a.created_at, a.updated_at, a.is_activity_enabled, a.asset_order, \(userColumns), o.user_id,
       me.role, EXISTS (SELECT 1 FROM remote_album_user other WHERE other.album_id = a.id AND other.role <> 'owner'),
-      coalesce(p.n, 0), p.first, p.last, \(cover) AS cover
+      coalesce(p.n, 0), p.first, p.last, \(cover) AS cover, a.is_pinned
     FROM remote_album a
     LEFT JOIN remote_album_user o ON o.album_id = a.id AND o.user_id = (
       SELECT user_id FROM remote_album_user one WHERE one.album_id = a.id AND one.role = 'owner'

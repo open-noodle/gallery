@@ -46,7 +46,7 @@ extension Transaction {
   /// Also where it is an album of a space. Nil leaves a thing as it is.
   public func patchAlbum(
     _ album: RemoteId, name: String? = nil, description: String? = nil, createdAt: Int64? = nil, order: String? = nil,
-    isActivityEnabled: Bool? = nil, cover: RemoteId? = nil
+    isActivityEnabled: Bool? = nil, cover: RemoteId? = nil, isPinned: Bool? = nil
   ) throws {
     let fields: [(String, (any Bindable)?)] = [
       ("name", name), ("description", description), ("created_at", createdAt.map(clampTime)), ("asset_order", order),
@@ -55,6 +55,8 @@ extension Transaction {
     for table in ["remote_album", "shared_space_album"] {
       for case let (field, value?) in fields { try execute("UPDATE \(table) SET \(field) = ?2 WHERE id = ?1", album, value) }
     }
+    // The viewer's own albums only: an album of a space is not pinned there.
+    if let isPinned { try execute("UPDATE remote_album SET is_pinned = ?2 WHERE id = ?1", album, isPinned) }
   }
 
   /// Out of every space too.

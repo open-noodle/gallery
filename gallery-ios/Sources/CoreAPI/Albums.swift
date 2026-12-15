@@ -51,6 +51,8 @@ public struct Album: Hashable, Sendable, Identifiable {
   public var role: AlbumRole?
   /// With anybody besides its owner.
   public var isShared = false
+  /// Its owner pinned it: it is listed first.
+  public var isPinned = false
 
   public init(id: RemoteId, name: String, createdAt: Int64 = 0, updatedAt: Int64 = 0) {
     self.id = id
@@ -122,10 +124,11 @@ public struct AlbumEdit: Hashable, Sendable {
   public var order: AlbumOrder?
   public var isActivityEnabled: Bool?
   public var cover: RemoteId?
+  public var isPinned: Bool?
 
   public init(
     name: String? = nil, description: String? = nil, createdAt: Int64? = nil, order: AlbumOrder? = nil, isActivityEnabled: Bool? = nil,
-    cover: RemoteId? = nil
+    cover: RemoteId? = nil, isPinned: Bool? = nil
   ) {
     self.name = name
     self.description = description
@@ -133,6 +136,7 @@ public struct AlbumEdit: Hashable, Sendable {
     self.order = order
     self.isActivityEnabled = isActivityEnabled
     self.cover = cover
+    self.isPinned = isPinned
   }
 }
 

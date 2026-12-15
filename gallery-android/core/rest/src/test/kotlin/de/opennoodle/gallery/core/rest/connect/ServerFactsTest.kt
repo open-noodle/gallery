@@ -95,6 +95,18 @@ class ServerFactsTest {
   }
 
   @Test
+  fun `albums are pinned from feature level 4, and a version without a level has none`() {
+    fun has(version: String) = Capability.AlbumPinning in ServerFacts(ApiCaller.json.decodeFromString<ServerVersion>(version), ServerFeatures()).capabilities()
+    assertFalse("the level is the gate, not the release", has("""{"major":3,"minor":4,"patch":2,"featureLevel":3}"""))
+    assertTrue(has("""{"major":3,"minor":4,"patch":2,"featureLevel":4}"""))
+    assertTrue("the rolling v4 server", has("""{"major":3,"minor":4,"patch":2,"prerelease":null,"featureLevel":5}"""))
+    assertFalse("no level is none", has("""{"major":9,"minor":0,"patch":0}"""))
+    for (server in listOf("gallery-5.11.1", "gallery-5.2.0", "immich-3.4.2")) assertFalse(server, Capability.AlbumPinning in can(server))
+    // The level says what it can do, not which release it is.
+    assertEquals(ServerVersion(3, 4, 2), ApiCaller.json.decodeFromString<ServerVersion>("""{"major":3,"minor":4,"patch":2,"featureLevel":5}"""))
+  }
+
+  @Test
   fun `a smaller copy of videos is there where the server says so, and absent is no`() {
     fun has(value: Boolean?) = Capability.DataSaverVideo in ServerFacts(ServerVersion(5, 11, 1), ServerFeatures(dataSaverVideo = value)).capabilities()
     assertTrue(has(true))

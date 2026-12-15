@@ -7,6 +7,7 @@ exporter ran, except in the search files, which were written from the iOS app's 
 gallery-android/fixtures/
   scroll_drain/scroll_drain.json         pure functions, one case per Dart test
   collection_sort/collection_sort.json
+  album_sort/album_sort.json             RemoteAlbumService.sortAlbums: the albums list's order, pinned first
   sync/<scenario>/scenario.json          recorded sync streams + expected acks and canonical tables
   sync/<scenario>/stream-N.ndjson        the stream bodies, exactly as the server sends them
   sync/canonical-schema.json             table names, columns, primary keys of the canonical export
@@ -31,7 +32,7 @@ Exporters never edit upstream tests; they import or mirror them. The exporter te
 fixture case (and the reverse), and, for sync, when an entity type has no line. The files are deterministic (no random ids, no
 clock): record twice and the diff is empty.
 
-## Case format (`scroll_drain`, `collection_sort`, `actions`)
+## Case format (`scroll_drain`, `collection_sort`, `album_sort`, `actions`)
 
 ```json
 {
@@ -75,6 +76,19 @@ clock): record twice and the diff is empty.
 | | `decideScrollResolve` | three booleans | `{outcome}` |
 | collection_sort | `filterAndSortSpaceAlbums`, `filterAndSortSpaces` | `items`, `query`, `mode`, `reverse` | `{ids, names}` in result order |
 | | `spaceAlbumSortMode`, `spaceSortMode`, `spaceAlbumSortModes` | `mode`, `reverse` | `storeIndex`, `label`, `defaultOrder`, `effectiveOrder`; the whole option list in order |
+| album_sort | `sortAlbums` | `items` (`id`, `name`, `isPinned`, `createdAt`, `updatedAt`, `assetCount`, `firstAt`, `lastAt`), `mode` (Dart `AlbumSortMode` name), `reverse` | `{ids, names, ties}` in result order; `ties` are the runs of albums equal in the mode |
+
+### Album sort (`album_sort`)
+
+Exported by `album_sort_fixture_test.dart` from upstream's real `RemoteAlbumService.sortAlbums` (the two photo-date modes over a real
+in-memory database): the sort, its reversal, then the pinned albums first, each part in that order
+(`specs/2026-12-15-native-album-pinning-design.md`). Cases: the two `sortAlbums` tests of `remote_album_service_test.dart`; every mode in
+both directions on six albums, three pinned, that every mode ranks differently (exact); and the same on six albums in three equal pairs
+(one pinned pair, one unpinned, one mixed), tagged `native-differs`. Dart keeps equal albums in the order it was given them, turned round
+with the direction; the native apps order them by name, then id. A runner compares those cases without the order inside each run of
+`ties`, and everything else exactly. Albums without photos are left out: Dart puts them first in a descending photo-date order, the
+native apps last (in the notes). The exporter fails when a step does not list every pinned album first, when two modes or directions
+give the same order on the exact dataset, or when a `sortAlbums` test of the source file has no case.
 
 ## Sync fixtures
 
@@ -255,6 +269,8 @@ it back: `{same, trail}`.
 - `search_layout`, `search_fuzzy`, `search_typing` and `search_scope` run in `core:rest` (`SearchLayoutFixtureTest`,
   `SearchFuzzyFixtureTest`, `SearchTypingFixtureTest`, `SearchScopeFixtureTest`, one JUnit test per case), beside the search code they
   exercise.
+
+- `album_sort` runs in `core:api` (`AlbumSortFixtureTest`, one JUnit test per case), beside `sortAlbums`.
 
 - The action matrix and the viewer's table run in `core:api` (`ActionFixtureTest`, `ViewerFixtureTest`), row by row, with device deletion
   allowed, as the Flutter app has it. What differs while it is off is `EligibilityTest`'s.

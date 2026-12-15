@@ -239,6 +239,41 @@ struct AlbumsModelTests {
     #expect(again.sort == AlbumSort(.title, reverse: true) && !again.isGrid)
   }
 
+  /// Pinned albums lead under every filter, in the list's search and in grid and list alike, and an album pinned elsewhere moves
+  /// up when the list reads it again (`remote_album_service_test.dart`, the design's order).
+  @Test func pinnedAlbumsLeadUnderEveryFilterAndInTheSearch() async throws {
+    let desk = Desk()
+    func pinned(_ album: Album) -> Album {
+      var album = album
+      album.isPinned = true
+      return album
+    }
+    let alps = pinned(makeAlbum(1, "Alps", role: .editor, last: 10)), sea = makeAlbum(2, "Sea", last: 40)
+    let lake = pinned(makeAlbum(3, "Alpine lake", last: 20)), alpaca = makeAlbum(4, "Alpaca", role: .viewer, last: 30)
+    desk.list.set(.ready([alps, sea, lake, alpaca]))
+    try await list(desk) { model in
+      try await eventually { model.content == .albums }
+      #expect(model.shown.map(\.name) == ["Alpine lake", "Alps", "Sea", "Alpaca"], "the newest photo first, pinned ones before")
+      model.choose(.title)
+      #expect(model.shown.map(\.name) == ["Alpine lake", "Alps", "Alpaca", "Sea"])
+      model.choose(.title)
+      #expect(model.shown.map(\.name) == ["Alps", "Alpine lake", "Sea", "Alpaca"], "turned around, still first")
+      model.filter = .mine
+      #expect(model.shown.map(\.name) == ["Alpine lake", "Sea"])
+      model.filter = .sharedWithMe
+      #expect(model.shown.map(\.name) == ["Alps", "Alpaca"])
+      model.filter = .all
+      model.startSearch()
+      model.query = "alp"
+      #expect(model.shown.map(\.name) == ["Alps", "Alpine lake", "Alpaca"])
+      model.showGrid(!model.isGrid)
+      #expect(model.shown.map(\.name) == ["Alps", "Alpine lake", "Alpaca"], "the other view, the same order")
+      model.endSearch()
+      desk.list.set(.ready([alps, pinned(sea), lake, alpaca]))
+      try await eventually("pinned elsewhere, it moves up") { model.shown.map(\.name) == ["Sea", "Alps", "Alpine lake", "Alpaca"] }
+    }
+  }
+
   @Test func nothingIsSaidToBeEmptyWhileItMayOnlyNotHaveArrived() async throws {
     let desk = Desk()
     func say(synced: Bool, syncing: Bool = false, online: Bool = true) {
@@ -365,6 +400,56 @@ struct AlbumPageModelTests {
       desk.snapshots.put(days: [5, 4])
       try await eventually { model.content == .photos }
       #expect(model.shownCount == 2, "its own photos counted, once they came")
+    }
+  }
+
+  /// The design's truth table: "Pin album" is offered to the album's owner, and only where the server's feature level is 4 or more,
+  /// read the way the app reads it (`AlbumsPorts.status` over the server's facts). Without the server it is disabled; to look at,
+  /// it is not there.
+  @Test func pinningIsTheOwnersOnAServerOfFeatureLevelFour() async throws {
+    let truth: [AlbumRole?: [Int: AlbumAccess]] = [
+      .owner: [3: .hidden, 4: .allowed], .editor: [3: .hidden, 4: .hidden], .viewer: [3: .hidden, 4: .hidden], nil: [3: .hidden, 4: .hidden],
+    ]
+    for (role, byLevel) in truth {
+      for (level, expected) in byLevel {
+        let desk = Desk()
+        let link = LiveValue<ServerLink?>(ServerLink(address: "x", state: .reachable)), settings = LiveValue(AppSettings())
+        let facts = LiveValue(ServerFacts(version: ServerVersion(5, 12, 0), features: ServerFeatures(), featureLevel: level))
+        let sync = LiveValue(SyncStatus())
+        let ports = AlbumsPorts(
+          albums: desk, timelines: desk, uploads: desk, settings: desk.settings, status: { AlbumsPorts.status(link, facts, settings, sync) },
+          refresh: {})
+        desk.one.set(AlbumDetails(makeAlbum(1, "a", role: role)))
+        let model = AlbumPageModel(id(1), ports)
+        try await running { await model.run() } _: {
+          try await eventually("\(String(describing: role)) \(level)") { model.album != nil && model.status.context.isOnline }
+          #expect(model.access(.pin) == expected, "\(String(describing: role)) at level \(level)")
+          link.set(ServerLink(address: "x", state: .reachable, notThisServer: true))
+          try await eventually { !model.status.context.isOnline }
+          #expect(model.access(.pin) == (expected == .allowed ? .offline : .hidden), "offline")
+          settings.update { $0.readOnly = true }
+          try await eventually { model.status.context.readOnly }
+          #expect(model.access(.pin) == .hidden, "to look at")
+        }
+      }
+    }
+  }
+
+  /// Pinning asks the server for the other state of the album as it is now; a refusal leaves it as it was.
+  @Test func pinningAsksForTheOtherStateAndARefusalChangesNothing() async throws {
+    let desk = Desk()
+    desk.one.set(AlbumDetails(makeAlbum(1, "a")))
+    try await page(desk) { model in
+      try await eventually { model.album != nil }
+      #expect(await model.togglePin() == nil)
+      var pinned = makeAlbum(1, "a")
+      pinned.isPinned = true
+      desk.one.set(AlbumDetails(pinned))
+      try await eventually { model.album?.isPinned == true }
+      desk.set { $0.error = .validation("No") }
+      #expect(await model.togglePin() != nil)
+      #expect(model.album?.isPinned == true && !model.isBusy)
+      #expect(desk.s.withLock { $0.asked } == [.edit(id(1), AlbumEdit(isPinned: true)), .edit(id(1), AlbumEdit(isPinned: false))])
     }
   }
 

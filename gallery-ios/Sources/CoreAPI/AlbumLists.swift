@@ -39,7 +39,8 @@ public func filterAlbums(_ albums: [Album], query: String, _ filter: AlbumFilter
   }
 }
 
-/// Ties by name; an album without photos is last when ordered by those, whichever way.
+/// Ties by name; an album without photos is last when ordered by those, whichever way. Pinned ones come first, each part in its
+/// order (`RemoteAlbumService.sortAlbums`).
 public func sortAlbums(_ albums: [Album], _ sort: AlbumSort) -> [Album] {
   let sign = sort.order == .asc ? 1 : -1
   func compare<T: Comparable>(_ a: T, _ b: T) -> Int { a < b ? -1 : a > b ? 1 : 0 }
@@ -61,7 +62,8 @@ public func sortAlbums(_ albums: [Album], _ sort: AlbumSort) -> [Album] {
     let second = name(a, b)
     return second != 0 ? second : utf16Order("\(a.id)", "\(b.id)")
   }
-  return albums.sorted { order($0, $1) < 0 }
+  let sorted = albums.sorted { order($0, $1) < 0 }
+  return sorted.filter(\.isPinned) + sorted.filter { !$0.isPinned }
 }
 
 // MARK: List search

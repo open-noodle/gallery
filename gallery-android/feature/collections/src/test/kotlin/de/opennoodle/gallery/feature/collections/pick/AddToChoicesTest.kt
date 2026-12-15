@@ -40,6 +40,18 @@ class AddToChoicesTest {
   }
 
   @Test
+  fun `pinned albums come first, the rest in the order given, also when searching`() {
+    val listed = listOf(
+      album("Alps trip"), album("Beach trip", pinned = true), album("City", owner = "ben", role = AlbumRole.Editor),
+      album("Dunes trip", owner = "ben", role = AlbumRole.Editor, pinned = true), album("Looked at", owner = "ben", role = AlbumRole.Viewer, pinned = true),
+    )
+    val choices = AddToChoices.of(listOf(photo(1)), listed, spaces, context(), SpacePick.AllOrNothing)
+    assertEquals(listOf("Beach trip", "Dunes trip", "Alps trip", "City"), choices.albums.map { it.name })
+    val searched = AddToChoices.of(listOf(photo(1)), listed, spaces, context(), SpacePick.AllOrNothing, "trip")
+    assertEquals(listOf("Beach trip", "Dunes trip", "Alps trip"), searched.albums.map { it.name })
+  }
+
+  @Test
   fun `the field matches as typing does, a typo and accents forgiven, in the picker's order`() {
     val more = albums + album("Édition 2024") + album("Summer edit")
     assertEquals(listOf("Edited", "Édition 2024", "Summer edit"), AddToChoices.of(listOf(photo(1)), more, spaces, context(), SpacePick.AllOrNothing, "edti").albums.map { it.name })

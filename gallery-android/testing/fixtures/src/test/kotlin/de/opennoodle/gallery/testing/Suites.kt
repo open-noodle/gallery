@@ -14,6 +14,7 @@ object Suites {
     "backup-queries" to "core:db, FlutterPlanTest",
     "sync" to "core:sync, SyncFixtureTest",
     "actions" to "core:api, ActionFixtureTest",
+    "album_sort" to "core:api, AlbumSortFixtureTest",
     "viewer-eligibility" to "core:api, ViewerFixtureTest",
     "sync-canonical-schema" to "core:db, CanonicalExportTest",
     "search_layout" to "core:rest, SearchLayoutFixtureTest",

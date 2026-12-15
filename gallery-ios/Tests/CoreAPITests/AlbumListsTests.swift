@@ -6,7 +6,7 @@ import Testing
 struct AlbumListsTests {
   private func album(
     _ name: String, _ n: UInt64 = 1, description: String = "", photos: Int = 0, created: Int64 = 0, updated: Int64 = 0, first: Int64? = nil,
-    last: Int64? = nil, role: AlbumRole? = .owner
+    last: Int64? = nil, role: AlbumRole? = .owner, pinned: Bool = false
   ) -> Album {
     var album = Album(id: RemoteId(high: 0, low: n), name: name, createdAt: created, updatedAt: updated)
     album.description = description
@@ -14,6 +14,7 @@ struct AlbumListsTests {
     album.firstAt = first
     album.lastAt = last
     album.role = role
+    album.isPinned = pinned
     return album
   }
 
@@ -54,6 +55,24 @@ struct AlbumListsTests {
     }
   }
 
+  /// `remote_album_service_test.dart`'s pinned cases: pinned ones first, each part in the mode's order, turned around or not.
+  @Test func pinnedOnesComeFirstInEveryModeAndEitherWay() {
+    let albums = [
+      album("Unpinned Old", 1, created: 2019), album("Pinned Old", 2, created: 2020, pinned: true), album("Unpinned New", 3, created: 2023),
+      album("Pinned New", 4, created: 2024, pinned: true),
+    ]
+    #expect(order(albums, .created) == ["Pinned New", "Pinned Old", "Unpinned New", "Unpinned Old"])
+    #expect(order(albums, .created, reverse: true) == ["Pinned Old", "Pinned New", "Unpinned Old", "Unpinned New"])
+    var mixed = each
+    mixed[2].isPinned = true
+    for mode in AlbumSortMode.allCases {
+      for reverse in [false, true] {
+        let plain = order(each, mode, reverse: reverse)
+        #expect(order(mixed, mode, reverse: reverse) == ["c"] + plain.filter { $0 != "c" }, "\(mode) \(reverse)")
+      }
+    }
+  }
+
   @Test func theOneThatIsChosenTurnsAroundAndAnotherBeginsAsItComes() {
     let sort = AlbumSort(.title)
     #expect(sort.order == .asc && AlbumSort().order == .desc)
@@ -80,7 +99,7 @@ struct AlbumListsTests {
 
 /// `album_permissions_test.dart`, `album_option_widget_test.dart` and who sees what on the pages.
 struct AlbumPolicyTests {
-  private let all = AlbumContext(Capabilities([.albumEditors, .spaceAlbums], loaded: true))
+  private let all = AlbumContext(Capabilities([.albumEditors, .spaceAlbums, .albumPinning], loaded: true))
 
   private func offered(_ role: AlbumRole?, _ context: AlbumContext) -> Set<AlbumOperation> {
     Set(AlbumOperation.allCases.filter { albumAccess($0, role, context) == .allowed })
@@ -96,7 +115,7 @@ struct AlbumPolicyTests {
   @Test func whatTheServerLacksIsNotOffered() {
     let old = AlbumContext(Capabilities([], loaded: true))
     #expect(offered(.editor, old) == [.addPhotos, .leave])
-    #expect(offered(.owner, old).isDisjoint(with: [.linkToSpace, .unlinkFromSpace]) && offered(.owner, old).contains(.edit))
+    #expect(offered(.owner, old).isDisjoint(with: [.linkToSpace, .unlinkFromSpace, .pin]) && offered(.owner, old).contains(.edit))
   }
 
   @Test func withoutTheServerAllOfItIsThereAndDisabled() {

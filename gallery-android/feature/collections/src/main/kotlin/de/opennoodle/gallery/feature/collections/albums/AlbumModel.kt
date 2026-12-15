@@ -102,6 +102,9 @@ class AlbumModel(
 
   fun activity(on: Boolean) = collections.start(CollectionChange.EditAlbum(album, isActivityEnabled = on))
 
+  /** At the top of the list, or back among the others. */
+  fun pin(pinned: Boolean) = collections.start(CollectionChange.EditAlbum(album, isPinned = pinned))
+
   fun delete() = collections.start(CollectionChange.DeleteAlbum(album))
 
   fun leave() = collections.start(CollectionChange.LeaveAlbum(album))
