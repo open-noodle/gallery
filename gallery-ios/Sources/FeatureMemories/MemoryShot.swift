@@ -5,7 +5,8 @@ import CoreModel
 import UIKit
 import UIMotion
 
-/// One photo of a memory: on its own color, drifting while it is up. A video plays over its poster.
+/// One photo of a memory: on its own color, drifting while it is up. A video does not drift: it plays over its poster, which
+/// stands still, and fades in where the poster is (issue 1422), as on Android.
 final class MemoryShot: UIView {
   let photo: MemoryPhoto
   private let pictures: MemoryPictures
@@ -144,7 +145,12 @@ final class MemoryShot: UIView {
   func set(up: Bool, reduced: Bool) {
     if isUp == up { return }
     isUp = up
-    if up { drift(reduced) } else { stop() }
+    if up {
+      // A video's poster drifting under it, while the video did not, showed the picture twice, out of step.
+      if !isVideo { drift(reduced) }
+    } else {
+      stop()
+    }
   }
 
   private func drift(_ reduced: Bool) {
@@ -185,8 +191,14 @@ final class MemoryShot: UIView {
   }
 
   private func began() {
-    // Over its poster, once there is something to see.
-    player?.layer.opacity = 1
+    // Over its poster, once there is something to see: it fades in, as the poster faded in.
+    if let clip = player?.layer {
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      clip.opacity = 1
+      CATransaction.commit()
+      clip.add(LayerMotion.fade(from: 0, Motion.quick), forKey: "in")
+    }
     isPlaying = true
     onChange()
   }
