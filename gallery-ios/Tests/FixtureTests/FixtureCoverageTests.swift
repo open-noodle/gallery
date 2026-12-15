@@ -49,6 +49,7 @@ struct FixtureCoverageTests {
     "search_layout/search_layout.json": Pending(slice: "Android fixtures in Swift (search)", tags: []),
     "search_scope/search_scope.json": Pending(slice: "Android fixtures in Swift (search)", tags: []),
     "search_typing/search_typing.json": Pending(slice: "Android fixtures in Swift (search)", tags: []),
+    "widgets/quick.json": Pending(slice: "B2 iOS quick actions", tags: []),
   ]
 
   /// Run by a test of another module: its file or folder, the test, and the tags that test handles.
