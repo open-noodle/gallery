@@ -39,4 +39,6 @@ extension ShelfLink {
   public static func space(_ id: RemoteId) -> ShelfLink { ShelfLink(path: "space?id=\(id)") }
   public static let spaces = ShelfLink(path: "spaces")
   public static let backup = ShelfLink(path: "backup")
+  /// The sheet with a run started (Back up now).
+  public static let backUpNow = ShelfLink(path: "backup?now=1")
 }

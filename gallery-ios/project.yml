@@ -18,7 +18,8 @@ targets:
     type: application
     platform: iOS
     # The upload page is the share extension's too.
-    sources: [App, Extensions/Share/SharePage.swift]
+    # The widgets' OpenIntent too: the system runs it in the app (Back up now).
+    sources: [App, Extensions/Share/SharePage.swift, Extensions/Widgets/OpenGalleryIntent.swift]
     dependencies:
       - { package: GalleryKit, product: CoreModel }
       - { package: GalleryKit, product: CoreAPI }

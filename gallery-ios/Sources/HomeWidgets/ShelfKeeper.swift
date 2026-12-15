@@ -345,6 +345,16 @@ public actor ShelfKeeper {
     return true
   }
 
+  /// This phone's backup alone, written when its state changes between two writes of the shelf. True: it changed. Without a
+  /// shelf (nobody signed in, or nothing written yet) nothing is written.
+  @discardableResult
+  public func setBackup(_ backup: ShelfBackup?) throws -> Bool {
+    guard var shelf = folder.shelf(), shelf.backup != backup else { return false }
+    shelf.backup = backup
+    try folder.write(shelf)
+    return true
+  }
+
   /// The account's shelf, pictures and wishes are gone, and whatever is being prepared is not written.
   public func clear() throws {
     epoch += 1

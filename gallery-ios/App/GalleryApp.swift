@@ -187,6 +187,9 @@ private struct ReadyView: View {
       // "Open in" hands over a file; everything else is a link.
       if url.isFileURL { sharing.open(url) } else { receive(url.absoluteString) }
     }
+    // A widget's or a control's intent (Back up now) runs here, the app brought forward.
+    .onReceive(NotificationCenter.default.publisher(for: GalleryIntentLinks.notification)) { _ in takeIntentLink() }
+    .task { takeIntentLink() }
     .task { for await now in core.sessions.state.values() { session = now } }
     .task { for await now in core.connection.link.values() { link = now } }
     .task { for await now in core.facts.state.values() { hasSpaces = now.capabilities.contains(.sharedSpaces) } }
@@ -221,6 +224,10 @@ private struct ReadyView: View {
     savedLink = ""
   }
 
+  private func takeIntentLink() {
+    if let url = GalleryIntentLinks.take() { receive(url.absoluteString) }
+  }
+
   private func receive(_ link: String) {
     if let route = pending.receive(link, signedIn: active != nil, server: core.sessions.secret?.endpoint) { follow(route) }
     savedLink = pending.waiting == nil ? "" : link
@@ -245,6 +252,12 @@ private struct ReadyView: View {
       }
     // Sheets and places of the bar, not pages (the widgets' links).
     case .backup: main?.features.showBackup()
+    // A run only where the sheet offers one: with backup off the sheet is where it is turned on.
+    case .backUpNow:
+      main?.features.showBackup()
+      if let status = core.backup.status.value, status.totals != nil, status.reason != .off {
+        Task { [core] in _ = await core.background.backUpNow() }
+      }
     case .cleanup: main?.features.showCleanup()
     case .search: main?.features.searchFromLink()
     case .spaces: main?.nav.showSpacesFromLink()
