@@ -61,7 +61,7 @@ enum Shown {
     t.backedUp = 48_213
     switch state {
     case "checking", "noaccess", "signedout": return nil
-    case "queued", "wifi", "uploading", "stale", "away":
+    case "queued", "wifi", "uploading", "stale", "away", "between":
       t.backedUp = 48_081
       t.waiting = 132
     case "handed":
@@ -116,6 +116,28 @@ private final class ShownBackup: Backup {
     status = LiveValue(BackupStatus(
       sentence: .blocked(.checking), reason: reason, photos: reason, videos: reason, totals: Shown.totals(state),
       onlyPicked: state == "limited", running: uploads, checkedAt: Shown.now - (state == "away" ? 30 * 3_600_000 : 240_000), held: []))
+    if state == "between" { Task { [status] in await Self.oneAfterAnother(status) } }
+  }
+
+  /// `-state between`: one upload after another, with the second the engine takes to pick the next one between them, in
+  /// which nothing is on its way (issue 1419).
+  private static func oneAfterAnother(_ status: LiveValue<BackupStatus?>) async {
+    for n in 0..<10_000 {
+      let name = "IMG_\(4300 + n).HEIC", total: Int64 = 3_100_000
+      for step in 0...8 {
+        let upload = RunningUpload(
+          device: DeviceKey("\(n)"), row: nil, name: name, kind: .automatic, step: .sending, sent: total * Int64(step) / 8,
+          total: total, speed: 2_400_000)
+        status.update { $0?.running = [upload] }
+        try? await Task.sleep(for: .milliseconds(150))
+      }
+      status.update {
+        $0?.running = []
+        $0?.totals?.backedUp += 1
+        $0?.totals?.waiting -= 1
+      }
+      try? await Task.sleep(for: .milliseconds(1200))
+    }
   }
 
   func settings(_: AccountKey) async throws -> BackupSettings { BackupSettings(isOn: !["never", "off"].contains(state)) }
