@@ -50,7 +50,7 @@ enum SyncEntity: String, CaseIterable, Sendable {
   case PartnerAssetExifV1, PartnerAssetExifBackfillV1
   case StackV1, StackDeleteV1, PartnerStackV1, PartnerStackBackfillV1, PartnerStackDeleteV1
 
-  case AlbumV1, AlbumV2, AlbumDeleteV1, AlbumUserV1, AlbumUserBackfillV1, AlbumUserDeleteV1
+  case AlbumV1, AlbumV2, AlbumV3, AlbumDeleteV1, AlbumUserV1, AlbumUserBackfillV1, AlbumUserDeleteV1
   case AlbumAssetCreateV1, AlbumAssetCreateV2, AlbumAssetUpdateV1, AlbumAssetUpdateV2, AlbumAssetBackfillV1, AlbumAssetBackfillV2
   case AlbumAssetExifCreateV1, AlbumAssetExifUpdateV1, AlbumAssetExifBackfillV1
   case AlbumToAssetV1, AlbumToAssetBackfillV1, AlbumToAssetDeleteV1
@@ -128,7 +128,7 @@ enum SyncEntity: String, CaseIterable, Sendable {
       try put(.stack, p.id("id"), p.time("createdAt"), p.time("updatedAt"), p.id("ownerId"), p.id("primaryAssetId"))
     case .StackDeleteV1, .PartnerStackDeleteV1, .SharedSpaceStackDeleteV1: try drop(p, .stack, "stackId")
 
-    case .AlbumV1, .AlbumV2: try album(p)
+    case .AlbumV1, .AlbumV2, .AlbumV3: try album(p)
     case .AlbumDeleteV1: try remove(p, "albumId") { try $0.deleteAlbum($1) }
     case .AlbumUserV1, .AlbumUserBackfillV1:
       try put(.remoteAlbumUser, p.id("albumId"), p.id("userId"), known(p.text("role"), ["owner", "editor"], or: "viewer"))
@@ -335,13 +335,13 @@ private func ocr(_ p: Payload) throws -> Change {
 
 private func order(_ p: Payload) -> String { p.text("order") == "asc" ? "asc" : "desc" }
 
-/// The first version names the owner here, the second among the album's users.
+/// The first version names the owner here, the second among the album's users. Only the third says whether it is pinned.
 private func album(_ p: Payload) throws -> Change {
   let id = try p.id("id")
   let owner = p.idOrNil("ownerId")
   let values: [(any Bindable)?] = [
     id, p.text("name"), p.text("description"), p.time("createdAt"), p.time("updatedAt"), p.idOrNil("thumbnailAssetId"),
-    p.bool("isActivityEnabled", true), order(p),
+    p.bool("isActivityEnabled", true), p.bool("isPinned", false), order(p),
   ]
   return .write { tx, _ in
     try tx.upsert(.remoteAlbum, values)

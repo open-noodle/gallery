@@ -153,7 +153,7 @@ struct SyncHeldTests {
       return aboutAssets
     }
     if starts("AlbumUser") { return [.remoteAlbumUser] }
-    if ["AlbumV1", "AlbumV2"].contains(name) { return [.remoteAlbum, .remoteAlbumAsset, .remoteAlbumUser] }
+    if ["AlbumV1", "AlbumV2", "AlbumV3"].contains(name) { return [.remoteAlbum, .remoteAlbumAsset, .remoteAlbumUser] }
     if ["MemoryV1", "MemoryV2"].contains(name) { return [.memory, .memoryAsset] }
     if name == "PersonV1" { return [.person] }
     if name == "UserMetadataV1" { return [.userMetadata] }

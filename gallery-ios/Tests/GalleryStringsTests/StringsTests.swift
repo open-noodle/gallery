@@ -21,8 +21,6 @@ struct StringsTests {
   /// Upstream translations that are no ICU message. They show in English until they are fixed there.
   static let knownBroken: [String: Set<StringKey>] = [
     "el": [S.add_to_album_item_count], "eu": [S.assets_added_to_album_partial_count],
-    // ICU reads "=0" as a number pattern and would show "=2".
-    "zh-Hant": [S.map_assets_in_bounds],
   ]
 
   @Test(arguments: all) func everyKeyOfEveryLocaleParses(_ locale: AppLocale) {

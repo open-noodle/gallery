@@ -65,7 +65,7 @@ public struct ViewerActionContext: Hashable, Sendable {
     // Both need the server's own row, which a photo listed by this device does not have at hand.
     case .similarPhotos: !isInLockedView && isServerRow
     case .setProfilePicture: !isInLockedView && isServerRow && isOwner
-    case .viewInTimeline: isOwner && origin == .other
+    case .viewInTimeline: isOwner && (origin == .other || origin == .deepLink)
     case .cast: isCasting || hasRemote
     }
   }

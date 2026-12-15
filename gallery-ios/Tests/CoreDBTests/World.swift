@@ -125,7 +125,7 @@ final class World: Sendable {
   }
 
   func remoteAlbum(_ name: String, order: String = "desc", _ assets: String...) async throws {
-    try await upsert(.remoteAlbum, id(name), name, "", 0, 0, nil, true, order)
+    try await upsert(.remoteAlbum, id(name), name, "", 0, 0, nil, true, false, order)
     for asset in assets { try await upsert(.remoteAlbumAsset, id(name), id(asset)) }
   }
 

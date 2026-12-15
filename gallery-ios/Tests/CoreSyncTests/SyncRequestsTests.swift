@@ -94,11 +94,23 @@ struct SyncRequestsTests {
     #expect(types("2.6.0").contains("AssetEditsV1"))
   }
 
+  /// By the feature level alone, as the Flutter app asks (fixtures/sync, request_types_gallery_declared declares both at level 0).
   @Test func aSingleTypeResetIsAskedForFromImmich4On() {
     #expect(!types("5.12.0", all).contains("PendingResetV1"))
     #expect(types("4.0.0", level: 3).contains("PendingResetV1"))
-    #expect(types("6.0.0", all.union(["PendingResetV1"])).contains("PendingResetV1"))
+    #expect(types("6.0.0", all.union(["PendingResetV1"]), level: 3).contains("PendingResetV1"))
+    #expect(!types("6.0.0", all.union(["PendingResetV1"]), level: 2).contains("PendingResetV1"))
     #expect(!types("4.0.0", level: 2).contains("PendingResetV1"))
+  }
+
+  @Test func pinnedAlbumsAreAskedForFromImmich4sAlbumPinningOnInsteadOfTheSecondVersion() {
+    for (level, declared) in [(4, nil), (4, all), (5, Set<String>())] as [(Int, Set<String>?)] {
+      #expect(Set(types("6.0.0", declared, level: level).filter { $0.hasPrefix("Albums") }) == ["AlbumsV3"], "\(level)")
+    }
+    for level in 0...3 {
+      #expect(Set(types("6.0.0", all, level: level).filter { $0.hasPrefix("Albums") }) == ["AlbumsV2"], "\(level)")
+    }
+    #expect(Set(types("2.5.0").filter { $0.hasPrefix("Albums") }) == ["AlbumsV1"])
   }
 
   @Test func absentIsNotEmpty() throws {
