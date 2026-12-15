@@ -108,6 +108,8 @@ public actor ShelfKeeper {
   private let bounds: ShelfBounds
   private let now: @Sendable () -> Int64
   private var epoch = 0
+  /// The session's write count, for what is asked elsewhere meanwhile.
+  var epochNow: Int { epoch }
 
   public init(
     _ folder: ShelfFolder, bounds: ShelfBounds = .standard,
@@ -168,7 +170,7 @@ public actor ShelfKeeper {
       for candidate in fresh where photos.count < bounds.perSet && ShelfRules.allows(candidate, in: key) {
         guard !photos.contains(where: { $0.id == candidate.id }) else { continue }
         do {
-          let (photo, size) = try await put(candidate, library, epoch: epoch, budget: bounds.bytes - bytes)
+          let (photo, size) = try await put(candidate, key, library, epoch: epoch, budget: bounds.bytes - bytes)
           photos.append(photo)
           bytes += size
         } catch is CancellationError {
@@ -194,7 +196,13 @@ public actor ShelfKeeper {
   /// Those of `photos` that may still be shown in `key`, with their pictures.
   private func still(_ photos: [ShelfPhoto], _ key: ShelfKey, _ library: some ShelfLibrary) async throws -> [ShelfPhoto] {
     let allowed = Set(try await library.recheck(key, photos.map(\.id)).filter { ShelfRules.allows($0, in: key) }.map(\.id))
-    return photos.filter { allowed.contains($0.id) && folder.has($0.file) }
+    return photos.filter { allowed.contains($0.id) && folder.has($0.file) }.map { photo in
+      // Written by an earlier build, a collection's photo opened alone.
+      guard key.source.family != nil else { return photo }
+      var linked = photo
+      linked.link = .of(photo.id, memory: nil, in: key)
+      return linked
+    }
   }
 
   /// Writes it, unless the session ended since it was prepared.
@@ -212,6 +220,19 @@ public actor ShelfKeeper {
     let epoch = epoch
     guard var shelf = folder.shelf() else { return false }
     var changed = false
+    // A collection gone from the account (an album deleted, a Space left) goes whole: its widget says it is not found.
+    let listed = Set(try await library.collections().map(\.identity))
+    let gone = Set(shelf.collections.map(\.identity)).union(shelf.sets.keys).union(shelf.facts.keys).filter { name in
+      WidgetSource(identity: name).family != nil && !listed.contains(name)
+    }
+    if !gone.isEmpty {
+      shelf.collections.removeAll { gone.contains($0.identity) }
+      for name in gone {
+        shelf.sets[name] = nil
+        shelf.facts[name] = nil
+      }
+      changed = true
+    }
     for (name, set) in shelf.sets {
       guard let key = ShelfKey(name: name) else { continue }
       let still = Set(try await library.recheck(key, set.photos.map(\.id)).filter { ShelfRules.allows($0, in: key) }.map(\.id))
@@ -235,9 +256,11 @@ public actor ShelfKeeper {
   }
 
   /// The picture, written now unless a clear came first, or as it already is. Its size counts against `budget`.
-  private func put(_ candidate: ShelfCandidate, _ library: some ShelfLibrary, epoch: Int, budget: Int) async throws -> (ShelfPhoto, Int) {
+  private func put(
+    _ candidate: ShelfCandidate, _ key: ShelfKey, _ library: some ShelfLibrary, epoch: Int, budget: Int
+  ) async throws -> (ShelfPhoto, Int) {
     let name = Self.file(candidate)
-    let link = candidate.memory.map(ShelfLink.memory) ?? .photo(candidate.id)
+    let link = ShelfLink.of(candidate.id, memory: candidate.memory, in: key)
     func cut(_ text: String?) -> String? { text.map { String($0.prefix(bounds.nameLength)) } }
     let photo = ShelfPhoto(
       id: candidate.id, file: name, caption: cut(candidate.caption), link: link, takenAt: candidate.takenAt, place: cut(candidate.place),

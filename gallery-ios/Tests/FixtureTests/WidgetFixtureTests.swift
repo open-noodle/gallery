@@ -52,6 +52,10 @@ struct WidgetFixtureTests {
       return ["allowed": allowed.map { $0["name"] as! String }]
     case "read":
       return try withShelf(input) { shelf($0) }
+    case "link":
+      let key = try #require(ShelfKey(name: input["set"] as! String))
+      let photo = try #require(RemoteId(input["photo"] as! String))
+      return ["link": ShelfLink.of(photo, memory: (input["memory"] as? String).flatMap { RemoteId($0) }, in: key).path]
     case "plan":
       return try withShelf(input) { contents in
         let state = input["state"] as! [String: Any]

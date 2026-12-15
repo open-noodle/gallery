@@ -3,6 +3,7 @@ import CoreDB
 import CoreGraphics
 import CoreHTTP
 import CoreModel
+import CoreREST
 import FeatureMemories
 import Foundation
 import GalleryImages
@@ -20,6 +21,10 @@ final class HomeScreenWidgets: Sendable {
     /// When photos were last written; nil while there were none to write.
     var preparedAt: Int64?
     var triedAt: Int64?
+    /// When the server was last asked about the shelf's photos.
+    var checkedAt: Int64?
+    /// Every kind reloads at the next write: the words a widget says changed, which are not on the shelf.
+    var reloadAll = false
     var strings: Strings
   }
 
@@ -28,22 +33,26 @@ final class HomeScreenWidgets: Sendable {
   private let sessions: SessionManager
   private let memories: any Memories
   private let loader: ImageLoader
+  private let transport: @Sendable (Session) -> any HTTPTransport
   private let log: FileLog
   private let state: Mutex<State>
   /// New photos at most this often while the library changes; a refresh run brings new ones anyway.
   static let fresh: Int64 = 30 * 60_000
+  /// The server is asked about the shelf's photos at every run, but not more often than this while a sync writes.
+  static let checkEvery: Int64 = 60_000
 
   static func folder() -> ShelfFolder? { ShelfFolder.appGroup(AppBase.info("AppGroup")) }
 
   init(
     _ keeper: ShelfKeeper, _ db: CoreDatabase, _ sessions: SessionManager, _ memories: any Memories, _ loader: ImageLoader,
-    strings: Strings, log: FileLog
+    transport: @escaping @Sendable (Session) -> any HTTPTransport, strings: Strings, log: FileLog
   ) {
     self.keeper = keeper
     photos = DatabaseWidgetPhotos(db)
     self.sessions = sessions
     self.memories = memories
     self.loader = loader
+    self.transport = transport
     self.log = log
     state = Mutex(State(strings: strings))
   }
@@ -60,6 +69,7 @@ final class HomeScreenWidgets: Sendable {
           state.withLock { state in
             state.preparedAt = nil
             state.triedAt = nil
+            state.checkedAt = nil
           }
           do { try await keeper.clear() } catch { log.error("widgets", "clear", error) }
           WidgetCenter.shared.reloadAllTimelines()
@@ -76,7 +86,7 @@ final class HomeScreenWidgets: Sendable {
           state.preparedAt == nil ? state.triedAt.map { max(0, 15_000 - (now - $0)) } : nil
         }
         if let wait, wait > 0 { try? await Task.sleep(for: .milliseconds(wait)) }
-        if isStale { await refresh() }
+        if isStale { await refresh() } else { await check(force: false) }
       }
     }
     Task { [self] in
@@ -90,20 +100,23 @@ final class HomeScreenWidgets: Sendable {
     }
     Task { [self] in
       for await up in foreground.values() where up {
-        if await isDue() { await refresh() }
+        if await isDue() { await refresh() } else { await check(force: true) }
       }
     }
   }
 
   /// The language changed: captions are said again.
   func speak(_ strings: Strings) {
-    state.withLock { $0.strings = strings }
+    state.withLock { state in
+      state.strings = strings
+      state.reloadAll = true
+    }
     Task { await refresh() }
   }
 
-  /// In the system's refresh and processing runs: new photos, if the last are not new.
+  /// In the system's refresh and processing runs: new photos, if the last are not new; the server asked about those there are.
   func refreshInBackground() async {
-    if await isDue() { await refresh() }
+    if await isDue() { await refresh() } else { await check(force: true) }
   }
 
   /// Its photos are older than `fresh`; without any, 15 seconds after the last try, since a first sync writes all the time.
@@ -125,13 +138,46 @@ final class HomeScreenWidgets: Sendable {
   private func sweep() async {
     guard case let .active(session) = sessions.state.value else { return }
     let library = ShelfSource(session, photos, memories, loader, state.withLock { $0.strings })
+    let before = keeper.folder.shelf()
     do {
       _ = try await sessions.run(session, work: { try await self.keeper.sweep(library) }) { changed in
-        if changed { WidgetCenter.shared.reloadAllTimelines() }
+        if changed { self.reload(after: before) }
       }
     } catch {
       log.error("widgets", "sweep", error)
     }
+  }
+
+  /// Asks the server about every photo on the shelf and takes off those it no longer shows: the widget cannot ask it
+  /// (`specs/2026-12-15-native-widgets-design.md`, "What may be shown"). Unless `force`, not twice within `checkEvery`.
+  private func check(force: Bool) async {
+    guard case let .active(session) = sessions.state.value else { return }
+    let now = now
+    let isDue = state.withLock { state in
+      guard force || state.checkedAt.map({ now - $0 >= Self.checkEvery }) ?? true else { return false }
+      state.checkedAt = now
+      return true
+    }
+    guard isDue else { return }
+    let server = ShelfServerCheck(ServerAssetCalls(ApiCaller(transport(session))))
+    let before = keeper.folder.shelf()
+    do {
+      _ = try await sessions.run(session, work: { try await self.keeper.check(server) }) { changed in
+        if changed { self.reload(after: before) }
+      }
+    } catch {
+      log.error("widgets", "check", error)
+    }
+  }
+
+  /// Only the kinds whose content changed (`WidgetKinds`): a widget has a daily budget of reloads.
+  private func reload(after before: Shelf?) {
+    let all = state.withLock { state in
+      defer { state.reloadAll = false }
+      return state.reloadAll
+    }
+    if all { return WidgetCenter.shared.reloadAllTimelines() }
+    for kind in WidgetKinds.changed(before, keeper.folder.shelf()) { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
   }
 
   /// One at a time; asked again meanwhile, it runs once more after.
@@ -158,6 +204,7 @@ final class HomeScreenWidgets: Sendable {
       return state.strings
     }
     let library = ShelfSource(session, photos, memories, loader, strings)
+    let before = keeper.folder.shelf()
     do {
       let outcome = try await sessions.run(session, work: { try await self.keeper.prepare(library) }) { prepared in
         try await self.keeper.commit(prepared, language: strings.locale.tag)
@@ -165,9 +212,27 @@ final class HomeScreenWidgets: Sendable {
         let isEmpty = prepared.shelf[.all]?.photos.isEmpty ?? true
         self.state.withLock { $0.preparedAt = isEmpty ? nil : now }
       }
-      if outcome == .committed { WidgetCenter.shared.reloadAllTimelines() }
+      if outcome == .committed {
+        reload(after: before)
+        // New photos are asked about at once: the database may not know yet what another device did.
+        await check(force: true)
+      }
     } catch {
       log.error("widgets", "prepare", error)
+    }
+  }
+}
+
+/// The server's word on a widget's photo, for the shelf.
+private struct ShelfServerCheck: ShelfServer {
+  let calls: ServerAssetCalls
+  init(_ calls: ServerAssetCalls) { self.calls = calls }
+
+  func verdict(_ photo: RemoteId) async -> ShelfVerdict {
+    switch await calls.mayShowOnWidget(photo) {
+    case true?: .shows
+    case false?: .gone
+    case nil: .unknown
     }
   }
 }
@@ -190,6 +255,9 @@ private final class ShelfSource: ShelfLibrary {
   }
 
   func albums() async throws -> [ShelfAlbum] { try await photos.albums().map { ShelfAlbum(id: $0.id, name: $0.name) } }
+
+  /// As the app names an account elsewhere: a widget set up under another one finds nothing of its own.
+  func account() async throws -> String? { "\(session.account.userId)-\(session.account.local)" }
 
   func random(_ key: ShelfKey, count: Int) async throws -> [ShelfCandidate] {
     let pick: DatabaseWidgetPhotos.Pick
@@ -222,9 +290,13 @@ private final class ShelfSource: ShelfLibrary {
   }
 
   func recheck(_ key: ShelfKey, _ ids: [RemoteId]) async throws -> [ShelfCandidate] {
-    var album: RemoteId?
-    if case let .album(id) = key { album = id }
-    return candidates(try await photos.rows(ids, album: album))
+    let viewer = session.account.userId
+    switch key {
+    case let .album(album): return candidates(try await photos.rows(ids, album: album))
+    // Only while the viewer is in the Space: left, nothing of it stays.
+    case let .space(space), let .spacePerson(space, _): return candidates(try await photos.rows(ids, space: space, viewer: viewer))
+    case .all, .favorites, .memories, .person: return candidates(try await photos.rows(ids))
+    }
   }
 
   func picture(_ candidate: ShelfCandidate, side: Int) async throws -> CGImage {

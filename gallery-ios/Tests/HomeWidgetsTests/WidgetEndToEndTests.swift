@@ -53,7 +53,7 @@ struct WidgetEndToEndTests {
       #expect(frame.entries.allSatisfy { $0.caption == "Family" && $0.photo.flatMap(folder.picture).map { FileManager.default.fileExists(atPath: $0.path) } == true })
       #expect(frame.reload == .atEnd && frame.wish == .space(space))
       let ana = try #require(frame.entries.first { $0.photo?.id == id(11) }?.photo)
-      #expect(ana.ownerName == "Ana" && ana.takenAt == "2024-06-01" && ana.place == "Lisbon" && ana.link == .photo(id(11)))
+      #expect(ana.ownerName == "Ana" && ana.takenAt == "2024-06-01" && ana.place == "Lisbon" && ana.link == .of(id(11), memory: nil, in: .space(space)))
       // Built again, the same timeline.
       #expect(WidgetPlanner.random(.space(space), showAlbumName: true, shelf: contents, pixels: pixels, now: now, state: state) == frame)
 

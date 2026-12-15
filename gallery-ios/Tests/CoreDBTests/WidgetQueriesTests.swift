@@ -60,4 +60,49 @@ struct WidgetQueriesTests {
       #expect(names(w, try await widgets.rows(["a", "b"].map(w.id), album: w.id("Trip"))) == ["a"])
     }
   }
+
+  /// A Space's photos are those still in it while the viewer is a member: left, nothing of it is.
+  @Test func aSpacesPhotosAreThereWhileTheViewerIsInIt() async throws {
+    try await world { w in
+      try await w.space("Family")
+      try await w.member("Family")
+      try await w.asset("in", owner: "other")
+      try await w.asset("archived", owner: "other", visibility: "archive")
+      try await w.asset("out", owner: "other")
+      try await w.inSpace("Family", "in", "archived")
+      let widgets = DatabaseWidgetPhotos(w.db), ids = ["in", "archived", "out"].map(w.id)
+      #expect(names(w, try await widgets.rows(ids, space: w.id("Family"), viewer: w.id("viewer"))) == ["archived", "in"])
+      try await w.db.write { try $0.delete(.sharedSpaceMember, w.id("Family"), w.id("viewer")) }
+      #expect(try await widgets.rows(ids, space: w.id("Family"), viewer: w.id("viewer")).isEmpty)
+    }
+  }
+
+  /// Leaving a Space, and a change to its people, are changes the shelf follows at once.
+  @Test func leavingASpaceOrItsPeopleChangingIsAChange() async throws {
+    try await world { w in
+      try await w.space("Family")
+      try await w.member("Family")
+      let widgets = DatabaseWidgetPhotos(w.db)
+      let count = WidgetChanges()
+      let watching = Task { for await _ in widgets.changes() { await count.add() } }
+      func moves(_ what: String, _ change: () async throws -> Void) async throws {
+        try await Task.sleep(for: .milliseconds(30))
+        let before = await count.value
+        try await change()
+        for _ in 0..<400 where await count.value == before { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(await count.value > before, "\(what)")
+      }
+      try await moves("leaving") { try await w.db.write { try $0.delete(.sharedSpaceMember, w.id("Family"), w.id("viewer")) } }
+      try await moves("its people") {
+        try await w.upsert(.sharedSpacePerson, w.id("Anna"), w.id("Family"), "Anna", nil, false, "person", nil, nil, 1, 1, 0, 9)
+      }
+      try await moves("the Space gone") { try await w.db.write { try $0.delete(.sharedSpace, w.id("Family")) } }
+      watching.cancel()
+    }
+  }
+}
+
+private actor WidgetChanges {
+  var value = 0
+  func add() { value += 1 }
 }

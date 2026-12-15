@@ -233,9 +233,21 @@ private struct ReadyView: View {
       .syncStatus, .whatsNew:
       settingsPath = [route]
     case let .memory(id): if let main { Task { await main.features.memories.follow(id) } }
-    // In an album, the album's page under it; alone, it waits for the first sync after a sign-in (35's widgets).
-    case let .asset(id, album):
-      if let album { main?.features.openLinked(id, album: album) } else if let main { Task { await main.openPhoto(id) } }
+    // Within a collection, among its photos (the widgets'); in an album, the album's page under it; alone, it waits for the first
+    // sync after a sign-in (35's widgets).
+    case let .asset(id, album, within):
+      if let within {
+        main?.features.openWithin(id, within)
+      } else if let album {
+        main?.features.openLinked(id, album: album)
+      } else if let main {
+        Task { await main.openPhoto(id) }
+      }
+    // Sheets and places of the bar, not pages (the widgets' links).
+    case .backup: main?.features.showBackup()
+    case .cleanup: main?.features.showCleanup()
+    case .search: main?.features.searchFromLink()
+    case .spaces: main?.nav.showSpacesFromLink()
     // Only where the album has its activity on (e).
     case let .albumActivity(id):
       if let main {
