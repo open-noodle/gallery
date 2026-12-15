@@ -30951,6 +30951,18 @@
     }
   ],
   "components": {
+    "responses": {
+      "ValidationError": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ValidationErrorResponseDto"
+            }
+          }
+        },
+        "description": "Validation failed"
+      }
+    },
     "schemas": {
       "ActivityCreateDto": {
         "description": "Activity create",
