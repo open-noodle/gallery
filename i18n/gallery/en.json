@@ -2472,7 +2472,6 @@
   "viewer_zoom_in": "Zoom in",
   "viewer_zoom_out": "Zoom out",
   "widget_album_empty": "This album has no photos",
-  "widget_album_empty_hint": "When your choice has no photos, the widget shows any of yours.",
   "widget_album_missing": "Album not found",
   "widget_album_waiting": "Open the app to show this album",
   "widget_full_color": "Always display in full color",

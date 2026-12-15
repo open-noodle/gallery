@@ -2467,7 +2467,6 @@
   "viewer_zoom_in": "Acercar",
   "viewer_zoom_out": "Alejar",
   "widget_album_empty": "Este álbum no tiene fotos",
-  "widget_album_empty_hint": "Si tu elección no tiene fotos, el widget muestra cualquiera de las tuyas.",
   "widget_album_missing": "Álbum no encontrado",
   "widget_album_waiting": "Abre la app para mostrar este álbum",
   "widget_full_color": "Mostrar siempre a todo color",

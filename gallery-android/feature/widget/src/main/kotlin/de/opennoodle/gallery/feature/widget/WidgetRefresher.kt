@@ -24,7 +24,17 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.random.Random
+
+/** What this phone knows of a chosen album. */
+sealed interface AlbumHere {
+  data class Named(val name: String) : AlbumHere
+
+  /** Not in the list of albums any more. */
+  data object Gone : AlbumHere
+
+  /** Not here yet: nothing has been synced to say whether it is. */
+  data object NotYet : AlbumHere
+}
 
 /** What a widget asks the server for. Fails with an [AppException]. */
 interface WidgetServer {
@@ -48,11 +58,9 @@ class WidgetRefresher(
   private val store: WidgetStore,
   private val photos: WidgetPhotos,
   private val server: WidgetServer,
-  /** Null: not in the list of albums any more. */
-  private val albumName: suspend (RemoteId) -> String?,
+  private val album: suspend (RemoteId) -> AlbumHere,
   private val picture: suspend (AssetDetails, Int) -> Bitmap,
   private val today: () -> LocalDate = LocalDate::now,
-  private val random: Random = Random,
   private val problem: (Throwable) -> Unit = {},
 ) {
   private val running = ConcurrentHashMap<Int, Mutex>()
@@ -115,29 +123,42 @@ class WidgetRefresher(
       return found ?: if (silent || missed) kept() else Found.None(NoPhoto.Empty)
     }
 
+    /** An album that yields nothing says why, and is never other photos (iOS `WidgetPlanner.random`). */
     private suspend fun chosen(): Found? {
       val settings = store[id].settingsOf(account)
-      val some = photos.random(settings.choice, TRIES)
-      if (some.isEmpty() && settings.choice != PhotoChoice.All) return any()
-      val title = if (settings.showName) when (val choice = settings.choice) {
-        PhotoChoice.All -> null
+      val album = when (val choice = settings.choice) {
+        is PhotoChoice.Unknown -> return Found.None(NoPhoto.Missing)
+        is PhotoChoice.Album -> when (val here = album(choice.id)) {
+          AlbumHere.Gone -> return Found.None(NoPhoto.Missing)
+          AlbumHere.NotYet -> return Found.None(NoPhoto.Waiting)
+          is AlbumHere.Named -> here
+        }
+        PhotoChoice.All, PhotoChoice.Favorites -> null
+      }
+      val title = if (settings.showName) when (settings.choice) {
         PhotoChoice.Favorites -> PhotoTitle.Favorites
-        is PhotoChoice.Album -> albumName(choice.id)?.let { PhotoTitle.Album(ServerText.line(it)) }
+        else -> album?.let { PhotoTitle.Album(ServerText.line(it.name)) }
       } else null
-      return first(some) { shownOf(it, title) }
+      val found = first(photos.random(settings.choice, TRIES)) { shownOf(it, title) }
+      return found ?: if (album != null && !silent && !missed) Found.None(NoPhoto.AlbumEmpty) else null
     }
 
     private suspend fun any(): Found? = first(photos.random(PhotoChoice.All, TRIES)) { shownOf(it) }
 
+    /** Today's memories in the server's order, and in each its photos: the one after the one that is shown. */
     private suspend fun remembered(): Found? {
       val memories = asked { server.memories(session, day) }
       // What was said today still holds.
       if (memories == null && shown?.memory != null && kept() == Found.TheSame) return Found.TheSame
-      val here = photos.among(memories.orEmpty().flatMapTo(LinkedHashSet()) { it.assets }).associateBy { it.ref.remote }
-      // Any memory as likely as another, and in it any photo.
-      for (memory in memories.orEmpty().shuffled(random)) {
+      val all = memories.orEmpty().flatMap { memory -> memory.assets.map { memory to it } }
+      val here = photos.among(all.mapTo(LinkedHashSet()) { it.second }).associateBy { it.ref.remote }
+      val next = all.indexOfFirst { (memory, asset) -> memory.id == shown?.memory && asset == shown.asset } + 1
+      var tried = 0
+      for ((memory, asset) in all.drop(next) + all.take(next)) {
+        val photo = here[asset] ?: continue
+        if (tried++ == TRIES) break
         val title = PhotoTitle.YearsAgo(day.year - memory.year).takeIf { it.years > 0 }
-        first(memory.assets.shuffled(random).take(TRIES).mapNotNull(here::get)) { shownOf(it, title, memory.id) }?.let { return it }
+        of(photo) { shownOf(photo, title, memory.id) }?.let { return it }
       }
       return any()
     }

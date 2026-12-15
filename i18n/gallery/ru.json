@@ -2468,7 +2468,6 @@
   "viewer_zoom_in": "Увеличить",
   "viewer_zoom_out": "Уменьшить",
   "widget_album_empty": "В этом альбоме нет фото",
-  "widget_album_empty_hint": "Если в выбранном нет фото, виджет показывает любые из ваших.",
   "widget_album_missing": "Альбом не найден",
   "widget_album_waiting": "Откройте приложение, чтобы показать этот альбом",
   "widget_full_color": "Всегда показывать в цвете",

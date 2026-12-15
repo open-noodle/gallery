@@ -2480,7 +2480,6 @@
   "viewer_zoom_in": "放大",
   "viewer_zoom_out": "縮小",
   "widget_album_empty": "此相簿中沒有照片",
-  "widget_album_empty_hint": "如果所選內容中沒有相片，小工具會顯示您的任意一張相片。",
   "widget_album_missing": "找不到相簿",
   "widget_album_waiting": "開啟 App 以顯示此相簿",
   "widget_full_color": "一律以全彩顯示",

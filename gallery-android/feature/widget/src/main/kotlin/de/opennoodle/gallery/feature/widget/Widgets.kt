@@ -77,10 +77,18 @@ class Widgets(
 
   private val refresher = WidgetRefresher(
     sessions, store, TimelinePhotos(timelines), server,
-    albumName = { id -> withTimeoutOrNull(5.seconds) { collections.album(id).first()?.album?.name } },
+    album = { id -> albumHere(collections, id) },
     picture = { photo, side -> images.loader.load(ImageRequest(ImageSubject.Photo.of(photo), ImagePurpose.Preview, side)).picture },
     problem = problem,
   )
+
+  /** An album that is not here is gone once something was synced, and on its way before. */
+  private suspend fun albumHere(collections: CollectionsPort, id: RemoteId): AlbumHere {
+    val found = withTimeoutOrNull(5.seconds) { collections.album(id).first() } ?: return if (synced()) AlbumHere.Gone else AlbumHere.NotYet
+    return AlbumHere.Named(found.album.name)
+  }
+
+  private suspend fun synced() = sync.status.value.completedAt != null || (withTimeoutOrNull(5.seconds) { sync.counts.first() }?.albums ?: 0) > 0
 
   internal fun view(id: Int): WidgetView = widgetView(session.value, store[id])
 

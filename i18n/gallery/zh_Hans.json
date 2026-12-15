@@ -2485,7 +2485,6 @@
   "viewer_zoom_in": "放大",
   "viewer_zoom_out": "缩小",
   "widget_album_empty": "此相册中没有照片",
-  "widget_album_empty_hint": "如果所选内容中没有照片，小组件会显示您的任意一张照片。",
   "widget_album_missing": "未找到相册",
   "widget_album_waiting": "打开应用以显示此相册",
   "widget_full_color": "始终以全彩显示",
