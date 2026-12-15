@@ -1,0 +1,2444 @@
+{
+  "format": 1,
+  "suite": "widgets_birthdays",
+  "source": "specs/2026-12-15-native-widgets-design.md, \"7. Birthdays\"",
+  "notes": "Hand-written from the spec. `birthdays`: the Birthdays widget for `choice` (`birthdays`, everyone the People list shows; `birthdays:favorites`, those of it marked favourite; `birthdays:space:<id>`, that Space's people; absent: `birthdays`; any other source is not found) at `family` (`systemSmall`, `systemMedium`, `systemLarge`, `accessoryRectangular`, `accessoryInline`), at `now` in `zone` (IANA). The shelf's optional `birthdays` section maps a list's identity (`birthdays`, or `birthdays:space:<id>`) to its people: `{identity, name, birthDate, face?, spaceName?, isPet?, isFavorite?}`, `identity` `person:<id>` or `space-person:<spaceId>:<id>`, `birthDate` `yyyy-MM-dd` or `--MM-dd` without a year, `face` a plain picture file name. `birthdays:favorites` reads the `birthdays` list. A list not written waits for the app (`widget_birthdays_waiting`, reload `never`, wish); a Space source whose Space is not among the collections is `widget_space_missing`. Each person's next birthday follows the person widget's rule (`person.json`): by `zone`'s calendar days, 29 February falls on 28 February in a year that is not a leap year, the age is the year it falls in minus the birth year, none without a year, and a birth date not yet a year past or not a date is no birthday. Shown are those up to 30 days ahead (day 0 is today, day 30 is in, day 31 is not), ordered by days, then name ignoring case, then identity. A row: `identity`, `name`, `title` (`widget_person_turns` {name, age}, or `birthday_memory_title` {name} without an age), `day` (the start of the day it falls on, epoch ms), `when` (`today` or `tomorrow`, else absent), `face?`, `spaceName?` (absent under a Space source), `isPet` (only when true), `link` (`people?id=`, with `&space=` for a Space person). `quiet` is true when nobody's birthday is today or tomorrow. Small: `header` `widget_birthdays_today` or `_tomorrow` (by the first row) with that first row and `detail` for the others of today and tomorrow (one: `widget_birthdays_and_today`/`_and_tomorrow` {name}; more: `widget_birthdays_and_more` {count}); quiet: `header` `widget_birthdays_title`, `title` `widget_birthdays_none_soon` and `detail` `widget_birthdays_next` {name, date} for the first ahead, or only `title` `widget_birthdays_none`. Medium: `header` `widget_birthdays_title`, `today` (the start of today), today's and tomorrow's rows, two at most, and `more` (`widget_birthdays_and_more`) for the rest; quiet: `title` as small and the next two rows. Large: `header`, `subtitle` `widget_birthdays_next_30_days`, up to six rows, or `title` `widget_birthdays_none`. accessoryRectangular: `header`, `title` (the first of today or tomorrow: `widget_birthdays_turns_today`/`_tomorrow` {name, age}, or `widget_birthdays_birthday_today`/`_tomorrow` {name}), `detail` as small's; quiet as small. accessoryInline: `inline`, that line, or quiet `widget_birthdays_next`/`widget_birthdays_none`. `{date: ms}` is a text argument: the start of a day, said as its day and abbreviated month (\"22 Dec\"). `link` is `people` (the People page); `next` the next local midnight, where the widget adds an entry, and `reload` `after` it; `relevance` 1 on a day with a birthday today, else absent; `wish` the source the app should prepare. Messages reload after an hour, or `never`.",
+  "datasets": {
+    "birthdays": {
+      "format": 2,
+      "writtenAt": 1797318000000,
+      "account": "account-1",
+      "sets": {
+        "all": {
+          "photos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "file": "1.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000001"
+            }
+          ]
+        }
+      },
+      "collections": [
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000001",
+          "name": "Family",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000002",
+          "name": "Climbing crew",
+          "family": "space"
+        }
+      ],
+      "birthdays": {
+        "birthdays": [
+          {
+            "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000001",
+            "name": "Mia",
+            "birthDate": "2022-12-15",
+            "face": "facemia.jpg",
+            "spaceName": "Family"
+          },
+          {
+            "identity": "person:c0000000-0000-4000-8000-000000000003",
+            "name": "Tom",
+            "birthDate": "1991-12-16",
+            "face": "facetom.jpg",
+            "isFavorite": true
+          },
+          {
+            "identity": "person:c0000000-0000-4000-8000-000000000002",
+            "name": "Ana",
+            "birthDate": "1988-12-22",
+            "face": "faceana.jpg",
+            "isFavorite": true
+          },
+          {
+            "identity": "person:c0000000-0000-4000-8000-000000000004",
+            "name": "Rex",
+            "birthDate": "2018-12-28",
+            "face": "facerex.jpg",
+            "isPet": true
+          },
+          {
+            "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000005",
+            "name": "Grandma",
+            "birthDate": "1947-01-02",
+            "face": "facegrandma.jpg",
+            "spaceName": "Family"
+          },
+          {
+            "identity": "person:c0000000-0000-4000-8000-000000000006",
+            "name": "Leo",
+            "birthDate": "2020-01-14",
+            "face": "faceleo.jpg"
+          },
+          {
+            "identity": "person:c0000000-0000-4000-8000-000000000007",
+            "name": "Kim",
+            "birthDate": "1985-01-15",
+            "face": "facekim.jpg"
+          },
+          {
+            "identity": "person:c0000000-0000-4000-8000-000000000008",
+            "name": "Eve",
+            "birthDate": "1979-06-01"
+          }
+        ],
+        "birthdays:space:50000000-0000-4000-8000-000000000001": [
+          {
+            "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000001",
+            "name": "Mia",
+            "birthDate": "2022-12-15",
+            "face": "facemia.jpg",
+            "spaceName": "Family"
+          },
+          {
+            "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000005",
+            "name": "Grandma",
+            "birthDate": "1947-01-02",
+            "face": "facegrandma.jpg",
+            "spaceName": "Family"
+          },
+          {
+            "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000023",
+            "name": "Tom",
+            "birthDate": "1991-12-16",
+            "face": "facetomfamily.jpg",
+            "spaceName": "Family"
+          }
+        ]
+      }
+    },
+    "crowded": {
+      "format": 2,
+      "writtenAt": 1797318000000,
+      "account": "account-1",
+      "sets": {
+        "all": {
+          "photos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "file": "1.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000001"
+            }
+          ]
+        }
+      },
+      "collections": [
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000001",
+          "name": "Family",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000002",
+          "name": "Climbing crew",
+          "family": "space"
+        }
+      ],
+      "birthdays": {
+        "birthdays": [
+          {
+            "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000001",
+            "name": "Mia",
+            "birthDate": "2022-12-15",
+            "face": "facemia.jpg",
+            "spaceName": "Family"
+          },
+          {
+            "identity": "person:c0000000-0000-4000-8000-000000000009",
+            "name": "ella",
+            "birthDate": "2016-12-15",
+            "face": "faceella.jpg"
+          },
+          {
+            "identity": "person:c0000000-0000-4000-8000-000000000003",
+            "name": "Tom",
+            "birthDate": "1991-12-16",
+            "face": "facetom.jpg",
+            "isFavorite": true
+          },
+          {
+            "identity": "person:c0000000-0000-4000-8000-000000000002",
+            "name": "Ana",
+            "birthDate": "1988-12-22",
+            "face": "faceana.jpg",
+            "isFavorite": true
+          }
+        ]
+      }
+    },
+    "twoToday": {
+      "format": 2,
+      "writtenAt": 1797318000000,
+      "account": "account-1",
+      "sets": {
+        "all": {
+          "photos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "file": "1.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000001"
+            }
+          ]
+        }
+      },
+      "collections": [
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000001",
+          "name": "Family",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000002",
+          "name": "Climbing crew",
+          "family": "space"
+        }
+      ],
+      "birthdays": {
+        "birthdays": [
+          {
+            "identity": "person:c0000000-0000-4000-8000-000000000009",
+            "name": "Noa",
+            "birthDate": "2016-12-15",
+            "face": "facenoa.jpg"
+          },
+          {
+            "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000001",
+            "name": "Mia",
+            "birthDate": "2022-12-15",
+            "face": "facemia.jpg",
+            "spaceName": "Family"
+          },
+          {
+            "identity": "person:c0000000-0000-4000-8000-000000000002",
+            "name": "Ana",
+            "birthDate": "1988-12-22",
+            "face": "faceana.jpg",
+            "isFavorite": true
+          }
+        ]
+      }
+    },
+    "quiet": {
+      "format": 2,
+      "writtenAt": 1797318000000,
+      "account": "account-1",
+      "sets": {
+        "all": {
+          "photos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "file": "1.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000001"
+            }
+          ]
+        }
+      },
+      "collections": [
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000001",
+          "name": "Family",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000002",
+          "name": "Climbing crew",
+          "family": "space"
+        }
+      ],
+      "birthdays": {
+        "birthdays": [
+          {
+            "identity": "person:c0000000-0000-4000-8000-000000000008",
+            "name": "Eve",
+            "birthDate": "1979-06-01"
+          }
+        ]
+      }
+    },
+    "nobody": {
+      "format": 2,
+      "writtenAt": 1797318000000,
+      "account": "account-1",
+      "sets": {
+        "all": {
+          "photos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "file": "1.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000001"
+            }
+          ]
+        }
+      },
+      "collections": [
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000001",
+          "name": "Family",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000002",
+          "name": "Climbing crew",
+          "family": "space"
+        }
+      ],
+      "birthdays": {
+        "birthdays": []
+      }
+    },
+    "unwritten": {
+      "format": 2,
+      "writtenAt": 1797318000000,
+      "account": "account-1",
+      "sets": {
+        "all": {
+          "photos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "file": "1.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000001"
+            }
+          ]
+        }
+      },
+      "collections": [
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000001",
+          "name": "Family",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000002",
+          "name": "Climbing crew",
+          "family": "space"
+        }
+      ]
+    },
+    "edges": {
+      "format": 2,
+      "writtenAt": 1797318000000,
+      "account": "account-1",
+      "sets": {
+        "all": {
+          "photos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "file": "1.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000001"
+            }
+          ]
+        }
+      },
+      "collections": [
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000001",
+          "name": "Family",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000002",
+          "name": "Climbing crew",
+          "family": "space"
+        }
+      ],
+      "birthdays": {
+        "birthdays": [
+          {
+            "identity": "person:c0000000-0000-4000-8000-000000000010",
+            "name": "Lily",
+            "birthDate": "2020-02-29",
+            "face": "facelily.jpg"
+          },
+          {
+            "identity": "person:c0000000-0000-4000-8000-000000000011",
+            "name": "Kai",
+            "birthDate": "1990-01-01",
+            "face": "facekai.jpg"
+          },
+          {
+            "identity": "person:c0000000-0000-4000-8000-000000000012",
+            "name": "Pia",
+            "birthDate": "--12-15",
+            "face": "facepia.jpg"
+          },
+          {
+            "identity": "person:c0000000-0000-4000-8000-000000000013",
+            "name": "Baby",
+            "birthDate": "2026-12-15"
+          },
+          {
+            "identity": "person:c0000000-0000-4000-8000-000000000014",
+            "name": "Tiny",
+            "birthDate": "2025-12-15",
+            "face": "facetiny.jpg"
+          },
+          {
+            "identity": "person:c0000000-0000-4000-8000-000000000015",
+            "name": "Odd",
+            "birthDate": "2019-02-30"
+          },
+          {
+            "identity": "person:c0000000-0000-4000-8000-000000000016",
+            "name": "Bad",
+            "birthDate": "not a date"
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "widgets > birthdays > small with a birthday today: Today, the face, Mia turns 4, and Tom tomorrow; raised in a Smart Stack",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797375600000,
+            "reload": "after 1797375600000",
+            "wish": "birthdays",
+            "quiet": false,
+            "relevance": 1.0,
+            "header": {
+              "key": "widget_birthdays_today"
+            },
+            "rows": [
+              {
+                "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000001",
+                "name": "Mia",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Mia",
+                    "age": 4
+                  }
+                },
+                "day": 1797289200000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000001&space=50000000-0000-4000-8000-000000000001",
+                "when": "today",
+                "face": "facemia.jpg",
+                "spaceName": "Family"
+              }
+            ],
+            "detail": {
+              "key": "widget_birthdays_and_tomorrow",
+              "args": {
+                "name": "Tom"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > medium: the date, today's and tomorrow's as rows with the Space name and a badge",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemMedium",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797375600000,
+            "reload": "after 1797375600000",
+            "wish": "birthdays",
+            "quiet": false,
+            "relevance": 1.0,
+            "header": {
+              "key": "widget_birthdays_title"
+            },
+            "today": 1797289200000,
+            "rows": [
+              {
+                "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000001",
+                "name": "Mia",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Mia",
+                    "age": 4
+                  }
+                },
+                "day": 1797289200000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000001&space=50000000-0000-4000-8000-000000000001",
+                "when": "today",
+                "face": "facemia.jpg",
+                "spaceName": "Family"
+              },
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000003",
+                "name": "Tom",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Tom",
+                    "age": 35
+                  }
+                },
+                "day": 1797375600000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000003",
+                "when": "tomorrow",
+                "face": "facetom.jpg"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > large: next 30 days, six rows, a pet among them, the 30th day in and the 31st out",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemLarge",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797375600000,
+            "reload": "after 1797375600000",
+            "wish": "birthdays",
+            "quiet": false,
+            "relevance": 1.0,
+            "header": {
+              "key": "widget_birthdays_title"
+            },
+            "subtitle": {
+              "key": "widget_birthdays_next_30_days"
+            },
+            "rows": [
+              {
+                "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000001",
+                "name": "Mia",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Mia",
+                    "age": 4
+                  }
+                },
+                "day": 1797289200000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000001&space=50000000-0000-4000-8000-000000000001",
+                "when": "today",
+                "face": "facemia.jpg",
+                "spaceName": "Family"
+              },
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000003",
+                "name": "Tom",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Tom",
+                    "age": 35
+                  }
+                },
+                "day": 1797375600000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000003",
+                "when": "tomorrow",
+                "face": "facetom.jpg"
+              },
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000002",
+                "name": "Ana",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Ana",
+                    "age": 38
+                  }
+                },
+                "day": 1797894000000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000002",
+                "face": "faceana.jpg"
+              },
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000004",
+                "name": "Rex",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Rex",
+                    "age": 8
+                  }
+                },
+                "day": 1798412400000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000004",
+                "face": "facerex.jpg",
+                "isPet": true
+              },
+              {
+                "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000005",
+                "name": "Grandma",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Grandma",
+                    "age": 80
+                  }
+                },
+                "day": 1798844400000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000005&space=50000000-0000-4000-8000-000000000001",
+                "face": "facegrandma.jpg",
+                "spaceName": "Family"
+              },
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000006",
+                "name": "Leo",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Leo",
+                    "age": 7
+                  }
+                },
+                "day": 1799881200000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000006",
+                "face": "faceleo.jpg"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > small with only tomorrow's: headed Tomorrow, not raised",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797238800000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797289200000,
+            "reload": "after 1797289200000",
+            "wish": "birthdays",
+            "quiet": false,
+            "header": {
+              "key": "widget_birthdays_tomorrow"
+            },
+            "rows": [
+              {
+                "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000001",
+                "name": "Mia",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Mia",
+                    "age": 4
+                  }
+                },
+                "day": 1797289200000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000001&space=50000000-0000-4000-8000-000000000001",
+                "when": "tomorrow",
+                "face": "facemia.jpg",
+                "spaceName": "Family"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > small with only today's, nobody tomorrow: no second line",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797411600000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797462000000,
+            "reload": "after 1797462000000",
+            "wish": "birthdays",
+            "quiet": false,
+            "relevance": 1.0,
+            "header": {
+              "key": "widget_birthdays_today"
+            },
+            "rows": [
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000003",
+                "name": "Tom",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Tom",
+                    "age": 35
+                  }
+                },
+                "day": 1797375600000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000003",
+                "when": "today",
+                "face": "facetom.jpg"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > small on a quiet day: none today or tomorrow, the next named with its date",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797498000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797548400000,
+            "reload": "after 1797548400000",
+            "wish": "birthdays",
+            "quiet": true,
+            "header": {
+              "key": "widget_birthdays_title"
+            },
+            "title": {
+              "key": "widget_birthdays_none_soon"
+            },
+            "detail": {
+              "key": "widget_birthdays_next",
+              "args": {
+                "name": "Ana",
+                "date": {
+                  "date": 1797894000000
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > medium on a quiet day: as small, with the next two as rows",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemMedium",
+            "now": 1797498000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797548400000,
+            "reload": "after 1797548400000",
+            "wish": "birthdays",
+            "quiet": true,
+            "header": {
+              "key": "widget_birthdays_title"
+            },
+            "today": 1797462000000,
+            "title": {
+              "key": "widget_birthdays_none_soon"
+            },
+            "rows": [
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000002",
+                "name": "Ana",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Ana",
+                    "age": 38
+                  }
+                },
+                "day": 1797894000000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000002",
+                "face": "faceana.jpg"
+              },
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000004",
+                "name": "Rex",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Rex",
+                    "age": 8
+                  }
+                },
+                "day": 1798412400000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000004",
+                "face": "facerex.jpg",
+                "isPet": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > small with two today and one tomorrow: and 2 more",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "crowded"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797375600000,
+            "reload": "after 1797375600000",
+            "wish": "birthdays",
+            "quiet": false,
+            "relevance": 1.0,
+            "header": {
+              "key": "widget_birthdays_today"
+            },
+            "rows": [
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000009",
+                "name": "ella",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "ella",
+                    "age": 10
+                  }
+                },
+                "day": 1797289200000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000009",
+                "when": "today",
+                "face": "faceella.jpg"
+              }
+            ],
+            "detail": {
+              "key": "widget_birthdays_and_more",
+              "args": {
+                "count": 2
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > medium with three today or tomorrow: two rows and 1 more; names ordered ignoring case",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemMedium",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "crowded"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797375600000,
+            "reload": "after 1797375600000",
+            "wish": "birthdays",
+            "quiet": false,
+            "relevance": 1.0,
+            "header": {
+              "key": "widget_birthdays_title"
+            },
+            "today": 1797289200000,
+            "rows": [
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000009",
+                "name": "ella",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "ella",
+                    "age": 10
+                  }
+                },
+                "day": 1797289200000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000009",
+                "when": "today",
+                "face": "faceella.jpg"
+              },
+              {
+                "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000001",
+                "name": "Mia",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Mia",
+                    "age": 4
+                  }
+                },
+                "day": 1797289200000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000001&space=50000000-0000-4000-8000-000000000001",
+                "when": "today",
+                "face": "facemia.jpg",
+                "spaceName": "Family"
+              }
+            ],
+            "more": {
+              "key": "widget_birthdays_and_more",
+              "args": {
+                "count": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > small with two today: and the other today",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "twoToday"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797375600000,
+            "reload": "after 1797375600000",
+            "wish": "birthdays",
+            "quiet": false,
+            "relevance": 1.0,
+            "header": {
+              "key": "widget_birthdays_today"
+            },
+            "rows": [
+              {
+                "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000001",
+                "name": "Mia",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Mia",
+                    "age": 4
+                  }
+                },
+                "day": 1797289200000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000001&space=50000000-0000-4000-8000-000000000001",
+                "when": "today",
+                "face": "facemia.jpg",
+                "spaceName": "Family"
+              }
+            ],
+            "detail": {
+              "key": "widget_birthdays_and_today",
+              "args": {
+                "name": "Noa"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > small with no birthday in the next 30 days",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "quiet"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797375600000,
+            "reload": "after 1797375600000",
+            "wish": "birthdays",
+            "quiet": true,
+            "header": {
+              "key": "widget_birthdays_title"
+            },
+            "title": {
+              "key": "widget_birthdays_none"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > medium with no birthday in the next 30 days",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemMedium",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "quiet"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797375600000,
+            "reload": "after 1797375600000",
+            "wish": "birthdays",
+            "quiet": true,
+            "header": {
+              "key": "widget_birthdays_title"
+            },
+            "today": 1797289200000,
+            "title": {
+              "key": "widget_birthdays_none"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > large with nobody",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemLarge",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "nobody"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797375600000,
+            "reload": "after 1797375600000",
+            "wish": "birthdays",
+            "quiet": true,
+            "header": {
+              "key": "widget_birthdays_title"
+            },
+            "subtitle": {
+              "key": "widget_birthdays_next_30_days"
+            },
+            "title": {
+              "key": "widget_birthdays_none"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > large: a day before the window's end the 31st day comes in",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemLarge",
+            "now": 1797411600000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797462000000,
+            "reload": "after 1797462000000",
+            "wish": "birthdays",
+            "quiet": false,
+            "relevance": 1.0,
+            "header": {
+              "key": "widget_birthdays_title"
+            },
+            "subtitle": {
+              "key": "widget_birthdays_next_30_days"
+            },
+            "rows": [
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000003",
+                "name": "Tom",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Tom",
+                    "age": 35
+                  }
+                },
+                "day": 1797375600000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000003",
+                "when": "today",
+                "face": "facetom.jpg"
+              },
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000002",
+                "name": "Ana",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Ana",
+                    "age": 38
+                  }
+                },
+                "day": 1797894000000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000002",
+                "face": "faceana.jpg"
+              },
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000004",
+                "name": "Rex",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Rex",
+                    "age": 8
+                  }
+                },
+                "day": 1798412400000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000004",
+                "face": "facerex.jpg",
+                "isPet": true
+              },
+              {
+                "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000005",
+                "name": "Grandma",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Grandma",
+                    "age": 80
+                  }
+                },
+                "day": 1798844400000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000005&space=50000000-0000-4000-8000-000000000001",
+                "face": "facegrandma.jpg",
+                "spaceName": "Family"
+              },
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000006",
+                "name": "Leo",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Leo",
+                    "age": 7
+                  }
+                },
+                "day": 1799881200000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000006",
+                "face": "faceleo.jpg"
+              },
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000007",
+                "name": "Kim",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Kim",
+                    "age": 42
+                  }
+                },
+                "day": 1799967600000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000007",
+                "face": "facekim.jpg"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > favorites: only favorites (Tom tomorrow, not Mia today)",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "birthdays:favorites"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797375600000,
+            "reload": "after 1797375600000",
+            "wish": "birthdays:favorites",
+            "quiet": false,
+            "header": {
+              "key": "widget_birthdays_tomorrow"
+            },
+            "rows": [
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000003",
+                "name": "Tom",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Tom",
+                    "age": 35
+                  }
+                },
+                "day": 1797375600000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000003",
+                "when": "tomorrow",
+                "face": "facetom.jpg"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > one Space: its people, a person also personal shown as the Space's, no Space name on rows",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemMedium",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "birthdays:space:50000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797375600000,
+            "reload": "after 1797375600000",
+            "wish": "birthdays:space:50000000-0000-4000-8000-000000000001",
+            "quiet": false,
+            "relevance": 1.0,
+            "header": {
+              "key": "widget_birthdays_title"
+            },
+            "today": 1797289200000,
+            "rows": [
+              {
+                "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000001",
+                "name": "Mia",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Mia",
+                    "age": 4
+                  }
+                },
+                "day": 1797289200000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000001&space=50000000-0000-4000-8000-000000000001",
+                "when": "today",
+                "face": "facemia.jpg"
+              },
+              {
+                "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000023",
+                "name": "Tom",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Tom",
+                    "age": 35
+                  }
+                },
+                "day": 1797375600000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000023&space=50000000-0000-4000-8000-000000000001",
+                "when": "tomorrow",
+                "face": "facetomfamily.jpg"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > everyone: a person both personal and in a Space appears once, as the People list gives them",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemLarge",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797375600000,
+            "reload": "after 1797375600000",
+            "wish": "birthdays",
+            "quiet": false,
+            "relevance": 1.0,
+            "header": {
+              "key": "widget_birthdays_title"
+            },
+            "subtitle": {
+              "key": "widget_birthdays_next_30_days"
+            },
+            "rows": [
+              {
+                "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000001",
+                "name": "Mia",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Mia",
+                    "age": 4
+                  }
+                },
+                "day": 1797289200000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000001&space=50000000-0000-4000-8000-000000000001",
+                "when": "today",
+                "face": "facemia.jpg",
+                "spaceName": "Family"
+              },
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000003",
+                "name": "Tom",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Tom",
+                    "age": 35
+                  }
+                },
+                "day": 1797375600000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000003",
+                "when": "tomorrow",
+                "face": "facetom.jpg"
+              },
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000002",
+                "name": "Ana",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Ana",
+                    "age": 38
+                  }
+                },
+                "day": 1797894000000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000002",
+                "face": "faceana.jpg"
+              },
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000004",
+                "name": "Rex",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Rex",
+                    "age": 8
+                  }
+                },
+                "day": 1798412400000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000004",
+                "face": "facerex.jpg",
+                "isPet": true
+              },
+              {
+                "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000005",
+                "name": "Grandma",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Grandma",
+                    "age": 80
+                  }
+                },
+                "day": 1798844400000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000005&space=50000000-0000-4000-8000-000000000001",
+                "face": "facegrandma.jpg",
+                "spaceName": "Family"
+              },
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000006",
+                "name": "Leo",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Leo",
+                    "age": 7
+                  }
+                },
+                "day": 1799881200000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000006",
+                "face": "faceleo.jpg"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > one Space not written yet waits for the app",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "birthdays:space:50000000-0000-4000-8000-000000000002"
+          },
+          "expected": {
+            "message": "widget_birthdays_waiting",
+            "reload": "never",
+            "wish": "birthdays:space:50000000-0000-4000-8000-000000000002"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > a Space left is not found",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "birthdays:space:50000000-0000-4000-8000-000000000009"
+          },
+          "expected": {
+            "message": "widget_space_missing",
+            "reload": "after 1797328800000"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > favorites before the app wrote birthdays waits",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "unwritten"
+            },
+            "choice": "birthdays:favorites"
+          },
+          "expected": {
+            "message": "widget_birthdays_waiting",
+            "reload": "never",
+            "wish": "birthdays:favorites"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > no choice yet is everyone",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "birthdays"
+            }
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797375600000,
+            "reload": "after 1797375600000",
+            "wish": "birthdays",
+            "quiet": false,
+            "relevance": 1.0,
+            "header": {
+              "key": "widget_birthdays_today"
+            },
+            "rows": [
+              {
+                "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000001",
+                "name": "Mia",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Mia",
+                    "age": 4
+                  }
+                },
+                "day": 1797289200000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000001&space=50000000-0000-4000-8000-000000000001",
+                "when": "today",
+                "face": "facemia.jpg",
+                "spaceName": "Family"
+              }
+            ],
+            "detail": {
+              "key": "widget_birthdays_and_tomorrow",
+              "args": {
+                "name": "Tom"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > another kind of source is not found, never everyone",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "message": "widget_birthdays_missing",
+            "reload": "after 1797328800000"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > a minute before local midnight Mia is tomorrow; the next entry is at midnight",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797289140000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797289200000,
+            "reload": "after 1797289200000",
+            "wish": "birthdays",
+            "quiet": false,
+            "header": {
+              "key": "widget_birthdays_tomorrow"
+            },
+            "rows": [
+              {
+                "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000001",
+                "name": "Mia",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Mia",
+                    "age": 4
+                  }
+                },
+                "day": 1797289200000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000001&space=50000000-0000-4000-8000-000000000001",
+                "when": "tomorrow",
+                "face": "facemia.jpg",
+                "spaceName": "Family"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > at local midnight Mia is today",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797289200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797375600000,
+            "reload": "after 1797375600000",
+            "wish": "birthdays",
+            "quiet": false,
+            "relevance": 1.0,
+            "header": {
+              "key": "widget_birthdays_today"
+            },
+            "rows": [
+              {
+                "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000001",
+                "name": "Mia",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Mia",
+                    "age": 4
+                  }
+                },
+                "day": 1797289200000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000001&space=50000000-0000-4000-8000-000000000001",
+                "when": "today",
+                "face": "facemia.jpg",
+                "spaceName": "Family"
+              }
+            ],
+            "detail": {
+              "key": "widget_birthdays_and_tomorrow",
+              "args": {
+                "name": "Tom"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > the day is the local one: half past midnight in Berlin is today there",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797291000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797375600000,
+            "reload": "after 1797375600000",
+            "wish": "birthdays",
+            "quiet": false,
+            "relevance": 1.0,
+            "header": {
+              "key": "widget_birthdays_today"
+            },
+            "rows": [
+              {
+                "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000001",
+                "name": "Mia",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Mia",
+                    "age": 4
+                  }
+                },
+                "day": 1797289200000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000001&space=50000000-0000-4000-8000-000000000001",
+                "when": "today",
+                "face": "facemia.jpg",
+                "spaceName": "Family"
+              }
+            ],
+            "detail": {
+              "key": "widget_birthdays_and_tomorrow",
+              "args": {
+                "name": "Tom"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > the same instant in UTC is still the evening before: tomorrow",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797291000000,
+            "zone": "UTC",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797292800000,
+            "reload": "after 1797292800000",
+            "wish": "birthdays",
+            "quiet": false,
+            "header": {
+              "key": "widget_birthdays_tomorrow"
+            },
+            "rows": [
+              {
+                "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000001",
+                "name": "Mia",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Mia",
+                    "age": 4
+                  }
+                },
+                "day": 1797292800000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000001&space=50000000-0000-4000-8000-000000000001",
+                "when": "tomorrow",
+                "face": "facemia.jpg",
+                "spaceName": "Family"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > New York: the evening of the 14th is the 14th there",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemMedium",
+            "now": 1797296400000,
+            "zone": "America/New_York",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797310800000,
+            "reload": "after 1797310800000",
+            "wish": "birthdays",
+            "quiet": false,
+            "header": {
+              "key": "widget_birthdays_title"
+            },
+            "today": 1797224400000,
+            "rows": [
+              {
+                "identity": "space-person:50000000-0000-4000-8000-000000000001:c0000000-0000-4000-8000-000000000001",
+                "name": "Mia",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Mia",
+                    "age": 4
+                  }
+                },
+                "day": 1797310800000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000001&space=50000000-0000-4000-8000-000000000001",
+                "when": "tomorrow",
+                "face": "facemia.jpg",
+                "spaceName": "Family"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > 29 February falls on 28 February in a year that is not a leap year",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemSmall",
+            "now": 1803718800000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "edges"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1803769200000,
+            "reload": "after 1803769200000",
+            "wish": "birthdays",
+            "quiet": false,
+            "header": {
+              "key": "widget_birthdays_tomorrow"
+            },
+            "rows": [
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000010",
+                "name": "Lily",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Lily",
+                    "age": 7
+                  }
+                },
+                "day": 1803769200000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000010",
+                "when": "tomorrow",
+                "face": "facelily.jpg"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > 29 February on 28 February of a year that is not a leap year: today",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemSmall",
+            "now": 1803805200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "edges"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1803855600000,
+            "reload": "after 1803855600000",
+            "wish": "birthdays",
+            "quiet": false,
+            "relevance": 1.0,
+            "header": {
+              "key": "widget_birthdays_today"
+            },
+            "rows": [
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000010",
+                "name": "Lily",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Lily",
+                    "age": 7
+                  }
+                },
+                "day": 1803769200000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000010",
+                "when": "today",
+                "face": "facelily.jpg"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > 29 February in a leap year is the 29th: tomorrow on the 28th",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemSmall",
+            "now": 1835341200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "edges"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1835391600000,
+            "reload": "after 1835391600000",
+            "wish": "birthdays",
+            "quiet": false,
+            "header": {
+              "key": "widget_birthdays_tomorrow"
+            },
+            "rows": [
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000010",
+                "name": "Lily",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Lily",
+                    "age": 8
+                  }
+                },
+                "day": 1835391600000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000010",
+                "when": "tomorrow",
+                "face": "facelily.jpg"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > across the year's end: the age is of the year the birthday falls in",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemSmall",
+            "now": 1798707600000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "edges"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1798758000000,
+            "reload": "after 1798758000000",
+            "wish": "birthdays",
+            "quiet": false,
+            "header": {
+              "key": "widget_birthdays_tomorrow"
+            },
+            "rows": [
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000011",
+                "name": "Kai",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Kai",
+                    "age": 37
+                  }
+                },
+                "day": 1798758000000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000011",
+                "when": "tomorrow",
+                "face": "facekai.jpg"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > without a birth year: their birthday, no age; born today is no birthday, one year ago is",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemMedium",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "edges"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797375600000,
+            "reload": "after 1797375600000",
+            "wish": "birthdays",
+            "quiet": false,
+            "relevance": 1.0,
+            "header": {
+              "key": "widget_birthdays_title"
+            },
+            "today": 1797289200000,
+            "rows": [
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000012",
+                "name": "Pia",
+                "title": {
+                  "key": "birthday_memory_title",
+                  "args": {
+                    "name": "Pia"
+                  }
+                },
+                "day": 1797289200000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000012",
+                "when": "today",
+                "face": "facepia.jpg"
+              },
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000014",
+                "name": "Tiny",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Tiny",
+                    "age": 1
+                  }
+                },
+                "day": 1797289200000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000014",
+                "when": "today",
+                "face": "facetiny.jpg"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > large with dates and no year, invalid birth dates dropped",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemLarge",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "edges"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797375600000,
+            "reload": "after 1797375600000",
+            "wish": "birthdays",
+            "quiet": false,
+            "relevance": 1.0,
+            "header": {
+              "key": "widget_birthdays_title"
+            },
+            "subtitle": {
+              "key": "widget_birthdays_next_30_days"
+            },
+            "rows": [
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000012",
+                "name": "Pia",
+                "title": {
+                  "key": "birthday_memory_title",
+                  "args": {
+                    "name": "Pia"
+                  }
+                },
+                "day": 1797289200000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000012",
+                "when": "today",
+                "face": "facepia.jpg"
+              },
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000014",
+                "name": "Tiny",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Tiny",
+                    "age": 1
+                  }
+                },
+                "day": 1797289200000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000014",
+                "when": "today",
+                "face": "facetiny.jpg"
+              },
+              {
+                "identity": "person:c0000000-0000-4000-8000-000000000011",
+                "name": "Kai",
+                "title": {
+                  "key": "widget_person_turns",
+                  "args": {
+                    "name": "Kai",
+                    "age": 37
+                  }
+                },
+                "day": 1798758000000,
+                "link": "people?id=c0000000-0000-4000-8000-000000000011",
+                "face": "facekai.jpg"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > lock screen rectangle: Mia turns 4 today, and Tom tomorrow",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "accessoryRectangular",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797375600000,
+            "reload": "after 1797375600000",
+            "wish": "birthdays",
+            "quiet": false,
+            "relevance": 1.0,
+            "header": {
+              "key": "widget_birthdays_title"
+            },
+            "title": {
+              "key": "widget_birthdays_turns_today",
+              "args": {
+                "name": "Mia",
+                "age": 4
+              }
+            },
+            "detail": {
+              "key": "widget_birthdays_and_tomorrow",
+              "args": {
+                "name": "Tom"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > lock screen inline: Mia turns 4 today",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "accessoryInline",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797375600000,
+            "reload": "after 1797375600000",
+            "wish": "birthdays",
+            "quiet": false,
+            "relevance": 1.0,
+            "inline": {
+              "key": "widget_birthdays_turns_today",
+              "args": {
+                "name": "Mia",
+                "age": 4
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > lock screen inline, tomorrow only: Mia turns 4 tomorrow",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "accessoryInline",
+            "now": 1797238800000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797289200000,
+            "reload": "after 1797289200000",
+            "wish": "birthdays",
+            "quiet": false,
+            "inline": {
+              "key": "widget_birthdays_turns_tomorrow",
+              "args": {
+                "name": "Mia",
+                "age": 4
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > lock screen rectangle on a quiet day: the next",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "accessoryRectangular",
+            "now": 1797498000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797548400000,
+            "reload": "after 1797548400000",
+            "wish": "birthdays",
+            "quiet": true,
+            "header": {
+              "key": "widget_birthdays_title"
+            },
+            "title": {
+              "key": "widget_birthdays_none_soon"
+            },
+            "detail": {
+              "key": "widget_birthdays_next",
+              "args": {
+                "name": "Ana",
+                "date": {
+                  "date": 1797894000000
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > lock screen inline on a quiet day: the next",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "accessoryInline",
+            "now": 1797498000000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "birthdays"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797548400000,
+            "reload": "after 1797548400000",
+            "wish": "birthdays",
+            "quiet": true,
+            "inline": {
+              "key": "widget_birthdays_next",
+              "args": {
+                "name": "Ana",
+                "date": {
+                  "date": 1797894000000
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > lock screen inline without a birth year: their birthday today",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "accessoryInline",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "edges"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797375600000,
+            "reload": "after 1797375600000",
+            "wish": "birthdays",
+            "quiet": false,
+            "relevance": 1.0,
+            "inline": {
+              "key": "widget_birthdays_birthday_today",
+              "args": {
+                "name": "Pia"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > lock screen rectangle with nobody in 30 days",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "accessoryRectangular",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "shelf": {
+              "dataset": "quiet"
+            },
+            "choice": "birthdays"
+          },
+          "expected": {
+            "link": "people",
+            "next": 1797375600000,
+            "reload": "after 1797375600000",
+            "wish": "birthdays",
+            "quiet": true,
+            "header": {
+              "key": "widget_birthdays_title"
+            },
+            "title": {
+              "key": "widget_birthdays_none"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > signed out",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "choice": "birthdays"
+          },
+          "expected": {
+            "message": "widget_signed_out",
+            "reload": "never"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > birthdays > a shelf of a later format waits, with the source wished for",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "birthdays",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797325200000,
+            "zone": "Europe/Berlin",
+            "choice": "birthdays",
+            "shelf": {
+              "format": 3,
+              "writtenAt": 1797325200000
+            }
+          },
+          "expected": {
+            "message": "widget_birthdays_waiting",
+            "reload": "never",
+            "wish": "birthdays"
+          }
+        }
+      ]
+    }
+  ]
+}
