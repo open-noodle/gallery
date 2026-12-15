@@ -201,7 +201,11 @@ targets:
     type: app-extension
     platform: iOS
     sources: [Extensions/Widgets]
-    dependencies: [{ package: GalleryKit, product: CoreModel }, { package: GalleryKit, product: HomeWidgets }]
+    # The app's strings, for what a widget says with a count in it (Space pulse, Backup).
+    dependencies:
+      - { package: GalleryKit, product: CoreModel }
+      - { package: GalleryKit, product: HomeWidgets }
+      - { package: GalleryKit, product: GalleryStrings }
     info:
       path: Extensions/Widgets/Info.plist
       properties:

@@ -12,6 +12,7 @@ struct Widgets: WidgetBundle {
   var body: some Widget {
     RandomWidget()
     MemoriesWidget()
+    PulseWidget()
   }
 }
 

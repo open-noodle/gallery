@@ -250,8 +250,13 @@ final class AppCore: Sendable {
     )
     caches.filled(by: library.pictures)
     let memories = memories, loader = library.loader, strings = base.strings
+    // Space pulse's: the Spaces list asked again in a background run, and every change to it.
+    let widgetSpaces = SyncedSpaces(sessions, db, log: log, transport: { connection.transport($0) }) { sync.request() }
     widgets = shelf.map {
-      HomeScreenWidgets($0, db, sessions, memories, loader, transport: { connection.transport($0) }, strings: strings, log: log)
+      HomeScreenWidgets(
+        $0, db, sessions, memories, loader, transport: { connection.transport($0) }, strings: strings, log: log,
+        refreshSpaces: { _ = await widgetSpaces.refresh(nil) }, spaceChanges: { widgetSpaces.spaces() }
+      )
     }
     var settings = SettingsTools(
       connection: DeviceConnectionSettings(stored, certificates, redactor) {
