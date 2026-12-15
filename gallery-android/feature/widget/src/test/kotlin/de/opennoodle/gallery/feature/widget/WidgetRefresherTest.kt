@@ -22,6 +22,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import java.io.File
 import java.time.LocalDate
+import java.time.ZoneId
 
 @RunWith(AndroidJUnit4::class)
 class WidgetRefresherTest {
@@ -49,9 +50,17 @@ class WidgetRefresherTest {
   /** Whether this phone has synced: an album that is not here is gone, not on its way. */
   private var synced = true
 
+  private val shelf by lazy { WidgetShelf(File(temporary.root, "shelf")) }
+  private var minutes = 0L
+  private fun now() = today.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() + minutes * 60_000
+  private val writer by lazy { ShelfWriter(sessions, shelf, photos, server, { albums.toList() }, { "$it years ago" }, { today }, ::now) }
+
   private val refresher by lazy {
-    WidgetRefresher(sessions, store, photos, server, { albums[it]?.let(AlbumHere::Named) ?: if (synced) AlbumHere.Gone else AlbumHere.NotYet }, ::picture, { today }) { problems += it }
+    WidgetRefresher(sessions, store, photos, server, shelf, writer, { synced }, ::picture, { today }, ::now) { problems += it }
   }
+
+  /** What a sync that completes does: the shelf is written again. */
+  private fun write(vararg wanted: WidgetSource) = blocking { writer.write(wanted.toSet()) }
 
   private fun box() = WidgetBox(listOf(PixelSize(size, size)), Long.MAX_VALUE)
   private fun refresh(kind: WidgetKind = WidgetKind.Random, again: Boolean = false, widget: Int = 1) = blocking { refresher.refresh(widget, kind, box(), again) }
@@ -64,7 +73,7 @@ class WidgetRefresherTest {
   @Test
   fun `all photos, favorites or one album, with its name where it is wanted`() {
     photos.library += photo(1)
-    photos.favorites += photo(2)
+    photos.favorites += photo(2, favorite = true)
     photos.albums[id(50)] = listOf(photo(3))
     refresh()
     assertEquals(1 to null, shownId() to shown!!.title)
@@ -83,7 +92,7 @@ class WidgetRefresherTest {
     set(PhotoChoice.Album(id(50)), showName = true)
     refresh()
     assertEquals(3 to PhotoTitle.Album("Zürich"), shownId() to shown!!.title)
-    assertEquals("as it is called now", PhotoTitle.Album("Zug"), run { albums[id(50)] = "Zug"; refresh(); shown!!.title })
+    assertEquals("as it is called now", PhotoTitle.Album("Zug"), run { albums[id(50)] = "Zug"; write(WidgetSource.Album(id(50))); refresh(); shown!!.title })
   }
 
   @Test
@@ -108,7 +117,7 @@ class WidgetRefresherTest {
   @Test
   fun `an album without photos says so, never shows another photo, and neither does one that is gone or not here yet`() {
     photos.library += photo(1)
-    photos.favorites += photo(2)
+    photos.favorites += photo(2, favorite = true)
     albums[id(51)] = "Empty"
     fun says(choice: PhotoChoice): Pair<ShownPhoto?, NoPhoto> {
       blocking { store.show(1, ShownPhoto(anna.local, id(2), 1), byteArrayOf(1)) }
@@ -145,6 +154,19 @@ class WidgetRefresherTest {
     failing[3] = ImageError.Unavailable(null)
     refresh()
     assertEquals(null to NoPhoto.Unreachable, shown to store[1].without)
+  }
+
+  @Test
+  fun `every 20 minutes the next photo of the widget's own order, which it keeps`() {
+    photos.library += List(5) { photo(it + 1) }
+    val seen = List(5) { step ->
+      minutes = step * 20L + 3
+      refresh()
+      shownId()!!
+    }
+    val state = store.widgetState(WidgetStateKey("random", "all", "systemSmall"))!!
+    assertEquals(now() - 4 * 20 * 60_000, state.start)
+    assertEquals(WidgetPlanner.order(List(5) { it + 1 }, state.seed), seen)
   }
 
   @Test
@@ -254,13 +276,11 @@ class WidgetRefresherTest {
 
   @Test
   fun `another account's photo is not kept for this one, nor its choice used`() {
-    photos.library += photo(1)
-    photos.favorites += photo(2)
+    photos.library += photo(1, owner = ben)
+    photos.favorites += photo(2, favorite = true)
     set(PhotoChoice.Favorites)
     refresh()
     assertEquals(2, shownId())
-    // Both accounts may see it.
-    photos.library += photo(2)
     sessions.state.value = SessionState.Active(Session(ben, 2))
     server.error = AppError.Offline
     for (n in 1..2) failing[n] = ImageError.Unavailable(null)
@@ -291,7 +311,7 @@ class WidgetRefresherTest {
     server.error = AppError.Unreachable
     refresh()
     assertEquals(9, shownId())
-    assertEquals(listOf("photo 1"), server.asked)
+    assertEquals("one, whichever the order has first", 1, server.asked.size)
   }
 
   @Test
@@ -329,7 +349,8 @@ class WidgetRefresherTest {
     assertEquals(1, shownId())
     assertEquals(1, problems.size)
     beforePicture = { error("ours") }
-    refresh()
+    // The one that is shown is not drawn again, unless the widget changed its size.
+    refresh(again = true)
     assertEquals(null to NoPhoto.Problem, shown to store[1].without)
     assertEquals(3, problems.size)
   }
@@ -359,6 +380,7 @@ class WidgetRefresherTest {
     assertEquals(Triple(2, PhotoTitle.YearsAgo(5), id(90)), Triple(shownId(), shown!!.title, shown!!.memory))
     assertEquals("memories 2026-03-09", server.asked.first())
     memories(2026 to listOf(2))
+    write(WidgetSource.Memories)
     refresh(WidgetKind.Memories)
     assertNull("this year's is not ago", shown!!.title)
   }
@@ -461,7 +483,7 @@ class WidgetRefresherTest {
     coroutineScope { List(4) { async { refresher.refresh(1, WidgetKind.Random, box()) } }.forEach { it.await() } }
     assertEquals(1, most)
     blocking { store.set(2, anna, WidgetSettings(PhotoChoice.Favorites)) }
-    photos.favorites += photo(7)
+    photos.favorites += photo(7, favorite = true)
     refresher.refresh(2, WidgetKind.Random, box())
     assertEquals(7, store[2].shown!!.asset.low.toInt())
     assertTrue(shownId() in 1..2)

@@ -59,6 +59,7 @@ class BackgroundBackupTest : BackupTest() {
     assertEquals(setOf(RunKind.Upload), runs().map { it.kind }.toSet())
     until("ended") { runs().all { it.end?.why == RunEnded.Done } }
     assertEquals(2, runs().sumOf { it.uploaded })
+    assertEquals("each run writes the widgets' shelf", runs().size, alongside.size)
   }
 
   @Test
@@ -203,6 +204,7 @@ class BackgroundBackupTest : BackupTest() {
     assertNotNull(facts.find(key(phone.files.single()))?.sha1)
     assertNotNull(sync.status.value.completedAt)
     assertEquals(emptyList<String>(), cloud.requests.filter { it == "POST /api/assets" })
+    assertEquals("the widgets' shelf is written once it has synced", listOf(sync.status.value.completedAt), alongside)
   }
 
   @Test

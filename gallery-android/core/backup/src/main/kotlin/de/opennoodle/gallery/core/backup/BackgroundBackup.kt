@@ -101,6 +101,8 @@ class BackgroundBackup(
   private val pause: suspend (millis: Long) -> Unit = { delay(it) },
   private val steps: Steps = Steps { },
   private val log: (String, Throwable?) -> Unit = { _, _ -> },
+  /** What else each run does once it has synced, as iOS's background refresh does: the widgets' shelf is written. */
+  private val alongside: suspend () -> Unit = {},
 ) {
   private val journal = engine.journal
   private val active: Session? get() = (sessions.state.value as? SessionState.Active)?.session
@@ -408,11 +410,13 @@ class BackgroundBackup(
     if ((kind == RunKind.Upload || kind == RunKind.Charging) && chosen.chargingOnly) withTimeoutOrNull(A_MOMENT) { conditions.charging.first { it } }
     if (!journal.settingsNow(session.account).enabled && manual() == 0) {
       sync.sync()
+      guarded("what else a run does") { alongside() }
       withTimeoutOrNull(HASH_ONLY) { hashed() }
       return
     }
     val syncedAt = sync.status.value.completedAt
     if (syncedAt == null || clock() - syncedAt >= FRESH || clock() < syncedAt) sync.sync()
+    guarded("what else a run does") { alongside() }
     val reason = if (kind == RunKind.Transfer || kind == RunKind.Service) RunReason.Transfer else RunReason.Job
     if (reason == RunReason.Job) return upload(reason, session, took)
     coroutineScope {

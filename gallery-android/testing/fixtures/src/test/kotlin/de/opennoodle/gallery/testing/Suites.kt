@@ -7,12 +7,7 @@ object Suites {
   val runners: List<SuiteRunner> = listOf(CollectionSortRunner, ScrollDrainRunner)
 
   /** Suite to the slice that adds its runner. An entry goes when its runner lands: Coverage fails on a stale one. */
-  val pending = mapOf(
-    "widgets_identities" to "widgets B0-3 (Android shelf and store)",
-    "widgets_rules" to "widgets B0-3 (Android shelf and store)",
-    "widgets_shelf" to "widgets B0-3 (Android shelf and store)",
-    "widgets_plans" to "widgets B0-3 (Android shelf and store)",
-  )
+  val pending = emptyMap<String, String>()
 
   /** Suites that a module runs in its own tests, because they need more than pure functions. */
   val elsewhere = mapOf(
@@ -25,6 +20,10 @@ object Suites {
     "search_fuzzy" to "core:rest, SearchFuzzyFixtureTest",
     "search_typing" to "core:rest, SearchTypingFixtureTest",
     "search_scope" to "core:rest, SearchScopeFixtureTest",
+    "widgets_identities" to "feature:widget, WidgetFixtureTest",
+    "widgets_rules" to "feature:widget, WidgetFixtureTest",
+    "widgets_shelf" to "feature:widget, WidgetFixtureTest",
+    "widgets_plans" to "feature:widget, WidgetFixtureTest",
   )
 
   val fixturesDir: File = File(requireNotNull(System.getProperty("gallery.fixtures.dir")) { "gallery.fixtures.dir is not set" })

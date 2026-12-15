@@ -178,8 +178,12 @@ class App(
         delay(20)
       },
       steps = watch, log = { text, e -> logged += "$text ${e?.stackTraceToString() ?: ""}" },
+      alongside = { alongside += sync.status.value.completedAt },
     ).also { backgroundIsOn = true }
   }
+
+  /** When the sync each run's other work came after had completed. */
+  val alongside = java.util.concurrent.CopyOnWriteArrayList<Long?>()
   private var backgroundIsOn = false
 
   /** The process of the app is there; [visible] is its screen. */
