@@ -1,6 +1,14 @@
 package de.opennoodle.gallery.feature.places
 
 import androidx.compose.foundation.Image
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -28,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.draw.drawBehind
 import de.opennoodle.gallery.ui.design.components.QuietButton
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
@@ -87,8 +94,8 @@ import kotlin.math.log2
 import kotlin.math.tan
 
 // Places as a widget of the Collections page (#1425; iOS `PlacesMapWidget`, owner's design of 2026-12-15). Small: the Map page's
-// photo clusters (by its options) on a still map framed around all the photos. Large and extra large: a short strip of that map, and
-// under it the top places in the Places page's order, as many as fit. A tap on the map opens the Map page; on a place, its photos.
+// photo clusters (by its options) on a still map framed around all the photos; a tap opens the Map page. Large and extra large: a
+// grid of the places' photo cards, the most recent first, scrolling sideways; a tap on a card opens its place's photos.
 
 /** Every photo with a place, by the Map page's options: what the map of the widget shows. Reads nothing while nobody collects it. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -199,29 +206,27 @@ fun PlacesMapWidget(state: PlacesState, index: MarkerIndex?, engine: MapEngine, 
 }
 
 /**
- * Places at the large and extra large sizes: a short strip of the clustered map, and under it the top places in the Places page's
- * order, as many as fit: each its cover, name and how many photos, a button that opens its photos ([onPlace]).
+ * Places at the large and extra large sizes (owner, 2026-12-15, second design): no map, a grid of the places' photo cards, the most
+ * recent first ([PlacesGrid.recentFirst]), [rows] rows (null: as many as fill the widget), scrolling sideways as the Albums and
+ * Memories shelves do and ending with a card that opens the Places page ([onPlaces]). A card opens its place's photos ([onPlace]).
  */
 @Composable
-fun PlacesListWidget(
-  state: PlacesState, index: MarkerIndex?, engine: MapEngine, pictures: PlacePictures, glance: PlacesGlance, onPlaces: () -> Unit, onMap: () -> Unit,
-  onPlace: (String) -> Unit,
-) {
+fun PlacesGridWidget(state: PlacesState, pictures: PlacePictures, rows: Int?, onPlaces: () -> Unit, onMap: () -> Unit, onPlace: (String) -> Unit) {
   if (state.places.isNullOrEmpty() && state.home == null) return
+  val places = remember(state.places) { PlacesGrid.recentFirst(state.places.orEmpty()) }
   Column(Modifier.fillMaxSize().testTag("places-widget")) {
     PlacesHeading(state, onPlaces, onMap)
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-      val places = state.places.orEmpty()
-      val fit = PlacesStrip.fit(maxHeight.value.toDouble(), ROW.value.toDouble(), places.size)
-      Column(Modifier.fillMaxSize()) {
-        PlacesMap(index, state.server, engine, pictures, glance::details, onMap, Modifier.fillMaxWidth().height(fit.strip.dp))
-        if (fit.rows > 0) {
-          Column(
-            Modifier.padding(top = PlacesStrip.GAP.dp).fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer),
-          ) {
-            places.take(fit.rows).forEachIndexed { k, place -> PlaceRow(place, pictures, divided = k > 0) { onPlace(place.city) } }
-          }
-        }
+      val n = rows ?: PlacesGrid.rows(maxHeight.value.toDouble())
+      val gap = PlacesGrid.GAP.dp
+      val side = ((maxHeight - gap * (n - 1)) / n).coerceAtLeast(0.dp)
+      // Sideways only: a vertical swipe is the page's.
+      LazyHorizontalGrid(
+        GridCells.Fixed(n), Modifier.fillMaxSize().testTag("places-grid"), horizontalArrangement = Arrangement.spacedBy(gap),
+        verticalArrangement = Arrangement.spacedBy(gap),
+      ) {
+        items(places, key = { it.city }) { place -> PlaceCard(place, pictures, Modifier.width(side)) { onPlace(place.city) } }
+        item("all") { AllPlacesCard(Modifier.width(side), onPlaces) }
       }
     }
   }
@@ -239,45 +244,62 @@ private fun PlacesHeading(state: PlacesState, onPlaces: () -> Unit, onMap: () ->
   }
 }
 
+/** A place: its cover, and over it its name and how many photos; one button saying both. */
 @Composable
-private fun PlaceRow(place: Place, pictures: PlacePictures, divided: Boolean, onOpen: () -> Unit) {
+private fun PlaceCard(place: Place, pictures: PlacePictures, modifier: Modifier, onOpen: () -> Unit) {
   val count = tr(S.items_count, "count" to place.photos)
-  val line = MaterialTheme.colorScheme.outlineVariant
-  Row(
-    Modifier.testTag("place:${place.city}").fillMaxWidth().height(ROW).then(if (divided) Modifier.drawBehind { drawLine(line, Offset(64.dp.toPx(), 0f), Offset(size.width, 0f), 1.dp.toPx()) } else Modifier).clickable(role = Role.Button, onClick = onOpen).clearAndSetSemantics {
-      contentDescription = "${place.city}, $count"
-      role = Role.Button
-    }.padding(horizontal = 12.dp),
-    verticalAlignment = Alignment.CenterVertically,
+  val source = remember { MutableInteractionSource() }
+  val shape = MaterialTheme.shapes.medium
+  Box(
+    modifier.fillMaxHeight().testTag("place:${place.city}").pressed(source, Press.Card).focusRing(source, shape).clip(shape)
+      .clickable(source, null, role = Role.Button, onClick = onOpen).clearAndSetSemantics {
+        contentDescription = "${place.city}, $count"
+        role = Role.Button
+      },
   ) {
-    Photo(place.cover, 0xFFE0E0E0.toInt(), pictures, Modifier.size(40.dp).clip(MaterialTheme.shapes.small))
-    Text(place.city, Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    Text(count, Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-    Icon(Icons.Forward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    Photo(place.cover, 0xFFE0E0E0.toInt(), pictures, Modifier.fillMaxSize())
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.45f to Color.Transparent, 1f to OnPhoto.scrim)))
+    Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 10.dp, vertical = 10.dp)) {
+      Text(place.city, color = OnPhoto.content, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      Text("${place.photos}", color = OnPhoto.content.copy(alpha = .85f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 1)
+    }
   }
 }
 
-/** A place's row. */
-private val ROW = 56.dp
-
-/**
- * How Places shares its larger sizes (#1425; iOS `PlacesStrip`): the map a strip at the top, about a third of the height (84 at least,
- * so that a row of markers shows, and 180 at most), then as many whole rows of places as there is room for. The map takes the rest, so
- * that the last row ends at the bottom: what a row would not fill, and the rows there are no places for.
- */
-object PlacesStrip {
-  const val GAP = 8.0
-  const val SHORTEST = 84.0
-  const val TALLEST = 180.0
-
-  data class Fit(val strip: Double, val rows: Int)
-
-  fun fit(height: Double, row: Double, places: Int): Fit {
-    if (height <= 0 || row <= 0) return Fit(maxOf(height, 0.0), 0)
-    val target = minOf(maxOf(height * 0.3, SHORTEST), TALLEST)
-    val room = Math.floor((height - target - GAP) / row).toInt()
-    val rows = maxOf(0, minOf(room, places))
-    if (rows == 0) return Fit(height, 0)
-    return Fit(height - GAP - rows * row, rows)
+/** The grid's last card: every place, on the Places page. */
+@Composable
+private fun AllPlacesCard(modifier: Modifier, onPlaces: () -> Unit) {
+  val label = tr(S.view_all)
+  val source = remember { MutableInteractionSource() }
+  val shape = MaterialTheme.shapes.medium
+  Column(
+    modifier.fillMaxHeight().testTag("places-all").pressed(source, Press.Card).focusRing(source, shape).clip(shape)
+      .background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(source, null, role = Role.Button, onClick = onPlaces)
+      .clearAndSetSemantics {
+        contentDescription = label
+        role = Role.Button
+      },
+    Arrangement.Center, Alignment.CenterHorizontally,
+  ) {
+    Icon(Icons.Forward, null, tint = MaterialTheme.colorScheme.primary)
+    Text(label, Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
   }
+}
+
+/** How Places fills its larger sizes, and in which order. */
+object PlacesGrid {
+  /** Between cards, both ways. */
+  const val GAP = 10.0
+
+  /** A card's height that extra large fills its rows toward. */
+  const val CARD = 150.0
+
+  /** Large: two rows. */
+  const val LARGE_ROWS = 2
+
+  /** Extra large: as many rows of about [CARD] as fill [height], two at least. */
+  fun rows(height: Double): Int = maxOf(LARGE_ROWS, Math.round((height + GAP) / (CARD + GAP)).toInt())
+
+  /** The most recent first: by the newest photo taken there (the cover, the newest of the viewer's own), then by name. */
+  fun recentFirst(places: List<Place>): List<Place> = places.sortedWith(compareByDescending<Place> { it.cover.createdAt }.thenBy { it.city })
 }

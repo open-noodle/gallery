@@ -356,8 +356,9 @@ class LibraryTest(private val variant: String, private val server: Int) {
   }
 
   /**
-   * Places at each size (#1425, slice 10), from its menu: small the clustered map; large and extra large a strip of it over the places,
-   * each a row. Pictures of each go to /data/local/tmp/gna-1425 for the contact sheet.
+   * Places at each size (#1425, slice 10), from its menu: small the clustered map; large and extra large a grid of place cards with no
+   * map, which a sideways swipe scrolls to the card that opens every place, while a vertical swipe on it scrolls the page. A card opens
+   * its place. Pictures of each go to /data/local/tmp/gna-1425 for the contact sheet.
    */
   @Test
   fun collectionsPlacesSizes() {
@@ -370,13 +371,29 @@ class LibraryTest(private val variant: String, private val server: Int) {
       tapFor("menu-size", "menu-size-$wire")
       tap("menu-size-$wire")
       device.wait(Until.gone(By.res("widget-menu")), TIMEOUT)
-      scrollUpTo("places-widget-map")
-      scrollTo("places-widget-map")
-      tag("places-widget-map")
-      if (wire != "small") assertNotNull("a place row", device.wait(Until.findObject(By.res(Pattern.compile("place:.*"))), TIMEOUT))
+      val shown = if (wire == "small") "places-widget-map" else "places-grid"
+      scrollUpTo(shown)
+      scrollTo(shown)
+      tag(shown)
+      if (wire != "small") {
+        assertFalse("no map", device.hasObject(By.res("places-widget-map")))
+        assertNotNull("a place card", device.wait(Until.findObject(By.res(Pattern.compile("place:.*"))), TIMEOUT))
+      }
       Thread.sleep(2_000)
       shell("screencap -p /data/local/tmp/gna-1425/places-$wire.png")
     }
+    // Extra large: up and down on the grid is the page's; sideways is the grid's, to its end.
+    val grid = bounds("places-grid")
+    device.swipe(grid.centerX(), grid.centerY(), grid.centerX(), grid.centerY() - grid.height() / 3, 20)
+    Thread.sleep(800)
+    // What is seen of it moved up: its bottom (its top may already be under the page's top).
+    assertTrue("the page scrolled: $grid ${bounds("places-grid")}", bounds("places-grid").bottom < grid.bottom - 20)
+    repeat(6) {
+      if (device.hasObject(By.res("places-all"))) return@repeat
+      tag("places-grid").swipe(androidx.test.uiautomator.Direction.LEFT, .9f)
+      Thread.sleep(500)
+    }
+    tapFor("places-all", "places")
   }
 
   /**

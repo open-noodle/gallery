@@ -11,6 +11,9 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
+import de.opennoodle.gallery.core.api.Place
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -25,74 +28,94 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/** Places as a widget of the Collections page (#1425): the map small; a map strip over the top places large and extra large. */
+/** Places as a widget of the Collections page (#1425): the map small; a sideways grid of place cards, the most recent first, large and extra large. */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w1300dp-h1300dp-mdpi")
 class PlacesWidgetsTest {
   @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-  private val engine = FakeEngine()
   private val server = MapServer("https://x/l", "https://x/d")
-  private val glance = PlacesGlance(CoroutineScope(Job() + Dispatchers.Unconfined), FakeCollections(), FakeSettings(), Dispatchers.Unconfined)
-  private val index = MarkerIndex(markers(GeoPoint(52.5, 13.4), GeoPoint(48.8, 2.3), GeoPoint(47.4, 8.5)))
-  private val places = listOf("Berlin", "Lyon", "Paris", "Rome", "Zürich", "Oslo", "Wien").map { place(it) }
   private val opened = ArrayList<String>()
   private var maps = 0
   private var lists = 0
 
-  /** The places whose rows lie inside the widget, [height] tall. */
-  private fun inside(height: Int) = places.map { it.city }.filter { city ->
-    compose.onAllNodesWithTag("place:$city").fetchSemanticsNodes().singleOrNull()?.let { it.boundsInRoot.bottom <= height } == true
+  /** A place whose newest photo was taken [daysAgo] days ago. */
+  private fun recent(city: String, daysAgo: Int, photos: Int = 12) = place(city, photos).let { p ->
+    val c = p.cover
+    Place(
+      p.city, p.photos,
+      de.opennoodle.gallery.core.api.AssetDetails(
+        c.ref, c.owner, c.kind, c.name, 1_000_000_000_000L - daysAgo * 86_400_000L, c.localDateTime, c.width, c.height, c.durationMs, c.isFavorite, c.isEdited,
+        c.motionVideo, c.isMotion, c.isAnimated, c.visibility, c.deletedAt, c.uploadedAt, c.stack, c.library, c.thumbHash, c.deviceVersion, c.orientation,
+      ),
+      p.at, p.country,
+    )
   }
 
-  private fun list(height: Int, state: PlacesState = PlacesState(places, GeoPoint(52.5, 13.4), server)) = compose.setContent {
+  // Taken most recently in Rome, then Oslo, Paris, Berlin, Lyon, Wien, Zürich.
+  private val places = listOf(recent("Berlin", 30), recent("Lyon", 40), recent("Paris", 20), recent("Rome", 1), recent("Zürich", 90), recent("Oslo", 5), recent("Wien", 60))
+  private val newestFirst = listOf("Rome", "Oslo", "Paris", "Berlin", "Lyon", "Wien", "Zürich")
+
+  private fun grid(height: Int, rows: Int?, state: PlacesState = PlacesState(places, GeoPoint(52.5, 13.4), server)) = compose.setContent {
     Window {
       Box(Modifier.size(360.dp, height.dp)) {
-        PlacesListWidget(state, index, engine, pictures, glance, { lists++ }, { maps++ }) { opened += it }
+        PlacesGridWidget(state, pictures, rows, { lists++ }, { maps++ }) { opened += it }
       }
     }
   }
 
+  private fun cards() = compose.onAllNodes(SemanticsMatcher("a card") { it.config.getOrElseNullable(SemanticsProperties.TestTag) { null }?.startsWith("place:") == true })
+    .fetchSemanticsNodes().map { it.config[SemanticsProperties.TestTag].removePrefix("place:") to it.boundsInRoot }
+
+  /** Given seven places, then the most recent first: by the newest photo taken in each, then by name. */
+  @Test
+  fun `the places are in the order of their newest photo`() {
+    assertEquals(newestFirst, PlacesGrid.recentFirst(places).map { it.city })
+    val tied = listOf(recent("b", 3), recent("a", 3))
+    assertEquals(listOf("a", "b"), PlacesGrid.recentFirst(tied).map { it.city })
+  }
+
   /**
-   * Given seven places and the room of a large widget, then the strip of the map is one button saying how many photos it shows and
-   * opens the Map page, and under it as many places as fit, in the list's order, each a button with its name and count opening it.
+   * Given a large widget, then no map, and the place cards in two rows filling it, the most recent first down each column; each is a
+   * button with its name and count, which opens its place.
    */
   @Test
-  fun `large shows the map strip and the first places that fit, each a button`() {
-    list(380)
-    compose.onNodeWithTag("places-widget-map")
-      .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Map, 3 photos")))
-      .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
-      .performClick()
-    assertEquals(1, maps)
-    // 380 less the heading (52), the strip (120) and its gap (10): three rows of 56.
-    assertEquals(listOf("Berlin", "Lyon", "Paris"), inside(380))
-    assertEquals(3, places.count { compose.onAllNodesWithTag("place:${it.city}").fetchSemanticsNodes().isNotEmpty() })
-    compose.onNodeWithTag("place:Paris").assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Paris, 12 items"))).performClick()
+  fun `large is two rows of place cards, the most recent first, each a button`() {
+    grid(300, PlacesGrid.LARGE_ROWS)
+    compose.onAllNodesWithTag("places-widget-map").fetchSemanticsNodes().let { assertEquals(0, it.size) }
+    val shown = cards()
+    assertEquals(2, shown.map { it.second.top }.distinct().size)
+    assertEquals(300f, shown.maxOf { it.second.bottom }, .5f)
+    assertEquals(newestFirst.take(shown.size), shown.sortedWith(compareBy({ it.second.left }, { it.second.top })).map { it.first })
+    compose.onNodeWithTag("place:Paris").assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Paris, 12 items")))
+      .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
     assertEquals(listOf("Paris"), opened)
+  }
+
+  /** Given an extra large widget, then as many rows as fill it, more than large's two. */
+  @Test
+  fun `extra large has the rows that fill it`() {
+    grid(640, null)
+    val shown = cards()
+    assertEquals(PlacesGrid.rows(640 - 52.0).coerceAtLeast(3), shown.map { it.second.top }.distinct().size)
+    assertEquals(640f, shown.maxOf { it.second.bottom }, .5f)
+  }
+
+  /** Given more places than fit, then the grid scrolls sideways to its end, where a card opens the Places page. */
+  @Test
+  fun `the grid scrolls sideways and ends with every place`() {
+    grid(300, PlacesGrid.LARGE_ROWS)
+    compose.onNodeWithTag("places-grid").performScrollToNode(hasTestTag("places-all"))
+    compose.onNodeWithTag("places-all").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
+    assertEquals(1, lists)
     compose.onNodeWithTag("places-map").performClick()
-    assertEquals(2, maps)
-  }
-
-  /** Given the room of an extra large widget, then more places show than large. */
-  @Test
-  fun `extra large shows more places`() {
-    list(640)
-    assertEquals(7, inside(640).size)
-  }
-
-  /** Given two places in the room of an extra large widget, then the map takes the rest: the last row ends at the widget's bottom. */
-  @Test
-  fun `with few places the map takes the rest and no band is left`() {
-    list(640, PlacesState(places.take(2), GeoPoint(52.5, 13.4), server))
-    assertEquals(640f, compose.onNodeWithTag("place:Lyon").fetchSemanticsNode().boundsInRoot.bottom, .5f)
-    assertEquals(640f - 8 - 2 * 56, compose.onNodeWithTag("places-widget-map").fetchSemanticsNode().boundsInRoot.bottom, .5f)
+    assertEquals(1, maps)
   }
 
   /** Given no places and no home, then the widget draws nothing, as the shelf does. */
   @Test
   fun `nothing without places`() {
-    list(380, PlacesState(emptyList(), null, server))
+    grid(300, 2, PlacesState(emptyList(), null, server))
     compose.onAllNodesWithTag("places-widget").fetchSemanticsNodes().let { assertEquals(0, it.size) }
   }
 }

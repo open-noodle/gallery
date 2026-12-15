@@ -20,7 +20,8 @@ import de.opennoodle.gallery.feature.memories.LocalMemoryStage
 import de.opennoodle.gallery.feature.memories.MemoriesLaidOut
 import de.opennoodle.gallery.feature.people.PersonInPlace
 import de.opennoodle.gallery.feature.places.PlacesGlance
-import de.opennoodle.gallery.feature.places.PlacesListWidget
+import de.opennoodle.gallery.feature.places.PlacesGrid
+import de.opennoodle.gallery.feature.places.PlacesGridWidget
 import de.opennoodle.gallery.feature.places.PlacesMapWidget
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -70,16 +71,18 @@ private fun MemoriesWidget(core: AppCore, scope: ShelfScope, size: WidgetSize) {
   }
 }
 
-/** Places: the clustered map small; large and extra large a strip of it over the top places. */
+/** Places: the clustered map small; large and extra large a sideways grid of place cards, the most recent first. */
 @Composable
 private fun PlacesWidget(core: AppCore, scope: ShelfScope, size: WidgetSize) {
   val places = rememberPlaces(core)
   val state by places.state.collectAsStateWithLifecycle()
   val work = rememberCoroutineScope()
   val glance = remember(core) { PlacesGlance(work, core.collections, core.appSettings) }
-  val index by glance.index.collectAsStateWithLifecycle()
   val toPlaces = { scope.open(Route.Places) }
   val toMap = { scope.open(Route.Map()) }
-  if (size == WidgetSize.Small) PlacesMapWidget(state, index, core.mapEngine, core.placePictures, glance, toPlaces, toMap)
-  else PlacesListWidget(state, index, core.mapEngine, core.placePictures, glance, toPlaces, toMap) { scope.open(Route.Place(it)) }
+  if (size == WidgetSize.Small) {
+    // The markers are read only where the map is drawn.
+    val index by glance.index.collectAsStateWithLifecycle()
+    PlacesMapWidget(state, index, core.mapEngine, core.placePictures, glance, toPlaces, toMap)
+  } else PlacesGridWidget(state, core.placePictures, if (size == WidgetSize.Large) PlacesGrid.LARGE_ROWS else null, toPlaces, toMap) { scope.open(Route.Place(it)) }
 }
