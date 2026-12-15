@@ -294,3 +294,30 @@ mock), `config.dto.ts` (`clusterNewPets` beside `removeStaleUploads`), and the g
 Verification (local): server build, `tsc`, lint, prettier, unit tests (8754 pass; the 25 failing tests load the native image addon,
 which needs libvips and runs in CI on Linux); e2e and web `tsc`; `merge.mjs --check`; `commit-autolink-check`;
 `fork-patches-check`; `ci-invariants-check`; revert-script coverage detector.
+
+## Chunk 11: `v4.0.0-rc.2` (`release/v4.0`, 2 commits, up to `6bfd138db04`)
+
+| Commit | Change | Fork impact |
+| --- | --- | --- |
+| immich-34084 | validation errors returned as a documented `ValidationIssueDto` list (`ValidationErrorResponseDto`, `ValidationIssueCode`, `ValidationFormat`); issue paths carry array indices as strings, and fields outside the DTO (`input`, `expected`, `origin`) are no longer sent | three fork test expectations, one web comment |
+| (version) | `chore: version v4.0.0-rc.2` | none; package versions stay at the 3.4.2 base |
+
+Product gate: an error-format change, no fork feature surface. Taken.
+
+Conflicts: the nine version files (kept at 3.4.2, which `verify-branding.sh` requires); `e2e/src/responses.ts` (upstream's
+`validationError` helper, typed on `ValidationIssueDto` and matching the exact list, plus the fork's `noPermission`); the
+system-config e2e spec (the fork's cases and upstream's new "without echoing the input" case); the generated spec and SDK,
+regenerated (the diff against the previous tip equals upstream's own).
+
+- **Fork tests**: three fork cases asserted a numeric index in an issue path: `gallery-search.controller.spec.ts`,
+  `gallery-people.controller.spec.ts` and the scoped person-token case inside upstream's `search.controller.spec.ts`. Each now
+  expects `'0'`. Every fork e2e `validationError` call passes exactly one issue with a string path, so upstream's stricter helper
+  fits them unchanged.
+- **Clients**: no fork client reads a dropped issue field. The web face-cleanup page reads `code` and `maximum` (still sent for
+  `too_big`) and keeps its loose type, since an older server sends raw Zod issues; its comment no longer names the removed
+  `ApiValidationError`.
+- No migration, enum or config change touching the revert script.
+
+Verification (local): server build and `tsc`, SDK build, e2e and web `tsc`, lint and prettier on touched files, unit tests (8775
+pass; the same 25 native-addon tests fail locally only), `merge.mjs --check`, `commit-autolink-check`, `fork-patches-check`,
+`ci-invariants-check`.
