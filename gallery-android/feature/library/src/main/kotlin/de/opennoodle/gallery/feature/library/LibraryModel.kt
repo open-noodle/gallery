@@ -145,7 +145,7 @@ class LibraryModel(
     val bar = tabs ?: Tab.shown(capabilities)
     return CollectionsContext(
       pins, CollectionsContext.hasSpaces(capabilities), CollectionsContext.leadShelfOnly(bar, capabilities),
-      pinShown = { shown == null || it in shown }, barShows = CollectionsContext.barShows(bar),
+      pinShown = { shown == null || it in shown },
     )
   }
 

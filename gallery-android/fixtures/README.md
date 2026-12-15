@@ -269,7 +269,9 @@ when the order changed: `moveEarlier`, `moveLater`, `moveToStart`, `moveToEnd`; 
 **`collections_layout`.** Ids are the stored names (`pinned albums spaces quick people places memories`, `pin:<text>`). Pin texts
 are placeholders (`P1`…); real ones are each app's encoding of a page and are not compared across apps. Steps marked `platform`
 run in that app only; their case is tagged `native-differs`, because an untouched Albums or Spaces follows each app's rule: iOS
-draws each while the bar lacks its place, Android only the lead shelf (Albums while the bar lacks it, else Spaces).
+draws each while the bar lacks its place, Android only the lead shelf (Albums while the bar lacks it, else Spaces). Both list in
+Hidden an untouched one their rule keeps off the page, and adding it touches it (the owner's rule): where the bar shows both, or the
+server has no Spaces, the two apps answer alike, and such steps are shared.
 
 | `fn` | input | expected |
 | --- | --- | --- |

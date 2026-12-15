@@ -24,7 +24,7 @@ class CollectionsLayoutTest {
   private val albumsLead = Capabilities(setOf(Capability.SharedSpaces), loaded = true)
 
   private fun context(pins: List<String> = listOf("P1"), bar: List<Tab> = emptyList(), capabilities: Capabilities = albumsLead, pinShown: (String) -> Boolean = { true }) =
-    CollectionsContext(pins, CollectionsContext.hasSpaces(capabilities), CollectionsContext.leadShelfOnly(bar, capabilities), pinShown, CollectionsContext.barShows(bar))
+    CollectionsContext(pins, CollectionsContext.hasSpaces(capabilities), CollectionsContext.leadShelfOnly(bar, capabilities), pinShown)
 
   private fun drawn(layout: CollectionsLayout, c: CollectionsContext) = layout.drawn(c).map { "${it.id.wire}:${it.size.wire}" }
 
@@ -66,6 +66,26 @@ class CollectionsLayoutTest {
     assertEquals("until the server has said, Spaces is there", listOf("spaces:medium"), shelves(listOf(Tab.Albums), Capabilities.Unknown))
     assertEquals("a server without spaces", emptyList<String>(), shelves(listOf(Tab.Albums), Capabilities(emptySet(), loaded = true)))
     assertEquals(emptyList<String>(), shelves(listOf(Tab.Albums, Tab.Spaces), albumsLead))
+  }
+
+  /**
+   * The owner's rule on Android's lead shelf (#1425): with nothing in the bar, untouched Spaces is kept off the page because Albums leads;
+   * edit mode lists it in Hidden all the same, and adding it draws it where its entry stands, after Albums, and touches it. Before the
+   * server has said, Spaces is offered too; on a server without them it is neither drawn nor listed.
+   */
+  @Test
+  fun `a section the lead shelf keeps off the page is listed in Hidden, and added where it stands`() {
+    val spaces = CollectionsWidgetId.Section(CollectionsSection.Spaces)
+    val c = context()
+    val read = CollectionsLayout.read(null, listOf("P1"))
+    assertEquals(listOf(spaces), read.hiddenIds(c))
+    val added = read.restore(spaces, c)
+    assertEquals(listOf("spaces"), added.touched)
+    assertEquals(listOf("pinned:row", "albums:medium", "spaces:medium", "favorites:tile"), drawn(added, c).take(4))
+    assertEquals(emptyList<CollectionsWidgetId>(), added.hiddenIds(c))
+    assertTrue("written", added.isEdited)
+    assertEquals(listOf(spaces), read.hiddenIds(context(capabilities = Capabilities.Unknown)))
+    assertEquals(emptyList<CollectionsWidgetId>(), read.hiddenIds(context(capabilities = Capabilities(emptySet(), loaded = true))))
   }
 
   /** Given the editor's way in, a grid edited elsewhere, when it hides untouched Albums, then Albums is touched, as an edit here does. */
@@ -123,7 +143,7 @@ class CollectionsLayoutTest {
     val layout = CollectionsLayout.read(text, listOf("P1", "P2"))
     val c = context(listOf("P1", "P2"), pinShown = { it != "P2" })
     assertFalse(drawn(layout, c).any { it.startsWith("pin:") })
-    assertEquals(emptyList<String>(), layout.hiddenIds(c).map { it.wire })
+    assertFalse("not listed in Hidden either", layout.hiddenIds(c).any { it is CollectionsWidgetId.Pin })
     assertEquals(listOf("P1"), layout.rowPins(c))
     val moved = layout.move(CollectionsWidgetId.Section(CollectionsSection.People), 0, c)
     assertEquals(listOf("people", "pinned", "pin:P2", "albums"), moved.grid.widgets.map { it.id }.take(4))

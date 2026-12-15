@@ -79,7 +79,8 @@ class CollectionsLayoutStorageTest {
     val again = model(open())
     assertTrue(again.layout.value.isSameArrangement(before))
     assertEquals(listOf("people:medium", "pinned:row", "pin:$pin:medium"), drawn(again).take(3))
-    assertEquals(listOf("places"), again.layout.value.hiddenIds(again.layoutContext()).map { it.wire })
+    // Spaces, untouched and kept off the page by the lead shelf, is listed after what was hidden (the owner's rule).
+    assertEquals(listOf("places", "spaces"), again.layout.value.hiddenIds(again.layoutContext()).map { it.wire })
     assertEquals(Pins.write(listOf(Route.Photos(PhotoList.Favorites))), again.layout.value.rowPins(again.layoutContext()))
   }
 

@@ -298,7 +298,9 @@
                 "places:medium",
                 "memories:medium"
               ],
-              []
+              [
+                "spaces"
+              ]
             ]
           }
         }
@@ -542,9 +544,7 @@
     },
     {
       "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > albumsAndSpacesTheBarHoldsCanBeAdded",
-      "tags": [
-        "native-differs"
-      ],
+      "tags": [],
       "steps": [
         {
           "fn": "layout",
@@ -558,7 +558,6 @@
               "albums",
               "spaces"
             ],
-            "platform": "ios",
             "ops": [
               {
                 "op": "hiddenIds"
@@ -651,7 +650,6 @@
               "albums",
               "spaces"
             ],
-            "platform": "ios",
             "ops": [
               {
                 "op": "hiddenIds"
@@ -1345,7 +1343,9 @@
                 "places:medium",
                 "memories:medium"
               ],
-              [],
+              [
+                "spaces"
+              ],
               null,
               {
                 "widgets": [
@@ -1624,7 +1624,8 @@
               [
                 "favorites",
                 "videos",
-                "recentlyAdded"
+                "recentlyAdded",
+                "spaces"
               ]
             ]
           }
@@ -1682,7 +1683,9 @@
               "P1"
             ],
             "hasSpaces": true,
-            "bar": [],
+            "bar": [
+              "spaces"
+            ],
             "introducedHidden": [
               "memories"
             ],
@@ -1703,7 +1706,8 @@
             "results": [
               false,
               [
-                "memories"
+                "memories",
+                "spaces"
               ],
               [
                 "memories"
@@ -2258,7 +2262,7 @@
               "P1",
               "P2"
             ],
-            "hasSpaces": true,
+            "hasSpaces": false,
             "bar": [],
             "ops": [
               {
@@ -2468,7 +2472,7 @@
               "P1",
               "P2"
             ],
-            "hasSpaces": true,
+            "hasSpaces": false,
             "bar": [],
             "ops": [
               {
@@ -2846,6 +2850,73 @@
                 ],
                 "touched": []
               }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] a section the bar holds that was in Hidden is added at the end",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[\"albums\"],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"spaces\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"videos\",\"size\":\"tile\"},{\"id\":\"recentlyAdded\",\"size\":\"tile\"},{\"id\":\"people\",\"size\":\"medium\"},{\"id\":\"places\",\"size\":\"medium\"},{\"id\":\"memories\",\"size\":\"medium\"}]}",
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [
+              "albums",
+              "spaces"
+            ],
+            "ops": [
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "restore",
+                "id": "albums"
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "edited"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "albums",
+                "spaces"
+              ],
+              null,
+              [
+                "albums"
+              ],
+              [
+                "pinned:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
+                "people:medium",
+                "places:medium",
+                "memories:medium",
+                "albums:medium"
+              ],
+              [
+                "spaces"
+              ],
+              true
             ]
           }
         }

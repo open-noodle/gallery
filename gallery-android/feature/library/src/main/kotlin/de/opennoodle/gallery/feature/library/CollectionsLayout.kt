@@ -141,8 +141,6 @@ class CollectionsContext(
   val untouchedShown: (CollectionsSection) -> Boolean,
   /** Whether a pin's page is here to be drawn (a deleted album's is not): one that is not keeps its entry and place. */
   val pinShown: (String) -> Boolean = { true },
-  /** Whether the bar shows the tab of Albums or Spaces: then, untouched, it is off the page but offered under Hidden. */
-  val barShows: (CollectionsSection) -> Boolean = { false },
 ) {
   companion object {
     /**
@@ -156,15 +154,6 @@ class CollectionsContext(
         else -> null
       }
       return { it == lead }
-    }
-
-    /** Whether [bar] has the tab of a section. */
-    fun barShows(bar: List<Tab>): (CollectionsSection) -> Boolean = { section ->
-      when (section) {
-        CollectionsSection.Albums -> Tab.Albums in bar
-        CollectionsSection.Spaces -> Tab.Spaces in bar
-        else -> false
-      }
     }
 
     /** Spaces as the Library offers them today: where the server has them, and until it has said ([leadShelf]'s rule). */
@@ -239,19 +228,26 @@ data class CollectionsLayout(
   /** The widgets the page draws, in order, each at the size it is drawn at. */
   fun drawn(c: CollectionsContext): List<GridEntry<CollectionsWidgetId>> = grid.drawn(isShown(c))
 
-  /**
-   * What Hidden lists: what was hidden, and an untouched Albums or Spaces kept off the page because the bar shows its tab (the owner's
-   * rule: still offered by its +). A section the server does not have is not listed.
-   */
-  fun hiddenIds(c: CollectionsContext): List<CollectionsWidgetId> {
-    val known = (grid.hidden + grid.widgets.map { it.id }).mapNotNull { grid.ids.of(it) }
-    return (grid.hiddenIds(isShown(c)) + known.filter { keptOffByBar(it, c) }).distinct()
+  /** Albums or Spaces the bar holds: untouched, offered here, and kept off the page by the platform's rule ([CollectionsContext.untouchedShown]). */
+  fun heldByBar(c: CollectionsContext): (CollectionsWidgetId) -> Boolean {
+    val touched = touched.toSet()
+    return { id ->
+      id is CollectionsWidgetId.Section && id.section.followsBar && id.section.wire !in touched && CollectionsCatalogue.isAvailable(id.section, c) &&
+        !c.untouchedShown(id.section)
+    }
   }
 
-  /** An Albums or Spaces the server has, not touched, off the page because the bar shows its tab. */
-  private fun keptOffByBar(id: CollectionsWidgetId, c: CollectionsContext): Boolean =
-    id is CollectionsWidgetId.Section && id.section.followsBar && CollectionsCatalogue.isAvailable(id.section, c) && id.section.wire !in touched &&
-      c.barShows(id.section) && !c.untouchedShown(id.section)
+  /**
+   * What Hidden lists: what is in it and offered here, then Albums and Spaces the bar holds, to be added (the owner's rule, #1425). A
+   * section the server does not have is not listed.
+   */
+  fun hiddenIds(c: CollectionsContext): List<CollectionsWidgetId> {
+    val shown = isShown(c)
+    val held = heldByBar(c)
+    val listed = grid.hiddenIds { shown(it) || held(it) }
+    val more = grid.widgets.mapNotNull { grid.ids.of(it.id) }.filter { held(it) && it !in listed }.distinct()
+    return listed + more
+  }
 
   // ---- Editing
 
@@ -263,11 +259,14 @@ data class CollectionsLayout(
 
   fun hide(id: CollectionsWidgetId, c: CollectionsContext, columns: Int = 4): CollectionsLayout = withGrid(grid.hide(id, columns, isShown(c)))
 
+  /**
+   * Added from Hidden. Albums or Spaces, untouched, is touched: from then on the layout alone decides. One the bar held is drawn where its
+   * entry stands; one in Hidden comes back at the end.
+   */
   fun restore(id: CollectionsWidgetId, c: CollectionsContext, columns: Int = 4): CollectionsLayout {
-    // One the bar kept off is touched by being added, whether or not its entry changed: from then on it is drawn.
-    if (!keptOffByBar(id, c)) return withGrid(grid.restore(id, columns, isShown(c)))
-    val wire = (id as CollectionsWidgetId.Section).section.wire
-    val next = CollectionsLayout(grid, touched + wire)
+    if (id !is CollectionsWidgetId.Section || !id.section.followsBar || id.section.wire in touched) return withGrid(grid.restore(id, columns, isShown(c)))
+    val next = CollectionsLayout(grid, touched + id.section.wire)
+    if (id.wire !in grid.hidden && grid.widgets.any { it.id == id.wire }) return next.copy(grid = grid.copy(isEdited = true))
     return next.withGrid(grid.restore(id, columns, next.isShown(c)).let { if (it.isEdited) it else it.copy(isEdited = true) })
   }
 
