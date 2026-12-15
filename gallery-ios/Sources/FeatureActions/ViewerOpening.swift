@@ -16,6 +16,10 @@ public struct ViewerOpening: Hashable, Sendable {
   /// The main timeline.
   public static let main = ViewerOpening(ActionPlace(.photos))
 
+  /// A photo a link names, such as a widget's: over the main timeline, but with Flutter's `TimelineOrigin.deepLink`, which
+  /// offers View in timeline (immich-33001).
+  public static let deepLink = ViewerOpening(ActionPlace(.photos), origin: .deepLink)
+
   /// One of the Library's lists.
   public static func list(_ list: LibraryList) -> ViewerOpening {
     let surface: ActionSurface = switch list {

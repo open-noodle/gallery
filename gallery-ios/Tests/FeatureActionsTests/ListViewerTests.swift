@@ -54,4 +54,14 @@ struct ListViewerTests {
     // A page with no surface of its own, such as a folder, says so.
     #expect(ViewerOpening(ActionPlace(.photos), origin: .other).origin == .other)
   }
+
+  /// A photo a link opens (a widget's, a notification's) opens over the main timeline as a deep link, which offers View in
+  /// timeline as Flutter does since immich-33001; the same photo opened in the timeline does not.
+  @Test func aLinkedPhotoOpensAsADeepLinkWithViewInTimeline() {
+    let link = ViewerOpening.deepLink
+    #expect(link.origin == .deepLink && link.place.surface == .photos && link.kind == .normal)
+    #expect(mine(link).shows(.viewInTimeline))
+    #expect(!mine(link).shows(.restoreTrash))
+    #expect(link != .main && !mine(.main).shows(.viewInTimeline))
+  }
 }
