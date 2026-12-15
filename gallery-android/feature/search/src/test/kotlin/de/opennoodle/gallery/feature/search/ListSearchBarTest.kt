@@ -147,6 +147,19 @@ class ListSearchBarTest {
   }
 
   @Test
+  fun `the x in the field takes the text and every person at once, and shows with people alone`() {
+    show(SearchedList.Spaces, query = ListQuery(tokens = listOf(ListToken("1", "Anna"))))
+    compose.onNodeWithTag("list-search-clear-text").assertExists()
+    compose.onNodeWithTag("list-search-field").performTextReplacement("lisbon")
+    assertEquals(ListQuery("lisbon", listOf(ListToken("1", "Anna"))), query())
+    compose.onNodeWithTag("list-search-clear-text").performClick()
+    compose.waitForIdle()
+    assertEquals(ListQuery(), query())
+    compose.onAllNodesWithTag("list-search-clear-text").assertCountEquals(0)
+    assertEquals("the search stays open", 0, closed)
+  }
+
+  @Test
   fun `a list without people offers nobody after at, and filters by nothing`() {
     show(SearchedList.Places, people = null)
     compose.onNodeWithText("Search places").assertExists()

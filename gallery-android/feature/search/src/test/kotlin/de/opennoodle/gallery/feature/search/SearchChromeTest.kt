@@ -17,6 +17,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -199,6 +201,23 @@ class SearchChromeTest {
     compose.waitUntil(5_000) { model.state.value.query == Query.None }
     compose.onNodeWithTag("search-close").performClick()
     assertEquals(1, closed)
+  }
+
+  @Test
+  fun `the x in the field takes the text and every filter at once, and shows with filters alone`() {
+    val model = model(SearchScope.Album("a"))
+    var closed = 0
+    compose.setContent { Window { SearchBar(model, { closed++ }) } }
+    compose.onAllNodesWithTag("search-clear-text").assertCountEquals(0)
+    compose.onNodeWithTag("search-field").performTextInput("dog on the beach")
+    compose.onNodeWithTag("search-field").performImeAction()
+    compose.waitUntil(5_000) { model.state.value.query == Query.Text("dog on the beach") }
+    compose.onNodeWithTag("search-clear-text").assertExists()
+    compose.onNodeWithTag("search-field").performTextInput("cat")
+    compose.onNodeWithTag("search-clear-text").performClick()
+    compose.waitUntil(5_000) { model.state.value.isEmpty }
+    compose.onAllNodesWithTag("search-clear-text").assertCountEquals(0)
+    assertEquals("search stays open", 0, closed)
   }
 
   @Test
