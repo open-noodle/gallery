@@ -8,6 +8,7 @@ import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { queryClient } from '#lib/queries/client.ts';
 import { factory } from '#test/unit/factories.ts';
 import {
+  PeopleListSortBy,
   RepresentativeFaceSource,
   SharedSpaceRole,
   Type,
@@ -358,7 +359,38 @@ describe('Global people page', () => {
       page: 1,
       size: PEOPLE_PAGE_SIZE,
       $type: undefined,
+      sortBy: PeopleListSortBy.PhotoCount,
     });
+  });
+
+  // #1417: the order is applied by the server before it pages. Switching it has to start over from
+  // page 1, or the grid keeps the first page of the old order and appends the new order after it.
+  it('reloads the first page in the new order when the sort changes', async () => {
+    await renderPage([
+      makePerson({ id: 'named-z', name: 'Zoe', numberOfAssets: 99 }),
+      makePerson({ id: 'named-a', name: 'Alice', numberOfAssets: 1 }),
+    ]);
+    sdkMock.getAllPeople.mockResolvedValue({
+      people: [makePerson({ id: 'named-a', name: 'Alice', numberOfAssets: 1 })],
+      total: 1,
+      hidden: 0,
+      hasNextPage: false,
+    });
+
+    await userEvent.click(page.getByRole('button', { name: 'sort_people_most_photos' }));
+    await userEvent.click(page.getByRole('button', { name: 'name' }));
+
+    await vi.waitFor(() => {
+      expect(sdkMock.getAllPeople).toHaveBeenLastCalledWith({
+        withHidden: true,
+        withSharedSpaces: true,
+        page: 1,
+        size: PEOPLE_PAGE_SIZE,
+        $type: undefined,
+        sortBy: PeopleListSortBy.Name,
+      });
+    });
+    await vi.waitFor(() => expect(nameValues()).toEqual(['Alice']));
   });
 
   it('falls back to the default order when the stored preference is corrupt', async () => {
@@ -893,6 +925,7 @@ describe('Global people page', () => {
         withSharedSpaces: true,
         page: 2,
         size: PEOPLE_PAGE_SIZE,
+        sortBy: PeopleListSortBy.PhotoCount,
       });
     });
 
@@ -964,6 +997,7 @@ describe('Global people page', () => {
       withSharedSpaces: true,
       page: 3,
       size: PEOPLE_PAGE_SIZE,
+      sortBy: PeopleListSortBy.PhotoCount,
     });
     expect(nameInputs()).toHaveLength(4);
   });

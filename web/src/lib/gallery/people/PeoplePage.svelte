@@ -27,7 +27,11 @@
   import { getGlobalPersonHref, getGlobalPersonThumbnailUrl } from '#lib/utils/global-person-route.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { clearQueryParam } from '#lib/utils/navigation.ts';
-  import { peopleFilterToTypeParam as filterToTypeParam, resolvePeopleFilterBy } from '#lib/utils/people-filter.ts';
+  import {
+    peopleFilterToTypeParam as filterToTypeParam,
+    peopleSortToParam,
+    resolvePeopleFilterBy,
+  } from '#lib/utils/people-filter.ts';
   import { formatPeopleHeaderDescription } from '#lib/utils/people-statistics.ts';
   import { appendUniqueById, sortPeople } from '#lib/utils/people-utils.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
@@ -127,6 +131,7 @@
                   // Restoring scroll must page over the SAME filtered list the first page came
                   // from; without this, returning to a filtered grid appends unfiltered people.
                   $type: filterToTypeParam(peopleFilterBy),
+                  sortBy: peopleSortToParam(peopleSortBy),
                 });
               }),
             )
@@ -162,6 +167,7 @@
         page: nextPage,
         size: PEOPLE_PAGE_SIZE,
         $type: filterToTypeParam(peopleFilterBy),
+        sortBy: peopleSortToParam(peopleSortBy),
       });
       people = appendUniqueById(people, newPeople);
       if (nextPage !== null) {
@@ -316,8 +322,9 @@
   // control to get back to All.
   let hasPeopleControls = $derived(people.length > 0 || peopleFilterBy !== PeopleFilterBy.All);
 
-  const handleFilterChange = async (filterBy: PeopleFilterBy) => {
-    $peopleViewSettings.filterBy = filterBy;
+  // The filter and the order are both applied by the server before it pages (#1417), so changing
+  // either starts the list over from page 1.
+  const reloadFirstPage = async () => {
     loadingPage = true;
     try {
       const result = await getAllPeople({
@@ -325,7 +332,8 @@
         withSharedSpaces: true,
         page: 1,
         size: PEOPLE_PAGE_SIZE,
-        $type: filterToTypeParam(filterBy),
+        $type: filterToTypeParam(peopleFilterBy),
+        sortBy: peopleSortToParam(peopleSortBy),
       });
       people = result.people;
       listTotals = { total: result.total, hidden: result.hidden };
@@ -336,6 +344,16 @@
     } finally {
       loadingPage = false;
     }
+  };
+
+  const handleFilterChange = async (filterBy: PeopleFilterBy) => {
+    $peopleViewSettings.filterBy = filterBy;
+    await reloadFirstPage();
+  };
+
+  const handleSortChange = async (sortBy: PeopleSortBy) => {
+    $peopleViewSettings.sortBy = sortBy;
+    await reloadFirstPage();
   };
 
   const getPersonHref = (person: PersonResponseDto) => getGlobalPersonHref(person, Route.people());
@@ -501,7 +519,7 @@
           title={$t('sort_people_by')}
           options={peopleSortOptions}
           selectedOption={peopleSortBy}
-          onSelect={(sortBy) => ($peopleViewSettings.sortBy = sortBy)}
+          onSelect={(sortBy) => handlePromiseError(handleSortChange(sortBy))}
           render={(sortBy) => ({ title: peopleSortByNames[sortBy], icon: peopleSortIcons[sortBy] })}
         />
         <Button
