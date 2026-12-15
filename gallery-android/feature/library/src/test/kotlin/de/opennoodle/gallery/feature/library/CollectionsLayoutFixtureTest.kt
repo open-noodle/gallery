@@ -5,6 +5,7 @@ import de.opennoodle.gallery.core.model.Capabilities
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.core.model.grid.GridWidget
+import de.opennoodle.gallery.core.model.grid.TileFit
 import de.opennoodle.gallery.core.model.grid.WidgetSize
 import de.opennoodle.gallery.testing.FixtureCase
 import de.opennoodle.gallery.testing.Fixtures
@@ -16,6 +17,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -70,7 +72,7 @@ class CollectionsLayoutFixtureCoverageTest {
 /** Maps a `collections_layout` step onto the Kotlin code; the formats are in `fixtures/README.md`. */
 object CollectionsLayoutRunner : SuiteRunner {
   override val suite = "collections_layout"
-  override val functions = setOf("catalogue", "ids", "layoutOf", "layout")
+  override val functions = setOf("catalogue", "ids", "layoutOf", "layout", "tileFit")
   override val supportedTags = setOf("native-differs")
 
   private fun strings(list: List<String>) = JsonArray(list.map(::JsonPrimitive))
@@ -106,19 +108,26 @@ object CollectionsLayoutRunner : SuiteRunner {
       put("text", settings.layoutOf(input.getValue("owner").text()))
     }
     "layout" -> layout(input)
+    "tileFit" -> buildJsonObject {
+      fun n(key: String) = input.getValue(key).jsonPrimitive.double
+      fun i(key: String) = input.getValue(key).jsonPrimitive.int
+      val rows = TileFit.rows(i("count"), i("columns"), i("rows"), n("width"), n("height"), n("gap"), n("aspect"), input.getValue("stretch").jsonPrimitive.boolean)
+      put("rows", JsonArray(rows.map(::JsonPrimitive)))
+    }
     else -> error("no function $fn")
   }
 
   /** Android's rule: the lead shelf of the bar the step gives, on a server that has said what it can do. */
-  private fun context(pins: List<String>, hasSpaces: Boolean, bar: List<String>): CollectionsContext {
+  private fun context(pins: List<String>, hasSpaces: Boolean, bar: List<String>, notShown: Set<String> = emptySet()): CollectionsContext {
     val tabs = bar.map { if (it == "albums") Tab.Albums else if (it == "spaces") Tab.Spaces else error("no place '$it' in the bar") }
     val capabilities = Capabilities(if (hasSpaces) setOf(Capability.SharedSpaces) else emptySet(), loaded = true)
-    return CollectionsContext(pins, CollectionsContext.hasSpaces(capabilities), CollectionsContext.leadShelfOnly(tabs, capabilities))
+    return CollectionsContext(pins, CollectionsContext.hasSpaces(capabilities), CollectionsContext.leadShelfOnly(tabs, capabilities)) { it !in notShown }
   }
 
   private fun layout(input: JsonObject): JsonElement {
     var pins = texts(input["pins"])
     var bar = texts(input["bar"])
+    var notShown = emptySet<String>()
     val hasSpaces = input.getValue("hasSpaces").jsonPrimitive.boolean
     val introducedHidden = texts(input["introducedHidden"]).toSet()
     val catalogue = CollectionsCatalogue.widgets.map { (id, w) ->
@@ -126,7 +135,7 @@ object CollectionsLayoutRunner : SuiteRunner {
     }
     var layout = CollectionsLayout.read(input["text"]?.takeIf { it !is JsonNull }?.text(), pins, catalogue)
     val results = input.getValue("ops").jsonArray.map { it.jsonObject }.map { op ->
-      val c = context(pins, hasSpaces, bar)
+      val c = context(pins, hasSpaces, bar, notShown)
       fun id() = CollectionsWidgetId.of(op.getValue("id").text()) ?: error("no widget ${op["id"]}")
       fun drawn() = layout.drawn(c).map { "${it.id.wire}:${it.size.wire}" }
       fun pin() = op.getValue("pin").text()
@@ -171,6 +180,10 @@ object CollectionsLayoutRunner : SuiteRunner {
           bar = texts(op["bar"])
           JsonNull
         }
+        "setPinsNotShown" -> {
+          notShown = texts(op["pins"]).toSet()
+          JsonNull
+        }
         "hide" -> edit(layout.hide(id(), c))
         "restore" -> edit(layout.restore(id(), c))
         "resize" -> edit(layout.resize(id(), WidgetSize.of(op.getValue("size").text()) ?: error("no size ${op["size"]}"), c))
@@ -181,7 +194,7 @@ object CollectionsLayoutRunner : SuiteRunner {
         "unpin" -> pinsAfter(layout.unpin(pin(), c))
         "pin" -> {
           if (pin() !in pins) pins = pins + pin()
-          edit(layout.pinned(pin(), context(pins, hasSpaces, bar)))
+          edit(layout.pinned(pin(), context(pins, hasSpaces, bar, notShown)))
         }
         else -> error("no op $name")
       }

@@ -22,7 +22,9 @@ struct FixtureCoverageTests {
     Runner(file: "actions/appendix-b.json", test: "SelectionActionFixtureTests", functions: [], tags: []),
     Runner(
       file: "widget_grid/widget_grid.json", test: "WidgetGridFixtureTests",
-      functions: ["pack", "layout", "drawnSize", "spans", "rowTops", "frames", "landedCentres", "geometry"], tags: []
+      functions: [
+        "pack", "layout", "drawnSize", "spans", "rowTops", "frames", "landedCentres", "geometry", "spacingTops", "spacingColumns",
+      ], tags: []
     ),
     Runner(file: "actions/viewer-eligibility.json", test: "ViewerActionFixtureTests", functions: [], tags: []),
   ]

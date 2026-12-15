@@ -44,7 +44,7 @@ struct WidgetGridFixtureTests {
 
   @Test func theSuiteIsTheOneThisRunnerKnows() {
     #expect(Self.suite.format == 1)
-    #expect(Self.suite.cases.count == 21)
+    #expect(Self.suite.cases.count == 27)
     #expect(Self.suite.cases.allSatisfy { $0.tags.isEmpty && !$0.steps.isEmpty })
   }
 
@@ -90,9 +90,24 @@ struct WidgetGridFixtureTests {
         let expected = try #require(e["values"] as? [String: Any])
         #expect(Set(values.keys) == Set(expected.keys), "\(c.id)")
         for (key, value) in values { #expect(close(value, expected[key]), "\(c.id) \(key)") }
+      case "spacingTops":
+        let tops = spacing(i).tops(heights: (i["heights"] as! [Any]).map { ($0 as! NSNumber).doubleValue }, isBand: i["isBand"] as! [Bool])
+        #expect(close(tops, e["tops"]), "\(c.id)")
+      case "spacingColumns":
+        let g = spacing(i), width = (i["width"] as! NSNumber).doubleValue
+        let cells = (i["cells"] as! [[Int]]).flatMap { [g.x(column: $0[0], of: $0[2], width: width), g.width(columns: $0[1], of: $0[2], width: width)] }
+        #expect(close(cells, (e["cells"] as? [[Any]])?.flatMap { $0 }), "\(c.id)")
+        #expect(close([g.bandX, g.bandWidth(width)], [e["bandX"]!, e["bandWidth"]!]), "\(c.id)")
       default: Issue.record("no runner for \(s.fn)")
       }
     }
+  }
+
+  /// `{cell, gap, bandGap, lead, inset}`.
+  private func spacing(_ i: [String: Any]) -> GridSpacing {
+    let o = i["spacing"] as! [String: Any]
+    func n(_ key: String) -> Double { (o[key] as! NSNumber).doubleValue }
+    return GridSpacing(cell: n("cell"), gap: n("gap"), bandGap: n("bandGap"), lead: n("lead"), inset: n("inset"))
   }
 
   private func run(_ op: [String: Any], _ layout: inout Layout) throws -> Any? {

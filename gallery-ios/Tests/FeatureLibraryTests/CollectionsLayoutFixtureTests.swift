@@ -2,6 +2,7 @@ import CoreAPI
 import CoreModel
 import Foundation
 import Testing
+import UITimeline
 @testable import FeatureLibrary
 
 /// The Collections page's layout as `collections_layout.json` says it answers, shared with the Android app (which replays it
@@ -28,9 +29,19 @@ struct CollectionsLayoutFixtureTests {
     Case(id: $0["id"] as! String, tags: $0["tags"] as? [String] ?? [], steps: $0["steps"] as! [[String: Any]])
   }
 
+  /// `{"dataset": name}` stands for that dataset (the untouched page's drawn lists), as in the other fixtures' inputs.
+  static func resolve(_ value: Any?) -> Any? {
+    if let o = value as? [String: Any] {
+      if o.count == 1, let name = o["dataset"] as? String { return (json["datasets"] as? [String: Any])?[name] }
+      return o.mapValues { resolve($0) as Any }
+    }
+    if let a = value as? [Any] { return a.map { resolve($0) as Any } }
+    return value
+  }
+
   @Test func theSuiteIsTheOneThisRunnerKnows() {
     #expect(Self.json["format"] as? Int == 1 && Self.json["suite"] as? String == "collections_layout")
-    #expect(Self.cases.count == 29)
+    #expect(Self.cases.count == 37)
     #expect(Set(Self.cases.flatMap(\.tags)) == ["native-differs"], "the one tag this runner handles")
     // A case whose steps differ by platform is tagged so, and has a step for each.
     for c in Self.cases {
@@ -42,7 +53,7 @@ struct CollectionsLayoutFixtureTests {
 
   @Test(arguments: cases) func replay(_ c: Case) throws {
     for (n, step) in c.steps.enumerated() {
-      let input = try #require(step["input"] as? [String: Any]), expected = step["expected"] as? [String: Any]
+      let input = try #require(step["input"] as? [String: Any]), expected = Self.resolve(step["expected"]) as? [String: Any]
       if let platform = input["platform"] as? String, platform != "ios" { continue }
       switch step["fn"] as! String {
       case "catalogue":
@@ -72,6 +83,13 @@ struct CollectionsLayoutFixtureTests {
         #expect(same(settings.libraryLayout(of: input["owner"] as! String), expected?["text"]), "\(c.id) step \(n)")
       case "layout":
         try layout(c, n, input, try #require(expected?["results"] as? [Any]))
+      case "tileFit":
+        func number(_ key: String) -> Double { (input[key] as! NSNumber).doubleValue }
+        let rows = TileFit.rows(
+          count: input["count"] as! Int, maxColumns: input["columns"] as! Int, maxRows: input["rows"] as! Int,
+          width: number("width"), height: number("height"), gap: number("gap"), aspect: number("aspect"),
+          stretch: input["stretch"] as! Bool)
+        #expect(same(rows, expected?["rows"]), "\(c.id) step \(n)")
       default: Issue.record("no runner for \(step["fn"]!)")
       }
     }
@@ -80,6 +98,7 @@ struct CollectionsLayoutFixtureTests {
   private func layout(_ c: Case, _ n: Int, _ input: [String: Any], _ results: [Any]) throws {
     var pins = input["pins"] as! [String]
     var bar = Set((input["bar"] as! [String]).map { CollectionsSection(rawValue: $0)! })
+    var notShown: Set<String> = []
     let hasSpaces = input["hasSpaces"] as! Bool
     var catalogue = CollectionsCatalogue.widgets
     for (k, entry) in catalogue.enumerated() where (input["introducedHidden"] as? [String] ?? []).contains(entry.id.rawValue) {
@@ -89,7 +108,9 @@ struct CollectionsLayoutFixtureTests {
     let ops = input["ops"] as! [[String: Any]]
     #expect(ops.count == results.count, "\(c.id)")
     for (k, (op, expected)) in zip(ops, results).enumerated() {
-      let ctx = CollectionsContext(pins: pins, hasSpaces: hasSpaces, untouchedShown: CollectionsContext.shownBesideBar(bar))
+      let hidden = notShown
+      let ctx = CollectionsContext(
+        pins: pins, hasSpaces: hasSpaces, untouchedShown: CollectionsContext.shownBesideBar(bar), pinShown: { !hidden.contains($0) })
       func id() throws -> CollectionsWidgetID { try #require(CollectionsWidgetID(rawValue: op["id"] as! String)) }
       func drawn() -> [String] { layout.drawn(ctx).map { "\($0.id.rawValue):\($0.size.rawValue)" } }
       let pin = op["pin"] as? String
@@ -121,6 +142,7 @@ struct CollectionsLayoutFixtureTests {
         let again = CollectionsLayout.read(layout.toStore, pins: pins)
         got = again.grid.widgets == layout.grid.widgets && again.grid.hidden == layout.grid.hidden && again.touched == layout.touched
       case "setBar": bar = Set((op["bar"] as! [String]).map { CollectionsSection(rawValue: $0)! })
+      case "setPinsNotShown": notShown = Set(op["pins"] as! [String])
       case "hide": layout.hide(try id(), ctx)
       case "restore": layout.restore(try id(), ctx)
       case "resize": layout.resize(try id(), to: WidgetSize(rawValue: op["size"] as! String)!, ctx)
@@ -135,7 +157,8 @@ struct CollectionsLayoutFixtureTests {
         got = pins
       case "pin":
         if !pins.contains(pin!) { pins.append(pin!) }
-        layout.pinned(pin!, CollectionsContext(pins: pins, hasSpaces: hasSpaces, untouchedShown: CollectionsContext.shownBesideBar(bar)))
+        layout.pinned(
+          pin!, CollectionsContext(pins: pins, hasSpaces: hasSpaces, untouchedShown: CollectionsContext.shownBesideBar(bar), pinShown: { !hidden.contains($0) }))
       default: Issue.record("no op \(op["op"]!)")
       }
       #expect(same(got, expected), "\(c.id) step \(n) op \(k) \(op["op"]!): \(String(describing: got))")

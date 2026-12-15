@@ -1,7 +1,7 @@
 {
   "format": 1,
   "suite": "widget_grid",
-  "source": "gallery-ios/Tests/CoreModelTests/{WidgetGridLayoutTests,SearchLayoutGoldenTests}.swift",
+  "source": "gallery-ios/Tests/CoreModelTests/{WidgetGridLayoutTests,SearchLayoutGoldenTests,GridSpacingTests}.swift",
   "notes": "The widget grid's engine (#1425), shared by the Filters and Collections pages, written from the iOS build's test assertions; there is no exporter. Ids are those of the catalogue dataset: a, c, e are cells, b and d bands at Row, and 'pin:<any text>' a widget removed rather than hidden. An entry is [id, size]; a packed widget is 'id row,column CxR', with ' band' after a band. Grids are [width, columns, cell, gap]. See fixtures/README.md.",
   "datasets": {
     "catalogue": {
@@ -2893,6 +2893,259 @@
                 "b:row"
               ],
               true
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/GridSpacingTests.swift > aFirstCellRowStartsALeadDown",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "spacingTops",
+          "input": {
+            "spacing": {
+              "cell": 57,
+              "gap": 9,
+              "bandGap": 0,
+              "lead": 26,
+              "inset": 18
+            },
+            "heights": [
+              57,
+              57
+            ],
+            "isBand": [
+              false,
+              false
+            ]
+          },
+          "expected": {
+            "tops": [
+              26,
+              92
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/GridSpacingTests.swift > cellsUnderABandStandALeadBelowIt",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "spacingTops",
+          "input": {
+            "spacing": {
+              "cell": 57,
+              "gap": 9,
+              "bandGap": 0,
+              "lead": 26,
+              "inset": 18
+            },
+            "heights": [
+              100,
+              57,
+              57
+            ],
+            "isBand": [
+              true,
+              false,
+              false
+            ]
+          },
+          "expected": {
+            "tops": [
+              0,
+              126,
+              192
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/GridSpacingTests.swift > aBandUnderCellsStandsBandGapBelowThem",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "spacingTops",
+          "input": {
+            "spacing": {
+              "cell": 57,
+              "gap": 9,
+              "bandGap": 4,
+              "lead": 26,
+              "inset": 0
+            },
+            "heights": [
+              57,
+              80
+            ],
+            "isBand": [
+              false,
+              true
+            ]
+          },
+          "expected": {
+            "tops": [
+              26,
+              87
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/GridSpacingTests.swift > bandsAloneStackAsToday",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "spacingTops",
+          "input": {
+            "spacing": {
+              "cell": 57,
+              "gap": 9,
+              "bandGap": 0,
+              "lead": 26,
+              "inset": 18
+            },
+            "heights": [
+              120,
+              0,
+              104,
+              200
+            ],
+            "isBand": [
+              true,
+              true,
+              true,
+              true
+            ]
+          },
+          "expected": {
+            "tops": [
+              0,
+              120,
+              120,
+              224
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/GridSpacingTests.swift > cellsStandInsideTheInsetAndBandsSpanTheWidth",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "spacingColumns",
+          "input": {
+            "spacing": {
+              "cell": 57,
+              "gap": 9,
+              "bandGap": 0,
+              "lead": 26,
+              "inset": 18
+            },
+            "width": 393,
+            "cells": [
+              [
+                0,
+                1,
+                4
+              ],
+              [
+                2,
+                2,
+                4
+              ],
+              [
+                0,
+                4,
+                4
+              ]
+            ]
+          },
+          "expected": {
+            "cells": [
+              [
+                18,
+                82.5
+              ],
+              [
+                201,
+                174
+              ],
+              [
+                18,
+                357
+              ]
+            ],
+            "bandX": 0,
+            "bandWidth": 393
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/GridSpacingTests.swift > withoutInsetCellsFillTheWidth",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "spacingColumns",
+          "input": {
+            "spacing": {
+              "cell": 57,
+              "gap": 9,
+              "bandGap": 0,
+              "lead": 0,
+              "inset": 0
+            },
+            "width": 357,
+            "cells": [
+              [
+                1,
+                1,
+                4
+              ]
+            ]
+          },
+          "expected": {
+            "cells": [
+              [
+                91.5,
+                82.5
+              ]
+            ],
+            "bandX": 0,
+            "bandWidth": 357
+          }
+        },
+        {
+          "fn": "spacingTops",
+          "input": {
+            "spacing": {
+              "cell": 57,
+              "gap": 9,
+              "bandGap": 0,
+              "lead": 0,
+              "inset": 0
+            },
+            "heights": [
+              57,
+              57
+            ],
+            "isBand": [
+              false,
+              false
+            ]
+          },
+          "expected": {
+            "tops": [
+              0,
+              66
             ]
           }
         }

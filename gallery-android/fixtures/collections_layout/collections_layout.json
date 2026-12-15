@@ -1,8 +1,31 @@
 {
   "format": 1,
   "suite": "collections_layout",
-  "source": "gallery-ios/Tests/FeatureLibraryTests/{CollectionsLayoutTests,CollectionsLayoutStorageTests}.swift, gallery-ios/Tests/CoreAPITests/AppSettingsTests.swift",
+  "source": "gallery-ios/Tests/FeatureLibraryTests/{CollectionsLayoutTests,CollectionsLayoutStorageTests}.swift, gallery-ios/Tests/CoreAPITests/AppSettingsTests.swift, gallery-ios/Tests/FeatureLibraryTests/PinWidgetTests.swift, gallery-ios/Tests/UITimelineTests/TileFitTests.swift",
   "notes": "The Collections page's layout (#1425), written from the iOS build's test assertions; there is no exporter. Pin texts are placeholders (P1...): each app encodes its pages its own way, and the layout only compares them with libraryPins. 'bar' lists the sections whose place the bar shows; 'platform' marks a step for one app, whose rule for untouched Albums and Spaces differs (iOS: each while the bar lacks it; Android: only the lead shelf). See fixtures/README.md.",
+  "datasets": {
+    "defaults": [
+      "pinned:row",
+      "albums:medium",
+      "spaces:medium",
+      "favorites:tile",
+      "videos:tile",
+      "recentlyAdded:tile",
+      "people:medium",
+      "places:medium",
+      "memories:medium"
+    ],
+    "defaultsWithoutSpaces": [
+      "pinned:row",
+      "albums:medium",
+      "favorites:tile",
+      "videos:tile",
+      "recentlyAdded:tile",
+      "people:medium",
+      "places:medium",
+      "memories:medium"
+    ]
+  },
   "cases": [
     {
       "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > theCatalogueIsTodaysSectionsWithTheirSizes",
@@ -235,17 +258,9 @@
           },
           "expected": {
             "results": [
-              [
-                "pinned:row",
-                "albums:medium",
-                "spaces:medium",
-                "favorites:tile",
-                "videos:tile",
-                "recentlyAdded:tile",
-                "people:medium",
-                "places:medium",
-                "memories:medium"
-              ],
+              {
+                "dataset": "defaults"
+              },
               [],
               [],
               null,
@@ -288,16 +303,9 @@
           },
           "expected": {
             "results": [
-              [
-                "pinned:row",
-                "albums:medium",
-                "favorites:tile",
-                "videos:tile",
-                "recentlyAdded:tile",
-                "people:medium",
-                "places:medium",
-                "memories:medium"
-              ],
+              {
+                "dataset": "defaultsWithoutSpaces"
+              },
               [
                 "spaces"
               ]
@@ -341,16 +349,9 @@
           },
           "expected": {
             "results": [
-              [
-                "pinned:row",
-                "albums:medium",
-                "favorites:tile",
-                "videos:tile",
-                "recentlyAdded:tile",
-                "people:medium",
-                "places:medium",
-                "memories:medium"
-              ],
+              {
+                "dataset": "defaultsWithoutSpaces"
+              },
               [],
               [
                 0,
@@ -448,17 +449,9 @@
                 "memories:medium"
               ],
               null,
-              [
-                "pinned:row",
-                "albums:medium",
-                "spaces:medium",
-                "favorites:tile",
-                "videos:tile",
-                "recentlyAdded:tile",
-                "people:medium",
-                "places:medium",
-                "memories:medium"
-              ]
+              {
+                "dataset": "defaults"
+              }
             ]
           }
         },
@@ -526,16 +519,9 @@
                 "memories:medium"
               ],
               null,
-              [
-                "pinned:row",
-                "albums:medium",
-                "favorites:tile",
-                "videos:tile",
-                "recentlyAdded:tile",
-                "people:medium",
-                "places:medium",
-                "memories:medium"
-              ]
+              {
+                "dataset": "defaultsWithoutSpaces"
+              }
             ]
           }
         }
@@ -610,16 +596,9 @@
               [
                 "albums"
               ],
-              [
-                "pinned:row",
-                "albums:medium",
-                "favorites:tile",
-                "videos:tile",
-                "recentlyAdded:tile",
-                "people:medium",
-                "places:medium",
-                "memories:medium"
-              ],
+              {
+                "dataset": "defaultsWithoutSpaces"
+              },
               [
                 "spaces"
               ],
@@ -860,17 +839,9 @@
               null,
               null,
               [],
-              [
-                "pinned:row",
-                "albums:medium",
-                "spaces:medium",
-                "favorites:tile",
-                "videos:tile",
-                "recentlyAdded:tile",
-                "people:medium",
-                "places:medium",
-                "memories:medium"
-              ],
+              {
+                "dataset": "defaults"
+              },
               null,
               7
             ]
@@ -923,16 +894,9 @@
               null,
               null,
               [],
-              [
-                "pinned:row",
-                "albums:medium",
-                "favorites:tile",
-                "videos:tile",
-                "recentlyAdded:tile",
-                "people:medium",
-                "places:medium",
-                "memories:medium"
-              ],
+              {
+                "dataset": "defaultsWithoutSpaces"
+              },
               null,
               7
             ]
@@ -1237,17 +1201,9 @@
           },
           "expected": {
             "results": [
-              [
-                "pinned:row",
-                "albums:medium",
-                "spaces:medium",
-                "favorites:tile",
-                "videos:tile",
-                "recentlyAdded:tile",
-                "people:medium",
-                "places:medium",
-                "memories:medium"
-              ],
+              {
+                "dataset": "defaults"
+              },
               [],
               null,
               {
@@ -1333,16 +1289,9 @@
           },
           "expected": {
             "results": [
-              [
-                "pinned:row",
-                "albums:medium",
-                "favorites:tile",
-                "videos:tile",
-                "recentlyAdded:tile",
-                "people:medium",
-                "places:medium",
-                "memories:medium"
-              ],
+              {
+                "dataset": "defaultsWithoutSpaces"
+              },
               [
                 "spaces"
               ],
@@ -2161,17 +2110,9 @@
               null,
               null,
               null,
-              [
-                "pinned:row",
-                "albums:medium",
-                "spaces:medium",
-                "favorites:tile",
-                "videos:tile",
-                "recentlyAdded:tile",
-                "people:medium",
-                "places:medium",
-                "memories:medium"
-              ],
+              {
+                "dataset": "defaults"
+              },
               [
                 "P1",
                 "P2",
@@ -2229,16 +2170,9 @@
               null,
               null,
               null,
-              [
-                "pinned:row",
-                "albums:medium",
-                "favorites:tile",
-                "videos:tile",
-                "recentlyAdded:tile",
-                "people:medium",
-                "places:medium",
-                "memories:medium"
-              ],
+              {
+                "dataset": "defaultsWithoutSpaces"
+              },
               [
                 "P1",
                 "P2",
@@ -2380,17 +2314,9 @@
                 "P11",
                 "P12"
               ],
-              [
-                "pinned:row",
-                "albums:medium",
-                "spaces:medium",
-                "favorites:tile",
-                "videos:tile",
-                "recentlyAdded:tile",
-                "people:medium",
-                "places:medium",
-                "memories:medium"
-              ],
+              {
+                "dataset": "defaults"
+              },
               null
             ]
           }
@@ -2444,16 +2370,9 @@
                 "P11",
                 "P12"
               ],
-              [
-                "pinned:row",
-                "albums:medium",
-                "favorites:tile",
-                "videos:tile",
-                "recentlyAdded:tile",
-                "people:medium",
-                "places:medium",
-                "memories:medium"
-              ],
+              {
+                "dataset": "defaultsWithoutSpaces"
+              },
               null
             ]
           }
@@ -2980,6 +2899,303 @@
                 "P1"
               ]
             ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/PinWidgetTests.swift > theContextHidesAPinItsPageDoesNotShow",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"pin:P2\",\"size\":\"small\"},{\"id\":\"albums\",\"size\":\"medium\"}]}",
+            "pins": [
+              "P1",
+              "P2"
+            ],
+            "hasSpaces": false,
+            "bar": [],
+            "ops": [
+              {
+                "op": "drawnFirst",
+                "count": 3
+              },
+              {
+                "op": "setPinsNotShown",
+                "pins": [
+                  "P2"
+                ]
+              },
+              {
+                "op": "drawnHasPin"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "rowPins"
+              },
+              {
+                "op": "move",
+                "id": "people",
+                "to": 0
+              },
+              {
+                "op": "storedIds"
+              },
+              {
+                "op": "setPinsNotShown",
+                "pins": []
+              },
+              {
+                "op": "drawnFirst",
+                "count": 3
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "pinned:row",
+                "pin:P2:small",
+                "albums:medium"
+              ],
+              null,
+              false,
+              [],
+              [
+                "P1"
+              ],
+              null,
+              [
+                "people",
+                "pinned",
+                "pin:P2",
+                "albums",
+                "spaces",
+                "favorites",
+                "videos",
+                "recentlyAdded",
+                "places",
+                "memories"
+              ],
+              null,
+              [
+                "people:medium",
+                "pinned:row",
+                "pin:P2:small"
+              ]
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/UITimelineTests/TileFitTests.swift > fewFacesGrowIntoTheCard",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 4,
+            "columns": 4,
+            "rows": 3,
+            "width": 335,
+            "height": 205,
+            "gap": 8,
+            "aspect": 0.8,
+            "stretch": false
+          },
+          "expected": {
+            "rows": [
+              2,
+              2
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/UITimelineTests/TileFitTests.swift > aFullCardKeepsItsGrid",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 12,
+            "columns": 4,
+            "rows": 3,
+            "width": 335,
+            "height": 205,
+            "gap": 8,
+            "aspect": 0.8,
+            "stretch": false
+          },
+          "expected": {
+            "rows": [
+              4,
+              4,
+              4
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/UITimelineTests/TileFitTests.swift > fourCoversFillTwoByTwo",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 4,
+            "columns": 3,
+            "rows": 2,
+            "width": 335,
+            "height": 205,
+            "gap": 8,
+            "aspect": 1.3333333333333333,
+            "stretch": true
+          },
+          "expected": {
+            "rows": [
+              2,
+              2
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/UITimelineTests/TileFitTests.swift > twoCoversStandSideBySide",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 2,
+            "columns": 3,
+            "rows": 2,
+            "width": 335,
+            "height": 205,
+            "gap": 8,
+            "aspect": 1.3333333333333333,
+            "stretch": true
+          },
+          "expected": {
+            "rows": [
+              2
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/UITimelineTests/TileFitTests.swift > anOddLastItemTakesItsRow",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 3,
+            "columns": 2,
+            "rows": 2,
+            "width": 335,
+            "height": 205,
+            "gap": 8,
+            "aspect": 0.75,
+            "stretch": true
+          },
+          "expected": {
+            "rows": [
+              2,
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/UITimelineTests/TileFitTests.swift > oneItemIsTheWholeCard",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 1,
+            "columns": 4,
+            "rows": 3,
+            "width": 335,
+            "height": 205,
+            "gap": 8,
+            "aspect": 0.8,
+            "stretch": false
+          },
+          "expected": {
+            "rows": [
+              1
+            ]
+          }
+        },
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 1,
+            "columns": 3,
+            "rows": 2,
+            "width": 335,
+            "height": 205,
+            "gap": 8,
+            "aspect": 1.3333333333333333,
+            "stretch": true
+          },
+          "expected": {
+            "rows": [
+              1
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/UITimelineTests/TileFitTests.swift > moreThanTheCardHoldsIsItsGrid",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 20,
+            "columns": 3,
+            "rows": 2,
+            "width": 335,
+            "height": 205,
+            "gap": 8,
+            "aspect": 1.3333333333333333,
+            "stretch": true
+          },
+          "expected": {
+            "rows": [
+              3,
+              3
+            ]
+          }
+        },
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 0,
+            "columns": 3,
+            "rows": 2,
+            "width": 335,
+            "height": 205,
+            "gap": 8,
+            "aspect": 1.3333333333333333,
+            "stretch": true
+          },
+          "expected": {
+            "rows": []
           }
         }
       ]

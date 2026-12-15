@@ -60,7 +60,7 @@ clock): record twice and the diff is empty.
 - **Tags**: `fork` marks behaviour that exists only in Gallery (the list of what another core would need).
   `flutter-only` marks an expectation that holds for the Flutter app only. `native-differs` marks a deliberate difference.
   `native-undefined` marks Dart behaviour the native apps do not define.
-- `{"dataset": "name"}` inside an input stands for `datasets[name]`.
+- `{"dataset": "name"}` inside an input or an expected value stands for `datasets[name]`.
 - Dates: ISO-8601 UTC (`2026-01-05T00:00:00.000Z`), except the naive local calendar dates of `scroll_drain` (`yyyy-MM-ddTHH:mm:ss`,
   no zone, only year, month and day are compared). Enums are their Dart `name`. A missing key is an absent optional value; an
   explicit `null` is a present null (`collection_sort` spaces).
@@ -259,6 +259,8 @@ cell, gap]`. Numbers compare to 1e-9.
 | `frames` | `grid`, `rowHeights`, `items` (placed widgets) | `{frames: [[x, y, width, height]]}` |
 | `landedCentres` | `grid`, `entries`, `lifted`, `bandHeights` (`{id: height}`) | `{centres: [[x, y]]}` |
 | `geometry` | `grid`, `entries`, `lifted` (indexes) | `{values}`: `frame <id>` `[x, y, w, h, cx, cy]`, `landed <k>` flat `[x, y, ...]`, `pitch` |
+| `spacingTops` | `spacing` (`{cell, gap, bandGap, lead, inset}`, the Collections page's `GridSpacing`), `heights`, `isBand` (per row) | `{tops}` |
+| `spacingColumns` | `spacing`, `width`, `cells` (`[column, columns, of]`) | `{cells: [[x, width]], bandX, bandWidth}` |
 
 `layout` ops (each may give `columns`, default 4): queries `drawn` (`id:size`), `ids`, `stored`, `hidden`, `hiddenIds`, `edited`,
 `packed`, `inPackedOrder` (stored ids, layout unchanged), `position` (`[index, count]` or null), `nextSize`; moves answering true
@@ -279,13 +281,15 @@ server has no Spaces, the two apps answer alike, and such steps are shared.
 | `ids` | `raw` | `{ids}`: `section <name>`, `pin <text>` or null |
 | `layoutOf` | `libraryLayout`, `libraryLayoutOf`, `owner` | `{text}` that account reads (null: the untouched page) |
 | `layout` | `text` (stored `libraryLayout` or null), `pins` (`libraryPins`), `hasSpaces`, `bar` (sections whose place the bar shows), optional `platform`, `introducedHidden`, `ops` | `{results}` |
+| `tileFit` | `count`, `columns`, `rows` (the most), `width`, `height`, `gap`, `aspect`, `stretch` | `{rows}`: how many items each row holds (`TileFit.rows`) |
 
 `layout` queries: `drawn`, `drawnCount`, `drawnFirst` (`count`), `drawnHas` (`entry`), `drawnHasPin`, `hiddenIds`, `isNew`
 (catalogue order), `touched`, `rowPins`, `readable`, `edited`, `toStore`, `toStoreIsText`, `text`, `stored` (`{widgets, hidden,
 touched}`), `storedIds`, `storedHas` (`id`), `packed`, `packedRows`, `roundTrips` (reading `toStore` back with the same pins gives the
-same lists). Edits answer null: `setBar`, `hide`, `restore`, `resize`, `move`, `reset`, `place` (`pin`, `at`), `pin` (appends to the
+same lists). Edits answer null: `setBar`, `setPinsNotShown` (`pins` whose page is not here, as a deleted album's), `hide`, `restore`, `resize`, `move`, `reset`, `place` (`pin`, `at`), `pin` (appends to the
 pins, then the layout's rule for a pin added while the row is hidden); `putBack` (`pin`, `at`) and `unpin` (`pin`) answer the new
-`libraryPins`, which the following ops use.
+`libraryPins`, which the following ops use. The datasets `defaults` and `defaultsWithoutSpaces` are the untouched page's drawn
+list, with and without Spaces; an expected value names them as `{"dataset": …}`, so that a section added later changes one list.
 
 ## Kotlin runner
 

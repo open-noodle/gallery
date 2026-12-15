@@ -3,6 +3,7 @@ package de.opennoodle.gallery.testing
 import de.opennoodle.gallery.core.model.grid.GridEntry
 import de.opennoodle.gallery.core.model.grid.GridGeometry
 import de.opennoodle.gallery.core.model.grid.GridId
+import de.opennoodle.gallery.core.model.grid.GridSpacing
 import de.opennoodle.gallery.core.model.grid.GridIds
 import de.opennoodle.gallery.core.model.grid.GridWidget
 import de.opennoodle.gallery.core.model.grid.PackedGridItem
@@ -14,6 +15,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.doubleOrNull
@@ -30,7 +32,7 @@ import java.io.File
  */
 object WidgetGridRunner : SuiteRunner {
   override val suite = "widget_grid"
-  override val functions = setOf("pack", "layout", "drawnSize", "spans", "rowTops", "frames", "landedCentres", "geometry")
+  override val functions = setOf("pack", "layout", "drawnSize", "spans", "rowTops", "frames", "landedCentres", "geometry", "spacingTops", "spacingColumns")
 
   /** The fixture's widgets: a few letters, and `pin:` followed by any text. */
   data class Cell(override val wire: String, override val grid: GridWidget) : GridId {
@@ -123,7 +125,28 @@ object WidgetGridRunner : SuiteRunner {
       values["pitch"] = numbers(listOf(g.pitchX, g.pitchY))
       buildJsonObject { put("values", JsonObject(values)) }
     }
+    "spacingTops" -> buildJsonObject {
+      val tops = spacing(input).tops(input.getValue("heights").jsonArray.map { it.jsonPrimitive.double }, input.getValue("isBand").jsonArray.map { it.jsonPrimitive.boolean })
+      put("tops", numbers(tops))
+    }
+    "spacingColumns" -> buildJsonObject {
+      val s = spacing(input)
+      val width = input.getValue("width").jsonPrimitive.double
+      put("cells", JsonArray(input.getValue("cells").jsonArray.map { c ->
+        val (column, columns, of) = c.jsonArray.map { it.jsonPrimitive.int }
+        numbers(listOf(s.x(column, of, width), s.width(columns, of, width)))
+      }))
+      put("bandX", s.bandX)
+      put("bandWidth", s.bandWidth(width))
+    }
     else -> error("no function $fn")
+  }
+
+  /** `{cell, gap, bandGap, lead, inset}`. */
+  private fun spacing(input: JsonObject): GridSpacing {
+    val o = input.getValue("spacing").jsonObject
+    fun n(key: String) = o.getValue(key).jsonPrimitive.double
+    return GridSpacing(n("cell"), n("gap"), n("bandGap"), n("lead"), n("inset"))
   }
 
   private fun layout(input: JsonObject): JsonElement {
