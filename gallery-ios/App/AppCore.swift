@@ -328,6 +328,7 @@ final class AppCore: Sendable {
     if let widgets {
       widgets.start(foreground: base.foreground.isUp)
       background.alsoRun { _ in await widgets.refreshInBackground() }
+      widgets.follow(backup: backup.status) { account in try? await journal.lastAccepted(account) }
     }
     AppDelegate.connect(uploads)
     AppDelegate.connect(shared)

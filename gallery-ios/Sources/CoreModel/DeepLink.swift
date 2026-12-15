@@ -47,7 +47,7 @@ public enum DeepLinkParser {
       return RemoteId(space).map { .spacePerson(id, space: $0) }
     case "activity": return query["albumId"].flatMap { RemoteId($0) }.map { .albumActivity($0) }
     // The widgets' own (`specs/2026-12-15-native-widgets-design.md`, "Deep links").
-    case "backup": return .backup
+    case "backup": return query["now"] == "1" ? .backUpNow : .backup
     case "cleanup": return .cleanup
     case "search": return .search
     case "spaces": return .spaces

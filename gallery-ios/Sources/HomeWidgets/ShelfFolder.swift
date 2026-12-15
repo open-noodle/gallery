@@ -24,7 +24,7 @@ public struct ShelfFolder: Sendable {
   /// The photo frames' state (`WidgetState`), written by the extension.
   static let stateName = "widget-state.json"
   /// The `BackgroundUpload` extension's progress, which it writes itself: never the shelf, since both write whole files.
-  public static let uploadProgressName = "upload-progress.json"
+  public static let uploadProgressName = UploadProgress.fileName
   /// Files that are not pictures, which a prune keeps.
   static let declared: Set<String> = [shelfName, wishesName, languageName, stateName, uploadProgressName]
   /// The extension reads no more than this of a file it did not write.
@@ -38,7 +38,7 @@ public struct ShelfFolder: Sendable {
   public static func appGroup(_ id: String?) -> ShelfFolder? {
     guard let id, !id.isEmpty, !id.hasPrefix("$("),
           let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id) else { return nil }
-    return ShelfFolder(group.appendingPathComponent("widgets", isDirectory: true))
+    return ShelfFolder(group.appendingPathComponent(UploadProgress.folderName, isDirectory: true))
   }
 
   // Reading, in either process
@@ -164,7 +164,7 @@ public struct ShelfFolder: Sendable {
     }
   }
 
-  private func prepare() throws {
+  func prepare() throws {
     guard !FileManager.default.fileExists(atPath: url.path) else { return }
     try FileManager.default.createDirectory(
       at: url, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]

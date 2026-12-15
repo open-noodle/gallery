@@ -46,6 +46,8 @@ public enum Route: Hashable, Codable, Sendable {
   case partners
   case partner(RemoteId)
   case backup
+  /// The backup sheet, with a run started (the Backup widget's and control's Back up now).
+  case backUpNow
   /// The Library's search with its field ready, from a link: search is a button of the bar, not a page.
   case search
   /// Its pages have a stack of their own.
