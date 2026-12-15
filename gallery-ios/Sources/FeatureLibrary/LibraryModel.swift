@@ -212,6 +212,15 @@ public protocol LibraryTrash: Sendable {
     return shownPins.filter { pin in Pins.write([pin.0]).first.map(row.contains) ?? false }
   }
 
+  /// Whether the Pinned row is drawn: always in edit mode, where pins are dropped on it; otherwise while it has a pin to show,
+  /// or its "+" (something may be pinned here), unless every pin has a widget of its own on the page. A pin whose page is not
+  /// here still sits in the row, unseen: the row and its "+" stay, as before #1425.
+  public func drawsPinnedRow(isEditing: Bool) -> Bool {
+    if isEditing || !rowPins.isEmpty { return true }
+    let everyPinPlaced = !pins.isEmpty && layout.rowPins(layoutContext).isEmpty
+    return canPin && !services.isReadOnly() && !everyPinPlaced
+  }
+
   /// What may be pinned and is not, by name.
   public var candidates: [(Route, String)] {
     let s = services.strings

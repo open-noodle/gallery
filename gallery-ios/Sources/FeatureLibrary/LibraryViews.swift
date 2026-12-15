@@ -107,9 +107,7 @@ public struct PinnedRow: View {
     let all = model.rowPins
     let shown = arranged(all, isEditing)
     let canPin = model.canPin && !model.services.isReadOnly()
-    // Every pin on the page: no row out of edit mode. No pins at all: the "+" as today.
-    let allPlaced = all.isEmpty && !model.pins.isEmpty
-    if isEditing || !shown.isEmpty || (canPin && !allPlaced) {
+    if model.drawsPinnedRow(isEditing: isEditing) {
       VStack(alignment: .leading, spacing: 0) {
         ShelfTitle(tr(S.library_pinned))
         ScrollView(.horizontal, showsIndicators: false) {
