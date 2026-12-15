@@ -9,7 +9,7 @@ import UIMotion
 import UITimeline
 
 /// Memories over the bundled library, made as the prototype makes them: photos from around this day of earlier years. Launch
-/// arguments: -memories 1 (lane and list), -memstate local|failed|empty|saved|slow|none, -memopen N, -reduced 1.
+/// arguments: -memories 1 (lane and list), -memstate local|failed|empty|saved|slow|none|video (the first memory opens on a landscape video), -memopen N, -reduced 1.
 @MainActor @Observable final class Remembering {
   static let isOn = UserDefaults.standard.bool(forKey: "memories")
   let model: MemoriesModel
@@ -24,6 +24,7 @@ import UITimeline
     let account = t.account, state = UserDefaults.standard.string(forKey: "memstate") ?? ""
     var all = state == "empty" ? [] : Self.memories(account)
     if state == "long" { all = all.map { Self.longer($0) } }
+    if state == "video" { all = Self.videoFirst(account, all) }
     let source = FixedMemories(all, failsAfter: state == "failed" || state == "local" ? 0 : nil)
     let pictures = MemoryPictures { facts, purpose, side in
       if state == "none" { throw ImageError.unavailable }
@@ -103,6 +104,18 @@ import UITimeline
       ref: AssetRef(row: RowKey(low: Int64(row)), remote: RemoteId(high: 2, low: UInt64(row)))!, kind: fx.video ? .video : .image,
       createdAt: at, width: Int(fx.ratio * 1000), height: 1000, milliseconds: fx.video ? Int64(fx.ms) : nil, thumbHash: fx.hash, city: fx.city)
     return MemoryPhoto(facts, localDateTime: at)
+  }
+
+  /// The first memory starts on a landscape video (issue 1422).
+  private static func videoFirst(_ account: Account, _ all: [Memory]) -> [Memory] {
+    guard let first = all.first,
+      let row = (0..<account.src.count).first(where: { Fixtures.photos[Int(account.src[$0])].video && Fixtures.photos[Int(account.src[$0])].ratio > 1.1 })
+    else { return all }
+    guard let memory = Memory(
+      id: first.id, kind: first.kind, data: first.data, isSaved: first.isSaved, memoryAt: first.memoryAt,
+      photos: [photo(account, row)] + first.photos)
+    else { return all }
+    return [memory] + all.dropFirst()
   }
 
   /// A birthday with a name that takes three lines, and a day with more photos than marks fit.
