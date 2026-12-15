@@ -128,6 +128,13 @@ internal fun WidgetSettings.amongPeople(state: ConfigureState.Ready): WidgetSett
   else -> null
 }
 
+/** A Birthdays widget's: everyone's, the favorites', or a Space's that is listed or of a list not read yet; anything else is everyone's. */
+internal fun WidgetSettings.amongBirthdays(state: ConfigureState.Ready): WidgetSettings {
+  val chosen = choice as? PhotoChoice.Birthdays ?: return copy(choice = PhotoChoice.Birthdays(null))
+  val space = (chosen.of as? WidgetSource.Birthdays.Whose.Space)?.id ?: return this
+  return if (state.spaces == null || state.spaces.any { (it.choice as? PhotoChoice.Space)?.id == space }) this else copy(choice = PhotoChoice.Birthdays(null))
+}
+
 /** Whether [row] is found by [query], whatever its case and accents, by its name or its Space's. */
 internal fun ChoiceRow.matches(query: String): Boolean {
   val wanted = fold(query)
@@ -148,6 +155,7 @@ internal fun ConfigureScreen(
     WidgetKind.Pulse -> S.widget_pulse_title
     WidgetKind.Mosaic -> S.widget_mosaic_title
     WidgetKind.Person -> S.person
+    WidgetKind.Birthdays -> S.widget_birthdays_title
     else -> S.widget_photo_frame_title
   }
   LargePage(tr(title), onBack, modifier.semantics { testTagsAsResourceId = true }) {
@@ -169,6 +177,7 @@ internal fun ConfigureScreen(
             WidgetKind.Pulse -> Spaces(state, settings.amongSpaces(state), onChange, onDone, Modifier.page().weight(1f))
             WidgetKind.Mosaic -> Collections(state, settings.amongCollections(state), onChange, onDone, Modifier.page().weight(1f))
             WidgetKind.Person -> Collections(state, settings.amongPeople(state), onChange, onDone, Modifier.page().weight(1f), people = true)
+            WidgetKind.Birthdays -> Birthdays(state, settings.amongBirthdays(state), onChange, onDone, Modifier.page().weight(1f))
             else -> Ready(state, settings.among(state), onChange, onDone, Modifier.page().weight(1f))
           }
       }
@@ -277,6 +286,34 @@ private fun Spaces(state: ConfigureState.Ready, settings: WidgetSettings, onChan
     item("all") { Choice(tr(S.widget_all_spaces), null, settings.choice == PhotoChoice.Spaces, "spaces") { onChange(settings.copy(choice = PhotoChoice.Spaces)) } }
     if (rows.isNotEmpty()) item("heading") { GroupHeading(tr(S.spaces), Modifier.padding(start = 18.dp, end = 24.dp)) }
     items(rows, { it.choice.source.identity }) { row -> Choice(row.name, null, settings.choice == row.choice, row.tag) { onChange(settings.copy(choice = row.choice)) } }
+  }
+  MainButton(tr(S.save), onDone, Modifier.page().padding(horizontal = 24.dp, vertical = 12.dp).testTag("done"))
+}
+
+/** Everyone's, the favorites', then each Space's, found by a search. */
+@Composable
+private fun Birthdays(state: ConfigureState.Ready, settings: WidgetSettings, onChange: (WidgetSettings) -> Unit, onDone: () -> Unit, modifier: Modifier) {
+  var query by rememberSaveable { mutableStateOf("") }
+  val rows = state.spaces.orEmpty().filter { it.matches(query) }
+  fun choose(choice: PhotoChoice) = onChange(settings.copy(choice = choice))
+  LazyColumn(modifier.testTag("choices").selectableGroup()) {
+    item("search") {
+      OutlinedTextField(
+        query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp).testTag("search"), singleLine = true,
+        placeholder = { Text(tr(S.search)) }, leadingIcon = { Icon(Icons.Search, null) }, shape = CircleShape,
+      )
+    }
+    for (whose in listOf(null, WidgetSource.Birthdays.Whose.Favorites)) {
+      val choice = PhotoChoice.Birthdays(whose)
+      item(choice.source.identity) {
+        Choice(tr(if (whose == null) S.widget_birthdays_everyone else S.favorites), null, settings.choice == choice, choice.source.identity) { choose(choice) }
+      }
+    }
+    if (rows.isNotEmpty()) item("heading") { GroupHeading(tr(S.spaces), Modifier.padding(start = 18.dp, end = 24.dp)) }
+    items(rows, { it.choice.source.identity }) { row ->
+      val choice = PhotoChoice.Birthdays(WidgetSource.Birthdays.Whose.Space((row.choice as PhotoChoice.Space).id))
+      Choice(row.name, null, settings.choice == choice, row.tag) { choose(choice) }
+    }
   }
   MainButton(tr(S.save), onDone, Modifier.page().padding(horizontal = 24.dp, vertical = 12.dp).testTag("done"))
 }

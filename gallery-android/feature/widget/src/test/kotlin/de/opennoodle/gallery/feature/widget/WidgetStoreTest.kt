@@ -247,4 +247,18 @@ class WidgetStoreTest {
     store.keepOnly(setOf(3))
     assertEquals(emptySet<String>(), entries().keys)
   }
+
+  @Test
+  fun `a Birthdays widget keeps whose birthdays it shows, and an older one reads a choice it does not know as unknown, as it was`() {
+    val everyone = PhotoChoice.Birthdays(null)
+    val favorites = PhotoChoice.Birthdays(WidgetSource.Birthdays.Whose.Favorites)
+    val family = PhotoChoice.Birthdays(WidgetSource.Birthdays.Whose.Space(id(60)))
+    val written = listOf(everyone, favorites, family).map { Json.encodeToString(PhotoChoiceSerializer, it) }
+    assertEquals(listOf("""{"type":"birthdays"}""", """{"type":"birthdays","of":"favorites"}""", """{"type":"birthdays","space":"${id(60)}"}"""), written)
+    assertEquals(listOf(everyone, favorites, family), written.map { Json.decodeFromString(PhotoChoiceSerializer, it) })
+    assertEquals(listOf("birthdays", "birthdays:favorites", "birthdays:space:${id(60)}"), listOf(everyone, favorites, family).map { it.source.identity })
+    assertEquals(family, WidgetSource.of("birthdays:space:${id(60)}").choice)
+    val later = """{"type":"birthdays","of":"pets"}"""
+    assertEquals(PhotoChoice.Unknown(Json.parseToJsonElement(later)), Json.decodeFromString(PhotoChoiceSerializer, later))
+  }
 }

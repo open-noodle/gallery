@@ -132,7 +132,15 @@ class Widgets(
       val names = spaces()?.associate { it.id to it.name }.orEmpty()
       val list = withTimeoutOrNull(10.seconds) { people.first { it.origin != PeopleOrigin.Nowhere || it.error != null } } ?: return null
       if (list.origin == PeopleOrigin.Nowhere) return null
-      return list.people.map { ShelfPerson(it.ref.id, it.name, it.ref.space, it.ref.space?.let(names::get), it.birthDate, it.photos, it.updatedAt) }
+      return list.people.map { ShelfPerson(it.ref.id, it.name, it.ref.space, it.ref.space?.let(names::get), it.birthDate, it.photos, it.updatedAt, it.isFavorite, it.isPet) }
+    }
+
+    override suspend fun spacePeople(space: RemoteId): List<ShelfPerson>? {
+      val list = withTimeoutOrNull(10.seconds) {
+        collections.people.list(PeopleQuery(), space).first { it.origin != PeopleOrigin.Nowhere || it.error != null }
+      } ?: return null
+      if (list.origin == PeopleOrigin.Nowhere) return null
+      return list.people.map { ShelfPerson(it.ref.id, it.name, space, null, it.birthDate, it.photos, it.updatedAt, it.isFavorite, it.isPet) }
     }
 
     override suspend fun spacePersonPhotos(space: RemoteId, person: RemoteId): List<RemoteId>? {
@@ -159,6 +167,7 @@ class Widgets(
     library = library,
     mosaics = ::mosaicSources,
     people = ::personSources,
+    birthdays = ::birthdaySources,
   )
 
   private val refresher = WidgetRefresher(
@@ -225,6 +234,17 @@ class Widgets(
         midnight()
         return true
       }
+      // Who a Birthdays widget shows is the shelf's: written first where it has no list of theirs yet.
+      WidgetKind.Birthdays -> {
+        val account = accountKey
+        val written = (shelf.contents.value.of(account ?: "") as? ShelfContents.Ready)?.shelf
+        val source = (session.value as? SessionState.Active)?.session?.account?.let { store[id].settingsOf(it).choice.source }
+        val list = (source as? WidgetSource.Birthdays)?.let(BirthdaysPlanner::listOf)
+        if (account != null && (written == null || list != null && list !in written.birthdays)) write()
+        draw(setOf(id))
+        midnight()
+        return true
+      }
       // What they show is the shelf's: written first where there is none of this account's yet.
       WidgetKind.Pulse, WidgetKind.Backup -> {
         val account = accountKey
@@ -286,14 +306,14 @@ class Widgets(
         WidgetKind.Random -> listOf(store[id].settingsOf(account).choice.source)
         WidgetKind.Memories -> listOf(WidgetSource.Memories)
         // The facts of every Space are written anyway; a pulse has no photos of its own, and a mosaic's are facts too.
-        WidgetKind.Pulse, WidgetKind.Backup, WidgetKind.Mosaic, WidgetKind.Person -> emptyList()
+        WidgetKind.Pulse, WidgetKind.Backup, WidgetKind.Mosaic, WidgetKind.Person, WidgetKind.Birthdays -> emptyList()
       }
     }
     val spaced = placed.any { (id, kind) -> kind == WidgetKind.Pulse || kind == WidgetKind.Mosaic && store[id].settingsOf(account).choice is PhotoChoice.Space }
     if (background && spaced) withTimeoutOrNull(20.seconds) { spacesList.refresh() }
     writer.write(wanted)
     check(placed)
-    draw(placed.filterValues { it == WidgetKind.Pulse || it == WidgetKind.Mosaic || it == WidgetKind.Person }.keys)
+    draw(placed.filterValues { it == WidgetKind.Pulse || it == WidgetKind.Mosaic || it == WidgetKind.Person || it == WidgetKind.Birthdays }.keys)
     midnight()
   }
 
@@ -303,16 +323,33 @@ class Widgets(
     return boundWidgets(context).filterValues { it == WidgetKind.Person }.keys.mapTo(HashSet()) { store[it].settingsOf(account).choice.source }
   }
 
+  /** Whose birthdays the placed Birthdays widgets show. */
+  private fun birthdaySources(): Set<WidgetSource> {
+    val account = (session.value as? SessionState.Active)?.session?.account ?: return emptySet()
+    return boundWidgets(context).filterValues { it == WidgetKind.Birthdays }.keys.mapTo(HashSet()) { store[it].settingsOf(account).choice.source }
+  }
+
   /**
-   * Asks to be woken at the next local midnight while a placed person widget's birthday is up to a week ahead, when its words change
-   * ("tomorrow" becomes "today"); otherwise nothing is asked.
+   * Asks to be woken at the next local midnight while a placed widget's words change then: a Birthdays widget's always ("tomorrow"
+   * becomes "today", and who is next moves on), a person widget's while their birthday is up to a week ahead. Otherwise nothing is asked.
    */
   private fun midnight() {
-    val placed = boundWidgets(context).filterValues { it == WidgetKind.Person }.keys
+    val placed = boundWidgets(context).filterValues { it in Midnight.KINDS }
     val account = (session.value as? SessionState.Active)?.session?.account
     val contents = account?.let { shelf.contents.value.of(it.local) }
     val now = clock()
-    val next = if (contents == null) null else placed.mapNotNull { PersonPlanner.plan(store[it].settingsOf(account).choice.source, contents, WidgetRefresher.SMALL, now).next }.minOrNull()
+    val next = if (contents == null) {
+      null
+    } else {
+      placed.mapNotNull { (id, kind) ->
+        val source = store[id].settingsOf(account).choice.source
+        when (kind) {
+          WidgetKind.Person -> PersonPlanner.plan(source, contents, WidgetRefresher.SMALL, now).next
+          WidgetKind.Birthdays -> BirthdaysPlanner.plan(source, contents, WidgetRefresher.SMALL, now).next
+          else -> null
+        }
+      }.minOrNull()
+    }
     Midnight.arm(context, next)
   }
 
@@ -416,6 +453,8 @@ class Widgets(
         .collect { refreshAll { it.shown == null && it.without == NoPhoto.Unreachable } }
     }
     recheck()
+    // The alarm may be lost: a phone started, or an app updated, before any widget's work ran again.
+    midnight()
     scope.launch { followBackup() }
     scope.launch {
       gone().collect { assets ->
@@ -542,4 +581,5 @@ internal fun receiverOf(kind: WidgetKind): Class<out GlanceAppWidgetReceiver> = 
   WidgetKind.Backup -> BackupWidgetReceiver::class.java
   WidgetKind.Mosaic -> MosaicWidgetReceiver::class.java
   WidgetKind.Person -> PersonWidgetReceiver::class.java
+  WidgetKind.Birthdays -> BirthdaysWidgetReceiver::class.java
 }
