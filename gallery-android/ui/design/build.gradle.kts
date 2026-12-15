@@ -21,7 +21,7 @@ val compileTranslations = tasks.register<CompileTranslations>("compileTranslatio
   localesDart = repo.file("mobile/lib/constants/locales.dart")
   packageName = "de.opennoodle.gallery.ui.design.strings"
   // Names and descriptions of the widgets, in the launcher; what the system lists the app as for files of other apps.
-  systemStrings = listOf("intent_upload_to_app", "intent_view_in_app", "memory_type_on_this_day_description", "widget_on_this_day", "widget_backup_description", "widget_backup_tile", "widget_backup_title", "widget_photo_frame_description", "widget_photo_frame_title", "widget_pulse_description", "widget_pulse_title", "widget_mosaic_description", "widget_mosaic_title")
+  systemStrings = listOf("intent_upload_to_app", "intent_view_in_app", "memory_type_on_this_day_description", "widget_on_this_day", "widget_backup_description", "widget_backup_tile", "widget_backup_title", "widget_photo_frame_description", "widget_photo_frame_title", "widget_pulse_description", "widget_pulse_title", "widget_mosaic_description", "widget_mosaic_title", "person", "widget_person_description")
   assets = layout.buildDirectory.dir("i18n/assets")
   resources = layout.buildDirectory.dir("i18n/res")
   kotlin = layout.buildDirectory.dir("i18n/kotlin")

@@ -51,6 +51,7 @@ internal fun WidgetText.text(strings: Strings, now: Long): String {
     name to when (value) {
       is WidgetTime -> ago(value.at, now, strings.locale.locale)
       is WidgetDay -> day(value.at, now, strings.locale.locale)
+      is WidgetWeekday -> Instant.ofEpochMilli(value.at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("EEEE", strings.locale.locale))
       else -> value
     }
   }
@@ -118,6 +119,8 @@ internal fun StatusMessageView(strings: Strings?, message: StatusMessage?, icon:
           StatusMessage.AlbumMissing -> S.widget_album_missing
           StatusMessage.AlbumEmpty -> S.widget_album_empty
           StatusMessage.SpaceEmpty -> S.widget_space_empty
+          StatusMessage.PersonMissing -> S.widget_person_missing
+          StatusMessage.PersonEmpty -> S.widget_person_empty
         },
       ),
       GlanceModifier.semantics { testTag = "message" },

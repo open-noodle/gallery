@@ -20,8 +20,10 @@ class WidgetManifestTest {
   @Test
   fun `launchers remember these names`() {
     assertEquals(
-      listOf(".RandomWidgetReceiver", ".MemoriesWidgetReceiver", ".PulseWidgetReceiver", ".BackupWidgetReceiver", ".MosaicWidgetReceiver"), receivers.map { it.getAttribute("android:name") },
+      listOf(".RandomWidgetReceiver", ".MemoriesWidgetReceiver", ".PulseWidgetReceiver", ".BackupWidgetReceiver", ".MosaicWidgetReceiver", ".PersonWidgetReceiver", ".MidnightReceiver"),
+      receivers.map { it.getAttribute("android:name") },
     )
+    assertEquals("de.opennoodle.gallery.feature.widget.PersonWidgetReceiver", PersonWidgetReceiver::class.java.name)
     assertEquals("de.opennoodle.gallery.feature.widget.PulseWidgetReceiver", PulseWidgetReceiver::class.java.name)
     assertEquals("de.opennoodle.gallery.feature.widget.BackupWidgetReceiver", BackupWidgetReceiver::class.java.name)
     assertEquals("de.opennoodle.gallery.feature.widget.MosaicWidgetReceiver", MosaicWidgetReceiver::class.java.name)
@@ -34,7 +36,7 @@ class WidgetManifestTest {
 
   @Test
   fun `two cells by two, and every way larger`() {
-    for (name in listOf("random", "memories", "pulse", "backup", "mosaic")) {
+    for (name in listOf("random", "memories", "pulse", "backup", "mosaic", "person")) {
       val widget = xml("res/xml/${name}_widget.xml")
       fun of(attribute: String) = widget.getAttribute("android:$attribute")
       assertEquals(listOf("110dp", "110dp", "110dp", "110dp"), listOf("minWidth", "minHeight", "minResizeWidth", "minResizeHeight").map(::of))
@@ -62,6 +64,16 @@ class WidgetManifestTest {
     assertEquals("" to "", backup.getAttribute("android:configure") to backup.getAttribute("android:widgetFeatures"))
     val mosaic = xml("res/xml/mosaic_widget.xml")
     assertEquals("an album or a Space is chosen first", WidgetConfigureActivity::class.java.name to "reconfigurable", mosaic.getAttribute("android:configure") to mosaic.getAttribute("android:widgetFeatures"))
+    val person = xml("res/xml/person_widget.xml")
+    assertEquals("a person is chosen first", WidgetConfigureActivity::class.java.name to "reconfigurable", person.getAttribute("android:configure") to person.getAttribute("android:widgetFeatures"))
+  }
+
+  @Test
+  fun `the midnight alarm reaches only the app`() {
+    val midnight = receivers.single { it.getAttribute("android:name") == ".MidnightReceiver" }
+    assertEquals("false", midnight.getAttribute("android:exported"))
+    assertEquals(0, midnight.getElementsByTagName("intent-filter").length)
+    assertEquals("de.opennoodle.gallery.feature.widget.MidnightReceiver", MidnightReceiver::class.java.name)
   }
 
   @Test

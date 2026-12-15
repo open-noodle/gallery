@@ -32,7 +32,10 @@ class WidgetShelfTest {
   private val shelf by lazy { WidgetShelf(folder) }
   private val library = FakeLibrary()
   private val mosaics = HashSet<WidgetSource>()
-  private val writer by lazy { ShelfWriter(sessions, shelf, photos, server, { albums.toList() }, { "$it years ago" }, { today }, ::now, library = library, mosaics = { mosaics.toSet() }) }
+  private val persons = HashSet<WidgetSource>()
+  private val writer by lazy {
+    ShelfWriter(sessions, shelf, photos, server, { albums.toList() }, { "$it years ago" }, { today }, ::now, library = library, mosaics = { mosaics.toSet() }, people = { persons.toSet() })
+  }
 
   private fun write(vararg wanted: WidgetSource) = blocking { writer.write(wanted.toSet()) }
   private val written get() = (shelf.contents.value as ShelfContents.Ready).shelf
@@ -320,5 +323,70 @@ class WidgetShelfTest {
     mosaics += WidgetSource.Album(id(50))
     write()
     assertEquals(emptyList<ShelfPhoto>(), written.facts.getValue("album:${id(50)}").newest)
+  }
+
+  // Batch 2: person
+
+  private val day = 24 * 60 * 60 * 1000L
+
+  @Test
+  fun `a person a widget is set to gets their name, count, birthday and face, their newest photos by date taken and how many came this week, as the People page shows them`() {
+    persons += WidgetSource.Person(mia)
+    library.spaces = emptyList()
+    library.people = listOf(ShelfPerson(mia, "Mia", birthDate = LocalDate.of(2022, 3, 14), photos = 342, updatedAt = 77), ShelfPerson(tom, "Tom"))
+    photos.people[mia] = listOf(
+      photo(1, uploadedAt = now() - 30 * day), photo(2, uploadedAt = now() - 6 * day, owner = ben), photo(3, uploadedAt = now() - 1 * day),
+      photo(4, uploadedAt = now() - 8 * day), photo(5, uploadedAt = now(), visibility = AssetVisibility.Archive),
+      photo(6, uploadedAt = now() - 2 * day, visibility = AssetVisibility.Locked),
+    )
+    photos.people[tom] = listOf(photo(9, uploadedAt = now()))
+    write()
+    assertEquals(listOf("people"), library.asked)
+    val facts = written.facts.getValue("person:$mia")
+    assertEquals(Triple("Mia", 342, "2022-03-14"), Triple(facts.name, facts.count, facts.birthDate))
+    assertEquals("in the timeline, whoever's, uploaded in the last 7 days", 2, facts.addedThisWeek)
+    assertEquals("newest taken first, archived and locked left out", listOf(4, 3, 2, 1), facts.recent?.map { it.id.low.toInt() })
+    assertEquals("asset?id=${id(4)}&in=person:$mia", facts.recent?.first()?.link)
+    assertEquals(ShelfWriter.faceOf(mia, 77), facts.face)
+    assertEquals(77L, faceVersion(facts.face!!))
+    assertNull("no widget is set to Tom", written.facts["person:$tom"])
+    assertNull("a person's photos are facts, not a set", ids(WidgetSource.Person(mia)))
+  }
+
+  @Test
+  fun `a Space person's facts take the server's photo list, asked once a write even with a frame of them too, and leaving the Space takes them away`() {
+    spaceAndPeople()
+    library.people = listOf(ShelfPerson(tom, "Tom", space, "Climbing crew", LocalDate.of(2019, 12, 1), 12))
+    val placed = WidgetSource.SpacePerson(space, tom)
+    persons += placed
+    photos.elsewhere += listOf(photo(20, owner = ben, uploadedAt = now() - 2 * day), photo(21, owner = ben, uploadedAt = now() - 9 * day), photo(22, owner = ben, visibility = AssetVisibility.Locked))
+    library.spacePeople[space to tom] = listOf(id(20), id(21), id(22), id(23))
+    write(placed)
+    assertEquals(listOf("people", "space person ${tom.low}"), library.asked)
+    val facts = written.facts.getValue("space-person:$space:$tom")
+    assertEquals(Triple("Tom", 12, "2019-12-01"), Triple(facts.name, facts.count, facts.birthDate))
+    assertEquals(1, facts.addedThisWeek)
+    assertEquals(listOf(21, 20), facts.recent?.map { it.id.low.toInt() })
+    assertEquals(ShelfWriter.faceOf(tom, null), facts.face)
+    library.spacePeople[space to tom] = null
+    write()
+    assertEquals("without the server the photos stay", listOf(21, 20), written.facts.getValue("space-person:$space:$tom").recent?.map { it.id.low.toInt() })
+    library.spaces = emptyList()
+    write()
+    assertNull("left: nothing of them stays", written.facts["space-person:$space:$tom"])
+  }
+
+  @Test
+  fun `a person hidden since has no facts, and without the People list what was known stays`() {
+    persons += WidgetSource.Person(mia)
+    library.people = listOf(ShelfPerson(mia, "Mia", birthDate = LocalDate.of(2022, 3, 14), photos = 3))
+    photos.people[mia] = listOf(photo(1, uploadedAt = now()))
+    write()
+    library.people = null
+    write()
+    assertEquals("Mia" to "2022-03-14", written.facts.getValue("person:$mia").let { it.name to it.birthDate })
+    library.people = emptyList()
+    write()
+    assertNull(written.facts["person:$mia"])
   }
 }
