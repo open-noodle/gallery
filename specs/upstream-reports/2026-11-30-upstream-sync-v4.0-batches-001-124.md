@@ -375,3 +375,36 @@ no workflow runs it. Mobile (#1397) and the native apps are left to CI.
 
 The RC was rebuilt as `rolling-v40-rc6` from `62b7966d56f`, because `rolling-v40-rc5` predates the web fix. The revert
 gate passed on rc5 (no fork migration or schema change after it).
+
+#### Native apps on v4 (2026-12-15, `5dd6dc5b078`..`c60a07cc33c`)
+
+The fork sync brought #1393's native apps and their shared fixtures onto rolling for the first time.
+Neither app knew upstream v4:
+
+- **Fixtures** (`5dd6dc5b078`): the Dart exporters gained payload kinds for `AlbumV3` (immich-30893) and
+  `SyncPendingResetV1` (immich-32812); re-recorded (backup SQL from immich-33320, viewer table from
+  immich-33001).
+- **Album sort strings** (`92deedcefec`): immich-32822 removed `library_page_sort_*`; both apps use
+  `sort_title` / `sort_items` / `sort_modified` / `sort_created` like Flutter. No other native key went missing.
+- **Ports** (Android `7aaa62b4589`, iOS `a11fa7f6e29`): `AlbumV3` + `remote_album.is_pinned` (Android schema 10,
+  iOS Schema8); `AlbumsV3` / `PendingResetV1` requested from server feature level 4 / 3, as Flutter
+  (released Gallery reports 2, rolling 5); View in timeline for deep-link origins; both client generators
+  read OpenAPI 3.1 nullable forms (v4's spec moved to 3.1; Android had ~400 fields generated non-null).
+  Two Roborazzi pictures re-recorded for upstream's German rewording (immich-33357).
+- **iOS deep links** (`c60a07cc33c`): iOS opened linked photos with origin `.main`, so the new rule never
+  applied; found on the simulator.
+- **Flake** (`e629d8dd39d`): `LiveMemoriesTest` counted before its own collector saw the lane (1/200 under
+  load, pre-existing); 400/400 after.
+- Mutation checks: the unnull handling, both request gates and the deep-link rule each fail their test when reverted.
+
+**Device runs** (emulator `gna_v4check`, simulator `v4check_ios`) against a `rolling-v40-rc6` server
+(feature level 5) and a v5.11.1 server (level 2): pinning round trip, request gating (no 400 on v5.11.1),
+OCR-only pending reset, deep-link View in timeline, nullable screens and sort labels all pass in both apps
+after `c60a07cc33c`. Null album descriptions / person names never reached a screen (the server sends `""`).
+
+**Upstream bug, not fixed here:** acking only `SyncPendingResetV1` returns 500. `SyncService.setAcks`
+calls `upsertAll([])`, an insert with no columns (same on `upstream/main`). The reset is applied before the
+error and the apps (and Flutter) recover on the next sync. Candidate upstream report.
+
+**Owed:** pinning UI (pin action, pinned-first order) in both native apps; iOS has no equivalent of
+immich-33320's unsupported-file skip; both parity ledgers are out of sync with the new Dart tests (warning).
