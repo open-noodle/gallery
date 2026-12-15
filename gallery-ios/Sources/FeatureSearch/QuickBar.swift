@@ -63,11 +63,12 @@ struct QuickFilterBar: View {
         .font(.system(size: on ? 22 : 18, weight: .semibold))
         .foregroundStyle(on ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
         .frame(width: Self.side, height: Self.side)
-        .overlay(alignment: .topTrailing) { if on { badge(bar.elsewhere) } }
         .contentShape(.circle)
     }
     .buttonStyle(.plain)
     .zoomSource(SearchSheet.filters, in: zoom, radius: Self.side / 2)
+    // Outside the zoom's round clip, which cut it in half (issue 1420), and inside the button's square, so inside the bar.
+    .overlay(alignment: .topTrailing) { if on { badge(bar.elsewhere) } }
     .accessibilityLabel(tr(S.filters))
     .accessibilityValue(on ? tr(S.active_count, ["count": .number(bar.elsewhere)]) : "")
     .accessibilityIdentifier("search-filters")
@@ -84,6 +85,11 @@ struct QuickFilterBar: View {
     } label: {
       look(widget, shown, filters)
         .frame(width: Self.side, height: Self.side)
+        .overlay(alignment: .topTrailing) {
+          // With more than one face chosen, a badge counts them all.
+          let count = widget.tokens(filters).count
+          if shown.isActive, widget.activeFace(filters) != nil, count >= 2 { badge(count) }
+        }
         .contentShape(.circle)
     }
     .buttonStyle(.plain)
@@ -104,12 +110,10 @@ struct QuickFilterBar: View {
   @ViewBuilder private func look(_ widget: SearchWidget, _ shown: SearchWidgetState, _ filters: SearchFilters) -> some View {
     let rgb = accent.rgb(scheme)
     if shown.isActive, let face = widget.activeFace(filters) {
-      // The first chosen face, ringed in the accent; with more chosen, a badge counts them all.
-      let count = widget.tokens(filters).count
+      // The first chosen face, ringed in the accent; with more chosen, a badge counts them all (`icon`).
       FaceCircle(model: model, profile: face, side: 30)
         .padding(2.5)
         .overlay(Circle().strokeBorder(.tint, lineWidth: 2.5))
-        .overlay(alignment: .topTrailing) { if count >= 2 { badge(count).offset(x: 6, y: -6) } }
     } else if shown.isActive {
       Circle().fill(.tint)
         .overlay {
@@ -121,11 +125,16 @@ struct QuickFilterBar: View {
     }
   }
 
+  /// In the top trailing corner of a button's square, a little in from its edges: whole, and inside the bar's glass, whatever
+  /// the number and the text size.
   private func badge(_ n: Int) -> some View {
     Text("\(n)").font(.caption2.weight(.bold)).monospacedDigit()
       .foregroundStyle(Color.on(rgb: accent.rgb(scheme)))
       .padding(.horizontal, 4).frame(minWidth: 17, minHeight: 17)
       .background(Capsule().fill(.tint))
+      .fixedSize()
+      .padding(2)
+      .allowsHitTesting(false)
       .transition(.scale.combined(with: .opacity))
       .animation(policy.move(Motion.bouncy), value: n)
       .accessibilityHidden(true)

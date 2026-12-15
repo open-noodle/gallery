@@ -130,6 +130,7 @@ fun SearchBar(model: SearchModel, onClose: () -> Unit, modifier: Modifier = Modi
 internal fun SearchBar(model: SearchModel, onClose: () -> Unit, ui: TypingUi, modifier: Modifier = Modifier, selected: Int = 0) {
   val words = Words(LocalStrings.current)
   val text by ui.model.text.collectAsStateWithLifecycle()
+  val state by model.state.collectAsStateWithLifecycle()
   val keys = LocalSoftwareKeyboardController.current
   val focus = LocalFocusManager.current
   val colors = MaterialTheme.colorScheme
@@ -172,8 +173,14 @@ internal fun SearchBar(model: SearchModel, onClose: () -> Unit, ui: TypingUi, mo
       Row(Modifier.padding(start = 16.dp, end = 4.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Icon(Icons.Search, null, tint = colors.onSurface)
         TypingField(model, ui, selected, ::hide, Modifier.weight(1f))
-        // Clears the text, never the filters.
-        if (text.isNotEmpty()) RoundButton(Icons.Close, words.clearAll, "search-clear-text") { ui.model.type("") }
+        // The text and every filter, in one tap: the way to start the search over (issue 1420). The round button beside the field
+        // closes search.
+        if (text.isNotEmpty() || !state.isEmpty) {
+          RoundButton(Icons.Close, words.clearAll, "search-clear-text") {
+            ui.model.type("")
+            model.update { SearchState() }
+          }
+        }
       }
     }
     Surface(Modifier.size(56.dp), CircleShape, colors.surfaceContainerHigh, shadowElevation = 9.dp, border = ring()) {

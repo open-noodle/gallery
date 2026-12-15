@@ -111,6 +111,13 @@ public final class ListSearchModel {
     current?.set(q)
   }
 
+  /// The field's ✕: every token goes, in one change.
+  public func removeAll() {
+    var q = query
+    for token in tokens { q.remove(token.id) }
+    current?.set(q)
+  }
+
   /// Return: "@" with one person left picks them, and the keyboard stays; otherwise the keyboard goes. True when it goes.
   @discardableResult public func submit() -> Bool {
     if query.people != nil {
