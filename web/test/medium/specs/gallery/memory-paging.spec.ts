@@ -79,4 +79,13 @@ test('a link to a memory beyond the loaded pages opens it without loading every 
   await expect(page.getByTestId('memory-viewer')).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/memories/${old.id}`));
   expect(sizes(api.searchMemories.calls).filter((size) => size === undefined || size > 48)).toEqual([]);
+
+  // It sits among its real neighbours, not after the last memory loaded so far: the pages up to it
+  // are loaded, rather than only guessing its place.
+  const viewer = page.getByTestId('memory-viewer');
+  await expect(viewer.getByRole('link', { name: 'previous_memory', exact: true })).toHaveAttribute(
+    'href',
+    new RegExp(memories[109].id),
+  );
+  await expect(viewer.locator(`a[href^="/memories/${memories[111].id}"]`).first()).toBeVisible();
 });
