@@ -264,6 +264,70 @@ final class CollectionsEditTests: XCTestCase {
     }
   }
 
+  /// Given People at large in edit mode, its handle in the screen's middle, when the handle is dragged down four rows (on the
+  /// phone into the bottom edge, where the page scrolls on) and held, then People is extra large; dragged back up as far
+  /// from lower down, large again. Reset then leaves today's page for the next test.
+  func testAHandleDragTakesPeopleToExtraLargeAndBack() throws {
+    let server = try server()
+    var settings = Self.kept() ?? ["whatsNewSeen": "99.0.0"]
+    settings["libraryLayout"] =
+      #"{"hidden":[],"touched":[],"v":1,"widgets":[{"id":"pinned","size":"row"},{"id":"albums","size":"medium"},"#
+      + #"{"id":"spaces","size":"medium"},{"id":"quick","size":"row"},{"id":"people","size":"large"},"#
+      + #"{"id":"places","size":"medium"},{"id":"memories","size":"medium"}]}"#
+    settings["libraryLayoutOf"] = nil
+    let json = String(decoding: try JSONSerialization.data(withJSONObject: settings), as: UTF8.self)
+    let quoted = "\"" + json.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+    app.launchArguments = ["-settings", quoted]
+    app.launchWhole()
+    signIn(server)
+    tab("Albums")
+    tab("Spaces")
+    tab("Collections")
+    let edit = id("collections-edit")
+    XCTAssertTrue(edit.waitToExist(timeout: 15), "Edit beside the account's picture")
+    edit.tap()
+    XCTAssertTrue(id("collections-done").waitToExist(timeout: 5), "in edit mode")
+    let handle = reach("resize-people")
+    place(handle, at: 0.55)
+    XCTAssertEqual(handle.value as? String, "Large, 4 by 4")
+    resize(handle, rows: 4)
+    XCTAssertEqual(handle.value as? String, "Extra Large, 4 by 10", "dragged down four rows")
+    shot("edit-xlarge-dragged")
+    reach("resize-people")
+    place(handle, at: 0.75)
+    resize(handle, rows: -4)
+    XCTAssertEqual(handle.value as? String, "Large, 4 by 4", "and back up")
+
+    // Today's page again, for the next test.
+    reach("collections-reset").tap()
+    let confirm = app.buttons["Reset Layout"].firstMatch
+    XCTAssertTrue(confirm.waitToExist(timeout: 5), "Reset asks first")
+    confirm.tap()
+    settleScreen(1)
+    id("collections-done").tap()
+  }
+
+  /// Scrolls until the element's middle is about `fraction` of the way down the screen, or as near as the page scrolls.
+  private func place(_ element: XCUIElement, at fraction: CGFloat) {
+    for _ in 0..<8 {
+      let off = min(max(element.frame.midY / app.frame.height - fraction, -0.3), 0.3)
+      guard abs(off) > 0.04 else { break }
+      // Slowly, and held at the end: no fling past the place.
+      let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5 + off / 2))
+      from.press(
+        forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5 - off / 2)),
+        withVelocity: .slow, thenHoldForDuration: 0.3)
+      settleScreen(0.6)
+    }
+  }
+
+  /// A handle's drag of `rows` rows of the phone's grid, held a moment at its end.
+  private func resize(_ handle: XCUIElement, rows: CGFloat) {
+    let at = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    at.press(forDuration: 0.3, thenDragTo: at.withOffset(CGVector(dx: 0, dy: rows * 66)), withVelocity: 260, thenHoldForDuration: 0.6)
+    settleScreen(1.5)
+  }
+
   private static func find(_ identifier: String, in snapshot: XCUIElementSnapshot) -> XCUIElementSnapshot? {
     if snapshot.identifier == identifier { return snapshot }
     for child in snapshot.children { if let found = find(identifier, in: child) { return found } }

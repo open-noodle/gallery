@@ -1981,6 +1981,7 @@
   "search_widget_size_small": "小",
   "search_widget_size_strip": "条形",
   "search_widget_size_tile": "方块",
+  "search_widget_size_xlarge": "特大",
   "search_with_member": "成员：{name}",
   "search_with_photos": "{count, plural, one {含 # 张照片} other {含 # 张照片}}",
   "search_without_filter": "去掉{name} · {count, plural, one {# 张照片} other {# 张照片}}",

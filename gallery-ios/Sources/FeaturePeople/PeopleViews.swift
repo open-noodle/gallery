@@ -431,7 +431,7 @@ public struct PeopleShelf: View {
 
 /// People on the Collections page at a size that is cells of its grid (#1425), in the shelf's look: its title, then the shelf's
 /// people in its order as the shelf draws them, a round face with the name under it. Small, two at the shelf's size; large, two
-/// rows of four, larger. Fewer people take fewer, larger places. Each face opens its person, the title the page.
+/// rows of four, larger; extra large, four rows of three, larger still. Fewer people take fewer, larger places. Each face opens its person, the title the page.
 public struct PeopleWidget: View {
   let model: PeopleModel
   let size: WidgetSize
@@ -448,6 +448,7 @@ public struct PeopleWidget: View {
   public static func fit(_ size: WidgetSize) -> SectionFit {
     switch size {
     case .small: SectionFit(columns: 2, rows: 1)
+    case .xlarge: SectionFit(columns: 3, rows: 4)
     default: SectionFit(columns: 4, rows: 2)
     }
   }

@@ -53,7 +53,7 @@ public struct SpacesShelf: View {
 
 /// Spaces on the Collections page at a size that is cells of its grid (#1425), in the shelf's look: its title, then the first
 /// spaces in the list's order as the shelf's cards, their words fewer where the cards are smaller. Small, one; large, two side
-/// by side. Fewer spaces take fewer, larger places.
+/// by side; extra large, three of the shelf's own, one under another. Fewer spaces take fewer, larger places.
 public struct SpacesWidget: View {
   private let spaces: SpacesFeature
   private let size: WidgetSize
@@ -73,12 +73,14 @@ public struct SpacesWidget: View {
   public static func fit(_ size: WidgetSize) -> SectionFit {
     switch size {
     case .small: SectionFit(columns: 1, rows: 1)
+    case .xlarge: SectionFit(columns: 1, rows: 3)
     default: SectionFit(columns: 2, rows: 1)
     }
   }
 
-  /// Its name and how many photos, as two to a row are in the list.
-  static func density(_ size: WidgetSize) -> CardDensity { .medium }
+  /// Its name and how many photos, as two to a row are in the list; at extra large, as wide as the shelf's, all of the shelf's
+  /// words.
+  static func density(_ size: WidgetSize) -> CardDensity { size == .xlarge ? .large : .medium }
 
   public var body: some View {
     let model = spaces.list, fit = Self.fit(size)
@@ -87,7 +89,7 @@ public struct SpacesWidget: View {
       if shown.isEmpty {
         SectionEmpty("person.2")
       } else {
-        WidgetTiles(count: shown.count, columns: fit.columns, rows: fit.rows, spacing: 12, aspect: 1.4, stretch: true) { i, _ in
+        WidgetTiles(count: shown.count, columns: fit.columns, rows: fit.rows, spacing: 12, aspect: size == .xlarge ? 1.9 : 1.4, stretch: true) { i, _ in
           SpaceCard(
             spaces: spaces, space: shown[i], news: model.news(shown[i], tr), zoom: nil, density: Self.density(size), fills: true
           ) { open(shown[i].id) }

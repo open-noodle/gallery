@@ -1967,6 +1967,7 @@
   "search_widget_size_small": "Mały",
   "search_widget_size_strip": "Pasek",
   "search_widget_size_tile": "Kafelek",
+  "search_widget_size_xlarge": "Bardzo duży",
   "search_with_member": "członek: {name}",
   "search_with_photos": "{count, plural, one {z # zdjęciem} few {z # zdjęciami} many {z # zdjęciami} other {z # zdjęciami}}",
   "search_without_filter": "Bez {name} · {count, plural, one {# zdjęcie} few {# zdjęcia} many {# zdjęć} other {# zdjęcia}}",

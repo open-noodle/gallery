@@ -1964,6 +1964,7 @@
   "search_widget_size_small": "Маленький",
   "search_widget_size_strip": "Полоса",
   "search_widget_size_tile": "Плитка",
+  "search_widget_size_xlarge": "Очень большой",
   "search_with_member": "участник: {name}",
   "search_with_photos": "{count, plural, one {с # фото} few {с # фото} many {с # фото} other {с # фото}}",
   "search_without_filter": "Без {name} · {count, plural, one {# фото} few {# фото} many {# фото} other {# фото}}",

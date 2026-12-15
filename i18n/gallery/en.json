@@ -1968,6 +1968,7 @@
   "search_widget_size_small": "Small",
   "search_widget_size_strip": "Strip",
   "search_widget_size_tile": "Tile",
+  "search_widget_size_xlarge": "Extra Large",
   "search_with_member": "with {name}",
   "search_with_photos": "{count, plural, one {with # photo} other {with # photos}}",
   "search_without_filter": "Without {name} · {count, plural, one {# photo} other {# photos}}",

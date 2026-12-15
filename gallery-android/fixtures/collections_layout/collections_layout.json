@@ -39,7 +39,8 @@
                 "sizes": [
                   "small",
                   "medium",
-                  "large"
+                  "large",
+                  "xlarge"
                 ],
                 "default": "medium",
                 "bands": [
@@ -52,7 +53,8 @@
                 "sizes": [
                   "small",
                   "medium",
-                  "large"
+                  "large",
+                  "xlarge"
                 ],
                 "default": "medium",
                 "bands": [
@@ -76,7 +78,8 @@
                 "sizes": [
                   "small",
                   "medium",
-                  "large"
+                  "large",
+                  "xlarge"
                 ],
                 "default": "medium",
                 "bands": [
@@ -88,7 +91,9 @@
               "places": {
                 "sizes": [
                   "small",
-                  "medium"
+                  "medium",
+                  "large",
+                  "xlarge"
                 ],
                 "default": "medium",
                 "bands": [
@@ -101,7 +106,8 @@
                 "sizes": [
                   "small",
                   "medium",
-                  "large"
+                  "large",
+                  "xlarge"
                 ],
                 "default": "medium",
                 "bands": [

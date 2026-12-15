@@ -307,7 +307,10 @@ public struct HoldTracker: UIGestureRecognizerRepresentable {
     let most = max(least, scroll.contentSize.height - scroll.containerSize.height + scroll.contentInsets.bottom)
     let to = min(max(scroll.contentOffset.y + speed * dt, least), most)
     guard to != scroll.contentOffset.y else { return }
-    position.scrollTo(y: to)
+    // The geometry's offset counts the top inset (a page under the header is at -inset at its top); a scroll position's
+    // does not. Without the inset, the first step jumped a page under the header back by it, and every step after asked
+    // for less than the top, so a drag held at the bottom took the page up instead of down.
+    position.scrollTo(y: to + scroll.contentInsets.top)
   }
 }
 

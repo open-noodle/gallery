@@ -18,7 +18,8 @@ internal object WidgetValues {
     WidgetSize.Strip -> 3
     WidgetSize.Small -> 4
     WidgetSize.Medium -> 6
-    WidgetSize.Large -> 12
+    // Extra large is the Collections page's: no widget of this page offers it.
+    WidgetSize.Large, WidgetSize.ExtraLarge -> 12
     WidgetSize.Row -> 20
   }
 

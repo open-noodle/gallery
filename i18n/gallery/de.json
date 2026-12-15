@@ -1966,6 +1966,7 @@
   "search_widget_size_small": "Klein",
   "search_widget_size_strip": "Streifen",
   "search_widget_size_tile": "Kachel",
+  "search_widget_size_xlarge": "Extragroß",
   "search_with_member": "mit {name}",
   "search_with_photos": "{count, plural, one {mit # Foto} other {mit # Fotos}}",
   "search_without_filter": "Ohne {name} · {count, plural, one {# Foto} other {# Fotos}}",

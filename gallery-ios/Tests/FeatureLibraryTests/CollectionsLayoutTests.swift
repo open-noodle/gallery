@@ -38,12 +38,12 @@ struct CollectionsLayoutTests {
     }
     #expect(CollectionsCatalogue.sections.map { facts(.section($0)) } == [
       "row= medium= *row hide shown",
-      "small medium= large *medium hide shown",
-      "small medium= large *medium hide shown",
+      "small medium= large xlarge *medium hide shown",
+      "small medium= large xlarge *medium hide shown",
       "row= *row hide shown",
-      "small medium= large *medium hide shown",
-      "small medium= *medium hide shown",
-      "small medium= large *medium hide shown",
+      "small medium= large xlarge *medium hide shown",
+      "small medium= large xlarge *medium hide shown",
+      "small medium= large xlarge *medium hide shown",
     ])
     #expect(facts(.pin("P1")) == "tile strip small medium large *tile remove shown")
     #expect(ID.pin("P1").grid == ID.pin("anything else").grid)

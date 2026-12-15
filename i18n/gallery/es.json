@@ -1963,6 +1963,7 @@
   "search_widget_size_small": "Pequeño",
   "search_widget_size_strip": "Franja",
   "search_widget_size_tile": "Mosaico",
+  "search_widget_size_xlarge": "Muy grande",
   "search_with_member": "con {name}",
   "search_with_photos": "{count, plural, one {con # foto} other {con # fotos}}",
   "search_without_filter": "Sin {name} · {count, plural, one {# foto} other {# fotos}}",

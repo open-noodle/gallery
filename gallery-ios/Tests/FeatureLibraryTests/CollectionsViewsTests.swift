@@ -63,8 +63,8 @@ import Testing
       for size in CollectionsCatalogue.widget(section).sizes { views.register(section, size) { AnyView(EmptyView()) } }
     }
     views.register(.places, .medium) { AnyView(EmptyView()) }
-    #expect(views.missing().map { "\($0.0.rawValue).\($0.1.rawValue)" } == ["places.small"])
-    views.register(.places, .small) { AnyView(EmptyView()) }
+    #expect(views.missing().map { "\($0.0.rawValue).\($0.1.rawValue)" } == ["places.small", "places.large", "places.xlarge"])
+    for size in [WidgetSize.small, .large, .xlarge] { views.register(.places, size) { AnyView(EmptyView()) } }
     #expect(views.missing().isEmpty)
   }
 

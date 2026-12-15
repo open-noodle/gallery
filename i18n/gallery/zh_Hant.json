@@ -1976,6 +1976,7 @@
   "search_widget_size_small": "小",
   "search_widget_size_strip": "條形",
   "search_widget_size_tile": "方塊",
+  "search_widget_size_xlarge": "特大",
   "search_with_member": "成員：{name}",
   "search_with_photos": "{count, plural, one {含 # 張相片} other {含 # 張相片}}",
   "search_without_filter": "去掉{name} · {count, plural, one {# 張相片} other {# 張相片}}",

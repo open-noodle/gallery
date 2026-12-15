@@ -94,7 +94,7 @@ object CollectionsCatalogue {
     CollectionsSection.Spaces -> shelf("spaces", "spaces")
     CollectionsSection.Quick -> GridWidget(listOf(Row), Row, bands = setOf(Row), name = "library_quick_lists", icon = "quick")
     CollectionsSection.People -> shelf("people", "people")
-    CollectionsSection.Places -> GridWidget(listOf(Small, Medium), Medium, bands = setOf(Medium), name = "places", icon = "places")
+    CollectionsSection.Places -> shelf("places", "places")
     CollectionsSection.Memories -> shelf("memories", "memories")
   }
 
@@ -104,7 +104,8 @@ object CollectionsCatalogue {
     name = "library_pinned", icon = "pin",
   )
 
-  private fun shelf(name: String, icon: String) = GridWidget(listOf(Small, Medium, Large), Medium, bands = setOf(Medium), name = name, icon = icon)
+  private fun shelf(name: String, icon: String) =
+    GridWidget(listOf(Small, Medium, Large, WidgetSize.ExtraLarge), Medium, bands = setOf(Medium), name = name, icon = icon)
 }
 
 /**

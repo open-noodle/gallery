@@ -1965,6 +1965,7 @@
   "search_widget_size_small": "Klein",
   "search_widget_size_strip": "Strook",
   "search_widget_size_tile": "Tegel",
+  "search_widget_size_xlarge": "Extra groot",
   "search_with_member": "met {name}",
   "search_with_photos": "{count, plural, one {met # foto} other {met # foto's}}",
   "search_without_filter": "Zonder {name} · {count, plural, one {# foto} other {# foto's}}",

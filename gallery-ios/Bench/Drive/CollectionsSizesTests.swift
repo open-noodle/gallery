@@ -25,6 +25,12 @@ final class CollectionsSizesTests: XCTestCase {
     ("memories", "large"),
   ])
 
+  /// Every section that has an extra large size at extra large: Places a map as tall as the rest.
+  private static let xlarge = layout([
+    ("pinned", "row"), ("albums", "xlarge"), ("spaces", "xlarge"), ("quick", "row"), ("people", "xlarge"), ("places", "xlarge"),
+    ("memories", "xlarge"),
+  ])
+
   /// `libraryLayout` as the app writes it, Albums and Spaces touched so that the bar does not take them off the page.
   private static func layout(_ widgets: [(String, String)]) -> String {
     let list = widgets.map { #"{"id":"\#($0.0)","size":"\#($0.1)"}"# }.joined(separator: ",")
@@ -205,10 +211,26 @@ final class CollectionsSizesTests: XCTestCase {
     shot("large-low")
     openMemory()
   }
-  /// Given every section at small, then at large, when Collections opens, then each looks as its default size does: the
+  /// Given every section at extra large, when Collections opens, then each spans the grid's four columns and ten rows (651
+  /// points, about what a phone shows between the header and the tab bar), and one item of each opens its page.
+  func testEveryExtraLargeSizeDrawsAndOpens() throws {
+    _ = try launch(Self.xlarge)
+    for name in ["albums", "spaces", "people", "places", "memories"] {
+      let widget = section(name)
+      XCTAssertEqual(widget.frame.height, 10 * 57 + 9 * 9, accuracy: 1, "\(name): ten rows of cells")
+      shot("xlarge-\(name)")
+    }
+    open("albums", "album")
+    open("spaces", "space") { String($0.split(separator: ",").first ?? "") }
+    open("people", "person")
+    open("places", "places-widget") { _ in "Map" }
+    openMemory()
+  }
+
+  /// Given every section at small, then at large, then at extra large, when Collections opens, then each looks as its default size does: the
   /// shelf's title (as tall as the Pinned row's, and no symbol beside it) and the page's own background behind it, no card.
   func testEverySizeKeepsTheShelfsTitleAndThePagesBackground() throws {
-    for layout in [Self.small, Self.large] {
+    for layout in [Self.small, Self.large, Self.xlarge] {
       _ = try launch(layout)
       let pinned = section("pinned").staticTexts["Pinned"]
       XCTAssertTrue(pinned.waitToExist(timeout: 10), "the Pinned row's title")

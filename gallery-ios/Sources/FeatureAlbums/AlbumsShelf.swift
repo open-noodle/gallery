@@ -50,7 +50,7 @@ public struct AlbumsShelf: View {
 
 /// Albums on the Collections page at a size that is cells of its grid (#1425), in the shelf's look: its title, then the first
 /// albums in the list's order as the shelf draws them, cover, name and (where there is room) how many photos. Small, two;
-/// large, two rows of three. Fewer albums take fewer, larger places.
+/// large, two rows of three; extra large, four rows of three with how many photos. Fewer albums take fewer, larger places.
 public struct AlbumsWidget: View {
   private let albums: AlbumsFeature
   private let size: WidgetSize
@@ -70,6 +70,7 @@ public struct AlbumsWidget: View {
   public static func fit(_ size: WidgetSize) -> SectionFit {
     switch size {
     case .small: SectionFit(columns: 2, rows: 1)
+    case .xlarge: SectionFit(columns: 3, rows: 4)
     default: SectionFit(columns: 3, rows: 2)
     }
   }
@@ -81,7 +82,7 @@ public struct AlbumsWidget: View {
       if shown.isEmpty {
         SectionEmpty("rectangle.stack")
       } else {
-        WidgetTiles(count: shown.count, columns: fit.columns, rows: fit.rows, spacing: 12, aspect: 1.3, stretch: true) { i, _ in
+        WidgetTiles(count: shown.count, columns: fit.columns, rows: fit.rows, spacing: 12, aspect: fit.rows > 2 ? 0.8 : 1.3, stretch: true) { i, _ in
           let album = shown[i]
           Button { if !Fingers.several { open(album.id) } } label: {
             ShelfTile(name: album.name, line: fit.rows > 2 ? albums.line(album) : nil) {

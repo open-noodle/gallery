@@ -263,9 +263,40 @@ struct WidgetGridLayoutTests {
   /// Given two columns, then wide sizes fold to two columns and keep their rows; at four and more each size is itself.
   @Test func theTwoColumnMapping() {
     let spans = { (columns: Int) in WidgetSize.allCases.map { s in s.span(columns: columns) }.map { "\($0.columns)x\($0.rows)" } }
-    #expect(spans(2) == ["1x1", "2x1", "2x2", "2x1", "2x2", "2x4"])
-    #expect(spans(4) == ["1x1", "2x1", "2x2", "4x1", "4x2", "4x4"])
+    #expect(spans(2) == ["1x1", "2x1", "2x2", "2x1", "2x2", "2x4", "2x10"])
+    #expect(spans(4) == ["1x1", "2x1", "2x2", "4x1", "4x2", "4x4", "4x10"])
     #expect(spans(12) == spans(4))
+  }
+
+  /// A section of the Collections page: small, medium as a band, large and extra large.
+  private let section = GridWidget(sizes: [.small, .medium, .large, .xlarge], defaultSize: .medium, bands: [.medium], name: "s", icon: "s")
+
+  /// Given a section at large, when its handle is dragged down past halfway to ten rows (and the favour its size has), then it
+  /// is extra large; dragged back up as far, it is large again; a row's drag keeps large. On two columns the same.
+  @Test func aHandleDragReachesExtraLargeAndBack() {
+    let pitch = GridPoint(x: 93.75, y: 66)
+    func drag(_ from: WidgetSize, _ rows: Double, columns: Int = 4) -> WidgetSize {
+      section.resized(
+        from: from, current: from, moved: GridPoint(x: 0, y: rows * pitch.y), pitch: pitch, columns: columns, nearRightEdge: false,
+        bias: 0.45)
+    }
+    #expect(drag(.large, 3.5) == .xlarge)
+    #expect(drag(.large, 6) == .xlarge, "as far as ten rows")
+    #expect(drag(.large, 1) == .large)
+    #expect(drag(.xlarge, -3.5) == .large)
+    #expect(drag(.large, 3.5, columns: 2) == .xlarge)
+  }
+
+  /// Given the Filters page's widgets, then none offers extra large: it is the Collections page's alone.
+  @Test func noFiltersWidgetOffersExtraLarge() {
+    #expect(SearchWidgetID.allCases.allSatisfy { !$0.grid.sizes.contains(.xlarge) })
+  }
+
+  /// Given a stored extra large on a widget that does not offer it, then it is drawn at its nearest offered size.
+  @Test func extraLargeNotOfferedIsDrawnAtTheNearest() {
+    #expect(Letter.a.grid.drawnSize("xlarge") == .medium)
+    #expect(section.drawnSize("xlarge") == .xlarge)
+    #expect(GridWidget(sizes: [.small, .large], defaultSize: .small, name: "x", icon: "x").drawnSize("xlarge") == .large)
   }
 
   // MARK: Ids

@@ -35,7 +35,8 @@ public struct MemoriesShelf: View {
 }
 
 /// Memories on the Collections page at a size that is cells of its grid (#1425), in the shelf's look: its title, then today's
-/// memories as the lane's cards, with the lane's corners, side by side. Small, one; large, three as tall as the lane's. Fewer
+/// memories as the lane's cards, with the lane's corners, side by side. Small, one; large, three as tall as the lane's; extra large, two
+/// rows of two, larger than the lane's. Fewer
 /// memories take fewer, larger cards. Each opens as it does from the lane.
 public struct MemoriesWidget: View {
   private let model: MemoriesModel
@@ -53,6 +54,7 @@ public struct MemoriesWidget: View {
   public static func fit(_ size: WidgetSize) -> SectionFit {
     switch size {
     case .small: SectionFit(columns: 1, rows: 1)
+    case .xlarge: SectionFit(columns: 2, rows: 2)
     default: SectionFit(columns: 3, rows: 1)
     }
   }

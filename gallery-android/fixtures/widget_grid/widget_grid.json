@@ -1176,7 +1176,8 @@
               "2x2",
               "2x1",
               "2x2",
-              "2x4"
+              "2x4",
+              "2x10"
             ]
           }
         },
@@ -1192,7 +1193,8 @@
               "2x2",
               "4x1",
               "4x2",
-              "4x4"
+              "4x4",
+              "4x10"
             ]
           }
         },
@@ -1208,8 +1210,25 @@
               "2x2",
               "4x1",
               "4x2",
-              "4x4"
+              "4x4",
+              "4x10"
             ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/CoreModelTests/WidgetGridLayoutTests.swift > extraLargeNotOfferedIsDrawnAtTheNearest",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "drawnSize",
+          "input": {
+            "id": "a",
+            "stored": "xlarge"
+          },
+          "expected": {
+            "size": "medium"
           }
         }
       ]

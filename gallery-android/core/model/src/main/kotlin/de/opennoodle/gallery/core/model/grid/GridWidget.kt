@@ -20,7 +20,10 @@ fun interface GridIds<ID : GridId> {
   fun of(wire: String): ID?
 }
 
-/** A closed set: a new size would touch the resizer, the size labels and the reflow. [columns] × [rows] of the 4-column grid. */
+/**
+ * A closed set: a new size would touch the resizer, the size labels and the reflow. [columns] × [rows] of the 4-column grid. Extra
+ * large is the Collections page's (#1425), about one phone screen of the grid (ten rows); the Filters page offers no widget at it.
+ */
 enum class WidgetSize(val wire: String, val columns: Int, val rows: Int) {
   Tile("tile", 1, 1),
   Strip("strip", 2, 1),
@@ -28,6 +31,7 @@ enum class WidgetSize(val wire: String, val columns: Int, val rows: Int) {
   Row("row", 4, 1),
   Medium("medium", 4, 2),
   Large("large", 4, 4),
+  ExtraLarge("xlarge", 4, 10),
   ;
 
   val area: Int get() = columns * rows
@@ -37,7 +41,7 @@ enum class WidgetSize(val wire: String, val columns: Int, val rows: Int) {
 
   /**
    * Columns × rows on a grid of [grid] columns: four, or two at large text, where Tile is 1×1, Strip and Row 2×1, Small and Medium
-   * 2×2, Large 2×4. The stored size stays what it is.
+   * 2×2, Large 2×4, Extra large 2×10. The stored size stays what it is.
    */
   fun span(grid: Int): Pair<Int, Int> {
     if (grid >= 4) return columns to rows
@@ -46,6 +50,7 @@ enum class WidgetSize(val wire: String, val columns: Int, val rows: Int) {
       Strip, Row -> minOf(2, grid) to 1
       Small, Medium -> minOf(2, grid) to 2
       Large -> minOf(2, grid) to 4
+      ExtraLarge -> minOf(2, grid) to 10
     }
   }
 
@@ -128,7 +133,8 @@ data class GridWidget(
     var wantedRows = base.second + moved.y / pitch.y
     if (moved.x >= minOf(pitch.x, room) / 2 && nearRightEdge) wantedColumns = grid.toDouble()
     wantedColumns = wantedColumns.coerceIn(1.0, grid.toDouble())
-    wantedRows = wantedRows.coerceIn(1.0, 4.0)
+    // As far down as its tallest size, and never less than four rows: what a widget of the Filters page reaches.
+    wantedRows = wantedRows.coerceIn(1.0, maxOf(4, sizes.maxOfOrNull { it.span(grid).second } ?: 4).toDouble())
     val out = moved.x + moved.y > 0
     fun score(size: WidgetSize): Double {
       val (c, r) = size.span(grid)

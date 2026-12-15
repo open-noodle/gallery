@@ -1965,6 +1965,7 @@
   "search_widget_size_small": "Petit",
   "search_widget_size_strip": "Bande",
   "search_widget_size_tile": "Tuile",
+  "search_widget_size_xlarge": "Très grand",
   "search_with_member": "avec {name}",
   "search_with_photos": "{count, plural, one {avec # photo} other {avec # photos}}",
   "search_without_filter": "Sans {name} · {count, plural, one {# photo} other {# photos}}",

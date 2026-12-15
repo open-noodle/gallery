@@ -62,17 +62,17 @@ public enum CollectionsCatalogue {
     case .pinned:
       GridWidget(sizes: [.row, .medium], defaultSize: .row, bands: [.row, .medium], name: "library_pinned", icon: "pin")
     case .albums:
-      GridWidget(sizes: [.small, .medium, .large], defaultSize: .medium, bands: [.medium], name: "albums", icon: "rectangle.stack")
+      GridWidget(sizes: [.small, .medium, .large, .xlarge], defaultSize: .medium, bands: [.medium], name: "albums", icon: "rectangle.stack")
     case .spaces:
-      GridWidget(sizes: [.small, .medium, .large], defaultSize: .medium, bands: [.medium], name: "spaces", icon: "person.2")
+      GridWidget(sizes: [.small, .medium, .large, .xlarge], defaultSize: .medium, bands: [.medium], name: "spaces", icon: "person.2")
     case .quick:
       GridWidget(sizes: [.row], defaultSize: .row, bands: [.row], name: "library_quick_lists", icon: "square.grid.2x2")
     case .people:
-      GridWidget(sizes: [.small, .medium, .large], defaultSize: .medium, bands: [.medium], name: "people", icon: "person.crop.circle")
+      GridWidget(sizes: [.small, .medium, .large, .xlarge], defaultSize: .medium, bands: [.medium], name: "people", icon: "person.crop.circle")
     case .places:
-      GridWidget(sizes: [.small, .medium], defaultSize: .medium, bands: [.medium], name: "places", icon: "map")
+      GridWidget(sizes: [.small, .medium, .large, .xlarge], defaultSize: .medium, bands: [.medium], name: "places", icon: "map")
     case .memories:
-      GridWidget(sizes: [.small, .medium, .large], defaultSize: .medium, bands: [.medium], name: "memories", icon: "clock.arrow.circlepath")
+      GridWidget(sizes: [.small, .medium, .large, .xlarge], defaultSize: .medium, bands: [.medium], name: "memories", icon: "clock.arrow.circlepath")
     }
   }
 

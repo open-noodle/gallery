@@ -12,16 +12,19 @@ public protocol GridID: Hashable, Sendable {
   var grid: GridWidget { get }
 }
 
-/// A closed set: a new size would touch the resizer, the size labels and the reflow.
+/// A closed set: a new size would touch the resizer, the size labels and the reflow. Extra large is the Collections page's
+/// (#1425), about one phone screen of the grid: ten rows of 57-point cells and 9-point gaps are 651 points, what an iPhone 17
+/// Pro shows between the page's header and its tab bar (675). The Filters page offers no widget at it.
 public enum WidgetSize: String, CaseIterable, Codable, Sendable {
   case tile, strip, small, row, medium, large
+  case xlarge
 
   /// Of the 4-column grid.
   public var columns: Int {
     switch self {
     case .tile: 1
     case .strip, .small: 2
-    case .row, .medium, .large: 4
+    case .row, .medium, .large, .xlarge: 4
     }
   }
 
@@ -30,13 +33,14 @@ public enum WidgetSize: String, CaseIterable, Codable, Sendable {
     case .tile, .strip, .row: 1
     case .small, .medium: 2
     case .large: 4
+    case .xlarge: 10
     }
   }
 
   public var area: Int { columns * rows }
 
   /// Columns × rows on a grid of `columns`: four, or two at accessibility text sizes, where Tile is 1×1, Strip and Row
-  /// 2×1, Small and Medium 2×2, Large 2×4. The saved size stays what it is.
+  /// 2×1, Small and Medium 2×2, Large 2×4, Extra large 2×10. The saved size stays what it is.
   public func span(columns grid: Int) -> (columns: Int, rows: Int) {
     guard grid < 4 else { return (columns, rows) }
     switch self {
@@ -44,6 +48,7 @@ public enum WidgetSize: String, CaseIterable, Codable, Sendable {
     case .strip, .row: return (min(2, grid), 1)
     case .small, .medium: return (min(2, grid), 2)
     case .large: return (min(2, grid), 4)
+    case .xlarge: return (min(2, grid), 10)
     }
   }
 
@@ -118,7 +123,8 @@ public struct GridWidget: Hashable, Sendable {
     // phone could never move half a cell further.
     if moved.x >= min(pitch.x, room) / 2 && nearRightEdge { wantedColumns = Double(grid) }
     wantedColumns = min(max(wantedColumns, 1), Double(grid))
-    wantedRows = min(max(wantedRows, 1), 4)
+    // As far down as its tallest size, and never less than four rows: what a widget of the Filters page reaches.
+    wantedRows = min(max(wantedRows, 1), Double(max(4, sizes.map { $0.span(columns: grid).rows }.max() ?? 4)))
     let out = moved.x + moved.y > 0
     func score(_ size: WidgetSize) -> Double {
       let span = size.span(columns: grid)
