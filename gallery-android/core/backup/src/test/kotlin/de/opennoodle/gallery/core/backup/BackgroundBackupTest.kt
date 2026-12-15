@@ -17,7 +17,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 
 /** What runs while no screen of the app is up, over an Android with its habits. */
 class BackgroundBackupTest : BackupTest() {
@@ -399,15 +398,21 @@ class BackgroundBackupTest : BackupTest() {
     batteryLow(true)
     index()
     syncs()
-    val away = AtomicInteger(5)
-    cloud.before = { if (!it.url.encodedPath.endsWith("/ping") && away.getAndDecrement() > 0) MockResponse.Builder().code(503).build() else null }
+    // Away for a while of the phone's clock, which only the transfer's waits between its tries move. Found flaky while it was away
+    // for five requests: the transfer did not wait between its tries at all, so whether it outlasted the server depended on
+    // how many of them the screen's uploader had used up, and on which tries failed without asking.
+    val back = install.clock + 20_000
+    cloud.before = { if (!it.url.encodedPath.endsWith("/ping") && install.clock < back) MockResponse.Builder().code(503).build() else null }
     show(true)
     begin(visible = true)
     until("armed") { RunKind.Periodic in kinds() }
     background.backUpNow()
-    ticking("it runs") { RunKind.Transfer in background.running.value }
+    // Left before it begins, so that only the transfer is there to send it once the server is back.
     show(false)
+    ticking("it runs") { RunKind.Transfer in background.running.value }
     ticking("uploaded") { names().size == 1 }
+    assertTrue("it waited for the server", install.clock >= back)
+    assertNull("waiting is no pause of the user's", journal.settingsNow(account).pausedUntil)
     assertEquals(listOf(RunKind.Transfer), runs().filter { it.uploaded > 0 || it.end == null }.map { it.kind })
   }
 

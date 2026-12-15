@@ -147,8 +147,14 @@ class App(
   /** On a busy machine a server that is there may seem to be gone: none of this is about how long is waited. */
   private val client = galleryHttpClient(ClientIdentity("5.12.0", "test"), fileLog).newBuilder()
     .connectTimeout(Duration.ofMillis(LONG)).readTimeout(Duration.ofMillis(LONG)).writeTimeout(Duration.ofMillis(LONG)).build()
+  /**
+   * On the phone's clock, as the backup's own pauses are: a server that failed is tried again without a screen once
+   * [de.opennoodle.gallery.core.http.Reachability.RETRY_IN_BACKGROUND] has passed on it, and a transfer that waits through its
+   * patience moves only this clock.
+   */
   val connection = ServerConnection(
-    scope, sessions, client, { emptyList() }, places, MutableStateFlow(false), fileLog, waits = ServerWaits(patience = LONG, probe = LONG),
+    scope, sessions, client, { emptyList() }, places, MutableStateFlow(false), fileLog, now = { install.clock },
+    waits = ServerWaits(patience = LONG, probe = LONG),
   )
   private val zone = MutableStateFlow(ZoneId.of("UTC"))
   val sync = SyncCoordinator(scope, sessions, connection, db, cache, MutableStateFlow(false), zone, { level, text, e -> logged += "$level $text ${e ?: ""}" }, now = { syncClock.incrementAndGet() })
@@ -173,7 +179,7 @@ class App(
     conditions.foreground.value = system.visible
     BackgroundBackup(
       scope, engine, sessions, device, sync, conditions, system, clock = { install.clock },
-      pause = { millis ->
+      wait = { millis ->
         install.clock += millis
         delay(20)
       },

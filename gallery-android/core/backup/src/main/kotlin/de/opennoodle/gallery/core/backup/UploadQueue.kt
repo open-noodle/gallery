@@ -143,6 +143,10 @@ internal class UploadQueue(
           restart()
           continue
         }
+        // What came in the way while the plan was read left every photo out: that is no sign that nothing is left.
+        gate(UploadKind.Automatic, DeviceFileType.Image)?.let { photos ->
+          if (gate(UploadKind.Automatic, DeviceFileType.Video) != null) return Next.Blocked(photos)
+        }
         return Next.Nothing(nextAt, noRoom)
       }
       yielded = true
