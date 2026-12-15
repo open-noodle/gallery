@@ -8,37 +8,6 @@ import UIDesign
 import UIMotion
 import UITimeline
 
-/// A cover with its name over it, darkened toward the bottom (the prototype's `Captioned`).
-struct Captioned: View {
-  let thumbs: Thumbs
-  let cover: RowKey?
-  let color: UInt32
-  let title: String
-  var sub: String?
-  var symbol: String?
-
-  var body: some View {
-    let dark = captionShade(color == 0 ? 0x333333 : color)
-    PhotoCover(thumbs, cover, color: color)
-      .overlay {
-        LinearGradient(
-          stops: [.init(color: .clear, location: 0.2), .init(color: dark.opacity(0.62), location: 0.72), .init(color: dark.opacity(0.94), location: 1)],
-          startPoint: .top, endPoint: .bottom)
-      }
-      .overlay(alignment: .bottomLeading) {
-        HStack(spacing: 7) {
-          if let symbol { Image(systemName: symbol).font(.footnote.weight(.semibold)) }
-          VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(.subheadline.weight(.bold)).kerning(-0.2).lineLimit(2).minimumScaleFactor(0.8)
-            if let sub { Text(sub).font(.footnote.weight(.medium)).opacity(0.85).lineLimit(1) }
-          }
-        }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 14).padding(.bottom, 11)
-      }
-  }
-}
-
 /// Favorites, Videos, Recently added: each where it has photos, a block of its size while that is not known; the row goes when
 /// none has any (empty sections are hidden). Under large type one under the other.
 public struct QuickTiles: View {
@@ -92,20 +61,25 @@ public struct QuickTiles: View {
 }
 
 /// The pinned row: what the user chose, and a place to pin more. A long press, or VoiceOver's actions, move a pin or
-/// take it away. A pin whose page is gone is not shown and keeps its place.
+/// take it away. A pin whose page is gone is not shown and keeps its place. At the Collections page's medium size its
+/// cards are twice as large (#1425).
 public struct PinnedRow: View {
   private let model: LibraryModel
   private let thumbs: Thumbs
+  private let isLarge: Bool
   private let open: (Route) -> Void
   @State private var adding = false
   @Environment(\.strings) private var tr
-  @ScaledMetric(relativeTo: .body) private var side: CGFloat = 86
+  @ScaledMetric(relativeTo: .body) private var small: CGFloat = 86
 
-  public init(_ model: LibraryModel, thumbs: Thumbs, open: @escaping (Route) -> Void) {
+  public init(_ model: LibraryModel, thumbs: Thumbs, isLarge: Bool = false, open: @escaping (Route) -> Void) {
     self.model = model
     self.thumbs = thumbs
+    self.isLarge = isLarge
     self.open = open
   }
+
+  private var side: CGFloat { isLarge ? small * 2 : small }
 
   public var body: some View {
     // The pins with a widget of their own on the page are drawn there, not here.
@@ -147,7 +121,7 @@ public struct PinnedRow: View {
           Button(tr(S.library_unpin), systemImage: "pin.slash") { model.unpin(route) }
         }
       }
-      Text(face.label).font(.footnote.weight(.medium)).lineLimit(1)
+      Text(face.label).font(isLarge ? .subheadline.weight(.semibold) : .footnote.weight(.medium)).lineLimit(1)
     }
     .frame(width: side + 4)
     .accessibilityElement(children: .ignore)

@@ -12,39 +12,48 @@ import UIMotion
 
 /// The page's grid: each widget at its packed cell, `cell` points high with `gap` between, the columns sharing the width. A
 /// band takes the whole width of its row, as tall as it measures itself. `bandGap`, where a page gives one, stands above each
-/// band row instead of `gap`: the Collections page's bands are today's shelves, which carry their own spacing.
+/// band row instead of `gap`: the Collections page's bands are today's shelves, which carry their own spacing. Such a page may
+/// also give a `lead` above a row of cells that starts the grid or follows a band, and an `inset` that cells stand in from
+/// each side (`GridSpacing`).
 public struct WidgetGrid<ID: GridID>: Layout {
   let columns: Int
   let cell: CGFloat
   let gap: CGFloat
   let bandGap: CGFloat?
+  let lead: CGFloat
+  let inset: CGFloat
   let packed: [PackedGridItem<ID>]
 
-  public init(columns: Int, cell: CGFloat, gap: CGFloat, bandGap: CGFloat? = nil, packed: [PackedGridItem<ID>]) {
+  public init(
+    columns: Int, cell: CGFloat, gap: CGFloat, bandGap: CGFloat? = nil, lead: CGFloat = 0, inset: CGFloat = 0,
+    packed: [PackedGridItem<ID>]
+  ) {
     self.columns = columns
     self.cell = cell
     self.gap = gap
     self.bandGap = bandGap
+    self.lead = lead
+    self.inset = inset
     self.packed = packed
   }
 
-  /// With a `bandGap` and bands: each row's top and height, summed row by row (as a stack places its children), the gap
-  /// above a band row being `bandGap`. Nil otherwise, where the rows are placed as before.
+  /// With a `bandGap`, the page spaces its rows as `GridSpacing` says.
+  private var spacing: GridSpacing? {
+    bandGap.map { GridSpacing(cell: cell, gap: gap, bandGap: $0, lead: lead, inset: inset) }
+  }
+
+  /// With a `bandGap`: each row's top and height, summed row by row (as a stack places its children). Nil otherwise, where
+  /// the rows are placed as before.
   private func spaced(_ subviews: Subviews, width: CGFloat) -> (tops: [CGFloat], heights: [CGFloat])? {
-    guard let bandGap, packed.contains(where: \.isBand) else { return nil }
+    guard let spacing else { return nil }
     let rows = packed.map { $0.row + $0.rows }.max() ?? 0
-    var heights = Array(repeating: cell, count: rows), isBand = Array(repeating: false, count: rows)
+    var heights = Array(repeating: Double(cell), count: rows), isBand = Array(repeating: false, count: rows)
     for (view, p) in zip(subviews, packed) where p.isBand {
       heights[p.row] = view.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
       isBand[p.row] = true
     }
-    var tops: [CGFloat] = [], y: CGFloat = 0
-    for r in 0..<rows {
-      if r > 0 { y += isBand[r] ? bandGap : gap }
-      tops.append(y)
-      y += heights[r]
-    }
-    return (tops, heights)
+    let tops = spacing.tops(heights: heights, isBand: isBand)
+    return (tops.map { CGFloat($0) }, heights.map { CGFloat($0) })
   }
 
   /// The bottom of the last row, from `spaced`.
@@ -80,15 +89,14 @@ public struct WidgetGrid<ID: GridID>: Layout {
 
   public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
     let pitch = (bounds.width - CGFloat(columns - 1) * gap) / CGFloat(columns)
-    if let rows = spaced(subviews, width: bounds.width) {
+    if let spacing, let rows = spaced(subviews, width: bounds.width) {
       for (view, p) in zip(subviews, packed) {
         let last = p.row + p.rows - 1
-        // A band is the whole width, exactly: as a stack's child was.
-        let width = p.isBand ? bounds.width : CGFloat(p.columns) * pitch + CGFloat(p.columns - 1) * gap
+        // A band is the whole width, exactly: as a stack's child was. Cells stand inside the inset.
+        let x = p.isBand ? spacing.bandX : spacing.x(column: p.column, of: columns, width: bounds.width)
+        let width = p.isBand ? spacing.bandWidth(bounds.width) : spacing.width(columns: p.columns, of: columns, width: bounds.width)
         let size = CGSize(width: width, height: rows.tops[last] + rows.heights[last] - rows.tops[p.row])
-        view.place(
-          at: CGPoint(x: bounds.minX + CGFloat(p.column) * (pitch + gap), y: bounds.minY + rows.tops[p.row]),
-          proposal: ProposedViewSize(size))
+        view.place(at: CGPoint(x: bounds.minX + x, y: bounds.minY + rows.tops[p.row]), proposal: ProposedViewSize(size))
       }
       return
     }

@@ -285,3 +285,61 @@ public enum Autoscroll {
     return 0
   }
 }
+
+// MARK: A page that spaces its bands itself
+
+/// Where the rows and columns go on a page whose bands carry their own space (the Collections page, #1425: its bands are
+/// today's shelves, with the space above their titles). Rows are summed one by one, as a stack places its children: `bandGap`
+/// above a band, `lead` above a row of cells that starts the grid or follows a band (a card brings no space of its own), and
+/// `gap` between rows of cells. Cells stand `inset` in from each side; a band spans the whole width.
+public struct GridSpacing: Hashable, Sendable {
+  public let cell: Double
+  public let gap: Double
+  public let bandGap: Double
+  public let lead: Double
+  public let inset: Double
+
+  public init(cell: Double, gap: Double, bandGap: Double, lead: Double = 0, inset: Double = 0) {
+    self.cell = cell
+    self.gap = gap
+    self.bandGap = bandGap
+    self.lead = lead
+    self.inset = inset
+  }
+
+  /// Each row's top, from each row's height and whether it is a band's.
+  public func tops(heights: [Double], isBand: [Bool]) -> [Double] {
+    var tops: [Double] = [], y = 0.0
+    for (r, height) in heights.enumerated() {
+      let band = isBand.indices.contains(r) && isBand[r]
+      if band {
+        y += r == 0 ? 0 : bandGap
+      } else {
+        let afterBand = r > 0 && isBand.indices.contains(r - 1) && isBand[r - 1]
+        y += r == 0 || afterBand ? lead : gap
+      }
+      tops.append(y)
+      y += height
+    }
+    return tops
+  }
+
+  /// One column's width, of `count` across `width` less the inset on each side.
+  private func pitch(_ count: Int, _ width: Double) -> Double {
+    (width - 2 * inset - Double(count - 1) * gap) / Double(count)
+  }
+
+  /// Where a cell at `column` starts, of `count` columns across `width`.
+  public func x(column: Int, of count: Int, width: Double) -> Double {
+    inset + Double(column) * (pitch(count, width) + gap)
+  }
+
+  /// How wide a cell `columns` wide is, of `count` columns across `width`.
+  public func width(columns: Int, of count: Int, width: Double) -> Double {
+    Double(columns) * pitch(count, width) + Double(columns - 1) * gap
+  }
+
+  /// A band: the whole width, from its edge.
+  public func bandWidth(_ width: Double) -> Double { width }
+  public var bandX: Double { 0 }
+}

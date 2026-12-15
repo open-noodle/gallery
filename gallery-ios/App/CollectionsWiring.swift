@@ -3,47 +3,51 @@ import FeatureAlbums
 import FeatureLibrary
 import FeatureMemories
 import FeaturePeople
+import FeaturePlaces
 import FeatureShell
 import FeatureSpaces
 import SwiftUI
 
 /// The Collections page's sections, a view for each size the catalogue offers (`CollectionsCatalogue`): today's shelves are
-/// the default (★) sizes. A size not built yet draws the section's default view. A new section registers here, once per
-/// size it offers; `CollectionsViewsTests` reads this file and fails for a section or size left out.
+/// the default (★) sizes, full-width bands; the other sizes are cells of the grid (#1425). A new section registers here, once
+/// per size it offers; `CollectionsViewsTests` reads this file and fails for a section or size left out, or a size drawn by
+/// its default's view.
 extension Registry {
   static func collectionsViews(_ main: MainModel) -> CollectionsViews {
     let f = main.features!, nav = main.nav, library = f.libraryModel, thumbs = main.pictures.thumbs
     var v = CollectionsViews()
 
-    let pinned: CollectionsViews.Draw = { AnyView(PinnedRow(library, thumbs: thumbs) { nav.open($0) }) }
-    v.register(.pinned, .row, pinned)
-    v.register(.pinned, .medium, pinned)
+    v.register(.pinned, .row) { AnyView(PinnedRow(library, thumbs: thumbs) { nav.open($0) }) }
+    v.register(.pinned, .medium) { AnyView(PinnedRow(library, thumbs: thumbs, isLarge: true) { nav.open($0) }) }
 
-    let albums: CollectionsViews.Draw = { AnyView(AlbumsShelf(f.albums, all: { nav.open(.albums) }) { nav.open(.album($0)) }) }
-    v.register(.albums, .medium, albums)
-    v.register(.albums, .small, albums)
-    v.register(.albums, .large, albums)
+    let albums = { (size: WidgetSize) in
+      AnyView(AlbumsWidget(f.albums, size: size, all: { nav.open(.albums) }) { nav.open(.album($0)) })
+    }
+    v.register(.albums, .medium) { AnyView(AlbumsShelf(f.albums, all: { nav.open(.albums) }) { nav.open(.album($0)) }) }
+    v.register(.albums, .small) { albums(.small) }
+    v.register(.albums, .large) { albums(.large) }
 
-    let spaces: CollectionsViews.Draw = { AnyView(SpacesShelf(f.spaces, all: { nav.open(.spaces) }) { nav.open(.space($0)) }) }
-    v.register(.spaces, .medium, spaces)
-    v.register(.spaces, .small, spaces)
-    v.register(.spaces, .large, spaces)
+    let spaces = { (size: WidgetSize) in
+      AnyView(SpacesWidget(f.spaces, size: size, all: { nav.open(.spaces) }) { nav.open(.space($0)) })
+    }
+    v.register(.spaces, .medium) { AnyView(SpacesShelf(f.spaces, all: { nav.open(.spaces) }) { nav.open(.space($0)) }) }
+    v.register(.spaces, .small) { spaces(.small) }
+    v.register(.spaces, .large) { spaces(.large) }
 
     v.register(.quick, .row) { AnyView(QuickTiles(library, thumbs: thumbs) { nav.open($0) }) }
 
-    let people: CollectionsViews.Draw = { AnyView(PeopleShelf(f.peopleShelf) { nav.open(.people()) }) }
-    v.register(.people, .medium, people)
-    v.register(.people, .small, people)
-    v.register(.people, .large, people)
+    v.register(.people, .medium) { AnyView(PeopleShelf(f.peopleShelf) { nav.open(.people()) }) }
+    v.register(.people, .small) { AnyView(PeopleWidget(f.peopleShelf, size: .small) { nav.open(.people()) }) }
+    v.register(.people, .large) { AnyView(PeopleWidget(f.peopleShelf, size: .large) { nav.open(.people()) }) }
 
-    let places: CollectionsViews.Draw = { AnyView(PlacesOnShelf(places: f.places, nav: nav, strings: main.strings)) }
-    v.register(.places, .medium, places)
-    v.register(.places, .small, places)
+    v.register(.places, .medium) { AnyView(PlacesOnShelf(places: f.places, nav: nav, strings: main.strings)) }
+    v.register(.places, .small) {
+      AnyView(PlacesMapWidget(f.places, openMap: { nav.open(.map) }, openPlaces: { nav.open(.places) }))
+    }
 
-    let memories: CollectionsViews.Draw = { AnyView(MemoriesShelf(f.memories) { nav.open(.memories) }) }
-    v.register(.memories, .medium, memories)
-    v.register(.memories, .small, memories)
-    v.register(.memories, .large, memories)
+    v.register(.memories, .medium) { AnyView(MemoriesShelf(f.memories) { nav.open(.memories) }) }
+    v.register(.memories, .small) { AnyView(MemoriesWidget(f.memories, size: .small) { nav.open(.memories) }) }
+    v.register(.memories, .large) { AnyView(MemoriesWidget(f.memories, size: .large) { nav.open(.memories) }) }
 
     assert(v.missing().isEmpty, "a section without a view for a size it offers: \(v.missing())")
     return v

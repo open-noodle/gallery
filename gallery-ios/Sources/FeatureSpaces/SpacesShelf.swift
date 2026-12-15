@@ -50,4 +50,61 @@ public struct SpacesShelf: View {
 
   static let most = 20
 }
+
+/// Spaces on the Collections page at a size that is cells of its grid (#1425): small, the first four as a mosaic; large, a
+/// card of the first six with their names. Both in the space list's order, as the shelf (the default size) is.
+public struct SpacesWidget: View {
+  private let spaces: SpacesFeature
+  private let size: WidgetSize
+  private let all: () -> Void
+  private let open: (RemoteId) -> Void
+  @Environment(\.strings) private var tr
+  @Environment(\.scenePhase) private var phase
+
+  public init(_ spaces: SpacesFeature, size: WidgetSize, all: @escaping () -> Void, open: @escaping (RemoteId) -> Void) {
+    self.spaces = spaces
+    self.size = size
+    self.all = all
+    self.open = open
+  }
+
+  public var body: some View {
+    let model = spaces.list
+    let shown = Array(model.shown.prefix(size == .small ? 4 : 6))
+    Group {
+      if size == .small {
+        CoverMosaic(tr(S.spaces), count: shown.count, more: all) { i in
+          cover(shown[i]) { SpaceBackdrop(thumbs: spaces.pictures.thumbs, space: shown[i], small: true) }
+        }
+      } else {
+        SectionCard(tr(S.spaces), symbol: "person.2", more: all) {
+          if shown.isEmpty {
+            SectionEmpty("person.2")
+          } else {
+            WidgetTiles(count: shown.count, columns: 3, rows: 2) { i in
+              cover(shown[i]) {
+                SpaceBackdrop(thumbs: spaces.pictures.thumbs, space: shown[i], small: true)
+                  .overlay(alignment: .bottomLeading) {
+                    Text(shown[i].name).font(.subheadline.weight(.bold)).kerning(-0.2).lineLimit(2).minimumScaleFactor(0.8)
+                      .foregroundStyle(.white).padding(.horizontal, 10).padding(.bottom, 8)
+                  }
+              }
+              .clipShape(.rect(cornerRadius: Corner.medium, style: .continuous))
+            }
+          }
+        }
+      }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("spaces-widget")
+    .task(id: phase == .background) { if phase != .background { await model.run() } }
+  }
+
+  private func cover(_ space: Space, @ViewBuilder _ label: () -> some View) -> some View {
+    Button { if !Fingers.several { open(space.id) } } label: { label().contentShape(.rect) }
+      .buttonStyle(PressStyle())
+      .accessibilityLabel([space.name, spaces.line(space)].joined(separator: ", "))
+      .accessibilityIdentifier("space")
+  }
+}
 #endif

@@ -1,0 +1,208 @@
+import XCTest
+
+/// The Collections page's sections at every size (#1425), against a server of `gallery-android/tools/testserver.sh`: the
+/// installed GalleryPreview app, driven from outside, with a stored layout handed in at launch through the launch arguments'
+/// `settings`, which stand above what the app keeps. Skipped unless the run names the server (`TEST_RUNNER_COLLECTIONS_SERVER`);
+/// `TEST_RUNNER_COLLECTIONS_SHOTS`, a folder of the Mac's, keeps a screenshot of each layout.
+final class CollectionsSizesTests: XCTestCase {
+  private let app = XCUIApplication(bundleIdentifier: "de.opennoodle.gallery.preview")
+
+  override func setUp() {
+    continueAfterFailure = false
+  }
+
+  private func id(_ identifier: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: identifier).firstMatch }
+
+  /// Pinned at medium, and every section that has a small size at small.
+  private static let small = layout([
+    ("pinned", "medium"), ("albums", "small"), ("spaces", "small"), ("quick", "row"), ("people", "small"), ("places", "small"),
+    ("memories", "small"),
+  ])
+
+  /// Every section that has a large size at large.
+  private static let large = layout([
+    ("pinned", "row"), ("albums", "large"), ("spaces", "large"), ("quick", "row"), ("people", "large"), ("places", "medium"),
+    ("memories", "large"),
+  ])
+
+  /// `libraryLayout` as the app writes it, Albums and Spaces touched so that the bar does not take them off the page.
+  private static func layout(_ widgets: [(String, String)]) -> String {
+    let list = widgets.map { #"{"id":"\#($0.0)","size":"\#($0.1)"}"# }.joined(separator: ",")
+    return #"{"hidden":[],"touched":["albums","spaces"],"v":1,"widgets":[\#(list)]}"#
+  }
+
+  /// The settings the app starts with: those it keeps, with the layout, so that what it may write back while it runs (a page
+  /// keeping its zoom, say) is its own settings with nothing but the layout changed; else two pins that every server has.
+  /// They come in the launch arguments, which stand above what the app keeps. `tearDown` checks the layout was not kept.
+  private func launch(_ layout: String) throws -> String {
+    let env = ProcessInfo.processInfo.environment
+    guard let server = env["COLLECTIONS_SERVER"], !server.isEmpty else { throw XCTSkip("no test server") }
+    kept = Self.keptSettings()
+    var settings = kept.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] } ?? [
+      "libraryPins": [#"{"photoList":{"_0":"favorites"}}"#, #"{"photoList":{"_0":"videos"}}"#],
+      "whatsNewSeen": "99.0.0",
+    ]
+    settings["libraryLayout"] = layout
+    settings["libraryLayoutOf"] = nil
+    let json = String(decoding: try JSONSerialization.data(withJSONObject: settings), as: UTF8.self)
+    // An argument's value is read as a property list: quoted, it is the text itself rather than the dictionary it spells.
+    let quoted = "\"" + json.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+    app.launchArguments = ["-settings", quoted]
+    app.launchWhole()
+    signIn(server)
+    // Their lists are read by their pages, as the untouched page's test does.
+    tab("Albums")
+    tab("Spaces")
+    tab("Collections")
+    return server
+  }
+
+  private var kept: String?
+
+  /// The layout handed in must not stay: the next run of the untouched page's test would find it.
+  override func tearDown() {
+    app.terminate()
+    guard kept != nil else { return super.tearDown() }
+    let now = Self.keptSettings().flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
+    let was = kept.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
+    XCTAssertEqual(now?["libraryLayout"] as? String, was?["libraryLayout"] as? String, "the app kept the layout handed in")
+    super.tearDown()
+  }
+
+  /// The app's settings as it keeps them, read from its preferences in this simulator's folders (the runner's home is one
+  /// of the apps' data folders); nil where they cannot be found.
+  private static func keptSettings() -> String? {
+    let apps = URL(fileURLWithPath: NSHomeDirectory()).deletingLastPathComponent()
+    let folders = (try? FileManager.default.contentsOfDirectory(at: apps, includingPropertiesForKeys: nil)) ?? []
+    for folder in folders {
+      let file = folder.appendingPathComponent("Library/Preferences/de.opennoodle.gallery.preview.plist")
+      if let data = try? Data(contentsOf: file),
+        let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+        let settings = plist["settings"] as? String
+      {
+        return settings
+      }
+    }
+    return nil
+  }
+
+  private func signIn(_ server: String) {
+    let address = app.textFields["address"]
+    guard address.waitToExist(timeout: 6) else { return }
+    address.tapWhenStill()
+    address.typeText(server + "\n")
+    let email = app.textFields["email"]
+    XCTAssertTrue(email.waitToExist(timeout: 15), "the server answered")
+    email.tapWhenStill()
+    email.typeText("alice@test.local\n")
+    app.typeText("password\n")
+    let later = app.buttons["Not Now"]
+    if later.waitToExist(timeout: 8) { later.tap() }
+  }
+
+  private func tab(_ label: String) {
+    let button = app.tabBars.buttons[label]
+    XCTAssertTrue(button.waitToExist(timeout: 20), "the \(label) tab")
+    button.tap()
+    settleScreen(2)
+  }
+
+  private func shot(_ name: String) {
+    guard let folder = ProcessInfo.processInfo.environment["COLLECTIONS_SHOTS"] else { return }
+    try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+    settleScreen(2)
+    try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(folder)/\(name).png"))
+  }
+
+  /// The section's widget, scrolled into sight.
+  private func section(_ name: String) -> XCUIElement {
+    let widget = id("collections-\(name)")
+    XCTAssertTrue(widget.waitToExist(timeout: 15), "\(name) on the page")
+    var tries = 0
+    while !widget.isHittable || widget.frame.maxY > app.windows.firstMatch.frame.maxY - 120, tries < 8 {
+      app.swipeUp(velocity: .slow)
+      tries += 1
+    }
+    return widget
+  }
+
+  /// Opens the first `identifier` inside `name`'s widget and sees its page come, with a way back and its name (`page`, from
+  /// the item's label) in its header or bar; then back to Collections.
+  private func open(_ name: String, _ identifier: String, page: (String) -> String = { $0 }) {
+    let item = section(name).descendants(matching: .any).matching(identifier: identifier).firstMatch
+    XCTAssertTrue(item.waitToExist(timeout: 15), "a \(identifier) in \(name)")
+    let title = page(item.label)
+    item.tap()
+    let back = app.buttons["BackButton"]
+    XCTAssertTrue(back.waitToExist(timeout: 15), "\(name): a page opened for \(title)")
+    let named = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", title))
+      .matching(NSPredicate(format: "elementType == %d OR elementType == %d", XCUIElement.ElementType.staticText.rawValue,
+        XCUIElement.ElementType.navigationBar.rawValue)).firstMatch
+    XCTAssertTrue(named.waitToExist(timeout: 15), "\(name): the page of \(title)")
+    back.tap()
+    XCTAssertTrue(back.waitToGo(timeout: 10), "back on Collections from \(title)")
+    XCTAssertTrue(id("collections-\(name)").waitToExist(timeout: 10))
+    settleScreen(1)
+  }
+
+  /// A memory opens over the page, and closes back to it.
+  private func openMemory() {
+    let card = section("memories").descendants(matching: .any).matching(identifier: "memory-card").firstMatch
+    XCTAssertTrue(card.waitToExist(timeout: 15), "a memory in Memories")
+    card.tap()
+    XCTAssertTrue(id("memory-photo").waitToExist(timeout: 15), "the memory opened")
+    id("memory-close").tap()
+    XCTAssertTrue(id("memory-photo").waitToGo(timeout: 10), "the memory closed")
+    XCTAssertTrue(id("collections-memories").waitToExist(timeout: 10), "back on Collections")
+  }
+
+  /// Given Pinned at medium and Albums, Spaces, People, Places and Memories small, when Collections opens, then each is
+  /// there, Pinned spans the page with cards twice the row's, the small ones sit two to a row of four columns, and one item
+  /// of each opens its page.
+  func testEverySmallSizeDrawsAndOpens() throws {
+    _ = try launch(Self.small)
+    let pinned = section("pinned"), albums = id("collections-albums"), spaces = id("collections-spaces")
+    XCTAssertTrue(albums.waitToExist(timeout: 15) && spaces.waitToExist(timeout: 15))
+    shot("small-top")
+    let card = pinned.descendants(matching: .any).matching(identifier: "pin-photoList0favorites").firstMatch
+    XCTAssertTrue(card.waitToExist(timeout: 10), "Favorites in the row")
+    XCTAssertGreaterThan(card.frame.width, 160, "a medium row's card is about twice the row's 86 pt")
+    XCTAssertGreaterThan(pinned.frame.width, albums.frame.width * 1.8, "Pinned is a band, Albums a cell")
+    XCTAssertEqual(albums.frame.minY, spaces.frame.minY, accuracy: 1, "small Albums and Spaces side by side")
+    XCTAssertLessThan(albums.frame.maxX, spaces.frame.minX, "Albums before Spaces")
+    XCTAssertEqual(id("collections-people").frame.minY, id("collections-places").frame.minY, accuracy: 1, "People beside Places")
+    open("pinned", "pin-photoList0favorites")
+    open("albums", "album")
+    open("spaces", "space") { String($0.split(separator: ",").first ?? "") }
+    open("people", "person")
+    _ = section("places")
+    shot("small-low")
+    open("places", "places-widget") { _ in "Map" }
+    openMemory()
+  }
+
+  /// Given Albums, Spaces, People and Memories large, when Collections opens, then each spans the grid's four columns inside
+  /// the page's margins, one under another on a phone and side by side on a wide screen, and one item of each opens its page.
+  func testEveryLargeSizeDrawsAndOpens() throws {
+    _ = try launch(Self.large)
+    let albums = section("albums")
+    shot("large-top")
+    let spaces = id("collections-spaces")
+    XCTAssertTrue(spaces.waitToExist(timeout: 15))
+    XCTAssertEqual(albums.frame.width, spaces.frame.width, accuracy: 1, "both the grid's width")
+    XCTAssertFalse(albums.frame.intersects(spaces.frame), "Albums and Spaces apart")
+    if app.windows.firstMatch.frame.width < 600 {
+      XCTAssertLessThan(albums.frame.maxY, spaces.frame.minY, "four columns on a phone: Spaces under Albums")
+    } else {
+      XCTAssertEqual(albums.frame.minY, spaces.frame.minY, accuracy: 1, "more columns on a wide screen: Spaces beside Albums")
+    }
+    XCTAssertGreaterThan(albums.frame.height, 200, "four rows of cells")
+    XCTAssertGreaterThanOrEqual(albums.frame.minX - app.windows.firstMatch.frame.minX, 17, "a cell stands inside the margins; a band does not")
+    open("albums", "album")
+    open("spaces", "space") { String($0.split(separator: ",").first ?? "") }
+    open("people", "person")
+    _ = section("memories")
+    shot("large-low")
+    openMemory()
+  }
+}

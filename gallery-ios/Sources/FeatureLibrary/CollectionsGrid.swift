@@ -31,11 +31,15 @@ public struct CollectionsGrid: View {
     let shown = model.layout.isShown(context)
     // As the Filters page: four columns on a phone, two at accessibility sizes, more on a wider screen. Only cells use them.
     let columns = GridColumns.columns(
-      width: max(0, width - 36), gap: Approved.Search.gap, isLargeText: typeSize.isAccessibilitySize)
+      width: max(0, width - 2 * Self.inset), gap: Approved.Search.gap, isLargeText: typeSize.isAccessibilitySize)
     let entries = model.layout.grid.inPackedOrder(columns: columns, shown).drawn(shown)
     let packed = CollectionsLayout.pack(entries, columns: columns)
-    // No gap above a band: a shelf brings its own space above its title, as in today's stack.
-    WidgetGrid(columns: columns, cell: Approved.Search.cell, gap: Approved.Search.gap, bandGap: 0, packed: packed) {
+    // No gap above a band: a shelf brings its own space above its title, as in today's stack. A card brings none: a shelf's
+    // space stands above a row of them, and they stand in from the sides as the shelves' contents do.
+    WidgetGrid(
+      columns: columns, cell: Approved.Search.cell, gap: Approved.Search.gap, bandGap: 0, lead: ShelfTitle.above,
+      inset: Self.inset, packed: packed
+    ) {
       ForEach(entries, id: \.id) { entry in
         // Always one view, even where the shelf draws nothing: the grid pairs its views with the packed entries in order.
         VStack(alignment: .leading, spacing: 0) { widget(entry) }
@@ -45,6 +49,9 @@ public struct CollectionsGrid: View {
     }
     .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
   }
+
+  /// How far cells stand in from each side: the shelves' margin.
+  static let inset: CGFloat = 18
 
   /// The registered view of a section at its size, else its default size's; a pin's cover tile.
   private func widget(_ entry: GridEntry<CollectionsWidgetID>) -> AnyView {

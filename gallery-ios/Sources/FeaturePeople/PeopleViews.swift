@@ -429,6 +429,62 @@ public struct PeopleShelf: View {
   }
 }
 
+/// People on the Collections page at a size that is cells of its grid (#1425): small, four faces; large, twelve with their
+/// names. The shelf's people, in its order; each face opens its person, the name opens the page.
+public struct PeopleWidget: View {
+  let model: PeopleModel
+  let size: WidgetSize
+  let all: () -> Void
+  @Environment(\.strings) private var strings
+
+  public init(_ model: PeopleModel, size: WidgetSize, all: @escaping () -> Void) {
+    self.model = model
+    self.size = size
+    self.all = all
+  }
+
+  public var body: some View {
+    let columns = size == .small ? 2 : 4, rows = size == .small ? 2 : 3
+    let people = Array(model.list.people.prefix(columns * rows))
+    SectionCard(strings(S.people), symbol: "person.crop.circle", more: all) {
+      if people.isEmpty {
+        SectionEmpty("person.crop.circle")
+      } else {
+        GeometryReader { room in
+          let named = size != .small, gap: CGFloat = named ? 8 : 6
+          // As large as fits its place, a line under it where the name goes.
+          let side = max(0, min(
+            (room.size.width - CGFloat(columns - 1) * gap) / CGFloat(columns) - (named ? 8 : 0),
+            (room.size.height - CGFloat(rows - 1) * gap) / CGFloat(rows) - (named ? 20 : 0)))
+          WidgetTiles(count: people.count, columns: columns, rows: rows, spacing: gap) { i in
+            face(people[i], side: side, named: named)
+          }
+        }
+      }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("people-widget")
+    .task { model.appear() }
+  }
+
+  private func face(_ person: Person, side: CGFloat, named: Bool) -> some View {
+    Button { model.book.hooks.open?(person.ref) } label: {
+      Group {
+        if named {
+          FaceCell(person.hasName ? person.name : "", side: side) { FaceView(model.book.faces, person: person, side: side) }
+        } else {
+          FaceView(model.book.faces, person: person, side: side)
+        }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(PeopleText(strings: strings).label(person))
+    .accessibilityIdentifier("person")
+  }
+}
+
 /// Who is on a photo, in its details. Read-only on somebody else's photo. Tapping the person the viewer was opened
 /// from goes back instead of opening them again.
 public struct PhotoPeopleStrip: View {

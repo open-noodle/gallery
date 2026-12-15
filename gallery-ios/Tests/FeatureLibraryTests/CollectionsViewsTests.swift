@@ -32,6 +32,30 @@ import Testing
     #expect(registered.subtracting(offered).sorted() == [], "a view for a size the catalogue does not offer")
   }
 
+  /// Given the catalogue, then every size other than a section's default is drawn by a view of its own: none is registered
+  /// with the closure its default size uses (the stand-in slice 3 left for the sizes not built yet).
+  @Test func everyOtherSizeHasAViewOfItsOwn() throws {
+    let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+      .appendingPathComponent("App/CollectionsWiring.swift")
+    let source = try String(contentsOf: file, encoding: .utf8)
+    // `register(.section, .size, name)`: a size drawn by a closure kept in a constant. Inline closures are a view of their own.
+    let pattern = try NSRegularExpression(pattern: #"\.register\(\.(\w+), \.(\w+), (\w+)\)"#)
+    var byName: [String: [String: String]] = [:]
+    for m in pattern.matches(in: source, range: NSRange(source.startIndex..., in: source)) {
+      let part = { (i: Int) in Range(m.range(at: i), in: source).map { String(source[$0]) } ?? "" }
+      byName[part(1), default: [:]][part(2)] = part(3)
+    }
+    var sharing: [String] = []
+    for section in CollectionsCatalogue.sections {
+      let widget = CollectionsCatalogue.widget(section), names = byName[section.rawValue] ?? [:]
+      guard let standard = names[widget.defaultSize.rawValue] else { continue }
+      for size in widget.sizes where size != widget.defaultSize && names[size.rawValue] == standard {
+        sharing.append("\(section.rawValue).\(size.rawValue)")
+      }
+    }
+    #expect(sharing == [], "drawn by the default size's view")
+  }
+
   /// Given views for some sizes, then `missing` names each offered size without one, in the catalogue's order.
   @Test func aSizeWithoutAViewIsMissing() {
     var views = CollectionsViews()

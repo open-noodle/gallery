@@ -185,4 +185,66 @@ public struct PlacesShelf: View {
     .task { model.appear() }
   }
 }
+
+/// Places on the Collections page at its small size (#1425): the map alone, around the first place of the list, opening the
+/// map. A still picture of it: it does not move under a finger, and a tap anywhere on it opens the map page. Where there is no
+/// map (the server turned it off, or gave no style), the places' symbol and how many there are, opening the list of places.
+public struct PlacesMapWidget: View {
+  let model: PlacesModel
+  let openMap: () -> Void
+  let openPlaces: () -> Void
+  @State private var control = MapControl()
+  @State private var at: Coordinate?
+  @Environment(\.strings) private var strings
+  @Environment(\.colorScheme) private var scheme
+
+  public init(_ model: PlacesModel, openMap: @escaping () -> Void, openPlaces: @escaping () -> Void) {
+    self.model = model
+    self.openMap = openMap
+    self.openPlaces = openPlaces
+  }
+
+  public var body: some View {
+    let styles = model.services.styles()
+    let style = styles.isOff ? nil : styles.style(dark: model.services.options().theme.isDark(systemIsDark: scheme == .dark))
+    let places = model.places.value ?? []
+    Button { style == nil ? openPlaces() : openMap() } label: {
+      ZStack(alignment: .bottomLeading) {
+        Color(.secondarySystemGroupedBackground)
+        if let style {
+          if let at {
+            MapCanvas(style: style, pin: at, control: control, startAt: (at, 4)).allowsHitTesting(false)
+          }
+        } else {
+          Image(systemName: "map").font(.title2.weight(.medium)).foregroundStyle(.tertiary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        VStack(alignment: .leading, spacing: 0) {
+          Label(strings(S.places), systemImage: "map").font(.footnote.weight(.semibold)).foregroundStyle(.primary)
+          if !places.isEmpty {
+            Text(strings(S.places_count, ["count": .number(places.count)])).font(.caption).foregroundStyle(.secondary)
+          }
+        }
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .background(.regularMaterial, in: .rect(cornerRadius: Corner.small, style: .continuous))
+        .padding(8)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .clipShape(.rect(cornerRadius: Corner.large, style: .continuous))
+      .contentShape(.rect(cornerRadius: Corner.large))
+    }
+    .buttonStyle(PressStyle())
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(style == nil ? strings(S.places) : strings(S.map))
+    .accessibilityValue(places.isEmpty ? "" : strings(S.places_count, ["count": .number(places.count)]))
+    .accessibilityAddTraits(.isButton)
+    .accessibilityIdentifier("places-widget")
+    .task { model.appear() }
+    .task(id: places.first?.cover) {
+      // Where the first place of the list is: the map shows it.
+      guard let cover = places.first?.cover else { return }
+      at = try? await model.services.library.location(of: cover)
+    }
+  }
+}
 #endif
