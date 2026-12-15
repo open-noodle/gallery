@@ -76,6 +76,8 @@ const SHARED_LINK_ROUTES = new Set([
   'GET uploads/:id',
   'PATCH uploads/:id',
   'POST assets',
+  // fork-only: the iOS upload extension's body upload, same auth as `POST assets` (AssetUpload + sharedLink)
+  'POST assets/raw',
   'POST download/archive',
   'POST download/info',
   'POST search/metadata',

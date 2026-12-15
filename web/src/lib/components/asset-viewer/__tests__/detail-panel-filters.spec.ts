@@ -638,7 +638,7 @@ describe('DetailPanel shared-by filter on a space album (#874)', () => {
     mockPage.reset('https://gallery.test/albums/album-1/photos/asset-1');
     const asset = buildAsset({ ownerId: 'owner-2', owner: OWNER });
 
-    await renderWithTooltips(DetailPanel, { asset, currentAlbum: spaceAlbum() });
+    await renderWithTooltips(DetailPanel, { assetFaces: [], asset, currentAlbum: spaceAlbum() });
 
     await page.getByLabelText('filter_by_owner: Bob').click();
     const expected = buildContextualFilterUrl(mockPage.url, { ownerId: 'owner-2' });
@@ -650,7 +650,7 @@ describe('DetailPanel shared-by filter on a space album (#874)', () => {
     mockPage.reset('https://gallery.test/albums/album-1/photos/asset-1');
     const asset = buildAsset({ ownerId: 'album-owner', owner: albumOwner });
 
-    await renderWithTooltips(DetailPanel, { asset, currentAlbum: spaceAlbum() });
+    await renderWithTooltips(DetailPanel, { assetFaces: [], asset, currentAlbum: spaceAlbum() });
 
     await expect.element(page.getByLabelText(/^filter_by_owner/)).not.toBeInTheDocument();
     await expect.element(page.getByText('shared_by')).not.toBeInTheDocument();
@@ -666,7 +666,7 @@ describe('DetailPanel shared-by filter on a space album (#874)', () => {
       ],
     });
 
-    await renderWithTooltips(DetailPanel, { asset, currentAlbum });
+    await renderWithTooltips(DetailPanel, { assetFaces: [], asset, currentAlbum });
 
     await expect.element(page.getByLabelText('filter_by_owner: Alice')).toBeInTheDocument();
   });
@@ -675,7 +675,7 @@ describe('DetailPanel shared-by filter on a space album (#874)', () => {
     mockPage.reset('https://gallery.test/albums/album-1/photos/asset-1');
     const asset = buildAsset({ ownerId: 'owner-2', owner: OWNER });
 
-    await renderWithTooltips(DetailPanel, { asset, currentAlbum });
+    await renderWithTooltips(DetailPanel, { assetFaces: [], asset, currentAlbum });
 
     await expect.element(page.getByLabelText('filter_by_owner: Bob')).toBeInTheDocument();
     expect(page.getByText('shared_by').elements()).toHaveLength(1);
@@ -687,7 +687,7 @@ describe('DetailPanel shared-by filter on a space album (#874)', () => {
     mockPage.reset('https://gallery.test/share/abc/photos/asset-1');
     const asset = buildAsset({ ownerId: 'owner-2', owner: OWNER });
 
-    await renderWithTooltips(DetailPanel, { asset, currentAlbum: spaceAlbum({ albumUsers: [] }) });
+    await renderWithTooltips(DetailPanel, { assetFaces: [], asset, currentAlbum: spaceAlbum({ albumUsers: [] }) });
 
     await expect.element(page.getByTestId('space-album-shared-by')).not.toBeInTheDocument();
   });
