@@ -73,6 +73,8 @@ const SHARED_LINK_ROUTES = new Set([
   'GET timeline/bucket-covers',
   'GET timeline/buckets',
   'POST assets',
+  // fork-only: the upload with the file as the body, same auth as `POST assets` (AssetUpload + sharedLink, allowUpload)
+  'POST assets/raw',
   'POST download/archive',
   'POST download/info',
   'POST search/metadata',
