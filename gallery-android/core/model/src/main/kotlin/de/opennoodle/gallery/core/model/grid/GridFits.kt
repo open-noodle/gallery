@@ -1,0 +1,60 @@
+package de.opennoodle.gallery.core.model.grid
+
+import kotlin.math.abs
+import kotlin.math.ln
+
+/**
+ * A resize handle's touch area beyond its own square (#1425; iOS `HandleReach`): further in, up and to the start, never further out,
+ * and never where a − takes touches (its own at the top start, the neighbours' past the end and bottom edges).
+ */
+object HandleReach {
+  /** A rectangle by its edges, in the handle's coordinates. */
+  data class Box(val minX: Double, val minY: Double, val maxX: Double, val maxY: Double) {
+    val isEmpty: Boolean get() = maxX <= minX || maxY <= minY
+
+    fun meets(other: Box): Boolean = minX < other.maxX && other.minX < maxX && minY < other.maxY && other.minY < maxY
+  }
+
+  /**
+   * The area beyond [square] that takes the handle's touches too, null where there is none. [widget]: the widget's frame; [reach]: how
+   * much further in; [badge]: a −'s touch square; [inside]: how far a −'s centre is inside its widget's corner; [gap]: between widgets.
+   */
+  fun more(square: Box, widget: Box, reach: Double, badge: Double, inside: Double, gap: Double): Box? {
+    val clear = badge / 2 - inside - gap
+    val own = badge / 2 + inside
+    val more = Box(maxOf(square.minX - reach, widget.minX + own), maxOf(square.minY - reach, widget.minY + own), widget.maxX - clear, widget.maxY - clear)
+    return more.takeUnless { it.isEmpty }
+  }
+}
+
+/** How a widget's items fill its card when there are fewer than its grid holds (#1425; iOS `TileFit`): fewer, larger places. */
+object TileFit {
+  /**
+   * How many items each row holds, for [count] items in at most [maxColumns] × [maxRows] places across [width] × [height] with [gap]
+   * between. [aspect]: the width over height the items look best at. Kept ([stretch] false), as faces are: the arrangement whose places
+   * hold the largest item of that shape. Stretched, as covers are: a short last row's items share its whole width, and the arrangement
+   * whose places are closest to that shape. A tie goes to fewer empty places, then to fewer columns.
+   */
+  fun rows(count: Int, maxColumns: Int, maxRows: Int, width: Double, height: Double, gap: Double, aspect: Double, stretch: Boolean): List<Int> {
+    val n = minOf(count, maxColumns * maxRows)
+    if (n <= 0 || maxColumns <= 0 || maxRows <= 0) return emptyList()
+    var best: List<Int>? = null
+    var bestScore = 0.0
+    var bestEmpty = 0
+    for (columns in 1..maxColumns) {
+      val lines = (n + columns - 1) / columns
+      if (lines > maxRows) continue
+      val rows = (0 until lines).map { minOf(columns, n - it * columns) }
+      val across = rows.max()
+      val h = (height - (lines - 1) * gap) / lines
+      fun w(k: Int) = (width - (k - 1) * gap) / k
+      val score = if (stretch) -rows.sumOf { k -> k * abs(ln(w(k) / h / aspect)) } / n else minOf(w(across), h * aspect)
+      val empty = if (stretch) 0 else across * lines - n
+      if (best != null && !(score > bestScore + 1e-9 || (abs(score - bestScore) <= 1e-9 && empty < bestEmpty))) continue
+      best = rows
+      bestScore = score
+      bestEmpty = empty
+    }
+    return best.orEmpty()
+  }
+}

@@ -245,6 +245,192 @@ class LibraryTest(private val variant: String, private val server: Int) {
     tag("empty", 30_000)
   }
 
+  /** Taps [tag] until [shows] is there: a tap while the page still settles from a swipe only stops it. */
+  private fun tapFor(tag: String, shows: String) {
+    repeat(4) {
+      tap(tag)
+      if (device.wait(Until.findObject(By.res(shows)), 4_000) != null) return
+    }
+    tag(shows)
+  }
+
+  /** Scrolls back up until [tag] is in sight below the app bar. */
+  private fun scrollUpTo(tag: String) {
+    repeat(10) {
+      val bounds = device.findObject(By.res(tag))?.visibleBounds
+      if (bounds != null && bounds.top > device.displayHeight * .12) return
+      device.swipe(device.displayWidth / 2, (device.displayHeight * .35).toInt(), device.displayWidth / 2, (device.displayHeight * .7).toInt(), 20)
+      device.waitForIdle()
+    }
+  }
+
+  private fun bounds(tag: String) = of(tag) { it.visibleBounds }
+
+  /**
+   * The Collections page draws from its layout (#1425, slice 9): untouched, it is today's page in today's order, but for Favorites,
+   * Videos and Recently added, three tiles of one cell side by side; the Pinned row keeps its "+" and what is pinned in it across the
+   * process, in the settings the app keeps.
+   */
+  @Test
+  fun collectionsPage() {
+    tap("tab:Library")
+    tag("quick:Favorites", 60_000)
+    val pinned = bounds("collections-pinned")
+    val tiles = listOf("Favorites", "Videos", "RecentlyAdded").map { bounds("quick:$it") }
+    assertTrue("the tiles under the Pinned row: $pinned ${tiles[0]}", pinned.bottom < tiles[0].top)
+    // Albums, where the bar has no tab of it, between them (an untouched Albums follows the bar).
+    device.findObject(By.res("collections-albums"))?.visibleBounds?.let { albums ->
+      assertTrue("pinned above the albums: $pinned $albums", pinned.bottom <= albums.top)
+      assertTrue("the tiles under the albums: $albums ${tiles[0]}", albums.bottom < tiles[0].top)
+    }
+    assertEquals("one row", 1, tiles.map { it.top }.distinct().size)
+    assertTrue("side by side: $tiles", tiles.zipWithNext().all { (a, b) -> a.right < b.left })
+    assertTrue("as wide as each other, to a pixel: $tiles", tiles.maxOf { it.width() } - tiles.minOf { it.width() } <= 1)
+    assertTrue("a cell, not a third of the page: ${tiles[0]}", tiles[0].width() * 3 < device.displayWidth * 2 / 3)
+    // People under the tiles, where both are in sight at once; there either way.
+    device.findObject(By.res("collections-people"))?.visibleBounds?.let { people -> assertTrue("people under the tiles: $people", people.top >= tiles[0].bottom) }
+    scrollTo("collections-people")
+
+    // Pinned in the row, and still there after the process ended; the page is drawn as before.
+    device.swipe(device.displayWidth / 2, device.displayHeight / 3, device.displayWidth / 2, device.displayHeight * 5 / 6, 10)
+    tapFor("add-pin", "add-pin-sheet")
+    // Found by name: on a short screen it is below the sheet's fold.
+    of("pin-query") { it.text = "Videos" }
+    tap("candidate:Photos(list=Videos)")
+    tag("pin:Photos(list=Videos)")
+    kill()
+    launch()
+    tap("tab:Library")
+    tag("pin:Photos(list=Videos)")
+    tag("add-pin")
+    assertEquals("the same tiles", tiles.map { it.width() to it.height() }, listOf("Favorites", "Videos", "RecentlyAdded").map { bounds("quick:$it").let { b -> b.width() to b.height() } })
+  }
+
+  /**
+   * Edit mode of the Collections page (#1425, slice 10): Favorites made small from its menu is two cells wide; People hidden by its − is
+   * listed under Hidden; both still so after the process ended; Reset, confirmed, brings the untouched page back.
+   */
+  @Test
+  fun collectionsEditing() {
+    tap("tab:Library")
+    tag("quick:Favorites", 60_000)
+    val tile = bounds("collections-favorites")
+    of("collections-favorites") { it.longClick() }
+    tapFor("menu-size", "menu-size-small")
+    tap("menu-size-small")
+    device.wait(Until.gone(By.res("widget-menu")), TIMEOUT)
+    val small = bounds("collections-favorites")
+    assertTrue("two cells across: $tile $small", small.width() > tile.width() * 3 / 2 && small.height() > tile.height() * 3 / 2)
+
+    scrollTo("collections-edit")
+    tapFor("collections-edit", "collections-done")
+    scrollUpTo("hide-people")
+    tap("hide-people")
+    assertTrue("people gone", device.wait(Until.gone(By.res("collections-people")), TIMEOUT))
+    scrollTo("collections-restore-people")
+    tag("collections-restore-people")
+    scrollTo("collections-done")
+    tap("collections-done")
+    assertTrue("out of edit mode", device.wait(Until.gone(By.res("collections-done")), TIMEOUT))
+
+    kill()
+    launch()
+    tap("tab:Library")
+    tag("collections-favorites", 60_000)
+    assertEquals("still small", small.width() to small.height(), bounds("collections-favorites").let { it.width() to it.height() })
+    scrollTo("collections-edit")
+    tapFor("collections-edit", "collections-done")
+    scrollTo("collections-restore-people")
+    tag("collections-restore-people")
+    scrollTo("collections-reset")
+    tapFor("collections-reset", "confirm")
+    tap("confirm")
+    assertTrue("nothing hidden", device.wait(Until.gone(By.res("collections-restore-people")), TIMEOUT))
+    scrollTo("collections-done")
+    tap("collections-done")
+    device.swipe(device.displayWidth / 2, device.displayHeight / 3, device.displayWidth / 2, device.displayHeight * 5 / 6, 10)
+    device.swipe(device.displayWidth / 2, device.displayHeight / 3, device.displayWidth / 2, device.displayHeight * 5 / 6, 10)
+    assertEquals("a tile again", tile.width() to tile.height(), bounds("collections-favorites").let { it.width() to it.height() })
+    scrollTo("collections-people")
+    tag("collections-people")
+  }
+
+  /**
+   * Places at each size (#1425, slice 10), from its menu: small the clustered map; large and extra large a grid of place cards with no
+   * map, which a sideways swipe scrolls to the card that opens every place, while a vertical swipe on it scrolls the page. A card opens
+   * its place. Pictures of each go to /data/local/tmp/gna-1425 for the contact sheet.
+   */
+  @Test
+  fun collectionsPlacesSizes() {
+    tap("tab:Library")
+    tag("quick:Favorites", 60_000)
+    shell("mkdir -p /data/local/tmp/gna-1425")
+    for (wire in listOf("small", "large", "xlarge")) {
+      scrollTo("collections-places")
+      of("collections-places") { it.longClick() }
+      tapFor("menu-size", "menu-size-$wire")
+      tap("menu-size-$wire")
+      device.wait(Until.gone(By.res("widget-menu")), TIMEOUT)
+      val shown = if (wire == "small") "places-widget-map" else "places-grid"
+      scrollUpTo(shown)
+      scrollTo(shown)
+      tag(shown)
+      if (wire != "small") {
+        assertFalse("no map", device.hasObject(By.res("places-widget-map")))
+        assertNotNull("a place card", device.wait(Until.findObject(By.res(Pattern.compile("place:.*"))), TIMEOUT))
+      }
+      Thread.sleep(2_000)
+      shell("screencap -p /data/local/tmp/gna-1425/places-$wire.png")
+    }
+    // Extra large: up and down on the grid is the page's; sideways is the grid's, to its end.
+    val grid = bounds("places-grid")
+    device.swipe(grid.centerX(), grid.centerY(), grid.centerX(), grid.centerY() - grid.height() / 3, 20)
+    Thread.sleep(800)
+    // What is seen of it moved up: its bottom (its top may already be under the page's top).
+    assertTrue("the page scrolled: $grid ${bounds("places-grid")}", bounds("places-grid").bottom < grid.bottom - 20)
+    repeat(6) {
+      if (device.hasObject(By.res("places-all"))) return@repeat
+      tag("places-grid").swipe(androidx.test.uiautomator.Direction.LEFT, .9f)
+      Thread.sleep(500)
+    }
+    tapFor("places-all", "places")
+  }
+
+  /**
+   * Recently added at medium (#1425, slice 10) is a mosaic of its latest photos: a tap on the third opens the viewer over Collections,
+   * a swipe goes on to the next photo of the list, and closing it is Collections again, with no page pushed underneath. A picture of the
+   * mosaic and of the viewer go to /data/local/tmp/gna-1425.
+   */
+  @Test
+  fun collectionsMosaic() {
+    tap("tab:Library")
+    tag("quick:RecentlyAdded", 60_000)
+    of("collections-recentlyAdded") { it.longClick() }
+    tapFor("menu-size", "menu-size-medium")
+    tap("menu-size-medium")
+    device.wait(Until.gone(By.res("widget-menu")), TIMEOUT)
+    scrollTo("pin-photo-2")
+    assertEquals("five photos", 5, (0 until 9).count { device.wait(Until.findObject(By.res("pin-photo-$it")), 3_000) != null })
+    shell("mkdir -p /data/local/tmp/gna-1425")
+    Thread.sleep(1_500)
+    shell("screencap -p /data/local/tmp/gna-1425/mosaic-medium.png")
+    tapFor("pin-photo-2", "viewer")
+    tag("viewer-pages")
+    Thread.sleep(1_500)
+    shell("screencap -p /data/local/tmp/gna-1425/mosaic-viewer.png")
+    val first = shell("md5sum /data/local/tmp/gna-1425/mosaic-viewer.png").substringBefore(' ')
+    tag("viewer-pages").swipe(androidx.test.uiautomator.Direction.LEFT, .8f)
+    Thread.sleep(1_500)
+    shell("screencap -p /data/local/tmp/gna-1425/mosaic-next.png")
+    val next = shell("md5sum /data/local/tmp/gna-1425/mosaic-next.png").substringBefore(' ')
+    assertTrue("still in the viewer, on another photo", device.hasObject(By.res("viewer")) && next != first)
+    device.pressBack()
+    assertTrue("closed", device.wait(Until.gone(By.res("viewer")), TIMEOUT))
+    // Collections, not the list's page: the mosaic is there to tap again.
+    tag("pin-photo-2")
+    tag("collections-recentlyAdded")
+  }
+
   companion object {
     private val offset = InstrumentationRegistry.getArguments().getString("offset")?.toInt() ?: 0
     private const val APP = "de.opennoodle.gallery.preview"

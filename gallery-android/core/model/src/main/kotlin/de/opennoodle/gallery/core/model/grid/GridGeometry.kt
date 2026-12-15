@@ -7,24 +7,44 @@ package de.opennoodle.gallery.core.model.grid
  * A page's grid: [columns] sharing [width], rows [cell] high with [gap] between, but for the rows whose height [rowHeights] gives (a
  * band's, as it measured itself). Rows past the list are [cell] high.
  */
-data class GridGeometry(val width: Double, val columns: Int, val cell: Double, val gap: Double, val rowHeights: List<Double> = emptyList()) {
+data class GridGeometry(
+  val width: Double, val columns: Int, val cell: Double, val gap: Double, val rowHeights: List<Double> = emptyList(),
+  /** The page's own spacing of its rows and sides (the Collections page); null: the Filters page's uniform rows from the edge. */
+  val spacing: GridSpacing? = null,
+  /** With [spacing]: which of [rowHeights] are a band's. */
+  val rowIsBand: List<Boolean> = emptyList(),
+) {
   /** From one column, or one [cell]-high row, to the next. */
-  val pitchX: Double get() = (width + gap) / columns
+  val pitchX: Double get() = spacing?.let { (width - 2 * it.inset + gap) / columns } ?: ((width + gap) / columns)
   val pitchY: Double get() = cell + gap
 
   /** The same grid with the row heights [packed] makes: a band's row is [bandHeights]' height for it, every other row [cell]. */
   fun <ID : GridId> rows(packed: List<PackedGridItem<ID>>, bandHeights: Map<ID, Double>): GridGeometry {
-    if (bandHeights.isEmpty()) return this
-    val heights = MutableList(packed.maxOfOrNull { it.row + it.rows } ?: 0) { cell }
-    for (p in packed) if (p.isBand) heights[p.row] = bandHeights[p.id] ?: cell
-    return copy(rowHeights = heights)
+    if (spacing == null && bandHeights.isEmpty()) return this
+    val count = packed.maxOfOrNull { it.row + it.rows } ?: 0
+    val heights = MutableList(count) { cell }
+    val isBand = MutableList(count) { false }
+    for (p in packed) if (p.isBand) {
+      heights[p.row] = bandHeights[p.id] ?: cell
+      isBand[p.row] = true
+    }
+    return copy(rowHeights = heights, rowIsBand = if (spacing == null) emptyList() else isBand)
   }
 
   /** Where each row of [rowHeights] starts. Without other heights than [cell], exactly row × (cell + gap). */
   val rowTops: List<Double> get() = rowHeights.indices.map(::top)
 
   /** Where [row] starts: row × (cell + gap), lower by what each taller row above it adds. */
-  fun top(row: Int): Double = row * pitchY + taller(row)
+  fun top(row: Int): Double = if (spacing == null) row * pitchY + taller(row) else spacedTops(row)[row]
+
+  /** [GridSpacing]'s tops of the rows up to [row], those past the measured ones [cell] high and not bands. */
+  private fun spacedTops(row: Int): List<Double> {
+    val count = maxOf(row + 1, rowHeights.size)
+    return (spacing ?: GridSpacing(cell, gap, gap)).tops(List(count) { height(it) }, List(count) { it < rowIsBand.size && rowIsBand[it] })
+  }
+
+  /** How tall [row] is: its measured height, else a cell's. */
+  private fun height(row: Int): Double = if (row < rowHeights.size) rowHeights[row] else cell
 
   /** What the rows above [row] add to [cell] each. */
   private fun taller(row: Int): Double {
@@ -33,9 +53,17 @@ data class GridGeometry(val width: Double, val columns: Int, val cell: Double, v
     return extra
   }
 
-  fun origin(p: PackedGridItem<*>) = GridPoint(p.column * pitchX, top(p.row))
+  fun origin(p: PackedGridItem<*>): GridPoint {
+    val s = spacing ?: return GridPoint(p.column * pitchX, top(p.row))
+    return GridPoint(if (p.isBand) s.bandX else s.x(p.column, columns, width), top(p.row))
+  }
 
-  fun size(p: PackedGridItem<*>) = GridPoint(p.columns * pitchX - gap, p.rows * pitchY - gap + (taller(p.row + p.rows) - taller(p.row)))
+  fun size(p: PackedGridItem<*>): GridPoint {
+    val s = spacing ?: return GridPoint(p.columns * pitchX - gap, p.rows * pitchY - gap + (taller(p.row + p.rows) - taller(p.row)))
+    // As the grid places it: from its first row's top to its last row's bottom.
+    val last = p.row + p.rows - 1
+    return GridPoint(if (p.isBand) s.bandWidth(width) else s.width(p.columns, columns, width), top(last) + height(last) - top(p.row))
+  }
 
   fun centre(p: PackedGridItem<*>): GridPoint {
     val o = origin(p)
@@ -94,4 +122,61 @@ object Autoscroll {
     finger > bottom - zone -> most * minOf(1.0, (finger - (bottom - zone)) / zone)
     else -> 0.0
   }
+}
+
+/**
+ * Where a page that spaces its bands itself draws its rows and columns (the Collections page, #1425: its bands are today's shelves,
+ * with the space above their titles). Rows are summed one by one, as a column of them places them: [bandGap] above a band, [lead]
+ * above a row of cells that starts the grid or follows a band (a card brings no space of its own), and [gap] between rows of cells.
+ * Cells stand [inset] in from each side; a band spans the whole width. Ported from the iOS build's `GridSpacing`.
+ */
+data class GridSpacing(val cell: Double, val gap: Double, val bandGap: Double, val lead: Double = 0.0, val inset: Double = 0.0) {
+  /** Each row's top, from each row's height and whether it is a band's. */
+  fun tops(heights: List<Double>, isBand: List<Boolean>): List<Double> {
+    val tops = ArrayList<Double>(heights.size)
+    var y = 0.0
+    for ((r, height) in heights.withIndex()) {
+      if (isBand.getOrElse(r) { false }) {
+        y += if (r == 0) 0.0 else bandGap
+      } else {
+        val afterBand = r > 0 && isBand.getOrElse(r - 1) { false }
+        y += if (r == 0 || afterBand) lead else gap
+      }
+      tops += y
+      y += height
+    }
+    return tops
+  }
+
+  /** One column's width, of [count] across [width] less the inset on each side. */
+  private fun pitch(count: Int, width: Double): Double = (width - 2 * inset - (count - 1) * gap) / count
+
+  /** Where a cell at [column] starts, of [of] columns across [width]. */
+  fun x(column: Int, of: Int, width: Double): Double = inset + column * (pitch(of, width) + gap)
+
+  /** How wide a cell [columns] wide is, of [of] columns across [width]. */
+  fun width(columns: Int, of: Int, width: Double): Double = columns * pitch(of, width) + (columns - 1) * gap
+
+  /** A band: the whole width, from its edge. */
+  fun bandWidth(width: Double): Double = width
+
+  val bandX: Double get() = 0.0
+}
+
+/** How many columns a page of widgets has (the iOS build's `SearchLayout.columns`). */
+object GridColumns {
+  /**
+   * Four on a phone, two at large text, where a column is twice as wide; on a wider screen as many steps of four (or two) as fit a
+   * phone's column each, up to twelve.
+   */
+  fun columns(width: Double, gap: Double, isLargeText: Boolean): Int {
+    val pitch = if (isLargeText) PHONE_PITCH * 2 else PHONE_PITCH
+    val step = if (isLargeText) 2 else 4
+    val steps = maxOf(1, Math.floor((maxOf(0.0, width) + gap) / (pitch * step)).toInt())
+    return minOf(step * steps, MOST)
+  }
+
+  /** A column and its gap on the narrowest phone: four of them fill it. */
+  private const val PHONE_PITCH = 88.0
+  private const val MOST = 12
 }

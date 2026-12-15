@@ -2,7 +2,7 @@ package de.opennoodle.gallery.ui.design.grid
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
-import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,6 +58,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -73,6 +74,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.model.grid.Autoscroll
@@ -81,6 +83,9 @@ import de.opennoodle.gallery.core.model.grid.GridEntry
 import de.opennoodle.gallery.core.model.grid.GridGeometry
 import de.opennoodle.gallery.core.model.grid.GridId
 import de.opennoodle.gallery.core.model.grid.GridPoint
+import de.opennoodle.gallery.core.model.grid.GridSpacing
+import de.opennoodle.gallery.core.model.grid.HandleReach
+import de.opennoodle.gallery.core.model.grid.PackedGridItem
 import de.opennoodle.gallery.core.model.grid.WidgetGridLayout
 import de.opennoodle.gallery.core.model.grid.WidgetSize
 import de.opennoodle.gallery.ui.design.components.Group
@@ -119,6 +124,12 @@ object EditNumbers {
   val LIFT_SHADOW = 8.dp
   /** Every widget in edit mode, drawn at 97 % with its frame. */
   const val INSET = .97f
+  /** A handle also takes touches this much further in, where no − does (`HandleReach`). */
+  val HANDLE_REACH = 16.dp
+  /** A − and a handle take touches in this square. */
+  val BADGE_TOUCH = 48.dp
+  /** How far a −'s centre stands inside its widget's corner. */
+  val BADGE_INSIDE = 4.dp
 }
 
 /** What a finger is doing in edit mode, and where the page stands for it, in the window's pixels. */
@@ -152,7 +163,7 @@ class EditGestures<ID : GridId>(private val density: Density, private val haptic
 
   /** The grid and the page, as laid out now (live). */
   var grid: LayoutCoordinates? = null
-  var scroll: ScrollState? = null
+  var scroll: ScrollableState? = null
   /** The scroll area, in the window. */
   var viewport: Rect = Rect.Zero
   var columns = 4
@@ -161,6 +172,12 @@ class EditGestures<ID : GridId>(private val density: Density, private val haptic
   var gap = 8.dp
   /** The empty room the grid leaves around its widgets, for the badges. */
   var inset = 0.dp
+  /**
+   * A page that spaces its rows and sides itself (the Collections page), in pixels: the grid then fills the box's whole width, and a
+   * band's row is as tall as [bandHeights] says. Null: the Filters page's uniform rows inside [inset].
+   */
+  var spacing: GridSpacing? = null
+  var bandHeights: Map<ID, Double> = emptyMap()
   /** What the page does with the outcome. */
   var dropped: (List<GridEntry<ID>>) -> Unit = {}
   var resized: (ID, WidgetSize) -> Unit = { _, _ -> }
@@ -171,10 +188,15 @@ class EditGestures<ID : GridId>(private val density: Density, private val haptic
   private fun px(dp: Dp) = with(density) { dp.toPx() }
 
   val geometry: GridGeometry
-    get() = GridGeometry(((grid?.size?.width ?: 0) - 2 * px(inset)).toDouble(), columns, px(cell).toDouble(), px(gap).toDouble())
+    get() = spacing?.let { GridGeometry((grid?.size?.width ?: 0).toDouble(), columns, it.cell, it.gap, spacing = it) }
+      ?: GridGeometry(((grid?.size?.width ?: 0) - 2 * px(inset)).toDouble(), columns, px(cell).toDouble(), px(gap).toDouble())
+
+  /** [geometry] with the rows [packed] makes. */
+  private fun geometry(packed: List<PackedGridItem<ID>>): GridGeometry = geometry.rows(packed, bandHeights)
 
   /** The first cell's top start in the window. */
-  val origin: Offset get() = grid?.takeIf { it.isAttached }?.localToRoot(Offset(px(inset), px(inset))) ?: Offset.Zero
+  val origin: Offset
+    get() = grid?.takeIf { it.isAttached }?.localToRoot(if (spacing != null) Offset.Zero else Offset(px(inset), px(inset))) ?: Offset.Zero
 
   /** The widgets as the page draws them now: the lifted order, or the size a handle is at. */
   fun entries(base: List<GridEntry<ID>>): List<GridEntry<ID>> {
@@ -185,9 +207,10 @@ class EditGestures<ID : GridId>(private val density: Density, private val haptic
 
   /** The widget under a point of the grid's box, in its pixels. */
   fun widgetAt(entries: List<GridEntry<ID>>, point: Offset): ID? {
-    val at = point - Offset(px(inset), px(inset))
-    val g = geometry
-    return WidgetGridLayout.pack(entries, columns).firstOrNull { p ->
+    val at = if (spacing != null) point else point - Offset(px(inset), px(inset))
+    val packed = WidgetGridLayout.pack(entries, columns)
+    val g = geometry(packed)
+    return packed.firstOrNull { p ->
       val o = g.origin(p)
       val s = g.size(p)
       at.x >= o.x && at.x <= o.x + s.x && at.y >= o.y && at.y <= o.y + s.y
@@ -199,8 +222,9 @@ class EditGestures<ID : GridId>(private val density: Density, private val haptic
   fun began(entries: List<GridEntry<ID>>, id: ID, finger: Offset) {
     if (isBusy) return
     val at = entries.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return
-    val g = geometry
-    val packed = WidgetGridLayout.pack(entries, columns)[at]
+    val all = WidgetGridLayout.pack(entries, columns)
+    val g = geometry(all)
+    val packed = all[at]
     val o = g.origin(packed)
     val s = g.size(packed)
     val grid = origin
@@ -221,7 +245,8 @@ class EditGestures<ID : GridId>(private val density: Density, private val haptic
     val now = lift ?: return
     if (now.landing != null) return
     val at = now.order.indexOfFirst { it.id == now.id }
-    val o = geometry.origin(WidgetGridLayout.pack(now.order, columns)[at])
+    val packed = WidgetGridLayout.pack(now.order, columns)
+    val o = geometry(packed).origin(packed[at])
     haptics.play(Haptic.End)
     lift = now.with(landing = origin + Offset(o.x.toFloat(), o.y.toFloat()) + now.grab)
   }
@@ -246,7 +271,7 @@ class EditGestures<ID : GridId>(private val density: Density, private val haptic
     val grid = origin
     val cx = l.finger.x - grid.x - l.grab.x + l.width / 2
     val cy = l.finger.y - grid.y - l.grab.y + l.height / 2
-    val distances = geometry.landedCentres(l.order, at).map { hypot(it.x - cx, it.y - cy) }
+    val distances = geometry.landedCentres(l.order, at, bandHeights).map { hypot(it.x - cx, it.y - cy) }
     if (!l.gap.update(distances, now)) return
     haptics.play(Haptic.FastTick)
     lift = l.with(order = WidgetGridLayout.inserting(l.order, at, l.gap.index))
@@ -425,39 +450,27 @@ fun HideBadge(name: String, id: GridId, words: GridWords, onHide: () -> Unit) {
  */
 @Composable
 fun <ID : GridId> ResizeHandle(
-  gestures: EditGestures<ID>, entry: GridEntry<ID>, columns: Int, words: GridWords, onSize: (WidgetSize) -> Unit,
+  gestures: EditGestures<ID>, entry: GridEntry<ID>, columns: Int, words: GridWords, widgetFrame: DpRect? = null, gap: Dp = 8.dp,
+  onSize: (WidgetSize) -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
   val widget = entry.id.grid
   val sizes = widget.sizes
   val at = sizes.indexOf(entry.size).coerceAtLeast(0)
-  var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
   val current by rememberUpdatedState(entry)
   val label = "${words.name(widget)}, ${words.size}"
   val spoken = words.sizeSpoken(entry.size, columns)
+  // Beyond its square, further in and up toward the widget's start where no − takes touches ([widgetFrame]: the widget, in dp from the
+  // square's top start). Invisible: the handle is drawn as before.
+  val more = widgetFrame?.let { w ->
+    HandleReach.more(
+      HandleReach.Box(0.0, 0.0, EditNumbers.BADGE_TOUCH.value.toDouble(), EditNumbers.BADGE_TOUCH.value.toDouble()),
+      HandleReach.Box(w.left.value.toDouble(), w.top.value.toDouble(), w.right.value.toDouble(), w.bottom.value.toDouble()),
+      EditNumbers.HANDLE_REACH.value.toDouble(), EditNumbers.BADGE_TOUCH.value.toDouble(), EditNumbers.BADGE_INSIDE.value.toDouble(), gap.value.toDouble(),
+    )
+  }
   Box(
-    Modifier.size(48.dp).onGloballyPositioned { coordinates = it }
-      .pointerInput(entry.id) {
-        awaitEachGesture {
-          val down = awaitFirstDown()
-          down.consume()
-          val place = coordinates ?: return@awaitEachGesture
-          gestures.grabbed(current.id, current.size, place.localToRoot(down.position))
-          while (true) {
-            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
-            if (change == null) {
-              gestures.cancel()
-              return@awaitEachGesture
-            }
-            change.consume()
-            if (!change.pressed) {
-              gestures.released()
-              return@awaitEachGesture
-            }
-            gestures.handleMoved(place.localToRoot(change.position))
-          }
-        }
-      }
+    Modifier.size(EditNumbers.BADGE_TOUCH).resizing(gestures, entry.id) { current }
       .semantics {
         contentDescription = label
         stateDescription = spoken
@@ -472,6 +485,45 @@ fun <ID : GridId> ResizeHandle(
     Alignment.Center,
   ) {
     Box(Modifier.size(17.dp).clip(CircleShape).background(colors.surface).padding(2.5.dp).clip(CircleShape).background(colors.primary))
+    if (more != null) {
+      // Laid out at no size, its area placed where `HandleReach` says, outside the square: touches there are the handle's too.
+      Box(
+        Modifier.layout { measurable, _ ->
+          val w = (more.maxX - more.minX).dp.roundToPx()
+          val h = (more.maxY - more.minY).dp.roundToPx()
+          val p = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
+          // Centred in the square, as the dot is: from its middle.
+          layout(0, 0) { p.place((more.minX.dp - EditNumbers.BADGE_TOUCH / 2).roundToPx(), (more.minY.dp - EditNumbers.BADGE_TOUCH / 2).roundToPx()) }
+        }.resizing(gestures, entry.id) { current },
+      )
+    }
+  }
+}
+
+/** What a handle's touch does: dragged, the size follows the finger; tapped, it steps to the next size. */
+private fun <ID : GridId> Modifier.resizing(gestures: EditGestures<ID>, key: ID, entry: () -> GridEntry<ID>): Modifier {
+  var coordinates: LayoutCoordinates? = null
+  return onGloballyPositioned { coordinates = it }.pointerInput(key) {
+    awaitEachGesture {
+      val down = awaitFirstDown()
+      down.consume()
+      val place = coordinates ?: return@awaitEachGesture
+      val now = entry()
+      gestures.grabbed(now.id, now.size, place.localToRoot(down.position))
+      while (true) {
+        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+        if (change == null) {
+          gestures.cancel()
+          return@awaitEachGesture
+        }
+        change.consume()
+        if (!change.pressed) {
+          gestures.released()
+          return@awaitEachGesture
+        }
+        gestures.handleMoved(place.localToRoot(change.position))
+      }
+    }
   }
 }
 
@@ -592,7 +644,8 @@ fun <ID : GridId> WidgetMenu(
 ) {
   var sizes by remember(open) { mutableStateOf(false) }
   val widget = entry.id.grid
-  DropdownMenu(open, onDismiss, Modifier.testTag("widget-menu")) {
+  // A menu is a window of its own: its tags are ids for UiAutomator only when it says so.
+  DropdownMenu(open, onDismiss, Modifier.semantics { testTagsAsResourceId = true }.testTag("widget-menu")) {
     DropdownMenuItem({ Text(words.editPage) }, onEdit, Modifier.testTag("menu-edit"), leadingIcon = { Icon(Icons.Edit, null) })
     if (widget.sizes.size > 1) {
       DropdownMenuItem(

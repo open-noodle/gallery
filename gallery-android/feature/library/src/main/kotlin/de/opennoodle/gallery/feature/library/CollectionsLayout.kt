@@ -130,6 +130,8 @@ class CollectionsContext(
   val untouchedShown: (CollectionsSection) -> Boolean,
   /** Whether a pin's page is here to be drawn (a deleted album's is not): one that is not keeps its entry and place. */
   val pinShown: (String) -> Boolean = { true },
+  /** Whether the bar shows the tab of Albums or Spaces: then, untouched, it is off the page but offered under Hidden. */
+  val barShows: (CollectionsSection) -> Boolean = { false },
 ) {
   /** Offered here: Spaces only where the server has them. */
   fun isAvailable(section: CollectionsSection): Boolean = section != CollectionsSection.Spaces || hasSpaces
@@ -146,6 +148,15 @@ class CollectionsContext(
         else -> null
       }
       return { it == lead }
+    }
+
+    /** Whether [bar] has the tab of a section. */
+    fun barShows(bar: List<Tab>): (CollectionsSection) -> Boolean = { section ->
+      when (section) {
+        CollectionsSection.Albums -> Tab.Albums in bar
+        CollectionsSection.Spaces -> Tab.Spaces in bar
+        else -> false
+      }
     }
 
     /** Spaces as the Library offers them today: where the server has them, and until it has said ([leadShelf]'s rule). */
@@ -220,8 +231,19 @@ data class CollectionsLayout(
   /** The widgets the page draws, in order, each at the size it is drawn at. */
   fun drawn(c: CollectionsContext): List<GridEntry<CollectionsWidgetId>> = grid.drawn(isShown(c))
 
-  /** What Hidden lists. */
-  fun hiddenIds(c: CollectionsContext): List<CollectionsWidgetId> = grid.hiddenIds(isShown(c))
+  /**
+   * What Hidden lists: what was hidden, and an untouched Albums or Spaces kept off the page because the bar shows its tab (the owner's
+   * rule: still offered by its +). A section the server does not have is not listed.
+   */
+  fun hiddenIds(c: CollectionsContext): List<CollectionsWidgetId> {
+    val known = (grid.hidden + grid.widgets.map { it.id }).mapNotNull { grid.ids.of(it) }
+    return (grid.hiddenIds(isShown(c)) + known.filter { keptOffByBar(it, c) }).distinct()
+  }
+
+  /** An Albums or Spaces the server has, not touched, off the page because the bar shows its tab. */
+  private fun keptOffByBar(id: CollectionsWidgetId, c: CollectionsContext): Boolean =
+    id is CollectionsWidgetId.Section && id.section.followsBar && c.isAvailable(id.section) && id.section.wire !in touched &&
+      c.barShows(id.section) && !c.untouchedShown(id.section)
 
   // ---- Editing
 
@@ -233,8 +255,13 @@ data class CollectionsLayout(
 
   fun hide(id: CollectionsWidgetId, c: CollectionsContext, columns: Int = 4): CollectionsLayout = withGrid(grid.hide(id, columns, isShown(c)))
 
-  fun restore(id: CollectionsWidgetId, c: CollectionsContext, columns: Int = 4): CollectionsLayout =
-    withGrid(grid.restore(id, columns, isShown(c)))
+  fun restore(id: CollectionsWidgetId, c: CollectionsContext, columns: Int = 4): CollectionsLayout {
+    // One the bar kept off is touched by being added, whether or not its entry changed: from then on it is drawn.
+    if (!keptOffByBar(id, c)) return withGrid(grid.restore(id, columns, isShown(c)))
+    val wire = (id as CollectionsWidgetId.Section).section.wire
+    val next = CollectionsLayout(grid, touched + wire)
+    return next.withGrid(grid.restore(id, columns, next.isShown(c)).let { if (it.isEdited) it else it.copy(isEdited = true) })
+  }
 
   /**
    * This layout with [grid] in place of its own, as every edit (and the editor) makes it: a change that hides, shows or resizes Albums

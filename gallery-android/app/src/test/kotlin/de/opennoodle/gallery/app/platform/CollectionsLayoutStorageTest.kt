@@ -56,7 +56,7 @@ class CollectionsLayoutStorageTest {
 
   private fun drawn(model: LibraryModel) = model.layout.value.drawn(model.layoutContext()).map { "${it.id.wire}:${it.size.wire}" }
 
-  private val today = listOf("pinned:row", "albums:medium", "quick:row", "people:medium", "places:medium", "memories:medium")
+  private val today = listOf("pinned:row", "albums:medium", "favorites:tile", "videos:tile", "recentlyAdded:tile", "people:medium", "places:medium", "memories:medium")
 
   private fun album(n: Long) = Route.Album(RemoteId(9, n))
 

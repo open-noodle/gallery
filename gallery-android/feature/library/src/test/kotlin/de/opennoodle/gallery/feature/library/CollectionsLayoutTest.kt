@@ -23,7 +23,7 @@ class CollectionsLayoutTest {
   private val albumsLead = Capabilities(setOf(Capability.SharedSpaces), loaded = true)
 
   private fun context(pins: List<String> = listOf("P1"), bar: List<Tab> = emptyList(), capabilities: Capabilities = albumsLead, pinShown: (String) -> Boolean = { true }) =
-    CollectionsContext(pins, CollectionsContext.hasSpaces(capabilities), CollectionsContext.leadShelfOnly(bar, capabilities), pinShown)
+    CollectionsContext(pins, CollectionsContext.hasSpaces(capabilities), CollectionsContext.leadShelfOnly(bar, capabilities), pinShown, CollectionsContext.barShows(bar))
 
   private fun drawn(layout: CollectionsLayout, c: CollectionsContext) = layout.drawn(c).map { "${it.id.wire}:${it.size.wire}" }
 
@@ -126,5 +126,38 @@ class CollectionsLayoutTest {
   @Test
   fun `the pin limit stays twelve`() {
     assertEquals(12, Pins.MOST)
+  }
+
+  /**
+   * The owner's rule for a section the bar keeps off the page (#1425): with Albums and Spaces both in the bar, untouched, neither is
+   * drawn, but edit mode offers both under Hidden; adding one draws it and touches it; hiding it again keeps it touched and listed;
+   * Reset brings back the bar's rule. Spaces on a server without them is neither drawn nor listed.
+   */
+  @Test
+  fun `a section the bar keeps off the page is offered under Hidden, and adding it touches it`() {
+    val spaces = CollectionsWidgetId.Section(CollectionsSection.Spaces)
+    val c = context(bar = listOf(Tab.Albums, Tab.Spaces))
+    val read = CollectionsLayout.read(null, listOf("P1"))
+    assertFalse(drawn(read, c).any { it.startsWith("albums:") || it.startsWith("spaces:") })
+    assertEquals(listOf(albums, spaces), read.hiddenIds(c))
+
+    val added = read.restore(albums, c)
+    assertTrue(drawn(added, c).any { it.startsWith("albums:") })
+    assertEquals(listOf("albums"), added.touched)
+    assertEquals(listOf(spaces), added.hiddenIds(c))
+
+    val hiddenAgain = added.hide(albums, c)
+    assertFalse(drawn(hiddenAgain, c).any { it.startsWith("albums:") })
+    assertEquals(listOf("albums"), hiddenAgain.touched)
+    assertTrue(albums in hiddenAgain.hiddenIds(c))
+
+    val reset = hiddenAgain.reset()
+    assertEquals(emptyList<String>(), reset.touched)
+    assertFalse(drawn(reset, c).any { it.startsWith("albums:") })
+    assertEquals(listOf(albums, spaces), reset.hiddenIds(c))
+
+    // No Spaces on this server: neither drawn nor offered.
+    val none = context(bar = listOf(Tab.Albums, Tab.Spaces), capabilities = Capabilities(emptySet(), loaded = true))
+    assertEquals(listOf(albums), read.hiddenIds(none))
   }
 }

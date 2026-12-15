@@ -113,7 +113,7 @@ object CollectionsLayoutRunner : SuiteRunner {
   private fun context(pins: List<String>, hasSpaces: Boolean, bar: List<String>): CollectionsContext {
     val tabs = bar.map { if (it == "albums") Tab.Albums else if (it == "spaces") Tab.Spaces else error("no place '$it' in the bar") }
     val capabilities = Capabilities(if (hasSpaces) setOf(Capability.SharedSpaces) else emptySet(), loaded = true)
-    return CollectionsContext(pins, CollectionsContext.hasSpaces(capabilities), CollectionsContext.leadShelfOnly(tabs, capabilities))
+    return CollectionsContext(pins, CollectionsContext.hasSpaces(capabilities), CollectionsContext.leadShelfOnly(tabs, capabilities), barShows = CollectionsContext.barShows(tabs))
   }
 
   private fun layout(input: JsonObject): JsonElement {

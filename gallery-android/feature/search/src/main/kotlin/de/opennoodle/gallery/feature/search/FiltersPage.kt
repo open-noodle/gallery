@@ -73,6 +73,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -361,10 +362,15 @@ fun FiltersPage(
                     if (!handles) {
                       Box(Modifier.align(Alignment.TopStart)) { HideBadge(words.key(p.id.descriptor.name), p.id, gridWords) { hide(p.id) } }
                     } else if (p.id.descriptor.sizes.size > 1) {
-                      Box(Modifier.align(Alignment.BottomEnd)) {
-                        ResizeHandle(gestures, entry, columns, gridWords) { size ->
-                          editor.resize(p.id, size)
-                          announcement = words.sizeSpoken(size, columns)
+                      BoxWithConstraints(Modifier.matchParentSize()) {
+                        // The widget in the handle's square: this place is the widget grown by OUTSET, the square at its bottom end.
+                        val corner = 48.dp - OUTSET
+                        val frame = DpRect(OUTSET + 48.dp - maxWidth, OUTSET + 48.dp - maxHeight, corner, corner)
+                        Box(Modifier.align(Alignment.BottomEnd)) {
+                          ResizeHandle(gestures, entry, columns, gridWords, frame, GAP) { size ->
+                            editor.resize(p.id, size)
+                            announcement = words.sizeSpoken(size, columns)
+                          }
                         }
                       }
                     }

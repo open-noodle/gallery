@@ -510,7 +510,9 @@
                 "places:medium",
                 "memories:medium"
               ],
-              [],
+              [
+                "albums"
+              ],
               null,
               [
                 "pinned:row",

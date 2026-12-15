@@ -122,6 +122,11 @@ data class OpenPhoto(
   val origin: ViewerOrigin,
   /** Opened from somebody's page, whose moments a video shows. */
   val person: de.opennoodle.gallery.core.model.RemoteId? = null,
+  /**
+   * Opened away from the page of [scope] (a pin's mosaic on the Collections page, #1425): what only that page's viewer offers (its
+   * cover, removing from it) is not offered.
+   */
+  val aside: Boolean = false,
 ) {
   fun save(): String = Json.encodeToString(this)
 
