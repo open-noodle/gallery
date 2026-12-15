@@ -390,12 +390,26 @@ class BenchApp(private val activity: ComponentActivity, val core: FakeCore, val 
     }
   }
 
-  /** `--es sizes albums:large,people:xlarge`: the Collections page with those sections at those sizes, as its edit mode would make it. */
+  /**
+   * `--es sizes albums:large,people:xlarge,pin-videos:medium`: the Collections page with those sections at those sizes, and those lists
+   * pinned and placed on the page at theirs, as its edit mode would make it.
+   */
   fun sized(spec: String) {
+    val pairs = spec.split(',').map { it.trim() }.filter { it.isNotEmpty() }.map { it.substringBefore(':') to it.substringAfter(':') }
+    val pins = pairs.mapNotNull { (name, _) -> name.removePrefix("pin-").takeIf { name.startsWith("pin-") } }
+      .mapNotNull { list -> PhotoList.entries.firstOrNull { it.name.equals(list, ignoreCase = true) } }
+    for (list in pins) library.pin(Route.Photos(list))
     val c = library.layoutContext()
     var layout = library.layout.value
-    for (pair in spec.split(',').map { it.trim() }.filter { it.isNotEmpty() }) {
-      val (name, wire) = pair.split(':')
+    var at = 1
+    for ((name, wire) in pairs) {
+      if (name.startsWith("pin-")) {
+        val list = PhotoList.entries.firstOrNull { it.name.equals(name.removePrefix("pin-"), ignoreCase = true) } ?: continue
+        val size = WidgetSize.entries.firstOrNull { it.wire == wire } ?: continue
+        val text = de.opennoodle.gallery.feature.library.Pins.write(listOf(Route.Photos(list))).single()
+        layout = layout.place(text, at++, c, size)
+        continue
+      }
       val section = CollectionsSection.of(name) ?: continue
       val size = WidgetSize.entries.firstOrNull { it.wire == wire } ?: continue
       val id = CollectionsWidgetId.Section(section)
