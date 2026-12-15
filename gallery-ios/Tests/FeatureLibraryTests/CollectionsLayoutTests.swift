@@ -113,16 +113,49 @@ struct CollectionsLayoutTests {
 
   // MARK: Albums and Spaces against the bar
 
-  /// Given untouched Albums and Spaces, then each is drawn only while the bar does not show it, and while it does, it is not
-  /// in Hidden either: decided on every draw.
+  /// Given untouched Albums and Spaces, then each is drawn only while the bar does not show it, and while it does, it is
+  /// listed in Hidden, to be added: decided on every draw.
   @Test func untouchedAlbumsAndSpacesFollowTheBar() {
     let layout = CollectionsLayout.read(nil, pins: ["P1"])
     let barAlbums = Self.context(bar: [.albums])
     #expect(Self.drawn(layout, barAlbums) == Self.today.filter { $0 != "albums:medium" })
-    #expect(layout.hiddenIds(barAlbums).isEmpty)
+    #expect(layout.hiddenIds(barAlbums) == [.section(.albums)])
     let barBoth = Self.context(bar: [.albums, .spaces])
     #expect(Self.drawn(layout, barBoth) == ["pinned:row", "favorites:tile", "videos:tile", "recentlyAdded:tile", "people:medium", "places:medium", "memories:medium"])
     #expect(Self.drawn(layout, Self.context()) == Self.today)
+  }
+
+  /// Given untouched Albums and Spaces while the bar has both tabs, then Hidden lists them, to be added. Added, Albums is
+  /// touched and drawn where it was; hidden again it stays touched and listed; Reset gives it back to the bar. Spaces on a
+  /// server without them is neither drawn nor listed. Added through the editor's restore, the same.
+  @Test func albumsAndSpacesTheBarHoldsCanBeAdded() {
+    let bar = Self.context(bar: [.albums, .spaces])
+    var layout = CollectionsLayout.read(nil, pins: ["P1"])
+    #expect(layout.hiddenIds(bar) == [.section(.albums), .section(.spaces)])
+    layout.restore(.section(.albums), bar)
+    #expect(layout.touched == ["albums"])
+    #expect(Self.drawn(layout, bar) == ["pinned:row", "albums:medium", "favorites:tile", "videos:tile", "recentlyAdded:tile", "people:medium", "places:medium", "memories:medium"], "where it was")
+    #expect(layout.hiddenIds(bar) == [.section(.spaces)])
+    #expect(layout.isEdited, "written, so that it is still there at the next launch")
+    let read = CollectionsLayout.read(layout.text, pins: ["P1"])
+    #expect(Self.drawn(read, bar).contains("albums:medium"), "read back")
+    layout.hide(.section(.albums), bar)
+    #expect(layout.touched == ["albums"])
+    #expect(!Self.drawn(layout, bar).contains("albums:medium"))
+    #expect(Set(layout.hiddenIds(bar)) == [.section(.albums), .section(.spaces)])
+    layout.reset()
+    #expect(layout.touched.isEmpty)
+    #expect(Self.drawn(layout, bar).count == 7, "the bar's again")
+    #expect(layout.hiddenIds(bar) == [.section(.albums), .section(.spaces)])
+
+    let noSpaces = Self.context(hasSpaces: false, bar: [.albums, .spaces])
+    #expect(CollectionsLayout.read(nil, pins: ["P1"]).hiddenIds(noSpaces) == [.section(.albums)], "Spaces not offered: not listed")
+
+    var edited = CollectionsLayout.read(nil, pins: ["P1"])
+    let shown = Set(edited.drawn(bar).map(\.id))
+    edited.restore(.section(.spaces), columns: 4) { shown.contains($0) }
+    #expect(edited.touched == ["spaces"])
+    #expect(Self.drawn(edited, bar).contains("spaces:medium"))
   }
 
   /// Given untouched Albums, when it is hidden, then it is touched: it is in Hidden even while the bar shows Albums, and once

@@ -179,6 +179,69 @@ final class CollectionsEditTests: XCTestCase {
     shot("edit-7-reset")
   }
 
+  /// Given today's page with the default bar, which has the Albums and Spaces tabs, then neither shelf is on the page, and in
+  /// edit mode Hidden offers both. When Albums is added, then it is drawn, and after a relaunch that hands nothing in it is
+  /// still there. When Reset Layout is confirmed, then the bar has it again: off the page, and offered in Hidden.
+  func testAlbumsAndSpacesTheBarHoldsCanBeAddedInEditMode() throws {
+    let server = try server()
+    var settings = Self.kept() ?? ["whatsNewSeen": "99.0.0"]
+    settings["libraryLayout"] = nil
+    settings["libraryLayoutOf"] = nil
+    let json = String(decoding: try JSONSerialization.data(withJSONObject: settings), as: UTF8.self)
+    let quoted = "\"" + json.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+    app.launchArguments = ["-settings", quoted]
+    app.launchWhole()
+    signIn(server)
+    tab("Albums")
+    tab("Spaces")
+    tab("Collections")
+    XCTAssertTrue(app.tabBars.buttons["Albums"].exists && app.tabBars.buttons["Spaces"].exists, "the default bar has both tabs")
+    XCTAssertTrue(id("collections-people").waitToExist(timeout: 15), "today's page")
+    XCTAssertFalse(id("collections-albums").exists, "Albums is the bar's")
+    XCTAssertFalse(id("collections-spaces").exists, "Spaces is the bar's")
+
+    id("collections-edit").tap()
+    XCTAssertTrue(id("collections-done").waitToExist(timeout: 5), "in edit mode")
+    let add = reach("restore-albums")
+    XCTAssertTrue(id("restore-spaces").exists, "Hidden offers Spaces")
+    shot("bar-1-offered")
+    add.tap()
+    settleScreen(1.5)
+    XCTAssertFalse(id("restore-albums").exists, "no longer offered")
+    XCTAssertTrue(id("restore-spaces").exists, "Spaces still is")
+    toTop()
+    XCTAssertTrue(id("collections-albums").waitToExist(timeout: 10), "Albums is on the page")
+    shot("bar-2-added")
+    id("collections-done").tap()
+    XCTAssertTrue(id("collections-edit").waitToExist(timeout: 5), "edit mode left")
+
+    app.terminate()
+    app.launchArguments = []
+    app.launchWhole()
+    signIn(server)
+    tab("Albums")
+    tab("Spaces")
+    tab("Collections")
+    XCTAssertTrue(id("collections-albums").waitToExist(timeout: 15), "Albums is still there after the launch")
+    XCTAssertFalse(id("collections-spaces").exists, "Spaces is still the bar's")
+    shot("bar-3-relaunched")
+
+    id("collections-edit").tap()
+    XCTAssertTrue(id("collections-done").waitToExist(timeout: 5), "in edit mode")
+    // The page is taller by Albums: down to its end first.
+    for _ in 0..<4 { app.swipeUp(velocity: .fast) }
+    reach("collections-reset").tap()
+    let confirm = app.buttons["Reset Layout"].firstMatch
+    XCTAssertTrue(confirm.waitToExist(timeout: 5), "Reset asks first")
+    confirm.tap()
+    settleScreen(1)
+    XCTAssertTrue(reach("restore-albums").exists, "offered again")
+    id("collections-done").tap()
+    XCTAssertTrue(id("collections-edit").waitToExist(timeout: 5), "edit mode left")
+    toTop()
+    XCTAssertFalse(id("collections-albums").exists, "the bar's again")
+  }
+
   /// Given today's page in edit mode, then no band's handle or − is drawn over what the band shows: a pin's label in the
   /// Pinned row, which runs to the screen's edge, a person's name, a shelf's title. Each badge is drawn 22 points wide in the
   /// middle of its 44-point touch area.

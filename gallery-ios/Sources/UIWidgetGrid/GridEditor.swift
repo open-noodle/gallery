@@ -41,7 +41,7 @@ public final class GridEditor<Layout: GridHolder> {
   public func hide(_ id: ID) { change { $0.grid.hide(id, columns: columns, isShown) } }
 
   /// Back from Hidden at its default size, at the end.
-  public func restore(_ id: ID) { change { $0.grid.restore(id, columns: columns, isShown) } }
+  public func restore(_ id: ID) { change { $0.restore(id, columns: columns, isShown) } }
 
   /// Onto the page at `index` among the drawn ones.
   public func insert(_ id: ID, size: WidgetSize, at index: Int) {

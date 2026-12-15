@@ -560,18 +560,25 @@ public struct GridTitle: View {
 public struct GridHiddenSection<Layout: GridHolder>: View {
   let editor: GridEditor<Layout>
   let words: GridWords
-  let isShown: (Layout.ID) -> Bool
+  /// What Hidden lists, of the layout as it is now.
+  let listed: (Layout) -> [Layout.ID]
   @Environment(\.strings) private var tr
   @Environment(\.motionPolicy) private var policy
 
+  /// Those in the layout's Hidden that the page shows.
   public init(editor: GridEditor<Layout>, words: GridWords, isShown: @escaping (Layout.ID) -> Bool) {
+    self.init(editor: editor, words: words) { $0.grid.hiddenIds(isShown) }
+  }
+
+  /// The page's own list (the Collections page adds Albums and Spaces the bar holds).
+  public init(editor: GridEditor<Layout>, words: GridWords, listed: @escaping (Layout) -> [Layout.ID]) {
     self.editor = editor
     self.words = words
-    self.isShown = isShown
+    self.listed = listed
   }
 
   public var body: some View {
-    let hidden = editor.layout.grid.hiddenIds(isShown)
+    let hidden = listed(editor.layout)
     VStack(alignment: .leading, spacing: 8) {
       if !hidden.isEmpty {
         GridTitle(words.hidden)

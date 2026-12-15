@@ -68,9 +68,13 @@ public protocol GridHolder: Hashable, Sendable {
   mutating func reset()
   /// Nothing the user arranged differs: the editor saves nothing then.
   func isSameArrangement(as other: Self) -> Bool
+  /// Added from Hidden: the grid's `restore`, unless the page decides more.
+  mutating func restore(_ id: ID, columns: Int, _ isShown: (ID) -> Bool)
 }
 
 extension GridHolder {
+  public mutating func restore(_ id: ID, columns: Int, _ isShown: (ID) -> Bool) { grid.restore(id, columns: columns, isShown) }
+
   public func isSameArrangement(as other: Self) -> Bool {
     grid.widgets == other.grid.widgets && grid.hidden == other.grid.hidden
   }

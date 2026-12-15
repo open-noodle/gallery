@@ -380,10 +380,13 @@ shows is recomputed on every draw, using that platform's rule from today:
 - iOS: each is shown while the bar does not show its place.
 - Android: only the one `leadShelf` returns is shown.
 
-An untouched one that the rule keeps off the page is neither drawn nor listed in Hidden, exactly as today.
+An untouched one that the rule keeps off the page is not drawn, exactly as today, but edit mode lists it in Hidden, so
+that "+" can add it (the owner's decision). Adding it shows it where its entry stands (at the end, if it was in Hidden) and
+puts it in `touched`.
 
-When the user hides, shows or resizes one, it goes into `touched`, and from then on only the layout decides. Reset clears
-`touched`.
+When the user hides, shows or resizes one, it goes into `touched`, and from then on only the layout decides: hidden again,
+it stays touched and listed in Hidden. Reset clears `touched`, and the bar rule decides again. One that is unavailable
+(`spaces` without the capability) is neither drawn nor listed, touched or not.
 
 **Unavailable widgets.** A widget that is unavailable (`spaces` without the capability) is not drawn and leaves no gap. Its
 stored entry keeps its place.

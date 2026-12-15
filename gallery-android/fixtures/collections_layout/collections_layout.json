@@ -432,7 +432,9 @@
                 "places:medium",
                 "memories:medium"
               ],
-              [],
+              [
+                "albums"
+              ],
               null,
               [
                 "pinned:row",
@@ -535,6 +537,140 @@
         }
       ],
       "note": "With Albums in the bar, Android's lead shelf is Spaces, so both apps draw Spaces; with neither in the bar, Android draws Albums alone."
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > albumsAndSpacesTheBarHoldsCanBeAdded",
+      "tags": [
+        "native-differs"
+      ],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [
+              "albums",
+              "spaces"
+            ],
+            "platform": "ios",
+            "ops": [
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "restore",
+                "id": "albums"
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "hide",
+                "id": "albums"
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "drawnHas",
+                "entry": "albums:medium"
+              },
+              {
+                "op": "reset"
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "drawnCount"
+              },
+              {
+                "op": "hiddenIds"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "albums",
+                "spaces"
+              ],
+              null,
+              [
+                "albums"
+              ],
+              [
+                "pinned:row",
+                "albums:medium",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
+                "people:medium",
+                "places:medium",
+                "memories:medium"
+              ],
+              [
+                "spaces"
+              ],
+              null,
+              [
+                "albums"
+              ],
+              false,
+              null,
+              [],
+              7,
+              [
+                "albums",
+                "spaces"
+              ]
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": false,
+            "bar": [
+              "albums",
+              "spaces"
+            ],
+            "platform": "ios",
+            "ops": [
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "drawnHas",
+                "entry": "spaces:medium"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "albums"
+              ],
+              false
+            ]
+          }
+        }
+      ],
+      "note": "Untouched Albums and Spaces the bar holds are off the page and listed in Hidden, to be added. Added, one is touched and drawn where its entry stands; hidden again it stays touched and listed; Reset gives it back to the bar. Spaces on a server without them is neither drawn nor listed. Android's step is owed: its rule for which untouched section the bar holds differs (the lead shelf)."
     },
     {
       "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > hidingOrShowingAlbumsTouchesIt",

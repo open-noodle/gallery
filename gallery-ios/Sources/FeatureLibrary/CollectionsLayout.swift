@@ -241,8 +241,24 @@ public struct CollectionsLayout: GridHolder {
   /// The widgets the page draws, in order, each at the size it is drawn at.
   public func drawn(_ c: CollectionsContext) -> [GridEntry<ID>] { grid.drawn(isShown(c)) }
 
-  /// What Hidden lists.
-  public func hiddenIds(_ c: CollectionsContext) -> [ID] { grid.hiddenIds(isShown(c)) }
+  /// Albums or Spaces the bar holds: untouched, offered here, and not shown beside the bar.
+  public func heldByBar(_ c: CollectionsContext) -> (ID) -> Bool {
+    let touched = Set(touched)
+    return { id in
+      guard case let .section(section) = id, section.followsBar, !touched.contains(section.rawValue),
+        CollectionsCatalogue.isAvailable(section, c)
+      else { return false }
+      return !c.untouchedShown(section)
+    }
+  }
+
+  /// What Hidden lists: what is in it and offered here, then Albums and Spaces the bar holds, to be added (#1425).
+  public func hiddenIds(_ c: CollectionsContext) -> [ID] {
+    let shown = isShown(c), held = heldByBar(c)
+    let listed = grid.hiddenIds { shown($0) || held($0) }
+    let more = grid.widgets.compactMap { ID(rawValue: $0.id) }.filter { held($0) && !listed.contains($0) }
+    return listed + more.reduce(into: [ID]()) { if !$0.contains($1) { $0.append($1) } }
+  }
 
   /// The grid's packer.
   public static func pack(_ entries: [GridEntry<ID>], columns: Int = 4) -> [PackedGridItem<ID>] {
@@ -262,7 +278,20 @@ public struct CollectionsLayout: GridHolder {
   public mutating func hide(_ id: ID, columns: Int = 4, _ c: CollectionsContext) { grid.hide(id, columns: columns, isShown(c)) }
 
   public mutating func restore(_ id: ID, columns: Int = 4, _ c: CollectionsContext) {
-    grid.restore(id, columns: columns, isShown(c))
+    restore(id, columns: columns, isShown(c))
+  }
+
+  /// Added from Hidden. Albums or Spaces, untouched, is touched: from then on the layout alone decides. One the bar held is
+  /// drawn where its entry stands; one in Hidden comes back at the end.
+  public mutating func restore(_ id: ID, columns: Int, _ isShown: (ID) -> Bool) {
+    if case let .section(section) = id, section.followsBar, !touched.contains(section.rawValue) {
+      touched.append(section.rawValue)
+      if !grid.hidden.contains(id.rawValue), grid.widgets.contains(where: { $0.id == id.rawValue }) {
+        grid.isEdited = true
+        return
+      }
+    }
+    grid.restore(id, columns: columns, isShown)
   }
 
   /// The untouched page: the default sections (`defaults`, a section introduced hidden in Hidden), no pin widget (every pin is

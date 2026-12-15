@@ -69,7 +69,7 @@ public struct CollectionsGrid: View {
       }
       if isEditing {
         Group {
-          GridHiddenSection(editor: editing.editor, words: .collections, isShown: shown)
+          GridHiddenSection(editor: editing.editor, words: .collections) { $0.hiddenIds(context) }
           GridResetRow(asks: $editing.asksReset, words: .collections)
         }
         .padding(.horizontal, 16)
