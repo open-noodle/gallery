@@ -124,7 +124,7 @@ extension XCUIApplication {
 ///   shot NAME | burst NAME N | wait S | up | down | flick | tap LABEL | at X Y | hold X Y | drag X1 Y1 X2 Y2 [hold] |
 ///   slow X1 Y1 X2 Y2 | dragshot X1 Y1 X2 Y2 NAME | pinch SCALE | pinchat X Y SCALE [ID] | two | type TEXT (\n is Return) | key K [cmd] |
 ///   flickdown | rotate l|p | tree | mark NAME |
-///   id IDENTIFIER | holdid IDENTIFIER | has IDENTIFIER | row IDPREFIX LABEL | home | front | again | allow BUTTON
+///   id IDENTIFIER | holdid IDENTIFIER | has IDENTIFIER | row IDPREFIX LABEL | home | front | again | allow BUTTON | url LINK
 /// Coordinates are fractions of the screen.
 final class Drive: XCTestCase {
   func testDrive() throws {
@@ -174,6 +174,12 @@ final class Drive: XCTestCase {
         // `app`: the whole window, so the middle of the screen.
         let e = a[1] == "app" ? app : app.descendants(matching: .any).matching(identifier: a[1]).firstMatch
         print("DRIVE \(a[1]) \(e.exists ? e.label : "none")")
+      // A link, as a widget's tap opens it: the system asks whether to open it in the app, and the answer is yes.
+      case "url":
+        guard let url = URL(string: a[1]) else { print("DRIVE no link \(a[1])"); continue }
+        app.open(url)
+        let open = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
+        if open.waitForExistence(timeout: 3) { open.tap() }
       case "home": XCUIDevice.shared.press(.home)
       case "front": app.activate()
       case "again":

@@ -17,6 +17,27 @@ public struct ServerAssetCalls: Sendable {
     return Self.asset(json, on: key, viewer: viewer)
   }
 
+  /// Whether a home-screen widget may still show the photo: true while the server has it in the timeline or the archive, not
+  /// trashed; false once it is locked, hidden, trashed, gone or not the viewer's to read. Nil when the server could not be asked:
+  /// unreachable is not gone.
+  public func mayShowOnWidget(_ id: RemoteId) async -> Bool? {
+    let data: Data
+    do {
+      data = try await transport.execute(ApiRequest(method: "GET", path: ["assets", id.description]))
+    } catch AppError.validation, AppError.gone, AppError.forbidden {
+      // "Not found or no asset.read access" is a 400.
+      return false
+    } catch {
+      return nil
+    }
+    guard let json = parsedJSON(data) as? [String: Any], MemoryCalls.id(json["id"]) == id else { return nil }
+    if json["isTrashed"] as? Bool == true { return false }
+    switch json["visibility"] as? String {
+    case nil, "timeline", "archive": return true
+    default: return false
+    }
+  }
+
   static func asset(_ json: [String: Any], on key: RowKey, viewer: RemoteId?) -> (row: ViewerRow, details: PhotoDetails)? {
     guard let id = MemoryCalls.id(json["id"]), let ref = AssetRef(row: key, remote: id) else { return nil }
     func positive(_ key: String) -> Int? { (json[key] as? NSNumber).map(\.intValue).flatMap { $0 > 0 ? $0 : nil } }

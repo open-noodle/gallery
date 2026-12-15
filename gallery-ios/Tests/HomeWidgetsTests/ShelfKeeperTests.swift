@@ -99,7 +99,7 @@ struct ShelfKeeperTests {
       let keeper = keeper(folder)
       let shelf = try await write(keeper, library)
       #expect(Set(shelf.sets.keys.filter { $0.hasPrefix("album:") }) == Set((51...54).map { ShelfKey.album(id($0)).name }))
-      #expect(shelf.albums.count == 8 && shelf[.album(id(51))]?.photos.map(\.link) == [.photo(id(510))])
+      #expect(shelf.albums.count == 8 && shelf[.album(id(51))]?.photos.map(\.link) == [.of(id(510), memory: nil, in: .album(id(51)))])
       #expect(await !keeper.isWaiting())
       try folder.wish(id(57), now: now)
       #expect(await keeper.isWaiting())

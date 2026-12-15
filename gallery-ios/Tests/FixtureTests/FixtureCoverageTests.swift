@@ -24,7 +24,7 @@ struct FixtureCoverageTests {
     Runner(file: "actions/viewer-eligibility.json", test: "ViewerActionFixtureTests", functions: [], tags: []),
     Runner(file: "widgets/identities.json", test: "WidgetFixtureTests", functions: ["identity", "entity", "stateKey"], tags: []),
     Runner(file: "widgets/rules.json", test: "WidgetFixtureTests", functions: ["allows"], tags: []),
-    Runner(file: "widgets/shelf.json", test: "WidgetFixtureTests", functions: ["read"], tags: []),
+    Runner(file: "widgets/shelf.json", test: "WidgetFixtureTests", functions: ["read", "link"], tags: []),
     Runner(file: "widgets/plans.json", test: "WidgetFixtureTests", functions: ["plan"], tags: []),
   ]
 
