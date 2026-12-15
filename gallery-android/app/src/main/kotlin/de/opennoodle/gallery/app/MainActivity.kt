@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import de.opennoodle.gallery.ui.design.shell.SystemBarLooks
 import androidx.activity.viewModels
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.net.toUri
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -46,6 +47,27 @@ import de.opennoodle.gallery.ui.motion.rememberHaptics
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+
+/** The app at [link], a deep link of the widgets', the tile's and the shortcuts'; null: the app as it is. */
+fun appAt(context: Context, link: String?): Intent =
+  Intent(context, MainActivity::class.java).apply { if (link != null) setAction(Intent.ACTION_VIEW).setData(link.toUri()) }
+
+/**
+ * Where the app's own ways in take it: a link (a widget's, a shortcut's, another app's), backup from its notices, and "Back up now" of
+ * the Backup widget and the shortcut, which shows backup and starts a run as the screen's own button does ([backUpNow]). Anything else
+ * is not followed.
+ */
+fun MainViewModel.follow(intent: Intent, backUpNow: () -> Unit) {
+  when (intent.action) {
+    Intent.ACTION_VIEW -> intent.dataString?.let(::open)
+    BackupNotices.SHOW -> open(Route.Backup)
+    Widgets.BACK_UP_NOW -> {
+      open(Route.Backup)
+      backUpNow()
+    }
+    BackupNotices.SHOW_FAILED -> open(Route.BackupPhotos(BackupGroup.Failed.name))
+  }
+}
 
 class MainActivity : ComponentActivity() {
   private val graph by lazy { (application as GalleryApp).graph }
@@ -139,16 +161,14 @@ class MainActivity : ComponentActivity() {
     if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0 && intent.action in FROM_OTHERS) return
     when (intent.action) {
       Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE -> receive(intent)
-      Intent.ACTION_VIEW -> if (intent.data?.scheme.equals("content", ignoreCase = true)) receive(intent) else intent.dataString?.let(model::open)
+      Intent.ACTION_VIEW -> if (intent.data?.scheme.equals("content", ignoreCase = true)) receive(intent) else model.follow(intent, ::backUpNow)
       OAuthCallbackActivity.ACTION -> answered(intent.dataString)
-      BackupNotices.SHOW -> model.open(Route.Backup)
-      // A Backup widget's button: backup is shown, and a run starts as the screen's own button starts one.
-      Widgets.BACK_UP_NOW -> {
-        model.open(Route.Backup)
-        graph.scope.launch { graph.core.await().background.backUpNow() }
-      }
-      BackupNotices.SHOW_FAILED -> model.open(Route.BackupPhotos(BackupGroup.Failed.name))
+      else -> model.follow(intent, ::backUpNow)
     }
+  }
+
+  private fun backUpNow() {
+    graph.scope.launch { graph.core.await().background.backUpNow() }
   }
 
   /**

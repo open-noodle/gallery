@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Four doors of the app, the same for everyone: drawn when added, never by updatePeriodMillis. Four cells by two at most: there is
+     nothing more to show. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:description="@string/widget_quick_description"
+  android:initialLayout="@layout/widget_loading"
+  android:maxResizeHeight="180dp"
+  android:minHeight="110dp"
+  android:minResizeHeight="110dp"
+  android:minResizeWidth="110dp"
+  android:minWidth="110dp"
+  android:previewImage="@drawable/widget_preview_quick"
+  android:previewLayout="@layout/widget_preview_quick"
+  android:resizeMode="horizontal|vertical"
+  android:targetCellHeight="2"
+  android:targetCellWidth="2"
+  android:updatePeriodMillis="0"
+  android:widgetCategory="home_screen"
+  tools:targetApi="31" />

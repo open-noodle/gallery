@@ -178,6 +178,8 @@ class Widgets(
 
   private val loader = images.loader
 
+  private val shortcuts = ShortcutPublisher(context, open)
+
   private val cellPicture: suspend (AssetDetails, Int) -> Bitmap = { photo, side -> images.loader.load(ImageRequest(ImageSubject.Photo.of(photo), ImagePurpose.Cell, side)).picture }
 
   /**
@@ -245,6 +247,8 @@ class Widgets(
         midnight()
         return true
       }
+      // Four doors, the same for everyone: nothing to write.
+      WidgetKind.Quick -> Unit
       // What they show is the shelf's: written first where there is none of this account's yet.
       WidgetKind.Pulse, WidgetKind.Backup -> {
         val account = accountKey
@@ -293,20 +297,21 @@ class Widgets(
   }
 
   /**
-   * Writes the shelf for the widgets that are placed: when a sync completes, at sign-in, and in each background run. Nothing while
-   * none is placed. [background]: a background run, which asks the server for the Spaces list first while a pulse is placed, since no
-   * screen does. Then the widgets that draw the shelf's facts are drawn anew.
+   * Writes the shelf for the widgets that are placed: when a sync completes, at sign-in, and in each background run. While none is
+   * placed, only its Spaces and facts matter, to the app's shortcuts. [background]: a background run, which asks the server for the
+   * Spaces list first while a pulse is placed, since no screen does. Then the widgets that draw the shelf's facts are drawn anew.
    */
   suspend fun write(background: Boolean = false) {
     val placed = boundWidgets(context)
-    if (placed.isEmpty()) return
     val account = (session.value as? SessionState.Active)?.session?.account ?: return
+    // The app's shortcuts name the Space with the most new photos, from the shelf's facts.
+    if (placed.isEmpty()) return writer.write(emptySet())
     val wanted = placed.flatMapTo(HashSet()) { (id, kind) ->
       when (kind) {
         WidgetKind.Random -> listOf(store[id].settingsOf(account).choice.source)
         WidgetKind.Memories -> listOf(WidgetSource.Memories)
         // The facts of every Space are written anyway; a pulse has no photos of its own, and a mosaic's are facts too.
-        WidgetKind.Pulse, WidgetKind.Backup, WidgetKind.Mosaic, WidgetKind.Person, WidgetKind.Birthdays -> emptyList()
+        WidgetKind.Pulse, WidgetKind.Backup, WidgetKind.Mosaic, WidgetKind.Person, WidgetKind.Birthdays, WidgetKind.Quick -> emptyList()
       }
     }
     val spaced = placed.any { (id, kind) -> kind == WidgetKind.Pulse || kind == WidgetKind.Mosaic && store[id].settingsOf(account).choice is PhotoChoice.Space }
@@ -456,6 +461,7 @@ class Widgets(
     // The alarm may be lost: a phone started, or an app updated, before any widget's work ran again.
     midnight()
     scope.launch { followBackup() }
+    scope.launch { followShortcuts() }
     scope.launch {
       gone().collect { assets ->
         val ids = store.drop(assets)
@@ -484,6 +490,24 @@ class Widgets(
       draw(boundWidgets(context).filterValues { it == WidgetKind.Backup }.keys)
       BackupTile.ask(context)
     }
+  }
+
+  /**
+   * The app's shortcuts follow the shelf's facts of the account signed in (the Space with the most new photos), and go when nobody is
+   * signed in.
+   */
+  private suspend fun followShortcuts() {
+    combine(session, shelf.contents) { state, contents -> (state as? SessionState.Active)?.session?.account?.local?.let(contents::of) }
+      .distinctUntilChanged().collect { contents ->
+        try {
+          if (contents == null) shortcuts.clear(strings()) else shortcuts.publish(QuickPlanner.shortcuts(contents), strings())
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          // A launcher that refuses them: the app works without.
+          problem(e)
+        }
+      }
   }
 
   /** Photos that are shown and may not be: locked, in the trash, deleted, or taken out of what the viewer sees. */
@@ -582,4 +606,5 @@ internal fun receiverOf(kind: WidgetKind): Class<out GlanceAppWidgetReceiver> = 
   WidgetKind.Mosaic -> MosaicWidgetReceiver::class.java
   WidgetKind.Person -> PersonWidgetReceiver::class.java
   WidgetKind.Birthdays -> BirthdaysWidgetReceiver::class.java
+  WidgetKind.Quick -> QuickWidgetReceiver::class.java
 }
