@@ -17,6 +17,8 @@
     hasNextPage?: boolean;
     loading?: boolean;
     loadedPages?: number;
+    /** Passed to `PeopleGrid`: changes when the list is replaced from page 1. */
+    listKey?: number;
     loadNextPage: () => void;
     canEditNames?: boolean | ((person: T) => boolean);
     canShowActions?: boolean | ((person: T) => boolean);
@@ -40,6 +42,7 @@
     hasNextPage = false,
     loading = false,
     loadedPages,
+    listKey,
     loadNextPage,
     canEditNames = false,
     canShowActions = true,
@@ -165,7 +168,7 @@
   };
 </script>
 
-<PeopleGrid items={people} class={gridClass} {hasNextPage} {loading} {loadedPages} {loadNextPage}>
+<PeopleGrid items={people} class={gridClass} {hasNextPage} {loading} {loadedPages} {listKey} {loadNextPage}>
   {#snippet children(person)}
     {const managedPerson = $derived(toManagedPerson(person))}
     <div class={cardClass}>

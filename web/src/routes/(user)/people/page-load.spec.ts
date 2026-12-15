@@ -70,6 +70,7 @@ describe('people page load', () => {
       withHidden: true,
       withSharedSpaces: true,
       size: PEOPLE_PAGE_SIZE,
+      sortBy: 'photoCount',
     });
     expect(sdkMock.getPeopleStatistics).toHaveBeenCalledWith({ withSharedSpaces: true });
     expect(sdkMock.getPeopleFaceStatistics).not.toHaveBeenCalled();
@@ -87,9 +88,19 @@ describe('people page load', () => {
       withSharedSpaces: true,
       size: PEOPLE_PAGE_SIZE,
       $type: 'pet',
+      sortBy: 'photoCount',
     });
     // Header totals come back with the list, so the page needs no second request to correct them.
     expect(result.peopleListTotals).toEqual({ total: peopleResponse.total, hidden: peopleResponse.hidden });
+  });
+
+  // #1417: the server orders before it pages, so the first page must already be in the saved order.
+  it('applies the persisted sort to the first request', async () => {
+    peopleViewSettings.set({ sortBy: PeopleSortBy.Name, filterBy: PeopleFilterBy.All });
+
+    await runLoad(new URL('https://gallery.test/people'));
+
+    expect(sdkMock.getAllPeople).toHaveBeenCalledWith(expect.objectContaining({ sortBy: 'name' }));
   });
 
   it('applies a persisted People filter to the first request', async () => {
@@ -133,6 +144,7 @@ describe('people page load', () => {
       withHidden: true,
       withSharedSpaces: true,
       size: PEOPLE_PAGE_SIZE,
+      sortBy: 'photoCount',
     });
     expect(sdkMock.getPeopleStatistics).not.toHaveBeenCalled();
   });

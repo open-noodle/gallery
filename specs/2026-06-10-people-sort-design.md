@@ -300,9 +300,12 @@ each test below precedes its implementation item.
 
 ## Follow-ups (explicitly out of scope)
 
-- **Web >500-people libraries:** the client sorts only loaded pages (pre-existing). True
-  server-side sorted pagination would need an `orderBy` param on `GET /people`
-  (approach B) — file separately if it bites.
+- **Web libraries larger than one page:** done in #1417 (approach B). `GET /people` takes
+  `sortBy=name|photoCount` on its `withSharedSpaces` path, and the server orders by it before
+  paging. With no `sortBy` the order is unchanged (name), so the native apps and the Flutter app,
+  which read every page and sort locally, see no difference. The web People page sends the saved
+  order with every page and reloads from page 1 when it changes. The counts it sorts on are the
+  ones the query already computed for the face-count gate, so the choice costs only the sort key.
 - **Server-synced preference** (approach C) if cross-device sync is requested.
 - **Other surfaces** (person picker, recent-people strip, search-page people row) keep their
   purpose-built orders.

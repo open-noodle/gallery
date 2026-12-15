@@ -1,4 +1,5 @@
-import { PeopleFilterBy, peopleViewSettings } from '#lib/gallery/stores/preferences.store.ts';
+import { PeopleFilterBy, PeopleSortBy, peopleViewSettings } from '#lib/gallery/stores/preferences.store.ts';
+import { PeopleListSortBy } from '@immich/sdk';
 import { get } from 'svelte/store';
 
 /**
@@ -43,3 +44,14 @@ export const getPersistedPeopleFilterBy = (): PeopleFilterBy => resolvePeopleFil
 
 /** The `type` param for the persisted choice. */
 export const getPersistedPeopleTypeParam = (): PeopleTypeParam => peopleFilterToTypeParam(getPersistedPeopleFilterBy());
+
+/**
+The `sortBy` param for a People-page order (#1417). The server applies it before it pages, so the first
+page of "Most photos" holds the people with the most photos, not the first A–Z slice. Anything but
+`Name`, including a corrupt stored value, maps to Most photos: the order the page shows for it.
+*/
+export const peopleSortToParam = (sortBy: unknown): PeopleListSortBy =>
+  sortBy === PeopleSortBy.Name ? PeopleListSortBy.Name : PeopleListSortBy.PhotoCount;
+
+/** The `sortBy` param for the persisted order, for the `load` function's first request. */
+export const getPersistedPeopleSortParam = (): PeopleListSortBy => peopleSortToParam(get(peopleViewSettings).sortBy);

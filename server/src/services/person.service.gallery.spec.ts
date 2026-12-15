@@ -56,6 +56,27 @@ describe(PersonService.name, () => {
     return sut.handleRecognizeFaces({ id: face.id, deferred: true });
   };
 
+  describe('getAll', () => {
+    // #1417: the People page's order must reach the paged query, or each page is sorted on its own.
+    it.each(['photoCount', 'name', undefined] as const)(
+      'forwards sortBy=%s to the identity resolver',
+      async (sortBy) => {
+        const auth = AuthFactory.create();
+        const faceIdentity = mocks.faceIdentity as any;
+        mocks.user.getMetadata.mockResolvedValue([]);
+        faceIdentity.getAccessiblePeople ??= vi.fn();
+        faceIdentity.getAccessiblePeople.mockResolvedValue({ total: 0, hidden: 0, hasNextPage: false, people: [] });
+
+        await sut.getAll(auth, { withHidden: false, withSharedSpaces: true, page: 2, size: 150, sortBy });
+
+        expect(faceIdentity.getAccessiblePeople).toHaveBeenCalledWith(
+          auth.user.id,
+          expect.objectContaining({ page: 2, size: 150, sortBy }),
+        );
+      },
+    );
+  });
+
   describe('handleRecognizeFaces', () => {
     it('leaves the other faces of the same video out of both recognition searches (issue 1306)', async () => {
       const asset = AssetFactory.create();

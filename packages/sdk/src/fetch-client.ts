@@ -9417,7 +9417,7 @@ export function deletePeople({ peopleDeleteDto }: {
 /**
  * Get all people
  */
-export function getAllPeople({ closestAssetId, closestPersonId, isFavorite, isHidden, name, page, sharedById, sharedWithId, size, $type, withHidden, withSharedSpaces }: {
+export function getAllPeople({ closestAssetId, closestPersonId, isFavorite, isHidden, name, page, sharedById, sharedWithId, size, sortBy, $type, withHidden, withSharedSpaces }: {
     closestAssetId?: string;
     closestPersonId?: string;
     isFavorite?: boolean;
@@ -9427,6 +9427,7 @@ export function getAllPeople({ closestAssetId, closestPersonId, isFavorite, isHi
     sharedById?: string;
     sharedWithId?: string;
     size?: number;
+    sortBy?: PeopleListSortBy;
     $type?: "person" | "pet";
     withHidden?: boolean;
     withSharedSpaces?: boolean;
@@ -9444,6 +9445,7 @@ export function getAllPeople({ closestAssetId, closestPersonId, isFavorite, isHi
         sharedById,
         sharedWithId,
         size,
+        sortBy,
         "type": $type,
         withHidden,
         withSharedSpaces
@@ -9496,7 +9498,7 @@ export function detachScopedPerson({ detachScopedPersonDto }: {
 /**
  * Get people face statistics
  */
-export function getPeopleFaceStatistics({ closestAssetId, closestPersonId, isFavorite, isHidden, name, page, sharedById, sharedWithId, size, $type, withHidden, withSharedSpaces }: {
+export function getPeopleFaceStatistics({ closestAssetId, closestPersonId, isFavorite, isHidden, name, page, sharedById, sharedWithId, size, sortBy, $type, withHidden, withSharedSpaces }: {
     closestAssetId?: string;
     closestPersonId?: string;
     isFavorite?: boolean;
@@ -9506,6 +9508,7 @@ export function getPeopleFaceStatistics({ closestAssetId, closestPersonId, isFav
     sharedById?: string;
     sharedWithId?: string;
     size?: number;
+    sortBy?: PeopleListSortBy;
     $type?: "person" | "pet";
     withHidden?: boolean;
     withSharedSpaces?: boolean;
@@ -9523,6 +9526,7 @@ export function getPeopleFaceStatistics({ closestAssetId, closestPersonId, isFav
         sharedById,
         sharedWithId,
         size,
+        sortBy,
         "type": $type,
         withHidden,
         withSharedSpaces
@@ -9560,7 +9564,7 @@ export function mergeScopedPeople({ mergeScopedPeopleDto }: {
 /**
  * Get people statistics
  */
-export function getPeopleStatistics({ closestAssetId, closestPersonId, isFavorite, isHidden, name, page, sharedById, sharedWithId, size, $type, withHidden, withSharedSpaces }: {
+export function getPeopleStatistics({ closestAssetId, closestPersonId, isFavorite, isHidden, name, page, sharedById, sharedWithId, size, sortBy, $type, withHidden, withSharedSpaces }: {
     closestAssetId?: string;
     closestPersonId?: string;
     isFavorite?: boolean;
@@ -9570,6 +9574,7 @@ export function getPeopleStatistics({ closestAssetId, closestPersonId, isFavorit
     sharedById?: string;
     sharedWithId?: string;
     size?: number;
+    sortBy?: PeopleListSortBy;
     $type?: "person" | "pet";
     withHidden?: boolean;
     withSharedSpaces?: boolean;
@@ -9587,6 +9592,7 @@ export function getPeopleStatistics({ closestAssetId, closestPersonId, isFavorit
         sharedById,
         sharedWithId,
         size,
+        sortBy,
         "type": $type,
         withHidden,
         withSharedSpaces
@@ -13674,6 +13680,10 @@ export enum MemoryType {
 export enum PartnerDirection {
     SharedBy = "shared-by",
     SharedWith = "shared-with"
+}
+export enum PeopleListSortBy {
+    Name = "name",
+    PhotoCount = "photoCount"
 }
 export enum PersonType {
     Person = "person",

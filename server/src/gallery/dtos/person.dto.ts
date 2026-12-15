@@ -65,6 +65,12 @@ export const GalleryPersonUpdateExtension = {
 };
 
 /** PersonSearchSchema */
+export const PeopleListSortBySchema = z
+  .enum(['name', 'photoCount'])
+  .describe('People list order')
+  .meta({ id: 'PeopleListSortBy' });
+export type PeopleListSortBy = z.infer<typeof PeopleListSortBySchema>;
+
 export const GalleryPersonSearchExtension = {
   withSharedSpaces: stringToBool
     .optional()
@@ -77,6 +83,11 @@ export const GalleryPersonSearchExtension = {
         'recognition identified, and the People-page minimumFaces threshold is waived. Species buckets, which ' +
         'the detector produces without an embedding, are never listed. Omit for the unfiltered list.',
     ),
+  sortBy: PeopleListSortBySchema.optional().describe(
+    'Order of the list with `withSharedSpaces`, applied before paging. `name` (the default) lists named people ' +
+      'A–Z; `photoCount` lists them by visible photo count, most first. Favorites come first and unnamed people ' +
+      'last in both.',
+  ),
 };
 
 export const ScopedPrimaryProfileSchema = z

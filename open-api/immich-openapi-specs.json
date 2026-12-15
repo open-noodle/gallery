@@ -41675,6 +41675,14 @@
         ],
         "type": "object"
       },
+      "PeopleListSortBy": {
+        "description": "People list order",
+        "enum": [
+          "name",
+          "photoCount"
+        ],
+        "type": "string"
+      },
       "PeopleResponse": {
         "properties": {
           "enabled": {
