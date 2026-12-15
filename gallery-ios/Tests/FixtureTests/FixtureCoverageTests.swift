@@ -20,6 +20,10 @@ struct FixtureCoverageTests {
       ], tags: []
     ),
     Runner(file: "actions/appendix-b.json", test: "SelectionActionFixtureTests", functions: [], tags: []),
+    Runner(
+      file: "widget_grid/widget_grid.json", test: "WidgetGridFixtureTests",
+      functions: ["pack", "layout", "drawnSize", "spans", "rowTops", "frames", "landedCentres", "geometry"], tags: []
+    ),
     Runner(file: "actions/viewer-eligibility.json", test: "ViewerActionFixtureTests", functions: [], tags: []),
   ]
 
@@ -42,6 +46,8 @@ struct FixtureCoverageTests {
 
   /// Run by a test of another module: its file or folder, the test, and the tags that test handles.
   static let elsewhere: [String: (test: String, tags: Set<String>)] = [
+    // The Collections page's model lives in FeatureLibrary; its Android-only steps are Android's.
+    "collections_layout/collections_layout.json": ("CollectionsLayoutFixtureTests", ["native-differs"]),
     "sync/canonical-schema.json": ("CanonicalExportTests", []),
     "sync/backfill_and_sync_ack": ("SyncFixtureTests", []),
     "sync/deletes": ("SyncFixtureTests", []),

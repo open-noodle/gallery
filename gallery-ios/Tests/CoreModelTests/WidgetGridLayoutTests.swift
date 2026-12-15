@@ -211,6 +211,63 @@ struct WidgetGridLayoutTests {
     #expect(layout.hiddenIds(all).isEmpty)
   }
 
+  // MARK: Every edit across bands
+
+  /// Given cells around two bands, when each edit of the editor runs in turn, then the drawn order, sizes and Hidden are those
+  /// the packer gives with the band barrier: VoiceOver's moves, a resize that turns a band into cells, the handle's next
+  /// size, hide, restore, a drop with sizes, and reset.
+  @Test func everyEditWorksAcrossBands() {
+    func drawn(_ l: Layout) -> [String] { l.drawn(all).map { "\($0.id.rawValue):\($0.size.rawValue)" } }
+    var layout = Layout(entries: [GridEntry(.a, .tile), GridEntry(.b, .row), GridEntry(.c, .strip), GridEntry(.d, .row), GridEntry(.e, .tile)])
+    #expect(layout.position(of: .c, all) == GridPosition(index: 3, count: 5))
+    let moved1 = layout.moveEarlier(.c, all)
+    #expect(moved1)
+    #expect(ids(layout) == ["a", "c", "b", "d", "e"])
+    #expect(layout.position(of: .c, all) == GridPosition(index: 2, count: 5))
+    let moved2 = layout.moveToEnd(.a, all)
+    #expect(moved2)
+    #expect(ids(layout) == ["c", "b", "d", "e", "a"])
+    layout.resize(.b, to: .small, all)
+    #expect(drawn(layout) == ["c:strip", "b:small", "d:row", "e:tile", "a:tile"])
+    #expect(layout.nextSize(of: .b, all) == .row)
+    layout.hide(.d, all)
+    #expect(ids(layout) == ["c", "b", "e", "a"])
+    #expect(layout.hiddenIds(all) == [.d])
+    layout.restore(.d, all)
+    #expect(drawn(layout) == ["c:strip", "b:small", "e:tile", "a:tile", "d:row"])
+    let moved3 = layout.moveLater(.e, all)
+    #expect(moved3)
+    #expect(ids(layout) == ["c", "b", "a", "e", "d"])
+    let moved4 = layout.moveToStart(.d, all)
+    #expect(moved4)
+    #expect(ids(layout) == ["d", "c", "b", "a", "e"])
+    let moved5 = layout.moveEarlier(.d, all)
+    #expect(!moved5)
+    layout.arrange([GridEntry(.e, .medium), GridEntry(.d, .row), GridEntry(.c, .strip), GridEntry(.b, .small), GridEntry(.a, .tile)], all)
+    #expect(places(layout.drawn(all)) == ["e 0,0 4×2", "d 2,0 4×1 band", "c 3,0 2×1", "b 3,2 2×2", "a 4,0 1×1"])
+    layout.reset(Layout(entries: [GridEntry(.a, .tile), GridEntry(.b, .row)]))
+    #expect(layout.widgets.map { "\($0.id):\($0.size)" } == ["a:tile", "b:row"])
+    #expect(layout.hidden.isEmpty && layout.isEdited)
+  }
+
+  /// Given a widget that does not offer the stored size, then it is drawn at the nearest it offers, the default on a tie or
+  /// for a size this app does not know.
+  @Test func aSizeNotOfferedIsDrawnAtTheNearest() {
+    #expect(Letter.b.grid.drawnSize("medium") == .row)
+    #expect(Letter.b.grid.drawnSize("tile") == .small)
+    #expect(Letter.b.grid.drawnSize("giant") == .row)
+    #expect(Letter.a.grid.drawnSize("large") == .medium)
+    #expect(Letter.a.grid.drawnSize("row") == .medium)
+  }
+
+  /// Given two columns, then wide sizes fold to two columns and keep their rows; at four and more each size is itself.
+  @Test func theTwoColumnMapping() {
+    let spans = { (columns: Int) in WidgetSize.allCases.map { s in s.span(columns: columns) }.map { "\($0.columns)x\($0.rows)" } }
+    #expect(spans(2) == ["1x1", "2x1", "2x2", "2x1", "2x2", "2x4"])
+    #expect(spans(4) == ["1x1", "2x1", "2x2", "4x1", "4x2", "4x4"])
+    #expect(spans(12) == spans(4))
+  }
+
   // MARK: Ids
 
   /// Given stored ids, then a known one reads back as itself and an unknown one gives nil: its entry stays where it is,

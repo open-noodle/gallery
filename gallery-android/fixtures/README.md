@@ -16,6 +16,8 @@ gallery-android/fixtures/
   search_fuzzy/search_fuzzy.json         fuzzy matching and list search, from the iOS build's tests (below)
   search_typing/search_typing.json       the typing panel's list, Return and the widgets' suggestions, from the iOS build's tests
   search_scope/search_scope.json         the people translation and the scope stack (move, back, Library), from the iOS build's tests
+  widget_grid/widget_grid.json           the widget grid's engine (Filters and Collections pages), from the iOS build's tests (below)
+  collections_layout/collections_layout.json  the Collections page's layout and pins, from the iOS build's tests (below)
 mobile/test/gallery/native_fixtures/     the Dart exporters (they are tests)
 ```
 
@@ -232,6 +234,56 @@ way back. `set` edits the filters (`addPerson`, `minRating`, `date`) and answers
 `scope`, `anchor`, `backStop` (the scope Back returns to, or null), `trail` (the scopes of the way back, oldest first), `filters`.
 `stop` answers the last stop of the way back (`place`, `depth`, `scope`, `anchor`, `dropped`). `roundTrip` saves the session and reads
 it back: `{same, trail}`.
+
+## Widget grid and Collections layout (`widget_grid`, `collections_layout`, shared with iOS)
+
+Written, like the search files, from the assertions of the iOS build's tests, one case per Swift test, with no exporter (#1425):
+`widget_grid` from `gallery-ios/Tests/CoreModelTests/WidgetGridLayoutTests.swift` and the band-free geometry recorded before the grid
+was extracted (`SearchLayoutGoldenTests.gridGeometryIsAsBefore`), `collections_layout` from
+`gallery-ios/Tests/FeatureLibraryTests/CollectionsLayout{,Storage}Tests.swift` and `AppSettingsTests`. iOS replays both
+(`WidgetGridFixtureTests`, `CollectionsLayoutFixtureTests`); Android replays them in the slices that port the engine and the model
+(`Suites.pending`). A property over random layouts (`withoutBandsThePackerIsUnchanged`) stays a test in each app.
+
+**`widget_grid`.** Ids come from the `catalogue` dataset: `a`, `c`, `e` are cells (`tile strip small medium`, default `tile`), `b`
+and `d` bands at `row` (`small row`, default `row`), and `pin:<any text>` a cell widget removed rather than hidden (`tile strip
+small`). An entry is `[id, size]`; a placed widget `"id row,column CxR"`, with ` band` after a band. Grids are `[width, columns,
+cell, gap]`. Numbers compare to 1e-9.
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `pack` | `entries`, `columns` | `{placed}` |
+| `layout` | `widgets` (stored `[id, size]`), `hidden`, `ops` | `{results}`, one per op |
+| `drawnSize` | `id`, `stored` | `{size}` |
+| `spans` | `columns` | `{spans}`, one `CxR` per size in `tile strip small row medium large` order |
+| `rowTops` | `grid`, `rowHeights` | `{tops}` |
+| `frames` | `grid`, `rowHeights`, `items` (placed widgets) | `{frames: [[x, y, width, height]]}` |
+| `landedCentres` | `grid`, `entries`, `lifted`, `bandHeights` (`{id: height}`) | `{centres: [[x, y]]}` |
+| `geometry` | `grid`, `entries`, `lifted` (indexes) | `{values}`: `frame <id>` `[x, y, w, h, cx, cy]`, `landed <k>` flat `[x, y, ...]`, `pitch` |
+
+`layout` ops (each may give `columns`, default 4): queries `drawn` (`id:size`), `ids`, `stored`, `hidden`, `hiddenIds`, `edited`,
+`packed`, `inPackedOrder` (stored ids, layout unchanged), `position` (`[index, count]` or null), `nextSize`; moves answering true
+when the order changed: `moveEarlier`, `moveLater`, `moveToStart`, `moveToEnd`; edits answering null: `move` (`id`, `to`),
+`resize` (`id`, `size`), `hide`, `restore`, `insert` (`id`, `size`, `at`), `remove`, `arrange` (`order`: entries), `reset`
+(`defaults`: entries).
+
+**`collections_layout`.** Ids are the stored names (`pinned albums spaces quick people places memories`, `pin:<text>`). Pin texts
+are placeholders (`P1`…); real ones are each app's encoding of a page and are not compared across apps. Steps marked `platform`
+run in that app only; their case is tagged `native-differs`, because an untouched Albums or Spaces follows each app's rule: iOS
+draws each while the bar lacks its place, Android only the lead shelf (Albums while the bar lacks it, else Spaces).
+
+| `fn` | input | expected |
+| --- | --- | --- |
+| `catalogue` | | `{sections, widgets}`: per id (and `pin:`) `sizes`, `default`, `bands`, `removal`, `introduced` |
+| `ids` | `raw` | `{ids}`: `section <name>`, `pin <text>` or null |
+| `layoutOf` | `libraryLayout`, `libraryLayoutOf`, `owner` | `{text}` that account reads (null: the untouched page) |
+| `layout` | `text` (stored `libraryLayout` or null), `pins` (`libraryPins`), `hasSpaces`, `bar` (sections whose place the bar shows), optional `platform`, `introducedHidden`, `ops` | `{results}` |
+
+`layout` queries: `drawn`, `drawnCount`, `drawnFirst` (`count`), `drawnHas` (`entry`), `drawnHasPin`, `hiddenIds`, `isNew`
+(catalogue order), `touched`, `rowPins`, `readable`, `edited`, `toStore`, `toStoreIsText`, `text`, `stored` (`{widgets, hidden,
+touched}`), `storedIds`, `storedHas` (`id`), `packed`, `packedRows`, `roundTrips` (reading `toStore` back with the same pins gives the
+same lists). Edits answer null: `setBar`, `hide`, `restore`, `resize`, `move`, `reset`, `place` (`pin`, `at`), `pin` (appends to the
+pins, then the layout's rule for a pin added while the row is hidden); `putBack` (`pin`, `at`) and `unpin` (`pin`) answer the new
+`libraryPins`, which the following ops use.
 
 ## Kotlin runner
 
