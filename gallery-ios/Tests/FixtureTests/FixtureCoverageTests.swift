@@ -148,6 +148,7 @@ struct FixtureCoverageTests {
     let files = Fixtures.files(in: Fixtures.iosRoot), pictures = files.filter { $0.hasPrefix("images/") }
     let contracts = ["albums_contract/": "AlbumContractTests", "spaces_contract/": "SpaceContractTests",
       "sharing_contract/": "SharingContractTests", "space_albums_contract/": "SpaceAlbumContractTests",
+      "search_layout_golden/": "SearchLayoutGoldenTests",
     ]
     #expect(files.filter { file in !file.hasPrefix("images/") && !contracts.keys.contains { file.hasPrefix($0) } } == ["README.md", "actions.json"])
     let tests = Fixtures.repo.appendingPathComponent("gallery-ios/Tests")
@@ -159,6 +160,7 @@ struct FixtureCoverageTests {
     }
     let replayed = try [
       "CoreSyncTests/AlbumsTests.swift", "CoreSyncTests/SpacesTests.swift", "CoreRESTTests/SharingContractTests.swift", "CoreSyncTests/SpaceAlbumsTests.swift",
+      "CoreModelTests/SearchLayoutGoldenTests.swift",
     ].map {
       try String(contentsOf: tests.appendingPathComponent($0), encoding: .utf8)
     }.joined()
