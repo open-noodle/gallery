@@ -2,7 +2,7 @@
   "format": 1,
   "suite": "widgets_quick",
   "source": "specs/2026-12-15-native-widgets-design.md, \"8. Quick actions\" and \"System surfaces\" (app shortcuts)",
-  "notes": "Hand-written from the spec. `quick`: the Quick actions widget at `family`: four `tiles` (`id`, `title`, `link`) in the order Search, Spaces, Back up, Memories, and at medium a search `field` above them; any other size draws as small. Links are deep links without the scheme: `search` (search with the keyboard up), `spaces` (the Spaces tab), `backup` (the backup sheet), `memory` (today's memories, no id). The widget reads no shelf: a link opens sign-in first when signed out. `shortcuts`: the app's home-screen shortcuts (iOS quick actions, Android dynamic shortcuts) from the shelf, in order: Search, the Space with the most new photos, Back up now, On this day. The Space is the listed Space (`collections`, family `space`, with facts) with the highest `newCount` above 0, one never opened not counted (all of it is new to them); a tie goes to the latest `lastActivityAt` (none last), then the name ignoring case, then the id. With no such Space, or a shelf that is waiting (a later format), there is no Space item; signed out (no shelf), no shortcuts. Texts are `{key, args?}` or `{text}` (said as it is).",
+  "notes": "Hand-written from the spec. `quick`: the Quick actions widget at `family`: four `tiles` (`id`, `title`, `link`) in the order Search, Spaces, Back up, Memories, and at medium a search `field` above them; any other size draws as small. Links are deep links without the scheme: `search` (search with the keyboard up), `spaces` (the Spaces tab), `backup` (the backup sheet), `memory` (today's memories, no id). The widget reads no shelf: a link opens sign-in first when signed out. `shortcuts`: the app's home-screen shortcuts (iOS quick actions, Android dynamic shortcuts) from the shelf, in order: Search, the Space with the most new photos, Back up now, On this day. The Space is the listed Space (`collections`, family `space`, with facts) with the highest `newCount` above 0, one never opened not counted (all of it is new to them); a tie goes to the latest `lastActivityAt` (none last), then the name ignoring case, then the id. With no such Space, or a shelf that is waiting (a later format), there is no Space item; signed out (no shelf), no shortcuts. Texts are `{key, args?}`, or `{said}` for a text said as it is (a Space's name).",
   "datasets": {
     "spaces": {
       "format": 2,
@@ -476,7 +476,7 @@
               {
                 "type": "space",
                 "title": {
-                  "text": "Family"
+                  "said": "Family"
                 },
                 "subtitle": {
                   "key": "widget_quick_space_new",
@@ -528,7 +528,7 @@
               {
                 "type": "space",
                 "title": {
-                  "text": "alpha"
+                  "said": "alpha"
                 },
                 "subtitle": {
                   "key": "widget_quick_space_new",
@@ -580,7 +580,7 @@
               {
                 "type": "space",
                 "title": {
-                  "text": "Beta"
+                  "said": "Beta"
                 },
                 "subtitle": {
                   "key": "widget_quick_space_new",
@@ -632,7 +632,7 @@
               {
                 "type": "space",
                 "title": {
-                  "text": "Beta"
+                  "said": "Beta"
                 },
                 "subtitle": {
                   "key": "widget_quick_space_new",
@@ -684,7 +684,7 @@
               {
                 "type": "space",
                 "title": {
-                  "text": "Family"
+                  "said": "Family"
                 },
                 "subtitle": {
                   "key": "widget_quick_space_new",
