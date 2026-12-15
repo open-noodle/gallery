@@ -127,7 +127,8 @@ final class Chrome: UIView {
     sub.text = s.subtitle
     titleGlass.accessibilityLabel = [s.title, s.subtitle].filter { !$0.isEmpty }.joined(separator: ", ")
     titleGlass.isHidden = s.title.isEmpty && s.subtitle.isEmpty
-    menu.isHidden = s.readOnly
+    // Nothing to offer, no ⋯ (Details stands in the bar, not in the menu as well).
+    menu.isHidden = s.readOnly || s.bars.menu.isEmpty
     menu.menu = UIMenu(children: s.bars.menu.compactMap(element))
     motionButton.isHidden = s.motion == nil
     if let on = s.motion {
@@ -154,11 +155,15 @@ final class Chrome: UIView {
     ) { [weak self] _ in self?.perform(id) }
   }
 
+  /// The first and the last stand alone, Share and Delete; those between share one glass, as in Photos.
   private func build(_ list: [ViewerBars.Button]) {
     bar.arrangedSubviews.forEach { $0.removeFromSuperview() }
     buttons = [:]
+    let grouped = list.count >= 4 ? Set(list.dropFirst().dropLast()) : []
+    var pill: UIStackView?
     for b in list {
-      let v = UIButton(configuration: .glass())
+      let inPill = grouped.contains(b)
+      let v = UIButton(configuration: inPill ? .plain() : .glass())
       switch b {
       case .info:
         plain(v, "info.circle", strings(S.details))
@@ -177,12 +182,36 @@ final class Chrome: UIView {
         }
       }
       v.configuration?.image = v.configuration?.image?.withConfiguration(Self.symbol)
-      v.widthAnchor.constraint(equalToConstant: 50).isActive = true
+      v.configuration?.baseForegroundColor = .white
+      v.widthAnchor.constraint(equalToConstant: inPill ? Self.inPill : 50).isActive = true
       v.heightAnchor.constraint(equalToConstant: 50).isActive = true
-      bar.addArrangedSubview(v)
+      if inPill {
+        if pill == nil {
+          let glass = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+          glass.cornerConfiguration = .capsule()
+          let row = UIStackView()
+          row.axis = .horizontal
+          row.translatesAutoresizingMaskIntoConstraints = false
+          glass.contentView.addSubview(row)
+          NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(equalTo: glass.contentView.leadingAnchor, constant: Self.pillInset),
+            row.trailingAnchor.constraint(equalTo: glass.contentView.trailingAnchor, constant: -Self.pillInset),
+            row.topAnchor.constraint(equalTo: glass.contentView.topAnchor),
+            row.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor),
+          ])
+          bar.addArrangedSubview(glass)
+          pill = row
+        }
+        pill?.addArrangedSubview(v)
+      } else {
+        bar.addArrangedSubview(v)
+      }
       buttons[b] = v
     }
   }
+
+  /// A button's width inside the shared glass, and the glass's margin at each end.
+  private static let inPill: CGFloat = 46, pillInset: CGFloat = 4
 
   @objc private func holding(_ r: UILongPressGestureRecognizer) {
     guard r.state == .began, let b = buttons.first(where: { $0.value === r.view })?.key, case .item(let id) = b else { return }
@@ -207,18 +236,18 @@ final class Chrome: UIView {
     put(motionButton, menu.isHidden ? 0 : 1, leading: false)
     title.sizeToFit()
     sub.sizeToFit()
-    let buttons: CGFloat = motionButton.isHidden || menu.isHidden ? 150 : 258
-    let w = min(bounds.width - buttons, max(title.bounds.width, sub.bounds.width) + 34)
+    let beside: CGFloat = motionButton.isHidden || menu.isHidden ? 150 : 258
+    let w = min(bounds.width - beside, max(title.bounds.width, sub.bounds.width) + 34)
     let h = max(46, title.bounds.height + sub.bounds.height + 10)
     titleGlass.frame = CGRect(x: bounds.midX - w / 2, y: y, width: w, height: h)
     let top = (h - title.bounds.height - sub.bounds.height) / 2
     title.frame = CGRect(x: 12, y: top, width: max(0, w - 24), height: title.bounds.height)
     sub.frame = CGRect(x: 12, y: top + title.bounds.height, width: max(0, w - 24), height: sub.bounds.height)
-    let n = CGFloat(bar.arrangedSubviews.count)
+    let n = CGFloat(buttons.count)
     // Five of them fill the width; fewer stand closer together.
     let bw = min(bounds.width - 40, n >= 5 ? 420 : n * 92)
-    bar.distribution = n == 1 ? .fill : .equalSpacing
-    let width = n == 1 ? 50 : bw
+    bar.distribution = bar.arrangedSubviews.count == 1 ? .fill : .equalSpacing
+    let width = bar.arrangedSubviews.count == 1 ? 50 : bw
     bar.frame = CGRect(x: bounds.midX - width / 2, y: bounds.height - max(s.bottom, 12) - 56, width: width, height: 50)
   }
 }
