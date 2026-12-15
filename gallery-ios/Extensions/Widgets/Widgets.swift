@@ -13,6 +13,7 @@ struct Widgets: WidgetBundle {
     RandomWidget()
     MemoriesWidget()
     PulseWidget()
+    MosaicWidget()
     BackupWidget()
     BackupControl()
   }

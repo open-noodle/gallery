@@ -55,6 +55,7 @@ public struct ShelfFolder: Sendable {
     for (identity, facts) in shelf.facts {
       shelf.facts[identity]?.cover = facts.cover.flatMap { Self.isPlain($0.file) ? $0 : nil }
       shelf.facts[identity]?.recent = facts.recent?.filter { Self.isPlain($0.file) }
+      shelf.facts[identity]?.newest = facts.newest?.filter { Self.isPlain($0.file) }
     }
     // A family of a later build is not one a widget can be set to here.
     shelf.collections.removeAll { if case .unknown = $0.family { true } else { false } }
