@@ -350,10 +350,10 @@ private fun filterLabel(filter: AlbumFilter) = when (filter) {
 
 @Composable
 internal fun sortLabel(mode: AlbumSortMode) = when (mode) {
-  AlbumSortMode.Title -> tr(S.library_page_sort_title)
-  AlbumSortMode.PhotoCount -> tr(S.library_page_sort_asset_count)
-  AlbumSortMode.LastModified -> tr(S.library_page_sort_last_modified)
-  AlbumSortMode.Created -> tr(S.library_page_sort_created)
+  AlbumSortMode.Title -> tr(S.sort_title)
+  AlbumSortMode.PhotoCount -> tr(S.sort_items)
+  AlbumSortMode.LastModified -> tr(S.sort_modified)
+  AlbumSortMode.Created -> tr(S.sort_created)
   AlbumSortMode.MostRecent -> tr(S.sort_recent)
   AlbumSortMode.Oldest -> tr(S.sort_oldest)
 }

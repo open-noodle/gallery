@@ -176,10 +176,10 @@ public final class AlbumsModel {
 extension AlbumSortMode {
   var label: StringKey {
     switch self {
-    case .title: S.library_page_sort_title
-    case .photoCount: S.library_page_sort_asset_count
-    case .lastModified: S.library_page_sort_last_modified
-    case .created: S.library_page_sort_created
+    case .title: S.sort_title
+    case .photoCount: S.sort_items
+    case .lastModified: S.sort_modified
+    case .created: S.sort_created
     case .mostRecent: S.sort_recent
     case .oldest: S.sort_oldest
     }

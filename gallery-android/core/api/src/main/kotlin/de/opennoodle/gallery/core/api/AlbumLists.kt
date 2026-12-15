@@ -12,10 +12,10 @@ import java.time.Instant
 
 /** Declaration order is menu order. [storeIndex] is what a setting stores and never changes; [label] is a translation key. */
 enum class AlbumSortMode(val storeIndex: Int, val label: String, val defaultOrder: SortOrder) {
-  Title(1, "library_page_sort_title", SortOrder.Asc),
-  PhotoCount(4, "library_page_sort_asset_count", SortOrder.Desc),
-  LastModified(3, "library_page_sort_last_modified", SortOrder.Desc),
-  Created(0, "library_page_sort_created", SortOrder.Desc),
+  Title(1, "sort_title", SortOrder.Asc),
+  PhotoCount(4, "sort_items", SortOrder.Desc),
+  LastModified(3, "sort_modified", SortOrder.Desc),
+  Created(0, "sort_created", SortOrder.Desc),
   MostRecent(2, "sort_recent", SortOrder.Desc),
   Oldest(5, "sort_oldest", SortOrder.Asc);
 
