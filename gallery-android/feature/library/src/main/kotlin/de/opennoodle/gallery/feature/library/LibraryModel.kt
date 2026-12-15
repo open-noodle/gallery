@@ -117,12 +117,26 @@ class LibraryModel(
     bar.value = tabs
   }
 
+  /** The pins whose pages the page can show (texts as `libraryPins` writes them); null until the page says, which is every pin. */
+  private val shownPins = MutableStateFlow<Set<String>?>(null)
+
+  /** The page tells which pins it can show: a pin whose page is not here (a deleted album) is not drawn, as in the row, and keeps its place. */
+  fun seePins(shown: Set<String>?) {
+    shownPins.value = shown
+  }
+
   /** What the page draws [layout] against: the pins, Spaces where the server has them, and the lead shelf of the bar. Read on every draw. */
   fun layoutContext(): CollectionsContext = context(ownPinTexts(settings.state.value, ownerNow.value))
 
-  private fun context(pins: List<String>): CollectionsContext {
+  /** The same, against the bar [tabs] and the pins the page can show ([shown]; null: every one) of this draw. */
+  fun layoutContext(tabs: List<Tab>, shown: Set<String>?): CollectionsContext = context(ownPinTexts(settings.state.value, ownerNow.value), tabs, shown)
+
+  private fun context(pins: List<String>, tabs: List<Tab>? = bar.value, shown: Set<String>? = shownPins.value): CollectionsContext {
     val capabilities = facts.value.capabilities
-    return CollectionsContext(pins, CollectionsContext.hasSpaces(capabilities), CollectionsContext.leadShelfOnly(bar.value ?: Tab.shown(capabilities), capabilities))
+    return CollectionsContext(
+      pins, CollectionsContext.hasSpaces(capabilities), CollectionsContext.leadShelfOnly(tabs ?: Tab.shown(capabilities), capabilities),
+      pinShown = { shown == null || it in shown },
+    )
   }
 
   /** Keeps [next] as `libraryLayout`, this account's (the page's editor saves through this). Nothing is written while it is what is stored. */

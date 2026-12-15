@@ -95,3 +95,60 @@ object Autoscroll {
     else -> 0.0
   }
 }
+
+/**
+ * Where a page that spaces its bands itself draws its rows and columns (the Collections page, #1425: its bands are today's shelves,
+ * with the space above their titles). Rows are summed one by one, as a column of them places them: [bandGap] above a band, [lead]
+ * above a row of cells that starts the grid or follows a band (a card brings no space of its own), and [gap] between rows of cells.
+ * Cells stand [inset] in from each side; a band spans the whole width. Ported from the iOS build's `GridSpacing`.
+ */
+data class GridSpacing(val cell: Double, val gap: Double, val bandGap: Double, val lead: Double = 0.0, val inset: Double = 0.0) {
+  /** Each row's top, from each row's height and whether it is a band's. */
+  fun tops(heights: List<Double>, isBand: List<Boolean>): List<Double> {
+    val tops = ArrayList<Double>(heights.size)
+    var y = 0.0
+    for ((r, height) in heights.withIndex()) {
+      if (isBand.getOrElse(r) { false }) {
+        y += if (r == 0) 0.0 else bandGap
+      } else {
+        val afterBand = r > 0 && isBand.getOrElse(r - 1) { false }
+        y += if (r == 0 || afterBand) lead else gap
+      }
+      tops += y
+      y += height
+    }
+    return tops
+  }
+
+  /** One column's width, of [count] across [width] less the inset on each side. */
+  private fun pitch(count: Int, width: Double): Double = (width - 2 * inset - (count - 1) * gap) / count
+
+  /** Where a cell at [column] starts, of [of] columns across [width]. */
+  fun x(column: Int, of: Int, width: Double): Double = inset + column * (pitch(of, width) + gap)
+
+  /** How wide a cell [columns] wide is, of [of] columns across [width]. */
+  fun width(columns: Int, of: Int, width: Double): Double = columns * pitch(of, width) + (columns - 1) * gap
+
+  /** A band: the whole width, from its edge. */
+  fun bandWidth(width: Double): Double = width
+
+  val bandX: Double get() = 0.0
+}
+
+/** How many columns a page of widgets has (the iOS build's `SearchLayout.columns`). */
+object GridColumns {
+  /**
+   * Four on a phone, two at large text, where a column is twice as wide; on a wider screen as many steps of four (or two) as fit a
+   * phone's column each, up to twelve.
+   */
+  fun columns(width: Double, gap: Double, isLargeText: Boolean): Int {
+    val pitch = if (isLargeText) PHONE_PITCH * 2 else PHONE_PITCH
+    val step = if (isLargeText) 2 else 4
+    val steps = maxOf(1, Math.floor((maxOf(0.0, width) + gap) / (pitch * step)).toInt())
+    return minOf(step * steps, MOST)
+  }
+
+  /** A column and its gap on the narrowest phone: four of them fill it. */
+  private const val PHONE_PITCH = 88.0
+  private const val MOST = 12
+}

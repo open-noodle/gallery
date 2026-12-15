@@ -123,4 +123,20 @@ class LibraryLayoutTest {
     assertNull(AppSettings(libraryLayout = "mine", libraryLayoutOf = "alice").layoutOf("bob"))
     assertEquals("mine", AppSettings(libraryLayout = "mine", libraryLayoutOf = "alice").layoutOf("alice"))
   }
+
+  /**
+   * Given a pin with a widget of its own whose page is not here (a deleted album: the page says which pins it can show), then the
+   * context the page draws against leaves its widget out, as the row leaves the pin out, and its entry keeps its place (review M4).
+   */
+  @Test
+  fun `a pin whose page is not here is not drawn and keeps its place`() {
+    model.pin(italy)
+    model.setLayout(model.layout.value.place(italyText, 1, model.layoutContext()))
+    assertTrue("pin:$italyText:tile" in drawn(model.layout.value))
+    model.seePins(setOf(Pins.write(listOf(Route.Photos(PhotoList.Favorites))).single()))
+    assertFalse("pin:$italyText:tile" in drawn(model.layout.value))
+    assertTrue(model.layout.value.grid.widgets.any { it.id == "pin:$italyText" })
+    model.seePins(null)
+    assertTrue("pin:$italyText:tile" in drawn(model.layout.value))
+  }
 }

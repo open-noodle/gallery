@@ -272,46 +272,107 @@ class LibraryPageTest {
     everything()
     slots = LibrarySlots(rows = slots.rows)
     show()
-    compose.onNodeWithTag("quick").assertExists()
+    compose.onNodeWithTag("quick:Favorites").assertExists()
     compose.onNodeWithTag("shelf:albums").assertDoesNotExist()
     compose.onNodeWithTag("shelf:people").assertDoesNotExist()
   }
 
+  /**
+   * Given the lists not read yet, then each of Favorites, Videos and Recently added is a block of its size; once read, each is its tile
+   * saying how many, an empty one too (#1425: three sections, none leaves a blank place).
+   */
   @Test
-  fun `quick tiles are blocks while unknown, then those with photos, saying how many`() {
+  fun `quick tiles are blocks while unknown, then each says how many`() {
     show()
     compose.onNodeWithTag("quick:Favorites").assertDoesNotExist()
-    compose.onNodeWithTag("quick").assertExists()
+    compose.onNodeWithTag("quick-block:Favorites").assertExists()
     photos(PhotoList.Favorites, 3)
     photos(PhotoList.Videos, 0)
     photos(PhotoList.RecentlyAdded, 1200)
     compose.onNodeWithTag("quick:Favorites").assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Favorites, 3 items")))
-    compose.onNodeWithTag("quick:Videos").assertDoesNotExist()
+    compose.onNodeWithTag("quick:Videos").assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Videos, 0 items")))
     compose.onNodeWithTag("quick:RecentlyAdded").performClick()
     assertEquals(listOf<Route>(Route.Photos(PhotoList.RecentlyAdded)), opened)
   }
 
+  /** Given a phone, then the three lists are tiles of one cell (64 high) of four columns, 14 in from the sides, side by side. */
   @Test
-  fun `quick tiles are 104 high and show their count`() = quickTiles(Phone)
+  fun `quick tiles are one cell of the grid and show their count`() = quickTiles(Phone, columns = 4)
 
+  /** Given a wider window, then the grid has more columns (eight at 900), and a tile is still one cell. */
   @Test
-  fun `quick tiles are as high in a wide window`() = quickTiles(DpSize(900.dp, 1200.dp))
+  fun `quick tiles are one cell in a wide window`() = quickTiles(DpSize(900.dp, 1200.dp), columns = 8)
 
-  private fun quickTiles(size: DpSize) {
+  private fun quickTiles(size: DpSize, columns: Int) {
     show(size)
     photos(PhotoList.Favorites, 3)
+    photos(PhotoList.Videos, 0)
     photos(PhotoList.RecentlyAdded, 1200)
     compose.waitForIdle()
-    assertEquals(104f, compose.onNodeWithTag("quick:Favorites").getBoundsInRoot().height.value, .5f)
+    val favorites = compose.onNodeWithTag("quick:Favorites").getBoundsInRoot()
+    val videos = compose.onNodeWithTag("quick:Videos").getBoundsInRoot()
+    val width = (size.width - 28.dp - 8.dp * (columns - 1)) / columns
+    assertEquals(64f, (favorites.bottom - favorites.top).value, .5f)
+    assertEquals(width.value, (favorites.right - favorites.left).value, .5f)
+    assertEquals(14f, favorites.left.value, .5f)
+    assertEquals((favorites.right + 8.dp).value, videos.left.value, .5f)
+    assertEquals(favorites.top.value, videos.top.value, .5f)
     compose.onNodeWithTag("quick-count:RecentlyAdded", useUnmergedTree = true).assertTextEquals("1,200")
     compose.onNodeWithTag("quick-count:Favorites", useUnmergedTree = true).assertTextEquals("3")
   }
 
+  /** Given no photos in any of the three lists, then each is still its tile, saying none: a section of the page leaves no blank place. */
   @Test
-  fun `no photos in any of them, and the row goes`() {
+  fun `no photos in any of them, and each is still a tile`() {
     for (list in quickLists) photos(list, 0)
     show()
-    compose.onNodeWithTag("quick").assertDoesNotExist()
+    for (list in quickLists) compose.onNodeWithTag("quick:${list.name}").assertExists()
+  }
+
+  /**
+   * Given nothing stored (the untouched page), then it draws today's order: the Pinned row, the lead shelf, the three lists in one row
+   * a lead (20) below it, People, then the quiet rows.
+   */
+  @Test
+  fun `the untouched page draws today's order`() {
+    everything()
+    show()
+    fun top(tag: String) = compose.onNodeWithTag(tag).getBoundsInRoot().top.value
+    val order = listOf("pinned", "shelf:albums", "quick:Favorites", "shelf:people").map(::top)
+    assertEquals(order.sorted(), order)
+    assertEquals(top("quick:Favorites"), top("quick:RecentlyAdded"), .5f)
+    assertEquals(compose.onNodeWithTag("shelf:albums").getBoundsInRoot().bottom.value + 20f, top("quick:Favorites"), .5f)
+  }
+
+  /** Given a stored layout that hid People and touched Spaces, then People is not drawn, and Spaces is although the bar leads with Albums. */
+  @Test
+  fun `a stored layout decides what is drawn`() {
+    everything()
+    val c = model.layoutContext(host.tabs, null)
+    val spaces = CollectionsWidgetId.Section(CollectionsSection.Spaces)
+    val layout = model.layout.value.hide(CollectionsWidgetId.Section(CollectionsSection.People), c).hide(spaces, c).restore(spaces, c)
+    model.setLayout(layout)
+    show()
+    compose.onNodeWithTag("shelf:people").assertDoesNotExist()
+    compose.onNodeWithTag("shelf:spaces").assertExists()
+    compose.onNodeWithTag("shelf:albums").assertExists()
+  }
+
+  /**
+   * Given pins that all have a widget of their own on the page, then the Pinned row is not drawn; given pins none of which can be shown
+   * (their pages gone), then the row stays, with its "+" (iOS `PinnedRow`'s rule).
+   */
+  @Test
+  fun `the Pinned row goes once every pin is on the page, and stays while none can be shown`() {
+    everything()
+    val favorites = Pins.write(listOf(Route.Photos(PhotoList.Favorites))).single()
+    model.setLayout(model.layout.value.place(favorites, 1, model.layoutContext(host.tabs, null)))
+    show()
+    compose.onNodeWithTag("add-pin").assertDoesNotExist()
+    compose.onNodeWithTag("collections-pin:$favorites").assertExists()
+    compose.runOnIdle { model.setLayout(CollectionsLayout.defaults) }
+    compose.runOnIdle { settings.change { it.copy(libraryPins = Pins.write(listOf(Route.Album(id("gone"))))) } }
+    compose.onNodeWithTag("add-pin").assertExists()
   }
 
   @Test

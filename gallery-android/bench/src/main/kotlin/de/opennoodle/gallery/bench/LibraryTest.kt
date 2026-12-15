@@ -245,6 +245,46 @@ class LibraryTest(private val variant: String, private val server: Int) {
     tag("empty", 30_000)
   }
 
+  private fun bounds(tag: String) = of(tag) { it.visibleBounds }
+
+  /**
+   * The Collections page draws from its layout (#1425, slice 9): untouched, it is today's page in today's order, but for Favorites,
+   * Videos and Recently added, three tiles of one cell side by side; the Pinned row keeps its "+" and what is pinned in it across the
+   * process, in the settings the app keeps.
+   */
+  @Test
+  fun collectionsPage() {
+    tap("tab:Library")
+    tag("quick:Favorites", 60_000)
+    val pinned = bounds("collections-pinned")
+    val tiles = listOf("Favorites", "Videos", "RecentlyAdded").map { bounds("quick:$it") }
+    assertTrue("the tiles under the Pinned row: $pinned ${tiles[0]}", pinned.bottom < tiles[0].top)
+    // Albums, where the bar has no tab of it, between them (an untouched Albums follows the bar).
+    device.findObject(By.res("collections-albums"))?.visibleBounds?.let { albums ->
+      assertTrue("pinned above the albums: $pinned $albums", pinned.bottom <= albums.top)
+      assertTrue("the tiles under the albums: $albums ${tiles[0]}", albums.bottom < tiles[0].top)
+    }
+    assertEquals("one row", 1, tiles.map { it.top }.distinct().size)
+    assertTrue("side by side: $tiles", tiles.zipWithNext().all { (a, b) -> a.right < b.left })
+    assertTrue("as wide as each other, to a pixel: $tiles", tiles.maxOf { it.width() } - tiles.minOf { it.width() } <= 1)
+    assertTrue("a cell, not a third of the page: ${tiles[0]}", tiles[0].width() * 3 < device.displayWidth * 2 / 3)
+    // People under the tiles, where both are in sight at once; there either way.
+    device.findObject(By.res("collections-people"))?.visibleBounds?.let { people -> assertTrue("people under the tiles: $people", people.top >= tiles[0].bottom) }
+    scrollTo("collections-people")
+
+    // Pinned in the row, and still there after the process ended; the page is drawn as before.
+    device.swipe(device.displayWidth / 2, device.displayHeight / 3, device.displayWidth / 2, device.displayHeight * 5 / 6, 10)
+    tap("add-pin")
+    tap("candidate:Photos(list=Videos)")
+    tag("pin:Photos(list=Videos)")
+    kill()
+    launch()
+    tap("tab:Library")
+    tag("pin:Photos(list=Videos)")
+    tag("add-pin")
+    assertEquals("the same tiles", tiles.map { it.width() to it.height() }, listOf("Favorites", "Videos", "RecentlyAdded").map { bounds("quick:$it").let { b -> b.width() to b.height() } })
+  }
+
   companion object {
     private val offset = InstrumentationRegistry.getArguments().getString("offset")?.toInt() ?: 0
     private const val APP = "de.opennoodle.gallery.preview"

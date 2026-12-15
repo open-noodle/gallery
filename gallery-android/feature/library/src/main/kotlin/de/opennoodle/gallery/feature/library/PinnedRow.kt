@@ -128,22 +128,24 @@ internal class OwnPins(private val model: LibraryModel) : PinFaces {
 
 /**
  * The pinned row: what the user chose, and a place to pin more. A long press, or TalkBack's actions, move a pin or take it
- * away. A pin whose page is gone is not shown and keeps its place.
+ * away. A pin whose page is gone is not shown and keeps its place. [faces]: the pins it draws, those that can be shown and have no widget
+ * of their own on the page (#1425); [allPlaced]: every pin has one.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PinnedRow(model: LibraryModel, pictures: LibraryPictures, others: List<PinFaces>, open: (Route) -> Unit, wide: Boolean) {
-  val own = remember(model) { OwnPins(model) }
-  val sources = remember(own, others) { listOf(own) + others }
+internal fun PinnedRow(
+  model: LibraryModel, pictures: LibraryPictures, sources: List<PinFaces>, faces: List<Pair<Route, PinFace>>, allPlaced: Boolean,
+  open: (Route) -> Unit, wide: Boolean,
+) {
   val pins by model.pins.collectAsStateWithLifecycle()
   val haptics = LocalHaptics.current
   var editing by rememberSaveable { mutableStateOf<String?>(null) }
   var adding by rememberSaveable { mutableStateOf(false) }
 
-  val faces = pins.mapNotNull { route -> key(route) { sources.firstNotNullOfOrNull { it.face(route) } }?.let { route to it } }
   val candidates = sources.flatMap { it.candidates() }.filter { it.first !in pins }
   val canAdd = candidates.isNotEmpty() && pins.size < Pins.MOST
-  if (faces.isEmpty() && !canAdd) return
+  // Every pin has a widget of its own on the page: no row. Pins none of which can be shown keep it, with its "+".
+  if (faces.isEmpty() && (!canAdd || allPlaced)) return
 
   // Moves count among the pins that are shown; the others keep their places around them.
   fun move(route: Route, toward: Int) {
