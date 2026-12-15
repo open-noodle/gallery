@@ -1,4 +1,5 @@
 import CoreAPI
+import CoreLocation
 import CoreModel
 import GalleryStrings
 import SwiftUI
@@ -6,6 +7,20 @@ import UIDesign
 
 /// What iOS lets the app know of the Wi-Fi. It tells an app the network's name only while it may use the precise location.
 public enum WifiPermission: Sendable { case notAsked, allowed, approximate, denied, servicesOff }
+
+extension WifiPermission {
+  /// iOS tells the name of the Wi-Fi only with the precise location, while in use or always. Location Services are asked
+  /// apart, off the main thread.
+  public init(_ status: CLAuthorizationStatus, precise: Bool) {
+    switch status {
+    case .notDetermined: self = .notAsked
+    // Restricted by parental controls or a profile: the user cannot say yes either.
+    case .denied, .restricted: self = .denied
+    // While in use or always.
+    default: self = precise ? .allowed : .approximate
+    }
+  }
+}
 
 /// The system's side of the name of the Wi-Fi.
 public struct WifiAccess: Sendable {
@@ -44,6 +59,16 @@ enum SwitchingHelp: Equatable {
 
   /// The user agreed here; it counts once the system tells the name too.
   static func agrees(_ permission: WifiPermission) -> Bool { permission == .allowed }
+
+  /// Turned on where the name of the Wi-Fi is not to be had yet: what is read and why comes before it is.
+  static func disclosesFirst(turningOn on: Bool, _ help: SwitchingHelp?) -> Bool { on && help == .ask }
+
+  /// After the disclosure, the system's question: consent is both.
+  static func agree(_ wifi: WifiAccess, _ addresses: any ServerAddresses) async -> WifiPermission {
+    let now = await wifi.request()
+    if agrees(now) { await addresses.disclose() }
+    return now
+  }
 
   var text: StringKey {
     switch self {
@@ -352,7 +377,7 @@ struct NetworkingScreen: View {
 
   private func setEnabled(_ on: Bool) {
     Task { await addresses.setEnabled(on) }
-    if on, help == .ask { isDisclosing = true }
+    if SwitchingHelp.disclosesFirst(turningOn: on, help) { isDisclosing = true }
   }
 
   private func refreshPermission() async {
@@ -362,9 +387,7 @@ struct NetworkingScreen: View {
   /// What the app reads and why, then the system's question: consent is both.
   private func agree() async {
     guard let wifi else { return }
-    let now = await wifi.request()
-    permission = now
-    if SwitchingHelp.agrees(now) { await addresses.disclose() }
+    permission = await SwitchingHelp.agree(wifi, addresses)
   }
 
   private func useCurrent() async {

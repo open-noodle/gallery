@@ -1,6 +1,8 @@
 @testable import FeatureSettings
 import CoreAPI
+import CoreLocation
 import GalleryStrings
+import Synchronization
 import Testing
 
 /// What the networking page says: Android's `NetworkingScreenTest` and `networking_settings_test.dart`, with iOS's own ways of
@@ -35,6 +37,44 @@ struct NetworkingTests {
   @Test func consentCountsOnlyWhereTheNameCanBeRead() {
     #expect(SwitchingHelp.agrees(.allowed))
     for permission in [WifiPermission.notAsked, .denied, .approximate, .servicesOff] { #expect(!SwitchingHelp.agrees(permission)) }
+  }
+
+  /// iOS tells the name of the Wi-Fi only with the precise location, while in use or always.
+  @Test func whatTheSystemSaysOfTheLocationIsWhatItSaysOfTheWifi() {
+    // `.authorizedWhenInUse`, which macOS, where these tests run, does not name.
+    let whileInUse = CLAuthorizationStatus(rawValue: 4)!
+    let cases: [(CLAuthorizationStatus, Bool, WifiPermission)] = [
+      (.notDetermined, true, .notAsked),
+      (.notDetermined, false, .notAsked),
+      (whileInUse, true, .allowed),
+      (.authorizedAlways, true, .allowed),
+      (whileInUse, false, .approximate),
+      (.authorizedAlways, false, .approximate),
+      (.denied, true, .denied),
+      // Parental controls or a profile: the user cannot say yes either.
+      (.restricted, true, .denied),
+    ]
+    for (status, precise, permission) in cases {
+      #expect(WifiPermission(status, precise: precise) == permission, "\(status.rawValue) \(precise)")
+    }
+  }
+
+  /// Android's order: the page says what is read and why before the system asks, and only then is it on.
+  @Test func turningItOnWithoutConsentShowsTheDisclosureFirst() {
+    #expect(SwitchingHelp.disclosesFirst(turningOn: true, .ask))
+    #expect(!SwitchingHelp.disclosesFirst(turningOn: false, .ask))
+    #expect(!SwitchingHelp.disclosesFirst(turningOn: true, nil))
+    // Settings or the whole device, not the disclosure, help there.
+    for help in [SwitchingHelp.denied, .approximate, .servicesOff] { #expect(!SwitchingHelp.disclosesFirst(turningOn: true, help)) }
+  }
+
+  @Test func agreeingCountsOnlyWhereTheSystemThenTellsTheName() async {
+    for (answer, counts) in [(WifiPermission.allowed, true), (.approximate, false), (.denied, false), (.servicesOff, false)] {
+      let addresses = Disclosures()
+      let wifi = WifiAccess(status: { .notAsked }, request: { answer }, openSettings: {})
+      #expect(await SwitchingHelp.agree(wifi, addresses) == answer)
+      #expect(addresses.disclosed == (counts ? 1 : 0), "\(answer)")
+    }
   }
 
   @Test func everyCheckSaysSomethingOfItsOwnAndLooksTheWayItIs() {
@@ -92,4 +132,24 @@ struct NetworkingTests {
     #expect(NetworkingScreen.place(from: 1, to: 2) == 1)
     #expect(NetworkingScreen.place(from: 0, to: 3) == 2)
   }
+}
+
+/// Counts the user's agreement; nothing else is asked of it.
+private final class Disclosures: ServerAddresses {
+  private let count = Mutex(0)
+  var disclosed: Int { count.withLock { $0 } }
+  let settings = LiveValue<AddressSettings>.fixed(AddressSettings())
+  let checks = LiveValue<[Int: AddressCheck]>.fixed([:])
+  func setEnabled(_: Bool) async {}
+  func disclose() async { count.withLock { $0 += 1 } }
+  func setWifi(_: String) async {}
+  func addressOf(_: String) -> String? { nil }
+  func originOf(_: Int) -> String? { nil }
+  func setLocal(_: String?) async -> Int? { nil }
+  func addExternal(_: String) async -> Int? { nil }
+  func changeExternal(_: Int, _: String) async -> Bool { false }
+  func removeExternal(_: Int) async {}
+  func moveExternal(_: Int, to _: Int) async {}
+  func check(_: Int, yes _: AddressCheck?) async {}
+  func useCurrent() async -> Bool { false }
 }

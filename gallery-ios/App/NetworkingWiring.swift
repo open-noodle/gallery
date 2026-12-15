@@ -49,13 +49,7 @@ extension WifiAccess {
     manager.delegate = self
   }
 
-  var permission: WifiPermission {
-    switch manager.authorizationStatus {
-    case .notDetermined: .notAsked
-    case .authorizedWhenInUse, .authorizedAlways: manager.accuracyAuthorization == .fullAccuracy ? .allowed : .approximate
-    default: .denied
-    }
-  }
+  var permission: WifiPermission { WifiPermission(manager.authorizationStatus, precise: manager.accuracyAuthorization == .fullAccuracy) }
 
   /// Answers at once where iOS would not ask.
   func ask() async -> WifiPermission {
