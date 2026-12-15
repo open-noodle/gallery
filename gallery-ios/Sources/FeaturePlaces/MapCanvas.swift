@@ -326,6 +326,13 @@ final class ClusterView: MLNAnnotationView {
 
   required init?(coder: NSCoder) { nil }
 
+  /// Where it is drawn. The frame MapLibre reports for a marker sits above it by the room over the map (the bar's), so that
+  /// Voice Control, Switch Control and a test's touch landed on the map instead.
+  override var accessibilityFrame: CGRect {
+    get { UIAccessibility.convertToScreenCoordinates(bounds, in: self) }
+    set {}
+  }
+
   override func prepareForReuse() {
     super.prepareForReuse()
     loading?.cancel()

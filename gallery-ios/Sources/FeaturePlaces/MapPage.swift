@@ -107,7 +107,9 @@ public struct MapPage: View {
           style: style, clusters: model.clusters, marker: { model.marker($0) }, picture: model.services.picture, control: control,
           start: nil, startAt: at.map { ($0, Self.atZoom) }, bottomInset: bottom,
           onRest: { model.show($0, zoom: $1) },
-          onTap: { cluster in if let bounds = model.tapped(cluster) { control.show(bounds, animated: !motion.reduced) } },
+          onTap: { cluster in
+            if let closer = model.tapped(cluster) { control.move(to: closer.at, zoom: closer.zoom, animated: !motion.reduced) }
+          },
           onStyle: { model.styleLoaded($0) }
         )
         .ignoresSafeArea(edges: width == .regular ? [.bottom] : [.bottom, .horizontal])

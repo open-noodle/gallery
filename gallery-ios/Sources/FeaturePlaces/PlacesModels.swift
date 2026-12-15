@@ -271,14 +271,36 @@ enum Loaded<Value> {
 
   func styleLoaded(_ ok: Bool) { ground = ok ? .shown : .failed }
 
-  /// A photo alone opens; several are shown closer.
-  func tapped(_ cluster: MapCluster) -> MapBounds? {
+  /// The closest the map goes for a tap: where the clusters stop splitting (`MarkerIndex`).
+  static let closest = Double(MarkerIndex.deepest)
+
+  /// Where a tap on a cluster takes the map: centred on it, closer.
+  struct Closer: Equatable {
+    let at: Coordinate
+    let zoom: Double
+  }
+
+  /// A photo alone opens. Several are shown closer, centred on them: by as many levels as bring them apart (from how much of
+  /// the map they take), one at least and four at most, so that a tap never does nothing. Photos at one spot, or a map at
+  /// its closest, can never be told apart: they open as a single photo does, at the newest.
+  func tapped(_ cluster: MapCluster) -> Closer? {
     guard let markers = markers.value, markers.indices.contains(cluster.newest) else { return nil }
-    if cluster.count == 1, let open = hooks.openPhoto {
-      open(markers[cluster.newest].row, area ?? cluster.bounds)
+    let zoom = view?.zoom ?? 0, b = cluster.bounds
+    let height = b.north - b.south, width = b.crossesAntimeridian ? b.east + 360 - b.west : b.east - b.west
+    let oneSpot = height < 1e-7 && width < 1e-7
+    if cluster.count == 1 || oneSpot || zoom >= Self.closest - 1e-9 {
+      hooks.openPhoto?(markers[cluster.newest].row, area ?? cluster.bounds)
       return nil
     }
-    return cluster.bounds
+    // A cluster spanning a fraction r of the view is apart after about log2(1/r) levels, less the room kept around photos.
+    var steps = 4.0
+    if let view {
+      let viewHeight = view.bounds.north - view.bounds.south
+      let viewWidth = view.bounds.crossesAntimeridian ? view.bounds.east + 360 - view.bounds.west : view.bounds.east - view.bounds.west
+      let r = max(height / max(viewHeight, 1e-12), width / max(viewWidth, 1e-12))
+      if r > 0 { steps = min(max((log2(0.5 / r)).rounded(.down), 1), 4) }
+    }
+    return Closer(at: cluster.at, zoom: min(zoom + steps, Self.closest))
   }
 
   func marker(_ cluster: MapCluster) -> MapMarker? {

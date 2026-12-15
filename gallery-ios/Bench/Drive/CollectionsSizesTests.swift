@@ -271,6 +271,46 @@ final class CollectionsSizesTests: XCTestCase {
     XCTAssertEqual(Set(counts.values).count, 1, "every photo in sight at every size: \(counts)")
   }
 
+  /// Given the Map page, when a cluster of photos is tapped, then each tap moves the map closer to it, until it splits or its
+  /// photos open: a cluster whose photos share one spot (the test server has such pairs), or at the map's closest, opens
+  /// them as a single photo does. A tap that changes nothing fails.
+  func testTappingAMapClusterAlwaysGoesCloser() throws {
+    _ = try launch(Self.layout([
+      ("pinned", "row"), ("albums", "medium"), ("spaces", "medium"), ("favorites", "tile"), ("videos", "tile"),
+      ("recentlyAdded", "tile"), ("people", "medium"), ("places", "small"), ("memories", "medium"),
+    ]))
+    let widget = section("places").descendants(matching: .any).matching(identifier: "places-widget").firstMatch
+    XCTAssertTrue(widget.waitToExist(timeout: 15), "the Places map")
+    widget.tap()
+    XCTAssertTrue(app.buttons["BackButton"].waitToExist(timeout: 15), "the Map page opened")
+    let clusters = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES %@", ".*, [0-9]+ items"))
+    XCTAssertTrue(clusters.firstMatch.waitToExist(timeout: 30), "clusters on the map")
+    settleScreen(3)
+    let viewer = app.buttons.matching(NSPredicate(format: "label == 'Back' AND identifier != 'BackButton'")).firstMatch
+    // The cluster with the fewest photos: the likeliest to be photos at one spot.
+    func counts() -> [(String, Int)] {
+      clusters.allElementsBoundByIndex.compactMap { e in
+        guard let n = Int(e.label.split(separator: " ").dropLast().last ?? "") else { return nil }
+        return (e.label, n)
+      }
+    }
+    let label = try XCTUnwrap(counts().min { $0.1 < $1.1 }?.0, "a cluster")
+    for step in 0..<12 {
+      let target = clusters.matching(NSPredicate(format: "label == %@", label)).firstMatch
+      guard target.exists else { return }  // it split: its photos are told apart
+      // The map centres on what is tapped, so the marker may stay where it was: the screen tells a tap that moved nothing.
+      let before = XCUIScreen.main.screenshot().pngRepresentation
+      target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+      if viewer.waitToExist(timeout: 4) { return }  // its photos opened
+      settleScreen(3)
+      shot("map-tap-\(step + 1)")
+      let moved = XCUIScreen.main.screenshot().pngRepresentation != before
+      XCTAssertTrue(moved, "tap \(step + 1) on \(label) changed nothing")
+      if !moved { return }
+    }
+    XCTFail("still a cluster after 12 taps: \(label)")
+  }
+
   /// Given every section at small, then at large, then at extra large, when Collections opens, then each looks as its default size does: the
   /// shelf's title (as tall as the Pinned row's, and no symbol beside it) and the page's own background behind it, no card.
   func testEverySizeKeepsTheShelfsTitleAndThePagesBackground() throws {

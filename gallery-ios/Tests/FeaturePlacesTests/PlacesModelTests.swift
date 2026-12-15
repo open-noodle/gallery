@@ -171,8 +171,46 @@ import UIMotion
     await settle()
     map.show(.world, zoom: 3)
     let lisbon = map.clusters.first { $0.count == 2 }, paris = map.clusters.first { $0.count == 1 }
-    #expect(lisbon.flatMap { map.tapped($0) } != nil && opened.isEmpty)
+    #expect(lisbon.flatMap { map.tapped($0) }.map { $0.zoom > 3 } == true && opened.isEmpty)
     #expect(paris.flatMap { map.tapped($0) } == nil && opened == [RowKey(low: 3)])
+  }
+
+  /// Given a cluster tapped, then the map always goes closer, centred on it: by as many levels as bring its photos apart,
+  /// one at least and four at most. Photos at one spot, or a map already at its closest, can never be told apart: they open
+  /// as a single photo does (the Map page's tap that did nothing, #1425).
+  @Test func aTapOnAClusterAlwaysGoesCloserOrOpens() async throws {
+    let library = Library(markers: [
+      // Two at one spot, as the test server's pairs.
+      MapMarker(row: RowKey(low: 1), asset: RemoteId(high: 5, low: 1), latitude: 41.9, longitude: 12.5),
+      MapMarker(row: RowKey(low: 2), asset: RemoteId(high: 5, low: 2), latitude: 41.9, longitude: 12.5),
+      // Two a few metres apart.
+      MapMarker(row: RowKey(low: 3), asset: RemoteId(high: 5, low: 3), latitude: 38.7, longitude: -9.1),
+      MapMarker(row: RowKey(low: 4), asset: RemoteId(high: 5, low: 4), latitude: 38.70001, longitude: -9.1),
+    ])
+    let map = MapModel(services(library))
+    var opened: [RowKey] = []
+    map.hooks.openPhoto = { row, _ in opened.append(row) }
+    map.appear()
+    await settle()
+
+    map.show(MapBounds(south: 41.89, west: 12.49, north: 41.91, east: 12.51), zoom: 14)
+    let rome = try #require(map.clusters.first { $0.count == 2 })
+    #expect(map.tapped(rome) == nil, "one spot: nothing closer would tell them apart")
+    #expect(opened.count == 1, "they open as a photo does")
+
+    opened = []
+    map.show(MapBounds(south: 38.6, west: -9.2, north: 38.8, east: -9.0), zoom: 10)
+    let lisbon = try #require(map.clusters.first { $0.count == 2 })
+    let tap = map.tapped(lisbon)
+    #expect(tap?.zoom == 14, "a tiny cluster: four levels closer")
+    #expect(tap.map { abs($0.at.latitude - 38.700005) < 0.001 && abs($0.at.longitude + 9.1) < 0.001 } == true, "centred on it")
+    #expect(opened.isEmpty)
+
+    map.show(MapBounds(south: 38.6, west: -9.2, north: 38.8, east: -9.0), zoom: MapModel.closest)
+    let close = map.clusters.first { $0.count == 2 }
+    if let close {
+      #expect(map.tapped(close) == nil && opened.count == 1, "at the map's closest: they open")
+    }
   }
 
   /// The Collections page's still map frames every photo, and says how many it shows; before the photos are read and
@@ -257,4 +295,5 @@ import UIMotion
     model.endSearch()
     #expect(!model.isSearching && model.search.isEmpty && model.shown == before)
   }
+
 }
