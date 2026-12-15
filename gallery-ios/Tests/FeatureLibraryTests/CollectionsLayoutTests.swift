@@ -243,6 +243,25 @@ struct CollectionsLayoutTests {
     #expect(later.isNew == [.section(.memories)])
   }
 
+  /// Given a section introduced hidden, then it stays off the default page: a new user finds it in Hidden (not marked new),
+  /// and Reset puts it back there, as the spec's "Reset restores the default layout" and "the default layout is today's
+  /// page" say.
+  @Test func aSectionIntroducedHiddenStaysOffTheDefaultPage() {
+    var catalogue = CollectionsCatalogue.widgets
+    catalogue[catalogue.count - 1].widget.introduced = .hidden
+    let c = Self.context()
+    let fresh = CollectionsLayout.read(nil, pins: ["P1"], catalogue: catalogue)
+    #expect(!Self.drawn(fresh, c).contains("memories:medium"), "a new user's page")
+    #expect(fresh.hiddenIds(c) == [.section(.memories)])
+    #expect(fresh.isNew.isEmpty, "nothing is new to a new user")
+    var shown = fresh
+    shown.restore(.section(.memories), c)
+    #expect(Self.drawn(shown, c).contains("memories:medium"))
+    shown.reset(catalogue: catalogue)
+    #expect(!Self.drawn(shown, c).contains("memories:medium"), "Reset: the default page")
+    #expect(shown.hiddenIds(c) == [.section(.memories)])
+  }
+
   // MARK: Pins
 
   /// Given three pins of which one has a widget, then the other two sit in the row in `libraryPins`' order, and the widget is

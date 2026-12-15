@@ -143,7 +143,7 @@ extension WidgetGridLayout {
     let before = self
     let unknown = { (id: String) in ID(rawValue: id) == nil }
     widgets = defaults.widgets + widgets.filter { unknown($0.id) }
-    hidden = hidden.filter(unknown)
+    hidden = defaults.hidden + hidden.filter(unknown)
     edited(since: before)
   }
 

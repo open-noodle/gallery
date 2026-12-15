@@ -125,7 +125,7 @@ struct CollectionsLayoutFixtureTests {
       case "restore": layout.restore(try id(), ctx)
       case "resize": layout.resize(try id(), to: WidgetSize(rawValue: op["size"] as! String)!, ctx)
       case "move": layout.move(try id(), to: op["to"] as! Int, ctx)
-      case "reset": layout.reset()
+      case "reset": layout.reset(catalogue: catalogue)
       case "place": layout.place(pin!, at: op["at"] as! Int, ctx)
       case "putBack":
         pins = layout.putBack(pin!, at: op["at"] as! Int, ctx)

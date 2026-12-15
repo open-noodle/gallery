@@ -157,8 +157,14 @@ public struct CollectionsLayout: GridHolder {
   }
 
   /// The untouched page, and what Reset brings back: today's page.
-  public static var defaults: CollectionsLayout {
-    CollectionsLayout(entries: CollectionsCatalogue.sections.map { GridEntry(.section($0), CollectionsCatalogue.widget($0).defaultSize) })
+  public static var defaults: CollectionsLayout { defaults(catalogue: CollectionsCatalogue.widgets) }
+
+  /// The untouched page of `catalogue`: each section at its default size, in order; one introduced hidden starts in Hidden,
+  /// so that a section added later never changes today's page (not marked new: a new user has nothing to compare it with).
+  public static func defaults(catalogue: [(id: ID, widget: GridWidget)]) -> CollectionsLayout {
+    CollectionsLayout(
+      entries: catalogue.filter { $0.widget.introduced == .shown }.map { GridEntry($0.id, $0.widget.defaultSize) },
+      hidden: catalogue.filter { $0.widget.introduced == .hidden }.map(\.id))
   }
 
   /// Put in Hidden by their `introduced` rule when this was read: Hidden marks them "New".
@@ -193,7 +199,7 @@ public struct CollectionsLayout: GridHolder {
   public static func read(
     _ text: String?, pins: [String], catalogue: [(id: ID, widget: GridWidget)] = CollectionsCatalogue.widgets
   ) -> CollectionsLayout {
-    var layout = defaults
+    var layout = defaults(catalogue: catalogue)
     var isReadable = true
     var touched: [String] = []
     if let text {
@@ -282,10 +288,13 @@ public struct CollectionsLayout: GridHolder {
     grid.restore(id, columns: columns, isShown(c))
   }
 
-  /// The untouched page: the default sections, no pin widget (every pin is back in the row, none is unpinned), nothing
-  /// touched. What a newer app stored stays. Written even where only `touched` changes, so that it is cleared.
-  public mutating func reset() {
-    grid.reset(Self.defaults.grid)
+  /// The untouched page: the default sections (`defaults`, a section introduced hidden in Hidden), no pin widget (every pin is
+  /// back in the row, none is unpinned), nothing touched. What a newer app stored stays. Written even where only `touched`
+  /// changes, so that it is cleared.
+  public mutating func reset() { reset(catalogue: CollectionsCatalogue.widgets) }
+
+  public mutating func reset(catalogue: [(id: ID, widget: GridWidget)]) {
+    grid.reset(Self.defaults(catalogue: catalogue).grid)
     grid.widgets.removeAll { if case .pin? = ID(rawValue: $0.id) { true } else { false } }
     if !touched.isEmpty { grid.isEdited = true }
     touched = []
