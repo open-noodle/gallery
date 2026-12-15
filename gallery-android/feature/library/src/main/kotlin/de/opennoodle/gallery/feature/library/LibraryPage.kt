@@ -11,6 +11,9 @@ import de.opennoodle.gallery.ui.design.components.ToastHost
 import de.opennoodle.gallery.ui.design.components.Group
 import de.opennoodle.gallery.ui.design.components.QuietButton
 import de.opennoodle.gallery.ui.design.grid.AddRow
+import de.opennoodle.gallery.ui.design.grid.SizePill
+import de.opennoodle.gallery.ui.motion.Haptic
+import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.design.grid.EditHeading
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.OnBack
@@ -170,6 +173,9 @@ fun LibraryPage(host: TabHost, model: LibraryModel, pictures: LibraryPictures, s
         is CollectionsWidgetId.Pin -> faceOf[id.text]?.label ?: strings.get(S.library_pinned)
       }
     }
+    var sizing by remember { mutableStateOf<String?>(null) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    val haptics = LocalHaptics.current
     val edit = CollectionsEdit(
       editing, { editing = it }, list, { announcement = it },
       { text, undoIt ->
@@ -178,6 +184,7 @@ fun LibraryPage(host: TabHost, model: LibraryModel, pictures: LibraryPictures, s
           if (toasts.showSnackbar(text, undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) undoIt()
         }
       },
+      onSizing = { sizing = it },
     )
     OnBack(BackLayer.Editing, editing) { editing = false }
     LazyColumn(
@@ -199,6 +206,22 @@ fun LibraryPage(host: TabHost, model: LibraryModel, pictures: LibraryPictures, s
       }
       if (editing) item("edit-foot") {
         Column(Modifier.widthIn(max = MOST_WIDE).fillMaxWidth()) {
+          // Something more to pin, as the row's "+" (iOS: the header's + in edit mode); it lands where pinning puts it.
+          val candidates = sources.flatMap { it.candidates() }.filter { it.first !in pins }
+          if (candidates.isNotEmpty() && pins.size < Pins.MOST) {
+            Column(Modifier.padding(horizontal = 14.dp)) {
+              Group { AddRow(tr(S.library_pin_something), "collections-pin-something", LibraryIcons.Pin, dim = false, primary = true, onAdd = { adding = true }) }
+            }
+          }
+          if (adding && candidates.isNotEmpty()) {
+            PinSheet(candidates, sources, pictures, { adding = false }) { route ->
+              adding = false
+              model.pin(route)
+              haptics.play(Haptic.Tick)
+            }
+          } else if (adding) {
+            adding = false
+          }
           // Pins of the row onto the page, each as a tile after the Pinned row.
           val row = layout.rowPins(context).filter { it in faceOf }
           if (row.isNotEmpty()) {
@@ -226,6 +249,8 @@ fun LibraryPage(host: TabHost, model: LibraryModel, pictures: LibraryPictures, s
       item("bottom") { Spacer(Modifier.height(host.room.bottom).testTag("bottom")) }
     }
     ToastHost(toasts, Modifier.align(Alignment.BottomCenter).padding(bottom = host.room.bottom))
+    // While a handle is dragged, the size it will be (Filters' pill), over the dock.
+    sizing?.let { SizePill(it, collectionsWords(strings), Modifier.align(Alignment.BottomCenter).padding(bottom = host.room.bottom + 8.dp)) }
     // TalkBack hears where a widget went.
     Box(Modifier.size(1.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = announcement })
   }

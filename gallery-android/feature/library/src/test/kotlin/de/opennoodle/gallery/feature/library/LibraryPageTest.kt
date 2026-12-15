@@ -1,5 +1,7 @@
 package de.opennoodle.gallery.feature.library
 
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performScrollTo
 import de.opennoodle.gallery.core.model.grid.WidgetSize
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.assertTextEquals
@@ -729,5 +731,48 @@ class LibraryPageTest {
     assertEquals(listOf<Pair<TimelineScope, RowKey>>(TimelineScope.RecentlyAdded to snapshot(12).key(2)), photoOpened)
     compose.onNodeWithTag("pin-name", useUnmergedTree = true).performClick()
     assertEquals(listOf<Route>(Route.Photos(PhotoList.RecentlyAdded)), opened)
+  }
+
+  // ---- edit mode: Pin something and the size label (#1425)
+
+  /** Given edit mode, when Pin something is tapped and Videos chosen, then Videos is pinned and the page stays in edit mode. */
+  @Test
+  fun `in edit mode Pin something opens the pin sheet, and a choice is pinned`() {
+    everything()
+    show()
+    scrollTo("collections-edit")
+    compose.onNodeWithTag("collections-edit").performClick()
+    scrollTo("collections-pin-something")
+    compose.onNodeWithTag("collections-pin-something").performClick()
+    compose.onNodeWithTag("add-pin-sheet").assertExists()
+    compose.onNodeWithTag("candidate:${Route.Photos(PhotoList.Videos)}").performScrollTo().performClick()
+    compose.waitForIdle()
+    assertTrue(Route.Photos(PhotoList.Videos) in Pins.read(settings.state.value.libraryPins))
+    compose.onNodeWithTag("add-pin-sheet").assertDoesNotExist()
+    compose.onNodeWithTag("collections-done").assertExists()
+  }
+
+  /** Given edit mode, while a widget's handle is dragged, then a label says the size it will be; let go, the label goes. */
+  @Test
+  fun `a handle dragged shows the size it will be`() {
+    everything()
+    show()
+    scrollTo("collections-edit")
+    compose.onNodeWithTag("collections-edit").performClick()
+    compose.waitForIdle()
+    val handle = compose.onNodeWithTag("resize-favorites").getBoundsInRoot().let { androidx.compose.ui.geometry.Offset(((it.left + it.right) / 2).value, ((it.top + it.bottom) / 2).value) }
+    compose.mainClock.autoAdvance = false
+    val root = compose.onAllNodes(androidx.compose.ui.test.isRoot()).onFirst()
+    root.performTouchInput { down(handle) }
+    for (i in 1..12) {
+      root.performTouchInput { moveTo(handle + androidx.compose.ui.geometry.Offset(12f * i, 10f * i)) }
+      compose.mainClock.advanceTimeBy(32)
+    }
+    compose.onNodeWithTag("collections-size-label").assertExists()
+    root.performTouchInput { up() }
+    compose.mainClock.advanceTimeBy(500)
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+    compose.onNodeWithTag("collections-size-label").assertDoesNotExist()
   }
 }

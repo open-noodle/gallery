@@ -14,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -102,6 +103,8 @@ internal class CollectionsEdit(
   val announce: (String) -> Unit,
   /** "{name} hidden" and the like, with an Undo that runs what is given. */
   val toast: (String, () -> Unit) -> Unit,
+  /** What the size label says while a handle is dragged; null once it is let go. */
+  val onSizing: (String?) -> Unit = {},
 )
 
 /**
@@ -140,6 +143,8 @@ internal fun EditableCollectionsGrid(
   var origin by remember { mutableStateOf(Offset.Zero) }
   val editing = edit.isEditing
   EditFrames(gestures)
+  val sizing = gestures.sizeLabel?.let { words.sizeLabel(it, columns) }
+  SideEffect { edit.onSizing(sizing) }
 
   fun remove(id: CollectionsWidgetId) {
     haptics.play(Haptic.Tick)

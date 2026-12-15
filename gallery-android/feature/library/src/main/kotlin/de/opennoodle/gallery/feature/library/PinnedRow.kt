@@ -215,7 +215,7 @@ internal fun PinnedRow(
 /** What may be pinned, by name, in sections by kind, each with its cover, and a search over the names (the iOS app's `PinSheet`). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PinSheet(
+internal fun PinSheet(
   candidates: List<Pair<Route, String>>, sources: List<PinFaces>, pictures: LibraryPictures, onDismiss: () -> Unit, onPin: (Route) -> Unit,
 ) {
   var query by rememberSaveable { mutableStateOf("") }
