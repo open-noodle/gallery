@@ -262,6 +262,7 @@ private fun BoxScope.DockPlace(
 }
 
 /** A tab's name: smaller than Material's labelSmall and without its 0.5sp tracking, which spreads German names past their place. */
+// design: the tab bar's own label size, as iOS's; no typography role is this small or this tight.
 private val DockLabel = TextStyle(fontSize = 10.sp, letterSpacing = 0.sp)
 
 /**
@@ -274,12 +275,14 @@ private fun dockLabels(labels: List<String>, slot: Float): TextStyle {
   // As iOS's tab bar: the system's font size leaves the labels as they are until it is large ([FixedUpTo]), and only then do they grow.
   val fontScale = LocalDensity.current.fontScale
   val size = DockLabel.fontSize * (maxOf(fontScale, FixedUpTo) / FixedUpTo / fontScale)
+  // design: the label's size follows the font scale only past FixedUpTo, as iOS's tab bar does.
   val base = LocalTextStyle.current.merge(DockLabel).copy(fontSize = size, fontWeight = FontWeight.SemiBold, lineHeight = 1.2.em)
   val room = slot - with(LocalDensity.current) { LabelSide.toPx() } * 2
   val scale = labels.minOfOrNull { label ->
     val width = measurer.measure(label, base, maxLines = 1, softWrap = false).size.width
     if (width <= 0) 1f else room / width
   }?.coerceIn(.5f, 1f) ?: 1f
+  // design: shrunk alike for every tab so the widest name keeps to its place on one line.
   return DockLabel.copy(fontSize = size * scale)
 }
 
