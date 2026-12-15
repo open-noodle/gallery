@@ -430,8 +430,8 @@
   // move used to `catch {}` the server's 409 ("Refusing to apply while a scan is in progress"), leaving the admin
   // with no banner, nothing moved, and the belief that it had worked — the same faces then came back on the next
   // scan. On success we report what the server actually DID (its own counts) rather than blind-navigating.
-  // The fields this page reads off a failed resolve. Deliberately loose: `code` is a fork-only addition and
-  // Zod's `maximum` is not in the SDK's `ApiValidationError`, so both are validated at the use site.
+  // The fields this page reads off a failed resolve. Deliberately loose: `code` is a fork-only addition, and an
+  // older server sends raw Zod issues rather than `ValidationIssueDto`, so both are validated at the use site.
   type ApplyErrorData = { code?: unknown; errors?: { code?: unknown; maximum?: unknown }[] };
 
   const parseErrorData = (data: unknown): ApplyErrorData | undefined => {
