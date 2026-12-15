@@ -99,7 +99,7 @@ private fun PinCover(face: PinFace, pictures: LibraryPictures, size: WidgetSize,
       )
       if (count != null) {
         Text(
-          "$count", Modifier.testTag("pin-count"), color = OnPhoto.content.copy(alpha = .85f),
+          java.text.NumberFormat.getIntegerInstance(de.opennoodle.gallery.ui.design.strings.LocalStrings.current.locale.locale).format(count), Modifier.testTag("pin-count"), color = OnPhoto.content.copy(alpha = .85f),
           style = if (small) MaterialTheme.typography.labelSmall else MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 1,
         )
       }
@@ -154,7 +154,7 @@ private fun PinMosaic(
       Text(face.label, Modifier.weight(1f, fill = false), color = OnPhoto.content, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
       if (count != null) {
         Text(
-          "$count", Modifier.padding(start = 6.dp), color = OnPhoto.content.copy(alpha = .85f), style = MaterialTheme.typography.bodySmall,
+          java.text.NumberFormat.getIntegerInstance(de.opennoodle.gallery.ui.design.strings.LocalStrings.current.locale.locale).format(count), Modifier.padding(start = 6.dp), color = OnPhoto.content.copy(alpha = .85f), style = MaterialTheme.typography.bodySmall,
           fontWeight = FontWeight.Medium, maxLines = 1,
         )
       }

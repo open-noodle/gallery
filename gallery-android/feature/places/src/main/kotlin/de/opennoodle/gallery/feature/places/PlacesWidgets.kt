@@ -261,7 +261,7 @@ private fun PlaceCard(place: Place, pictures: PlacePictures, modifier: Modifier,
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.45f to Color.Transparent, 1f to OnPhoto.scrim)))
     Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 10.dp, vertical = 10.dp)) {
       Text(place.city, color = OnPhoto.content, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-      Text("${place.photos}", color = OnPhoto.content.copy(alpha = .85f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 1)
+      Text(java.text.NumberFormat.getIntegerInstance(LocalStrings.current.locale.locale).format(place.photos), color = OnPhoto.content.copy(alpha = .85f), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, maxLines = 1)
     }
   }
 }
