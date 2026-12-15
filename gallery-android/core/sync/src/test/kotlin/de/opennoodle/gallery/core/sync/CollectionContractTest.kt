@@ -203,7 +203,7 @@ class CollectionContractTest(private val server: String) {
 
   @Test
   fun `a date the server did not take is not here either`() = answering("album-date") { app, _ ->
-    app.rig.db.write { upsert(RemoteTable.RemoteAlbum, id("album"), "Alps", "", 1L, 1L, null, true, "desc") }
+    app.rig.db.write { upsert(RemoteTable.RemoteAlbum, id("album"), "Alps", "", 1L, 1L, null, true, false, "desc") }
     val asked = Instant.parse("2020-05-06T07:08:09Z").toEpochMilli()
     app.collections.start(CollectionChange.EditAlbum(id("album"), createdAt = asked)).await()
     val made = app.rows("SELECT created_at FROM remote_album").single().single() as Long
@@ -235,7 +235,7 @@ class CollectionContractTest(private val server: String) {
 
   @Test
   fun `of photos for an album each has its answer`() = answering("album-add") { app, contract ->
-    app.rig.db.write { upsert(RemoteTable.RemoteAlbum, id("album"), "Alps", "", 1L, 1L, null, true, "desc") }
+    app.rig.db.write { upsert(RemoteTable.RemoteAlbum, id("album"), "Alps", "", 1L, 1L, null, true, false, "desc") }
     val photos = listOf("a", "b", "bens", "stranger").map(::photo)
     val result = app.collections.add(CollectionTarget.Album(id("album")), photos).await()
     assertEquals(emptyList<String>(), contract.unmatched)

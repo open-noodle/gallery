@@ -147,7 +147,7 @@ class SyncHeldTest {
       name.startsWith("SharedSpaceAlbumAsset") || name.startsWith("SharedSpaceAsset") || name.startsWith("LibraryAsset") ||
         name.startsWith("AlbumAsset") || name.startsWith("PartnerAsset") || name in setOf("AssetV1", "AssetV2") -> asset
       name.startsWith("AlbumUser") -> setOf(RemoteTable.RemoteAlbumUser)
-      name in setOf("AlbumV1", "AlbumV2") -> setOf(RemoteTable.RemoteAlbum, RemoteTable.RemoteAlbumAsset, RemoteTable.RemoteAlbumUser)
+      name in setOf("AlbumV1", "AlbumV2", "AlbumV3") -> setOf(RemoteTable.RemoteAlbum, RemoteTable.RemoteAlbumAsset, RemoteTable.RemoteAlbumUser)
       name in setOf("MemoryV1", "MemoryV2") -> setOf(RemoteTable.Memory, RemoteTable.MemoryAsset)
       name == "PersonV1" -> setOf(RemoteTable.Person)
       name == "UserMetadataV1" -> setOf(RemoteTable.UserMetadata)

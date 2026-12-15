@@ -17,7 +17,7 @@ suspend fun World.albumRow(
   name: String, title: String = name, description: String = "", created: String = World.NOON, updated: String = World.NOON, cover: String? = null, activity: Boolean = true,
   order: String = "desc",
 ) = db.write {
-  upsert(RemoteTable.RemoteAlbum, id(name), title, description, World.millis(created), World.millis(updated), cover?.let(::id), activity, order)
+  upsert(RemoteTable.RemoteAlbum, id(name), title, description, World.millis(created), World.millis(updated), cover?.let(::id), activity, false, order)
 }
 
 suspend fun World.space(

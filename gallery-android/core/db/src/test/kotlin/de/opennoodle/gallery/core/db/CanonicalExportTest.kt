@@ -129,7 +129,7 @@ class CanonicalExportTest {
       upsert(RemoteTable.Memory, id("m"), 0L, null, id("viewer"), "onThisDay", """{"year":2019}""", true, 1L, null, null, null)
       upsert(RemoteTable.SharedSpaceAlbum, id("asc"), "x", null, null, 0L, 0L, true, "asc")
       upsert(RemoteTable.SharedSpaceAlbum, id("desc"), "x", null, null, 0L, 0L, true, "desc")
-      upsert(RemoteTable.RemoteAlbum, id("album"), "x", "", 0L, 0L, null, true, "desc")
+      upsert(RemoteTable.RemoteAlbum, id("album"), "x", "", 0L, 0L, null, true, false, "desc")
     }
     asset("asset", at = "2024-01-01T23:30:00Z", local = "2024-01-02T00:30:00Z", thumbHash = byteArrayOf(1, 2, 3))
     val export = db.read { canonicalExport(::nameOf) }

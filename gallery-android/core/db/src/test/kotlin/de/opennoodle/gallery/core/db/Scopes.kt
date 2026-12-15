@@ -10,7 +10,7 @@ import java.util.SplittableRandom
 // The vocabulary of World for what the timelines other than the main one read.
 
 suspend fun World.remoteAlbum(name: String, vararg assets: String, order: String = "desc") = db.write {
-  upsert(RemoteTable.RemoteAlbum, id(name), name, "", 0L, 0L, null, true, order)
+  upsert(RemoteTable.RemoteAlbum, id(name), name, "", 0L, 0L, null, true, false, order)
   for (asset in assets) upsert(RemoteTable.RemoteAlbumAsset, id(name), id(asset))
 }
 
