@@ -93,6 +93,8 @@ class Space(
   val newPhotos: Int? = null,
   val lastContributor: String? = null,
   val management: MemberManagement? = null,
+  /** Who [lastContributor] is. */
+  val lastContributorId: RemoteId? = null,
 )
 
 /** One of two things a space's owner may let its editors do. */

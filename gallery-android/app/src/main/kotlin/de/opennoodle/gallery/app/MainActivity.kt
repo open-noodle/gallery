@@ -37,6 +37,7 @@ import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.feature.connect.ConnectModel
 import de.opennoodle.gallery.feature.connect.OAuthBrowser
 import de.opennoodle.gallery.feature.settings.themeSettings
+import de.opennoodle.gallery.feature.widget.Widgets
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
 import de.opennoodle.gallery.ui.design.theme.GalleryTheme
 import de.opennoodle.gallery.ui.motion.LocalHaptics
@@ -141,6 +142,11 @@ class MainActivity : ComponentActivity() {
       Intent.ACTION_VIEW -> if (intent.data?.scheme.equals("content", ignoreCase = true)) receive(intent) else intent.dataString?.let(model::open)
       OAuthCallbackActivity.ACTION -> answered(intent.dataString)
       BackupNotices.SHOW -> model.open(Route.Backup)
+      // A Backup widget's button: backup is shown, and a run starts as the screen's own button starts one.
+      Widgets.BACK_UP_NOW -> {
+        model.open(Route.Backup)
+        graph.scope.launch { graph.core.await().background.backUpNow() }
+      }
       BackupNotices.SHOW_FAILED -> model.open(Route.BackupPhotos(BackupGroup.Failed.name))
     }
   }
@@ -161,7 +167,7 @@ class MainActivity : ComponentActivity() {
   private fun answered(callback: String?) = connect.oauthAnswered(callback)
 
   private companion object {
-    val FROM_OTHERS = setOf(Intent.ACTION_VIEW, Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)
+    val FROM_OTHERS = setOf(Intent.ACTION_VIEW, Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE, Widgets.BACK_UP_NOW)
   }
 
   private fun keepSplashUntilReady() {

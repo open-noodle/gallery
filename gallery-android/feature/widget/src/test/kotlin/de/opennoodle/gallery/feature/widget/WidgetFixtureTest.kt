@@ -6,6 +6,8 @@ import de.opennoodle.gallery.testing.FixtureCase
 import de.opennoodle.gallery.testing.Fixtures
 import de.opennoodle.gallery.testing.SuiteRunner
 import de.opennoodle.gallery.testing.check
+import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.strings.StringKey
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -52,7 +54,7 @@ class WidgetFixtureTest(private val case: FixtureCase) {
 
 /** Maps the steps of the four widgets suites onto the Kotlin code. */
 object WidgetFixtureRunners {
-  val suites = setOf("widgets_identities", "widgets_rules", "widgets_shelf", "widgets_plans", "widgets_frame", "widgets_memories")
+  val suites = setOf("widgets_identities", "widgets_rules", "widgets_shelf", "widgets_plans", "widgets_frame", "widgets_memories", "widgets_pulse", "widgets_backup")
 
   fun of(suite: String): SuiteRunner = when (suite) {
     "widgets_identities" -> runner(suite, "identity", "entity", "stateKey")
@@ -61,6 +63,8 @@ object WidgetFixtureRunners {
     "widgets_plans" -> runner(suite, "plan")
     "widgets_frame" -> runner(suite, "frame", "step")
     "widgets_memories" -> runner(suite, "memories")
+    "widgets_pulse" -> runner(suite, "pulse")
+    "widgets_backup" -> runner(suite, "backup")
     else -> error("no runner for $suite")
   }
 
@@ -119,6 +123,16 @@ object WidgetFixtureRunners {
       plan(WidgetPlanner.frame(choice, caption, input.text("family"), contents(input), input.getValue("now").jsonPrimitive.long, state(input)), frame = true)
     }
     "memories" -> plan(WidgetPlanner.memories(contents(input), input.getValue("now").jsonPrimitive.long, state(input), input.text("family")), frame = true)
+    "pulse" -> {
+      val source = (input["choice"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(WidgetSource::of) ?: WidgetSource.Spaces
+      pulse(PulsePlanner.plan(source, contents(input), input.text("family"), input.getValue("now").jsonPrimitive.long))
+    }
+    "backup" -> {
+      val progress = (input["progress"] as? JsonObject)?.let { file ->
+        BackupProgress(file.getValue("accepted").jsonArray.map { it.jsonPrimitive.long }, (file["lastAcceptedAt"] as? JsonPrimitive)?.long)
+      }
+      backup(BackupPlanner.plan(contents(input), input.text("family"), progress))
+    }
     "step" -> {
       val step = WidgetStep.entries.single { it.name.lowercase() == input.text("step") }
       val moved = state(input).stepped(step, input.getValue("seed").jsonPrimitive.long)
@@ -257,6 +271,122 @@ object WidgetFixtureRunners {
     maybe("neverOpened", facts.neverOpened)
     maybe("birthDate", facts.birthDate)
     maybe("addedThisWeek", facts.addedThisWeek)
+  }
+
+  /** A string key's name, as the shared fixtures write it: [de.opennoodle.gallery.ui.design.strings.S] by its getters. */
+  private val names: Map<Int, String> by lazy {
+    S::class.java.declaredMethods.filter { it.name.startsWith("get") && it.parameterCount == 0 && it.returnType == Int::class.javaPrimitiveType }
+      .associate { (it.invoke(S) as Int) to it.name.removePrefix("get").substringBefore("-").replaceFirstChar(Char::lowercase) }
+  }
+
+  private fun text(text: WidgetText): JsonObject = buildJsonObject {
+    text.said?.let { put("said", it) }
+    text.key?.let { key ->
+      put("key", names.getValue(keyIndex(key)))
+      if (text.args.isNotEmpty()) {
+        put(
+          "args",
+          JsonObject(
+            text.args.mapValues { (_, value) ->
+              when (value) {
+                is Number -> JsonPrimitive(value)
+                is WidgetTime -> buildJsonObject { put("at", value.at) }
+                else -> JsonPrimitive("$value")
+              }
+            },
+          ),
+        )
+      }
+    }
+  }
+
+  private fun keyIndex(key: StringKey): Int = StringKey::class.java.getDeclaredMethod("unbox-impl").invoke(key) as Int
+
+  private fun JsonObjectBuilder.maybe(key: String, value: WidgetText?) = value?.let { put(key, text(it)) }
+
+  private fun reload(reload: PlanReload) = when (reload) {
+    PlanReload.AtEnd -> "atEnd"
+    PlanReload.Never -> "never"
+    is PlanReload.After -> "after ${reload.at}"
+  }
+
+  private fun pulse(plan: PulsePlan) = buildJsonObject {
+    plan.message?.let { put("message", it.key) }
+    plan.space?.let { card ->
+      put(
+        "space",
+        buildJsonObject {
+          put("id", "${card.id}")
+          put("name", card.name)
+          put("link", card.link)
+          maybe("color", card.color)
+          maybe("count", card.count)
+          maybe("caption", card.caption)
+          card.contributor?.let { who ->
+            put(
+              "contributor",
+              buildJsonObject {
+                put("id", "${who.id}")
+                put("name", who.name)
+                maybe("color", who.color)
+              },
+            )
+          }
+          maybe("cover", card.cover?.id?.toString())
+          maybe("detail", card.detail)
+          if (card.photos.isNotEmpty()) put("photos", JsonArray(card.photos.map { JsonPrimitive("${it.id}") }))
+          maybe("more", card.more)
+          maybe("row", card.row)
+          maybe("inline", card.inline)
+        },
+      )
+    }
+    plan.title?.let { title ->
+      put("title", text(title))
+      maybe("subtitle", plan.subtitle)
+      put(
+        "rows",
+        JsonArray(
+          plan.rows.map { row ->
+            buildJsonObject {
+              put("id", "${row.id}")
+              put("name", row.name)
+              put("link", row.link)
+              maybe("cover", row.cover?.id?.toString())
+              maybe("color", row.color)
+              maybe("count", row.count)
+              maybe("text", row.text)
+            }
+          },
+        ),
+      )
+    }
+    maybe("link", plan.link)
+    put("reload", reload(plan.reload))
+    maybe("wish", plan.wish?.identity)
+    plan.relevance?.let { put("relevance", it) }
+  }
+
+  private fun backup(plan: BackupPlan) = buildJsonObject {
+    val message = plan.message
+    if (message != null) {
+      put("message", message.key)
+    } else {
+      put("state", plan.state)
+      put("total", plan.total)
+      put("done", plan.done)
+      put("waiting", plan.waiting)
+      maybe("time", plan.time)
+      put("alert", plan.alert)
+      maybe("percent", plan.percent)
+      maybe("label", plan.label)
+      maybe("title", plan.title)
+      maybe("detail", plan.detail)
+      maybe("action", plan.action)
+      maybe("inline", plan.inline)
+    }
+    maybe("link", plan.link)
+    put("reload", reload(plan.reload))
   }
 
   /** [frame]: with what a photo frame adds to each entry. */

@@ -35,7 +35,8 @@ import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
-enum class WidgetKind { Random, Memories }
+/** Its name is in the work that waits on phones: names stay. */
+enum class WidgetKind { Random, Memories, Pulse, Backup }
 
 /** Which photos a random widget shows. */
 @Serializable(with = PhotoChoiceSerializer::class)
@@ -48,6 +49,9 @@ sealed interface PhotoChoice {
 
   /** A Space the viewer is a member of. Older versions read it as [Unknown], and say it is not found. */
   data class Space(val id: RemoteId) : PhotoChoice
+
+  /** Every Space the viewer is in: a Space pulse's. Older versions read it as [Unknown]. */
+  data object Spaces : PhotoChoice
 
   /** A person of the viewer's own. */
   data class Person(val id: RemoteId) : PhotoChoice
@@ -75,6 +79,7 @@ internal object PhotoChoiceSerializer : KSerializer<PhotoChoice> {
         put(TYPE, "space")
         put("id", value.id.toString())
       }
+      PhotoChoice.Spaces -> buildJsonObject { put(TYPE, "spaces") }
       is PhotoChoice.Person -> buildJsonObject {
         put(TYPE, "person")
         put("id", value.id.toString())
@@ -97,6 +102,7 @@ internal object PhotoChoiceSerializer : KSerializer<PhotoChoice> {
       "favorites" -> PhotoChoice.Favorites
       "album" -> id("id")?.let { PhotoChoice.Album(it) }
       "space" -> id("id")?.let { PhotoChoice.Space(it) }
+      "spaces" -> PhotoChoice.Spaces
       "person" -> id("id")?.let { PhotoChoice.Person(it) }
       "space-person" -> id("space")?.let { space -> id("id")?.let { PhotoChoice.SpacePerson(space, it) } }
       else -> null

@@ -1,0 +1,10 @@
+<!-- Drawn: nobody's Space stands in a launcher's list of widgets. A dot, a large count, a line and an avatar, as the widget lays them out. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="110dp" android:height="110dp" android:viewportWidth="110" android:viewportHeight="110">
+  <path android:fillColor="#F4F1FA" android:pathData="M16,0h78c8.8,0 16,7.2 16,16v78c0,8.8 -7.2,16 -16,16h-78c-8.8,0 -16,-7.2 -16,-16v-78c0,-8.8 7.2,-16 16,-16z" />
+  <path android:fillColor="#3B82F6" android:pathData="M18,18a4,4 0 1,1 -0.01,0z" />
+  <path android:fillColor="#C9C3D6" android:pathData="M26,15h40a3,3 0 0,1 0,6h-40a3,3 0 0,1 0,-6z" />
+  <path android:fillColor="#4F46E5" android:pathData="M18,48h30a4,4 0 0,1 4,4v22a4,4 0 0,1 -4,4h-30a4,4 0 0,1 -4,-4v-22a4,4 0 0,1 4,-4z" />
+  <path android:fillColor="#9C96AA" android:pathData="M14,88h44a3,3 0 0,1 0,6h-44a3,3 0 0,1 0,-6z" />
+  <path android:fillColor="#EF4444" android:pathData="M88,80a9,9 0 1,1 -0.01,0z" />
+</vector>
