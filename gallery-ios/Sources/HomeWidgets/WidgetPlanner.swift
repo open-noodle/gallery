@@ -15,10 +15,22 @@ public enum WidgetMessage: String, Hashable, Sendable, CaseIterable {
 public struct WidgetEntryPlan: Hashable, Sendable {
   public var date: Date
   public var photo: ShelfPhoto?
+  /// Its first line: the place, the collection's name or a memory's title.
   public var caption: String?
   public var message: WidgetMessage?
   /// Pixels the picture is decoded to fill.
   public var pixels: CGSize
+  /// When it was taken (`yyyy-MM-dd`), said as month and year under the caption.
+  public var captionDate: String?
+  /// Whose it is, for someone else's photo of a Space.
+  public var from: String?
+  public var badge: WidgetBadge?
+  /// Previous, shuffle and next.
+  public var controls = false
+  /// Memories listed beside or under it, each by its first photo, in their order.
+  public var rows: [ShelfPhoto] = []
+  /// How much the system should put it forward (a Smart Stack); nil says nothing.
+  public var relevance: Float?
   /// Where a tap goes; nil opens the app as it is, the sign-in when nobody is signed in.
   public var link: URL? { photo?.link.url }
 }

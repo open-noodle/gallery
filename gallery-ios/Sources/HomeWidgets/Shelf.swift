@@ -101,12 +101,31 @@ public struct ShelfMemory: Hashable, Sendable, Codable {
   public var title: String
   public var yearsAgo: Int?
   public var count: Int?
+  /// `yearsAgo` and `count` as the app says them, in its language and plural forms, which the extension's strings cannot.
+  public var yearsAgoText: String?
+  public var countText: String?
 
-  public init(id: RemoteId, title: String, yearsAgo: Int? = nil, count: Int? = nil) {
+  public init(
+    id: RemoteId, title: String, yearsAgo: Int? = nil, count: Int? = nil, yearsAgoText: String? = nil, countText: String? = nil
+  ) {
     self.id = id
     self.title = title
     self.yearsAgo = yearsAgo
     self.count = count
+    self.yearsAgoText = yearsAgoText
+    self.countText = countText
+  }
+
+  enum CodingKeys: String, CodingKey { case id, title, yearsAgo, count, yearsAgoText, countText }
+
+  public init(from decoder: any Decoder) throws {
+    let box = try decoder.container(keyedBy: CodingKeys.self)
+    id = try box.decode(RemoteId.self, forKey: .id)
+    title = try box.decode(String.self, forKey: .title)
+    yearsAgo = try? box.decodeIfPresent(Int.self, forKey: .yearsAgo)
+    count = try? box.decodeIfPresent(Int.self, forKey: .count)
+    yearsAgoText = try? box.decodeIfPresent(String.self, forKey: .yearsAgoText)
+    countText = try? box.decodeIfPresent(String.self, forKey: .countText)
   }
 }
 

@@ -16,9 +16,12 @@ const widgets = join(here, '../Extensions/Widgets/Generated');
 
 /** What the widget extension says itself: the system reads its names and options from its own bundle, never the app's. */
 export const WIDGET_KEYS = [
-  'album', 'all_photos', 'favorites', 'memories', 'no_assets_to_show', 'select_album', 'widget_album_empty', 'widget_album_missing',
-  'widget_album_waiting', 'widget_full_color', 'widget_memories_description', 'widget_random_description_ios', 'widget_random_title_ios',
-  'widget_show_album_name_ios', 'widget_signed_out', 'widget_unreachable_ios',
+  'album', 'albums', 'all_photos', 'favorites', 'library', 'memories', 'no_assets_to_show', 'people', 'select_album', 'spaces',
+  'widget_album_empty', 'widget_album_missing', 'widget_album_waiting', 'widget_caption', 'widget_caption_collection_name',
+  'widget_caption_off', 'widget_caption_place_date', 'widget_from_owner', 'widget_full_color', 'widget_memories_description',
+  'widget_next_photo', 'widget_photo_frame_description_ios', 'widget_photo_frame_title', 'widget_previous_photo',
+  'widget_random_description_ios', 'widget_random_title_ios', 'widget_show_album_name_ios', 'widget_shuffle_photos',
+  'widget_signed_out', 'widget_unreachable_ios',
 ];
 
 /** (file name, BCP-47 tag) of the locales the Flutter app offers, from its own list so the two stay equal. */

@@ -256,6 +256,37 @@ private final class ShelfSource: ShelfLibrary {
 
   func albums() async throws -> [ShelfAlbum] { try await photos.albums().map { ShelfAlbum(id: $0.id, name: $0.name) } }
 
+  /// Albums, then the Spaces the viewer is in (none on a stock Immich server), then people: the viewer's own named ones, and
+  /// somebody of a Space from the people of Spaces synced here. A server that does not sync them (an older Gallery) lists only
+  /// the viewer's own.
+  // TODO(widgets B2): a bounded fetch of a Space person's photo list in the background run where the local people of Spaces
+  // are incomplete (`specs/2026-12-15-native-widgets-design.md`, "Who writes, and when"); until then only the local path.
+  func collections() async throws -> [ShelfCollection] {
+    let viewer = session.account.userId
+    let albums = try await albums().map(ShelfCollection.init(album:))
+    let spaces = try await photos.spaces(of: viewer).map {
+      ShelfCollection(identity: WidgetSource.space($0.id).identity, name: $0.name, family: .space)
+    }
+    let own = try await photos.people(of: viewer).map {
+      ShelfCollection(identity: WidgetSource.person($0.id).identity, name: $0.name, family: .person)
+    }
+    let ofSpaces = try await photos.spacePeople(of: viewer).compactMap { one -> ShelfCollection? in
+      guard let space = one.space else { return nil }
+      return ShelfCollection(
+        identity: WidgetSource.spacePerson(space: space, person: one.id).identity, name: one.name, family: .person, section: one.spaceName
+      )
+    }
+    return albums + spaces + own + ofSpaces
+  }
+
+  /// A Space's name and colour, for its badge.
+  func facts(_ key: ShelfKey) async throws -> ShelfFacts? {
+    guard case let .space(id) = key, let space = try await photos.spaces(of: session.account.userId).first(where: { $0.id == id }) else {
+      return nil
+    }
+    return ShelfFacts(name: space.name, color: space.color)
+  }
+
   /// As the app names an account elsewhere: a widget set up under another one finds nothing of its own.
   func account() async throws -> String? { "\(session.account.userId)-\(session.account.local)" }
 
@@ -265,8 +296,9 @@ private final class ShelfSource: ShelfLibrary {
     case .all, .memories: pick = .all
     case .favorites: pick = .favorites
     case let .album(id): pick = .album(id)
-    // Not listed as collections yet, so never wished for (Batch 1 writes them).
-    case .space, .person, .spacePerson: return []
+    case let .space(id): pick = .space(id)
+    case let .person(id): pick = .person(id)
+    case let .spacePerson(space, person): pick = .spacePerson(space: space, person: person)
     }
     return candidates(try await photos.random(pick, owner: session.account.userId, count: count))
   }
@@ -294,8 +326,11 @@ private final class ShelfSource: ShelfLibrary {
     switch key {
     case let .album(album): return candidates(try await photos.rows(ids, album: album))
     // Only while the viewer is in the Space: left, nothing of it stays.
-    case let .space(space), let .spacePerson(space, _): return candidates(try await photos.rows(ids, space: space, viewer: viewer))
-    case .all, .favorites, .memories, .person: return candidates(try await photos.rows(ids))
+    case let .space(space): return candidates(try await photos.rows(ids, space: space, viewer: viewer))
+    case let .spacePerson(space, person): return candidates(try await photos.rows(ids, space: space, person: person, viewer: viewer))
+    // Only while they are still of the person, who is not hidden.
+    case let .person(person): return candidates(try await photos.rows(ids, person: person, viewer: viewer))
+    case .all, .favorites, .memories: return candidates(try await photos.rows(ids))
     }
   }
 
@@ -305,13 +340,21 @@ private final class ShelfSource: ShelfLibrary {
     return try await loader.load(ImageRequest(facts, .card, side: side)).image
   }
 
+  /// The city, else the country: a widget has room for one line.
+  static func place(city: String?, country: String?) -> String? {
+    func given(_ text: String?) -> String? { text.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 } }
+    return given(city) ?? given(country)
+  }
+
   private func candidates(_ rows: [WidgetPhotoRow]) -> [ShelfCandidate] {
     rows.compactMap { row in
       guard let id = row.facts.ref.remote else { return nil }
       facts.withLock { $0[id] = row.facts }
+      let isOwn = row.facts.owner == session.account.userId
       return ShelfCandidate(
         id: id, version: row.facts.contentVersion, isImage: row.facts.kind == .image, visibility: .init(rawValue: row.visibility),
-        isTrashed: row.isTrashed, isOwn: row.facts.owner == session.account.userId, isFavorite: row.isFavorite
+        isTrashed: row.isTrashed, isOwn: isOwn, isFavorite: row.isFavorite, ownerName: isOwn ? nil : row.ownerName, takenAt: row.takenAt,
+        place: Self.place(city: row.city, country: row.country)
       )
     }
   }

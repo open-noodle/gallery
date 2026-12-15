@@ -8,6 +8,27 @@ public struct WidgetPhotoRow: Hashable, Sendable {
   public let visibility: String
   public let isTrashed: Bool
   public let isFavorite: Bool
+  /// The day it was taken, where it was taken: `yyyy-MM-dd`.
+  public var takenAt: String? = nil
+  public var city: String? = nil
+  public var country: String? = nil
+  /// Its owner's name, as the server lists users; nil for the viewer's own.
+  public var ownerName: String? = nil
+}
+
+/// A Space a widget can be set to.
+public struct WidgetSpace: Hashable, Sendable {
+  public let id: RemoteId
+  public let name: String
+  public let color: String?
+}
+
+/// Somebody a widget can be set to: the viewer's own (`space` nil) or somebody of a Space.
+public struct WidgetPerson: Hashable, Sendable {
+  public let id: RemoteId
+  public let name: String
+  public let space: RemoteId?
+  public let spaceName: String?
 }
 
 /// What the widgets' shelf is made of: random photos of the viewer's own timeline, of its favorites or of an album, and the albums
@@ -16,6 +37,9 @@ public struct DatabaseWidgetPhotos: Sendable {
   public enum Pick: Hashable, Sendable {
     case all, favorites
     case album(RemoteId)
+    case space(RemoteId)
+    case person(RemoteId)
+    case spacePerson(space: RemoteId, person: RemoteId)
   }
 
   private let db: CoreDatabase
@@ -29,6 +53,9 @@ public struct DatabaseWidgetPhotos: Sendable {
       case .all: try sql.query(Self.own, owner, false, count) { $0.long(0) }
       case .favorites: try sql.query(Self.own, owner, true, count) { $0.long(0) }
       case let .album(album): try sql.query(Self.album, album, count) { $0.long(0) }
+      case let .space(space): try sql.query(Self.space, space, owner, count) { $0.long(0) }
+      case let .person(person): try sql.query(Self.person, person, owner, count) { $0.long(0) }
+      case let .spacePerson(space, person): try sql.query(Self.spacePerson, space, person, owner, count) { $0.long(0) }
       }
       return try Self.rows(sql, keys)
     }
@@ -51,6 +78,43 @@ public struct DatabaseWidgetPhotos: Sendable {
     }
   }
 
+  /// Those of `ids` still showing `person`, the viewer's own and not hidden.
+  public func rows(_ ids: [RemoteId], person: RemoteId, viewer: RemoteId) async throws -> [WidgetPhotoRow] {
+    try await db.read { sql in try Self.rows(sql, try sql.query(Self.ofPerson, Self.hex(ids), person, viewer) { $0.long(0) }) }
+  }
+
+  /// Those of `ids` still showing somebody of a Space, in it, while the viewer is a member and they are not hidden.
+  public func rows(_ ids: [RemoteId], space: RemoteId, person: RemoteId, viewer: RemoteId) async throws -> [WidgetPhotoRow] {
+    try await db.read { sql in
+      try Self.rows(sql, try sql.query(Self.ofSpacePerson, Self.hex(ids), space, person, viewer) { $0.long(0) })
+    }
+  }
+
+  /// The Spaces the viewer is a member of, by name.
+  public func spaces(of viewer: RemoteId) async throws -> [WidgetSpace] {
+    try await db.read { sql in
+      try sql.query(Self.spaces, viewer) { WidgetSpace(id: $0.id(0), name: $0.text(1), color: $0.textOrNil(2)) }
+    }
+  }
+
+  /// The viewer's own people with a name, not hidden.
+  public func people(of viewer: RemoteId) async throws -> [WidgetPerson] {
+    try await db.read { sql in
+      try sql.query(Self.people, viewer) { WidgetPerson(id: $0.id(0), name: $0.text(1), space: nil, spaceName: nil) }
+    }
+  }
+
+  /// Somebody of each Space the viewer is in, named (as the viewer named them) and not hidden, pets where the Space has them;
+  /// none until the people of Spaces came in full (`sync_state.space_people`), so that the list is not half of it.
+  public func spacePeople(of viewer: RemoteId) async throws -> [WidgetPerson] {
+    try await db.read { sql in
+      guard try sql.long(Self.spacePeopleSynced, viewer) == 1 else { return [] }
+      return try sql.query(Self.spacePeople, viewer) {
+        WidgetPerson(id: $0.id(0), name: $0.text(1), space: $0.id(2), spaceName: $0.text(3))
+      }
+    }
+  }
+
   private static func hex(_ ids: [RemoteId]) -> String {
     "[" + ids.map { id in "\"" + "\(id)".filter { $0 != "-" } + "\"" }.joined(separator: ",") + "]"
   }
@@ -59,7 +123,9 @@ public struct DatabaseWidgetPhotos: Sendable {
   /// from it, is one (`specs/2026-12-15-native-widgets-design.md`, "What may be shown").
   public func changes() -> AsyncStream<Void> {
     let (changes, put) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
-    let observed = db.observe([Self.own, Self.album, Self.albums, Self.inSpace, Self.spacePeople] + photoFactsStatements) { _ in }
+    let observed = db.observe(
+      [Self.own, Self.album, Self.albums, Self.inSpace, Self.spacePeopleRows, Self.person, Self.spaces] + photoFactsStatements
+    ) { _ in }
     let task = Task {
       var isFirst = true
       do {
@@ -83,13 +149,126 @@ public struct DatabaseWidgetPhotos: Sendable {
   private static func rows(_ sql: Sql, _ keys: [Int64]) throws -> [WidgetPhotoRow] {
     let facts = try sql.photoFacts(keys.map { RowKey(low: $0) })
     let list = "[" + keys.map(String.init).joined(separator: ",") + "]"
-    var states: [Int64: (String, Bool, Bool)] = [:]
-    try sql.each(state, [list]) { states[$0.long(0)] = ($0.text(1), $0.bool(2), $0.bool(3)) }
-    return keys.compactMap { key in
-      guard let facts = facts[RowKey(low: key)], let (visibility, isTrashed, isFavorite) = states[key] else { return nil }
-      return WidgetPhotoRow(facts: facts, visibility: visibility, isTrashed: isTrashed, isFavorite: isFavorite)
+    var states: [Int64: WidgetPhotoRow] = [:]
+    try sql.each(state, [list]) { row in
+      guard let facts = facts[RowKey(low: row.long(0))] else { return }
+      var one = WidgetPhotoRow(facts: facts, visibility: row.text(1), isTrashed: row.bool(2), isFavorite: row.bool(3))
+      one.takenAt = Self.date(row.long(4))
+      one.city = row.textOrNil(5)
+      one.country = row.textOrNil(6)
+      one.ownerName = row.textOrNil(7)
+      states[row.long(0)] = one
     }
+    return keys.compactMap { states[$0] }
   }
+
+  /// `yyyy-MM-dd` of a day counted from 1970.
+  static func date(_ day: Int64) -> String {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .gmt
+    let parts = calendar.dateComponents([.year, .month, .day], from: Date(timeIntervalSince1970: Double(day) * 86_400))
+    return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+  }
+
+  /// A photo is in Space ?S by the three ways its page has (`SpaceTimeline`), while ?V is a member of it.
+  private static func inSpace(_ space: String, _ viewer: String) -> String {
+    """
+    (EXISTS (SELECT 1 FROM shared_space_asset sa WHERE sa.space_id = \(space) AND sa.asset_id = r.id)
+      OR EXISTS (SELECT 1 FROM shared_space_library sl WHERE sl.space_id = \(space) AND sl.library_id = r.library_id)
+      OR EXISTS (
+        SELECT 1 FROM shared_space_album_asset aa CROSS JOIN shared_space_album_link k ON k.album_id = aa.album_id
+        WHERE aa.asset_id = r.id AND k.space_id = \(space) AND k.show_in_timeline = 1
+      ))
+    AND EXISTS (SELECT 1 FROM shared_space_member m WHERE m.space_id = \(space) AND m.user_id = \(viewer))
+    AND EXISTS (SELECT 1 FROM shared_space s WHERE s.id = \(space))
+    """
+  }
+
+  static let space = """
+    WITH reached AS MATERIALIZED (
+      SELECT sa.asset_id AS id FROM shared_space_asset sa WHERE sa.space_id = ?1
+      UNION
+      SELECT aa.asset_id FROM shared_space_album_link l CROSS JOIN shared_space_album_asset aa ON aa.album_id = l.album_id
+      WHERE l.space_id = ?1 AND l.show_in_timeline = 1
+      UNION
+      SELECT r.id FROM shared_space_library sl CROSS JOIN remote_asset r ON r.library_id = sl.library_id WHERE sl.space_id = ?1
+    )
+    SELECT r.row_key FROM reached CROSS JOIN remote_asset r ON r.id = reached.id
+    WHERE r.deleted_at IS NULL AND r.visibility IN ('timeline', 'archive') AND r.type = 'image'
+      AND EXISTS (SELECT 1 FROM shared_space_member m WHERE m.space_id = ?1 AND m.user_id = ?2)
+    ORDER BY random() LIMIT ?3
+    """
+
+  /// As the People page shows somebody: their shown faces on photos in the timeline, whoever's.
+  private static let personFace = """
+    EXISTS (
+      SELECT 1 FROM asset_face f CROSS JOIN person p ON p.id = f.person_id
+      WHERE f.asset_id = r.id AND f.person_id = ?P AND f.is_visible = 1 AND f.deleted_at IS NULL AND p.owner_id = ?V AND p.is_hidden = 0
+    )
+    """
+
+  static let person = """
+    SELECT r.row_key FROM asset_face f CROSS JOIN remote_asset r ON r.id = f.asset_id
+    WHERE f.person_id = ?1 AND f.is_visible = 1 AND f.deleted_at IS NULL
+      AND r.deleted_at IS NULL AND r.visibility = 'timeline' AND r.type = 'image'
+      AND EXISTS (SELECT 1 FROM person p WHERE p.id = ?1 AND p.owner_id = ?2 AND p.is_hidden = 0)
+    GROUP BY r.row_key ORDER BY random() LIMIT ?3
+    """
+
+  static let ofPerson = """
+    SELECT r.row_key FROM json_each(?1) k CROSS JOIN remote_asset r ON r.id = unhex(k.value)
+    WHERE \(personFace.replacingOccurrences(of: "?P", with: "?2").replacingOccurrences(of: "?V", with: "?3"))
+    """
+
+  /// Somebody of a Space on a photo: a shown face linked to them, while they are not hidden.
+  private static func spacePersonFace(_ space: String, _ person: String) -> String {
+    """
+    EXISTS (
+      SELECT 1 FROM shared_space_person_face l CROSS JOIN asset_face f ON f.id = l.asset_face_id
+      CROSS JOIN shared_space_person sp ON sp.id = l.person_id
+      WHERE l.person_id = \(person) AND f.asset_id = r.id AND f.is_visible = 1 AND f.deleted_at IS NULL
+        AND sp.space_id = \(space) AND sp.is_hidden = 0
+    )
+    """
+  }
+
+  static let spacePerson = """
+    SELECT r.row_key FROM shared_space_person_face l CROSS JOIN asset_face f ON f.id = l.asset_face_id
+    CROSS JOIN remote_asset r ON r.id = f.asset_id
+    WHERE l.person_id = ?2 AND f.is_visible = 1 AND f.deleted_at IS NULL
+      AND r.deleted_at IS NULL AND r.visibility = 'timeline' AND r.type = 'image'
+      AND EXISTS (SELECT 1 FROM shared_space_person sp WHERE sp.id = ?2 AND sp.space_id = ?1 AND sp.is_hidden = 0)
+      AND \(inSpace("?1", "?3"))
+    GROUP BY r.row_key ORDER BY random() LIMIT ?4
+    """
+
+  static let ofSpacePerson = """
+    SELECT r.row_key FROM json_each(?1) k CROSS JOIN remote_asset r ON r.id = unhex(k.value)
+    WHERE \(inSpace("?2", "?4")) AND \(spacePersonFace("?2", "?3"))
+    """
+
+  static let spaces = """
+    SELECT s.id, s.name, s.color FROM shared_space s CROSS JOIN shared_space_member m ON m.space_id = s.id AND m.user_id = ?1
+    ORDER BY lower(s.name), s.id
+    """
+
+  static let people = """
+    SELECT id, name FROM person WHERE owner_id = ?1 AND is_hidden = 0 AND trim(name) <> '' ORDER BY lower(name), id
+    """
+
+  static let spacePeopleSynced = """
+    SELECT count(*) FROM sync_state s JOIN account a ON a.id = s.account WHERE a.user_id = ?1 AND s.space_people = 1
+    """
+
+  static let spacePeople = """
+    SELECT sp.id, CASE WHEN trim(a.alias) <> '' THEN a.alias ELSE sp.name END, sp.space_id, s.name
+    FROM shared_space_person sp CROSS JOIN shared_space s ON s.id = sp.space_id
+    CROSS JOIN shared_space_member m ON m.space_id = sp.space_id AND m.user_id = ?1
+    LEFT JOIN shared_space_person_alias a ON a.person_id = sp.id AND a.user_id = ?1
+    WHERE sp.is_hidden = 0 AND (sp.type <> 'pet' OR s.pets_enabled = 1)
+      AND trim(CASE WHEN trim(a.alias) <> '' THEN a.alias ELSE sp.name END) <> ''
+    ORDER BY lower(CASE WHEN trim(a.alias) <> '' THEN a.alias ELSE sp.name END), lower(s.name), sp.id
+    """
 
   static let own = """
     SELECT row_key FROM remote_asset
@@ -105,13 +284,11 @@ public struct DatabaseWidgetPhotos: Sendable {
 
   static let inSpace = """
     SELECT r.row_key FROM json_each(?1) k CROSS JOIN remote_asset r ON r.id = unhex(k.value)
-    WHERE EXISTS (SELECT 1 FROM shared_space_asset a WHERE a.space_id = ?2 AND a.asset_id = r.id)
-      AND EXISTS (SELECT 1 FROM shared_space_member m WHERE m.space_id = ?2 AND m.user_id = ?3)
-      AND EXISTS (SELECT 1 FROM shared_space s WHERE s.id = ?2)
+    WHERE \(inSpace("?2", "?3"))
     """
 
   /// Somebody of a Space, as the widgets will show them: watched so that one hidden or gone leaves at once.
-  static let spacePeople = "SELECT id, space_id, is_hidden FROM shared_space_person"
+  static let spacePeopleRows = "SELECT id, space_id, is_hidden FROM shared_space_person"
 
   /// Ids travel as hex: `json_each` has no blobs.
   static let byId = """
@@ -120,7 +297,8 @@ public struct DatabaseWidgetPhotos: Sendable {
     """
 
   static let state = """
-    SELECT r.row_key, r.visibility, r.deleted_at IS NOT NULL, r.is_favorite FROM json_each(?1) k CROSS JOIN remote_asset r
-    ON r.row_key = k.value
+    SELECT r.row_key, r.visibility, r.deleted_at IS NOT NULL, r.is_favorite, r.group_day, e.city, e.country, u.name
+    FROM json_each(?1) k CROSS JOIN remote_asset r ON r.row_key = k.value
+    LEFT JOIN remote_exif e ON e.asset_id = r.id LEFT JOIN user u ON u.id = r.owner_id
     """
 }

@@ -37,6 +37,30 @@ struct ShelfWriterTests {
     }
   }
 
+  /// Given a widget set to a Space, when the app writes the shelf, then the Space is a choice of the picker, its photo carries
+  /// when, where and whose it is, and the medium frame shows the Space's badge in its colour and whose the photo is.
+  @Test func aSpaceWidgetShowsItsBadgeAndWhosePhotoItIs() async throws {
+    try await withFolder { folder in
+      let space = id(60), library = FakeLibrary()
+      library.state.withLock { state in
+        state.collections = [ShelfCollection(identity: "space:\(space)", name: "Climbing crew", family: .space)]
+        state.facts["space:\(space)"] = ShelfFacts(name: "Climbing crew", color: "green")
+      }
+      library.set(.space(space), [ShelfCandidate(id: id(4), isOwn: false, ownerName: "Tom", takenAt: "2025-09-03", place: "Dolomites")])
+      try folder.wish(.space(space), now: now)
+      let keeper = ShelfKeeper(folder) { [now] in now }
+      try await keeper.commit(keeper.prepare(library))
+      #expect(WidgetChoices.sections(folder.shelf()).map(\.title) == ["library", "spaces"])
+      let entry = try #require(WidgetPlanner.frame(
+        .space(space), caption: .placeAndDate, size: .medium, shelf: folder.contents(), pixels: CGSize(width: 10, height: 10), now: date,
+        state: WidgetState(seed: 1, start: now)
+      ).entries.first)
+      #expect(entry.caption == "Dolomites" && entry.captionDate == "2025-09-03" && entry.from == "Tom")
+      #expect(entry.badge == WidgetBadge(kind: .space, name: "Climbing crew", color: "green"))
+      #expect(entry.photo?.link.path == "asset?id=\(id(4))&in=space:\(space)")
+    }
+  }
+
   /// Each family's photos say what they are within; a memory's opens the memory.
   @Test(arguments: [
     (ShelfKey.all, nil, "asset?id=\(id(1))"), (.favorites, nil, "asset?id=\(id(1))"), (.memories, nil, "asset?id=\(id(1))"),

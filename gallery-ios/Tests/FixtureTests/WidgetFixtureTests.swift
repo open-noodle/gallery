@@ -7,7 +7,7 @@ import Testing
 /// The widgets' shared fixtures (`gallery-android/fixtures/widgets`): source identities, what may be shown, the shelf as a widget
 /// reads it, and the timelines it makes. Formats: that folder's README, "Widgets".
 struct WidgetFixtureTests {
-  static let files = ["identities", "rules", "shelf", "plans"]
+  static let files = ["identities", "rules", "shelf", "plans", "frame"]
 
   struct Replay: @unchecked Sendable, CustomTestStringConvertible {
     let suite: Fixtures.Suite
@@ -75,11 +75,37 @@ struct WidgetFixtureTests {
         }
         return Self.plan(plan)
       }
+    case "frame":
+      return try withShelf(input) { contents in
+        let plan = WidgetPlanner.frame(
+          (input["choice"] as? String).map(WidgetSource.init(entity:)),
+          caption: WidgetCaptionMode.resolve(
+            (input["caption"] as? String).map { WidgetCaptionMode(rawValue: $0)! }, showAlbumName: input["showName"] as? Bool ?? false
+          ),
+          size: HomeWidgetSize(family: input["family"] as! String), shelf: contents, pixels: CGSize(width: 510, height: 510),
+          now: date(input["now"]), state: widgetState(input["state"])
+        )
+        return Self.plan(plan, rich: true)
+      }
+    case "step":
+      let state = widgetState(input["state"]).stepped(
+        WidgetStep(rawValue: input["step"] as! String)!, seed: (input["seed"] as! NSNumber).uint64Value
+      )
+      return ["state": ["seed": state.seed, "start": state.start, "offset": state.offset]]
     default:
       Issue.record("no function \(fn)")
       return NSNull()
     }
   }
+
+  static func widgetState(_ value: Any?) -> WidgetState {
+    let state = value as! [String: Any]
+    return WidgetState(
+      seed: (state["seed"] as! NSNumber).uint64Value, start: (state["start"] as! NSNumber).int64Value, offset: state["offset"] as! Int
+    )
+  }
+
+  static func date(_ value: Any?) -> Date { Date(timeIntervalSince1970: (value as! NSNumber).doubleValue / 1000) }
 
   // MARK: What is compared
 
@@ -189,13 +215,35 @@ struct WidgetFixtureTests {
     return out
   }
 
-  static func plan(_ plan: WidgetTimelinePlan) -> [String: Any] {
+  /// `rich`: what the frame and the memories add to a plan.
+  static func plan(_ plan: WidgetTimelinePlan, rich: Bool = false) -> [String: Any] {
     let entries = plan.entries.map { entry -> [String: Any] in
       var out: [String: Any] = ["at": Int64((entry.date.timeIntervalSince1970 * 1000).rounded())]
       out["photo"] = entry.photo?.id.description
       out["link"] = entry.photo?.link.path
       out["caption"] = entry.caption
       out["message"] = entry.message?.rawValue
+      if rich {
+        out["captionDate"] = entry.captionDate
+        out["from"] = entry.from
+        out["badge"] = entry.badge.map { badge -> [String: Any] in
+          var one: [String: Any] = ["kind": badge.kind.rawValue]
+          one["name"] = badge.name
+          one["color"] = badge.color
+          return one
+        }
+        out["controls"] = entry.controls
+        out["memory"] = entry.photo?.memory.map { memory -> [String: Any] in
+          var one: [String: Any] = ["id": memory.id.description, "title": memory.title]
+          one["yearsAgo"] = memory.yearsAgo
+          one["count"] = memory.count
+          one["yearsAgoText"] = memory.yearsAgoText
+          one["countText"] = memory.countText
+          return one
+        }
+        if !entry.rows.isEmpty { out["rows"] = entry.rows.map(\.id.description) }
+        out["relevance"] = entry.relevance.map { Double($0) }
+      }
       return out
     }
     let reload: String =
