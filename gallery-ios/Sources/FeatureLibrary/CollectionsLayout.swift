@@ -257,10 +257,11 @@ public struct CollectionsLayout: GridHolder {
   }
 
   /// The untouched page: the default sections, no pin widget (every pin is back in the row, none is unpinned), nothing
-  /// touched. What a newer app stored stays.
+  /// touched. What a newer app stored stays. Written even where only `touched` changes, so that it is cleared.
   public mutating func reset() {
     grid.reset(Self.defaults.grid)
     grid.widgets.removeAll { if case .pin? = ID(rawValue: $0.id) { true } else { false } }
+    if !touched.isEmpty { grid.isEdited = true }
     touched = []
   }
 

@@ -2109,7 +2109,7 @@
     {
       "id": "[fixture-only] an edit that changes nothing does not touch",
       "tags": [],
-      "note": "Albums resized to the size it has, moved to where it is, hidden twice, and a pin of the row put back where it is: nothing is touched that was not, and Albums is touched once. Whether such an edit marks the layout edited is each app's own (iOS marks it, Android returns the layout as it was), so this case does not ask.",
+      "note": "Albums resized to the size it has, moved to where it is, hidden twice, and a pin of the row put back where it is: nothing is touched that was not, and Albums is touched once. None of the edits before the first hide marks the layout edited, so the untouched page still stores nothing; the hide does.",
       "steps": [
         {
           "fn": "layout",
@@ -2147,8 +2147,17 @@
                 "op": "touched"
               },
               {
+                "op": "edited"
+              },
+              {
+                "op": "toStore"
+              },
+              {
                 "op": "hide",
                 "id": "albums"
+              },
+              {
+                "op": "edited"
               },
               {
                 "op": "hide",
@@ -2170,7 +2179,10 @@
                 "P2"
               ],
               [],
+              false,
               null,
+              null,
+              true,
               null,
               {
                 "widgets": [
@@ -2206,6 +2218,56 @@
                   "albums"
                 ]
               }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] a reset that changes only touched is written",
+      "tags": [],
+      "note": "A stored layout with today's widgets and Albums touched: Reset leaves the widgets and Hidden as they are, and clears touched, so it is an edit and is written, or the next launch would read Albums as touched again.",
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[],\"touched\":[\"albums\"],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"medium\"},{\"id\":\"spaces\",\"size\":\"medium\"},{\"id\":\"quick\",\"size\":\"row\"},{\"id\":\"people\",\"size\":\"medium\"},{\"id\":\"places\",\"size\":\"medium\"},{\"id\":\"memories\",\"size\":\"medium\"}]}",
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "ops": [
+              {
+                "op": "edited"
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "reset"
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "toStoreIsText"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              false,
+              [
+                "albums"
+              ],
+              null,
+              [],
+              true,
+              true
             ]
           }
         }

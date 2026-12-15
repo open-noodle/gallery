@@ -44,7 +44,7 @@ struct WidgetGridFixtureTests {
 
   @Test func theSuiteIsTheOneThisRunnerKnows() {
     #expect(Self.suite.format == 1)
-    #expect(Self.suite.cases.count == 18)
+    #expect(Self.suite.cases.count == 19)
     #expect(Self.suite.cases.allSatisfy { $0.tags.isEmpty && !$0.steps.isEmpty })
   }
 

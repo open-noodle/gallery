@@ -2,6 +2,10 @@ import Foundation
 
 // Edit mode's rules for the Filters page: the grid's (`WidgetGridLayoutEditing`, moved there for #1425), forwarded so that the
 // page and its tests call them on `SearchLayout` as before, and the quick bar's, which are the page's own.
+//
+// An edit here marks the layout edited even when it changes nothing, as the Filters page's layout did before the grid was
+// shared (`fixtures/search_layout_golden/`); the grid's own edits leave such a layout unmarked. The page sees no difference:
+// `GridEditor` saves only an edit after which `isSameArrangement` is false.
 
 extension SearchLayout {
   /// Where a widget stands among those drawn, from 1: what VoiceOver reads after a move ("People, position 3 of 11").
@@ -13,11 +17,15 @@ extension SearchLayout {
   /// before them. Then the list is put in packed reading order, and the layout is edited. A drop and every move end here.
   public mutating func arrange(_ order: [WidgetEntry], columns: Int = 4, _ isShown: (SearchWidgetID) -> Bool) {
     grid.arrange(order, columns: columns, isShown)
+    isEdited = true
   }
 
   /// Moves a drawn widget to `index` among the drawn ones.
   public mutating func move(_ id: SearchWidgetID, to index: Int, columns: Int = 4, _ isShown: (SearchWidgetID) -> Bool) {
+    // One not drawn is left alone, unmarked, as before.
+    guard grid.drawn(isShown).contains(where: { $0.id == id }) else { return }
     grid.move(id, to: index, columns: columns, isShown)
+    isEdited = true
   }
 
   /// `entries` with the one at `lifted` taken out and put back at `index` among the others: the order a gap at `index` shows.
@@ -27,6 +35,7 @@ extension SearchLayout {
 
   public mutating func resize(_ id: SearchWidgetID, to size: WidgetSize, columns: Int = 4, _ isShown: (SearchWidgetID) -> Bool) {
     grid.resize(id, to: size, columns: columns, isShown)
+    isEdited = true
   }
 
   /// A tap on the handle: the next size by area, from the largest back to the smallest.
@@ -35,11 +44,13 @@ extension SearchLayout {
   /// Off the page into Hidden. Its quick filter stays.
   public mutating func hide(_ id: SearchWidgetID, columns: Int = 4, _ isShown: (SearchWidgetID) -> Bool) {
     grid.hide(id, columns: columns, isShown)
+    isEdited = true
   }
 
   /// Back from Hidden at its default size, at the end of the layout.
   public mutating func restore(_ id: SearchWidgetID, columns: Int = 4, _ isShown: (SearchWidgetID) -> Bool) {
     grid.restore(id, columns: columns, isShown)
+    isEdited = true
   }
 
   /// The default widgets, sizes and quick filters. What a newer app stored stays, after them, so that it is still there when
@@ -48,6 +59,7 @@ extension SearchLayout {
     let unknown = { (id: String) in SearchWidgetID(rawValue: id) == nil }
     let fresh = Self.defaults
     grid.reset(fresh.grid)
+    isEdited = true
     quick = fresh.quick + quick.filter(unknown)
   }
 

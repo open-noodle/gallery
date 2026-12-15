@@ -1,7 +1,7 @@
 import Foundation
 
 // Edit mode's rules, moved from the Filters page's `SearchLayoutEditing` (#1425): every edit of the layout keeps the list
-// in packed reading order and marks it edited, so that it is written (`toStore`); the gap a lifted widget leaves; the size a
+// in packed reading order and marks it edited, so that it is written (`toStore`), unless it changes nothing stored; the gap a lifted widget leaves; the size a
 // handle drag chooses; and autoscroll. The numbers (16 pt, 100 ms, 0.45 of a cell, 60 pt, 600 pt/s) are
 // `Approved.Search`'s, passed in by the page.
 
@@ -20,8 +20,10 @@ extension WidgetGridLayout {
   // MARK: Arranging what is drawn
 
   /// The drawn widgets in `order`, each at the size given there; entries not drawn keep their place after the drawn entry
-  /// before them. Then the list is put in packed reading order, and the layout is edited. A drop and every move end here.
+  /// before them. Then the list is put in packed reading order, and the layout is edited if that changed it. A drop and every
+  /// move end here.
   public mutating func arrange(_ order: [GridEntry<ID>], columns: Int = 4, _ isShown: (ID) -> Bool) {
+    let before = self
     let shown = Set(drawn(isShown).map(\.id))
     let sizes = Dictionary(order.map { ($0.id, $0.size) }) { a, _ in a }
     var leading: [Entry] = []
@@ -46,7 +48,18 @@ extension WidgetGridLayout {
     let ordered = Set(order.map(\.id))
     widgets = leading + order.flatMap { runs[$0.id] ?? [] } + seen.subtracting(ordered).flatMap { runs[$0] ?? [] }
     self = inPackedOrder(columns: columns, isShown)
-    isEdited = true
+    edited(since: before)
+  }
+
+  /// An edit's end: the layout is marked edited, unless the edit changed nothing that is stored, and then it is the layout it
+  /// was, as Android's `edited` answers. A layout read from text it could not read is always marked, so that an edit writes
+  /// over that text.
+  private mutating func edited(since before: Self) {
+    if isReadable, widgets == before.widgets, hidden == before.hidden {
+      self = before
+    } else {
+      isEdited = true
+    }
   }
 
   /// Moves a drawn widget to `index` among the drawn ones.
@@ -80,25 +93,28 @@ extension WidgetGridLayout {
 
   /// Off the page into Hidden.
   public mutating func hide(_ id: ID, columns: Int = 4, _ isShown: (ID) -> Bool) {
+    let before = self
     // Its entry goes; what followed it, undrawn, follows the drawn entry before it.
     widgets.removeAll { $0.id == id.rawValue }
     if !hidden.contains(id.rawValue) { hidden.append(id.rawValue) }
     self = inPackedOrder(columns: columns, isShown)
-    isEdited = true
+    edited(since: before)
   }
 
   /// Back from Hidden at its default size, at the end of the layout.
   public mutating func restore(_ id: ID, columns: Int = 4, _ isShown: (ID) -> Bool) {
+    let before = self
     hidden.removeAll { $0 == id.rawValue }
     widgets.removeAll { $0.id == id.rawValue }
     widgets.append(Entry(id: id.rawValue, size: id.grid.defaultSize.rawValue))
     self = inPackedOrder(columns: columns, isShown)
-    isEdited = true
+    edited(since: before)
   }
 
   /// Onto the page at `index` among the drawn ones, at `size`: out of Hidden, or from where it was drawn. Past the last, at the
   /// end. What followed the drawn entry before `index`, undrawn, stays with it.
   public mutating func insert(_ id: ID, size: WidgetSize, at index: Int, columns: Int = 4, _ isShown: (ID) -> Bool) {
+    let before = self
     hidden.removeAll { $0 == id.rawValue }
     widgets.removeAll { $0.id == id.rawValue }
     let shown = drawn(isShown)
@@ -109,24 +125,26 @@ extension WidgetGridLayout {
       widgets.append(entry)
     }
     self = inPackedOrder(columns: columns, isShown)
-    isEdited = true
+    edited(since: before)
   }
 
   /// Off the page for good: its entry is deleted, and it is not put in Hidden (`GridWidget.Removal.remove`).
   public mutating func remove(_ id: ID, columns: Int = 4, _ isShown: (ID) -> Bool) {
+    let before = self
     widgets.removeAll { $0.id == id.rawValue }
     hidden.removeAll { $0 == id.rawValue }
     self = inPackedOrder(columns: columns, isShown)
-    isEdited = true
+    edited(since: before)
   }
 
   /// The `defaults`' widgets and Hidden. What a newer app stored stays, after them, so that it is still there when that app
   /// reads the layout again.
   public mutating func reset(_ defaults: WidgetGridLayout) {
+    let before = self
     let unknown = { (id: String) in ID(rawValue: id) == nil }
     widgets = defaults.widgets + widgets.filter { unknown($0.id) }
     hidden = hidden.filter(unknown)
-    isEdited = true
+    edited(since: before)
   }
 
   // MARK: VoiceOver's moves

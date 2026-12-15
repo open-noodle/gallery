@@ -2553,6 +2553,238 @@
           }
         }
       ]
+    },
+    {
+      "id": "[fixture-only] an edit that changes nothing leaves the layout unedited",
+      "tags": [],
+      "note": "Each edit puts a widget where it is, at the size it has: a resize, a move, an arrange in the drawn order, a hide of a hidden widget, an insert at its own place, a remove of an entry that is not there, a restore of the last widget at its default size, and a reset to the defaults it holds. None marks the layout edited, so a page that writes only an edited layout writes nothing. The first edit that changes the list marks it, and a no-op after it leaves it marked.",
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "widgets": [
+              [
+                "a",
+                "tile"
+              ],
+              [
+                "c",
+                "small"
+              ],
+              [
+                "e",
+                "tile"
+              ]
+            ],
+            "hidden": [
+              "b"
+            ],
+            "ops": [
+              {
+                "op": "edited"
+              },
+              {
+                "op": "resize",
+                "id": "a",
+                "size": "tile"
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "move",
+                "id": "a",
+                "to": 0
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "arrange",
+                "order": [
+                  [
+                    "a",
+                    "tile"
+                  ],
+                  [
+                    "c",
+                    "small"
+                  ],
+                  [
+                    "e",
+                    "tile"
+                  ]
+                ]
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "hide",
+                "id": "b"
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "insert",
+                "id": "e",
+                "size": "tile",
+                "at": 2
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "remove",
+                "id": "pin:x"
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "restore",
+                "id": "e"
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "stored"
+              },
+              {
+                "op": "hidden"
+              },
+              {
+                "op": "move",
+                "id": "a",
+                "to": 2
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "move",
+                "id": "a",
+                "to": 2
+              },
+              {
+                "op": "edited"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              false,
+              null,
+              false,
+              null,
+              false,
+              null,
+              false,
+              null,
+              false,
+              null,
+              false,
+              null,
+              false,
+              null,
+              false,
+              [
+                [
+                  "a",
+                  "tile"
+                ],
+                [
+                  "c",
+                  "small"
+                ],
+                [
+                  "e",
+                  "tile"
+                ]
+              ],
+              [
+                "b"
+              ],
+              null,
+              true,
+              null,
+              true
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "widgets": [
+              [
+                "a",
+                "tile"
+              ],
+              [
+                "c",
+                "small"
+              ],
+              [
+                "e",
+                "tile"
+              ]
+            ],
+            "hidden": [],
+            "ops": [
+              {
+                "op": "reset",
+                "defaults": [
+                  [
+                    "a",
+                    "tile"
+                  ],
+                  [
+                    "c",
+                    "small"
+                  ],
+                  [
+                    "e",
+                    "tile"
+                  ]
+                ]
+              },
+              {
+                "op": "edited"
+              },
+              {
+                "op": "reset",
+                "defaults": [
+                  [
+                    "c",
+                    "small"
+                  ],
+                  [
+                    "a",
+                    "tile"
+                  ],
+                  [
+                    "e",
+                    "tile"
+                  ]
+                ]
+              },
+              {
+                "op": "edited"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              false,
+              null,
+              true
+            ]
+          }
+        }
+      ]
     }
   ]
 }
