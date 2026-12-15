@@ -319,7 +319,8 @@ public struct CollectionsLayout: GridHolder {
   /// A pin widget back into the row at `index` of the row: its widget goes, and the pin moves within `libraryPins` to stand
   /// there, before the row's pin now at `index`, or last past the row's end. The new `libraryPins`.
   public mutating func putBack(_ pin: String, at index: Int, columns: Int = 4, _ c: CollectionsContext) -> [String] {
-    guard c.pins.contains(pin) else { return c.pins }
+    // A hidden row would put the pin out of sight.
+    guard c.pins.contains(pin), !hidesRow else { return c.pins }
     grid.remove(.pin(pin), columns: columns, isShown(c))
     let row = rowPins(c).filter { $0 != pin }
     var pins = c.pins.filter { $0 != pin }
@@ -331,10 +332,14 @@ public struct CollectionsLayout: GridHolder {
     return pins
   }
 
+  /// The Pinned row is in Hidden: a pin is never left there, out of sight (`pinned`, `putBack`).
+  public var hidesRow: Bool { grid.hidden.contains(CollectionsSection.pinned.rawValue) }
+
   /// After `pin` was pinned (it is in `c.pins`, at the end): with the Pinned row hidden, it lands as a tile at the start of
-  /// the page, so that it is never out of sight. With the row shown, it is in the row and nothing changes here.
+  /// the page, so that it is never out of sight. With the row shown, it is in the row and nothing changes here. Every way of
+  /// pinning ends here: `LibraryModel.pin`, and "+ Add" in edit mode (`CollectionsEditing.add`).
   public mutating func pinned(_ pin: String, columns: Int = 4, _ c: CollectionsContext) {
-    guard c.pins.contains(pin), grid.hidden.contains(CollectionsSection.pinned.rawValue),
+    guard c.pins.contains(pin), hidesRow,
       !grid.widgets.contains(where: { $0.id == ID.pin(pin).rawValue })
     else { return }
     grid.insert(.pin(pin), size: .tile, at: 0, columns: columns, isShown(c))

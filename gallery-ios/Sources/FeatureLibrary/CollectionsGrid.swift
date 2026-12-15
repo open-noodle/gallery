@@ -59,11 +59,11 @@ public struct CollectionsGrid: View {
       ) { entry, isEditing in
         card.view(entry, isEditing: isEditing)
       } menu: { entry in
-        if case let .pin(text) = entry.id {
+        if case let .pin(text) = entry.id, editing.canPutBack {
           Button(tr(S.library_put_back_in_row), systemImage: "pin") { editing.putBack(text) }
         }
       } actions: { entry in
-        if case let .pin(text) = entry.id {
+        if case let .pin(text) = entry.id, editing.canPutBack {
           Button(tr(S.library_put_back_in_row)) { editing.putBack(text) }
         }
       }
@@ -78,7 +78,9 @@ public struct CollectionsGrid: View {
     }
     .environment(editing)
     .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { width = $0 }
-    .sheet(isPresented: $editing.isAdding) { PinSheet(model: model, thumbs: thumbs) { editing.isAdding = false } }
+    .sheet(isPresented: $editing.isAdding) {
+      PinSheet(model: model, thumbs: thumbs, pin: { editing.add($0) }) { editing.isAdding = false }
+    }
     .gridResetConfirmation(isPresented: $editing.asksReset, editor: editing.editor, words: .collections)
     .onChange(of: model.layout, initial: true) { editing.sync() }
     .onChange(of: model.shownWidgets, initial: true) { editing.sync() }

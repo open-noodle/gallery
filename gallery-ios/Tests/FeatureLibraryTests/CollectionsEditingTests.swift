@@ -199,6 +199,42 @@ import Testing
     #expect(!e.model.layout.grid.hidden.contains("pinned"))
   }
 
+  /// Given "+ Add" in edit mode, when a page is pinned, then it is one step of the page's undo: undone, it is unpinned, and
+  /// with the Pinned row hidden its tile leaves the page too; redone, it is back.
+  @Test func addingInEditModeIsUndone() {
+    let box = Box()
+    let (e, undo) = editing(box)
+    e.add(.photoList(.videos))
+    #expect(Pins.read(box.pins) == [Self.favorites, Self.italy, Self.rome, .photoList(.videos)])
+    undo.undo()
+    #expect(Pins.read(box.pins) == [Self.favorites, Self.italy, Self.rome])
+    undo.redo()
+    #expect(Pins.read(box.pins).last == .photoList(.videos))
+
+    let hidden = Box()
+    let (h, hiddenUndo) = editing(hidden)
+    h.editor.hide(.section(.pinned))
+    h.add(.photoList(.videos))
+    #expect(drawn(h).first == "pin:\(Self.text(.photoList(.videos))):tile", "never out of sight")
+    hiddenUndo.undo()
+    #expect(Pins.read(hidden.pins) == [Self.favorites, Self.italy, Self.rome])
+    #expect(!drawn(h).contains { $0.hasPrefix("pin:") }, "its tile gone with it")
+    #expect(h.model.layout.grid.hidden.contains("pinned"), "the row still hidden")
+  }
+
+  /// Given the Pinned row hidden, then a pin widget is not put back in it, where it would be out of sight: it stays on the
+  /// page, and the page does not offer it.
+  @Test func aPinIsNotPutBackInAHiddenRow() {
+    let box = Box()
+    let (e, _) = editing(box)
+    e.place(Self.text(Self.italy))
+    e.editor.hide(.section(.pinned))
+    #expect(!e.canPutBack)
+    e.putBack(Self.text(Self.italy))
+    #expect(drawn(e).contains("pin:\(Self.text(Self.italy)):tile"), "still on the page")
+    #expect(Pins.read(box.pins) == [Self.favorites, Self.italy, Self.rome])
+  }
+
   /// Given the row drawing Favorites and Rome (Italy's page not known yet, so not drawn), when a pin is let go of over the row,
   /// then it goes before the first drawn pin right of the finger, and an undrawn pin keeps its place among the others; right
   /// of every card, at the end.

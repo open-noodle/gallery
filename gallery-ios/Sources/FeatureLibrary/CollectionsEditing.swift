@@ -132,11 +132,27 @@ extension GridEditor where Layout == CollectionsLayout {
 
   /// A pin widget back in the row, before the pin the row draws at `index` (last past them), the pins reordered to match.
   public func putBack(_ pin: String, at index: Int) {
+    guard canPutBack else { return }
     let c = context
     together {
       setPins(editor.putBack(pin, at: rowIndex(index, without: pin, c), c))
     }
   }
+
+  /// "+ Add" in edit mode: at the end of the row, or with the row hidden a tile at the start of the page
+  /// (`CollectionsLayout.pinned`), as pinning from anywhere; here one step of the page's undo.
+  public func add(_ route: Route) {
+    let pins = Pins.add(model.pins, route)
+    guard pins != model.pins else { return }
+    let text = model.text(route)
+    together {
+      setPins(model.pinTexts + [text])
+      editor.change { $0.pinned(text, model.layoutContext) }
+    }
+  }
+
+  /// Whether a pin widget may go back into the Pinned row: not while the row is hidden, where it would be out of sight.
+  public var canPutBack: Bool { !editor.layout.hidesRow }
 
   /// "Put back in Pinned row": at the row's end.
   public func putBack(_ pin: String) { putBack(pin, at: .max) }

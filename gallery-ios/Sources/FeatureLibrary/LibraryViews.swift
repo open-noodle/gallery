@@ -315,6 +315,8 @@ private struct RowFrame: ViewModifier {
 struct PinSheet: View {
   let model: LibraryModel
   let thumbs: Thumbs
+  /// How a page is pinned: the model's, or in edit mode the page's editing, so that it is undone.
+  var pin: ((Route) -> Void)?
   let done: () -> Void
   @State private var query = ""
   @Environment(\.strings) private var tr
@@ -348,7 +350,7 @@ struct PinSheet: View {
   private func row(_ route: Route, _ label: String) -> some View {
     let face = model.face(route)
     return Button {
-      model.pin(route)
+      if let pin { pin(route) } else { model.pin(route) }
       done()
     } label: {
       HStack(spacing: 12) {
