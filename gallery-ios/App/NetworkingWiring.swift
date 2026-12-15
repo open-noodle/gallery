@@ -12,9 +12,9 @@ import UIKit
 final class SystemWifi: WifiName {
   func read() async -> String? {
     guard await WifiAccess.permission() == .allowed else { return nil }
-    #if DEBUG && targetEnvironment(simulator)
+    #if targetEnvironment(simulator)
     // The simulator has no Wi-Fi: `xcrun simctl spawn booted defaults write <bundle id> GalleryFakeWifi "Home"` stands in
-    // for one while testing by hand, and an empty value for none. The permission is the real one.
+    // for one while testing by hand, and an empty value for none. The permission is the real one. No device build has it.
     if let fake = UserDefaults.standard.string(forKey: "GalleryFakeWifi") { return fake.isEmpty ? nil : fake }
     #endif
     return await NEHotspotNetwork.fetchCurrent()?.ssid
