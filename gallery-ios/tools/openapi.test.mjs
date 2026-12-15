@@ -69,3 +69,20 @@ test('calls name their path, query and body', () => {
 test('calls that are not JSON are listed, not generated', () => {
   assert.deepEqual(files['Skipped.swift'].split('\n').filter((l) => l.startsWith('  "')).map((l) => l.trim()), ['"upload",', '"getSyncStream",']);
 });
+
+test('OpenAPI 3.1 nullables give what 3.0 gave', () => {
+  const thing = (properties) => ({ components: { schemas: { Level: { type: 'integer', enum: [1] }, Thing: { type: 'object', required: ['owner'], properties } } } });
+  const of30 = generate(thing({
+    owner: { nullable: true, allOf: [ref('Level')] }, album: { type: 'string', nullable: true }, ids: { type: 'array', nullable: true, items: { type: 'string', nullable: true } },
+    note: { type: 'string' }, box: { type: 'object', nullable: true, properties: { x: { type: 'integer' } } },
+  }));
+  const of31 = generate(thing({
+    owner: { anyOf: [ref('Level'), { type: 'null' }] }, album: { type: ['string', 'null'] }, ids: { type: ['array', 'null'], items: { type: ['string', 'null'] } },
+    note: { type: ['string'] }, box: { anyOf: [{ type: 'object', properties: { x: { type: 'integer' } } }, { type: 'null' }] },
+  }));
+  assert.equal(of31['Models0.swift'], of30['Models0.swift']);
+  for (const line of ['public var owner: Field<Level>', 'public var album: Field<String>', 'public var ids: Field<[String?]>', 'public var note: String?']) {
+    assert.ok(of31['Models0.swift'].includes(line), line);
+  }
+  assert.throws(() => generate(thing({ odd: { type: ['string', 'integer'] } })), /not supported/);
+});

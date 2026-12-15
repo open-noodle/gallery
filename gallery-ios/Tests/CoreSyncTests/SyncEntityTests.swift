@@ -8,17 +8,17 @@ struct SyncEntityTests {
   static let schemas = Repo.json("open-api/immich-openapi-specs.json")["components"]?["schemas"] ?? .null
   static let control: Set<SyncEntity> = [.SyncAckV1, .SyncResetV1, .SyncCompleteV1]
 
-  /// Not in this server's list yet.
-  static let ofImmich4: Set<String> = ["SyncPendingResetV1", "PendingResetV1"]
+  /// Asked only of servers before Immich 3 (and 2.6 for faces), which Immich 4 no longer lists (`requestTypes`).
+  static let ofOlderServers: Set<String> = ["AssetsV1", "PartnerAssetsV1", "AlbumsV1", "AlbumAssetsV1", "AssetFacesV1"]
 
   private func list(_ name: String) -> Set<String> { Set(Self.schemas[name]?["enum"]?.items.compactMap(\.string) ?? []) }
 
   @Test func everyEntityTypeOfTheServerIsOneOfOurs() {
-    #expect(list("SyncEntityType") == Set(SyncEntity.allCases.map(\.rawValue)).subtracting(Self.ofImmich4))
+    #expect(list("SyncEntityType") == Set(SyncEntity.allCases.map(\.rawValue)))
   }
 
   @Test func everyRequestTypeOfTheServerIsOneOfOurs() {
-    #expect(list("SyncRequestType") == Set(SyncRequest.allCases.map(\.rawValue)).subtracting(Self.ofImmich4))
+    #expect(list("SyncRequestType") == Set(SyncRequest.allCases.map(\.rawValue)).subtracting(Self.ofOlderServers))
   }
 
   @Test func everyEntityTypeComesWithSomeRequestAndEveryRequestBringsWhatItIsNamedAfter() {
@@ -72,7 +72,7 @@ struct SyncEntityTests {
   }()
 
   @Test func everyTypeHasADtoInTheFlutterAppOrIsNativeOnly() {
-    let all = Set(SyncEntity.allCases).subtracting(Self.control).subtracting([.SyncPendingResetV1])
+    let all = Set(SyncEntity.allCases).subtracting(Self.control)
     #expect(Set(Self.flutter.keys) == all.subtracting(Self.nativeOnly.keys))
     #expect(Set(Self.dtos.keys) == all)
     for dto in Set(Self.nativeOnly.values) { #expect(!Self.properties(dto).isEmpty, "\(dto) is in the server's spec") }
@@ -80,7 +80,13 @@ struct SyncEntityTests {
 
   private static func properties(_ dto: String) -> [String: J] { schemas[dto]?["properties"]?.fields ?? [:] }
   private static func required(_ dto: String) -> Set<String> { Set(schemas[dto]?["required"]?.items.compactMap(\.string) ?? []) }
-  private static func nullable(_ dto: String) -> Set<String> { Set(properties(dto).filter { $0.value["nullable"] == true }.keys) }
+  /// OpenAPI 3.0's `nullable: true`, or 3.1's `type: [T, "null"]` and `anyOf: [S, {type: "null"}]`.
+  private static func nullable(_ dto: String) -> Set<String> {
+    Set(properties(dto).filter { _, schema in
+      schema["nullable"] == true || schema["type"]?.items.contains("null") == true
+        || schema["anyOf"]?.items.contains { $0["type"] == "null" } == true
+    }.keys)
+  }
 
   /// Stored by neither app (fixtures/sync/README.md), each with what would miss it.
   private static let dropped: [String: Set<String>] = [
@@ -108,15 +114,18 @@ struct SyncEntityTests {
     "assetFaceId", "ownerId", "sharedById", "sharedWithId", "createdById", "primaryAssetId", "identityId",
   ]
 
-  /// A value for every field, valid for its schema.
+  /// A value for every field, valid for its schema. A pending reset names the one type that may be reset so far.
   static func sample(_ dto: String) -> [String: J] {
-    Dictionary(uniqueKeysWithValues: properties(dto).map { ($0, sample($0, $1)) })
+    if dto == "SyncPendingResetV1" { return ["type": "AssetOcrV1"] }
+    return Dictionary(uniqueKeysWithValues: properties(dto).map { ($0, sample($0, $1)) })
   }
 
   private static func sample(_ name: String, _ schema: J) -> J {
     let ref = schema["$ref"] ?? schema["allOf"]?.items.first?["$ref"] ?? schema["anyOf"]?.items.first?["$ref"]
     if let named = ref?.string?.split(separator: "/").last, let value = schemas[String(named)]?["enum"]?.items.first { return value }
-    switch schema["type"] {
+    // OpenAPI 3.1 names a nullable type as `[T, "null"]`.
+    let type = schema["type"]?.items.first { $0 != "null" } ?? schema["type"]
+    switch type {
     case "boolean": return true
     case "integer", "number": return 7
     case "object": return ["iCloudId": "x"]
@@ -146,7 +155,9 @@ struct SyncEntityTests {
           do {
             changes.append(try entity.read(Payload(Self.object(.object(data)))))
           } catch {
-            #expect(Self.ids.contains(name) && error is Undecodable, "\(entity) without its \(name) (\(String(describing: value)))")
+            // A reset says which type it resets as its key: one that is not known cannot be done (`pendingReset`).
+            let isKey = Self.ids.contains(name) || (entity == .SyncPendingResetV1 && name == "type")
+            #expect(isKey && error is Undecodable, "\(entity) without its \(name) (\(String(describing: value)))")
           }
         }
       }

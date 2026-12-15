@@ -68,7 +68,7 @@ private final class Place: Sendable {
 
   func album(_ name: String, _ assets: [String] = [], order: String = "desc") async throws {
     try await db.write { tx in
-      try tx.upsert(.remoteAlbum, remoteId(name), name, "", 0, 0, nil, true, order)
+      try tx.upsert(.remoteAlbum, remoteId(name), name, "", 0, 0, nil, true, false, order)
       for asset in assets { try tx.upsert(.remoteAlbumAsset, remoteId(name), remoteId(asset)) }
     }
   }
@@ -369,7 +369,7 @@ struct AlbumContractTests {
     let strays = Holder<[String]>([]), served = Holder<[String]>([])
     let p = try await Place(viewer: me, Self.transport(all, strays: strays, served: served))
     try await p.db.write { tx in
-      try tx.upsert(.remoteAlbum, bens, "Ben's", "", 0, 0, nil, true, "desc")
+      try tx.upsert(.remoteAlbum, bens, "Ben's", "", 0, 0, nil, true, false, "desc")
       try tx.upsert(.remoteAlbumUser, bens, ben, "owner")
       try tx.upsert(.remoteAlbumUser, bens, me, "viewer")
     }

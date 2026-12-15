@@ -220,7 +220,7 @@ private struct Benchmark {
     // An album with everything in it.
     let all = RemoteId(high: 1, low: 1)
     try await db.write { t in
-      try t.upsert(.remoteAlbum, all, "All", "", 0, 0, nil, true, "desc")
+      try t.upsert(.remoteAlbum, all, "All", "", 0, 0, nil, true, false, "desc")
       try t.execute("INSERT INTO remote_album_asset SELECT ?1, id, 1 FROM remote_asset", all)
       try t.execute("INSERT INTO shared_space_asset SELECT ?1, id, 1 FROM remote_asset", all)
     }

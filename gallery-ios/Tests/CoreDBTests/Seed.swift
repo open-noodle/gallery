@@ -44,7 +44,7 @@ struct Seed: Sendable {
         for member in members.prefix(1 + i % 8) { try t.upsert(.sharedSpaceMember, space, member, "viewer", 0, true) }
       }
       for (i, album) in albumIds.enumerated() {
-        try t.upsert(.remoteAlbum, album, "Album \(i)", "", 0, 0, nil, true, "desc")
+        try t.upsert(.remoteAlbum, album, "Album \(i)", "", 0, 0, nil, true, false, "desc")
         // One album in twenty is linked into a space; every tenth of those the viewer hid.
         if i % 20 == 0 {
           let space = spaceIds[i / 20 % spaces]

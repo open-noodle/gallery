@@ -45,7 +45,35 @@ function enumConstant(value) {
   return `${value}`.startsWith('-') ? `minus${upper(name)}` : name;
 }
 
-export function generate(spec) {
+/**
+ * OpenAPI 3.1 says "nullable" as `type: [T, "null"]` or `anyOf: [S, {type: "null"}]`; 3.0 said `nullable: true`. Both become
+ * the 3.0 form, so a document of either version gives the same Swift.
+ */
+export function nullableAsOpenApi30(node) {
+  if (Array.isArray(node)) return node.map(nullableAsOpenApi30);
+  if (!node || typeof node !== 'object') return node;
+  let out = Object.fromEntries(Object.entries(node).map(([k, v]) => [k, nullableAsOpenApi30(v)]));
+  if (Array.isArray(out.type)) {
+    const types = out.type.filter((t) => t !== 'null');
+    if (types.length !== 1) throw new Error(`openapi: a type of ${JSON.stringify(out.type)} is not supported`);
+    out = { ...out, type: types[0], ...(types.length < out.type.length ? { nullable: true } : {}) };
+  }
+  const isNull = (s) => s && s.type === 'null' && Object.keys(s).length === 1;
+  if (Array.isArray(out.anyOf) && out.anyOf.some(isNull)) {
+    const rest = out.anyOf.filter((s) => !isNull(s));
+    const { anyOf: _, ...outer } = out;
+    out =
+      rest.length === 1
+        ? rest[0].$ref
+          ? { ...outer, allOf: rest, nullable: true }
+          : { ...outer, ...rest[0], nullable: true }
+        : { ...outer, anyOf: rest, nullable: true };
+  }
+  return out;
+}
+
+export function generate(document) {
+  const spec = nullableAsOpenApi30(document);
   const schemas = spec.components?.schemas ?? {};
   let nested = new Map();
 

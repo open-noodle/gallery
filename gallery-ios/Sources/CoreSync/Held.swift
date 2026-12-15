@@ -21,7 +21,7 @@ extension SyncEntity {
     case .MemoryToAssetV1, .MemoryToAssetV2: [.memoryAsset]
     case .PartnerV1: [.partner]
     case .PersonV1: [.person]
-    case .AlbumV2: [.remoteAlbum]
+    case .AlbumV2, .AlbumV3: [.remoteAlbum]
     case .AlbumV1: [.remoteAlbum, .remoteAlbumUser]
     case .AlbumToAssetV1, .AlbumToAssetBackfillV1: [.remoteAlbumAsset]
     case .AlbumUserV1, .AlbumUserBackfillV1: [.remoteAlbumUser]

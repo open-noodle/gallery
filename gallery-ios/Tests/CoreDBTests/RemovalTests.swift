@@ -58,8 +58,8 @@ struct RemovalTests {
   @Test func anAlbumWhoseCoverIsDeletedHasNoneOneWhoseCoverNeverArrivedKeepsIt() async throws {
     try await world { w in
       try await w.asset("cover")
-      try await w.upsert(.remoteAlbum, w.id("a"), "a", "", 0, 0, w.id("cover"), true, "desc")
-      try await w.upsert(.remoteAlbum, w.id("b"), "b", "", 0, 0, w.id("not here yet"), true, "desc")
+      try await w.upsert(.remoteAlbum, w.id("a"), "a", "", 0, 0, w.id("cover"), true, false, "desc")
+      try await w.upsert(.remoteAlbum, w.id("b"), "b", "", 0, 0, w.id("not here yet"), true, false, "desc")
       try await w.db.write { try $0.deleteAssets([w.id("cover")]) }
       let covers = try await w.db.read { try $0.query("SELECT name, thumbnail_asset_id FROM remote_album ORDER BY name") { $0.idOrNil(1).map(w.name) } }
       #expect(covers == [nil, "not here yet"])
@@ -129,7 +129,7 @@ struct RemovalTests {
           try t.upsert(.library, w.id("library of \(owner)"), "", w.id(owner), 0, 0)
           try t.upsert(.sharedSpace, w.id("space of \(owner)"), "", nil, nil, w.id(owner), nil, nil, true, true, nil, 0, 0)
           try t.upsert(.sharedSpaceMember, w.id("space of \(owner)"), w.id("someone"), "viewer", 0, true)
-          try t.upsert(.remoteAlbum, w.id("album of \(owner)"), "", "", 0, 0, nil, true, "desc")
+          try t.upsert(.remoteAlbum, w.id("album of \(owner)"), "", "", 0, 0, nil, true, false, "desc")
         }
       }
       try await w.partner("peer")

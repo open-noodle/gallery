@@ -1,7 +1,7 @@
 /// Every request type this app may send, with the entity types it brings. Named as on the wire.
 enum SyncRequest: String, CaseIterable, Sendable {
   case AuthUsersV1, AuthUsersV2, UsersV1, AssetsV1, AssetsV2, AssetExifsV1, AssetEditsV1, AssetMetadataV1, PartnersV1,
-    PartnerAssetsV1, PartnerAssetsV2, PartnerAssetExifsV1, AlbumsV1, AlbumsV2, AlbumUsersV1, AlbumAssetsV1, AlbumAssetsV2,
+    PartnerAssetsV1, PartnerAssetsV2, PartnerAssetExifsV1, AlbumsV1, AlbumsV2, AlbumsV3, AlbumUsersV1, AlbumAssetsV1, AlbumAssetsV2,
     AlbumAssetExifsV1, AlbumToAssetsV1, MemoriesV1, MemoriesV2, MemoryToAssetsV1, MemoryToAssetsV2, StacksV1,
     PartnerStacksV1, UserMetadataV1, PeopleV1, AssetFacesV1, AssetFacesV2, AssetFacesV3, AssetOcrV1, PendingResetV1
 
@@ -29,6 +29,7 @@ enum SyncRequest: String, CaseIterable, Sendable {
     case .PartnerAssetExifsV1: [.PartnerAssetExifV1, .PartnerAssetExifBackfillV1]
     case .AlbumsV1: [.AlbumV1, .AlbumDeleteV1]
     case .AlbumsV2: [.AlbumV2, .AlbumDeleteV1]
+    case .AlbumsV3: [.AlbumV3, .AlbumDeleteV1]
     case .AlbumUsersV1: [.AlbumUserV1, .AlbumUserBackfillV1, .AlbumUserDeleteV1]
     case .AlbumAssetsV1: [.AlbumAssetCreateV1, .AlbumAssetUpdateV1, .AlbumAssetBackfillV1]
     case .AlbumAssetsV2: [.AlbumAssetCreateV2, .AlbumAssetUpdateV2, .AlbumAssetBackfillV2]
@@ -128,8 +129,11 @@ func spacePeopleSynced(_ types: [SyncRequest], held: Set<String>) -> Bool {
   spacePeople.allSatisfy(types.contains) && !spacePeople.contains { $0.brings.contains { held.contains($0.rawValue) } }
 }
 
-/// Immich 4's feature level for `PendingResetV1`.
+/// Immich 4's feature levels for `PendingResetV1` and `AlbumsV3`. Like the Flutter app (`ServerVersion.supportsSyncPendingReset`,
+/// `supportsAlbumPinning`) these go by the level alone, not by a declaration: a Gallery server's level is Immich's, so it does not
+/// lie as its version does, and fixtures/sync records a server that declares both at level 0 being asked for neither.
 private let pendingReset = 3
+private let albumPinning = 4
 
 /// The types to ask `server` for. One it does not know fails the whole stream on every server before 5.8, so a declaration
 /// decides alone where there is one, and the version otherwise: space albums came with 5.2.0, hidden ones with 5.6.0, and
@@ -146,13 +150,13 @@ func requestTypes(_ server: SyncServerFacts) -> [SyncRequest] {
   if server.atLeast(2, 6) { types.append(.AssetEditsV1) }
   types += [
     .AssetMetadataV1, .PartnersV1, newest(.PartnerAssetsV2, .PartnerAssetsV1, if: v2), .PartnerAssetExifsV1,
-    newest(.AlbumsV2, .AlbumsV1, if: v2), .AlbumUsersV1, newest(.AlbumAssetsV2, .AlbumAssetsV1, if: v2), .AlbumAssetExifsV1,
+    server.featureLevel >= albumPinning ? .AlbumsV3 : newest(.AlbumsV2, .AlbumsV1, if: v2), .AlbumUsersV1, newest(.AlbumAssetsV2, .AlbumAssetsV1, if: v2), .AlbumAssetExifsV1,
     .AlbumToAssetsV1, newest(.MemoriesV2, .MemoriesV1), newest(.MemoryToAssetsV2, .MemoryToAssetsV1), .StacksV1,
     .PartnerStacksV1, .UserMetadataV1, .PeopleV1,
     newest(.AssetFacesV3, newest(.AssetFacesV2, .AssetFacesV1, if: server.atLeast(2, 6))),
   ]
   if v2 { types.append(.AssetOcrV1) }
-  if declares(.PendingResetV1) || server.featureLevel >= pendingReset { types.append(.PendingResetV1) }
+  if server.featureLevel >= pendingReset { types.append(.PendingResetV1) }
   if server.declared != nil {
     types += (spaces + spaceAlbums + hiddenSpaceAlbums + declaredOnly).filter(declares)
   } else if server.isGallery {

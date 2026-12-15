@@ -32,7 +32,7 @@ public struct CleanupServerFigures: CleanupFigures {
     details.exposure = Self.exposure(
       fNumber: exif?.fNumber.valueOrNil, time: exif?.exposureTime.valueOrNil, focal: exif?.focalLength.valueOrNil,
       iso: exif?.iso.valueOrNil)
-    details.people = (asset.people ?? []).map(\.name).filter { !$0.isEmpty }
+    details.people = (asset.people ?? []).compactMap(\.name.valueOrNil).filter { !$0.isEmpty }
     details.place = [exif?.city.valueOrNil, exif?.state.valueOrNil, exif?.country.valueOrNil].compactMap { $0 }
       .filter { !$0.isEmpty }.joined(separator: ", ").nilIfEmpty
     return details
