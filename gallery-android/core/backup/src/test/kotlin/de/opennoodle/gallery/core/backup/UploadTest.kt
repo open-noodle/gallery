@@ -2,10 +2,13 @@ package de.opennoodle.gallery.core.backup
 
 import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.api.Backoff
+import de.opennoodle.gallery.core.api.BackupCursor
+import de.opennoodle.gallery.core.api.BackupFacts
 import de.opennoodle.gallery.core.api.MediaAccess
 import de.opennoodle.gallery.core.api.MediaReadException
 import de.opennoodle.gallery.core.device.Phone
 import de.opennoodle.gallery.core.device.Phone.Companion.CAMERA
+import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.testing.conformance.LONG
 import kotlinx.coroutines.CompletableDeferred
@@ -35,6 +38,33 @@ import java.util.concurrent.atomic.AtomicInteger
 class UploadTest : BackupTest() {
   private val page = { code: Int -> MockResponse.Builder().code(code).addHeader("Content-Type", "text/html").body("<html>").build() }
   private val cut = { MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build() }
+
+  /**
+   * Found when a transfer under load ended with its photo still waiting: the server went while the plan was read, so every photo
+   * was passed over for it, and the run said that nothing was left instead of what was in the way.
+   */
+  @Test
+  fun `what comes in the way while the plan is read stops the run, and is not taken for nothing to do`() = runBlocking {
+    var going: App? = null
+    val lateNews = { facts: BackupFacts ->
+      object : BackupFacts by facts {
+        // After the run has looked whether anything is in the way, before it looks at each photo.
+        override suspend fun work(session: Session, after: BackupCursor?, limit: Int) = facts.work(session, after, limit).also { going?.network(NetworkKind.None) }
+      }
+    }
+    App(install, cloud.address, wrapFacts = lateNews).use { app ->
+      app.phone.add("a.jpg")
+      app.setUp(me)
+      app.index()
+      app.syncs()
+      going = app
+      val result = app.run()
+      assertEquals(Stop.Blocked(GlobalReason.Offline) to 0, result.stop to result.uploaded)
+      going = null
+      app.network(NetworkKind.Unmetered)
+      assertDone(1, app.run())
+    }
+  }
 
   @Test
   fun `new photos are uploaded, the newest first, with all that is sent with them`() = app {
