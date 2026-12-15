@@ -247,7 +247,7 @@ public struct SearchLayer: View {
     .frame(height: Approved.Search.field)
     .padding(.leading, session.scope.hasScopeControl ? 6 : 10)
     .padding(.trailing, 10)
-    .glassEffect(.regular.tint(SearchFieldBox.glassTint).interactive(), in: .capsule)
+    .glassEffect(.regular.interactive(), in: .capsule)
   }
 
   /// Where an album, space or space-album page searches: its symbol, name and a chevron at the field's leading edge,
@@ -418,10 +418,6 @@ final class TokenField: UISearchTextField {
 final class SearchFieldBox: UIView {
   let field = TokenField()
   let glass = UIImageView()
-
-  /// The field's glass takes this much of the page's colour, light or dark, so that the placeholder and the glass read over a
-  /// bright or busy photo.
-  static let glassTint = Color(uiColor: .systemBackground).opacity(Approved.Search.fieldTint)
 
   /// The glass's and the placeholder's ink: the label colour, a little softer than the text typed.
   static let ink = UIColor.label.withAlphaComponent(Approved.Search.placeholderInk)
