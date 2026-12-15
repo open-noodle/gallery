@@ -14,6 +14,7 @@ struct Widgets: WidgetBundle {
     MemoriesWidget()
     PulseWidget()
     MosaicWidget()
+    PersonWidget()
     BackupWidget()
     BackupControl()
   }

@@ -67,6 +67,11 @@ enum Said {
       case let .day(at):
         day = at
         return .text(dayMarker)
+      case let .weekday(at):
+        var calendar = Calendar.autoupdatingCurrent
+        calendar.locale = Shelves.locale
+        let date = Date(timeIntervalSince1970: Double(at) / 1000)
+        return .text(date.formatted(Date.FormatStyle(locale: Shelves.locale, calendar: calendar).weekday(.wide)))
       }
     }
     return (strings.text(key, arguments), time, day)
