@@ -91,6 +91,10 @@ public final class PhotosModel {
 
   public func showMemories(_ on: Bool) { ports.settings.change { $0.memoryLane = on } }
 
+  /// Whether memories sit above the first day, as far as the user's choices go: only their own switch. The view narrows
+  /// the photos, never the memories (`specs/2026-10-26-library-view-design.md`), as on Android.
+  public var showsMemories: Bool { settings.memoryLane }
+
   public func keep(density: Int) { ports.settings.change { $0.density = density } }
 
   /// Reads what could not be read.
