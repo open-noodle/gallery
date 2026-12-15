@@ -386,19 +386,49 @@ final class CollectionsEditTests: XCTestCase {
     snapshot.children.isEmpty ? [snapshot] : snapshot.children.flatMap { leaves(of: $0) }
   }
 
-  /// The pins are as they were, and the stored layout is today's page (or none).
+  /// The pins are as they were, and the stored layout is today's page (or none). The app's last write reaches its preferences
+  /// file through the system's preferences daemon after the app has gone, so the file is read until it says so, for up to ten
+  /// seconds, and the last reading is the one checked.
   override func tearDown() {
     app.terminate()
-    if let now = Self.kept() {
+    var now = Self.kept()
+    let until = Date().addingTimeInterval(10)
+    while let read = now, !Self.isTodaysPage(read), Date() < until {
+      Thread.sleep(forTimeInterval: 0.2)
+      now = Self.kept() ?? read
+    }
+    if let now {
       XCTAssertEqual((now["libraryPins"] as? [String])?.first, Self.favorites, "the pins kept their order")
-      if let text = now["libraryLayout"] as? String,
-        let stored = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any]
-      {
+      if let stored = Self.layout(now) {
         XCTAssertEqual((stored["hidden"] as? [String]) ?? [], [], "nothing hidden after Reset")
         let ids = ((stored["widgets"] as? [[String: Any]]) ?? []).compactMap { $0["id"] as? String }
         XCTAssertFalse(ids.contains { $0.hasPrefix("pin:") }, "no pin on the page after Reset")
+        XCTAssertEqual(Self.resized(stored), [], "every section at its default size after Reset")
       }
     }
     super.tearDown()
+  }
+
+  private static func layout(_ settings: [String: Any]) -> [String: Any]? {
+    guard let text = settings["libraryLayout"] as? String else { return nil }
+    return try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any]
+  }
+
+  /// What `tearDown` checks: Favorites first among the pins, nothing hidden, no pin on the page, every section at its
+  /// default size.
+  private static func isTodaysPage(_ settings: [String: Any]) -> Bool {
+    guard (settings["libraryPins"] as? [String])?.first == favorites else { return false }
+    guard let stored = layout(settings) else { return true }
+    let ids = ((stored["widgets"] as? [[String: Any]]) ?? []).compactMap { $0["id"] as? String }
+    return ((stored["hidden"] as? [String]) ?? []).isEmpty && !ids.contains { $0.hasPrefix("pin:") } && resized(stored).isEmpty
+  }
+
+  /// The sections stored at another size than the untouched page's, as "id size".
+  private static func resized(_ stored: [String: Any]) -> [String] {
+    let today = ["pinned": "row", "quick": "row"]
+    return ((stored["widgets"] as? [[String: Any]]) ?? []).compactMap { widget in
+      guard let id = widget["id"] as? String, let size = widget["size"] as? String, !id.hasPrefix("pin:") else { return nil }
+      return size == (today[id] ?? "medium") ? nil : "\(id) \(size)"
+    }
   }
 }
