@@ -158,21 +158,95 @@ struct InterruptedTests {
       #expect(cloud.uploads == ["a.HEIC", "b.HEIC"])
     }
   }
+
+  /// Found in the Android app (a transfer under load ended with its photo still waiting): the network went while the plan was
+  /// read, and the run said that nothing was left instead of what was in the way.
+  @Test func whatComesInTheWayWhileThePlanIsReadStopsTheRunAndIsNotTakenForNothingToDo() async throws {
+    let cloud = try await Cloud(), install = Install()
+    let going = Shared(false)
+    let app = try await App(install, cloud, facts: { [network = install.network] facts in
+      // After the run has looked whether anything is in the way, before it looks at each photo.
+      LateFacts(facts, read: { if going.value { network.set(DeviceNetwork(isConnected: false)) } }, answer: { $1 })
+    })
+    try await app.signIn()
+    app.phone.add("a.HEIC")
+    try await app.scan()
+    try await app.choose()
+    _ = await app.sync.sync()
+    going.value = true
+    let result = try await app.run()
+    #expect(result.stop == .blocked(.offline) && result.uploaded == 0, "\(result)")
+    going.value = false
+    install.network.set(DeviceNetwork())
+    #expect(try await app.run().uploaded == 1)
+    #expect(cloud.uploads == ["a.HEIC"])
+    await app.close()
+    cloud.stop()
+  }
+
+  /// Found in the Android app (its FaultTest, seed 1451): a send that a death cut short left its try behind, and the server
+  /// answered for its bytes through another file by keeping another photo instead. The plan passed over the file from then on,
+  /// as it does over all whose bytes are answered for, and no sync brings those bytes, so its try stayed for good.
+  @Test func aSendThatADeathCutShortIsOverOnceAnotherFileWithItsBytesIsAnsweredForByAPhotoTheServerKeepsInstead() async throws {
+    let cloud = try await Cloud(), install = Install()
+    var app = try await App(install, cloud)
+    try await app.signIn()
+    app.phone.add("first.HEIC", content: "same")
+    try await app.scan()
+    try await app.choose()
+    let died = Latch()
+    app.onStep.value = { step in
+      guard step == "upload photo: before" else { return }
+      died.open()
+      await forever()
+    }
+    let engine = app.engine
+    Task.detached { _ = try? await engine.run(.front, RunBudget()) }
+    await died.wait(20)
+    app.wire.endAll()
+    await app.journal.close()
+    await app.db.close()
+    #expect(cloud.uploads.isEmpty)
+    // Another app sent the same bytes meanwhile, and the server keeps another photo in their place.
+    let kept = cloud.store("anna", "kept")
+    cloud.resolve(kept: kept.id, gone: cloud.store("anna", "same"))
+    app = try await App(install, cloud)
+    #expect(try await app.attempts().count == 1, "the death left its try")
+    app.phone.add("newer.HEIC", content: "same")
+    try await app.scan()
+    _ = await app.sync.sync()
+    let result = try await app.run()
+    #expect(result.stop == .done && result.uploaded == 0, "\(result)")
+    #expect(cloud.uploads.isEmpty)
+    #expect(try await app.attempts().isEmpty)
+    #expect(try await app.journal.accepted(app.account).map(\.relation) == [.other])
+    #expect(try await app.standings() == ["first.HEIC": .keptAsDuplicate, "newer.HEIC": .keptAsDuplicate])
+    await app.close()
+    cloud.stop()
+  }
 }
 
 /// What the core answers about copies, through somebody else.
 final class LateFacts: BackupFacts {
   private let facts: any BackupFacts
   private let answer: @Sendable ([Data], [SyncedCopy]) async -> [SyncedCopy]
+  /// After each page of the plan is read.
+  private let read: @Sendable () async -> Void
 
-  init(_ facts: any BackupFacts, answer: @escaping @Sendable ([Data], [SyncedCopy]) async -> [SyncedCopy]) {
+  init(
+    _ facts: any BackupFacts, read: @escaping @Sendable () async -> Void = {},
+    answer: @escaping @Sendable ([Data], [SyncedCopy]) async -> [SyncedCopy]
+  ) {
     self.facts = facts
+    self.read = read
     self.answer = answer
   }
 
   func changes() -> AsyncThrowingStream<Void, any Error> { facts.changes() }
   func work(_ session: Session, _ part: BackupPart, after: BackupCursor?, limit: Int) async throws -> BackupWork {
-    try await facts.work(session, part, after: after, limit: limit)
+    let work = try await facts.work(session, part, after: after, limit: limit)
+    await read()
+    return work
   }
   func counts(_ session: Session, sha1s: [Data], keys: [DeviceKey]) async throws -> (
     counts: BackupCounts, bySha1: [WaitingCounts], byKey: [Bool]

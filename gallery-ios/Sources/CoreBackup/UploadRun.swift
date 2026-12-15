@@ -491,7 +491,15 @@ actor UploadRun {
     let withTheSystem = context.elsewhere(account)
     for (i, item) in items.enumerated() {
       let isRepair = item.task != .upload
-      if !isRepair, accepted[i] != nil { continue }
+      if !isRepair, let answer = accepted[i] {
+        // Answered for through another file with its bytes. Where the server keeps another photo instead no sync ever brings them,
+        // so nothing else ends what was left of a try for this one (a send a death cut short): it ends as an answer would.
+        if attempts[i] != nil, answer.relation == .other {
+          try await context.journal.accept(account, answer, [item.device], followups(item, answer))
+          context.kept.drop(item.device)
+        }
+        continue
+      }
       // The user chose that it is never uploaded again.
       if !isRepair, keptOff.contains(item.device) { continue }
       if !isRepair, held.contains(item.device) { continue }
