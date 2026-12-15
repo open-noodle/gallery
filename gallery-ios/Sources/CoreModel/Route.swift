@@ -14,8 +14,9 @@ public enum Route: Hashable, Codable, Sendable {
   case notificationSettings
   case syncStatus
   case whatsNew
-  /// `album` carries the likes and comments of an album link.
-  case asset(RemoteId, album: RemoteId? = nil)
+  /// `album` carries the likes and comments of an album link: its page goes under the photo. `within` opens the photo among
+  /// that collection's photos, so that one outside the main timeline opens too (a widget's photo of an album or a Space).
+  case asset(RemoteId, album: RemoteId? = nil, within: PhotoCollection? = nil)
   case album(RemoteId)
   case albumActivity(RemoteId)
   case space(RemoteId)
@@ -45,6 +46,8 @@ public enum Route: Hashable, Codable, Sendable {
   case partners
   case partner(RemoteId)
   case backup
+  /// The Library's search with its field ready, from a link: search is a button of the bar, not a page.
+  case search
   /// Its pages have a stack of their own.
   case cleanup
   /// It always opens closed, with the question for the PIN.
@@ -56,4 +59,43 @@ public enum Route: Hashable, Codable, Sendable {
   /// The albums of the photo library, and one of them by its local identifier.
   case deviceAlbums
   case deviceAlbum(String)
+}
+
+/// A collection a photo can be opened within, named as the widgets name their sources (`album:<id>`, `space:<id>`,
+/// `person:<id>`, `space-person:<space>:<id>`).
+public enum PhotoCollection: Hashable, Codable, Sendable {
+  case album(RemoteId)
+  case space(RemoteId)
+  case person(RemoteId)
+  case spacePerson(space: RemoteId, person: RemoteId)
+
+  /// Nil for any other: a source this build does not know, or none at all.
+  public init?(identity: String) {
+    guard let collection = Self.parse(identity) else { return nil }
+    self = collection
+  }
+
+  private static func parse(_ identity: String) -> PhotoCollection? {
+    guard let colon = identity.firstIndex(of: ":") else { return nil }
+    let rest = String(identity[identity.index(after: colon)...])
+    switch identity[..<colon] {
+    case "album": return RemoteId(rest).map { .album($0) }
+    case "space": return RemoteId(rest).map { .space($0) }
+    case "person": return RemoteId(rest).map { .person($0) }
+    case "space-person":
+      let parts = rest.split(separator: ":", omittingEmptySubsequences: false)
+      guard parts.count == 2, let space = RemoteId(String(parts[0])), let person = RemoteId(String(parts[1])) else { return nil }
+      return .spacePerson(space: space, person: person)
+    default: return nil
+    }
+  }
+
+  public var identity: String {
+    switch self {
+    case let .album(id): "album:\(id)"
+    case let .space(id): "space:\(id)"
+    case let .person(id): "person:\(id)"
+    case let .spacePerson(space, person): "space-person:\(space):\(person)"
+    }
+  }
 }

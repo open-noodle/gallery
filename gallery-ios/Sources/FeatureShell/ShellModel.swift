@@ -358,6 +358,33 @@ public final class ShellModel {
   /// ✕: where the user is, with every page of the stack still there.
   public func endSearch() { search = nil }
 
+  /// A link to search (a widget's): the Library is searched from the Photos tab's first page, with nothing set, in place of any
+  /// search that was open; the place left keeps its stack, as for the Library jump.
+  public func searchFromLink() {
+    if bar.readOnly { return onRefused() }
+    guard case let .page(scope, anchor) = searchable(.photos, nil) else { return }
+    search = nil
+    listSearch = nil
+    place = .photos
+    if !(paths[.photos] ?? []).isEmpty { paths[.photos] = [] }
+    search = SearchSession(place: ShellPlace.photos.rawValue, depth: 0, scope: scope, anchor: anchor)
+  }
+
+  /// A link to the Spaces: their tab at its first page, or their list in the Library when the bar was arranged without it.
+  /// Nothing moves on a server without Spaces.
+  public func showSpacesFromLink() {
+    if bar.readOnly { return onRefused() }
+    guard bar.offers(.spaces) else { return }
+    search = nil
+    listSearch = nil
+    if bar.places.contains(.spaces) {
+      if place != .spaces { go(.spaces) }
+      if !(paths[.spaces] ?? []).isEmpty { paths[.spaces] = [] }
+    } else if paths[.library]?.last != .spaces || place != .library {
+      open(.spaces, in: .library)
+    }
+  }
+
   /// From elsewhere: a photo's Similar photos, a tag chip, a person's menu. Search opens on the Library, at
   /// the Photos tab's root, with what `start` names alone, in place of any search that was open; the place left keeps its stack,
   /// as for the Library jump. People the Library cannot take are dropped, and said to be.

@@ -36,17 +36,30 @@ public struct DatabaseWidgetPhotos: Sendable {
 
   /// Those of `ids` there are, whatever they are now; with `album`, those still in it.
   public func rows(_ ids: [RemoteId], album: RemoteId? = nil) async throws -> [WidgetPhotoRow] {
-    let list = "[" + ids.map { id in "\"" + "\(id)".filter { $0 != "-" } + "\"" }.joined(separator: ",") + "]"
+    let list = Self.hex(ids)
     return try await db.read { sql in
       let keys: [Int64] = try sql.query(Self.byId, list, album) { $0.long(0) }
       return try Self.rows(sql, keys)
     }
   }
 
-  /// Photos, albums or what is in them changed: what is on the shelf may have to go.
+  /// Those of `ids` still in the Space while `viewer` is a member of it, whatever they are now.
+  public func rows(_ ids: [RemoteId], space: RemoteId, viewer: RemoteId) async throws -> [WidgetPhotoRow] {
+    try await db.read { sql in
+      let keys: [Int64] = try sql.query(Self.inSpace, Self.hex(ids), space, viewer) { $0.long(0) }
+      return try Self.rows(sql, keys)
+    }
+  }
+
+  private static func hex(_ ids: [RemoteId]) -> String {
+    "[" + ids.map { id in "\"" + "\(id)".filter { $0 != "-" } + "\"" }.joined(separator: ",") + "]"
+  }
+
+  /// Photos, albums, Spaces or what is in them changed: what is on the shelf may have to go. Leaving a Space, or being removed
+  /// from it, is one (`specs/2026-12-15-native-widgets-design.md`, "What may be shown").
   public func changes() -> AsyncStream<Void> {
     let (changes, put) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
-    let observed = db.observe([Self.own, Self.album, Self.albums] + photoFactsStatements) { _ in }
+    let observed = db.observe([Self.own, Self.album, Self.albums, Self.inSpace, Self.spacePeople] + photoFactsStatements) { _ in }
     let task = Task {
       var isFirst = true
       do {
@@ -89,6 +102,16 @@ public struct DatabaseWidgetPhotos: Sendable {
     WHERE a.album_id = ?1 AND r.deleted_at IS NULL AND r.visibility IN ('timeline', 'archive') AND r.type = 'image'
     ORDER BY random() LIMIT ?2
     """
+
+  static let inSpace = """
+    SELECT r.row_key FROM json_each(?1) k CROSS JOIN remote_asset r ON r.id = unhex(k.value)
+    WHERE EXISTS (SELECT 1 FROM shared_space_asset a WHERE a.space_id = ?2 AND a.asset_id = r.id)
+      AND EXISTS (SELECT 1 FROM shared_space_member m WHERE m.space_id = ?2 AND m.user_id = ?3)
+      AND EXISTS (SELECT 1 FROM shared_space s WHERE s.id = ?2)
+    """
+
+  /// Somebody of a Space, as the widgets will show them: watched so that one hidden or gone leaves at once.
+  static let spacePeople = "SELECT id, space_id, is_hidden FROM shared_space_person"
 
   /// Ids travel as hex: `json_each` has no blobs.
   static let byId = """

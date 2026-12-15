@@ -238,8 +238,8 @@ it back: `{same, trail}`.
 ## Widgets (`widgets/`, shared with iOS)
 
 Hand-written from `specs/2026-12-15-native-widgets-design.md`, with no exporter and no Flutter counterpart. Four files, one suite
-each: `widgets_identities`, `widgets_rules`, `widgets_shelf`, `widgets_plans`. iOS runs them in `WidgetFixtureTests`; Android's
-runner comes with its shelf (they are `pending` in `Suites.kt` until then).
+each: `widgets_identities`, `widgets_rules`, `widgets_shelf`, `widgets_plans`. iOS runs them in `WidgetFixtureTests`, Android in
+`feature:widget` (`WidgetFixtureTest`, listed in `Suites.elsewhere`).
 
 | suite | `fn` | input | expected |
 | --- | --- | --- | --- |
@@ -248,6 +248,7 @@ runner comes with its shelf (they are `pending` in `Suites.kt` until then).
 | | `stateKey` | `kind`, `identity`, `family` | `{key}`: `kind\|identity\|family` |
 | widgets_rules | `allows` | `source`, `photos` (the 80 kinds of photo of the `photos` dataset) | `{allowed}`: their names, in order |
 | widgets_shelf | `read` | `file`: the shelf file as JSON, or `text`: a file that is not JSON, or neither: no file | the shelf as a widget reads it (below) |
+| | `link` | `set` (a set's identity), `photo`, `memory` (optional) | `{link}`: what the writer puts on that set's photo |
 | widgets_plans | `plan` | `kind` (`random` or `memories`), `choice` (a stored setting, or null), `showName`, `shelf` (a file as in `read`), `state`, `now` | `{entries, reload, wish}` |
 
 - **Kinds** of source: `all`, `favorites`, `memories`, `album`, `space`, `spaces`, `person`, `spacePerson`, `birthdays`, `backup`,
@@ -261,7 +262,8 @@ runner comes with its shelf (they are `pending` in `Suites.kt` until then).
   `unknown` for a case the reader does not know) and `account` when there is one. A format above 2, a file without a format or not
   JSON is `waiting`. An item that does not decode (a link of another kind, an id that is not one, a field of the wrong type, an
   unknown family) is dropped alone, as is a photo whose `file` is not a plain name.
-- **Links** are deep links without the scheme: `asset?id=…`, `memory?id=…`. Format 1 wrote Swift's enum encoding
+- **Links** are deep links without the scheme: `asset?id=…`, `memory?id=…`. A collection's photo (album, Space, person, Space
+  person) adds `&in=<the set's identity>`, which opens it within that collection, so a photo outside the main timeline opens. Format 1 wrote Swift's enum encoding
   (`{"photo":{"_0":id}}`), which a reader still accepts.
 - **Plans**: `entries` are `{at, photo, link, caption?}` or `{at, message}`, `at` in epoch milliseconds; `message` is the string key;
   `reload` is `atEnd`, `never` or `after <ms>`; `wish` the identity the app should prepare, absent when none.
@@ -294,6 +296,10 @@ runner comes with its shelf (they are `pending` in `Suites.kt` until then).
 - `search_layout`, `search_fuzzy`, `search_typing` and `search_scope` run in `core:rest` (`SearchLayoutFixtureTest`,
   `SearchFuzzyFixtureTest`, `SearchTypingFixtureTest`, `SearchScopeFixtureTest`, one JUnit test per case), beside the search code they
   exercise.
+
+- The four `widgets_*` suites run in `feature:widget` (`WidgetFixtureTest`, one JUnit test per case), beside the shelf, its rules and
+  the planner. Android shows a plan's first entry when a widget's work runs; which photo is next on Android besides is `WidgetRefresher`'s
+  (the one after the one that is shown, when the order would show the same).
 
 - The action matrix and the viewer's table run in `core:api` (`ActionFixtureTest`, `ViewerFixtureTest`), row by row, with device deletion
   allowed, as the Flutter app has it. What differs while it is off is `EligibilityTest`'s.

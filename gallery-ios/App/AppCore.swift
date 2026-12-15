@@ -250,7 +250,9 @@ final class AppCore: Sendable {
     )
     caches.filled(by: library.pictures)
     let memories = memories, loader = library.loader, strings = base.strings
-    widgets = shelf.map { HomeScreenWidgets($0, db, sessions, memories, loader, strings: strings, log: log) }
+    widgets = shelf.map {
+      HomeScreenWidgets($0, db, sessions, memories, loader, transport: { connection.transport($0) }, strings: strings, log: log)
+    }
     var settings = SettingsTools(
       connection: DeviceConnectionSettings(stored, certificates, redactor) {
         connection.reconnect()
