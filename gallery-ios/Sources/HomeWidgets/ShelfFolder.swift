@@ -1,17 +1,36 @@
 import CoreModel
 import Foundation
 
+/// What a widget finds in the folder.
+public enum ShelfContents: Hashable, Sendable {
+  /// No shelf: nobody is signed in, or the app has written nothing yet.
+  case signedOut
+  /// A shelf this build cannot read (a newer format, or a file half written): the app writes it again at its next run.
+  case waiting
+  case ready(Shelf)
+
+  public init(_ shelf: Shelf?) { self = shelf.map(Self.ready) ?? .signedOut }
+}
+
 /// The shelf's files in the app group's folder. The app writes the shelf and its pictures; the extension reads them and writes
-/// only which albums its widgets were set to. Files are readable from the first unlock on, so widgets draw on a locked phone,
-/// and are in no backup: they are the account's and leave with it.
+/// only which sources its widgets were set to and their state. Files are readable from the first unlock on, so widgets draw on
+/// a locked phone, and are in no backup: they are the account's and leave with it.
 public struct ShelfFolder: Sendable {
   public let url: URL
 
   static let shelfName = "shelf.json"
   static let wishesName = "wishes.json"
   static let languageName = "language.json"
+  /// The photo frames' state (`WidgetState`), written by the extension.
+  static let stateName = "widget-state.json"
+  /// The `BackgroundUpload` extension's progress, which it writes itself: never the shelf, since both write whole files.
+  public static let uploadProgressName = "upload-progress.json"
+  /// Files that are not pictures, which a prune keeps.
+  static let declared: Set<String> = [shelfName, wishesName, languageName, stateName, uploadProgressName]
   /// The extension reads no more than this of a file it did not write.
   static let largestFile = 4_000_000
+  /// States kept, the most recent first: more than widgets placed at once.
+  static let mostStates = 64
 
   public init(_ url: URL) { self.url = url }
 
@@ -24,13 +43,30 @@ public struct ShelfFolder: Sendable {
 
   // Reading, in either process
 
-  /// Nil: nobody is signed in, or the app has written nothing yet.
-  public func shelf() -> Shelf? {
-    guard let data = read(Self.shelfName), var shelf = try? JSONDecoder().decode(Shelf.self, from: data),
-          shelf.format == Shelf.currentFormat else { return nil }
+  /// The format first, then the shelf as that format. Anything there that is not a shelf this build reads is waiting, never
+  /// signed out: the app writes it again.
+  public func contents() -> ShelfContents {
+    guard has(Self.shelfName) else { return .signedOut }
+    guard let data = read(Self.shelfName),
+          let head = try? JSONDecoder().decode(Head.self, from: data), let format = head.format, (1...Shelf.currentFormat).contains(format),
+          var shelf = try? JSONDecoder().decode(Shelf.self, from: data) else { return .waiting }
     // A name is a file of this folder and nothing else.
     for (name, set) in shelf.sets { shelf.sets[name]?.photos = set.photos.filter { Self.isPlain($0.file) } }
-    return shelf
+    for (identity, facts) in shelf.facts {
+      shelf.facts[identity]?.cover = facts.cover.flatMap { Self.isPlain($0.file) ? $0 : nil }
+      shelf.facts[identity]?.recent = facts.recent?.filter { Self.isPlain($0.file) }
+    }
+    // A family of a later build is not one a widget can be set to here.
+    shelf.collections.removeAll { if case .unknown = $0.family { true } else { false } }
+    return .ready(shelf)
+  }
+
+  private struct Head: Decodable { let format: Int? }
+
+  /// Nil: there is none this build reads.
+  public func shelf() -> Shelf? {
+    if case let .ready(shelf) = contents() { return shelf }
+    return nil
   }
 
   public func picture(_ photo: ShelfPhoto) -> URL? { Self.isPlain(photo.file) ? url.appendingPathComponent(photo.file) : nil }
@@ -40,20 +76,56 @@ public struct ShelfFolder: Sendable {
     read(Self.languageName).flatMap { try? JSONDecoder().decode(String.self, from: $0) }
   }
 
-  /// Albums widgets were set to, with when they last asked (epoch milliseconds).
-  public func wishes() -> [RemoteId: Int64] {
+  /// Sources widgets were set to, with when they last asked (epoch milliseconds). The first widgets wrote an album's bare id.
+  public func wishes() -> [WidgetSource: Int64] {
     guard let data = read(Self.wishesName), let all = try? JSONDecoder().decode([String: Int64].self, from: data) else { return [:] }
-    return Dictionary(all.compactMap { key, at in RemoteId(key).map { ($0, at) } }, uniquingKeysWith: max)
+    return Dictionary(
+      all.compactMap { key, at in
+        let source = WidgetSource(entity: key)
+        return source.shelfKey == nil ? nil : (source, at)
+      },
+      uniquingKeysWith: max
+    )
+  }
+
+  /// A photo frame's state, if it has one.
+  public func widgetState(_ key: WidgetStateKey) -> WidgetState? { states()[key.text] }
+
+  /// Its state, made now and kept when it has none.
+  public func widgetState(_ key: WidgetStateKey, now: Int64, seed: () -> UInt64 = WidgetState.newSeed) -> WidgetState {
+    if let state = widgetState(key) { return state }
+    let state = WidgetState(seed: seed(), start: now)
+    try? setWidgetState(state, for: key)
+    return state
+  }
+
+  private func states() -> [String: WidgetState] {
+    guard let data = read(Self.stateName),
+          let all = try? JSONDecoder().decode([String: Tolerant<WidgetState>].self, from: data) else { return [:] }
+    return all.compactMapValues(\.value)
   }
 
   // Writing
 
-  /// A widget is set to `album`: the app prepares its photos at its next look.
-  public func wish(_ album: RemoteId, now: Int64, bounds: ShelfBounds = .standard) throws {
+  /// A widget is set to `source`: the app prepares its photos at its next look. Only sources with photos are asked for.
+  public func wish(_ source: WidgetSource, now: Int64, bounds: ShelfBounds = .standard) throws {
+    guard source.shelfKey != nil else { return }
     var all = wishes().filter { now - $0.value < bounds.wishAge }
-    all[album] = now
+    all[source] = now
     let kept = all.sorted { $0.value > $1.value }.prefix(bounds.albums * 4)
-    try write(JSONEncoder().encode(Dictionary(uniqueKeysWithValues: kept.map { ($0.key.description, $0.value) })), Self.wishesName)
+    try write(JSONEncoder().encode(Dictionary(uniqueKeysWithValues: kept.map { ($0.key.identity, $0.value) })), Self.wishesName)
+  }
+
+  public func wish(_ album: RemoteId, now: Int64, bounds: ShelfBounds = .standard) throws {
+    try wish(.album(album), now: now, bounds: bounds)
+  }
+
+  /// Written by the extension, for one key; the oldest go past `mostStates`.
+  public func setWidgetState(_ state: WidgetState, for key: WidgetStateKey) throws {
+    var all = states()
+    all[key.text] = state
+    let kept = all.sorted { $0.value.start != $1.value.start ? $0.value.start > $1.value.start : $0.key < $1.key }.prefix(Self.mostStates)
+    try write(JSONEncoder().encode(Dictionary(uniqueKeysWithValues: kept.map { ($0.key, $0.value) })), Self.stateName)
   }
 
   func setLanguage(_ tag: String) throws { try write(JSONEncoder().encode(tag), Self.languageName) }
@@ -71,16 +143,16 @@ public struct ShelfFolder: Sendable {
     ((try? FileManager.default.attributesOfItem(atPath: url.appendingPathComponent(name).path))?[.size] as? NSNumber)?.intValue ?? 0
   }
 
-  /// Pictures nobody names any more. What a crash left halfway goes too.
+  /// Pictures nobody names any more. What a crash left halfway goes too; the declared files stay.
   func prune(keeping: Set<String>) {
-    let kept = keeping.union([Self.shelfName, Self.wishesName, Self.languageName])
+    let kept = keeping.union(Self.declared)
     for name in (try? FileManager.default.contentsOfDirectory(atPath: url.path)) ?? [] where !kept.contains(name) {
       try? FileManager.default.removeItem(at: url.appendingPathComponent(name))
     }
   }
 
-  /// The account's: the shelf first, so that no widget names a picture that is gone, then its pictures and wishes. The language
-  /// stays: it is the device's.
+  /// The account's: the shelf first, so that no widget names a picture that is gone, then its pictures, wishes and states. The
+  /// language stays: it is the device's.
   func clear() throws {
     let manager = FileManager.default
     guard manager.fileExists(atPath: url.path) else { return }

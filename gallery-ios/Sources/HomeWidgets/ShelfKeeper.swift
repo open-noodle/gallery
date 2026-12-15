@@ -19,10 +19,18 @@ public struct ShelfCandidate: Hashable, Sendable {
   /// Of a memory: its title, and the memory a tap opens.
   public var caption: String?
   public var memory: RemoteId?
+  /// Whose it is, when not the viewer's.
+  public var ownerName: String?
+  /// Its local date taken, `yyyy-MM-dd`.
+  public var takenAt: String?
+  public var place: String?
+  /// The memory it is in, for what a widget says of it.
+  public var memoryFacts: ShelfMemory?
 
   public init(
     id: RemoteId, version: Int64 = 0, isImage: Bool = true, visibility: Visibility? = .timeline, isTrashed: Bool = false, isOwn: Bool = true,
-    isFavorite: Bool = false, caption: String? = nil, memory: RemoteId? = nil
+    isFavorite: Bool = false, caption: String? = nil, memory: RemoteId? = nil, ownerName: String? = nil, takenAt: String? = nil,
+    place: String? = nil, memoryFacts: ShelfMemory? = nil
   ) {
     self.id = id
     self.version = version
@@ -33,13 +41,25 @@ public struct ShelfCandidate: Hashable, Sendable {
     self.isFavorite = isFavorite
     self.caption = caption
     self.memory = memory
+    self.ownerName = ownerName
+    self.takenAt = takenAt
+    self.place = place
+    self.memoryFacts = memoryFacts
   }
 }
 
 /// What the app knows, for the shelf. Each answer is as the database has it at that moment.
 public protocol ShelfLibrary: Sendable {
   func albums() async throws -> [ShelfAlbum]
-  /// Up to `count` photos at random: of the user's timeline, of its favorites, or of an album.
+  /// What a widget may be set to: albums, Spaces and people. By default the albums.
+  func collections() async throws -> [ShelfCollection]
+  /// The signed-in account's key, for the shelf's header. By default none.
+  func account() async throws -> String?
+  /// What is known of a collection besides its photos. By default nothing.
+  func facts(_ key: ShelfKey) async throws -> ShelfFacts?
+  /// This phone's backup. By default not known.
+  func backup() async throws -> ShelfBackup?
+  /// Up to `count` photos at random: of the user's timeline, of its favorites, or of a collection.
   func random(_ key: ShelfKey, count: Int) async throws -> [ShelfCandidate]
   /// Today's memories' photos, in their order. Nil while today's memories are not known (the app has not looked yet).
   func memories(count: Int) async throws -> [ShelfCandidate]?
@@ -49,14 +69,25 @@ public protocol ShelfLibrary: Sendable {
   func picture(_ candidate: ShelfCandidate, side: Int) async throws -> CGImage
 }
 
+extension ShelfLibrary {
+  public func collections() async throws -> [ShelfCollection] { try await albums().map(ShelfCollection.init(album:)) }
+  public func account() async throws -> String? { nil }
+  public func facts(_ key: ShelfKey) async throws -> ShelfFacts? { nil }
+  public func backup() async throws -> ShelfBackup? { nil }
+}
+
 /// What may be on a home screen, which anyone who picks up the phone sees: never a locked or hidden photo, nothing in the
-/// trash, still images only, and outside an album the user chose only their own photos, in their timeline.
+/// trash, still images only, and outside a collection the user chose only their own photos, in their timeline
+/// (`specs/2026-12-15-native-widgets-design.md`, "What may be shown"; the matrix is `fixtures/widgets/rules.json`'s). Whether a
+/// photo is still in its collection (a Space left, a person hidden) is the library's answer, not these rules'.
 public enum ShelfRules {
   public static func allows(_ photo: ShelfCandidate, in key: ShelfKey) -> Bool {
     guard photo.isImage, !photo.isTrashed, let visibility = photo.visibility else { return false }
     switch key {
-    // An album shows what is in it, archived photos too, and those of whoever shares it.
-    case .album: return visibility == .timeline || visibility == .archive
+    // An album or a Space shows what is in it as its page does, archived photos too, and those of whoever shares it.
+    case .album, .space: return visibility == .timeline || visibility == .archive
+    // A person, as the People page shows them: their photos in the timeline, whoever's they are.
+    case .person, .spacePerson: return visibility == .timeline
     case .all, .memories: return visibility == .timeline && photo.isOwn
     case .favorites: return visibility == .timeline && photo.isOwn && photo.isFavorite
     }
@@ -87,28 +118,40 @@ public actor ShelfKeeper {
     self.now = now
   }
 
-  /// The albums of widgets that asked lately, most recent first, of those there are.
-  func wanted(_ albums: [ShelfAlbum]) -> [RemoteId] {
-    let known = Set(albums.map(\.id)), at = now()
-    return folder.wishes().filter { known.contains($0.key) && at - $0.value < bounds.wishAge }
-      .sorted { $0.value != $1.value ? $0.value > $1.value : $0.key.description < $1.key.description }
-      .prefix(bounds.albums).map(\.key)
+  /// The collections of widgets that asked lately, most recent first, of those there are.
+  func wanted(_ collections: [ShelfCollection]) -> [ShelfKey] {
+    let known = Set(collections.map(\.identity)), at = now()
+    return folder.wishes().filter { known.contains($0.key.identity) && at - $0.value < bounds.wishAge }
+      .sorted { $0.value != $1.value ? $0.value > $1.value : $0.key.identity < $1.key.identity }
+      .prefix(bounds.albums).compactMap(\.key.shelfKey)
   }
 
-  /// Whether an album a widget is set to has no photos prepared yet.
+  /// Whether a collection a widget is set to has no photos prepared yet.
   public func isWaiting() -> Bool {
     guard let shelf = folder.shelf() else { return false }
-    return wanted(shelf.albums).contains { shelf[.album($0)] == nil }
+    return wanted(shelf.collections).contains { shelf[$0] == nil }
   }
 
   public func prepare(_ library: some ShelfLibrary) async throws -> Prepared {
     let epoch = epoch, before = folder.shelf()
-    let albums = try await library.albums().prefix(bounds.listed).map {
-      ShelfAlbum(id: $0.id, name: String($0.name.prefix(bounds.nameLength)))
+    let collections = try await library.collections().filter { $0.source.family == $0.family }.prefix(bounds.listed).map {
+      var one = $0
+      one.name = String($0.name.prefix(bounds.nameLength))
+      return one
     }
-    var shelf = Shelf(writtenAt: now(), albums: albums)
+    var shelf = Shelf(writtenAt: now(), account: try await library.account(), collections: collections, backup: try await library.backup())
     var bytes = 0
-    for key in [ShelfKey.memories, .all, .favorites] + wanted(albums).map(ShelfKey.album) {
+    let wanted = wanted(collections)
+    for key in wanted {
+      if var facts = try await library.facts(key) {
+        // Its pictures are written with the sets' (Batch 1); until then, none is named.
+        facts.cover = nil
+        facts.recent = nil
+        facts.name = facts.name.map { String($0.prefix(bounds.nameLength)) }
+        shelf.facts[key.name] = facts
+      }
+    }
+    for key in [ShelfKey.memories, .all, .favorites] + wanted {
       try Task.checkCancellation()
       let fresh: [ShelfCandidate]
       if key == .memories {
@@ -195,7 +238,11 @@ public actor ShelfKeeper {
   private func put(_ candidate: ShelfCandidate, _ library: some ShelfLibrary, epoch: Int, budget: Int) async throws -> (ShelfPhoto, Int) {
     let name = Self.file(candidate)
     let link = candidate.memory.map(ShelfLink.memory) ?? .photo(candidate.id)
-    let photo = ShelfPhoto(id: candidate.id, file: name, caption: candidate.caption.map { String($0.prefix(bounds.nameLength)) }, link: link)
+    func cut(_ text: String?) -> String? { text.map { String($0.prefix(bounds.nameLength)) } }
+    let photo = ShelfPhoto(
+      id: candidate.id, file: name, caption: cut(candidate.caption), link: link, takenAt: candidate.takenAt, place: cut(candidate.place),
+      ownerName: cut(candidate.ownerName), memory: candidate.memoryFacts
+    )
     if folder.has(name) { return (photo, folder.size(name)) }
     let image = try await library.picture(candidate, side: bounds.side)
     guard let data = ShelfPictures.encode(image, bounds), data.count <= budget else { throw ShelfError.tooLarge }

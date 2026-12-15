@@ -197,6 +197,8 @@ private final class ShelfSource: ShelfLibrary {
     case .all, .memories: pick = .all
     case .favorites: pick = .favorites
     case let .album(id): pick = .album(id)
+    // Not listed as collections yet, so never wished for (Batch 1 writes them).
+    case .space, .person, .spacePerson: return []
     }
     return candidates(try await photos.random(pick, owner: session.account.userId, count: count))
   }
