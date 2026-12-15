@@ -216,8 +216,10 @@ fun LibraryPage(host: TabHost, model: LibraryModel, pictures: LibraryPictures, s
           if (adding && candidates.isNotEmpty()) {
             PinSheet(candidates, sources, pictures, { adding = false }) { route ->
               adding = false
-              model.pin(route)
               haptics.play(Haptic.Tick)
+              // Undone by its toast, as edit mode's other changes are (iOS: a step of the page's undo).
+              val name = candidates.firstOrNull { it.first == route }?.second.orEmpty()
+              model.pinUndoably(route)?.let { undoIt -> edit.toast(strings.get(S.library_pinned_toast, "name" to name), undoIt) }
             }
           } else if (adding) {
             adding = false

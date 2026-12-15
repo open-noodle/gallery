@@ -1619,6 +1619,7 @@
   "library_move_later": "後移",
   "library_pin_something": "釘選項目",
   "library_pinned": "已釘選",
+  "library_pinned_toast": "已釘選「{name}」",
   "library_place_on_page": "放到頁面上",
   "library_put_back_in_row": "放回「已釘選」列",
   "library_reset_message": "還原預設的區塊？已釘選的內容會回到「已釘選」列。",

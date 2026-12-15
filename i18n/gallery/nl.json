@@ -1608,6 +1608,7 @@
   "library_move_later": "Naar achteren",
   "library_pin_something": "Iets vastzetten",
   "library_pinned": "Vastgezet",
+  "library_pinned_toast": "{name} vastgezet",
   "library_place_on_page": "Op de pagina zetten",
   "library_put_back_in_row": "Terugzetten in de rij Vastgezet",
   "library_reset_message": "Standaardsecties herstellen? Vastgezette items gaan terug naar de rij Vastgezet.",

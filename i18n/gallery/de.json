@@ -1608,6 +1608,7 @@
   "library_move_later": "Nach hinten",
   "library_pin_something": "Etwas anheften",
   "library_pinned": "Angeheftet",
+  "library_pinned_toast": "{name} angeheftet",
   "library_place_on_page": "Auf die Seite legen",
   "library_put_back_in_row": "Zurück in die Reihe „Angeheftet“",
   "library_reset_message": "Standardbereiche wiederherstellen? Angeheftetes kommt zurück in die Reihe „Angeheftet“.",

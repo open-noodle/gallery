@@ -1606,6 +1606,7 @@
   "library_move_later": "Mover después",
   "library_pin_something": "Fijar algo",
   "library_pinned": "Fijados",
+  "library_pinned_toast": "Fijado: {name}",
   "library_place_on_page": "Poner en la página",
   "library_put_back_in_row": "Devolver a la fila Fijados",
   "library_reset_message": "¿Restablecer las secciones predeterminadas? Lo fijado vuelve a la fila Fijados.",

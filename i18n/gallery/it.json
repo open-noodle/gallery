@@ -1606,6 +1606,7 @@
   "library_move_later": "Sposta dopo",
   "library_pin_something": "Fissa qualcosa",
   "library_pinned": "Fissati",
+  "library_pinned_toast": "Fissato: {name}",
   "library_place_on_page": "Metti nella pagina",
   "library_put_back_in_row": "Rimetti nella riga Fissati",
   "library_reset_message": "Ripristinare le sezioni predefinite? Gli elementi fissati tornano nella riga Fissati.",

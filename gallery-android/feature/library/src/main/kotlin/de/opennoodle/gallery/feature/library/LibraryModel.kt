@@ -214,11 +214,22 @@ class LibraryModel(
   fun unpinUndoably(route: Route): () -> Unit {
     val was = settings.state.value
     unpin(route)
-    return {
-      settings.change {
-        it.copy(libraryPins = was.libraryPins, libraryPinsOf = was.libraryPinsOf, libraryLayout = was.libraryLayout, libraryLayoutOf = was.libraryLayoutOf)
-      }
-    }
+    return { restorePins(was) }
+  }
+
+  /**
+   * Pins [route] as [pin] does (Pin something in edit mode, iOS's `CollectionsEditing.add`); what it gives puts the pins and the page
+   * back as they were, a tile it placed included (the toast's Undo). Null where nothing was pinned.
+   */
+  fun pinUndoably(route: Route): (() -> Unit)? {
+    val was = settings.state.value
+    pin(route)
+    if (settings.state.value == was) return null
+    return { restorePins(was) }
+  }
+
+  private fun restorePins(was: AppSettings) = settings.change {
+    it.copy(libraryPins = was.libraryPins, libraryPinsOf = was.libraryPinsOf, libraryLayout = was.libraryLayout, libraryLayoutOf = was.libraryLayoutOf)
   }
 
   /** The pins and, where [route] was pinned or unpinned, the layout, in one change of the settings. */

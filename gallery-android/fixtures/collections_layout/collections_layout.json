@@ -2921,6 +2921,68 @@
           }
         }
       ]
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsEditingTests.swift > aPinIsNotPutBackInAHiddenRow",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1",
+              "P2"
+            ],
+            "hasSpaces": false,
+            "bar": [],
+            "ops": [
+              {
+                "op": "place",
+                "pin": "P2",
+                "at": 1
+              },
+              {
+                "op": "hide",
+                "id": "pinned"
+              },
+              {
+                "op": "putBack",
+                "pin": "P2",
+                "at": 0
+              },
+              {
+                "op": "storedHas",
+                "id": "pin:P2"
+              },
+              {
+                "op": "drawnFirst",
+                "count": 1
+              },
+              {
+                "op": "rowPins"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              null,
+              [
+                "P1",
+                "P2"
+              ],
+              true,
+              [
+                "pin:P2:tile"
+              ],
+              [
+                "P1"
+              ]
+            ]
+          }
+        }
+      ]
     }
   ]
 }

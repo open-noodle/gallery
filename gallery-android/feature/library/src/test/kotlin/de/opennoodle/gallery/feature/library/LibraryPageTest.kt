@@ -752,6 +752,42 @@ class LibraryPageTest {
     compose.onNodeWithTag("collections-done").assertExists()
   }
 
+  /**
+   * Given edit mode with the Pinned row hidden, when Videos is pinned from Pin something, then it lands as a tile at the start of the page,
+   * never out of sight, and its toast's Undo unpins it and takes its tile away, the row still hidden (iOS: one step of the page's undo).
+   */
+  @Test
+  fun `a pin added in edit mode is undone by its toast, its tile too`() {
+    everything()
+    val c = model.layoutContext(host.tabs, null)
+    model.setLayout(model.layout.value.hide(CollectionsWidgetId.Section(CollectionsSection.Pinned), c))
+    show()
+    scrollTo("collections-edit")
+    compose.onNodeWithTag("collections-edit").performClick()
+    scrollTo("collections-pin-something")
+    compose.onNodeWithTag("collections-pin-something").performClick()
+    compose.onNodeWithTag("candidate:${Route.Photos(PhotoList.Videos)}").performScrollTo().performClick()
+    compose.waitForIdle()
+    val videos = Pins.write(listOf(Route.Photos(PhotoList.Videos))).single()
+    assertEquals(CollectionsWidgetId.Pin(videos), model.layout.value.drawn(model.layoutContext(host.tabs, null)).first().id)
+    compose.onNodeWithText("Undo").performClick()
+    compose.waitForIdle()
+    assertTrue(Route.Photos(PhotoList.Videos) !in Pins.read(settings.state.value.libraryPins))
+    assertTrue("its tile gone with it", model.layout.value.drawn(model.layoutContext(host.tabs, null)).none { it.id is CollectionsWidgetId.Pin })
+    assertTrue("the row still hidden", CollectionsSection.Pinned.wire in model.layout.value.grid.hidden)
+  }
+
+  /** Given a pin on the page and the Pinned row hidden, then its menu does not offer to put it back there, where it would be out of sight. */
+  @Test
+  fun `a pin is not offered back into a hidden row`() {
+    everything()
+    val c = model.layoutContext(host.tabs, null)
+    model.setLayout(model.layout.value.place(favorites, 1, c).hide(CollectionsWidgetId.Section(CollectionsSection.Pinned), c))
+    show()
+    compose.onNodeWithTag("collections-pin:$favorites").performTouchInput { longClick() }
+    compose.onNodeWithTag("menu-put-back").assertDoesNotExist()
+  }
+
   /** Given edit mode, while a widget's handle is dragged, then a label says the size it will be; let go, the label goes. */
   @Test
   fun `a handle dragged shows the size it will be`() {

@@ -1608,6 +1608,7 @@
   "library_move_later": "Move later",
   "library_pin_something": "Pin something",
   "library_pinned": "Pinned",
+  "library_pinned_toast": "{name} pinned",
   "library_place_on_page": "Place on page",
   "library_put_back_in_row": "Put back in Pinned row",
   "library_reset_message": "Reset to the default sections? Pins go back to the Pinned row.",

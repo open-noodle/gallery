@@ -1606,6 +1606,7 @@
   "library_move_later": "Переместить дальше",
   "library_pin_something": "Закрепить что-нибудь",
   "library_pinned": "Закреплённые",
+  "library_pinned_toast": "Закреплено: {name}",
   "library_place_on_page": "Поместить на страницу",
   "library_put_back_in_row": "Вернуть в ряд «Закреплённые»",
   "library_reset_message": "Восстановить стандартные разделы? Закреплённое вернётся в ряд «Закреплённые».",

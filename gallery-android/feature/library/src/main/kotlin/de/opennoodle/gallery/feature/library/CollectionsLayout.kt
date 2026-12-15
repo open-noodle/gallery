@@ -312,7 +312,8 @@ data class CollectionsLayout(
    * the row's pin now at [index], or last past the row's end. Answers the layout and the new `libraryPins`.
    */
   fun putBack(pin: String, index: Int, c: CollectionsContext, columns: Int = 4): Pair<CollectionsLayout, List<String>> {
-    if (pin !in c.pins) return this to c.pins
+    // A hidden row would put the pin out of sight.
+    if (pin !in c.pins || hidesRow) return this to c.pins
     val next = withGrid(grid.remove(CollectionsWidgetId.Pin(pin), columns, isShown(c)))
     val row = next.rowPins(c).filter { it != pin }
     val pins = c.pins.filter { it != pin }.toMutableList()
@@ -321,13 +322,17 @@ data class CollectionsLayout(
     return next to pins
   }
 
+  /** The Pinned row is in Hidden: a pin is never left there, out of sight ([pinned], [putBack]). */
+  val hidesRow: Boolean get() = CollectionsSection.Pinned.wire in grid.hidden
+
   /**
    * After [pin] was pinned (it is in `c.pins`, at the end): with the Pinned row hidden, it lands as a tile at the start of the page, so
-   * that it is never out of sight. With the row shown, it is in the row and nothing changes here.
+   * that it is never out of sight. With the row shown, it is in the row and nothing changes here. Every way of pinning ends here:
+   * [LibraryModel.pin], and Pin something in edit mode.
    */
   fun pinned(pin: String, c: CollectionsContext, columns: Int = 4): CollectionsLayout {
     val id = CollectionsWidgetId.Pin(pin)
-    if (pin !in c.pins || CollectionsSection.Pinned.wire !in grid.hidden || grid.widgets.any { it.id == id.wire }) return this
+    if (pin !in c.pins || !hidesRow || grid.widgets.any { it.id == id.wire }) return this
     return withGrid(grid.insert(id, WidgetSize.Tile, 0, columns, isShown(c)))
   }
 

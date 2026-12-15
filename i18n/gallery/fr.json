@@ -1606,6 +1606,7 @@
   "library_move_later": "Déplacer vers l’arrière",
   "library_pin_something": "Épingler un élément",
   "library_pinned": "Épinglés",
+  "library_pinned_toast": "Épinglé : {name}",
   "library_place_on_page": "Placer sur la page",
   "library_put_back_in_row": "Remettre dans la rangée « Épinglés »",
   "library_reset_message": "Rétablir les sections par défaut ? Les éléments épinglés reviennent dans la rangée « Épinglés ».",

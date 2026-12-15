@@ -1609,6 +1609,7 @@
   "library_move_later": "Przesuń dalej",
   "library_pin_something": "Przypnij coś",
   "library_pinned": "Przypięte",
+  "library_pinned_toast": "Przypięto: {name}",
   "library_place_on_page": "Umieść na stronie",
   "library_put_back_in_row": "Przywróć do wiersza Przypięte",
   "library_reset_message": "Przywrócić domyślne sekcje? Przypięte elementy wrócą do wiersza Przypięte.",

@@ -260,7 +260,8 @@ private fun Menu(
     },
     onHide = { remove(id) },
     extra = {
-      if (id is CollectionsWidgetId.Pin) {
+      // Not into a hidden row, where it would be out of sight.
+      if (id is CollectionsWidgetId.Pin && !layout.hidesRow) {
         DropdownMenuItem({ Text(tr(S.library_put_back_in_row)) }, {
           onDismiss()
           model.putBack(id.text)
