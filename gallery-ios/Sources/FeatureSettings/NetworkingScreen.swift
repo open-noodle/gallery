@@ -157,6 +157,9 @@ struct NetworkingScreen: View {
 
   private var canReorder: Bool { isOn && settings.external.count > 1 }
 
+  /// A form greys out a disabled row's text, not that of a button with an icon.
+  private var actionStyle: AnyShapeStyle { isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary) }
+
   var body: some View {
     Form {
       Section(tr(S.current_server_address)) { CurrentAddress(link: current) }
@@ -235,6 +238,7 @@ struct NetworkingScreen: View {
         .accessibilityIdentifier("local-address")
       }
       Button(tr(S.use_current_connection), systemImage: "wifi") { Task { await useCurrent() } }
+        .foregroundStyle(actionStyle)
         .accessibilityIdentifier("use-current")
       if nameFailed { Notice(tr(S.get_wifiname_error), .problem) }
     } header: {
@@ -263,7 +267,9 @@ struct NetworkingScreen: View {
         let ids = offsets.map { settings.external[$0].id }
         Task { for id in ids { await addresses.removeExternal(id) } }
       }
-      Button(tr(S.add_endpoint), systemImage: "plus") { editing = .new }.accessibilityIdentifier("add-address")
+      Button(tr(S.add_endpoint), systemImage: "plus") { editing = .new }
+        .foregroundStyle(actionStyle)
+        .accessibilityIdentifier("add-address")
     } header: {
       Text(tr(S.external_network))
     } footer: {
