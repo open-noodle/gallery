@@ -466,4 +466,146 @@ class LibraryPageTest {
     compose.onNodeWithTag("pin:${Route.Album(id("trip"))}").assertIsDisplayed().performClick()
     assertEquals(listOf<Route>(Route.Album(id("trip"))), opened)
   }
+
+  // ---- edit mode (#1425, slice 10)
+
+  private fun album(name: String, n: Int) = Album(id(name), name, "", 0, 0, details(RowKey(0, n.toLong())), false, AlbumOrder.NewestFirst, n, null, null, null, null, false)
+
+  private fun section(s: CollectionsSection) = CollectionsWidgetId.Section(s)
+
+  /** Given the untouched page, when Edit page is tapped, then each widget has its −; when Done is tapped, then they go. */
+  @Test
+  fun `Edit page puts the page in edit mode, and Done takes it out`() {
+    everything()
+    show()
+    compose.onNodeWithTag("hide-people").assertDoesNotExist()
+    scrollTo("collections-edit")
+    compose.onNodeWithTag("collections-edit").performClick()
+    compose.onNodeWithTag("hide-people").assertExists()
+    compose.onNodeWithTag("collections-edit").assertDoesNotExist()
+    scrollTo("collections-done")
+    compose.onNodeWithTag("collections-done").performClick()
+    compose.onNodeWithTag("hide-people").assertDoesNotExist()
+  }
+
+  /** Given edit mode, when People's − is tapped, then People is not drawn, is stored hidden and listed under Hidden; its + brings it back. */
+  @Test
+  fun `a widget's minus hides it under Hidden, and its plus brings it back`() {
+    everything()
+    show()
+    scrollTo("collections-edit")
+    compose.onNodeWithTag("collections-edit").performClick()
+    compose.onNodeWithTag("hide-people").performClick()
+    compose.onNodeWithTag("shelf:people").assertDoesNotExist()
+    val c = model.layoutContext(host.tabs, null)
+    assertTrue(section(CollectionsSection.People) in model.layout.value.hiddenIds(c))
+    compose.onNodeWithText("People hidden").assertExists()
+    scrollTo("collections-restore-people")
+    compose.onNodeWithTag("collections-restore-people").performClick()
+    compose.waitForIdle()
+    assertTrue(section(CollectionsSection.People) !in model.layout.value.hiddenIds(c))
+    compose.onNodeWithTag("shelf:people").assertExists()
+  }
+
+  /** Given a changed layout, when Reset is confirmed, then the page is the untouched one; Undo brings the changed one back. */
+  @Test
+  fun `Reset asks first, then puts the page back, and Undo undoes it`() {
+    everything()
+    val c = model.layoutContext(host.tabs, null)
+    val changed = model.layout.value.hide(section(CollectionsSection.People), c)
+    model.setLayout(changed)
+    show()
+    scrollTo("collections-edit")
+    compose.onNodeWithTag("collections-edit").performClick()
+    scrollTo("collections-reset")
+    compose.onNodeWithTag("collections-reset").performClick()
+    assertTrue(model.layout.value.isSameArrangement(changed))
+    compose.onNodeWithTag("confirm").performClick()
+    compose.waitForIdle()
+    assertTrue(model.layout.value.isSameArrangement(CollectionsLayout.defaults))
+    compose.onNodeWithText("Undo").performClick()
+    compose.waitForIdle()
+    assertTrue(model.layout.value.isSameArrangement(changed))
+  }
+
+  /** Given twelve albums, when the Albums widget's menu makes it small, large, then extra large, then each size shows more of them. */
+  @Test
+  fun `a bigger size shows more albums, chosen from the widget's menu`() {
+    everything()
+    val list = MutableStateFlow((1..12).map { album("a$it", it) })
+    val views = CollectionsViews()
+    for (size in listOf(de.opennoodle.gallery.core.model.grid.WidgetSize.Small, de.opennoodle.gallery.core.model.grid.WidgetSize.Large, de.opennoodle.gallery.core.model.grid.WidgetSize.ExtraLarge)) {
+      views.register(CollectionsSection.Albums, size, albumsWidget(list, pictures, size))
+    }
+    slots = LibrarySlots(albums = albumsShelf(list, pictures), rows = slots.rows, views = views)
+    show()
+    fun shown() = compose.onAllNodes(SemanticsMatcher("album") { n -> n.config.getOrElseNullable(SemanticsProperties.TestTag) { null }?.startsWith("album:") == true }).fetchSemanticsNodes().size
+    val counts = listOf("small", "large", "xlarge").map { wire ->
+      compose.onNodeWithTag("collections-albums").performTouchInput { longClick() }
+      compose.onNodeWithTag("menu-size").performClick()
+      compose.onNodeWithTag("menu-size-$wire").performClick()
+      compose.waitForIdle()
+      assertEquals(wire, model.layout.value.grid.widgets.single { it.id == "albums" }.size)
+      shown()
+    }
+    assertEquals(counts.sorted().distinct(), counts)
+    assertEquals(12, counts.last())
+  }
+
+  /** Given edit mode, then a widget offers TalkBack the four moves and Hide, and says its size; a move is announced. */
+  @Test
+  fun `in edit mode TalkBack moves and hides a widget by actions`() {
+    everything()
+    show()
+    scrollTo("collections-edit")
+    compose.onNodeWithTag("collections-edit").performClick()
+    val people = compose.onNodeWithTag("collections-people")
+    val actions = people.fetchSemanticsNode().config[SemanticsActions.CustomActions]
+    assertEquals(listOf("Move earlier", "Move later", "Move to start", "Move to end", "Hide"), actions.map { it.label })
+    compose.runOnIdle { actions.first().action() }
+    compose.waitForIdle()
+    val c = model.layoutContext(host.tabs, null)
+    val order = model.layout.value.drawn(c).map { it.id }
+    assertTrue(order.indexOf(section(CollectionsSection.People)) < order.indexOf(section(CollectionsSection.RecentlyAdded)))
+  }
+
+  /** Given a pin in the row, when it is placed on the page, then it is a widget of the page and the row goes; Put back returns it. */
+  @Test
+  fun `a pin is placed on the page from edit mode and put back from its menu`() {
+    everything()
+    val favorites = Pins.write(listOf(Route.Photos(PhotoList.Favorites))).single()
+    show()
+    scrollTo("collections-edit")
+    compose.onNodeWithTag("collections-edit").performClick()
+    scrollTo("collections-place-$favorites")
+    compose.onNodeWithTag("collections-place-$favorites").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("collections-pin:$favorites").assertExists()
+    scrollTo("collections-done")
+    compose.onNodeWithTag("collections-done").performClick()
+    compose.onNodeWithTag("collections-pin:$favorites").performTouchInput { longClick() }
+    compose.onNodeWithTag("menu-put-back").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("collections-pin:$favorites").assertDoesNotExist()
+    compose.onNodeWithTag("pin:${Route.Photos(PhotoList.Favorites)}").assertExists()
+  }
+
+  /** Given a pin on the page in edit mode, when its − is tapped, then it is unpinned; Undo pins it on the page again. */
+  @Test
+  fun `a pin's minus unpins it, and Undo brings it back`() {
+    everything()
+    val favorites = Pins.write(listOf(Route.Photos(PhotoList.Favorites))).single()
+    val placed = model.layout.value.place(favorites, 1, model.layoutContext(host.tabs, null))
+    model.setLayout(placed)
+    show()
+    scrollTo("collections-edit")
+    compose.onNodeWithTag("collections-edit").performClick()
+    compose.onNodeWithTag("hide-pin:$favorites").performClick()
+    compose.waitForIdle()
+    assertTrue(Route.Photos(PhotoList.Favorites) !in Pins.read(settings.state.value.libraryPins))
+    compose.onNodeWithText("Undo").performClick()
+    compose.waitForIdle()
+    assertTrue(Route.Photos(PhotoList.Favorites) in Pins.read(settings.state.value.libraryPins))
+    compose.onNodeWithTag("collections-pin:$favorites").assertExists()
+  }
 }

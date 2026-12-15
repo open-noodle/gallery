@@ -79,6 +79,7 @@ object Registry {
     memories = LibraryShelf { MemoriesOnShelf(core, it) },
     rows = core.libraryRows,
     pins = listOf(collectionPins(core.collections.albums, core.collections.spaces)),
+    views = collectionsViews(core),
   )
 
   /** The dock's Search searches the page shown, or the Library. */

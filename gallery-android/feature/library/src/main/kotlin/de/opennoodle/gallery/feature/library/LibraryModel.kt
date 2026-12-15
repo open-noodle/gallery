@@ -147,6 +147,9 @@ class LibraryModel(
     }
   }
 
+  /** The untouched page (Reset): every pin back in the Pinned row, none unpinned. */
+  fun resetLayout() = setLayout(layout.value.reset())
+
   /** At the end of the row; with the Pinned row hidden, a tile at the start of the page instead, so that it is never out of sight. */
   fun pin(route: Route) = edit(route) { Pins.add(it, route) }
 
@@ -154,6 +157,27 @@ class LibraryModel(
   fun unpin(route: Route) = edit(route) { Pins.remove(it, route) }
 
   fun move(route: Route, by: Int) = edit(null) { Pins.move(it, route, by) }
+
+  /** A pin's widget off the page and the pin back at the end of the Pinned row ([text]: as `libraryPins` has it), in one change. */
+  fun putBack(text: String) {
+    val owner = ownerNow.value
+    settings.change { now ->
+      val texts = ownPinTexts(now, owner)
+      val (next, pins) = layoutOf(now, owner, texts).putBack(text, Int.MAX_VALUE, context(texts))
+      now.copy(libraryPins = pins, libraryPinsOf = owner, libraryLayout = next.toStore, libraryLayoutOf = owner)
+    }
+  }
+
+  /** Unpins [route]; what it gives puts the pins and the page back as they were (the toast's Undo), unknown pins too. */
+  fun unpinUndoably(route: Route): () -> Unit {
+    val was = settings.state.value
+    unpin(route)
+    return {
+      settings.change {
+        it.copy(libraryPins = was.libraryPins, libraryPinsOf = was.libraryPinsOf, libraryLayout = was.libraryLayout, libraryLayoutOf = was.libraryLayoutOf)
+      }
+    }
+  }
 
   /** The pins and, where [route] was pinned or unpinned, the layout, in one change of the settings. */
   private fun edit(route: Route?, change: (List<Route>) -> List<Route>) {

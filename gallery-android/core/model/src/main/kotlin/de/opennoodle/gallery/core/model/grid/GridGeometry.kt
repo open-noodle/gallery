@@ -7,24 +7,44 @@ package de.opennoodle.gallery.core.model.grid
  * A page's grid: [columns] sharing [width], rows [cell] high with [gap] between, but for the rows whose height [rowHeights] gives (a
  * band's, as it measured itself). Rows past the list are [cell] high.
  */
-data class GridGeometry(val width: Double, val columns: Int, val cell: Double, val gap: Double, val rowHeights: List<Double> = emptyList()) {
+data class GridGeometry(
+  val width: Double, val columns: Int, val cell: Double, val gap: Double, val rowHeights: List<Double> = emptyList(),
+  /** The page's own spacing of its rows and sides (the Collections page); null: the Filters page's uniform rows from the edge. */
+  val spacing: GridSpacing? = null,
+  /** With [spacing]: which of [rowHeights] are a band's. */
+  val rowIsBand: List<Boolean> = emptyList(),
+) {
   /** From one column, or one [cell]-high row, to the next. */
-  val pitchX: Double get() = (width + gap) / columns
+  val pitchX: Double get() = spacing?.let { (width - 2 * it.inset + gap) / columns } ?: ((width + gap) / columns)
   val pitchY: Double get() = cell + gap
 
   /** The same grid with the row heights [packed] makes: a band's row is [bandHeights]' height for it, every other row [cell]. */
   fun <ID : GridId> rows(packed: List<PackedGridItem<ID>>, bandHeights: Map<ID, Double>): GridGeometry {
-    if (bandHeights.isEmpty()) return this
-    val heights = MutableList(packed.maxOfOrNull { it.row + it.rows } ?: 0) { cell }
-    for (p in packed) if (p.isBand) heights[p.row] = bandHeights[p.id] ?: cell
-    return copy(rowHeights = heights)
+    if (spacing == null && bandHeights.isEmpty()) return this
+    val count = packed.maxOfOrNull { it.row + it.rows } ?: 0
+    val heights = MutableList(count) { cell }
+    val isBand = MutableList(count) { false }
+    for (p in packed) if (p.isBand) {
+      heights[p.row] = bandHeights[p.id] ?: cell
+      isBand[p.row] = true
+    }
+    return copy(rowHeights = heights, rowIsBand = if (spacing == null) emptyList() else isBand)
   }
 
   /** Where each row of [rowHeights] starts. Without other heights than [cell], exactly row × (cell + gap). */
   val rowTops: List<Double> get() = rowHeights.indices.map(::top)
 
   /** Where [row] starts: row × (cell + gap), lower by what each taller row above it adds. */
-  fun top(row: Int): Double = row * pitchY + taller(row)
+  fun top(row: Int): Double = if (spacing == null) row * pitchY + taller(row) else spacedTops(row)[row]
+
+  /** [GridSpacing]'s tops of the rows up to [row], those past the measured ones [cell] high and not bands. */
+  private fun spacedTops(row: Int): List<Double> {
+    val count = maxOf(row + 1, rowHeights.size)
+    return (spacing ?: GridSpacing(cell, gap, gap)).tops(List(count) { height(it) }, List(count) { it < rowIsBand.size && rowIsBand[it] })
+  }
+
+  /** How tall [row] is: its measured height, else a cell's. */
+  private fun height(row: Int): Double = if (row < rowHeights.size) rowHeights[row] else cell
 
   /** What the rows above [row] add to [cell] each. */
   private fun taller(row: Int): Double {
@@ -33,9 +53,17 @@ data class GridGeometry(val width: Double, val columns: Int, val cell: Double, v
     return extra
   }
 
-  fun origin(p: PackedGridItem<*>) = GridPoint(p.column * pitchX, top(p.row))
+  fun origin(p: PackedGridItem<*>): GridPoint {
+    val s = spacing ?: return GridPoint(p.column * pitchX, top(p.row))
+    return GridPoint(if (p.isBand) s.bandX else s.x(p.column, columns, width), top(p.row))
+  }
 
-  fun size(p: PackedGridItem<*>) = GridPoint(p.columns * pitchX - gap, p.rows * pitchY - gap + (taller(p.row + p.rows) - taller(p.row)))
+  fun size(p: PackedGridItem<*>): GridPoint {
+    val s = spacing ?: return GridPoint(p.columns * pitchX - gap, p.rows * pitchY - gap + (taller(p.row + p.rows) - taller(p.row)))
+    // As the grid places it: from its first row's top to its last row's bottom.
+    val last = p.row + p.rows - 1
+    return GridPoint(if (p.isBand) s.bandWidth(width) else s.width(p.columns, columns, width), top(last) + height(last) - top(p.row))
+  }
 
   fun centre(p: PackedGridItem<*>): GridPoint {
     val o = origin(p)

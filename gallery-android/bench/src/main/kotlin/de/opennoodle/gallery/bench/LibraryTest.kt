@@ -245,6 +245,25 @@ class LibraryTest(private val variant: String, private val server: Int) {
     tag("empty", 30_000)
   }
 
+  /** Taps [tag] until [shows] is there: a tap while the page still settles from a swipe only stops it. */
+  private fun tapFor(tag: String, shows: String) {
+    repeat(4) {
+      tap(tag)
+      if (device.wait(Until.findObject(By.res(shows)), 4_000) != null) return
+    }
+    tag(shows)
+  }
+
+  /** Scrolls back up until [tag] is in sight below the app bar. */
+  private fun scrollUpTo(tag: String) {
+    repeat(10) {
+      val bounds = device.findObject(By.res(tag))?.visibleBounds
+      if (bounds != null && bounds.top > device.displayHeight * .12) return
+      device.swipe(device.displayWidth / 2, (device.displayHeight * .35).toInt(), device.displayWidth / 2, (device.displayHeight * .7).toInt(), 20)
+      device.waitForIdle()
+    }
+  }
+
   private fun bounds(tag: String) = of(tag) { it.visibleBounds }
 
   /**
@@ -274,7 +293,9 @@ class LibraryTest(private val variant: String, private val server: Int) {
 
     // Pinned in the row, and still there after the process ended; the page is drawn as before.
     device.swipe(device.displayWidth / 2, device.displayHeight / 3, device.displayWidth / 2, device.displayHeight * 5 / 6, 10)
-    tap("add-pin")
+    tapFor("add-pin", "add-pin-sheet")
+    // Found by name: on a short screen it is below the sheet's fold.
+    of("pin-query") { it.text = "Videos" }
     tap("candidate:Photos(list=Videos)")
     tag("pin:Photos(list=Videos)")
     kill()
@@ -283,6 +304,79 @@ class LibraryTest(private val variant: String, private val server: Int) {
     tag("pin:Photos(list=Videos)")
     tag("add-pin")
     assertEquals("the same tiles", tiles.map { it.width() to it.height() }, listOf("Favorites", "Videos", "RecentlyAdded").map { bounds("quick:$it").let { b -> b.width() to b.height() } })
+  }
+
+  /**
+   * Edit mode of the Collections page (#1425, slice 10): Favorites made small from its menu is two cells wide; People hidden by its − is
+   * listed under Hidden; both still so after the process ended; Reset, confirmed, brings the untouched page back.
+   */
+  @Test
+  fun collectionsEditing() {
+    tap("tab:Library")
+    tag("quick:Favorites", 60_000)
+    val tile = bounds("collections-favorites")
+    of("collections-favorites") { it.longClick() }
+    tapFor("menu-size", "menu-size-small")
+    tap("menu-size-small")
+    device.wait(Until.gone(By.res("widget-menu")), TIMEOUT)
+    val small = bounds("collections-favorites")
+    assertTrue("two cells across: $tile $small", small.width() > tile.width() * 3 / 2 && small.height() > tile.height() * 3 / 2)
+
+    scrollTo("collections-edit")
+    tapFor("collections-edit", "collections-done")
+    scrollUpTo("hide-people")
+    tap("hide-people")
+    assertTrue("people gone", device.wait(Until.gone(By.res("collections-people")), TIMEOUT))
+    scrollTo("collections-restore-people")
+    tag("collections-restore-people")
+    scrollTo("collections-done")
+    tap("collections-done")
+    assertTrue("out of edit mode", device.wait(Until.gone(By.res("collections-done")), TIMEOUT))
+
+    kill()
+    launch()
+    tap("tab:Library")
+    tag("collections-favorites", 60_000)
+    assertEquals("still small", small.width() to small.height(), bounds("collections-favorites").let { it.width() to it.height() })
+    scrollTo("collections-edit")
+    tapFor("collections-edit", "collections-done")
+    scrollTo("collections-restore-people")
+    tag("collections-restore-people")
+    scrollTo("collections-reset")
+    tapFor("collections-reset", "confirm")
+    tap("confirm")
+    assertTrue("nothing hidden", device.wait(Until.gone(By.res("collections-restore-people")), TIMEOUT))
+    scrollTo("collections-done")
+    tap("collections-done")
+    device.swipe(device.displayWidth / 2, device.displayHeight / 3, device.displayWidth / 2, device.displayHeight * 5 / 6, 10)
+    device.swipe(device.displayWidth / 2, device.displayHeight / 3, device.displayWidth / 2, device.displayHeight * 5 / 6, 10)
+    assertEquals("a tile again", tile.width() to tile.height(), bounds("collections-favorites").let { it.width() to it.height() })
+    scrollTo("collections-people")
+    tag("collections-people")
+  }
+
+  /**
+   * Places at each size (#1425, slice 10), from its menu: small the clustered map; large and extra large a strip of it over the places,
+   * each a row. Pictures of each go to /data/local/tmp/gna-1425 for the contact sheet.
+   */
+  @Test
+  fun collectionsPlacesSizes() {
+    tap("tab:Library")
+    tag("quick:Favorites", 60_000)
+    shell("mkdir -p /data/local/tmp/gna-1425")
+    for (wire in listOf("small", "large", "xlarge")) {
+      scrollTo("collections-places")
+      of("collections-places") { it.longClick() }
+      tapFor("menu-size", "menu-size-$wire")
+      tap("menu-size-$wire")
+      device.wait(Until.gone(By.res("widget-menu")), TIMEOUT)
+      scrollUpTo("places-widget-map")
+      scrollTo("places-widget-map")
+      tag("places-widget-map")
+      if (wire != "small") assertNotNull("a place row", device.wait(Until.findObject(By.res(Pattern.compile("place:.*"))), TIMEOUT))
+      Thread.sleep(2_000)
+      shell("screencap -p /data/local/tmp/gna-1425/places-$wire.png")
+    }
   }
 
   companion object {

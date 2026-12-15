@@ -91,8 +91,9 @@ internal fun libraryViews(model: LibraryModel, pictures: LibraryPictures, slots:
   slots.people?.let { people -> views.register(CollectionsSection.People, WidgetSize.Medium) { Column(Modifier.padding(top = 18.dp)) { people.Shelf(it) } } }
   slots.places?.let { views.register(CollectionsSection.Places, WidgetSize.Medium, it) }
   slots.memories?.let { views.register(CollectionsSection.Memories, WidgetSize.Medium, it) }
-  for ((section, list) in QUICK_SECTIONS) {
-    views.register(section, WidgetSize.Tile) { scope -> QuickListTile(model, list, pictures) { scope.open(Route.Photos(list)) } }
+  // At every size a list is its tile, the cover grown to the size chosen.
+  for ((section, list) in QUICK_SECTIONS) for (size in CollectionsCatalogue.widget(section).sizes) {
+    views.register(section, size) { scope -> QuickListTile(model, list, pictures) { scope.open(Route.Photos(list)) } }
   }
   return views + slots.views
 }

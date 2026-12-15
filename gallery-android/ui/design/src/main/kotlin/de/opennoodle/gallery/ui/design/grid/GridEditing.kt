@@ -2,7 +2,7 @@ package de.opennoodle.gallery.ui.design.grid
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
-import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,6 +58,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -81,6 +82,8 @@ import de.opennoodle.gallery.core.model.grid.GridEntry
 import de.opennoodle.gallery.core.model.grid.GridGeometry
 import de.opennoodle.gallery.core.model.grid.GridId
 import de.opennoodle.gallery.core.model.grid.GridPoint
+import de.opennoodle.gallery.core.model.grid.GridSpacing
+import de.opennoodle.gallery.core.model.grid.PackedGridItem
 import de.opennoodle.gallery.core.model.grid.WidgetGridLayout
 import de.opennoodle.gallery.core.model.grid.WidgetSize
 import de.opennoodle.gallery.ui.design.components.Group
@@ -152,7 +155,7 @@ class EditGestures<ID : GridId>(private val density: Density, private val haptic
 
   /** The grid and the page, as laid out now (live). */
   var grid: LayoutCoordinates? = null
-  var scroll: ScrollState? = null
+  var scroll: ScrollableState? = null
   /** The scroll area, in the window. */
   var viewport: Rect = Rect.Zero
   var columns = 4
@@ -161,6 +164,12 @@ class EditGestures<ID : GridId>(private val density: Density, private val haptic
   var gap = 8.dp
   /** The empty room the grid leaves around its widgets, for the badges. */
   var inset = 0.dp
+  /**
+   * A page that spaces its rows and sides itself (the Collections page), in pixels: the grid then fills the box's whole width, and a
+   * band's row is as tall as [bandHeights] says. Null: the Filters page's uniform rows inside [inset].
+   */
+  var spacing: GridSpacing? = null
+  var bandHeights: Map<ID, Double> = emptyMap()
   /** What the page does with the outcome. */
   var dropped: (List<GridEntry<ID>>) -> Unit = {}
   var resized: (ID, WidgetSize) -> Unit = { _, _ -> }
@@ -171,10 +180,15 @@ class EditGestures<ID : GridId>(private val density: Density, private val haptic
   private fun px(dp: Dp) = with(density) { dp.toPx() }
 
   val geometry: GridGeometry
-    get() = GridGeometry(((grid?.size?.width ?: 0) - 2 * px(inset)).toDouble(), columns, px(cell).toDouble(), px(gap).toDouble())
+    get() = spacing?.let { GridGeometry((grid?.size?.width ?: 0).toDouble(), columns, it.cell, it.gap, spacing = it) }
+      ?: GridGeometry(((grid?.size?.width ?: 0) - 2 * px(inset)).toDouble(), columns, px(cell).toDouble(), px(gap).toDouble())
+
+  /** [geometry] with the rows [packed] makes. */
+  private fun geometry(packed: List<PackedGridItem<ID>>): GridGeometry = geometry.rows(packed, bandHeights)
 
   /** The first cell's top start in the window. */
-  val origin: Offset get() = grid?.takeIf { it.isAttached }?.localToRoot(Offset(px(inset), px(inset))) ?: Offset.Zero
+  val origin: Offset
+    get() = grid?.takeIf { it.isAttached }?.localToRoot(if (spacing != null) Offset.Zero else Offset(px(inset), px(inset))) ?: Offset.Zero
 
   /** The widgets as the page draws them now: the lifted order, or the size a handle is at. */
   fun entries(base: List<GridEntry<ID>>): List<GridEntry<ID>> {
@@ -185,9 +199,10 @@ class EditGestures<ID : GridId>(private val density: Density, private val haptic
 
   /** The widget under a point of the grid's box, in its pixels. */
   fun widgetAt(entries: List<GridEntry<ID>>, point: Offset): ID? {
-    val at = point - Offset(px(inset), px(inset))
-    val g = geometry
-    return WidgetGridLayout.pack(entries, columns).firstOrNull { p ->
+    val at = if (spacing != null) point else point - Offset(px(inset), px(inset))
+    val packed = WidgetGridLayout.pack(entries, columns)
+    val g = geometry(packed)
+    return packed.firstOrNull { p ->
       val o = g.origin(p)
       val s = g.size(p)
       at.x >= o.x && at.x <= o.x + s.x && at.y >= o.y && at.y <= o.y + s.y
@@ -199,8 +214,9 @@ class EditGestures<ID : GridId>(private val density: Density, private val haptic
   fun began(entries: List<GridEntry<ID>>, id: ID, finger: Offset) {
     if (isBusy) return
     val at = entries.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return
-    val g = geometry
-    val packed = WidgetGridLayout.pack(entries, columns)[at]
+    val all = WidgetGridLayout.pack(entries, columns)
+    val g = geometry(all)
+    val packed = all[at]
     val o = g.origin(packed)
     val s = g.size(packed)
     val grid = origin
@@ -221,7 +237,8 @@ class EditGestures<ID : GridId>(private val density: Density, private val haptic
     val now = lift ?: return
     if (now.landing != null) return
     val at = now.order.indexOfFirst { it.id == now.id }
-    val o = geometry.origin(WidgetGridLayout.pack(now.order, columns)[at])
+    val packed = WidgetGridLayout.pack(now.order, columns)
+    val o = geometry(packed).origin(packed[at])
     haptics.play(Haptic.End)
     lift = now.with(landing = origin + Offset(o.x.toFloat(), o.y.toFloat()) + now.grab)
   }
@@ -246,7 +263,7 @@ class EditGestures<ID : GridId>(private val density: Density, private val haptic
     val grid = origin
     val cx = l.finger.x - grid.x - l.grab.x + l.width / 2
     val cy = l.finger.y - grid.y - l.grab.y + l.height / 2
-    val distances = geometry.landedCentres(l.order, at).map { hypot(it.x - cx, it.y - cy) }
+    val distances = geometry.landedCentres(l.order, at, bandHeights).map { hypot(it.x - cx, it.y - cy) }
     if (!l.gap.update(distances, now)) return
     haptics.play(Haptic.FastTick)
     lift = l.with(order = WidgetGridLayout.inserting(l.order, at, l.gap.index))
@@ -592,7 +609,8 @@ fun <ID : GridId> WidgetMenu(
 ) {
   var sizes by remember(open) { mutableStateOf(false) }
   val widget = entry.id.grid
-  DropdownMenu(open, onDismiss, Modifier.testTag("widget-menu")) {
+  // A menu is a window of its own: its tags are ids for UiAutomator only when it says so.
+  DropdownMenu(open, onDismiss, Modifier.semantics { testTagsAsResourceId = true }.testTag("widget-menu")) {
     DropdownMenuItem({ Text(words.editPage) }, onEdit, Modifier.testTag("menu-edit"), leadingIcon = { Icon(Icons.Edit, null) })
     if (widget.sizes.size > 1) {
       DropdownMenuItem(

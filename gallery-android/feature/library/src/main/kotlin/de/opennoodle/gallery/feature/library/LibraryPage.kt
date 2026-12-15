@@ -1,5 +1,21 @@
 package de.opennoodle.gallery.feature.library
 
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import de.opennoodle.gallery.ui.design.components.ToastHost
+import de.opennoodle.gallery.ui.design.components.Group
+import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.grid.AddRow
+import de.opennoodle.gallery.ui.design.grid.EditHeading
+import de.opennoodle.gallery.ui.design.shell.BackLayer
+import de.opennoodle.gallery.ui.design.shell.OnBack
+import de.opennoodle.gallery.ui.design.strings.LocalStrings
+import kotlinx.coroutines.launch
 import de.opennoodle.gallery.ui.design.components.coverShadeBrush
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import java.text.NumberFormat
@@ -137,19 +153,75 @@ fun LibraryPage(host: TabHost, model: LibraryModel, pictures: LibraryPictures, s
     val allPlaced = row.isEmpty() && pins.isNotEmpty()
     val pinned = LibraryShelf { shelf -> PinnedRow(model, pictures, sources, rowFaces, allPlaced, shelf.open, shelf.isWide) }
     val views = libraryViews(model, pictures, slots, pinned)
+    // Edit mode (#1425): entered from a widget's menu or the Edit page button, left by Done, back, or a tap beside the widgets.
+    var editing by rememberSaveable { mutableStateOf(false) }
+    val toasts = remember { SnackbarHostState() }
+    val work = rememberCoroutineScope()
+    var announcement by remember { mutableStateOf("") }
+    val strings = LocalStrings.current
+    val undo = tr(S.undo)
+    val faceOf = faces.associate { (route, face) -> Pins.write(listOf(route)).single() to face }
+    val names: (CollectionsWidgetId) -> String = { id ->
+      when (id) {
+        is CollectionsWidgetId.Section -> strings.get(COLLECTIONS_KEYS[id.grid.name] ?: S.library_pinned)
+        is CollectionsWidgetId.Pin -> faceOf[id.text]?.label ?: strings.get(S.library_pinned)
+      }
+    }
+    val edit = CollectionsEdit(
+      editing, { editing = it }, list, { announcement = it },
+      { text, undoIt ->
+        work.launch {
+          toasts.currentSnackbarData?.dismiss()
+          if (toasts.showSnackbar(text, undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) undoIt()
+        }
+      },
+    )
+    OnBack(BackLayer.Editing, editing) { editing = false }
     LazyColumn(
       Modifier.fillMaxSize().foldsDock(host.dock, list).testTag("library"), list, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
       item("top") { Spacer(Modifier.height(host.room.top)) }
       item("grid") {
         Box(Modifier.widthIn(max = MOST_WIDE).fillMaxWidth()) {
-          CollectionsGrid(layout, context, views, scope, minOf(width, MOST_WIDE)) { _, _ -> }
+          EditableCollectionsGrid(model, layout, context, edit, minOf(width, MOST_WIDE), names) { id, size ->
+            when (id) {
+              is CollectionsWidgetId.Section -> (views.view(id.section, size) ?: views.view(id.section, CollectionsCatalogue.widget(id.section).defaultSize))?.Shelf(scope)
+              is CollectionsWidgetId.Pin -> PinWidget(faceOf[id.text], pictures, size) { Pins.read(listOf(id.text)).firstOrNull()?.let(scope.open) }
+            }
+          }
+        }
+      }
+      if (editing) item("edit-foot") {
+        Column(Modifier.widthIn(max = MOST_WIDE).fillMaxWidth()) {
+          // Pins of the row onto the page, each as a tile after the Pinned row.
+          val row = layout.rowPins(context).filter { it in faceOf }
+          if (row.isNotEmpty()) {
+            Column(Modifier.padding(horizontal = 14.dp)) {
+              EditHeading(tr(S.library_place_on_page))
+              Group {
+                for (text in row) AddRow(faceOf.getValue(text).label, "collections-place-$text", null, false, {
+                  val at = layout.drawn(context).indexOfFirst { it.id == CollectionsWidgetId.Section(CollectionsSection.Pinned) } + 1
+                  model.setLayout(layout.place(text, at, context))
+                })
+              }
+            }
+          }
+          CollectionsEditFoot(model, layout, context, names, edit)
+          Row(Modifier.fillMaxWidth().padding(16.dp), Arrangement.End) { QuietButton(tr(S.done), "collections-done") { editing = false } }
         }
       }
       // A page that is a place of the bar is not repeated here (iOS `LibraryRow.shown`).
       item("quiet") { QuietGroup(slots.rows, facts.isOnline, host.tabs.mapNotNullTo(HashSet()) { it.route }, host::open) }
+      if (!editing) item("edit") {
+        Row(Modifier.widthIn(max = MOST_WIDE).fillMaxWidth().padding(horizontal = 16.dp), Arrangement.End) {
+          QuietButton(tr(S.library_edit_page), "collections-edit") { editing = true }
+        }
+      }
       item("bottom") { Spacer(Modifier.height(host.room.bottom).testTag("bottom")) }
     }
+    ToastHost(toasts, Modifier.align(Alignment.BottomCenter).padding(bottom = host.room.bottom))
+    // TalkBack hears where a widget went.
+    Box(Modifier.size(1.dp).semantics { liveRegion = LiveRegionMode.Polite; contentDescription = announcement })
   }
 }
 
