@@ -89,7 +89,7 @@ object CollectionsLayoutRunner : SuiteRunner {
 
   override fun run(fn: String, input: JsonObject): JsonElement = when (fn) {
     "catalogue" -> buildJsonObject {
-      put("sections", strings(CollectionsCatalogue.sections.map { it.wire }))
+      put("sections", strings(CollectionsSection.entries.map { it.wire }))
       put("widgets", JsonObject(CollectionsCatalogue.widgets.associate { (id, w) -> id.wire to widget(w) } + ("pin:" to widget(CollectionsCatalogue.pin))))
     }
     "ids" -> buildJsonObject {

@@ -29,7 +29,10 @@ import kotlinx.serialization.json.intOrNull
 // of their own, where, and at what size. Ported from the iOS build's `FeatureLibrary/CollectionsLayout.swift`; the shared fixtures
 // (`fixtures/collections_layout`) hold both apps to the same answers.
 
-/** A section of the Collections page. Its [wire] name is what `libraryLayout` stores: renaming one loses its place in every saved layout. */
+/**
+ * A section of the Collections page, in the untouched page's order: the one list of sections ([entries]). Its [wire] name is what
+ * `libraryLayout` stores: renaming one loses its place in every saved layout.
+ */
 enum class CollectionsSection(val wire: String) {
   Pinned("pinned"),
   Albums("albums"),
@@ -77,14 +80,22 @@ sealed interface CollectionsWidgetId : GridId {
 }
 
 /**
- * The page's widgets, in the untouched page's order. A new section is an entry of [CollectionsSection], a line in [widget], its views
- * and its strings (see the spec's "Adding a section later").
+ * The page's widgets: each section's layout facts and where it is offered, in [CollectionsSection]'s order. A new section is an entry
+ * there, a branch in each `when` here, its views and its strings (the spec's "Adding a section").
  */
 object CollectionsCatalogue {
-  val sections: List<CollectionsSection> = CollectionsSection.entries
-
   /** Each section and its layout facts, for [CollectionsLayout.read]. */
-  val widgets: List<Pair<CollectionsWidgetId, GridWidget>> get() = sections.map { CollectionsWidgetId.Section(it) to widget(it) }
+  val widgets: List<Pair<CollectionsWidgetId, GridWidget>> get() = CollectionsSection.entries.map { CollectionsWidgetId.Section(it) to widget(it) }
+
+  /**
+   * Whether [section] is offered here: Spaces only where the server has them. One that is not is neither drawn nor listed in Hidden, and
+   * its stored entry keeps its place.
+   */
+  fun isAvailable(section: CollectionsSection, c: CollectionsContext): Boolean = when (section) {
+    CollectionsSection.Spaces -> c.hasSpaces
+    CollectionsSection.Pinned, CollectionsSection.Albums, CollectionsSection.Favorites, CollectionsSection.Videos,
+    CollectionsSection.RecentlyAdded, CollectionsSection.People, CollectionsSection.Places, CollectionsSection.Memories -> true
+  }
 
   /**
    * The default size of every section is a band that wraps today's shelf, measured at its own height, so the untouched page is
@@ -133,9 +144,6 @@ class CollectionsContext(
   /** Whether the bar shows the tab of Albums or Spaces: then, untouched, it is off the page but offered under Hidden. */
   val barShows: (CollectionsSection) -> Boolean = { false },
 ) {
-  /** Offered here: Spaces only where the server has them. */
-  fun isAvailable(section: CollectionsSection): Boolean = section != CollectionsSection.Spaces || hasSpaces
-
   companion object {
     /**
      * The Android rule, today's [leadShelf]: of an untouched Albums and Spaces, only the one that leads the Library is shown, Albums
@@ -222,7 +230,7 @@ data class CollectionsLayout(
     return { id ->
       when (id) {
         is CollectionsWidgetId.Pin -> id.text in pins && c.pinShown(id.text)
-        is CollectionsWidgetId.Section -> c.isAvailable(id.section) &&
+        is CollectionsWidgetId.Section -> CollectionsCatalogue.isAvailable(id.section, c) &&
           (!id.section.followsBar || id.section.wire in touched || c.untouchedShown(id.section))
       }
     }
@@ -242,7 +250,7 @@ data class CollectionsLayout(
 
   /** An Albums or Spaces the server has, not touched, off the page because the bar shows its tab. */
   private fun keptOffByBar(id: CollectionsWidgetId, c: CollectionsContext): Boolean =
-    id is CollectionsWidgetId.Section && id.section.followsBar && c.isAvailable(id.section) && id.section.wire !in touched &&
+    id is CollectionsWidgetId.Section && id.section.followsBar && CollectionsCatalogue.isAvailable(id.section, c) && id.section.wire !in touched &&
       c.barShows(id.section) && !c.untouchedShown(id.section)
 
   // ---- Editing

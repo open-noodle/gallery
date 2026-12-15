@@ -25,6 +25,6 @@ class CollectionsViews {
   }
 
   /** Each size the catalogue offers that has no view, in the catalogue's order: a section half-added. */
-  fun missing(sections: List<CollectionsSection> = CollectionsCatalogue.sections): List<Pair<CollectionsSection, WidgetSize>> =
+  fun missing(sections: List<CollectionsSection> = CollectionsSection.entries): List<Pair<CollectionsSection, WidgetSize>> =
     sections.flatMap { section -> CollectionsCatalogue.widget(section).sizes.filter { view(section, it) == null }.map { section to it } }
 }
