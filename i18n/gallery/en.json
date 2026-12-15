@@ -1597,7 +1597,7 @@
   "intent_view_in_app": "View in Immich",
   "ios_face_id_permission": "Opens your locked folder without typing its PIN.",
   "ios_local_network_permission": "Connects to your photo server when it is in your home network.",
-  "ios_location_permission": "Shows where you are on the map of your photos. Your location stays on this device.",
+  "ios_location_permission": "Shows where you are on the map of your photos, and reads the name of your Wi-Fi network to choose your server's address. Your location stays on this device.",
   "ios_photos_add_permission": "Saves the photos and videos you download to your photo library.",
   "ios_photos_permission": "Shows the photos on this device and backs up the albums you choose.",
   "last_activity": "Last activity",

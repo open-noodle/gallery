@@ -1597,7 +1597,7 @@
   "intent_view_in_app": "In Immich ansehen",
   "ios_face_id_permission": "Öffnet deinen gesperrten Ordner, ohne dass du die PIN eingeben musst.",
   "ios_local_network_permission": "Verbindet sich mit deinem Fotoserver, wenn er in deinem Heimnetz ist.",
-  "ios_location_permission": "Zeigt auf der Karte deiner Fotos, wo du bist. Dein Standort bleibt auf diesem Gerät.",
+  "ios_location_permission": "Zeigt auf der Karte deiner Fotos, wo du bist, und liest den Namen deines WLANs, um die Adresse deines Servers zu wählen. Dein Standort bleibt auf diesem Gerät.",
   "ios_photos_add_permission": "Sichert die Fotos und Videos, die du herunterlädst, in deiner Fotomediathek.",
   "ios_photos_permission": "Zeigt die Fotos auf diesem Gerät und sichert die Alben, die du auswählst.",
   "last_activity": "Letzte Aktivität",

@@ -1595,7 +1595,7 @@
   "intent_view_in_app": "Ver en Immich",
   "ios_face_id_permission": "Abre tu carpeta protegida sin escribir su PIN.",
   "ios_local_network_permission": "Se conecta a tu servidor de fotos cuando está en tu red doméstica.",
-  "ios_location_permission": "Muestra dónde estás en el mapa de tus fotos. Tu ubicación se queda en este dispositivo.",
+  "ios_location_permission": "Muestra dónde estás en el mapa de tus fotos y lee el nombre de tu red Wi-Fi para elegir la dirección de tu servidor. Tu ubicación se queda en este dispositivo.",
   "ios_photos_add_permission": "Guarda en tu fototeca las fotos y los vídeos que descargas.",
   "ios_photos_permission": "Muestra las fotos de este dispositivo y hace una copia de seguridad de los álbumes que elijas.",
   "last_activity": "Última actividad",

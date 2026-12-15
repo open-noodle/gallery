@@ -126,7 +126,8 @@ struct NetworkingScreen: View {
   @State private var settings: AddressSettings
   @State private var checks: [Int: AddressCheck] = [:]
   @State private var current: ServerLink?
-  @State private var permission = WifiPermission.notAsked
+  /// Nil until the system said: no notice, and no disclosure, from a guess.
+  @State private var permission: WifiPermission?
   @State private var editing: Editing?
   @State private var isDisclosing = false
   /// Only what the user asked for opens a question.
@@ -149,7 +150,12 @@ struct NetworkingScreen: View {
   }
 
   private var isOn: Bool { settings.enabled }
-  private var help: SwitchingHelp? { wifi == nil ? nil : SwitchingHelp(disclosed: settings.disclosed, permission: permission) }
+  private var help: SwitchingHelp? {
+    guard wifi != nil, let permission else { return nil }
+    return SwitchingHelp(disclosed: settings.disclosed, permission: permission)
+  }
+
+  private var canReorder: Bool { isOn && settings.external.count > 1 }
 
   var body: some View {
     Form {
@@ -160,6 +166,7 @@ struct NetworkingScreen: View {
     }
     #if os(iOS)
     .environment(\.editMode, $editMode)
+    .onChange(of: canReorder) { if !canReorder { editMode = .inactive } }
     #endif
     .formWidth()
     .pageColor()
@@ -167,8 +174,14 @@ struct NetworkingScreen: View {
     .inlineTitle()
     #if os(iOS)
     .toolbar {
-      if isOn, settings.external.count > 1 {
-        ToolbarItem(placement: .primaryAction) { EditButton().accessibilityIdentifier("reorder") }
+      if canReorder {
+        // EditButton would set the mode of the navigation, not of this form.
+        ToolbarItem(placement: .primaryAction) {
+          Button(tr(editMode.isEditing ? S.done : S.edit)) {
+            withAnimation { editMode = editMode.isEditing ? .inactive : .active }
+          }
+          .accessibilityIdentifier("reorder")
+        }
       }
     }
     #endif
@@ -210,19 +223,15 @@ struct NetworkingScreen: View {
 
   private var localSection: some View {
     Section {
-      Button { editing = .wifi } label: {
-        LabeledContent(tr(S.wifi_name), value: settings.wifi ?? tr(S.enter_wifi_name))
-      }
-      .foregroundStyle(.primary)
-      .accessibilityIdentifier("wifi-name")
+      Button { editing = .wifi } label: { ValueRow(title: tr(S.wifi_name), value: settings.wifi, hint: tr(S.enter_wifi_name)) }
+        .accessibilityIdentifier("wifi-name")
       if let local = settings.local {
         AddressRow(one: local, check: checks[local.id], onCheck: { check(local.id) }) { editing = .local }
           .accessibilityIdentifier("local-address")
       } else {
         Button { editing = .local } label: {
-          LabeledContent(tr(S.server_endpoint), value: tr(S.login_form_endpoint_hint))
+          ValueRow(title: tr(S.server_endpoint), value: nil, hint: tr(S.login_form_endpoint_hint))
         }
-        .foregroundStyle(.primary)
         .accessibilityIdentifier("local-address")
       }
       Button(tr(S.use_current_connection), systemImage: "wifi") { Task { await useCurrent() } }
@@ -241,14 +250,14 @@ struct NetworkingScreen: View {
       ForEach(Array(settings.external.enumerated()), id: \.element.id) { at, one in
         AddressRow(one: one, check: checks[one.id], onCheck: { check(one.id) }) { editing = .external(one.id) }
           .accessibilityIdentifier("address-\(at)")
-          .accessibilityAction(named: tr(S.settings_address_up)) { move(one.id, to: at - 1) }
-          .accessibilityAction(named: tr(S.settings_address_down)) { move(one.id, to: at + 1) }
+          .accessibilityActions {
+            if isOn, at > 0 { Button(tr(S.settings_address_up)) { move(one.id, to: at - 1) } }
+            if isOn, at < settings.external.count - 1 { Button(tr(S.settings_address_down)) { move(one.id, to: at + 1) } }
+          }
       }
       .onMove { from, to in
         guard let at = from.first else { return }
-        let id = settings.external[at].id
-        // As the list gives it, counted before the row left its place.
-        move(id, to: to > at ? to - 1 : to)
+        move(settings.external[at].id, to: Self.place(from: at, to: to))
       }
       .onDelete { offsets in
         let ids = offsets.map { settings.external[$0].id }
@@ -270,6 +279,7 @@ struct NetworkingScreen: View {
     case .wifi:
       TextSheet(title: S.wifi_name, value: settings.wifi ?? "", prompt: S.your_wifi_name, isAddress: false, isValid: { _ in true }) {
         await addresses.setWifi($0)
+        return true
       }
     case .local:
       TextSheet(
@@ -278,12 +288,16 @@ struct NetworkingScreen: View {
         onRemove: settings.local == nil ? nil : { await addresses.setLocal(nil) }
       ) {
         asking = nil
-        if let id = await addresses.setLocal($0) { check(id) }
+        guard let id = await addresses.setLocal($0) else { return false }
+        check(id)
+        return true
       }
     case .new:
       TextSheet(title: S.add_endpoint, value: "", prompt: S.login_form_endpoint_hint, isAddress: true, isValid: { addresses.addressOf($0) != nil }) {
         asking = nil
-        if let id = await addresses.addExternal($0) { check(id) }
+        guard let id = await addresses.addExternal($0) else { return false }
+        check(id)
+        return true
       }
     case let .external(id):
       if let one = settings.external.first(where: { $0.id == id }) {
@@ -293,8 +307,13 @@ struct NetworkingScreen: View {
           onRemove: { await addresses.removeExternal(id) }
         ) {
           asking = nil
-          if await addresses.changeExternal(id, $0) { check(id) }
+          guard await addresses.changeExternal(id, $0) else { return false }
+          check(id)
+          return true
         }
+      } else {
+        // Removed meanwhile, here or elsewhere.
+        Color.clear.onAppear { self.editing = nil }
       }
     }
   }
@@ -306,8 +325,9 @@ struct NetworkingScreen: View {
     return Question(id: asking, check: check)
   }
 
+  /// A redirect that was followed may lead to plain http, which is asked about in turn.
   private func answer(_ question: Question) {
-    asking = nil
+    asking = question.id
     Task { await addresses.check(question.id, yes: question.check) }
   }
 
@@ -315,6 +335,9 @@ struct NetworkingScreen: View {
     asking = id
     Task { await addresses.check(id, yes: nil) }
   }
+
+  /// Where a dragged row ends up: the list counts its target before the row left its place.
+  static func place(from: Int, to: Int) -> Int { to > from ? to - 1 : to }
 
   private func move(_ id: Int, to: Int) {
     guard to >= 0, to < settings.external.count else { return }
@@ -333,16 +356,21 @@ struct NetworkingScreen: View {
   /// What the app reads and why, then the system's question: consent is both.
   private func agree() async {
     guard let wifi else { return }
-    permission = await wifi.request()
-    if SwitchingHelp.agrees(permission) { await addresses.disclose() }
+    let now = await wifi.request()
+    permission = now
+    if SwitchingHelp.agrees(now) { await addresses.disclose() }
   }
 
   private func useCurrent() async {
-    guard settings.disclosed, SwitchingHelp.agrees(permission) else {
+    switch help?.action {
+    case .ask:
       isDisclosing = true
-      return
+    case .openSettings:
+      wifi?.openSettings()
+    case nil:
+      // Location Services off: the notice above says so.
+      if help == nil { nameFailed = await !addresses.useCurrent() }
     }
-    nameFailed = await !addresses.useCurrent()
   }
 }
 
@@ -418,15 +446,19 @@ private struct TextSheet: View {
   var headers: String?
   var connection: (any ConnectionSettings)?
   var onRemove: (() async -> Void)?
-  let onSave: (String) async -> Void
+  /// False where it could not be saved.
+  let onSave: (String) async -> Bool
   @State private var text: String
   @State private var isAskingToRemove = false
+  @State private var isSaving = false
+  @State private var failed = false
   @Environment(\.strings) private var tr
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.scenePhase) private var phase
 
   init(
     title: StringKey, value: String, prompt: StringKey, isAddress: Bool, isValid: @escaping (String) -> Bool, headers: String? = nil,
-    connection: (any ConnectionSettings)? = nil, onRemove: (() async -> Void)? = nil, onSave: @escaping (String) async -> Void
+    connection: (any ConnectionSettings)? = nil, onRemove: (() async -> Void)? = nil, onSave: @escaping (String) async -> Bool
   ) {
     self.title = title
     self.prompt = prompt
@@ -449,6 +481,7 @@ private struct TextSheet: View {
           PlainField(tr(title), text: $text, content: isAddress ? .address : .text, prompt: tr(prompt))
             .accessibilityIdentifier("dialog-text")
           if isAddress, !isBlank, !valid { Notice(tr(S.validate_endpoint_error), .problem) }
+          if failed { Notice(tr(S.connect_sign_in_not_saved), .problem) }
         }
         if let headers, let connection {
           Section {
@@ -472,11 +505,14 @@ private struct TextSheet: View {
       .inlineTitle()
       .toolbar {
         CancelButton { dismiss() }
-        ConfirmButton(tr(S.save), isEnabled: isAddress ? valid : true) {
+        ConfirmButton(tr(S.save), isEnabled: !isSaving && (isAddress ? valid : true)) {
           let typed = text
+          isSaving = true
           Task {
-            await onSave(typed)
-            dismiss()
+            let saved = await onSave(typed)
+            isSaving = false
+            failed = !saved
+            if saved { dismiss() }
           }
         }
       }
@@ -490,6 +526,8 @@ private struct TextSheet: View {
         Button(tr(S.cancel), role: .cancel) {}
       }
     }
+    // A typed proxy password is not in the app switcher's picture.
+    .opacity(phase == .active ? 1 : 0)
     .presentationDetents([.large])
   }
 }
@@ -520,4 +558,21 @@ private struct Asking: ViewModifier {
       }
     }
   }
+}
+
+/// A row that opens an editor: its title as text, the value in the secondary colour, and a hint fainter still while there is none.
+private struct ValueRow: View {
+  let title: String
+  let value: String?
+  let hint: String
+
+  var body: some View {
+    LabeledContent {
+      Text(value ?? hint).foregroundStyle(value == nil ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.secondary))
+    } label: {
+      Text(title).foregroundStyle(isEnabled ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+    }
+  }
+
+  @Environment(\.isEnabled) private var isEnabled
 }

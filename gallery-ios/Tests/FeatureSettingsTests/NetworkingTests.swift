@@ -83,4 +83,13 @@ struct NetworkingTests {
       #expect(there != english && there.contains("Noodle Gallery") && there.contains("iOS") && !there.contains("Android"), "\(code)")
     }
   }
+
+  @Test func aDraggedAddressLandsWhereItWasDropped() {
+    // Of a, b, c: a dropped after b; c dropped first; b dropped where it is.
+    #expect(NetworkingScreen.place(from: 0, to: 2) == 1)
+    #expect(NetworkingScreen.place(from: 2, to: 0) == 0)
+    #expect(NetworkingScreen.place(from: 1, to: 1) == 1)
+    #expect(NetworkingScreen.place(from: 1, to: 2) == 1)
+    #expect(NetworkingScreen.place(from: 0, to: 3) == 2)
+  }
 }

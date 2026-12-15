@@ -1608,7 +1608,7 @@
   "intent_view_in_app": "在 Immich 中檢視",
   "ios_face_id_permission": "無需輸入 PIN 碼即可開啟您已上鎖的資料夾。",
   "ios_local_network_permission": "當您的相片伺服器位於家用網路中時，連線至該伺服器。",
-  "ios_location_permission": "在您的相片地圖上顯示您所在的位置。您的位置資訊只會保留在此裝置上。",
+  "ios_location_permission": "在您的相片地圖上顯示您所在的位置，並讀取您的 Wi-Fi 網路名稱以選擇伺服器位址。您的位置資訊只會保留在此裝置上。",
   "ios_photos_add_permission": "將您下載的相片和影片儲存到您的相片圖庫。",
   "ios_photos_permission": "顯示此裝置上的相片，並備份您選擇的相簿。",
   "last_activity": "最近活動",

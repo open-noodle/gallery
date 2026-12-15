@@ -1597,7 +1597,7 @@
   "intent_view_in_app": "Bekijken in Immich",
   "ios_face_id_permission": "Opent je vergrendelde map zonder de pincode in te typen.",
   "ios_local_network_permission": "Maakt verbinding met je fotoserver als die in je thuisnetwerk staat.",
-  "ios_location_permission": "Toont waar je bent op de kaart van je foto's. Je locatie blijft op dit apparaat.",
+  "ios_location_permission": "Toont waar je bent op de kaart van je foto's en leest de naam van je wifinetwerk om het adres van je server te kiezen. Je locatie blijft op dit apparaat.",
   "ios_photos_add_permission": "Bewaart de foto's en video's die je downloadt in je fotobibliotheek.",
   "ios_photos_permission": "Toont de foto's op dit apparaat en maakt een back-up van de albums die je kiest.",
   "last_activity": "Laatste activiteit",

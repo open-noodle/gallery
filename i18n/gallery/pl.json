@@ -1598,7 +1598,7 @@
   "intent_view_in_app": "Wyświetl w Immich",
   "ios_face_id_permission": "Otwiera Twój zablokowany folder bez wpisywania kodu PIN.",
   "ios_local_network_permission": "Łączy się z Twoim serwerem zdjęć, gdy znajduje się on w sieci domowej.",
-  "ios_location_permission": "Pokazuje, gdzie jesteś, na mapie Twoich zdjęć. Twoja lokalizacja pozostaje na tym urządzeniu.",
+  "ios_location_permission": "Pokazuje, gdzie jesteś, na mapie Twoich zdjęć i odczytuje nazwę Twojej sieci Wi-Fi, aby wybrać adres Twojego serwera. Twoja lokalizacja pozostaje na tym urządzeniu.",
   "ios_photos_add_permission": "Zapisuje pobrane zdjęcia i filmy w Twojej bibliotece zdjęć.",
   "ios_photos_permission": "Pokazuje zdjęcia z tego urządzenia i tworzy kopię zapasową wybranych albumów.",
   "last_activity": "Ostatnia aktywność",
