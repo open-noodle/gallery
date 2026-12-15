@@ -135,6 +135,7 @@ internal fun widgetOf(kind: WidgetKind): GlanceAppWidget = when (kind) {
   WidgetKind.Memories -> MemoriesWidget()
   WidgetKind.Pulse -> PulseWidget()
   WidgetKind.Backup -> BackupWidget()
+  WidgetKind.Mosaic -> MosaicWidget()
 }
 
 /** What a photo frame's button runs. */

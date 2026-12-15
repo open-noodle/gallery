@@ -115,6 +115,13 @@ internal fun WidgetSettings.amongSpaces(state: ConfigureState.Ready): WidgetSett
   else -> copy(choice = PhotoChoice.Spaces)
 }
 
+/** A mosaic's: an album or a Space that is listed, or one of a list not read yet; anything else is no choice yet. */
+internal fun WidgetSettings.amongCollections(state: ConfigureState.Ready): WidgetSettings? = when (val chosen = choice) {
+  is PhotoChoice.Album -> takeIf { state.albums.any { it.choice == chosen } }
+  is PhotoChoice.Space -> takeIf { state.spaces == null || state.spaces.any { it.choice == chosen } }
+  else -> null
+}
+
 /** Whether [row] is found by [query], whatever its case and accents, by its name or its Space's. */
 internal fun ChoiceRow.matches(query: String): Boolean {
   val wanted = fold(query)
@@ -131,7 +138,12 @@ internal fun ConfigureScreen(
   state: ConfigureState, settings: WidgetSettings, onChange: (WidgetSettings) -> Unit, onDone: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier,
   kind: WidgetKind = WidgetKind.Random,
 ) {
-  LargePage(tr(if (kind == WidgetKind.Pulse) S.widget_pulse_title else S.widget_photo_frame_title), onBack, modifier.semantics { testTagsAsResourceId = true }) {
+  val title = when (kind) {
+    WidgetKind.Pulse -> S.widget_pulse_title
+    WidgetKind.Mosaic -> S.widget_mosaic_title
+    else -> S.widget_photo_frame_title
+  }
+  LargePage(tr(title), onBack, modifier.semantics { testTagsAsResourceId = true }) {
     Column(
       Modifier.padding(top = largePageTop()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
       horizontalAlignment = Alignment.CenterHorizontally,
@@ -146,8 +158,11 @@ internal fun ConfigureScreen(
           MainButton(tr(S.done), onDone, Modifier.testTag("done"))
         }
         is ConfigureState.Ready ->
-          if (kind == WidgetKind.Pulse) Spaces(state, settings.amongSpaces(state), onChange, onDone, Modifier.page().weight(1f))
-          else Ready(state, settings.among(state), onChange, onDone, Modifier.page().weight(1f))
+          when (kind) {
+            WidgetKind.Pulse -> Spaces(state, settings.amongSpaces(state), onChange, onDone, Modifier.page().weight(1f))
+            WidgetKind.Mosaic -> Collections(state, settings.amongCollections(state), onChange, onDone, Modifier.page().weight(1f))
+            else -> Ready(state, settings.among(state), onChange, onDone, Modifier.page().weight(1f))
+          }
       }
     }
   }
@@ -199,6 +214,30 @@ private fun Ready(state: ConfigureState.Ready, settings: WidgetSettings, onChang
     }
   }
   MainButton(tr(S.save), onDone, Modifier.page().padding(horizontal = 24.dp, vertical = 12.dp).testTag("done"))
+}
+
+/** Albums, then Spaces, each a section, found by a search; saved once one is chosen. [settings] null: none is yet. */
+@Composable
+private fun Collections(state: ConfigureState.Ready, settings: WidgetSettings?, onChange: (WidgetSettings) -> Unit, onDone: () -> Unit, modifier: Modifier) {
+  var query by rememberSaveable { mutableStateOf("") }
+  val sections = listOf("albums" to tr(S.albums) to state.albums, "spaces" to tr(S.spaces) to state.spaces.orEmpty())
+    .map { (head, rows) -> head to rows.filter { it.matches(query) } }.filter { (_, rows) -> rows.isNotEmpty() }
+  LazyColumn(modifier.testTag("choices").selectableGroup()) {
+    item("search") {
+      OutlinedTextField(
+        query, { query = it }, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp).testTag("search"), singleLine = true,
+        placeholder = { Text(tr(S.search)) }, leadingIcon = { Icon(Icons.Search, null) }, shape = CircleShape,
+      )
+    }
+    for ((head, rows) in sections) {
+      val (key, title) = head
+      item("heading-$key") { GroupHeading(title, Modifier.padding(start = 18.dp, end = 24.dp)) }
+      items(rows, { "$key:${it.choice.source.identity}" }) { row ->
+        Choice(row.name, null, settings?.choice == row.choice, row.tag) { onChange((settings ?: WidgetSettings()).copy(choice = row.choice)) }
+      }
+    }
+  }
+  MainButton(tr(S.save), onDone, Modifier.page().padding(horizontal = 24.dp, vertical = 12.dp).testTag("done"), enabled = settings != null)
 }
 
 /** All Spaces, then each, found by a search. */

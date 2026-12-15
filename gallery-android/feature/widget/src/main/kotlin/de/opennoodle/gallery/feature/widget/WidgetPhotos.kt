@@ -8,6 +8,7 @@ import de.opennoodle.gallery.core.api.TileFlags
 import de.opennoodle.gallery.core.api.TimelinePort
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.TimelineSource
+import de.opennoodle.gallery.core.api.TimelineOrder
 import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
@@ -23,12 +24,32 @@ interface WidgetPhotos {
 
   /** Those of [assets] that are here. */
   suspend fun among(assets: Collection<RemoteId>): List<AssetDetails>
+
+  /**
+   * Still photos of an album or a Space, at most [count], newest added first: of its most recently taken [NEWEST_AMONG], as many as one
+   * look reads, so a photo taken long ago and added today may be missed. Only those the server has.
+   */
+  suspend fun newest(choice: PhotoChoice, count: Int): List<AssetDetails>
+
+  companion object {
+    const val NEWEST_AMONG = 200
+  }
 }
 
 /** From what was synced, so that a widget changes without the server too. */
 internal class TimelinePhotos(private val timelines: TimelinePort, private val random: Random = Random) : WidgetPhotos {
   override suspend fun random(choice: PhotoChoice, count: Int): List<AssetDetails> = choice.scope?.let { scope ->
     read(scope) { source, index -> details(source, sample(index, count)).filter { it.kind == AssetKind.Image } }
+  }.orEmpty()
+
+  override suspend fun newest(choice: PhotoChoice, count: Int): List<AssetDetails> = choice.scope?.let { scope ->
+    read(scope) { source, index ->
+      val newestFirst = index.order == TimelineOrder.NewestFirst
+      val positions = (0 until index.size).let { if (newestFirst) it else it.reversed() }.asSequence()
+        .filter { index.flags[it] and (TileFlags.ON_SERVER or TileFlags.VIDEO) == TileFlags.ON_SERVER }.take(WidgetPhotos.NEWEST_AMONG).toList()
+      details(source, positions.map(index::key)).filter { it.kind == AssetKind.Image }
+        .sortedWith(compareByDescending<AssetDetails> { it.uploadedAt ?: it.createdAt }.thenBy { "${it.ref.remote}" }).take(count)
+    }
   }.orEmpty()
 
   override suspend fun among(assets: Collection<RemoteId>): List<AssetDetails> {

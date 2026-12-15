@@ -25,6 +25,9 @@ enum class StatusMessage(val key: String) {
   PhotosWaiting("widget_photos_waiting"),
   NoSpaces("spaces_empty_title"),
   BackupWaiting("widget_backup_open_app"),
+  AlbumMissing("widget_album_missing"),
+  AlbumEmpty("widget_album_empty"),
+  SpaceEmpty("widget_space_empty"),
 }
 
 /**

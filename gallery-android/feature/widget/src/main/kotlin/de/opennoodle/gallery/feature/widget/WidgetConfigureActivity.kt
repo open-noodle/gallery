@@ -34,7 +34,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
-/** What the launcher opens for a photo frame or a Space pulse, when it is added and from its menu. */
+/** What the launcher opens for a photo frame, a Space pulse or a mosaic, when it is added and from its menu. */
 class WidgetConfigureActivity : ComponentActivity() {
   override fun attachBaseContext(base: Context) = super.attachBaseContext((base.applicationContext as? WidgetHost)?.localized(base) ?: base)
 
@@ -45,7 +45,7 @@ class WidgetConfigureActivity : ComponentActivity() {
     // Whoever leaves by going back has added nothing.
     result(id, Activity.RESULT_CANCELED)
     // Any app may start it, and for a widget that is not ours there is nothing to set.
-    val kind = boundWidgets(this)[id]?.takeIf { it == WidgetKind.Random || it == WidgetKind.Pulse } ?: return finish()
+    val kind = boundWidgets(this)[id]?.takeIf { it == WidgetKind.Random || it == WidgetKind.Pulse || it == WidgetKind.Mosaic } ?: return finish()
     setContent {
       val widgets by produceState<Result<Widgets>?>(null) {
         value = try {
@@ -93,7 +93,13 @@ class WidgetConfigureActivity : ComponentActivity() {
         if (!saving) {
           saving = true
           scope.launch {
-            widgets.set(id, if (kind == WidgetKind.Pulse && state is ConfigureState.Ready) settings.amongSpaces(state) else settings)
+            val kept = when {
+              state !is ConfigureState.Ready -> settings
+              kind == WidgetKind.Pulse -> settings.amongSpaces(state)
+              kind == WidgetKind.Mosaic -> settings.amongCollections(state) ?: return@launch run { saving = false }
+              else -> settings
+            }
+            widgets.set(id, kept)
             result(id, Activity.RESULT_OK)
             finish()
           }

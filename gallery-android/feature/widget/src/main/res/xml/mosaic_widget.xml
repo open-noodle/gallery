@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn when the app writes the shelf (a sync, a background run), never by updatePeriodMillis, which would wake the phone. An album or a
+     Space must be chosen first: there is nothing to show without one. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:configure="de.opennoodle.gallery.feature.widget.WidgetConfigureActivity"
+  android:description="@string/widget_mosaic_description"
+  android:initialLayout="@layout/widget_loading"
+  android:minHeight="110dp"
+  android:minResizeHeight="110dp"
+  android:minResizeWidth="110dp"
+  android:minWidth="110dp"
+  android:previewImage="@drawable/widget_preview_mosaic"
+  android:previewLayout="@layout/widget_preview_mosaic"
+  android:resizeMode="horizontal|vertical"
+  android:targetCellHeight="2"
+  android:targetCellWidth="2"
+  android:updatePeriodMillis="0"
+  android:widgetCategory="home_screen"
+  android:widgetFeatures="reconfigurable"
+  tools:targetApi="31" />
