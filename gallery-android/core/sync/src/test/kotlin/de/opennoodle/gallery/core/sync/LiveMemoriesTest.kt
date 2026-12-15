@@ -30,6 +30,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -153,13 +154,13 @@ class LiveMemoriesTest {
   @Test
   fun `a favorite shows, and a sync that changes nothing of it says nothing`() = world {
     lists.lane.current.value = ServerListState(ServerLane(today.toEpochDay(), listOf(said("one", "mine"))), 1)
-    val seen = CopyOnWriteArrayList<List<Memory>?>()
-    val job = rig.scope.launch { memories.lane.collect { seen += it } }
-    laneIs("one")
-    val before = seen.filterNotNull().size
+    val seen = MutableStateFlow(emptyList<List<Memory>?>())
+    val job = rig.scope.launch { memories.lane.collect { lane -> seen.update { it + listOf(lane) } } }
+    // Counted once this collector has the lane: another's seeing it says nothing of when this one does.
+    val before = seen.first { it.lastOrNull()?.map { memory -> memory.id } == listOf(id("one")) }.count { it != null }
     rig.db.write(urgent = true) { execute("UPDATE remote_asset SET duration_ms = duration_ms") }
     delay(300)
-    assertEquals(before, seen.filterNotNull().size)
+    assertEquals(before, seen.value.count { it != null })
     rig.db.write(urgent = true) { setFavorite(id("mine"), true) }
     memories.lane.first { it!!.single().cover.details.isFavorite }
     job.cancel()
