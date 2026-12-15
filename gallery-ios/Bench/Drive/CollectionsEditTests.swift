@@ -131,18 +131,12 @@ final class CollectionsEditTests: XCTestCase {
     XCTAssertEqual(handle.value as? String, "Tile, 1 by 1", "a pin lands on the page as a tile")
     shot("edit-2-placed")
 
-    // Small: the handle's taps step through the sizes. On the iPad simulator a handle takes no taps (the card's hold gets
-    // them, as in FiltersEditTests.testAHandleDraggedOutAndBack there), so the iPad only notes the size and the rest of the
-    // flow checks whatever size the tile has.
+    // Small: the handle's taps step through the sizes.
     for _ in 0..<3 where handle.value as? String != "Small, 2 by 2" {
       handle.tap()
       settleScreen(1)
     }
-    if UIDevice.current.userInterfaceIdiom == .pad {
-      XCTContext.runActivity(named: "iPad: the tile is \(handle.value as? String ?? "?") (handle taps not taken)") { _ in }
-    } else {
-      XCTAssertEqual(handle.value as? String, "Small, 2 by 2")
-    }
+    XCTAssertEqual(handle.value as? String, "Small, 2 by 2")
     let size = handle.value as? String
     shot("edit-3-small")
 

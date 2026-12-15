@@ -286,6 +286,11 @@ public struct GridCards<Layout: GridHolder, Card: View, Menu: View, Actions: Vie
           if widget.sizes.count > 1 {
             EditBadge(isHandle: true)
               .offset(x: offset, y: offset)
+              // On the iPad, a view whose only gesture is a UIKit recognizer does not get the touch: SwiftUI never makes the
+              // handle's recognizer, and the touch goes to what lies under it (the card, or a neighbour's −). A gesture of
+              // SwiftUI's own makes the handle the touch's target, and its tracker then gets it as on the phone, which does
+              // the work; this tap does nothing.
+              .onTapGesture {}
               .gesture(HoldTracker(hold: 0, slop: .greatestFiniteMagnitude, isEnabled: true) { phase, at in
                 handle(entry, phase, at)
               })
