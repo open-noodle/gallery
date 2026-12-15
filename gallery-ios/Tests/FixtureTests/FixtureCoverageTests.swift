@@ -26,6 +26,7 @@ struct FixtureCoverageTests {
     Runner(file: "widgets/shelf.json", test: "WidgetFixtureTests", functions: ["read", "link"], tags: []),
     Runner(file: "widgets/plans.json", test: "WidgetFixtureTests", functions: ["plan"], tags: []),
     Runner(file: "widgets/frame.json", test: "WidgetFixtureTests", functions: ["frame", "step"], tags: []),
+    Runner(file: "widgets/memories.json", test: "WidgetFixtureTests", functions: ["memories"], tags: []),
   ]
 
   /// Not run in Swift yet: the slice that will, and the tags it will have to handle. When it does, its line moves to
@@ -36,7 +37,6 @@ struct FixtureCoverageTests {
   }
 
   static let pending: [String: Pending] = [
-    "widgets/memories.json": Pending(slice: "B1-2 On this day", tags: []),
     // Written by the Android app's slices; the iOS search and backup cover the same ground with their own tests until
     // their runners are written.
     "backup/flutter_queries.json": Pending(slice: "Android fixtures in Swift (backup queries)", tags: []),

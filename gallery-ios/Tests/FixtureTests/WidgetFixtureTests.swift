@@ -7,7 +7,7 @@ import Testing
 /// The widgets' shared fixtures (`gallery-android/fixtures/widgets`): source identities, what may be shown, the shelf as a widget
 /// reads it, and the timelines it makes. Formats: that folder's README, "Widgets".
 struct WidgetFixtureTests {
-  static let files = ["identities", "rules", "shelf", "plans", "frame"]
+  static let files = ["identities", "rules", "shelf", "plans", "frame", "memories"]
 
   struct Replay: @unchecked Sendable, CustomTestStringConvertible {
     let suite: Fixtures.Suite
@@ -83,6 +83,14 @@ struct WidgetFixtureTests {
             (input["caption"] as? String).map { WidgetCaptionMode(rawValue: $0)! }, showAlbumName: input["showName"] as? Bool ?? false
           ),
           size: HomeWidgetSize(family: input["family"] as! String), shelf: contents, pixels: CGSize(width: 510, height: 510),
+          now: date(input["now"]), state: widgetState(input["state"])
+        )
+        return Self.plan(plan, rich: true)
+      }
+    case "memories":
+      return try withShelf(input) { contents in
+        let plan = WidgetPlanner.onThisDay(
+          shelf: contents, size: HomeWidgetSize(family: input["family"] as! String), pixels: CGSize(width: 510, height: 510),
           now: date(input["now"]), state: widgetState(input["state"])
         )
         return Self.plan(plan, rich: true)
