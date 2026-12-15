@@ -213,7 +213,8 @@ final class CollectionsEditTests: XCTestCase {
       XCTAssertNotNil(Self.find("hide-" + band, in: seen), "\(band)'s −")
       for badge in ["resize-" + band, "hide-" + band] {
         guard let touch = Self.find(badge, in: seen)?.frame else { continue }
-        let drawn = CGRect(x: touch.midX - 11, y: touch.midY - 11, width: 22, height: 22).insetBy(dx: 1, dy: 1)
+        // Drawn in the middle of the 44-point square at the corner of what it takes: a handle takes more, further in.
+        let drawn = CGRect(x: touch.maxX - 33, y: touch.maxY - 33, width: 22, height: 22).insetBy(dx: 1, dy: 1)
         for item in shown where item.frame.intersects(drawn) {
           XCTFail("\(badge) \(drawn) is drawn over \(item.label) \(item.frame)")
         }
@@ -299,6 +300,52 @@ final class CollectionsEditTests: XCTestCase {
     XCTAssertEqual(handle.value as? String, "Large, 4 by 4", "and back up")
 
     // Today's page again, for the next test.
+    reach("collections-reset").tap()
+    let confirm = app.buttons["Reset Layout"].firstMatch
+    XCTAssertTrue(confirm.waitToExist(timeout: 5), "Reset asks first")
+    confirm.tap()
+    settleScreen(1)
+    id("collections-done").tap()
+  }
+
+  /// Given People at large in edit mode, when its handle is tapped 30 points up and to the left of its middle (outside the
+  /// 44-point square it once had, inside the 60 it has now), then the size steps; 60 points in, on People itself, it does
+  /// not. Reset then leaves today's page for the next test.
+  func testTheHandleTakesATapFurtherIntoItsWidget() throws {
+    let server = try server()
+    var settings = Self.kept() ?? ["whatsNewSeen": "99.0.0"]
+    settings["libraryLayout"] =
+      #"{"hidden":[],"touched":[],"v":1,"widgets":[{"id":"pinned","size":"row"},{"id":"albums","size":"medium"},"#
+      + #"{"id":"spaces","size":"medium"},{"id":"quick","size":"row"},{"id":"people","size":"large"},"#
+      + #"{"id":"places","size":"medium"},{"id":"memories","size":"medium"}]}"#
+    settings["libraryLayoutOf"] = nil
+    let json = String(decoding: try JSONSerialization.data(withJSONObject: settings), as: UTF8.self)
+    let quoted = "\"" + json.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+    app.launchArguments = ["-settings", quoted]
+    app.launchWhole()
+    signIn(server)
+    tab("Albums")
+    tab("Spaces")
+    tab("Collections")
+    let edit = id("collections-edit")
+    XCTAssertTrue(edit.waitToExist(timeout: 15), "Edit beside the account's picture")
+    edit.tap()
+    XCTAssertTrue(id("collections-done").waitToExist(timeout: 5), "in edit mode")
+    let handle = reach("resize-people")
+    place(handle, at: 0.5)
+    XCTAssertEqual(handle.value as? String, "Large, 4 by 4")
+    // The drawn handle is the middle of the 44-point square at the corner of what the handle takes.
+    func at(_ dx: CGFloat, _ dy: CGFloat) -> XCUICoordinate {
+      app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: handle.frame.maxX - 22 + dx, dy: handle.frame.maxY - 22 + dy))
+    }
+    at(-60, -60).tap()
+    settleScreen(1)
+    XCTAssertEqual(handle.value as? String, "Large, 4 by 4", "a tap on People itself is not the handle's")
+    at(-30, -30).tap()
+    settleScreen(1)
+    XCTAssertEqual(handle.value as? String, "Extra Large, 4 by 10", "30 points in, the handle's")
+    shot("edit-handle-reach")
+
     reach("collections-reset").tap()
     let confirm = app.buttons["Reset Layout"].firstMatch
     XCTAssertTrue(confirm.waitToExist(timeout: 5), "Reset asks first")

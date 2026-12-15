@@ -82,6 +82,9 @@ public enum Approved {
     public static let rightEdge = 24.0, sizeBias = 0.45
     /// The − and the handle are drawn this big, and take touches this big.
     public static let badge = 22.0, badgeTouch = 44.0
+    /// A handle takes touches up to this many points further in, towards the middle of the widget it sizes (#1425): 60
+    /// points square on a widget large enough, never further out than its 44 and never where a − is.
+    public static let handleReach = 16.0
   }
 
   public enum Hero {

@@ -119,6 +119,24 @@ public enum GridBadge {
   public static let inside: CGFloat = 5
 }
 
+/// A handle's touch area: its square, and `HandleReach`'s more where no − can be. `widget` is the widget's frame in the
+/// handle's coordinates. The handles are drawn above the −s, so where the areas met the handle would win; they never meet.
+struct HandleShape: Shape {
+  let widget: CGRect
+
+  func path(in rect: CGRect) -> Path {
+    var path = Path(rect)
+    func box(_ r: CGRect) -> HandleReach.Box { HandleReach.Box(minX: r.minX, minY: r.minY, maxX: r.maxX, maxY: r.maxY) }
+    if let more = HandleReach.more(
+      square: box(rect), widget: box(widget), reach: Approved.Search.handleReach, badge: Approved.Search.badgeTouch,
+      inside: GridBadge.inside, gap: Approved.Search.gap)
+    {
+      path.addRect(CGRect(x: more.minX, y: more.minY, width: more.maxX - more.minX, height: more.maxY - more.minY))
+    }
+    return path
+  }
+}
+
 /// How a page that spaces its bands itself lays its grid out (`WidgetGrid`'s `bandGap`, `lead` and `inset`), and how far a
 /// band's − and handle stand in from its sides. The Filters page gives none.
 public struct GridCardsSpacing: Sendable {
@@ -285,48 +303,56 @@ public struct GridCards<Layout: GridHolder, Card: View, Menu: View, Actions: Vie
     let widget = entry.id.grid, isLifted = gestures.lift?.id == entry.id
     let offset = Approved.Search.badgeTouch / 2 - GridBadge.inside
     let said = name?(entry.id) ?? words.name(widget.name, tr)
-    Color.clear
-      .overlay(alignment: isHandle ? .bottomTrailing : .topLeading) {
-        if isLifted {
-          EmptyView()
-        } else if isHandle {
-          if widget.sizes.count > 1 {
-            EditBadge(isHandle: true)
-              .offset(x: offset, y: offset)
-              // On the iPad, a view whose only gesture is a UIKit recognizer does not get the touch: SwiftUI never makes the
-              // handle's recognizer, and the touch goes to what lies under it (the card, or a neighbour's −). A gesture of
-              // SwiftUI's own makes the handle the touch's target, and its tracker then gets it as on the phone, which does
-              // the work; this tap does nothing.
-              .onTapGesture {}
-              .gesture(HoldTracker(hold: 0, slop: .greatestFiniteMagnitude, isEnabled: true) { phase, at in
-                handle(entry, phase, at)
-              })
-              .accessibilityElement()
-              .accessibilityLabel("\(said), \(tr(words.size))")
-              .accessibilityValue(entry.size.spoken(columns: columns, words, tr))
-              .accessibilityAdjustableAction { direction in
-                let sizes = widget.sizes
-                guard let at = sizes.firstIndex(of: entry.size) else { return }
-                let next = direction == .increment ? min(at + 1, sizes.count - 1) : max(at - 1, 0)
-                guard next != at else { return }
-                editor.resize(entry.id, to: sizes[next])
-                AccessibilityNotification.Announcement(sizes[next].spoken(columns: columns, words, tr)).post()
-              }
-              .accessibilityIdentifier("resize-\(entry.id.rawValue)")
+    // The widget's bottom-right corner, in the handle's coordinates; a band's handle hangs below it, so the band stands that
+    // much higher.
+    let corner = Approved.Search.badgeTouch - offset
+    let drop = isBand(entry.id) && isHandle ? spacing?.bandHandleDrop ?? 0 : 0
+    GeometryReader { box in
+      Color.clear
+        .overlay(alignment: isHandle ? .bottomTrailing : .topLeading) {
+          if isLifted {
+            EmptyView()
+          } else if isHandle {
+            if widget.sizes.count > 1 {
+              EditBadge(isHandle: true)
+                .contentShape(HandleShape(widget: CGRect(
+                  x: corner - box.size.width, y: corner - drop - box.size.height, width: box.size.width, height: box.size.height)))
+                .offset(x: offset, y: offset)
+                // On the iPad, a view whose only gesture is a UIKit recognizer does not get the touch: SwiftUI never makes the
+                // handle's recognizer, and the touch goes to what lies under it (the card, or a neighbour's −). A gesture of
+                // SwiftUI's own makes the handle the touch's target, and its tracker then gets it as on the phone, which does
+                // the work; this tap does nothing.
+                .onTapGesture {}
+                .gesture(HoldTracker(hold: 0, slop: .greatestFiniteMagnitude, isEnabled: true) { phase, at in
+                  handle(entry, phase, at)
+                })
+                .accessibilityElement()
+                .accessibilityLabel("\(said), \(tr(words.size))")
+                .accessibilityValue(entry.size.spoken(columns: columns, words, tr))
+                .accessibilityAdjustableAction { direction in
+                  let sizes = widget.sizes
+                  guard let at = sizes.firstIndex(of: entry.size) else { return }
+                  let next = direction == .increment ? min(at + 1, sizes.count - 1) : max(at - 1, 0)
+                  guard next != at else { return }
+                  editor.resize(entry.id, to: sizes[next])
+                  AccessibilityNotification.Announcement(sizes[next].spoken(columns: columns, words, tr)).post()
+                }
+                .accessibilityIdentifier("resize-\(entry.id.rawValue)")
+            }
+          } else {
+            Button {
+              Haptics.shared.play(.tick)
+              withAnimation(policy.move(Motion.snappy)) { remove(entry.id) }
+            } label: {
+              EditBadge(isHandle: false)
+            }
+            .buttonStyle(.plain)
+            .offset(x: -offset, y: -offset)
+            .accessibilityLabel("\(tr(widget.removal == .hide ? words.hide : words.remove)) \(said)")
+            .accessibilityIdentifier("hide-\(entry.id.rawValue)")
           }
-        } else {
-          Button {
-            Haptics.shared.play(.tick)
-            withAnimation(policy.move(Motion.snappy)) { remove(entry.id) }
-          } label: {
-            EditBadge(isHandle: false)
-          }
-          .buttonStyle(.plain)
-          .offset(x: -offset, y: -offset)
-          .accessibilityLabel("\(tr(widget.removal == .hide ? words.hide : words.remove)) \(said)")
-          .accessibilityIdentifier("hide-\(entry.id.rawValue)")
         }
-      }
+    }
       // A band spans the page: its − and handle stand in from the sides, where they can be seen and touched.
       .padding(.horizontal, isBand(entry.id) ? spacing?.bandBadgeInset ?? 0 : 0)
       .padding(.top, isBand(entry.id) && !isHandle ? spacing?.bandBadgeDrop ?? 0 : 0)

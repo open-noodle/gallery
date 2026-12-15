@@ -445,3 +445,38 @@ public enum TileFit {
     return best?.rows ?? []
   }
 }
+
+// MARK: A handle's reach
+
+/// How far a resize handle takes touches beyond its square (#1425): up to `reach` points more towards the middle of the
+/// widget it sizes, only where no − can be. A neighbour's − reaches into the widget past its right or bottom edge (its centre
+/// stands `inside` past the gap, and its square is `badge` wide); the widget's own − covers its top-left corner. Never
+/// further out than the square.
+public enum HandleReach {
+  /// A rectangle by its edges, in the handle's coordinates.
+  public struct Box: Hashable, Sendable {
+    public var minX, minY, maxX, maxY: Double
+
+    public init(minX: Double, minY: Double, maxX: Double, maxY: Double) {
+      self.minX = minX
+      self.minY = minY
+      self.maxX = maxX
+      self.maxY = maxY
+    }
+
+    public var isEmpty: Bool { maxX <= minX || maxY <= minY }
+
+    public func meets(_ other: Box) -> Bool {
+      minX < other.maxX && other.minX < maxX && minY < other.maxY && other.minY < maxY
+    }
+  }
+
+  /// The area beyond `square` that takes the handle's touches too, nil where there is none. `widget`: the widget's frame.
+  public static func more(square: Box, widget: Box, reach: Double, badge: Double, inside: Double, gap: Double) -> Box? {
+    let clear = badge / 2 - inside - gap, own = badge / 2 + inside
+    let more = Box(
+      minX: max(square.minX - reach, widget.minX + own), minY: max(square.minY - reach, widget.minY + own),
+      maxX: widget.maxX - clear, maxY: widget.maxY - clear)
+    return more.isEmpty ? nil : more
+  }
+}
