@@ -365,7 +365,8 @@ Stored per device, per account, in `AppSettings`:
   undrawn and appends its `quick` row at the end, by its `introduced` rule.
 - **A section that exists in this version but is missing from the stored text** (for example, added in a later release)
   follows its `introduced` rule. With `.shown` it is appended at its default size. With `.hidden` it goes to Hidden marked
-  "New".
+  "New". For a new user (no stored text) and after Reset, a `.hidden` section starts in Hidden, not marked:
+  the default page stays today's page.
 
 ### Defaults: the untouched page
 
@@ -395,7 +396,10 @@ stored entry keeps its place.
 - **Pinning from anywhere** appends to `libraryPins`, as today. That covers an album, person or Space page, the "+" card,
   and "+ Add" in edit mode. The new pin lands at the end of the row.
 - **If `pinned` is hidden**, a new pin is inserted as a `tile` widget at the start of the grid instead, so it is never
-  invisible.
+  invisible. This holds for every way of pinning ("+ Add" in edit mode too, as one undo step), and a pin widget is not
+  put back into a hidden row ("Put back in Pinned row" is not offered then).
+- **Pins another app version wrote** stay in `libraryPins` as they were stored: a pin keeps its text, and an entry this
+  version cannot read stays after the pin it followed.
 - **Leaving the row.** In edit mode, each pin in the row can be lifted on its own.
   - Dropping it on the grid outside the row inserts a `pin:` widget at `tile` size at the gap's position (`insert`).
   - Dropping a pin widget onto the row removes its widget, so the pin sits in the row again. It is moved within
@@ -439,25 +443,38 @@ The engine's editor, as on the Filters page:
 - **Saving and undo:** every change is saved at once. Undo is each platform's Filters undo: on iOS, a shake or a
   three-finger swipe undoes each step; on Android, Undo is offered in a toast after Hide and Reset.
 - **Reset layout** restores the default layout and clears `touched`. It unpins nothing: every pin goes back into the row.
+  A section introduced `.hidden` goes back to Hidden: the default layout keeps such a section off the page.
 - **Accessibility in edit mode:** each widget is one element with its name and size. Its actions are move earlier, later,
   to start and to end, the size adjustment, and Hide or Unpin. Pins also get "Place on page" or "Put back in Pinned row".
   The announcements are the engine's ("Albums, position 3 of 8").
 
 ### Adding a section later
 
-A new section is exactly these things:
+A new section is these steps, each checked against the code (iOS paths; Android's are named where they exist):
 
-1. An id constant, plus an entry in `CollectionsCatalogue`: sizes, default size, the height per size, `introduced`
-   (`.hidden` makes it appear in Hidden marked "New" for existing users), name and icon.
-2. A view per size: a closure registered in the app's `Registry`, as shelves are registered today. It is registered once
-   per platform, so `FeatureLibrary` never imports the feature that draws the section.
-3. An availability rule if it depends on the server (`isShown`).
-4. Its strings in `i18n/gallery/en.json` and the nine locales.
-5. A case in the shared `collections_layout` fixture, saying where it appears for a new user and for an existing one.
+1. **The section.** A case of `CollectionsSection` (`FeatureLibrary/CollectionsLayout.swift`; Android's enum of the same
+   name). Its raw value (`wire` on Android) is what `libraryLayout` stores, and the case order is the untouched page's
+   order: `allCases` is the only list of sections.
+2. **Its facts.** A case in `CollectionsCatalogue.widget` (sizes, default size, bands, `introduced`, name key, icon) and in
+   `CollectionsCatalogue.isAvailable` (true, or the server capability it needs). Both switches are exhaustive, so the
+   compiler asks for each. `introduced: .hidden` keeps it off the default page: Hidden, marked "New", for existing users;
+   Hidden, unmarked, for a new user and after Reset.
+3. **Its views.** One `v.register(.section, .size) { … }` per size it offers in `App/CollectionsWiring.swift`, written
+   literally so: `CollectionsViewsTests` reads that file with a regular expression and fails for a size left out, a size
+   the catalogue does not offer, or another size drawn by the default size's closure. The app also asserts
+   `CollectionsViews.missing()` is empty at launch.
+4. **Its strings.** The name key in `i18n/gallery/en.json` and the nine locales, then `node gallery-ios/tools/strings.mjs`
+   to regenerate `S.swift` (generated, not in git; `tools/build.sh` runs it too). `CollectionsLayoutTests` checks
+   `S.named(name)` resolves. On Android, the key also goes into `COLLECTIONS_KEYS` (`CollectionsLayout.kt`), which its
+   `CollectionsLayoutTest` checks.
+5. **The tests that list the sections.** `theCatalogueIsTodaysSectionsWithTheirSizes` and the drawn lists of
+   `CollectionsLayoutTests`, and the Drive tests that count or name sections (`Bench/Drive/CollectionsEditTests.swift`,
+   `CollectionsSizesTests.swift`), as on Android.
+6. **The shared fixture.** `gallery-android/fixtures/collections_layout/collections_layout.json`: the catalogue case's
+   `sections` and widget facts, and a case saying where it appears for a new user and for an existing one.
 
 Nothing else changes: the engine, the editor, the stored format, Hidden, Reset and accessibility all come from the
-catalogue. A test iterates the catalogue and checks each section has a view registered for every size it offers, a name and
-an icon, and that a stored text without it reads correctly. That test fails at step 2 if the section is half-added.
+catalogue.
 
 A new widget for the Filters page is likewise unchanged from today: `SearchWidget` plus its views.
 
