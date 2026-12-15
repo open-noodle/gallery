@@ -348,7 +348,7 @@ describe(GallerySearchController.name, () => {
 
       expect(status).toBe(400);
       expect(body).toEqual(
-        errorDto.validationError([{ path: ['personIds', 0], message: expect.stringContaining('must match pattern') }]),
+        errorDto.validationError([{ path: ['personIds', '0'], message: expect.stringContaining('must match pattern') }]),
       );
     });
   });

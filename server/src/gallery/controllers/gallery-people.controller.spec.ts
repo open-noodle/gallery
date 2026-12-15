@@ -150,7 +150,7 @@ describe(GalleryPeopleController.name, () => {
       expect(status).toBe(400);
       expect(body).toEqual(
         errorDto.validationError([
-          { path: ['sources', 0, 'spaceId'], message: 'spaceId is required for space-person refs' },
+          { path: ['sources', '0', 'spaceId'], message: 'spaceId is required for space-person refs' },
         ]),
       );
     });
