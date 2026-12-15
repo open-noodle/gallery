@@ -34,7 +34,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
-/** What the launcher opens for a photo frame, when it is added and from its menu. */
+/** What the launcher opens for a photo frame or a Space pulse, when it is added and from its menu. */
 class WidgetConfigureActivity : ComponentActivity() {
   override fun attachBaseContext(base: Context) = super.attachBaseContext((base.applicationContext as? WidgetHost)?.localized(base) ?: base)
 
@@ -45,7 +45,7 @@ class WidgetConfigureActivity : ComponentActivity() {
     // Whoever leaves by going back has added nothing.
     result(id, Activity.RESULT_CANCELED)
     // Any app may start it, and for a widget that is not ours there is nothing to set.
-    if (boundWidgets(this)[id] != WidgetKind.Random) return finish()
+    val kind = boundWidgets(this)[id]?.takeIf { it == WidgetKind.Random || it == WidgetKind.Pulse } ?: return finish()
     setContent {
       val widgets by produceState<Result<Widgets>?>(null) {
         value = try {
@@ -64,7 +64,7 @@ class WidgetConfigureActivity : ComponentActivity() {
         ProvideMotionPolicy {
           GalleryTheme(theme) {
             if (widgets?.isFailure == true) LaunchedEffect(Unit) { finish() }
-            if (ready == null) ConfigureScreen(ConfigureState.Loading, WidgetSettings(), {}, {}, ::finish) else Configure(ready, id)
+            if (ready == null) ConfigureScreen(ConfigureState.Loading, WidgetSettings(), {}, {}, ::finish, kind = kind) else Configure(ready, id, kind)
           }
         }
       }
@@ -72,7 +72,7 @@ class WidgetConfigureActivity : ComponentActivity() {
   }
 
   @Composable
-  private fun Configure(widgets: Widgets, id: Int) {
+  private fun Configure(widgets: Widgets, id: Int, kind: WidgetKind) {
     val session by widgets.session.collectAsStateWithLifecycle()
     val account = (session as? SessionState.Active)?.session?.account
     val albums by remember(account) { widgets.albums }.collectAsState(null)
@@ -81,22 +81,26 @@ class WidgetConfigureActivity : ComponentActivity() {
     val people by remember(account) { widgets.people }.collectAsState(null)
     // What was chosen and not kept yet is still there after the screen was turned.
     var edited by rememberSaveable { mutableStateOf<String?>(null) }
-    val settings = edited?.let { Json.decodeFromString<WidgetSettings>(it) } ?: account?.let { widgets.store[id].settingsOf(it) } ?: WidgetSettings()
+    // A pulse shows All Spaces until one is chosen.
+    val fresh = if (kind == WidgetKind.Pulse) WidgetSettings(choice = PhotoChoice.Spaces) else WidgetSettings()
+    val settings = edited?.let { Json.decodeFromString<WidgetSettings>(it) } ?: account?.let { widgets.store[id].settings[it.local] } ?: fresh
+    val state = configureState(account != null, albums, spaces, people?.takeIf { it.origin != PeopleOrigin.Nowhere }?.people)
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
     ConfigureScreen(
-      configureState(account != null, albums, spaces, people?.takeIf { it.origin != PeopleOrigin.Nowhere }?.people), settings, { edited = Json.encodeToString(it) },
+      state, settings, { edited = Json.encodeToString(it) },
       onDone = {
         if (!saving) {
           saving = true
           scope.launch {
-            widgets.set(id, settings)
+            widgets.set(id, if (kind == WidgetKind.Pulse && state is ConfigureState.Ready) settings.amongSpaces(state) else settings)
             result(id, Activity.RESULT_OK)
             finish()
           }
         }
       },
       onBack = ::finish,
+      kind = kind,
     )
   }
 

@@ -1,0 +1,9 @@
+<!-- Drawn: a ring nearly full, and two lines, as the Backup widget lays them out. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="110dp" android:height="110dp" android:viewportWidth="110" android:viewportHeight="110">
+  <path android:fillColor="#F4F1FA" android:pathData="M16,0h78c8.8,0 16,7.2 16,16v78c0,8.8 -7.2,16 -16,16h-78c-8.8,0 -16,-7.2 -16,-16v-78c0,-8.8 7.2,-16 16,-16z" />
+  <path android:strokeColor="#E2DEEA" android:strokeWidth="6" android:pathData="M38,17a21,21 0 1,1 -0.01,0z" />
+  <path android:strokeColor="#4F46E5" android:strokeWidth="6" android:strokeLineCap="round" android:pathData="M38,17a21,21 0 1,1 -6.5,1.03" />
+  <path android:fillColor="#2E2A38" android:pathData="M14,74h52a3.5,3.5 0 0,1 0,7h-52a3.5,3.5 0 0,1 0,-7z" />
+  <path android:fillColor="#9C96AA" android:pathData="M14,88h66a3,3 0 0,1 0,6h-66a3,3 0 0,1 0,-6z" />
+</vector>

@@ -32,7 +32,9 @@ import de.opennoodle.gallery.core.api.Album
 import de.opennoodle.gallery.core.api.AlbumDetails
 import de.opennoodle.gallery.core.api.AlbumOrder
 import de.opennoodle.gallery.core.api.AssetVisibility
+import de.opennoodle.gallery.core.api.CollectionLists
 import de.opennoodle.gallery.core.api.CollectionsPort
+import de.opennoodle.gallery.core.api.ServerSpace
 import de.opennoodle.gallery.core.api.ImageSettings
 import de.opennoodle.gallery.core.api.PhotoExif
 import de.opennoodle.gallery.core.api.PhotoInfo
@@ -100,7 +102,8 @@ class WidgetWorkTest {
   private val folder = File(app.noBackupFilesDir, "widgets")
   private val store = WidgetStore(folder)
   private val shelfFolder = File(app.noBackupFilesDir, "widget-shelf")
-  private val shelf = WidgetShelf(shelfFolder)
+  // Written at once: what follows backup is seen to write, or not to.
+  private val shelf = WidgetShelf(shelfFolder, Dispatchers.Unconfined)
   private val sessions = FakeSessions()
   private val timelines = FakeTimelines()
   private val sync = MutableStateFlow(SyncStatus())
@@ -135,11 +138,24 @@ class WidgetWorkTest {
     when (method.name) {
       "getAlbums" -> flowOf(listOf(album(50, "Zug")))
       "album" -> flowOf(AlbumDetails(album(50, "Zug"), emptyList()))
-      "getSpaces" -> flowOf(listOf(Space(id(60), "Climbing crew", null, "green", ben.userId, null, null, false, false, null, 0, 0, emptyList(), 3, 0, emptyList(), null, false)))
+      "getSpaces" -> spaces
       "photoInfo" -> flowOf(PhotoInfo(arguments[0] as RemoteId, ben.userId, "Ben", PhotoExif(city = "Dolomites"), emptyList(), emptyList()))
+      "getLists" -> lists
       else -> error(method.name)
     }
   } as CollectionsPort
+
+  private val spaces = MutableStateFlow(listOf(Space(id(60), "Climbing crew", null, "green", ben.userId, null, null, false, false, null, 0, 0, emptyList(), 3, 0, emptyList(), null, false)))
+
+  /** The server's Spaces list, which a read fills with [FakeServerList.next]; none until then. */
+  private val spacesList = FakeServerList<List<ServerSpace>>()
+
+  private val lists = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(CollectionLists::class.java)) { _, method, _ ->
+    when (method.name) {
+      "getSpaces" -> spacesList
+      else -> error(method.name)
+    }
+  } as CollectionLists
 
   @Before
   fun start() {
@@ -155,10 +171,15 @@ class WidgetWorkTest {
     Images(app, scope, Settings, ServerImages { if (pictures) png else throw AppException(AppError.Offline) }, flowOf(null))
   }
 
+  private val backup = MutableStateFlow<ShelfBackup?>(null)
+  private var screenOn = true
+  private var clock = 1_800_000_000_000L
+
   private fun widgets(store: WidgetStore, shelf: WidgetShelf = this.shelf) = Widgets(
     // Unconfined: when it is started it watches, and does not only mean to.
     app, CoroutineScope(scope.coroutineContext + Dispatchers.Unconfined), sessions, timelines, collections, syncPort, link, images, server, store, shelf,
     app::strings, MutableStateFlow(ThemeSettings()), { Intent("open").setPackage(app.packageName) }, { reached += Unit }, { problems += it },
+    backup, { screenOn }, { clock },
   )
 
   @After
@@ -170,10 +191,13 @@ class WidgetWorkTest {
   }
 
   private fun bind(kind: WidgetKind): Int {
-    val receiver = if (kind == WidgetKind.Random) RandomWidgetReceiver::class.java else MemoriesWidgetReceiver::class.java
+    val receiver = receiverOf(kind)
     val shadow = shadowOf(manager)
     return shadow.createWidget(receiver, R.layout.widget_loading).also { id ->
       shadow.addBoundWidget(id, AppWidgetProviderInfo().apply { provider = ComponentName(app, receiver) })
+      // A Space pulse or Backup widget is drawn at once when it is added (its receiver asks): that is over before the test goes on.
+      val work = WorkManager.getInstance(app)
+      while (work.getWorkInfosForUniqueWork(WidgetWork.once(id)).get().any { !it.state.isFinished }) Thread.sleep(10)
     }
   }
 
@@ -539,5 +563,102 @@ class WidgetWorkTest {
     assertEquals(WidgetState(7, start, 2), store.widgetState(key))
     assertEquals("the photo about to be shown is asked of the server each time", order.map { "photo ${it.low}" }, asked)
     assertEquals("noodle-gallery://asset?id=${order[2]}&in=space:$space", WidgetView.Photo(store[widget].shown!!).route()?.let(::linkTo))
+  }
+
+  private fun all(view: View): List<View> = listOf(view) + ((view as? ViewGroup)?.let { group -> (0 until group.childCount).flatMap { all(group.getChildAt(it)) } } ?: emptyList())
+
+  @OptIn(ExperimentalGlanceRemoteViewsApi::class)
+  private fun texts(size: DpSize, content: @androidx.compose.runtime.Composable () -> Unit): List<String> {
+    val views = blocking { GlanceRemoteViews().compose(app, size) { content() }.remoteViews }
+    return all(views.apply(app, FrameLayout(app))).filterIsInstance<TextView>().map { it.text.toString() }
+  }
+
+  @Test
+  fun `a pulse, the server's Spaces list and the database fill the shelf, and the widget draws what is new and who added it`() {
+    val widget = bind(WidgetKind.Pulse)
+    val space = id(60)
+    val now = System.currentTimeMillis()
+    timelines.put(TimelineScope.Space(space), listOf(photo(60, owner = ben), photo(61, visibility = AssetVisibility.Locked), photo(62, owner = ben)))
+    spaces.value = listOf(
+      Space(
+        space, "Climbing crew", null, "green", ben.userId, null, null, false, false, now - 2 * 3_600_000, 0, 0, emptyList(), 3, 0, emptyList(), null, false,
+        newPhotos = 2, lastContributor = "Ben", lastContributorId = ben.userId,
+      ),
+    )
+    spacesList.next = listOf(ServerSpace(space, "Climbing crew", ben.userId, photos = 3, recent = listOf(id(61), id(60), id(62)), newPhotos = 2, lastContributor = "Ben", lastContributorId = ben.userId))
+    val widgets = blocking { app.widgets() }
+    blocking { widgets.write() }
+    assertEquals("a write in the app reads no list: the screens do", 0, spacesList.refreshes)
+    blocking { widgets.write(background = true) }
+    assertEquals("a background run asks the server, as no screen does", 1, spacesList.refreshes)
+    val written = (shelf.contents.value as ShelfContents.Ready).shelf
+    val facts = written.facts.getValue("space:$space")
+    assertEquals(2 to ShelfContributor(ben.userId, "Ben"), facts.newCount to facts.lastContributor)
+    assertEquals("the newest by date taken, the locked one left out", listOf(id(62), id(60)), facts.recent?.map { it.id })
+    assertEquals(false, facts.neverOpened)
+    // The work of a pulse draws what is there: it asks nothing of its own.
+    assertEquals(Result.success(), run(widget, WidgetKind.Pulse))
+    assertEquals(emptyList<String>(), asked)
+    // As a launcher draws four cells by two.
+    val plan = PulsePlanner.plan(WidgetSource.Spaces, widgets.shelf.contents.value, WidgetRefresher.MEDIUM, now)
+    val pictures = blocking { widgets.cells(plan.photoIds(), PulseWidget.CELL_DP) }
+    assertEquals("each photo once, from the database", setOf(id(62), id(60)), pictures.keys)
+    val texts = texts(DpSize(330.dp, 150.dp)) { PulseContent(plan, widgets.strings(), widgetColors(ColorPreset.Indigo), now, pictures) { actionStartActivity(Intent("open")) } }
+    assertEquals(listOf("Climbing crew", "2", "new from Ben", "Last added 2 hr. ago"), texts)
+  }
+
+  @Test
+  fun `no pulse placed, no list is asked for`() {
+    bind(WidgetKind.Random)
+    blocking { app.widgets().write(background = true) }
+    assertEquals(0, spacesList.refreshes)
+  }
+
+  @Test
+  fun `backup moves, the Backup widget and the tile follow, at once for a state, at most once a minute for counts and only with the screen on`() {
+    bind(WidgetKind.Backup)
+    val widgets = blocking { app.widgets() }
+    blocking { widgets.write() }
+    val first = (shelf.contents.value as ShelfContents.Ready).shelf
+    widgets.start()
+    fun drawn(): ShelfBackup? = (shelf.contents.value as ShelfContents.Ready).shelf.backup
+    val running = ShelfBackup(100, 40, 60, "running", lastUploadAt = clock)
+    backup.value = running
+    assertEquals(running, drawn())
+    assertEquals("the rest of the shelf stays, and how old it is", first.writtenAt to first.sets, (shelf.contents.value as ShelfContents.Ready).shelf.let { it.writtenAt to it.sets })
+    // Uploads go on: not drawn per upload.
+    clock += 30_000
+    backup.value = running.copy(done = 50, waiting = 50)
+    assertEquals(running, drawn())
+    clock += 31_000
+    backup.value = running.copy(done = 60, waiting = 40)
+    assertEquals(running.copy(done = 60, waiting = 40), drawn())
+    // The screen is off: the counts wait, the end of the run does not.
+    screenOn = false
+    clock += 120_000
+    backup.value = running.copy(done = 90, waiting = 10)
+    assertEquals(running.copy(done = 60, waiting = 40), drawn())
+    val ended = ShelfBackup(100, 100, 0, "idle", lastUploadAt = clock)
+    backup.value = ended
+    assertEquals(ended, drawn())
+    // A sync writes the rest: while backup's state cannot be read, what was there stays.
+    backup.value = null
+    blocking { widgets.write() }
+    assertEquals(ended, drawn())
+    // What the widget and the tile show of it.
+    val plan = BackupPlanner.plan(shelf.contents.value, WidgetRefresher.MEDIUM)
+    val texts = texts(DpSize(330.dp, 150.dp)) { BackupContent(plan, widgets.strings(), widgetColors(ColorPreset.Indigo), clock) { _, _ -> actionStartActivity(Intent("open")) } }
+    assertEquals(listOf("100%", "All backed up", "100 of 100 backed up · now", "Back up now"), texts)
+    assertEquals(TileState("Back up", "All backed up", active = false), tileOf(drawn(), widgets.strings()))
+  }
+
+  @Test
+  fun `nothing of backup is followed while no Backup widget or tile is there`() {
+    bind(WidgetKind.Random)
+    val widgets = blocking { app.widgets() }
+    blocking { widgets.write() }
+    widgets.start()
+    backup.value = ShelfBackup(100, 40, 60, "running")
+    assertNull((shelf.contents.value as ShelfContents.Ready).shelf.backup)
   }
 }

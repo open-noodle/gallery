@@ -98,6 +98,10 @@ import de.opennoodle.gallery.core.device.TrashMirrorCopies
 import de.opennoodle.gallery.core.api.FreeUpSource
 import de.opennoodle.gallery.core.backup.TrashMirror
 import de.opennoodle.gallery.feature.backup.FreeUpModel
+import de.opennoodle.gallery.feature.backup.Moments
+import de.opennoodle.gallery.feature.backup.say
+import de.opennoodle.gallery.feature.backup.sentence
+import android.text.format.DateFormat
 import de.opennoodle.gallery.app.platform.MediaManagement
 import de.opennoodle.gallery.app.platform.MediaStoreDeleter
 import de.opennoodle.gallery.app.platform.SystemQuestions
@@ -209,6 +213,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -651,7 +656,8 @@ class AppCore(
       }
     },
     log = { text, error -> log.write(LogLevel.Warning, "background", text, error) },
-    alongside = { widgetsMade.await().write() },
+    // The Spaces list too, while a pulse is placed: no screen reads it in the background.
+    alongside = { widgetsMade.await().write(background = true) },
   ).also { it.start() }
 
   val screens = BackupScreens(scope, sessions, backup, background, device, sync, connection.link)
@@ -743,6 +749,13 @@ class AppCore(
     appSettings.state.map { it.themeSettings }.stateIn(scope, SharingStarted.Eagerly, appSettings.state.value.themeSettings),
     { link -> Intent(app, MainActivity::class.java).apply { if (link != null) setAction(Intent.ACTION_VIEW).setData(link.toUri()) } },
     { connection.check() }, ::widgetProblem,
+    // Read while a Backup widget or the tile is there: it keeps backup's sources going.
+    screens.situation.mapLatest { situation ->
+      val said = say(situation)
+      val account = (sessions.state.value as? SessionState.Active)?.session?.account
+      val words = strings()
+      widgetBackup(said, situation.status?.totals, account?.let { journal.lastAcceptedAt(it) }, words.sentence(said, Moments(words, DateFormat.is24HourFormat(app)), situation.now))
+    },
   ).also {
     it.start()
     widgetsMade.complete(it)
