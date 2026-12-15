@@ -59,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -389,7 +390,10 @@ private fun AlbumCard(
       }
       .focusRing(source, shape).pressed(source, Press.Card),
   ) {
-    Thumbnail(album.cover?.ref?.remote, pictures, shape, Modifier.fillMaxWidth().aspectRatio(if (density == CardDensity.Large) 4f / 3f else 1f))
+    Box {
+      Thumbnail(album.cover?.ref?.remote, pictures, shape, Modifier.fillMaxWidth().aspectRatio(if (density == CardDensity.Large) 4f / 3f else 1f))
+      if (album.isPinned) PinBadge(Modifier.align(Alignment.TopEnd).padding(6.dp))
+    }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     when (density) {
       CardDensity.Large -> {
@@ -413,10 +417,25 @@ private fun AlbumCard(
 private fun AlbumRow(album: Album, state: AlbumsState, pictures: CollectionPictures, delete: CollectionAccess, onOpen: () -> Unit, onDelete: () -> Unit) {
   val deleteLabel = tr(S.delete_album)
   val actions = if (delete == CollectionAccess.Allowed) listOf(CustomAccessibilityAction(deleteLabel) { onDelete(); true }) else emptyList()
-  CoverRow(album.name, albumLine(album, state), "album:${album.id}", onOpen, actions = actions) { modifier ->
+  CoverRow(album.name, albumLine(album, state), "album:${album.id}", onOpen, actions = actions, afterName = if (album.isPinned) ({ PinMark() }) else null) { modifier ->
     Thumbnail(album.cover?.ref?.remote, pictures, MaterialTheme.shapes.small, modifier)
   }
 }
+
+/** A pinned album's mark on its cover: the pin in a small disc of the surface, top right (`album_tile.dart`). */
+@Composable
+private fun PinBadge(modifier: Modifier = Modifier) {
+  Box(
+    modifier.testTag("album-pinned").shadow(2.dp, CircleShape).background(MaterialTheme.colorScheme.surface, CircleShape).padding(3.dp),
+  ) { PinGlyph() }
+}
+
+/** In the list, after the name. */
+@Composable
+private fun PinMark() = Box(Modifier.testTag("album-pinned")) { PinGlyph() }
+
+@Composable
+private fun PinGlyph() = Icon(CollectionIcons.Pinned, tr(S.pinned_album), Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
 
 /** Larger words, larger cards: the width of a card of the middle size. */
 @Composable

@@ -295,19 +295,20 @@ class DatabaseCollections internal constructor(private val db: CoreDatabase, pri
     class Row(
       val id: RemoteId, val name: String, val description: String, val createdAt: Long, val updatedAt: Long, val activity: Boolean, val order: String,
       val owner: CollectionUser?, val ownerId: RemoteId?, val role: String?, val others: Boolean, val photos: Int, val first: Long?, val last: Long?, val cover: RowKey?,
+      val pinned: Boolean,
     )
     val rows = query(ALBUMS, account.userId, only) { row ->
       Row(
         row.id(0), row.text(1), row.text(2), row.long(3), row.long(4), row.boolean(5), row.text(6),
         row.idOrNull(7)?.let { row.user(7) }, row.idOrNull(13), row.textOrNull(14), row.boolean(15), row.int(16), row.longOrNull(17), row.longOrNull(18),
-        row.longOrNull(19)?.let { RowKey(0, it) },
+        row.longOrNull(19)?.let { RowKey(0, it) }, row.boolean(20),
       )
     }
     val covers = covers(account, rows.mapNotNull { it.cover })
     return rows.map { row ->
       Album(
         row.id, row.name, row.description, row.createdAt, row.updatedAt, row.cover?.let(covers::get), row.activity, albumOrder(row.order), row.photos,
-        row.first, row.last, row.owner, if (row.ownerId == account.userId) AlbumRole.Owner else AlbumRole.of(row.role), row.others,
+        row.first, row.last, row.owner, if (row.ownerId == account.userId) AlbumRole.Owner else AlbumRole.of(row.role), row.others, row.pinned,
       )
     }
   }
@@ -426,7 +427,7 @@ private fun cover(chosen: String, members: String, album: String) = """coalesce(
 private val ALBUMS = """
 SELECT a.id, a.name, a.description, a.created_at, a.updated_at, a.is_activity_enabled, a.asset_order, $USER, o.user_id, me.role,
   EXISTS (SELECT 1 FROM remote_album_user other WHERE other.album_id = a.id AND other.role <> 'owner'),
-  coalesce(p.n, 0), p.first, p.last, ${cover("a.thumbnail_asset_id", "remote_album_asset", "a.id")}
+  coalesce(p.n, 0), p.first, p.last, ${cover("a.thumbnail_asset_id", "remote_album_asset", "a.id")}, a.is_pinned
 FROM remote_album a
 LEFT JOIN remote_album_user o ON o.album_id = a.id AND o.user_id = (
   SELECT user_id FROM remote_album_user one WHERE one.album_id = a.id AND one.role = 'owner' ORDER BY user_id = ?1 DESC, user_id LIMIT 1

@@ -347,7 +347,7 @@ mobile/test/unit/repositories/settings_repository_test.dart,7edb0bb5d435,pure,29
 mobile/test/unit/services/asset_service_test.dart,16f137e00320,database,13,todo,,
 mobile/test/unit/services/gallery_permission_service_test.dart,3074e906ae5c,service,18,todo,,
 mobile/test/unit/services/hash_service_test.dart,ce446868be23,service,7,ported,,swift_test: HasherTests; per case
-mobile/test/unit/services/remote_album_service_test.dart,0278a51fff4d,service,17,ported,,swift_test: AlbumPhotosTests
+mobile/test/unit/services/remote_album_service_test.dart,0278a51fff4d,service,17,ported,,"swift_test: AlbumPhotosTests, AlbumListsTests, AlbumSortFixtureTests, AlbumChangesTests"
 mobile/test/unit/utils/asset_filter_test.dart,035768c28397,pure,13,todo,,
 mobile/test/unit/utils/editor_test.dart,003763f000de,pure,34,ported,,swift_test: EditorTransformTests
 mobile/test/unit/utils/isolate_worker_test.dart,0112606ffe8f,pure,6,na,"Dart isolate pool: tasks, ended with the session (SessionManagerTests)",

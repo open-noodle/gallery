@@ -50,6 +50,8 @@ class CollectionPolicyTest {
     AlbumOperation.LinkToSpace to "a--- s",
     AlbumOperation.UnlinkFromSpace to "a--- s",
     AlbumOperation.Delete to "a--- s",
+    // specs/2026-12-15-native-album-pinning-design.md: the owner, like the other menu items, disabled offline.
+    AlbumOperation.Pin to "a--- s",
   )
   private val albumRoles = listOf(AlbumRole.Owner, AlbumRole.Editor, AlbumRole.Viewer, null)
 
@@ -117,7 +119,10 @@ class CollectionPolicyTest {
 
   @Test
   fun `what an older server does not have is hidden from everybody`() {
-    val albumsNeed = mapOf(AlbumOperation.LinkToSpace to Capability.SpaceAlbums, AlbumOperation.UnlinkFromSpace to Capability.SpaceAlbums)
+    val albumsNeed = mapOf(
+      AlbumOperation.LinkToSpace to Capability.SpaceAlbums, AlbumOperation.UnlinkFromSpace to Capability.SpaceAlbums,
+      AlbumOperation.Pin to Capability.AlbumPinning,
+    )
     for (operation in AlbumOperation.entries) for (missing in Capability.entries) for ((i, role) in albumRoles.withIndex()) {
       val hidden = albumsNeed[operation] == missing ||
         operation == AlbumOperation.Edit && role == AlbumRole.Editor && missing == Capability.AlbumEditors

@@ -103,7 +103,7 @@ public struct AlbumsScreen: View {
     List {
       AlbumFilterRow(model: model).listRowSeparator(.hidden).listRowBackground(Color.clear)
       ForEach(model.shown) { album in
-        AlbumRow(albums: albums, album: album, space: space) { open(album.id) }
+        AlbumRow(albums: albums, album: album, space: space, showsPin: true) { open(album.id) }
           .listRowBackground(Color.clear)
           .swipeActions(edge: .trailing) { actions(album, model) }
           .contextMenu { actions(album, model) }
@@ -280,6 +280,7 @@ struct AlbumCard: View {
         PhotoCover(albums.pictures.thumbs, album.cover, color: album.coverColor, density == .large ? .large : .small)
           .aspectRatio(density == .large ? 4 / 3 : 1, contentMode: .fit)
           .clipShape(.rect(cornerRadius: corner, style: .continuous))
+          .overlay(alignment: .topTrailing) { if album.isPinned { PinBadge().padding(6) } }
           .zoomSource(album.id, in: space, radius: corner)
         switch density {
         case .large:
@@ -298,17 +299,36 @@ struct AlbumCard: View {
     }
     .buttonStyle(PressStyle())
     .accessibilityElement(children: .combine)
-    .accessibilityValue(density == .small ? albums.line(album) : "")
+    // After the name, as the list's pin is.
+    .accessibilityValue([density == .small ? albums.line(album) : nil, album.isPinned ? albums.strings(S.pinned_album) : nil].compactMap { $0 }.joined(separator: ", "))
     .accessibilityIdentifier("album")
   }
 }
 
+/// A pinned album's mark on its cover (`album_tile.dart`): an accent pin in a small circle of the page's colour. Its words are the
+/// card's.
+struct PinBadge: View {
+  private let glyph: CGFloat = 14
+
+  var body: some View {
+    Image(systemName: "pin.fill")
+      .font(.system(size: glyph, weight: .semibold))
+      .foregroundStyle(.tint)
+      .frame(width: glyph, height: glyph)
+      .padding(3)
+      .background(Color(.systemBackground), in: .circle)
+      .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
+      .accessibilityHidden(true)
+  }
+}
+
 extension AlbumRow {
-  /// An album as UITimeline's shared row, its page growing out of the cover in `space`.
-  init(albums: AlbumsFeature, album: Album, space: Namespace.ID? = nil, open: @escaping () -> Void) {
+  /// An album as UITimeline's shared row, its page growing out of the cover in `space`. `showsPin`: the album list's, where a
+  /// pinned one has its pin after the name.
+  init(albums: AlbumsFeature, album: Album, space: Namespace.ID? = nil, showsPin: Bool = false, open: @escaping () -> Void) {
     self.init(
       albums.pictures.thumbs, cover: album.cover, color: album.coverColor, name: album.name, line: albums.line(album),
-      zoom: album.id, in: space, open: open)
+      zoom: album.id, in: space, pinned: showsPin && album.isPinned ? albums.strings(S.pinned_album) : nil, open: open)
   }
 }
 #endif

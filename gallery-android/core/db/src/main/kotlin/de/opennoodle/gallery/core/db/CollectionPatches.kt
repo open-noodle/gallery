@@ -51,15 +51,16 @@ fun Transaction.patchAlbumCreated(album: NewAlbum, owner: RemoteId, assets: Coll
   for (asset in assets) patchAdded(RemoteTable.RemoteAlbumAsset, at, album.id, asset)
 }
 
-/** Also where it is an album of a space. Null leaves a thing as it is. */
+/** Also where it is an album of a space, which is pinned by nobody. Null leaves a thing as it is. */
 fun Transaction.patchAlbum(
   album: RemoteId, name: String?, description: String?, createdAt: Long?, order: String?, isActivityEnabled: Boolean?, cover: RemoteId?, at: Long,
+  isPinned: Boolean? = null,
 ) {
   val fields = listOfNotNull(
     name?.let { "name" to it }, description?.let { "description" to it }, createdAt?.let { "created_at" to clampTime(it) }, order?.let { "asset_order" to it },
     isActivityEnabled?.let { "is_activity_enabled" to it }, cover?.let { "thumbnail_asset_id" to it },
   ).toTypedArray()
-  patchFields(RemoteTable.RemoteAlbum, at, listOf(album), *fields)
+  patchFields(RemoteTable.RemoteAlbum, at, listOf(album), *fields, *listOfNotNull(isPinned?.let { "is_pinned" to it }).toTypedArray())
   patchFields(RemoteTable.SharedSpaceAlbum, at, listOf(album), *fields)
 }
 

@@ -18,6 +18,12 @@ import kotlinx.serialization.Transient
 /** [prerelease] is the number of a release candidate, which comes before its release. */
 @Serializable
 data class ServerVersion(val major: Int, val minor: Int, val patch: Int, val prerelease: Int? = null) : Comparable<ServerVersion> {
+  /**
+   * What Immich 4 says it can do, by number (`ServerFeatureLevel`), 0 where it says nothing. Read with the version, and outside
+   * equality and order: it says what the server has, not which release it is.
+   */
+  val featureLevel: Int = 0
+
   override fun compareTo(other: ServerVersion) =
     compareValuesBy(this, other, { it.major }, { it.minor }, { it.patch }, { it.prerelease ?: Int.MAX_VALUE })
 
@@ -133,11 +139,16 @@ data class ServerFacts(
       if (features.dataSaverVideo == true) add(Capability.DataSaverVideo)
       if (features.spatialScene == true) add(Capability.SpatialScene)
       if (declared?.contains("AssetEditsV1") ?: (version >= ServerVersion(2, 6, 0))) add(Capability.AssetEdits)
+      // By the level alone, as the Flutter app (`supportsAlbumPinning`) and the sync request (`AlbumsV3`) go.
+      if (version.featureLevel >= ALBUM_PINNING) add(Capability.AlbumPinning)
     }
     return Capabilities(available, loaded = true)
   }
 
   companion object {
+    /** `ServerFeatureLevel.albumPinning` of Immich 4. */
+    private const val ALBUM_PINNING = 4
+
     /** Each part on its own: one that fails takes nothing with it. */
     suspend fun load(transport: HttpTransport): ServerFacts = coroutineScope {
       val version = async { transport.read("version", ServerVersion.serializer()) }

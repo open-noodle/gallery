@@ -228,7 +228,8 @@ struct AlbumChangesTests {
 
   @Test func aRefusalChangesNothingHereAndIsToldInTheServersWords() async throws {
     let changes: [AlbumChange] = [
-      .create(name: "x"), .edit(remoteId("album"), AlbumEdit(name: "x")), .delete(remoteId("album")), .leave(remoteId("album")),
+      .create(name: "x"), .edit(remoteId("album"), AlbumEdit(name: "x")), .edit(remoteId("album"), AlbumEdit(isPinned: true)),
+      .delete(remoteId("album")), .leave(remoteId("album")),
       .addUsers(remoteId("album"), [remoteId("ben")]), .removeUser(remoteId("album"), remoteId("anna")),
       .unlink(space: remoteId("space"), album: remoteId("album")),
     ]
@@ -249,6 +250,28 @@ struct AlbumChangesTests {
         let isServers = if case .validation = error { true } else if case .forbidden = error { true } else { false }
         #expect(p.syncsAsked == (isServers ? changes.count : 0))
       }
+    }
+  }
+
+  /// `PATCH /albums/{id}` with `isPinned`, and the album is pinned here at once: the list puts it first without waiting for a sync.
+  /// Unpinned, it goes back to its place.
+  @Test func aPinnedAlbumIsPinnedHereAtOnceAndLeadsTheList() async throws {
+    try await place { _ in Data("{}".utf8) } _: { p in
+      for name in ["a", "b", "c"] { try await p.album(name) }
+      func listed() async throws -> [String] {
+        try await within(20) {
+          for await now in p.albums.albums() { if case let .ready(all) = now { return sortAlbums(all, AlbumSort(.title)).map(\.name) } }
+          throw TookTooLong()
+        }
+      }
+      #expect(try await listed() == ["a", "b", "c"])
+      #expect(await p.albums.start(.edit(remoteId("c"), AlbumEdit(isPinned: true))).value.error == nil)
+      #expect(p.server.lines == ["PATCH albums/\(uuid("c")) {\"isPinned\":true}"])
+      #expect(try await p.text("SELECT group_concat(name) FROM remote_album WHERE is_pinned = 1") == "c")
+      #expect(try await listed() == ["c", "a", "b"])
+      #expect(await p.albums.start(.edit(remoteId("c"), AlbumEdit(isPinned: false))).value.error == nil)
+      #expect(p.server.lines.last == "PATCH albums/\(uuid("c")) {\"isPinned\":false}")
+      #expect(try await listed() == ["a", "b", "c"])
     }
   }
 

@@ -150,6 +150,12 @@ public final class AlbumPageModel: Identifiable {
     return await start(.edit(id, AlbumEdit(order: now.other)))
   }
 
+  /// Pinned, or no longer; the list reorders once the server has it (`remote_album.page.dart` `togglePinned`).
+  public func togglePin() async -> AppError? {
+    guard let album else { return nil }
+    return await start(.edit(id, AlbumEdit(isPinned: !album.isPinned)))
+  }
+
   public func delete() async -> AppError? { await start(.delete(id)) }
   public func leave() async -> AppError? { await start(.leave(id)) }
 

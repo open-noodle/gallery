@@ -332,12 +332,14 @@ class Collections(
       val createdAt = change.createdAt
       var isDated = true
       val error = attempt({
-        server.editAlbum(change.album, change.name?.trim(), change.description?.trim(), createdAt, change.order, change.isActivityEnabled, change.cover)
+        server.editAlbum(
+          change.album, change.name?.trim(), change.description?.trim(), createdAt, change.order, change.isActivityEnabled, change.cover, change.isPinned,
+        )
       }) { made ->
         isDated = createdAt == null || made == null || made == createdAt
         patchAlbum(
           change.album, change.name?.trim(), change.description?.trim(), if (createdAt == null) null else made ?: createdAt, change.order?.let(CollectionServer::wire),
-          change.isActivityEnabled, change.cover, now(),
+          change.isActivityEnabled, change.cover, now(), change.isPinned,
         )
       }
       return CollectionResult(error ?: AppError.Unsupported.takeIf { !isDated })

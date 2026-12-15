@@ -142,7 +142,8 @@ fun user(name: String) = CollectionUser(id(name), name.replaceFirstChar(Char::up
 fun album(
   name: String, owner: String = "me", role: AlbumRole? = if (owner == "me") AlbumRole.Owner else AlbumRole.Editor, photos: Int = 3, shared: Boolean = owner != "me",
   activity: Boolean = true, description: String = "", updatedAt: Long = NOW, createdAt: Long = NOW, lastAt: Long? = NOW, firstAt: Long? = NOW - DAY,
-) = Album(id(name), name, description, createdAt, updatedAt, null, activity, AlbumOrder.NewestFirst, photos, firstAt, lastAt, user(owner), role, shared)
+  pinned: Boolean = false,
+) = Album(id(name), name, description, createdAt, updatedAt, null, activity, AlbumOrder.NewestFirst, photos, firstAt, lastAt, user(owner), role, shared, pinned)
 
 fun details(album: Album, vararg members: Pair<String, AlbumRole?>) = AlbumDetails(album, members.map { (name, role) -> AlbumMember(user(name), role) })
 

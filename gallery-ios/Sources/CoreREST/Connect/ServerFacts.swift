@@ -122,18 +122,25 @@ public struct ServerFacts: Hashable, Codable, Sendable {
   public var version: ServerVersion?
   public var features: ServerFeatures?
   public var config: ServerConfig?
+  /// Immich's `featureLevel`, said with the version: nil where it is not said (before Immich 4, and in what was kept before the app
+  /// read it), which counts as 0.
+  public var featureLevel: Int?
 
-  public init(version: ServerVersion? = nil, features: ServerFeatures? = nil, config: ServerConfig? = nil) {
+  public init(version: ServerVersion? = nil, features: ServerFeatures? = nil, config: ServerConfig? = nil, featureLevel: Int? = nil) {
     self.version = version
     self.features = features
     self.config = config
+    self.featureLevel = featureLevel
   }
 
   public var isComplete: Bool { version != nil && features != nil && config != nil }
 
-  /// Keeps what was known where `newer` could not be read.
+  /// Keeps what was known where `newer` could not be read. The level goes with the version it was said with.
   public func updated(by newer: ServerFacts) -> ServerFacts {
-    ServerFacts(version: newer.version ?? version, features: newer.features ?? features, config: newer.config ?? config)
+    ServerFacts(
+      version: newer.version ?? version, features: newer.features ?? features, config: newer.config ?? config,
+      featureLevel: newer.version != nil ? newer.featureLevel : featureLevel
+    )
   }
 
   public var capabilities: Capabilities {
@@ -155,21 +162,36 @@ public struct ServerFacts: Hashable, Codable, Sendable {
     if syncs("SharedSpaceAlbumsV1") { available.insert(.spaceAlbums) }
     // Only a server that declares the folders has them: 5.1 takes the calls' neighbours and answers 404 to these.
     if features.syncRequestTypes?.contains("SharedSpaceAlbumFoldersV1") == true { available.insert(.spaceAlbumFolders) }
+    // By the level alone, as the sync asks for `AlbumsV3` (`SyncRequests.swift`) and the Flutter app offers it
+    // (`supportsAlbumPinning`): a Gallery server's level is Immich's.
+    if (featureLevel ?? 0) >= DTO.ServerFeatureLevel.albumPinning.rawValue { available.insert(.albumPinning) }
     return Capabilities(available, loaded: true)
   }
 
   /// Each part on its own: one that fails takes nothing with it.
   static func load(_ transport: any HTTPTransport) async -> ServerFacts {
-    async let version = read(ServerVersion.self, "version", transport)
-    async let features = read(ServerFeatures.self, "features", transport)
-    async let config = read(ServerConfig.self, "config", transport)
-    return await ServerFacts(version: version, features: features, config: config)
+    async let version = read("version", transport)
+    async let features = read("features", transport)
+    async let config = read("config", transport)
+    let said = await version, parsed = decode(ServerVersion.self, said)
+    return await ServerFacts(
+      version: parsed, features: decode(ServerFeatures.self, features), config: decode(ServerConfig.self, config),
+      featureLevel: parsed == nil ? nil : decode(Level.self, said)?.featureLevel
+    )
   }
 
-  private static func read<T: Decodable>(_: T.Type, _ what: String, _ transport: any HTTPTransport) async -> T? {
-    guard let data = try? await transport.execute(ApiRequest(method: "GET", path: ["server", what])) else { return nil }
-    return try? JSONDecoder().decode(T.self, from: data)
+  /// The level beside the version; one of another form is not said.
+  struct Level: Decodable {
+    var featureLevel: Int?
+    init(from decoder: any Decoder) throws { featureLevel = try decoder.container(keyedBy: CodingKeys.self).lenient(Int.self, .featureLevel) }
+    enum CodingKeys: CodingKey { case featureLevel }
   }
+
+  private static func read(_ what: String, _ transport: any HTTPTransport) async -> Data? {
+    try? await transport.execute(ApiRequest(method: "GET", path: ["server", what]))
+  }
+
+  private static func decode<T: Decodable>(_: T.Type, _ data: Data?) -> T? { data.flatMap { try? JSONDecoder().decode(T.self, from: $0) } }
 }
 
 /// The Gallery version this app speaks, and the Immich one it is based on.
