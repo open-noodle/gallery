@@ -126,6 +126,7 @@ val PhotoChoice.source: WidgetSource
     PhotoChoice.Spaces -> WidgetSource.Spaces
     is PhotoChoice.Person -> WidgetSource.Person(id)
     is PhotoChoice.SpacePerson -> WidgetSource.SpacePerson(space, id)
+    is PhotoChoice.Birthdays -> WidgetSource.Birthdays(of)
     is PhotoChoice.Unknown -> WidgetSource.Unknown(raw.toString())
   }
 
@@ -139,6 +140,7 @@ val WidgetSource.choice: PhotoChoice?
     WidgetSource.Spaces -> PhotoChoice.Spaces
     is WidgetSource.Person -> PhotoChoice.Person(id)
     is WidgetSource.SpacePerson -> PhotoChoice.SpacePerson(space, person)
+    is WidgetSource.Birthdays -> PhotoChoice.Birthdays(of)
     else -> null
   }
 

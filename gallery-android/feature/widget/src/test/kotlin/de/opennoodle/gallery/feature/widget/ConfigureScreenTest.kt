@@ -272,6 +272,39 @@ class ConfigureScreenTest {
   @Test fun picturePerson() { settings = WidgetSettings(PhotoChoice.SpacePerson(id(20), id(31))); show(kind = WidgetKind.Person); picture("configure-person") }
   @Test fun picturePersonLargestFont() { show(kind = WidgetKind.Person, fontScale = 2f, language = "de"); picture("configure-person-font-200") }
 
+  private val everyone = PhotoChoice.Birthdays(null)
+  private val favorites = PhotoChoice.Birthdays(WidgetSource.Birthdays.Whose.Favorites)
+  private val climbing = PhotoChoice.Birthdays(WidgetSource.Birthdays.Whose.Space(id(20)))
+
+  @Test
+  fun `a Birthdays widget offers everyone, the favorites, or a Space's people, everyone until one is chosen`() {
+    settings = WidgetSettings(everyone)
+    show(kind = WidgetKind.Birthdays)
+    for (gone in listOf("all", "album:Hiking", "person:Mia", "space-person:Tom", "caption-off")) node(gone).assertDoesNotExist()
+    node("birthdays").assertIsSelected()
+    node("birthdays:favorites").performClick()
+    assertEquals(favorites, settings.choice)
+    node("space:Climbing crew").performClick()
+    assertEquals(climbing, settings.choice)
+    node("space:Climbing crew").assertIsSelected()
+    node("done").assertIsEnabled().performClick()
+    assertEquals(1, done)
+  }
+
+  @Test
+  fun `a Birthdays widget's Space that is gone, and anything else, is everyone's, one of a list not read yet stays`() {
+    assertEquals(everyone, WidgetSettings(PhotoChoice.Birthdays(WidgetSource.Birthdays.Whose.Space(id(9)))).amongBirthdays(ready).choice)
+    assertEquals(everyone, WidgetSettings(PhotoChoice.All).amongBirthdays(ready).choice)
+    assertEquals(favorites, WidgetSettings(favorites).amongBirthdays(ready).choice)
+    assertEquals(climbing, WidgetSettings(climbing).amongBirthdays(ready).choice)
+    val unread = ConfigureState.Ready(emptyList(), spaces = null)
+    val other = PhotoChoice.Birthdays(WidgetSource.Birthdays.Whose.Space(id(99)))
+    assertEquals(other, WidgetSettings(other).amongBirthdays(unread).choice)
+  }
+
+  @Test fun pictureBirthdays() { settings = WidgetSettings(favorites); show(kind = WidgetKind.Birthdays); picture("configure-birthdays") }
+  @Test fun pictureBirthdaysLargestFont() { show(kind = WidgetKind.Birthdays, fontScale = 2f, language = "de"); picture("configure-birthdays-font-200") }
+
   @OptIn(ExperimentalRoborazziApi::class)
   private fun picture(name: String) {
     compose.waitForIdle()

@@ -132,6 +132,8 @@ data class ShelfPerson(
   val birthDate: LocalDate? = null,
   val photos: Int? = null,
   val updatedAt: Long? = null,
+  val isFavorite: Boolean = false,
+  val isPet: Boolean = false,
 )
 
 /** What the writer puts beside a photo: where it was taken, and whose it is. */
@@ -146,6 +148,9 @@ interface ShelfLibrary {
 
   /** Hidden ones are not among them. */
   suspend fun people(): List<ShelfPerson>? = null
+
+  /** A Space's own people, as its People page lists them; hidden ones are not among them. */
+  suspend fun spacePeople(space: RemoteId): List<ShelfPerson>? = null
 
   /** The photos of a Space's person, as the server names them: their faces are not synced. */
   suspend fun spacePersonPhotos(space: RemoteId, person: RemoteId): List<RemoteId>? = null
@@ -185,6 +190,8 @@ class ShelfWriter(
   private val mosaics: suspend () -> Set<WidgetSource> = { emptySet() },
   /** The people and Space people person widgets are set to: each write gives them their facts, whoever writes. */
   private val people: suspend () -> Set<WidgetSource> = { emptySet() },
+  /** Whose birthdays the Birthdays widgets show: each write gives them their lists, whoever writes. */
+  private val birthdays: suspend () -> Set<WidgetSource> = { emptySet() },
 ) {
   private val preparing = Mutex()
 
@@ -230,8 +237,11 @@ class ShelfWriter(
     val before = (shelf.contents.value.of(account.local) as? ShelfContents.Ready)?.shelf
     val spaces = library.spaces()
     val persons = people().filterTo(LinkedHashSet()) { it is WidgetSource.Person || it is WidgetSource.SpacePerson }
-    // The server's list of people is asked for only while a widget shows one of them.
-    val people = if (persons.isNotEmpty() || wanted.any { it is WidgetSource.Person || it is WidgetSource.SpacePerson }) library.people() else null
+    // In one order, so that the same Spaces are asked for each time.
+    val birthdaySources = birthdays().filterIsInstance<WidgetSource.Birthdays>().sortedBy { it.identity }
+    val everyone = birthdaySources.any { it.of !is WidgetSource.Birthdays.Whose.Space }
+    // The server's list of people is asked for only while a widget shows one of them, or everyone's birthdays.
+    val people = if (everyone || persons.isNotEmpty() || wanted.any { it is WidgetSource.Person || it is WidgetSource.SpacePerson }) library.people() else null
     // A Space the viewer left, and its people, are gone at once (spec, "What may be shown").
     val inSpaces = spaces?.mapTo(HashSet()) { it.id }
     fun isIn(space: RemoteId) = inSpaces == null || space in inSpaces
@@ -282,8 +292,46 @@ class ShelfWriter(
     Shelf(
       writtenAt = now(), account = account.local, sets = sets, collections = (listedAlbums + listedSpaces + listedPeople).take(LISTED), facts = facts,
       backup = library.backup() ?: before?.backup,
+      birthdays = birthdayLists(birthdaySources, people, before, spaces?.associate { it.id to it.name }.orEmpty(), day, ::isIn),
     )
   }
+
+  /**
+   * The lists the placed Birthdays widgets read (spec, "birthdays"): everyone's the People page shows, favorites marked, when a widget
+   * shows everyone's or the favorites'; each Space's own, asked of the server for as many Spaces as photo lists are, when a widget shows
+   * that Space's. Only those with a birthday, those coming first, [BIRTHDAYS] at most. Without the server what was known stays; a Space
+   * the viewer left has none, and the widget says it is not found.
+   */
+  private suspend fun birthdayLists(
+    sources: List<WidgetSource.Birthdays>, people: List<ShelfPerson>?, before: Shelf?, spaceNames: Map<RemoteId, String>, day: LocalDate,
+    isIn: (RemoteId) -> Boolean,
+  ): Map<String, List<ShelfBirthday>> {
+    val lists = LinkedHashMap<String, List<ShelfBirthday>>()
+    if (sources.any { it.of !is WidgetSource.Birthdays.Whose.Space }) {
+      val list = people?.filter { it.space == null || isIn(it.space) }?.let { birthdaysOf(it, day) }
+        ?: before?.birthdays?.get(BirthdaysPlanner.EVERYONE)?.filter { (it.source as? WidgetSource.SpacePerson)?.space?.let(isIn) != false }
+      list?.let { lists[BirthdaysPlanner.EVERYONE] = it }
+    }
+    var asked = 0
+    for (source in sources) {
+      val space = (source.of as? WidgetSource.Birthdays.Whose.Space)?.id ?: continue
+      if (source.identity in lists || !isIn(space)) continue
+      val read = if (asked++ < SERVER_SETS) library.spacePeople(space) else null
+      val list = read?.let { listed -> birthdaysOf(listed.map { it.copy(space = space, spaceName = it.spaceName ?: spaceNames[space]) }, day) }
+        ?: before?.birthdays?.get(source.identity)
+      list?.let { lists[source.identity] = it }
+    }
+    return lists
+  }
+
+  /** Those of [people] with a name and a birthday, the next first, [BIRTHDAYS] at most. */
+  private fun birthdaysOf(people: List<ShelfPerson>, day: LocalDate): List<ShelfBirthday> = people.mapNotNull { person ->
+    val born = person.birthDate?.toString() ?: return@mapNotNull null
+    val coming = NextBirthday.of(born, day) ?: return@mapNotNull null
+    if (person.name.isBlank()) return@mapNotNull null
+    val source = if (person.space == null) WidgetSource.Person(person.id) else WidgetSource.SpacePerson(person.space, person.id)
+    coming.inDays to ShelfBirthday(source.identity, person.name, born, faceOf(person.id, person.updatedAt), person.spaceName, person.isPet, person.isFavorite)
+  }.sortedWith(compareBy<Pair<Int, ShelfBirthday>> { it.first }.thenBy { it.second.identity }).take(BIRTHDAYS).map { it.second }
 
   /**
    * What a pulse shows of each Space (spec, "facts"): what is new and who added it, its newest photos by date taken, up to four, and
@@ -428,6 +476,9 @@ class ShelfWriter(
 
     /** A person widget's recent photos: two beside the face, and some to spare for those the server refuses. */
     const val PERSON_PHOTOS = 4
+
+    /** People of one birthdays list: a widget shows a month of them, and favorites are among these. */
+    const val BIRTHDAYS = 100
 
     /** "New this week": uploaded in the last 7 days. */
     const val WEEK = 7 * 24 * 60 * 60 * 1000L

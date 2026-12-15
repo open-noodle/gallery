@@ -65,4 +65,22 @@ class BirthdayTest {
     val spring = LocalDateTime.parse("2026-03-29T12:00").atZone(zone).toInstant().toEpochMilli()
     assertEquals(LocalDateTime.parse("2026-03-30T00:00").atZone(zone).toInstant().toEpochMilli(), nextMidnight(spring, zone))
   }
+
+  @Test
+  fun `a day of 25 hours, a midnight that does not exist, and another time zone`() {
+    val berlin = ZoneId.of("Europe/Berlin")
+    // Clocks go back at 03:00 in October: that day has 25 hours, and the next midnight is 25 hours after the last.
+    val autumn = LocalDateTime.parse("2026-10-25T00:00").atZone(berlin).toInstant().toEpochMilli()
+    assertEquals(autumn + 25 * 3_600_000L, nextMidnight(autumn, berlin))
+    // In Santiago the clocks go forward at midnight in September: the day begins at 01:00.
+    val santiago = ZoneId.of("America/Santiago")
+    val eve = LocalDateTime.parse("2026-09-05T22:00").atZone(santiago).toInstant().toEpochMilli()
+    assertEquals(LocalDateTime.parse("2026-09-06T01:00").atZone(santiago).toInstant().toEpochMilli(), nextMidnight(eve, santiago))
+    assertEquals(eve + 2 * 3_600_000L, nextMidnight(eve, santiago))
+    // The same moment, the phone taken from Berlin to Tokyo: midnight is Tokyo's, eight hours earlier than Berlin's.
+    val now = LocalDateTime.parse("2026-12-15T14:00").atZone(berlin).toInstant().toEpochMilli()
+    val tokyo = ZoneId.of("Asia/Tokyo")
+    assertEquals(LocalDateTime.parse("2026-12-16T00:00").atZone(tokyo).toInstant().toEpochMilli(), nextMidnight(now, tokyo))
+    assertEquals(nextMidnight(now, berlin) - 8 * 3_600_000L, nextMidnight(now, tokyo))
+  }
 }

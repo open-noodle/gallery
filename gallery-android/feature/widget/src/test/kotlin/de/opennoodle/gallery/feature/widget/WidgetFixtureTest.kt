@@ -57,7 +57,7 @@ class WidgetFixtureTest(private val case: FixtureCase) {
 object WidgetFixtureRunners {
   val suites = setOf(
     "widgets_identities", "widgets_rules", "widgets_shelf", "widgets_plans", "widgets_frame", "widgets_memories", "widgets_pulse", "widgets_backup", "widgets_mosaic",
-    "widgets_person",
+    "widgets_person", "widgets_birthdays",
   )
 
   fun of(suite: String): SuiteRunner = when (suite) {
@@ -71,6 +71,7 @@ object WidgetFixtureRunners {
     "widgets_backup" -> runner(suite, "backup")
     "widgets_mosaic" -> runner(suite, "mosaic")
     "widgets_person" -> runner(suite, "person")
+    "widgets_birthdays" -> runner(suite, "birthdays")
     else -> error("no runner for $suite")
   }
 
@@ -140,6 +141,10 @@ object WidgetFixtureRunners {
     "person" -> {
       val source = (input["choice"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(WidgetSource::of)
       person(PersonPlanner.plan(source, contents(input), input.text("family"), input.getValue("now").jsonPrimitive.long, ZoneId.of(input.text("zone"))))
+    }
+    "birthdays" -> {
+      val source = (input["choice"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(WidgetSource::of)
+      birthdays(BirthdaysPlanner.plan(source, contents(input), input.text("family"), input.getValue("now").jsonPrimitive.long, ZoneId.of(input.text("zone"))))
     }
     "backup" -> {
       val progress = (input["progress"] as? JsonObject)?.let { file ->
@@ -309,6 +314,7 @@ object WidgetFixtureRunners {
                 is WidgetTime -> buildJsonObject { put("at", value.at) }
                 is WidgetDay -> buildJsonObject { put("day", value.at) }
                 is WidgetWeekday -> buildJsonObject { put("weekday", value.at) }
+                is WidgetDate -> buildJsonObject { put("date", value.at) }
                 else -> JsonPrimitive("$value")
               }
             },
@@ -433,6 +439,43 @@ object WidgetFixtureRunners {
     maybe("next", plan.next)
     put("reload", reload(plan.reload))
     maybe("wish", plan.wish?.identity)
+  }
+
+  private fun birthdays(plan: BirthdaysPlan) = buildJsonObject {
+    plan.message?.let { put("message", it.key) }
+    maybe("quiet", plan.quiet)
+    maybe("header", plan.header)
+    maybe("title", plan.title)
+    maybe("subtitle", plan.subtitle)
+    maybe("detail", plan.detail)
+    maybe("today", plan.today)
+    if (plan.rows.isNotEmpty()) {
+      put(
+        "rows",
+        JsonArray(
+          plan.rows.map { row ->
+            buildJsonObject {
+              put("identity", row.identity)
+              put("name", row.name)
+              put("title", text(row.title))
+              put("day", row.day)
+              maybe("when", row.whenText)
+              maybe("face", row.face)
+              maybe("spaceName", row.spaceName)
+              if (row.isPet) put("isPet", true)
+              put("link", row.link)
+            }
+          },
+        ),
+      )
+    }
+    maybe("more", plan.more)
+    maybe("inline", plan.inline)
+    maybe("link", plan.link)
+    maybe("next", plan.next)
+    put("reload", reload(plan.reload))
+    maybe("wish", plan.wish?.identity)
+    plan.relevance?.let { put("relevance", it) }
   }
 
   private fun backup(plan: BackupPlan) = buildJsonObject {
