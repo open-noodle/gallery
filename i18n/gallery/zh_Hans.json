@@ -1815,6 +1815,7 @@
   "pin_code_setup_successfully_ios": "PIN 码已设置",
   "pin_codes_do_not_match": "PIN 码不一致",
   "places_empty_description": "带有拍摄地点的照片会显示在这里。",
+  "places_photo_count": "{count, plural, other {# 张照片}}",
   "preparing_assets": "正在准备资源...",
   "primary_color_cyan": "青色",
   "primary_color_deep_purple": "深紫",

@@ -178,6 +178,7 @@ struct PlaceQueriesTests {
       let places = try await first(DatabasePlaces(w.db).places(of: w.id(w.viewer))) ?? []
       #expect(places.map(\.city) == ["Paris", "Zürich", "Évora"])
       #expect(places.first.map { w.name($0.cover) } == "p2", "its newest photo")
+      #expect(places.map(\.count) == [2, 1, 1], "its photos the list shows, the others' and the hidden ones not counted")
     }
   }
 

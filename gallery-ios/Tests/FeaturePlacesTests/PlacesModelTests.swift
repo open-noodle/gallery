@@ -296,4 +296,18 @@ import UIMotion
     #expect(!model.isSearching && model.search.isEmpty && model.shown == before)
   }
 
+  /// Given Places at large or extra large, then the map is a strip about a third of the height, 84 to 180 points, and under it
+  /// as many whole rows of places as fit, the map taking the rest: what a row would not fill, the rows fewer places leave, and
+  /// the whole of it without any.
+  @Test func theLargerSizesShareTheirHeightBetweenTheMapAndThePlaces() {
+    // A phone's large (four rows of cells, less the title) and extra large (ten), with 46-point rows.
+    let large = PlacesStrip.fit(height: 211, row: 46, places: 20)
+    #expect(large.rows == 2 && large.strip == 211 - 8 - 92, "\(large)")
+    let xlarge = PlacesStrip.fit(height: 607, row: 46, places: 20)
+    #expect(xlarge.rows == 9 && xlarge.strip == 607 - 8 - 9 * 46 && xlarge.strip <= 180 + 46, "\(xlarge)")
+    #expect(PlacesStrip.fit(height: 607, row: 46, places: 3) == (strip: 607 - 8 - 138, rows: 3), "a few places: the map the rest")
+    #expect(PlacesStrip.fit(height: 211, row: 46, places: 0) == (strip: 211, rows: 0), "no place: the map alone")
+    // At the largest text, rows as tall as the room: the map keeps its least.
+    #expect(PlacesStrip.fit(height: 211, row: 130, places: 5).rows == 0)
+  }
 }

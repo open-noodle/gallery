@@ -145,12 +145,15 @@ public struct Place: Hashable, Sendable, Identifiable {
   public let cover: RemoteId
   /// Its country, as its newest photo says; nil where that one does not.
   public let country: String?
+  /// How many of the viewer's photos are there: the photos its page shows.
+  public let count: Int
   public var id: String { city }
 
-  public init(city: String, cover: RemoteId, country: String? = nil) {
+  public init(city: String, cover: RemoteId, country: String? = nil, count: Int = 0) {
     self.city = city
     self.cover = cover
     self.country = country
+    self.count = count
   }
 }
 

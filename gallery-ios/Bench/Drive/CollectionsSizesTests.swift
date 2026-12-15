@@ -271,6 +271,47 @@ final class CollectionsSizesTests: XCTestCase {
     XCTAssertEqual(Set(counts.values).count, 1, "every photo in sight at every size: \(counts)")
   }
 
+  /// Given Places at large, then at extra large, when Collections opens, then its map is a strip at the top, one button that
+  /// opens the Map page, and under it the places in the Places page's order, as many as fit and ending the widget, each a
+  /// button with its name and how many photos, that opens the place's photos; extra large lists more of them. The title keeps
+  /// Map beside it.
+  func testPlacesAtItsLargerSizesIsAMapStripOverItsPlaces() throws {
+    var rows: [String: Int] = [:]
+    for size in ["large", "xlarge"] {
+      _ = try launch(Self.layout([
+        ("pinned", "row"), ("albums", "medium"), ("spaces", "medium"), ("favorites", "tile"), ("videos", "tile"),
+        ("recentlyAdded", "tile"), ("people", "medium"), ("places", size), ("memories", "medium"),
+      ]))
+      let widget = section("places")
+      // The whole widget in sight, for its rows to be counted.
+      for _ in 0..<4 where widget.frame.maxY > app.windows.firstMatch.frame.maxY - 90 { app.swipeUp(velocity: .slow) }
+      for _ in 0..<3 where widget.frame.minY < 140 { app.swipeDown(velocity: .slow) }
+      let strip = widget.descendants(matching: .any).matching(identifier: "places-widget").firstMatch
+      XCTAssertTrue(strip.waitToExist(timeout: 15), "\(size): the map strip")
+      XCTAssertEqual(strip.label, "Map", "\(size): the strip is one button, the map")
+      XCTAssertTrue(widget.buttons["Map"].exists, "\(size): Map beside the title")
+      XCTAssertGreaterThanOrEqual(strip.frame.height, 84, "\(size): a strip that reads as a map")
+
+      let places = widget.descendants(matching: .any).matching(identifier: "places-place")
+      XCTAssertTrue(places.firstMatch.waitToExist(timeout: 15), "\(size): places under the map")
+      let list = places.allElementsBoundByIndex
+      rows[size] = list.count
+      for place in list {
+        XCTAssertGreaterThan(place.frame.minY, strip.frame.maxY - 1, "\(size): \(place.label) under the map")
+        XCTAssertLessThanOrEqual(place.frame.maxY, widget.frame.maxY + 1, "\(size): \(place.label) inside the widget")
+        XCTAssertTrue((place.value as? String)?.range(of: #"^[1-9][0-9]* photos?$"#, options: .regularExpression) != nil,
+          "\(size): \(place.label) says how many photos: \(place.value ?? "nil")")
+      }
+      XCTAssertEqual(list.map(\.frame.maxY).max() ?? 0, widget.frame.maxY, accuracy: 2, "\(size): the map takes the rest, the last place ends the widget")
+      let names = list.map(\.label)
+      XCTAssertEqual(names, names.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }, "\(size): the Places page's order")
+      shot("places-strip-\(size)")
+      open("places", "places-place")
+      open("places", "places-widget") { _ in "Map" }
+    }
+    XCTAssertGreaterThan(rows["xlarge"] ?? 0, rows["large"] ?? 0, "extra large lists more places: \(rows)")
+  }
+
   /// Given the Map page, when a cluster of photos is tapped, then each tap moves the map closer to it, until it splits or its
   /// photos open: a cluster whose photos share one spot (the test server has such pairs), or at the map's closest, opens
   /// them as a single photo does. A tap that changes nothing fails.

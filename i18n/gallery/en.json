@@ -1803,6 +1803,7 @@
   "pin_code_setup_successfully_ios": "PIN code set up",
   "pin_codes_do_not_match": "The PIN codes do not match",
   "places_empty_description": "Photos that know where they were taken appear here.",
+  "places_photo_count": "{count, plural, one {# photo} other {# photos}}",
   "preparing_assets": "Preparing assets...",
   "primary_color_cyan": "Cyan",
   "primary_color_deep_purple": "Deep purple",

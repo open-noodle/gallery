@@ -1797,6 +1797,7 @@
   "pin_code_setup_successfully_ios": "Codice PIN configurato",
   "pin_codes_do_not_match": "I codici PIN non corrispondono",
   "places_empty_description": "Le foto di cui si conosce il luogo dello scatto appaiono qui.",
+  "places_photo_count": "{count, plural, one {# foto} other {# foto}}",
   "preparing_assets": "Preparazione degli elementi...",
   "primary_color_cyan": "Ciano",
   "primary_color_deep_purple": "Viola scuro",
