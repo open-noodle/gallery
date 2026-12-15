@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import CoreModel
+@testable import UITimeline
 
 /// How a widget's few items fill its card (#1425): a large People card with four people, a large Albums card with four
 /// albums. The answer is how many items each row holds.
