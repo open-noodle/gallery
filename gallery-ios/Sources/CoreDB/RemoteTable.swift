@@ -150,7 +150,8 @@ public enum RemoteTable: String, CaseIterable, Sendable {
     ]),
     .remoteAlbum: Spec(key: ["id"], [
       .id("id"), .text("name"), .text("description"), .time("created_at"), .time("updated_at"),
-      .id("thumbnail_asset_id", null: true), .bool("is_activity_enabled"), .enum("asset_order", canonical: "order"),
+      .id("thumbnail_asset_id", null: true), .bool("is_activity_enabled"), .bool("is_pinned"),
+      .enum("asset_order", canonical: "order"),
     ]),
     .remoteAlbumAsset: Spec(key: ["album_id", "asset_id"], [
       .id("album_id"), .id("asset_id"),

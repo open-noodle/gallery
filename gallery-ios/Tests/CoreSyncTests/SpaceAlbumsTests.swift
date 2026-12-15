@@ -148,7 +148,7 @@ struct SpaceAlbumCallMatrixTests {
             try tx.upsert(.sharedSpaceMember, space, creator, "owner", 0, true)
             if let role { try tx.upsert(.sharedSpaceMember, space, viewer, role.rawValue, 0, true) }
             for album in [linked, fresh] {
-              try tx.upsert(.remoteAlbum, album, "Album", "", 0, 0, nil, true, "desc")
+              try tx.upsert(.remoteAlbum, album, "Album", "", 0, 0, nil, true, false, "desc")
               try tx.upsert(.remoteAlbumUser, album, albumRole == .owner ? viewer : creator, "owner")
             }
             try tx.upsert(.sharedSpaceAlbum, linked, "Album", nil, nil, 0, 0, true, "desc")
@@ -236,7 +236,7 @@ struct SpaceAlbumChangesTests {
     let p = try await AlbumPlace(viewer: viewer) { _ in Data() }
     let album = remoteId("album"), folder = remoteId("folder"), photo = remoteId("photo")
     try await p.db.write { [viewer] tx in
-      try tx.upsert(.remoteAlbum, album, "Mine", "", 5, 6, nil, true, "desc")
+      try tx.upsert(.remoteAlbum, album, "Mine", "", 5, 6, nil, true, false, "desc")
       try tx.upsert(.remoteAlbumUser, album, viewer, "owner")
       try tx.upsert(.remoteAlbumAsset, album, photo)
     }
@@ -327,7 +327,7 @@ struct SpaceAlbumChangesTests {
     let other = remoteId("other")
     try await p.db.write { [viewer, space] tx in
       for (n, name, owner, role) in [("a", "b album", viewer, "owner"), ("b", "A album", other, "editor"), ("c", "seen", other, "viewer"), ("d", "linked", viewer, "owner")] {
-        try tx.upsert(.remoteAlbum, remoteId(n), name, "", 0, 0, nil, true, "desc")
+        try tx.upsert(.remoteAlbum, remoteId(n), name, "", 0, 0, nil, true, false, "desc")
         try tx.upsert(.remoteAlbumUser, remoteId(n), owner, "owner")
         if owner != viewer { try tx.upsert(.remoteAlbumUser, remoteId(n), viewer, role) }
       }
@@ -402,7 +402,7 @@ struct SpaceAlbumContractTests {
     let p = try await AlbumPlace(viewer: me, Self.transport(all, strays: strays, served: served))
     try await p.db.write { tx in
       for one in [album, described] {
-        try tx.upsert(.remoteAlbum, one, "Album", "", 0, 0, nil, true, "desc")
+        try tx.upsert(.remoteAlbum, one, "Album", "", 0, 0, nil, true, false, "desc")
         try tx.upsert(.remoteAlbumUser, one, me, "owner")
       }
     }

@@ -37,7 +37,7 @@ extension Transaction {
   public func patchAlbumCreated(_ album: NewAlbum, owner: RemoteId, _ assets: [RemoteId]) throws {
     try upsert(
       .remoteAlbum, album.id, album.name, album.description, album.createdAt, album.updatedAt, album.thumbnail ?? assets.first,
-      album.isActivityEnabled, album.order
+      album.isActivityEnabled, false, album.order
     )
     try upsert(.remoteAlbumUser, album.id, owner, "owner")
     for asset in assets { try upsert(.remoteAlbumAsset, album.id, asset) }
