@@ -1,0 +1,11 @@
+<!-- Drawn: four tiles, each with its icon and name, as the Quick actions widget lays them out. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="110dp" android:height="110dp" android:viewportWidth="110" android:viewportHeight="110">
+  <path android:fillColor="#F4F1FA" android:pathData="M16,0h78c8.8,0 16,7.2 16,16v78c0,8.8 -7.2,16 -16,16h-78c-8.8,0 -16,-7.2 -16,-16v-78c0,-8.8 7.2,-16 16,-16z" />
+  <path android:fillColor="#E4E1F4" android:pathData="M18,8h22a10,10 0 0,1 10,10v22a10,10 0 0,1 -10,10h-22a10,10 0 0,1 -10,-10v-22a10,10 0 0,1 10,-10z" />
+  <path android:fillColor="#E4E1F4" android:pathData="M70,8h22a10,10 0 0,1 10,10v22a10,10 0 0,1 -10,10h-22a10,10 0 0,1 -10,-10v-22a10,10 0 0,1 10,-10z" />
+  <path android:fillColor="#E4E1F4" android:pathData="M18,60h22a10,10 0 0,1 10,10v22a10,10 0 0,1 -10,10h-22a10,10 0 0,1 -10,-10v-22a10,10 0 0,1 10,-10z" />
+  <path android:fillColor="#E4E1F4" android:pathData="M70,60h22a10,10 0 0,1 10,10v22a10,10 0 0,1 -10,10h-22a10,10 0 0,1 -10,-10v-22a10,10 0 0,1 10,-10z" />
+  <path android:fillColor="#4F46E5" android:pathData="M16,15h9a2,2 0 0,1 0,4h-9a2,2 0 0,1 0,-4zM68,15h9a2,2 0 0,1 0,4h-9a2,2 0 0,1 0,-4zM16,67h9a2,2 0 0,1 0,4h-9a2,2 0 0,1 0,-4zM68,67h9a2,2 0 0,1 0,4h-9a2,2 0 0,1 0,-4z" />
+  <path android:fillColor="#2E2A38" android:pathData="M16,38h20a2.5,2.5 0 0,1 0,5h-20a2.5,2.5 0 0,1 0,-5zM68,38h20a2.5,2.5 0 0,1 0,5h-20a2.5,2.5 0 0,1 0,-5zM16,90h20a2.5,2.5 0 0,1 0,5h-20a2.5,2.5 0 0,1 0,-5zM68,90h20a2.5,2.5 0 0,1 0,5h-20a2.5,2.5 0 0,1 0,-5z" />
+</vector>

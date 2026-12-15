@@ -36,7 +36,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 /** Its name is in the work that waits on phones: names stay. */
-enum class WidgetKind { Random, Memories, Pulse, Backup, Mosaic, Person, Birthdays }
+enum class WidgetKind { Random, Memories, Pulse, Backup, Mosaic, Person, Birthdays, Quick }
 
 /** Which photos a random widget shows. */
 @Serializable(with = PhotoChoiceSerializer::class)

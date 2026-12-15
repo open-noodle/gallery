@@ -88,6 +88,18 @@
         android:resource="@xml/birthdays_widget" />
     </receiver>
 
+    <receiver
+      android:name=".QuickWidgetReceiver"
+      android:exported="true"
+      android:label="@string/widget_quick_title">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/quick_widget" />
+    </receiver>
+
     <!-- The alarm at local midnight of the widgets that name the day: the app's own, nobody else's. Set again when the clock, the
          time zone, the phone or the app changes; the system's broadcasts reach it all the same. -->
     <receiver

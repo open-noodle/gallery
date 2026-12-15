@@ -20,11 +20,12 @@ class WidgetManifestTest {
   @Test
   fun `launchers remember these names`() {
     assertEquals(
-      listOf(".RandomWidgetReceiver", ".MemoriesWidgetReceiver", ".PulseWidgetReceiver", ".BackupWidgetReceiver", ".MosaicWidgetReceiver", ".PersonWidgetReceiver", ".BirthdaysWidgetReceiver", ".MidnightReceiver"),
+      listOf(".RandomWidgetReceiver", ".MemoriesWidgetReceiver", ".PulseWidgetReceiver", ".BackupWidgetReceiver", ".MosaicWidgetReceiver", ".PersonWidgetReceiver", ".BirthdaysWidgetReceiver", ".QuickWidgetReceiver", ".MidnightReceiver"),
       receivers.map { it.getAttribute("android:name") },
     )
     assertEquals("de.opennoodle.gallery.feature.widget.PersonWidgetReceiver", PersonWidgetReceiver::class.java.name)
     assertEquals("de.opennoodle.gallery.feature.widget.BirthdaysWidgetReceiver", BirthdaysWidgetReceiver::class.java.name)
+    assertEquals("de.opennoodle.gallery.feature.widget.QuickWidgetReceiver", QuickWidgetReceiver::class.java.name)
     assertEquals("de.opennoodle.gallery.feature.widget.PulseWidgetReceiver", PulseWidgetReceiver::class.java.name)
     assertEquals("de.opennoodle.gallery.feature.widget.BackupWidgetReceiver", BackupWidgetReceiver::class.java.name)
     assertEquals("de.opennoodle.gallery.feature.widget.MosaicWidgetReceiver", MosaicWidgetReceiver::class.java.name)
@@ -37,7 +38,7 @@ class WidgetManifestTest {
 
   @Test
   fun `two cells by two, and every way larger`() {
-    for (name in listOf("random", "memories", "pulse", "backup", "mosaic", "person", "birthdays")) {
+    for (name in listOf("random", "memories", "pulse", "backup", "mosaic", "person", "birthdays", "quick")) {
       val widget = xml("res/xml/${name}_widget.xml")
       fun of(attribute: String) = widget.getAttribute("android:$attribute")
       assertEquals(listOf("110dp", "110dp", "110dp", "110dp"), listOf("minWidth", "minHeight", "minResizeWidth", "minResizeHeight").map(::of))
@@ -46,7 +47,7 @@ class WidgetManifestTest {
       assertEquals("home_screen", of("widgetCategory"))
       assertEquals("the phone is not woken", "0", of("updatePeriodMillis"))
       assertEquals("", of("maxResizeWidth"))
-      assertEquals("nothing more to show past four by two", if (name == "backup") "180dp" else "", of("maxResizeHeight"))
+      assertEquals("nothing more to show past four by two", if (name == "backup" || name == "quick") "180dp" else "", of("maxResizeHeight"))
       assertTrue(of("previewImage").isNotEmpty() && of("previewLayout").isNotEmpty() && of("description").startsWith("@string/"))
     }
   }
@@ -63,6 +64,8 @@ class WidgetManifestTest {
     assertEquals("reconfigurable|configuration_optional", pulse.getAttribute("android:widgetFeatures"))
     val backup = xml("res/xml/backup_widget.xml")
     assertEquals("" to "", backup.getAttribute("android:configure") to backup.getAttribute("android:widgetFeatures"))
+    val quick = xml("res/xml/quick_widget.xml")
+    assertEquals("nothing to choose", "" to "", quick.getAttribute("android:configure") to quick.getAttribute("android:widgetFeatures"))
     val mosaic = xml("res/xml/mosaic_widget.xml")
     assertEquals("an album or a Space is chosen first", WidgetConfigureActivity::class.java.name to "reconfigurable", mosaic.getAttribute("android:configure") to mosaic.getAttribute("android:widgetFeatures"))
     val person = xml("res/xml/person_widget.xml")

@@ -57,7 +57,7 @@ class WidgetFixtureTest(private val case: FixtureCase) {
 object WidgetFixtureRunners {
   val suites = setOf(
     "widgets_identities", "widgets_rules", "widgets_shelf", "widgets_plans", "widgets_frame", "widgets_memories", "widgets_pulse", "widgets_backup", "widgets_mosaic",
-    "widgets_person", "widgets_birthdays",
+    "widgets_person", "widgets_birthdays", "widgets_quick",
   )
 
   fun of(suite: String): SuiteRunner = when (suite) {
@@ -72,6 +72,7 @@ object WidgetFixtureRunners {
     "widgets_mosaic" -> runner(suite, "mosaic")
     "widgets_person" -> runner(suite, "person")
     "widgets_birthdays" -> runner(suite, "birthdays")
+    "widgets_quick" -> runner(suite, "quick", "shortcuts")
     else -> error("no runner for $suite")
   }
 
@@ -145,6 +146,46 @@ object WidgetFixtureRunners {
     "birthdays" -> {
       val source = (input["choice"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(WidgetSource::of)
       birthdays(BirthdaysPlanner.plan(source, contents(input), input.text("family"), input.getValue("now").jsonPrimitive.long, ZoneId.of(input.text("zone"))))
+    }
+    "quick" -> QuickPlanner.plan(input.text("family")).let { plan ->
+      buildJsonObject {
+        plan.field?.let { field ->
+          put(
+            "field",
+            buildJsonObject {
+              put("title", text(field.title))
+              put("link", field.link)
+            },
+          )
+        }
+        put(
+          "tiles",
+          JsonArray(
+            plan.tiles.map { tile ->
+              buildJsonObject {
+                put("id", tile.id)
+                put("title", text(tile.title))
+                put("link", tile.link)
+              }
+            },
+          ),
+        )
+      }
+    }
+    "shortcuts" -> buildJsonObject {
+      put(
+        "items",
+        JsonArray(
+          QuickPlanner.shortcuts(contents(input)).map { item ->
+            buildJsonObject {
+              put("type", item.type)
+              put("title", text(item.title))
+              maybe("subtitle", item.subtitle)
+              put("link", item.link)
+            }
+          },
+        ),
+      )
     }
     "backup" -> {
       val progress = (input["progress"] as? JsonObject)?.let { file ->
