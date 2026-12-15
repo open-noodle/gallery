@@ -2,7 +2,7 @@
   "format": 1,
   "suite": "widgets_person",
   "source": "specs/2026-12-15-native-widgets-design.md, \"6. Person\"",
-  "notes": "Hand-written from the spec. `person`: the person widget for `choice` (`person:<id>` or `space-person:<spaceId>:<id>`; anything else, or none, is not found) at `family` (`systemSmall` or `systemMedium`), at `now` in `zone`. The shelf's person facts carry `recent` (their newest photos by date taken), `face` (a picture file of their face, from the person's or the Space person's thumbnail), `birthDate` (`yyyy-MM-dd`, or `--MM-dd` without a birth year) and `addedThisWeek`, which the writer fills only for a person a person widget is set to. A birthday is close from six days ahead to the day itself, by `zone`'s calendar days; 29 February falls on 28 February in a year that is not a leap year; the age is the year it falls in minus the birth year, and with no year, or an age below one, there is none. Small: `face`, `backdrop` (the first recent photo, drawn blurred), `name`, `countText`; with a birthday close, `birthday` `{title, when}` instead of the backdrop and count. Medium: `face`, `name`, `birthday` `{line}` when close, else `countText`; `newText` when `addedThisWeek` is above 0; `photos`, up to two recent. `{weekday: ms}` is the start of a day in `zone`, said as its weekday. `next` is the next local midnight while a birthday is up to seven days ahead (what is shown changes then): the widget adds an entry there and `reload` is `after` it; otherwise `reload` is `after` six hours (an hour for a not-found or empty message) or `never`. `link` opens the person (`people?id=`, with `&space=` for a Space person); `wish` the source the app should prepare.",
+  "notes": "Hand-written from the spec. `person`: the person widget for `choice` (`person:<id>` or `space-person:<spaceId>:<id>`; anything else, or none, is not found) at `family` (`systemSmall` or `systemMedium`), at `now` in `zone`. The shelf's person facts carry `recent` (their newest photos by date taken), `face` (a picture file of their face, a plain name like any other, from the person's or the Space person's thumbnail), `birthDate` (`yyyy-MM-dd`, or `--MM-dd` without a birth year) and `addedThisWeek`, which the writer fills only for a person a person widget is set to. A birthday is close from six days ahead to the day itself, by `zone`'s calendar days; 29 February falls on 28 February in a year that is not a leap year; the age is the year it falls in minus the birth year, and with no year, or an age below one, there is none. Small: `face`, `backdrop` (the first recent photo, drawn blurred), `name`, `countText`; with a birthday close, `birthday` `{title, when}` instead of the backdrop and count. Medium: `face`, `name`, `birthday` `{line}` when close, else `countText`; `newText` when `addedThisWeek` is above 0; `photos`, up to two recent. `{weekday: ms}` is the start of a day in `zone`, said as its weekday. `next` is the next local midnight while a birthday is up to seven days ahead (what is shown changes then): the widget adds an entry there and `reload` is `after` it; otherwise `reload` is `after` six hours (an hour for a not-found or empty message) or `never`. `link` opens the person (`people?id=`, with `&space=` for a Space person); `wish` the source the app should prepare.",
   "datasets": {
     "people": {
       "format": 2,
@@ -103,7 +103,7 @@
           "count": 342,
           "birthDate": "2023-01-09",
           "addedThisWeek": 12,
-          "face": "face-mia.jpg",
+          "face": "facemia.jpg",
           "recent": [
             {
               "id": "00000000-0000-4000-8000-000000000101",
@@ -132,7 +132,7 @@
           "count": 58,
           "birthDate": "1990-06-01",
           "addedThisWeek": 0,
-          "face": "face-ana.jpg",
+          "face": "faceana.jpg",
           "recent": [
             {
               "id": "00000000-0000-4000-8000-000000000201",
@@ -156,7 +156,7 @@
           "count": 120,
           "birthDate": "1980-01-06",
           "addedThisWeek": 1,
-          "face": "face-tom.jpg",
+          "face": "facetom.jpg",
           "recent": [
             {
               "id": "00000000-0000-4000-8000-000000000301",
@@ -174,7 +174,7 @@
           "name": "Leo",
           "count": 40,
           "birthDate": "2020-01-07",
-          "face": "face-leo.jpg",
+          "face": "faceleo.jpg",
           "recent": [
             {
               "id": "00000000-0000-4000-8000-000000000401",
@@ -187,7 +187,7 @@
           "name": "Noa",
           "count": 9,
           "birthDate": "--01-08",
-          "face": "face-noa.jpg",
+          "face": "facenoa.jpg",
           "recent": [
             {
               "id": "00000000-0000-4000-8000-000000000501",
@@ -205,7 +205,7 @@
           "name": "Lily",
           "count": 77,
           "birthDate": "2020-02-29",
-          "face": "face-lily.jpg",
+          "face": "facelily.jpg",
           "recent": [
             {
               "id": "00000000-0000-4000-8000-000000000601",
@@ -223,7 +223,7 @@
           "name": "Sam",
           "count": 15,
           "birthDate": "2000-01-13",
-          "face": "face-sam.jpg",
+          "face": "facesam.jpg",
           "recent": [
             {
               "id": "00000000-0000-4000-8000-000000000701",
@@ -274,7 +274,7 @@
           "name": "Eve",
           "count": 33,
           "birthDate": "2010-01-02",
-          "face": "face-eve.jpg",
+          "face": "faceeve.jpg",
           "recent": [
             {
               "id": "00000000-0000-4000-8000-000000001001",
@@ -302,7 +302,7 @@
           "name": "Baby",
           "count": 2,
           "birthDate": "2027-01-06",
-          "face": "face-baby.jpg",
+          "face": "facebaby.jpg",
           "recent": [
             {
               "id": "00000000-0000-4000-8000-000000001401",
@@ -338,7 +338,7 @@
           "expected": {
             "name": "Mia",
             "link": "people?id=c0000000-0000-4000-8000-000000000001",
-            "face": "face-mia.jpg",
+            "face": "facemia.jpg",
             "birthday": {
               "title": {
                 "key": "widget_person_turns",
@@ -381,7 +381,7 @@
           "expected": {
             "name": "Mia",
             "link": "people?id=c0000000-0000-4000-8000-000000000001",
-            "face": "face-mia.jpg",
+            "face": "facemia.jpg",
             "photos": [
               "00000000-0000-4000-8000-000000000101",
               "00000000-0000-4000-8000-000000000102"
@@ -428,7 +428,7 @@
           "expected": {
             "name": "Ana",
             "link": "people?id=c0000000-0000-4000-8000-000000000002&space=50000000-0000-4000-8000-000000000001",
-            "face": "face-ana.jpg",
+            "face": "faceana.jpg",
             "backdrop": "00000000-0000-4000-8000-000000000201",
             "countText": {
               "key": "widget_mosaic_photos",
@@ -460,7 +460,7 @@
           "expected": {
             "name": "Ana",
             "link": "people?id=c0000000-0000-4000-8000-000000000002&space=50000000-0000-4000-8000-000000000001",
-            "face": "face-ana.jpg",
+            "face": "faceana.jpg",
             "photos": [
               "00000000-0000-4000-8000-000000000201",
               "00000000-0000-4000-8000-000000000202"
@@ -495,7 +495,7 @@
           "expected": {
             "name": "Tom",
             "link": "people?id=c0000000-0000-4000-8000-000000000003",
-            "face": "face-tom.jpg",
+            "face": "facetom.jpg",
             "birthday": {
               "title": {
                 "key": "widget_person_turns",
@@ -533,7 +533,7 @@
           "expected": {
             "name": "Tom",
             "link": "people?id=c0000000-0000-4000-8000-000000000003",
-            "face": "face-tom.jpg",
+            "face": "facetom.jpg",
             "photos": [
               "00000000-0000-4000-8000-000000000301",
               "00000000-0000-4000-8000-000000000302"
@@ -577,7 +577,7 @@
           "expected": {
             "name": "Leo",
             "link": "people?id=c0000000-0000-4000-8000-000000000004",
-            "face": "face-leo.jpg",
+            "face": "faceleo.jpg",
             "birthday": {
               "title": {
                 "key": "widget_person_turns",
@@ -615,7 +615,7 @@
           "expected": {
             "name": "Leo",
             "link": "people?id=c0000000-0000-4000-8000-000000000004",
-            "face": "face-leo.jpg",
+            "face": "faceleo.jpg",
             "photos": [
               "00000000-0000-4000-8000-000000000401"
             ],
@@ -652,7 +652,7 @@
           "expected": {
             "name": "Noa",
             "link": "people?id=c0000000-0000-4000-8000-000000000005",
-            "face": "face-noa.jpg",
+            "face": "facenoa.jpg",
             "birthday": {
               "title": {
                 "key": "birthday_memory_title",
@@ -694,7 +694,7 @@
           "expected": {
             "name": "Noa",
             "link": "people?id=c0000000-0000-4000-8000-000000000005",
-            "face": "face-noa.jpg",
+            "face": "facenoa.jpg",
             "photos": [
               "00000000-0000-4000-8000-000000000501",
               "00000000-0000-4000-8000-000000000502"
@@ -734,7 +734,7 @@
           "expected": {
             "name": "Noa",
             "link": "people?id=c0000000-0000-4000-8000-000000000005",
-            "face": "face-noa.jpg",
+            "face": "facenoa.jpg",
             "photos": [
               "00000000-0000-4000-8000-000000000501",
               "00000000-0000-4000-8000-000000000502"
@@ -769,7 +769,7 @@
           "expected": {
             "name": "Noa",
             "link": "people?id=c0000000-0000-4000-8000-000000000005",
-            "face": "face-noa.jpg",
+            "face": "facenoa.jpg",
             "photos": [
               "00000000-0000-4000-8000-000000000501",
               "00000000-0000-4000-8000-000000000502"
@@ -804,7 +804,7 @@
           "expected": {
             "name": "Lily",
             "link": "people?id=c0000000-0000-4000-8000-000000000006",
-            "face": "face-lily.jpg",
+            "face": "facelily.jpg",
             "birthday": {
               "title": {
                 "key": "widget_person_turns",
@@ -847,7 +847,7 @@
           "expected": {
             "name": "Lily",
             "link": "people?id=c0000000-0000-4000-8000-000000000006",
-            "face": "face-lily.jpg",
+            "face": "facelily.jpg",
             "birthday": {
               "title": {
                 "key": "widget_person_turns",
@@ -890,7 +890,7 @@
           "expected": {
             "name": "Lily",
             "link": "people?id=c0000000-0000-4000-8000-000000000006",
-            "face": "face-lily.jpg",
+            "face": "facelily.jpg",
             "backdrop": "00000000-0000-4000-8000-000000000601",
             "countText": {
               "key": "widget_mosaic_photos",
@@ -922,7 +922,7 @@
           "expected": {
             "name": "Sam",
             "link": "people?id=c0000000-0000-4000-8000-000000000007",
-            "face": "face-sam.jpg",
+            "face": "facesam.jpg",
             "backdrop": "00000000-0000-4000-8000-000000000701",
             "countText": {
               "key": "widget_mosaic_photos",
@@ -955,7 +955,7 @@
           "expected": {
             "name": "Sam",
             "link": "people?id=c0000000-0000-4000-8000-000000000007",
-            "face": "face-sam.jpg",
+            "face": "facesam.jpg",
             "photos": [
               "00000000-0000-4000-8000-000000000701",
               "00000000-0000-4000-8000-000000000702"
@@ -991,7 +991,7 @@
           "expected": {
             "name": "Sam",
             "link": "people?id=c0000000-0000-4000-8000-000000000007",
-            "face": "face-sam.jpg",
+            "face": "facesam.jpg",
             "photos": [
               "00000000-0000-4000-8000-000000000701",
               "00000000-0000-4000-8000-000000000702"
@@ -1032,7 +1032,7 @@
           "expected": {
             "name": "Mia",
             "link": "people?id=c0000000-0000-4000-8000-000000000001",
-            "face": "face-mia.jpg",
+            "face": "facemia.jpg",
             "birthday": {
               "title": {
                 "key": "widget_person_turns",
@@ -1135,7 +1135,7 @@
           "expected": {
             "name": "Eve",
             "link": "people?id=c0000000-0000-4000-8000-000000000010",
-            "face": "face-eve.jpg",
+            "face": "faceeve.jpg",
             "photos": [
               "00000000-0000-4000-8000-000000001001",
               "00000000-0000-4000-8000-000000001002"
@@ -1176,7 +1176,7 @@
           "expected": {
             "name": "Baby",
             "link": "people?id=c0000000-0000-4000-8000-000000000014",
-            "face": "face-baby.jpg",
+            "face": "facebaby.jpg",
             "backdrop": "00000000-0000-4000-8000-000000001401",
             "countText": {
               "key": "widget_mosaic_photos",
