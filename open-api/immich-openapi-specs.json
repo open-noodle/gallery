@@ -5867,72 +5867,72 @@
         "operationId": "uploadRawAsset",
         "parameters": [
           {
+            "description": "Duration in milliseconds (for videos)",
+            "in": "query",
             "name": "duration",
             "required": false,
-            "in": "query",
-            "description": "Duration in milliseconds (for videos)",
             "schema": {
-              "minimum": 0,
               "maximum": 9007199254740991,
+              "minimum": 0,
               "type": "integer"
             }
           },
           {
+            "description": "File creation date",
+            "in": "query",
             "name": "fileCreatedAt",
             "required": true,
-            "in": "query",
-            "description": "File creation date",
             "schema": {
-              "format": "date-time",
-              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
               "example": "2024-01-01T00:00:00.000Z",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
               "type": "string"
             }
           },
           {
+            "description": "File modification date",
+            "in": "query",
             "name": "fileModifiedAt",
             "required": true,
-            "in": "query",
-            "description": "File modification date",
             "schema": {
-              "format": "date-time",
-              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
               "example": "2024-01-01T00:00:00.000Z",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
               "type": "string"
             }
           },
           {
+            "description": "Filename, whose extension decides the file type",
+            "in": "query",
             "name": "filename",
             "required": true,
-            "in": "query",
-            "description": "Filename, whose extension decides the file type",
             "schema": {
               "minLength": 1,
               "type": "string"
             }
           },
           {
+            "description": "Mark as favorite",
+            "in": "query",
             "name": "isFavorite",
             "required": false,
-            "in": "query",
-            "description": "Mark as favorite",
             "schema": {
               "type": "boolean"
             }
           },
           {
+            "in": "query",
             "name": "key",
             "required": false,
-            "in": "query",
             "schema": {
               "type": "string"
             }
           },
           {
+            "description": "Live photo video ID",
+            "in": "query",
             "name": "livePhotoVideoId",
             "required": false,
-            "in": "query",
-            "description": "Live photo video ID",
             "schema": {
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
@@ -5940,37 +5940,37 @@
             }
           },
           {
+            "description": "Asset metadata items, as a JSON array",
+            "in": "query",
             "name": "metadata",
             "required": false,
-            "in": "query",
-            "description": "Asset metadata items, as a JSON array",
             "schema": {
-              "type": "array",
               "items": {
                 "$ref": "#/components/schemas/AssetMetadataUpsertItemDto"
-              }
+              },
+              "type": "array"
             }
           },
           {
+            "in": "query",
             "name": "slug",
             "required": false,
-            "in": "query",
             "schema": {
               "type": "string"
             }
           },
           {
+            "in": "query",
             "name": "visibility",
             "required": false,
-            "in": "query",
             "schema": {
               "$ref": "#/components/schemas/AssetVisibility"
             }
           },
           {
-            "name": "x-immich-checksum",
-            "in": "header",
             "description": "sha1 checksum of the body. A known one is answered as a duplicate before the body is read",
+            "in": "header",
+            "name": "x-immich-checksum",
             "required": false,
             "schema": {
               "type": "string"
@@ -6028,12 +6028,12 @@
         ],
         "x-immich-history": [
           {
-            "version": "v2",
-            "state": "Added"
+            "state": "Added",
+            "version": "v2"
           },
           {
-            "version": "v2",
-            "state": "Beta"
+            "state": "Beta",
+            "version": "v2"
           }
         ],
         "x-immich-permission": "asset.upload",

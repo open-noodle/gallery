@@ -2862,7 +2862,7 @@ export class GlobalSearchManager {
     try {
       const users = await searchUsers({ signal });
       // eslint-disable-next-line svelte/prefer-svelte-reactivity
-      names = new Map(users.map((user) => [user.id, user.name]));
+      names = new Map(users.flatMap((user) => (user.name ? [[user.id, user.name] as const] : [])));
     } catch (error: unknown) {
       if (error instanceof Error && error.name === 'AbortError') {
         throw error;
