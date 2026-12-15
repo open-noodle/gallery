@@ -23,6 +23,8 @@ final class HomeScreenWidgets: Sendable {
     var triedAt: Int64?
     /// When the server was last asked about the shelf's photos.
     var checkedAt: Int64?
+    /// The day (days since 1970, here) today's memories were last fetched: the first background run of another day fetches again.
+    var laneDay: Int?
     /// Every kind reloads at the next write: the words a widget says changed, which are not on the shelf.
     var reloadAll = false
     var strings: Strings
@@ -93,6 +95,7 @@ final class HomeScreenWidgets: Sendable {
       var shown: [RemoteId]?
       for await lane in memories.lane.values() {
         let now = lane.map { $0.flatMap { $0.photos.compactMap(\.id) } }
+        if lane != nil { state.withLock { $0.laneDay = ShelfMemories.day(Date(), in: .autoupdatingCurrent) } }
         guard now != nil, now != shown else { continue }
         shown = now
         await refresh()
@@ -116,7 +119,34 @@ final class HomeScreenWidgets: Sendable {
 
   /// In the system's refresh and processing runs: new photos, if the last are not new; the server asked about those there are.
   func refreshInBackground() async {
+    // The first run after local midnight fetches today's memories again (`specs/2026-12-15-native-widgets-design.md`,
+    // "2. On this day"); the lane's change writes the shelf.
+    let laneDay = state.withLock { $0.laneDay }
+    if ShelfMemories.isStale(fetchedOn: laneDay, now: Date(), in: .autoupdatingCurrent), await isOnThisDayPlaced() {
+      await fetchLane()
+    }
     if await isDue() { await refresh() } else { await check(force: true) }
+  }
+
+  /// Only a placed On this day widget needs the lane in the background.
+  private func isOnThisDayPlaced() async -> Bool {
+    let kinds = (try? await WidgetCenter.shared.currentConfigurations().map(\.kind)) ?? []
+    return kinds.contains(WidgetKinds.memories)
+  }
+
+  /// Asks for today's lane and waits for it, 20 seconds at most: a background run is short.
+  private func fetchLane() async {
+    let before = memories.lane.value
+    memories.refresh()
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { [memories] in
+        for await lane in memories.lane.values() where lane != nil && lane != before { return }
+      }
+      group.addTask { try? await Task.sleep(for: .seconds(20)) }
+      await group.next()
+      group.cancelAll()
+    }
+    state.withLock { $0.laneDay = ShelfMemories.day(Date(), in: .autoupdatingCurrent) }
   }
 
   /// Its photos are older than `fresh`; without any, 15 seconds after the last try, since a first sync writes all the time.
@@ -244,6 +274,7 @@ private final class ShelfSource: ShelfLibrary {
   private let memories: any Memories
   private let loader: ImageLoader
   private let words: MemoryWords
+  private let strings: Strings
   private let facts = Mutex<[RemoteId: PhotoFacts]>([:])
 
   init(_ session: Session, _ photos: DatabaseWidgetPhotos, _ memories: any Memories, _ loader: ImageLoader, _ strings: Strings) {
@@ -252,6 +283,7 @@ private final class ShelfSource: ShelfLibrary {
     self.memories = memories
     self.loader = loader
     words = MemoryWords(strings)
+    self.strings = strings
   }
 
   func albums() async throws -> [ShelfAlbum] { try await photos.albums().map { ShelfAlbum(id: $0.id, name: $0.name) } }
@@ -303,20 +335,34 @@ private final class ShelfSource: ShelfLibrary {
     return candidates(try await photos.random(pick, owner: session.account.userId, count: count))
   }
 
+  /// Today's memories in the server's order, the first photo of each before the second of any, so that every memory is on the
+  /// shelf. Each photo carries its memory: its title, how long ago it was and how many photos it has, said in the app's language.
   func memories(count: Int) async throws -> [ShelfCandidate]? {
     guard let lane = memories.lane.value else { return nil }
-    var said: [(photo: RemoteId, caption: String, memory: RemoteId)] = []
-    for memory in lane {
-      for photo in memory.photos where photo.facts.kind == .image && said.count < count {
-        if let id = photo.id, !said.contains(where: { $0.photo == id }) { said.append((id, words.title(memory, photo: photo), memory.id)) }
+    struct Said { let photo: RemoteId, caption: String, facts: ShelfMemory }
+    let thisYear = CalendarDay(Date(), in: .autoupdatingCurrent).year
+    var seen = Set<RemoteId>()
+    let each = lane.map { memory -> [Said] in
+      let first = memory.photos.first { $0.facts.kind == .image }
+      let years = memory.kind == .onThisDay ? MemoryFacts(json: memory.data).year.map { thisYear - $0 }.flatMap { $0 > 0 ? $0 : nil } : nil
+      let facts = ShelfMemory(
+        id: memory.id, title: words.title(memory, photo: first), yearsAgo: years, count: memory.photos.count,
+        yearsAgoText: years.map { strings(S.years_ago, ["years": .number($0)]) },
+        countText: strings(S.memory_assets_count, ["count": .number(memory.photos.count)])
+      )
+      return memory.photos.compactMap { photo -> Said? in
+        guard photo.facts.kind == .image, let id = photo.id, seen.insert(id).inserted else { return nil }
+        return Said(photo: id, caption: words.title(memory, photo: photo), facts: facts)
       }
     }
+    let said = ShelfMemories.interleaved(each, count: count)
     // As the database has them now: a memory's photo is the viewer's own and in their timeline, or it is not shown.
     let now = Dictionary(candidates(try await photos.rows(said.map(\.photo))).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     return said.compactMap { one in
       guard var candidate = now[one.photo] else { return nil }
       candidate.caption = one.caption
-      candidate.memory = one.memory
+      candidate.memory = one.facts.id
+      candidate.memoryFacts = one.facts
       return candidate
     }
   }
