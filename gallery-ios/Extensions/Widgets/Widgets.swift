@@ -295,7 +295,8 @@ struct MemoriesProvider: AppIntentTimelineProvider {
   func placeholder(in context: Context) -> PhotoEntry { .sample(context.family, kind: .memories) }
 
   func snapshot(for configuration: MemoriesIntent, in context: Context) async -> PhotoEntry {
-    timeline(configuration, context).entries.first ?? placeholder(in: context)
+    guard case .ready = Shelves.contents() else { return .sample(context.family, kind: .memories) }
+    return timeline(configuration, context).entries.first ?? placeholder(in: context)
   }
 
   func timeline(for configuration: MemoriesIntent, in context: Context) async -> Timeline<PhotoEntry> {
@@ -304,23 +305,26 @@ struct MemoriesProvider: AppIntentTimelineProvider {
 
   private func timeline(_ configuration: MemoriesIntent, _ context: Context) -> Timeline<PhotoEntry> {
     let now = Date()
-    let plan = WidgetPlanner.memories(
-      shelf: Shelves.contents(), pixels: Shelves.pixels(context.displaySize), now: now,
+    let plan = WidgetPlanner.onThisDay(
+      shelf: Shelves.contents(), size: HomeWidgetSize(family: Shelves.name(context.family)), pixels: Shelves.pixels(context.displaySize),
+      now: now,
       state: Shelves.state(kind: "memories", source: .memories, family: context.family, now: now)
     )
-    return Shelves.timeline(plan, fullColor: configuration.fullColor, kind: .memories)
+    return Shelves.timeline(
+      plan, fullColor: configuration.fullColor, kind: .memories, identity: "memories", family: Shelves.name(context.family)
+    )
   }
 }
 
 struct MemoriesWidget: Widget {
   var body: some WidgetConfiguration {
-    AppIntentConfiguration(kind: "memories", intent: MemoriesIntent.self, provider: MemoriesProvider()) { entry in
-      PhotoView(entry: entry).containerBackground(.regularMaterial, for: .widget)
+    AppIntentConfiguration(kind: WidgetKinds.memories, intent: MemoriesIntent.self, provider: MemoriesProvider()) { entry in
+      MemoriesView(entry: entry).containerBackground(.background, for: .widget)
     }
     .contentMarginsDisabled()
     .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge])
-    .configurationDisplayName("memories")
-    .description("widget_memories_description")
+    .configurationDisplayName("widget_on_this_day")
+    .description("widget_on_this_day_description_ios")
   }
 }
 
@@ -582,49 +586,186 @@ struct FrameSample: View {
   }
 }
 
-// MARK: Memories, until On this day draws them per size
+// MARK: On this day
 
-/// The photo filling the widget, with its caption; or what is the matter. Decoded while drawn, one entry at a time, so a
-/// timeline of twelve never holds twelve pictures (30 MB).
-struct PhotoView: View {
+/// Today's memories: led by how long ago the first was; from medium up each memory has its row, which opens it.
+struct MemoriesView: View {
   let entry: PhotoEntry
 
   var body: some View {
-    if let plan = entry.plan, let photo = plan.photo, let file = Shelves.folder?.picture(photo),
-       let image = ShelfPictures.decode(file, target: plan.pixels) {
-      ZStack(alignment: .bottomLeading) {
-        Color.clear.overlay {
-          Image(decorative: image, scale: 1).resizable().widgetAccentedRenderingMode(entry.fullColor ? .fullColor : .accentedDesaturated)
-            .scaledToFill()
-        }
-        if let caption = plan.caption {
-          Text(caption)
-            .font(.callout)
-            .lineLimit(2)
-            .foregroundStyle(.white)
-            .padding(6)
-            .background(ContainerRelativeShape().fill(.black.opacity(0.6)))
-            .padding(16)
+    if entry.isSample {
+      MemoriesSample(family: entry.family)
+    } else if let plan = entry.plan, let photo = plan.photo {
+      if photo.memory == nil {
+        // No memories today: a photo of all, without years.
+        FrameView(entry: entry)
+      } else {
+        switch HomeWidgetSize(family: entry.family) {
+        case .small: hero(plan, photo, big: 20, detail: [title(photo), Shelves.date(photo.takenAt, withDay: true)])
+        case .medium: medium(plan, photo)
+        case .large, .extraLarge: large(plan, photo)
         }
       }
-      .widgetURL(plan.link)
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(plan.caption ?? "")
-      .accessibilityAddTraits(.isImage)
     } else {
-      VStack(spacing: 8) {
-        Image(systemName: "photo.on.rectangle")
-          .font(.title)
-          .widgetAccentable()
-        if let message = entry.plan?.message {
-          Text(Shelves.text(message.rawValue))
-            .font(.footnote)
-            .multilineTextAlignment(.center)
-            .minimumScaleFactor(0.5)
-            .foregroundStyle(.secondary)
+      MessageView(message: entry.plan?.message)
+    }
+  }
+
+  /// The memory's title, where it says more than how long ago it was.
+  private func title(_ photo: ShelfPhoto) -> String? {
+    guard let memory = photo.memory else { return photo.caption }
+    return memory.title == memory.yearsAgoText ? nil : memory.title
+  }
+
+  private func hero(_ plan: WidgetEntryPlan, _ photo: ShelfPhoto, big: CGFloat, detail: [String?]) -> some View {
+    let lead = photo.memory?.yearsAgoText ?? title(photo) ?? ""
+    let rest = (photo.memory?.yearsAgoText == nil ? Array(detail.dropFirst()) : detail).compactMap(\.self)
+    return ZStack(alignment: .bottomLeading) {
+      PhotoFill(photo: photo, pixels: plan.pixels, fullColor: entry.fullColor)
+      Shade()
+      VStack(alignment: .leading, spacing: 2) {
+        Text(lead).font(.system(size: big, weight: .bold)).lineLimit(2).minimumScaleFactor(0.7)
+        if !rest.isEmpty { Text(rest.joined(separator: " · ")).font(.system(size: 12, weight: .medium)).opacity(0.85).lineLimit(2) }
+      }
+      .foregroundStyle(.white)
+      .shadow(color: .black.opacity(0.5), radius: 1.5, y: 1)
+      .privacySensitive()
+      .padding(12)
+    }
+    .widgetURL(plan.link)
+  }
+
+  private func medium(_ plan: WidgetEntryPlan, _ photo: ShelfPhoto) -> some View {
+    HStack(spacing: 0) {
+      ZStack(alignment: .topLeading) {
+        PhotoFill(photo: photo, pixels: CGSize(width: plan.pixels.width / 2, height: plan.pixels.height), fullColor: entry.fullColor)
+        if let badge = plan.badge { BadgeView(badge: badge).padding(10) }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .widgetURL(plan.link)
+      VStack(alignment: .leading, spacing: 9) {
+        ForEach(plan.rows, id: \.id) { row in
+          Link(destination: row.link.url ?? URL(string: "about:blank")!) {
+            HStack(spacing: 10) {
+              Thumb(photo: row, side: 34, fullColor: entry.fullColor)
+              VStack(alignment: .leading, spacing: 1) {
+                Text(row.memory?.title ?? row.caption ?? "").font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                Text([String(row.takenAt?.prefix(4) ?? ""), row.memory?.countText].compactMap { $0?.isEmpty == false ? $0 : nil }
+                  .joined(separator: " · "))
+                  .font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+              }
+              .privacySensitive()
+            }
+          }
         }
       }
-      .padding()
+      .padding(14)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
+  }
+
+  private func large(_ plan: WidgetEntryPlan, _ photo: ShelfPhoto) -> some View {
+    GeometryReader { box in
+      VStack(spacing: 0) {
+        hero(plan, photo, big: 22, detail: [title(photo), photo.memory?.countText])
+          .frame(height: box.size.height * 0.62)
+        HStack(alignment: .top) {
+          ForEach(Array(plan.rows.enumerated()), id: \.offset) { at, row in
+            if at > 0 { Spacer(minLength: 0) }
+            Link(destination: row.link.url ?? URL(string: "about:blank")!) {
+              VStack(spacing: 5) {
+                Thumb(photo: row, side: 66, height: 72, fullColor: entry.fullColor)
+                Text(String(row.takenAt?.prefix(4) ?? "")).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+              }
+            }
+          }
+        }
+        .padding(.horizontal, 14)
+        .frame(maxHeight: .infinity)
+      }
+    }
+  }
+}
+
+/// A memory's photo as a rounded thumbnail, decoded at its own size.
+struct Thumb: View {
+  let photo: ShelfPhoto
+  let side: CGFloat
+  var height: CGFloat?
+  let fullColor: Bool
+
+  var body: some View {
+    PhotoFill(photo: photo, pixels: CGSize(width: side * 3, height: (height ?? side) * 3), fullColor: fullColor)
+      .frame(width: side, height: height ?? side)
+      .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+  }
+}
+
+/// On this day as the gallery shows it: drawn sample photos, never the shelf's.
+struct MemoriesSample: View {
+  let family: String
+
+  var body: some View {
+    let size = HomeWidgetSize(family: family), date = Shelves.date("2023-12-15", withDay: true) ?? ""
+    switch size {
+    case .small:
+      ZStack(alignment: .bottomLeading) {
+        SampleArt(scene: .snow)
+        Shade()
+        sampleCaption(Shelves.text("widget_on_this_day"), "Snow day · \(date)", big: 20)
+      }
+    case .medium:
+      HStack(spacing: 0) {
+        ZStack(alignment: .topLeading) {
+          SampleArt(scene: .snow)
+          BadgeView(badge: WidgetBadge(kind: .memories)).padding(10)
+        }
+        VStack(alignment: .leading, spacing: 9) {
+          ForEach(Array([("Snow day", SampleArt.Scene.snow, "2023"), ("Vienna markets", .sunset, "2021"), ("Lake", .snow, "2016")].enumerated()),
+                  id: \.offset) { _, row in
+            HStack(spacing: 10) {
+              SampleArt(scene: row.1).frame(width: 34, height: 34).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+              VStack(alignment: .leading, spacing: 1) {
+                Text(row.0).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                Text(row.2).font(.system(size: 12)).foregroundStyle(.secondary)
+              }
+            }
+          }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+      }
+    case .large, .extraLarge:
+      GeometryReader { box in
+        VStack(spacing: 0) {
+          ZStack(alignment: .bottomLeading) {
+            SampleArt(scene: .snow)
+            Shade()
+            sampleCaption(Shelves.text("widget_on_this_day"), "Snow day · \(date)", big: 22)
+          }
+          .frame(height: box.size.height * 0.62)
+          HStack {
+            ForEach(Array([("2023", SampleArt.Scene.snow), ("2021", .sunset), ("2019", .snow), ("2016", .sunset)].enumerated()), id: \.offset) { at, row in
+              if at > 0 { Spacer(minLength: 0) }
+              VStack(spacing: 5) {
+                SampleArt(scene: row.1).frame(width: 66, height: 72).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Text(row.0).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+              }
+            }
+          }
+          .padding(.horizontal, 14)
+          .frame(maxHeight: .infinity)
+        }
+      }
+    }
+  }
+
+  private func sampleCaption(_ lead: String, _ detail: String, big: CGFloat) -> some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text(lead).font(.system(size: big, weight: .bold))
+      Text(detail).font(.system(size: 12, weight: .medium)).opacity(0.85)
+    }
+    .foregroundStyle(.white)
+    .padding(12)
   }
 }

@@ -19,7 +19,8 @@ export const WIDGET_KEYS = [
   'album', 'albums', 'all_photos', 'favorites', 'library', 'memories', 'no_assets_to_show', 'people', 'select_album', 'spaces',
   'widget_album_empty', 'widget_album_missing', 'widget_album_waiting', 'widget_caption', 'widget_caption_collection_name',
   'widget_caption_off', 'widget_caption_place_date', 'widget_from_owner', 'widget_full_color', 'widget_memories_description',
-  'widget_next_photo', 'widget_photo_frame_description_ios', 'widget_photo_frame_title', 'widget_previous_photo',
+  'widget_next_photo', 'widget_on_this_day', 'widget_on_this_day_description_ios', 'widget_photo_frame_description_ios',
+  'widget_photo_frame_title', 'widget_previous_photo',
   'widget_random_description_ios', 'widget_random_title_ios', 'widget_show_album_name_ios', 'widget_shuffle_photos',
   'widget_signed_out', 'widget_unreachable_ios',
 ];
