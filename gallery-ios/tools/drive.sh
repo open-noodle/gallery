@@ -10,6 +10,10 @@ run() {
   xcodebuild -project GalleryPreview.xcodeproj -scheme GalleryBench -configuration Release -sdk iphonesimulator \
     -destination "platform=iOS Simulator,id=$id" -derivedDataPath build ARCHS=arm64 "$@"
 }
+# SwiftPM keeps what Package.swift said, whatever modules.json says since. What is in the environment is part of its key,
+# so a module added to modules.json resolves (as tools/build.sh does).
+GALLERY_GRAPH="$(shasum < modules.json | cut -c1-16)"
+export GALLERY_GRAPH
 if [ -z "$NOBUILD" ]; then
   xcodegen -q || exit 1
   # The unit tests look inside the app, which a release build does not allow.
