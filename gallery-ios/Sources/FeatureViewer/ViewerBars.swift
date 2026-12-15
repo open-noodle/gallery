@@ -51,7 +51,8 @@ struct ViewerBars: Equatable {
     }
     menu =
       Self.inMenu.filter { id in
-        if id == .action(.openInfo) { return true }
+        // Details once: in the menu only when the bar has no button for it.
+        if id == .action(.openInfo) { return !bar.contains(.info) }
         return offered(id) && !bar.contains(.item(id)) && !hidden.contains(id)
       } + (kind == .locked ? all : [])
   }

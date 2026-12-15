@@ -51,9 +51,9 @@ public enum Approved {
     public static let field = 48.0, quickBar = 52.0
     /// From the bottom of the screen's safe area.
     public static let bottom = 8.0
-    /// The field's glass takes this much of the page's colour, and its placeholder and magnifying glass are the label colour
-    /// at this strength: the system's grey on plain glass was hard to read over the photos.
-    public static let fieldTint = 0.5, placeholderInk = 0.72
+    /// The field's placeholder and magnifying glass are the label colour at this strength: the system's grey on plain glass
+    /// was hard to read over the photos. The field's glass is the same as every other glass beside it (issue 1423).
+    public static let placeholderInk = 0.72
     /// Our magnifying glass grows with the text up to this size, which the field's height holds (B16).
     public static let glassMost = 26.0
     /// A list's room under its last row while its search is open, for the field at the bottom.
