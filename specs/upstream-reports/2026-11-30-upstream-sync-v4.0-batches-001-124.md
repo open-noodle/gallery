@@ -357,3 +357,21 @@ thumbnail spec), the 14 web spec files the sync touched plus the global search s
 regenerated against a migrated database (no diff), `merge.mjs --check`, branding override scan, `commit-autolink-check`,
 `ci-invariants-check`, `fork-patches-check`. `fork-ownership-coverage-check` fails, as it already did before the sync;
 no workflow runs it. Mobile (#1397) and the native apps are left to CI.
+
+### Found by CI after the push
+
+- **Unit Test ML** (#1286): `test_load_logs_the_file_precision_and_provider` expected `fp32` on OpenVINO, which holds
+  only for the legacy `main` model revision. Upstream's default is now `v2`, whose graphs run fp16 off the CPU; the log
+  was right. The test now pins the revision and checks both (`7c6337c338e`).
+- **Mobile Smoke / Static Analysis, `dart analyze`** (#1393): three native-fixture harnesses were written against main's
+  Dart API: `streamChanges` takes a `ServerVersion` (not `SemVer`), `ServerFeaturesDto` has no `backups`, and
+  `RemoteAlbum` requires `isPinned` (`c152199d61b`). Locally these were hidden by a stale `mobile/generated/openapi`.
+- **Test Web (Medium)** (#1401): upstream's `detail-panel.spec.ts` "hides the owner in an album only the user is in"
+  failed. #1401's "Shared by" row for space albums never checked that the album is in a space, so an ordinary album of
+  the viewer's own showed the row for a photo someone else owns. The row now needs a space album (the owner sees
+  `sharedSpaceLinks`; anyone else is outside `albumUsers`), with two unit cases, the negative one mutation-checked
+  (`62b7966d56f`). **The same bug is on `main`**, where upstream's medium spec does not exist yet; it needs its own PR
+  there.
+
+The RC was rebuilt as `rolling-v40-rc6` from `62b7966d56f`, because `rolling-v40-rc5` predates the web fix. The revert
+gate passed on rc5 (no fork migration or schema change after it).
