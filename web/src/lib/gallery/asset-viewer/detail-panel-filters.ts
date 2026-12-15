@@ -48,9 +48,23 @@ through the space gets `albumUsers` cut down to the owner (security-8). There, a
 someone other than the album owner proves the album spans more than one owner, and
 `contributorCounts` (sent to viewers with direct access) says the same. A shared link sends no
 `albumUsers`, so it never qualifies.
+
+Only a space album qualifies: the album owner sees it through `sharedSpaceLinks` (sent to the owner
+only), and anyone else reached it through a space, since they are not in `albumUsers`. An ordinary
+album with no other members keeps upstream's rule and shows no row, even for a photo a former member
+left in it.
 */
+const isSpaceAlbum = (album: AlbumResponseDto) => {
+  if ((album.sharedSpaceLinks?.length ?? 0) > 0) {
+    return true;
+  }
+  const viewerIsMember =
+    authManager.authenticated && album.albumUsers.some(({ user }) => user.id === authManager.user.id);
+  return authManager.authenticated && !viewerIsMember;
+};
+
 export const showsSpaceAlbumOwnerRow = (album: AlbumResponseDto | null | undefined, asset: AssetResponseDto) => {
-  if (!album || !asset.owner || album.albumUsers.length !== 1) {
+  if (!album || !asset.owner || album.albumUsers.length !== 1 || !isSpaceAlbum(album)) {
     return false;
   }
   const albumOwner = album.albumUsers.find(({ role }) => role === AlbumUserRole.Owner) ?? album.albumUsers[0];
