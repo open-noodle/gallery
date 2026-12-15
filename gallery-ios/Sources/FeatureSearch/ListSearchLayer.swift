@@ -62,7 +62,8 @@ public struct ListSearchLayer: View {
       accent: UIColor(accent.color),
       removeLabel: { tr(S.filter_remove_chip, ["label": .text($0)]) },
       submit: { model.submit() },
-      removed: { shown in model.remove(shown.key) }
+      removed: { shown in model.remove(shown.key) },
+      cleared: { model.removeAll() }
     )
     .frame(height: Approved.Search.field)
     .padding(.horizontal, 10)
