@@ -34,9 +34,14 @@ final class FiltersEditTests: XCTestCase {
   /// higher. The iPad's first row stands above an eighth, at the top of the page; a drag down there would close the page.
   private var top: CGFloat { min(app.frame.height * 0.12, app.staticTexts["Filters"].firstMatch.frame.maxY + 8) }
 
+  /// A scroll of the page, from just inside its content's left edge: the middle of the screen is the right edge of a widget
+  /// two columns wide, where its resize handle takes the touch, and a drag that starts there resizes the widget instead.
+  /// A handle is always at a widget's right edge, so none is at the content's left edge.
   private func drag(_ from: Double, _ to: Double) {
-    let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
-    start.press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)))
+    let x = (id("filters-reset").exists ? id("filters-reset").frame.minX : app.frame.width * 0.05) + 4
+    let origin = app.coordinate(withNormalizedOffset: .zero)
+    let start = origin.withOffset(CGVector(dx: x, dy: app.frame.height * from))
+    start.press(forDuration: 0.02, thenDragTo: origin.withOffset(CGVector(dx: x, dy: app.frame.height * to)))
     settleScreen(0.6)
   }
 
