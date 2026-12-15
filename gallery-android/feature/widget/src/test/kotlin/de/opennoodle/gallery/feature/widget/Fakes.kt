@@ -72,17 +72,24 @@ internal class FakeSessions(account: AccountKey? = anna) : SessionPort {
 internal class FakePhotos(val library: MutableList<AssetDetails> = ArrayList()) : WidgetPhotos {
   val favorites = ArrayList<AssetDetails>()
   val albums = HashMap<RemoteId, List<AssetDetails>>()
+  val spaces = HashMap<RemoteId, List<AssetDetails>>()
+  val people = HashMap<RemoteId, List<AssetDetails>>()
+
+  /** Synced, and in no list: a Space person's, which only the server names. */
+  val elsewhere = ArrayList<AssetDetails>()
 
   override suspend fun random(choice: PhotoChoice, count: Int) = when (choice) {
     PhotoChoice.All -> library
     PhotoChoice.Favorites -> favorites
     is PhotoChoice.Album -> albums[choice.id].orEmpty()
-    is PhotoChoice.Unknown -> emptyList()
+    is PhotoChoice.Space -> spaces[choice.id].orEmpty()
+    is PhotoChoice.Person -> people[choice.id].orEmpty()
+    is PhotoChoice.SpacePerson, is PhotoChoice.Unknown -> emptyList()
   }.take(count)
 
   /** Those of every list that are here. */
   override suspend fun among(assets: Collection<RemoteId>) =
-    (library + favorites + albums.values.flatten()).filter { it.ref.remote in assets }.distinctBy { it.ref.remote }
+    (library + favorites + albums.values.flatten() + spaces.values.flatten() + people.values.flatten() + elsewhere).filter { it.ref.remote in assets }.distinctBy { it.ref.remote }
 }
 
 internal class FakeServer : WidgetServer {
@@ -149,3 +156,26 @@ internal class FakeTimelines : TimelinePort {
 }
 
 internal fun <T> blocking(block: suspend () -> T): T = runBlocking { block() }
+
+/** What the writer reads besides photos, as a test sets it; [asked] the server's questions, in order. */
+internal class FakeLibrary : ShelfLibrary {
+  var spaces: List<ShelfSpace>? = emptyList()
+  var people: List<ShelfPerson>? = emptyList()
+  val spacePeople = HashMap<Pair<RemoteId, RemoteId>, List<RemoteId>?>()
+  val facts = HashMap<RemoteId, ShelfPhotoFacts>()
+  val asked = ArrayList<String>()
+
+  override suspend fun spaces() = spaces
+
+  override suspend fun people(): List<ShelfPerson>? {
+    asked += "people"
+    return people
+  }
+
+  override suspend fun spacePersonPhotos(space: RemoteId, person: RemoteId): List<RemoteId>? {
+    asked += "space person ${person.low}"
+    return spacePeople[space to person]
+  }
+
+  override suspend fun facts(asset: RemoteId) = facts[asset]
+}

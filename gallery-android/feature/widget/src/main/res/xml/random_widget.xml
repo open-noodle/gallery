@@ -3,7 +3,7 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
   xmlns:tools="http://schemas.android.com/tools"
   android:configure="de.opennoodle.gallery.feature.widget.WidgetConfigureActivity"
-  android:description="@string/widget_random_description"
+  android:description="@string/widget_photo_frame_description"
   android:initialLayout="@layout/widget_loading"
   android:minHeight="110dp"
   android:minResizeHeight="110dp"

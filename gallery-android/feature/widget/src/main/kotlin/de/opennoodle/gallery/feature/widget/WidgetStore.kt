@@ -46,6 +46,15 @@ sealed interface PhotoChoice {
 
   data class Album(val id: RemoteId) : PhotoChoice
 
+  /** A Space the viewer is a member of. Older versions read it as [Unknown], and say it is not found. */
+  data class Space(val id: RemoteId) : PhotoChoice
+
+  /** A person of the viewer's own. */
+  data class Person(val id: RemoteId) : PhotoChoice
+
+  /** A person of a Space, while the viewer is in it. */
+  data class SpacePerson(val space: RemoteId, val id: RemoteId) : PhotoChoice
+
   /** Of a later version: kept as it was written, and shown as not found. */
   data class Unknown(val raw: JsonElement) : PhotoChoice
 }
@@ -62,6 +71,19 @@ internal object PhotoChoiceSerializer : KSerializer<PhotoChoice> {
         put(TYPE, "album")
         put("id", value.id.toString())
       }
+      is PhotoChoice.Space -> buildJsonObject {
+        put(TYPE, "space")
+        put("id", value.id.toString())
+      }
+      is PhotoChoice.Person -> buildJsonObject {
+        put(TYPE, "person")
+        put("id", value.id.toString())
+      }
+      is PhotoChoice.SpacePerson -> buildJsonObject {
+        put(TYPE, "space-person")
+        put("space", value.space.toString())
+        put("id", value.id.toString())
+      }
       is PhotoChoice.Unknown -> value.raw
     },
   )
@@ -69,10 +91,14 @@ internal object PhotoChoiceSerializer : KSerializer<PhotoChoice> {
   override fun deserialize(decoder: Decoder): PhotoChoice {
     val raw = (decoder as JsonDecoder).decodeJsonElement()
     val fields = raw as? JsonObject ?: return PhotoChoice.Unknown(raw)
+    fun id(key: String) = (fields[key] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(RemoteId::parse)
     return when ((fields[TYPE] as? JsonPrimitive)?.takeIf { it.isString }?.content) {
       "all" -> PhotoChoice.All
       "favorites" -> PhotoChoice.Favorites
-      "album" -> (fields["id"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(RemoteId::parse)?.let { PhotoChoice.Album(it) }
+      "album" -> id("id")?.let { PhotoChoice.Album(it) }
+      "space" -> id("id")?.let { PhotoChoice.Space(it) }
+      "person" -> id("id")?.let { PhotoChoice.Person(it) }
+      "space-person" -> id("space")?.let { space -> id("id")?.let { PhotoChoice.SpacePerson(space, it) } }
       else -> null
     } ?: PhotoChoice.Unknown(raw)
   }
@@ -80,9 +106,32 @@ internal object PhotoChoiceSerializer : KSerializer<PhotoChoice> {
   private const val TYPE = "type"
 }
 
-/** What the user chose for one widget. */
+/** What a photo frame writes on its photo. A later version's reads as not chosen. */
 @Serializable
-data class WidgetSettings(val choice: PhotoChoice = PhotoChoice.All, val showName: Boolean = false)
+enum class Caption {
+  @SerialName("off")
+  Off,
+
+  /** Where and when it was taken. */
+  @SerialName("placeAndDate")
+  Place,
+
+  /** The name of what it is from. */
+  @SerialName("collectionName")
+  Name,
+}
+
+/**
+ * What the user chose for one widget. [caption] null: not chosen, as by the versions before it, which had [showName] only; it is
+ * kept beside the caption so that they show the name as before.
+ */
+@Serializable
+data class WidgetSettings(val choice: PhotoChoice = PhotoChoice.All, val showName: Boolean = false, val caption: Caption? = null) {
+  /** The caption chosen, or what [showName] said. */
+  val shownCaption: Caption get() = caption ?: if (showName) Caption.Name else Caption.Off
+
+  fun withCaption(caption: Caption) = copy(caption = caption, showName = caption == Caption.Name)
+}
 
 /** What is written on a photo, in whatever language it is read. */
 @Serializable
@@ -98,7 +147,34 @@ sealed interface PhotoTitle {
   @Serializable
   @SerialName("years")
   data class YearsAgo(val years: Int) : PhotoTitle
+
+  /**
+   * Where it was taken, if known, and the month it was taken in ([takenOn], days since 1970), if known. Older versions read the photo
+   * as none, and show the next.
+   */
+  @Serializable
+  @SerialName("place")
+  data class Place(val place: String? = null, val takenOn: Long? = null) : PhotoTitle
 }
+
+/**
+ * A photo frame's badge, from medium up: [kind] `favorites`, `album`, `space` or `person`, a collection by its [name], a Space with its
+ * [color] as the server names it (iOS `WidgetBadge`).
+ */
+@Serializable
+data class ShownSource(val kind: String, val name: String? = null, val color: String? = null)
+
+/** One of today's memories, as a list of them shows it: [picture] is the name of its first photo's file. */
+@Serializable
+data class ShownMemory(
+  val memory: RemoteId,
+  val asset: RemoteId,
+  val yearsAgo: Int? = null,
+  val count: Int? = null,
+  /** Day taken, days since 1970. */
+  val takenOn: Long? = null,
+  val picture: String = "",
+)
 
 /** [takenOn] and [day], when it was chosen, are days since 1970. [memory] is the one it is from. */
 @Serializable
@@ -113,7 +189,25 @@ data class ShownPhoto(
   val picture: String = "",
   /** The album it is shown from, within which a tap opens it. */
   val album: RemoteId? = null,
-)
+  /** The Space it is shown from, within which a tap opens it. */
+  val space: RemoteId? = null,
+  /** City, or city and country. */
+  val place: String? = null,
+  /** Whose it is: someone else's photo of a Space, from medium up. */
+  val ownerName: String? = null,
+  /** Its source's badge, from medium up; null for none. */
+  val source: ShownSource? = null,
+  /** Of a memory: how many photos it has. */
+  val count: Int? = null,
+  /** Today's memories in their order, each with a picture of its own: a memories widget lists them. */
+  val memories: List<ShownMemory> = emptyList(),
+) {
+  /** As it is, whatever files it is drawn from. */
+  fun withoutPictures() = copy(picture = "", memories = memories.map { it.copy(picture = "") })
+
+  /** The files it is drawn from. */
+  val pictures: List<String> get() = listOf(picture) + memories.map { it.picture }
+}
 
 /**
  * Why there is no photo. [Empty]: none at all, or no favorites; [AlbumEmpty]: the chosen album has none; [Missing]: it is gone, or
@@ -188,21 +282,34 @@ class WidgetStore(
 
   fun picture(photo: ShownPhoto) = File(folder, photo.picture)
 
+  /** A memory's picture; null where it has none. */
+  fun picture(memory: ShownMemory) = memory.picture.takeIf { it.isNotEmpty() }?.let { File(folder, it) }
+
   suspend fun set(id: Int, account: AccountKey, settings: WidgetSettings) = change { all ->
     val widget = all[id] ?: StoredWidget()
     all + (id to widget.copy(settings = widget.settings + (account.local to settings)))
   }
 
-  /** Fails when the phone is full; then what was shown still is. */
-  suspend fun show(id: Int, photo: ShownPhoto, jpeg: ByteArray) {
+  /** Fails when the phone is full; then what was shown still is. [memories]: a picture for each of [photo]'s memories, or none. */
+  suspend fun show(id: Int, photo: ShownPhoto, jpeg: ByteArray, memories: List<ByteArray?> = emptyList()) {
     // Never the name of one that may still be drawn.
-    var name = ""
+    var shown = photo
     change(before = {
       folder.mkdirs()
-      name = generateSequence(0) { it + 1 }.map { "$id-$it.jpg" }.first { !File(folder, it).exists() }
+      val names = generateSequence(0) { it + 1 }.map { "$id-$it.jpg" }.filter { !File(folder, it).exists() }.iterator()
+      val name = names.next()
       write(File(folder, name), jpeg)
-    }) { all -> all + (id to (all[id] ?: StoredWidget()).copy(shown = photo.copy(picture = name), without = NoPhoto.Loading)) }
+      shown = photo.copy(
+        picture = name,
+        memories = photo.memories.mapIndexed { at, memory ->
+          memories.getOrNull(at)?.let { bytes -> memory.copy(picture = names.next().also { write(File(folder, it), bytes) }) } ?: memory.copy(picture = "")
+        },
+      )
+    }) { all -> all + (id to (all[id] ?: StoredWidget()).copy(shown = shown, without = NoPhoto.Loading)) }
   }
+
+  /** The state of [key] is [state] now: a photo frame's previous, next or shuffle. Fails when the phone is full. */
+  suspend fun moveState(key: WidgetStateKey, state: WidgetState) = change(states = { all -> all + (key.text to json.encodeToJsonElement(WidgetState.serializer(), state)) }) { it }
 
   /** The photo of [id] goes, for [reason]. */
   suspend fun clear(id: Int, reason: NoPhoto) = change { all -> all + (id to (all[id] ?: StoredWidget()).copy(shown = null, without = reason)) }
@@ -247,7 +354,7 @@ class WidgetStore(
         write(file, json.encodeToString(JsonObject.serializer(), JsonObject(document)).encodeToByteArray())
         unreadable = false
       }
-      val kept = next.values.mapNotNullTo(HashSet()) { it.shown?.picture }
+      val kept = next.values.flatMapTo(HashSet()) { it.shown?.pictures.orEmpty() }
       folder.listFiles { f -> f.name != file.name && f.name !in kept }?.forEach { it.delete() }
     }
   }

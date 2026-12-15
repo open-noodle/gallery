@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.opennoodle.gallery.core.api.PeopleOrigin
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.theme.GalleryTheme
@@ -33,7 +34,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
-/** What the launcher opens for a random widget, when it is added and from its menu. */
+/** What the launcher opens for a photo frame, when it is added and from its menu. */
 class WidgetConfigureActivity : ComponentActivity() {
   override fun attachBaseContext(base: Context) = super.attachBaseContext((base.applicationContext as? WidgetHost)?.localized(base) ?: base)
 
@@ -75,13 +76,16 @@ class WidgetConfigureActivity : ComponentActivity() {
     val session by widgets.session.collectAsStateWithLifecycle()
     val account = (session as? SessionState.Active)?.session?.account
     val albums by remember(account) { widgets.albums }.collectAsState(null)
+    val spaces by remember(account) { widgets.spaces }.collectAsState(null)
+    // The server's, as the People page shows them; until they are read a person that was chosen stays chosen.
+    val people by remember(account) { widgets.people }.collectAsState(null)
     // What was chosen and not kept yet is still there after the screen was turned.
     var edited by rememberSaveable { mutableStateOf<String?>(null) }
     val settings = edited?.let { Json.decodeFromString<WidgetSettings>(it) } ?: account?.let { widgets.store[id].settingsOf(it) } ?: WidgetSettings()
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
     ConfigureScreen(
-      configureState(account != null, albums), settings, { edited = Json.encodeToString(it) },
+      configureState(account != null, albums, spaces, people?.takeIf { it.origin != PeopleOrigin.Nowhere }?.people), settings, { edited = Json.encodeToString(it) },
       onDone = {
         if (!saving) {
           saving = true

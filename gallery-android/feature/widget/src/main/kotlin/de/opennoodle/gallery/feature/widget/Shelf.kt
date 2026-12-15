@@ -19,7 +19,15 @@ import kotlinx.serialization.json.put
 // never the whole file. Formats are the shared fixtures' (`fixtures/widgets/shelf.json`).
 
 /** A memory a photo is of. */
-data class ShelfMemory(val id: RemoteId, val title: String, val yearsAgo: Int? = null, val count: Int? = null)
+/** [yearsAgoText] and [countText] as the app that wrote it says them ("3 years ago", "24 photos"). */
+data class ShelfMemory(
+  val id: RemoteId,
+  val title: String,
+  val yearsAgo: Int? = null,
+  val count: Int? = null,
+  val yearsAgoText: String? = null,
+  val countText: String? = null,
+)
 
 /**
  * One photo of a set. [file] is a plain name; on iOS the picture's in the shared folder. Android makes each widget's picture itself, at
@@ -229,7 +237,8 @@ object ShelfFile {
     val fields = e as? JsonObject ?: return@tolerant null
     ShelfMemory(
       id(fields["id"]) ?: return@tolerant null, string(fields["title"]) ?: return@tolerant null,
-      optional(fields["yearsAgo"], ::int), optional(fields["count"], ::int),
+      optional(fields["yearsAgo"], ::int), optional(fields["count"], ::int), optional(fields["yearsAgoText"], ::string),
+      optional(fields["countText"], ::string),
     )
   }
 
@@ -313,6 +322,8 @@ object ShelfFile {
           put("title", memory.title)
           maybe("yearsAgo", memory.yearsAgo)
           maybe("count", memory.count)
+          maybe("yearsAgoText", memory.yearsAgoText)
+          maybe("countText", memory.countText)
         },
       )
     }

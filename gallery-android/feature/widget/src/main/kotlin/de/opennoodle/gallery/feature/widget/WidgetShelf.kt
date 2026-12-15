@@ -89,10 +89,38 @@ class WidgetShelf(
 /** The shelf as one account may read it: another account's is not there yet. */
 fun ShelfContents.of(account: String): ShelfContents = if (this is ShelfContents.Ready && shelf.account != account) ShelfContents.Waiting else this
 
+/** A Space the viewer is in, as the writer lists it. */
+data class ShelfSpace(val id: RemoteId, val name: String, val color: String? = null, val count: Int? = null)
+
+/** A person the People page shows: the viewer's own, or with [space] a Space's, [spaceName] its name. */
+data class ShelfPerson(val id: RemoteId, val name: String, val space: RemoteId? = null, val spaceName: String? = null)
+
+/** What the writer puts beside a photo: where it was taken, and whose it is. */
+data class ShelfPhotoFacts(val place: String? = null, val ownerName: String? = null)
+
+/**
+ * What the writer reads besides photos: the collections a widget can be set to, and what only the server knows. Each answer null:
+ * it cannot be read now, and what the shelf had stays.
+ */
+interface ShelfLibrary {
+  suspend fun spaces(): List<ShelfSpace>? = null
+
+  /** Hidden ones are not among them. */
+  suspend fun people(): List<ShelfPerson>? = null
+
+  /** The photos of a Space's person, as the server names them: their faces are not synced. */
+  suspend fun spacePersonPhotos(space: RemoteId, person: RemoteId): List<RemoteId>? = null
+
+  suspend fun facts(asset: RemoteId): ShelfPhotoFacts? = null
+
+  object None : ShelfLibrary
+}
+
 /**
  * Fills the shelf's sets from what this phone has synced, for the sources of the widgets that are placed: all photos, favorites, the
- * chosen albums, and today's memories, which only the server knows. In the app's process, when a sync completes, in background runs
- * and at sign-in; a widget's work writes it too when what it needs is not there.
+ * chosen albums, Spaces and people, the photos of a Space's person, which only the server knows, and today's memories, which it
+ * fetches at the first write of a day. In the app's process, when a sync completes, in background runs and at sign-in; a widget's work
+ * writes it too when what it needs is not there.
  */
 class ShelfWriter(
   private val sessions: SessionPort,
@@ -107,6 +135,7 @@ class ShelfWriter(
   private val now: () -> Long = System::currentTimeMillis,
   private val zone: () -> ZoneId = ZoneId::systemDefault,
   private val problem: (Throwable) -> Unit = {},
+  private val library: ShelfLibrary = ShelfLibrary.None,
 ) {
   private val preparing = Mutex()
 
@@ -130,36 +159,69 @@ class ShelfWriter(
     val account = session.account
     val day = today()
     val before = (shelf.contents.value.of(account.local) as? ShelfContents.Ready)?.shelf
+    val spaces = library.spaces()
+    // The server's list of people is asked for only while a widget shows one of them.
+    val people = if (wanted.any { it is WidgetSource.Person || it is WidgetSource.SpacePerson }) library.people() else null
+    // A Space the viewer left, and its people, are gone at once (spec, "What may be shown").
+    val inSpaces = spaces?.mapTo(HashSet()) { it.id }
+    fun isIn(space: RemoteId) = inSpaces == null || space in inSpaces
     val sets = LinkedHashMap<String, ShelfSet>()
+    var asked = 0
     for (source in listOf(WidgetSource.All, WidgetSource.Favorites) + wanted.filter { it.hasPhotoSet }) {
       if (source.identity in sets) continue
-      val choice = when (source) {
-        WidgetSource.All -> PhotoChoice.All
-        WidgetSource.Favorites -> PhotoChoice.Favorites
-        is WidgetSource.Album -> PhotoChoice.Album(source.id)
+      when (source) {
         WidgetSource.Memories -> {
           sets[source.identity] = memories(session, day, before)
           continue
         }
-        // Spaces and people: Batch 1.
-        else -> continue
+        is WidgetSource.Space -> if (!isIn(source.id)) continue
+        is WidgetSource.SpacePerson -> {
+          if (!isIn(source.space)) continue
+          // The server is asked for as many as pictures are written on iOS; the others keep what they had.
+          val kept = before?.get(source)
+          val ids = if (asked++ < SERVER_SETS) library.spacePersonPhotos(source.space, source.person) else null
+          if (ids == null) {
+            sets[source.identity] = kept ?: ShelfSet(emptyList(), isIncomplete = true)
+            continue
+          }
+          val some = allowed(photos.among(ids.shuffled().take(PER_SET * 2)), source, session).take(PER_SET)
+          sets[source.identity] = ShelfSet(some.map { shelfPhoto(it, source, session) })
+          continue
+        }
+        else -> Unit
       }
-      sets[source.identity] = ShelfSet(allowed(photos.random(choice, PER_SET * 2), source, session).take(PER_SET).map { shelfPhoto(it, source) })
+      val choice = source.choice ?: continue
+      sets[source.identity] = ShelfSet(allowed(photos.random(choice, PER_SET * 2), source, session).take(PER_SET).map { shelfPhoto(it, source, session) })
     }
-    val listed = albums()?.take(LISTED)?.map { (id, name) -> ShelfCollection(WidgetSource.Album(id).identity, name, ShelfCollection.ALBUM, "albums") }
-    Shelf(writtenAt = now(), account = account.local, sets = sets, collections = listed ?: before?.collections.orEmpty())
+    val listedAlbums = albums()?.map { (id, name) -> ShelfCollection(WidgetSource.Album(id).identity, name, ShelfCollection.ALBUM, ALBUMS) }
+      ?: before?.collections?.filter { it.family == ShelfCollection.ALBUM }.orEmpty()
+    val listedSpaces = spaces?.map { ShelfCollection(WidgetSource.Space(it.id).identity, it.name, ShelfCollection.SPACE, SPACES) }
+      ?: before?.collections?.filter { it.family == ShelfCollection.SPACE }.orEmpty()
+    val listedPeople = people?.filter { it.name.isNotBlank() && (it.space == null || isIn(it.space)) }?.map { person ->
+      val source = if (person.space == null) WidgetSource.Person(person.id) else WidgetSource.SpacePerson(person.space, person.id)
+      ShelfCollection(source.identity, person.name, ShelfCollection.PERSON, PEOPLE)
+    } ?: before?.collections?.filter { it.family == ShelfCollection.PERSON && (it.source as? WidgetSource.SpacePerson)?.space?.let(::isIn) != false }.orEmpty()
+    val facts = spaces?.associate { WidgetSource.Space(it.id).identity to ShelfFacts(name = it.name, color = it.color, count = it.count) }
+      ?: before?.facts?.filterKeys { WidgetSource.of(it) is WidgetSource.Space }.orEmpty()
+    Shelf(
+      writtenAt = now(), account = account.local, sets = sets, collections = (listedAlbums + listedSpaces + listedPeople).take(LISTED), facts = facts,
+    )
   }
 
-  /** Today's, in the server's order, and in each its photos in turn. Without the server, what was there today stays. */
+  /**
+   * Today's, in the server's order, and in each its photos in turn: asked of the server at the first write of a day, and kept for the
+   * rest of it. Without the server, what was there today stays.
+   */
   private suspend fun memories(session: Session, day: LocalDate, before: Shelf?): ShelfSet {
+    val kept = before?.get(WidgetSource.Memories)?.takeIf { dayOf(before) == day && !it.isIncomplete }
+    if (kept != null) return kept
     val today = try {
       server.memories(session, day)
     } catch (e: AppException) {
       currentCoroutineContext().ensureActive()
       if (e.error is AppError.Bug) problem(e)
-      val kept = before?.get(WidgetSource.Memories)?.takeIf { dayOf(before) == day && !it.isIncomplete }
       // A memory's title is of its day: none of another.
-      return kept ?: ShelfSet(emptyList(), isIncomplete = true)
+      return ShelfSet(emptyList(), isIncomplete = true)
     }
     val all = today.flatMap { memory -> memory.assets.map { memory to it } }
     val here = allowed(photos.among(all.mapTo(LinkedHashSet()) { it.second }), WidgetSource.Memories, session).associateBy { it.ref.remote }
@@ -167,9 +229,11 @@ class ShelfWriter(
       val photo = here[asset] ?: return@mapNotNull null
       val years = day.year - memory.year
       val title = memoryTitle(years)
-      shelfPhoto(photo, WidgetSource.Memories, ShelfMemory(memory.id, title, years, memory.assets.size), caption = title)
+      shelfPhoto(photo, WidgetSource.Memories, session, ShelfMemory(memory.id, title, years, memory.assets.size, title), caption = title)
     }
-    return ShelfSet(shown.take(PER_SET))
+    // Each memory keeps its first photo, so that every one of the day can be listed.
+    val firsts = shown.distinctBy { it.memory?.id }
+    return ShelfSet((firsts + (shown - firsts.toSet())).take(PER_SET).sortedBy { shown.indexOf(it) })
   }
 
   private fun allowed(some: List<AssetDetails>, source: WidgetSource, session: Session) = some.filter { photo ->
@@ -182,14 +246,17 @@ class ShelfWriter(
     )
   }
 
-  private fun shelfPhoto(photo: AssetDetails, source: WidgetSource, memory: ShelfMemory? = null, caption: String? = null): ShelfPhoto {
+  private suspend fun shelfPhoto(photo: AssetDetails, source: WidgetSource, session: Session, memory: ShelfMemory? = null, caption: String? = null): ShelfPhoto {
     val id = checkNotNull(photo.ref.remote)
+    val facts = library.facts(id)
     return ShelfPhoto(
       id = id,
       file = fileOf(id),
       link = linkOf(source, id, memory?.id),
       caption = caption,
       takenAt = Instant.ofEpochMilli(photo.localDateTime ?: photo.createdAt).atOffset(ZoneOffset.UTC).toLocalDate().toString(),
+      place = facts?.place?.takeIf { it.isNotBlank() },
+      ownerName = facts?.ownerName?.takeIf { it.isNotBlank() && photo.owner != session.account.userId },
       memory = memory,
     )
   }
@@ -200,6 +267,14 @@ class ShelfWriter(
 
     /** Collections a widget can be set to. */
     const val LISTED = 500
+
+    /** Sets the server is asked for in one write: iOS writes the pictures of as many (`ShelfBounds.albums`). */
+    const val SERVER_SETS = 4
+
+    /** Sections of the collections, as the configure screens show them. */
+    const val ALBUMS = "albums"
+    const val SPACES = "spaces"
+    const val PEOPLE = "people"
 
     /** Where a tap on [photo] of [set] goes: a memory's to the memory, a collection's within the collection, so that one outside the main timeline opens. */
     fun linkOf(set: WidgetSource, photo: RemoteId, memory: RemoteId? = null): String = when {
