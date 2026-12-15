@@ -1,7 +1,7 @@
 import { createInfiniteQuery, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
 import { MemoryType, memoriesStatistics, searchMemories, type MemoryResponseDto } from '@immich/sdk';
-import { infiniteQueryOptions, type InfiniteData } from '@tanstack/svelte-query';
+import { InfiniteQueryObserver, infiniteQueryOptions, type InfiniteData } from '@tanstack/svelte-query';
 import { omit } from 'lodash-es';
 
 // Gallery: the Memories page and the memory viewer read memories a page at a time. Upstream reads
@@ -71,7 +71,28 @@ export const createMemoryPagesQuery = (filters: () => MemoryFilters) =>
     return { ...options, initialData: queryClient.getQueryData<MemoryPages>(options.queryKey) };
   });
 
-/** Places a memory fetched by id among the loaded pages, by date, newest first. */
+// The server's order (`MemoryRepository.searchAccessible`): `showAt` (nulls last), then `memoryAt`, then `id`.
+const compareMemories = (a: MemoryResponseDto, b: MemoryResponseDto, order: MemoryFilters['order']) => {
+  if ((a.showAt ?? null) !== (b.showAt ?? null)) {
+    if (!a.showAt) {
+      return 1;
+    }
+    if (!b.showAt) {
+      return -1;
+    }
+  }
+  const direction = order === 'asc' ? 1 : -1;
+  for (const key of ['showAt', 'memoryAt', 'id'] as const) {
+    const left = a[key] ?? '';
+    const right = b[key] ?? '';
+    if (left !== right) {
+      return left < right ? -direction : direction;
+    }
+  }
+  return 0;
+};
+
+/** Places a memory among the loaded pages by the server's order. */
 export const insertLoadedMemory = (filters: MemoryFilters, loaded: MemoryResponseDto) =>
   queryClient.setQueryData(memoryPagesQuery(filters).queryKey, (data) => {
     if (!data || data.pages.length === 0) {
@@ -80,7 +101,7 @@ export const insertLoadedMemory = (filters: MemoryFilters, loaded: MemoryRespons
 
     const pages = data.pages.map((page) => ({ ...page, memories: [...page.memories] }));
     for (const page of pages) {
-      const index = page.memories.findIndex(({ memoryAt }) => memoryAt < loaded.memoryAt);
+      const index = page.memories.findIndex((memory) => compareMemories(memory, loaded, filters.order) > 0);
       if (index !== -1) {
         page.memories.splice(index, 0, loaded);
         return { ...data, pages };
@@ -89,6 +110,40 @@ export const insertLoadedMemory = (filters: MemoryFilters, loaded: MemoryRespons
     pages.at(-1)!.memories.push(loaded);
     return { ...data, pages };
   });
+
+/**
+Places a memory opened by link, after the caller fetched it by id. Loads the following pages until one
+holds it, or the loaded ones already pass its place in the order (the filters exclude it), so it sits
+between its real neighbours; in the second case it is inserted where it would be.
+*/
+export const placeLoadedMemory = async (filters: MemoryFilters, loaded: MemoryResponseDto) => {
+  const list = listFilters(filters);
+  if (list.order !== 'random') {
+    let data = await queryClient.fetchInfiniteQuery(memoryPagesQuery(list));
+    // Created after the first page, so its result knows whether a next page exists.
+    const observer = new InfiniteQueryObserver(queryClient, memoryPagesQuery(list));
+    for (;;) {
+      const memories = flattenMemoryPages(data, list);
+      const found = memories.find(({ id }) => id === loaded.id);
+      if (found) {
+        return found;
+      }
+      const last = memories.at(-1);
+      const passed = last && compareMemories(last, loaded, list.order) > 0;
+      if (passed || !observer.getCurrentResult().hasNextPage) {
+        break;
+      }
+      const result = await observer.fetchNextPage();
+      if (result.isError) {
+        break;
+      }
+      data = queryClient.getQueryData<MemoryPages>(memoryPagesQuery(list).queryKey)!;
+    }
+  }
+
+  insertLoadedMemory(list, loaded);
+  return loaded;
+};
 
 const isMemoryPages = (data: unknown): data is MemoryPages =>
   typeof data === 'object' && data !== null && 'pages' in data && Array.isArray(data.pages);

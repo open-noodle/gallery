@@ -1,5 +1,5 @@
 import { QueryParameter } from '#lib/constants.ts';
-import { insertLoadedMemory, loadMemoryPages } from '#lib/gallery/queries/memory-pages.query.ts';
+import { loadMemoryPages, placeLoadedMemory } from '#lib/gallery/queries/memory-pages.query.ts';
 import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
 import { userPreferencesManager } from '#lib/managers/user-preferences-manager.svelte.ts';
 import { executeMutation, queryClient } from '#lib/queries/client.ts';
@@ -92,9 +92,7 @@ class MemoryManager {
       return;
     }
 
-    insertLoadedMemory(this.#filters, loaded);
-
-    return loaded;
+    return placeLoadedMemory(this.#filters, loaded);
   }
 
   getCurrent(memories: MemoryResponseDto[]): MemoryState | undefined {
