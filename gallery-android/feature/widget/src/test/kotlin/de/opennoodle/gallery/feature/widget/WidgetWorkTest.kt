@@ -37,6 +37,11 @@ import de.opennoodle.gallery.core.api.CollectionsPort
 import de.opennoodle.gallery.core.api.ServerSpace
 import de.opennoodle.gallery.core.api.ImageSettings
 import de.opennoodle.gallery.core.api.PhotoExif
+import de.opennoodle.gallery.core.api.PeopleCollection
+import de.opennoodle.gallery.core.api.PeopleList
+import de.opennoodle.gallery.core.api.PeopleOrigin
+import de.opennoodle.gallery.core.api.Person
+import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.core.api.PhotoInfo
 import de.opennoodle.gallery.core.api.Space
 import de.opennoodle.gallery.core.api.ServerLink
@@ -81,6 +86,8 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.lang.reflect.Proxy
 import java.time.LocalDate
+import java.time.ZoneOffset
+import java.util.TimeZone
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -141,18 +148,33 @@ class WidgetWorkTest {
       "getSpaces" -> spaces
       "photoInfo" -> flowOf(PhotoInfo(arguments[0] as RemoteId, ben.userId, "Ben", PhotoExif(city = "Dolomites"), emptyList(), emptyList()))
       "getLists" -> lists
+      "getPeople" -> peopleCollection
       else -> error(method.name)
     }
   } as CollectionsPort
+
+  /** The People page's list, as the server said it. */
+  private val people = MutableStateFlow(PeopleList())
+
+  private val peopleCollection = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(PeopleCollection::class.java)) { _, method, _ ->
+    when (method.name) {
+      "list" -> people
+      else -> error(method.name)
+    }
+  } as PeopleCollection
+
+  /** A Space person's photos, as the server lists them, by Space and person. */
+  private val spacePersonPhotos = HashMap<Pair<RemoteId, RemoteId>, FakeServerList<List<RemoteId>>>()
 
   private val spaces = MutableStateFlow(listOf(Space(id(60), "Climbing crew", null, "green", ben.userId, null, null, false, false, null, 0, 0, emptyList(), 3, 0, emptyList(), null, false)))
 
   /** The server's Spaces list, which a read fills with [FakeServerList.next]; none until then. */
   private val spacesList = FakeServerList<List<ServerSpace>>()
 
-  private val lists = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(CollectionLists::class.java)) { _, method, _ ->
+  private val lists = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(CollectionLists::class.java)) { _, method, arguments ->
     when (method.name) {
       "getSpaces" -> spacesList
+      "photosOf" -> spacePersonPhotos.getValue(arguments!![0] as RemoteId to arguments[1] as RemoteId)
       else -> error(method.name)
     }
   } as CollectionLists
@@ -168,8 +190,11 @@ class WidgetWorkTest {
 
   private val images by lazy {
     val png = ByteArrayOutputStream().also { bitmap(60, 40).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
-    Images(app, scope, Settings, ServerImages { if (pictures) png else throw AppException(AppError.Offline) }, flowOf(null))
+    Images(app, scope, Settings, ServerImages { fetched += it.path.joinToString("/"); if (pictures) png else throw AppException(AppError.Offline) }, flowOf(null))
   }
+
+  /** The paths of the pictures fetched from the server. */
+  private val fetched = CopyOnWriteArrayList<String>()
 
   private val backup = MutableStateFlow<ShelfBackup?>(null)
   private var screenOn = true
@@ -649,6 +674,72 @@ class WidgetWorkTest {
     val facts = (shelf.contents.value as ShelfContents.Ready).shelf.facts.getValue("album:${id(50)}")
     assertEquals("Zug" to 1, facts.name to facts.count)
     assertEquals(listOf(id(80)), facts.newest?.map { it.id })
+  }
+
+  @Test
+  fun `a Space person with a birthday in three days, the writer fills their facts, the work draws the birthday, and the day's end is set to wake it`() {
+    val zone = TimeZone.getDefault()
+    TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+    try {
+      // Friday 15 January 2027, 08:00 UTC; Lea was born on Monday 18 January 2021.
+      assertEquals(LocalDate.of(2027, 1, 15), LocalDate.ofInstant(java.time.Instant.ofEpochMilli(clock), ZoneOffset.UTC))
+      val widget = bind(WidgetKind.Person)
+      val space = id(60)
+      val lea = id(81)
+      people.value = PeopleList(
+        listOf(
+          Person(PersonRef(id(80)), "Mia", photos = 12),
+          Person(PersonRef(lea, space), "Lea", LocalDate.of(2021, 1, 18), updatedAt = 77, photos = 31),
+        ),
+        PeopleOrigin.Server, readAt = clock,
+      )
+      spacePersonPhotos[space to lea] = FakeServerList<List<RemoteId>>().apply { next = listOf(id(90), id(91), id(92), id(93)) }
+      timelines.put(
+        TimelineScope.RemoteAssets(listOf(id(90), id(91), id(92), id(93))),
+        listOf(photo(90, owner = ben, uploadedAt = clock - 3_600_000), photo(91, uploadedAt = clock - 8 * 86_400_000), photo(92, owner = ben), photo(93, visibility = AssetVisibility.Locked, uploadedAt = clock)),
+      )
+      server.refused += id(91)
+      val widgets = blocking { app.widgets() }
+      blocking { widgets.store.set(widget, anna, WidgetSettings(choice = PhotoChoice.SpacePerson(space, lea))) }
+      blocking { widgets.write(background = true) }
+      val facts = (shelf.contents.value as ShelfContents.Ready).shelf.facts.getValue("space-person:$space:$lea")
+      assertEquals("Lea" to 31, facts.name to facts.count)
+      assertEquals("2021-01-18", facts.birthDate)
+      assertEquals("newest taken first; the locked one never written, the one the server refuses swept", listOf(id(92), id(90)), facts.recent?.map { it.id })
+      assertEquals("added this week, the locked one not counted", 1, facts.addedThisWeek)
+      assertEquals("no Space person's facts for Mia, whom no widget shows", null, (shelf.contents.value as ShelfContents.Ready).shelf.facts["person:${id(80)}"])
+      // The work draws it, and the phone is to wake it when the day ends.
+      assertEquals(Result.success(), run(widget, WidgetKind.Person))
+      val alarm = shadowOf(app.getSystemService(android.app.AlarmManager::class.java)).peekNextScheduledAlarm()
+      assertEquals("at the next midnight, Saturday 00:00 UTC", java.time.Instant.parse("2027-01-16T00:00:00Z").toEpochMilli(), alarm?.triggerAtMs)
+      assertEquals(android.app.AlarmManager.RTC, alarm?.getType())
+      // As a launcher draws two cells by two, and four by two.
+      val plans = listOf(WidgetRefresher.SMALL, WidgetRefresher.MEDIUM).associateWith { PersonPlanner.plan(WidgetSource.SpacePerson(space, lea), widgets.shelf.contents.value, it, clock) }
+      val pictures = blocking { personPictures(plans, { ids -> widgets.cells(ids, PersonWidget.CELL_DP) }) { plan -> widgets.face(plan.source!!, plan.face!!, PersonWidget.FACE_DP) } }
+      assertNotNull("the face, from the Space's people", pictures.face)
+      assertTrue(fetched.toString(), "shared-spaces/$space/people/$lea/thumbnail" in fetched)
+      assertEquals(setOf(id(92), id(90)), pictures.photos.keys)
+      val link = "people?id=$lea&space=$space"
+      fun drawn(size: DpSize, family: String) = texts(size) {
+        PersonContent(plans.getValue(family), widgets.strings(), widgetColors(ColorPreset.Indigo), clock, pictures) { actionStartActivity(Intent(it)) }
+      }
+      assertEquals(listOf("Birthday", "Lea turns 6", "on Monday"), drawn(DpSize(110.dp, 110.dp), WidgetRefresher.SMALL))
+      assertEquals(listOf("Lea", "Turns 6 on Monday", "1 new this week"), drawn(DpSize(330.dp, 150.dp), WidgetRefresher.MEDIUM))
+      assertEquals(link, plans.getValue(WidgetRefresher.SMALL).link)
+      // At midnight the alarm comes: the work is asked for at once.
+      val before = work(WidgetWork.once(widget)).map { it.id }
+      MidnightReceiver().onReceive(app, Intent(Midnight.ACTION))
+      eventually("the work after midnight") { work(WidgetWork.once(widget)).map { it.id }.let { it.isNotEmpty() && it != before } }
+    } finally {
+      TimeZone.setDefault(zone)
+    }
+  }
+
+  @Test
+  fun `no person widget placed, no alarm and no people list`() {
+    bind(WidgetKind.Random)
+    blocking { app.widgets().write(background = true) }
+    assertNull(shadowOf(app.getSystemService(android.app.AlarmManager::class.java)).peekNextScheduledAlarm())
   }
 
   @Test

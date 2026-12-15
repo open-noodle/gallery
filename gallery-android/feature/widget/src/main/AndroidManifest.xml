@@ -61,6 +61,23 @@
         android:resource="@xml/mosaic_widget" />
     </receiver>
 
+    <receiver
+      android:name=".PersonWidgetReceiver"
+      android:exported="true"
+      android:label="@string/person">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/person_widget" />
+    </receiver>
+
+    <!-- The person widgets' alarm at local midnight while a birthday is close: the app's own, nobody else's. -->
+    <receiver
+      android:name=".MidnightReceiver"
+      android:exported="false" />
+
     <!-- Active: drawn when the app asks (requestListeningState), as backup moves, not each time the panel opens. -->
     <service
       android:name=".BackupTile"

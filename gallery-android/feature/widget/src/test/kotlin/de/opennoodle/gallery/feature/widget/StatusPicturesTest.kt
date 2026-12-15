@@ -34,7 +34,7 @@ import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import java.util.TimeZone
 
-/** The Space pulse, Backup and mosaic widgets as a launcher draws them, each size and state, in light, dark, right to left and the largest type. */
+/** The Space pulse, Backup, mosaic and person widgets as a launcher draws them, each size and state, in light, dark, right to left and the largest type. */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w800dp-h800dp-xhdpi")
 class StatusPicturesTest {
@@ -83,6 +83,12 @@ class StatusPicturesTest {
     picture(name, size, dark, language, fontScale) { strings ->
       val family = WidgetRefresher.familyOf(size.width.value.toInt(), size.height.value.toInt())
       MosaicContent(MosaicData.plan(source, family), strings, widgetColors(ColorPreset.Indigo), NOW, MosaicData.pictures()) { open }
+    }
+
+  private fun person(name: String, source: WidgetSource?, size: DpSize, dark: Boolean = false, language: String = "en", fontScale: Float = 1f) =
+    picture(name, size, dark, language, fontScale) { strings ->
+      val family = WidgetRefresher.familyOf(size.width.value.toInt(), size.height.value.toInt())
+      PersonContent(PersonData.plan(source, family), strings, widgetColors(ColorPreset.Indigo), NOW, PersonData.pictures(source, family)) { open }
     }
 
   private val family = StatusData.family.source
@@ -137,4 +143,23 @@ class StatusPicturesTest {
   @Test fun mosaicLargeLargestFont() = mosaic("mosaic-large-font-200", MosaicData.wedding, large, language = "de", fontScale = 2f)
   @Test fun mosaicLargeFew() = mosaic("mosaic-large-few", MosaicData.garden, large)
   @Test fun mosaicMissing() = mosaic("mosaic-missing", null, medium, dark = true)
+
+  @Test fun personSmall() = person("person-small", PersonData.ana, small)
+  @Test fun personSmallDark() = person("person-small-dark", PersonData.ana, small, dark = true)
+  @Test fun personSmallRightToLeft() = person("person-small-rtl", PersonData.ana, small, language = "ar")
+  @Test fun personSmallLargestFont() = person("person-small-font-200", PersonData.ana, small, language = "de", fontScale = 2f)
+  @Test fun personSmallWithoutFace() = person("person-small-no-face", PersonData.ben, small)
+  @Test fun personSmallBirthday() = person("person-small-birthday", PersonData.mia, small)
+  @Test fun personSmallBirthdayRoomy() = person("person-small-birthday-roomy", PersonData.mia, DpSize(170.dp, 170.dp))
+  @Test fun personSmallBirthdayDark() = person("person-small-birthday-dark", PersonData.mia, small, dark = true)
+  @Test fun personSmallBirthdayRightToLeft() = person("person-small-birthday-rtl", PersonData.mia, small, language = "ar")
+  @Test fun personSmallBirthdayLargestFont() = person("person-small-birthday-font-200", PersonData.mia, small, language = "de", fontScale = 2f)
+  @Test fun personMedium() = person("person-medium", PersonData.mia, medium)
+  @Test fun personMediumSpace() = person("person-medium-space", PersonData.ana, medium)
+  @Test fun personMediumDark() = person("person-medium-dark", PersonData.mia, medium, dark = true)
+  @Test fun personMediumRightToLeft() = person("person-medium-rtl", PersonData.mia, medium, language = "ar")
+  @Test fun personMediumLargestFont() = person("person-medium-font-200", PersonData.mia, medium, language = "de", fontScale = 2f)
+  @Test fun personMediumWithoutFace() = person("person-medium-no-face", PersonData.ben, medium)
+  @Test fun personEmpty() = person("person-empty", PersonData.nobody, small)
+  @Test fun personMissing() = person("person-missing", null, medium, dark = true)
 }

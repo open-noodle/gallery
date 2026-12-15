@@ -120,8 +120,19 @@ data class ShelfSpace(
   }
 }
 
-/** A person the People page shows: the viewer's own, or with [space] a Space's, [spaceName] its name. */
-data class ShelfPerson(val id: RemoteId, val name: String, val space: RemoteId? = null, val spaceName: String? = null)
+/**
+ * A person the People page shows: the viewer's own, or with [space] a Space's, [spaceName] its name. [photos]: how many the People page
+ * counts, null where nobody has; [updatedAt]: of the picture of their face.
+ */
+data class ShelfPerson(
+  val id: RemoteId,
+  val name: String,
+  val space: RemoteId? = null,
+  val spaceName: String? = null,
+  val birthDate: LocalDate? = null,
+  val photos: Int? = null,
+  val updatedAt: Long? = null,
+)
 
 /** What the writer puts beside a photo: where it was taken, and whose it is. */
 data class ShelfPhotoFacts(val place: String? = null, val ownerName: String? = null)
@@ -172,6 +183,8 @@ class ShelfWriter(
   private val library: ShelfLibrary = ShelfLibrary.None,
   /** The albums and Spaces mosaics are set to: each write gives them their newest photos, whoever writes. */
   private val mosaics: suspend () -> Set<WidgetSource> = { emptySet() },
+  /** The people and Space people person widgets are set to: each write gives them their facts, whoever writes. */
+  private val people: suspend () -> Set<WidgetSource> = { emptySet() },
 ) {
   private val preparing = Mutex()
 
@@ -216,13 +229,20 @@ class ShelfWriter(
     val day = today()
     val before = (shelf.contents.value.of(account.local) as? ShelfContents.Ready)?.shelf
     val spaces = library.spaces()
+    val persons = people().filterTo(LinkedHashSet()) { it is WidgetSource.Person || it is WidgetSource.SpacePerson }
     // The server's list of people is asked for only while a widget shows one of them.
-    val people = if (wanted.any { it is WidgetSource.Person || it is WidgetSource.SpacePerson }) library.people() else null
+    val people = if (persons.isNotEmpty() || wanted.any { it is WidgetSource.Person || it is WidgetSource.SpacePerson }) library.people() else null
     // A Space the viewer left, and its people, are gone at once (spec, "What may be shown").
     val inSpaces = spaces?.mapTo(HashSet()) { it.id }
     fun isIn(space: RemoteId) = inSpaces == null || space in inSpaces
     val sets = LinkedHashMap<String, ShelfSet>()
     var asked = 0
+    val named = HashMap<WidgetSource.SpacePerson, List<RemoteId>?>()
+
+    /** A Space person's photos as the server names them, asked once a write and of as many as pictures are written on iOS; null: not now. */
+    suspend fun named(source: WidgetSource.SpacePerson): List<RemoteId>? = named.getOrPut(source) {
+      if (asked++ < SERVER_SETS) library.spacePersonPhotos(source.space, source.person) else null
+    }
     for (source in listOf(WidgetSource.All, WidgetSource.Favorites) + wanted.filter { it.hasPhotoSet }) {
       if (source.identity in sets) continue
       when (source) {
@@ -235,7 +255,7 @@ class ShelfWriter(
           if (!isIn(source.space)) continue
           // The server is asked for as many as pictures are written on iOS; the others keep what they had.
           val kept = before?.get(source)
-          val ids = if (asked++ < SERVER_SETS) library.spacePersonPhotos(source.space, source.person) else null
+          val ids = named(source)
           if (ids == null) {
             sets[source.identity] = kept ?: ShelfSet(emptyList(), isIncomplete = true)
             continue
@@ -258,7 +278,7 @@ class ShelfWriter(
       ShelfCollection(source.identity, person.name, ShelfCollection.PERSON, PEOPLE)
     } ?: before?.collections?.filter { it.family == ShelfCollection.PERSON && (it.source as? WidgetSource.SpacePerson)?.space?.let(::isIn) != false }.orEmpty()
     val spaceFacts = spaces?.let { spaceFacts(it, session) } ?: before?.facts?.filterKeys { WidgetSource.of(it) is WidgetSource.Space }.orEmpty()
-    val facts = spaceFacts + mosaicFacts(mosaics(), session, listedAlbums, spaceFacts, ::isIn)
+    val facts = spaceFacts + mosaicFacts(mosaics(), session, listedAlbums, spaceFacts, ::isIn) + personFacts(persons, session, people, before, ::isIn, ::named)
     Shelf(
       writtenAt = now(), account = account.local, sets = sets, collections = (listedAlbums + listedSpaces + listedPeople).take(LISTED), facts = facts,
       backup = library.backup() ?: before?.backup,
@@ -299,6 +319,37 @@ class ShelfWriter(
     val choice = source.choice ?: return@mapNotNull null
     val newest = allowed(photos.newest(choice, NEWEST * 2), source, session).take(NEWEST).map { cellPhoto(it, source) }
     source.identity to base.copy(newest = newest)
+  }.toMap()
+
+  /**
+   * What a person widget shows of each person it is set to (spec, "6. Person"): their name, count, birthday and face as the People page
+   * has them, their newest photos by date taken, those that may be shown and are here, and how many of them came in the last 7 days. A
+   * person the People page no longer shows (hidden, or of a Space the viewer left) has none: the widget says they are not found.
+   * Without the People list, or the server's list of a Space person's photos, what was known stays.
+   */
+  private suspend fun personFacts(
+    sources: Set<WidgetSource>, session: Session, people: List<ShelfPerson>?, before: Shelf?, isIn: (RemoteId) -> Boolean,
+    named: suspend (WidgetSource.SpacePerson) -> List<RemoteId>?,
+  ): Map<String, ShelfFacts> = sources.mapNotNull { source ->
+    val (id, space) = when (source) {
+      is WidgetSource.Person -> source.id to null
+      is WidgetSource.SpacePerson -> source.person to source.space
+      else -> return@mapNotNull null
+    }
+    if (space != null && !isIn(space)) return@mapNotNull null
+    val kept = before?.facts?.get(source.identity)
+    val person = people?.let { listed -> listed.firstOrNull { it.id == id && it.space == space } ?: return@mapNotNull null }
+    // Those of their most recently taken that one look reads, as a mosaic's; the server's whole list for a Space person.
+    val read = when (source) {
+      is WidgetSource.SpacePerson -> named(source)?.let { ids -> photos.among(ids) }
+      else -> photos.newest(PhotoChoice.Person(id), WidgetPhotos.NEWEST_AMONG)
+    }?.let { allowed(it, source, session) }
+    val weekAgo = now() - WEEK
+    val base = if (person == null) kept ?: ShelfFacts() else ShelfFacts(person.name, count = person.photos, birthDate = person.birthDate?.toString(), face = faceOf(id, person.updatedAt))
+    source.identity to base.copy(
+      recent = read?.sortedWith(byTaken)?.take(PERSON_PHOTOS)?.map { cellPhoto(it, source) } ?: kept?.recent,
+      addedThisWeek = read?.count { (it.uploadedAt ?: Long.MIN_VALUE) >= weekAgo } ?: kept?.addedThisWeek,
+    )
   }.toMap()
 
   /** A photo as a cell of a list draws it: where a tap goes and when it was taken, without asking anything of the server. */
@@ -374,6 +425,17 @@ class ShelfWriter(
 
     /** A mosaic's photos, three by three. */
     const val NEWEST = 9
+
+    /** A person widget's recent photos: two beside the face, and some to spare for those the server refuses. */
+    const val PERSON_PHOTOS = 4
+
+    /** "New this week": uploaded in the last 7 days. */
+    const val WEEK = 7 * 24 * 60 * 60 * 1000L
+
+    private val byTaken = compareByDescending<AssetDetails> { it.localDateTime ?: it.createdAt }.thenBy { "${it.ref.remote}" }
+
+    /** A person's face as the shelf names it; Android draws it from the person, so nothing is written. [updatedAt] is in it. */
+    fun faceOf(person: RemoteId, updatedAt: Long?) = "face" + "$person".replace("-", "") + updatedAt?.let { "v$it" }.orEmpty() + ".jpg"
 
     /** Sets the server is asked for in one write: iOS writes the pictures of as many (`ShelfBounds.albums`). */
     const val SERVER_SETS = 4

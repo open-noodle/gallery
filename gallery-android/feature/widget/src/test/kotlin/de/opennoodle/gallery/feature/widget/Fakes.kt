@@ -89,10 +89,11 @@ internal class FakePhotos(val library: MutableList<AssetDetails> = ArrayList()) 
     is PhotoChoice.SpacePerson, is PhotoChoice.Unknown, PhotoChoice.Spaces -> emptyList()
   }.take(count)
 
-  /** An album's or a Space's, newest added first. */
+  /** An album's, a Space's or a person's, newest added first. */
   override suspend fun newest(choice: PhotoChoice, count: Int) = when (choice) {
     is PhotoChoice.Album -> albums[choice.id].orEmpty()
     is PhotoChoice.Space -> spaces[choice.id].orEmpty()
+    is PhotoChoice.Person -> people[choice.id].orEmpty()
     else -> emptyList()
   }.sortedByDescending { it.uploadedAt ?: it.createdAt }.take(count)
 

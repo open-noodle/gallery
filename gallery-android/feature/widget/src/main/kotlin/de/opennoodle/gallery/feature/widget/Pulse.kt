@@ -28,6 +28,8 @@ enum class StatusMessage(val key: String) {
   AlbumMissing("widget_album_missing"),
   AlbumEmpty("widget_album_empty"),
   SpaceEmpty("widget_space_empty"),
+  PersonMissing("widget_person_missing"),
+  PersonEmpty("widget_person_empty"),
 }
 
 /**

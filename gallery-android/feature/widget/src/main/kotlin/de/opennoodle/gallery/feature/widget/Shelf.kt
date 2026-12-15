@@ -84,6 +84,8 @@ data class ShelfFacts(
   val addedThisWeek: Int? = null,
   /** An album's or a Space's newest photos by upload time, up to nine, for a mosaic set to it. */
   val newest: List<ShelfPhoto>? = null,
+  /** A person's face, a plain file name as [ShelfPhoto.file] is; Android draws it from the person, at its own size. */
+  val face: String? = null,
 )
 
 /** This phone's backup. [state]: `running`, `idle`, `paused`, `failed`, `off`, or another of a later version, read as `unknown`. */
@@ -189,6 +191,7 @@ object ShelfFile {
         facts = shelf.facts.mapValues { (_, facts) ->
           facts.copy(
             cover = facts.cover?.takeIf { isPlain(it.file) }, recent = facts.recent?.filter { isPlain(it.file) }, newest = facts.newest?.filter { isPlain(it.file) },
+            face = facts.face?.takeIf(::isPlain),
           )
         },
         // A family of a later version is not one a widget can be set to here.
@@ -305,6 +308,7 @@ object ShelfFile {
       birthDate = string(fields["birthDate"]),
       addedThisWeek = int(fields["addedThisWeek"]),
       newest = (fields["newest"] as? JsonArray)?.mapNotNull(::photo),
+      face = string(fields["face"]),
     )
   }
 
@@ -378,6 +382,7 @@ object ShelfFile {
     maybe("birthDate", facts.birthDate)
     maybe("addedThisWeek", facts.addedThisWeek)
     facts.newest?.let { newest -> put("newest", buildJsonArray { newest.forEach { add(photo(it)) } }) }
+    maybe("face", facts.face)
   }
 
   private fun backup(backup: ShelfBackup) = buildJsonObject {
