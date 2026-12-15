@@ -32,7 +32,7 @@ public struct QuickListWidget: View {
     if size == .tile {
       tile
     } else {
-      PinWidget(model: model, thumbs: thumbs, text: Pins.write([.photoList(list)]).first ?? "", size: size, open: open)
+      PinWidget(model: model, thumbs: thumbs, text: model.text(.photoList(list)), size: size, open: open)
     }
   }
 
@@ -137,7 +137,7 @@ public struct PinnedRow: View {
   /// as nothing: its card holds the finger's gesture, which ends if the card goes.
   private func arranged(_ all: [(Route, PinFace)], _ isEditing: Bool) -> [(Route, PinFace)] {
     guard isEditing, let lift, !lift.isOut else { return all }
-    let byText = Dictionary(all.map { (Pins.write([$0.0]).first ?? "", $0) }) { a, _ in a }
+    let byText = Dictionary(all.map { (model.text($0.0), $0) }) { a, _ in a }
     return lift.order.compactMap { byText[$0] }
   }
 
@@ -159,7 +159,7 @@ public struct PinnedRow: View {
 
   private func card(_ route: Route, _ face: PinFace, isFirst: Bool, isLast: Bool, isEditing: Bool) -> some View {
     let editable = !model.services.isReadOnly()
-    let text = Pins.write([route]).first ?? ""
+    let text = model.text(route)
     let isLifted = lift?.pin == text, isOut = isLifted && lift?.isOut == true
     return VStack(spacing: 6) {
       Button { open(route) } label: {
@@ -215,11 +215,11 @@ public struct PinnedRow: View {
   }
 
   private func unpin(_ route: Route) {
-    if let editing, let text = Pins.write([route]).first { editing.unpin(text) } else { model.unpin(route) }
+    if let editing { editing.unpin(model.text(route)) } else { model.unpin(route) }
   }
 
   private func step(_ route: Route, _ by: Int) {
-    if let editing, let text = Pins.write([route]).first { editing.rowStep(text, by: by) } else { model.step(route, by) }
+    if let editing { editing.rowStep(model.text(route), by: by) } else { model.step(route, by) }
   }
 
   // MARK: Carrying a pin

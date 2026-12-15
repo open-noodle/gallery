@@ -174,7 +174,7 @@ extension GridEditor where Layout == CollectionsLayout {
 
   /// `libraryPins` as `texts`, undone with the layout's change of the same step.
   private func setPins(_ texts: [String]) {
-    let before = Pins.write(model.pins)
+    let before = model.pinTexts
     guard texts != before else { return }
     model.setPins(texts)
     editor.undo?.registerUndo(withTarget: self) { editing in

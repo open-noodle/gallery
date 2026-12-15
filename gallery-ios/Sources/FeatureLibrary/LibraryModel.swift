@@ -107,22 +107,34 @@ public protocol LibraryTrash: Sendable {
   public private(set) var deviceAlbums: [DeviceAlbum]?
   public private(set) var partners: [Partner] = []
   public private(set) var pins: [Route]
+  /// `libraryPins` as stored: the pins' texts as they were written, and those this app cannot read (another version's), kept.
+  @ObservationIgnored private var stored: [String]
+  /// The text each pin was stored as: its id in the layout's `pin:` widgets.
+  @ObservationIgnored private var texts: [Route: String]
   /// The Collections page's arrangement (`libraryLayout`): which sections show where, and the pins placed on the page.
   public private(set) var layout: CollectionsLayout
 
   public init(_ services: LibraryServices) {
     self.services = services
-    let pins = Pins.read(services.pins())
+    let saved = services.pins(), pins = Pins.read(saved), stored = saved ?? Pins.write(Pins.standard), texts = Pins.texts(stored)
     self.pins = pins
-    layout = CollectionsLayout.read(services.layout(), pins: Pins.write(pins))
+    self.stored = stored
+    self.texts = texts
+    layout = CollectionsLayout.read(services.layout(), pins: pins.map { texts[$0] ?? Pins.write([$0]).first ?? "" })
   }
+
+  /// A pin's text: as it was stored, else as this app writes it.
+  public func text(_ route: Route) -> String { texts[route] ?? Pins.write([route]).first ?? "" }
+
+  /// The pins' texts, in their order.
+  public var pinTexts: [String] { pins.map(text) }
 
   /// What the page draws against: the pins as `libraryPins` writes them, Spaces where the server has them, and the bar's rule.
   /// A pin whose page is not here (a deleted album) is not drawn, as in the row, and keeps its place.
   public var layoutContext: CollectionsContext {
-    let shown = Set(Pins.write(shownPins.map(\.0)))
+    let shown = Set(shownPins.map { text($0.0) })
     return CollectionsContext(
-      pins: Pins.write(pins), hasSpaces: services.capabilities().contains(.sharedSpaces), untouchedShown: services.untouchedShown,
+      pins: pinTexts, hasSpaces: services.capabilities().contains(.sharedSpaces), untouchedShown: services.untouchedShown,
       pinShown: { shown.contains($0) }
     )
   }
@@ -141,8 +153,11 @@ public protocol LibraryTrash: Sendable {
 
   /// While the Library is seen: every list's count and cover, the device's albums and the partners.
   public func run() async {
-    pins = Pins.read(services.pins())
-    layout = CollectionsLayout.read(services.layout(), pins: Pins.write(pins))
+    let saved = services.pins()
+    pins = Pins.read(saved)
+    stored = saved ?? Pins.write(Pins.standard)
+    texts = Pins.texts(stored)
+    layout = CollectionsLayout.read(services.layout(), pins: pinTexts)
     keepPhotos()
     let partners = await services.partners()
     self.partners = partners.sorted { $0.user.name.localizedStandardCompare($1.user.name) == .orderedAscending }
@@ -210,7 +225,7 @@ public protocol LibraryTrash: Sendable {
   /// What the Pinned row draws: the shown pins that have no widget of their own on the page, in `libraryPins`' order.
   public var rowPins: [(Route, PinFace)] {
     let row = Set(layout.rowPins(layoutContext))
-    return shownPins.filter { pin in Pins.write([pin.0]).first.map(row.contains) ?? false }
+    return shownPins.filter { row.contains(text($0.0)) }
   }
 
   /// Whether the Pinned row is drawn: always in edit mode, where pins are dropped on it; otherwise while it has a pin to show,
@@ -240,27 +255,28 @@ public protocol LibraryTrash: Sendable {
   public func pin(_ route: Route) {
     let was = pins
     edit { Pins.add($0, route) }
-    guard pins != was, let text = Pins.write([route]).first else { return }
+    guard pins != was else { return }
     var next = layout
-    next.pinned(text, layoutContext)
+    next.pinned(text(route), layoutContext)
     if next.isSameArrangement(as: layout) == false { setLayout(next) }
   }
 
   /// Off the row, and its widget off the page if it has one.
   public func unpin(_ route: Route) {
-    if let text = Pins.write([route]).first {
-      var next = layout
-      _ = next.unpin(text, layoutContext)
-      if next.isSameArrangement(as: layout) == false { setLayout(next) }
-    }
+    var next = layout
+    _ = next.unpin(text(route), layoutContext)
+    if next.isSameArrangement(as: layout) == false { setLayout(next) }
     edit { Pins.remove($0, route) }
   }
 
   /// The pins in this order, as `libraryPins` writes them (the Collections page's edit mode and its undo).
-  public func setPins(_ texts: [String]) { edit { _ in Pins.read(texts) } }
+  public func setPins(_ texts: [String]) {
+    for (route, text) in Pins.texts(texts) where self.texts[route] == nil { self.texts[route] = text }
+    edit { _ in Pins.read(texts) }
+  }
 
   /// The texts of the pins the row draws, in order.
-  public var rowTexts: [String] { Pins.write(rowPins.map(\.0)) }
+  public var rowTexts: [String] { rowPins.map { text($0.0) } }
 
   /// The widgets the page draws, Hidden aside: the editor works among these.
   public var shownWidgets: Set<CollectionsWidgetID> {
@@ -276,7 +292,8 @@ public protocol LibraryTrash: Sendable {
     let next = change(pins)
     guard next != pins else { return }
     pins = next
-    services.setPins(Pins.write(next))
+    stored = Pins.write(next, over: stored, texts: texts)
+    services.setPins(stored)
     services.feel(.tick)
     keepPhotos()
   }

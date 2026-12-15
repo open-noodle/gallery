@@ -191,6 +191,27 @@ import Testing
     #expect(model.shownPins.map(\.0) == [.photoList(.favorites), italy, .photoList(.videos)], "still pinned")
   }
 
+  /// Given pins another version of the app wrote that this one cannot read, when a pin is added, moved or removed, then they
+  /// stay in `libraryPins`, each after the pin it followed; a pin this app reads keeps the text it was stored as, so a widget
+  /// of the layout that names it still finds it.
+  @Test func pinsThisAppCannotReadAreKeptAsTheyWere() {
+    let box = Box()
+    let favorites = Pins.write([.photoList(.favorites)])[0]
+    // The same pin as an older app wrote it: other spacing, the same route.
+    let spaced = favorites.replacingOccurrences(of: ":", with: ": ")
+    let newer = #"{"futurePage":{"_0":"x"}}"#, newest = #"{"otherPage":{}}"#
+    box.pins = [newer, spaced, newest]
+    let model = model(Lists(), box)
+    #expect(model.pins == [.photoList(.favorites)])
+    #expect(model.layoutContext.pins == [spaced], "the text it was stored as")
+    model.pin(.photoList(.videos))
+    #expect(box.pins == [newer, spaced, newest, Pins.write([.photoList(.videos)])[0]])
+    model.step(.photoList(.videos), -1)
+    #expect(box.pins == [newer, Pins.write([.photoList(.videos)])[0], spaced, newest])
+    model.unpin(.photoList(.favorites))
+    #expect(box.pins == [newer, Pins.write([.photoList(.videos)])[0], newest], "what followed it follows the pin before it")
+  }
+
   /// Given pins whose pages are all gone (a deleted album) and none with a widget of its own, then the Pinned row is still
   /// drawn out of edit mode, with its "+", as before #1425; only once every pin has a widget of its own is it left out.
   @Test func theRowStaysForItsPlusWhenNoPinOfItCanBeShown() {
