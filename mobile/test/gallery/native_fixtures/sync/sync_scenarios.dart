@@ -227,7 +227,8 @@ List<Line> everyTypeStream({bool updated = false}) {
     // The partner row needs both users; the own user's row is the one extra line.
     Line(SyncEntityType.userV1, {'id': 'user-1', 'email': 'user1@example.com', 'name': 'User One'}),
     for (final t in types)
-      if (t != SyncEntityType.syncResetV1)
+      // Both resets are control lines that clear what came before them; each has its own plan in every_entity_type.
+      if (t != SyncEntityType.syncResetV1 && t != SyncEntityType.syncPendingResetV1)
         if (updated && !_isDelete(t) && kindOf(t) != 'empty')
           Line.raw(t, updatedPayload(t))
         else
@@ -278,6 +279,9 @@ List<Scenario> buildScenarios() {
       'One line of every SyncEntityType the generated client knows; the exporter fails when a type has no line. Deletes name missing rows.',
       [
         SyncPlan([everyTypeStream()]),
+        SyncPlan([
+          [Line(SyncEntityType.syncPendingResetV1)],
+        ], note: 'SyncPendingResetV1 for AssetOcrV1 follows: only the OCR rows are cleared.'),
         SyncPlan([
           [reset()],
           [complete()],

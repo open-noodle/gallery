@@ -159,6 +159,7 @@
         "updated_at",
         "thumbnail_asset_id",
         "is_activity_enabled",
+        "is_pinned",
         "order"
       ],
       "primaryKey": [

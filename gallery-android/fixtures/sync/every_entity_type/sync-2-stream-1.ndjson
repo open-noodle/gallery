@@ -1,1 +1,1 @@
-{"type":"SyncResetV1","data":{},"ack":"SyncResetV1|1"}
+{"type":"SyncPendingResetV1","data":{"type":"AssetOcrV1"},"ack":"SyncPendingResetV1|1"}
