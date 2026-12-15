@@ -54,7 +54,7 @@ struct CollectionsLayoutFixtureTests {
             "removal": w.removal == .hide ? "hide" : "remove", "introduced": w.introduced == .shown ? "shown" : "hidden",
           ]
         }
-        let got: [String: Any] = ["sections": CollectionsCatalogue.sections.map(\.rawValue), "widgets": widgets]
+        let got: [String: Any] = ["sections": CollectionsSection.allCases.map(\.rawValue), "widgets": widgets]
         #expect(same(got, expected), "\(c.id)")
       case "ids":
         let got: [Any] = (input["raw"] as! [String]).map { raw -> Any in

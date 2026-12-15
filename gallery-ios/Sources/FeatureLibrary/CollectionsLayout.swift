@@ -5,8 +5,8 @@ import Foundation
 // `AppSettings`, one per account as the pins are. `libraryPins` stays what is pinned and the row's order; the layout only
 // says which pins have a widget of their own, where, and at what size. It never names a section outside the catalogue.
 
-/// A section of the Collections page. Its raw value is what `libraryLayout` stores: renaming one loses its place in every
-/// saved layout.
+/// A section of the Collections page, in the untouched page's order: the one list of sections (`allCases`). Its raw value is
+/// what `libraryLayout` stores: renaming one loses its place in every saved layout.
 public enum CollectionsSection: String, CaseIterable, Hashable, Sendable {
   case pinned, albums, spaces, favorites, videos, recentlyAdded, people, places, memories
 
@@ -60,15 +60,22 @@ public enum CollectionsWidgetID: GridID {
   }
 }
 
-/// The page's widgets, in the untouched page's order. A new section is a case, a line here, its views and its strings (see the
-/// spec's "Adding a section later").
+/// The page's widgets: each section's layout facts and where it is offered, in `CollectionsSection`'s order. A new section is a
+/// case there, a case in each switch here, its views and its strings (the spec's "Adding a section later").
 public enum CollectionsCatalogue {
-  public static let sections: [CollectionsSection] = [
-    .pinned, .albums, .spaces, .favorites, .videos, .recentlyAdded, .people, .places, .memories,
-  ]
-
   /// Each section and its layout facts, for `CollectionsLayout.read`.
-  public static var widgets: [(id: CollectionsWidgetID, widget: GridWidget)] { sections.map { (.section($0), widget($0)) } }
+  public static var widgets: [(id: CollectionsWidgetID, widget: GridWidget)] {
+    CollectionsSection.allCases.map { (.section($0), widget($0)) }
+  }
+
+  /// Whether `section` is offered here: Spaces only where the server has them. One that is not is neither drawn nor listed in
+  /// Hidden, and its stored entry keeps its place.
+  public static func isAvailable(_ section: CollectionsSection, _ c: CollectionsContext) -> Bool {
+    switch section {
+    case .spaces: c.hasSpaces
+    case .pinned, .albums, .favorites, .videos, .recentlyAdded, .people, .places, .memories: true
+    }
+  }
 
   /// The default size of every section is a band that wraps today's shelf, measured at its own height: so the untouched page
   /// is today's. Its other sizes are cells, so that on a wide screen they sit side by side.
@@ -130,9 +137,6 @@ public struct CollectionsContext: Sendable {
   public static func shownBesideBar(_ bar: Set<CollectionsSection>) -> @Sendable (CollectionsSection) -> Bool {
     { !bar.contains($0) }
   }
-
-  /// Offered here: Spaces only where the server has them.
-  public func isAvailable(_ section: CollectionsSection) -> Bool { section != .spaces || hasSpaces }
 }
 
 /// The user's arrangement of the Collections page.
@@ -255,7 +259,7 @@ public struct CollectionsLayout: GridHolder {
       switch id {
       case let .pin(text): return pins.contains(text) && c.pinShown(text)
       case let .section(section):
-        guard c.isAvailable(section) else { return false }
+        guard CollectionsCatalogue.isAvailable(section, c) else { return false }
         return !section.followsBar || touched.contains(section.rawValue) || c.untouchedShown(section)
       }
     }

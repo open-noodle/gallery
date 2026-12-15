@@ -30,7 +30,7 @@ struct CollectionsLayoutTests {
   /// Given the catalogue, then it lists the sections in today's order, each with the spec's sizes, default and bands, and
   /// every pin shares one descriptor: five sizes, all cells, removed rather than hidden.
   @Test func theCatalogueIsTodaysSectionsWithTheirSizes() {
-    #expect(CollectionsCatalogue.sections == [
+    #expect(CollectionsSection.allCases == [
       .pinned, .albums, .spaces, .favorites, .videos, .recentlyAdded, .people, .places, .memories,
     ])
     func facts(_ id: ID) -> String {
@@ -38,7 +38,7 @@ struct CollectionsLayoutTests {
       let sizes = g.sizes.map { "\($0.rawValue)\(g.height($0) == .band ? "=" : "")" }.joined(separator: " ")
       return "\(sizes) *\(g.defaultSize.rawValue) \(g.removal == .hide ? "hide" : "remove") \(g.introduced == .shown ? "shown" : "hidden")"
     }
-    #expect(CollectionsCatalogue.sections.map { facts(.section($0)) } == [
+    #expect(CollectionsSection.allCases.map { facts(.section($0)) } == [
       "row= medium= *row hide shown",
       "small medium= large xlarge *medium hide shown",
       "small medium= large xlarge *medium hide shown",
@@ -51,12 +51,12 @@ struct CollectionsLayoutTests {
     ])
     #expect(facts(.pin("P1")) == "tile strip small medium large *tile remove shown")
     #expect(ID.pin("P1").grid == ID.pin("anything else").grid)
-    #expect(CollectionsCatalogue.widgets.map(\.id) == CollectionsCatalogue.sections.map { .section($0) })
+    #expect(CollectionsCatalogue.widgets.map(\.id) == CollectionsSection.allCases.map { .section($0) })
   }
 
   /// Given the catalogue, then every widget has a name the strings know and an icon.
   @Test func everyWidgetHasANameAndAnIcon() {
-    for id in CollectionsCatalogue.sections.map({ ID.section($0) }) + [.pin("P1")] {
+    for id in CollectionsSection.allCases.map({ ID.section($0) }) + [.pin("P1")] {
       #expect(S.named(id.grid.name) != nil, "\(id.rawValue): \(id.grid.name)")
       #expect(!id.grid.icon.isEmpty, "\(id.rawValue)")
     }
@@ -70,7 +70,7 @@ struct CollectionsLayoutTests {
     #expect(ID(rawValue: "pin:\(text)") == .pin(text))
     #expect(ID.pin(text).rawValue == "pin:\(text)")
     #expect(ID(rawValue: "pin:a:b") == .pin("a:b"))
-    for id in CollectionsCatalogue.sections.map({ ID.section($0) }) + [.pin("P1")] { #expect(ID(rawValue: id.rawValue) == id) }
+    for id in CollectionsSection.allCases.map({ ID.section($0) }) + [.pin("P1")] { #expect(ID(rawValue: id.rawValue) == id) }
     #expect(ID(rawValue: "pin:") == nil)
     #expect(ID(rawValue: "lens") == nil)
     #expect(ID(rawValue: "Albums") == nil)

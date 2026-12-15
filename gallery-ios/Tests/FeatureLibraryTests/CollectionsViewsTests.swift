@@ -24,7 +24,7 @@ import Testing
   /// Given the catalogue, then the app registers a view for every section at every size it offers (sizes not built yet draw
   /// the default view, but are registered), and nothing the catalogue does not offer.
   @Test func theAppRegistersAViewForEverySectionAtEverySize() throws {
-    let offered = Set(CollectionsCatalogue.sections.flatMap { section in
+    let offered = Set(CollectionsSection.allCases.flatMap { section in
       CollectionsCatalogue.widget(section).sizes.map { "\(section.rawValue).\($0.rawValue)" }
     })
     let registered = try Self.registered()
@@ -46,7 +46,7 @@ import Testing
       byName[part(1), default: [:]][part(2)] = part(3)
     }
     var sharing: [String] = []
-    for section in CollectionsCatalogue.sections {
+    for section in CollectionsSection.allCases {
       let widget = CollectionsCatalogue.widget(section), names = byName[section.rawValue] ?? [:]
       guard let standard = names[widget.defaultSize.rawValue] else { continue }
       for size in widget.sizes where size != widget.defaultSize && names[size.rawValue] == standard {
@@ -59,7 +59,7 @@ import Testing
   /// Given views for some sizes, then `missing` names each offered size without one, in the catalogue's order.
   @Test func aSizeWithoutAViewIsMissing() {
     var views = CollectionsViews()
-    for section in CollectionsCatalogue.sections where section != .places {
+    for section in CollectionsSection.allCases where section != .places {
       for size in CollectionsCatalogue.widget(section).sizes { views.register(section, size) { AnyView(EmptyView()) } }
     }
     views.register(.places, .medium) { AnyView(EmptyView()) }

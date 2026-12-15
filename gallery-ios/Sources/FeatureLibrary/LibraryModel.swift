@@ -281,7 +281,7 @@ public protocol LibraryTrash: Sendable {
   /// The widgets the page draws, Hidden aside: the editor works among these.
   public var shownWidgets: Set<CollectionsWidgetID> {
     let c = layoutContext, isShown = layout.isShown(c)
-    let all = CollectionsCatalogue.sections.map { CollectionsWidgetID.section($0) } + c.pins.map { .pin($0) }
+    let all = CollectionsSection.allCases.map { CollectionsWidgetID.section($0) } + c.pins.map { .pin($0) }
     return Set(all.filter(isShown))
   }
 

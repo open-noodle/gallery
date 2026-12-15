@@ -19,7 +19,7 @@ import SwiftUI
   public func view(_ section: CollectionsSection, _ size: WidgetSize) -> Draw? { views[section]?[size] }
 
   /// Each size the catalogue offers that has no view, in the catalogue's order: a section half-added.
-  public func missing(_ sections: [CollectionsSection] = CollectionsCatalogue.sections) -> [(CollectionsSection, WidgetSize)] {
+  public func missing(_ sections: [CollectionsSection] = CollectionsSection.allCases) -> [(CollectionsSection, WidgetSize)] {
     sections.flatMap { section in
       CollectionsCatalogue.widget(section).sizes.filter { view(section, $0) == nil }.map { (section, $0) }
     }
