@@ -98,7 +98,8 @@ class BackgroundBackup(
   private val jobs: BackgroundJobs,
   private val notifier: BackupNotifier = BackupNotifier.None,
   private val clock: () -> Long = System::currentTimeMillis,
-  private val pause: suspend (millis: Long) -> Unit = { delay(it) },
+  /** How it waits between two tries. Not named `pause`: that is what the user does, and a call by that name would be [pause]. */
+  private val wait: suspend (millis: Long) -> Unit = { delay(it) },
   private val steps: Steps = Steps { },
   private val log: (String, Throwable?) -> Unit = { _, _ -> },
 ) {
@@ -459,8 +460,8 @@ class BackgroundBackup(
       when {
         result.stop == Stop.Done && moreHashed(hashed) -> Unit
         // One long run instead of two: Android counts them.
-        result.stop == Stop.Done && retryIn != null && retryIn <= SOON && retries-- > 0 -> pause(retryIn.coerceAtLeast(1_000))
-        why in TRANSIENT && patience > 0 -> pause(PATIENCE[PATIENCE.size - patience--])
+        result.stop == Stop.Done && retryIn != null && retryIn <= SOON && retries-- > 0 -> wait(retryIn.coerceAtLeast(1_000))
+        why in TRANSIENT && patience > 0 -> wait(PATIENCE[PATIENCE.size - patience--])
         else -> return
       }
     }
