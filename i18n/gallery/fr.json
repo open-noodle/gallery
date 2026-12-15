@@ -2479,7 +2479,6 @@
   "viewer_zoom_in": "Zoom avant",
   "viewer_zoom_out": "Zoom arrière",
   "widget_album_empty": "Cet album ne contient aucune photo",
-  "widget_album_empty_hint": "Quand votre choix ne contient aucune photo, le widget affiche l'une de vos photos.",
   "widget_album_missing": "Album introuvable",
   "widget_album_waiting": "Ouvrez l'application pour afficher cet album",
   "widget_full_color": "Toujours afficher en couleur",

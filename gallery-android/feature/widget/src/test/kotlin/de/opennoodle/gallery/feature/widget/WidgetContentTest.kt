@@ -73,4 +73,7 @@ class WidgetContentTest {
   @Test fun `no photos`() = says(WidgetView.Without(NoPhoto.Empty), "No photos yet")
   @Test fun loading() = says(WidgetView.Without(NoPhoto.Loading), "Loading")
   @Test fun `a failure of ours`() = says(WidgetView.Without(NoPhoto.Problem), "Error loading image")
+  @Test fun `an empty album`() = says(WidgetView.Without(NoPhoto.AlbumEmpty), "This album has no photos")
+  @Test fun `an album that is gone, or a choice of a later version`() = says(WidgetView.Without(NoPhoto.Missing), "Album not found")
+  @Test fun `an album not here yet`() = says(WidgetView.Without(NoPhoto.Waiting), "Open the app to show this album")
 }
