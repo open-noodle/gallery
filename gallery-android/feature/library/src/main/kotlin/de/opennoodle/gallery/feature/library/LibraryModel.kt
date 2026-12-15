@@ -14,6 +14,8 @@ import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.Tab
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -105,14 +107,40 @@ class LibraryModel(
 
   fun summary(of: PhotoList) = summary(of.scope)
 
-  private val mosaics = HashMap<TimelineScope, StateFlow<PinPhotos?>>()
+  /** A page's mosaic photos and the job that reads them. */
+  private class Mosaic(val photos: StateFlow<PinPhotos?>, val job: Job)
+
+  /** Guarded by itself: the page asks on the main thread, a change of the pins lets go on the model's. */
+  private val mosaics = HashMap<TimelineScope, Mosaic>()
 
   /**
    * A pinned page's first photos, for its mosaic on the Collections page (#1425): read while somebody looks at it and kept a few seconds
-   * after, one reader per page however often it is drawn; a pin that is unpinned is no longer looked at, and its photos go.
+   * after, one reader per page however often it is drawn (a widget and its lifted copy share it); once unpinned, its reader stops and its
+   * photos go ([keepPhotos]).
    */
-  fun pinPhotos(of: TimelineScope): StateFlow<PinPhotos?> =
-    mosaics.getOrPut(of) { timelines.pinPhotosOf(of, PinContent.most(de.opennoodle.gallery.core.model.grid.WidgetSize.Large)).stateIn(scope, SharingStarted.WhileSubscribed(KEPT_MS), null) }
+  fun pinPhotos(of: TimelineScope): StateFlow<PinPhotos?> = synchronized(mosaics) {
+    mosaics.getOrPut(of) {
+      val job = Job(scope.coroutineContext[Job])
+      val photos = timelines.pinPhotosOf(of, PinContent.most(de.opennoodle.gallery.core.model.grid.WidgetSize.Large))
+        .stateIn(CoroutineScope(scope.coroutineContext + job), SharingStarted.WhileSubscribed(KEPT_MS), null)
+      Mosaic(photos, job)
+    }.photos
+  }
+
+  /** Lets go of the photos and readers of pages that are neither pinned nor one of the three lists' sections (iOS `keepPhotos`). */
+  private fun keepPhotos(pins: List<Route>) {
+    val kept = pins.mapNotNullTo(HashSet()) { Pins.scopeOf(it) } + QUICK_SECTIONS.map { it.second.scope }
+    val gone = synchronized(mosaics) {
+      val gone = mosaics.filterKeys { it !in kept }
+      mosaics.keys.removeAll(gone.keys)
+      gone.values
+    }
+    gone.forEach { it.job.cancel() }
+  }
+
+  init {
+    scope.launch { pins.collect(::keepPhotos) }
+  }
 
   /** The Collections page's arrangement (`libraryLayout`, #1425) for whoever is signed in: which sections show where, and the pins placed on the page. */
   val layout: StateFlow<CollectionsLayout> = combine(settings.state, ownerNow) { now, owner -> layoutOf(now, owner, ownPinTexts(now, owner)) }
