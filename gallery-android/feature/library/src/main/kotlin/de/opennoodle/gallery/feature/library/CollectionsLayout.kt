@@ -274,12 +274,15 @@ data class CollectionsLayout(
   }
 
   /**
-   * The untouched page: the default sections and nothing touched. The generic reset keeps only ids this app does not know, so no pin
-   * widget is left (every pin is back in the row, none is unpinned); what a newer app stored stays. Written even where only [touched]
-   * changes.
+   * The untouched page: the default sections ([defaults], a section introduced hidden in Hidden) and nothing touched. The generic reset
+   * keeps only ids this app does not know, so no pin widget is left (every pin is back in the row, none is unpinned); what a newer app
+   * stored stays. Written even where only [touched] changes.
    */
-  override fun reset(): CollectionsLayout {
-    val next = grid.reset(defaults.grid.widgets)
+  override fun reset(): CollectionsLayout = reset(CollectionsCatalogue.widgets)
+
+  fun reset(catalogue: List<Pair<CollectionsWidgetId, GridWidget>>): CollectionsLayout {
+    val fresh = defaults(catalogue).grid
+    val next = grid.reset(fresh.widgets, fresh.hidden)
     return CollectionsLayout(if (touched.isNotEmpty() && !next.isEdited) next.copy(isEdited = true) else next, emptyList())
   }
 
@@ -332,10 +335,18 @@ data class CollectionsLayout(
     const val VERSION = 1
 
     /** The untouched page, and what Reset brings back: today's page. */
-    val defaults: CollectionsLayout
-      get() = CollectionsLayout(
-        WidgetGridLayout(CollectionsWidgetId, CollectionsCatalogue.sections.map { WidgetGridLayout.Entry(it.wire, CollectionsCatalogue.widget(it).defaultSize.wire) }),
+    val defaults: CollectionsLayout get() = defaults(CollectionsCatalogue.widgets)
+
+    /**
+     * The untouched page of [catalogue]: each section at its default size, in order; one introduced hidden starts in Hidden, so that a
+     * section added later never changes today's page (not marked new: a new user has nothing to compare it with).
+     */
+    fun defaults(catalogue: List<Pair<CollectionsWidgetId, GridWidget>>): CollectionsLayout {
+      val (shown, hidden) = catalogue.partition { it.second.introduced == GridWidget.Introduced.Shown }
+      return CollectionsLayout(
+        WidgetGridLayout(CollectionsWidgetId, shown.map { (id, w) -> WidgetGridLayout.Entry(id.wire, w.defaultSize.wire) }, hidden.map { it.first.wire }),
       )
+    }
 
     /**
      * `libraryLayout` as `AppSettings` keeps it; null while the user never arranged the page. Read as iOS's `Codable` reads it: `v` must
@@ -349,7 +360,7 @@ data class CollectionsLayout(
       catalogue: List<Pair<CollectionsWidgetId, GridWidget>> = CollectionsCatalogue.widgets,
     ): CollectionsLayout {
       val decoded = text?.let(::decode)
-      var grid = decoded?.let { WidgetGridLayout(CollectionsWidgetId, it.widgets, it.hidden) } ?: defaults.grid
+      var grid = decoded?.let { WidgetGridLayout(CollectionsWidgetId, it.widgets, it.hidden) } ?: defaults(catalogue).grid
       grid = split(grid)
       val pinned = pins.toSet()
       fun isGone(id: String) = (CollectionsWidgetId.of(id) as? CollectionsWidgetId.Pin)?.let { it.text !in pinned } ?: false

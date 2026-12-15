@@ -2741,6 +2741,115 @@
           }
         }
       ]
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > aSectionIntroducedHiddenStaysOffTheDefaultPage",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": false,
+            "bar": [],
+            "introducedHidden": [
+              "memories"
+            ],
+            "ops": [
+              {
+                "op": "drawnHas",
+                "entry": "memories:medium"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "isNew"
+              },
+              {
+                "op": "restore",
+                "id": "memories"
+              },
+              {
+                "op": "drawnHas",
+                "entry": "memories:medium"
+              },
+              {
+                "op": "reset"
+              },
+              {
+                "op": "drawnHas",
+                "entry": "memories:medium"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "stored"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              false,
+              [
+                "memories"
+              ],
+              [],
+              null,
+              true,
+              null,
+              false,
+              [
+                "memories"
+              ],
+              {
+                "widgets": [
+                  [
+                    "pinned",
+                    "row"
+                  ],
+                  [
+                    "albums",
+                    "medium"
+                  ],
+                  [
+                    "spaces",
+                    "medium"
+                  ],
+                  [
+                    "favorites",
+                    "tile"
+                  ],
+                  [
+                    "videos",
+                    "tile"
+                  ],
+                  [
+                    "recentlyAdded",
+                    "tile"
+                  ],
+                  [
+                    "people",
+                    "medium"
+                  ],
+                  [
+                    "places",
+                    "medium"
+                  ]
+                ],
+                "hidden": [
+                  "memories"
+                ],
+                "touched": []
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }

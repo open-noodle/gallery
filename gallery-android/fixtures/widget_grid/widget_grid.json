@@ -2804,6 +2804,99 @@
           }
         }
       ]
+    },
+    {
+      "id": "[fixture-only] reset puts the defaults' hidden widgets in Hidden",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "widgets": [
+              [
+                "c",
+                "tile"
+              ],
+              [
+                "a",
+                "small"
+              ],
+              [
+                "x",
+                "giant"
+              ]
+            ],
+            "hidden": [
+              "b",
+              "y"
+            ],
+            "ops": [
+              {
+                "op": "reset",
+                "defaults": [
+                  [
+                    "a",
+                    "tile"
+                  ],
+                  [
+                    "b",
+                    "row"
+                  ]
+                ],
+                "defaultsHidden": [
+                  "c"
+                ]
+              },
+              {
+                "op": "stored"
+              },
+              {
+                "op": "hidden"
+              },
+              {
+                "op": "hiddenIds"
+              },
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "edited"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              [
+                [
+                  "a",
+                  "tile"
+                ],
+                [
+                  "b",
+                  "row"
+                ],
+                [
+                  "x",
+                  "giant"
+                ]
+              ],
+              [
+                "c",
+                "y"
+              ],
+              [
+                "c"
+              ],
+              [
+                "a:tile",
+                "b:row"
+              ],
+              true
+            ]
+          }
+        }
+      ]
     }
   ]
 }

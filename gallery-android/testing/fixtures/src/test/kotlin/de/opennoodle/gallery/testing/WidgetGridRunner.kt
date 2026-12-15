@@ -161,7 +161,7 @@ object WidgetGridRunner : SuiteRunner {
         "insert" -> edit(layout.insert(id(), size(op.getValue("size").jsonPrimitive.content), op.getValue("at").jsonPrimitive.int, columns, all))
         "remove" -> edit(layout.remove(id(), columns, all))
         "arrange" -> edit(layout.arrange(entries(op.getValue("order")), columns, all))
-        "reset" -> edit(layout.reset(stored(op.getValue("defaults"))))
+        "reset" -> edit(layout.reset(stored(op.getValue("defaults")), op["defaultsHidden"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()))
         else -> error("no op $name")
       }
     }

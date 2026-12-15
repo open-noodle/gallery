@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.model.PhotoList
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.core.model.grid.GridWidget
 import de.opennoodle.gallery.core.model.grid.WidgetSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -91,6 +92,28 @@ class CollectionsLayoutTest {
     assertEquals(emptyList<String>(), reset.touched)
     assertTrue("written, so that the bar decides again", reset.isEdited)
     assertEquals(emptyList<String>(), CollectionsLayout.read(reset.toStore, listOf("P1")).touched)
+  }
+
+  /**
+   * Given a section introduced hidden, then it stays off the default page: a new user finds it in Hidden (not marked new), and Reset puts
+   * it back there, as the spec's "Reset restores the default layout" and "the default layout is today's page" say.
+   */
+  @Test
+  fun `a section introduced hidden stays off the default page`() {
+    val catalogue = CollectionsCatalogue.widgets.map { (id, w) ->
+      id to if (id == CollectionsWidgetId.Section(CollectionsSection.Memories)) w.copy(introduced = GridWidget.Introduced.Hidden) else w
+    }
+    val memories = CollectionsWidgetId.Section(CollectionsSection.Memories)
+    val c = context()
+    val fresh = CollectionsLayout.read(null, listOf("P1"), catalogue)
+    assertFalse("a new user's page", "memories:medium" in drawn(fresh, c))
+    assertTrue(memories in fresh.hiddenIds(c))
+    assertTrue("nothing is new to a new user", fresh.isNew.isEmpty())
+    val shown = fresh.restore(memories, c)
+    assertTrue("memories:medium" in drawn(shown, c))
+    val reset = shown.reset(catalogue)
+    assertFalse("Reset: the default page", "memories:medium" in drawn(reset, c))
+    assertTrue(memories in reset.hiddenIds(c))
   }
 
   /** Given a pin widget whose page is not here (a deleted album), then it is not drawn, and its entry keeps its place. */

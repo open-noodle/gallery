@@ -128,7 +128,7 @@ class SearchLayout(override val grid: WidgetGridLayout<SearchWidgetId>, val quic
   /** The default widgets, sizes and quick filters. What a newer app stored stays, after them, for when it reads the layout again. */
   override fun reset(): SearchLayout {
     val fresh = defaults
-    return edited(SearchLayout(grid.reset(fresh.widgets), fresh.quick + quick.filter { SearchWidgetId.of(it) == null }))
+    return edited(SearchLayout(grid.reset(fresh.widgets, fresh.grid.hidden), fresh.quick + quick.filter { SearchWidgetId.of(it) == null }))
   }
 
   fun position(id: SearchWidgetId, isShown: (SearchWidgetId) -> Boolean): Position? = grid.position(id, isShown)

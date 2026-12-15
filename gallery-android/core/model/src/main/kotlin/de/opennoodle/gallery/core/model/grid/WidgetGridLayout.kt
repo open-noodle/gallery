@@ -209,10 +209,13 @@ data class WidgetGridLayout<ID : GridId>(
     return edited(next.inPackedOrder(columns, isShown))
   }
 
-  /** The [defaults]' widgets and Hidden. What a newer app stored stays, after them, for when that app reads the layout again. */
-  fun reset(defaults: List<Entry>): WidgetGridLayout<ID> {
+  /**
+   * The [defaults]' widgets and Hidden ([defaultsHidden]: a widget introduced hidden starts there). What a newer app stored stays, after
+   * them, for when that app reads the layout again.
+   */
+  fun reset(defaults: List<Entry>, defaultsHidden: List<String> = emptyList()): WidgetGridLayout<ID> {
     fun unknown(id: String) = ids.of(id) == null
-    return edited(copy(widgets = defaults + widgets.filter { unknown(it.id) }, hidden = hidden.filter(::unknown)))
+    return edited(copy(widgets = defaults + widgets.filter { unknown(it.id) }, hidden = defaultsHidden + hidden.filter(::unknown)))
   }
 
   // ---- TalkBack's moves

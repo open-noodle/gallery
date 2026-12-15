@@ -175,7 +175,7 @@ object CollectionsLayoutRunner : SuiteRunner {
         "restore" -> edit(layout.restore(id(), c))
         "resize" -> edit(layout.resize(id(), WidgetSize.of(op.getValue("size").text()) ?: error("no size ${op["size"]}"), c))
         "move" -> edit(layout.move(id(), op.getValue("to").jsonPrimitive.int, c))
-        "reset" -> edit(layout.reset())
+        "reset" -> edit(layout.reset(catalogue))
         "place" -> edit(layout.place(pin(), op.getValue("at").jsonPrimitive.int, c))
         "putBack" -> pinsAfter(layout.putBack(pin(), op.getValue("at").jsonPrimitive.int, c))
         "unpin" -> pinsAfter(layout.unpin(pin(), c))

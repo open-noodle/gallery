@@ -264,7 +264,7 @@ cell, gap]`. Numbers compare to 1e-9.
 `packed`, `inPackedOrder` (stored ids, layout unchanged), `position` (`[index, count]` or null), `nextSize`; moves answering true
 when the order changed: `moveEarlier`, `moveLater`, `moveToStart`, `moveToEnd`; edits answering null: `move` (`id`, `to`),
 `resize` (`id`, `size`), `hide`, `restore`, `insert` (`id`, `size`, `at`), `remove`, `arrange` (`order`: entries), `reset`
-(`defaults`: entries).
+(`defaults`: entries, and `defaultsHidden`: the ids the defaults keep in Hidden).
 
 **`collections_layout`.** Ids are the stored names (`pinned albums spaces quick people places memories`, `pin:<text>`). Pin texts
 are placeholders (`P1`…); real ones are each app's encoding of a page and are not compared across apps. Steps marked `platform`

@@ -44,7 +44,7 @@ struct WidgetGridFixtureTests {
 
   @Test func theSuiteIsTheOneThisRunnerKnows() {
     #expect(Self.suite.format == 1)
-    #expect(Self.suite.cases.count == 20)
+    #expect(Self.suite.cases.count == 21)
     #expect(Self.suite.cases.allSatisfy { $0.tags.isEmpty && !$0.steps.isEmpty })
   }
 
@@ -121,7 +121,7 @@ struct WidgetGridFixtureTests {
     case "insert": try layout.insert(id(), size: size(), at: op["at"] as! Int, columns: columns, all)
     case "remove": try layout.remove(id(), columns: columns, all)
     case "arrange": layout.arrange(try entries(op["order"]), columns: columns, all)
-    case "reset": layout.reset(Layout(widgets: try stored(op["defaults"]), hidden: []))
+    case "reset": layout.reset(Layout(widgets: try stored(op["defaults"]), hidden: op["defaultsHidden"] as? [String] ?? []))
     default: Issue.record("no op \(op["op"]!)")
     }
     return nil
