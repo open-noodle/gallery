@@ -86,6 +86,12 @@
   // re-check), and both are gated on the `loading` prop below. Without it the same page is fetched
   // concurrently and appended twice.
   let loadingPage = $state(false);
+  // Bumped whenever the list starts over from page 1 (a filter or order change). A page request
+  // answers for the list it was asked for: one that comes back after the list started over is
+  // dropped, or it would append rows of the old order and move the paging past the new page 2.
+  let listGeneration = 0;
+  // Tells the grid a new page 1 has landed, so it checks the sentinel again (see its `listKey`).
+  let loadedListKey = $state(0);
   // Totals for the currently applied type filter. The overview-statistics endpoint is unfiltered, so
   // once a filter is active the header has to read the filtered list's own total instead, or it
   // reports the whole library above a filtered grid. `load` already applied the persisted filter, so
@@ -119,6 +125,7 @@
           pagesToLoad = Number.parseInt(newNextPage) - nextPage;
 
         if (pagesToLoad) {
+          const generation = listGeneration;
           loadingPage = true;
           handlePromiseError(
             Promise.all(
@@ -136,6 +143,10 @@
               }),
             )
               .then((pages) => {
+                if (generation !== listGeneration) {
+                  resolve();
+                  return;
+                }
                 for (const page of pages) {
                   people = appendUniqueById(people, page.people);
                 }
@@ -144,7 +155,9 @@
                 resolve(); // wait until extra pages are loaded
               })
               .finally(() => {
-                loadingPage = false;
+                if (generation === listGeneration) {
+                  loadingPage = false;
+                }
               }),
           );
         } else {
@@ -159,25 +172,32 @@
       return;
     }
 
+    const generation = listGeneration;
+    const requestedPage = nextPage;
     loadingPage = true;
     try {
       const { people: newPeople, hasNextPage } = await getAllPeople({
         withHidden: true,
         withSharedSpaces: true,
-        page: nextPage,
+        page: requestedPage,
         size: PEOPLE_PAGE_SIZE,
         $type: filterToTypeParam(peopleFilterBy),
         sortBy: peopleSortToParam(peopleSortBy),
       });
-      people = appendUniqueById(people, newPeople);
-      if (nextPage !== null) {
-        currentPage = nextPage;
+      if (generation !== listGeneration) {
+        return;
       }
-      nextPage = hasNextPage ? nextPage + 1 : null;
+      people = appendUniqueById(people, newPeople);
+      currentPage = requestedPage;
+      nextPage = hasNextPage ? requestedPage + 1 : null;
     } catch (error) {
-      handleError(error, $t('errors.failed_to_load_people'));
+      if (generation === listGeneration) {
+        handleError(error, $t('errors.failed_to_load_people'));
+      }
     } finally {
-      loadingPage = false;
+      if (generation === listGeneration) {
+        loadingPage = false;
+      }
     }
   };
 
@@ -325,6 +345,7 @@
   // The filter and the order are both applied by the server before it pages (#1417), so changing
   // either starts the list over from page 1.
   const reloadFirstPage = async () => {
+    const generation = ++listGeneration;
     loadingPage = true;
     try {
       const result = await getAllPeople({
@@ -335,14 +356,23 @@
         $type: filterToTypeParam(peopleFilterBy),
         sortBy: peopleSortToParam(peopleSortBy),
       });
+      // Two quick changes: only the last one's answer stands.
+      if (generation !== listGeneration) {
+        return;
+      }
       people = result.people;
+      loadedListKey = generation;
       listTotals = { total: result.total, hidden: result.hidden };
       currentPage = 1;
       nextPage = result.hasNextPage ? 2 : null;
     } catch (error) {
-      handleError(error, $t('errors.failed_to_load_people'));
+      if (generation === listGeneration) {
+        handleError(error, $t('errors.failed_to_load_people'));
+      }
     } finally {
-      loadingPage = false;
+      if (generation === listGeneration) {
+        loadingPage = false;
+      }
     }
   };
 
@@ -540,6 +570,7 @@
       hasNextPage={!!nextPage && !searchName}
       loading={loadingPage}
       loadedPages={currentPage}
+      listKey={loadedListKey}
       {loadNextPage}
       canEditNames={canEditName}
       canShowActions

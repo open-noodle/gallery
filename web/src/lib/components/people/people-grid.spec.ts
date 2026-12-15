@@ -276,6 +276,40 @@ describe('PeopleGrid', () => {
     await vi.waitFor(() => expect(loadNextPage).toHaveBeenCalledTimes(1));
   });
 
+  // #1417: a filter or order change replaces page 1 with another page 1. The length and the page
+  // count can both stay the same, and the sentinel never left the screen, so neither the observer
+  // nor the length-keyed re-check would notice, and page 2 of the new list would never load.
+  it('checks the sentinel again when the list is replaced under a new listKey', async () => {
+    vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockReturnValue({
+      top: window.innerHeight - 1,
+    } as DOMRect);
+    const loadNextPage = vi.fn();
+
+    const { rerender } = await render(PeopleGridWrapper, {
+      props: {
+        items: [{ id: 'p1', label: 'Alice' }],
+        hasNextPage: true,
+        loading: true,
+        loadedPages: 1,
+        listKey: 0,
+        loadNextPage,
+      },
+    });
+
+    await rerender({
+      items: [{ id: 'p3', label: 'Carol' }],
+      hasNextPage: true,
+      loading: false,
+      loadedPages: 1,
+      listKey: 1,
+      loadNextPage,
+    });
+
+    flushAnimationFrames();
+
+    await vi.waitFor(() => expect(loadNextPage).toHaveBeenCalledTimes(1));
+  });
+
   it('does not call loadNextPage twice when intersection fires before a pending visibility re-check', async () => {
     vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockReturnValue({
       top: window.innerHeight - 1,

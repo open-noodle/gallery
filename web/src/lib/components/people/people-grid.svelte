@@ -13,6 +13,12 @@
     It only advances on a successful load, so a failed request is not retried in a loop.
     */
     loadedPages?: number;
+    /**
+    Changes when the list is replaced from page 1 (a new filter or order). The new page 1 can have the same length
+    and page count as the old one while the sentinel never left the view, so a change here re-runs the visibility
+    check too (#1417). Like `loadedPages`, change it only once the new list has loaded.
+    */
+    listKey?: number;
     loadNextPage: () => void;
     children?: Snippet<[T, number]>;
   }
@@ -23,6 +29,7 @@
     hasNextPage = false,
     loading = false,
     loadedPages,
+    listKey,
     loadNextPage,
     children,
   }: Props = $props();
@@ -32,6 +39,7 @@
   let lastVisibilityCheckItemCount: number | undefined;
   let lastVisibilityCheckSentinel: HTMLElement | undefined;
   let lastVisibilityCheckLoadedPages: number | undefined;
+  let lastVisibilityCheckListKey: number | undefined;
 
   const cancelScheduledVisibilityCheck = () => {
     cancelVisibilityCheck?.();
@@ -79,19 +87,22 @@
     const itemCount = items.length;
     const observedSentinel = sentinel;
     const pageCount = loadedPages;
+    const currentListKey = listKey;
 
     if (!hasNextPage || !observedSentinel) {
       cancelScheduledVisibilityCheck();
       lastVisibilityCheckItemCount = undefined;
       lastVisibilityCheckSentinel = undefined;
       lastVisibilityCheckLoadedPages = undefined;
+      lastVisibilityCheckListKey = undefined;
       return;
     }
 
     if (
       lastVisibilityCheckItemCount === itemCount &&
       lastVisibilityCheckSentinel === observedSentinel &&
-      lastVisibilityCheckLoadedPages === pageCount
+      lastVisibilityCheckLoadedPages === pageCount &&
+      lastVisibilityCheckListKey === currentListKey
     ) {
       return;
     }
@@ -100,6 +111,7 @@
     lastVisibilityCheckItemCount = itemCount;
     lastVisibilityCheckSentinel = observedSentinel;
     lastVisibilityCheckLoadedPages = pageCount;
+    lastVisibilityCheckListKey = currentListKey;
 
     if (loading) {
       return;

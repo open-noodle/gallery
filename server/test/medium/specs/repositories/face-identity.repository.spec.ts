@@ -2815,12 +2815,6 @@ describe(FaceIdentityRepository.name, () => {
     });
   });
 
-  // Fix C — characterisation of the total/hidden header numbers BEFORE folding the separate counts
-  // query into the page query. These pin behaviour that is deliberately NOT symmetric with the page
-  // itself, so the fold cannot quietly "tidy" it:
-  //   * total/hidden ignore withHidden entirely — they are library-wide figures, not page figures;
-  //   * eligibility for the totals uses NULLIF(name, '') while the page uses NULLIF(BTRIM(name), ''),
-  //     so a whitespace-only name counts as named for the total but as unnamed for the listing.
   // #1417: the People page sorts by photo count, and pages of it are fetched one at a time. The
   // order has to be applied before LIMIT/OFFSET, or page 1 is the first A–Z slice re-sorted.
   describe('getAccessiblePeople sortBy', () => {
@@ -2870,6 +2864,12 @@ describe(FaceIdentityRepository.name, () => {
     });
   });
 
+  // Fix C — characterisation of the total/hidden header numbers BEFORE folding the separate counts
+  // query into the page query. These pin behaviour that is deliberately NOT symmetric with the page
+  // itself, so the fold cannot quietly "tidy" it:
+  //   * total/hidden ignore withHidden entirely — they are library-wide figures, not page figures;
+  //   * eligibility for the totals uses NULLIF(name, '') while the page uses NULLIF(BTRIM(name), ''),
+  //     so a whitespace-only name counts as named for the total but as unnamed for the listing.
   describe('getAccessiblePeople total/hidden characterisation', () => {
     it.each([true, false])('reports the same library-wide totals for withHidden=%s', async (withHidden) => {
       const { ctx, sut } = setup();
