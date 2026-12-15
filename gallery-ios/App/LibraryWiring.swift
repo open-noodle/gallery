@@ -21,6 +21,9 @@ extension Features {
     let owner = "\(session.account.userId)/\(session.account.local)"
     s.pins = { settings.value.pins(of: owner) }
     s.setPins = { pins in settings.change { $0.libraryPins = pins; $0.libraryPinsOf = owner } }
+    // The Collections page's arrangement, one per account as the pins are.
+    s.layout = { settings.value.libraryLayout(of: owner) }
+    s.setLayout = { text in settings.change { $0.libraryLayout = text; $0.libraryLayoutOf = owner } }
     s.capabilities = { facts.value.capabilities }
     s.trashDays = { facts.value.config?.trashDays }
     s.isOffline = { link.value?.isAvailable != true }

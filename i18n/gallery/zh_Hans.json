@@ -1620,6 +1620,7 @@
   "library_move_later": "后移",
   "library_pin_something": "固定内容",
   "library_pinned": "已固定",
+  "library_quick_lists": "快捷列表",
   "library_trash_empty_text": "您删除的照片和视频会出现在这里，可从照片的菜单删除，或选择多个后删除。在被永久删除前，您可以恢复它们。",
   "library_trash_empty_title": "回收站是空的",
   "library_unpin": "取消固定",

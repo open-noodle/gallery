@@ -56,6 +56,12 @@ public struct PinFace: Hashable, Sendable {
   public var partners: () async -> [Partner] = { [] }
   public var pins: () -> [String]? = { nil }
   public var setPins: ([String]?) -> Void = { _ in }
+  /// `libraryLayout`, the Collections page's arrangement, for this account; nil while never arranged.
+  public var layout: () -> String? = { nil }
+  public var setLayout: (String?) -> Void = { _ in }
+  /// Whether an untouched Albums or Spaces section is shown: on iOS while the bar does not show its place
+  /// (`CollectionsContext.shownBesideBar`). The page passes the bar's places in.
+  public var untouchedShown: @Sendable (CollectionsSection) -> Bool = { _ in true }
   public var capabilities: () -> Capabilities = { .unknown }
   /// Days before the trash empties itself; nil while the server has not said.
   public var trashDays: () -> Int? = { nil }
@@ -94,10 +100,28 @@ public protocol LibraryTrash: Sendable {
   public private(set) var deviceAlbums: [DeviceAlbum]?
   public private(set) var partners: [Partner] = []
   public private(set) var pins: [Route]
+  /// The Collections page's arrangement (`libraryLayout`): which sections show where, and the pins placed on the page.
+  public private(set) var layout: CollectionsLayout
 
   public init(_ services: LibraryServices) {
     self.services = services
-    pins = Pins.read(services.pins())
+    let pins = Pins.read(services.pins())
+    self.pins = pins
+    layout = CollectionsLayout.read(services.layout(), pins: Pins.write(pins))
+  }
+
+  /// What the page draws against: the pins as `libraryPins` writes them, Spaces where the server has them, and the bar's rule.
+  public var layoutContext: CollectionsContext {
+    CollectionsContext(
+      pins: Pins.write(pins), hasSpaces: services.capabilities().contains(.sharedSpaces), untouchedShown: services.untouchedShown
+    )
+  }
+
+  /// Keeps `layout` and writes it as `libraryLayout` (the page's editor saves through this).
+  public func setLayout(_ layout: CollectionsLayout) {
+    let was = self.layout
+    self.layout = layout
+    if layout.toStore != was.toStore || layout.isEdited != was.isEdited { services.setLayout(layout.toStore) }
   }
 
   /// The lists the Library opens, in the order of its tiles (Android's `quickLists`).
@@ -111,6 +135,7 @@ public protocol LibraryTrash: Sendable {
   /// While the Library is seen: every list's count and cover, the device's albums and the partners.
   public func run() async {
     pins = Pins.read(services.pins())
+    layout = CollectionsLayout.read(services.layout(), pins: Pins.write(pins))
     let partners = await services.partners()
     self.partners = partners.sorted { $0.user.name.localizedStandardCompare($1.user.name) == .orderedAscending }
     var readers: [Task<Void, Never>] = LibraryList.allCases.map { list in
@@ -187,9 +212,25 @@ public protocol LibraryTrash: Sendable {
   /// What may be pinned whose name holds `query`, in sections: the Library's pages, albums, spaces, then the rest.
   public func candidates(matching query: String) -> [(PinGroup, [(Route, String)])] { PinGroup.sections(candidates, matching: query) }
 
-  public func pin(_ route: Route) { edit { Pins.add($0, route) } }
+  /// At the end of the row; with the Pinned row hidden, a tile at the start of the page instead, so it is never out of sight.
+  public func pin(_ route: Route) {
+    let was = pins
+    edit { Pins.add($0, route) }
+    guard pins != was, let text = Pins.write([route]).first else { return }
+    var next = layout
+    next.pinned(text, layoutContext)
+    if next.isSameArrangement(as: layout) == false { setLayout(next) }
+  }
 
-  public func unpin(_ route: Route) { edit { Pins.remove($0, route) } }
+  /// Off the row, and its widget off the page if it has one.
+  public func unpin(_ route: Route) {
+    if let text = Pins.write([route]).first {
+      var next = layout
+      _ = next.unpin(text, layoutContext)
+      if next.isSameArrangement(as: layout) == false { setLayout(next) }
+    }
+    edit { Pins.remove($0, route) }
+  }
 
   /// One place among those shown, earlier (-1) or later (1).
   public func step(_ route: Route, _ toward: Int) { edit { Pins.step($0, shown: self.shownPins.map(\.0), route, toward: toward) } }
