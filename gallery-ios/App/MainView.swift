@@ -139,7 +139,7 @@ final class MainModel {
     guard let key = found else { return }
     showInPhotos(key)
     for _ in 0..<30 {
-      if let view = photos.grid.view, let rect = view.rect(key) { return photos.hooks.open(key, rect, view) }
+      if let view = photos.grid.view, let rect = view.rect(key) { return features.show(key, rect, over: photos.grid, opening: .deepLink) }
       try? await Task.sleep(for: .milliseconds(100))
     }
   }
