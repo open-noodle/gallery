@@ -200,8 +200,34 @@ public final class BackupModel {
 
   private func followStatus() async {
     for await status in ports.backup.status.values() {
-      situation.status = status
-      tick()
+      latest = status
+      showStatus()
+    }
+    askAgain?.cancel()
+  }
+
+  /// The engine's last word, and what keeps the page still between two uploads (`BetweenUploads`).
+  @ObservationIgnored private var latest: BackupStatus?
+  @ObservationIgnored private var between = BetweenUploads()
+  @ObservationIgnored private var askAgain: Task<Void, Never>?
+
+  /// `due`: the hold this asks again for has ended, whatever a clock that stands still says.
+  private func showStatus(due: Int64 = 0) {
+    askAgain?.cancel()
+    askAgain = nil
+    let now = max(ports.now(), due)
+    guard let latest else {
+      situation.status = nil
+      return tick()
+    }
+    let (status, at) = between.show(latest, now: now)
+    situation.status = status
+    tick()
+    if let at {
+      askAgain = Task { @MainActor [weak self] in
+        try? await Task.sleep(for: .milliseconds(max(0, at - now)))
+        if !Task.isCancelled { self?.showStatus(due: at) }
+      }
     }
   }
 
