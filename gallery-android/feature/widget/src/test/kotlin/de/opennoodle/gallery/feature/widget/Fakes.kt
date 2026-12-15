@@ -39,10 +39,11 @@ internal val ben = AccountKey(id(1002), "ben")
 /** [n] is its id, its row and the day of January 2020 it was taken on. */
 internal fun photo(
   n: Int, kind: AssetKind = AssetKind.Image, visibility: AssetVisibility? = AssetVisibility.Timeline, deletedAt: Long? = null, onServer: Boolean = true,
+  owner: AccountKey = anna, favorite: Boolean = false,
 ) = AssetDetails(
-  ref = AssetRef(RowKey(0, n.toLong()), if (onServer) id(n) else null, if (onServer) null else DeviceKey("external", "1", n.toLong())), owner = anna.userId, kind = kind, name = "IMG_$n.jpg",
+  ref = AssetRef(RowKey(0, n.toLong()), if (onServer) id(n) else null, if (onServer) null else DeviceKey("external", "1", n.toLong())), owner = owner.userId, kind = kind, name = "IMG_$n.jpg",
   createdAt = 0, localDateTime = LocalDate.of(2020, 1, 1).plusDays(n - 1L).atTime(23, 30).toInstant(ZoneOffset.UTC).toEpochMilli(), width = 400, height = 300,
-  durationMs = null, isFavorite = false, isEdited = false, motionVideo = null, isMotion = false, isAnimated = false, visibility = visibility,
+  durationMs = null, isFavorite = favorite, isEdited = false, motionVideo = null, isMotion = false, isAnimated = false, visibility = visibility,
   deletedAt = deletedAt, uploadedAt = null, stack = null, library = null, thumbHash = null, deviceVersion = null, orientation = 0,
 )
 
@@ -79,7 +80,9 @@ internal class FakePhotos(val library: MutableList<AssetDetails> = ArrayList()) 
     is PhotoChoice.Unknown -> emptyList()
   }.take(count)
 
-  override suspend fun among(assets: Collection<RemoteId>) = library.filter { it.ref.remote in assets }
+  /** Those of every list that are here. */
+  override suspend fun among(assets: Collection<RemoteId>) =
+    (library + favorites + albums.values.flatten()).filter { it.ref.remote in assets }.distinctBy { it.ref.remote }
 }
 
 internal class FakeServer : WidgetServer {
@@ -116,8 +119,11 @@ internal class FakeTimelines : TimelinePort {
     scopes.getOrPut(scope) { MutableStateFlow(TimelineState.Loading) }.value = TimelineState.Ready(index(photos))
   }
 
+  /** A scope that was put, or those of the photos put anywhere that a list names, as the database finds them. */
   override fun open(scope: TimelineScope): TimelineSource? {
-    val state = scopes[scope] ?: return null
+    val state = scopes[scope]
+      ?: (scope as? TimelineScope.RemoteAssets)?.let { named -> MutableStateFlow<TimelineState>(TimelineState.Ready(index(details.values.filter { it.ref.remote in named.assets }.sortedBy { it.ref.row.low }))) }
+      ?: return null
     return object : TimelineSource {
       override val scope = scope
       override val capabilities = emptySet<de.opennoodle.gallery.core.api.TimelineCapability>()

@@ -1,0 +1,252 @@
+package de.opennoodle.gallery.feature.widget
+
+import de.opennoodle.gallery.core.api.AssetVisibility
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.testing.FixtureCase
+import de.opennoodle.gallery.testing.Fixtures
+import de.opennoodle.gallery.testing.SuiteRunner
+import de.opennoodle.gallery.testing.check
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import kotlinx.serialization.json.put
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+import java.io.File
+
+/**
+ * One test per case of the widgets' shared fixtures (`fixtures/widgets`, formats in `fixtures/README.md`, "Widgets"): source
+ * identities, what may be shown, the shelf as a widget reads it, and the plans it makes. iOS replays the same in `WidgetFixtureTests`.
+ */
+@RunWith(Parameterized::class)
+class WidgetFixtureTest(private val case: FixtureCase) {
+  @Test
+  fun replay() {
+    // No case is tagged today; a tag is never skipped silently.
+    check(case.tags.isEmpty()) { "'${case.id}' is tagged ${case.tags}, which this runner does not handle" }
+    WidgetFixtureRunners.of(case.suite).check(case)
+  }
+
+  companion object {
+    @JvmStatic
+    @Parameterized.Parameters(name = "{0}")
+    fun cases(): List<FixtureCase> {
+      val dir = File(requireNotNull(System.getProperty("gallery.fixtures.dir")) { "gallery.fixtures.dir is not set" })
+      val files = Fixtures.load(dir).filter { it.suite in WidgetFixtureRunners.suites }
+      check(files.map { it.suite }.toSet() == WidgetFixtureRunners.suites) { "a widgets suite has no file under $dir" }
+      return files.flatMap { it.cases.orEmpty() }
+    }
+  }
+}
+
+/** Maps the steps of the four widgets suites onto the Kotlin code. */
+object WidgetFixtureRunners {
+  val suites = setOf("widgets_identities", "widgets_rules", "widgets_shelf", "widgets_plans")
+
+  fun of(suite: String): SuiteRunner = when (suite) {
+    "widgets_identities" -> runner(suite, "identity", "entity", "stateKey")
+    "widgets_rules" -> runner(suite, "allows")
+    "widgets_shelf" -> runner(suite, "read", "link")
+    "widgets_plans" -> runner(suite, "plan")
+    else -> error("no runner for $suite")
+  }
+
+  private fun runner(name: String, vararg fns: String) = object : SuiteRunner {
+    override val suite = name
+    override val functions = fns.toSet()
+    override fun run(fn: String, input: JsonObject): JsonElement = WidgetFixtureRunners.run(fn, input)
+  }
+
+  fun run(fn: String, input: JsonObject): JsonElement = when (fn) {
+    "identity" -> source(WidgetSource.of(input.text("text")))
+    "entity" -> WidgetSource.entity(input.text("id")).let { found ->
+      buildJsonObject {
+        put("kind", kind(found))
+        put("identity", identity(found))
+      }
+    }
+    "stateKey" -> buildJsonObject { put("key", WidgetStateKey(input.text("kind"), input.text("identity"), input.text("family")).text) }
+    "allows" -> {
+      val source = WidgetSource.of(input.text("source"))
+      check(source.hasPhotoSet) { "${input.text("source")} has no photo set" }
+      val allowed = input.getValue("photos").jsonArray.map { it.jsonObject }.filter { photo ->
+        val visibility = (photo["visibility"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let { name ->
+          AssetVisibility.entries.single { it.name.lowercase() == name }
+        }
+        ShelfRules.allows(
+          ShelfCandidate(
+            RemoteId(1, 1), photo.flag("isImage"), visibility, photo.flag("isTrashed"), photo.flag("isOwn"), photo.flag("isFavorite"),
+          ),
+          source,
+        )
+      }
+      buildJsonObject { put("allowed", JsonArray(allowed.map { it.getValue("name") })) }
+    }
+    "read" -> shelf(contents(input))
+    "link" -> buildJsonObject {
+      val memory = (input["memory"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let { RemoteId.parse(it)!! }
+      put("link", ShelfWriter.linkOf(WidgetSource.of(input.text("set")), RemoteId.parse(input.text("photo"))!!, memory))
+    }
+    "plan" -> {
+      val state = input.getValue("state").jsonObject
+      val widget = WidgetState(state.getValue("seed").jsonPrimitive.long, state.getValue("start").jsonPrimitive.long, state.getValue("offset").jsonPrimitive.int)
+      val now = input.getValue("now").jsonPrimitive.long
+      val plan = if (input.text("kind") == "memories") {
+        WidgetPlanner.memories(contents(input), now, widget)
+      } else {
+        val choice = (input["choice"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(WidgetSource::entity)
+        WidgetPlanner.random(choice, (input["showName"] as? JsonPrimitive)?.boolean ?: false, contents(input), now, widget)
+      }
+      plan(plan)
+    }
+    else -> error("no function $fn")
+  }
+
+  private fun JsonObject.text(key: String) = getValue(key).jsonPrimitive.content
+
+  private fun JsonObject.flag(key: String) = getValue(key).jsonPrimitive.boolean
+
+  /** The shelf file of the input: `shelf` or `file` as JSON, `text` as it is, or none. */
+  private fun contents(input: JsonObject): ShelfContents {
+    val file = (input["shelf"] ?: input["file"])?.takeIf { it !is JsonNull }
+    return ShelfFile.read(file?.toString() ?: (input["text"] as? JsonPrimitive)?.content)
+  }
+
+  fun kind(source: WidgetSource): String = when (source) {
+    WidgetSource.All -> "all"
+    WidgetSource.Favorites -> "favorites"
+    WidgetSource.Memories -> "memories"
+    is WidgetSource.Album -> "album"
+    is WidgetSource.Space -> "space"
+    WidgetSource.Spaces -> "spaces"
+    is WidgetSource.Person -> "person"
+    is WidgetSource.SpacePerson -> "spacePerson"
+    is WidgetSource.Birthdays -> "birthdays"
+    WidgetSource.Backup -> "backup"
+    WidgetSource.Cleanup -> "cleanup"
+    WidgetSource.Feed -> "feed"
+    is WidgetSource.Place -> "place"
+    is WidgetSource.Unknown -> "unknown"
+  }
+
+  /** An unknown source has no identity: null. */
+  private fun identity(source: WidgetSource): String? = if (source is WidgetSource.Unknown) null else source.identity
+
+  private fun source(source: WidgetSource) = buildJsonObject {
+    put("kind", kind(source))
+    put("identity", identity(source))
+    put("photoSet", source.hasPhotoSet)
+  }
+
+  private fun JsonObjectBuilder.maybe(key: String, value: String?) = value?.let { put(key, it) }
+  private fun JsonObjectBuilder.maybe(key: String, value: Number?) = value?.let { put(key, it) }
+  private fun JsonObjectBuilder.maybe(key: String, value: Boolean?) = value?.let { put(key, it) }
+
+  private fun shelf(contents: ShelfContents): JsonObject = when (contents) {
+    ShelfContents.SignedOut -> buildJsonObject { put("state", "signedOut") }
+    ShelfContents.Waiting -> buildJsonObject { put("state", "waiting") }
+    is ShelfContents.Ready -> buildJsonObject {
+      val shelf = contents.shelf
+      put("state", "ready")
+      put("sets", JsonObject(shelf.sets.mapValues { (_, set) -> JsonArray(set.photos.map { JsonPrimitive("${it.id}") }) }))
+      put("incomplete", JsonArray(shelf.sets.filterValues { it.isIncomplete }.keys.sorted().map(::JsonPrimitive)))
+      put("photos", JsonObject(shelf.sets.values.flatMap { it.photos }.associate { "${it.id}" to photo(it) }))
+      put("collections", JsonArray(shelf.collections.map { JsonArray(listOf(it.identity, it.name, it.family).map(::JsonPrimitive)) }))
+      put("facts", JsonObject(shelf.facts.mapValues { facts(it.value) }))
+      maybe("account", shelf.account)
+      shelf.backup?.let { backup ->
+        put(
+          "backup",
+          buildJsonObject {
+            put("total", backup.total)
+            put("done", backup.done)
+            put("waiting", backup.waiting)
+            put("state", backup.stateName)
+            maybe("reason", backup.reason)
+            maybe("lastUploadAt", backup.lastUploadAt)
+          },
+        )
+      }
+    }
+  }
+
+  private fun photo(photo: ShelfPhoto) = buildJsonObject {
+    put("file", photo.file)
+    put("link", photo.link)
+    maybe("caption", photo.caption)
+    maybe("takenAt", photo.takenAt)
+    maybe("place", photo.place)
+    maybe("ownerName", photo.ownerName)
+    photo.memory?.let { memory ->
+      put(
+        "memory",
+        buildJsonObject {
+          put("id", "${memory.id}")
+          put("title", memory.title)
+          maybe("yearsAgo", memory.yearsAgo)
+          maybe("count", memory.count)
+        },
+      )
+    }
+  }
+
+  private fun facts(facts: ShelfFacts) = buildJsonObject {
+    maybe("name", facts.name)
+    maybe("color", facts.color)
+    maybe("count", facts.count)
+    maybe("cover", facts.cover?.id?.toString())
+    maybe("newCount", facts.newCount)
+    facts.lastContributor?.let { who ->
+      put(
+        "lastContributor",
+        buildJsonObject {
+          put("id", "${who.id}")
+          put("name", who.name)
+          maybe("color", who.color)
+        },
+      )
+    }
+    maybe("lastActivityAt", facts.lastActivityAt)
+    facts.recent?.let { recent -> put("recent", JsonArray(recent.map { JsonPrimitive("${it.id}") })) }
+    maybe("neverOpened", facts.neverOpened)
+    maybe("birthDate", facts.birthDate)
+    maybe("addedThisWeek", facts.addedThisWeek)
+  }
+
+  private fun plan(plan: WidgetPlan) = buildJsonObject {
+    put(
+      "entries",
+      JsonArray(
+        plan.entries.map { entry ->
+          buildJsonObject {
+            put("at", entry.at)
+            maybe("photo", entry.photo?.id?.toString())
+            maybe("link", entry.photo?.link)
+            maybe("caption", entry.caption)
+            maybe("message", entry.message?.key)
+          }
+        },
+      ),
+    )
+    put(
+      "reload",
+      when (val reload = plan.reload) {
+        PlanReload.AtEnd -> "atEnd"
+        PlanReload.Never -> "never"
+        is PlanReload.After -> "after ${reload.at}"
+      },
+    )
+    maybe("wish", plan.wish?.identity)
+  }
+}

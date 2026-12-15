@@ -94,6 +94,8 @@ class WidgetWorkTest {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
   private val folder = File(app.noBackupFilesDir, "widgets")
   private val store = WidgetStore(folder)
+  private val shelfFolder = File(app.noBackupFilesDir, "widget-shelf")
+  private val shelf = WidgetShelf(shelfFolder)
   private val sessions = FakeSessions()
   private val timelines = FakeTimelines()
   private val sync = MutableStateFlow(SyncStatus())
@@ -137,7 +139,7 @@ class WidgetWorkTest {
     WorkManagerTestInitHelper.initializeTestWorkManager(app, Configuration.Builder().setExecutor(SynchronousExecutor()).build())
     app.widgets = widgets(store)
     timelines.put(TimelineScope.Main(), listOf(photo(1)))
-    timelines.put(TimelineScope.Favorites, listOf(photo(3)))
+    timelines.put(TimelineScope.Favorites, listOf(photo(3, favorite = true)))
     timelines.put(TimelineScope.RemoteAssets(listOf(id(2))), listOf(photo(2)))
   }
 
@@ -146,9 +148,9 @@ class WidgetWorkTest {
     Images(app, scope, Settings, ServerImages { if (pictures) png else throw AppException(AppError.Offline) }, flowOf(null))
   }
 
-  private fun widgets(store: WidgetStore) = Widgets(
+  private fun widgets(store: WidgetStore, shelf: WidgetShelf = this.shelf) = Widgets(
     // Unconfined: when it is started it watches, and does not only mean to.
-    app, CoroutineScope(scope.coroutineContext + Dispatchers.Unconfined), sessions, timelines, collections, syncPort, link, images, server, store,
+    app, CoroutineScope(scope.coroutineContext + Dispatchers.Unconfined), sessions, timelines, collections, syncPort, link, images, server, store, shelf,
     app::strings, MutableStateFlow(ThemeSettings()), { Intent("open").setPackage(app.packageName) }, { reached += Unit }, { problems += it },
   )
 
@@ -157,6 +159,7 @@ class WidgetWorkTest {
     assertEquals(emptyList<Throwable>(), problems)
     scope.cancel()
     folder.deleteRecursively()
+    shelfFolder.deleteRecursively()
   }
 
   private fun bind(kind: WidgetKind): Int {
@@ -348,6 +351,8 @@ class WidgetWorkTest {
     pictures = false
     link.value = ServerLink("https://photos.example", ServerState.Unreachable)
     timelines.put(TimelineScope.Main(), listOf(photo(4)))
+    // As a sync that brought it does.
+    blocking { app.widgets().write() }
     run(without, WidgetKind.Random)
     assertEquals(NoPhoto.Unreachable, store[without].without)
     started(with, without)
@@ -364,13 +369,71 @@ class WidgetWorkTest {
     run(widget, WidgetKind.Memories)
     val secrets = listOf(id(2), id(90)).map { "$it" }
     fun found() = app.dataDir.walkTopDown().filter { it.isFile && "pictures" !in it.path }.filter { file -> file.readBytes().decodeToString().let { text -> secrets.any { it in text } } }.toList()
-    assertEquals("only where it is said", listOf(File(folder, "widgets.json")), found())
-    blocking { store.sessionEnd { }.onEnd(anna, SessionEnd.Expired) }
+    assertEquals("only where it is said", setOf(File(folder, "widgets.json"), File(shelfFolder, "shelf.json")), found().toSet())
+    blocking {
+      store.sessionEnd { }.onEnd(anna, SessionEnd.Expired)
+      shelf.sessionEnd().onEnd(anna, SessionEnd.Expired)
+    }
+    assertEquals(ShelfContents.SignedOut, shelf.contents.value)
     assertEquals(emptyList<File>(), found())
     assertFalse(folder.list()!!.any { it.endsWith(".jpg") })
   }
 
-  // After an update
+  // End to end
+
+  /** The order `fixtures/README.md` ("Widgets") gives, written here from it: SplitMix64 and Fisher-Yates from the last place down. */
+  private fun readmeOrder(items: List<RemoteId>, seed: Long): List<RemoteId> {
+    var state = seed.toULong()
+    fun next(): ULong {
+      state += 0x9E3779B97F4A7C15uL
+      var z = state
+      z = (z xor (z shr 30)) * 0xBF58476D1CE4E5B9uL
+      z = (z xor (z shr 27)) * 0x94D049BB133111EBuL
+      return z xor (z shr 31)
+    }
+    val out = items.toMutableList()
+    for (i in out.size - 1 downTo 1) {
+      val j = (next() % (i + 1).toULong()).toInt()
+      out[i] = out[j].also { out[j] = out[i] }
+    }
+    return out
+  }
+
+  @Test
+  fun `the database fills the shelf, and an album widget's work draws the photo the shared order has for its state`() {
+    val widget = bind(WidgetKind.Random)
+    val album = id(50)
+    timelines.put(TimelineScope.Album(album), listOf(photo(40), photo(41), photo(42, owner = ben)))
+    blocking { store.set(widget, anna, WidgetSettings(PhotoChoice.Album(album), showName = true)) }
+    // Begun 45 minutes ago and moved on twice: place 2 + 2 of three photos, the second round's second photo.
+    val state = WidgetState(seed = 7, start = System.currentTimeMillis() - 45 * 60_000, offset = 2)
+    blocking { store.keepState(WidgetStateKey("random", "album:$album", "systemSmall"), state) }
+    blocking { app.widgets().write() }
+    val file = ShelfFile.read(File(shelfFolder, "shelf.json").readText()) as ShelfContents.Ready
+    val written = file.shelf.sets.getValue("album:$album").photos.map { it.id }
+    assertEquals("all of the album, whoever added them", setOf(id(40), id(41), id(42)), written.toSet())
+    assertEquals(Result.success(), run(widget, WidgetKind.Random))
+    val expected = readmeOrder(written, state.seed + 1)[1]
+    val shown = store[widget].shown!!
+    assertEquals(expected, shown.asset)
+    assertEquals(PhotoTitle.Album("Zug") to album, shown.title to shown.album)
+    assertEquals("the one photo about to be shown is asked of the server", listOf("photo ${expected.low}"), asked)
+    // As a launcher draws it: that photo's picture, its name, and a tap that opens it in its album.
+    val widgets = blocking { app.widgets() }
+    val bitmap = android.graphics.BitmapFactory.decodeFile(store.picture(shown).path)
+    val views = blocking {
+      @OptIn(ExperimentalGlanceRemoteViewsApi::class)
+      GlanceRemoteViews().compose(app, DpSize(110.dp, 110.dp)) {
+        WidgetContent(widgets.view(widget), bitmap, widgets.strings(), widgetColors(ColorPreset.Indigo), actionStartActivity(Intent("open")))
+      }.remoteViews
+    }
+    val drawn = views.apply(app, FrameLayout(app))
+    fun all(view: View): List<View> = listOf(view) + ((view as? ViewGroup)?.let { group -> (0 until group.childCount).flatMap { all(group.getChildAt(it)) } } ?: emptyList())
+    assertTrue("a picture", all(drawn).any { it is android.widget.ImageView && it.drawable != null })
+    assertEquals(listOf("Zug"), all(drawn).filterIsInstance<TextView>().map { it.text.toString() })
+    assertEquals("noodle-gallery://asset?id=$expected&in=album:$album", WidgetView.Photo(shown).route()?.let(::linkTo))
+  }
+
 
   /** As a launcher draws it: the widget's RemoteViews, applied. */
   @OptIn(ExperimentalGlanceRemoteViewsApi::class)

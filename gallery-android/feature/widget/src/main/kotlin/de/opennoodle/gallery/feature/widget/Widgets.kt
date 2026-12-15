@@ -19,6 +19,7 @@ import de.opennoodle.gallery.core.image.ImageSubject
 import de.opennoodle.gallery.core.image.Images
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.Strings
 import de.opennoodle.gallery.ui.design.theme.ThemeSettings
 import kotlinx.coroutines.CancellationException
@@ -63,6 +64,7 @@ class Widgets(
   images: Images,
   server: WidgetServer,
   internal val store: WidgetStore,
+  internal val shelf: WidgetShelf,
   internal val strings: () -> Strings,
   internal val theme: StateFlow<ThemeSettings>,
   /** The app, at a link. */
@@ -75,18 +77,20 @@ class Widgets(
 
   internal val albums = collections.albums
 
-  private val refresher = WidgetRefresher(
-    sessions, store, TimelinePhotos(timelines), server,
-    album = { id -> albumHere(collections, id) },
-    picture = { photo, side -> images.loader.load(ImageRequest(ImageSubject.Photo.of(photo), ImagePurpose.Preview, side)).picture },
+  private val photos = TimelinePhotos(timelines)
+
+  private val writer = ShelfWriter(
+    sessions, shelf, photos, server,
+    albums = { withTimeoutOrNull(5.seconds) { collections.albums.first() }?.map { it.id to it.name } },
+    memoryTitle = { years -> strings().get(S.years_ago, "years" to years) },
     problem = problem,
   )
 
-  /** An album that is not here is gone once something was synced, and on its way before. */
-  private suspend fun albumHere(collections: CollectionsPort, id: RemoteId): AlbumHere {
-    val found = withTimeoutOrNull(5.seconds) { collections.album(id).first() } ?: return if (synced()) AlbumHere.Gone else AlbumHere.NotYet
-    return AlbumHere.Named(found.album.name)
-  }
+  private val refresher = WidgetRefresher(
+    sessions, store, photos, server, shelf, writer, synced = ::synced,
+    picture = { photo, side -> images.loader.load(ImageRequest(ImageSubject.Photo.of(photo), ImagePurpose.Preview, side)).picture },
+    problem = problem,
+  )
 
   private suspend fun synced() = sync.status.value.completedAt != null || (withTimeoutOrNull(5.seconds) { sync.counts.first() }?.albums ?: 0) > 0
 
@@ -98,7 +102,7 @@ class Widgets(
     store.keepOnly(bound.keys)
     if (bound[id] != kind) return false
     reach()
-    refresher.refresh(id, kind, boxOf(id), again)
+    refresher.refresh(id, kind, boxOf(id), again, familyOf(id))
     draw(setOf(id))
     return true
   }
@@ -112,12 +116,44 @@ class Widgets(
   }
 
   /**
+   * Writes the shelf for the widgets that are placed: when a sync completes, at sign-in, and in each background run. Nothing while
+   * none is placed.
+   */
+  suspend fun write() {
+    val placed = boundWidgets(context)
+    if (placed.isEmpty()) return
+    val account = (session.value as? SessionState.Active)?.session?.account ?: return
+    writer.write(
+      placed.flatMapTo(HashSet()) { (id, kind) ->
+        when (kind) {
+          WidgetKind.Random -> listOf(store[id].settingsOf(account).choice.source)
+          WidgetKind.Memories -> listOf(WidgetSource.Memories)
+        }
+      },
+    )
+  }
+
+  /**
    * While the app runs, widgets follow at once what the 20 minutes would bring later: a session that begins or ends, the first photos
    * of a new account, the server that is back, and a photo that may not be shown any longer.
    */
   fun start() {
-    scope.launch { session.drop(1).collect { state -> if (state is SessionState.Active) refreshAll { true } else redraw() } }
-    scope.launch { sync.status.map { it.completedAt }.distinctUntilChanged().filter { it != null }.collect { refreshAll { it.shown == null } } }
+    scope.launch {
+      session.drop(1).collect { state ->
+        if (state is SessionState.Active) {
+          write()
+          refreshAll { true }
+        } else {
+          redraw()
+        }
+      }
+    }
+    scope.launch {
+      sync.status.map { it.completedAt }.distinctUntilChanged().filter { it != null }.collect {
+        write()
+        refreshAll { it.shown == null }
+      }
+    }
     scope.launch {
       link.map { it?.isAvailable == true }.distinctUntilChanged().drop(1).filter { it }
         .collect { refreshAll { it.shown == null && it.without == NoPhoto.Unreachable } }
@@ -157,6 +193,13 @@ class Widgets(
   private suspend fun redraw() = draw(boundWidgets(context).keys)
 
   private suspend fun draw(ids: Set<Int>) = draw(context, ids, problem)
+
+  /** Its size as iOS names it, as it is held upright. */
+  private fun familyOf(id: Int): String {
+    val options = AppWidgetManager.getInstance(context).getAppWidgetOptions(id)
+    fun dp(option: String) = options.getInt(option).takeIf { it > 0 } ?: LEAST_DP
+    return WidgetRefresher.familyOf(dp(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), dp(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT))
+  }
 
   private fun boxOf(id: Int): WidgetBox {
     val metrics = context.resources.displayMetrics

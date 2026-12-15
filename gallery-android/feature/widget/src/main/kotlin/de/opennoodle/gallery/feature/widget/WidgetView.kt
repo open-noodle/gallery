@@ -21,15 +21,15 @@ fun widgetView(session: SessionState, widget: StoredWidget): WidgetView {
   }
 }
 
-/** Where a tap leads: to the photo, and from a memory's to the memory. Null: the app as it was left. */
+/** Where a tap leads: to the photo, within the album it is from, and from a memory's to the memory. Null: the app as it was left. */
 fun WidgetView.route(): Route? = when (this) {
-  is WidgetView.Photo -> photo.memory?.let { Route.Memory(it) } ?: Route.Asset(photo.asset)
+  is WidgetView.Photo -> photo.memory?.let { Route.Memory(it) } ?: Route.Asset(photo.asset, photo.album)
   is WidgetView.Without, WidgetView.SignIn -> null
 }
 
 /** As `DeepLinkParser` reads it. The app opens it itself, so no other app that claims the scheme is asked. */
 fun linkTo(route: Route): String? = when (route) {
-  is Route.Asset -> "noodle-gallery://asset?id=${route.id}"
+  is Route.Asset -> "noodle-gallery://asset?id=${route.id}" + (route.album?.let { "&in=album:$it" } ?: route.space?.let { "&in=space:$it" }).orEmpty()
   is Route.Memory -> "noodle-gallery://memory" + route.id?.let { "?id=$it" }.orEmpty()
   else -> null
 }

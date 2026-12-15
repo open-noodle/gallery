@@ -111,6 +111,8 @@ data class ShownPhoto(
   val memory: RemoteId? = null,
   /** Name of its file. */
   val picture: String = "",
+  /** The album it is shown from, within which a tap opens it. */
+  val album: RemoteId? = null,
 )
 
 /**
@@ -153,8 +155,34 @@ class WidgetStore(
   /** The file is there and could not be read at all: it is not written over with nothing. */
   private var unreadable = false
 
+  /** Photo frames' states by [WidgetStateKey.text], as read; written back as they are. */
+  private var states: Map<String, JsonElement> = emptyMap()
+
   private val current = MutableStateFlow(load())
   val state: StateFlow<Map<Int, StoredWidget>> = current.asStateFlow()
+
+  /** The state of the photo frames of [key], kept per kind, source and size, as on iOS, so that two widgets alike share it. */
+  fun widgetState(key: WidgetStateKey): WidgetState? = stateOf(key)
+
+  /** Kept for [key] unless one is there by now; the oldest go past [MOST_STATES]. Fails when the phone is full. */
+  suspend fun keepState(key: WidgetStateKey, state: WidgetState) = change(states = { all ->
+    if (all[key.text]?.let(::stateOf) != null) {
+      all
+    } else {
+      val next = all + (key.text to json.encodeToJsonElement(WidgetState.serializer(), state))
+      next.entries.sortedByDescending { (_, raw) -> stateOf(raw)?.start ?: Long.MIN_VALUE }.take(MOST_STATES).associate { it.key to it.value }
+    }
+  }) { it }
+
+  private fun stateOf(key: WidgetStateKey): WidgetState? = states[key.text]?.let(::stateOf)
+
+  private fun stateOf(raw: JsonElement): WidgetState? = try {
+    json.decodeFromJsonElement(WidgetState.serializer(), raw)
+  } catch (_: SerializationException) {
+    null
+  } catch (_: IllegalArgumentException) {
+    null
+  }
 
   operator fun get(id: Int): StoredWidget = current.value[id] ?: StoredWidget()
 
@@ -197,22 +225,26 @@ class WidgetStore(
     if (current.value.keys.any { it !in ids } || read.keys.any { it !in kept }) change(keep = kept) { all -> all.filterKeys { it in ids } }
   }
 
-  /** Nothing of the session's stays, not even when the phone is full. */
-  suspend fun endSession() = change(after = { folder.listFiles { f -> f.name != file.name }?.forEach { it.delete() } }) { all ->
+  /** Nothing of the session's stays, not even when the phone is full: its photos, nor where its photo frames were. */
+  suspend fun endSession() = change(after = { folder.listFiles { f -> f.name != file.name }?.forEach { it.delete() } }, states = { emptyMap() }) { all ->
     all.mapValues { (_, widget) -> widget.copy(shown = null, without = NoPhoto.Loading) }
   }
 
   private suspend fun change(
-    before: () -> Unit = {}, after: () -> Unit = {}, keep: Set<String>? = null, edit: (Map<Int, StoredWidget>) -> Map<Int, StoredWidget>,
+    before: () -> Unit = {}, after: () -> Unit = {}, keep: Set<String>? = null,
+    states: (Map<String, JsonElement>) -> Map<String, JsonElement> = { it },
+    edit: (Map<Int, StoredWidget>) -> Map<Int, StoredWidget>,
   ) = writing.withLock {
     withContext(disk) {
       before()
       val next = edit(current.value)
       current.value = next
+      this@WidgetStore.states = states(this@WidgetStore.states)
       if (keep != null) read = read.filterKeys { it in keep }
       after()
       if (!unreadable || next.isNotEmpty()) {
-        write(file, json.encodeToString(JsonObject.serializer(), JsonObject(mapOf(WIDGETS to document(next)))).encodeToByteArray())
+        val document = mapOf(WIDGETS to document(next)) + (if (this@WidgetStore.states.isEmpty()) emptyMap() else mapOf(STATES to JsonObject(this@WidgetStore.states)))
+        write(file, json.encodeToString(JsonObject.serializer(), JsonObject(document)).encodeToByteArray())
         unreadable = false
       }
       val kept = next.values.mapNotNullTo(HashSet()) { it.shown?.picture }
@@ -245,7 +277,9 @@ class WidgetStore(
   private fun load(): Map<Int, StoredWidget> {
     val entries = try {
       if (!file.exists()) return emptyMap()
-      json.parseToJsonElement(file.readText()).jsonObject[WIDGETS]?.jsonObject.orEmpty()
+      val root = json.parseToJsonElement(file.readText()).jsonObject
+      states = (root[STATES] as? JsonObject).orEmpty()
+      root[WIDGETS]?.jsonObject.orEmpty()
     } catch (e: IOException) {
       return failed(e)
     } catch (e: SerializationException) {
@@ -291,6 +325,10 @@ class WidgetStore(
   private companion object {
     const val NEW = ".new"
     const val WIDGETS = "widgets"
+    const val STATES = "states"
+
+    /** More than widgets placed at once, as on iOS. */
+    const val MOST_STATES = 64
     const val SETTINGS = "settings"
     const val SHOWN = "shown"
     val json = Json {

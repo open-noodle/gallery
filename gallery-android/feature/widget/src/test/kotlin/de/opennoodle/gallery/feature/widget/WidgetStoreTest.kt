@@ -37,6 +37,32 @@ class WidgetStoreTest {
   }
 
   @Test
+  fun `a photo frame's place is kept by kind, source and size, shared by widgets alike, and goes with the session`() = blocking {
+    val store = store()
+    val album = WidgetStateKey("random", "album:${id(3)}", "systemSmall")
+    store.keepState(album, WidgetState(7, 1_000, 2))
+    store.keepState(album, WidgetState(8, 2_000))
+    assertEquals("the first stays", WidgetState(7, 1_000, 2), store.widgetState(album))
+    assertNull("another size has its own", store.widgetState(album.copy(family = "systemLarge")))
+    store.set(1, anna, WidgetSettings())
+    assertEquals("after a restart", WidgetState(7, 1_000, 2), store().widgetState(album))
+    val document = Json.parseToJsonElement(File(folder, "widgets.json").readText()).jsonObject
+    assertEquals(setOf("random|album:${id(3)}|systemSmall"), document.getValue("states").jsonObject.keys)
+    store.endSession()
+    assertNull(store.widgetState(album))
+    assertNull(store().widgetState(album))
+  }
+
+  @Test
+  fun `no more places are kept than widgets are placed at once, the newest`() = blocking {
+    val store = store()
+    repeat(70) { store.keepState(WidgetStateKey("random", "all", "f$it"), WidgetState(1, it.toLong())) }
+    assertNull(store.widgetState(WidgetStateKey("random", "all", "f5")))
+    assertEquals(WidgetState(1, 6), store.widgetState(WidgetStateKey("random", "all", "f6")))
+    assertEquals(WidgetState(1, 69), store().widgetState(WidgetStateKey("random", "all", "f69")))
+  }
+
+  @Test
   fun `a widget nobody set shows all photos, and another account has its own choice`() = blocking {
     val store = store()
     assertEquals(WidgetSettings(PhotoChoice.All, false), store[1].settingsOf(anna))
