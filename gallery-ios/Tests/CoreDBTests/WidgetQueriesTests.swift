@@ -214,6 +214,42 @@ struct WidgetQueriesTests {
     }
   }
 
+  /// Space pulse's facts: the server's new count and last contributor (with the colour they have among the members), its newest
+  /// photos as far as they are still in the Space, and whether the viewer never opened it (all of it new, nobody named).
+  @Test func aSpacesPulseIsWhatTheServerSaidOfIt() async throws {
+    try await world { w in
+      try await w.upsert(.user, w.id("ana"), "Ana", "ana@example.com", false, 7, "red")
+      try await w.space("Family", color: "blue")
+      try await w.space("Trip")
+      try await w.space("Quiet")
+      for space in ["Family", "Trip", "Quiet"] { try await w.member(space) }
+      try await w.member("Family", user: "ana")
+      for name in ["a", "b", "c", "gone"] { try await w.asset(name, owner: "ana") }
+      try await w.inSpace("Family", "a", "b", "c")
+      try await w.inSpace("Trip", "a")
+      let news = [
+        SpaceNews(
+          id: w.id("Family"), name: "Family", createdBy: w.id("viewer"), lastActivityAt: 1_000, photos: 3, newPhotos: 2,
+          lastContributor: "Ana", lastContributorId: w.id("ana"), recent: ["c", "gone", "b", "a", "x"].map(w.id)
+        ),
+        SpaceNews(id: w.id("Trip"), name: "Trip", createdBy: w.id("viewer"), photos: 1, newPhotos: 1),
+        SpaceNews(id: w.id("Quiet"), name: "Quiet", createdBy: w.id("viewer"), photos: 0, newPhotos: 0),
+      ]
+      let account = w.session.account
+      try await w.db.write { tx in try tx.setServerDocument(SpaceNews.cacheKey, of: account, to: SpaceNews.encode(news), now: 1) }
+      let pulse = try await DatabaseWidgetPhotos(w.db).pulse(account)
+      #expect(pulse.map(\.name) == ["Family", "Quiet", "Trip"])
+      let family = try #require(pulse.first)
+      #expect(family.color == "blue" && family.newPhotos == 2 && family.lastActivityAt == 1_000 && !family.neverOpened)
+      #expect(family.contributor?.name == "Ana" && family.contributor?.color == "red" && family.contributor?.id == w.id("ana"))
+      // In the server's order, those still in the Space.
+      #expect(family.recent.compactMap { $0.facts.ref.remote.map(w.name) } == ["c", "b", "a"])
+      #expect(family.cover?.facts.ref.remote != nil)
+      #expect(pulse[2].neverOpened && pulse[2].contributor == nil, "everything in it is new and nobody added it since a visit")
+      #expect(!pulse[1].neverOpened && pulse[1].newPhotos == 0)
+    }
+  }
+
   /// What a widget says of a photo: the day it was taken where it was taken, its place, and whose it is.
   @Test func aRowSaysWhenWhereAndWhose() async throws {
     try await world { w in

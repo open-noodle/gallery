@@ -82,7 +82,7 @@ public struct ShelfFolder: Sendable {
     return Dictionary(
       all.compactMap { key, at in
         let source = WidgetSource(entity: key)
-        return source.shelfKey == nil ? nil : (source, at)
+        return source.shelfKey == nil && source != .spaces ? nil : (source, at)
       },
       uniquingKeysWith: max
     )
@@ -109,7 +109,8 @@ public struct ShelfFolder: Sendable {
 
   /// A widget is set to `source`: the app prepares its photos at its next look. Only sources with photos are asked for.
   public func wish(_ source: WidgetSource, now: Int64, bounds: ShelfBounds = .standard) throws {
-    guard source.shelfKey != nil else { return }
+    // All Spaces is Space pulse's: every Space's facts.
+    guard source.shelfKey != nil || source == .spaces else { return }
     var all = wishes().filter { now - $0.value < bounds.wishAge }
     all[source] = now
     let kept = all.sorted { $0.value > $1.value }.prefix(bounds.albums * 4)
@@ -174,7 +175,7 @@ public struct ShelfFolder: Sendable {
     try folder.setResourceValues(values)
   }
 
-  private func read(_ name: String) -> Data? {
+  func read(_ name: String) -> Data? {
     let file = url.appendingPathComponent(name)
     guard size(name) <= Self.largestFile else { return nil }
     return try? Data(contentsOf: file)

@@ -61,7 +61,13 @@ public enum WidgetKinds {
   public static let random = "random"
   /// Today's memories, and all photos when there are none.
   public static let memories = "memories"
-  public static let all: Set<String> = [random, memories]
+  /// What is new in a Space: the Spaces' facts.
+  public static let pulse = "pulse"
+  /// This phone's backup.
+  public static let backup = "backup"
+  /// Those that show photos.
+  public static let photos: Set<String> = [random, memories]
+  public static let all: Set<String> = [random, memories, pulse, backup]
 
   public static func changed(_ before: Shelf?, _ after: Shelf?) -> Set<String> {
     guard let before, let after, before.account == after.account else { return before == nil && after == nil ? [] : all }
@@ -71,11 +77,15 @@ public enum WidgetKinds {
       switch ShelfKey(name: name) {
       case .memories: kinds.insert(memories)
       // Memories falls back to all photos.
-      case .all: kinds.formUnion(all)
+      case .all: kinds.formUnion(photos)
       default: kinds.insert(random)
       }
     }
-    if before.collections != after.collections || before.facts != after.facts { kinds.insert(random) }
+    if before.collections != after.collections || before.facts != after.facts { kinds.formUnion([random, pulse]) }
+    // Its counts move with every upload, which the view reads from the upload extension's file: only a new state redraws it.
+    if before.backup?.state != after.backup?.state || before.backup?.reason != after.backup?.reason || (before.backup == nil) != (after.backup == nil) {
+      kinds.insert(backup)
+    }
     return kinds
   }
 }

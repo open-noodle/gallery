@@ -28,6 +28,7 @@ struct FixtureCoverageTests {
     Runner(file: "widgets/plans.json", test: "WidgetFixtureTests", functions: ["plan"], tags: []),
     Runner(file: "widgets/frame.json", test: "WidgetFixtureTests", functions: ["frame", "step"], tags: []),
     Runner(file: "widgets/memories.json", test: "WidgetFixtureTests", functions: ["memories"], tags: []),
+    Runner(file: "widgets/pulse.json", test: "WidgetFixtureTests", functions: ["pulse"], tags: []),
   ]
 
   /// Not run in Swift yet: the slice that will, and the tags it will have to handle. When it does, its line moves to
@@ -45,7 +46,6 @@ struct FixtureCoverageTests {
     "search_layout/search_layout.json": Pending(slice: "Android fixtures in Swift (search)", tags: []),
     "search_scope/search_scope.json": Pending(slice: "Android fixtures in Swift (search)", tags: []),
     "search_typing/search_typing.json": Pending(slice: "Android fixtures in Swift (search)", tags: []),
-    "widgets/pulse.json": Pending(slice: "B1-3 Space pulse", tags: []),
     "widgets/backup.json": Pending(slice: "B1-4 Backup", tags: []),
   ]
 

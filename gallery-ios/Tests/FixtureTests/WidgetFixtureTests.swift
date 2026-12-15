@@ -7,7 +7,7 @@ import Testing
 /// The widgets' shared fixtures (`gallery-android/fixtures/widgets`): source identities, what may be shown, the shelf as a widget
 /// reads it, and the timelines it makes. Formats: that folder's README, "Widgets".
 struct WidgetFixtureTests {
-  static let files = ["identities", "rules", "shelf", "plans", "frame", "memories"]
+  static let files = ["identities", "rules", "shelf", "plans", "frame", "memories", "pulse"]
 
   struct Replay: @unchecked Sendable, CustomTestStringConvertible {
     let suite: Fixtures.Suite
@@ -94,6 +94,14 @@ struct WidgetFixtureTests {
           now: date(input["now"]), state: widgetState(input["state"])
         )
         return Self.plan(plan, rich: true)
+      }
+    case "pulse":
+      return try withShelf(input) { contents in
+        let plan = WidgetPlanner.pulse(
+          (input["choice"] as? String).map(WidgetSource.init(identity:)), family: input["family"] as! String, shelf: contents,
+          now: date(input["now"])
+        )
+        return Self.pulse(plan)
       }
     case "step":
       let state = widgetState(input["state"]).stepped(
@@ -262,6 +270,69 @@ struct WidgetFixtureTests {
       }
     var out: [String: Any] = ["entries": entries, "reload": reload]
     out["wish"] = plan.wish?.identity
+    return out
+  }
+
+  /// A text as the fixtures write it: `{key, args?}`, or `{said}`.
+  static func said(_ text: WidgetSaying) -> [String: Any] {
+    if let said = text.said { return ["said": said] }
+    var out: [String: Any] = ["key": text.key ?? ""]
+    if !text.arguments.isEmpty {
+      out["args"] = text.arguments.mapValues { value -> Any in
+        switch value {
+        case let .number(n): n
+        case let .text(t): t
+        case let .time(at): ["at": at]
+        }
+      }
+    }
+    return out
+  }
+
+  static func reload(_ reload: WidgetTimelinePlan.Reload) -> String {
+    switch reload {
+    case .atEnd: "atEnd"
+    case .never: "never"
+    case let .after(date): "after \(Int64((date.timeIntervalSince1970 * 1000).rounded()))"
+    }
+  }
+
+  static func pulse(_ plan: PulsePlan) -> [String: Any] {
+    var out: [String: Any] = ["reload": reload(plan.reload)]
+    out["message"] = plan.message?.rawValue
+    out["link"] = plan.link?.path
+    out["wish"] = plan.wish?.identity
+    out["relevance"] = plan.relevance.map { Double($0) }
+    out["title"] = plan.title.map(said)
+    out["subtitle"] = plan.subtitle.map(said)
+    if !plan.rows.isEmpty {
+      out["rows"] = plan.rows.map { row -> [String: Any] in
+        var one: [String: Any] = ["id": row.id.description, "name": row.name, "link": row.link.path]
+        one["color"] = row.color
+        one["cover"] = row.cover?.id.description
+        one["count"] = row.count
+        one["text"] = row.text.map(said)
+        return one
+      }
+    }
+    out["space"] = plan.space.map { card -> [String: Any] in
+      var one: [String: Any] = ["id": card.id.description, "name": card.name, "link": card.link.path]
+      one["color"] = card.color
+      one["count"] = card.count
+      one["caption"] = card.caption.map(said)
+      one["detail"] = card.detail.map(said)
+      one["contributor"] = card.contributor.map { who -> [String: Any] in
+        var person: [String: Any] = ["id": who.id.description, "name": who.name]
+        person["color"] = who.color
+        return person
+      }
+      one["cover"] = card.cover?.id.description
+      if !card.photos.isEmpty { one["photos"] = card.photos.map(\.id.description) }
+      one["more"] = card.more
+      one["row"] = card.row.map(said)
+      one["inline"] = card.inline.map(said)
+      return one
+    }
     return out
   }
 

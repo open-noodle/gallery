@@ -40,7 +40,8 @@ struct SpaceServer: Sendable {
       photos: p.intOrNil("assetCount").map { Int(clamping: $0) }, albums: p.intOrNil("albumCount").map { Int(clamping: $0) },
       members: p.objects("members").compactMap(member), newPhotos: p.intOrNil("newAssetCount").map { Int(clamping: $0) },
       lastContributor: p.objectOrNil("lastContributor").flatMap { Payload($0).textOrNil("name") }.map(ServerText.line),
-      hasPeople: p.boolOrNil("faceRecognitionEnabled"), management: management
+      lastContributorId: p.objectOrNil("lastContributor").flatMap { Payload($0).idOrNil("id") },
+      recent: p.idsOrNil("recentAssetIds"), hasPeople: p.boolOrNil("faceRecognitionEnabled"), management: management
     )
   }
 

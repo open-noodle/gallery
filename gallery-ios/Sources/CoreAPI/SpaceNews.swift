@@ -17,6 +17,10 @@ public struct SpaceNews: Codable, Hashable, Sendable {
   public var members: [Member]
   public var newPhotos: Int?
   public var lastContributor: String?
+  /// Who that is; nil from an app before the widgets kept it.
+  public var lastContributorId: RemoteId?
+  /// The newest photos, up to four, in the server's order (`recentAssetIds`).
+  public var recent: [RemoteId]?
   public var hasPeople: Bool?
   public var management: MemberManagement?
 
@@ -44,7 +48,8 @@ public struct SpaceNews: Codable, Hashable, Sendable {
   public init(
     id: RemoteId, name: String, createdBy: RemoteId, description: String? = nil, color: String? = nil, createdAt: Int64 = 0, updatedAt: Int64 = 0,
     lastActivityAt: Int64? = nil, photos: Int? = nil, albums: Int? = nil, members: [Member] = [], newPhotos: Int? = nil,
-    lastContributor: String? = nil, hasPeople: Bool? = nil, management: MemberManagement? = nil
+    lastContributor: String? = nil, lastContributorId: RemoteId? = nil, recent: [RemoteId]? = nil, hasPeople: Bool? = nil,
+    management: MemberManagement? = nil
   ) {
     self.id = id
     self.name = name
@@ -59,6 +64,8 @@ public struct SpaceNews: Codable, Hashable, Sendable {
     self.members = members
     self.newPhotos = newPhotos
     self.lastContributor = lastContributor
+    self.lastContributorId = lastContributorId
+    self.recent = recent
     self.hasPeople = hasPeople
     self.management = management
   }
