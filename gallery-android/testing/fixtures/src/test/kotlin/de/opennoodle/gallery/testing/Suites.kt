@@ -7,7 +7,12 @@ object Suites {
   val runners: List<SuiteRunner> = listOf(CollectionSortRunner, ScrollDrainRunner)
 
   /** Suite to the slice that adds its runner. An entry goes when its runner lands: Coverage fails on a stale one. */
-  val pending = emptyMap<String, String>()
+  val pending = mapOf(
+    "widgets_identities" to "widgets B0-3 (Android shelf and store)",
+    "widgets_rules" to "widgets B0-3 (Android shelf and store)",
+    "widgets_shelf" to "widgets B0-3 (Android shelf and store)",
+    "widgets_plans" to "widgets B0-3 (Android shelf and store)",
+  )
 
   /** Suites that a module runs in its own tests, because they need more than pure functions. */
   val elsewhere = mapOf(

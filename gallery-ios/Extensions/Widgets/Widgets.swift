@@ -31,7 +31,30 @@ enum Shelves {
     CGSize(width: size.width * 3, height: size.height * 3)
   }
 
-  static func seed() -> UInt64 { UInt64(max(0, Date().timeIntervalSince1970 * 1000)) }
+  static func millis(_ date: Date) -> Int64 { Int64(max(0, date.timeIntervalSince1970 * 1000)) }
+
+  static func contents() -> ShelfContents { folder?.contents() ?? .signedOut }
+
+  /// The photo frame's state for this kind, source and size: kept in the group's folder, made the first time. Without a folder
+  /// (an unsigned build), one for now.
+  static func state(kind: String, source: WidgetSource, family: WidgetFamily, now: Date) -> WidgetState {
+    let key = WidgetStateKey(kind: kind, identity: source.identity, family: name(family))
+    return folder?.widgetState(key, now: millis(now)) ?? WidgetState(seed: WidgetState.newSeed(), start: millis(now))
+  }
+
+  /// The size's name in a state key, the same on both apps.
+  static func name(_ family: WidgetFamily) -> String {
+    switch family {
+    case .systemSmall: "systemSmall"
+    case .systemMedium: "systemMedium"
+    case .systemLarge: "systemLarge"
+    case .systemExtraLarge: "systemExtraLarge"
+    case .accessoryCircular: "accessoryCircular"
+    case .accessoryRectangular: "accessoryRectangular"
+    case .accessoryInline: "accessoryInline"
+    @unknown default: "\(family)"
+    }
+  }
 
   static func policy(_ reload: WidgetTimelinePlan.Reload) -> TimelineReloadPolicy {
     switch reload {
@@ -42,7 +65,7 @@ enum Shelves {
   }
 
   static func timeline(_ plan: WidgetTimelinePlan, fullColor: Bool) -> Timeline<PhotoEntry> {
-    if let wish = plan.wish { try? folder?.wish(wish, now: Int64(Date().timeIntervalSince1970 * 1000)) }
+    if let wish = plan.wish { try? folder?.wish(wish, now: millis(Date())) }
     return Timeline(entries: plan.entries.map { PhotoEntry($0, fullColor: fullColor) }, policy: policy(plan.reload))
   }
 }
@@ -75,12 +98,9 @@ struct WidgetAlbum: AppEntity {
   static var defaultQuery: WidgetAlbumQuery { WidgetAlbumQuery() }
   var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
 
-  var choice: WidgetChoice {
-    switch id {
-    case Self.favorites: .favorites
-    default: RemoteId(id).map { .album($0) } ?? .all
-    }
-  }
+  /// `all`, `favorites`, an album's bare id or a source's identity. An id of a kind this build does not know is not found, never
+  /// all photos.
+  var source: WidgetSource { WidgetSource(entity: id) }
 }
 
 struct WidgetAlbumQuery: EntityQuery {
@@ -92,6 +112,7 @@ struct WidgetAlbumQuery: EntityQuery {
 
   func suggestedEntities() async throws -> [WidgetAlbum] {
     let albums = Shelves.folder?.shelf()?.albums ?? []
+    // Albums only, by their bare id as the first widgets stored them; the other families join the picker in Batch 1.
     return [
       WidgetAlbum(id: WidgetAlbum.all, name: Shelves.text("all_photos")),
       WidgetAlbum(id: WidgetAlbum.favorites, name: Shelves.text("favorites")),
@@ -125,9 +146,10 @@ struct RandomProvider: AppIntentTimelineProvider {
   }
 
   private func timeline(_ configuration: RandomIntent, _ context: Context) -> Timeline<PhotoEntry> {
+    let now = Date(), source = configuration.album?.source
     let plan = WidgetPlanner.random(
-      configuration.album?.choice, showAlbumName: configuration.showAlbumName, shelf: Shelves.folder?.shelf(),
-      pixels: Shelves.pixels(context.displaySize), now: Date(), seed: Shelves.seed()
+      source, showAlbumName: configuration.showAlbumName, shelf: Shelves.contents(), pixels: Shelves.pixels(context.displaySize), now: now,
+      state: Shelves.state(kind: "random", source: source ?? .all, family: context.family, now: now)
     )
     return Shelves.timeline(plan, fullColor: configuration.fullColor)
   }
@@ -167,7 +189,11 @@ struct MemoriesProvider: AppIntentTimelineProvider {
   }
 
   private func timeline(_ configuration: MemoriesIntent, _ context: Context) -> Timeline<PhotoEntry> {
-    let plan = WidgetPlanner.memories(shelf: Shelves.folder?.shelf(), pixels: Shelves.pixels(context.displaySize), now: Date(), seed: Shelves.seed())
+    let now = Date()
+    let plan = WidgetPlanner.memories(
+      shelf: Shelves.contents(), pixels: Shelves.pixels(context.displaySize), now: now,
+      state: Shelves.state(kind: "memories", source: .memories, family: context.family, now: now)
+    )
     return Shelves.timeline(plan, fullColor: configuration.fullColor)
   }
 }
