@@ -51,8 +51,9 @@ public struct SpacesShelf: View {
   static let most = 20
 }
 
-/// Spaces on the Collections page at a size that is cells of its grid (#1425): small, the first four as a mosaic; large, a
-/// card of the first six with their names. Both in the space list's order, as the shelf (the default size) is.
+/// Spaces on the Collections page at a size that is cells of its grid (#1425), in the shelf's look: its title, then the first
+/// spaces in the list's order as the shelf's cards, their words fewer where the cards are smaller. Small, one; large, two side
+/// by side. Fewer spaces take fewer, larger places.
 public struct SpacesWidget: View {
   private let spaces: SpacesFeature
   private let size: WidgetSize
@@ -68,43 +69,34 @@ public struct SpacesWidget: View {
     self.open = open
   }
 
+  /// How many, in how many columns and rows, at each size, and how many words a card has.
+  public static func fit(_ size: WidgetSize) -> SectionFit {
+    switch size {
+    case .small: SectionFit(columns: 1, rows: 1)
+    default: SectionFit(columns: 2, rows: 1)
+    }
+  }
+
+  /// Its name and how many photos, as two to a row are in the list.
+  static func density(_ size: WidgetSize) -> CardDensity { .medium }
+
   public var body: some View {
-    let model = spaces.list
-    let shown = Array(model.shown.prefix(size == .small ? 4 : 6))
-    Group {
-      if size == .small {
-        CoverMosaic(tr(S.spaces), count: shown.count, more: all) { i in
-          cover(shown[i]) { SpaceBackdrop(thumbs: spaces.pictures.thumbs, space: shown[i], small: true) }
-        }
+    let model = spaces.list, fit = Self.fit(size)
+    let shown = Array(model.shown.prefix(fit.most))
+    SectionWidget(tr(S.spaces), more: all) {
+      if shown.isEmpty {
+        SectionEmpty("person.2")
       } else {
-        SectionCard(tr(S.spaces), symbol: "person.2", more: all) {
-          if shown.isEmpty {
-            SectionEmpty("person.2")
-          } else {
-            WidgetTiles(count: shown.count, columns: 3, rows: 2, aspect: 4.0 / 3, stretch: true) { i, _ in
-              cover(shown[i]) {
-                SpaceBackdrop(thumbs: spaces.pictures.thumbs, space: shown[i], small: true)
-                  .overlay(alignment: .bottomLeading) {
-                    Text(shown[i].name).font(.subheadline.weight(.bold)).kerning(-0.2).lineLimit(2).minimumScaleFactor(0.8)
-                      .foregroundStyle(.white).padding(.horizontal, 10).padding(.bottom, 8)
-                  }
-              }
-              .clipShape(.rect(cornerRadius: Corner.medium, style: .continuous))
-            }
-          }
+        WidgetTiles(count: shown.count, columns: fit.columns, rows: fit.rows, spacing: 12, aspect: 1.4, stretch: true) { i, _ in
+          SpaceCard(
+            spaces: spaces, space: shown[i], news: model.news(shown[i], tr), zoom: nil, density: Self.density(size), fills: true
+          ) { open(shown[i].id) }
         }
       }
     }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("spaces-widget")
     .task(id: phase == .background) { if phase != .background { await model.run() } }
-  }
-
-  private func cover(_ space: Space, @ViewBuilder _ label: () -> some View) -> some View {
-    Button { if !Fingers.several { open(space.id) } } label: { label().contentShape(.rect) }
-      .buttonStyle(PressStyle())
-      .accessibilityLabel([space.name, spaces.line(space)].joined(separator: ", "))
-      .accessibilityIdentifier("space")
   }
 }
 #endif

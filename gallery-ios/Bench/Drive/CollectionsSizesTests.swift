@@ -205,4 +205,43 @@ final class CollectionsSizesTests: XCTestCase {
     shot("large-low")
     openMemory()
   }
+  /// Given every section at small, then at large, when Collections opens, then each looks as its default size does: the
+  /// shelf's title (as tall as the Pinned row's, and no symbol beside it) and the page's own background behind it, no card.
+  func testEverySizeKeepsTheShelfsTitleAndThePagesBackground() throws {
+    for layout in [Self.small, Self.large] {
+      _ = try launch(layout)
+      let pinned = section("pinned").staticTexts["Pinned"]
+      XCTAssertTrue(pinned.waitToExist(timeout: 10), "the Pinned row's title")
+      let shelf = pinned.frame.height
+      for (name, title) in [("albums", "Albums"), ("spaces", "Spaces"), ("people", "People"), ("places", "Places"), ("memories", "Memories")] {
+        let widget = section(name)
+        // Clear of the header, whose blur would stand between the widget and the screen.
+        for _ in 0..<3 where widget.frame.minY < 140 { app.swipeDown(velocity: .slow) }
+        settleScreen(1)
+        let heading = widget.buttons.matching(NSPredicate(format: "label == %@", title)).firstMatch
+        XCTAssertTrue(heading.exists, "\(name): a title that opens all of it")
+        XCTAssertEqual(heading.frame.height, shelf, accuracy: 1, "\(name): the shelf's title, as tall as Pinned's")
+        XCTAssertLessThan(heading.frame.minX - widget.frame.minX, 1, "\(name): nothing before the title, no symbol")
+        // The widget's top corner beside its title, against the page's margin at the same height.
+        let screen = XCUIScreen.main.screenshot().image
+        let y = widget.frame.minY + 12
+        let corner = Self.pixel(screen, x: widget.frame.maxX - 12, y: y), margin = Self.pixel(screen, x: 4, y: y)
+        XCTAssertTrue(zip(corner, margin).allSatisfy { abs($0 - $1) <= 8 }, "\(name): the page behind it, not a card (\(corner) against \(margin))")
+      }
+      app.terminate()
+    }
+  }
+
+  /// The colour at a point of the screen, as red, green and blue from 0 to 255.
+  private static func pixel(_ image: UIImage, x: CGFloat, y: CGFloat) -> [Int] {
+    guard let cg = image.cgImage else { return [] }
+    let scale = CGFloat(cg.width) / image.size.width
+    var rgba = [UInt8](repeating: 0, count: 4)
+    let context = CGContext(
+      data: &rgba, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    context?.translateBy(x: -x * scale, y: -(CGFloat(cg.height) - y * scale - 1))
+    context?.draw(cg, in: CGRect(x: 0, y: 0, width: cg.width, height: cg.height))
+    return rgba.prefix(3).map(Int.init)
+  }
 }

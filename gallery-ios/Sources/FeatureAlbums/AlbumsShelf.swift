@@ -48,8 +48,9 @@ public struct AlbumsShelf: View {
   static let most = 20
 }
 
-/// Albums on the Collections page at a size that is cells of its grid (#1425): small, the first four covers as a mosaic;
-/// large, a card of the first six with their names. Both in the album list's order, as the shelf (the default size) is.
+/// Albums on the Collections page at a size that is cells of its grid (#1425), in the shelf's look: its title, then the first
+/// albums in the list's order as the shelf draws them, cover, name and (where there is room) how many photos. Small, two;
+/// large, two rows of three. Fewer albums take fewer, larger places.
 public struct AlbumsWidget: View {
   private let albums: AlbumsFeature
   private let size: WidgetSize
@@ -65,39 +66,40 @@ public struct AlbumsWidget: View {
     self.open = open
   }
 
+  /// How many, in how many columns and rows, at each size.
+  public static func fit(_ size: WidgetSize) -> SectionFit {
+    switch size {
+    case .small: SectionFit(columns: 2, rows: 1)
+    default: SectionFit(columns: 3, rows: 2)
+    }
+  }
+
   public var body: some View {
-    let shown = Array(albums.list.shown.prefix(size == .small ? 4 : 6))
-    Group {
-      if size == .small {
-        CoverMosaic(tr(S.albums), count: shown.count, more: all) { i in
-          cover(shown[i]) { PhotoCover(albums.pictures.thumbs, shown[i].cover, color: shown[i].coverColor) }
-        }
+    let fit = Self.fit(size)
+    let shown = Array(albums.list.shown.prefix(fit.most))
+    SectionWidget(tr(S.albums), more: all) {
+      if shown.isEmpty {
+        SectionEmpty("rectangle.stack")
       } else {
-        SectionCard(tr(S.albums), symbol: "rectangle.stack", more: all) {
-          if shown.isEmpty {
-            SectionEmpty("rectangle.stack")
-          } else {
-            WidgetTiles(count: shown.count, columns: 3, rows: 2, aspect: 4.0 / 3, stretch: true) { i, _ in
-              cover(shown[i]) {
-                Captioned(thumbs: albums.pictures.thumbs, cover: shown[i].cover, color: shown[i].coverColor, title: shown[i].name)
-              }
-              .clipShape(.rect(cornerRadius: Corner.medium, style: .continuous))
+        WidgetTiles(count: shown.count, columns: fit.columns, rows: fit.rows, spacing: 12, aspect: 1.3, stretch: true) { i, _ in
+          let album = shown[i]
+          Button { if !Fingers.several { open(album.id) } } label: {
+            ShelfTile(name: album.name, line: fit.rows > 2 ? albums.line(album) : nil) {
+              PhotoCover(albums.pictures.thumbs, album.cover, color: album.coverColor, .small)
             }
+            .contentShape(.rect)
           }
+          .buttonStyle(PressStyle())
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel(album.name)
+          .accessibilityValue(albums.line(album))
+          .accessibilityIdentifier("album")
         }
       }
     }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("albums-widget")
     .task(id: phase == .background) { if phase != .background { await albums.list.run() } }
-  }
-
-  private func cover(_ album: Album, @ViewBuilder _ label: () -> some View) -> some View {
-    Button { if !Fingers.several { open(album.id) } } label: { label().contentShape(.rect) }
-      .buttonStyle(PressStyle())
-      .accessibilityLabel(album.name)
-      .accessibilityValue(albums.line(album))
-      .accessibilityIdentifier("album")
   }
 }
 #endif

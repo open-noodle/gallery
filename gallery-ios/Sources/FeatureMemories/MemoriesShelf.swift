@@ -34,8 +34,9 @@ public struct MemoriesShelf: View {
   }
 }
 
-/// Memories on the Collections page at a size that is cells of its grid (#1425): small, today's first memory as one card that
-/// fills it; large, a card of the first four. Each opens as it does from the lane.
+/// Memories on the Collections page at a size that is cells of its grid (#1425), in the shelf's look: its title, then today's
+/// memories as the lane's cards, with the lane's corners, side by side. Small, one; large, three as tall as the lane's. Fewer
+/// memories take fewer, larger cards. Each opens as it does from the lane.
 public struct MemoriesWidget: View {
   private let model: MemoriesModel
   private let size: WidgetSize
@@ -48,21 +49,25 @@ public struct MemoriesWidget: View {
     self.all = all
   }
 
+  /// How many, in how many columns and rows, at each size.
+  public static func fit(_ size: WidgetSize) -> SectionFit {
+    switch size {
+    case .small: SectionFit(columns: 1, rows: 1)
+    default: SectionFit(columns: 3, rows: 1)
+    }
+  }
+
   public var body: some View {
-    Group {
-      if size == .small, !model.lane.isEmpty {
-        Cards(model: model, count: 1, columns: 1, rows: 1)
+    let fit = Self.fit(size)
+    SectionWidget(tr(S.memories), more: all) {
+      if model.lane.isEmpty {
+        SectionEmpty("clock.arrow.circlepath")
       } else {
-        SectionCard(tr(S.memories), symbol: "clock.arrow.circlepath", more: all) {
-          if model.lane.isEmpty {
-            SectionEmpty("clock.arrow.circlepath")
-          } else {
-            Cards(model: model, count: min(model.lane.count, 4), columns: 2, rows: 2)
-          }
-        }
+        // The lane's corner.
+        let corner = MemoryShape.cardCorner
+        Cards(model: model, count: min(model.lane.count, fit.most), columns: fit.columns, rows: fit.rows, corner: corner)
       }
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("memories-widget")
   }
@@ -74,22 +79,25 @@ public struct MemoriesWidget: View {
     let count: Int
     let columns: Int
     let rows: Int
+    let corner: CGFloat
 
     var body: some View {
       GeometryReader { room in
         let lines = TileFit.rows(
-          count: count, maxColumns: columns, maxRows: rows, width: room.size.width, height: room.size.height, gap: 8,
+          count: count, maxColumns: columns, maxRows: rows, width: room.size.width, height: room.size.height, gap: Self.gap,
           aspect: MemoryShape.card / (MemoryShape.laneHeight - MemoryShape.cardBelow), stretch: true)
-        Lane(model: model, rows: lines, corner: rows == 1 ? Corner.large : Corner.medium)
+        Lane(model: model, rows: lines, corner: corner)
       }
     }
+
+    static let gap = MemoryShape.cardGap
   }
 
   private struct Lane: UIViewRepresentable {
     let model: MemoriesModel
     let rows: [Int]
     let corner: CGFloat
-    func makeUIView(context: Context) -> MemoryLaneView { MemoryLaneView(model, rows: rows, gap: 8, corner: corner) }
+    func makeUIView(context: Context) -> MemoryLaneView { MemoryLaneView(model, rows: rows, gap: MemoryShape.cardGap, corner: corner) }
     func updateUIView(_ view: MemoryLaneView, context: Context) { view.setRows(rows) }
   }
 }

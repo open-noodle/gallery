@@ -429,9 +429,9 @@ public struct PeopleShelf: View {
   }
 }
 
-/// People on the Collections page at a size that is cells of its grid (#1425): small, up to four faces; large, up to twelve
-/// with their names, fewer growing larger. The shelf's people, in its order; each face opens its person, the name opens the
-/// page.
+/// People on the Collections page at a size that is cells of its grid (#1425), in the shelf's look: its title, then the shelf's
+/// people in its order as the shelf draws them, a round face with the name under it. Small, two at the shelf's size; large, two
+/// rows of four, larger. Fewer people take fewer, larger places. Each face opens its person, the title the page.
 public struct PeopleWidget: View {
   let model: PeopleModel
   let size: WidgetSize
@@ -444,19 +444,28 @@ public struct PeopleWidget: View {
     self.all = all
   }
 
+  /// How many, in how many columns and rows, at each size.
+  public static func fit(_ size: WidgetSize) -> SectionFit {
+    switch size {
+    case .small: SectionFit(columns: 2, rows: 1)
+    default: SectionFit(columns: 4, rows: 2)
+    }
+  }
+
+  /// The name under a face, and the space between them (`FaceCell`).
+  static let words: CGFloat = 22
+
   public var body: some View {
-    let columns = size == .small ? 2 : 4, rows = size == .small ? 2 : 3
-    let people = Array(model.list.people.prefix(columns * rows))
-    SectionCard(strings(S.people), symbol: "person.crop.circle", more: all) {
+    let fit = Self.fit(size)
+    let people = Array(model.list.people.prefix(fit.most))
+    SectionWidget(strings(S.people), more: all) {
       if people.isEmpty {
         SectionEmpty("person.crop.circle")
       } else {
-        let named = size != .small
-        // Fewer people take fewer, larger places: a face with its name under it is about 4 wide to 5 high.
-        WidgetTiles(count: people.count, columns: columns, rows: rows, spacing: named ? 8 : 6, aspect: named ? 0.8 : 1, stretch: false) {
-          i, place in
-          // No larger than a face reads well: one person is not a poster.
-          face(people[i], side: max(0, min(place.width - (named ? 8 : 0), place.height - (named ? 20 : 0), 140)), named: named)
+        WidgetTiles(count: people.count, columns: fit.columns, rows: fit.rows, spacing: 12, aspect: 0.8, stretch: false) { i, place in
+          // At least the shelf's face, where it fits; no larger than a face reads well: one person is not a poster.
+          let side = max(0, min(place.width - 8, place.height - Self.words, 160))
+          face(people[i], side: side)
         }
       }
     }
@@ -465,17 +474,11 @@ public struct PeopleWidget: View {
     .task { model.appear() }
   }
 
-  private func face(_ person: Person, side: CGFloat, named: Bool) -> some View {
+  private func face(_ person: Person, side: CGFloat) -> some View {
     Button { model.book.hooks.open?(person.ref) } label: {
-      Group {
-        if named {
-          FaceCell(person.hasName ? person.name : "", side: side) { FaceView(model.book.faces, person: person, side: side) }
-        } else {
-          FaceView(model.book.faces, person: person, side: side)
-        }
-      }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .contentShape(.rect)
+      FaceCell(person.hasName ? person.name : "", side: side) { FaceView(model.book.faces, person: person, side: side) }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .contentShape(.rect)
     }
     .buttonStyle(.plain)
     .accessibilityLabel(PeopleText(strings: strings).label(person))
