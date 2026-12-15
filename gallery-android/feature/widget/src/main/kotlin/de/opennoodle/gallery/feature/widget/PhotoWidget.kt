@@ -12,7 +12,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -419,8 +418,8 @@ internal fun monthOf(day: Long, strings: Strings): String {
 internal fun dayOf(day: Long, strings: Strings): String =
   LocalDate.ofEpochDay(day).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(strings.locale.locale))
 
-/** A Space's colour as the server names it; its primary, a blue, for the rest. */
-private fun spaceColor(name: String?): ColorProvider = ColorProvider(name?.let(::avatarColor) ?: Color(0xFF4E82F3))
+/** A Space's colour as the server names it; blue for the rest. */
+private fun spaceColor(name: String?): ColorProvider = ColorProvider(name?.let(::avatarColor) ?: avatarColor("blue")!!)
 
 internal fun ShownPhoto.description(strings: Strings): String = when (val day = takenOn) {
   null -> strings.get(S.image)
@@ -433,4 +432,4 @@ internal fun ShownPhoto.description(strings: Strings): String = when (val day = 
 /** Legible over any photo. */
 private val ON_PHOTO = ColorProvider(OnPhoto.content)
 private val ON_PHOTO_SOFT = ColorProvider(OnPhoto.content.copy(alpha = .85f))
-private val BADGE = ColorProvider(Color(0x59000000))
+private val BADGE = ColorProvider(OnPhoto.scrim.copy(alpha = .35f))
