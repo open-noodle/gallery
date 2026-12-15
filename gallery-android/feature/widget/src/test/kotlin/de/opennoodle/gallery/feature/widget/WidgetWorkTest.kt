@@ -13,6 +13,7 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.action.actionParametersOf
 import androidx.glance.appwidget.GlanceAppWidgetManager
@@ -416,6 +417,19 @@ class WidgetWorkTest {
     link.value = ServerLink("https://photos.example", ServerState.Reachable)
     eventually("asked for") { work(WidgetWork.once(without)).isNotEmpty() }
     assertEquals(emptyList<WorkInfo>(), work(WidgetWork.once(with)))
+  }
+
+  @Test
+  fun `the app's shortcuts name the Space with the most new photos, with no widget placed, and go when nobody is signed in`() {
+    spaces.value = listOf(Space(id(60), "Climbing crew", null, "green", ben.userId, null, null, false, false, 5, 0, 0, emptyList(), 3, 0, emptyList(), null, false, newPhotos = 23))
+    started()
+    blocking { app.widgets().write() }
+    fun shortcuts() = ShortcutManagerCompat.getDynamicShortcuts(app).sortedBy { it.rank }
+    eventually("published") { shortcuts().map { it.id } == listOf("search", "space", "backup", "memories") }
+    assertEquals("Climbing crew", "${shortcuts()[1].shortLabel}")
+    assertEquals("Climbing crew · 23 new photos", "${shortcuts()[1].longLabel}")
+    sessions.state.value = SessionState.SignedOut
+    eventually("gone") { shortcuts().isEmpty() }
   }
 
   @Test

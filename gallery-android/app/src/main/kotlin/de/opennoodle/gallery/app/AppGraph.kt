@@ -24,10 +24,8 @@ import de.opennoodle.gallery.feature.cleanup.CleanupPictures
 import de.opennoodle.gallery.core.model.Capability
 import android.app.Application
 import android.content.ComponentCallbacks2
-import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
-import androidx.core.net.toUri
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.opennoodle.gallery.app.background.AndroidHealth
 import de.opennoodle.gallery.app.background.AndroidJobs
@@ -747,7 +745,7 @@ class AppCore(
   val widgets = Widgets(
     app, scope, sessions, timelines, collections, sync, connection.link, images, LiveWidgetServer { ApiCaller(connection.transport(it)) }, shownInWidgets, widgetShelf, strings,
     appSettings.state.map { it.themeSettings }.stateIn(scope, SharingStarted.Eagerly, appSettings.state.value.themeSettings),
-    { link -> Intent(app, MainActivity::class.java).apply { if (link != null) setAction(Intent.ACTION_VIEW).setData(link.toUri()) } },
+    { link -> appAt(app, link) },
     { connection.check() }, ::widgetProblem,
     // Read while a Backup widget or the tile is there: it keeps backup's sources going.
     screens.situation.mapLatest { situation ->

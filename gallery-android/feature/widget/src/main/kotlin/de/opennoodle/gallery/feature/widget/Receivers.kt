@@ -58,3 +58,5 @@ class MosaicWidgetReceiver : StatusWidgetReceiver(WidgetKind.Mosaic)
 class PersonWidgetReceiver : StatusWidgetReceiver(WidgetKind.Person)
 
 class BirthdaysWidgetReceiver : StatusWidgetReceiver(WidgetKind.Birthdays)
+
+class QuickWidgetReceiver : StatusWidgetReceiver(WidgetKind.Quick)
