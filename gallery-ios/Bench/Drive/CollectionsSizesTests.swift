@@ -312,6 +312,48 @@ final class CollectionsSizesTests: XCTestCase {
     XCTAssertGreaterThan(rows["xlarge"] ?? 0, rows["large"] ?? 0, "extra large lists more places: \(rows)")
   }
 
+  /// Given the Map page opened with the bars folded (Collections scrolled down to Places), when its photos are pulled down,
+  /// then the bars unfold (the grouping row and the tab bar) and nothing else moves: the photos' panel keeps its top, and the
+  /// map its markers. The panel's photos moved down and the map with them as the bars took their room back.
+  func testTheMapPageStaysStillWhileTheBarsFold() throws {
+    _ = try launch(Self.layout([
+      ("pinned", "row"), ("albums", "medium"), ("spaces", "medium"), ("favorites", "tile"), ("videos", "tile"),
+      ("recentlyAdded", "tile"), ("people", "medium"), ("places", "small"), ("memories", "medium"),
+    ]))
+    let widget = section("places").descendants(matching: .any).matching(identifier: "places-widget").firstMatch
+    XCTAssertTrue(widget.waitToExist(timeout: 15), "the Places map")
+    widget.tap()
+    XCTAssertTrue(app.buttons["BackButton"].waitToExist(timeout: 15), "the Map page opened")
+    let markers = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Map marker'"))
+    XCTAssertTrue(markers.firstMatch.waitToExist(timeout: 30), "markers on the map")
+    let heading = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[1-9][0-9]* photos?")).firstMatch
+    XCTAssertTrue(heading.waitToExist(timeout: 20), "the panel's heading")
+    let tiles = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Photo, ' OR label BEGINSWITH 'Video, '"))
+    XCTAssertTrue(tiles.firstMatch.waitToExist(timeout: 15), "photos in the panel")
+    // The grouping row's Years: where it is says whether the bars are folded.
+    let years = app.buttons["Years"]
+    XCTAssertTrue(years.waitToExist(timeout: 10), "the grouping row")
+    settleScreen(3)
+    func still() -> [String] {
+      ["panel \(Int(heading.frame.minY.rounded()))", "photos \(Int(tiles.firstMatch.frame.minY.rounded()))"] + markers.allElementsBoundByIndex
+        .map { "\($0.label) \(Int($0.frame.midX.rounded())),\(Int($0.frame.midY.rounded()))" }.sorted()
+    }
+    let bar = { Int(years.frame.minY.rounded()) }
+    let folded = bar(), before = still()
+    shot("map-bars-folded")
+    // Pulled down at their top, the photos ask for the bars.
+    let window = app.windows.firstMatch.frame, low = heading.frame.maxY + 20
+    for _ in 0..<2 {
+      app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: window.midX, dy: low))
+        .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: window.midX, dy: window.maxY - 40)))
+      settleScreen(2)
+    }
+    settleScreen(2)
+    shot("map-bars-open")
+    XCTAssertLessThan(bar(), folded - 20, "the bars unfolded")
+    XCTAssertEqual(still(), before, "the panel and the map stayed where they were while the bars unfolded")
+  }
+
   /// Given the Map page, when a cluster of photos is tapped, then each tap moves the map closer to it, until it splits or its
   /// photos open: a cluster whose photos share one spot (the test server has such pairs), or at the map's closest, opens
   /// them as a single photo does. A tap that changes nothing fails.

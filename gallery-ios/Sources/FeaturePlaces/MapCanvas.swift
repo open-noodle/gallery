@@ -63,7 +63,7 @@ private struct MapLibreCanvas: UIViewRepresentable {
 
   func makeUIView(context: Context) -> MLNMapView {
     MapNetwork.prepare()
-    let map = MLNMapView(frame: .zero, styleURL: canvas.style)
+    let map = StillMapView(frame: .zero, styleURL: canvas.style)
     let c = context.coordinator
     c.canvas = canvas
     c.strings = strings
@@ -285,6 +285,16 @@ final class ClusterMark: MLNPointAnnotation {
   }
 
   required init?(coder: NSCoder) { nil }
+}
+
+/// A map whose logo and credits stay where they are while the bars below fold and unfold: MapLibre places them by the view's
+/// safe area, whose bottom is the bars' room; the map's own bottom inset (the panel's) keeps them clear instead.
+final class StillMapView: MLNMapView {
+  override var safeAreaInsets: UIEdgeInsets {
+    var insets = super.safeAreaInsets
+    insets.bottom = 0
+    return insets
+  }
 }
 
 /// The newest photo of a cluster, with how many there are.
