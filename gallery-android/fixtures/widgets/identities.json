@@ -1,0 +1,438 @@
+{
+  "format": 1,
+  "suite": "widgets_identities",
+  "source": "specs/2026-12-15-native-widgets-design.md, \"The model: source × view\"",
+  "notes": "Hand-written from the spec. A source identity read and printed back; an unknown prefix is unknown, never another source. `entity` is how a stored widget setting id reads (iOS WidgetAlbum ids: all, favorites, a bare album id of the first widgets, or an identity).",
+  "cases": [
+    {
+      "id": "widgets > identities > the sources of today",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "identity",
+          "input": {
+            "text": "all"
+          },
+          "expected": {
+            "kind": "all",
+            "identity": "all",
+            "photoSet": true
+          }
+        },
+        {
+          "fn": "identity",
+          "input": {
+            "text": "favorites"
+          },
+          "expected": {
+            "kind": "favorites",
+            "identity": "favorites",
+            "photoSet": true
+          }
+        },
+        {
+          "fn": "identity",
+          "input": {
+            "text": "memories"
+          },
+          "expected": {
+            "kind": "memories",
+            "identity": "memories",
+            "photoSet": true
+          }
+        },
+        {
+          "fn": "identity",
+          "input": {
+            "text": "album:a0000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "kind": "album",
+            "identity": "album:a0000000-0000-4000-8000-000000000001",
+            "photoSet": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > identities > the collections of batch 1",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "identity",
+          "input": {
+            "text": "space:50000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "kind": "space",
+            "identity": "space:50000000-0000-4000-8000-000000000001",
+            "photoSet": true
+          }
+        },
+        {
+          "fn": "identity",
+          "input": {
+            "text": "spaces"
+          },
+          "expected": {
+            "kind": "spaces",
+            "identity": "spaces",
+            "photoSet": false
+          }
+        },
+        {
+          "fn": "identity",
+          "input": {
+            "text": "person:e0000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "kind": "person",
+            "identity": "person:e0000000-0000-4000-8000-000000000001",
+            "photoSet": true
+          }
+        },
+        {
+          "fn": "identity",
+          "input": {
+            "text": "space-person:50000000-0000-4000-8000-000000000001:e0000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "kind": "spacePerson",
+            "identity": "space-person:50000000-0000-4000-8000-000000000001:e0000000-0000-4000-8000-000000000001",
+            "photoSet": true
+          }
+        },
+        {
+          "fn": "identity",
+          "input": {
+            "text": "backup"
+          },
+          "expected": {
+            "kind": "backup",
+            "identity": "backup",
+            "photoSet": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > identities > the sources of later batches",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "identity",
+          "input": {
+            "text": "birthdays"
+          },
+          "expected": {
+            "kind": "birthdays",
+            "identity": "birthdays",
+            "photoSet": false
+          }
+        },
+        {
+          "fn": "identity",
+          "input": {
+            "text": "birthdays:favorites"
+          },
+          "expected": {
+            "kind": "birthdays",
+            "identity": "birthdays:favorites",
+            "photoSet": false
+          }
+        },
+        {
+          "fn": "identity",
+          "input": {
+            "text": "birthdays:space:50000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "kind": "birthdays",
+            "identity": "birthdays:space:50000000-0000-4000-8000-000000000001",
+            "photoSet": false
+          }
+        },
+        {
+          "fn": "identity",
+          "input": {
+            "text": "cleanup"
+          },
+          "expected": {
+            "kind": "cleanup",
+            "identity": "cleanup",
+            "photoSet": false
+          }
+        },
+        {
+          "fn": "identity",
+          "input": {
+            "text": "feed"
+          },
+          "expected": {
+            "kind": "feed",
+            "identity": "feed",
+            "photoSet": false
+          }
+        },
+        {
+          "fn": "identity",
+          "input": {
+            "text": "place:Lisbon"
+          },
+          "expected": {
+            "kind": "place",
+            "identity": "place:Lisbon",
+            "photoSet": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > identities > an id in capitals is printed in small letters",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "identity",
+          "input": {
+            "text": "album:A0000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "kind": "album",
+            "identity": "album:a0000000-0000-4000-8000-000000000001",
+            "photoSet": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > identities > an unknown prefix or a broken id is unknown",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "identity",
+          "input": {
+            "text": "foo:1"
+          },
+          "expected": {
+            "kind": "unknown",
+            "identity": null,
+            "photoSet": false
+          }
+        },
+        {
+          "fn": "identity",
+          "input": {
+            "text": "album:not-an-id"
+          },
+          "expected": {
+            "kind": "unknown",
+            "identity": null,
+            "photoSet": false
+          }
+        },
+        {
+          "fn": "identity",
+          "input": {
+            "text": "space-person:50000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "kind": "unknown",
+            "identity": null,
+            "photoSet": false
+          }
+        },
+        {
+          "fn": "identity",
+          "input": {
+            "text": "space-person:50000000-0000-4000-8000-000000000001:e0000000-0000-4000-8000-000000000001:x"
+          },
+          "expected": {
+            "kind": "unknown",
+            "identity": null,
+            "photoSet": false
+          }
+        },
+        {
+          "fn": "identity",
+          "input": {
+            "text": "space:50000000-0000-4000-8000-000000000001:x"
+          },
+          "expected": {
+            "kind": "unknown",
+            "identity": null,
+            "photoSet": false
+          }
+        },
+        {
+          "fn": "identity",
+          "input": {
+            "text": "birthdays:other"
+          },
+          "expected": {
+            "kind": "unknown",
+            "identity": null,
+            "photoSet": false
+          }
+        },
+        {
+          "fn": "identity",
+          "input": {
+            "text": "place:"
+          },
+          "expected": {
+            "kind": "unknown",
+            "identity": null,
+            "photoSet": false
+          }
+        },
+        {
+          "fn": "identity",
+          "input": {
+            "text": "All"
+          },
+          "expected": {
+            "kind": "unknown",
+            "identity": null,
+            "photoSet": false
+          }
+        },
+        {
+          "fn": "identity",
+          "input": {
+            "text": ""
+          },
+          "expected": {
+            "kind": "unknown",
+            "identity": null,
+            "photoSet": false
+          }
+        },
+        {
+          "fn": "identity",
+          "input": {
+            "text": "a0000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "kind": "unknown",
+            "identity": null,
+            "photoSet": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > identities > a stored widget setting",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "entity",
+          "input": {
+            "id": "all"
+          },
+          "expected": {
+            "kind": "all",
+            "identity": "all"
+          }
+        },
+        {
+          "fn": "entity",
+          "input": {
+            "id": "favorites"
+          },
+          "expected": {
+            "kind": "favorites",
+            "identity": "favorites"
+          }
+        },
+        {
+          "fn": "entity",
+          "input": {
+            "id": "a0000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "kind": "album",
+            "identity": "album:a0000000-0000-4000-8000-000000000001"
+          }
+        },
+        {
+          "fn": "entity",
+          "input": {
+            "id": "album:a0000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "kind": "album",
+            "identity": "album:a0000000-0000-4000-8000-000000000001"
+          }
+        },
+        {
+          "fn": "entity",
+          "input": {
+            "id": "space:50000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "kind": "space",
+            "identity": "space:50000000-0000-4000-8000-000000000001"
+          }
+        },
+        {
+          "fn": "entity",
+          "input": {
+            "id": "space-person:50000000-0000-4000-8000-000000000001:e0000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "kind": "spacePerson",
+            "identity": "space-person:50000000-0000-4000-8000-000000000001:e0000000-0000-4000-8000-000000000001"
+          }
+        },
+        {
+          "fn": "entity",
+          "input": {
+            "id": "foo:bar"
+          },
+          "expected": {
+            "kind": "unknown",
+            "identity": null
+          }
+        },
+        {
+          "fn": "entity",
+          "input": {
+            "id": ""
+          },
+          "expected": {
+            "kind": "unknown",
+            "identity": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > identities > the state of a widget is keyed by kind, source and size",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "stateKey",
+          "input": {
+            "kind": "random",
+            "identity": "album:a0000000-0000-4000-8000-000000000001",
+            "family": "systemLarge"
+          },
+          "expected": {
+            "key": "random|album:a0000000-0000-4000-8000-000000000001|systemLarge"
+          }
+        },
+        {
+          "fn": "stateKey",
+          "input": {
+            "kind": "memories",
+            "identity": "memories",
+            "family": "systemSmall"
+          },
+          "expected": {
+            "key": "memories|memories|systemSmall"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -30,11 +30,15 @@ func withFolder(_ body: (ShelfFolder) async throws -> Void) async throws {
 final class FakeLibrary: ShelfLibrary {
   struct State {
     var albums: [ShelfAlbum] = []
+    /// Nil: the albums, as an app that lists nothing else.
+    var collections: [ShelfCollection]?
+    var account: String?
     var sets: [String: [ShelfCandidate]] = [:]
     var memories: [ShelfCandidate]? = []
     /// As they are now, for a recheck.
     var now: [RemoteId: ShelfCandidate] = [:]
-    var members: [RemoteId: Set<RemoteId>] = [:]
+    /// Of a collection, by its set's name.
+    var members: [String: Set<RemoteId>] = [:]
     var failing: Set<RemoteId> = []
     var fetched: [RemoteId] = []
     var size = (width: 3000, height: 2000)
@@ -48,7 +52,7 @@ final class FakeLibrary: ShelfLibrary {
     state.withLock { state in
       if key == .memories { state.memories = photos } else { state.sets[key.name] = photos }
       for photo in photos { state.now[photo.id] = photo }
-      if case let .album(album) = key { state.members[album, default: []].formUnion(photos.map(\.id)) }
+      if key.source.family != nil { state.members[key.name, default: []].formUnion(photos.map(\.id)) }
     }
   }
 
@@ -56,6 +60,12 @@ final class FakeLibrary: ShelfLibrary {
   var fetched: [RemoteId] { state.withLock { $0.fetched } }
 
   func albums() async throws -> [ShelfAlbum] { state.withLock { $0.albums } }
+
+  func collections() async throws -> [ShelfCollection] {
+    state.withLock { state in state.collections ?? state.albums.map { ShelfCollection(album: $0) } }
+  }
+
+  func account() async throws -> String? { state.withLock { $0.account } }
 
   func random(_ key: ShelfKey, count: Int) async throws -> [ShelfCandidate] {
     state.withLock { Array(($0.sets[key.name] ?? []).prefix(count)) }
@@ -66,7 +76,7 @@ final class FakeLibrary: ShelfLibrary {
   func recheck(_ key: ShelfKey, _ ids: [RemoteId]) async throws -> [ShelfCandidate] {
     state.withLock { state in
       ids.compactMap { id in
-        if case let .album(album) = key, state.members[album]?.contains(id) != true { return nil }
+        if key.source.family != nil, state.members[key.name]?.contains(id) != true { return nil }
         return state.now[id]
       }
     }

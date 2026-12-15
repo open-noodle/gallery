@@ -1,0 +1,213 @@
+import CoreGraphics
+import CoreModel
+import Foundation
+import HomeWidgets
+import Testing
+
+/// The widgets' shared fixtures (`gallery-android/fixtures/widgets`): source identities, what may be shown, the shelf as a widget
+/// reads it, and the timelines it makes. Formats: that folder's README, "Widgets".
+struct WidgetFixtureTests {
+  static let files = ["identities", "rules", "shelf", "plans"]
+
+  struct Replay: @unchecked Sendable, CustomTestStringConvertible {
+    let suite: Fixtures.Suite
+    let `case`: Fixtures.Case
+    var testDescription: String { `case`.id }
+  }
+
+  static let replays: [Replay] = files.flatMap { name in
+    let suite = Fixtures.Suite(json: Fixtures.json("widgets/\(name).json"))
+    return suite.cases.map { Replay(suite: suite, case: $0) }
+  }
+
+  @Test(arguments: replays)
+  func replay(_ replay: Replay) throws {
+    for (at, step) in replay.case.steps.enumerated() {
+      let input = step.input.mapValues { replay.suite.resolve($0) as Any }
+      let got = try Self.run(step.fn, input)
+      #expect(same(got, step.expected), "step \(at) \(step.fn): got \(Self.text(got)), expected \(Self.text(step.expected))")
+    }
+  }
+
+  static func run(_ fn: String, _ input: [String: Any]) throws -> Any {
+    switch fn {
+    case "identity":
+      return source(WidgetSource(identity: input["text"] as! String))
+    case "entity":
+      let found = WidgetSource(entity: input["id"] as! String)
+      return ["kind": kind(found), "identity": (identity(found) as Any?) ?? NSNull()]
+    case "stateKey":
+      let key = WidgetStateKey(kind: input["kind"] as! String, identity: input["identity"] as! String, family: input["family"] as! String)
+      return ["key": key.text]
+    case "allows":
+      let key = try #require(WidgetSource(identity: input["source"] as! String).shelfKey)
+      let allowed = (input["photos"] as! [[String: Any]]).filter { photo in
+        let candidate = ShelfCandidate(
+          id: RemoteId(high: 1, low: 1), isImage: photo["isImage"] as! Bool,
+          visibility: (photo["visibility"] as? String).map { ShelfCandidate.Visibility(rawValue: $0)! },
+          isTrashed: photo["isTrashed"] as! Bool, isOwn: photo["isOwn"] as! Bool, isFavorite: photo["isFavorite"] as! Bool
+        )
+        return ShelfRules.allows(candidate, in: key)
+      }
+      return ["allowed": allowed.map { $0["name"] as! String }]
+    case "read":
+      return try withShelf(input) { shelf($0) }
+    case "plan":
+      return try withShelf(input) { contents in
+        let state = input["state"] as! [String: Any]
+        let widget = WidgetState(
+          seed: (state["seed"] as! NSNumber).uint64Value, start: (state["start"] as! NSNumber).int64Value, offset: state["offset"] as! Int
+        )
+        let now = Date(timeIntervalSince1970: (input["now"] as! NSNumber).doubleValue / 1000)
+        let pixels = CGSize(width: 510, height: 510)
+        let plan: WidgetTimelinePlan
+        if input["kind"] as! String == "memories" {
+          plan = WidgetPlanner.memories(shelf: contents, pixels: pixels, now: now, state: widget)
+        } else {
+          plan = WidgetPlanner.random(
+            (input["choice"] as? String).map(WidgetSource.init(entity:)), showAlbumName: input["showName"] as? Bool ?? false,
+            shelf: contents, pixels: pixels, now: now, state: widget
+          )
+        }
+        return Self.plan(plan)
+      }
+    default:
+      Issue.record("no function \(fn)")
+      return NSNull()
+    }
+  }
+
+  // MARK: What is compared
+
+  static func kind(_ source: WidgetSource) -> String {
+    switch source {
+    case .all: "all"
+    case .favorites: "favorites"
+    case .memories: "memories"
+    case .album: "album"
+    case .space: "space"
+    case .spaces: "spaces"
+    case .person: "person"
+    case .spacePerson: "spacePerson"
+    case .birthdays: "birthdays"
+    case .backup: "backup"
+    case .cleanup: "cleanup"
+    case .feed: "feed"
+    case .place: "place"
+    case .unknown: "unknown"
+    }
+  }
+
+  static func identity(_ source: WidgetSource) -> String? {
+    if case .unknown = source { return nil }
+    return source.identity
+  }
+
+  /// An unknown source has no identity: null.
+  static func source(_ source: WidgetSource) -> [String: Any] {
+    ["kind": kind(source), "identity": (identity(source) as Any?) ?? NSNull(), "photoSet": source.shelfKey != nil]
+  }
+
+  /// A folder with the input's shelf file in it, or none.
+  static func withShelf(_ input: [String: Any], _ body: (ShelfContents) throws -> Any) throws -> Any {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("widget-fixture-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: url) }
+    try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    let file = url.appendingPathComponent("shelf.json")
+    if let shelf = input["shelf"] ?? input["file"], !(shelf is NSNull) {
+      try JSONSerialization.data(withJSONObject: shelf).write(to: file)
+    } else if let text = input["text"] as? String {
+      try Data(text.utf8).write(to: file)
+    }
+    return try body(ShelfFolder(url).contents())
+  }
+
+  static func shelf(_ contents: ShelfContents) -> [String: Any] {
+    switch contents {
+    case .signedOut: return ["state": "signedOut"]
+    case .waiting: return ["state": "waiting"]
+    case let .ready(shelf):
+      var photos: [String: Any] = [:]
+      for set in shelf.sets.values { for one in set.photos { photos[one.id.description] = photo(one) } }
+      var out: [String: Any] = [
+        "state": "ready",
+        "sets": shelf.sets.mapValues { $0.photos.map(\.id.description) },
+        "incomplete": shelf.sets.filter(\.value.isIncomplete).keys.sorted(),
+        "photos": photos,
+        "collections": shelf.collections.map { [$0.identity, $0.name, $0.family.name] },
+        "facts": shelf.facts.mapValues(facts),
+      ]
+      out["account"] = shelf.account
+      out["backup"] = shelf.backup.map(backup)
+      return out
+    }
+  }
+
+  static func photo(_ photo: ShelfPhoto) -> [String: Any] {
+    var out: [String: Any] = ["file": photo.file, "link": photo.link.path]
+    out["caption"] = photo.caption
+    out["takenAt"] = photo.takenAt
+    out["place"] = photo.place
+    out["ownerName"] = photo.ownerName
+    out["memory"] = photo.memory.map { memory -> [String: Any] in
+      var one: [String: Any] = ["id": memory.id.description, "title": memory.title]
+      one["yearsAgo"] = memory.yearsAgo
+      one["count"] = memory.count
+      return one
+    }
+    return out
+  }
+
+  static func facts(_ facts: ShelfFacts) -> [String: Any] {
+    var out: [String: Any] = [:]
+    out["name"] = facts.name
+    out["color"] = facts.color
+    out["count"] = facts.count
+    out["cover"] = facts.cover?.id.description
+    out["newCount"] = facts.newCount
+    out["lastContributor"] = facts.lastContributor.map { who -> [String: Any] in
+      var one: [String: Any] = ["id": who.id.description, "name": who.name]
+      one["color"] = who.color
+      return one
+    }
+    out["lastActivityAt"] = facts.lastActivityAt
+    out["recent"] = facts.recent?.map(\.id.description)
+    out["neverOpened"] = facts.neverOpened
+    out["birthDate"] = facts.birthDate
+    out["addedThisWeek"] = facts.addedThisWeek
+    return out
+  }
+
+  static func backup(_ backup: ShelfBackup) -> [String: Any] {
+    var out: [String: Any] = ["total": backup.total, "done": backup.done, "waiting": backup.waiting, "state": backup.state.name]
+    out["reason"] = backup.reason
+    out["lastUploadAt"] = backup.lastUploadAt
+    return out
+  }
+
+  static func plan(_ plan: WidgetTimelinePlan) -> [String: Any] {
+    let entries = plan.entries.map { entry -> [String: Any] in
+      var out: [String: Any] = ["at": Int64((entry.date.timeIntervalSince1970 * 1000).rounded())]
+      out["photo"] = entry.photo?.id.description
+      out["link"] = entry.photo?.link.path
+      out["caption"] = entry.caption
+      out["message"] = entry.message?.rawValue
+      return out
+    }
+    let reload: String =
+      switch plan.reload {
+      case .atEnd: "atEnd"
+      case .never: "never"
+      case let .after(date): "after \(Int64((date.timeIntervalSince1970 * 1000).rounded()))"
+      }
+    var out: [String: Any] = ["entries": entries, "reload": reload]
+    out["wish"] = plan.wish?.identity
+    return out
+  }
+
+  static func text(_ value: Any?) -> String {
+    guard let value, !(value is NSNull), JSONSerialization.isValidJSONObject(value),
+          let data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]) else { return "\(value ?? "nil")" }
+    return String(decoding: data, as: UTF8.self)
+  }
+}

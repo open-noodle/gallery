@@ -22,6 +22,10 @@ struct FixtureCoverageTests {
     Runner(file: "album_sort/album_sort.json", test: "AlbumSortFixtureTests", functions: ["sortAlbums"], tags: ["native-differs"]),
     Runner(file: "actions/appendix-b.json", test: "SelectionActionFixtureTests", functions: [], tags: []),
     Runner(file: "actions/viewer-eligibility.json", test: "ViewerActionFixtureTests", functions: [], tags: []),
+    Runner(file: "widgets/identities.json", test: "WidgetFixtureTests", functions: ["identity", "entity", "stateKey"], tags: []),
+    Runner(file: "widgets/rules.json", test: "WidgetFixtureTests", functions: ["allows"], tags: []),
+    Runner(file: "widgets/shelf.json", test: "WidgetFixtureTests", functions: ["read"], tags: []),
+    Runner(file: "widgets/plans.json", test: "WidgetFixtureTests", functions: ["plan"], tags: []),
   ]
 
   /// Not run in Swift yet: the slice that will, and the tags it will have to handle. When it does, its line moves to
@@ -115,7 +119,7 @@ struct FixtureCoverageTests {
   @Test func everyCaseOfARunFileIsReached() {
     // The runners take every case of their file, so a case counts unless it has no steps to run or shares its id.
     for runner in Self.runners where !runner.functions.isEmpty {
-      let cases = Fixtures.suite(String(runner.file.split(separator: "/")[0])).cases
+      let cases = Fixtures.Suite(json: Fixtures.json(runner.file)).cases
       #expect(
         !cases.isEmpty && cases.allSatisfy { !$0.steps.isEmpty } && Set(cases.map(\.id)).count == cases.count, "\(runner.file)")
     }
