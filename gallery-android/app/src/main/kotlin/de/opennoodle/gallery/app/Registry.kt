@@ -80,8 +80,8 @@ object Registry {
     rows = core.libraryRows,
     pins = listOf(collectionPins(core.collections.albums, core.collections.spaces)),
     views = collectionsViews(core),
-    // A photo of a pin's mosaic: the viewer over Collections, among the pinned page's photos.
-    openPhoto = { scope, row -> core.viewer?.open(scope, row) },
+    // A photo of a pin's mosaic: the viewer over Collections, among the pinned page's photos, without what only that page offers.
+    openPhoto = { scope, row -> core.viewer?.open(scope, row, aside = true) },
   )
 
   /** The dock's Search searches the page shown, or the Library. */
