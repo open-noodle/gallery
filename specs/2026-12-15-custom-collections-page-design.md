@@ -1,0 +1,581 @@
+# Customizable Collections page (native iOS and Android)
+
+Discussion #1425, part 2. Brainstormed with the owner on 2026-12-15. Branch `feat/1425-custom-collections`, worktree
+`../gallery-1425`. Mockups are in `.superpowers/brainstorm/17142-1797293819/content/` (gitignored, local only).
+
+## Why
+
+On the native apps, the Collections page (the Library tab) is a fixed stack of shelves. The reporter uses Pinned more than
+anything else, yet its tiles are the smallest on the page. They asked to resize, reorder and hide sections the way the
+Filters page already lets you arrange its widgets. The owner went further: every pinned thing should be a widget of its own
+that can be resized and moved.
+
+The owner also asked for two things about how this is built:
+
+- The widget grid becomes **one abstraction that both the Filters page and the Collections page use, with no new bugs on
+  Filters**.
+- **Adding a section later should be easy.**
+
+## Goals
+
+- The Collections page becomes a grid of widgets. It uses the Filters page's grid (4 columns on a phone, more on a wide
+  screen, 2 at accessibility text sizes), the same sizes and the same editor: drag to move, a resize handle, hide, Hidden,
+  Reset layout, undo, and VoiceOver/TalkBack actions.
+- Each section is a widget: Pinned row, Albums, Spaces, quick lists, People, Places, Memories.
+- A pin can leave the Pinned row and become a widget of its own, at any of five sizes. At medium and large it shows a
+  mosaic of its latest photos.
+- **A page the user has never touched looks exactly as it does today.** Every change after that is the user's.
+- Both iOS and Android get it, with the same behaviour and the same stored layout structure.
+- One grid engine per platform, used by both pages. Adding a section is a short, fixed checklist (see "Adding a section").
+
+## Non-goals
+
+- The People icon on a Space page (part 1 of the discussion).
+- The Flutter app and the web app.
+- Syncing the layout across devices or through the server. There is no server change at all.
+- Arranging the plain list of pages (Recently taken, Archive, Trash, Shared links, Partners, Folders, On this device,
+  Cleanup, Backup). It stays a fixed list below the grid.
+- Making iOS and Android agree on whether Albums and Spaces are shown. Each platform keeps its current rule (see Defaults).
+- More than 12 pins (see "Pins and the Pinned row").
+- Replaying `search_layout.json` in the iOS app. It stays `Pending` in `FixtureCoverageTests`.
+
+## Anti-goals
+
+- After the update, the first launch looks different from today. That counts as a failure even if everything else works.
+- A second editor appears and drifts away from the Filters page's editor.
+- Anything changes on the Filters page that a user can see, or `searchLayout` reads or writes differently. Its stored text
+  must stay byte-identical.
+- A pin disappears without warning. Pinning must always land somewhere the user can see.
+- A pin is lost because of something this feature did.
+
+## Approaches considered
+
+1. **Share the Filters grid between both pages (the owner's pick).** The packer, the layout editing rules, the editor and
+   the edit gestures and accessibility become generic over the widget id, and move to modules both features may import.
+   Filters and Collections each describe their widgets to the engine. One editor means one set of edge cases. The cost is
+   that the Filters page is refactored underneath, and its tests must stay green throughout.
+2. Copy the editor into the library feature. Faster to start, but each platform ends up with two editors that drift apart,
+   and every fix has to be made twice.
+3. System reorder lists plus a size menu. Sections can only stack on top of each other, so nothing sits side by side.
+   Rejected, because it cannot put a 2×2 Favorites next to People.
+
+Order of work: iOS first, then Android. One PR covers both at the end, with screenshots and screen recordings of both apps.
+
+## How it works today
+
+### iOS (`gallery-ios/`)
+
+**Collections page**
+- `Sources/FeatureShell/LibraryScreen.swift` draws the `LibraryShelf`s first, then the grouped `LibraryRow` list. The
+  content is capped at `maxWidth: 1100`.
+- `App/Registry.swift:117` (`shelves`) creates the shelves in this order:
+  1. `PinnedRow`
+  2. `AlbumsShelf` (`place: .albums`)
+  3. `SpacesShelf` (`place: .spaces`, only with the `sharedSpaces` capability)
+  4. `QuickTiles`
+  5. `PeopleShelf`
+  6. `PlacesOnShelf`
+  7. `MemoriesShelf`
+
+  A shelf that has a `place` is shown only while the tab bar doesn't show that place (`LibraryShelf.shown`). The check runs
+  on every draw.
+
+**Pins**
+- `Sources/FeatureLibrary/Pins.swift` stores each pin as the JSON text of its `Route` in `AppSettings.libraryPins`. The
+  list belongs to one account (`libraryPinsOf`, `AppSettings.pins(of:)`).
+- At most 12 pins (`Pins.most`). The default is `[.photoList(.favorites)]`. `read` keeps only the first 12.
+- They are saved through `App/LibraryWiring.swift:23` (`setPins`).
+- `PinnedRow` (`Sources/FeatureLibrary/LibraryViews.swift:96`) draws 86 pt squares in a sideways scroller. Each pin has
+  a context menu (Move earlier, Move later, Unpin), and a "+" card at the end opens `PinSheet`.
+
+**Quick lists**
+- `QuickTiles` draws `LibraryModel.quick = [.favorites, .videos, .recentlyAdded]`.
+
+**Long-press menus inside shelves**
+- People faces have their own menu (`FeaturePeople/PeopleViews.swift:500`). Find any other item with a menu of its own
+  while building; the same rule applies to it.
+
+**The Filters engine**
+
+| What | Where |
+|---|---|
+| Widget ids: `SearchWidgetID` is a closed `CaseIterable` enum. The descriptor `SearchWidget` mixes layout facts (`sizes`, `defaultSize`, `introduced`, `name`, `icon`) with search behaviour. `WidgetEntry` is `(SearchWidgetID, WidgetSize)`. | `CoreModel/Search/SearchWidgets.swift` |
+| `WidgetSize` (`tile 1×1`, `strip 2×1`, `small 2×2`, `row 4×1`, `medium 4×2`, `large 4×4`) | same file |
+| `PackedWidget`; `span(columns:)` (the 2-column mapping); `drawnSize`; `SearchLayout` (stored as `{v:1, widgets, hidden, quick}`, with `isNew`, `isReadable`, `isEdited`, `original`); `drawn`, `hiddenIds`, `columns(width:gap:isLargeText:)` (up to 12); `pack` (first-fit); `inPackedOrder` | `CoreModel/Search/SearchLayout.swift` |
+| `arrange`, `move`, `resize`, `nextSize`, `hide`, `restore`, `reset`, the four VoiceOver moves, the quick-bar operations, `GridGeometry` (uniform `pitchY = cell + gap`), `GapChooser`, `resized`, `Autoscroll` | `CoreModel/Search/SearchLayoutEditing.swift` |
+| `LayoutEditor` (`@Observable`; saves on every change; one `UndoManager` step per change) | `FeatureSearch/LayoutEditor.swift` |
+| `HoldTracker`, `FrameTicker`, `EditGestures`, `Jiggle`, `EditBadge`, the `announce` helper | `FeatureSearch/FiltersEditing.swift` |
+| `WidgetGrid` (`Layout`, uniform rows: `cell` high), `WidgetCard`, `EditingWords`, `QuickEditRow`, Hidden and the Reset row | `FeatureSearch/FiltersPage.swift` |
+| `AddRow`, `LimitNote`, `DashedOutline` | `UIDesign/Arranging.swift` (shared already) |
+
+**Module rules** (`gallery-ios/modules.json`, enforced by `swift test`)
+- `UIDesign` may import only `GalleryStrings` and `UIMotion`, not `CoreModel`.
+- `FeatureLibrary` and `FeatureSearch` may not import each other.
+
+**Tests**
+- `Tests/CoreModelTests/SearchLayoutTests.swift`, `SearchLayoutEditingTests.swift` and `SearchWidgetsTests.swift`.
+- `Bench/Drive/FiltersEditTests.swift` and `FiltersPageTests.swift`, run on the simulator through `tools/grid-tests.sh`.
+- Screenshots: `tools/drive.sh`.
+
+### Android (`gallery-android/`)
+
+**Collections page**
+- `feature/library/.../LibraryPage.kt:107` draws, in order: the pinned row; one lead shelf; quick tiles, people, places and
+  memories; then the rows.
+- The lead shelf comes from `leadShelf` in `LibraryOrder.kt`: Albums if the dock lacks it, otherwise Spaces if the dock
+  lacks it, otherwise nothing. It is recomputed on every draw.
+
+**Pins**
+- `Pins.kt`, `PinnedRow.kt` and `PinGroup.kt` mirror iOS.
+- `AppSettings.libraryPins` / `libraryPinsOf` live in `core/api/.../AppSettings.kt`.
+- `Pins.read` keeps only the first `MOST = 12`.
+- Routes are encoded with kotlinx serialization, so pin texts differ from iOS's.
+
+**The Filters engine**
+- `core/rest/.../search/SearchLayout.kt` holds the same model as iOS. It is immutable and returns a copy on each change.
+- `feature/search/.../LayoutEditor.kt` saves on each change. **Undo works only for Hide and Reset, through a toast** (there
+  is no general undo).
+- `FiltersEditing.kt` holds `EditGestures`, `liftingWidgets`, `HideBadge`, `ResizeHandle`, `SizePill`, `LiftedCopy`,
+  `QuickEditRow`, `AddRow`, `LimitNote`, `ResetRow`, `WidgetMenu`, `editFrame`, `EditWords` and `holdForMenu`.
+- `FiltersPage.kt` is the page.
+
+**Module graph** (`build-logic/.../ModuleGraph.kt`, tested)
+- `feature:library` depends on `core:api`, `core:image`, `ui:design`, `ui:motion` and `ui:timeline`, but **not** on
+  `core:rest`. So the engine cannot stay in `core:rest`.
+- `core:model` is pure JVM, and `ui:design` depends on it.
+
+**Tests**
+- `core/rest/src/test/.../search/SearchLayoutTest.kt` and `SearchWidgetsTest.kt`.
+- `SearchLayoutFixtureTest.kt` replays `gallery-android/fixtures/search_layout/search_layout.json`. Its cases are named
+  after the iOS tests.
+- `feature/search/src/test/.../FiltersEditTest.kt`, `LayoutEditorTest.kt` and `FiltersPageTest.kt`.
+- `feature/library/src/test/`.
+
+**Gate** (from `gallery-android/AGENTS.md`)
+- `./gradlew --no-daemon check assembleDebug assembleRelease compileDebugAndroidTestKotlin`
+- `node --test gallery-android/parity/ledger.test.mjs`
+
+## Design
+
+### The widget grid abstraction
+
+One engine per platform. Each page describes its widgets to the engine and draws their contents. The engine never names a
+widget, and neither page knows how the other one works.
+
+**Layer 1: the model (iOS `CoreModel/WidgetGrid/`, Android `core:model` package `...core.model.grid`).** This layer is pure
+and fully covered by unit tests and shared fixtures.
+
+- **`GridWidgetID`**: a string-backed value type. It is not a closed enum, because pin widgets are created at run time.
+  - On iOS, `SearchWidgetID` maps to and from it through `rawValue`.
+  - The ids of collections sections are constants.
+  - A pin's id is `pin:` followed by its pin text, exactly as stored in `libraryPins`.
+- **`GridWidget`** (the layout descriptor). It holds only what the layout needs:
+  - `id`
+  - `sizes` (in order of area)
+  - `defaultSize`
+  - `introduced` (`.shown` or `.hidden`)
+  - `removal`: `.hide` means the widget goes to Hidden; `.remove` means its entry is deleted, which is what unpinning a pin
+    widget does
+  - `name` and `icon` (string key and symbol, for Hidden, the menus and accessibility)
+  - `height(size)`: either `.cells`, meaning `size.rows` grid cells, or `.band`, meaning the full grid width at the height
+    the widget measures itself
+  - Search's `SearchWidget` keeps all its search behaviour and exposes a `GridWidget` (`grid`). Every Filters widget is
+    `.cells` at every size.
+- **`GridCatalogue`**: a lookup `(GridWidgetID) -> GridWidget?`, plus the default entries. An unknown id gives nil: the
+  entry stays stored where it is and is not drawn. This replaces today's `SearchWidgetID(rawValue:) == nil` checks.
+- **`GridLayout`** holds the generic state and rules that today's `SearchLayout` and `SearchLayoutEditing` carry:
+  - state: `widgets: [Entry(id: String, size: String)]`, `hidden`, `isNew`, `isReadable`, `isEdited`, `original`
+  - drawing: `drawn(isShown)`, `hiddenIds`, `drawnSize`
+  - packing: `pack`, `inPackedOrder`
+  - editing: `arrange`, `move`, `resize`, `nextSize`, `hide`, `restore`, `reset(defaults)`, `position`, `moveEarlier`,
+    `moveLater`, `moveToStart`, `moveToEnd`
+  - two new operations: `insert(id, size, at:)`, which places a widget among the drawn ones (used when a pin leaves the
+    row), and `remove(id)`, which deletes an entry (`removal == .remove`)
+
+  Every rule is copied without change: "undrawn entries keep their place after the drawn entry before them", "a size no
+  longer offered is kept until the user resizes", and so on.
+- **Each page's own state wraps `GridLayout`.** It does not extend it.
+  - `SearchLayout` becomes `{ grid: GridLayout, quick: [String] }`, plus its quick-bar operations and its own `read` and
+    `text`. The stored JSON keeps exactly today's keys and order (`hidden`, `quick`, `v`, `widgets`, sorted keys,
+    `withoutEscapingSlashes`), so `searchLayout` is byte-identical.
+  - `CollectionsLayout` is `{ grid: GridLayout, touched: [String] }` (below).
+- **Packing with bands.** The packer stays first-fit over cells. A `.band` widget is placed as a full-width item one row
+  high. Because it needs a whole free row, no cell widget ever shares or crosses its row. `PackedWidget` gains `isBand`.
+  - **Row heights.** The renderer, not the packer, decides how tall each row is: a band row is as tall as the band measures
+    itself, and every other row is `cell`.
+  - **`GridGeometry` changes.** Its uniform `pitchY` becomes `rowTops: [Double]`, built from those heights. Every user of
+    `origin`, `centre`, `landedCentres` and autoscroll goes through `rowTops`.
+  - **The Filters page is unaffected.** It has no bands, so all of its rows are `cell` high and its geometry is
+    numerically identical. A shared fixture case asserts exactly that.
+
+**Layer 2: the editor and its views (iOS new module `UIWidgetGrid`, Android `ui:design` package `...ui.design.grid`).**
+
+- **iOS: a new module.** `UIWidgetGrid` depends on `CoreModel`, `GalleryStrings`, `UIDesign` and `UIMotion`. Add it to
+  `modules.json`, `Package.swift` and `project.yml`. `FeatureSearch` and `FeatureLibrary` both depend on it.
+  `UIDesign` can't be used, because it does not import `CoreModel`.
+- **What moves into Layer 2**, made generic over `GridWidgetID`:
+  - iOS: `LayoutEditor` (`GridEditor`), `HoldTracker`, `FrameTicker`, `EditGestures`, `Jiggle`, `EditBadge`, `WidgetGrid`
+    (now with band rows), the editing accessibility (`EditingWords`), `announce`, the Hidden section, the Reset row and its
+    confirmation, the size menu, the size label and the lifted copy.
+  - Android: `LayoutEditor`, `EditGestures`, `liftingWidgets`, `HideBadge`, `ResizeHandle`, `SizePill`, `LiftedCopy`,
+    `ResetRow`, `WidgetMenu`, `editFrame`, `EditWords` and `holdForMenu`.
+- **`GridEditor` holds the layout through a small adapter**, so each page keeps its own wrapper type:
+  - `get`: returns the `GridLayout`
+  - `set(GridLayout)`: puts the changed `GridLayout` back into the page's wrapper
+  - `save`: persists the wrapper
+
+  This adapter is the only change to how `LayoutEditor` is called.
+- **The grid view is generic.** Its parameters are:
+  - the packed entries
+  - a content closure `(entry, isEditing) -> View`
+  - a menu-items closure `(entry) -> [menu items]`, which the page adds to the engine's own items (Edit, Size ▸, Hide or
+    Remove)
+  - extra accessibility actions per entry
+  - the `isEditing` binding
+
+  Everything else (jiggle, badges, handles, the lift and gap, the size label, autoscroll, Hidden, Reset) is the engine's.
+- **Strings:** today the engine's strings are search keys (`search_edit_hide`, `search_edit_reset_layout`, and so on).
+  Each page passes its own words through a small `GridWords` value. Filters passes exactly today's keys, so its text does
+  not change.
+- **What stays page-specific:**
+  - Filters: `QuickEditRow` and the quick-bar section, the picker sheets, `WidgetCard` and the "Show N photos" button.
+  - Collections: the Pinned row's own lift of a pin, "+ Add" and the dimmed list of pages.
+
+**Layer 3: the pages.** Each page:
+- builds its `GridCatalogue`
+- decides `isShown` (availability)
+- wraps its stored text
+- draws each widget's contents
+
+Nothing else.
+
+#### Not breaking Filters (how the refactor is proven)
+
+Slices 1 and 7 do nothing but the extraction, and they have to show all of the following:
+
+- **Every existing Filters test passes unchanged**, on iOS and on Android:
+  - unit tests
+  - `SearchLayoutFixtureTest`
+  - the Drive and Compose edit tests
+
+  An assertion may be edited only where a type was renamed.
+- **New golden tests for `searchLayout`.** A set of stored texts (the default layout, an edited one, one with unknown ids,
+  damaged text, `v: 2`) goes through read, then a no-op edit, then a real edit, then `text`. The test compares the output
+  with the same texts produced by the code before the refactor, recorded before the move. Bytes must be equal.
+- **Geometry equality.** For layouts without bands, the new `GridGeometry` gives the same origins, centres and
+  `landedCentres` as the old one, for 2, 4, 8 and 12 columns. Record the old values first.
+- **Before and after screenshots of the Filters page** (normal and edit mode, on a phone and an iPad), compared pixel for
+  pixel on the simulator and the emulator.
+- **Mutation check, once:** break `inPackedOrder` and band packing one line at a time, and see a test fail.
+
+### Widgets of the Collections page
+
+| Widget id | Sizes (★ = default, which is today's look) | Height | Contents |
+|---|---|---|---|
+| `pinned` | `row` ★, `medium` | band, both | Row: today's heading, the pins in a sideways scroller and the "+" card. Medium: the same with pin cards about twice the size. It holds every pin that has no widget of its own. |
+| `albums` | `medium` ★, `small`, `large` | medium is a band; small and large are cells | Medium: today's shelf. Small (2×2): the 4 latest albums. Large (4×4): a grid of albums. |
+| `spaces` | `medium` ★, `small`, `large` | as albums | As albums. Present only with the `sharedSpaces` capability. |
+| `quick` | `row` ★ | band | Today's three tiles. It can be hidden but not resized. |
+| `people` | `medium` ★, `small`, `large` | as albums | Small: 4 faces. Large: a grid of faces. |
+| `places` | `medium` ★, `small` | as albums | Small: the map alone. |
+| `memories` | `medium` ★, `small`, `large` | as albums | Small: one memory card. Large: more memories. |
+| `pin:<text>` | `tile`, `strip`, `small`, `medium`, `large` | cells | Tile: the cover with the name over it. Strip and small: the cover, name and count. Medium and large: a mosaic of the latest photos (medium is one large photo plus 4 small ones; large is 3×3), with the name and count over it. |
+
+- **Default sizes are bands, which is how the untouched page stays exactly as it is today.** Each default-size view wraps
+  the current shelf view unchanged, and measures its own height.
+- **Other sizes are cell-sized**, so on a wide screen they can sit side by side.
+- **Wide screens (iPad, tablets):** the column count comes from `columns(width:)`, as on Filters, within the page's existing
+  1100 pt / `MOST_WIDE` cap. A band always spans the full width. A cell widget spans its size's columns.
+
+**Mosaic taps.** A tap anywhere on a tile, strip or small pin opens the pinned page. On medium and large pins, a tap on the
+name strip does the same; what a tap on a photo of the mosaic does is the owner's decision (see "Open questions").
+
+**Mosaic data.**
+- The photos come from the same source the pinned page reads: the local database where that page reads it, otherwise the
+  server.
+- While offline or still loading, the widget shows the cover alone, then the mosaic once the photos arrive. The widget's
+  size doesn't change in between.
+- Caching and how many photos to fetch are up to the builder.
+
+### Stored layout
+
+Stored per device, per account, in `AppSettings`:
+- `libraryLayout` (string) and `libraryLayoutOf` (account id), next to `searchLayout`.
+- They follow the rules of `libraryPinsOf` / `pins(of:)`: another account that signs in sees the default.
+- Format (JSON, sorted keys, written by the same encoder settings as `searchLayout`):
+
+```json
+{ "v": 1,
+  "widgets": [ { "id": "pinned", "size": "row" }, { "id": "pin:<pin text>", "size": "small" } ],
+  "hidden": [ "places" ],
+  "touched": [ "albums" ] }
+```
+
+- **`libraryPins` remains the source of truth for what is pinned** and for the order of pins in the row.
+  - The layout records only which pins have a widget of their own, where, and at what size.
+  - A pin in `libraryPins` without a `pin:` widget sits in the row.
+  - A `pin:` widget whose text is no longer in `libraryPins` is ignored when the layout is read and dropped at the next
+    write.
+  - **Why:** an older app version on the same device (a TestFlight downgrade) still reads `libraryPins` and shows every pin
+    in its row. Nothing is lost.
+- **The pin text is each platform's own.** Pin ids are not compared across platforms (iOS encodes routes with `Codable`,
+  Android with kotlinx serialization, and their person routes differ). Shared fixtures use placeholder pin texts, and
+  each platform's tests add real ones.
+- **Unreadable text** (damaged, or another `v`): the default layout stands in, and the stored text is kept until the user
+  edits the layout. This is the same as `SearchLayout.read`.
+- **Unknown ids** are kept where they are and not drawn.
+- **A section that exists in this version but is missing from the stored text** (for example, added in a later release)
+  follows its `introduced` rule. With `.shown` it is appended at its default size. With `.hidden` it goes to Hidden marked
+  "New".
+
+### Defaults: the untouched page
+
+The default layout is today's page.
+- **iOS:** `pinned`, `albums`, `spaces`, `quick`, `people`, `places`, `memories`, each at ★.
+- **Android:** `pinned`, `albums`, `spaces`, `quick`, `people`, `places`, `memories`, each at ★, in that order (today's
+  `LibraryPage.kt` order with the lead shelf in its place).
+
+**Albums and Spaces against the bar (the `touched` rule).** While `albums` or `spaces` is not in `touched`, whether it
+shows is recomputed on every draw, using that platform's rule from today:
+- iOS: each is shown while the bar does not show its place.
+- Android: only the one `leadShelf` returns is shown.
+
+An untouched one that the rule keeps off the page is neither drawn nor listed in Hidden, exactly as today.
+
+When the user hides, shows or resizes one, it goes into `touched`, and from then on only the layout decides. Reset clears
+`touched`.
+
+**Unavailable widgets.** A widget that is unavailable (`spaces` without the capability) is not drawn and leaves no gap. Its
+stored entry keeps its place.
+
+### Pins and the Pinned row
+
+- **The pin limit stays at 12** (`Pins.most`). Raising it would lose pins on a downgrade, because an older build keeps
+  only the first 12 and writes that shorter list back on its next pin change. More pins is a separate change with a key
+  that older builds do not touch.
+- **Pinning from anywhere** appends to `libraryPins`, as today. That covers an album, person or Space page, the "+" card,
+  and "+ Add" in edit mode. The new pin lands at the end of the row.
+- **If `pinned` is hidden**, a new pin is inserted as a `tile` widget at the start of the grid instead, so it is never
+  invisible.
+- **Leaving the row.** In edit mode, each pin in the row can be lifted on its own.
+  - Dropping it on the grid outside the row inserts a `pin:` widget at `tile` size at the gap's position (`insert`).
+  - Dropping a pin widget onto the row removes its widget, so the pin sits in the row again. It is moved within
+    `libraryPins` to the drop position.
+  - The same moves exist as menu items and accessibility actions: "Place on page" on a pin in the row, and "Put back in
+    Pinned row" on a pin widget.
+- **An empty row** (every pin has a widget, or there are no pins) is not drawn outside edit mode. In edit mode it stays as
+  an empty drop zone titled "Pinned", so pins can go back.
+- **Unpinning** (the menu, or **–** on a pin widget) removes the pin from `libraryPins` and its widget from the layout.
+  Unpinning goes through the existing `LibraryModel.unpin`.
+- **The row's "Move earlier" / "Move later" menu items are removed.** Dragging inside the row reorders `libraryPins`.
+  Accessibility keeps the move actions.
+- **Read-only mode** keeps today's rule (`isReadOnly` hides the "+" and the pin editing).
+
+### Editing
+
+The engine's editor, as on the Filters page:
+
+- **Entering edit mode:**
+  - an Edit button in the toolbar, next to the avatar
+  - "Edit page" in any widget menu
+- **Long press outside edit mode:**
+  - On a widget's background or header, it opens the widget menu: Edit page, Size ▸, then Hide (sections) or Unpin (pin
+    widgets).
+  - On an item that already has its own menu (a face in People, a pin in the row), it opens that item's menu, which
+    gains "Edit page" as its last entry. The inner menu wins because it existed first and holds actions people use (rename a
+    person).
+  - A pin widget has no inner items, so the whole widget opens the widget menu.
+- **In edit mode:**
+  - Widgets jiggle, and the contents inside them do nothing.
+  - Drag to move. The corner handle steps through the allowed sizes.
+  - **–** hides a section or unpins a pin.
+  - "+ Add" in the toolbar opens `PinSheet`.
+  - Below the grid: Hidden (tap an item to show it) and Reset layout (with a confirmation).
+  - The list of pages stays visible, dimmed and inert.
+  - Done, Escape, or a tap on empty space leaves edit mode.
+- **Saving and undo:** every change is saved at once. Undo is each platform's Filters undo: on iOS, a shake or a
+  three-finger swipe undoes each step; on Android, Undo is offered in a toast after Hide and Reset.
+- **Reset layout** restores the default layout and clears `touched`. It unpins nothing: every pin goes back into the row.
+- **Accessibility in edit mode:** each widget is one element with its name and size. Its actions are move earlier, later,
+  to start and to end, the size adjustment, and Hide or Unpin. Pins also get "Place on page" or "Put back in Pinned row".
+  The announcements are the engine's ("Albums, position 3 of 8").
+
+### Adding a section later
+
+A new section is exactly these things:
+
+1. An id constant, plus an entry in `CollectionsCatalogue`: sizes, default size, the height per size, `introduced`
+   (`.hidden` makes it appear in Hidden marked "New" for existing users), name and icon.
+2. A view per size: a closure registered in the app's `Registry`, as shelves are registered today. It is registered once
+   per platform, so `FeatureLibrary` never imports the feature that draws the section.
+3. An availability rule if it depends on the server (`isShown`).
+4. Its strings in `i18n/gallery/en.json` and the nine locales.
+5. A case in the shared `collections_layout` fixture, saying where it appears for a new user and for an existing one.
+
+Nothing else changes: the engine, the editor, the stored format, Hidden, Reset and accessibility all come from the
+catalogue. A test iterates the catalogue and checks each section has a view registered for every size it offers, a name and
+an icon, and that a stored text without it reads correctly. That test fails at step 2 if the section is half-added.
+
+A new widget for the Filters page is likewise unchanged from today: `SearchWidget` plus its views.
+
+### Shared fixtures
+
+Both platforms replay two new suites, in the format of `gallery-android/fixtures/README.md`:
+- `gallery-android/fixtures/widget_grid/widget_grid.json`, the engine:
+  - packing, including bands and holes
+  - `inPackedOrder`
+  - every editing operation, including `insert` and `remove`
+  - the 2-column mapping
+  - `drawnSize`
+  - `rowTops` geometry
+  - the old-equals-new geometry cases for layouts without bands
+- `gallery-android/fixtures/collections_layout/collections_layout.json`, the page's rules:
+  - defaults, `touched` and the bar rule for each platform (tagged `native-differs`)
+  - `introduced`, unreadable text and unknown ids
+  - pins in the row versus on the grid
+  - a pin inserted while the row is hidden
+  - Reset
+  - account scoping
+
+Cases are written from the iOS tests first (as the search suites were). Android replays them in slices 7 and 8. Register
+both in iOS `FixtureCoverageTests` and in Android's `Suites.kt`.
+
+### Strings
+
+- New strings go in `i18n/gallery/en.json` and the nine maintained locales (`de fr it nl pl es ru zh_Hans zh_Hant`).
+- Where the meaning is the same, Collections reuses today's keys: `edit`, `done`, `size`, `search_edit_hide`,
+  `search_edit_hidden`, `search_edit_reset_layout*`, `search_edit_move_to_start` and `_end`, `library_move_earlier` and
+  `_later`, `search_edit_position`, `search_edit_new`, the size names, and `library_unpin`.
+- Likely new keys: "Edit page", "Place on page", "Put back in Pinned row", and "Reset this page's layout?" if the Filters
+  wording names filters.
+
+### Compatibility
+
+- **Server:** there is no server change. Stock Immich, older servers and newer servers see nothing new.
+- **App downgrade:** the older build ignores and keeps `libraryLayout`, and shows every pin in its row.
+- **Pin texts:** they are unchanged, so no migration is needed.
+
+## Open questions for the owner
+
+- What does a tap on a photo in a pin's mosaic do, and where does Back go? (Asked in the hand-over message.)
+
+## Slices
+
+Each slice commits to `feat/1425-custom-collections`. There is **no PR per slice**: one PR for both apps opens after
+slice 11. Each slice still ends with its platform's full gate green and its end-to-end test.
+
+**Gates**
+- iOS: `swift test --manifest-cache none --no-parallel` (which includes the module-graph and source rules), plus the
+  simulator screen tests the slice touched (`tools/grid-tests.sh`), as `gallery-ios/README.md` describes.
+- Android: the gate listed in "How it works today", from `gallery-android/AGENTS.md`.
+- i18n: `node i18n/gallery/merge.mjs --check`, plus prettier on `i18n/`.
+
+### iOS
+
+**1. Extract the grid engine (iOS).** Layers 1 and 2 as above, with the Filters page moved onto them, band packing,
+`rowTops`, `insert` and `remove`, and the new module `UIWidgetGrid`. Collections does not use it yet.
+- Behaviours: everything under "Not breaking Filters".
+- Order of work: record the golden `searchLayout` texts, the geometry values and the screenshots **before** moving
+  anything. Then move the code. Then compare.
+- E2E: `Bench/Drive/FiltersEditTests` and `FiltersPageTests` on the simulator, unchanged.
+
+**2. Collections layout model (iOS).** `CollectionsLayout` and `CollectionsCatalogue` in `FeatureLibrary`. This is a pure
+model with no UI. It covers:
+- reading and writing the layout
+- the defaults
+- `touched` and the bar rule
+- availability
+- pins in the row versus on the grid
+- the rule for a pin added while the row is hidden
+- unknown ids and unreadable text
+- `introduced`
+- account scoping (`libraryLayoutOf`)
+
+Also write the `collections_layout` fixture cases.
+- Behaviours: each rule in "Stored layout", "Defaults" and "Pins and the Pinned row", as Given/When/Then.
+- E2E: save through `AppSettings`, reload, and get the same layout. Old settings with 12 pins and no layout read as
+  today's page.
+
+**3. The page draws from the layout (iOS).** `LibraryScreen` draws the generic grid from `CollectionsLayout`. Sections at ★
+wrap today's shelf views. No editing yet. The shelves registered in `Registry.swift` become catalogue views.
+- Behaviours: the untouched page equals today's.
+- Test: screenshots of Collections on the simulator before (from `main`) and after, with the same fixtures and on an
+  iPhone and an iPad, are equal. Any difference fails the slice.
+- E2E: a Drive test opens Collections with pins, albums and spaces from the test server.
+
+**4. Section sizes (iOS).** Small and large for albums, spaces, people and memories; small for places; medium for the
+Pinned row.
+- E2E: a Drive test sets a stored layout with every size, takes screenshots, and opens one item from each section.
+
+**5. Pin widgets and mosaics (iOS).** `pin:` widgets at all five sizes, the mosaic data rule, taps as decided, and the
+cover as the offline fallback.
+- E2E: a Drive test with a pinned album at medium: tap a photo, and check the owner's decided behaviour.
+
+**6. Edit mode (iOS).**
+- Covers: Edit, the menus (including "Edit page" in inner menus), drag, resize, –, Hidden, Reset, "+ Add", undo, a pin
+  dragged out of the row and back, "Place on page" and "Put back in Pinned row", accessibility, read-only mode, and the
+  dimmed list.
+- E2E: a Drive test:
+  1. Enter edit mode.
+  2. Drag Favorites out of the row and resize it to small.
+  3. Hide Places.
+  4. Relaunch the app: the layout is kept.
+  5. Reset: today's page is back and Favorites is in the row again.
+
+### Android
+
+**7. Extract the grid engine (Android).**
+- As slice 1, into `core:model` (`...core.model.grid`) and `ui:design` (`...ui.design.grid`). `SearchLayout` in `core:rest`
+  becomes the wrapper.
+- `SearchLayoutFixtureTest` must stay green throughout.
+- Replay `widget_grid.json`.
+
+**8. Collections layout model (Android).** As slice 2. Replay `collections_layout.json`, including the Android `leadShelf`
+cases.
+
+**9. The page draws from the layout (Android).** As slice 3, with before and after screenshots on a phone and a tablet
+emulator.
+
+**10. Sizes, pin widgets, mosaics and edit mode (Android).** Slices 4 to 6 for Android. TalkBack actions mirror VoiceOver's.
+
+### Finish
+
+**11. Screenshots, recordings, PR.**
+- **Screenshots of each app**, on the simulator and the emulator:
+  - the untouched page
+  - an arranged page (like the mockup)
+  - edit mode
+  - a pin at each size
+  - Hidden
+  - the Filters page before and after (to show it is unchanged)
+- **One screen recording per app:**
+  1. Enter edit mode.
+  2. Drag a pin out of the row and resize it.
+  3. Move People.
+  4. Hide Places.
+  5. Done.
+- **One PR for both apps**, linking discussion #1425. The body carries:
+  - the media
+  - the compatibility notes
+  - the Filters non-regression evidence (goldens, geometry, screenshots)
+  - the "Adding a section" checklist
+  - whether upstream files were touched (none expected: everything is under `gallery-ios/`, `gallery-android/` and
+    `i18n/gallery/`)
+- Media are recorded against `tools/testserver.sh` servers, never against a real account.
+
+## Builder's calls (made in this spec, the owner may revise)
+
+- **Pin limit stays 12.** Raising it would lose pins on a downgrade.
+- **Inner item menus win over the widget menu**, and gain "Edit page".
+- **Non-default sizes of sections are cell-sized**, so they sit side by side on wide screens. Default sizes are
+  full-width bands.
+- **Android keeps `leadShelf`** for untouched Albums and Spaces, recomputed each draw, the same as iOS keeps its own rule.
+- **Pin texts are platform-specific.** Fixtures use placeholders.
+- **The iOS engine goes in a new `UIWidgetGrid` module**, because `UIDesign` cannot import `CoreModel`.
+
+## Left to the builder
+
+- The exact card size of the Pinned row at medium ("about twice"), and the mosaic thumbnail sizes.
+- Mosaic caching and how many photos to fetch.
+- The type names inside the engine, as long as the layers and boundaries above hold.
+- Whether Hidden and Reset sit inside the scroll view, as on Filters (the default), or elsewhere.
