@@ -73,7 +73,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case .language: "globe"
     case .notifications: "bell"
     case .syncStatus: "arrow.triangle.2.circlepath"
-    case .networking: "network"
+    case .networking: "wifi"
     case .advanced: "wrench.and.screwdriver"
     case .whatsNew: "sparkles"
     case .logs: "doc.text"
