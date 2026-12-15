@@ -53,6 +53,15 @@ enum Said {
     }
   }
 
+  /// The start of a day as its day and abbreviated month, "22 Dec"; with `weekday`, "Tue 22 Dec".
+  static func date(_ at: Int64, weekday: Bool = false) -> String {
+    var calendar = Calendar.autoupdatingCurrent
+    calendar.locale = Shelves.locale
+    let date = Date(timeIntervalSince1970: Double(at) / 1000)
+    let style = Date.FormatStyle(locale: Shelves.locale, calendar: calendar).day().month(.abbreviated)
+    return date.formatted(weekday ? style.weekday(.abbreviated) : style)
+  }
+
   private static func split(_ saying: WidgetSaying) -> (String, Date?, Int64?) {
     if let said = saying.said { return (said, nil, nil) }
     guard let name = saying.key, let key = S.named(name) else { return (saying.key ?? "", nil, nil) }
@@ -72,6 +81,7 @@ enum Said {
         calendar.locale = Shelves.locale
         let date = Date(timeIntervalSince1970: Double(at) / 1000)
         return .text(date.formatted(Date.FormatStyle(locale: Shelves.locale, calendar: calendar).weekday(.wide)))
+      case let .date(at): return .text(Self.date(at))
       }
     }
     return (strings.text(key, arguments), time, day)

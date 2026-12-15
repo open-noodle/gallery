@@ -7,7 +7,7 @@ import Testing
 /// The widgets' shared fixtures (`gallery-android/fixtures/widgets`): source identities, what may be shown, the shelf as a widget
 /// reads it, and the timelines it makes. Formats: that folder's README, "Widgets".
 struct WidgetFixtureTests {
-  static let files = ["identities", "rules", "shelf", "plans", "frame", "memories", "pulse", "backup", "mosaic", "person"]
+  static let files = ["identities", "rules", "shelf", "plans", "frame", "memories", "pulse", "backup", "mosaic", "person", "birthdays"]
 
   struct Replay: @unchecked Sendable, CustomTestStringConvertible {
     let suite: Fixtures.Suite
@@ -115,6 +115,15 @@ struct WidgetFixtureTests {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: input["zone"] as! String)!
         return Self.person(WidgetPlanner.person(
+          (input["choice"] as? String).map(WidgetSource.init(identity:)), family: input["family"] as! String, shelf: contents,
+          now: date(input["now"]), calendar: calendar
+        ))
+      }
+    case "birthdays":
+      return try withShelf(input) { contents in
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: input["zone"] as! String)!
+        return Self.birthdays(WidgetPlanner.birthdays(
           (input["choice"] as? String).map(WidgetSource.init(identity:)), family: input["family"] as! String, shelf: contents,
           now: date(input["now"]), calendar: calendar
         ))
@@ -308,6 +317,7 @@ struct WidgetFixtureTests {
         case let .time(at): ["at": at]
         case let .day(at): ["day": at]
         case let .weekday(at): ["weekday": at]
+        case let .date(at): ["date": at]
         }
       }
     }
@@ -427,6 +437,40 @@ struct WidgetFixtureTests {
       out["birthday"] = one
     }
     out["next"] = plan.next.map { Int64(($0.timeIntervalSince1970 * 1000).rounded()) }
+    return out
+  }
+
+  static func birthdays(_ plan: BirthdaysPlan) -> [String: Any] {
+    var out: [String: Any] = ["reload": reload(plan.reload)]
+    out["wish"] = plan.wish?.identity
+    if let message = plan.message {
+      out["message"] = message.rawValue
+      return out
+    }
+    func ms(_ date: Date) -> Int64 { Int64((date.timeIntervalSince1970 * 1000).rounded()) }
+    out["quiet"] = plan.quiet
+    out["link"] = plan.link?.path
+    out["next"] = plan.next.map(ms)
+    out["relevance"] = plan.relevance.map { Double($0) }
+    out["header"] = plan.header.map(said)
+    out["title"] = plan.title.map(said)
+    out["subtitle"] = plan.subtitle.map(said)
+    out["detail"] = plan.detail.map(said)
+    out["today"] = plan.today.map(ms)
+    out["more"] = plan.more.map(said)
+    out["inline"] = plan.inline.map(said)
+    if !plan.rows.isEmpty {
+      out["rows"] = plan.rows.map { row -> [String: Any] in
+        var one: [String: Any] = [
+          "identity": row.identity, "name": row.name, "title": said(row.title), "day": ms(row.day), "link": row.link.path,
+        ]
+        one["when"] = row.when?.rawValue
+        one["face"] = row.face
+        one["spaceName"] = row.spaceName
+        if row.isPet { one["isPet"] = true }
+        return one
+      }
+    }
     return out
   }
 
