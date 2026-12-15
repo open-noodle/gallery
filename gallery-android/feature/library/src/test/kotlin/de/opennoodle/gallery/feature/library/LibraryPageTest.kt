@@ -775,4 +775,33 @@ class LibraryPageTest {
     compose.waitForIdle()
     compose.onNodeWithTag("collections-size-label").assertDoesNotExist()
   }
+
+  /**
+   * Given Favorites at small in edit mode, when a finger comes down 12 dp in and up from its handle's touch square and drags, then the
+   * handle takes it and the size label shows (#1425; iOS `HandleReach`).
+   */
+  @Test
+  fun `a handle takes a touch a little in from its square`() {
+    everything()
+    val favorites = CollectionsWidgetId.Section(CollectionsSection.Favorites)
+    model.setLayout(model.layout.value.resize(favorites, WidgetSize.Small, model.layoutContext(host.tabs, null)))
+    show()
+    scrollTo("collections-edit")
+    compose.onNodeWithTag("collections-edit").performClick()
+    compose.waitForIdle()
+    val square = compose.onNodeWithTag("resize-favorites").getBoundsInRoot()
+    val start = androidx.compose.ui.geometry.Offset(square.left.value - 12f, square.top.value - 12f)
+    compose.mainClock.autoAdvance = false
+    val root = compose.onAllNodes(androidx.compose.ui.test.isRoot()).onFirst()
+    root.performTouchInput { down(start) }
+    for (i in 1..12) {
+      root.performTouchInput { moveTo(start + androidx.compose.ui.geometry.Offset(12f * i, 10f * i)) }
+      compose.mainClock.advanceTimeBy(32)
+    }
+    compose.onNodeWithTag("collections-size-label").assertExists()
+    root.performTouchInput { up() }
+    compose.mainClock.advanceTimeBy(500)
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+  }
 }

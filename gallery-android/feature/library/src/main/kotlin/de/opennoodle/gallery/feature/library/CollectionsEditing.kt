@@ -228,7 +228,14 @@ private fun androidx.compose.foundation.layout.BoxScope.Decorations(
   if (!on) return
   Box(Modifier.align(Alignment.TopStart).offset((-20).dp, (-20).dp)) { HideBadge(name, id, words) { remove(id) } }
   if (id.grid.sizes.size > 1) {
-    Box(Modifier.align(Alignment.BottomEnd).offset(16.dp, 16.dp)) { ResizeHandle(gestures, entry, columns, words) { editor.resize(id, it) } }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.matchParentSize()) {
+      // The widget in the handle's square: that square stands 32 in from its bottom end corner.
+      val corner = 32.dp
+      val frame = androidx.compose.ui.unit.DpRect(corner - maxWidth, corner - maxHeight, corner, corner)
+      Box(Modifier.align(Alignment.BottomEnd).offset(16.dp, 16.dp)) {
+        ResizeHandle(gestures, entry, columns, words, frame, CollectionsGridNumbers.GAP) { editor.resize(id, it) }
+      }
+    }
   }
 }
 
