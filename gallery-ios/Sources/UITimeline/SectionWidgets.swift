@@ -1,4 +1,5 @@
 #if canImport(UIKit)
+import CoreModel
 import GalleryStrings
 import SwiftUI
 import UIDesign
@@ -65,8 +66,8 @@ struct SectionCardTitle: View {
   }
 }
 
-/// A section as a mosaic of its first covers, two by two, edge to edge, with its name over them: each cover opens what it
-/// is, the name opens all of it. Fewer than four leave their places empty.
+/// A section as a mosaic of its first covers, edge to edge, with its name over them: each cover opens what it is, the name
+/// opens all of it. Four make two by two; fewer share the whole of it (`TileFit`), so none is left an empty place.
 public struct CoverMosaic<Tile: View>: View {
   private let title: String
   private let more: () -> Void
@@ -82,17 +83,12 @@ public struct CoverMosaic<Tile: View>: View {
   }
 
   public var body: some View {
-    Grid(horizontalSpacing: 2, verticalSpacing: 2) {
-      ForEach(0..<2, id: \.self) { row in
-        GridRow {
-          ForEach(0..<2, id: \.self) { column in
-            let i = row * 2 + column
-            if i < count {
-              tile(i).frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
-            } else {
-              Rectangle().fill(.quaternary).frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityHidden(true)
-            }
-          }
+    Group {
+      if count == 0 {
+        Rectangle().fill(.quaternary).accessibilityHidden(true)
+      } else {
+        WidgetTiles(count: count, columns: 2, rows: 2, spacing: 2, aspect: 4.0 / 3, stretch: true) { i, _ in
+          tile(i).clipped()
         }
       }
     }
@@ -124,35 +120,48 @@ public struct CoverMosaic<Tile: View>: View {
   @Environment(\.strings) private var tr
 }
 
-/// A card's contents in `columns` by `rows` equal places that fill it: `tile(i)` for each of the first `count`, the rest left
-/// empty, so a section with few items keeps the same places.
+/// A card's contents in at most `columns` by `rows` places that fill it: `tile(i, size)` for each of the first `count`.
+/// Fewer items take fewer, larger places (`TileFit`). Kept to their `aspect` (faces), a short last row is centred; stretched
+/// (covers), its items share the whole row.
 public struct WidgetTiles<Tile: View>: View {
   private let count: Int
   private let columns: Int
   private let rows: Int
   private let spacing: CGFloat
-  private let tile: (Int) -> Tile
+  private let aspect: Double
+  private let stretch: Bool
+  private let tile: (Int, CGSize) -> Tile
 
-  public init(count: Int, columns: Int, rows: Int, spacing: CGFloat = 8, @ViewBuilder tile: @escaping (Int) -> Tile) {
+  public init(
+    count: Int, columns: Int, rows: Int, spacing: CGFloat = 8, aspect: Double, stretch: Bool,
+    @ViewBuilder tile: @escaping (Int, CGSize) -> Tile
+  ) {
     self.count = count
     self.columns = columns
     self.rows = rows
     self.spacing = spacing
+    self.aspect = aspect
+    self.stretch = stretch
     self.tile = tile
   }
 
   public var body: some View {
-    Grid(horizontalSpacing: spacing, verticalSpacing: spacing) {
-      ForEach(0..<rows, id: \.self) { row in
-        GridRow {
-          ForEach(0..<columns, id: \.self) { column in
-            let i = row * columns + column
-            if i < count {
-              tile(i).frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-              Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityHidden(true)
+    GeometryReader { room in
+      let lines = TileFit.rows(
+        count: count, maxColumns: columns, maxRows: rows, width: room.size.width, height: room.size.height,
+        gap: spacing, aspect: aspect, stretch: stretch)
+      let across = lines.max() ?? 1
+      let height = (room.size.height - CGFloat(max(lines.count - 1, 0)) * spacing) / CGFloat(max(lines.count, 1))
+      VStack(spacing: spacing) {
+        ForEach(Array(lines.enumerated()), id: \.offset) { line, k in
+          let first = lines.prefix(line).reduce(0, +)
+          let width = (room.size.width - CGFloat((stretch ? k : across) - 1) * spacing) / CGFloat(stretch ? k : across)
+          HStack(spacing: spacing) {
+            ForEach(first..<(first + k), id: \.self) { i in
+              tile(i, CGSize(width: width, height: height)).frame(width: width, height: height)
             }
           }
+          .frame(maxWidth: .infinity)
         }
       }
     }

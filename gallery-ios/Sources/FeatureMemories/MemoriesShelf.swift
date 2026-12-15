@@ -3,6 +3,7 @@ import CoreModel
 import GalleryStrings
 import SwiftUI
 import UIDesign
+import UIMotion
 import UITimeline
 
 /// Today's memories as a shelf of the Library: the lane of the Photos tab, and the way to all of them. Nothing while
@@ -50,10 +51,14 @@ public struct MemoriesWidget: View {
   public var body: some View {
     Group {
       if size == .small, !model.lane.isEmpty {
-        Cards(model: model, columns: 1, rows: 1)
+        Cards(model: model, count: 1, columns: 1, rows: 1)
       } else {
         SectionCard(tr(S.memories), symbol: "clock.arrow.circlepath", more: all) {
-          if model.lane.isEmpty { SectionEmpty("clock.arrow.circlepath") } else { Cards(model: model, columns: 2, rows: 2) }
+          if model.lane.isEmpty {
+            SectionEmpty("clock.arrow.circlepath")
+          } else {
+            Cards(model: model, count: min(model.lane.count, 4), columns: 2, rows: 2)
+          }
         }
       }
     }
@@ -62,14 +67,30 @@ public struct MemoriesWidget: View {
     .accessibilityIdentifier("memories-widget")
   }
 
-  private struct Cards: UIViewRepresentable {
+  /// The first `count` memories in at most `columns` × `rows` cards that fill the room: fewer take fewer, larger cards
+  /// (`TileFit`), as tall as a lane's card is to its width where they can be.
+  private struct Cards: View {
     let model: MemoriesModel
+    let count: Int
     let columns: Int
     let rows: Int
-    func makeUIView(context: Context) -> MemoryLaneView {
-      MemoryLaneView(model, columns: columns, rows: rows, gap: 8, corner: rows == 1 ? Corner.large : Corner.medium)
+
+    var body: some View {
+      GeometryReader { room in
+        let lines = TileFit.rows(
+          count: count, maxColumns: columns, maxRows: rows, width: room.size.width, height: room.size.height, gap: 8,
+          aspect: MemoryShape.card / (MemoryShape.laneHeight - MemoryShape.cardBelow), stretch: true)
+        Lane(model: model, rows: lines, corner: rows == 1 ? Corner.large : Corner.medium)
+      }
     }
-    func updateUIView(_ view: MemoryLaneView, context: Context) {}
+  }
+
+  private struct Lane: UIViewRepresentable {
+    let model: MemoriesModel
+    let rows: [Int]
+    let corner: CGFloat
+    func makeUIView(context: Context) -> MemoryLaneView { MemoryLaneView(model, rows: rows, gap: 8, corner: corner) }
+    func updateUIView(_ view: MemoryLaneView, context: Context) { view.setRows(rows) }
   }
 }
 #endif

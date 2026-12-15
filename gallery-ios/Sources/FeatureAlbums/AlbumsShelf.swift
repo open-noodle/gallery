@@ -77,7 +77,7 @@ public struct AlbumsWidget: View {
           if shown.isEmpty {
             SectionEmpty("rectangle.stack")
           } else {
-            WidgetTiles(count: shown.count, columns: 3, rows: 2) { i in
+            WidgetTiles(count: shown.count, columns: 3, rows: 2, aspect: 4.0 / 3, stretch: true) { i, _ in
               cover(shown[i]) {
                 Captioned(thumbs: albums.pictures.thumbs, cover: shown[i].cover, color: shown[i].coverColor, title: shown[i].name)
               }

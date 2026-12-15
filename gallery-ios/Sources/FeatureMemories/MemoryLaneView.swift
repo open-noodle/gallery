@@ -18,13 +18,12 @@ public final class MemoryLaneView: UIView, UIScrollViewDelegate, MemoryPlaces {
   private let open: ([Memory], Int, any MemoryPlaces) -> Void
   private var isPlaced = false
   private var emptied: RemoteId?
-  /// Laid out as a fixed grid of cards that fill it, the first `columns` × `rows` memories, instead of a lane: the Collections
-  /// page's Memories widget (#1425).
+  /// Laid out as rows of cards that fill it, the first memories (each row's count in `rows`), instead of a lane: the
+  /// Collections page's Memories widget (#1425).
   private var tiles: Tiles?
 
-  struct Tiles {
-    let columns: Int
-    let rows: Int
+  struct Tiles: Equatable {
+    var rows: [Int]
     let gap: CGFloat
     let corner: CGFloat
   }
@@ -37,10 +36,11 @@ public final class MemoryLaneView: UIView, UIScrollViewDelegate, MemoryPlaces {
     follow(model)
   }
 
-  /// The first `columns` × `rows` memories as cards that fill it, `gap` apart, with corners of `corner`: no lane to scroll.
-  public convenience init(_ model: MemoriesModel, columns: Int, rows: Int, gap: CGFloat, corner: CGFloat) {
+  /// The first memories as rows of cards that fill it (`rows`: how many each row holds), `gap` apart, with corners of
+  /// `corner`: no lane to scroll.
+  public convenience init(_ model: MemoriesModel, rows: [Int], gap: CGFloat, corner: CGFloat) {
     self.init(model)
-    tiles = Tiles(columns: columns, rows: rows, gap: gap, corner: corner)
+    tiles = Tiles(rows: rows, gap: gap, corner: corner)
     scroll.isScrollEnabled = false
     scroll.clipsToBounds = true
     set(list, force: true)
@@ -135,22 +135,35 @@ public final class MemoryLaneView: UIView, UIScrollViewDelegate, MemoryPlaces {
     drift()
   }
 
-  /// The grid of `tiles`: each of the first cards in its place, the rest away.
+  /// How many cards each row holds, as the widget's room changes.
+  public func setRows(_ rows: [Int]) {
+    guard let tiles, tiles.rows != rows else { return }
+    self.tiles?.rows = rows
+    setNeedsLayout()
+  }
+
+  /// The rows of `tiles`: each of the first cards in its place, sharing its row's width, the rest away.
   private func placeTiles(_ tiles: Tiles) {
     scroll.contentSize = bounds.size
     scroll.contentOffset = .zero
-    let width = (bounds.width - CGFloat(tiles.columns - 1) * tiles.gap) / CGFloat(tiles.columns)
-    let height = (bounds.height - CGFloat(tiles.rows - 1) * tiles.gap) / CGFloat(tiles.rows)
-    for (index, card) in cards.enumerated() {
-      card.isHidden = index >= tiles.columns * tiles.rows
-      let column = index % tiles.columns, row = index / tiles.columns
-      let x = CGFloat(column) * (width + tiles.gap)
-      let frame = CGRect(
-        x: isRightToLeft ? bounds.width - x - width : x, y: CGFloat(row) * (height + tiles.gap), width: width, height: height)
-      card.bounds.size = frame.size
-      card.center = CGPoint(x: frame.midX, y: frame.midY)
-      card.drift = 0
+    let lines = max(tiles.rows.count, 1)
+    let height = (bounds.height - CGFloat(lines - 1) * tiles.gap) / CGFloat(lines)
+    var index = 0
+    for (row, count) in tiles.rows.enumerated() {
+      let width = (bounds.width - CGFloat(count - 1) * tiles.gap) / CGFloat(count)
+      for column in 0..<count where index < cards.count {
+        let x = CGFloat(column) * (width + tiles.gap)
+        let frame = CGRect(
+          x: isRightToLeft ? bounds.width - x - width : x, y: CGFloat(row) * (height + tiles.gap), width: width, height: height)
+        let card = cards[index]
+        card.isHidden = false
+        card.bounds.size = frame.size
+        card.center = CGPoint(x: frame.midX, y: frame.midY)
+        card.drift = 0
+        index += 1
+      }
     }
+    for card in cards[min(index, cards.count)...] { card.isHidden = true }
     isPlaced = bounds.width > 0
   }
 

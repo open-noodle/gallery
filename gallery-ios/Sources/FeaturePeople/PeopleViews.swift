@@ -429,8 +429,9 @@ public struct PeopleShelf: View {
   }
 }
 
-/// People on the Collections page at a size that is cells of its grid (#1425): small, four faces; large, twelve with their
-/// names. The shelf's people, in its order; each face opens its person, the name opens the page.
+/// People on the Collections page at a size that is cells of its grid (#1425): small, up to four faces; large, up to twelve
+/// with their names, fewer growing larger. The shelf's people, in its order; each face opens its person, the name opens the
+/// page.
 public struct PeopleWidget: View {
   let model: PeopleModel
   let size: WidgetSize
@@ -450,15 +451,12 @@ public struct PeopleWidget: View {
       if people.isEmpty {
         SectionEmpty("person.crop.circle")
       } else {
-        GeometryReader { room in
-          let named = size != .small, gap: CGFloat = named ? 8 : 6
-          // As large as fits its place, a line under it where the name goes.
-          let side = max(0, min(
-            (room.size.width - CGFloat(columns - 1) * gap) / CGFloat(columns) - (named ? 8 : 0),
-            (room.size.height - CGFloat(rows - 1) * gap) / CGFloat(rows) - (named ? 20 : 0)))
-          WidgetTiles(count: people.count, columns: columns, rows: rows, spacing: gap) { i in
-            face(people[i], side: side, named: named)
-          }
+        let named = size != .small
+        // Fewer people take fewer, larger places: a face with its name under it is about 4 wide to 5 high.
+        WidgetTiles(count: people.count, columns: columns, rows: rows, spacing: named ? 8 : 6, aspect: named ? 0.8 : 1, stretch: false) {
+          i, place in
+          // No larger than a face reads well: one person is not a poster.
+          face(people[i], side: max(0, min(place.width - (named ? 8 : 0), place.height - (named ? 20 : 0), 140)), named: named)
         }
       }
     }

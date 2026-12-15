@@ -81,7 +81,7 @@ public struct SpacesWidget: View {
           if shown.isEmpty {
             SectionEmpty("person.2")
           } else {
-            WidgetTiles(count: shown.count, columns: 3, rows: 2) { i in
+            WidgetTiles(count: shown.count, columns: 3, rows: 2, aspect: 4.0 / 3, stretch: true) { i, _ in
               cover(shown[i]) {
                 SpaceBackdrop(thumbs: spaces.pictures.thumbs, space: shown[i], small: true)
                   .overlay(alignment: .bottomLeading) {
