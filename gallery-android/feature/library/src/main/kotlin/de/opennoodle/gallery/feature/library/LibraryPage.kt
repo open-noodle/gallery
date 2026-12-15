@@ -117,6 +117,8 @@ class LibrarySlots(
   val pins: List<PinFaces> = emptyList(),
   /** The sections' views at the sizes besides today's shelves (#1425), as the app registers them. */
   val views: CollectionsViews = CollectionsViews(),
+  /** Where a photo of a pin's mosaic opens (the viewer over the page); null: the pin's page instead. */
+  val openPhoto: OpenPinPhoto? = null,
 )
 
 /** The Library tab: shelves under a pinned row. */
@@ -152,7 +154,8 @@ fun LibraryPage(host: TabHost, model: LibraryModel, pictures: LibraryPictures, s
     // Every pin has a widget of its own: no row (but for the "+" while nothing is pinned at all).
     val allPlaced = row.isEmpty() && pins.isNotEmpty()
     val pinned = LibraryShelf { shelf -> PinnedRow(model, pictures, sources, rowFaces, allPlaced, shelf.open, shelf.isWide) }
-    val views = libraryViews(model, pictures, slots, pinned)
+    val pinnedLarge = LibraryShelf { shelf -> PinnedRow(model, pictures, sources, rowFaces, allPlaced, shelf.open, shelf.isWide, large = true) }
+    val views = libraryViews(model, pictures, slots, pinned, pinnedLarge)
     // Edit mode (#1425): entered from a widget's menu or the Edit page button, left by Done, back, or a tap beside the widgets.
     var editing by rememberSaveable { mutableStateOf(false) }
     val toasts = remember { SnackbarHostState() }
@@ -186,7 +189,10 @@ fun LibraryPage(host: TabHost, model: LibraryModel, pictures: LibraryPictures, s
           EditableCollectionsGrid(model, layout, context, edit, minOf(width, MOST_WIDE), names) { id, size ->
             when (id) {
               is CollectionsWidgetId.Section -> (views.view(id.section, size) ?: views.view(id.section, CollectionsCatalogue.widget(id.section).defaultSize))?.Shelf(scope)
-              is CollectionsWidgetId.Pin -> PinWidget(faceOf[id.text], pictures, size) { Pins.read(listOf(id.text)).firstOrNull()?.let(scope.open) }
+              is CollectionsWidgetId.Pin -> {
+                val route = Pins.read(listOf(id.text)).firstOrNull()
+                PinWidget(route, faceOf[id.text], model, pictures, size, { route?.let(scope.open) }, slots.openPhoto)
+              }
             }
           }
         }

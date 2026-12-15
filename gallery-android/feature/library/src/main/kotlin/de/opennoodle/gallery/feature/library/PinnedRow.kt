@@ -135,7 +135,7 @@ internal class OwnPins(private val model: LibraryModel) : PinFaces {
 @Composable
 internal fun PinnedRow(
   model: LibraryModel, pictures: LibraryPictures, sources: List<PinFaces>, faces: List<Pair<Route, PinFace>>, allPlaced: Boolean,
-  open: (Route) -> Unit, wide: Boolean,
+  open: (Route) -> Unit, wide: Boolean, large: Boolean = false,
 ) {
   val pins by model.pins.collectAsStateWithLifecycle()
   val haptics = LocalHaptics.current
@@ -159,14 +159,16 @@ internal fun PinnedRow(
     haptics.play(Haptic.Tick)
   }
 
-  val width = if (wide) 128.dp else 104.dp
-  val height = if (wide) 156.dp else 128.dp
+  // At medium size (#1425, iOS `isLarge`) the cards are twice the size.
+  val twice = if (large) 2 else 1
+  val width = (if (wide) 128.dp else 104.dp) * twice
+  val height = (if (wide) 156.dp else 128.dp) * twice
   ShelfTitle(tr(S.library_pinned))
   LazyRow(Modifier.testTag("pinned"), contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
     items(faces, { it.first.toString() }) { (route, face) ->
       val index = faces.indexOfFirst { it.first == route }
       PinCard(
-        route, face, pictures, width, height,
+        route, face, pictures, width, height, large,
         onOpen = { open(route) },
         onEdit = { editing = Pins.write(listOf(route)).single() },
         actions = buildList {
@@ -272,6 +274,7 @@ private fun PinCard(
   pictures: LibraryPictures,
   width: androidx.compose.ui.unit.Dp,
   height: androidx.compose.ui.unit.Dp,
+  large: Boolean,
   onOpen: () -> Unit,
   onEdit: () -> Unit,
   actions: List<CustomAccessibilityAction>,
@@ -296,7 +299,8 @@ private fun PinCard(
       if (face.photo == null && face.icon != null) Icon(face.icon, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Text(
-      face.label, Modifier.padding(start = 4.dp, top = 7.dp), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+      face.label, Modifier.padding(start = 4.dp, top = 7.dp), style = if (large) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
+      fontWeight = FontWeight.SemiBold,
       maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
   }

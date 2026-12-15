@@ -300,22 +300,3 @@ internal fun CollectionsEditFoot(model: LibraryModel, layout: CollectionsLayout,
   }
 }
 
-/**
- * A pin on the page (#1425): its cover with its name over it as a tile, under it at the larger sizes; a tap opens the pinned page.
- * Nothing while its page is not here.
- */
-@Composable
-internal fun PinWidget(face: PinFace?, pictures: LibraryPictures, size: WidgetSize, onOpen: () -> Unit) {
-  if (face == null) return
-  Box(
-    Modifier.fillMaxSize().clip(MaterialTheme.shapes.medium).clickable(onClickLabel = face.label, onClick = onOpen),
-  ) {
-    Cover(face.photo, pictures, Modifier.fillMaxSize())
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.45f to Color.Transparent, 1f to OnPhoto.scrim)))
-    Text(
-      face.label, Modifier.align(Alignment.BottomStart).padding(horizontal = 10.dp, vertical = if (size == WidgetSize.Tile) 8.dp else 12.dp),
-      color = OnPhoto.content, style = if (size == WidgetSize.Tile) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
-      fontWeight = FontWeight.Bold, maxLines = if (size == WidgetSize.Tile) 2 else 1, overflow = TextOverflow.Ellipsis,
-    )
-  }
-}

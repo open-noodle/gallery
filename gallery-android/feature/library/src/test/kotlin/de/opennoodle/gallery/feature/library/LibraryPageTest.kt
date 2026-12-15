@@ -1,5 +1,9 @@
 package de.opennoodle.gallery.feature.library
 
+import de.opennoodle.gallery.core.model.grid.WidgetSize
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assert
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
@@ -607,5 +611,96 @@ class LibraryPageTest {
     compose.waitForIdle()
     assertTrue(Route.Photos(PhotoList.Favorites) in Pins.read(settings.state.value.libraryPins))
     compose.onNodeWithTag("collections-pin:$favorites").assertExists()
+  }
+
+  // ---- pin widgets and mosaics (#1425)
+
+  private val favorites get() = Pins.write(listOf(Route.Photos(PhotoList.Favorites))).single()
+  private val photoOpened = ArrayList<Pair<TimelineScope, RowKey>>()
+
+  /** Favorites placed on the page at [size], with [count] photos, and the viewer's hook listening. */
+  private fun favoritesAt(size: WidgetSize, count: Int = 12) {
+    everything()
+    photos(PhotoList.Favorites, count)
+    slots = LibrarySlots(albums = slots.albums, spaces = slots.spaces, people = slots.people, rows = slots.rows, openPhoto = { s, r -> photoOpened += s to r })
+    model.setLayout(model.layout.value.place(favorites, 1, model.layoutContext(host.tabs, null), size))
+    show()
+  }
+
+  private fun photosShown() = compose.onAllNodes(SemanticsMatcher("a photo") { n -> n.config.getOrElseNullable(SemanticsProperties.TestTag) { null }?.startsWith("pin-photo-") == true })
+    .fetchSemanticsNodes().size
+
+  /**
+   * Given Favorites pinned on the page at medium with 12 photos, then a mosaic of its first five; when the third is tapped, then the viewer
+   * opens on it among Favorites' photos; when its name is tapped, then Favorites opens.
+   */
+  @Test
+  fun `a pin at medium is a mosaic of five photos, a photo opens the viewer and the name the page`() {
+    favoritesAt(WidgetSize.Medium)
+    assertEquals(5, photosShown())
+    compose.onNodeWithTag("pin-photo-2").assertIsDisplayed().performClick()
+    assertEquals(listOf<Pair<TimelineScope, RowKey>>(TimelineScope.Favorites to snapshot(12).key(2)), photoOpened)
+    assertTrue("no page under the viewer", opened.isEmpty())
+    compose.onNodeWithTag("pin-name", useUnmergedTree = true).assert(hasStateDescription("12 items")).performClick()
+    assertEquals(listOf<Route>(Route.Photos(PhotoList.Favorites)), opened)
+  }
+
+  /** Given a pin at large, then nine photos, three by three, filling the widget. */
+  @Test
+  fun `a pin at large is a mosaic of nine photos`() {
+    favoritesAt(WidgetSize.Large)
+    assertEquals(9, photosShown())
+    val widget = compose.onNodeWithTag("pin-widget:$favorites").getBoundsInRoot()
+    val first = compose.onNodeWithTag("pin-photo-0").getBoundsInRoot()
+    val last = compose.onNodeWithTag("pin-photo-8").getBoundsInRoot()
+    assertEquals(widget.left.value, first.left.value, .5f)
+    assertEquals(widget.right.value, last.right.value, .5f)
+    assertEquals(widget.bottom.value, last.bottom.value, .5f)
+  }
+
+  /** Given fewer photos than the mosaic holds, then each is shown and they fill it; given none, then the cover with its name. */
+  @Test
+  fun `a mosaic of few photos shows each, an empty one is the cover`() {
+    favoritesAt(WidgetSize.Medium, count = 3)
+    assertEquals(3, photosShown())
+    val widget = compose.onNodeWithTag("pin-widget:$favorites").getBoundsInRoot()
+    assertEquals(widget.right.value, compose.onNodeWithTag("pin-photo-2").getBoundsInRoot().right.value, .5f)
+    assertEquals(widget.bottom.value, compose.onNodeWithTag("pin-photo-2").getBoundsInRoot().bottom.value, .5f)
+    compose.runOnIdle { timelines.open(PhotoList.Favorites.scope, 0) }
+    compose.waitForIdle()
+    assertEquals(0, photosShown())
+    compose.onNodeWithTag("pin-cover").assertExists()
+  }
+
+  /** Given no server, then a medium pin is its cover, the same size, and opens its page. */
+  @Test
+  fun `offline, a mosaic is its cover`() {
+    facts.value = LibraryFacts(gallery, isOnline = false)
+    favoritesAt(WidgetSize.Medium)
+    assertEquals(0, photosShown())
+    compose.onNodeWithTag("pin-cover").performClick()
+    assertEquals(listOf<Route>(Route.Photos(PhotoList.Favorites)), opened)
+  }
+
+  /** Given a strip pin, then its count under its name; a tile has none. */
+  @Test
+  fun `a strip pin says how many photos, a tile does not`() {
+    favoritesAt(WidgetSize.Strip)
+    compose.onNodeWithTag("pin-count", useUnmergedTree = true).assertTextEquals("12")
+    compose.runOnIdle { model.setLayout(model.layout.value.resize(CollectionsWidgetId.Pin(favorites), WidgetSize.Tile, model.layoutContext(host.tabs, null))) }
+    compose.waitForIdle()
+    compose.onNodeWithTag("pin-count", useUnmergedTree = true).assertDoesNotExist()
+  }
+
+  /** Given the Pinned row at medium, then its cards are twice the size of the row's. */
+  @Test
+  fun `the Pinned row at medium has cards twice the size`() {
+    everything()
+    show()
+    val row = compose.onNodeWithTag("pin:${Route.Photos(PhotoList.Favorites)}").getBoundsInRoot().let { it.right - it.left }.value
+    val pinned = CollectionsWidgetId.Section(CollectionsSection.Pinned)
+    compose.runOnIdle { model.setLayout(model.layout.value.resize(pinned, WidgetSize.Medium, model.layoutContext(host.tabs, null))) }
+    compose.waitForIdle()
+    assertEquals(row * 2, compose.onNodeWithTag("pin:${Route.Photos(PhotoList.Favorites)}").getBoundsInRoot().let { it.right - it.left }.value, .5f)
   }
 }

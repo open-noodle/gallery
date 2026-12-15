@@ -83,8 +83,8 @@ internal fun CollectionsGrid(
  * The views the Library draws itself, and today's shelves of [slots] at their default sizes: what the untouched page shows. The app's
  * registered views ([LibrarySlots.views]) come over these.
  */
-internal fun libraryViews(model: LibraryModel, pictures: LibraryPictures, slots: LibrarySlots, pinned: LibraryShelf): CollectionsViews {
-  val views = CollectionsViews().register(CollectionsSection.Pinned, WidgetSize.Row, pinned)
+internal fun libraryViews(model: LibraryModel, pictures: LibraryPictures, slots: LibrarySlots, pinned: LibraryShelf, pinnedLarge: LibraryShelf = pinned): CollectionsViews {
+  val views = CollectionsViews().register(CollectionsSection.Pinned, WidgetSize.Row, pinned).register(CollectionsSection.Pinned, WidgetSize.Medium, pinnedLarge)
   slots.albums?.let { views.register(CollectionsSection.Albums, WidgetSize.Medium, it) }
   slots.spaces?.let { views.register(CollectionsSection.Spaces, WidgetSize.Medium, it) }
   // People stood 18 below what came before it.

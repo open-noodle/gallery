@@ -105,6 +105,15 @@ class LibraryModel(
 
   fun summary(of: PhotoList) = summary(of.scope)
 
+  private val mosaics = HashMap<TimelineScope, StateFlow<PinPhotos?>>()
+
+  /**
+   * A pinned page's first photos, for its mosaic on the Collections page (#1425): read while somebody looks at it and kept a few seconds
+   * after, one reader per page however often it is drawn; a pin that is unpinned is no longer looked at, and its photos go.
+   */
+  fun pinPhotos(of: TimelineScope): StateFlow<PinPhotos?> =
+    mosaics.getOrPut(of) { timelines.pinPhotosOf(of, PinContent.most(de.opennoodle.gallery.core.model.grid.WidgetSize.Large)).stateIn(scope, SharingStarted.WhileSubscribed(KEPT_MS), null) }
+
   /** The Collections page's arrangement (`libraryLayout`, #1425) for whoever is signed in: which sections show where, and the pins placed on the page. */
   val layout: StateFlow<CollectionsLayout> = combine(settings.state, ownerNow) { now, owner -> layoutOf(now, owner, ownPinTexts(now, owner)) }
     .distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, layoutOf(settings.state.value, ownerNow.value, ownPinTexts(settings.state.value, ownerNow.value)))
