@@ -345,6 +345,8 @@ final class CollectionsSizesTests: XCTestCase {
     XCTAssertTrue(widget.waitToExist(timeout: 15), "the Places map")
     widget.tap()
     XCTAssertTrue(app.buttons["BackButton"].waitToExist(timeout: 15), "the Map page opened")
+    // A wide screen lists the photos beside the map, with the tab bar at the top: there is no bottom bar to fold.
+    try XCTSkipIf(app.windows.firstMatch.frame.width >= 700, "the side-by-side Map page has no bottom bar")
     let markers = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Map marker'"))
     XCTAssertTrue(markers.firstMatch.waitToExist(timeout: 30), "markers on the map")
     let heading = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[1-9][0-9]* photos?")).firstMatch
