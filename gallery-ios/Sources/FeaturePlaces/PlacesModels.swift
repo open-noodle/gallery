@@ -165,6 +165,15 @@ enum Loaded<Value> {
     return nil
   }
 
+  /// Where a still map of the photos is framed, as the Collections page's Places map shows them: around all of them. Nil until
+  /// they are read, and without any.
+  public var glance: MapBounds? { index?.bounds }
+
+  /// What the map says of itself to VoiceOver: the photos in sight, in the words of the Map page's caption.
+  public var photosInSight: String? {
+    areaCount.map { strings(S.map_assets_in_bounds, ["count": .number($0)]) }
+  }
+
   /// How many photos are listed below the map: those of the markers in the area, which the list reads by the same rule.
   var areaCount: Int? {
     guard let area, let list = markers.value else { return nil }
@@ -275,6 +284,15 @@ enum Loaded<Value> {
   func marker(_ cluster: MapCluster) -> MapMarker? {
     guard let list = markers.value, list.indices.contains(cluster.newest) else { return nil }
     return list[cluster.newest]
+  }
+}
+
+/// The room left around photos a map is fitted to: the Map page's, and in proportion on a map too small for it (a widget of
+/// the Collections page): a quarter of its size, so the photos keep half of it and a marker (52 points) on the edge of them
+/// stays whole.
+enum MapFit {
+  static func padding(width: Double, height: Double) -> (top: Double, left: Double, bottom: Double, right: Double) {
+    (min(72, height / 4), min(48, width / 4), min(72, height / 4), min(48, width / 4))
   }
 }
 

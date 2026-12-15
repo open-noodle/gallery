@@ -155,7 +155,12 @@ private struct MapLibreCanvas: UIViewRepresentable {
       let bounds = MLNCoordinateBoundsMake(
         CLLocationCoordinate2D(latitude: b.south, longitude: b.west), CLLocationCoordinate2D(latitude: b.north, longitude: b.east))
       map.setVisibleCoordinateBounds(
-        bounds, edgePadding: UIEdgeInsets(top: 72, left: 48, bottom: 72, right: 48), animated: animated, completionHandler: nil)
+        bounds, edgePadding: Self.room(map.bounds.size), animated: animated, completionHandler: nil)
+    }
+
+    static func room(_ size: CGSize) -> UIEdgeInsets {
+      let room = MapFit.padding(width: size.width, height: size.height)
+      return UIEdgeInsets(top: room.top, left: room.left, bottom: room.bottom, right: room.right)
     }
 
     /// Only what changed: a cluster is the same while its newest photo and its count are.

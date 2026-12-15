@@ -187,15 +187,15 @@ public struct PlacesShelf: View {
 }
 
 /// Places on the Collections page at a size that is cells of its grid (#1425), in the shelf's look: its title, opening the list
-/// of places, then the map around the first place of the list, as large as the size, opening the map. A still picture of it: it
-/// does not move under a finger. Where there is no map (the server turned it off, or gave no style), the places' symbol,
-/// opening the list of places.
+/// of places, then the map of the viewer's photos as the Map page shows them (the same clusters and pictures, by the Map page's
+/// options), framed around all of them, as large as the size, opening the map. A still picture of it: it does not move under a
+/// finger. Where there is no map (the server turned it off, or gave no style), the places' symbol, opening the list of places.
 public struct PlacesMapWidget: View {
   let model: PlacesModel
   let openMap: () -> Void
   let openPlaces: () -> Void
+  @State private var map: MapModel
   @State private var control = MapControl()
-  @State private var at: Coordinate?
   @Environment(\.strings) private var strings
   @Environment(\.colorScheme) private var scheme
 
@@ -203,6 +203,7 @@ public struct PlacesMapWidget: View {
     self.model = model
     self.openMap = openMap
     self.openPlaces = openPlaces
+    _map = State(initialValue: MapModel(model.services))
   }
 
   public var body: some View {
@@ -214,8 +215,17 @@ public struct PlacesMapWidget: View {
         ZStack {
           Rectangle().fill(.quaternary)
           if let style {
-            if let at {
-              MapCanvas(style: style, pin: at, control: control, startAt: (at, 4)).allowsHitTesting(false)
+            GeometryReader { box in
+              MapCanvas(
+                style: style, clusters: map.clusters, marker: { map.marker($0) }, picture: map.services.picture, control: control,
+                onRest: { map.show($0, zoom: $1) }, onStyle: { map.styleLoaded($0) }
+              )
+              .allowsHitTesting(false)
+              // Around all the photos, once they are read and the map has its size, and again at another size.
+              .task(id: Framing(size: box.size, glance: map.glance)) {
+                guard let glance = map.glance, box.size.width > 0, box.size.height > 0, control.isReady else { return }
+                control.show(glance, animated: false)
+              }
             }
           } else {
             Image(systemName: "map").font(.title2.weight(.medium)).foregroundStyle(.tertiary)
@@ -228,17 +238,22 @@ public struct PlacesMapWidget: View {
       .buttonStyle(PressStyle())
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(style == nil ? strings(S.places) : strings(S.map))
-      .accessibilityValue(places.isEmpty ? "" : strings(S.places_count, ["count": .number(places.count)]))
+      .accessibilityValue(
+        style == nil
+          ? (places.isEmpty ? "" : strings(S.places_count, ["count": .number(places.count)])) : (map.photosInSight ?? "")
+      )
       .accessibilityAddTraits(.isButton)
       .accessibilityIdentifier("places-widget")
     }
     .accessibilityElement(children: .contain)
     .task { model.appear() }
-    .task(id: places.first?.cover) {
-      // Where the first place of the list is: the map shows it.
-      guard let cover = places.first?.cover else { return }
-      at = try? await model.services.library.location(of: cover)
-    }
+    .task { map.appear() }
+    .onDisappear { map.disappear() }
+  }
+
+  private struct Framing: Equatable {
+    let size: CGSize
+    let glance: MapBounds?
   }
 }
 #endif

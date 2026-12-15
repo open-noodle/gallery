@@ -175,6 +175,34 @@ import UIMotion
     #expect(paris.flatMap { map.tapped($0) } == nil && opened == [RowKey(low: 3)])
   }
 
+  /// The Collections page's still map frames every photo, and says how many it shows; before the photos are read and
+  /// without any, it frames nothing.
+  @Test func aStillMapFramesEveryPhotoAndSaysHowMany() async {
+    let library = Library(markers: [
+      MapMarker(row: RowKey(low: 1), asset: RemoteId(high: 5, low: 1), latitude: 38.7, longitude: -9.1),
+      MapMarker(row: RowKey(low: 2), asset: RemoteId(high: 5, low: 2), latitude: 48.85, longitude: 2.35),
+      MapMarker(row: RowKey(low: 3), asset: RemoteId(high: 5, low: 3), latitude: 35.68, longitude: 139.69),
+    ])
+    let map = MapModel(services(library))
+    #expect(map.glance == nil && map.photosInSight == nil, "nothing read yet")
+    map.appear()
+    await settle()
+    #expect(map.glance == MapBounds(south: 35.68, west: -9.1, north: 48.85, east: 139.69))
+    map.show(.world, zoom: 1)
+    await until("the area is read") { map.area != nil }
+    #expect(map.photosInSight == "3 photos")
+    let none = MapModel(services(Library()))
+    none.appear()
+    await settle()
+    #expect(none.glance == nil)
+  }
+
+  /// Fitted to its photos, the Map page keeps its room around them, and a widget's map keeps a quarter of its size.
+  @Test func aSmallMapIsPaddedInProportion() {
+    #expect(MapFit.padding(width: 402, height: 874) == (72, 48, 72, 48), "the Map page on a phone")
+    #expect(MapFit.padding(width: 174, height: 123) == (30.75, 43.5, 30.75, 43.5), "a small widget")
+  }
+
   /// What the page says over the map: nothing to show, or no map to show it on.
   @Test func theMapSaysWhatIsMissing() async {
     var s = services(Library())

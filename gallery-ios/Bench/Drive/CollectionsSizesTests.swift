@@ -252,6 +252,25 @@ final class CollectionsSizesTests: XCTestCase {
     openMemory()
   }
 
+  /// Given Places at small, then large, then extra large, when Collections opens, then its map shows the viewer's photos as
+  /// the Map page does, all of them in sight: the map says how many it shows, more than none, and as many at every size.
+  func testThePlacesMapShowsEveryPhotoAtEverySize() throws {
+    var counts: [String: String] = [:]
+    for size in ["small", "large", "xlarge"] {
+      _ = try launch(Self.layout([
+        ("pinned", "row"), ("albums", "medium"), ("spaces", "medium"), ("favorites", "tile"), ("videos", "tile"),
+        ("recentlyAdded", "tile"), ("people", "medium"), ("places", size), ("memories", "medium"),
+      ]))
+      let map = section("places").descendants(matching: .any).matching(identifier: "places-widget").firstMatch
+      XCTAssertTrue(map.waitToExist(timeout: 15), "\(size): the map")
+      let photos = NSPredicate(format: "value MATCHES %@", "[1-9][0-9]* photos?")
+      waitUntil(photos, map, timeout: 20)
+      counts[size] = map.value as? String
+      shot("places-\(size)")
+    }
+    XCTAssertEqual(Set(counts.values).count, 1, "every photo in sight at every size: \(counts)")
+  }
+
   /// Given every section at small, then at large, then at extra large, when Collections opens, then each looks as its default size does: the
   /// shelf's title (as tall as the Pinned row's, and no symbol beside it) and the page's own background behind it, no card.
   func testEverySizeKeepsTheShelfsTitleAndThePagesBackground() throws {
