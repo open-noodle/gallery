@@ -82,6 +82,8 @@ data class ShelfFacts(
   /** `yyyy-MM-dd`. */
   val birthDate: String? = null,
   val addedThisWeek: Int? = null,
+  /** An album's or a Space's newest photos by upload time, up to nine, for a mosaic set to it. */
+  val newest: List<ShelfPhoto>? = null,
 )
 
 /** This phone's backup. [state]: `running`, `idle`, `paused`, `failed`, `off`, or another of a later version, read as `unknown`. */
@@ -115,6 +117,16 @@ data class Shelf(
   operator fun get(source: WidgetSource): ShelfSet? = if (source.hasPhotoSet) sets[source.identity] else null
 
   fun collection(source: WidgetSource): ShelfCollection? = collections.firstOrNull { it.identity == source.identity }
+
+  /** Without [photos], wherever they are. */
+  fun without(photos: Set<RemoteId>): Shelf = copy(
+    sets = sets.mapValues { (_, set) -> set.copy(photos = set.photos.filter { it.id !in photos }) },
+    facts = facts.mapValues { (_, facts) ->
+      facts.copy(
+        cover = facts.cover?.takeIf { it.id !in photos }, recent = facts.recent?.filter { it.id !in photos }, newest = facts.newest?.filter { it.id !in photos },
+      )
+    },
+  )
 
   companion object {
     const val FORMAT = 2
@@ -175,7 +187,9 @@ object ShelfFile {
       shelf.copy(
         sets = shelf.sets.mapValues { (_, set) -> set.copy(photos = set.photos.filter { isPlain(it.file) }) },
         facts = shelf.facts.mapValues { (_, facts) ->
-          facts.copy(cover = facts.cover?.takeIf { isPlain(it.file) }, recent = facts.recent?.filter { isPlain(it.file) })
+          facts.copy(
+            cover = facts.cover?.takeIf { isPlain(it.file) }, recent = facts.recent?.filter { isPlain(it.file) }, newest = facts.newest?.filter { isPlain(it.file) },
+          )
         },
         // A family of a later version is not one a widget can be set to here.
         collections = shelf.collections.filter { it.family in ShelfCollection.families },
@@ -290,6 +304,7 @@ object ShelfFile {
       neverOpened = bool(fields["neverOpened"]),
       birthDate = string(fields["birthDate"]),
       addedThisWeek = int(fields["addedThisWeek"]),
+      newest = (fields["newest"] as? JsonArray)?.mapNotNull(::photo),
     )
   }
 
@@ -362,6 +377,7 @@ object ShelfFile {
     facts.neverOpened?.let { put("neverOpened", it) }
     maybe("birthDate", facts.birthDate)
     maybe("addedThisWeek", facts.addedThisWeek)
+    facts.newest?.let { newest -> put("newest", buildJsonArray { newest.forEach { add(photo(it)) } }) }
   }
 
   private fun backup(backup: ShelfBackup) = buildJsonObject {
