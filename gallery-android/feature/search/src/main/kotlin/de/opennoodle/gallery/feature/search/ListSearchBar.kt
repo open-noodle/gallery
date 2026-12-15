@@ -265,7 +265,8 @@ fun ListSearchBar(search: ListSearch, people: List<ListPerson>?, onClose: () -> 
                 }
               }
             }
-            if (now.query.text.isNotEmpty()) RoundButton(Icons.Close, words.clearAll, "list-search-clear-text") { set(query.copy(text = "")) }
+            // The text and every person, in one tap (issue 1420).
+            if (now.query.text.isNotEmpty() || now.query.tokens.isNotEmpty()) RoundButton(Icons.Close, words.clearAll, "list-search-clear-text") { set(ListQuery()) }
           }
         }
         Surface(Modifier.size(56.dp), CircleShape, colors.surfaceContainerHigh, shadowElevation = 9.dp, border = ring()) {

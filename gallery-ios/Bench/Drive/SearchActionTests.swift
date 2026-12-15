@@ -172,6 +172,28 @@ final class SearchActionTests: XCTestCase {
     XCTAssertTrue(app.buttons["More"].waitToGo(timeout: 5), "the viewer closed")
   }
 
+  /// Given a similar-photos search with a filter, when the ✕ inside the field is tapped, then the text, the filter and the photo
+  /// all go at once (issue 1420), and both tokens were on the field's one line before.
+  func testTheFieldsClearButtonStartsTheSearchOver() {
+    launch()
+    XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Search'")).firstMatch.waitToExist(timeout: 15))
+    settleScreen(2)
+    at(0.5, 0.2).tap()
+    XCTAssertTrue(app.buttons["More"].waitToExist(timeout: 10), "the viewer")
+    app.buttons["More"].tap()
+    labelled("label == 'View similar photos'").tap()
+    XCTAssertTrue(field.waitToExist(timeout: 10), "search opened")
+    waitUntil(NSPredicate(format: "exists == true AND NOT (label BEGINSWITH 'Searching')"), id("search-count"), timeout: 15)
+    XCTAssertEqual(field.value as? String, "Photos, Similar to this photo")
+    let clear = field.buttons["Clear text"]
+    XCTAssertTrue(clear.waitToExist(timeout: 5), "the ✕ shows with filters and nothing typed")
+    clear.tap()
+    waitUntil(NSPredicate(format: "value == nil OR value == '' OR value == placeholderValue"), field, timeout: 5)
+    XCTAssertFalse((field.value as? String ?? "").contains("Similar"), "the photo's token went")
+    XCTAssertFalse((field.value as? String ?? "").contains("Photos,"), "the filter went")
+    XCTAssertTrue(id("search-close").exists, "search stays open")
+  }
+
   /// Given a photo's details, when a tag chip is tapped, then the viewer closes and the Library is searched with that tag.
   func testATagChipSearchesTheLibrary() {
     launch(["-searchQuick", "people,when,tags"])
