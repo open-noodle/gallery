@@ -257,6 +257,17 @@ struct PhotosModelTests {
     #expect(settings.value.libraryView == .personal && settings.value.dayHeadings && settings.value.density == 4)
     #expect(!settings.value.memoryLane)
   }
+
+  /// #1434: the view narrows the photos, never the memories (`specs/2026-10-26-library-view-design.md`), as on Android.
+  @Test(arguments: [LibraryView.both, .personal, .spaces])
+  func memoriesShowWhateverTheView(_ view: LibraryView) {
+    settings.change { $0.libraryView = view }
+    let m = model()
+    #expect(m.view == view)
+    #expect(m.showsMemories, "the lane is shown with \(view)")
+    m.showMemories(false)
+    #expect(!model().showsMemories, "and hidden only by its own switch")
+  }
 }
 
 @MainActor

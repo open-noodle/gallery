@@ -79,11 +79,11 @@ public final class PhotosPage {
   /// The lane came or went: nothing else redraws it.
   public func laneChanged() { if let view = grid.view { placeLane(view) } }
 
-  /// Memories sit above the first day, unless the user hid them, the list is narrowed, search covers it or
+  /// Memories sit above the first day, in every view, unless the user hid them, there are no photos, search covers it or
   /// they have nothing to show.
   func placeLane(_ view: GridView) {
     guard let lane = hooks.lane else { return }
-    if !model.settings.memoryLane || model.view != .both || grid.index.size == 0 || grid.isCovered || !hooks.laneShows() {
+    if !model.showsMemories || grid.index.size == 0 || grid.isCovered || !hooks.laneShows() {
       return view.banner = nil
     }
     if self.lane == nil { self.lane = lane.view() }
