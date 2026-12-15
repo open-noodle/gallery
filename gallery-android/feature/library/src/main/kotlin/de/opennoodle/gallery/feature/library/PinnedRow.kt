@@ -170,7 +170,7 @@ internal fun PinnedRow(
       PinCard(
         route, face, pictures, width, height, large,
         onOpen = { open(route) },
-        onEdit = { editing = Pins.write(listOf(route)).single() },
+        onEdit = { editing = model.text(route) },
         actions = buildList {
           if (index > 0) add(CustomAccessibilityAction(tr(S.library_move_earlier)) { move(route, -1); true })
           if (index < faces.lastIndex) add(CustomAccessibilityAction(tr(S.library_move_later)) { move(route, 1); true })

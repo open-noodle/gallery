@@ -69,7 +69,7 @@ internal fun PinWidget(
   val summary by (if (scope != null && !mosaic && PinContent.showsCount(size)) model.summary(scope) else NO_SUMMARY).collectAsStateWithLifecycle()
   val count = if (!PinContent.showsCount(size)) null else photos?.count ?: summary?.count
   val read = photos
-  val id = Pins.write(listOf(route)).single()
+  val id = model.text(route)
   Box(Modifier.fillMaxSize().clip(MaterialTheme.shapes.medium).testTag("pin-widget:$id")) {
     when (val content = PinContent.of(size, read?.photos?.size, isOffline = !facts.isOnline)) {
       PinContent.Cover -> PinCover(face, pictures, size, count, onOpen)

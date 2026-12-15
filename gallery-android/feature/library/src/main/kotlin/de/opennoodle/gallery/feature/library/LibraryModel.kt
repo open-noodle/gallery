@@ -174,9 +174,13 @@ class LibraryModel(
     settings.change { now ->
       val texts = ownPinTexts(now, owner)
       val (next, pins) = layoutOf(now, owner, texts).putBack(text, Int.MAX_VALUE, context(texts))
-      now.copy(libraryPins = pins, libraryPinsOf = owner, libraryLayout = next.toStore, libraryLayoutOf = owner)
+      val saved = storedPins(now, owner)
+      now.copy(libraryPins = Pins.write(Pins.read(pins), saved, Pins.texts(saved)), libraryPinsOf = owner, libraryLayout = next.toStore, libraryLayoutOf = owner)
     }
   }
+
+  /** A pin's text: as `libraryPins` stored it, else as this app writes it. The layout's `pin:` widgets name pins by it. */
+  fun text(route: Route): String = Pins.texts(storedPins(settings.state.value, ownerNow.value))[route] ?: Pins.write(listOf(route)).single()
 
   /** Unpins [route]; what it gives puts the pins and the page back as they were (the toast's Undo), unknown pins too. */
   fun unpinUndoably(route: Route): () -> Unit {
@@ -193,20 +197,32 @@ class LibraryModel(
   private fun edit(route: Route?, change: (List<Route>) -> List<Route>) {
     val owner = ownerNow.value
     settings.change { now ->
-      val before = Pins.read(ownPins(now, owner))
+      val saved = storedPins(now, owner)
+      val stored = Pins.texts(saved)
+      fun text(route: Route) = stored[route] ?: Pins.write(listOf(route)).single()
+      val before = Pins.read(saved)
       val after = change(before)
-      val pinned = now.copy(libraryPins = Pins.write(after), libraryPinsOf = owner)
-      val text = route?.let { Pins.write(listOf(it)).single() }
-      if (text == null || after == before) return@change pinned
-      val was = Pins.write(before)
-      val texts = Pins.write(after)
+      if (after == before) return@change now
+      // What another version wrote stays as it was stored (iOS `Pins.write(_:over:texts:)`).
+      val pinned = now.copy(libraryPins = Pins.write(after, saved, stored), libraryPinsOf = owner)
+      val text = route?.let(::text) ?: return@change pinned
+      val was = before.map(::text)
+      val texts = after.map(::text)
       val layout = layoutOf(pinned, owner, if (text in texts) texts else was)
       val next = if (text in texts) layout.pinned(text, context(texts)) else layout.unpin(text, context(was)).first
       if (next.isSameArrangement(layout)) pinned else pinned.copy(libraryLayout = next.toStore, libraryLayoutOf = owner)
     }
   }
 
-  private fun ownPinTexts(settings: AppSettings, owner: String?): List<String> = Pins.write(Pins.read(ownPins(settings, owner)))
+  /** The pins' texts, in their order, each as `libraryPins` stored it. */
+  private fun ownPinTexts(settings: AppSettings, owner: String?): List<String> {
+    val saved = storedPins(settings, owner)
+    val texts = Pins.texts(saved)
+    return Pins.read(saved).map { texts[it] ?: Pins.write(listOf(it)).single() }
+  }
+
+  /** `libraryPins` as stored for [owner], or the default pins' texts where nothing is. */
+  private fun storedPins(settings: AppSettings, owner: String?): List<String> = ownPins(settings, owner) ?: Pins.write(Pins.Default)
 
   private fun layoutOf(settings: AppSettings, owner: String?, pins: List<String>): CollectionsLayout = CollectionsLayout.read(settings.layoutOf(owner), pins)
 

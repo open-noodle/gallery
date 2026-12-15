@@ -142,7 +142,7 @@ fun LibraryPage(host: TabHost, model: LibraryModel, pictures: LibraryPictures, s
   // What each pin shows; a pin whose page is not here has none, and is drawn neither in the row nor on the page.
   val sources = remember(model, slots.pins) { listOf(OwnPins(model)) + slots.pins }
   val faces = pins.mapNotNull { route -> key(route) { sources.firstNotNullOfOrNull { it.face(route) } }?.let { route to it } }
-  val shown = Pins.write(faces.map { it.first }).toHashSet()
+  val shown = faces.mapTo(HashSet()) { model.text(it.first) }
   val tabs = host.tabs
   SideEffect {
     model.seeBar(tabs)
@@ -153,7 +153,7 @@ fun LibraryPage(host: TabHost, model: LibraryModel, pictures: LibraryPictures, s
   Box(modifier.fillMaxSize().testTag("page:${host.tab}").onSizeChanged { width = with(density) { it.width.toDp() } }) {
     val scope = remember(wide, host) { ShelfScope(wide, host.taps, host::open) }
     val row = layout.rowPins(context).toHashSet()
-    val rowFaces = faces.filter { Pins.write(listOf(it.first)).single() in row }
+    val rowFaces = faces.filter { model.text(it.first) in row }
     // Every pin has a widget of its own: no row (but for the "+" while nothing is pinned at all).
     val allPlaced = row.isEmpty() && pins.isNotEmpty()
     val pinned = LibraryShelf { shelf -> PinnedRow(model, pictures, sources, rowFaces, allPlaced, shelf.open, shelf.isWide) }
@@ -166,7 +166,7 @@ fun LibraryPage(host: TabHost, model: LibraryModel, pictures: LibraryPictures, s
     var announcement by remember { mutableStateOf("") }
     val strings = LocalStrings.current
     val undo = tr(S.undo)
-    val faceOf = faces.associate { (route, face) -> Pins.write(listOf(route)).single() to face }
+    val faceOf = faces.associate { (route, face) -> model.text(route) to face }
     val names: (CollectionsWidgetId) -> String = { id ->
       when (id) {
         is CollectionsWidgetId.Section -> strings.get(COLLECTIONS_KEYS[id.grid.name] ?: S.library_pinned)
