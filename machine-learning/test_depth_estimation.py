@@ -300,7 +300,12 @@ class TestDepthEstimation:
         assert estimator.model_path == estimator.model_dir / "model_int8.onnx"
         assert make.call_args.kwargs["providers"] == ["CPUExecutionProvider"]
 
-    def test_load_logs_the_file_precision_and_provider(self, mocker: MockerFixture) -> None:
+    # the precision follows the model revision: the legacy `main` graphs run fp32, the `v2` ones fp16 off the CPU
+    @pytest.mark.parametrize(("revision", "precision"), [("main", "fp32"), ("v2", "fp16")])
+    def test_load_logs_the_file_precision_and_provider(
+        self, mocker: MockerFixture, revision: str, precision: str
+    ) -> None:
+        mocker.patch.object(settings, "model_revision", revision)
         estimator = self._estimator(mocker, cpu_only=False)
         mocker.patch(
             "immich_ml.models.depth_estimation.depth.GalleryHostedModel._load",
@@ -311,7 +316,7 @@ class TestDepthEstimation:
         estimator._load()
 
         log.info.assert_called_once_with(
-            "Depth model 'depth-anything-v2-small' runs model.onnx (fp32) on OpenVINOExecutionProvider, "
+            f"Depth model 'depth-anything-v2-small' runs model.onnx ({precision}) on OpenVINOExecutionProvider, "
             "one of 7 canvases"
         )
 
