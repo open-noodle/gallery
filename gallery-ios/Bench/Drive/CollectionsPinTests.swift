@@ -197,6 +197,57 @@ final class CollectionsPinTests: XCTestCase {
     XCTAssertTrue(app.tabBars.buttons["Collections"].isSelected, "Collections is showing")
   }
 
+  /// The viewer's More menu: whether it offers this item. The menu is closed again.
+  private func menuOffers(_ label: String) -> Bool {
+    let more = app.buttons.matching(NSPredicate(format: "label == 'More'")).allElementsBoundByIndex.first { $0.isHittable }
+    XCTAssertNotNil(more, "the viewer's More")
+    more?.tap()
+    settleScreen(1)
+    // Share Link is the menu's alone: it shows the menu opened.
+    XCTAssertTrue(app.buttons["Share Link"].firstMatch.waitToExist(timeout: 5), "the menu opened")
+    let offers = app.buttons[label].firstMatch.exists
+    // Out of the menu: a touch at its top left, on the viewer.
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.3)).tap()
+    settleScreen(1)
+    return offers
+  }
+
+  /// Given an album of alice's pinned at medium, when a photo of the album is opened from the album's own page, then the
+  /// viewer's menu offers Set as album cover (the control); when a photo is opened from the pin's mosaic on Collections, then
+  /// it does not: that viewer is over Collections, not the album's page, whose model the item works on.
+  func testAMosaicsViewerDoesNotOfferTheAlbumPagesOwnItems() throws {
+    let server = try server()
+    let album = try XCTUnwrap(try Self.found(server).albums["Summer in Nice"], "the seeded album")
+    let pin = Self.pin("album", album.id)
+    try launch(server, pins: [Self.pin("photoList", "favorites"), pin], layout: try Self.layout([("pin:" + pin, "medium")]))
+    // The control: from the album's page.
+    tab("Albums")
+    let row = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Summer in Nice'"))
+      .allElementsBoundByIndex.first { $0.isHittable }
+    XCTAssertNotNil(row, "the album in Albums")
+    row?.tap()
+    let photos = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Photo, '"))
+    XCTAssertTrue(photos.firstMatch.waitToExist(timeout: 15), "the album's photos")
+    let photo = photos.allElementsBoundByIndex.first { $0.isHittable }
+    XCTAssertNotNil(photo, "a photo of the album to open")
+    photo?.tap()
+    XCTAssertTrue(strip.waitToExist(timeout: 15), "the viewer opened over the album")
+    XCTAssertTrue(menuOffers("Set as album cover"), "the album page's viewer offers its cover")
+    app.buttons["Back"].firstMatch.tap()
+    XCTAssertTrue(strip.waitToGo(timeout: 10), "the viewer closed")
+    // From the mosaic.
+    tab("Collections")
+    let third = inside(widget(pin), "pin-photo-2")
+    XCTAssertTrue(third.waitToExist(timeout: 15), "the mosaic's third photo")
+    third.tap()
+    XCTAssertTrue(strip.waitToExist(timeout: 15), "the viewer opened over Collections")
+    shot("mosaic-viewer")
+    XCTAssertFalse(menuOffers("Set as album cover"), "not offered over Collections")
+    XCTAssertFalse(menuOffers("Remove from album"), "nor the album page's Remove")
+    app.buttons["Back"].firstMatch.tap()
+    XCTAssertTrue(strip.waitToGo(timeout: 10), "the viewer closed")
+  }
+
   private func waitForValue(_ element: XCUIElement, _ value: String) -> Bool {
     let done = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", value), object: element)
     return XCTWaiter.wait(for: [done], timeout: 10) == .completed

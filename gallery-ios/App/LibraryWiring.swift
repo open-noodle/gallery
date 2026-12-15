@@ -95,6 +95,10 @@ extension Features {
       default: .main
       }
       let key = photos.key(at)
+      // Not over the pinned page: what only that page's viewer offers (Set as album or space cover, which work on the page's
+      // own model) is not offered here, whatever page the viewer was last opened over.
+      self?.albums.viewerClosed()
+      self?.spaces.viewerClosed()
       Task { @MainActor [weak self] in
         // Off the main thread, as a grid's index is: a long list's key table takes milliseconds.
         let index = await Task.detached { TimelineIndex(photos) }.value
