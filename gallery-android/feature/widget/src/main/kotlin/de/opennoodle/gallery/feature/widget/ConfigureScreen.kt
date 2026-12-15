@@ -122,6 +122,12 @@ internal fun WidgetSettings.amongCollections(state: ConfigureState.Ready): Widge
   else -> null
 }
 
+/** A person widget's: a person or a Space person that is listed, or one of a list not read yet; anything else is no choice yet. */
+internal fun WidgetSettings.amongPeople(state: ConfigureState.Ready): WidgetSettings? = when (val chosen = choice) {
+  is PhotoChoice.Person, is PhotoChoice.SpacePerson -> takeIf { state.people == null || state.people.any { it.choice == chosen } }
+  else -> null
+}
+
 /** Whether [row] is found by [query], whatever its case and accents, by its name or its Space's. */
 internal fun ChoiceRow.matches(query: String): Boolean {
   val wanted = fold(query)
@@ -141,6 +147,7 @@ internal fun ConfigureScreen(
   val title = when (kind) {
     WidgetKind.Pulse -> S.widget_pulse_title
     WidgetKind.Mosaic -> S.widget_mosaic_title
+    WidgetKind.Person -> S.person
     else -> S.widget_photo_frame_title
   }
   LargePage(tr(title), onBack, modifier.semantics { testTagsAsResourceId = true }) {
@@ -161,6 +168,7 @@ internal fun ConfigureScreen(
           when (kind) {
             WidgetKind.Pulse -> Spaces(state, settings.amongSpaces(state), onChange, onDone, Modifier.page().weight(1f))
             WidgetKind.Mosaic -> Collections(state, settings.amongCollections(state), onChange, onDone, Modifier.page().weight(1f))
+            WidgetKind.Person -> Collections(state, settings.amongPeople(state), onChange, onDone, Modifier.page().weight(1f), people = true)
             else -> Ready(state, settings.among(state), onChange, onDone, Modifier.page().weight(1f))
           }
       }
@@ -216,11 +224,25 @@ private fun Ready(state: ConfigureState.Ready, settings: WidgetSettings, onChang
   MainButton(tr(S.save), onDone, Modifier.page().padding(horizontal = 24.dp, vertical = 12.dp).testTag("done"))
 }
 
-/** Albums, then Spaces, each a section, found by a search; saved once one is chosen. [settings] null: none is yet. */
+/**
+ * Albums, then Spaces, each a section, found by a search; with [people], the viewer's own people, then each Space's under the Space's
+ * name. Saved once one is chosen. [settings] null: none is yet.
+ */
 @Composable
-private fun Collections(state: ConfigureState.Ready, settings: WidgetSettings?, onChange: (WidgetSettings) -> Unit, onDone: () -> Unit, modifier: Modifier) {
+private fun Collections(
+  state: ConfigureState.Ready, settings: WidgetSettings?, onChange: (WidgetSettings) -> Unit, onDone: () -> Unit, modifier: Modifier, people: Boolean = false,
+) {
   var query by rememberSaveable { mutableStateOf("") }
-  val sections = listOf("albums" to tr(S.albums) to state.albums, "spaces" to tr(S.spaces) to state.spaces.orEmpty())
+  val listed = if (!people) {
+    listOf("albums" to tr(S.albums) to state.albums, "spaces" to tr(S.spaces) to state.spaces.orEmpty())
+  } else {
+    // A Space's people under its name, as the People page groups them.
+    val (own, ofSpaces) = state.people.orEmpty().partition { it.choice is PhotoChoice.Person }
+    listOf("people" to tr(S.people) to own) +
+      ofSpaces.groupBy { (it.choice as PhotoChoice.SpacePerson).space }.map { (space, rows) -> "space-$space" to rows.first().subtitle.orEmpty() to rows }
+      .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.first.second })
+  }
+  val sections = listed
     .map { (head, rows) -> head to rows.filter { it.matches(query) } }.filter { (_, rows) -> rows.isNotEmpty() }
   LazyColumn(modifier.testTag("choices").selectableGroup()) {
     item("search") {

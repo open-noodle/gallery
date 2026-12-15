@@ -23,6 +23,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
@@ -242,6 +243,34 @@ class ConfigureScreenTest {
 
   @Test fun pictureMosaic() { settings = WidgetSettings(PhotoChoice.Space(id(20))); show(kind = WidgetKind.Mosaic); picture("configure-mosaic") }
   @Test fun pictureMosaicLargestFont() { show(kind = WidgetKind.Mosaic, fontScale = 2f, language = "de"); picture("configure-mosaic-font-200") }
+
+  @Test
+  fun `a person widget offers people only, each Space's under its name, and is saved once one is chosen`() {
+    show(kind = WidgetKind.Person)
+    for (gone in listOf("all", "favorites", "album:Hiking", "space:Climbing crew", "caption-off")) node(gone).assertDoesNotExist()
+    compose.onNodeWithText("Climbing crew").assertExists()
+    node("done").assertIsNotEnabled()
+    node("space-person:Tom").performClick()
+    assertEquals(PhotoChoice.SpacePerson(id(20), id(31)), settings.choice)
+    node("space-person:Tom").assertIsSelected()
+    node("person:Mia").performClick()
+    assertEquals(PhotoChoice.Person(id(30)), settings.choice)
+    node("done").assertIsEnabled().performClick()
+    assertEquals(1, done)
+  }
+
+  @Test
+  fun `a person widget's person who is gone is no choice, one of a list not read yet stays`() {
+    assertEquals(null, WidgetSettings(PhotoChoice.Person(id(9))).amongPeople(ready))
+    assertEquals(null, WidgetSettings(PhotoChoice.Album(id(1))).amongPeople(ready))
+    assertEquals(null, WidgetSettings(PhotoChoice.All).amongPeople(ready))
+    assertEquals(PhotoChoice.SpacePerson(id(20), id(31)), WidgetSettings(PhotoChoice.SpacePerson(id(20), id(31))).amongPeople(ready)?.choice)
+    val unread = ConfigureState.Ready(emptyList(), people = null)
+    assertEquals(PhotoChoice.Person(id(99)), WidgetSettings(PhotoChoice.Person(id(99))).amongPeople(unread)?.choice)
+  }
+
+  @Test fun picturePerson() { settings = WidgetSettings(PhotoChoice.SpacePerson(id(20), id(31))); show(kind = WidgetKind.Person); picture("configure-person") }
+  @Test fun picturePersonLargestFont() { show(kind = WidgetKind.Person, fontScale = 2f, language = "de"); picture("configure-person-font-200") }
 
   @OptIn(ExperimentalRoborazziApi::class)
   private fun picture(name: String) {

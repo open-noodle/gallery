@@ -26,6 +26,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import java.io.File
+import java.time.ZoneId
 
 /**
  * One test per case of the widgets' shared fixtures (`fixtures/widgets`, formats in `fixtures/README.md`, "Widgets"): source
@@ -54,7 +55,10 @@ class WidgetFixtureTest(private val case: FixtureCase) {
 
 /** Maps the steps of the four widgets suites onto the Kotlin code. */
 object WidgetFixtureRunners {
-  val suites = setOf("widgets_identities", "widgets_rules", "widgets_shelf", "widgets_plans", "widgets_frame", "widgets_memories", "widgets_pulse", "widgets_backup", "widgets_mosaic")
+  val suites = setOf(
+    "widgets_identities", "widgets_rules", "widgets_shelf", "widgets_plans", "widgets_frame", "widgets_memories", "widgets_pulse", "widgets_backup", "widgets_mosaic",
+    "widgets_person",
+  )
 
   fun of(suite: String): SuiteRunner = when (suite) {
     "widgets_identities" -> runner(suite, "identity", "entity", "stateKey")
@@ -66,6 +70,7 @@ object WidgetFixtureRunners {
     "widgets_pulse" -> runner(suite, "pulse")
     "widgets_backup" -> runner(suite, "backup")
     "widgets_mosaic" -> runner(suite, "mosaic")
+    "widgets_person" -> runner(suite, "person")
     else -> error("no runner for $suite")
   }
 
@@ -131,6 +136,10 @@ object WidgetFixtureRunners {
     "mosaic" -> {
       val source = (input["choice"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(WidgetSource::of)
       mosaic(MosaicPlanner.plan(source, contents(input), input.text("family"), input.getValue("now").jsonPrimitive.long))
+    }
+    "person" -> {
+      val source = (input["choice"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(WidgetSource::of)
+      person(PersonPlanner.plan(source, contents(input), input.text("family"), input.getValue("now").jsonPrimitive.long, ZoneId.of(input.text("zone"))))
     }
     "backup" -> {
       val progress = (input["progress"] as? JsonObject)?.let { file ->
@@ -277,6 +286,7 @@ object WidgetFixtureRunners {
     maybe("neverOpened", facts.neverOpened)
     maybe("birthDate", facts.birthDate)
     maybe("addedThisWeek", facts.addedThisWeek)
+    maybe("face", facts.face)
   }
 
   /** A string key's name, as the shared fixtures write it: [de.opennoodle.gallery.ui.design.strings.S] by its getters. */
@@ -298,6 +308,7 @@ object WidgetFixtureRunners {
                 is Number -> JsonPrimitive(value)
                 is WidgetTime -> buildJsonObject { put("at", value.at) }
                 is WidgetDay -> buildJsonObject { put("day", value.at) }
+                is WidgetWeekday -> buildJsonObject { put("weekday", value.at) }
                 else -> JsonPrimitive("$value")
               }
             },
@@ -396,6 +407,30 @@ object WidgetFixtureRunners {
       )
     }
     maybe("link", plan.link)
+    put("reload", reload(plan.reload))
+    maybe("wish", plan.wish?.identity)
+  }
+
+  private fun person(plan: PersonPlan) = buildJsonObject {
+    plan.message?.let { put("message", it.key) }
+    maybe("name", plan.name)
+    maybe("link", plan.link)
+    maybe("face", plan.face)
+    maybe("backdrop", plan.backdrop?.id?.toString())
+    plan.photos?.let { photos -> put("photos", JsonArray(photos.map { JsonPrimitive("${it.id}") })) }
+    maybe("countText", plan.countText)
+    maybe("newText", plan.newText)
+    plan.birthday?.let { birthday ->
+      put(
+        "birthday",
+        buildJsonObject {
+          maybe("title", birthday.title)
+          maybe("when", birthday.whenText)
+          maybe("line", birthday.line)
+        },
+      )
+    }
+    maybe("next", plan.next)
     put("reload", reload(plan.reload))
     maybe("wish", plan.wish?.identity)
   }

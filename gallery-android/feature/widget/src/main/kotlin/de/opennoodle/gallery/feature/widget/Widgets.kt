@@ -132,7 +132,7 @@ class Widgets(
       val names = spaces()?.associate { it.id to it.name }.orEmpty()
       val list = withTimeoutOrNull(10.seconds) { people.first { it.origin != PeopleOrigin.Nowhere || it.error != null } } ?: return null
       if (list.origin == PeopleOrigin.Nowhere) return null
-      return list.people.map { ShelfPerson(it.ref.id, it.name, it.ref.space, it.ref.space?.let(names::get)) }
+      return list.people.map { ShelfPerson(it.ref.id, it.name, it.ref.space, it.ref.space?.let(names::get), it.birthDate, it.photos, it.updatedAt) }
     }
 
     override suspend fun spacePersonPhotos(space: RemoteId, person: RemoteId): List<RemoteId>? {
@@ -154,9 +154,11 @@ class Widgets(
     sessions, shelf, photos, server,
     albums = { withTimeoutOrNull(5.seconds) { collections.albums.first() }?.map { it.id to it.name } },
     memoryTitle = { years -> strings().get(S.years_ago, "years" to years) },
+    now = clock,
     problem = problem,
     library = library,
     mosaics = ::mosaicSources,
+    people = ::personSources,
   )
 
   private val refresher = WidgetRefresher(
@@ -164,6 +166,8 @@ class Widgets(
     picture = { photo, side -> images.loader.load(ImageRequest(ImageSubject.Photo.of(photo), ImagePurpose.Preview, side)).picture },
     problem = problem,
   )
+
+  private val loader = images.loader
 
   private val cellPicture: suspend (AssetDetails, Int) -> Bitmap = { photo, side -> images.loader.load(ImageRequest(ImageSubject.Photo.of(photo), ImagePurpose.Cell, side)).picture }
 
@@ -209,6 +213,17 @@ class Widgets(
         val source = (session.value as? SessionState.Active)?.session?.account?.let { store[id].settingsOf(it).choice.source }
         if (account != null && (written == null || source != null && written.facts[source.identity]?.newest == null)) write()
         check(mapOf(id to kind))
+      }
+      // What a person widget shows is the shelf's too: written first where it has nothing of the person yet.
+      WidgetKind.Person -> {
+        val account = accountKey
+        val written = (shelf.contents.value.of(account ?: "") as? ShelfContents.Ready)?.shelf
+        val source = (session.value as? SessionState.Active)?.session?.account?.let { store[id].settingsOf(it).choice.source }
+        if (account != null && (written == null || source != null && written.facts[source.identity]?.recent == null)) write()
+        check(mapOf(id to kind))
+        draw(setOf(id))
+        midnight()
+        return true
       }
       // What they show is the shelf's: written first where there is none of this account's yet.
       WidgetKind.Pulse, WidgetKind.Backup -> {
@@ -271,20 +286,65 @@ class Widgets(
         WidgetKind.Random -> listOf(store[id].settingsOf(account).choice.source)
         WidgetKind.Memories -> listOf(WidgetSource.Memories)
         // The facts of every Space are written anyway; a pulse has no photos of its own, and a mosaic's are facts too.
-        WidgetKind.Pulse, WidgetKind.Backup, WidgetKind.Mosaic -> emptyList()
+        WidgetKind.Pulse, WidgetKind.Backup, WidgetKind.Mosaic, WidgetKind.Person -> emptyList()
       }
     }
     val spaced = placed.any { (id, kind) -> kind == WidgetKind.Pulse || kind == WidgetKind.Mosaic && store[id].settingsOf(account).choice is PhotoChoice.Space }
     if (background && spaced) withTimeoutOrNull(20.seconds) { spacesList.refresh() }
     writer.write(wanted)
     check(placed)
-    draw(placed.filterValues { it == WidgetKind.Pulse || it == WidgetKind.Mosaic }.keys)
+    draw(placed.filterValues { it == WidgetKind.Pulse || it == WidgetKind.Mosaic || it == WidgetKind.Person }.keys)
+    midnight()
+  }
+
+  /** The people and Space people the placed person widgets are set to. */
+  private fun personSources(): Set<WidgetSource> {
+    val account = (session.value as? SessionState.Active)?.session?.account ?: return emptySet()
+    return boundWidgets(context).filterValues { it == WidgetKind.Person }.keys.mapTo(HashSet()) { store[it].settingsOf(account).choice.source }
+  }
+
+  /**
+   * Asks to be woken at the next local midnight while a placed person widget's birthday is up to a week ahead, when its words change
+   * ("tomorrow" becomes "today"); otherwise nothing is asked.
+   */
+  private fun midnight() {
+    val placed = boundWidgets(context).filterValues { it == WidgetKind.Person }.keys
+    val account = (session.value as? SessionState.Active)?.session?.account
+    val contents = account?.let { shelf.contents.value.of(it.local) }
+    val now = clock()
+    val next = if (contents == null) null else placed.mapNotNull { PersonPlanner.plan(store[it].settingsOf(account).choice.source, contents, WidgetRefresher.SMALL, now).next }.minOrNull()
+    Midnight.arm(context, next)
   }
 
   /** The albums and Spaces the placed mosaics are set to. */
   private fun mosaicSources(): Set<WidgetSource> {
     val account = (session.value as? SessionState.Active)?.session?.account ?: return emptySet()
     return boundWidgets(context).filterValues { it == WidgetKind.Mosaic }.keys.mapTo(HashSet()) { store[it].settingsOf(account).choice.source }
+  }
+
+  /**
+   * The face of [source] (a person or a Space person, from the Space's endpoint), at [sideDp] a side at most; [face] is the shelf's name
+   * of it, which says its version. Null where it cannot be drawn.
+   */
+  internal suspend fun face(source: WidgetSource, face: String, sideDp: Int): Bitmap? {
+    val subject = when (source) {
+      is WidgetSource.Person -> ImageSubject.Face(source.id, null, faceVersion(face))
+      is WidgetSource.SpacePerson -> ImageSubject.Face(source.person, source.space, faceVersion(face))
+      else -> return null
+    }
+    val side = (sideDp * context.resources.displayMetrics.density).toInt()
+    return try {
+      loader.load(ImageRequest(subject, ImagePurpose.Cell, side)).picture
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: AppException) {
+      // Offline, or a face the server has no more: the widget draws their initial.
+      if (e.error is AppError.Bug) problem(e)
+      null
+    } catch (e: Exception) {
+      problem(e)
+      null
+    }
   }
 
   /** When each photo a mosaic shows was last found showable by the server: asked again after [WidgetPlanner.STEP], as a frame's photo. */
@@ -299,8 +359,14 @@ class Widgets(
     val session = (session.value as? SessionState.Active)?.session ?: return@withLock
     val contents = shelf.contents.value.of(session.account.local) as? ShelfContents.Ready ?: return@withLock
     val now = clock()
-    val shown = placed.filterValues { it == WidgetKind.Mosaic }.keys.flatMapTo(LinkedHashSet()) { id ->
-      MosaicPlanner.plan(store[id].settingsOf(session.account).choice.source, contents, WidgetRefresher.LARGE, now).photoIds()
+    val shown = placed.entries.flatMapTo(LinkedHashSet()) { (id, kind) ->
+      val source = store[id].settingsOf(session.account).choice.source
+      when (kind) {
+        WidgetKind.Mosaic -> MosaicPlanner.plan(source, contents, WidgetRefresher.LARGE, now).photoIds()
+        // The medium size's photos, the first of which the small size draws blurred.
+        WidgetKind.Person -> PersonPlanner.plan(source, contents, WidgetRefresher.MEDIUM, now).photoIds()
+        else -> emptyList()
+      }
     }
     val refused = HashSet<RemoteId>()
     for (photo in shown) {
@@ -475,4 +541,5 @@ internal fun receiverOf(kind: WidgetKind): Class<out GlanceAppWidgetReceiver> = 
   WidgetKind.Pulse -> PulseWidgetReceiver::class.java
   WidgetKind.Backup -> BackupWidgetReceiver::class.java
   WidgetKind.Mosaic -> MosaicWidgetReceiver::class.java
+  WidgetKind.Person -> PersonWidgetReceiver::class.java
 }

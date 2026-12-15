@@ -54,3 +54,5 @@ class PulseWidgetReceiver : StatusWidgetReceiver(WidgetKind.Pulse)
 class BackupWidgetReceiver : StatusWidgetReceiver(WidgetKind.Backup)
 
 class MosaicWidgetReceiver : StatusWidgetReceiver(WidgetKind.Mosaic)
+
+class PersonWidgetReceiver : StatusWidgetReceiver(WidgetKind.Person)
