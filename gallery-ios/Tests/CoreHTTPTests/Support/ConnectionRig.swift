@@ -34,6 +34,7 @@ final class ConnectionRig: Sendable {
   let sessions: SessionManager
   let headers = Shared<[CustomHeader]>([])
   let origins = Events()
+  let redactor = Redactor()
   let log: FileLog
   let wire: Wire
   let connection: ServerConnection
@@ -41,21 +42,22 @@ final class ConnectionRig: Sendable {
   init(
     certificates: (any ClientIdentities)? = nil, anchors: [SecCertificate] = [], cookies: ProxyCookies? = nil,
     resolve: @escaping Resolve = { _ in [IPAddress("127.0.0.1")!] }, denied: @escaping LocalNetworkDenied = { _ in false },
-    configure: @escaping @Sendable (URLSessionConfiguration) -> Void = { _ in }, timers: any Timers = SystemTimers()
+    configure: @escaping @Sendable (URLSessionConfiguration) -> Void = { _ in }, timers: any Timers = SystemTimers(),
+    hooks: [SessionEndHook] = [], headersFor: (@Sendable (ServerURL) -> [CustomHeader])? = nil
   ) async throws {
     server = try await LocalServer()
     other = try await LocalServer()
     let names = try await Names()
     self.names = names
-    log = FileLog(folder: folder.url, redactor: Redactor())
-    sessions = try await SessionManager.restore(store, hooks: []) { _ in }
+    log = FileLog(folder: folder.url, redactor: redactor)
+    sessions = try await SessionManager.restore(store, hooks: hooks) { _ in }
     wire = Wire(ClientIdentity(version: "1", deviceModel: "m"), log, certificates, network, anchors: .init(certificates: anchors)) {
       names.apply($0)
       configure($0)
     }
     connection = ServerConnection(
       sessions, wire, network, foreground: foreground, log: log, cookies: cookies, resolve: resolve, timers: timers,
-      localNetworkDenied: denied, headers: { [headers] _ in headers.value }, onServer: { [origins] _, key in origins.add(key) }
+      localNetworkDenied: denied, headers: { [headers] in headersFor?($0) ?? headers.value }, onServer: { [origins] _, key in origins.add(key) }
     )
     server.me("a-token", alice)
     server.set("/api/x", .json("{}"))

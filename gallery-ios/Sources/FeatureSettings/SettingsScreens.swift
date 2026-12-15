@@ -17,6 +17,12 @@ public struct SettingsTools: Sendable {
   public var sync: SyncTools?
   /// The server makes small copies of videos for mobile data.
   public var offersDataSaver = false
+  /// The addresses of the session's server; shown only while somebody is signed in.
+  public var addresses: (any ServerAddresses)?
+  /// Nil where the name of the Wi-Fi cannot be had at all.
+  public var wifi: WifiAccess?
+  /// The address in use and how it answers.
+  public var link: LiveValue<ServerLink?>?
 
   public init(connection: any ConnectionSettings, log: any LogSettings, app: AppSettingsPort, pictures: PictureCaches? = nil) {
     self.connection = connection
@@ -28,7 +34,7 @@ public struct SettingsTools: Sendable {
 
 /// The pages of the settings' first level, in their order.
 enum SettingsSection: String, CaseIterable, Identifiable {
-  case preferences, grid, viewer, language, notifications, syncStatus, advanced, whatsNew, logs
+  case preferences, grid, viewer, language, notifications, syncStatus, networking, advanced, whatsNew, logs
 
   var id: Self { self }
 
@@ -40,6 +46,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case .language: .languageSettings
     case .notifications: .notificationSettings
     case .syncStatus: .syncStatus
+    case .networking: .networkingSettings
     case .advanced: .advancedSettings
     case .whatsNew: .whatsNew
     case .logs: .logs
@@ -52,6 +59,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
       switch section {
       case .notifications: tools.notifications != nil
       case .syncStatus: isSignedIn && tools.sync != nil
+      case .networking: isSignedIn && tools.addresses != nil
       default: true
       }
     }
@@ -65,6 +73,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case .language: "globe"
     case .notifications: "bell"
     case .syncStatus: "arrow.triangle.2.circlepath"
+    case .networking: "wifi"
     case .advanced: "wrench.and.screwdriver"
     case .whatsNew: "sparkles"
     case .logs: "doc.text"
@@ -79,6 +88,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case .language: S.language
     case .notifications: S.notifications
     case .syncStatus: S.sync_status
+    case .networking: S.networking_settings
     case .advanced: S.advanced
     case .whatsNew: S.whats_new
     case .logs: S.logs
@@ -93,6 +103,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case .language: S.setting_languages_subtitle
     case .notifications: S.setting_notifications_subtitle
     case .syncStatus: S.sync_status_subtitle
+    case .networking: S.networking_subtitle
     case .whatsNew: S.whats_new_settings_subtitle
     case .advanced, .logs: nil
     }
@@ -107,6 +118,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case .language: "language"
     case .notifications: "notifications"
     case .syncStatus: "sync-status"
+    case .networking: "networking"
     case .advanced: "advanced"
     case .whatsNew: "whats-new"
     case .logs: "logs"
@@ -207,6 +219,11 @@ public struct SettingsScreen: View {
     // Gone with the session, as the row is.
     case .syncStatus: if isSignedIn, let sync = tools.sync { SyncStatusScreen(sync, onReset: done) }
     case .advancedSettings: AdvancedScreen(tools: tools, server: server)
+    // Gone with the session, as the row is.
+    case .networkingSettings:
+      if isSignedIn, let addresses = tools.addresses {
+        NetworkingScreen(addresses: addresses, wifi: tools.wifi, link: tools.link, connection: tools.connection)
+      }
     case .pictureCacheSettings: if let pictures = tools.pictures { PictureCacheScreen(tools.app, caches: pictures) }
     case let .headerSettings(origin): HeadersScreen(connection: tools.connection, origin: origin)
     case .whatsNew: WhatsNewScreen()

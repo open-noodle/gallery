@@ -203,8 +203,26 @@ private func waitFor(_ condition: () -> Bool) async throws {
 
 /// The first level, in order, with what needs a session or the system only where they exist.
 struct SettingsSectionTests {
-  private func tools(notifications: Bool, sync: Bool) -> SettingsTools {
+  private struct NoAddresses: ServerAddresses {
+    let settings = LiveValue<AddressSettings>.fixed(AddressSettings())
+    let checks = LiveValue<[Int: AddressCheck]>.fixed([:])
+    func setEnabled(_: Bool) async {}
+    func disclose() async {}
+    func setWifi(_: String) async {}
+    func addressOf(_: String) -> String? { nil }
+    func originOf(_: Int) -> String? { nil }
+    func setLocal(_: String?) async -> Int? { nil }
+    func addExternal(_: String) async -> Int? { nil }
+    func changeExternal(_: Int, _: String) async -> Bool { false }
+    func removeExternal(_: Int) async {}
+    func moveExternal(_: Int, to _: Int) async {}
+    func check(_: Int, yes _: AddressCheck?) async {}
+    func useCurrent() async -> Bool { false }
+  }
+
+  private func tools(notifications: Bool, sync: Bool, addresses: Bool = true) -> SettingsTools {
     var tools = SettingsTools(connection: NoConnection(), log: NoLog(), app: AppSettingsPort(Store()))
+    if addresses { tools.addresses = NoAddresses() }
     if notifications { tools.notifications = NotificationAccess(status: { .allowed }, request: { .allowed }, openSettings: {}) }
     if sync {
       let calls = Calls()
@@ -217,10 +235,13 @@ struct SettingsSectionTests {
 
   @Test func syncStatusOnlyWhileSignedInTheRestBeforeToo() {
     let all = SettingsSection.shown(tools(notifications: true, sync: true), isSignedIn: true)
-    #expect(all == [.preferences, .grid, .viewer, .language, .notifications, .syncStatus, .advanced, .whatsNew, .logs])
-    #expect(SettingsSection.shown(tools(notifications: true, sync: true), isSignedIn: false) == all.filter { $0 != .syncStatus })
-    #expect(SettingsSection.shown(tools(notifications: false, sync: false), isSignedIn: true) == all.filter {
-      $0 != .syncStatus && $0 != .notifications
+    #expect(all == [.preferences, .grid, .viewer, .language, .notifications, .syncStatus, .networking, .advanced, .whatsNew, .logs])
+    // The addresses belong to the session.
+    #expect(
+      SettingsSection.shown(tools(notifications: true, sync: true), isSignedIn: false) == all.filter { $0 != .syncStatus && $0 != .networking }
+    )
+    #expect(SettingsSection.shown(tools(notifications: false, sync: false, addresses: false), isSignedIn: true) == all.filter {
+      $0 != .syncStatus && $0 != .notifications && $0 != .networking
     })
   }
 

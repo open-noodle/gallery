@@ -33,6 +33,18 @@ final class AsyncMutex: Sendable {
   }
 }
 
+/// What `body` gives within `atMost`, nil after. `body` is not waited for, as a task group would: what it gives later is dropped.
+func within<T: Sendable>(_ atMost: Duration, _ body: @escaping @Sendable () async -> T?) async -> T? {
+  let answer = Later<T?>()
+  Task { answer.finish(.success(await body())) }
+  let clock = Task {
+    try? await Task.sleep(for: atMost)
+    answer.finish(.success(nil))
+  }
+  defer { clock.cancel() }
+  return (try? await answer.value()) ?? nil
+}
+
 /// A result that is waited for by callers who may stop waiting.
 final class Later<T: Sendable>: Sendable {
   private struct State {

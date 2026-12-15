@@ -129,6 +129,8 @@ final class AppCore: Sendable {
   let widgets: HomeScreenWidgets?
   private let foregroundBackup: ForegroundBackup
   private let costs = NetworkCosts()
+  /// Automatic URL switching.
+  let addresses: AddressSwitcher
 
   init(_ base: AppBase) async throws {
     let log = base.log, vault = base.vault, redactor = base.redactor
@@ -182,7 +184,7 @@ final class AppCore: Sendable {
       handedOver: { handing.value }, cleanupMarks: AppBase.cleanupFolder, extensionUploads: { extending.value },
       sharing: endSharing(sharingParts.grants, sharingParts.inbox) { sharing.value },
       widgets: clearShelf, forgetPin: { account in Self.pinKeeper { "\(account.local)" }.forget() }, later: endLater
-    ))
+    )) + [clearAddresses(stored)]
     do {
       sessions = try await SessionManager.restore(store, hooks: hooks) { log.error("session", "end hook", $0) }
     } catch {
@@ -202,6 +204,10 @@ final class AppCore: Sendable {
       headers: { stored.headers(for: $0) }, onServer: { try? store.link($0, $1) }
     )
     self.connection = connection
+    // Looks at every start, with or without a screen, so background work needs no call of its own.
+    addresses = AddressSwitcher(
+      sessions, connection, stored, base.network, foreground: base.foreground.isUp, wifi: SystemWifi(), redactor: redactor, log: log
+    )
     let facts = LiveServerFacts(sessions, link: connection.link, cache: cache) { connection.transport($0) }
     self.facts = facts
     sync = SyncCoordinator(
@@ -259,6 +265,9 @@ final class AppCore: Sendable {
       log: LogBook(log, stored, reports: base.reports, about: AppBase.about), app: appSettings, pictures: library.caches
     )
     settings.notifications = .system
+    settings.addresses = addresses
+    settings.wifi = await MainActor.run { WifiAccess.system }
+    settings.link = connection.link
     settings.sync = .app(
       db: db, database: database.appendingPathComponent("core.sqlite"), device: library.device, sync: sync, sessions: sessions,
       share: share, settings: appSettings

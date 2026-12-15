@@ -28,7 +28,10 @@ struct BundleLocalizationsTests {
     for _ in 1...3 { root.deleteLastPathComponent() }
     let project = try String(contentsOf: root.appendingPathComponent("project.yml"), encoding: .utf8)
     let english = StringCatalog.shared.strings(.english)
-    let keys = [("NSPhotoLibraryUsageDescription", S.ios_photos_permission), ("NSLocalNetworkUsageDescription", S.ios_local_network_permission)]
+    let keys = [
+      ("NSPhotoLibraryUsageDescription", S.ios_photos_permission), ("NSLocalNetworkUsageDescription", S.ios_local_network_permission),
+      ("NSLocationWhenInUseUsageDescription", S.ios_location_permission),
+    ]
     for (name, key) in keys { #expect(project.contains("        \(name): \(english(key))\n")) }
     for tag in ["en", "de", "fr", "it", "nl", "pl", "es", "ru", "zh-Hans", "zh-Hant"] {
       let file = root.appendingPathComponent("App/Generated/\(tag).lproj/InfoPlist.strings")

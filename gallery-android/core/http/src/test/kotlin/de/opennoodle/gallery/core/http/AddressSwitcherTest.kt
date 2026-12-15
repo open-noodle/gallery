@@ -691,6 +691,37 @@ class AddressSwitcherTest {
   }
 
   @Test
+  fun `what was said of an address is not said of the next session's address`() = runBlocking {
+    start()
+    val id = add(first)
+    assertEquals(AddressCheck.Works, check(id))
+    sessions.signOut()
+    val at = signedInAt.web.url("/api")
+    session = sessions.signIn(alice, SessionSecret("$at", "a-token", SignedInUser("", ""), setOf(at.origin), setOf(at.origin)))
+    switcher.disclose()
+    assertTrue(switcher.useCurrent())
+    val local = settings.state.value.addresses.local!!
+    assertEquals("the same number again", id, local.id)
+    eventually("forgotten") { check(local.id) == AddressCheck.Unchecked }
+  }
+
+  @Test
+  fun `a new password for a proxy is kept, the same address retyped keeps the old`() = runBlocking {
+    start()
+    val at = lan.named()
+    val old = "${at.newBuilder().username("me").password("old").build()}"
+    val id = switcher.setLocal(old)!!
+    assertEquals(id, switcher.setLocal(at.forDisplay()))
+    assertTrue("shown without it, saved as shown", "old" in settings.state.value.addresses.local!!.address)
+    val new = "${at.newBuilder().username("me").password("new").build()}"
+    assertNotNull(switcher.setLocal(new))
+    assertTrue("new" in settings.state.value.addresses.local!!.address)
+    val other = switcher.addExternal(old)!!
+    assertTrue(switcher.changeExternal(other, new))
+    assertTrue("new" in settings.state.value.addresses.external.single().address)
+  }
+
+  @Test
   fun `settings of before say nothing of addresses`() {
     File(folder.root, "settings").writeBytes(cipher.seal("""{"lastServer":"https://x","logLevel":"Debug"}""".encodeToByteArray()))
     assertEquals(StoredAddresses(), settings.state.value.addresses)

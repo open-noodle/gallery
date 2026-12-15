@@ -543,31 +543,78 @@ public final class ServerConnection: ServerLinks, Sendable {
     if let key = try? await places.accountKey(endpoint, place) { onServer(account, key) }
   }
 
+  /// What came of asking an address to be the account's.
+  public enum Asked: Sendable { case yes, anotherServer, noAnswer }
+
+  /// Whether an address can be moved to without the user.
+  public enum Standing: Sendable {
+    case usable
+    /// A private plain http address that was never verified on this network.
+    case newNetwork
+    /// Not one of the account's.
+    case unconfirmed
+  }
+
+  private static func asked(_ identity: Identity?) -> Asked {
+    switch identity {
+    case .same: .yes
+    case .other, .unauthorized: .anotherServer
+    case .unknown, nil: .noAnswer
+    }
+  }
+
   /// The user, here and now, made `endpoint` another address of this account's server. It becomes one, for `use` too, only if
   /// this account's server answers there.
-  public func allow(_ session: Session, _ endpoint: ServerURL) async -> Bool {
-    guard let active = sessions.active, active.session == session else { return false }
+  public func allow(_ session: Session, _ endpoint: ServerURL) async -> Bool { await allowing(session, endpoint) == .yes }
+
+  /// `allow`, with what came of it.
+  public func allowing(_ session: Session, _ endpoint: ServerURL) async -> Asked {
+    guard let active = sessions.active, active.session == session else { return .noAnswer }
     let place = places.place()
-    guard let entry = places.entry(endpoint, place), (try? await identify(active, endpoint, place, allowPrivate: true)) == .same,
-          isStill(endpoint, place) else { return false }
+    guard let entry = places.entry(endpoint, place) else { return .noAnswer }
+    let answer = Self.asked(try? await identify(active, endpoint, place, allowPrivate: true))
+    guard answer == .yes else { return answer }
+    guard isStill(endpoint, place) else { return .noAnswer }
     await linked(active.session.account, endpoint, place)
-    return (try? await sessions.update(session) {
+    let kept = (try? await sessions.update(session) {
       $0.origins.insert(endpoint.origin)
       $0.verified = Self.remembered($0.verified, entry)
     }) ?? false
+    return kept ? .yes : .noAnswer
+  }
+
+  /// Asks nobody but a name server.
+  public func standing(_ session: Session, _ endpoint: ServerURL) async -> Standing {
+    guard let active = sessions.active, active.session == session else { return .unconfirmed }
+    let isSecured = ServerURL(active.secret.endpoint)?.isSecured(by: endpoint) ?? false
+    guard isSecured || active.secret.origins.contains(endpoint.origin) else { return .unconfirmed }
+    let isKnown = places.entry(endpoint, places.place()).map(active.secret.verified.contains) ?? false
+    if isKnown { return .usable }
+    do {
+      return try await places.isPrivate(endpoint) ? .newNetwork : .usable
+    } catch {
+      // No such host from here. Asking proves who answers over https alone; a plain address may be a private one at the next
+      // look, so it is not used without the user's yes.
+      return endpoint.isHTTPS || endpoint.isLoopback ? .usable : .unconfirmed
+    }
   }
 
   /// Moves `session` to `endpoint`, the address up to and including `/api`, if it is one of the account's and this account's
   /// server answers there. Until then, and otherwise, everything keeps using the old address. A private plain http address is
   /// not asked on a network where it was never verified.
-  public func use(_ session: Session, _ endpoint: ServerURL) async -> Bool {
-    guard let active = sessions.active, active.session == session else { return false }
+  public func use(_ session: Session, _ endpoint: ServerURL) async -> Bool { await move(session, endpoint) == .yes }
+
+  /// `use`, with what came of it.
+  public func move(_ session: Session, _ endpoint: ServerURL) async -> Asked {
+    guard let active = sessions.active, active.session == session else { return .noAnswer }
     let place = places.place()
     let isSecured = ServerURL(active.secret.endpoint)?.isSecured(by: endpoint) ?? false
-    guard isSecured || active.secret.origins.contains(endpoint.origin), let entry = places.entry(endpoint, place) else { return false }
+    guard isSecured || active.secret.origins.contains(endpoint.origin), let entry = places.entry(endpoint, place) else { return .noAnswer }
     let isKnown = active.secret.verified.contains(entry)
-    if !isKnown, (try? await places.isPrivate(endpoint)) != false { return false }
-    guard (try? await identify(active, endpoint, place, allowPrivate: isKnown)) == .same, isStill(endpoint, place) else { return false }
+    if !isKnown, (try? await places.isPrivate(endpoint)) != false { return .noAnswer }
+    let answer = Self.asked(try? await identify(active, endpoint, place, allowPrivate: isKnown))
+    guard answer == .yes else { return answer }
+    guard isStill(endpoint, place) else { return .noAnswer }
     if isSecured { await linked(active.session.account, endpoint, place) }
     let done = (try? await sessions.update(session) {
       $0.endpoint = endpoint.text
@@ -578,7 +625,14 @@ public final class ServerConnection: ServerLinks, Sendable {
       _ = current()
       refreshLink()
     }
-    return done
+    return done ? .yes : .noAnswer
+  }
+
+  /// Finds the API of an address the user typed, on the network the search began on. Sends nothing of the session.
+  public var discovery: Discovery {
+    Discovery(plain, cookies: cookies, localNetworkDenied: localNetworkDenied, guardian: { [places] in places.staying(places.place()) }) {
+      [headers] in headers($0)
+    }
   }
 
   public func approveNetwork(_ session: Session, _ shown: UnverifiedNetwork) async -> Bool {
