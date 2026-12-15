@@ -73,9 +73,8 @@ public final class AddressSwitcher: ServerAddresses {
     var latest: [Int: Int] = [:]
     /// Where an address sends, whole.
     var targets: [Int: ServerURL] = [:]
-    /// A look is under way, and another was asked for meanwhile.
-    var looking = false
-    var again = false
+    /// The look under way, which the next one calls off.
+    var look: Task<Void, Never>?
     /// What the retries while the address in use does not answer are about.
     var lostKey: String?
     var retrying: Task<Void, Never>?
@@ -91,6 +90,7 @@ public final class AddressSwitcher: ServerAddresses {
   private let redactor: Redactor
   private let log: any AppLog
   private let pauses: (first: Duration, longest: Duration)
+  private let pause: @Sendable (Duration) async -> Void
   private let choosing = AsyncMutex()
   private let running = Mutex(Running())
 
@@ -99,11 +99,14 @@ public final class AddressSwitcher: ServerAddresses {
 
   private static let home = 0
   private static let longest = 2_000
+  /// Android's: where the system does not say the name of the Wi-Fi by then, there is none.
+  private static let wifiPatience = Duration.seconds(1)
 
   public init(
     _ sessions: SessionManager, _ connection: ServerConnection, _ stored: NetworkSettings, _ network: any NetworkState,
     foreground: LiveValue<Bool>, wifi: any WifiName, redactor: Redactor, log: any AppLog,
-    pauses: (first: Duration, longest: Duration) = (.seconds(30), .seconds(300))
+    pauses: (first: Duration, longest: Duration) = (.seconds(30), .seconds(300)),
+    pause: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
   ) {
     self.sessions = sessions
     self.connection = connection
@@ -114,6 +117,7 @@ public final class AddressSwitcher: ServerAddresses {
     self.redactor = redactor
     self.log = log
     self.pauses = pauses
+    self.pause = pause
     settings = LiveValue(Self.shown(stored.state.addresses))
     for one in stored.state.addresses.all { remember(one) }
     stored.observe { [weak self] in
@@ -138,7 +142,12 @@ public final class AddressSwitcher: ServerAddresses {
     followLost()
   }
 
-  deinit { running.withLock { $0.retrying?.cancel() } }
+  deinit {
+    running.withLock { running in
+      running.retrying?.cancel()
+      running.look?.cancel()
+    }
+  }
 
   private var now: StoredAddresses { stored.state.addresses }
   private var isOn: Bool { now.enabled && now.disclosed }
@@ -156,30 +165,12 @@ public final class AddressSwitcher: ServerAddresses {
     if changed, active != nil { request() }
   }
 
-  /// Looks once, after what is under way: what was asked meanwhile is one look.
+  /// Looks now, as Android's `collectLatest` does: the look under way is called off, and ends before this one starts.
   private func request() {
-    let first = running.withLock { running in
-      if running.looking {
-        running.again = true
-        return false
-      }
-      running.looking = true
-      return true
-    }
-    guard first else { return }
-    Task { [weak self] in
-      while let self {
-        _ = await self.choose()
-        let again = self.running.withLock { running in
-          if running.again {
-            running.again = false
-            return true
-          }
-          running.looking = false
-          return false
-        }
-        if !again { return }
-      }
+    let look = Task { [weak self] in _ = await self?.choose() }
+    running.withLock { running in
+      running.look?.cancel()
+      running.look = look
     }
   }
 
@@ -199,12 +190,12 @@ public final class AddressSwitcher: ServerAddresses {
       return active != nil && lost
     }
     guard start else { return }
-    let task = Task { [weak self, pauses] in
-      var pause = pauses.first
+    let task = Task { [weak self, pauses, pause] in
+      var next = pauses.first
       while !Task.isCancelled {
         guard let found = await self?.choose(), !found else { return }
-        try? await Task.sleep(for: pause)
-        pause = min(pause * 2, pauses.longest)
+        await pause(next)
+        next = min(next * 2, pauses.longest)
         guard self?.foreground.value == true else { return }
       }
     }
@@ -228,7 +219,8 @@ public final class AddressSwitcher: ServerAddresses {
   @discardableResult
   public func choose() async -> Bool {
     await choosing.withLock {
-      guard let session = sessions.active?.session, isOn, network.isConnected else { return false }
+      // Called off while it waited for the one before.
+      guard !Task.isCancelled, let session = sessions.active?.session, isOn, network.isConnected else { return false }
       keepHome()
       let addresses = now
       let before = sessions.secret?.endpoint
@@ -247,7 +239,9 @@ public final class AddressSwitcher: ServerAddresses {
   private func candidates(_ addresses: StoredAddresses) async -> [StoredAddress] {
     var all: [StoredAddress] = []
     // Asked for only where it decides something.
-    if let local = addresses.local, let name = addresses.wifi, await wifi.read() == name { all.append(local) }
+    if let local = addresses.local, let name = addresses.wifi, await within(Self.wifiPatience, wifi.read) == name {
+      all.append(local)
+    }
     all += addresses.external
     if let home = addresses.home, !all.contains(where: { $0.endpoint == home }) {
       all.append(StoredAddress(id: Self.home, address: home, endpoint: home))

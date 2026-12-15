@@ -22,8 +22,17 @@ struct AddressSwitcherTests {
       set { state.withLock { $0.asked = newValue } }
     }
 
+    /// Where iOS never calls back.
+    let silent = Latch()
+    private let quiet = Mutex(false)
+    var isSilent: Bool {
+      get { quiet.withLock { $0 } }
+      set { quiet.withLock { $0 = newValue } }
+    }
+
     func read() async -> String? {
-      state.withLock { state in
+      if isSilent { await silent.wait() }
+      return state.withLock { state in
         state.asked += 1
         return state.name
       }
@@ -39,6 +48,9 @@ struct AddressSwitcherTests {
     let second: LocalServer
     let wifi = FakeWifi()
     private let current = Mutex<AddressSwitcher?>(nil)
+    private let waited = Mutex<[Duration]>([])
+    /// The pauses between retries, as asked for; each lasts a moment.
+    var pauses: [Duration] { waited.withLock { $0 } }
 
     var lan: LocalServer { rig.other }
     var servers: [LocalServer] { [rig.server, rig.other, first, second] }
@@ -76,7 +88,11 @@ struct AddressSwitcherTests {
     func open() {
       let made = AddressSwitcher(
         rig.sessions, rig.connection, settings, rig.network, foreground: rig.foreground, wifi: wifi, redactor: rig.redactor,
-        log: rig.log, pauses: (.milliseconds(200), .seconds(1))
+        log: rig.log, pauses: (.milliseconds(200), .seconds(1)),
+        pause: { [weak self] pause in
+          self?.waited.withLock { $0.append(pause) }
+          try? await Task.sleep(for: .milliseconds(20))
+        }
       )
       current.withLock { $0 = made }
     }
@@ -606,6 +622,28 @@ struct AddressSwitcherTests {
     #expect(it.rig.connection.link.value?.address == it.second.base)
   }
 
+  /// Android's: each pause twice the one before, up to the longest; without a screen it stops.
+  @Test func whileTheAddressInUseDoesNotAnswerItLooksLessAndLessOftenAndNotAtAllWithoutAScreen() async throws {
+    let it = try await Switching()
+    try await it.start()
+    await it.add(it.first)
+    it.wifi.name = "Café"
+    it.rig.foreground.set(true)
+    await it.on()
+    await eventually("first") { it.endpoint == it.first.endpoint.text && it.rig.connection.link.value?.state == .reachable }
+    it.first.stop()
+    it.rig.server.set("/api/server/ping", .json("{}", 503))
+    it.rig.server.set("/api/users/me", .json("{}", 503))
+    _ = await it.rig.connection.check()
+    await eventually("five pauses") { it.pauses.count >= 5 }
+    #expect(Array(it.pauses.prefix(5)) == [.milliseconds(200), .milliseconds(400), .milliseconds(800), .seconds(1), .seconds(1)])
+    it.rig.foreground.set(false)
+    await aMoment()
+    let behind = it.pauses.count
+    await aMoment()
+    #expect(it.pauses.count == behind)
+  }
+
   @Test func withoutANetworkNobodyIsAsked() async throws {
     let it = try await Switching()
     try await it.start()
@@ -719,6 +757,76 @@ struct AddressSwitcherTests {
     #expect(settings.state.addresses.enabled)
     #expect(settings.state.addresses.external.map(\.address) == ["https://y"])
     #expect(settings.state.addresses.nextId == StoredAddresses().nextId)
+  }
+
+  /// Signing out does not wait for an address that is slow to answer, and its late answer brings nothing back.
+  @Test func signingOutWhileItAsksASlowAddressEndsAtOnce() async throws {
+    let it = try await Switching()
+    try await it.start()
+    await it.add(it.first)
+    it.wifi.name = "Café"
+    let reached = Latch(), answer = Latch()
+    let alice = it.rig.alice
+    it.first["/api/users/me"] = { _ in
+      reached.open()
+      await answer.wait()
+      return .json(#"{"id":"\#(alice.userId)","email":"x","name":"x"}"#)
+    }
+    await it.on()
+    await reached.wait()
+    let out = ContinuousClock.now
+    try await it.rig.sessions.signOut()
+    #expect(ContinuousClock.now - out < .milliseconds(1500))
+    answer.open()
+    await aMoment()
+    #expect(it.rig.sessions.active == nil)
+    #expect(it.endpoint == nil)
+    #expect(it.stored.all.isEmpty)
+  }
+
+  /// Android's `collectLatest`: a new network calls off the look under way, which neither moves nor holds up the new one.
+  @Test func aNetworkThatChangesWhileItLooksIsLookedAtAtOnce() async throws {
+    let it = try await Switching()
+    try await it.start()
+    await it.local(it.lan.base)
+    await it.add(it.first)
+    await it.add(it.second)
+    it.wifi.name = "Café"
+    let reached = Latch(), answer = Latch()
+    let alice = it.rig.alice
+    it.first["/api/users/me"] = { _ in
+      reached.open()
+      await answer.wait()
+      return .json(#"{"id":"\#(alice.userId)","email":"x","name":"x"}"#)
+    }
+    it.second.forget()
+    await it.on()
+    await reached.wait()
+    let changed = ContinuousClock.now
+    it.wifi.name = "Home"
+    it.rig.network.moveTo("home")
+    await eventually("at home", within: 2.5) { it.endpoint == it.lan.endpoint.text }
+    #expect(ContinuousClock.now - changed < .milliseconds(1500))
+    answer.open()
+    await aMoment()
+    #expect(it.endpoint == it.lan.endpoint.text)
+    #expect(it.second.sent("/api/users/me").isEmpty)
+  }
+
+  /// Android's `AndroidWifi.PATIENCE`: where the system does not say the name of the Wi-Fi, it is as if there were none.
+  @Test func aWifiThatDoesNotSayItsNameHoldsNothingUp() async throws {
+    let it = try await Switching()
+    try await it.start()
+    await it.local(it.lan.base)
+    await it.add(it.first)
+    it.wifi.isSilent = true
+    await it.on()
+    await eventually("elsewhere", within: 2.5) { it.endpoint == it.first.endpoint.text }
+    let off = ContinuousClock.now
+    await it.switcher.setEnabled(false)
+    #expect(ContinuousClock.now - off < .milliseconds(1500))
+    #expect(it.endpoint == it.rig.server.endpoint.text)
+    it.wifi.silent.open()
   }
 
   @Test func aLookThatWasCalledOffNeitherMovesNorSaysAnything() async throws {
