@@ -32,6 +32,8 @@ import Testing
     s.layout = { settings.value.libraryLayout(of: owner) }
     s.setLayout = { text in settings.change { $0.libraryLayout = text; $0.libraryLayoutOf = owner } }
     s.capabilities = { Capabilities(spaces ? [.sharedSpaces] : [], loaded: true) }
+    // Every album is known, as the albums feature knows them: a pin whose page is not known is not drawn.
+    s.faces = { if case .album = $0 { PinFace("Album", symbol: "rectangle.stack") } else { nil } }
     return LibraryModel(s)
   }
 

@@ -90,10 +90,17 @@ public struct CollectionsContext: Sendable {
   /// Asked only for a section that `followsBar` and is not in `touched`, on every draw.
   public var untouchedShown: @Sendable (CollectionsSection) -> Bool
 
-  public init(pins: [String], hasSpaces: Bool, untouchedShown: @escaping @Sendable (CollectionsSection) -> Bool) {
+  /// Whether a pin's page is here to be drawn (a deleted album's is not): one that is not keeps its entry and place.
+  public var pinShown: @Sendable (String) -> Bool
+
+  public init(
+    pins: [String], hasSpaces: Bool, untouchedShown: @escaping @Sendable (CollectionsSection) -> Bool,
+    pinShown: @escaping @Sendable (String) -> Bool = { _ in true }
+  ) {
     self.pins = pins
     self.hasSpaces = hasSpaces
     self.untouchedShown = untouchedShown
+    self.pinShown = pinShown
   }
 
   /// The iOS rule, today's `LibraryShelf.shown`: a shelf that stands for a place of the bar is shown while the bar does not
@@ -207,13 +214,14 @@ public struct CollectionsLayout: GridHolder {
 
   // MARK: What is drawn
 
-  /// Whether the page draws `id`, Hidden aside: a pin while it is pinned; a section where it is offered, and Albums and Spaces,
-  /// until touched, by the platform's rule. One that is not is neither drawn nor listed in Hidden, and leaves no gap.
+  /// Whether the page draws `id`, Hidden aside: a pin while it is pinned and its page is here; a section where it is offered,
+  /// and Albums and Spaces, until touched, by the platform's rule. One that is not is neither drawn nor listed in Hidden, and
+  /// leaves no gap.
   public func isShown(_ c: CollectionsContext) -> (ID) -> Bool {
     let touched = Set(touched), pins = Set(c.pins)
     return { id in
       switch id {
-      case let .pin(text): return pins.contains(text)
+      case let .pin(text): return pins.contains(text) && c.pinShown(text)
       case let .section(section):
         guard c.isAvailable(section) else { return false }
         return !section.followsBar || touched.contains(section.rawValue) || c.untouchedShown(section)

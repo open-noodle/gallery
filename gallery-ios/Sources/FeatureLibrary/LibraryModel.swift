@@ -37,12 +37,15 @@ public struct PinFace: Hashable, Sendable {
   public var cover: RowKey?
   public var color: UInt32
   public var symbol: String
+  /// How many photos its page has, where that is known without reading them.
+  public var count: Int?
 
-  public init(_ label: String, cover: RowKey? = nil, color: UInt32 = 0, symbol: String) {
+  public init(_ label: String, cover: RowKey? = nil, color: UInt32 = 0, symbol: String, count: Int? = nil) {
     self.label = label
     self.cover = cover
     self.color = color
     self.symbol = symbol
+    self.count = count
   }
 }
 
@@ -71,6 +74,10 @@ public struct PinFace: Hashable, Sendable {
   /// What other features know of pages they own (albums, spaces): their face in the pinned row, and what may be pinned.
   public var faces: (Route) -> PinFace? = { _ in nil }
   public var candidates: () -> [(Route, String)] = { [] }
+  /// The photos of a pinned page, from where that page reads them; nil for a page with none here.
+  public var photos: (Route) -> (any TimelineSource)? = { _ in nil }
+  /// The viewer over the Collections page, on the photo at `at` of a pinned page's photos, swiping through them.
+  public var openPhoto: @MainActor (Route, IndexSnapshot, Int) -> Void = { _, _, _ in }
   /// Reads what `candidates` lists, while the pin sheet is open: with Spaces in the bar, the Library has no spaces shelf to
   /// read them, and the sheet offered none.
   public var readCandidates: @MainActor () async -> Void = {}
@@ -111,9 +118,12 @@ public protocol LibraryTrash: Sendable {
   }
 
   /// What the page draws against: the pins as `libraryPins` writes them, Spaces where the server has them, and the bar's rule.
+  /// A pin whose page is not here (a deleted album) is not drawn, as in the row, and keeps its place.
   public var layoutContext: CollectionsContext {
-    CollectionsContext(
-      pins: Pins.write(pins), hasSpaces: services.capabilities().contains(.sharedSpaces), untouchedShown: services.untouchedShown
+    let shown = Set(Pins.write(shownPins.map(\.0)))
+    return CollectionsContext(
+      pins: Pins.write(pins), hasSpaces: services.capabilities().contains(.sharedSpaces), untouchedShown: services.untouchedShown,
+      pinShown: { shown.contains($0) }
     )
   }
 
@@ -184,10 +194,11 @@ public protocol LibraryTrash: Sendable {
     case let .photoList(list):
       guard isOffered(list) else { return nil }
       let summary = summaries[list]
-      return PinFace(s(Self.title(list)), cover: summary?.cover, color: summary?.color ?? 0, symbol: Self.symbol(list))
+      return PinFace(
+        s(Self.title(list)), cover: summary?.cover, color: summary?.color ?? 0, symbol: Self.symbol(list), count: summary?.count)
     case let .deviceAlbum(id):
       guard let album = deviceAlbums?.first(where: { $0.id == id }) else { return nil }
-      return PinFace(Self.name(album, s), symbol: "iphone")
+      return PinFace(Self.name(album, s), symbol: "iphone", count: album.count)
     case let .partner(id):
       guard let partner = partners.first(where: { $0.id == id }) else { return nil }
       return PinFace(s(S.partner_list_user_photos, ["user": .text(partner.user.name)]), symbol: "person.2")
@@ -247,6 +258,40 @@ public protocol LibraryTrash: Sendable {
     pins = next
     services.setPins(Pins.write(next))
     services.feel(.tick)
+  }
+
+  // MARK: pins with a widget of their own
+
+  /// The photos of a pinned page whose mosaic was seen, in its page's order; nil while they are read, and for a page with none
+  /// here. The whole index is kept, for the viewer to swipe through; the mosaic asks for the few pictures it shows.
+  public func pinPhotos(_ route: Route) -> IndexSnapshot? { photos[route] }
+
+  /// How many photos a pin's page has: what its face says, else its photos once read.
+  public func pinCount(_ route: Route) -> Int? { face(route)?.count ?? photos[route]?.count }
+
+  private var photos: [Route: IndexSnapshot] = [:]
+  /// One source per pin, opened the first time its mosaic is seen and kept: seen again, it goes on where it was, with its
+  /// photos there at once. Only medium and large pins read one, twelve at most.
+  @ObservationIgnored private var photoSources: [Route: any TimelineSource] = [:]
+
+  /// While a pin's mosaic is seen: its page's photos, as they change.
+  public func readPhotos(_ route: Route) async {
+    let source: any TimelineSource
+    if let kept = photoSources[route] {
+      source = kept
+    } else if let made = services.photos(route) {
+      photoSources[route] = made
+      source = made
+    } else {
+      return
+    }
+    for await state in source.states() {
+      switch state {
+      case .loading: continue
+      case .failed: if photos[route] != nil { photos[route] = nil }
+      case let .ready(snapshot): if photos[route] !== snapshot { photos[route] = snapshot }
+      }
+    }
   }
 
   // MARK: the trash

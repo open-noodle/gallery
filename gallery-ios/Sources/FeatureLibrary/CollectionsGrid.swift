@@ -53,39 +53,15 @@ public struct CollectionsGrid: View {
   /// How far cells stand in from each side: the shelves' margin.
   static let inset: CGFloat = 18
 
-  /// The registered view of a section at its size, else its default size's; a pin's cover tile.
+  /// The registered view of a section at its size, else its default size's; a pin's widget at its size.
   private func widget(_ entry: GridEntry<CollectionsWidgetID>) -> AnyView {
     switch entry.id {
     case let .section(section):
       let draw = views.view(section, entry.size) ?? views.view(section, CollectionsCatalogue.widget(section).defaultSize)
       return draw?() ?? AnyView(EmptyView())
     case let .pin(text):
-      return AnyView(PinTile(model: model, thumbs: thumbs, text: text, open: open))
+      return AnyView(PinWidget(model: model, thumbs: thumbs, text: text, size: entry.size, open: open))
     }
-  }
-}
-
-/// A pin with a widget of its own: its cover with its name over it, opening its page. A stand-in until the pin widgets of
-/// every size are built (slice 5).
-struct PinTile: View {
-  let model: LibraryModel
-  let thumbs: Thumbs
-  let text: String
-  let open: (Route) -> Void
-
-  var body: some View {
-    let route = Pins.read([text]).first
-    let face = route.flatMap(model.face)
-    Button { if let route { open(route) } } label: {
-      Captioned(thumbs: thumbs, cover: face?.cover, color: face?.color ?? 0, title: face?.label ?? "")
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipShape(.rect(cornerRadius: Corner.large, style: .continuous))
-        .contentShape(.rect(cornerRadius: Corner.large))
-    }
-    .buttonStyle(PressStyle())
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(face?.label ?? "")
-    .accessibilityAddTraits(.isButton)
   }
 }
 #endif
