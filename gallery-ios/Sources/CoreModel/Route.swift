@@ -8,6 +8,8 @@ public enum Route: Hashable, Codable, Sendable {
   case languageSettings
   case advancedSettings
   case headerSettings(origin: String)
+  /// Automatic URL switching: the addresses of the session's server.
+  case networkingSettings
   case logs
   // Settings of 29.
   case viewerSettings

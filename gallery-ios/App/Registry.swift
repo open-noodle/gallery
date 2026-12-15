@@ -285,7 +285,7 @@ enum Registry {
   /// Without a page a link leads nowhere, and is not followed.
   static func hasPage(_ route: Route) -> Bool {
     switch route {
-    case .settings, .logs, .preferenceSettings, .gridSettings, .languageSettings, .advancedSettings, .pictureCacheSettings,
+    case .settings, .logs, .preferenceSettings, .gridSettings, .languageSettings, .advancedSettings, .networkingSettings, .pictureCacheSettings,
       .viewerSettings, .notificationSettings, .syncStatus, .whatsNew:
       true
     case .library, .album, .space, .spaceAlbums, .spaceAlbum, .memories, .memory, .albumActivity, .albums, .spaces, .people, .person, .spacePerson, .places, .place, .map,
