@@ -223,6 +223,47 @@ final class CollectionsEditTests: XCTestCase {
     XCTAssertGreaterThanOrEqual(checked, 4, "the bands of today's page")
   }
 
+  /// Given edit mode with the page scrolled down, when a finger lands anywhere on the 44-point square around the header's +
+  /// (above, below, to the left of its 32-point glass), then "Pin something" opens and the page stays where it was. The
+  /// header stands over the system's bar, and a tap on that bar scrolls the page to its top: a near miss of the + did that.
+  func testThePlusTakesATapOnItsWholeTouchSquareAndNeverScrollsToTheTop() throws {
+    let server = try server()
+    var settings = Self.kept() ?? ["whatsNewSeen": "99.0.0"]
+    settings["libraryLayout"] = nil
+    settings["libraryLayoutOf"] = nil
+    let json = String(decoding: try JSONSerialization.data(withJSONObject: settings), as: UTF8.self)
+    let quoted = "\"" + json.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+    app.launchArguments = ["-settings", quoted]
+    app.launchWhole()
+    signIn(server)
+    tab("Albums")
+    tab("Spaces")
+    tab("Collections")
+    let edit = id("collections-edit")
+    XCTAssertTrue(edit.waitToExist(timeout: 15), "Edit beside the account's picture")
+    edit.tap()
+    let add = id("collections-add")
+    XCTAssertTrue(add.waitToExist(timeout: 5), "the + in edit mode")
+    let centre = CGPoint(x: add.frame.midX, y: add.frame.midY)
+    let origin = app.coordinate(withNormalizedOffset: .zero)
+    // Within 22 points of the middle: a 44-point square, short of the status bar and of Done to the right.
+    for (dx, dy) in [(0.0, -19.0), (0.0, 19.0), (-19.0, 0.0), (-17.0, -17.0)] {
+      drag(0.7, 0.3)
+      drag(0.7, 0.3)
+      let marker = id("hide-memories")
+      XCTAssertTrue(marker.exists, "Memories' −")
+      let before = marker.frame.minY
+      XCTAssertLessThan(before, app.frame.height * 0.6, "the page is scrolled down")
+      origin.withOffset(CGVector(dx: centre.x + dx, dy: centre.y + dy)).tap()
+      let sheet = app.navigationBars["Pin something"]
+      XCTAssertTrue(sheet.waitToExist(timeout: 4), "a tap \(dx), \(dy) from the +'s middle opens Pin something")
+      XCTAssertEqual(marker.frame.minY, before, accuracy: 1, "and the page did not move")
+      app.buttons["Cancel"].firstMatch.tap()
+      settleScreen(1)
+      XCTAssertFalse(sheet.exists, "the sheet closed")
+    }
+  }
+
   private static func find(_ identifier: String, in snapshot: XCUIElementSnapshot) -> XCUIElementSnapshot? {
     if snapshot.identifier == identifier { return snapshot }
     for child in snapshot.children { if let found = find(identifier, in: child) { return found } }

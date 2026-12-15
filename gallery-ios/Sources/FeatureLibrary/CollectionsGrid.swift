@@ -212,6 +212,9 @@ public struct CollectionsHeaderButtons: View {
 
   public init(_ editing: CollectionsEditing) { self.editing = editing }
 
+  /// How far past its glass a header button takes a touch: the + is 32 points, so 44 with this all round.
+  static let reach: CGFloat = 6
+
   public var body: some View {
     HStack(spacing: 8) {
       if editing.isEditing {
@@ -224,6 +227,9 @@ public struct CollectionsHeaderButtons: View {
           }
           .buttonStyle(.glass)
           .buttonBorderShape(.circle)
+          // A 44-point square of touch around the 32-point glass: the header stands over the system's bar, and a tap that
+          // misses the + lands on that bar, which scrolls the page to its top.
+          .contentShape(.rect.inset(by: -Self.reach))
           .accessibilityLabel(tr(S.library_pin_something))
           .accessibilityIdentifier("collections-add")
         }
@@ -233,6 +239,8 @@ public struct CollectionsHeaderButtons: View {
           Text(tr(S.done)).font(.body.weight(.semibold))
         }
         .buttonStyle(.glassProminent)
+        // As the +: 44 points tall to touch, not the glass's 34.
+        .contentShape(.rect.inset(by: -Self.reach))
         .accessibilityIdentifier("collections-done")
       } else if !shell.readOnly, editing.canEdit {
         Button {
