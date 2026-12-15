@@ -36,6 +36,8 @@ final class FakeLibrary: ShelfLibrary {
     var facts: [String: ShelfFacts] = [:]
     var pulse: [ShelfPulseSpace] = []
     var sets: [String: [ShelfCandidate]] = [:]
+    /// A collection's newest by upload, for a mosaic; nil where no mosaic is placed.
+    var newest: [String: [ShelfCandidate]] = [:]
     var memories: [ShelfCandidate]? = []
     /// As they are now, for a recheck.
     var now: [RemoteId: ShelfCandidate] = [:]
@@ -72,6 +74,19 @@ final class FakeLibrary: ShelfLibrary {
   func facts(_ key: ShelfKey) async throws -> ShelfFacts? { state.withLock { $0.facts[key.name] } }
 
   func pulse() async throws -> [ShelfPulseSpace] { state.withLock { $0.pulse } }
+
+  func newest(_ key: ShelfKey, count: Int) async throws -> [ShelfCandidate]? {
+    state.withLock { $0.newest[key.name].map { Array($0.prefix(count)) } }
+  }
+
+  /// A collection's newest, also as they are now and in it.
+  func setNewest(_ key: ShelfKey, _ photos: [ShelfCandidate]) {
+    state.withLock { state in
+      state.newest[key.name] = photos
+      for photo in photos { state.now[photo.id] = photo }
+      state.members[key.name, default: []].formUnion(photos.map(\.id))
+    }
+  }
 
   func random(_ key: ShelfKey, count: Int) async throws -> [ShelfCandidate] {
     state.withLock { Array(($0.sets[key.name] ?? []).prefix(count)) }

@@ -46,6 +46,34 @@ struct WidgetQueriesTests {
   }
 
   /// A recheck sees them as they are now; a locked photo is not even there.
+  /// A mosaic's: an album's or a Space's newest by upload time (not by date taken), what may be shown of it, and the album's count
+  /// as its page has it, videos and archived ones included.
+  @Test func aMosaicHasTheNewestByUploadAndTheAlbumsCount() async throws {
+    try await world { w in
+      // Taken long ago, uploaded last: first.
+      var late = w.row("late", at: "2020-01-01T12:00:00Z")
+      late.uploadedAt = millis("2024-03-01T12:00:00Z")
+      try await w.put(late)
+      try await w.asset("early", at: "2024-01-01T12:00:00Z")
+      try await w.asset("middle", at: "2024-02-01T12:00:00Z", visibility: "archive")
+      try await w.asset("locked", at: "2024-02-02T12:00:00Z", visibility: "locked")
+      try await w.asset("video", at: "2024-02-03T12:00:00Z", type: "video")
+      try await w.asset("trashed", at: "2024-02-04T12:00:00Z", deleted: true)
+      try await w.remoteAlbum("Trip", "late", "early", "middle", "locked", "video", "trashed")
+      try await w.space("s")
+      try await w.member("s")
+      try await w.inSpace("s", "early", "late")
+      let widgets = DatabaseWidgetPhotos(w.db), viewer = w.id("viewer")
+      let album = try await widgets.newest(.album(w.id("Trip")), owner: viewer, count: 10)
+      #expect(album.compactMap { $0.facts.ref.remote.map(w.name) } == ["late", "middle", "early"])
+      #expect(try await widgets.newest(.album(w.id("Trip")), owner: viewer, count: 1).count == 1)
+      #expect(try await widgets.newest(.space(w.id("s")), owner: viewer, count: 10).compactMap { $0.facts.ref.remote.map(w.name) } == ["late", "early"])
+      #expect(try await widgets.albumCount(w.id("Trip")) == 4)
+      // Not a member: nothing.
+      #expect(try await widgets.newest(.space(w.id("s")), owner: w.id("other"), count: 10).isEmpty)
+    }
+  }
+
   @Test func aRecheckSaysWhatEachIsNow() async throws {
     try await world { w in
       try await w.asset("a")

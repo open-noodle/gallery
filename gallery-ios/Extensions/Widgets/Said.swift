@@ -24,7 +24,8 @@ enum Said {
 
   /// Said at `now`, the entry's date: a timeline has an entry an hour, so a time said relative to it stays near.
   static func text(_ saying: WidgetSaying, now: Date) -> String {
-    let (words, time) = split(saying)
+    let (words, time, day) = split(saying)
+    if let day { return words.replacingOccurrences(of: dayMarker, with: name(day, now: now)) }
     guard let time else { return words }
     let formatter = RelativeDateTimeFormatter()
     formatter.locale = Shelves.locale
@@ -33,10 +34,29 @@ enum Said {
     return words.replacingOccurrences(of: marker, with: formatter.localizedString(for: min(time, now), relativeTo: now))
   }
 
-  private static func split(_ saying: WidgetSaying) -> (String, Date?) {
-    if let said = saying.said { return (said, nil) }
-    guard let name = saying.key, let key = S.named(name) else { return (saying.key ?? "", nil) }
-    var time: Date?
+  /// Stands for a day while the text is said.
+  private static let dayMarker = "\u{E0F1}"
+
+  /// Today, yesterday, a weekday within the week, else the date (`WidgetDay`), in the app's language.
+  static func name(_ at: Int64, now: Date) -> String {
+    let locale = Shelves.locale
+    var calendar = Calendar.autoupdatingCurrent
+    calendar.locale = locale
+    let relative = RelativeDateTimeFormatter()
+    relative.locale = locale
+    relative.dateTimeStyle = .named
+    switch WidgetDay.name(at, now: now, calendar: calendar) {
+    case .today: return relative.localizedString(from: DateComponents(day: 0))
+    case .yesterday: return relative.localizedString(from: DateComponents(day: -1))
+    case let .weekday(date): return date.formatted(Date.FormatStyle(locale: locale, calendar: calendar).weekday(.wide))
+    case let .date(date): return date.formatted(Date.FormatStyle(locale: locale, calendar: calendar).day().month(.abbreviated))
+    }
+  }
+
+  private static func split(_ saying: WidgetSaying) -> (String, Date?, Int64?) {
+    if let said = saying.said { return (said, nil, nil) }
+    guard let name = saying.key, let key = S.named(name) else { return (saying.key ?? "", nil, nil) }
+    var time: Date?, day: Int64?
     let arguments = saying.arguments.mapValues { value -> Argument in
       switch value {
       case let .number(n): return .number(n)
@@ -44,9 +64,12 @@ enum Said {
       case let .time(at):
         time = Date(timeIntervalSince1970: Double(at) / 1000)
         return .text(marker)
+      case let .day(at):
+        day = at
+        return .text(dayMarker)
       }
     }
-    return (strings.text(key, arguments), time)
+    return (strings.text(key, arguments), time, day)
   }
 }
 

@@ -9,6 +9,8 @@ public struct WidgetSaying: Hashable, Sendable {
     case text(String)
     /// Epoch milliseconds, said relative to now as the system says it, and kept current without a reload.
     case time(Int64)
+    /// Epoch milliseconds, said as the day it fell on (`WidgetDay`).
+    case day(Int64)
   }
 
   /// Nil for one the app said.
@@ -37,6 +39,7 @@ public struct WidgetSaying: Hashable, Sendable {
 
 extension ShelfLink {
   public static func space(_ id: RemoteId) -> ShelfLink { ShelfLink(path: "space?id=\(id)") }
+  public static func album(_ id: RemoteId) -> ShelfLink { ShelfLink(path: "album?id=\(id)") }
   public static let spaces = ShelfLink(path: "spaces")
   public static let backup = ShelfLink(path: "backup")
   /// The sheet with a run started (Back up now).

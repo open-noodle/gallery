@@ -78,6 +78,9 @@ public protocol ShelfLibrary: Sendable {
   func pulse() async throws -> [ShelfPulseSpace]
   /// This phone's backup. By default not known.
   func backup() async throws -> ShelfBackup?
+  /// Up to `count` of an album's or a Space's photos, the newest by upload time first, for a mosaic. Nil where no mosaic is
+  /// placed: nothing of it is written. By default nil.
+  func newest(_ key: ShelfKey, count: Int) async throws -> [ShelfCandidate]?
   /// Up to `count` photos at random: of the user's timeline, of its favorites, or of a collection.
   func random(_ key: ShelfKey, count: Int) async throws -> [ShelfCandidate]
   /// Today's memories' photos, in their order. Nil while today's memories are not known (the app has not looked yet).
@@ -94,6 +97,7 @@ extension ShelfLibrary {
   public func facts(_ key: ShelfKey) async throws -> ShelfFacts? { nil }
   public func pulse() async throws -> [ShelfPulseSpace] { [] }
   public func backup() async throws -> ShelfBackup? { nil }
+  public func newest(_ key: ShelfKey, count: Int) async throws -> [ShelfCandidate]? { nil }
 }
 
 /// What may be on a home screen, which anyone who picks up the phone sees: never a locked or hidden photo, nothing in the
@@ -169,6 +173,7 @@ public actor ShelfKeeper {
         // Its pictures are written with the sets' (Batch 1); until then, none is named.
         facts.cover = nil
         facts.recent = nil
+        facts.newest = nil
         facts.name = facts.name.map { String($0.prefix(bounds.nameLength)) }
         shelf.facts[key.name] = facts
       }
@@ -211,7 +216,42 @@ public actor ShelfKeeper {
       shelf[key] = ShelfSet(photos, isIncomplete: failed)
     }
     try await preparePulse(&shelf, wanted: wanted, library, before: before, epoch: epoch, bytes: &bytes)
+    try await prepareMosaic(&shelf, wanted: wanted, library, before: before, epoch: epoch, bytes: &bytes)
     return Prepared(shelf: shelf, epoch: epoch)
+  }
+
+  /// The mosaic's: the newest of each album or Space a widget is set to, when the library names them (a mosaic is placed), up to
+  /// `bounds.mosaic`, with their pictures. One the server did not answer for stays as it was, if it may still be shown.
+  private func prepareMosaic(
+    _ shelf: inout Shelf, wanted: [ShelfKey], _ library: some ShelfLibrary, before: Shelf?, epoch: Int, bytes: inout Int
+  ) async throws {
+    for key in wanted {
+      switch key {
+      case .album, .space: break
+      default: continue
+      }
+      try Task.checkCancellation()
+      guard let fresh = try await library.newest(key, count: bounds.mosaic * 2) else { continue }
+      let old = before?.facts[key.name]?.newest ?? []
+      var newest: [ShelfPhoto] = []
+      for candidate in fresh where newest.count < bounds.mosaic && ShelfRules.allows(candidate, in: key) {
+        guard !newest.contains(where: { $0.id == candidate.id }) else { continue }
+        do {
+          let (photo, size) = try await put(candidate, key, library, epoch: epoch, budget: bounds.bytes - bytes)
+          newest.append(photo)
+          bytes += size
+        } catch is CancellationError {
+          throw CancellationError()
+        } catch Failure.cleared {
+          throw Failure.cleared
+        } catch {
+          if let kept = old.first(where: { $0.id == candidate.id && folder.has($0.file) }) { newest.append(kept) }
+        }
+      }
+      var facts = shelf.facts[key.name] ?? ShelfFacts()
+      facts.newest = newest
+      shelf.facts[key.name] = facts
+    }
   }
 
   /// Space pulse's: the facts of each Space a widget is set to, with its cover and newest photos, and with All Spaces wished
@@ -229,6 +269,7 @@ public actor ShelfKeeper {
       var facts = facts
       facts.cover = nil
       facts.recent = nil
+      facts.newest = nil
       facts.name = facts.name.map { String($0.prefix(bounds.nameLength)) }
       if let who = facts.lastContributor { facts.lastContributor?.name = String(who.name.prefix(bounds.nameLength)) }
       return facts
@@ -324,6 +365,7 @@ public actor ShelfKeeper {
       var kept = facts
       if let cover = kept.cover, !still.contains(cover.id) { kept.cover = nil }
       kept.recent = kept.recent?.filter { still.contains($0.id) }
+      kept.newest = kept.newest?.filter { still.contains($0.id) }
       if kept != facts {
         shelf.facts[name] = kept
         changed = true
