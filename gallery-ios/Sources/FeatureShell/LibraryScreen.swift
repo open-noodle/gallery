@@ -52,24 +52,51 @@ public enum LibraryShelf {
 #if canImport(UIKit)
 import UIDesign
 
+/// What the page's widgets bring to the Library while they are arranged (#1425): the page dims its rows and lets a tap on
+/// empty space or Escape end it; the header gets the page's buttons; the scroll view is wrapped with what edit mode reads of
+/// it (where it scrolls, the lifted copy over it).
+public struct LibraryEditing {
+  public let isEditing: @MainActor () -> Bool
+  public let leave: @MainActor () -> Void
+  /// Beside the account's picture: Edit, or + Add and Done.
+  public let header: HeaderExtra?
+  public let scroll: @MainActor (AnyView) -> AnyView
+
+  public init(
+    isEditing: @escaping @MainActor () -> Bool, leave: @escaping @MainActor () -> Void, header: HeaderExtra?,
+    scroll: @escaping @MainActor (AnyView) -> AnyView
+  ) {
+    self.isEditing = isEditing
+    self.leave = leave
+    self.header = header
+    self.scroll = scroll
+  }
+}
+
 /// The Library's first page (the prototype's shelves with the pinned row): the page's widgets on top (the Collections grid,
 /// which the app hands in; its sections draw nothing where they have nothing), then the quiet group with a row for each page.
 public struct LibraryScreen: View {
   private let model: ShellModel
   private let rows: [LibraryRow]
   private let top: @MainActor () -> AnyView
+  private let editing: LibraryEditing?
   @Environment(\.strings) private var tr
 
-  public init(_ model: ShellModel, rows: [LibraryRow], top: @escaping @MainActor () -> AnyView = { AnyView(EmptyView()) }) {
+  public init(
+    _ model: ShellModel, rows: [LibraryRow], editing: LibraryEditing? = nil,
+    top: @escaping @MainActor () -> AnyView = { AnyView(EmptyView()) }
+  ) {
     self.model = model
     self.rows = rows
+    self.editing = editing
     self.top = top
   }
 
   public var body: some View {
     let bar = model.bar.places
     let shown = LibraryRow.shown(rows, bar: bar)
-    ScrollView {
+    let isEditing = editing?.isEditing() ?? false
+    let scroll = ScrollView {
       VStack(alignment: .leading, spacing: 0) {
         top()
         if !shown.isEmpty {
@@ -77,16 +104,30 @@ public struct LibraryScreen: View {
             ForEach(Array(shown.enumerated()), id: \.element.id) { index, row in item(row, last: index == shown.count - 1) }
           }
           .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: Corner.large, style: .continuous))
+          // While the widgets are arranged the pages stay in sight, dimmed, and do nothing.
+          .opacity(isEditing ? 0.4 : 1)
+          .disabled(isEditing)
           .padding(.horizontal, 16).padding(.top, ShelfTitle.above).padding(.bottom, 30)
         }
       }
       .frame(maxWidth: 1100)
       .frame(maxWidth: .infinity)
+      // In edit mode a tap on empty space ends it: behind everything, so a widget or a row is not empty space.
+      .background { if isEditing { Color.clear.contentShape(.rect).onTapGesture { editing?.leave() } } }
     }
-    .scrollsUnderHeader()
-    .background { ZStack { Color(.systemGroupedBackground); PageTint() }.ignoresSafeArea() }
-    .navigationTitle(tr(S.collections))
-    .shellToolbar(avatar: true)
+    (editing.map { $0.scroll(AnyView(scroll)) } ?? AnyView(scroll))
+      .scrollsUnderHeader()
+      .background { ZStack { Color(.systemGroupedBackground); PageTint() }.ignoresSafeArea() }
+      .background { if isEditing { escape } }
+      .navigationTitle(tr(S.collections))
+      .shellToolbar(avatar: true, extra: editing?.header)
+      // Read-only mode arranges nothing.
+      .onChange(of: model.bar.readOnly) { _, now in if now { editing?.leave() } }
+  }
+
+  /// Escape on a keyboard ends edit mode.
+  private var escape: some View {
+    Button(tr(S.done)) { editing?.leave() }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true)
   }
 
   @ViewBuilder private func item(_ row: LibraryRow, last: Bool) -> some View {

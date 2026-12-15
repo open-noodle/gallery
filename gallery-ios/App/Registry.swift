@@ -286,10 +286,15 @@ private struct LibraryTab: View {
   let main: MainModel
 
   var body: some View {
-    LibraryScreen(main.nav, rows: Registry.libraryRows(main)) {
-      AnyView(CollectionsGrid(main.features.libraryModel, views: Registry.collectionsViews(main), thumbs: main.pictures.thumbs) {
-        main.nav.open($0)
-      })
+    let editing = main.features.collectionsEditing, views = Registry.collectionsViews(main), thumbs = main.pictures.thumbs
+    let nav = main.nav
+    LibraryScreen(
+      main.nav, rows: Registry.libraryRows(main),
+      editing: LibraryEditing(
+        isEditing: { editing.isEditing }, leave: { editing.leave() }, header: HeaderExtra { AnyView(CollectionsHeaderButtons(editing)) },
+        scroll: { AnyView($0.modifier(CollectionsScroll(editing, views: views, thumbs: thumbs) { nav.open($0) })) })
+    ) {
+      AnyView(CollectionsGrid(main.features.libraryModel, editing: editing, views: views, thumbs: thumbs) { nav.open($0) })
     }
       .task { await main.features.cleanupEntry.refresh() }
       .task { await main.features.libraryModel.run() }

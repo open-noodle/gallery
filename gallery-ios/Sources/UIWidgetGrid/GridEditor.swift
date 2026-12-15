@@ -68,6 +68,13 @@ public final class GridEditor<Layout: GridHolder> {
     return position(of: id)
   }
 
+  /// The page changed its layout itself (a pin unpinned from its row, a pin added while the row is hidden): the editor goes on
+  /// from it, saving nothing and registering nothing.
+  public func adopt(_ layout: Layout) {
+    guard !layout.isSameArrangement(as: self.layout) else { return }
+    self.layout = layout
+  }
+
   // MARK: Saving and undoing
 
   /// Any change of the page's layout, saved and undone as one step.

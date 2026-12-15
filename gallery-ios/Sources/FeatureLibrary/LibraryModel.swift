@@ -249,6 +249,19 @@ public protocol LibraryTrash: Sendable {
     edit { Pins.remove($0, route) }
   }
 
+  /// The pins in this order, as `libraryPins` writes them (the Collections page's edit mode and its undo).
+  public func setPins(_ texts: [String]) { edit { _ in Pins.read(texts) } }
+
+  /// The texts of the pins the row draws, in order.
+  public var rowTexts: [String] { Pins.write(rowPins.map(\.0)) }
+
+  /// The widgets the page draws, Hidden aside: the editor works among these.
+  public var shownWidgets: Set<CollectionsWidgetID> {
+    let c = layoutContext, isShown = layout.isShown(c)
+    let all = CollectionsCatalogue.sections.map { CollectionsWidgetID.section($0) } + c.pins.map { .pin($0) }
+    return Set(all.filter(isShown))
+  }
+
   /// One place among those shown, earlier (-1) or later (1).
   public func step(_ route: Route, _ toward: Int) { edit { Pins.step($0, shown: self.shownPins.map(\.0), route, toward: toward) } }
 

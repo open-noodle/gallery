@@ -116,6 +116,15 @@ public struct HoldTracker: UIGestureRecognizerRepresentable {
   @ObservationIgnored public var cell: CGFloat = Approved.Search.cell
   /// The height each band measured itself at; a page without bands leaves it empty.
   @ObservationIgnored public var bandHeights: [ID: Double] = [:]
+  /// A page that spaces its bands itself (`GridSpacing`), so that the gap and the drop are where it draws its rows; nil for
+  /// the Filters page's uniform rows.
+  @ObservationIgnored public var spacing: GridSpacing?
+  /// Asked when the finger lets go of a lifted widget: true when the page took it somewhere outside the grid (a pin dropped
+  /// onto the Pinned row); the grid then keeps nothing of the drag.
+  @ObservationIgnored public var dropsOutside: (ID, CGPoint) -> Bool = { _, _ in false }
+  /// Whether the finger is over a place outside the grid that takes this widget (the Pinned row): the gap stays where it was
+  /// rather than chase the finger to the grid's nearest place.
+  @ObservationIgnored public var isOutside: (ID, CGPoint) -> Bool = { _, _ in false }
   @ObservationIgnored private var ticker: FrameTicker?
   /// Where the gestures end up: the drop, the size.
   @ObservationIgnored public var dropped: ([GridEntry<ID>]) -> Void = { _ in }
@@ -128,7 +137,7 @@ public struct HoldTracker: UIGestureRecognizerRepresentable {
   public var isBusy: Bool { lift != nil || resize != nil }
 
   var geometry: GridGeometry {
-    GridGeometry(width: grid.width, columns: columns, cell: cell, gap: Approved.Search.gap)
+    GridGeometry(width: grid.width, columns: columns, cell: cell, gap: Approved.Search.gap, spacing: spacing)
   }
 
   /// The grid with the rows `packed` makes: a band's row as tall as it measured itself.
@@ -151,9 +160,26 @@ public struct HoldTracker: UIGestureRecognizerRepresentable {
     let all = WidgetGridLayout<ID>.pack(entries, columns: columns), packed = all[at], g = geometry(all)
     let origin = g.origin(packed), size = g.size(packed)
     let grab = CGPoint(x: finger.x - grid.minX - origin.x, y: finger.y - grid.minY - origin.y)
+    lifted(entries, id, at: at, size: CGSize(width: size.x, height: size.y), grab: grab, finger: finger)
+  }
+
+  /// A widget carried onto the grid from outside it (a pin lifted out of the Pinned row): its copy under the finger, held by
+  /// its middle, and the gap where it would land nearest the finger among `entries`.
+  public func arrived(_ entries: [GridEntry<ID>], _ entry: GridEntry<ID>, at finger: CGPoint) {
+    guard !isBusy else { return }
+    let all = entries.filter { $0.id != entry.id } + [entry]
+    let packed = WidgetGridLayout<ID>.pack(all, columns: columns), g = geometry(packed), size = g.size(packed[all.count - 1])
+    let here = GridPoint(x: finger.x - grid.minX, y: finger.y - grid.minY)
+    let centres = geometry.landedCentres(all, lifted: all.count - 1, bandHeights: bandHeights)
+    let at = centres.indices.min { hypot(centres[$0].x - here.x, centres[$0].y - here.y) < hypot(centres[$1].x - here.x, centres[$1].y - here.y) } ?? 0
+    let order = WidgetGridLayout<ID>.inserting(all, lifted: all.count - 1, at: at)
+    lifted(order, entry.id, at: at, size: CGSize(width: size.x, height: size.y), grab: CGPoint(x: size.x / 2, y: size.y / 2), finger: finger)
+  }
+
+  private func lifted(_ entries: [GridEntry<ID>], _ id: ID, at: Int, size: CGSize, grab: CGPoint, finger: CGPoint) {
     Haptics.shared.play(.dragStart)
     lift = Lift(
-      id: id, size: CGSize(width: size.x, height: size.y), grab: grab, finger: finger, order: entries,
+      id: id, size: size, grab: grab, finger: finger, order: entries,
       gap: GapChooser(at: at, lead: Approved.Search.gapLead, delay: Approved.Search.gapDelay))
     run()
   }
@@ -166,6 +192,11 @@ public struct HoldTracker: UIGestureRecognizerRepresentable {
   /// The finger let go: the copy flies into the gap, and the order the gap showed is kept.
   public func drop() {
     guard var lift, !lift.landing, let at = lift.order.firstIndex(where: { $0.id == lift.id }) else { return }
+    if dropsOutside(lift.id, lift.finger) {
+      Haptics.shared.play(.end)
+      self.lift = nil
+      return
+    }
     let all = WidgetGridLayout<ID>.pack(lift.order, columns: columns), packed = all[at], origin = geometry(all).origin(packed)
     let order = lift.order
     Haptics.shared.play(.end)
@@ -192,6 +223,7 @@ public struct HoldTracker: UIGestureRecognizerRepresentable {
   /// The lifted copy's centre, and the distance from it to each place it could land, in the grid's points.
   private func updateGap(now: Double) {
     guard var lift, !lift.landing, let at = lift.order.firstIndex(where: { $0.id == lift.id }) else { return }
+    guard !isOutside(lift.id, lift.finger) else { return }
     let centre = GridPoint(
       x: lift.finger.x - grid.minX - lift.grab.x + lift.size.width / 2, y: lift.finger.y - grid.minY - lift.grab.y + lift.size.height / 2)
     let distances = geometry.landedCentres(lift.order, lifted: at, bandHeights: bandHeights).map { hypot($0.x - centre.x, $0.y - centre.y) }
@@ -352,10 +384,13 @@ extension WidgetSize {
 extension GridEditor {
   /// What VoiceOver says after a move: "People, position 3 of 11".
   public static func announce(_ position: GridPosition?, name: String, _ words: GridWords, _ tr: Strings) {
+    announce(position, said: words.name(name, tr), words, tr)
+  }
+
+  /// The same, with the widget's name as it is said (a pin's own name).
+  public static func announce(_ position: GridPosition?, said name: String, _ words: GridWords, _ tr: Strings) {
     guard let position else { return }
-    let text = tr(words.position, [
-      "name": .text(words.name(name, tr)), "index": .number(position.index), "count": .number(position.count),
-    ])
+    let text = tr(words.position, ["name": .text(name), "index": .number(position.index), "count": .number(position.count)])
     AccessibilityNotification.Announcement(text).post()
   }
 }

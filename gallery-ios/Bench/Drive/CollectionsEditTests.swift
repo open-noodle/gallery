@@ -1,0 +1,203 @@
+import XCTest
+
+/// The Collections page's edit mode (#1425), against a server of `gallery-android/tools/testserver.sh` (alice's photos): the
+/// installed GalleryPreview app, driven from outside. The run starts from today's page (no `libraryLayout`) with the pins the
+/// app keeps, Favorites first, handed in at launch; what edit mode changes is written over them, so the relaunch reads what
+/// the app saved. Skipped unless the run names the server (`TEST_RUNNER_COLLECTIONS_SERVER`); `TEST_RUNNER_COLLECTIONS_SHOTS`,
+/// a folder of the Mac's, keeps a screenshot of each step.
+///
+/// What this test writes stays: the simulator's saved settings are put back after a run (the slice's notes).
+final class CollectionsEditTests: XCTestCase {
+  private let app = XCUIApplication(bundleIdentifier: "de.opennoodle.gallery.preview")
+  private static let favorites = #"{"photoList":{"_0":"favorites"}}"#
+
+  override func setUp() {
+    continueAfterFailure = false
+  }
+
+  private func id(_ identifier: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: identifier).firstMatch }
+
+  private func server() throws -> String {
+    guard let server = ProcessInfo.processInfo.environment["COLLECTIONS_SERVER"], !server.isEmpty else {
+      throw XCTSkip("no test server")
+    }
+    return server
+  }
+
+  /// The app's settings as it keeps them, read from its preferences in this simulator's folders.
+  private static func kept() -> [String: Any]? {
+    let apps = URL(fileURLWithPath: NSHomeDirectory()).deletingLastPathComponent()
+    let folders = (try? FileManager.default.contentsOfDirectory(at: apps, includingPropertiesForKeys: nil)) ?? []
+    for folder in folders {
+      let file = folder.appendingPathComponent("Library/Preferences/de.opennoodle.gallery.preview.plist")
+      if let data = try? Data(contentsOf: file),
+        let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+        let settings = plist["settings"] as? String
+      {
+        return try? JSONSerialization.jsonObject(with: Data(settings.utf8)) as? [String: Any]
+      }
+    }
+    return nil
+  }
+
+  private func signIn(_ server: String) {
+    let address = app.textFields["address"]
+    guard address.waitToExist(timeout: 6) else { return }
+    address.tapWhenStill()
+    address.typeText(server + "\n")
+    let email = app.textFields["email"]
+    XCTAssertTrue(email.waitToExist(timeout: 15), "the server answered")
+    email.tapWhenStill()
+    email.typeText("alice@test.local\n")
+    app.typeText("password\n")
+    let later = app.buttons["Not Now"]
+    if later.waitToExist(timeout: 8) { later.tap() }
+  }
+
+  private func tab(_ label: String) {
+    let button = app.tabBars.buttons[label]
+    XCTAssertTrue(button.waitToExist(timeout: 20), "the \(label) tab")
+    button.tap()
+    settleScreen(2)
+  }
+
+  private func shot(_ name: String) {
+    guard let folder = ProcessInfo.processInfo.environment["COLLECTIONS_SHOTS"] else { return }
+    try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+    settleScreen(1.5)
+    try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(folder)/\(name).png"))
+  }
+
+  /// Scrolls until the element stands in the screen's middle part.
+  @discardableResult private func reach(_ identifier: String, line: UInt = #line) -> XCUIElement {
+    let e = id(identifier)
+    XCTAssertTrue(e.waitToExist(timeout: 15), "no \(identifier)", line: line)
+    for _ in 0..<8 where !e.isHittable || e.frame.maxY > app.frame.height * 0.8 { drag(0.7, 0.45) }
+    for _ in 0..<8 where !e.isHittable || e.frame.minY < app.frame.height * 0.15 { drag(0.3, 0.6) }
+    XCTAssertTrue(e.isHittable, "\(identifier) can be reached", line: line)
+    return e
+  }
+
+  private func drag(_ from: CGFloat, _ to: CGFloat) {
+    let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
+    start.press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)))
+    settleScreen(0.6)
+  }
+
+  private func toTop() {
+    for _ in 0..<4 { app.swipeDown(velocity: .fast) }
+    settleScreen(1)
+  }
+
+  /// Given today's page with Favorites first in the Pinned row, when Edit is tapped, Favorites carried out of the row onto
+  /// the page, made small with its handle, Places hidden and Done tapped, then Favorites is a small widget of its own and no
+  /// longer in the row, and Places is gone; after a relaunch that hands nothing in, the page is the same. When Reset Layout
+  /// is confirmed, then today's page is back: Places shown, Favorites in the row again and no widget of its own.
+  func testAnArrangementIsKeptAcrossALaunchAndResetBringsTodaysPageBack() throws {
+    let server = try server()
+    var settings = Self.kept() ?? ["whatsNewSeen": "99.0.0"]
+    let pins = settings["libraryPins"] as? [String] ?? []
+    XCTAssertEqual(pins.first, Self.favorites, "the simulator keeps Favorites first among its pins")
+    settings["libraryLayout"] = nil
+    settings["libraryLayoutOf"] = nil
+    let json = String(decoding: try JSONSerialization.data(withJSONObject: settings), as: UTF8.self)
+    let quoted = "\"" + json.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+    app.launchArguments = ["-settings", quoted]
+    app.launchWhole()
+    signIn(server)
+    tab("Albums")
+    tab("Spaces")
+    tab("Collections")
+
+    let row = "pin-photoList0favorites", widget = "pin:" + Self.favorites
+    XCTAssertTrue(id(row).waitToExist(timeout: 15), "Favorites in the Pinned row")
+    XCTAssertTrue(id("collections-places").exists, "Places on today's page")
+    shot("edit-0-today")
+
+    // Edit; Favorites out of the row, onto the page below Quick lists.
+    let edit = id("collections-edit")
+    XCTAssertTrue(edit.waitToExist(timeout: 10), "Edit beside the account's picture")
+    edit.tap()
+    XCTAssertTrue(id("collections-done").waitToExist(timeout: 5), "in edit mode")
+    XCTAssertTrue(id("hide-places").waitToExist(timeout: 5), "the widgets' −")
+    shot("edit-1-mode")
+    let pin = id(row), people = reach("hide-people")
+    let from = pin.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+    let to = people.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 60, dy: 30))
+    from.press(forDuration: 0.6, thenDragTo: to, withVelocity: 300, thenHoldForDuration: 0.8)
+    settleScreen(1.5)
+    let handle = reach("resize-" + widget)
+    XCTAssertFalse(id(row).exists, "no longer in the row")
+    XCTAssertEqual(handle.value as? String, "Tile, 1 by 1", "a pin lands on the page as a tile")
+    shot("edit-2-placed")
+
+    // Small: the handle's taps step through the sizes. On the iPad simulator a handle takes no taps (the card's hold gets
+    // them, as in FiltersEditTests.testAHandleDraggedOutAndBack there), so the iPad only notes the size and the rest of the
+    // flow checks whatever size the tile has.
+    for _ in 0..<3 where handle.value as? String != "Small, 2 by 2" {
+      handle.tap()
+      settleScreen(1)
+    }
+    if UIDevice.current.userInterfaceIdiom == .pad {
+      XCTContext.runActivity(named: "iPad: the tile is \(handle.value as? String ?? "?") (handle taps not taken)") { _ in }
+    } else {
+      XCTAssertEqual(handle.value as? String, "Small, 2 by 2")
+    }
+    let size = handle.value as? String
+    shot("edit-3-small")
+
+    reach("hide-places").tap()
+    settleScreen(1)
+    XCTAssertFalse(id("hide-places").exists, "Places hidden")
+    shot("edit-4-hidden")
+    id("collections-done").tap()
+    XCTAssertTrue(id("collections-edit").waitToExist(timeout: 5), "edit mode left")
+
+    // A launch that hands nothing in reads what the app saved.
+    app.terminate()
+    app.launchArguments = []
+    app.launchWhole()
+    signIn(server)
+    tab("Albums")
+    tab("Spaces")
+    tab("Collections")
+    XCTAssertTrue(id("collections-" + widget).waitToExist(timeout: 15), "Favorites is a widget of its own after the launch")
+    XCTAssertFalse(id(row).exists, "and not in the row")
+    XCTAssertFalse(id("collections-places").exists, "Places stays hidden")
+    id("collections-edit").tap()
+    XCTAssertEqual(reach("resize-" + widget).value as? String, size, "its size, as left")
+    shot("edit-5-relaunched")
+
+    // Reset.
+    let reset = reach("collections-reset")
+    reset.tap()
+    let confirm = app.buttons["Reset Layout"].firstMatch
+    XCTAssertTrue(confirm.waitToExist(timeout: 5), "Reset asks first")
+    shot("edit-6-reset-ask")
+    confirm.tap()
+    settleScreen(1)
+    id("collections-done").tap()
+    XCTAssertTrue(id("collections-edit").waitToExist(timeout: 5), "edit mode left")
+    toTop()
+    XCTAssertTrue(id(row).waitToExist(timeout: 10), "Favorites is back in the row")
+    XCTAssertFalse(id("collections-" + widget).exists, "and no widget of its own")
+    XCTAssertTrue(reach("collections-places").exists, "Places is back")
+    shot("edit-7-reset")
+  }
+
+  /// The pins are as they were, and the stored layout is today's page (or none).
+  override func tearDown() {
+    app.terminate()
+    if let now = Self.kept() {
+      XCTAssertEqual((now["libraryPins"] as? [String])?.first, Self.favorites, "the pins kept their order")
+      if let text = now["libraryLayout"] as? String,
+        let stored = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any]
+      {
+        XCTAssertEqual((stored["hidden"] as? [String]) ?? [], [], "nothing hidden after Reset")
+        let ids = ((stored["widgets"] as? [[String: Any]]) ?? []).compactMap { $0["id"] as? String }
+        XCTAssertFalse(ids.contains { $0.hasPrefix("pin:") }, "no pin on the page after Reset")
+      }
+    }
+    super.tearDown()
+  }
+}

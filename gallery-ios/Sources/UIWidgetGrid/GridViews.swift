@@ -23,11 +23,14 @@ public struct WidgetGrid<ID: GridID>: Layout {
   let lead: CGFloat
   let inset: CGFloat
   let packed: [PackedGridItem<ID>]
+  /// Band heights measured elsewhere, for a layer of the grid whose views do not measure themselves (the − and handles).
+  let bandHeights: [ID: CGFloat]
 
   public init(
     columns: Int, cell: CGFloat, gap: CGFloat, bandGap: CGFloat? = nil, lead: CGFloat = 0, inset: CGFloat = 0,
-    packed: [PackedGridItem<ID>]
+    packed: [PackedGridItem<ID>], bandHeights: [ID: CGFloat] = [:]
   ) {
+    self.bandHeights = bandHeights
     self.columns = columns
     self.cell = cell
     self.gap = gap
@@ -49,7 +52,7 @@ public struct WidgetGrid<ID: GridID>: Layout {
     let rows = packed.map { $0.row + $0.rows }.max() ?? 0
     var heights = Array(repeating: Double(cell), count: rows), isBand = Array(repeating: false, count: rows)
     for (view, p) in zip(subviews, packed) where p.isBand {
-      heights[p.row] = view.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+      heights[p.row] = bandHeights[p.id] ?? view.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
       isBand[p.row] = true
     }
     let tops = spacing.tops(heights: heights, isBand: isBand)
@@ -116,6 +119,30 @@ public enum GridBadge {
   public static let inside: CGFloat = 5
 }
 
+/// How a page that spaces its bands itself lays its grid out (`WidgetGrid`'s `bandGap`, `lead` and `inset`), and how far a
+/// band's − and handle stand in from its sides. The Filters page gives none.
+public struct GridCardsSpacing: Sendable {
+  public var bandGap: CGFloat
+  public var lead: CGFloat
+  public var inset: CGFloat
+  public var bandBadgeInset: CGFloat
+  /// How far a band's − stands below its top: into the space a band brings above its title, clear of the row above it.
+  public var bandBadgeDrop: CGFloat
+
+  public init(bandGap: CGFloat, lead: CGFloat = 0, inset: CGFloat = 0, bandBadgeInset: CGFloat = 0, bandBadgeDrop: CGFloat = 0) {
+    self.bandBadgeDrop = bandBadgeDrop
+    self.bandGap = bandGap
+    self.lead = lead
+    self.inset = inset
+    self.bandBadgeInset = bandBadgeInset
+  }
+
+  /// The same, as the edit geometry reads it.
+  public func spacing(cell: CGFloat, gap: CGFloat) -> GridSpacing {
+    GridSpacing(cell: cell, gap: gap, bandGap: bandGap, lead: lead, inset: inset)
+  }
+}
+
 /// The widgets of a page on its grid, each drawn by `card` (with whether the page is in edit mode; nil draws nothing), and, in
 /// edit mode, their
 /// − and handles above them. Out of edit mode a long press opens the widget's menu: the page's "Edit", Size, `menu`'s items,
@@ -130,16 +157,27 @@ public struct GridCards<Layout: GridHolder, Card: View, Menu: View, Actions: Vie
   let editor: GridEditor<Layout>
   let gestures: EditGestures<ID>
   let words: GridWords
-  let enter: () -> Void
+  let enter: (() -> Void)?
+  let spacing: GridCardsSpacing?
+  let name: ((ID) -> String?)?
+  let takeOff: ((ID) -> Void)?
+  let keepsElements: ((ID) -> Bool)?
   let card: (GridEntry<ID>, Bool) -> Card?
   let menu: (GridEntry<ID>) -> Menu
   let actions: (GridEntry<ID>) -> Actions
+  /// The bands' heights as the cards measured them, for the layers of − and handles.
+  @State private var bandHeights: [ID: CGFloat] = [:]
   @Environment(\.strings) private var tr
   @Environment(\.motionPolicy) private var policy
 
+  /// `enter` nil: no menu out of edit mode (read-only). `spacing`: a page that spaces its bands itself. `name`: a widget's name
+  /// as it is said, where its descriptor's is not (a pin's own). `takeOff`: what − and the menu's Remove do, where the page
+  /// does more than the editor (unpinning). `keepsElements`: a widget whose contents stay elements of their own in edit mode
+  /// (a row whose items are moved on their own), inside the widget's.
   public init(
     entries: [GridEntry<ID>], packed: [PackedGridItem<ID>], columns: Int, cell: CGFloat, isEditing: Bool, editor: GridEditor<Layout>,
-    gestures: EditGestures<ID>, words: GridWords, enter: @escaping () -> Void,
+    gestures: EditGestures<ID>, words: GridWords, enter: (() -> Void)?, spacing: GridCardsSpacing? = nil,
+    name: ((ID) -> String?)? = nil, takeOff: ((ID) -> Void)? = nil, keepsElements: ((ID) -> Bool)? = nil,
     card: @escaping (GridEntry<ID>, Bool) -> Card?, @ViewBuilder menu: @escaping (GridEntry<ID>) -> Menu,
     @ViewBuilder actions: @escaping (GridEntry<ID>) -> Actions
   ) {
@@ -152,14 +190,28 @@ public struct GridCards<Layout: GridHolder, Card: View, Menu: View, Actions: Vie
     self.gestures = gestures
     self.words = words
     self.enter = enter
+    self.spacing = spacing
+    self.name = name
+    self.takeOff = takeOff
+    self.keepsElements = keepsElements
     self.card = card
     self.menu = menu
     self.actions = actions
   }
 
+  /// `measured`: a layer of views that do not measure themselves, placed at the cards' band heights.
+  private func grid<Content: View>(measured: Bool = false, @ViewBuilder _ content: () -> Content) -> some View {
+    WidgetGrid(
+      columns: columns, cell: cell, gap: Approved.Search.gap, bandGap: spacing?.bandGap, lead: spacing?.lead ?? 0,
+      inset: spacing?.inset ?? 0, packed: packed, bandHeights: measured ? bandHeights : [:]
+    ) { content() }
+  }
+
+  private func isBand(_ id: ID) -> Bool { packed.first { $0.id == id }?.isBand ?? false }
+
   public var body: some View {
     ZStack(alignment: .topLeading) {
-      WidgetGrid(columns: columns, cell: cell, gap: Approved.Search.gap, packed: packed) {
+      grid {
         ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
           // The card itself is modified, not an optional of it: an optional view lays its contents out a fraction of a point
           // otherwise.
@@ -168,10 +220,10 @@ public struct GridCards<Layout: GridHolder, Card: View, Menu: View, Actions: Vie
       }
       // The − and the handles above every widget, the handles on top: where two touch areas overlap, the handle wins.
       if isEditing {
-        WidgetGrid(columns: columns, cell: cell, gap: Approved.Search.gap, packed: packed) {
+        grid(measured: true) {
           ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in badge(entry, index, isHandle: false) }
         }
-        WidgetGrid(columns: columns, cell: cell, gap: Approved.Search.gap, packed: packed) {
+        grid(measured: true) {
           ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in badge(entry, index, isHandle: true) }
         }
       }
@@ -184,8 +236,8 @@ public struct GridCards<Layout: GridHolder, Card: View, Menu: View, Actions: Vie
     let isLifted = gestures.lift?.id == entry.id
     return card
       .opacity(isLifted ? 0 : 1)
-      // The gap: where the widget will land.
-      .overlay { if isLifted { DashedOutline(corner: Corner.large) } }
+      // The gap: where the widget will land; none while the finger is over a place outside the grid that takes it.
+      .overlay { if isLifted, let lift = gestures.lift, !gestures.isOutside(lift.id, lift.finger) { DashedOutline(corner: Corner.large) } }
       .overlay {
         if gestures.resize?.id == entry.id {
           RoundedRectangle(cornerRadius: Corner.large, style: .continuous).strokeBorder(.tint, lineWidth: 2)
@@ -195,8 +247,20 @@ public struct GridCards<Layout: GridHolder, Card: View, Menu: View, Actions: Vie
       .gesture(HoldTracker(hold: Approved.Search.hold, slop: Approved.Search.slop, isEnabled: isEditing) { phase, at in
         lifting(entry.id, phase, at)
       })
-      .contextMenu { if !isEditing { GridMenu(entry: entry, editor: editor, words: words, enter: enter) { menu(entry) } } }
-      .modifier(EditingWords(isEditing: isEditing, entry: entry, columns: columns, editor: editor, words: words) { actions(entry) })
+      .contextMenu {
+        if !isEditing, let enter {
+          GridMenu(entry: entry, editor: editor, words: words, enter: enter, takeOff: takeOff) { menu(entry) }
+        }
+      }
+      .modifier(EditingWords(
+        isEditing: isEditing, entry: entry, columns: columns, editor: editor, words: words, said: name?(entry.id), takeOff: takeOff,
+        keeps: keepsElements?(entry.id) ?? false
+      ) { actions(entry) })
+      .modifier(BandMeasure(isOn: spacing != nil) { height in
+        guard isBand(entry.id) else { return }
+        gestures.bandHeights[entry.id] = height
+        if bandHeights[entry.id] != CGFloat(height) { bandHeights[entry.id] = CGFloat(height) }
+      })
   }
 
   private func lifting(_ id: ID, _ phase: UIGestureRecognizer.State, _ at: CGPoint) {
@@ -213,6 +277,7 @@ public struct GridCards<Layout: GridHolder, Card: View, Menu: View, Actions: Vie
   @ViewBuilder private func badge(_ entry: GridEntry<ID>, _ index: Int, isHandle: Bool) -> some View {
     let widget = entry.id.grid, isLifted = gestures.lift?.id == entry.id
     let offset = Approved.Search.badgeTouch / 2 - GridBadge.inside
+    let said = name?(entry.id) ?? words.name(widget.name, tr)
     Color.clear
       .overlay(alignment: isHandle ? .bottomTrailing : .topLeading) {
         if isLifted {
@@ -225,7 +290,7 @@ public struct GridCards<Layout: GridHolder, Card: View, Menu: View, Actions: Vie
                 handle(entry, phase, at)
               })
               .accessibilityElement()
-              .accessibilityLabel("\(words.name(widget.name, tr)), \(tr(words.size))")
+              .accessibilityLabel("\(said), \(tr(words.size))")
               .accessibilityValue(entry.size.spoken(columns: columns, words, tr))
               .accessibilityAdjustableAction { direction in
                 let sizes = widget.sizes
@@ -240,17 +305,24 @@ public struct GridCards<Layout: GridHolder, Card: View, Menu: View, Actions: Vie
         } else {
           Button {
             Haptics.shared.play(.tick)
-            withAnimation(policy.move(Motion.snappy)) { takeOff(entry.id, editor) }
+            withAnimation(policy.move(Motion.snappy)) { remove(entry.id) }
           } label: {
             EditBadge(isHandle: false)
           }
           .buttonStyle(.plain)
           .offset(x: -offset, y: -offset)
-          .accessibilityLabel("\(tr(widget.removal == .hide ? words.hide : words.remove)) \(words.name(widget.name, tr))")
+          .accessibilityLabel("\(tr(widget.removal == .hide ? words.hide : words.remove)) \(said)")
           .accessibilityIdentifier("hide-\(entry.id.rawValue)")
         }
       }
+      // A band spans the page: its − and handle stand in from the sides, where they can be seen and touched.
+      .padding(.horizontal, isBand(entry.id) ? spacing?.bandBadgeInset ?? 0 : 0)
+      .padding(.top, isBand(entry.id) && !isHandle ? spacing?.bandBadgeDrop ?? 0 : 0)
       .modifier(Jiggle(isOn: isEditing && !isLifted, phase: index.isMultiple(of: 2)))
+  }
+
+  private func remove(_ id: ID) {
+    if let takeOff { takeOff(id) } else { UIWidgetGrid.takeOff(id, editor) }
   }
 
   private func handle(_ entry: GridEntry<ID>, _ phase: UIGestureRecognizer.State, _ at: CGPoint) {
@@ -278,17 +350,19 @@ public struct GridMenu<Layout: GridHolder, Extra: View>: View {
   let editor: GridEditor<Layout>
   let words: GridWords
   let enter: () -> Void
+  let takeOff: ((Layout.ID) -> Void)?
   let extra: () -> Extra
   @Environment(\.strings) private var tr
 
   public init(
     entry: GridEntry<Layout.ID>, editor: GridEditor<Layout>, words: GridWords, enter: @escaping () -> Void,
-    @ViewBuilder extra: @escaping () -> Extra
+    takeOff: ((Layout.ID) -> Void)? = nil, @ViewBuilder extra: @escaping () -> Extra
   ) {
     self.entry = entry
     self.editor = editor
     self.words = words
     self.enter = enter
+    self.takeOff = takeOff
     self.extra = extra
   }
 
@@ -314,7 +388,9 @@ public struct GridMenu<Layout: GridHolder, Extra: View>: View {
     if widget.removal == .hide {
       Button(tr(words.hide), systemImage: "eye.slash") { editor.hide(entry.id) }
     } else {
-      Button(tr(words.remove), systemImage: "minus.circle") { editor.remove(entry.id) }
+      Button(tr(words.remove), systemImage: "minus.circle") {
+        if let takeOff { takeOff(entry.id) } else { editor.remove(entry.id) }
+      }
     }
   }
 }
@@ -327,26 +403,48 @@ struct EditingWords<Layout: GridHolder, Actions: View>: ViewModifier {
   let columns: Int
   let editor: GridEditor<Layout>
   let words: GridWords
+  /// Its name as it is said, where its descriptor's is not.
+  var said: String?
+  var takeOff: ((Layout.ID) -> Void)?
+  /// Its contents stay elements of their own, inside it.
+  var keeps = false
   let actions: () -> Actions
   @Environment(\.strings) private var tr
 
   func body(content: Content) -> some View {
     if isEditing {
       let widget = entry.id.grid, id = entry.id
-      let announce = { (position: GridPosition?) in GridEditor<Layout>.announce(position, name: widget.name, words, tr) }
+      let name = said ?? words.name(widget.name, tr)
+      let announce = { (position: GridPosition?) in GridEditor<Layout>.announce(position, said: name, words, tr) }
       content
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(words.name(widget.name, tr))
+        .accessibilityElement(children: keeps ? .contain : .ignore)
+        .accessibilityLabel(name)
         .accessibilityValue(entry.size.spoken(columns: columns, words, tr))
         .accessibilityActions {
           Button(tr(words.moveEarlier)) { announce(editor.moveEarlier(id)) }
           Button(tr(words.moveLater)) { announce(editor.moveLater(id)) }
           Button(tr(words.moveToStart)) { announce(editor.moveToStart(id)) }
           Button(tr(words.moveToEnd)) { announce(editor.moveToEnd(id)) }
-          Button(tr(widget.removal == .hide ? words.hide : words.remove)) { takeOff(id, editor) }
+          Button(tr(widget.removal == .hide ? words.hide : words.remove)) {
+            if let takeOff { takeOff(id) } else { UIWidgetGrid.takeOff(id, editor) }
+          }
           actions()
         }
         .accessibilityIdentifier("widget-\(id.rawValue)")
+    } else {
+      content
+    }
+  }
+}
+
+/// A band's height as it is drawn, for the edit geometry. Off (a page without spacing), nothing is added to the card.
+struct BandMeasure: ViewModifier {
+  let isOn: Bool
+  let measured: (Double) -> Void
+
+  func body(content: Content) -> some View {
+    if isOn {
+      content.onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { measured(Double($0)) }
     } else {
       content
     }
