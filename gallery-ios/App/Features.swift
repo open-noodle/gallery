@@ -119,11 +119,14 @@ import UITimeline
     let strings = main.strings, photos = main.photos, db = core.db, connection = core.connection
     let caller = ApiCaller(connection.transport(session))
     let window: () -> UIWindow? = { [weak photos] in photos?.grid.view?.window ?? Sheets.keyWindow() }
-    let look = core.appSettings
+    let look = core.appSettings, shell = main.shell
+    // A sheet is hosted outside the window's views, so it has only what is given here: a screen that reads the shell
+    // (`LinkToSpaceScreen` says its toasts through it) and finds none traps.
     sheets = Sheets(window: window) { view in
       let accent = Accent.named(look.value.accent.rawValue)
       return AnyView(
         view.environment(\.strings, strings).environment(\.locale, strings.locale.locale).environment(\.accent, accent).tint(accent.color)
+          .environment(shell)
       )
     }
     toastWindow = ToastWindow(toasts, strings: strings)
