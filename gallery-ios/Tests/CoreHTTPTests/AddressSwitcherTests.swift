@@ -45,10 +45,13 @@ struct AddressSwitcherTests {
     var switcher: AddressSwitcher { current.withLock { $0! } }
     var endpoint: String? { rig.sessions.secret?.endpoint }
 
-    init(anchors: [SecCertificate] = [], headers: (@Sendable (ServerURL) -> [CustomHeader])? = nil) async throws {
+    init(
+      anchors: [SecCertificate] = [], headers: (@Sendable (ServerURL) -> [CustomHeader])? = nil,
+      resolve: @escaping Resolve = { _ in [IPAddress("127.0.0.1")!] }
+    ) async throws {
       let settings = try NetworkSettings(vault)
       self.settings = settings
-      rig = try await ConnectionRig(anchors: anchors, hooks: [clearAddresses(settings)], headersFor: headers)
+      rig = try await ConnectionRig(anchors: anchors, resolve: resolve, hooks: [clearAddresses(settings)], headersFor: headers)
       first = try await LocalServer()
       second = try await LocalServer()
       for server in servers {
@@ -608,8 +611,7 @@ struct AddressSwitcherTests {
     try await it.start()
     await it.add(it.first)
     await it.on()
-    await eventually("first") { it.endpoint == it.first.endpoint.text }
-    await aMoment()
+    await eventually("first") { it.endpoint == it.first.endpoint.text && it.rig.connection.link.value?.state == .reachable }
     it.rig.network.place = nil
     it.first.forget()
     #expect(await it.switcher.choose() == false)
@@ -642,5 +644,123 @@ struct AddressSwitcherTests {
     let settings = try NetworkSettings(vault)
     #expect(settings.state.addresses == StoredAddresses())
     #expect(settings.state.lastServer == "https://x")
+  }
+
+  @Test func whereTheNameOfAPlainAddressCannotBeLookedUpItsCheckAsksTheUserAgain() async throws {
+    let found = Mutex(true)
+    let it = try await Switching(resolve: { host in
+      guard host != "home.example" || found.withLock({ $0 }) else { throw URLError(.cannotFindHost) }
+      return [IPAddress(host == "home.example" ? "192.168.1.10" : "127.0.0.1")!]
+    })
+    try await it.start()
+    let home = it.lan.at("home.example", "")
+    let id = await it.local(home.text)
+    #expect(it.check(id) == .works)
+    it.rig.network.moveTo("café")
+    found.withLock { $0 = false }
+    it.lan.forget()
+    #expect(await it.ask(id) == .plainHTTP(server: home.inASCII))
+    #expect(it.secrets(it.lan).isEmpty)
+  }
+
+  @Test func anAddressInUseThatThisNetworkMayNotUseIsLookedForAgain() async throws {
+    let it = try await Switching()
+    try await it.start()
+    await it.local(it.lan.at("nas.lan", "").text)
+    await it.add(it.first)
+    it.rig.foreground.set(true)
+    await it.on()
+    await eventually("home") { it.endpoint == it.lan.at("nas.lan").text }
+    for server in [it.first, it.rig.server] { server.set("/api/users/me", .json("{}", 503)) }
+    it.wifi.name = "Café"
+    it.rig.network.moveTo("café")
+    _ = await it.rig.connection.check()
+    await eventually("not here") { it.rig.connection.link.value?.unverifiedNetwork != nil }
+    it.first.me("a-token", it.rig.alice)
+    await eventually("first") { it.endpoint == it.first.endpoint.text }
+  }
+
+  @Test func whatWasSaidOfAnAddressIsNotSaidOfTheNextSessionsAddress() async throws {
+    let it = try await Switching()
+    try await it.start()
+    let id = await it.add(it.first)
+    #expect(it.check(id) == .works)
+    try await it.rig.sessions.signOut()
+    try await it.rig.signIn()
+    await it.switcher.disclose()
+    #expect(await it.switcher.useCurrent())
+    let local = try #require(it.stored.local)
+    #expect(local.id == id, "the same number again")
+    await eventually("forgotten") { it.check(local.id) == .unchecked }
+  }
+
+  @Test func aNewPasswordForAProxyIsKeptTheSameAddressRetypedKeepsTheOld() async throws {
+    let it = try await Switching()
+    try await it.start()
+    let at = it.lan.at("nas.lan", "")
+    let old = at.at("nas.lan", user: "me", password: "old").text
+    let id = try #require(await it.switcher.setLocal(old))
+    #expect(await it.switcher.setLocal(at.text) == id)
+    #expect(it.stored.local?.address.contains("old") == true, "shown without it, saved as shown")
+    let new = at.at("nas.lan", user: "me", password: "new").text
+    #expect(await it.switcher.setLocal(new) != nil)
+    #expect(it.stored.local?.address.contains("new") == true)
+    let other = try #require(await it.switcher.addExternal(old))
+    #expect(await it.switcher.changeExternal(other, new))
+    #expect(it.stored.external.first?.address.contains("new") == true)
+  }
+
+  @Test func addressesSavedWithFewerFieldsStillOpen() throws {
+    let vault = MemoryVault()
+    let saved = #"{"lastServer":"https://x","headersByOrigin":{},"logLevel":0,"addresses":{"enabled":true,"external":[{"id":3,"address":"https://y"}]}}"#
+    try vault.write(NetworkSettings.name, Data(saved.utf8))
+    let settings = try NetworkSettings(vault)
+    #expect(settings.state.lastServer == "https://x")
+    #expect(settings.state.addresses.enabled)
+    #expect(settings.state.addresses.external.map(\.address) == ["https://y"])
+    #expect(settings.state.addresses.nextId == StoredAddresses().nextId)
+  }
+
+  @Test func aLookThatWasCalledOffNeitherMovesNorSaysAnything() async throws {
+    let it = try await Switching()
+    try await it.start()
+    let ids = [await it.add(it.first), await it.add(it.second)]
+    it.wifi.name = "Café"
+    it.rig.foreground.set(true)
+    await it.on()
+    await eventually("first") { it.endpoint == it.first.endpoint.text && it.rig.connection.link.value?.state == .reachable }
+    let reached = Latch(), answer = Latch()
+    let alice = it.rig.alice
+    it.first["/api/users/me"] = { _ in
+      reached.open()
+      await answer.wait()
+      return .json(#"{"id":"\#(alice.userId)","email":"x","name":"x"}"#)
+    }
+    it.first.set("/api/server/ping", .json("{}", 503))
+    it.second.forget()
+    _ = await it.rig.connection.check()
+    // The retry is asking the first one when the address in use answers again.
+    await reached.wait()
+    it.first.set("/api/server/ping", .json(#"{"res":"pong"}"#))
+    _ = await it.rig.connection.check()
+    await eventually("back") { it.rig.connection.link.value?.isAvailable == true }
+    answer.open()
+    await aMoment()
+    #expect(it.endpoint == it.first.endpoint.text)
+    #expect(it.second.sent("/api/users/me").isEmpty)
+    #expect(it.check(ids[0]) == .works)
+  }
+
+  @Test func whatCouldNotBeSavedIsNotSaidToBe() async throws {
+    let it = try await Switching()
+    try await it.start()
+    let kept = try #require(await it.switcher.addExternal(it.first.base))
+    it.vault.fail(write: .full)
+    #expect(await it.switcher.addExternal(it.second.base) == nil)
+    #expect(await it.switcher.setLocal(it.lan.base) == nil)
+    #expect(await it.switcher.changeExternal(kept, it.second.base) == false)
+    it.vault.fail(nil)
+    #expect(it.stored.external.map(\.address) == [it.first.base])
+    #expect(it.stored.local == nil)
   }
 }

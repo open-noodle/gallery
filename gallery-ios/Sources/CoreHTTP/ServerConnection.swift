@@ -589,10 +589,14 @@ public final class ServerConnection: ServerLinks, Sendable {
     let isSecured = ServerURL(active.secret.endpoint)?.isSecured(by: endpoint) ?? false
     guard isSecured || active.secret.origins.contains(endpoint.origin) else { return .unconfirmed }
     let isKnown = places.entry(endpoint, places.place()).map(active.secret.verified.contains) ?? false
-    // No such host from here; asking it says so.
     if isKnown { return .usable }
-    let isPrivate = (try? await places.isPrivate(endpoint)) ?? false
-    return isPrivate ? .newNetwork : .usable
+    do {
+      return try await places.isPrivate(endpoint) ? .newNetwork : .usable
+    } catch {
+      // No such host from here. Asking proves who answers over https alone; a plain address may be a private one at the next
+      // look, so it is not used without the user's yes.
+      return endpoint.isHTTPS || endpoint.isLoopback ? .usable : .unconfirmed
+    }
   }
 
   /// Moves `session` to `endpoint`, the address up to and including `/api`, if it is one of the account's and this account's

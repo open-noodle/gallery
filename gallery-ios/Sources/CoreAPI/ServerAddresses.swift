@@ -69,10 +69,10 @@ public protocol ServerAddresses: Sendable {
   func addressOf(_ text: String) -> String?
   /// Whose headers these would be.
   func originOf(_ id: Int) -> String?
-  /// Nil removes it. The id of the address; nil where `text` is none.
+  /// Nil removes it. The id of the address; nil where `text` is none, or it could not be saved.
   @discardableResult func setLocal(_ text: String?) async -> Int?
   @discardableResult func addExternal(_ text: String) async -> Int?
-  /// An unchanged `text` keeps what is not shown of it.
+  /// An unchanged `text` keeps what is not shown of it. False where it could not be saved.
   @discardableResult func changeExternal(_ id: Int, _ text: String) async -> Bool
   func removeExternal(_ id: Int) async
   func moveExternal(_ id: Int, to: Int) async

@@ -37,6 +37,22 @@ struct StoredAddresses: Codable, Hashable, Sendable, CustomStringConvertible, Cu
   }
 }
 
+extension StoredAddresses {
+  /// A field added later is absent from what earlier builds saved: it takes its default instead of losing all the settings.
+  init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    let empty = StoredAddresses()
+    enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? empty.enabled
+    disclosed = try c.decodeIfPresent(Bool.self, forKey: .disclosed) ?? empty.disclosed
+    wifi = try c.decodeIfPresent(String.self, forKey: .wifi)
+    local = try c.decodeIfPresent(StoredAddress.self, forKey: .local)
+    external = try c.decodeIfPresent([StoredAddress].self, forKey: .external) ?? empty.external
+    home = try c.decodeIfPresent(String.self, forKey: .home)
+    homeOf = try c.decodeIfPresent(Int64.self, forKey: .homeOf) ?? empty.homeOf
+    nextId = try c.decodeIfPresent(Int.self, forKey: .nextId) ?? empty.nextId
+  }
+}
+
 /// Signing out takes the addresses, the name of the Wi-Fi and the consent with it; the server's end of the session does not.
 public func clearAddresses(_ settings: NetworkSettings) -> SessionEndHook {
   SessionEndHook { _, reason in
@@ -102,8 +118,10 @@ public final class AddressSwitcher: ServerAddresses {
     for one in stored.state.addresses.all { remember(one) }
     stored.observe { [weak self] in
       guard let self else { return }
-      let now = Self.shown(self.now)
+      let addresses = self.now
+      let now = Self.shown(addresses)
       if self.settings.value != now { self.settings.set(now) }
+      self.forgetAllBut(Set(addresses.all.map(\.id)))
     }
     network.onChange { [weak self] in self?.request() }
     sessions.state.observe { [weak self] in
@@ -169,7 +187,8 @@ public final class AddressSwitcher: ServerAddresses {
   private func followLost() {
     let active = sessions.active?.session
     let link = connection.link.value
-    let lost = link.map { $0.state == .unreachable && !$0.offline } ?? false
+    // Also where something else answers there, or this network may not use it.
+    let lost = link.map { !$0.isAvailable && !$0.offline } ?? false
     let up = foreground.value
     let key = active.map { "\($0.generation) \(lost) \(up)" }
     let start = running.withLock { running -> Bool in
@@ -182,15 +201,24 @@ public final class AddressSwitcher: ServerAddresses {
     guard start else { return }
     let task = Task { [weak self, pauses] in
       var pause = pauses.first
-      repeat {
-        guard let self, !Task.isCancelled else { return }
-        if await self.choose() { return }
+      while !Task.isCancelled {
+        guard let found = await self?.choose(), !found else { return }
         try? await Task.sleep(for: pause)
         pause = min(pause * 2, pauses.longest)
-      } while self?.foreground.value == true && !Task.isCancelled
+        guard self?.foreground.value == true else { return }
+      }
     }
     running.withLock { running in
       if running.lostKey == key, running.retrying == nil { running.retrying = task } else { task.cancel() }
+    }
+  }
+
+  /// What was said of an address that is gone is not said of the next one with its number: numbers start again after a sign-out.
+  private func forgetAllBut(_ ids: Set<Int>) {
+    if checks.value.keys.contains(where: { !ids.contains($0) }) { checks.update { $0 = $0.filter { ids.contains($0.key) } } }
+    running.withLock { running in
+      running.targets = running.targets.filter { ids.contains($0.key) }
+      running.latest = running.latest.filter { ids.contains($0.key) }
     }
   }
 
@@ -205,7 +233,8 @@ public final class AddressSwitcher: ServerAddresses {
       let addresses = now
       let before = sessions.secret?.endpoint
       for candidate in await candidates(addresses) {
-        guard isOn else { return false }
+        // A retry that was called off: what it finds now is not an answer.
+        guard isOn, !Task.isCancelled else { return false }
         guard await moveTo(session, candidate) else { continue }
         if sessions.secret?.endpoint != before { log.info("address", "now \(nameOf(candidate, addresses))") }
         _ = await connection.check()
@@ -247,7 +276,7 @@ public final class AddressSwitcher: ServerAddresses {
       found = confirmed
     }
     let answer = await connection.move(session, found)
-    say(one, Self.result(answer))
+    if !Task.isCancelled { say(one, Self.result(answer)) }
     return answer == .yes
   }
 
@@ -255,11 +284,11 @@ public final class AddressSwitcher: ServerAddresses {
   private func confirm(_ session: Session, _ one: StoredAddress) async -> ServerURL? {
     guard let url = Self.parse(one.address), url.isHTTPS else { return nil }
     guard case let .found(found) = try? await connection.discovery.resolve(ServerAddress(url: url)), found.isHTTPS else {
-      say(one, .unreachable)
+      if !Task.isCancelled { say(one, .unreachable) }
       return nil
     }
     let answer = await connection.allowing(session, found)
-    if answer == .yes { keep(one, found) } else { say(one, Self.result(answer)) }
+    if answer == .yes { keep(one, found) } else if !Task.isCancelled { say(one, Self.result(answer)) }
     return answer == .yes ? found : nil
   }
 
@@ -289,11 +318,15 @@ public final class AddressSwitcher: ServerAddresses {
     }
   }
 
-  private func change(_ edit: (StoredAddresses) -> StoredAddresses) {
+  /// False where it could not be saved, and so is not.
+  @discardableResult
+  private func change(_ edit: (StoredAddresses) -> StoredAddresses) -> Bool {
     do {
       try stored.update { $0.addresses = edit($0.addresses) }
+      return true
     } catch {
       log.warning("address", "could not be kept", error)
+      return false
     }
   }
 
@@ -372,7 +405,7 @@ public final class AddressSwitcher: ServerAddresses {
       return nil
     }
     guard let url = Self.parse(text) else { return nil }
-    if let local = now.local, url.forDisplay == Self.shown(local).address { return local.id }
+    if let local = now.local, Self.isSame(text, url, local) { return local.id }
     return put(text, url) { all, one in
       var copy = all
       copy.local = one
@@ -393,25 +426,32 @@ public final class AddressSwitcher: ServerAddresses {
   @discardableResult
   public func changeExternal(_ id: Int, _ text: String) async -> Bool {
     guard let url = Self.parse(text), let before = now.external.first(where: { $0.id == id }) else { return false }
-    if url.forDisplay == Self.shown(before).address { return true }
+    if Self.isSame(text, url, before) { return true }
     redactor.remember(url)
-    checks.update { $0[id] = nil }
     let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    change { $0.edit(id) { _ in StoredAddress(id: id, address: typed) } }
+    guard change({ $0.edit(id) { _ in StoredAddress(id: id, address: typed) } }) else { return false }
+    checks.update { $0[id] = nil }
     request()
     return true
   }
 
-  private func put(_ text: String, _ url: ServerURL, into: (StoredAddresses, StoredAddress) -> StoredAddresses) -> Int {
+  /// The address as it was shown, which hides a proxy's password, keeps the one that was saved; a password typed is new.
+  private static func isSame(_ text: String, _ url: ServerURL, _ one: StoredAddress) -> Bool {
+    guard url.forDisplay == shown(one).address else { return false }
+    return url.password.isEmpty || parse(one.address)?.password == url.password
+  }
+
+  private func put(_ text: String, _ url: ServerURL, into: (StoredAddresses, StoredAddress) -> StoredAddresses) -> Int? {
     redactor.remember(url)
     let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     var id = 0
-    change { all in
+    let saved = change { all in
       id = all.nextId
       var copy = all
       copy.nextId = id + 1
       return into(copy, StoredAddress(id: id, address: typed))
     }
+    guard saved else { return nil }
     request()
     return id
   }
