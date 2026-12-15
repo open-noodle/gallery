@@ -56,6 +56,7 @@ final recordedRequestTypes = SyncRequestType.values.where((t) => !nativeOnlyRequ
 /// The DTO each entity type decodes to, by regular expression on the enum name. First match wins.
 final _kindRules = <(RegExp, String)>[
   (RegExp(r'^sync(Ack|Reset|Complete)V1$'), 'empty'),
+  (RegExp(r'^syncPendingResetV1$'), 'pendingReset'),
   (RegExp(r'^authUserV1$'), 'authUserV1'),
   (RegExp(r'^authUserV2$'), 'authUser'),
   (RegExp(r'^userV1$'), 'user'),
@@ -81,6 +82,7 @@ final _kindRules = <(RegExp, String)>[
   (RegExp(r'^(asset|partnerAsset|albumAsset)(Create|Update|Backfill)?V2$'), 'assetV2'),
   (RegExp(r'^albumV1$'), 'albumV1'),
   (RegExp(r'^(album|sharedSpaceAlbum(Backfill)?)V[12]$'), 'albumV2'),
+  (RegExp(r'^albumV3$'), 'albumV3'),
   (RegExp(r'^(album|sharedSpaceAlbum)DeleteV1$'), 'albumDelete'),
   (RegExp(r'^albumUserDeleteV1$'), 'albumUserDelete'),
   (RegExp(r'^albumUser(Backfill)?V1$'), 'albumUser'),
@@ -208,6 +210,8 @@ const kindDefaultsAuthUser = <String, Object?>{
 /// the wrong column changes the exported tables (see `sync_mutation_test.dart`).
 final Map<String, Map<String, Object?>> kindDefaults = {
   'empty': {},
+  // A control line (immich-32812): resets one request type; the app handles only AssetOcrV1.
+  'pendingReset': {'type': 'AssetOcrV1'},
   'authUser': kindDefaultsAuthUser,
   'authUserV1': {...kindDefaultsAuthUser, 'oauthId': 'oauth|v1'},
   'user': {
@@ -294,6 +298,8 @@ final Map<String, Map<String, Object?>> kindDefaults = {
   'assetFavoriteDelete': {'assetId': 'asset-1'},
   'albumV1': {..._albumDefaults, 'ownerId': 'user-1'},
   'albumV2': _albumDefaults,
+  // AlbumV3 (immich-30893, album pinning) is V2 plus isPinned.
+  'albumV3': {..._albumDefaults, 'isPinned': false},
   'albumDelete': {'albumId': 'album-1'},
   'albumUser': {'albumId': 'album-1', 'userId': 'user-2', 'role': 'viewer'},
   'albumUserDelete': {'albumId': 'album-1', 'userId': 'user-2'},

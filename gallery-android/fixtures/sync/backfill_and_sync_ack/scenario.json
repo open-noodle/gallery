@@ -134,6 +134,7 @@
                 "updated_at": 1773071837515,
                 "thumbnail_asset_id": null,
                 "is_activity_enabled": true,
+                "is_pinned": false,
                 "order": "asc"
               }
             ]
