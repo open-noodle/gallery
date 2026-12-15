@@ -179,7 +179,9 @@ internal class UploadQueue(
       val attempt = attempts[i]
       if (attempt != null && attempt.cuts >= CUTS && attempt.isOf(item.version)) leftForLongRuns = true
       when {
-        accepted[i] != null -> Unit
+        // Answered for through another file with its bytes. Where the server keeps another photo instead no sync ever brings them,
+        // so nothing else ends what was left of a try for this one (a send a death cut short): it ends as an answer would.
+        accepted[i] != null -> accepted[i]?.takeIf { attempt != null && it.relation == Relation.Other }?.let { had(item.job(UploadKind.Automatic), it) }
         source in busy || ready.any { it.source == source } || batch.any { it.device == item.device } -> Unit
         // The same bytes once: the others are asked about when the server has them.
         sha1 in busy.values || ready.any { it.sha1 == sha1 } || batch.any { it.sha1.contentEquals(item.sha1) } -> again = true
