@@ -125,7 +125,7 @@ final class HomeScreenWidgets: Sendable {
         guard now != shown else { continue }
         let isFirst = shown == nil
         shown = now
-        if !isFirst, await isPlaced(WidgetKinds.pulse) { await refresh() }
+        if !isFirst, await !placedKinds().isDisjoint(with: [WidgetKinds.pulse, WidgetKinds.mosaic]) { await refresh() }
       }
     }
     Task { [self] in
@@ -218,8 +218,8 @@ final class HomeScreenWidgets: Sendable {
       await fetchLane()
     }
     var fetched = false
-    // Space pulse's counts are the server's: asked again only while one is placed.
-    if kinds.contains(WidgetKinds.pulse) {
+    // Space pulse's counts and the mosaic's who and when are the server's: asked again only while one is placed.
+    if kinds.contains(WidgetKinds.pulse) || kinds.contains(WidgetKinds.mosaic) {
       await refreshSpaces()
       fetched = true
     }
@@ -233,7 +233,6 @@ final class HomeScreenWidgets: Sendable {
     Set((try? await WidgetCenter.shared.currentConfigurations().map(\.kind)) ?? [])
   }
 
-  private func isPlaced(_ kind: String) async -> Bool { await placedKinds().contains(kind) }
 
   /// A photo frame set to somebody of a Space shows what the server lists of them: the people of Spaces synced here may not
   /// have all their faces (`specs/2026-12-15-native-widgets-design.md`, "Who writes, and when"). At most `ShelfBounds.albums`
@@ -293,7 +292,7 @@ final class HomeScreenWidgets: Sendable {
   private func sweep() async {
     guard case let .active(session) = sessions.state.value else { return }
     let (strings, listed) = state.withLock { ($0.strings, $0.spacePersonPhotos) }
-    let library = ShelfSource(session, photos, memories, loader, strings, listed: listed)
+    let library = ShelfSource(session, photos, memories, loader, strings, listed: listed, kinds: await placedKinds())
     let before = keeper.folder.shelf()
     do {
       _ = try await sessions.run(session, work: { try await self.keeper.sweep(library) }) { changed in
@@ -361,7 +360,7 @@ final class HomeScreenWidgets: Sendable {
     }
     var backup = Self.shelfBackup(status, lastUpload: nil, strings)
     if backup != nil { backup?.lastUploadAt = await lastUpload?(session.account) }
-    let library = ShelfSource(session, photos, memories, loader, strings, listed: listed, backup: backup)
+    let library = ShelfSource(session, photos, memories, loader, strings, listed: listed, backup: backup, kinds: await placedKinds())
     let before = keeper.folder.shelf()
     do {
       let outcome = try await sessions.run(session, work: { try await self.keeper.prepare(library) }) { prepared in
@@ -407,12 +406,15 @@ private final class ShelfSource: ShelfLibrary {
   /// Space people's photos as the server listed them, by source identity.
   private let listed: [String: [RemoteId]]
   private let backupNow: ShelfBackup?
+  /// The kinds of the widgets placed: a mosaic's newest are fetched only while one is.
+  private let kinds: Set<String>
 
   init(
     _ session: Session, _ photos: DatabaseWidgetPhotos, _ memories: any Memories, _ loader: ImageLoader, _ strings: Strings,
-    listed: [String: [RemoteId]] = [:], backup: ShelfBackup? = nil
+    listed: [String: [RemoteId]] = [:], backup: ShelfBackup? = nil, kinds: Set<String> = []
   ) {
     self.listed = listed
+    self.kinds = kinds
     backupNow = backup
     self.session = session
     self.photos = photos
@@ -445,8 +447,12 @@ private final class ShelfSource: ShelfLibrary {
     return albums + spaces + own + ofSpaces
   }
 
-  /// A Space's name and colour, for its badge.
+  /// A Space's name and colour, for its badge; an album's name and count, for the mosaic.
   func facts(_ key: ShelfKey) async throws -> ShelfFacts? {
+    if case let .album(id) = key {
+      guard let album = try await photos.albums().first(where: { $0.id == id }) else { return nil }
+      return ShelfFacts(name: album.name, count: try await photos.albumCount(id))
+    }
     guard case let .space(id) = key, let space = try await photos.spaces(of: session.account.userId).first(where: { $0.id == id }) else {
       return nil
     }
@@ -475,6 +481,16 @@ private final class ShelfSource: ShelfLibrary {
   }
 
   func backup() async throws -> ShelfBackup? { backupNow }
+
+  /// An album's or a Space's newest by upload, while a mosaic is placed.
+  func newest(_ key: ShelfKey, count: Int) async throws -> [ShelfCandidate]? {
+    guard kinds.contains(WidgetKinds.mosaic) else { return nil }
+    switch key {
+    case let .album(id): return candidates(try await photos.newest(.album(id), owner: session.account.userId, count: count))
+    case let .space(id): return candidates(try await photos.newest(.space(id), owner: session.account.userId, count: count))
+    default: return nil
+    }
+  }
 
   /// Every Space the viewer is in, with its cover and newest photos.
   func pulse() async throws -> [ShelfPulseSpace] {

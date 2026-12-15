@@ -65,9 +65,11 @@ public enum WidgetKinds {
   public static let pulse = "pulse"
   /// This phone's backup.
   public static let backup = "backup"
+  /// An album's or a Space's newest, in a grid.
+  public static let mosaic = "mosaic"
   /// Those that show photos.
   public static let photos: Set<String> = [random, memories]
-  public static let all: Set<String> = [random, memories, pulse, backup]
+  public static let all: Set<String> = [random, memories, pulse, backup, mosaic]
 
   public static func changed(_ before: Shelf?, _ after: Shelf?) -> Set<String> {
     guard let before, let after, before.account == after.account else { return before == nil && after == nil ? [] : all }
@@ -81,7 +83,7 @@ public enum WidgetKinds {
       default: kinds.insert(random)
       }
     }
-    if before.collections != after.collections || before.facts != after.facts { kinds.formUnion([random, pulse]) }
+    if before.collections != after.collections || before.facts != after.facts { kinds.formUnion([random, pulse, mosaic]) }
     // Its counts move with every upload, which the view reads from the upload extension's file: only a new state redraws it.
     if before.backup?.state != after.backup?.state || before.backup?.reason != after.backup?.reason || (before.backup == nil) != (after.backup == nil) {
       kinds.insert(backup)

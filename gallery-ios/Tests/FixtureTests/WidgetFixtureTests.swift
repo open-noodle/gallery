@@ -7,7 +7,7 @@ import Testing
 /// The widgets' shared fixtures (`gallery-android/fixtures/widgets`): source identities, what may be shown, the shelf as a widget
 /// reads it, and the timelines it makes. Formats: that folder's README, "Widgets".
 struct WidgetFixtureTests {
-  static let files = ["identities", "rules", "shelf", "plans", "frame", "memories", "pulse", "backup"]
+  static let files = ["identities", "rules", "shelf", "plans", "frame", "memories", "pulse", "backup", "mosaic"]
 
   struct Replay: @unchecked Sendable, CustomTestStringConvertible {
     let suite: Fixtures.Suite
@@ -102,6 +102,13 @@ struct WidgetFixtureTests {
           now: date(input["now"])
         )
         return Self.pulse(plan)
+      }
+    case "mosaic":
+      return try withShelf(input) { contents in
+        Self.mosaic(WidgetPlanner.mosaic(
+          (input["choice"] as? String).map(WidgetSource.init(identity:)), family: input["family"] as! String, shelf: contents,
+          now: date(input["now"])
+        ))
       }
     case "backup":
       return try withShelf(input) { contents in
@@ -290,6 +297,7 @@ struct WidgetFixtureTests {
         case let .number(n): n
         case let .text(t): t
         case let .time(at): ["at": at]
+        case let .day(at): ["day": at]
         }
       }
     }
@@ -360,6 +368,28 @@ struct WidgetFixtureTests {
       one["more"] = card.more
       one["row"] = card.row.map(said)
       one["inline"] = card.inline.map(said)
+      return one
+    }
+    return out
+  }
+
+  static func mosaic(_ plan: MosaicPlan) -> [String: Any] {
+    var out: [String: Any] = ["reload": reload(plan.reload)]
+    out["wish"] = plan.wish?.identity
+    if let message = plan.message {
+      out["message"] = message.rawValue
+      return out
+    }
+    out["name"] = plan.name
+    out["family"] = plan.family.name
+    out["color"] = plan.color
+    out["link"] = plan.link?.path
+    out["count"] = plan.count
+    out["countText"] = plan.countText.map(said)
+    out["detail"] = plan.detail.map(said)
+    out["cells"] = plan.cells.map { cell -> [String: Any] in
+      var one: [String: Any] = ["photo": cell.photo.id.description]
+      one["link"] = cell.link?.path
       return one
     }
     return out

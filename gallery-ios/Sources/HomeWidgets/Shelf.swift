@@ -285,6 +285,8 @@ public struct ShelfFacts: Hashable, Sendable, Codable {
   public var recent: [ShelfPhoto]?
   /// The viewer has never opened it.
   public var neverOpened: Bool?
+  /// The newest by upload time, up to `ShelfBounds.mosaic`: written for an album or a Space a mosaic is set to.
+  public var newest: [ShelfPhoto]?
   // People.
   /// `yyyy-MM-dd`.
   public var birthDate: String?
@@ -294,7 +296,7 @@ public struct ShelfFacts: Hashable, Sendable, Codable {
   public init(
     name: String? = nil, color: String? = nil, count: Int? = nil, cover: ShelfPhoto? = nil, newCount: Int? = nil,
     lastContributor: ShelfContributor? = nil, lastActivityAt: Int64? = nil, recent: [ShelfPhoto]? = nil, neverOpened: Bool? = nil,
-    birthDate: String? = nil, addedThisWeek: Int? = nil
+    newest: [ShelfPhoto]? = nil, birthDate: String? = nil, addedThisWeek: Int? = nil
   ) {
     self.name = name
     self.color = color
@@ -305,12 +307,13 @@ public struct ShelfFacts: Hashable, Sendable, Codable {
     self.lastActivityAt = lastActivityAt
     self.recent = recent
     self.neverOpened = neverOpened
+    self.newest = newest
     self.birthDate = birthDate
     self.addedThisWeek = addedThisWeek
   }
 
   enum CodingKeys: String, CodingKey {
-    case name, color, count, cover, newCount, lastContributor, lastActivityAt, recent, neverOpened, birthDate, addedThisWeek
+    case name, color, count, cover, newCount, lastContributor, lastActivityAt, recent, neverOpened, newest, birthDate, addedThisWeek
   }
 
   public init(from decoder: any Decoder) throws {
@@ -324,11 +327,12 @@ public struct ShelfFacts: Hashable, Sendable, Codable {
     lastActivityAt = try? box.decodeIfPresent(Int64.self, forKey: .lastActivityAt)
     recent = (try? box.decodeIfPresent([Tolerant<ShelfPhoto>].self, forKey: .recent))?.compactMap(\.value)
     neverOpened = try? box.decodeIfPresent(Bool.self, forKey: .neverOpened)
+    newest = (try? box.decodeIfPresent([Tolerant<ShelfPhoto>].self, forKey: .newest))?.compactMap(\.value)
     birthDate = try? box.decodeIfPresent(String.self, forKey: .birthDate)
     addedThisWeek = try? box.decodeIfPresent(Int.self, forKey: .addedThisWeek)
   }
 
-  var photos: [ShelfPhoto] { (cover.map { [$0] } ?? []) + (recent ?? []) }
+  var photos: [ShelfPhoto] { (cover.map { [$0] } ?? []) + (recent ?? []) + (newest ?? []) }
 }
 
 /// This phone's backup, as the app last knew it.
@@ -481,6 +485,8 @@ public struct ShelfBounds: Hashable, Sendable {
   public var perSet = 12
   /// Collections whose photos are kept: those widgets were set to most recently.
   public var albums = 4
+  /// Cells of the largest mosaic.
+  public var mosaic = 9
   /// Collections a widget can be set to: albums, Spaces and people together.
   public var listed = 500
   public var nameLength = 200

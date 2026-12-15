@@ -87,6 +87,23 @@ public struct DatabaseWidgetPhotos: Sendable {
     }
   }
 
+  /// A mosaic's: an album's or a Space's still images that may be shown, the newest by upload time first.
+  public func newest(_ pick: Pick, owner: RemoteId, count: Int) async throws -> [WidgetPhotoRow] {
+    try await db.read { sql in
+      let keys: [Int64] = switch pick {
+      case let .album(album): try sql.query(Self.newestInAlbum, album, count) { $0.long(0) }
+      case let .space(space): try sql.query(Self.newestInSpace, space, owner, count) { $0.long(0) }
+      default: []
+      }
+      return try Self.rows(sql, keys)
+    }
+  }
+
+  /// What an album's page counts: its photos and videos, archived ones too, not those trashed, locked or hidden.
+  public func albumCount(_ album: RemoteId) async throws -> Int {
+    try await db.read { sql in Int(try sql.long(Self.albumCount, album)) }
+  }
+
   /// Those of `ids` there are, whatever they are now; with `album`, those still in it.
   public func rows(_ ids: [RemoteId], album: RemoteId? = nil) async throws -> [WidgetPhotoRow] {
     let list = Self.hex(ids)
@@ -328,6 +345,19 @@ public struct DatabaseWidgetPhotos: Sendable {
     SELECT row_key FROM remote_asset
     WHERE owner_id = ?1 AND deleted_at IS NULL AND visibility = 'timeline' AND type = 'image' AND (?2 = 0 OR is_favorite = 1)
     ORDER BY random() LIMIT ?3
+    """
+
+  static let newestInAlbum = album.replacingOccurrences(
+    of: "ORDER BY random()", with: "ORDER BY coalesce(r.uploaded_at, r.created_at) DESC, r.row_key DESC"
+  )
+
+  static let newestInSpace = space.replacingOccurrences(
+    of: "ORDER BY random()", with: "ORDER BY coalesce(r.uploaded_at, r.created_at) DESC, r.row_key DESC"
+  )
+
+  static let albumCount = """
+    SELECT count(*) FROM remote_album_asset a CROSS JOIN remote_asset r ON r.id = a.asset_id
+    WHERE a.album_id = ?1 AND r.deleted_at IS NULL AND r.visibility IN ('timeline', 'archive')
     """
 
   static let album = """
