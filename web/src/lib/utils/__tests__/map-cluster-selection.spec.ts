@@ -99,4 +99,24 @@ describe('clusterSelectionBBox', () => {
     expect(clusterSelectionBBox(['gone'], markers)).toBeUndefined();
     expect(clusterSelectionBBox([], markers)).toBeUndefined();
   });
+
+  it('spans a whole-world selection of a large library without overflowing the call stack', () => {
+    // "Show photos in this area" at world zoom selects every marker: 600k spread into Math.min(...) threw a RangeError.
+    const many = Array.from({ length: 600_000 }, (_, index) => ({
+      id: `m${index}`,
+      lat: -60 + (index % 120),
+      lon: -170 + (index % 340),
+    }));
+    expect(
+      clusterSelectionBBox(
+        many.map((marker) => marker.id),
+        many,
+      ),
+    ).toEqual({
+      west: -170,
+      south: -60,
+      east: 169,
+      north: 59,
+    });
+  });
 });
