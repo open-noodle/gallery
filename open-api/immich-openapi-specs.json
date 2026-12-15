@@ -13641,6 +13641,15 @@
             }
           },
           {
+            "name": "sortBy",
+            "required": false,
+            "in": "query",
+            "description": "Order of the list with `withSharedSpaces`, applied before paging. `name` (the default) lists named people A–Z; `photoCount` lists them by visible photo count, most first. Favorites come first and unnamed people last in both.",
+            "schema": {
+              "$ref": "#/components/schemas/PeopleListSortBy"
+            }
+          },
+          {
             "name": "type",
             "required": false,
             "in": "query",
@@ -13986,6 +13995,15 @@
             }
           },
           {
+            "name": "sortBy",
+            "required": false,
+            "in": "query",
+            "description": "Order of the list with `withSharedSpaces`, applied before paging. `name` (the default) lists named people A–Z; `photoCount` lists them by visible photo count, most first. Favorites come first and unnamed people last in both.",
+            "schema": {
+              "$ref": "#/components/schemas/PeopleListSortBy"
+            }
+          },
+          {
             "name": "type",
             "required": false,
             "in": "query",
@@ -14264,6 +14282,15 @@
               "maximum": 1000,
               "default": 500,
               "type": "integer"
+            }
+          },
+          {
+            "name": "sortBy",
+            "required": false,
+            "in": "query",
+            "description": "Order of the list with `withSharedSpaces`, applied before paging. `name` (the default) lists named people A–Z; `photoCount` lists them by visible photo count, most first. Favorites come first and unnamed people last in both.",
+            "schema": {
+              "$ref": "#/components/schemas/PeopleListSortBy"
             }
           },
           {
@@ -39685,6 +39712,14 @@
           "unassignedFaceCount"
         ],
         "type": "object"
+      },
+      "PeopleListSortBy": {
+        "description": "People list order",
+        "enum": [
+          "name",
+          "photoCount"
+        ],
+        "type": "string"
       },
       "PeopleResponse": {
         "properties": {
