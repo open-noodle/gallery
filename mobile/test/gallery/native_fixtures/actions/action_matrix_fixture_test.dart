@@ -206,6 +206,7 @@ RemoteAlbum _album(String ownerId) => RemoteAlbum(
   assetCount: 0,
   ownerName: 'owner',
   isShared: false,
+  isPinned: false,
 );
 
 /// The action matrix's letter of each action, or null for actions the matrix does not letter.
