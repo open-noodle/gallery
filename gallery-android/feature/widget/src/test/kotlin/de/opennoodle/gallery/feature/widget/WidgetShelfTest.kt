@@ -30,7 +30,8 @@ class WidgetShelfTest {
   private var today = LocalDate.of(2026, 3, 9)
   private fun now() = today.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
   private val shelf by lazy { WidgetShelf(folder) }
-  private val writer by lazy { ShelfWriter(sessions, shelf, photos, server, { albums.toList() }, { "$it years ago" }, { today }, ::now) }
+  private val library = FakeLibrary()
+  private val writer by lazy { ShelfWriter(sessions, shelf, photos, server, { albums.toList() }, { "$it years ago" }, { today }, ::now, library = library) }
 
   private fun write(vararg wanted: WidgetSource) = blocking { writer.write(wanted.toSet()) }
   private val written get() = (shelf.contents.value as ShelfContents.Ready).shelf
@@ -74,7 +75,7 @@ class WidgetShelfTest {
     assertEquals("whoever added it, archived too", listOf(6, 7), ids(WidgetSource.Album(id(50))))
     assertEquals("in the server's order", listOf(4, 1), ids(WidgetSource.Memories))
     val memory = written[WidgetSource.Memories]!!.photos.first()
-    assertEquals(ShelfMemory(id(90), "5 years ago", 5, 2), memory.memory)
+    assertEquals(ShelfMemory(id(90), "5 years ago", 5, 2, "5 years ago"), memory.memory)
     assertEquals("memory?id=${id(90)}" to "5 years ago", memory.link to memory.caption)
     assertEquals("asset?id=${id(6)}&in=album:${id(50)}", written[WidgetSource.Album(id(50))]!!.photos.first().link)
     assertEquals("2020-01-01", written[WidgetSource.All]!!.photos.first().takenAt)
@@ -114,5 +115,118 @@ class WidgetShelfTest {
     write()
     shelf.sessionEnd().onEnd(anna, SessionEnd.Expired)
     assertEquals(ShelfContents.SignedOut, WidgetShelf(folder).contents.value)
+  }
+
+  // Batch 1: Spaces, people and the day's memories
+
+  private val space = id(60)
+  private val mia = id(70)
+  private val tom = id(71)
+
+  private fun spaceAndPeople() {
+    library.spaces = listOf(ShelfSpace(space, "Climbing crew", "green", 3))
+    library.people = listOf(ShelfPerson(mia, "Mia"), ShelfPerson(tom, "Tom", space, "Climbing crew"), ShelfPerson(id(72), " "))
+  }
+
+  @Test
+  fun `Spaces and people are listed in sections of their own, and a placed one's photos written, as its page shows them`() {
+    spaceAndPeople()
+    photos.spaces[space] = listOf(photo(10, owner = ben), photo(11, visibility = AssetVisibility.Archive), photo(12, visibility = AssetVisibility.Hidden))
+    photos.people[mia] = listOf(photo(13, owner = ben), photo(14, visibility = AssetVisibility.Archive))
+    write(WidgetSource.Space(space), WidgetSource.Person(mia))
+    assertEquals(
+      listOf(
+        ShelfCollection("album:${id(50)}", "Zürich", "album", "albums"),
+        ShelfCollection("space:$space", "Climbing crew", "space", "spaces"),
+        ShelfCollection("person:$mia", "Mia", "person", "people"),
+        ShelfCollection("space-person:$space:$tom", "Tom", "person", "people"),
+      ),
+      written.collections,
+    )
+    assertEquals(ShelfFacts(name = "Climbing crew", color = "green", count = 3), written.facts["space:$space"])
+    assertEquals("whoever added them, archived too", listOf(10, 11), ids(WidgetSource.Space(space)))
+    assertEquals("as the People page: in the timeline, whoever's", listOf(13), ids(WidgetSource.Person(mia)))
+    assertEquals("asset?id=${id(10)}&in=space:$space", written[WidgetSource.Space(space)]!!.photos.first().link)
+  }
+
+  @Test
+  fun `the People list is asked for only while a widget shows a person, and the collections stay as they were without it`() {
+    spaceAndPeople()
+    write(WidgetSource.Person(mia))
+    write()
+    assertEquals(listOf("people"), library.asked)
+    assertEquals(4, written.collections.size)
+    library.people = null
+    write(WidgetSource.Person(mia))
+    assertEquals("without the server they stay", 4, written.collections.size)
+  }
+
+  @Test
+  fun `a Space person's photos are the server's, asked for those placed, four a time, and without the server what was there stays`() {
+    spaceAndPeople()
+    photos.elsewhere += listOf(photo(20, owner = ben), photo(21, owner = ben), photo(22, owner = ben, visibility = AssetVisibility.Locked))
+    library.spacePeople[space to tom] = listOf(id(20), id(21), id(22), id(23))
+    val placed = WidgetSource.SpacePerson(space, tom)
+    write(placed)
+    assertEquals("those synced here that may be shown", listOf(20, 21), ids(placed)?.sorted())
+    assertEquals(listOf("people", "space person ${tom.low}"), library.asked)
+    library.spacePeople[space to tom] = null
+    write(placed)
+    assertEquals(listOf(20, 21), ids(placed)?.sorted())
+    val others = (80..85).map { WidgetSource.SpacePerson(space, id(it)) }
+    library.asked.clear()
+    write(*others.toTypedArray())
+    assertEquals(4, library.asked.count { it.startsWith("space person") })
+    assertEquals("one never asked has nothing yet, and says so", ShelfSet(emptyList(), isIncomplete = true), written[others.last()])
+  }
+
+  @Test
+  fun `a Space the viewer left goes at once, with its photos and its people`() {
+    spaceAndPeople()
+    photos.spaces[space] = listOf(photo(10))
+    library.spacePeople[space to tom] = listOf(id(10))
+    write(WidgetSource.Space(space), WidgetSource.SpacePerson(space, tom))
+    assertEquals(listOf(10), ids(WidgetSource.SpacePerson(space, tom)))
+    library.spaces = emptyList()
+    write(WidgetSource.Space(space), WidgetSource.SpacePerson(space, tom))
+    assertNull(ids(WidgetSource.Space(space)))
+    assertNull(ids(WidgetSource.SpacePerson(space, tom)))
+    assertEquals(listOf("album:${id(50)}", "person:$mia"), written.collections.map { it.identity })
+    assertNull(written.facts["space:$space"])
+  }
+
+  @Test
+  fun `where a photo was taken, and whose it is when it is not the viewer's`() {
+    spaceAndPeople()
+    photos.spaces[space] = listOf(photo(10, owner = ben), photo(11))
+    library.facts[id(10)] = ShelfPhotoFacts("Dolomites", "Ben")
+    library.facts[id(11)] = ShelfPhotoFacts(" ", "Anna")
+    write(WidgetSource.Space(space))
+    val (ben, own) = written[WidgetSource.Space(space)]!!.photos
+    assertEquals(Triple("Dolomites", "Ben", "2020-01-10"), Triple(ben.place, ben.ownerName, ben.takenAt))
+    assertEquals(null to null, own.place to own.ownerName)
+  }
+
+  @Test
+  fun `today's memories are asked for at the first write of a day, and kept for the rest of it`() {
+    photos.library += photo(1)
+    server.memories = listOf(DayMemory(id(90), 2021, listOf(id(1))))
+    repeat(3) { write(WidgetSource.Memories) }
+    assertEquals(listOf("memories 2026-03-09"), server.asked)
+    today = today.plusDays(1)
+    repeat(2) { write(WidgetSource.Memories) }
+    assertEquals("after midnight once", listOf("memories 2026-03-09", "memories 2026-03-10"), server.asked)
+    assertEquals(ShelfMemory(id(90), "5 years ago", 5, 1, "5 years ago"), written[WidgetSource.Memories]!!.photos.single().memory)
+  }
+
+  @Test
+  fun `every memory of the day keeps its first photo on the shelf, in the server's order`() {
+    photos.library += (1..20).map { photo(it) }
+    server.memories = listOf(DayMemory(id(90), 2021, (1..14).map(::id)), DayMemory(id(91), 2019, listOf(id(15), id(16))), DayMemory(id(92), 2018, listOf(id(17))))
+    write(WidgetSource.Memories)
+    val set = written[WidgetSource.Memories]!!.photos
+    assertEquals(12, set.size)
+    assertEquals(listOf(id(90), id(91), id(92)), set.mapNotNull { it.memory?.id }.distinct())
+    assertEquals((1..10).toList() + listOf(15, 17), ids(WidgetSource.Memories))
   }
 }

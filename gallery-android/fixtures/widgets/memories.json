@@ -1,0 +1,581 @@
+{
+  "format": 1,
+  "suite": "widgets_memories",
+  "source": "specs/2026-12-15-native-widgets-design.md, \"2. On this day\"",
+  "notes": "Hand-written from the spec. `memories`: the On this day timeline per size (`family`). Entries are widgets_frame's, plus `memory` (the photo's memory as the shelf has it, `yearsAgoText` and `countText` said by the app), `rows` (the memories listed beside or under the photo, each by its first photo: none at small, three at medium, four at large) and `relevance` (1 on a day with memories, absent otherwise). The shelf's memories set holds the first photo of each memory first, in the server's order.",
+  "datasets": {
+    "today": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {
+        "all": {
+          "photos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "file": "1.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000001"
+            }
+          ]
+        },
+        "memories": {
+          "photos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000061",
+              "file": "61.jpg",
+              "caption": "Snow day",
+              "link": "memory?id=c0000000-0000-4000-8000-000000000001",
+              "takenAt": "2023-12-15",
+              "memory": {
+                "id": "c0000000-0000-4000-8000-000000000001",
+                "title": "Snow day",
+                "count": 24,
+                "countText": "24 photos",
+                "yearsAgo": 3,
+                "yearsAgoText": "3 years ago"
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000062",
+              "file": "62.jpg",
+              "caption": "Vienna markets",
+              "link": "memory?id=c0000000-0000-4000-8000-000000000002",
+              "takenAt": "2021-12-15",
+              "memory": {
+                "id": "c0000000-0000-4000-8000-000000000002",
+                "title": "Vienna markets",
+                "count": 61,
+                "countText": "61 photos",
+                "yearsAgo": 5,
+                "yearsAgoText": "5 years ago"
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000063",
+              "file": "63.jpg",
+              "caption": "Mia's first winter",
+              "link": "memory?id=c0000000-0000-4000-8000-000000000003",
+              "takenAt": "2019-12-15",
+              "memory": {
+                "id": "c0000000-0000-4000-8000-000000000003",
+                "title": "Mia's first winter",
+                "count": 12,
+                "countText": "12 photos",
+                "yearsAgo": 7,
+                "yearsAgoText": "7 years ago"
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000064",
+              "file": "64.jpg",
+              "caption": "Lake",
+              "link": "memory?id=c0000000-0000-4000-8000-000000000004",
+              "takenAt": "2016-12-15",
+              "memory": {
+                "id": "c0000000-0000-4000-8000-000000000004",
+                "title": "Lake",
+                "count": 8,
+                "countText": "8 photos",
+                "yearsAgo": 10,
+                "yearsAgoText": "10 years ago"
+              }
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000065",
+              "file": "65.jpg",
+              "caption": "Recent trip",
+              "link": "memory?id=c0000000-0000-4000-8000-000000000005",
+              "takenAt": "2026-11-02",
+              "memory": {
+                "id": "c0000000-0000-4000-8000-000000000005",
+                "title": "Recent trip",
+                "count": 30,
+                "countText": "30 photos"
+              }
+            }
+          ]
+        }
+      },
+      "collections": []
+    },
+    "none": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {
+        "all": {
+          "photos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "file": "1.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000001"
+            }
+          ]
+        },
+        "memories": {
+          "photos": []
+        }
+      },
+      "collections": []
+    }
+  },
+  "cases": [
+    {
+      "id": "widgets > memories > small: each memory in the server's order, led by how long ago it was",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "memories",
+          "input": {
+            "now": 1800000000000,
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 0
+            },
+            "family": "systemSmall",
+            "shelf": {
+              "dataset": "today"
+            }
+          },
+          "expected": {
+            "entries": [
+              {
+                "at": 1800000000000,
+                "photo": "00000000-0000-4000-8000-000000000061",
+                "link": "memory?id=c0000000-0000-4000-8000-000000000001",
+                "caption": "Snow day",
+                "captionDate": "2023-12-15",
+                "controls": false,
+                "relevance": 1,
+                "memory": {
+                  "id": "c0000000-0000-4000-8000-000000000001",
+                  "title": "Snow day",
+                  "count": 24,
+                  "countText": "24 photos",
+                  "yearsAgo": 3,
+                  "yearsAgoText": "3 years ago"
+                }
+              },
+              {
+                "at": 1800001200000,
+                "photo": "00000000-0000-4000-8000-000000000062",
+                "link": "memory?id=c0000000-0000-4000-8000-000000000002",
+                "caption": "Vienna markets",
+                "captionDate": "2021-12-15",
+                "controls": false,
+                "relevance": 1,
+                "memory": {
+                  "id": "c0000000-0000-4000-8000-000000000002",
+                  "title": "Vienna markets",
+                  "count": 61,
+                  "countText": "61 photos",
+                  "yearsAgo": 5,
+                  "yearsAgoText": "5 years ago"
+                }
+              },
+              {
+                "at": 1800002400000,
+                "photo": "00000000-0000-4000-8000-000000000063",
+                "link": "memory?id=c0000000-0000-4000-8000-000000000003",
+                "caption": "Mia's first winter",
+                "captionDate": "2019-12-15",
+                "controls": false,
+                "relevance": 1,
+                "memory": {
+                  "id": "c0000000-0000-4000-8000-000000000003",
+                  "title": "Mia's first winter",
+                  "count": 12,
+                  "countText": "12 photos",
+                  "yearsAgo": 7,
+                  "yearsAgoText": "7 years ago"
+                }
+              },
+              {
+                "at": 1800003600000,
+                "photo": "00000000-0000-4000-8000-000000000064",
+                "link": "memory?id=c0000000-0000-4000-8000-000000000004",
+                "caption": "Lake",
+                "captionDate": "2016-12-15",
+                "controls": false,
+                "relevance": 1,
+                "memory": {
+                  "id": "c0000000-0000-4000-8000-000000000004",
+                  "title": "Lake",
+                  "count": 8,
+                  "countText": "8 photos",
+                  "yearsAgo": 10,
+                  "yearsAgoText": "10 years ago"
+                }
+              },
+              {
+                "at": 1800004800000,
+                "photo": "00000000-0000-4000-8000-000000000065",
+                "link": "memory?id=c0000000-0000-4000-8000-000000000005",
+                "caption": "Recent trip",
+                "captionDate": "2026-11-02",
+                "controls": false,
+                "relevance": 1,
+                "memory": {
+                  "id": "c0000000-0000-4000-8000-000000000005",
+                  "title": "Recent trip",
+                  "count": 30,
+                  "countText": "30 photos"
+                }
+              }
+            ],
+            "reload": "atEnd"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > memories > medium: the badge, and three memories listed by their first photos",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "memories",
+          "input": {
+            "now": 1800000000000,
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 0
+            },
+            "family": "systemMedium",
+            "shelf": {
+              "dataset": "today"
+            }
+          },
+          "expected": {
+            "entries": [
+              {
+                "at": 1800000000000,
+                "photo": "00000000-0000-4000-8000-000000000061",
+                "link": "memory?id=c0000000-0000-4000-8000-000000000001",
+                "caption": "Snow day",
+                "captionDate": "2023-12-15",
+                "controls": false,
+                "relevance": 1,
+                "memory": {
+                  "id": "c0000000-0000-4000-8000-000000000001",
+                  "title": "Snow day",
+                  "count": 24,
+                  "countText": "24 photos",
+                  "yearsAgo": 3,
+                  "yearsAgoText": "3 years ago"
+                },
+                "badge": {
+                  "kind": "memories"
+                },
+                "rows": [
+                  "00000000-0000-4000-8000-000000000061",
+                  "00000000-0000-4000-8000-000000000062",
+                  "00000000-0000-4000-8000-000000000063"
+                ]
+              },
+              {
+                "at": 1800001200000,
+                "photo": "00000000-0000-4000-8000-000000000062",
+                "link": "memory?id=c0000000-0000-4000-8000-000000000002",
+                "caption": "Vienna markets",
+                "captionDate": "2021-12-15",
+                "controls": false,
+                "relevance": 1,
+                "memory": {
+                  "id": "c0000000-0000-4000-8000-000000000002",
+                  "title": "Vienna markets",
+                  "count": 61,
+                  "countText": "61 photos",
+                  "yearsAgo": 5,
+                  "yearsAgoText": "5 years ago"
+                },
+                "badge": {
+                  "kind": "memories"
+                },
+                "rows": [
+                  "00000000-0000-4000-8000-000000000061",
+                  "00000000-0000-4000-8000-000000000062",
+                  "00000000-0000-4000-8000-000000000063"
+                ]
+              },
+              {
+                "at": 1800002400000,
+                "photo": "00000000-0000-4000-8000-000000000063",
+                "link": "memory?id=c0000000-0000-4000-8000-000000000003",
+                "caption": "Mia's first winter",
+                "captionDate": "2019-12-15",
+                "controls": false,
+                "relevance": 1,
+                "memory": {
+                  "id": "c0000000-0000-4000-8000-000000000003",
+                  "title": "Mia's first winter",
+                  "count": 12,
+                  "countText": "12 photos",
+                  "yearsAgo": 7,
+                  "yearsAgoText": "7 years ago"
+                },
+                "badge": {
+                  "kind": "memories"
+                },
+                "rows": [
+                  "00000000-0000-4000-8000-000000000061",
+                  "00000000-0000-4000-8000-000000000062",
+                  "00000000-0000-4000-8000-000000000063"
+                ]
+              },
+              {
+                "at": 1800003600000,
+                "photo": "00000000-0000-4000-8000-000000000064",
+                "link": "memory?id=c0000000-0000-4000-8000-000000000004",
+                "caption": "Lake",
+                "captionDate": "2016-12-15",
+                "controls": false,
+                "relevance": 1,
+                "memory": {
+                  "id": "c0000000-0000-4000-8000-000000000004",
+                  "title": "Lake",
+                  "count": 8,
+                  "countText": "8 photos",
+                  "yearsAgo": 10,
+                  "yearsAgoText": "10 years ago"
+                },
+                "badge": {
+                  "kind": "memories"
+                },
+                "rows": [
+                  "00000000-0000-4000-8000-000000000061",
+                  "00000000-0000-4000-8000-000000000062",
+                  "00000000-0000-4000-8000-000000000063"
+                ]
+              },
+              {
+                "at": 1800004800000,
+                "photo": "00000000-0000-4000-8000-000000000065",
+                "link": "memory?id=c0000000-0000-4000-8000-000000000005",
+                "caption": "Recent trip",
+                "captionDate": "2026-11-02",
+                "controls": false,
+                "relevance": 1,
+                "memory": {
+                  "id": "c0000000-0000-4000-8000-000000000005",
+                  "title": "Recent trip",
+                  "count": 30,
+                  "countText": "30 photos"
+                },
+                "badge": {
+                  "kind": "memories"
+                },
+                "rows": [
+                  "00000000-0000-4000-8000-000000000061",
+                  "00000000-0000-4000-8000-000000000062",
+                  "00000000-0000-4000-8000-000000000063"
+                ]
+              }
+            ],
+            "reload": "atEnd"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > memories > large: a strip of four memories",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "memories",
+          "input": {
+            "now": 1800000000000,
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 0
+            },
+            "family": "systemLarge",
+            "shelf": {
+              "dataset": "today"
+            }
+          },
+          "expected": {
+            "entries": [
+              {
+                "at": 1800000000000,
+                "photo": "00000000-0000-4000-8000-000000000061",
+                "link": "memory?id=c0000000-0000-4000-8000-000000000001",
+                "caption": "Snow day",
+                "captionDate": "2023-12-15",
+                "controls": false,
+                "relevance": 1,
+                "memory": {
+                  "id": "c0000000-0000-4000-8000-000000000001",
+                  "title": "Snow day",
+                  "count": 24,
+                  "countText": "24 photos",
+                  "yearsAgo": 3,
+                  "yearsAgoText": "3 years ago"
+                },
+                "rows": [
+                  "00000000-0000-4000-8000-000000000061",
+                  "00000000-0000-4000-8000-000000000062",
+                  "00000000-0000-4000-8000-000000000063",
+                  "00000000-0000-4000-8000-000000000064"
+                ]
+              },
+              {
+                "at": 1800001200000,
+                "photo": "00000000-0000-4000-8000-000000000062",
+                "link": "memory?id=c0000000-0000-4000-8000-000000000002",
+                "caption": "Vienna markets",
+                "captionDate": "2021-12-15",
+                "controls": false,
+                "relevance": 1,
+                "memory": {
+                  "id": "c0000000-0000-4000-8000-000000000002",
+                  "title": "Vienna markets",
+                  "count": 61,
+                  "countText": "61 photos",
+                  "yearsAgo": 5,
+                  "yearsAgoText": "5 years ago"
+                },
+                "rows": [
+                  "00000000-0000-4000-8000-000000000061",
+                  "00000000-0000-4000-8000-000000000062",
+                  "00000000-0000-4000-8000-000000000063",
+                  "00000000-0000-4000-8000-000000000064"
+                ]
+              },
+              {
+                "at": 1800002400000,
+                "photo": "00000000-0000-4000-8000-000000000063",
+                "link": "memory?id=c0000000-0000-4000-8000-000000000003",
+                "caption": "Mia's first winter",
+                "captionDate": "2019-12-15",
+                "controls": false,
+                "relevance": 1,
+                "memory": {
+                  "id": "c0000000-0000-4000-8000-000000000003",
+                  "title": "Mia's first winter",
+                  "count": 12,
+                  "countText": "12 photos",
+                  "yearsAgo": 7,
+                  "yearsAgoText": "7 years ago"
+                },
+                "rows": [
+                  "00000000-0000-4000-8000-000000000061",
+                  "00000000-0000-4000-8000-000000000062",
+                  "00000000-0000-4000-8000-000000000063",
+                  "00000000-0000-4000-8000-000000000064"
+                ]
+              },
+              {
+                "at": 1800003600000,
+                "photo": "00000000-0000-4000-8000-000000000064",
+                "link": "memory?id=c0000000-0000-4000-8000-000000000004",
+                "caption": "Lake",
+                "captionDate": "2016-12-15",
+                "controls": false,
+                "relevance": 1,
+                "memory": {
+                  "id": "c0000000-0000-4000-8000-000000000004",
+                  "title": "Lake",
+                  "count": 8,
+                  "countText": "8 photos",
+                  "yearsAgo": 10,
+                  "yearsAgoText": "10 years ago"
+                },
+                "rows": [
+                  "00000000-0000-4000-8000-000000000061",
+                  "00000000-0000-4000-8000-000000000062",
+                  "00000000-0000-4000-8000-000000000063",
+                  "00000000-0000-4000-8000-000000000064"
+                ]
+              },
+              {
+                "at": 1800004800000,
+                "photo": "00000000-0000-4000-8000-000000000065",
+                "link": "memory?id=c0000000-0000-4000-8000-000000000005",
+                "caption": "Recent trip",
+                "captionDate": "2026-11-02",
+                "controls": false,
+                "relevance": 1,
+                "memory": {
+                  "id": "c0000000-0000-4000-8000-000000000005",
+                  "title": "Recent trip",
+                  "count": 30,
+                  "countText": "30 photos"
+                },
+                "rows": [
+                  "00000000-0000-4000-8000-000000000061",
+                  "00000000-0000-4000-8000-000000000062",
+                  "00000000-0000-4000-8000-000000000063",
+                  "00000000-0000-4000-8000-000000000064"
+                ]
+              }
+            ],
+            "reload": "atEnd"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > memories > without memories, a photo of all without years, not put forward",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "memories",
+          "input": {
+            "now": 1800000000000,
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 0
+            },
+            "family": "systemLarge",
+            "shelf": {
+              "dataset": "none"
+            }
+          },
+          "expected": {
+            "entries": [
+              {
+                "at": 1800000000000,
+                "photo": "00000000-0000-4000-8000-000000000001",
+                "link": "asset?id=00000000-0000-4000-8000-000000000001",
+                "controls": false
+              }
+            ],
+            "reload": "atEnd"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > memories > without a shelf, signed out",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "memories",
+          "input": {
+            "now": 1800000000000,
+            "state": {
+              "seed": 7,
+              "start": 1800000000000,
+              "offset": 0
+            },
+            "family": "systemMedium"
+          },
+          "expected": {
+            "entries": [
+              {
+                "at": 1800000000000,
+                "message": "widget_signed_out",
+                "controls": false
+              }
+            ],
+            "reload": "never"
+          }
+        }
+      ]
+    }
+  ]
+}

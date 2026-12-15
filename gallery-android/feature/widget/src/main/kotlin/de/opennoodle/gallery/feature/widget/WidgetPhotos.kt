@@ -69,7 +69,10 @@ internal class TimelinePhotos(private val timelines: TimelinePort, private val r
       PhotoChoice.All -> TimelineScope.Main()
       PhotoChoice.Favorites -> TimelineScope.Favorites
       is PhotoChoice.Album -> TimelineScope.Album(id)
-      is PhotoChoice.Unknown -> null
+      is PhotoChoice.Space -> TimelineScope.Space(id)
+      is PhotoChoice.Person -> TimelineScope.Person(id)
+      // Only the server knows them: the writer asks it.
+      is PhotoChoice.SpacePerson, is PhotoChoice.Unknown -> null
     }
 
   private companion object {
