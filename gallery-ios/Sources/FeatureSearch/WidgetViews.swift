@@ -510,7 +510,9 @@ struct TextWidget: View {
 
   var body: some View {
     let canEdit = c.model.session?.state.canEditFileNameAndDescription ?? true
-    VStack(alignment: .leading, spacing: 4) {
+    // The field takes what the card has left under its name, never more than the card: a fixed height pushed it into the
+    // card's round bottom corners at every text size. A capsule, so its ends follow the card's corners at the same margin.
+    VStack(alignment: .leading, spacing: 3) {
       HStack {
         WidgetHeader(c: c)
         Menu {
@@ -535,11 +537,12 @@ struct TextWidget: View {
         .submitLabel(.search)
         .focused($isFocused)
         .onSubmit(apply)
-        .padding(.horizontal, 8)
-        .frame(height: 24)
-        .background(.fill.tertiary, in: .rect(cornerRadius: Corner.small))
+        .padding(.horizontal, 10)
+        .frame(maxHeight: .infinity)
+        .background(.fill.tertiary, in: .capsule)
         .accessibilityIdentifier("widget-text-field")
     }
+    .frame(maxHeight: .infinity, alignment: .top)
     .onAppear { typed = value(input) }
     .onChange(of: input) { _, now in typed = value(now) }
     .onChange(of: isFocused) { _, now in if !now { apply() } }
