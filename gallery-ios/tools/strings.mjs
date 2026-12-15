@@ -34,6 +34,10 @@ export const WIDGET_KEYS = [
   // Birthdays.
   'widget_birthdays_description', 'widget_birthdays_everyone', 'widget_birthdays_missing', 'widget_birthdays_title',
   'widget_birthdays_waiting',
+  // Quick actions and the Control Center controls.
+  'search', 'search_your_photos', 'widget_backup_tile', 'widget_control_memories_description_ios', 'widget_control_search_description_ios',
+  'widget_control_search_ios', 'widget_control_space_description_ios', 'widget_control_space_ios', 'widget_quick_description',
+  'widget_quick_title',
 ];
 
 /** (file name, BCP-47 tag) of the locales the Flutter app offers, from its own list so the two stay equal. */

@@ -7,7 +7,7 @@ import Testing
 /// The widgets' shared fixtures (`gallery-android/fixtures/widgets`): source identities, what may be shown, the shelf as a widget
 /// reads it, and the timelines it makes. Formats: that folder's README, "Widgets".
 struct WidgetFixtureTests {
-  static let files = ["identities", "rules", "shelf", "plans", "frame", "memories", "pulse", "backup", "mosaic", "person", "birthdays"]
+  static let files = ["identities", "rules", "shelf", "plans", "frame", "memories", "pulse", "backup", "mosaic", "person", "birthdays", "quick"]
 
   struct Replay: @unchecked Sendable, CustomTestStringConvertible {
     let suite: Fixtures.Suite
@@ -134,6 +134,19 @@ struct WidgetFixtureTests {
           try JSONDecoder().decode(UploadProgress.self, from: JSONSerialization.data(withJSONObject: $0))
         }
         return Self.backup(WidgetPlanner.backup(shelf: contents, progress: progress, family: input["family"] as! String, now: date(input["now"])))
+      }
+    case "quick":
+      let plan = WidgetPlanner.quick(family: input["family"] as! String)
+      var out: [String: Any] = ["tiles": plan.tiles.map { ["id": $0.id, "title": said($0.title), "link": $0.link.path] }]
+      if let field = plan.field { out["field"] = ["title": said(field.title), "link": field.link.path] }
+      return out
+    case "shortcuts":
+      return try withShelf(input) { contents in
+        ["items": WidgetPlanner.shortcuts(contents).map { item -> [String: Any] in
+          var one: [String: Any] = ["type": item.kind.rawValue, "title": said(item.title), "link": item.link.path]
+          one["subtitle"] = item.subtitle.map(said)
+          return one
+        }]
       }
     case "step":
       let state = widgetState(input["state"]).stepped(

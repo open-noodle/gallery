@@ -18,6 +18,10 @@ struct Widgets: WidgetBundle {
     BirthdaysWidget()
     BackupWidget()
     BackupControl()
+    QuickWidget()
+    SearchControl()
+    OnThisDayControl()
+    SpaceControl()
   }
 }
 

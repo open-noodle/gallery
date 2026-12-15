@@ -71,6 +71,8 @@ public enum WidgetKinds {
   public static let person = "person"
   /// Whose birthday is today or tomorrow, else who is next.
   public static let birthdays = "birthdays"
+  /// Four doors into the app; it reads no shelf.
+  public static let quick = "quick"
   /// Those that show photos.
   public static let photos: Set<String> = [random, memories]
   public static let all: Set<String> = [random, memories, pulse, backup, mosaic, person, birthdays]
