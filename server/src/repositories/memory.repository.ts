@@ -309,10 +309,13 @@ export class MemoryRepository implements IBulkAsset {
             return qb.orderBy(sql`RANDOM()`);
           }
 
+          // `id` last: memories sharing both dates (rules generated together) need a fixed
+          // order, or the offset lets a page repeat one of them and skip its twin.
           const direction = (dto.order?.toLowerCase() || 'desc') as OrderByDirection;
           return qb
             .orderBy('showAt', (ob) => (direction === 'asc' ? ob.asc() : ob.desc()).nullsLast())
-            .orderBy('memoryAt', direction);
+            .orderBy('memoryAt', direction)
+            .orderBy('memory.id', direction);
         })
         .$if(dto.id !== undefined, (qb) => qb.where('id', '=', dto.id!))
         .$if(dto.size !== undefined, (qb) => qb.limit(dto.size!))

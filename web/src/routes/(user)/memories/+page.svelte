@@ -2,11 +2,13 @@
   import { scrollMemory } from '#lib/actions/scroll-memory.svelte.ts';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import MemoryCard from '#lib/components/memories/MemoryCard.svelte';
+  import InfiniteScrollSentinel from '#lib/components/shared-components/infinite-scroll-sentinel.svelte';
+  import { createMemoryPagesQuery } from '#lib/gallery/queries/memory-pages.query.ts';
   import { memoryManager } from '#lib/managers/memory-manager.svelte.ts';
   import { userPreferencesManager } from '#lib/managers/user-preferences-manager.svelte.ts';
   import MemoriesSettingsModal from '#lib/modals/MemoriesSettingsModal.svelte';
   import { createQuery } from '#lib/queries/client.ts';
-  import { memoriesStatisticsQuery, searchMemoriesQuery } from '#lib/queries/memory.query.ts';
+  import { memoriesStatisticsQuery } from '#lib/queries/memory.query.ts';
   import { Route } from '#lib/route.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getAssetMediaUrl, getMemorySubtitle, memoryLaneTitle } from '#lib/utils.ts';
@@ -25,7 +27,7 @@
   const { data }: Props = $props();
 
   const queries = {
-    memories: createQuery(() => searchMemoriesQuery(memoryManager.filters)),
+    memories: createMemoryPagesQuery(() => memoryManager.filters),
     total: createQuery(() => memoriesStatisticsQuery(memoryManager.filters)),
   };
   const memories = $derived(queries.memories.data ?? []);
@@ -93,6 +95,12 @@
         />
       {/each}
     </div>
+    <InfiniteScrollSentinel
+      hasMore={queries.memories.hasNextPage}
+      loading={queries.memories.isFetchingNextPage}
+      onLoadMore={() => void queries.memories.fetchNextPage()}
+      itemCount={memories.length}
+    />
   {:else if queries.memories.isFetching}
     <div class="flex items-center justify-center py-16">
       <LoadingSpinner size="giant" />

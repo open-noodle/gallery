@@ -1,5 +1,7 @@
+import { EXPLORE_MEMORY_COUNT } from '#lib/gallery/queries/memory-pages.query.ts';
 import { memoryManager } from '#lib/managers/memory-manager.svelte.ts';
 import { queryClient } from '#lib/queries/client.ts';
+import { searchMemoriesQuery } from '#lib/queries/memory.query.ts';
 import { getAllPeopleQuery } from '#lib/queries/person.query.ts';
 import { getExploreDataQuery } from '#lib/queries/search.query.ts';
 import { authenticate } from '#lib/utils/auth.ts';
@@ -11,7 +13,7 @@ export const load = (async ({ url }) => {
   memoryManager.applyPreferences();
 
   const [memories] = await Promise.all([
-    memoryManager.loadMemories(),
+    queryClient.query(searchMemoriesQuery({ ...memoryManager.filters, size: EXPLORE_MEMORY_COUNT })),
     queryClient.query({ ...getAllPeopleQuery({ withHidden: false, withSharedSpaces: true }), staleTime: 0 }),
     queryClient.query({ ...getExploreDataQuery(), staleTime: 0 }),
   ]);

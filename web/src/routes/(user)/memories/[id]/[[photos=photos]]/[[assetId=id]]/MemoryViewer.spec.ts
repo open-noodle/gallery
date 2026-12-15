@@ -1,8 +1,8 @@
 import TestWrapper from '#lib/components/TestWrapper.svelte';
 import { reactivePageMock as mockPage } from '#lib/gallery/__mocks__/reactive-page.mock.svelte.ts';
+import { flattenMemoryPages, memoryPagesQuery, type MemoryPages } from '#lib/gallery/queries/memory-pages.query.ts';
 import { memoryManager } from '#lib/managers/memory-manager.svelte.ts';
 import { queryClient } from '#lib/queries/client.ts';
-import { searchMemoriesQuery } from '#lib/queries/memory.query.ts';
 import { factory } from '#test/unit/factories.ts';
 import { AssetTypeEnum, MemoryType, type MemoryResponseDto } from '@immich/sdk';
 import type { Component } from 'svelte';
@@ -190,9 +190,14 @@ function multiYearMemory(id: string, assets: { id: string; localDateTime: string
   };
 }
 
-const memoriesKey = () => searchMemoriesQuery(memoryManager.filters).queryKey;
-const setMemories = (memories: MemoryResponseDto[]) => queryClient.setQueryData(memoriesKey(), memories);
-const getMemories = () => queryClient.getQueryData<MemoryResponseDto[]>(memoriesKey())!;
+// The viewer reads the paged list; one page holding every memory, and no page after it.
+const memoriesKey = () => memoryPagesQuery(memoryManager.filters).queryKey;
+const setMemories = (memories: MemoryResponseDto[]) =>
+  queryClient.setQueryData<MemoryPages>(memoriesKey(), {
+    pages: [{ memories, total: memories.length }],
+    pageParams: [1],
+  });
+const getMemories = () => flattenMemoryPages(queryClient.getQueryData<MemoryPages>(memoriesKey()));
 
 function renderViewer() {
   return render(TestWrapper as Component<{ component: typeof MemoryViewer; componentProps: Record<string, never> }>, {

@@ -1,4 +1,5 @@
 import { QueryParameter } from '#lib/constants.ts';
+import { insertLoadedMemory, loadMemoryPages } from '#lib/gallery/queries/memory-pages.query.ts';
 import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
 import { userPreferencesManager } from '#lib/managers/user-preferences-manager.svelte.ts';
 import { executeMutation, queryClient } from '#lib/queries/client.ts';
@@ -75,7 +76,7 @@ class MemoryManager {
   }
 
   loadMemories() {
-    return queryClient.query(searchMemoriesQuery(this.#filters));
+    return loadMemoryPages(this.#filters);
   }
 
   /** Fetch a memory that is not part of the loaded list, i.e. when opening a link to an older one. */
@@ -91,12 +92,7 @@ class MemoryManager {
       return;
     }
 
-    // memories are ordered by date, descending
-    queryClient.setQueryData(searchMemoriesQuery(this.#filters).queryKey, (items = []) => {
-      const index = items.findIndex(({ memoryAt }) => memoryAt < loaded.memoryAt);
-      const insertAt = index === -1 ? items.length : index;
-      return [...items.slice(0, insertAt), loaded, ...items.slice(insertAt)];
-    });
+    insertLoadedMemory(this.#filters, loaded);
 
     return loaded;
   }
