@@ -40,6 +40,7 @@ import Testing
 
   private final class Box {
     var pins: [String]?
+    var layout: String?
     var said: [String] = []
     var changed = 0
     var offline = false
@@ -59,6 +60,8 @@ import Testing
     var s = LibraryServices(open: { lists.source($0) }, strings: strings)
     s.pins = { box.pins }
     s.setPins = { box.pins = $0 }
+    s.layout = { box.layout }
+    s.setLayout = { box.layout = $0 }
     s.capabilities = { box.capabilities }
     s.isOffline = { box.offline }
     s.isReadOnly = { box.readOnly }
@@ -171,6 +174,21 @@ import Testing
     let model = model(Lists(), box)
     #expect(model.shownPins.map(\.0) == [.photoList(.videos)])
     #expect(model.pins == [gone, .photoList(.videos)])
+  }
+
+  /// The Pinned row draws the pins without a widget of their own, in `libraryPins`' order; the untouched page has all of them.
+  @Test func theRowHoldsThePinsWithoutAWidgetOfTheirOwn() {
+    let box = Box()
+    let italy = Route.album(RemoteId(high: 1, low: 1))
+    box.pins = Pins.write([.photoList(.favorites), italy, .photoList(.videos)])
+    #expect(model(Lists(), box).rowPins.map(\.0) == [.photoList(.favorites), italy, .photoList(.videos)])
+    var layout = CollectionsLayout.read(nil, pins: box.pins!)
+    let context = CollectionsContext(pins: box.pins!, hasSpaces: true, untouchedShown: { _ in true })
+    layout.place(Pins.write([italy])[0], at: 0, context)
+    box.layout = layout.text
+    let model = model(Lists(), box)
+    #expect(model.rowPins.map(\.0) == [.photoList(.favorites), .photoList(.videos)])
+    #expect(model.shownPins.map(\.0) == [.photoList(.favorites), italy, .photoList(.videos)], "still pinned")
   }
 
   @Test func theTrashIsEmptiedAndRestoredByTheServerAndSaysSoOnlyAfter() async {

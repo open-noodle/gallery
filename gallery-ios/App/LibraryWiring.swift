@@ -3,6 +3,7 @@ import CoreDB
 import CoreModel
 import CoreREST
 import FeatureLibrary
+import FeatureShell
 import Foundation
 import UIMotion
 
@@ -25,6 +26,17 @@ extension Features {
     s.layout = { settings.value.libraryLayout(of: owner) }
     s.setLayout = { text in settings.change { $0.libraryLayout = text; $0.libraryLayoutOf = owner } }
     s.capabilities = { facts.value.capabilities }
+    // Albums and Spaces the user has not touched: shown while the bar does not show their place, read on every draw.
+    let nav = main.nav
+    s.untouchedShown = { section in
+      let place: ShellPlace? = switch section {
+      case .albums: .albums
+      case .spaces: .spaces
+      default: nil
+      }
+      guard let place else { return true }
+      return MainActor.assumeIsolated { LibraryShelf.isShown(place, bar: nav.bar.places) }
+    }
     s.trashDays = { facts.value.config?.trashDays }
     s.isOffline = { link.value?.isAvailable != true }
     s.isReadOnly = { settings.value.readOnly }

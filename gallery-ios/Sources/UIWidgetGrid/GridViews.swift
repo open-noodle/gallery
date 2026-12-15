@@ -11,18 +11,46 @@ import UIMotion
 // items of its own to the menu; everything else is here.
 
 /// The page's grid: each widget at its packed cell, `cell` points high with `gap` between, the columns sharing the width. A
-/// band takes the whole width of its row, as tall as it measures itself.
+/// band takes the whole width of its row, as tall as it measures itself. `bandGap`, where a page gives one, stands above each
+/// band row instead of `gap`: the Collections page's bands are today's shelves, which carry their own spacing.
 public struct WidgetGrid<ID: GridID>: Layout {
   let columns: Int
   let cell: CGFloat
   let gap: CGFloat
+  let bandGap: CGFloat?
   let packed: [PackedGridItem<ID>]
 
-  public init(columns: Int, cell: CGFloat, gap: CGFloat, packed: [PackedGridItem<ID>]) {
+  public init(columns: Int, cell: CGFloat, gap: CGFloat, bandGap: CGFloat? = nil, packed: [PackedGridItem<ID>]) {
     self.columns = columns
     self.cell = cell
     self.gap = gap
+    self.bandGap = bandGap
     self.packed = packed
+  }
+
+  /// With a `bandGap` and bands: each row's top and height, summed row by row (as a stack places its children), the gap
+  /// above a band row being `bandGap`. Nil otherwise, where the rows are placed as before.
+  private func spaced(_ subviews: Subviews, width: CGFloat) -> (tops: [CGFloat], heights: [CGFloat])? {
+    guard let bandGap, packed.contains(where: \.isBand) else { return nil }
+    let rows = packed.map { $0.row + $0.rows }.max() ?? 0
+    var heights = Array(repeating: cell, count: rows), isBand = Array(repeating: false, count: rows)
+    for (view, p) in zip(subviews, packed) where p.isBand {
+      heights[p.row] = view.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+      isBand[p.row] = true
+    }
+    var tops: [CGFloat] = [], y: CGFloat = 0
+    for r in 0..<rows {
+      if r > 0 { y += isBand[r] ? bandGap : gap }
+      tops.append(y)
+      y += heights[r]
+    }
+    return (tops, heights)
+  }
+
+  /// The bottom of the last row, from `spaced`.
+  private func bottom(_ rows: (tops: [CGFloat], heights: [CGFloat])) -> CGFloat {
+    guard let top = rows.tops.last, let height = rows.heights.last else { return 0 }
+    return top + height
   }
 
   /// What each row's height adds to `cell`, from the first row; nil without bands.
@@ -45,12 +73,25 @@ public struct WidgetGrid<ID: GridID>: Layout {
   public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
     let rows = packed.map { $0.row + $0.rows }.max() ?? 0
     let width = proposal.width ?? 360
+    if let rows = spaced(subviews, width: width) { return CGSize(width: width, height: bottom(rows)) }
     let extra = taller(subviews, width: width)
     return CGSize(width: width, height: rows == 0 ? 0 : CGFloat(rows) * cell + CGFloat(rows - 1) * gap + above(rows, extra))
   }
 
   public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
     let pitch = (bounds.width - CGFloat(columns - 1) * gap) / CGFloat(columns)
+    if let rows = spaced(subviews, width: bounds.width) {
+      for (view, p) in zip(subviews, packed) {
+        let last = p.row + p.rows - 1
+        // A band is the whole width, exactly: as a stack's child was.
+        let width = p.isBand ? bounds.width : CGFloat(p.columns) * pitch + CGFloat(p.columns - 1) * gap
+        let size = CGSize(width: width, height: rows.tops[last] + rows.heights[last] - rows.tops[p.row])
+        view.place(
+          at: CGPoint(x: bounds.minX + CGFloat(p.column) * (pitch + gap), y: bounds.minY + rows.tops[p.row]),
+          proposal: ProposedViewSize(size))
+      }
+      return
+    }
     let extra = taller(subviews, width: bounds.width)
     for (view, p) in zip(subviews, packed) {
       let size = CGSize(

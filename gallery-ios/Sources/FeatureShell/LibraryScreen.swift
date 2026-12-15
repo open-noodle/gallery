@@ -42,46 +42,36 @@ public struct LibraryRow: Identifiable {
   }
 }
 
-/// A shelf of the Library. Like a row, one that stands for a place of the bar is there only while the bar does not show it: the
-/// one in the dock is not repeated, and a dock as it came has both Albums and Spaces, on a phone as on an iPad.
-public struct LibraryShelf {
-  public let place: ShellPlace?
-  public let view: @MainActor () -> AnyView
-
-  public init(place: ShellPlace? = nil, _ view: @escaping @MainActor () -> AnyView) {
-    self.place = place
-    self.view = view
-  }
-
-  public static func shown(_ shelves: [LibraryShelf], bar: [ShellPlace]) -> [LibraryShelf] {
-    shelves.filter { shelf in shelf.place.map { !bar.contains($0) } ?? true }
-  }
+/// A shelf of the Library that stands for a place of the bar (Albums, Spaces) is there only while the bar does not show it: the
+/// one in the dock is not repeated, and a dock as it came has both Albums and Spaces, on a phone as on an iPad. The
+/// Collections page asks this for the sections the user has not touched (`LibraryServices.untouchedShown`).
+public enum LibraryShelf {
+  public static func isShown(_ place: ShellPlace, bar: [ShellPlace]) -> Bool { !bar.contains(place) }
 }
 
 #if canImport(UIKit)
 import UIDesign
 
-/// The Library's first page (the prototype's shelves with the pinned row): shelves on top, each drawing nothing where it
-/// has nothing, then the quiet group with a row for each page.
+/// The Library's first page (the prototype's shelves with the pinned row): the page's widgets on top (the Collections grid,
+/// which the app hands in; its sections draw nothing where they have nothing), then the quiet group with a row for each page.
 public struct LibraryScreen: View {
   private let model: ShellModel
   private let rows: [LibraryRow]
-  private let shelves: [LibraryShelf]
+  private let top: @MainActor () -> AnyView
   @Environment(\.strings) private var tr
 
-  public init(_ model: ShellModel, rows: [LibraryRow], shelves: [LibraryShelf]) {
+  public init(_ model: ShellModel, rows: [LibraryRow], top: @escaping @MainActor () -> AnyView = { AnyView(EmptyView()) }) {
     self.model = model
     self.rows = rows
-    self.shelves = shelves
+    self.top = top
   }
 
   public var body: some View {
     let bar = model.bar.places
     let shown = LibraryRow.shown(rows, bar: bar)
-    let tops = LibraryShelf.shown(shelves, bar: bar)
     ScrollView {
       VStack(alignment: .leading, spacing: 0) {
-        ForEach(tops.indices, id: \.self) { tops[$0].view() }
+        top()
         if !shown.isEmpty {
           VStack(spacing: 0) {
             ForEach(Array(shown.enumerated()), id: \.element.id) { index, row in item(row, last: index == shown.count - 1) }

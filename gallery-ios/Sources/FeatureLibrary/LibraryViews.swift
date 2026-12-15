@@ -108,7 +108,8 @@ public struct PinnedRow: View {
   }
 
   public var body: some View {
-    let shown = model.shownPins
+    // The pins with a widget of their own on the page are drawn there, not here.
+    let shown = model.rowPins
     let canPin = model.canPin && !model.services.isReadOnly()
     if !shown.isEmpty || canPin {
       VStack(alignment: .leading, spacing: 0) {

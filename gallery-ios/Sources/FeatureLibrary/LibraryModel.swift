@@ -198,6 +198,12 @@ public protocol LibraryTrash: Sendable {
   /// The pins that show, in their order.
   public var shownPins: [(Route, PinFace)] { pins.compactMap { route in face(route).map { (route, $0) } } }
 
+  /// What the Pinned row draws: the shown pins that have no widget of their own on the page, in `libraryPins`' order.
+  public var rowPins: [(Route, PinFace)] {
+    let row = Set(layout.rowPins(layoutContext))
+    return shownPins.filter { pin in Pins.write([pin.0]).first.map(row.contains) ?? false }
+  }
+
   /// What may be pinned and is not, by name.
   public var candidates: [(Route, String)] {
     let s = services.strings
