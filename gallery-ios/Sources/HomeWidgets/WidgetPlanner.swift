@@ -10,6 +10,11 @@ public enum WidgetMessage: String, Hashable, Sendable, CaseIterable {
   case albumMissing = "widget_album_missing"
   case albumWaiting = "widget_album_waiting"
   case unreachable = "widget_unreachable_ios"
+  case spaceMissing = "widget_space_missing"
+  /// What the widget shows is not on the shelf yet: the app writes it at its next run.
+  case waiting = "widget_photos_waiting"
+  case noSpaces = "spaces_empty_title"
+  case backupWaiting = "widget_backup_open_app"
 }
 
 public struct WidgetEntryPlan: Hashable, Sendable {

@@ -23,6 +23,32 @@ public struct WidgetSpace: Hashable, Sendable {
   public let color: String?
 }
 
+/// A Space as Space pulse shows it: what the server said of it (`GET /shared-spaces`) over what was synced.
+public struct WidgetPulseSpace: Hashable, Sendable {
+  public struct Contributor: Hashable, Sendable {
+    public let id: RemoteId
+    public let name: String
+    /// Their colour among the members, if they are one.
+    public let color: String?
+  }
+
+  public let id: RemoteId
+  public let name: String
+  public let color: String?
+  /// What the Space shows here.
+  public let photos: Int
+  /// Since the viewer last opened it; nil from a server that does not count them.
+  public let newPhotos: Int?
+  public let lastActivityAt: Int64?
+  /// Who added last, while there is something new.
+  public let contributor: Contributor?
+  /// All of it is new and nobody is named: the viewer never opened it.
+  public let neverOpened: Bool
+  public let cover: WidgetPhotoRow?
+  /// The newest, in the server's order, as far as they are still in the Space.
+  public let recent: [WidgetPhotoRow]
+}
+
 /// Somebody a widget can be set to: the viewer's own (`space` nil) or somebody of a Space.
 public struct WidgetPerson: Hashable, Sendable {
   public let id: RemoteId
@@ -94,6 +120,34 @@ public struct DatabaseWidgetPhotos: Sendable {
   public func spaces(of viewer: RemoteId) async throws -> [WidgetSpace] {
     try await db.read { sql in
       try sql.query(Self.spaces, viewer) { WidgetSpace(id: $0.id(0), name: $0.text(1), color: $0.textOrNil(2)) }
+    }
+  }
+
+  /// Every Space the viewer is in, for Space pulse, by name.
+  public func pulse(_ account: AccountKey) async throws -> [WidgetPulseSpace] {
+    try await db.read { sql in
+      let news = Dictionary(
+        SpaceNews.decode(try sql.single(newsDocument, account.userId, account.local) { $0.text(0) }).map { ($0.id, $0) }
+      ) { a, _ in a }
+      return try sql.spaces(account).filter { $0.role != nil }.map { space in
+        let said = news[space.id]
+        let new = space.newPhotos
+        let contributor = (new ?? 0) > 0 ? (said?.lastContributorId).flatMap { who -> WidgetPulseSpace.Contributor? in
+          guard let name = said?.lastContributor else { return nil }
+          return .init(id: who, name: name, color: space.members.first { $0.id == who }?.user.color)
+        } : nil
+        // Without a sync of its photos (a stock Immich server never has it) the server's count stands for the Space's.
+        let total = said?.photos ?? space.photos
+        let neverOpened = (new ?? 0) > 0 && new == total && said?.lastContributor == nil
+        let wanted = said?.recent ?? []
+        let inIt: [Int64] = wanted.isEmpty ? [] : try sql.query(Self.inSpace, Self.hex(wanted), space.id, account.userId) { $0.long(0) }
+        let rows = Dictionary(try Self.rows(sql, inIt).compactMap { row in row.facts.ref.remote.map { ($0, row) } }) { a, _ in a }
+        return WidgetPulseSpace(
+          id: space.id, name: space.name, color: space.color.map { "\($0)" }, photos: space.photos, newPhotos: new,
+          lastActivityAt: [space.lastActivityAt, said?.lastActivityAt].compactMap(\.self).max(), contributor: contributor, neverOpened: neverOpened,
+          cover: try space.cover.flatMap { try Self.rows(sql, [$0.low]).first }, recent: wanted.compactMap { rows[$0] }
+        )
+      }.sorted { $0.name.lowercased() != $1.name.lowercased() ? $0.name.lowercased() < $1.name.lowercased() : "\($0.id)" < "\($1.id)" }
     }
   }
 
@@ -302,3 +356,8 @@ public struct DatabaseWidgetPhotos: Sendable {
     LEFT JOIN remote_exif e ON e.asset_id = r.id LEFT JOIN user u ON u.id = r.owner_id
     """
 }
+
+/// What the server said of the Spaces, as `SpaceQueries` reads it.
+private let newsDocument = """
+  SELECT c.value FROM server_cache c JOIN account a ON a.id = c.account WHERE a.user_id = ?1 AND a.local = ?2 AND c.key = '\(SpaceNews.cacheKey)'
+  """

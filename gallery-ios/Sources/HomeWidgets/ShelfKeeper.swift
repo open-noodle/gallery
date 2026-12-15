@@ -48,6 +48,23 @@ public struct ShelfCandidate: Hashable, Sendable {
   }
 }
 
+/// A Space as Space pulse needs it: its facts from the Spaces list, and the photos they name as the database has them now.
+public struct ShelfPulseSpace: Sendable {
+  public var space: RemoteId
+  /// Without pictures: those are written from `cover` and `recent`.
+  public var facts: ShelfFacts
+  public var cover: ShelfCandidate?
+  /// The newest by date taken first.
+  public var recent: [ShelfCandidate]
+
+  public init(space: RemoteId, facts: ShelfFacts, cover: ShelfCandidate? = nil, recent: [ShelfCandidate] = []) {
+    self.space = space
+    self.facts = facts
+    self.cover = cover
+    self.recent = recent
+  }
+}
+
 /// What the app knows, for the shelf. Each answer is as the database has it at that moment.
 public protocol ShelfLibrary: Sendable {
   func albums() async throws -> [ShelfAlbum]
@@ -57,6 +74,8 @@ public protocol ShelfLibrary: Sendable {
   func account() async throws -> String?
   /// What is known of a collection besides its photos. By default nothing.
   func facts(_ key: ShelfKey) async throws -> ShelfFacts?
+  /// Every Space the viewer is in, for Space pulse. By default none.
+  func pulse() async throws -> [ShelfPulseSpace]
   /// This phone's backup. By default not known.
   func backup() async throws -> ShelfBackup?
   /// Up to `count` photos at random: of the user's timeline, of its favorites, or of a collection.
@@ -73,6 +92,7 @@ extension ShelfLibrary {
   public func collections() async throws -> [ShelfCollection] { try await albums().map(ShelfCollection.init(album:)) }
   public func account() async throws -> String? { nil }
   public func facts(_ key: ShelfKey) async throws -> ShelfFacts? { nil }
+  public func pulse() async throws -> [ShelfPulseSpace] { [] }
   public func backup() async throws -> ShelfBackup? { nil }
 }
 
@@ -190,7 +210,71 @@ public actor ShelfKeeper {
       }
       shelf[key] = ShelfSet(photos, isIncomplete: failed)
     }
+    try await preparePulse(&shelf, wanted: wanted, library, before: before, epoch: epoch, bytes: &bytes)
     return Prepared(shelf: shelf, epoch: epoch)
+  }
+
+  /// Space pulse's: the facts of each Space a widget is set to, with its cover and newest photos, and with All Spaces wished
+  /// for, every Space's facts, the covers of those a large widget lists and the newest photos of the first.
+  private func preparePulse(
+    _ shelf: inout Shelf, wanted: [ShelfKey], _ library: some ShelfLibrary, before: Shelf?, epoch: Int, bytes: inout Int
+  ) async throws {
+    let at = now()
+    let all = folder.wishes().contains { $0.key == .spaces && at - $0.value < bounds.wishAge }
+    let one = wanted.compactMap { key -> RemoteId? in if case let .space(id) = key { id } else { nil } }
+    guard all || !one.isEmpty else { return }
+    let listed = Set(shelf.collections.filter { $0.family == .space }.map(\.identity))
+    let spaces = try await library.pulse().filter { listed.contains(WidgetSource.space($0.space).identity) }
+    func cut(_ facts: ShelfFacts) -> ShelfFacts {
+      var facts = facts
+      facts.cover = nil
+      facts.recent = nil
+      facts.name = facts.name.map { String($0.prefix(bounds.nameLength)) }
+      if let who = facts.lastContributor { facts.lastContributor?.name = String(who.name.prefix(bounds.nameLength)) }
+      return facts
+    }
+    var pictured: [RemoteId: (cover: Bool, recent: Bool)] = [:]
+    for id in one { pictured[id] = (true, true) }
+    if all {
+      for space in spaces where shelf.facts[WidgetSource.space(space.space).identity] == nil {
+        shelf.facts[WidgetSource.space(space.space).identity] = cut(space.facts)
+      }
+      let order = WidgetPlanner.pulseOrder(spaces.map { ($0.space, $0.facts) })
+      for (at, space) in order.prefix(WidgetPlanner.pulseRows).enumerated() {
+        let was = pictured[space.id] ?? (false, false)
+        pictured[space.id] = (true, was.recent || at == 0)
+      }
+    }
+    for space in spaces {
+      guard let wants = pictured[space.space] else { continue }
+      try Task.checkCancellation()
+      let key = ShelfKey.space(space.space), old = before?.facts[key.name]
+      var facts = cut(space.facts)
+      /// Written now, or as it was if the server did not answer.
+      func picture(_ candidate: ShelfCandidate) async throws -> ShelfPhoto? {
+        guard ShelfRules.allows(candidate, in: key) else { return nil }
+        do {
+          let (photo, size) = try await put(candidate, key, library, epoch: epoch, budget: bounds.bytes - bytes)
+          bytes += size
+          return photo
+        } catch is CancellationError {
+          throw CancellationError()
+        } catch Failure.cleared {
+          throw Failure.cleared
+        } catch {
+          return old?.photos.first { $0.id == candidate.id && folder.has($0.file) }
+        }
+      }
+      if wants.cover, let cover = space.cover { facts.cover = try await picture(cover) }
+      if wants.recent {
+        var recent: [ShelfPhoto] = []
+        for candidate in space.recent where recent.count < 4 && !recent.contains(where: { $0.id == candidate.id }) {
+          if let photo = try await picture(candidate) { recent.append(photo) }
+        }
+        facts.recent = recent
+      }
+      shelf.facts[key.name] = facts
+    }
   }
 
   /// Those of `photos` that may still be shown in `key`, with their pictures.
@@ -232,6 +316,18 @@ public actor ShelfKeeper {
         shelf.facts[name] = nil
       }
       changed = true
+    }
+    // The pictures Space pulse shows of a Space.
+    for (name, facts) in shelf.facts where !facts.photos.isEmpty {
+      guard let key = ShelfKey(name: name) else { continue }
+      let still = Set(try await library.recheck(key, facts.photos.map(\.id)).filter { ShelfRules.allows($0, in: key) }.map(\.id))
+      var kept = facts
+      if let cover = kept.cover, !still.contains(cover.id) { kept.cover = nil }
+      kept.recent = kept.recent?.filter { still.contains($0.id) }
+      if kept != facts {
+        shelf.facts[name] = kept
+        changed = true
+      }
     }
     for (name, set) in shelf.sets {
       guard let key = ShelfKey(name: name) else { continue }

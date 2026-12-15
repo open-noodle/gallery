@@ -40,7 +40,16 @@ public final class Strings: Sendable {
     rich(key, arguments).description
   }
 
+  /// For arguments named as data (the widgets' texts): plain text, as `callAsFunction`.
+  public func text(_ key: StringKey, _ arguments: [String: Argument]) -> String {
+    rich(key, arguments.map { ($0.key, $0.value) }).description
+  }
+
   public func rich(_ key: StringKey, _ arguments: KeyValuePairs<String, Argument> = [:]) -> RichText {
+    rich(key, arguments.map { ($0.key, $0.value) })
+  }
+
+  private func rich(_ key: StringKey, _ arguments: [(String, Argument)]) -> RichText {
     let entry = entry(key)
     guard let message = entry.message else { return RichText(parts: [.init(text: entry.plain, tags: [])]) }
     var safe: [String: Argument] = [:]

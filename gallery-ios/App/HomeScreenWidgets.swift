@@ -28,6 +28,8 @@ final class HomeScreenWidgets: Sendable {
     /// Every kind reloads at the next write: the words a widget says changed, which are not on the shelf.
     var reloadAll = false
     var strings: Strings
+    /// Space people's photos as the server listed them in a background run (`spacePersonPhotos`), by source identity.
+    var spacePersonPhotos: [String: [RemoteId]] = [:]
   }
 
   private let keeper: ShelfKeeper
@@ -37,6 +39,10 @@ final class HomeScreenWidgets: Sendable {
   private let loader: ImageLoader
   private let transport: @Sendable (Session) -> any HTTPTransport
   private let log: FileLog
+  /// The Spaces list again from the server (`GET /shared-spaces`), with their new counts.
+  private let refreshSpaces: @Sendable () async -> Void
+  /// Every change to the Spaces as the app shows them, the server's words included.
+  private let spaceChanges: @Sendable () -> AsyncStream<SpacesState>
   private let state: Mutex<State>
   /// New photos at most this often while the library changes; a refresh run brings new ones anyway.
   static let fresh: Int64 = 30 * 60_000
@@ -47,8 +53,11 @@ final class HomeScreenWidgets: Sendable {
 
   init(
     _ keeper: ShelfKeeper, _ db: CoreDatabase, _ sessions: SessionManager, _ memories: any Memories, _ loader: ImageLoader,
-    transport: @escaping @Sendable (Session) -> any HTTPTransport, strings: Strings, log: FileLog
+    transport: @escaping @Sendable (Session) -> any HTTPTransport, strings: Strings, log: FileLog,
+    refreshSpaces: @escaping @Sendable () async -> Void = {}, spaceChanges: @escaping @Sendable () -> AsyncStream<SpacesState> = { AsyncStream { $0.finish() } }
   ) {
+    self.refreshSpaces = refreshSpaces
+    self.spaceChanges = spaceChanges
     self.keeper = keeper
     photos = DatabaseWidgetPhotos(db)
     self.sessions = sessions
@@ -72,6 +81,7 @@ final class HomeScreenWidgets: Sendable {
             state.preparedAt = nil
             state.triedAt = nil
             state.checkedAt = nil
+            state.spacePersonPhotos = [:]
           }
           do { try await keeper.clear() } catch { log.error("widgets", "clear", error) }
           WidgetCenter.shared.reloadAllTimelines()
@@ -102,6 +112,18 @@ final class HomeScreenWidgets: Sendable {
       }
     }
     Task { [self] in
+      // What Space pulse shows: a new count, someone who added, a Space opened. Only while one is placed.
+      var shown: [WidgetPulseFacts]?
+      for await spaces in spaceChanges() {
+        guard case let .ready(all) = spaces else { continue }
+        let now = all.map(WidgetPulseFacts.init)
+        guard now != shown else { continue }
+        let isFirst = shown == nil
+        shown = now
+        if !isFirst, await isPlaced(WidgetKinds.pulse) { await refresh() }
+      }
+    }
+    Task { [self] in
       for await up in foreground.values() where up {
         if await isDue() { await refresh() } else { await check(force: true) }
       }
@@ -122,16 +144,50 @@ final class HomeScreenWidgets: Sendable {
     // The first run after local midnight fetches today's memories again (`specs/2026-12-15-native-widgets-design.md`,
     // "2. On this day"); the lane's change writes the shelf.
     let laneDay = state.withLock { $0.laneDay }
-    if ShelfMemories.isStale(fetchedOn: laneDay, now: Date(), in: .autoupdatingCurrent), await isOnThisDayPlaced() {
+    let kinds = await placedKinds()
+    if ShelfMemories.isStale(fetchedOn: laneDay, now: Date(), in: .autoupdatingCurrent), kinds.contains(WidgetKinds.memories) {
       await fetchLane()
     }
-    if await isDue() { await refresh() } else { await check(force: true) }
+    var fetched = false
+    // Space pulse's counts are the server's: asked again only while one is placed.
+    if kinds.contains(WidgetKinds.pulse) {
+      await refreshSpaces()
+      fetched = true
+    }
+    if kinds.contains(WidgetKinds.random), await fetchSpacePeoplesPhotos() { fetched = true }
+    let due = await isDue()
+    if fetched || due { await refresh() } else { await check(force: true) }
   }
 
-  /// Only a placed On this day widget needs the lane in the background.
-  private func isOnThisDayPlaced() async -> Bool {
-    let kinds = (try? await WidgetCenter.shared.currentConfigurations().map(\.kind)) ?? []
-    return kinds.contains(WidgetKinds.memories)
+  /// The kinds of the widgets placed now.
+  private func placedKinds() async -> Set<String> {
+    Set((try? await WidgetCenter.shared.currentConfigurations().map(\.kind)) ?? [])
+  }
+
+  private func isPlaced(_ kind: String) async -> Bool { await placedKinds().contains(kind) }
+
+  /// A photo frame set to somebody of a Space shows what the server lists of them: the people of Spaces synced here may not
+  /// have all their faces (`specs/2026-12-15-native-widgets-design.md`, "Who writes, and when"). At most `ShelfBounds.albums`
+  /// of them a run, those asked for last first. True: one was listed.
+  private func fetchSpacePeoplesPhotos() async -> Bool {
+    guard case let .active(session) = sessions.state.value else { return false }
+    let at = now, bounds = ShelfBounds.standard
+    let wanted = keeper.folder.wishes().filter { at - $0.value < bounds.wishAge }.sorted { $0.value > $1.value }.compactMap { wish in
+      if case let .spacePerson(space, person) = wish.key { (wish.key.identity, space, person) } else { nil }
+    }.prefix(bounds.albums)
+    guard !wanted.isEmpty else { return false }
+    let api = SharedSpacesAPI(ApiCaller(transport(session)))
+    var listed: [String: [RemoteId]] = [:]
+    for (identity, space, person) in wanted {
+      do {
+        listed[identity] = try await api.getSpacePersonAssets(id: "\(space)", personId: "\(person)").compactMap(RemoteId.init)
+      } catch {
+        log.error("widgets", "space person photos", error)
+      }
+    }
+    guard !listed.isEmpty, sessions.state.value == .active(session) else { return false }
+    state.withLock { $0.spacePersonPhotos.merge(listed) { _, new in new } }
+    return true
   }
 
   /// Asks for today's lane and waits for it, 20 seconds at most: a background run is short.
@@ -167,7 +223,8 @@ final class HomeScreenWidgets: Sendable {
   /// Takes off what may no longer be shown, at once: a photo that was just locked does not wait for new ones.
   private func sweep() async {
     guard case let .active(session) = sessions.state.value else { return }
-    let library = ShelfSource(session, photos, memories, loader, state.withLock { $0.strings })
+    let (strings, listed) = state.withLock { ($0.strings, $0.spacePersonPhotos) }
+    let library = ShelfSource(session, photos, memories, loader, strings, listed: listed)
     let before = keeper.folder.shelf()
     do {
       _ = try await sessions.run(session, work: { try await self.keeper.sweep(library) }) { changed in
@@ -229,11 +286,11 @@ final class HomeScreenWidgets: Sendable {
 
   private func prepare(_ session: Session) async {
     let now = now
-    let strings = state.withLock { state in
+    let (strings, listed) = state.withLock { state in
       state.triedAt = now
-      return state.strings
+      return (state.strings, state.spacePersonPhotos)
     }
-    let library = ShelfSource(session, photos, memories, loader, strings)
+    let library = ShelfSource(session, photos, memories, loader, strings, listed: listed)
     let before = keeper.folder.shelf()
     do {
       let outcome = try await sessions.run(session, work: { try await self.keeper.prepare(library) }) { prepared in
@@ -276,8 +333,14 @@ private final class ShelfSource: ShelfLibrary {
   private let words: MemoryWords
   private let strings: Strings
   private let facts = Mutex<[RemoteId: PhotoFacts]>([:])
+  /// Space people's photos as the server listed them, by source identity.
+  private let listed: [String: [RemoteId]]
 
-  init(_ session: Session, _ photos: DatabaseWidgetPhotos, _ memories: any Memories, _ loader: ImageLoader, _ strings: Strings) {
+  init(
+    _ session: Session, _ photos: DatabaseWidgetPhotos, _ memories: any Memories, _ loader: ImageLoader, _ strings: Strings,
+    listed: [String: [RemoteId]] = [:]
+  ) {
+    self.listed = listed
     self.session = session
     self.photos = photos
     self.memories = memories
@@ -291,8 +354,6 @@ private final class ShelfSource: ShelfLibrary {
   /// Albums, then the Spaces the viewer is in (none on a stock Immich server), then people: the viewer's own named ones, and
   /// somebody of a Space from the people of Spaces synced here. A server that does not sync them (an older Gallery) lists only
   /// the viewer's own.
-  // TODO(widgets B2): a bounded fetch of a Space person's photo list in the background run where the local people of Spaces
-  // are incomplete (`specs/2026-12-15-native-widgets-design.md`, "Who writes, and when"); until then only the local path.
   func collections() async throws -> [ShelfCollection] {
     let viewer = session.account.userId
     let albums = try await albums().map(ShelfCollection.init(album:))
@@ -330,9 +391,28 @@ private final class ShelfSource: ShelfLibrary {
     case let .album(id): pick = .album(id)
     case let .space(id): pick = .space(id)
     case let .person(id): pick = .person(id)
-    case let .spacePerson(space, person): pick = .spacePerson(space: space, person: person)
+    case let .spacePerson(space, person):
+      // As the server listed them, while still in the Space; else as far as their faces are synced here.
+      if let ids = listed[key.source.identity] {
+        return candidates(try await photos.rows(Array(ids.shuffled().prefix(count)), space: space, viewer: session.account.userId))
+      }
+      pick = .spacePerson(space: space, person: person)
     }
     return candidates(try await photos.random(pick, owner: session.account.userId, count: count))
+  }
+
+  /// Every Space the viewer is in, with its cover and newest photos.
+  func pulse() async throws -> [ShelfPulseSpace] {
+    try await photos.pulse(session.account).map { space in
+      let facts = ShelfFacts(
+        name: space.name, color: space.color, count: space.photos, newCount: space.newPhotos,
+        lastContributor: space.contributor.map { ShelfContributor(id: $0.id, name: $0.name, color: $0.color) },
+        lastActivityAt: space.lastActivityAt, neverOpened: space.neverOpened ? true : nil
+      )
+      return ShelfPulseSpace(
+        space: space.id, facts: facts, cover: space.cover.flatMap { candidates([$0]).first }, recent: candidates(space.recent)
+      )
+    }
   }
 
   /// Today's memories in the server's order, the first photo of each before the second of any, so that every memory is on the
@@ -373,7 +453,12 @@ private final class ShelfSource: ShelfLibrary {
     case let .album(album): return candidates(try await photos.rows(ids, album: album))
     // Only while the viewer is in the Space: left, nothing of it stays.
     case let .space(space): return candidates(try await photos.rows(ids, space: space, viewer: viewer))
-    case let .spacePerson(space, person): return candidates(try await photos.rows(ids, space: space, person: person, viewer: viewer))
+    case let .spacePerson(space, person):
+      if let listed = listed[key.source.identity] {
+        let of = Set(listed)
+        return candidates(try await photos.rows(ids.filter(of.contains), space: space, viewer: viewer))
+      }
+      return candidates(try await photos.rows(ids, space: space, person: person, viewer: viewer))
     // Only while they are still of the person, who is not hidden.
     case let .person(person): return candidates(try await photos.rows(ids, person: person, viewer: viewer))
     case .all, .favorites, .memories: return candidates(try await photos.rows(ids))
@@ -403,5 +488,24 @@ private final class ShelfSource: ShelfLibrary {
         place: Self.place(city: row.city, country: row.country)
       )
     }
+  }
+}
+
+/// What Space pulse shows of a Space, to tell whether it changed.
+private struct WidgetPulseFacts: Hashable {
+  let id: RemoteId
+  let name: String
+  let newPhotos: Int?
+  let lastContributor: String?
+  let lastActivityAt: Int64?
+  let photos: Int
+
+  init(_ space: Space) {
+    id = space.id
+    name = space.name
+    newPhotos = space.newPhotos
+    lastContributor = space.lastContributor
+    lastActivityAt = space.lastActivityAt
+    photos = space.photos
   }
 }

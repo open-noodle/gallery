@@ -149,6 +149,11 @@ struct Payload {
   func objectOrNil(_ name: String) -> JSONObject? { JSONObject(value(name)) }
 
   /// The objects of a list.
+  /// Nil when it is not a list; what in it is not an id is left out.
+  func idsOrNil(_ name: String) -> [RemoteId]? {
+    (value(name) as? [Any]).map { $0.compactMap { ($0 as? String).flatMap(RemoteId.init) } }
+  }
+
   func objects(_ name: String) -> [Payload] { ((value(name) as? [Any]) ?? []).compactMap { JSONObject($0).map { Payload($0) } } }
 }
 

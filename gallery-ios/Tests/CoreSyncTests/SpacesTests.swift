@@ -470,3 +470,25 @@ struct SpaceContractTests {
     await p.db.close()
   }
 }
+
+/// What Space pulse reads of the Spaces list: who added last, by id too, and the newest photos; an older server's leave nil.
+struct SpaceNewsReadingTests {
+  @Test func theLastContributorAndTheRecentPhotosAreKept() throws {
+    let space = "50000000-0000-4000-8000-000000000001", ana = "a0000000-0000-4000-8000-000000000001"
+    let photos = ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"]
+    let json: [String: Any] = [
+      "id": space, "name": "Family", "createdById": ana, "newAssetCount": 3, "assetCount": 9,
+      "lastContributor": ["id": ana, "name": "Ana"], "recentAssetIds": photos + ["not an id"],
+    ]
+    let object = try #require(JSONObject(json))
+    let news = try #require(SpaceServer.news(Payload(object)))
+    #expect(news.lastContributor == "Ana" && news.lastContributorId == RemoteId(ana) && news.newPhotos == 3 && news.photos == 9)
+    #expect(news.recent == photos.compactMap(RemoteId.init))
+    let bare = try #require(JSONObject(["id": space, "name": "Family", "createdById": ana]))
+    let older = try #require(SpaceServer.news(Payload(bare)))
+    #expect(older.lastContributorId == nil && older.recent == nil && older.newPhotos == nil)
+    // Kept as the app wrote it before: read back, the fields it did not have are nil.
+    let kept = #"[{"id":"\#(space)","name":"Family","createdBy":"\#(ana)","createdAt":0,"updatedAt":0,"members":[]}]"#
+    #expect(SpaceNews.decode(kept).first?.recent == nil && SpaceNews.decode(kept).count == 1)
+  }
+}
