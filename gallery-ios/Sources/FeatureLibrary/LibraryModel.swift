@@ -143,6 +143,7 @@ public protocol LibraryTrash: Sendable {
   public func run() async {
     pins = Pins.read(services.pins())
     layout = CollectionsLayout.read(services.layout(), pins: Pins.write(pins))
+    keepPhotos()
     let partners = await services.partners()
     self.partners = partners.sorted { $0.user.name.localizedStandardCompare($1.user.name) == .orderedAscending }
     var readers: [Task<Void, Never>] = LibraryList.allCases.map { list in
@@ -277,6 +278,7 @@ public protocol LibraryTrash: Sendable {
     pins = next
     services.setPins(Pins.write(next))
     services.feel(.tick)
+    keepPhotos()
   }
 
   // MARK: pins with a widget of their own
@@ -289,12 +291,24 @@ public protocol LibraryTrash: Sendable {
   public func pinCount(_ route: Route) -> Int? { face(route)?.count ?? photos[route]?.count }
 
   private var photos: [Route: IndexSnapshot] = [:]
-  /// One source per pin, opened the first time its mosaic is seen and kept: seen again, it goes on where it was, with its
-  /// photos there at once. Only medium and large pins read one, twelve at most.
+  /// One source per pin, opened the first time its mosaic is seen and kept while it is pinned: seen again, it goes on where it
+  /// was, with its photos there at once. Only medium and large pins read one, twelve at most, and the three lists' sections.
   @ObservationIgnored private var photoSources: [Route: any TimelineSource] = [:]
+  /// The reader of each index being seen, and how many views see it: a widget and its lifted copy share one.
+  @ObservationIgnored private var photoReaders: [Route: (task: Task<Void, Never>, views: Int)] = [:]
 
-  /// While a pin's mosaic is seen: its page's photos, as they change.
+  /// While a pin's mosaic is seen, until the view's task ends: its page's photos, as they change.
   public func readPhotos(_ route: Route) async {
+    guard startReading(route) else { return }
+    while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
+    stopReading(route)
+  }
+
+  private func startReading(_ route: Route) -> Bool {
+    if let reader = photoReaders[route] {
+      photoReaders[route] = (reader.task, reader.views + 1)
+      return true
+    }
     let source: any TimelineSource
     if let kept = photoSources[route] {
       source = kept
@@ -302,15 +316,39 @@ public protocol LibraryTrash: Sendable {
       photoSources[route] = made
       source = made
     } else {
-      return
+      return false
     }
-    for await state in source.states() {
-      switch state {
-      case .loading: continue
-      case .failed: if photos[route] != nil { photos[route] = nil }
-      case let .ready(snapshot): if photos[route] !== snapshot { photos[route] = snapshot }
+    let task = Task { [weak self] in
+      for await state in source.states() {
+        guard let self else { return }
+        switch state {
+        case .loading: continue
+        case .failed: if photos[route] != nil { photos[route] = nil }
+        case let .ready(snapshot): if photos[route] !== snapshot { photos[route] = snapshot }
+        }
       }
     }
+    photoReaders[route] = (task, 1)
+    return true
+  }
+
+  private func stopReading(_ route: Route) {
+    guard let reader = photoReaders[route] else { return }
+    guard reader.views <= 1 else {
+      photoReaders[route] = (reader.task, reader.views - 1)
+      return
+    }
+    reader.task.cancel()
+    photoReaders[route] = nil
+    keepPhotos()
+  }
+
+  /// Lets go of the photos and sources of pages that are neither pinned nor one of the three lists' sections, once nothing
+  /// reads them: an unpinned album's index is not kept.
+  private func keepPhotos() {
+    let kept = Set(pins).union(CollectionsSection.quickLists.compactMap(\.list).map { Route.photoList($0) }).union(photoReaders.keys)
+    photoSources = photoSources.filter { kept.contains($0.key) }
+    if photos.keys.contains(where: { !kept.contains($0) }) { photos = photos.filter { kept.contains($0.key) } }
   }
 
   // MARK: the trash

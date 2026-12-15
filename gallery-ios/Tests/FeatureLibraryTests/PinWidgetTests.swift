@@ -55,20 +55,36 @@ import Testing
 
   private final class Sources: @unchecked Sendable {
     var opened: [Route] = []
+    /// Each `states()` asked of a source: a reader of the index.
+    let readers = Count()
     var states: [Route: [TimelineState]] = [:]
     func source(_ route: Route) -> (any TimelineSource)? {
       if case .spacePerson = route { return nil }
       opened.append(route)
-      return Source(states: states[route] ?? [.loading])
+      return Source(states: states[route] ?? [.loading]) { [readers] in readers.add() }
     }
+  }
+
+  private final class Count: @unchecked Sendable {
+    private let lock = NSLock()
+    private var n = 0
+    var value: Int { lock.withLock { n } }
+    func add() { lock.withLock { n += 1 } }
   }
 
   private struct Source: TimelineSource {
     var list: [TimelineState]
+    var read: @Sendable () -> Void = {}
     init(state: TimelineState) { list = [state] }
-    init(states: [TimelineState]) { list = states }
+    init(states: [TimelineState], read: @escaping @Sendable () -> Void = {}) {
+      list = states
+      self.read = read
+    }
     var scope: TimelineScope { .main(.both) }
-    func states() -> AsyncStream<TimelineState> { AsyncStream { for s in list { $0.yield(s) } } }
+    func states() -> AsyncStream<TimelineState> {
+      read()
+      return AsyncStream { for s in list { $0.yield(s) } }
+    }
     func refresh() {}
   }
 
@@ -123,6 +139,51 @@ import Testing
     await reading(model, Self.italy) { true }
     #expect(sources.opened == [Self.italy], "one source per pin, kept")
     #expect(model.pinPhotos(Self.italy)?.count == 4)
+  }
+
+  /// Given a pin's mosaic seen twice at once (the widget and its lifted copy while it is carried), then one reader of its
+  /// index serves both, and the photos stay while either is seen.
+  @Test func twoViewsOfAPinShareOneReader() async {
+    let sources = Sources()
+    sources.states[Self.italy] = [.ready(Self.snapshot(4))]
+    let model = model(sources, pins: [Self.italy])
+    let card = Task { await model.readPhotos(Self.italy) }
+    let copy = Task { await model.readPhotos(Self.italy) }
+    for _ in 0..<200 where model.pinPhotos(Self.italy) == nil { try? await Task.sleep(for: .milliseconds(5)) }
+    try? await Task.sleep(for: .milliseconds(30))
+    copy.cancel()
+    await copy.value
+    #expect(model.pinPhotos(Self.italy)?.count == 4, "the card still shows them")
+    card.cancel()
+    await card.value
+    #expect(sources.readers.value == 1, "one reader for both")
+    #expect(sources.opened == [Self.italy])
+  }
+
+  /// Given a pin whose mosaic was seen, when it is unpinned, then its photos and its source are let go of: pinned again, its
+  /// source is opened anew.
+  @Test func anUnpinnedPinsPhotosAreLetGo() async {
+    let sources = Sources()
+    sources.states[Self.italy] = [.ready(Self.snapshot(4))]
+    let model = model(sources, pins: [Self.italy, .photoList(.favorites)])
+    await reading(model, Self.italy) { model.pinPhotos(Self.italy) != nil }
+    model.unpin(Self.italy)
+    #expect(model.pinPhotos(Self.italy) == nil, "let go of")
+    model.pin(Self.italy)
+    await reading(model, Self.italy) { model.pinPhotos(Self.italy) != nil }
+    #expect(sources.opened == [Self.italy, Self.italy], "opened anew")
+  }
+
+  /// Given the Favorites section drawn as a mosaic (a list read like a pin's page, pinned or not), then its photos are kept
+  /// while pins change.
+  @Test func aQuickListsPhotosStayWhilePinsChange() async {
+    let sources = Sources()
+    let favorites = Route.photoList(.favorites)
+    sources.states[favorites] = [.ready(Self.snapshot(3))]
+    let model = model(sources, pins: [Self.italy])
+    await reading(model, favorites) { model.pinPhotos(favorites) != nil }
+    model.unpin(Self.italy)
+    #expect(model.pinPhotos(favorites)?.count == 3)
   }
 
   /// Given a pin whose page has no photos here (a space's person), then nothing is opened and the cover stands.
