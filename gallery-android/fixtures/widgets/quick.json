@@ -1,0 +1,847 @@
+{
+  "format": 1,
+  "suite": "widgets_quick",
+  "source": "specs/2026-12-15-native-widgets-design.md, \"8. Quick actions\" and \"System surfaces\" (app shortcuts)",
+  "notes": "Hand-written from the spec. `quick`: the Quick actions widget at `family`: four `tiles` (`id`, `title`, `link`) in the order Search, Spaces, Back up, Memories, and at medium a search `field` above them; any other size draws as small. Links are deep links without the scheme: `search` (search with the keyboard up), `spaces` (the Spaces tab), `backup` (the backup sheet), `memory` (today's memories, no id). The widget reads no shelf: a link opens sign-in first when signed out. `shortcuts`: the app's home-screen shortcuts (iOS quick actions, Android dynamic shortcuts) from the shelf, in order: Search, the Space with the most new photos, Back up now, On this day. The Space is the listed Space (`collections`, family `space`, with facts) with the highest `newCount` above 0, one never opened not counted (all of it is new to them); a tie goes to the latest `lastActivityAt` (none last), then the name ignoring case, then the id. With no such Space, or a shelf that is waiting (a later format), there is no Space item; signed out (no shelf), no shortcuts. Texts are `{key, args?}` or `{text}` (said as it is).",
+  "datasets": {
+    "spaces": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {},
+      "collections": [
+        {
+          "identity": "album:b0000000-0000-4000-8000-000000000001",
+          "name": "Lisbon",
+          "family": "album"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000001",
+          "name": "Family",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000002",
+          "name": "Trip",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000003",
+          "name": "Work",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000004",
+          "name": "Old",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000005",
+          "name": "Club",
+          "family": "space"
+        }
+      ],
+      "facts": {
+        "space:50000000-0000-4000-8000-000000000001": {
+          "name": "Family",
+          "count": 40,
+          "newCount": 23,
+          "lastActivityAt": 1799990000000
+        },
+        "space:50000000-0000-4000-8000-000000000002": {
+          "name": "Trip",
+          "count": 40,
+          "newCount": 612,
+          "lastActivityAt": 1799996400000,
+          "neverOpened": true
+        },
+        "space:50000000-0000-4000-8000-000000000003": {
+          "name": "Work",
+          "count": 40,
+          "newCount": 5,
+          "lastActivityAt": 1799996400000
+        },
+        "space:50000000-0000-4000-8000-000000000004": {
+          "name": "Old",
+          "count": 40,
+          "newCount": 0,
+          "lastActivityAt": 1799996400000
+        },
+        "space:50000000-0000-4000-8000-000000000005": {
+          "name": "Club",
+          "count": 40
+        },
+        "space:50000000-0000-4000-8000-000000000006": {
+          "name": "Left",
+          "count": 9,
+          "newCount": 99,
+          "lastActivityAt": 1799996400000
+        }
+      }
+    },
+    "ties": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {},
+      "collections": [
+        {
+          "identity": "album:b0000000-0000-4000-8000-000000000001",
+          "name": "Lisbon",
+          "family": "album"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000010",
+          "name": "Beta",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000009",
+          "name": "alpha",
+          "family": "space"
+        }
+      ],
+      "facts": {
+        "space:50000000-0000-4000-8000-000000000010": {
+          "name": "Beta",
+          "count": 40,
+          "newCount": 7,
+          "lastActivityAt": 1799990000000
+        },
+        "space:50000000-0000-4000-8000-000000000009": {
+          "name": "alpha",
+          "count": 40,
+          "newCount": 7,
+          "lastActivityAt": 1799990000000
+        }
+      }
+    },
+    "recent": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {},
+      "collections": [
+        {
+          "identity": "album:b0000000-0000-4000-8000-000000000001",
+          "name": "Lisbon",
+          "family": "album"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000009",
+          "name": "alpha",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000010",
+          "name": "Beta",
+          "family": "space"
+        }
+      ],
+      "facts": {
+        "space:50000000-0000-4000-8000-000000000009": {
+          "name": "alpha",
+          "count": 40,
+          "newCount": 7,
+          "lastActivityAt": 1799990000000
+        },
+        "space:50000000-0000-4000-8000-000000000010": {
+          "name": "Beta",
+          "count": 40,
+          "newCount": 7,
+          "lastActivityAt": 1799996400000
+        }
+      }
+    },
+    "unknownActivity": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {},
+      "collections": [
+        {
+          "identity": "album:b0000000-0000-4000-8000-000000000001",
+          "name": "Lisbon",
+          "family": "album"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000009",
+          "name": "alpha",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000010",
+          "name": "Beta",
+          "family": "space"
+        }
+      ],
+      "facts": {
+        "space:50000000-0000-4000-8000-000000000009": {
+          "name": "alpha",
+          "count": 40,
+          "newCount": 7
+        },
+        "space:50000000-0000-4000-8000-000000000010": {
+          "name": "Beta",
+          "count": 40,
+          "newCount": 7,
+          "lastActivityAt": 1799990000000
+        }
+      }
+    },
+    "sameName": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {},
+      "collections": [
+        {
+          "identity": "album:b0000000-0000-4000-8000-000000000001",
+          "name": "Lisbon",
+          "family": "album"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000010",
+          "name": "Family",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000009",
+          "name": "Family",
+          "family": "space"
+        }
+      ],
+      "facts": {
+        "space:50000000-0000-4000-8000-000000000010": {
+          "name": "Family",
+          "count": 40,
+          "newCount": 7,
+          "lastActivityAt": 1799990000000
+        },
+        "space:50000000-0000-4000-8000-000000000009": {
+          "name": "Family",
+          "count": 40,
+          "newCount": 7,
+          "lastActivityAt": 1799990000000
+        }
+      }
+    },
+    "quiet": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {},
+      "collections": [
+        {
+          "identity": "album:b0000000-0000-4000-8000-000000000001",
+          "name": "Lisbon",
+          "family": "album"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000001",
+          "name": "Family",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000003",
+          "name": "Work",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000002",
+          "name": "Trip",
+          "family": "space"
+        }
+      ],
+      "facts": {
+        "space:50000000-0000-4000-8000-000000000001": {
+          "name": "Family",
+          "count": 40,
+          "newCount": 0,
+          "lastActivityAt": 1799990000000
+        },
+        "space:50000000-0000-4000-8000-000000000003": {
+          "name": "Work",
+          "count": 40
+        },
+        "space:50000000-0000-4000-8000-000000000002": {
+          "name": "Trip",
+          "count": 40,
+          "newCount": 612,
+          "lastActivityAt": 1799996400000,
+          "neverOpened": true
+        }
+      }
+    },
+    "none": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {},
+      "collections": [
+        {
+          "identity": "album:b0000000-0000-4000-8000-000000000001",
+          "name": "Lisbon",
+          "family": "album"
+        }
+      ],
+      "facts": {}
+    },
+    "later": {
+      "format": 3,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {},
+      "collections": [
+        {
+          "identity": "album:b0000000-0000-4000-8000-000000000001",
+          "name": "Lisbon",
+          "family": "album"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000001",
+          "name": "Family",
+          "family": "space"
+        }
+      ],
+      "facts": {
+        "space:50000000-0000-4000-8000-000000000001": {
+          "name": "Family",
+          "count": 40,
+          "newCount": 23,
+          "lastActivityAt": 1799990000000
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "widgets > quick > small: four tiles, each with its own link",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "quick",
+          "input": {
+            "family": "systemSmall"
+          },
+          "expected": {
+            "tiles": [
+              {
+                "id": "search",
+                "title": {
+                  "key": "search"
+                },
+                "link": "search"
+              },
+              {
+                "id": "spaces",
+                "title": {
+                  "key": "spaces"
+                },
+                "link": "spaces"
+              },
+              {
+                "id": "backup",
+                "title": {
+                  "key": "widget_backup_tile"
+                },
+                "link": "backup"
+              },
+              {
+                "id": "memories",
+                "title": {
+                  "key": "memories"
+                },
+                "link": "memory"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > quick > medium: the search field above the four tiles",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "quick",
+          "input": {
+            "family": "systemMedium"
+          },
+          "expected": {
+            "field": {
+              "title": {
+                "key": "search_your_photos"
+              },
+              "link": "search"
+            },
+            "tiles": [
+              {
+                "id": "search",
+                "title": {
+                  "key": "search"
+                },
+                "link": "search"
+              },
+              {
+                "id": "spaces",
+                "title": {
+                  "key": "spaces"
+                },
+                "link": "spaces"
+              },
+              {
+                "id": "backup",
+                "title": {
+                  "key": "widget_backup_tile"
+                },
+                "link": "backup"
+              },
+              {
+                "id": "memories",
+                "title": {
+                  "key": "memories"
+                },
+                "link": "memory"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > quick > a size it does not have draws as small",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "quick",
+          "input": {
+            "family": "systemLarge"
+          },
+          "expected": {
+            "tiles": [
+              {
+                "id": "search",
+                "title": {
+                  "key": "search"
+                },
+                "link": "search"
+              },
+              {
+                "id": "spaces",
+                "title": {
+                  "key": "spaces"
+                },
+                "link": "spaces"
+              },
+              {
+                "id": "backup",
+                "title": {
+                  "key": "widget_backup_tile"
+                },
+                "link": "backup"
+              },
+              {
+                "id": "memories",
+                "title": {
+                  "key": "memories"
+                },
+                "link": "memory"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > quick > shortcuts: search, the Space with the most new photos, back up now, on this day",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "shortcuts",
+          "input": {
+            "shelf": {
+              "dataset": "spaces"
+            }
+          },
+          "expected": {
+            "items": [
+              {
+                "type": "search",
+                "title": {
+                  "key": "search"
+                },
+                "link": "search"
+              },
+              {
+                "type": "space",
+                "title": {
+                  "text": "Family"
+                },
+                "subtitle": {
+                  "key": "widget_quick_space_new",
+                  "args": {
+                    "count": 23
+                  }
+                },
+                "link": "space?id=50000000-0000-4000-8000-000000000001"
+              },
+              {
+                "type": "backup",
+                "title": {
+                  "key": "widget_backup_now"
+                },
+                "link": "backup?now=1"
+              },
+              {
+                "type": "memories",
+                "title": {
+                  "key": "widget_on_this_day"
+                },
+                "link": "memory"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > quick > shortcuts: a tie goes to the name first ignoring case",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "shortcuts",
+          "input": {
+            "shelf": {
+              "dataset": "ties"
+            }
+          },
+          "expected": {
+            "items": [
+              {
+                "type": "search",
+                "title": {
+                  "key": "search"
+                },
+                "link": "search"
+              },
+              {
+                "type": "space",
+                "title": {
+                  "text": "alpha"
+                },
+                "subtitle": {
+                  "key": "widget_quick_space_new",
+                  "args": {
+                    "count": 7
+                  }
+                },
+                "link": "space?id=50000000-0000-4000-8000-000000000009"
+              },
+              {
+                "type": "backup",
+                "title": {
+                  "key": "widget_backup_now"
+                },
+                "link": "backup?now=1"
+              },
+              {
+                "type": "memories",
+                "title": {
+                  "key": "widget_on_this_day"
+                },
+                "link": "memory"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > quick > shortcuts: a tie goes to the latest activity before the name",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "shortcuts",
+          "input": {
+            "shelf": {
+              "dataset": "recent"
+            }
+          },
+          "expected": {
+            "items": [
+              {
+                "type": "search",
+                "title": {
+                  "key": "search"
+                },
+                "link": "search"
+              },
+              {
+                "type": "space",
+                "title": {
+                  "text": "Beta"
+                },
+                "subtitle": {
+                  "key": "widget_quick_space_new",
+                  "args": {
+                    "count": 7
+                  }
+                },
+                "link": "space?id=50000000-0000-4000-8000-000000000010"
+              },
+              {
+                "type": "backup",
+                "title": {
+                  "key": "widget_backup_now"
+                },
+                "link": "backup?now=1"
+              },
+              {
+                "type": "memories",
+                "title": {
+                  "key": "widget_on_this_day"
+                },
+                "link": "memory"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > quick > shortcuts: a tie with no known activity goes to the one with",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "shortcuts",
+          "input": {
+            "shelf": {
+              "dataset": "unknownActivity"
+            }
+          },
+          "expected": {
+            "items": [
+              {
+                "type": "search",
+                "title": {
+                  "key": "search"
+                },
+                "link": "search"
+              },
+              {
+                "type": "space",
+                "title": {
+                  "text": "Beta"
+                },
+                "subtitle": {
+                  "key": "widget_quick_space_new",
+                  "args": {
+                    "count": 7
+                  }
+                },
+                "link": "space?id=50000000-0000-4000-8000-000000000010"
+              },
+              {
+                "type": "backup",
+                "title": {
+                  "key": "widget_backup_now"
+                },
+                "link": "backup?now=1"
+              },
+              {
+                "type": "memories",
+                "title": {
+                  "key": "widget_on_this_day"
+                },
+                "link": "memory"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > quick > shortcuts: a tie of the same name goes to the lower id",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "shortcuts",
+          "input": {
+            "shelf": {
+              "dataset": "sameName"
+            }
+          },
+          "expected": {
+            "items": [
+              {
+                "type": "search",
+                "title": {
+                  "key": "search"
+                },
+                "link": "search"
+              },
+              {
+                "type": "space",
+                "title": {
+                  "text": "Family"
+                },
+                "subtitle": {
+                  "key": "widget_quick_space_new",
+                  "args": {
+                    "count": 7
+                  }
+                },
+                "link": "space?id=50000000-0000-4000-8000-000000000009"
+              },
+              {
+                "type": "backup",
+                "title": {
+                  "key": "widget_backup_now"
+                },
+                "link": "backup?now=1"
+              },
+              {
+                "type": "memories",
+                "title": {
+                  "key": "widget_on_this_day"
+                },
+                "link": "memory"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > quick > shortcuts: no Space with new photos, none never opened counted, no Space item",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "shortcuts",
+          "input": {
+            "shelf": {
+              "dataset": "quiet"
+            }
+          },
+          "expected": {
+            "items": [
+              {
+                "type": "search",
+                "title": {
+                  "key": "search"
+                },
+                "link": "search"
+              },
+              {
+                "type": "backup",
+                "title": {
+                  "key": "widget_backup_now"
+                },
+                "link": "backup?now=1"
+              },
+              {
+                "type": "memories",
+                "title": {
+                  "key": "widget_on_this_day"
+                },
+                "link": "memory"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > quick > shortcuts: no Spaces (or a stock Immich server)",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "shortcuts",
+          "input": {
+            "shelf": {
+              "dataset": "none"
+            }
+          },
+          "expected": {
+            "items": [
+              {
+                "type": "search",
+                "title": {
+                  "key": "search"
+                },
+                "link": "search"
+              },
+              {
+                "type": "backup",
+                "title": {
+                  "key": "widget_backup_now"
+                },
+                "link": "backup?now=1"
+              },
+              {
+                "type": "memories",
+                "title": {
+                  "key": "widget_on_this_day"
+                },
+                "link": "memory"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > quick > shortcuts: a shelf of a later format names no Space",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "shortcuts",
+          "input": {
+            "shelf": {
+              "dataset": "later"
+            }
+          },
+          "expected": {
+            "items": [
+              {
+                "type": "search",
+                "title": {
+                  "key": "search"
+                },
+                "link": "search"
+              },
+              {
+                "type": "backup",
+                "title": {
+                  "key": "widget_backup_now"
+                },
+                "link": "backup?now=1"
+              },
+              {
+                "type": "memories",
+                "title": {
+                  "key": "widget_on_this_day"
+                },
+                "link": "memory"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > quick > shortcuts: signed out, none",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "shortcuts",
+          "input": {},
+          "expected": {
+            "items": []
+          }
+        }
+      ]
+    }
+  ]
+}
