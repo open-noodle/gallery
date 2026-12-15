@@ -194,7 +194,7 @@ public struct PinnedRow: View {
     .accessibilityHidden(isOut)
     .modifier(RowFrame(isOn: editing != nil) { editing?.rowCards[text] = $0 })
     .contentShape(.rect)
-    .gesture(HoldTracker(hold: Approved.Search.hold * 0.8, slop: Approved.Search.slop, isEnabled: isEditing && editable) { phase, at in
+    .gesture(HoldTracker(hold: GridMetrics.collections.feel.hold * 0.8, slop: GridMetrics.collections.feel.slop, isEnabled: isEditing && editable) { phase, at in
       carrying(text, phase, at)
     })
     .accessibilityElement(children: .ignore)
@@ -231,7 +231,7 @@ public struct PinnedRow: View {
         .overlay { if face.cover == nil { Image(systemName: face.symbol).font(.title2).foregroundStyle(.secondary) } }
         .frame(width: side, height: side)
         .clipShape(.rect(cornerRadius: Corner.large, style: .continuous))
-        .scaleEffect(Approved.Search.lift)
+        .scaleEffect(GridMetrics.collections.feel.lift)
         .shadow(color: .black.opacity(0.25), radius: 10, y: 6)
         .offset(x: lift.card.minX - row.minX + lift.finger.x - lift.from.x, y: lift.card.minY - row.minY + lift.finger.y - lift.from.y)
         .allowsHitTesting(false)

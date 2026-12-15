@@ -111,9 +111,9 @@ public struct HoldTracker: UIGestureRecognizerRepresentable {
   public var scrollFrame: CGRect = .zero
   public var scroll: ScrollGeometry?
   public var position = ScrollPosition()
-  /// The page's grid: columns and a cell's height.
+  /// The page's grid: columns, and its metrics (a cell's height, the gap, edit mode's feel).
   @ObservationIgnored public var columns = 4
-  @ObservationIgnored public var cell: CGFloat = Approved.Search.cell
+  @ObservationIgnored public var metrics: GridMetrics
   /// The height each band measured itself at; a page without bands leaves it empty.
   @ObservationIgnored public var bandHeights: [ID: Double] = [:]
   /// A page that spaces its bands itself (`GridSpacing`), so that the gap and the drop are where it draws its rows; nil for
@@ -132,12 +132,12 @@ public struct HoldTracker: UIGestureRecognizerRepresentable {
   @ObservationIgnored public var stepped: (ID) -> Void = { _ in }
   @ObservationIgnored public var policy = MotionPolicy.full
 
-  public init() {}
+  public init(metrics: GridMetrics) { self.metrics = metrics }
 
   public var isBusy: Bool { lift != nil || resize != nil }
 
   var geometry: GridGeometry {
-    GridGeometry(width: grid.width, columns: columns, cell: cell, gap: Approved.Search.gap, spacing: spacing)
+    GridGeometry(width: grid.width, columns: columns, cell: metrics.cell, gap: metrics.gap, spacing: spacing)
   }
 
   /// The grid with the rows `packed` makes: a band's row as tall as it measured itself.
@@ -180,7 +180,7 @@ public struct HoldTracker: UIGestureRecognizerRepresentable {
     Haptics.shared.play(.dragStart)
     lift = Lift(
       id: id, size: size, grab: grab, finger: finger, order: entries,
-      gap: GapChooser(at: at, lead: Approved.Search.gapLead, delay: Approved.Search.gapDelay))
+      gap: GapChooser(at: at, lead: metrics.feel.gapLead, delay: metrics.feel.gapDelay))
     run()
   }
 
@@ -247,7 +247,7 @@ public struct HoldTracker: UIGestureRecognizerRepresentable {
   public func handleMoved(to finger: CGPoint) {
     guard var resize else { return }
     resize.finger = finger
-    if !resize.moved, hypot(finger.x - resize.from.x, finger.y - resize.from.y) >= Approved.Search.slop {
+    if !resize.moved, hypot(finger.x - resize.from.x, finger.y - resize.from.y) >= metrics.feel.slop {
       resize.moved = true
       self.resize = resize
       run()
@@ -275,7 +275,7 @@ public struct HoldTracker: UIGestureRecognizerRepresentable {
     let moved = GridPoint(x: resize.finger.x - resize.from.x, y: (resize.finger.y - grid.minY) - resize.fromGridY)
     let size = resize.id.grid.resized(
       from: resize.start, current: resize.size, moved: moved, pitch: GridPoint(x: g.pitchX, y: g.pitchY), columns: columns,
-      nearRightEdge: resize.finger.x >= grid.maxX - Approved.Search.rightEdge, bias: Approved.Search.sizeBias,
+      nearRightEdge: resize.finger.x >= grid.maxX - metrics.feel.rightEdge, bias: metrics.feel.sizeBias,
       room: Double(scrollFrame.maxX - resize.from.x))
     guard size != resize.size else { return }
     Haptics.shared.play(.fastTick)
@@ -301,7 +301,7 @@ public struct HoldTracker: UIGestureRecognizerRepresentable {
   private func autoscroll(_ y: CGFloat, _ dt: Double) {
     guard let scroll else { return }
     let top = scrollFrame.minY + scroll.contentInsets.top, bottom = scrollFrame.maxY - scroll.contentInsets.bottom
-    let speed = Autoscroll.speed(zone: Approved.Search.edgeZone, most: Approved.Search.edgeSpeed, finger: y, top: top, bottom: bottom)
+    let speed = Autoscroll.speed(zone: metrics.feel.edgeZone, most: metrics.feel.edgeSpeed, finger: y, top: top, bottom: bottom)
     guard speed != 0 else { return }
     let least = -scroll.contentInsets.top
     let most = max(least, scroll.contentSize.height - scroll.containerSize.height + scroll.contentInsets.bottom)
@@ -321,24 +321,26 @@ public struct HoldTracker: UIGestureRecognizerRepresentable {
 public struct Jiggle: ViewModifier {
   let isOn: Bool
   let phase: Bool
+  let feel: GridMetrics.Feel
   @Environment(\.motionPolicy) private var policy
 
-  public init(isOn: Bool, phase: Bool) {
+  public init(isOn: Bool, phase: Bool, feel: GridMetrics.Feel) {
     self.isOn = isOn
     self.phase = phase
+    self.feel = feel
   }
 
   public func body(content: Content) -> some View {
     let swings = isOn && policy.jiggle != nil
     TimelineView(.animation(paused: !swings)) { context in
-      content.rotationEffect(.degrees(swings ? Self.angle(at: context.date, phase: phase) : 0))
+      content.rotationEffect(.degrees(swings ? Self.angle(at: context.date, phase: phase, feel) : 0))
     }
   }
 
   /// Each way in `jiggleTime`, eased at the ends as the swing turns.
-  static func angle(at date: Date, phase: Bool) -> Double {
-    let turns = date.timeIntervalSinceReferenceDate / (2 * Approved.Search.jiggleTime)
-    return sin(turns * 2 * .pi) * Approved.Search.jiggle * (phase ? 1 : -1)
+  static func angle(at date: Date, phase: Bool, _ feel: GridMetrics.Feel) -> Double {
+    let turns = date.timeIntervalSinceReferenceDate / (2 * feel.jiggleTime)
+    return sin(turns * 2 * .pi) * feel.jiggle * (phase ? 1 : -1)
   }
 }
 
@@ -346,26 +348,30 @@ public struct Jiggle: ViewModifier {
 /// is the accent, its arrows in the colour that reads on it.
 public struct EditBadge: View {
   let isHandle: Bool
+  let feel: GridMetrics.Feel
   @Environment(\.accent) private var accent
   @Environment(\.colorScheme) private var scheme
 
-  public init(isHandle: Bool) { self.isHandle = isHandle }
+  public init(isHandle: Bool, feel: GridMetrics.Feel) {
+    self.isHandle = isHandle
+    self.feel = feel
+  }
 
   public var body: some View {
     Group {
       if isHandle {
         Circle().fill(.tint)
           .overlay {
-            Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: Approved.Search.badge * 0.42, weight: .bold))
+            Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: feel.badge * 0.42, weight: .bold))
               .foregroundStyle(Color.on(rgb: accent.rgb(scheme)))
           }
       } else {
         Image(systemName: "minus.circle.fill").resizable().foregroundStyle(.white, Color(uiColor: .systemGray))
       }
     }
-    .frame(width: Approved.Search.badge, height: Approved.Search.badge)
+    .frame(width: feel.badge, height: feel.badge)
     .shadow(color: .black.opacity(0.15), radius: 1.5, y: 0.5)
-    .frame(width: Approved.Search.badgeTouch, height: Approved.Search.badgeTouch)
+    .frame(width: feel.badgeTouch, height: feel.badgeTouch)
     .contentShape(.rect)
   }
 }

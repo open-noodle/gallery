@@ -61,7 +61,7 @@ extension GridEditor where Layout == CollectionsLayout {
   @ObservationIgnored public var rowCards: [String: CGRect] = [:]
   #if canImport(UIKit)
   /// What a finger is doing to the widgets.
-  @ObservationIgnored public let gestures = EditGestures<CollectionsWidgetID>()
+  @ObservationIgnored public let gestures = EditGestures<CollectionsWidgetID>(metrics: .collections)
   #endif
 
   public init(_ model: LibraryModel) {
@@ -206,3 +206,11 @@ extension GridEditor where Layout == CollectionsLayout {
     if grouping { editor.undo?.endUndoGrouping() }
   }
 }
+
+#if canImport(UIKit)
+extension GridMetrics {
+  /// The Collections page's grid: 57-point cells and 9-point gaps, the Filters page's at the standard text size, not scaled
+  /// with the text (its shelves size their own type, and its bands measure themselves); the approved feel.
+  public static let collections = GridMetrics(cell: 57, gap: 9, feel: .approved)
+}
+#endif

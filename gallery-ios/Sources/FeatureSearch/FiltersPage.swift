@@ -23,7 +23,7 @@ struct FiltersPage: View {
   @State private var sheet: SearchSheet?
   @State private var isEditing: Bool
   @State private var editor: LayoutEditor
-  @State private var gestures = EditGestures<SearchWidgetID>()
+  @State private var gestures = EditGestures<SearchWidgetID>(metrics: .filters(cell: Approved.Search.cell))
   /// The quick filter + list is open.
   @State private var addsQuick = false
   /// An add the full bar refused: the note says why, in red.
@@ -99,7 +99,7 @@ struct FiltersPage: View {
       editor.columns = now
       gestures.columns = now
     }
-    .onChange(of: cell, initial: true) { _, now in gestures.cell = now }
+    .onChange(of: cell, initial: true) { _, now in gestures.metrics = .filters(cell: now) }
     .onChange(of: policy, initial: true) { _, now in gestures.policy = now }
     .onAppear {
       editor.undo = undoManager
@@ -171,7 +171,7 @@ struct FiltersPage: View {
     _ entries: [WidgetEntry], _ packed: [PackedWidget], _ states: [SearchWidgetID: SearchWidgetState], _ columns: Int
   ) -> some View {
     GridCards(
-      entries: entries, packed: packed, columns: columns, cell: cell, isEditing: isEditing, editor: editor, gestures: gestures,
+      entries: entries, packed: packed, columns: columns, metrics: .filters(cell: cell), isEditing: isEditing, editor: editor, gestures: gestures,
       words: .filters, enter: enter
     ) { entry, isEditing in
       states[entry.id].map { state in WidgetCard(model: model, entry: entry, state: state, isEditing: isEditing) { sheet = .picker($0) } }
@@ -311,7 +311,7 @@ private struct QuickEditRow: View {
           Haptics.shared.play(.tick)
           editor.removeQuick(id)
         } label: {
-          EditBadge(isHandle: false)
+          EditBadge(isHandle: false, feel: GridMetrics.Feel.approved)
         }
         .buttonStyle(.plain)
         .offset(x: -Approved.Search.badgeTouch / 2 + 4, y: -Approved.Search.badgeTouch / 2 + 4)
@@ -319,7 +319,7 @@ private struct QuickEditRow: View {
         .accessibilityIdentifier("quick-remove-\(id.rawValue)")
       }
     }
-    .modifier(Jiggle(isOn: !isLifted, phase: index.isMultiple(of: 2)))
+    .modifier(Jiggle(isOn: !isLifted, phase: index.isMultiple(of: 2), feel: GridMetrics.Feel.approved))
     .contentShape(.circle)
     .onTapGesture {}
     .gesture(HoldTracker(hold: Approved.Search.hold, slop: Approved.Search.slop, isEnabled: true) { phase, at in
@@ -480,5 +480,11 @@ struct WidgetContent {
   static func content(_ c: WidgetContext) -> AnyView {
     views.content(c.widget, c.size) { _ in WidgetContent { AnyView(GenericWidget(c: $0)) } }.draw(c)
   }
+}
+
+extension GridMetrics {
+  /// The Filters page's grid: `cell` (its height at the standard text size, scaled with the footnote style) and its gap, with
+  /// the approved feel.
+  static func filters(cell: CGFloat) -> GridMetrics { GridMetrics(cell: cell, gap: Approved.Search.gap, feel: .approved) }
 }
 #endif

@@ -44,7 +44,7 @@ public struct CollectionsGrid: View {
     let isEditing = editing.isEditing
     // As the Filters page: four columns on a phone, two at accessibility sizes, more on a wider screen. Only cells use them.
     let columns = GridColumns.columns(
-      width: max(0, width - 2 * Self.inset), gap: Approved.Search.gap, isLargeText: typeSize.isAccessibilitySize)
+      width: max(0, width - 2 * Self.inset), gap: GridMetrics.collections.gap, isLargeText: typeSize.isAccessibilitySize)
     let drawn = model.layout.grid.inPackedOrder(columns: columns, shown).drawn(shown)
     let entries = editing.gestures.entries(drawn)
     let packed = CollectionsLayout.pack(entries, columns: columns)
@@ -53,7 +53,7 @@ public struct CollectionsGrid: View {
       // No gap above a band: a shelf brings its own space above its title, as in today's stack. A card brings none: a shelf's
       // space stands above a row of them, and they stand in from the sides as the shelves' contents do.
       GridCards(
-        entries: entries, packed: packed, columns: columns, cell: Approved.Search.cell, isEditing: isEditing, editor: editing.editor,
+        entries: entries, packed: packed, columns: columns, metrics: .collections, isEditing: isEditing, editor: editing.editor,
         gestures: editing.gestures, words: .collections, enter: editing.canEdit ? { enter() } : nil, spacing: Self.spacing,
         name: { name($0) }, takeOff: { takeOff($0) }, keepsElements: { $0 == .section(.pinned) }
       ) { entry, isEditing in
@@ -108,8 +108,7 @@ public struct CollectionsGrid: View {
   private func connect() {
     let editing = editing, gestures = editing.gestures
     editing.editor.undo = undoManager
-    gestures.cell = Approved.Search.cell
-    gestures.spacing = Self.spacing.spacing(cell: Approved.Search.cell, gap: Approved.Search.gap)
+    gestures.spacing = Self.spacing.spacing(cell: GridMetrics.collections.cell, gap: GridMetrics.collections.gap)
     gestures.dropped = { [weak editing] order in editing?.drop(order) }
     gestures.resized = { [weak editing] id, size in editing?.editor.resize(id, to: size) }
     gestures.stepped = { [weak editing] id in editing?.editor.stepSize(id) }

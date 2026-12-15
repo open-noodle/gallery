@@ -123,13 +123,14 @@ public enum GridBadge {
 /// handle's coordinates. The handles are drawn above the −s, so where the areas met the handle would win; they never meet.
 struct HandleShape: Shape {
   let widget: CGRect
+  let metrics: GridMetrics
 
   func path(in rect: CGRect) -> Path {
     var path = Path(rect)
     func box(_ r: CGRect) -> HandleReach.Box { HandleReach.Box(minX: r.minX, minY: r.minY, maxX: r.maxX, maxY: r.maxY) }
     if let more = HandleReach.more(
-      square: box(rect), widget: box(widget), reach: Approved.Search.handleReach, badge: Approved.Search.badgeTouch,
-      inside: GridBadge.inside, gap: Approved.Search.gap)
+      square: box(rect), widget: box(widget), reach: metrics.feel.handleReach, badge: metrics.feel.badgeTouch,
+      inside: GridBadge.inside, gap: metrics.gap)
     {
       path.addRect(CGRect(x: more.minX, y: more.minY, width: more.maxX - more.minX, height: more.maxY - more.minY))
     }
@@ -177,7 +178,7 @@ public struct GridCards<Layout: GridHolder, Card: View, Menu: View, Actions: Vie
   let entries: [GridEntry<ID>]
   let packed: [PackedGridItem<ID>]
   let columns: Int
-  let cell: CGFloat
+  let metrics: GridMetrics
   let isEditing: Bool
   let editor: GridEditor<Layout>
   let gestures: EditGestures<ID>
@@ -200,7 +201,7 @@ public struct GridCards<Layout: GridHolder, Card: View, Menu: View, Actions: Vie
   /// does more than the editor (unpinning). `keepsElements`: a widget whose contents stay elements of their own in edit mode
   /// (a row whose items are moved on their own), inside the widget's.
   public init(
-    entries: [GridEntry<ID>], packed: [PackedGridItem<ID>], columns: Int, cell: CGFloat, isEditing: Bool, editor: GridEditor<Layout>,
+    entries: [GridEntry<ID>], packed: [PackedGridItem<ID>], columns: Int, metrics: GridMetrics, isEditing: Bool, editor: GridEditor<Layout>,
     gestures: EditGestures<ID>, words: GridWords, enter: (() -> Void)?, spacing: GridCardsSpacing? = nil,
     name: ((ID) -> String?)? = nil, takeOff: ((ID) -> Void)? = nil, keepsElements: ((ID) -> Bool)? = nil,
     card: @escaping (GridEntry<ID>, Bool) -> Card?, @ViewBuilder menu: @escaping (GridEntry<ID>) -> Menu,
@@ -209,7 +210,7 @@ public struct GridCards<Layout: GridHolder, Card: View, Menu: View, Actions: Vie
     self.entries = entries
     self.packed = packed
     self.columns = columns
-    self.cell = cell
+    self.metrics = metrics
     self.isEditing = isEditing
     self.editor = editor
     self.gestures = gestures
@@ -227,7 +228,7 @@ public struct GridCards<Layout: GridHolder, Card: View, Menu: View, Actions: Vie
   /// `measured`: a layer of views that do not measure themselves, placed at the cards' band heights.
   private func grid<Content: View>(measured: Bool = false, @ViewBuilder _ content: () -> Content) -> some View {
     WidgetGrid(
-      columns: columns, cell: cell, gap: Approved.Search.gap, bandGap: spacing?.bandGap, lead: spacing?.lead ?? 0,
+      columns: columns, cell: metrics.cell, gap: metrics.gap, bandGap: spacing?.bandGap, lead: spacing?.lead ?? 0,
       inset: spacing?.inset ?? 0, packed: packed, bandHeights: measured ? bandHeights : [:]
     ) { content() }
   }
@@ -268,8 +269,8 @@ public struct GridCards<Layout: GridHolder, Card: View, Menu: View, Actions: Vie
           RoundedRectangle(cornerRadius: Corner.large, style: .continuous).strokeBorder(.tint, lineWidth: 2)
         }
       }
-      .modifier(Jiggle(isOn: isEditing && !isLifted, phase: index.isMultiple(of: 2)))
-      .gesture(HoldTracker(hold: Approved.Search.hold, slop: Approved.Search.slop, isEnabled: isEditing) { phase, at in
+      .modifier(Jiggle(isOn: isEditing && !isLifted, phase: index.isMultiple(of: 2), feel: metrics.feel))
+      .gesture(HoldTracker(hold: metrics.feel.hold, slop: metrics.feel.slop, isEnabled: isEditing) { phase, at in
         lifting(entry.id, phase, at)
       })
       .contextMenu {
@@ -301,11 +302,11 @@ public struct GridCards<Layout: GridHolder, Card: View, Menu: View, Actions: Vie
   /// A widget's − or its handle, at its corner, jiggling with it.
   @ViewBuilder private func badge(_ entry: GridEntry<ID>, _ index: Int, isHandle: Bool) -> some View {
     let widget = entry.id.grid, isLifted = gestures.lift?.id == entry.id
-    let offset = Approved.Search.badgeTouch / 2 - GridBadge.inside
+    let offset = metrics.feel.badgeTouch / 2 - GridBadge.inside
     let said = name?(entry.id) ?? words.name(widget.name, tr)
     // The widget's bottom-right corner, in the handle's coordinates; a band's handle hangs below it, so the band stands that
     // much higher.
-    let corner = Approved.Search.badgeTouch - offset
+    let corner = metrics.feel.badgeTouch - offset
     let drop = isBand(entry.id) && isHandle ? spacing?.bandHandleDrop ?? 0 : 0
     GeometryReader { box in
       Color.clear
@@ -314,9 +315,10 @@ public struct GridCards<Layout: GridHolder, Card: View, Menu: View, Actions: Vie
             EmptyView()
           } else if isHandle {
             if widget.sizes.count > 1 {
-              EditBadge(isHandle: true)
+              EditBadge(isHandle: true, feel: metrics.feel)
                 .contentShape(HandleShape(widget: CGRect(
-                  x: corner - box.size.width, y: corner - drop - box.size.height, width: box.size.width, height: box.size.height)))
+                  x: corner - box.size.width, y: corner - drop - box.size.height, width: box.size.width, height: box.size.height),
+                  metrics: metrics))
                 .offset(x: offset, y: offset)
                 // On the iPad, a view whose only gesture is a UIKit recognizer does not get the touch: SwiftUI never makes the
                 // handle's recognizer, and the touch goes to what lies under it (the card, or a neighbour's −). A gesture of
@@ -344,7 +346,7 @@ public struct GridCards<Layout: GridHolder, Card: View, Menu: View, Actions: Vie
               Haptics.shared.play(.tick)
               withAnimation(policy.move(Motion.snappy)) { remove(entry.id) }
             } label: {
-              EditBadge(isHandle: false)
+              EditBadge(isHandle: false, feel: metrics.feel)
             }
             .buttonStyle(.plain)
             .offset(x: -offset, y: -offset)
@@ -357,7 +359,7 @@ public struct GridCards<Layout: GridHolder, Card: View, Menu: View, Actions: Vie
       .padding(.horizontal, isBand(entry.id) ? spacing?.bandBadgeInset ?? 0 : 0)
       .padding(.top, isBand(entry.id) && !isHandle ? spacing?.bandBadgeDrop ?? 0 : 0)
       .offset(y: isBand(entry.id) && isHandle ? spacing?.bandHandleDrop ?? 0 : 0)
-      .modifier(Jiggle(isOn: isEditing && !isLifted, phase: index.isMultiple(of: 2)))
+      .modifier(Jiggle(isOn: isEditing && !isLifted, phase: index.isMultiple(of: 2), feel: metrics.feel))
   }
 
   private func remove(_ id: ID) {
@@ -506,8 +508,8 @@ public struct GridLifted<ID: GridID, Card: View>: View {
     if let lift = gestures.lift, let entry = lift.order.first(where: { $0.id == lift.id }), let card = card(entry) {
       card
         .frame(width: lift.size.width, height: lift.size.height)
-        .scaleEffect(lift.landing ? 1 : Approved.Search.lift)
-        .rotationEffect(.degrees(lift.landing || policy.reduced ? 0 : Approved.Search.liftTilt))
+        .scaleEffect(lift.landing ? 1 : gestures.metrics.feel.lift)
+        .rotationEffect(.degrees(lift.landing || policy.reduced ? 0 : gestures.metrics.feel.liftTilt))
         .shadow(color: .black.opacity(lift.landing ? 0 : 0.28), radius: 18, y: 10)
         .offset(x: lift.finger.x - lift.grab.x - gestures.scrollFrame.minX, y: lift.finger.y - lift.grab.y - gestures.scrollFrame.minY)
         .allowsHitTesting(false)
@@ -533,7 +535,7 @@ public struct GridSizeLabel<ID: GridID>: View {
     if let size = gestures.sizeLabel {
       Text(size.label(columns: columns, words, tr))
         .hintCapsule()
-        .padding(.bottom, Approved.Search.bottom + 26)
+        .padding(.bottom, gestures.metrics.feel.labelBottom)
         .transition(.opacity)
         .accessibilityIdentifier("\(words.page)-size-label")
     }
