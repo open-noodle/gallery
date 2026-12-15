@@ -7,7 +7,7 @@ import Testing
 /// The widgets' shared fixtures (`gallery-android/fixtures/widgets`): source identities, what may be shown, the shelf as a widget
 /// reads it, and the timelines it makes. Formats: that folder's README, "Widgets".
 struct WidgetFixtureTests {
-  static let files = ["identities", "rules", "shelf", "plans", "frame", "memories", "pulse"]
+  static let files = ["identities", "rules", "shelf", "plans", "frame", "memories", "pulse", "backup"]
 
   struct Replay: @unchecked Sendable, CustomTestStringConvertible {
     let suite: Fixtures.Suite
@@ -102,6 +102,13 @@ struct WidgetFixtureTests {
           now: date(input["now"])
         )
         return Self.pulse(plan)
+      }
+    case "backup":
+      return try withShelf(input) { contents in
+        let progress = try (input["progress"] as? [String: Any]).map {
+          try JSONDecoder().decode(UploadProgress.self, from: JSONSerialization.data(withJSONObject: $0))
+        }
+        return Self.backup(WidgetPlanner.backup(shelf: contents, progress: progress, family: input["family"] as! String, now: date(input["now"])))
       }
     case "step":
       let state = widgetState(input["state"]).stepped(
@@ -295,6 +302,28 @@ struct WidgetFixtureTests {
     case .never: "never"
     case let .after(date): "after \(Int64((date.timeIntervalSince1970 * 1000).rounded()))"
     }
+  }
+
+  static func backup(_ plan: BackupPlan) -> [String: Any] {
+    var out: [String: Any] = ["reload": reload(plan.reload)]
+    out["link"] = plan.link?.path
+    if let message = plan.message {
+      out["message"] = message.rawValue
+      return out
+    }
+    out["state"] = plan.state
+    out["total"] = plan.total
+    out["done"] = plan.done
+    out["waiting"] = plan.waiting
+    out["time"] = plan.time
+    out["alert"] = plan.alert
+    out["percent"] = plan.percent
+    out["label"] = plan.label.map(said)
+    out["title"] = plan.title.map(said)
+    out["detail"] = plan.detail.map(said)
+    out["action"] = plan.action.map(said)
+    out["inline"] = plan.inline.map(said)
+    return out
   }
 
   static func pulse(_ plan: PulsePlan) -> [String: Any] {

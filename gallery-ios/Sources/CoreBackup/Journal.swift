@@ -285,6 +285,13 @@ public final class Journal: Sendable {
     try await file.read { try $0.query("\(acceptedColumns) WHERE account = ?1", $0.known(account), row: acceptedRow) }
   }
 
+  /// When the server last accepted an upload of the account, epoch milliseconds: the Backup widget's "Backed up 4 min ago".
+  public func lastAccepted(_ account: AccountKey) async throws -> Int64? {
+    try await file.read { sql in
+      try sql.single("SELECT max(accepted_at) FROM accepted WHERE account = ?1", try sql.known(account)) { $0.isNull(0) ? nil : $0.long(0) } ?? nil
+    }
+  }
+
   func accepted(_ account: AccountKey, _ sha1s: [Data]) async throws -> [Accepted?] {
     try await file.read { sql in
       let id = try sql.known(account)

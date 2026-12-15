@@ -5,6 +5,7 @@ import Foundation
 import Photos
 import ShareHandOver
 import Synchronization
+import WidgetKit
 
 /// Set once the system says the extension's time is over.
 final class StopFlag: Sendable {
@@ -21,6 +22,8 @@ struct UploadJobs {
   let grants: ShareGrants
   let identity: [(String, String)]
   let stop: StopFlag
+  /// The widgets' folder, for the Backup widget's count of what the server accepted since the app last wrote.
+  var widgets: URL?
   private let began = ContinuousClock.now
   /// The system gives an extension little time; what is left waits for its next call.
   private static let budget: Duration = .seconds(20)
@@ -35,10 +38,12 @@ struct UploadJobs {
       file: root.appendingPathComponent("share-grant.json"), vault: KeychainVault(service: "\(app).share", group: group)
     )
     let version = info["CFBundleShortVersionString"] as? String ?? "0"
-    return UploadJobs(
+    var jobs = UploadJobs(
       folder: UploadJobsFolder(root.appendingPathComponent("Upload")), grants: grants,
       identity: ClientIdentity(version: version, deviceModel: deviceModel).headers, stop: stop
     )
+    jobs.widgets = root.appendingPathComponent(UploadProgress.folderName, isDirectory: true)
+    return jobs
   }
 
   private static var deviceModel: String {
@@ -79,6 +84,8 @@ struct UploadJobs {
   // What finished
 
   private func finished(_ sender: Sender?) async throws {
+    var accepted = 0
+    defer { if accepted > 0 { WidgetCenter.shared.reloadTimelines(ofKind: Self.backupWidget) } }
     for job in Self.jobs(.acknowledge) {
       let record = JobRequest.jobId(job.destination).flatMap { folder.record($0) }
       let answer: UploadJobOutcome.Answer =
@@ -97,12 +104,29 @@ struct UploadJobs {
           // Written before the system may forget the job: a death in between writes it again.
           try folder.write(UploadJobOutcome(record: record, answer: answer, finishedAt: now))
           if let sender, sender.owns(record), case let .taken(id, _, _) = answer {
+            // A Live Photo's video comes first: the photo is the upload.
+            if !record.hasPhoto, noteAccepted() { accepted += 1 }
             if record.hasPhoto, let video = RemoteId(id) { try await photo(after: record, video, sender) }
             if record.sha1 == nil, sender.rules.fetchesFromCloud { try await fetch(record) }
           }
         }
       }
       try await Self.change { PHAssetResourceUploadJobChangeRequest(for: job)?.acknowledge() }
+    }
+  }
+
+  /// The Backup widget's kind (`WidgetKinds.backup`): its counts move with what is accepted here.
+  static let backupWidget = "backup"
+
+  /// Never the shelf, which is the app's; a file that cannot be written costs the widget a count, never the upload.
+  private func noteAccepted() -> Bool {
+    guard let widgets else { return false }
+    do {
+      try FileManager.default.createDirectory(at: widgets, withIntermediateDirectories: true)
+      try UploadProgress.note(now, in: widgets)
+      return true
+    } catch {
+      return false
     }
   }
 

@@ -23,9 +23,10 @@ export const WIDGET_KEYS = [
   'widget_photo_frame_title', 'widget_previous_photo',
   'widget_random_description_ios', 'widget_random_title_ios', 'widget_show_album_name_ios', 'widget_shuffle_photos',
   'widget_signed_out', 'widget_unreachable_ios',
-  // Space pulse: what the system reads (the gallery, the settings) and the messages.
+  // Space pulse and Backup: what the system reads (the gallery, the settings, the control) and the messages.
   'spaces_empty_title', 'widget_all_spaces', 'widget_photos_waiting', 'widget_pulse_description', 'widget_pulse_title',
-  'widget_space', 'widget_space_missing',
+  'widget_space', 'widget_space_missing', 'backup', 'widget_backup_description', 'widget_backup_now', 'widget_backup_open_app',
+  'widget_backup_title', 'widget_open_screen_ios',
 ];
 
 /** (file name, BCP-47 tag) of the locales the Flutter app offers, from its own list so the two stay equal. */

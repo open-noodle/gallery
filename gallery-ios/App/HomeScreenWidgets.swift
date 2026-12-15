@@ -30,6 +30,11 @@ final class HomeScreenWidgets: Sendable {
     var strings: Strings
     /// Space people's photos as the server listed them in a background run (`spacePersonPhotos`), by source identity.
     var spacePersonPhotos: [String: [RemoteId]] = [:]
+    /// This phone's backup, and when the server last accepted an upload of the account.
+    var backup: LiveValue<BackupStatus?>?
+    var lastUpload: (@Sendable (AccountKey) async -> Int64?)?
+    /// The backup's state and reason as last written, so that an upload's progress does not read the shelf.
+    var backupState: String?
   }
 
   private let keeper: ShelfKeeper
@@ -128,6 +133,70 @@ final class HomeScreenWidgets: Sendable {
         if await isDue() { await refresh() } else { await check(force: true) }
       }
     }
+  }
+
+  /// Backup's: the engine's status, written to the shelf with every write and at once when its state changes (the Backup
+  /// widget is reloaded only then: its counts move with the upload extension's own file).
+  func follow(backup status: LiveValue<BackupStatus?>, lastUpload: @escaping @Sendable (AccountKey) async -> Int64?) {
+    state.withLock { state in
+      state.backup = status
+      state.lastUpload = lastUpload
+    }
+    Task { [self] in
+      for await now in status.values() { await noteBackup(now) }
+    }
+  }
+
+  private func noteBackup(_ status: BackupStatus?) async {
+    guard case let .active(session) = sessions.state.value else { return }
+    let (strings, lastUpload) = state.withLock { ($0.strings, $0.lastUpload) }
+    let made = Self.shelfBackup(status, lastUpload: nil, strings)
+    let said = made.map { "\($0.state.name) \($0.reason ?? "")" }
+    let changed = state.withLock { state in
+      defer { state.backupState = said }
+      return state.backupState != said
+    }
+    guard changed else { return }
+    var backup = made
+    backup?.lastUploadAt = await lastUpload?(session.account)
+    let before = keeper.folder.shelf()
+    do {
+      if try await keeper.setBackup(backup) { reload(after: before) }
+    } catch {
+      log.error("widgets", "backup", error)
+    }
+  }
+
+  /// What the Backup widget shows of the engine's status (`specs/2026-12-15-native-widgets-design.md`, "4. Backup"). The
+  /// reason is said here, in the app's words, as the backup screen says it briefly.
+  static func shelfBackup(_ status: BackupStatus?, lastUpload: Int64?, _ strings: Strings) -> ShelfBackup? {
+    guard let status, let totals = status.totals else { return nil }
+    let done = min(totals.total, totals.backedUp + totals.inServerTrash + totals.confirming + totals.keptAsDuplicate + totals.keptOff)
+    var backup = ShelfBackup(total: totals.total, done: done, waiting: totals.waiting, state: .idle, lastUploadAt: lastUpload)
+    func stop(_ state: ShelfBackup.State, _ reason: String?) {
+      backup.state = state
+      backup.reason = reason
+    }
+    switch status.reason {
+    case .signedOut?, .signedOutByServer?: return nil
+    case .off?: stop(.off, nil)
+    case .noWiFi? where totals.waiting > 0: stop(.paused, strings(S.picture_cache_rest_network))
+    case .offline?: stop(.paused, strings(S.offline))
+    case .serverUnreachable?, .notThisServer?: stop(.failed, strings(S.server_offline))
+    case .serverTrouble?: stop(.failed, strings(S.backup_say_trouble))
+    case .quotaFull?: stop(.failed, strings(S.backup_say_quota, ["count": .number(totals.waiting)]))
+    case .deviceFull?: stop(.failed, strings(S.backup_say_device_full))
+    case .noPhotoAccess?: stop(.failed, strings(S.backup_detail_device_no_access))
+    case .cannotReadServer?: stop(.failed, strings(S.backup_say_cannot_read))
+    case .networkNotApproved?, .localNetworkNotAllowed?: stop(.failed, strings(S.backup_say_new_network))
+    default:
+      if case let .failed(count) = status.sentence {
+        stop(.failed, strings(S.backup_say_failed, ["count": .number(count)]))
+      } else {
+        backup.state = status.running.isEmpty ? .idle : .running
+      }
+    }
+    return backup
   }
 
   /// The language changed: captions are said again.
@@ -286,11 +355,13 @@ final class HomeScreenWidgets: Sendable {
 
   private func prepare(_ session: Session) async {
     let now = now
-    let (strings, listed) = state.withLock { state in
+    let (strings, listed, status, lastUpload) = state.withLock { state in
       state.triedAt = now
-      return (state.strings, state.spacePersonPhotos)
+      return (state.strings, state.spacePersonPhotos, state.backup?.value, state.lastUpload)
     }
-    let library = ShelfSource(session, photos, memories, loader, strings, listed: listed)
+    var backup = Self.shelfBackup(status, lastUpload: nil, strings)
+    if backup != nil { backup?.lastUploadAt = await lastUpload?(session.account) }
+    let library = ShelfSource(session, photos, memories, loader, strings, listed: listed, backup: backup)
     let before = keeper.folder.shelf()
     do {
       let outcome = try await sessions.run(session, work: { try await self.keeper.prepare(library) }) { prepared in
@@ -335,12 +406,14 @@ private final class ShelfSource: ShelfLibrary {
   private let facts = Mutex<[RemoteId: PhotoFacts]>([:])
   /// Space people's photos as the server listed them, by source identity.
   private let listed: [String: [RemoteId]]
+  private let backupNow: ShelfBackup?
 
   init(
     _ session: Session, _ photos: DatabaseWidgetPhotos, _ memories: any Memories, _ loader: ImageLoader, _ strings: Strings,
-    listed: [String: [RemoteId]] = [:]
+    listed: [String: [RemoteId]] = [:], backup: ShelfBackup? = nil
   ) {
     self.listed = listed
+    backupNow = backup
     self.session = session
     self.photos = photos
     self.memories = memories
@@ -400,6 +473,8 @@ private final class ShelfSource: ShelfLibrary {
     }
     return candidates(try await photos.random(pick, owner: session.account.userId, count: count))
   }
+
+  func backup() async throws -> ShelfBackup? { backupNow }
 
   /// Every Space the viewer is in, with its cover and newest photos.
   func pulse() async throws -> [ShelfPulseSpace] {
