@@ -142,7 +142,6 @@ public struct CollectionsContext: Sendable {
 /// The user's arrangement of the Collections page.
 public struct CollectionsLayout: GridHolder {
   public typealias ID = CollectionsWidgetID
-  public typealias Entry = GridStoredEntry
 
   public static let version = 1
 
@@ -171,15 +170,6 @@ public struct CollectionsLayout: GridHolder {
       hidden: catalogue.filter { $0.widget.introduced == .hidden }.map(\.id))
   }
 
-  /// Put in Hidden by their `introduced` rule when this was read: Hidden marks them "New".
-  public var isNew: Set<ID> { grid.isNew }
-  /// False: the stored text could not be read (damaged, or another `v`), and the untouched page stands in for it.
-  public var isReadable: Bool { grid.isReadable }
-  /// Changed by the user since it was read: only then is it written.
-  public var isEdited: Bool { grid.isEdited }
-  /// The text it was read from.
-  public var original: String? { grid.original }
-
   private mutating func noteTouched(was old: WidgetGridLayout<ID>) {
     for section in CollectionsSection.allCases where section.followsBar && !touched.contains(section.rawValue) {
       let id = section.rawValue
@@ -189,13 +179,6 @@ public struct CollectionsLayout: GridHolder {
   }
 
   // MARK: Reading and writing
-
-  private struct Stored: Codable {
-    let v: Int
-    let widgets: [Entry]
-    let hidden: [String]
-    let touched: [String]
-  }
 
   /// `libraryLayout` as `AppSettings` keeps it; nil while the user never arranged the page. `pins` are `libraryPins`' texts:
   /// a pin widget whose pin is not among them is left out here, and so dropped at the next write. Ids this app does not know
@@ -207,10 +190,10 @@ public struct CollectionsLayout: GridHolder {
     var isReadable = true
     var touched: [String] = []
     if let text {
-      if let stored = try? JSONDecoder().decode(Stored.self, from: Data(text.utf8)), stored.v == version {
+      if let stored = GridText.read(text, version: version, list: "touched") {
         layout.grid.widgets = stored.widgets
         layout.grid.hidden = stored.hidden
-        touched = stored.touched
+        touched = stored.list
       } else {
         isReadable = false
       }
@@ -229,20 +212,10 @@ public struct CollectionsLayout: GridHolder {
   /// The quick row's id before it became three sections.
   static let quick = "quick"
 
-  /// The text to store.
+  /// The text to store (`libraryLayout`; `toStore` is what it holds now).
   public var text: String {
-    let stored = Stored(v: Self.version, widgets: grid.widgets, hidden: grid.hidden, touched: touched)
-    return String(decoding: (try? Self.encoder.encode(stored)) ?? Data(), as: UTF8.self)
+    GridText(widgets: grid.widgets, hidden: grid.hidden, list: touched).write(version: Self.version, list: "touched")
   }
-
-  /// What `libraryLayout` holds now: the layout once the user changed it, the text it was read from until then.
-  public var toStore: String? { isEdited ? text : original }
-
-  private static let encoder: JSONEncoder = {
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-    return encoder
-  }()
 
   public func isSameArrangement(as other: CollectionsLayout) -> Bool {
     grid.widgets == other.grid.widgets && grid.hidden == other.grid.hidden && touched == other.touched

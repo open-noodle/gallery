@@ -62,6 +62,8 @@ public struct GridPosition: Hashable, Sendable {
 public protocol GridHolder: Hashable, Sendable {
   associatedtype ID: GridID
   var grid: WidgetGridLayout<ID> { get set }
+  /// The text to store (`GridText`).
+  var text: String { get }
   /// The page's first-run layout, keeping what a newer app stored.
   mutating func reset()
   /// Nothing the user arranged differs: the editor saves nothing then.
@@ -72,6 +74,20 @@ extension GridHolder {
   public func isSameArrangement(as other: Self) -> Bool {
     grid.widgets == other.grid.widgets && grid.hidden == other.grid.hidden
   }
+
+  /// Put in Hidden by their `introduced` rule when this was read: Hidden marks them "New".
+  public var isNew: Set<ID> { grid.isNew }
+  /// False: the stored text could not be read (damaged, or another `v`), and the first-run layout stands in for it.
+  public var isReadable: Bool { grid.isReadable }
+  /// Changed by the user since it was read: only then is it written (an unreadable text stays until an edit).
+  public var isEdited: Bool {
+    get { grid.isEdited }
+    set { grid.isEdited = newValue }
+  }
+  /// The text it was read from.
+  public var original: String? { grid.original }
+  /// What the page stores now: the layout once the user changed it, the text it was read from until then.
+  public var toStore: String? { isEdited ? text : original }
 }
 
 /// The grid's columns for a page's content.

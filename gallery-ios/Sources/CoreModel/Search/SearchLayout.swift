@@ -13,10 +13,6 @@ extension SearchWidget {
     GridWidget(sizes: sizes, defaultSize: defaultSize, introduced: introduced, name: name, icon: icon)
   }
 
-  /// The size a stored one is drawn at: itself where it is offered; otherwise the nearest offered size by the resize distance,
-  /// the default on a tie. A size this app does not know is drawn at the default.
-  public func drawnSize(_ stored: String) -> WidgetSize { grid.drawnSize(stored) }
-
   /// The same widget, introduced otherwise (for tests of the rule).
   func introduced(_ rule: Introduced) -> SearchWidget {
     var copy = self
@@ -46,18 +42,6 @@ public struct SearchLayout: GridHolder {
     set { grid.hidden = newValue }
   }
 
-  /// Put in Hidden by their `introduced` rule when this was read: Hidden marks them "New".
-  public var isNew: Set<SearchWidgetID> { grid.isNew }
-  /// False: the stored text could not be read (damaged, or another `v`), and the first-run layout stands in for it.
-  public var isReadable: Bool { grid.isReadable }
-  /// Changed by the user since it was read: only then is it written (an unreadable text stays until an edit).
-  public var isEdited: Bool {
-    get { grid.isEdited }
-    set { grid.isEdited = newValue }
-  }
-  /// The text it was read from.
-  public var original: String? { grid.original }
-
   public init(entries: [WidgetEntry], hidden: [SearchWidgetID] = [], quick: [SearchWidgetID] = []) {
     grid = WidgetGridLayout(entries: entries, hidden: hidden)
     self.quick = quick.map(\.rawValue)
@@ -68,23 +52,16 @@ public struct SearchLayout: GridHolder {
 
   // MARK: Reading and writing
 
-  private struct Stored: Codable {
-    let v: Int
-    let widgets: [Entry]
-    let hidden: [String]
-    let quick: [String]
-  }
-
   /// `searchLayout` as `AppSettings` keeps it; nil while the user never arranged anything. Ids this app does not know stay
   /// where they are, undrawn; ids of `catalogue` the text has in none of its lists are placed by their `introduced` rule.
   public static func read(_ text: String?, catalogue: [SearchWidget] = SearchWidget.all) -> SearchLayout {
     var layout = defaults
     var isReadable = true
     if let text {
-      if let stored = try? JSONDecoder().decode(Stored.self, from: Data(text.utf8)), stored.v == version {
+      if let stored = GridText.read(text, version: version, list: "quick") {
         layout.widgets = stored.widgets
         layout.hidden = stored.hidden
-        layout.quick = stored.quick
+        layout.quick = stored.list
       } else {
         isReadable = false
       }
@@ -94,20 +71,8 @@ public struct SearchLayout: GridHolder {
     return layout
   }
 
-  /// The text to store.
-  public var text: String {
-    let data = (try? Self.encoder.encode(Stored(v: Self.version, widgets: widgets, hidden: hidden, quick: quick))) ?? Data()
-    return String(decoding: data, as: UTF8.self)
-  }
-
-  /// What `searchLayout` holds now: the layout once the user changed it, the text it was read from until then.
-  public var toStore: String? { isEdited ? text : original }
-
-  private static let encoder: JSONEncoder = {
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-    return encoder
-  }()
+  /// The text to store (`searchLayout`; `toStore` is what it holds now).
+  public var text: String { GridText(widgets: widgets, hidden: hidden, list: quick).write(version: Self.version, list: "quick") }
 
   // MARK: What is drawn
 
@@ -128,9 +93,6 @@ public struct SearchLayout: GridHolder {
   public static func columns(width: Double, gap: Double, isLargeText: Bool) -> Int {
     GridColumns.columns(width: width, gap: gap, isLargeText: isLargeText)
   }
-
-  static var phonePitch: Double { GridColumns.phonePitch }
-  static var mostColumns: Int { GridColumns.mostColumns }
 
   // MARK: The packer
 
