@@ -80,6 +80,18 @@ public struct ShelfPerson: Sendable {
   }
 }
 
+/// Somebody of a birthdays list as the app found them: what the widget shows without the face, and the face's version (it changes
+/// with the picture).
+public struct ShelfBirthdayPerson: Sendable {
+  public var birthday: ShelfBirthday
+  public var faceVersion: Int64
+
+  public init(birthday: ShelfBirthday, faceVersion: Int64 = 0) {
+    self.birthday = birthday
+    self.faceVersion = faceVersion
+  }
+}
+
 /// What the app knows, for the shelf. Each answer is as the database has it at that moment.
 public protocol ShelfLibrary: Sendable {
   func albums() async throws -> [ShelfAlbum]
@@ -99,6 +111,9 @@ public protocol ShelfLibrary: Sendable {
   /// Somebody (a person or a Space person) for the person widget. Nil where no person widget is placed: nothing of it is written.
   /// By default nil.
   func person(_ key: ShelfKey) async throws -> ShelfPerson?
+  /// Everybody of a birthdays list (`birthdays` for the People list, `birthdays:space:<id>` for one Space's people) who has a birth
+  /// date. Nil where no Birthdays widget is placed: nothing of it is written. By default nil.
+  func birthdays(_ list: WidgetSource) async throws -> [ShelfBirthdayPerson]?
   /// Their face, decoded: the person's thumbnail, or for somebody of a Space the Space's, which asks for membership.
   func face(_ key: ShelfKey, side: Int) async throws -> CGImage
   /// Up to `count` photos at random: of the user's timeline, of its favorites, or of a collection.
@@ -120,6 +135,7 @@ extension ShelfLibrary {
   public func newest(_ key: ShelfKey, count: Int) async throws -> [ShelfCandidate]? { nil }
   public func person(_ key: ShelfKey) async throws -> ShelfPerson? { nil }
   public func face(_ key: ShelfKey, side: Int) async throws -> CGImage { throw ShelfError.noFace }
+  public func birthdays(_ list: WidgetSource) async throws -> [ShelfBirthdayPerson]? { nil }
 }
 
 /// What may be on a home screen, which anyone who picks up the phone sees: never a locked or hidden photo, nothing in the
@@ -153,16 +169,19 @@ public actor ShelfKeeper {
   public nonisolated let folder: ShelfFolder
   private let bounds: ShelfBounds
   private let now: @Sendable () -> Int64
+  /// Whose day it is: birthdays are ordered by the local calendar's days.
+  private let calendar: Calendar
   private var epoch = 0
   /// The session's write count, for what is asked elsewhere meanwhile.
   var epochNow: Int { epoch }
 
   public init(
-    _ folder: ShelfFolder, bounds: ShelfBounds = .standard,
+    _ folder: ShelfFolder, bounds: ShelfBounds = .standard, calendar: Calendar = .autoupdatingCurrent,
     now: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }
   ) {
     self.folder = folder
     self.bounds = bounds
+    self.calendar = calendar
     self.now = now
   }
 
@@ -177,7 +196,16 @@ public actor ShelfKeeper {
   /// Whether a collection a widget is set to has no photos prepared yet.
   public func isWaiting() -> Bool {
     guard let shelf = folder.shelf() else { return false }
-    return wanted(shelf.collections).contains { shelf[$0] == nil }
+    if wanted(shelf.collections).contains(where: { shelf[$0] == nil }) { return true }
+    // A Birthdays widget whose list is not written yet.
+    let at = now()
+    return folder.wishes().contains { source, asked in
+      guard at - asked < bounds.wishAge, case let .birthdays(whose) = source else { return false }
+      switch whose {
+      case nil, .favorites?: return shelf.birthdays[WidgetSource.birthdays(nil).identity] == nil
+      case let .space(id)?: return shelf.collection(.space(id)) != nil && shelf.birthdays[source.identity] == nil
+      }
+    }
   }
 
   public func prepare(_ library: some ShelfLibrary) async throws -> Prepared {
@@ -241,7 +269,69 @@ public actor ShelfKeeper {
     try await preparePulse(&shelf, wanted: wanted, library, before: before, epoch: epoch, bytes: &bytes)
     try await prepareMosaic(&shelf, wanted: wanted, library, before: before, epoch: epoch, bytes: &bytes)
     try await preparePeople(&shelf, wanted: wanted, library, before: before, epoch: epoch, bytes: &bytes)
+    try await prepareBirthdays(&shelf, library, before: before, epoch: epoch, bytes: &bytes)
     return Prepared(shelf: shelf, epoch: epoch)
+  }
+
+  /// The Birthdays widget's: each list a placed widget reads (everyone's, for everyone and favourites; a Space's own, while the
+  /// viewer is in it), when the library names it (one is placed). Up to `bounds.birthdays` people, the soonest by the local day
+  /// first, the first `bounds.birthdayFaces` with their faces. A list the server did not answer for stays as it was.
+  private func prepareBirthdays(
+    _ shelf: inout Shelf, _ library: some ShelfLibrary, before: Shelf?, epoch: Int, bytes: inout Int
+  ) async throws {
+    let at = now()
+    var lists: [(String, WidgetSource)] = []
+    for (source, asked) in folder.wishes().sorted(by: { $0.value > $1.value }) where at - asked < bounds.wishAge {
+      guard case let .birthdays(whose) = source else { continue }
+      let list: WidgetSource
+      switch whose {
+      case nil, .favorites?: list = .birthdays(nil)
+      case let .space(id)?:
+        guard shelf.collection(.space(id)) != nil else { continue }
+        list = source
+      }
+      if !lists.contains(where: { $0.0 == list.identity }) { lists.append((list.identity, list)) }
+    }
+    let today = calendar.startOfDay(for: Date(timeIntervalSince1970: Double(at) / 1000))
+    for (name, list) in lists.prefix(bounds.albums) {
+      try Task.checkCancellation()
+      let found: [ShelfBirthdayPerson]?
+      do {
+        found = try await library.birthdays(list)
+      } catch is CancellationError {
+        throw CancellationError()
+      } catch {
+        // Kept as it was, as far as its faces are still there.
+        if let old = before?.birthdays[name] {
+          shelf.birthdays[name] = old.map { one in
+            var one = one
+            one.face = one.face.flatMap { folder.has($0) ? $0 : nil }
+            return one
+          }
+        }
+        continue
+      }
+      guard let found else { continue }
+      let dated = found.compactMap { one -> (ShelfBirthdayPerson, Int)? in
+        guard let next = PersonBirthday.next(one.birthday.birthDate, now: today, calendar: calendar) else { return nil }
+        return (one, next.days)
+      }.sorted { a, b in a.1 != b.1 ? a.1 < b.1 : a.0.birthday.identity < b.0.birthday.identity }.prefix(bounds.birthdays)
+      let old = Dictionary((before?.birthdays[name] ?? []).map { ($0.identity, $0.face) }, uniquingKeysWith: { a, _ in a })
+      var people: [ShelfBirthday] = []
+      for (at, (one, _)) in dated.enumerated() {
+        var birthday = one.birthday
+        birthday.name = String(birthday.name.prefix(bounds.nameLength))
+        birthday.spaceName = birthday.spaceName.map { String($0.prefix(bounds.nameLength)) }
+        birthday.face = nil
+        if at < bounds.birthdayFaces, let key = ShelfKey(name: birthday.identity) {
+          birthday.face = try await putFace(key, version: one.faceVersion, library, epoch: epoch, budget: bounds.bytes - bytes)
+            ?? old[birthday.identity].flatMap { $0.flatMap { folder.has($0) ? $0 : nil } }
+          if let face = birthday.face { bytes += folder.size(face) }
+        }
+        people.append(birthday)
+      }
+      shelf.birthdays[name] = people
+    }
   }
 
   /// The mosaic's: the newest of each album or Space a widget is set to, when the library names them (a mosaic is placed), up to
@@ -445,6 +535,22 @@ public actor ShelfKeeper {
         shelf.facts[name] = nil
       }
       changed = true
+    }
+    // A Space left: its birthdays list, and its people on everyone's.
+    for (name, people) in shelf.birthdays {
+      if case let .birthdays(.space(id)?) = WidgetSource(identity: name), !listed.contains(WidgetSource.space(id).identity) {
+        shelf.birthdays[name] = nil
+        changed = true
+        continue
+      }
+      let kept = people.filter { one in
+        guard case let .spacePerson(space, _) = WidgetSource(identity: one.identity) else { return true }
+        return listed.contains(WidgetSource.space(space).identity)
+      }
+      if kept.count != people.count {
+        shelf.birthdays[name] = kept
+        changed = true
+      }
     }
     // The pictures Space pulse shows of a Space.
     for (name, facts) in shelf.facts where !facts.photos.isEmpty {

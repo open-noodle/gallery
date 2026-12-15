@@ -44,6 +44,10 @@ final class FakeLibrary: ShelfLibrary {
     /// The faces fetched, by source identity, and those that fail.
     var faces: [String] = []
     var failingFaces: Set<String> = []
+    /// Birthdays lists by identity; nil where no Birthdays widget is placed. Those that fail, and those asked for.
+    var birthdays: [String: [ShelfBirthdayPerson]] = [:]
+    var failingBirthdays: Set<String> = []
+    var birthdaysAsked: [String] = []
     /// As they are now, for a recheck.
     var now: [RemoteId: ShelfCandidate] = [:]
     /// Of a collection, by its set's name.
@@ -114,6 +118,15 @@ final class FakeLibrary: ShelfLibrary {
   }
 
   var faces: [String] { state.withLock { $0.faces } }
+
+  func birthdays(_ list: WidgetSource) async throws -> [ShelfBirthdayPerson]? {
+    let (found, fails) = state.withLock { state in
+      state.birthdaysAsked.append(list.identity)
+      return (state.birthdays[list.identity], state.failingBirthdays.contains(list.identity))
+    }
+    if fails { throw URLError(.cannotConnectToHost) }
+    return found
+  }
 
   func random(_ key: ShelfKey, count: Int) async throws -> [ShelfCandidate] {
     state.withLock { Array(($0.sets[key.name] ?? []).prefix(count)) }

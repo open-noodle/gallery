@@ -225,6 +225,8 @@ final class HomeScreenWidgets: Sendable {
     }
     // A Space person's photos, for a photo frame or a person widget set to them.
     if !kinds.isDisjoint(with: [WidgetKinds.random, WidgetKinds.person]), await fetchSpacePeoplesPhotos() { fetched = true }
+    // Birthdays are the People list's, asked again at each run while a Birthdays widget is placed (the write asks it).
+    if kinds.contains(WidgetKinds.birthdays) { fetched = true }
     let due = await isDue()
     if fetched || due { await refresh() } else { await check(force: true) }
   }
@@ -361,7 +363,10 @@ final class HomeScreenWidgets: Sendable {
     }
     var backup = Self.shelfBackup(status, lastUpload: nil, strings)
     if backup != nil { backup?.lastUploadAt = await lastUpload?(session.account) }
-    let library = ShelfSource(session, photos, memories, loader, strings, listed: listed, backup: backup, kinds: await placedKinds())
+    let library = ShelfSource(
+      session, photos, memories, loader, strings, listed: listed, backup: backup, kinds: await placedKinds(),
+      people: PeopleCalls(ApiCaller(transport(session)))
+    )
     let before = keeper.folder.shelf()
     do {
       let outcome = try await sessions.run(session, work: { try await self.keeper.prepare(library) }) { prepared in
@@ -409,13 +414,16 @@ private final class ShelfSource: ShelfLibrary {
   private let backupNow: ShelfBackup?
   /// The kinds of the widgets placed: a mosaic's newest and a person's facts are fetched only while one is.
   private let kinds: Set<String>
-  /// Each person's face version, as `person` read it, so that the face fetched is the one of that version.
+  /// Each person's face version, as `person` or `birthdays` read it, so that the face fetched is the one of that version.
   private let faceVersions = Mutex<[String: Int64]>([:])
+  /// The server's people, for the Birthdays widget's lists; nil where none is asked (a sweep).
+  private let people: (any PeopleServer)?
 
   init(
     _ session: Session, _ photos: DatabaseWidgetPhotos, _ memories: any Memories, _ loader: ImageLoader, _ strings: Strings,
-    listed: [String: [RemoteId]] = [:], backup: ShelfBackup? = nil, kinds: Set<String> = []
+    listed: [String: [RemoteId]] = [:], backup: ShelfBackup? = nil, kinds: Set<String> = [], people: (any PeopleServer)? = nil
   ) {
+    self.people = people
     self.listed = listed
     self.kinds = kinds
     backupNow = backup
@@ -511,6 +519,40 @@ private final class ShelfSource: ShelfLibrary {
     faceVersions.withLock { $0[key.name] = found.updatedAt }
     let facts = ShelfFacts(name: found.name, count: found.count, birthDate: found.birthDate, addedThisWeek: found.addedThisWeek)
     return ShelfPerson(facts: facts, recent: candidates(found.recent), faceVersion: found.updatedAt)
+  }
+
+  /// A Birthdays widget's list, while one is placed: the People list (`GET /people?withSharedSpaces=true&withHidden=false`, the
+  /// viewer's own people and pets and those of Spaces shown in the timeline, as the People page has them), or one Space's people.
+  /// Only the named with a birth date; a Space person carries their Space's name.
+  func birthdays(_ list: WidgetSource) async throws -> [ShelfBirthdayPerson]? {
+    guard kinds.contains(WidgetKinds.birthdays), let people else { return nil }
+    let found: [Person]
+    switch list {
+    case .birthdays(nil): found = try await people.everybody(.all)
+    case let .birthdays(.space(id)?): found = try await people.people(of: id, .all)
+    default: return nil
+    }
+    let spaces = try await photos.spaces(of: session.account.userId)
+    let names = Dictionary(spaces.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+    return found.compactMap { person in
+      guard person.hasName, let birth = person.birthDate else { return nil }
+      let key: ShelfKey = person.ref.space.map { .spacePerson(space: $0, person: person.ref.id) } ?? .person(person.ref.id)
+      let version = Self.version(person.updatedAt)
+      faceVersions.withLock { $0[key.name] = version }
+      let birthday = ShelfBirthday(
+        identity: key.name, name: person.name, birthDate: birth.wire, spaceName: person.ref.space.flatMap { names[$0] },
+        isPet: person.isPet ? true : nil, isFavorite: person.isFavorite ? true : nil
+      )
+      return ShelfBirthdayPerson(birthday: birthday, faceVersion: version)
+    }
+  }
+
+  /// The server's `updatedAt` in epoch milliseconds, the face's version; 0 where it says none.
+  static func version(_ updatedAt: String?) -> Int64 {
+    guard let updatedAt else { return 0 }
+    let date = (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(updatedAt))
+      ?? (try? Date.ISO8601FormatStyle().parse(updatedAt))
+    return date.map { Int64($0.timeIntervalSince1970 * 1000) } ?? 0
   }
 
   /// Their face as the People page draws it: somebody of a Space from the Space's endpoint, which asks for membership.

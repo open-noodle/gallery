@@ -41,7 +41,9 @@ public enum DeepLinkParser {
     case "album": return id.map { .album($0) }
     case "space": return id.map { .space($0) }
     // Somebody of a Space has an id of the Space's: with a space that is no id, nothing opens rather than someone else.
+    // Without an id, the People page (the Birthdays widget's); with one that is no id, nothing.
     case "people":
+      if query["id"] == nil, query["space"] == nil { return .people() }
       guard let id else { return nil }
       guard let space = query["space"] else { return .person(id) }
       return RemoteId(space).map { .spacePerson(id, space: $0) }

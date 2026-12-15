@@ -54,12 +54,14 @@ struct DeepLinkTests {
     ("ASSET?id=\(text)", .asset(id)), ("asset?x=1&id=\(text)", .asset(id)), ("asset", nil), ("asset?id=", nil),
     ("asset?id=abc", nil), ("asset?id=abc&id=\(text)", .asset(id)), ("asset/\(text)", nil),
     ("album?id=\(text)", .album(id)), ("album", nil), ("space?id=\(text)", .space(id)), ("space?id=1", nil),
-    ("people?id=\(text)", .person(id)), ("people", nil), ("activity?albumId=\(text)", .albumActivity(id)),
+    ("people?id=\(text)", .person(id)), ("people?id=abc", nil), ("people?id=", nil), ("activity?albumId=\(text)", .albumActivity(id)),
     ("activity?id=\(text)", nil), ("", nil), ("settings", nil), ("oauth-callback?code=1", nil),
     // The widgets' links (`specs/2026-12-15-native-widgets-design.md`, "Deep links").
     ("backup", .backup), ("cleanup", .cleanup), ("search", .search), ("spaces", .spaces), ("BACKUP?x=1", .backup),
     // The Backup widget's and control's Back up now.
     ("backup?now=1", .backUpNow), ("backup?now=0", .backup),
+    // The Birthdays widget's background: the People page.
+    ("people", .people()),
     ("people?id=\(text)&space=\(other)", .spacePerson(id, space: otherId)), ("people?space=\(other)", nil),
     ("people?id=\(text)&space=bad", nil),
     ("asset?id=\(text)&in=album:\(other)", .asset(id, within: .album(otherId))),
