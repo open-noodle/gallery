@@ -169,6 +169,14 @@ describe(MemoryRepository.name, () => {
       expect(last().parameters).toEqual(expect.arrayContaining([250, 500]));
     });
 
+    it('breaks date ties by id, so consecutive pages never repeat or skip a memory', async () => {
+      const { sut, last } = recordingRepository();
+
+      await sut.searchAccessible(userId, { size: 48, page: 2, order: AssetOrderWithRandom.Desc });
+
+      expect(last().sql).toMatch(/order by "showAt" desc nulls last, "memoryAt" desc, "memory"\."id" desc/);
+    });
+
     it('does not offset without a page size to offset by', async () => {
       const { sut, last } = recordingRepository();
 
@@ -177,7 +185,8 @@ describe(MemoryRepository.name, () => {
       expect(last().sql).not.toContain('offset');
     });
 
-    it('orders exactly like upstream search: showAt first, nulls last', async () => {
+    // Upstream's order, then `id` as a tiebreak so paging is stable; nothing else may differ.
+    it('orders like upstream search: showAt first, nulls last, then the id tiebreak', async () => {
       const { sut, last } = recordingRepository();
 
       await sut.searchAccessible(userId, { order: AssetOrderWithRandom.Desc });
@@ -186,11 +195,11 @@ describe(MemoryRepository.name, () => {
       await sut.search(userId, { order: AssetOrderWithRandom.Desc });
       const upstream = last().sql.slice(last().sql.lastIndexOf('order by'));
 
-      expect(accessible).toBe(upstream);
+      expect(accessible).toBe(`${upstream}, "memory"."id" desc`);
       expect(accessible).toContain('order by "showAt" desc nulls last, "memoryAt" desc');
     });
 
-    it('orders ascending when asked, still matching upstream search', async () => {
+    it('orders ascending when asked, still upstream search plus the id tiebreak', async () => {
       const { sut, last } = recordingRepository();
 
       await sut.searchAccessible(userId, { order: AssetOrderWithRandom.Asc });
@@ -199,7 +208,7 @@ describe(MemoryRepository.name, () => {
       await sut.search(userId, { order: AssetOrderWithRandom.Asc });
       const upstream = last().sql.slice(last().sql.lastIndexOf('order by'));
 
-      expect(accessible).toBe(upstream);
+      expect(accessible).toBe(`${upstream}, "memory"."id" asc`);
       expect(accessible).toContain('order by "showAt" asc nulls last, "memoryAt" asc');
     });
   });

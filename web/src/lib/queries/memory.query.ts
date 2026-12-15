@@ -1,3 +1,4 @@
+import { updateCachedMemoryPages } from '#lib/gallery/queries/memory-pages.query.ts';
 import { asMutation, queryClient } from '#lib/queries/client.ts';
 import { QueryKeys } from '#lib/queries/query-keys.ts';
 import {
@@ -67,8 +68,10 @@ export const removeMemoryAssetsMutation = () =>
     },
   });
 
-export const updateCachedMemories = (update: (memories: MemoryResponseDto[]) => MemoryResponseDto[]) =>
+export const updateCachedMemories = (update: (memories: MemoryResponseDto[]) => MemoryResponseDto[]) => {
   queryClient.setQueriesData<MemoryResponseDto[]>(
     { queryKey: QueryKeys.memories(), predicate: ({ state }) => Array.isArray(state.data) },
     (memories) => memories && update(memories),
   );
+  updateCachedMemoryPages(update);
+};

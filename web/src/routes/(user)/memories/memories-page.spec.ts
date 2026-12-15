@@ -1,6 +1,7 @@
 import TestWrapper from '#lib/gallery/components/query-test-wrapper.svelte';
+import { memoryPagesQuery } from '#lib/gallery/queries/memory-pages.query.ts';
 import { queryClient } from '#lib/queries/client.ts';
-import { memoriesStatisticsQuery, searchMemoriesQuery } from '#lib/queries/memory.query.ts';
+import { memoriesStatisticsQuery } from '#lib/queries/memory.query.ts';
 import { factory } from '#test/unit/factories.ts';
 import { MemoryType, type MemoryResponseDto } from '@immich/sdk';
 import type { Component } from 'svelte';
@@ -54,7 +55,10 @@ function memory(overrides: Partial<MemoryResponseDto> = {}): MemoryResponseDto {
 }
 
 function renderPage(memories: MemoryResponseDto[]) {
-  queryClient.setQueryData(searchMemoriesQuery(mockMemoryManager.filters).queryKey, memories);
+  queryClient.setQueryData(memoryPagesQuery(mockMemoryManager.filters).queryKey, {
+    pages: [{ memories, total: memories.length }],
+    pageParams: [1],
+  });
   queryClient.setQueryData(memoriesStatisticsQuery(mockMemoryManager.filters).queryKey, { total: memories.length });
 
   const props = { data: { meta: { title: 'Memories' } } };
