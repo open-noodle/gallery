@@ -32,28 +32,9 @@ public enum SearchWidgetID: String, CaseIterable, Codable, Sendable {
   }
 }
 
-/// A closed set: a new size would touch the resizer, the size labels and the reflow.
-public enum WidgetSize: String, CaseIterable, Codable, Sendable {
-  case tile, strip, small, row, medium, large
-
-  /// Of the 4-column grid.
-  public var columns: Int {
-    switch self {
-    case .tile: 1
-    case .strip, .small: 2
-    case .row, .medium, .large: 4
-    }
-  }
-
-  public var rows: Int {
-    switch self {
-    case .tile, .strip, .row: 1
-    case .small, .medium: 2
-    case .large: 4
-    }
-  }
-
-  public var area: Int { columns * rows }
+extension SearchWidgetID: GridID {
+  /// Its layout facts: every Filters widget is cells at every size.
+  public var grid: GridWidget { descriptor.grid }
 }
 
 /// What a widget, an option or a token says, for the screen to put in words. The model has no strings.
@@ -119,7 +100,7 @@ public struct SearchWidget: Sendable {
   public enum Options: Sendable { case none, fixed, server }
 
   /// Where a widget this app has not seen in `searchLayout` goes.
-  public enum Introduced: Sendable { case shown, hidden }
+  public typealias Introduced = GridWidget.Introduced
 
   /// Sizes with a view of the widget's own; every other size draws the generic content.
   public enum Content: Hashable, Sendable {
@@ -346,14 +327,7 @@ public struct TypedOption: Sendable {
 }
 
 /// What the catalogue starts with and Reset brings back.
-public struct WidgetEntry: Hashable, Codable, Sendable {
-  public let id: SearchWidgetID
-  public let size: WidgetSize
-  public init(_ id: SearchWidgetID, _ size: WidgetSize) {
-    self.id = id
-    self.size = size
-  }
-}
+public typealias WidgetEntry = GridEntry<SearchWidgetID>
 
 extension SearchWidget {
   public static var all: [SearchWidget] { SearchWidgetID.allCases.map(\.descriptor) }
