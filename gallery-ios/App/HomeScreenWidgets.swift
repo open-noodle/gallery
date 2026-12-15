@@ -223,7 +223,8 @@ final class HomeScreenWidgets: Sendable {
       await refreshSpaces()
       fetched = true
     }
-    if kinds.contains(WidgetKinds.random), await fetchSpacePeoplesPhotos() { fetched = true }
+    // A Space person's photos, for a photo frame or a person widget set to them.
+    if !kinds.isDisjoint(with: [WidgetKinds.random, WidgetKinds.person]), await fetchSpacePeoplesPhotos() { fetched = true }
     let due = await isDue()
     if fetched || due { await refresh() } else { await check(force: true) }
   }
@@ -406,8 +407,10 @@ private final class ShelfSource: ShelfLibrary {
   /// Space people's photos as the server listed them, by source identity.
   private let listed: [String: [RemoteId]]
   private let backupNow: ShelfBackup?
-  /// The kinds of the widgets placed: a mosaic's newest are fetched only while one is.
+  /// The kinds of the widgets placed: a mosaic's newest and a person's facts are fetched only while one is.
   private let kinds: Set<String>
+  /// Each person's face version, as `person` read it, so that the face fetched is the one of that version.
+  private let faceVersions = Mutex<[String: Int64]>([:])
 
   init(
     _ session: Session, _ photos: DatabaseWidgetPhotos, _ memories: any Memories, _ loader: ImageLoader, _ strings: Strings,
@@ -490,6 +493,36 @@ private final class ShelfSource: ShelfLibrary {
     case let .space(id): return candidates(try await photos.newest(.space(id), owner: session.account.userId, count: count))
     default: return nil
     }
+  }
+
+  /// Somebody a person widget is set to, while one is placed: as the People page shows them, and for somebody of a Space their
+  /// photos as the server listed them where it did.
+  func person(_ key: ShelfKey) async throws -> ShelfPerson? {
+    guard kinds.contains(WidgetKinds.person) else { return nil }
+    let pick: DatabaseWidgetPhotos.Pick
+    switch key {
+    case let .person(id): pick = .person(id)
+    case let .spacePerson(space, person): pick = .spacePerson(space: space, person: person)
+    default: return nil
+    }
+    let since = Int64(Date().timeIntervalSince1970 * 1000) - 7 * 86_400_000
+    guard let found = try await photos.personFacts(pick, viewer: session.account.userId, since: since, listed: listed[key.source.identity])
+    else { return nil }
+    faceVersions.withLock { $0[key.name] = found.updatedAt }
+    let facts = ShelfFacts(name: found.name, count: found.count, birthDate: found.birthDate, addedThisWeek: found.addedThisWeek)
+    return ShelfPerson(facts: facts, recent: candidates(found.recent), faceVersion: found.updatedAt)
+  }
+
+  /// Their face as the People page draws it: somebody of a Space from the Space's endpoint, which asks for membership.
+  func face(_ key: ShelfKey, side: Int) async throws -> CGImage {
+    let version = faceVersions.withLock { $0[key.name] }
+    let subject: ImageSubject
+    switch key {
+    case let .person(id): subject = .face(id, updatedAt: version)
+    case let .spacePerson(space, person): subject = .face(person, space: space, updatedAt: version)
+    default: throw ImageError.missing
+    }
+    return try await loader.load(ImageRequest(subject, .cell, side: side)).image
   }
 
   /// Every Space the viewer is in, with its cover and newest photos.

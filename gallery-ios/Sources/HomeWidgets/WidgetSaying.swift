@@ -11,6 +11,8 @@ public struct WidgetSaying: Hashable, Sendable {
     case time(Int64)
     /// Epoch milliseconds, said as the day it fell on (`WidgetDay`).
     case day(Int64)
+    /// Epoch milliseconds of the start of a day, said as its weekday.
+    case weekday(Int64)
   }
 
   /// Nil for one the app said.

@@ -7,7 +7,7 @@ import Testing
 /// The widgets' shared fixtures (`gallery-android/fixtures/widgets`): source identities, what may be shown, the shelf as a widget
 /// reads it, and the timelines it makes. Formats: that folder's README, "Widgets".
 struct WidgetFixtureTests {
-  static let files = ["identities", "rules", "shelf", "plans", "frame", "memories", "pulse", "backup", "mosaic"]
+  static let files = ["identities", "rules", "shelf", "plans", "frame", "memories", "pulse", "backup", "mosaic", "person"]
 
   struct Replay: @unchecked Sendable, CustomTestStringConvertible {
     let suite: Fixtures.Suite
@@ -108,6 +108,15 @@ struct WidgetFixtureTests {
         Self.mosaic(WidgetPlanner.mosaic(
           (input["choice"] as? String).map(WidgetSource.init(identity:)), family: input["family"] as! String, shelf: contents,
           now: date(input["now"])
+        ))
+      }
+    case "person":
+      return try withShelf(input) { contents in
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: input["zone"] as! String)!
+        return Self.person(WidgetPlanner.person(
+          (input["choice"] as? String).map(WidgetSource.init(identity:)), family: input["family"] as! String, shelf: contents,
+          now: date(input["now"]), calendar: calendar
         ))
       }
     case "backup":
@@ -298,6 +307,7 @@ struct WidgetFixtureTests {
         case let .text(t): t
         case let .time(at): ["at": at]
         case let .day(at): ["day": at]
+        case let .weekday(at): ["weekday": at]
         }
       }
     }
@@ -392,6 +402,31 @@ struct WidgetFixtureTests {
       one["link"] = cell.link?.path
       return one
     }
+    return out
+  }
+
+  static func person(_ plan: PersonPlan) -> [String: Any] {
+    var out: [String: Any] = ["reload": reload(plan.reload)]
+    out["wish"] = plan.wish?.identity
+    if let message = plan.message {
+      out["message"] = message.rawValue
+      return out
+    }
+    out["name"] = plan.name
+    out["link"] = plan.link?.path
+    out["face"] = plan.face
+    out["backdrop"] = plan.backdrop?.id.description
+    if !plan.photos.isEmpty { out["photos"] = plan.photos.map(\.id.description) }
+    out["countText"] = plan.countText.map(said)
+    out["newText"] = plan.newText.map(said)
+    if let birthday = plan.birthday {
+      var one: [String: Any] = [:]
+      one["title"] = birthday.title.map(said)
+      one["when"] = birthday.when.map(said)
+      one["line"] = birthday.line.map(said)
+      out["birthday"] = one
+    }
+    out["next"] = plan.next.map { Int64(($0.timeIntervalSince1970 * 1000).rounded()) }
     return out
   }
 

@@ -227,6 +227,56 @@ struct WidgetQueriesTests {
     }
   }
 
+  /// The person widget's facts: the name, the birth date, how many photos the People page shows of them, how many of those were
+  /// uploaded since a time, and the newest four still images by date taken; a Space person's count is the server's, their photos
+  /// those in the Space (or those the server listed), and an alias wins over the name. Hidden people, others' people and Space
+  /// people of a Space left have none.
+  @Test func aPersonsFactsAreWhatThePeoplePageShows() async throws {
+    try await world { w in
+      let viewer = w.id("viewer"), since = millis("2024-03-01T00:00:00Z")
+      try await w.upsert(.person, w.id("Mia"), 0, 5, viewer, "Mia", nil, false, false, nil, millis("2023-01-09T00:00:00Z"))
+      try await w.upsert(.person, w.id("Hidden"), 0, 0, viewer, "Hidden", nil, false, true, nil, nil)
+      try await w.upsert(.person, w.id("Theirs"), 0, 0, w.id("other"), "Theirs", nil, false, false, nil, nil)
+      // Taken in this order; the last two uploaded this week.
+      for (n, taken) in ["2020-01-01", "2021-01-01", "2022-01-01", "2023-01-01", "2024-01-01"].enumerated() {
+        var row = w.row("mia \(n)", at: "\(taken)T12:00:00Z")
+        row.uploadedAt = millis(n >= 3 ? "2024-03-02T12:00:00Z" : "2024-01-02T12:00:00Z")
+        try await w.put(row)
+        try await face(w, "Mia", "mia \(n)")
+      }
+      try await w.asset("mia video", at: "2025-01-01T12:00:00Z", type: "video")
+      try await w.asset("mia archived", at: "2025-02-01T12:00:00Z", visibility: "archive")
+      try await w.asset("mia trashed", at: "2025-03-01T12:00:00Z", deleted: true)
+      for name in ["mia video", "mia archived", "mia trashed"] { try await face(w, "Mia", name) }
+      let widgets = DatabaseWidgetPhotos(w.db)
+      let mia = try #require(try await widgets.personFacts(.person(w.id("Mia")), viewer: viewer, since: since))
+      #expect(mia.name == "Mia" && mia.birthDate == "2023-01-09" && mia.updatedAt == 5)
+      // The video counts, as on the People page; it is no picture for a widget.
+      #expect(mia.count == 6)
+      #expect(mia.addedThisWeek == 3)
+      #expect(mia.recent.compactMap { $0.facts.ref.remote.map(w.name) } == ["mia 4", "mia 3", "mia 2", "mia 1"])
+      #expect(try await widgets.personFacts(.person(w.id("Hidden")), viewer: viewer, since: since) == nil)
+      #expect(try await widgets.personFacts(.person(w.id("Theirs")), viewer: viewer, since: since) == nil)
+
+      try await w.space("Family")
+      try await w.member("Family")
+      try await w.upsert(.sharedSpacePerson, w.id("Tom"), w.id("Family"), "Tom", nil, false, "person", nil, nil, 2, 41, 0, 9)
+      try await w.upsert(.sharedSpacePersonAlias, w.id("Tom"), viewer, "Grandpa")
+      for name in ["tom 1", "tom outside", "tom listed"] { try await w.asset(name, owner: "other") }
+      try await w.inSpace("Family", "tom 1", "tom listed")
+      try await face(w, "Tom", "tom 1", space: "Family")
+      try await face(w, "Tom", "tom outside", space: "Family")
+      let tom = DatabaseWidgetPhotos.Pick.spacePerson(space: w.id("Family"), person: w.id("Tom"))
+      let local = try #require(try await widgets.personFacts(tom, viewer: viewer, since: since))
+      #expect(local.name == "Grandpa" && local.birthDate == nil && local.count == 41 && local.updatedAt == 9)
+      #expect(local.recent.compactMap { $0.facts.ref.remote.map(w.name) } == ["tom 1"])
+      let listed = try #require(try await widgets.personFacts(tom, viewer: viewer, since: since, listed: ["tom listed", "tom outside"].map(w.id)))
+      #expect(listed.recent.compactMap { $0.facts.ref.remote.map(w.name) } == ["tom listed"])
+      try await w.db.write { try $0.delete(.sharedSpaceMember, w.id("Family"), viewer) }
+      #expect(try await widgets.personFacts(tom, viewer: viewer, since: since) == nil)
+    }
+  }
+
   /// The Spaces a widget can be set to: those the viewer is in, by name, with their colour.
   @Test func theSpacesAreThoseTheViewerIsIn() async throws {
     try await world { w in

@@ -39,6 +39,11 @@ final class FakeLibrary: ShelfLibrary {
     /// A collection's newest by upload, for a mosaic; nil where no mosaic is placed.
     var newest: [String: [ShelfCandidate]] = [:]
     var memories: [ShelfCandidate]? = []
+    /// Somebody for a person widget; nil where none is placed.
+    var people: [String: ShelfPerson] = [:]
+    /// The faces fetched, by source identity, and those that fail.
+    var faces: [String] = []
+    var failingFaces: Set<String> = []
     /// As they are now, for a recheck.
     var now: [RemoteId: ShelfCandidate] = [:]
     /// Of a collection, by its set's name.
@@ -87,6 +92,28 @@ final class FakeLibrary: ShelfLibrary {
       state.members[key.name, default: []].formUnion(photos.map(\.id))
     }
   }
+
+  func person(_ key: ShelfKey) async throws -> ShelfPerson? { state.withLock { $0.people[key.name] } }
+
+  /// Somebody for a person widget, their recent photos also as they are now and theirs.
+  func setPerson(_ key: ShelfKey, _ person: ShelfPerson) {
+    state.withLock { state in
+      state.people[key.name] = person
+      for photo in person.recent { state.now[photo.id] = photo }
+      state.members[key.name, default: []].formUnion(person.recent.map(\.id))
+    }
+  }
+
+  func face(_ key: ShelfKey, side: Int) async throws -> CGImage {
+    let fails = state.withLock { state in
+      state.faces.append(key.name)
+      return state.failingFaces.contains(key.name)
+    }
+    if fails { throw URLError(.cannotConnectToHost) }
+    return makePicture(width: 400, height: 400)
+  }
+
+  var faces: [String] { state.withLock { $0.faces } }
 
   func random(_ key: ShelfKey, count: Int) async throws -> [ShelfCandidate] {
     state.withLock { Array(($0.sets[key.name] ?? []).prefix(count)) }

@@ -65,6 +65,21 @@ public struct ShelfPulseSpace: Sendable {
   }
 }
 
+/// Somebody a person widget is set to, as the database has them now: their facts without pictures, their newest still images by
+/// date taken, and their face's version (it changes with the picture).
+public struct ShelfPerson: Sendable {
+  /// Name, count, birth date and photos added this week.
+  public var facts: ShelfFacts
+  public var recent: [ShelfCandidate]
+  public var faceVersion: Int64
+
+  public init(facts: ShelfFacts, recent: [ShelfCandidate] = [], faceVersion: Int64 = 0) {
+    self.facts = facts
+    self.recent = recent
+    self.faceVersion = faceVersion
+  }
+}
+
 /// What the app knows, for the shelf. Each answer is as the database has it at that moment.
 public protocol ShelfLibrary: Sendable {
   func albums() async throws -> [ShelfAlbum]
@@ -81,6 +96,11 @@ public protocol ShelfLibrary: Sendable {
   /// Up to `count` of an album's or a Space's photos, the newest by upload time first, for a mosaic. Nil where no mosaic is
   /// placed: nothing of it is written. By default nil.
   func newest(_ key: ShelfKey, count: Int) async throws -> [ShelfCandidate]?
+  /// Somebody (a person or a Space person) for the person widget. Nil where no person widget is placed: nothing of it is written.
+  /// By default nil.
+  func person(_ key: ShelfKey) async throws -> ShelfPerson?
+  /// Their face, decoded: the person's thumbnail, or for somebody of a Space the Space's, which asks for membership.
+  func face(_ key: ShelfKey, side: Int) async throws -> CGImage
   /// Up to `count` photos at random: of the user's timeline, of its favorites, or of a collection.
   func random(_ key: ShelfKey, count: Int) async throws -> [ShelfCandidate]
   /// Today's memories' photos, in their order. Nil while today's memories are not known (the app has not looked yet).
@@ -98,6 +118,8 @@ extension ShelfLibrary {
   public func pulse() async throws -> [ShelfPulseSpace] { [] }
   public func backup() async throws -> ShelfBackup? { nil }
   public func newest(_ key: ShelfKey, count: Int) async throws -> [ShelfCandidate]? { nil }
+  public func person(_ key: ShelfKey) async throws -> ShelfPerson? { nil }
+  public func face(_ key: ShelfKey, side: Int) async throws -> CGImage { throw ShelfError.noFace }
 }
 
 /// What may be on a home screen, which anyone who picks up the phone sees: never a locked or hidden photo, nothing in the
@@ -174,6 +196,7 @@ public actor ShelfKeeper {
         facts.cover = nil
         facts.recent = nil
         facts.newest = nil
+        facts.face = nil
         facts.name = facts.name.map { String($0.prefix(bounds.nameLength)) }
         shelf.facts[key.name] = facts
       }
@@ -217,6 +240,7 @@ public actor ShelfKeeper {
     }
     try await preparePulse(&shelf, wanted: wanted, library, before: before, epoch: epoch, bytes: &bytes)
     try await prepareMosaic(&shelf, wanted: wanted, library, before: before, epoch: epoch, bytes: &bytes)
+    try await preparePeople(&shelf, wanted: wanted, library, before: before, epoch: epoch, bytes: &bytes)
     return Prepared(shelf: shelf, epoch: epoch)
   }
 
@@ -253,6 +277,70 @@ public actor ShelfKeeper {
       shelf.facts[key.name] = facts
     }
   }
+
+  /// The person widget's: for each person or Space person a widget is set to, when the library names them (a person widget is
+  /// placed), their facts, their newest photos that may be shown (up to four) and their face. A photo or a face the server did not
+  /// answer for stays as it was; a face is fetched again only when its version changed.
+  private func preparePeople(
+    _ shelf: inout Shelf, wanted: [ShelfKey], _ library: some ShelfLibrary, before: Shelf?, epoch: Int, bytes: inout Int
+  ) async throws {
+    for key in wanted {
+      switch key {
+      case .person, .spacePerson: break
+      default: continue
+      }
+      try Task.checkCancellation()
+      guard let person = try await library.person(key) else { continue }
+      let old = before?.facts[key.name]
+      var recent: [ShelfPhoto] = []
+      for candidate in person.recent where recent.count < 4 && ShelfRules.allows(candidate, in: key) {
+        guard !recent.contains(where: { $0.id == candidate.id }) else { continue }
+        do {
+          let (photo, size) = try await put(candidate, key, library, epoch: epoch, budget: bounds.bytes - bytes)
+          recent.append(photo)
+          bytes += size
+        } catch is CancellationError {
+          throw CancellationError()
+        } catch Failure.cleared {
+          throw Failure.cleared
+        } catch {
+          if let kept = old?.recent?.first(where: { $0.id == candidate.id && folder.has($0.file) }) { recent.append(kept) }
+        }
+      }
+      var facts = person.facts
+      facts.cover = nil
+      facts.newest = nil
+      facts.name = facts.name.map { String($0.prefix(bounds.nameLength)) }
+      facts.recent = recent
+      facts.face = try await putFace(key, version: person.faceVersion, library, epoch: epoch, budget: bounds.bytes - bytes)
+        ?? old?.face.flatMap { folder.has($0) ? $0 : nil }
+      if let face = facts.face { bytes += folder.size(face) }
+      shelf.facts[key.name] = facts
+    }
+  }
+
+  /// Their face's picture, written now unless it is there already; nil when it could not be fetched.
+  private func putFace(_ key: ShelfKey, version: Int64, _ library: some ShelfLibrary, epoch: Int, budget: Int) async throws -> String? {
+    let digest = SHA256.hash(data: Data("face \(key.name) \(version)".utf8))
+    let name = digest.prefix(16).map { String(format: "%02x", $0) }.joined() + ".jpg"
+    if folder.has(name) { return name }
+    do {
+      let image = try await library.face(key, side: Self.faceSide)
+      guard let data = ShelfPictures.encode(image, bounds), data.count <= budget else { return nil }
+      guard epoch == self.epoch else { throw Failure.cleared }
+      try folder.write(data, name)
+      return name
+    } catch is CancellationError {
+      throw CancellationError()
+    } catch Failure.cleared {
+      throw Failure.cleared
+    } catch {
+      return nil
+    }
+  }
+
+  /// A face fills at most a medium widget's height.
+  static let faceSide = 400
 
   /// Space pulse's: the facts of each Space a widget is set to, with its cover and newest photos, and with All Spaces wished
   /// for, every Space's facts, the covers of those a large widget lists and the newest photos of the first.
@@ -430,4 +518,4 @@ public actor ShelfKeeper {
   }
 }
 
-enum ShelfError: Error { case tooLarge }
+enum ShelfError: Error { case tooLarge, noFace }

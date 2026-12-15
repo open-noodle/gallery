@@ -126,7 +126,7 @@ struct ShelfWriterTests {
     #expect(WidgetKinds.changed(base, all) == WidgetKinds.photos)
     var renamed = later
     renamed.collections = [ShelfCollection(album: ShelfAlbum(id: album, name: "Holidays"))]
-    #expect(WidgetKinds.changed(base, renamed) == [WidgetKinds.random, WidgetKinds.pulse, WidgetKinds.mosaic])
+    #expect(WidgetKinds.changed(base, renamed) == [WidgetKinds.random, WidgetKinds.pulse, WidgetKinds.mosaic, WidgetKinds.person])
     var account = later
     account.account = "b"
     #expect(WidgetKinds.changed(base, account) == WidgetKinds.all)

@@ -29,6 +29,8 @@ export const WIDGET_KEYS = [
   'widget_backup_title', 'widget_open_screen_ios',
   // Mosaic.
   'widget_mosaic_collection', 'widget_mosaic_description', 'widget_mosaic_title', 'widget_space_empty',
+  // Person.
+  'person', 'widget_person_birthday', 'widget_person_description', 'widget_person_empty', 'widget_person_missing',
 ];
 
 /** (file name, BCP-47 tag) of the locales the Flutter app offers, from its own list so the two stay equal. */

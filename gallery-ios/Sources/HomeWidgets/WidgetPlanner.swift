@@ -16,6 +16,8 @@ public enum WidgetMessage: String, Hashable, Sendable, CaseIterable {
   case noSpaces = "spaces_empty_title"
   case backupWaiting = "widget_backup_open_app"
   case spaceEmpty = "widget_space_empty"
+  case personMissing = "widget_person_missing"
+  case personEmpty = "widget_person_empty"
 }
 
 public struct WidgetEntryPlan: Hashable, Sendable {
