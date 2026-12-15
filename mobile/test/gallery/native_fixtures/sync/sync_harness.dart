@@ -17,7 +17,7 @@ import 'package:immich_mobile/domain/services/sync_stream.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/sync_api.repository.dart';
-import 'package:immich_mobile/utils/semver.dart';
+import 'package:immich_mobile/models/server_info/server_version.model.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openapi/api.dart';
 import 'package:sqlite3/sqlite3.dart' as raw;
@@ -65,7 +65,7 @@ class _InjectedSyncApiRepository extends SyncApiRepository {
   @override
   Future<void> streamChanges(
     Future<void> Function(List<SyncEvent>, Function() abort, Function() reset) onData, {
-    required SemVer serverVersion,
+    required ServerVersion serverVersion,
     Set<String>? supportedSyncTypes,
     Function()? onReset,
     int batchSize = 5000,
@@ -83,7 +83,6 @@ class _InjectedSyncApiRepository extends SyncApiRepository {
 }
 
 ServerFeaturesDto _features(List<String>? syncRequestTypes) => ServerFeaturesDto(
-  backups: false,
   configFile: false,
   duplicateDetection: false,
   email: false,

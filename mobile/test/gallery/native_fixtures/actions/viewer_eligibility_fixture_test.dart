@@ -45,6 +45,7 @@ RemoteAlbum _album({required bool activity, required bool shared}) => RemoteAlbu
   assetCount: 0,
   ownerName: 'owner',
   isShared: shared,
+  isPinned: false,
 );
 
 void main() {
