@@ -54,7 +54,7 @@ class WidgetFixtureTest(private val case: FixtureCase) {
 
 /** Maps the steps of the four widgets suites onto the Kotlin code. */
 object WidgetFixtureRunners {
-  val suites = setOf("widgets_identities", "widgets_rules", "widgets_shelf", "widgets_plans", "widgets_frame", "widgets_memories", "widgets_pulse", "widgets_backup")
+  val suites = setOf("widgets_identities", "widgets_rules", "widgets_shelf", "widgets_plans", "widgets_frame", "widgets_memories", "widgets_pulse", "widgets_backup", "widgets_mosaic")
 
   fun of(suite: String): SuiteRunner = when (suite) {
     "widgets_identities" -> runner(suite, "identity", "entity", "stateKey")
@@ -65,6 +65,7 @@ object WidgetFixtureRunners {
     "widgets_memories" -> runner(suite, "memories")
     "widgets_pulse" -> runner(suite, "pulse")
     "widgets_backup" -> runner(suite, "backup")
+    "widgets_mosaic" -> runner(suite, "mosaic")
     else -> error("no runner for $suite")
   }
 
@@ -126,6 +127,10 @@ object WidgetFixtureRunners {
     "pulse" -> {
       val source = (input["choice"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(WidgetSource::of) ?: WidgetSource.Spaces
       pulse(PulsePlanner.plan(source, contents(input), input.text("family"), input.getValue("now").jsonPrimitive.long))
+    }
+    "mosaic" -> {
+      val source = (input["choice"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(WidgetSource::of)
+      mosaic(MosaicPlanner.plan(source, contents(input), input.text("family"), input.getValue("now").jsonPrimitive.long))
     }
     "backup" -> {
       val progress = (input["progress"] as? JsonObject)?.let { file ->
@@ -268,6 +273,7 @@ object WidgetFixtureRunners {
     }
     maybe("lastActivityAt", facts.lastActivityAt)
     facts.recent?.let { recent -> put("recent", JsonArray(recent.map { JsonPrimitive("${it.id}") })) }
+    facts.newest?.let { newest -> put("newest", JsonArray(newest.map { JsonPrimitive("${it.id}") })) }
     maybe("neverOpened", facts.neverOpened)
     maybe("birthDate", facts.birthDate)
     maybe("addedThisWeek", facts.addedThisWeek)
@@ -291,6 +297,7 @@ object WidgetFixtureRunners {
               when (value) {
                 is Number -> JsonPrimitive(value)
                 is WidgetTime -> buildJsonObject { put("at", value.at) }
+                is WidgetDay -> buildJsonObject { put("day", value.at) }
                 else -> JsonPrimitive("$value")
               }
             },
@@ -365,6 +372,32 @@ object WidgetFixtureRunners {
     put("reload", reload(plan.reload))
     maybe("wish", plan.wish?.identity)
     plan.relevance?.let { put("relevance", it) }
+  }
+
+  private fun mosaic(plan: MosaicPlan) = buildJsonObject {
+    plan.message?.let { put("message", it.key) }
+    maybe("name", plan.name)
+    maybe("family", plan.family)
+    maybe("color", plan.color)
+    maybe("count", plan.count)
+    maybe("countText", plan.countText)
+    maybe("detail", plan.detail)
+    if (plan.message == null) {
+      put(
+        "cells",
+        JsonArray(
+          plan.cells.map { cell ->
+            buildJsonObject {
+              put("photo", "${cell.photo.id}")
+              maybe("link", cell.link)
+            }
+          },
+        ),
+      )
+    }
+    maybe("link", plan.link)
+    put("reload", reload(plan.reload))
+    maybe("wish", plan.wish?.identity)
   }
 
   private fun backup(plan: BackupPlan) = buildJsonObject {

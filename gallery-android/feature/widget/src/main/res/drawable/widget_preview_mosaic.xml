@@ -1,0 +1,11 @@
+<!-- Drawn: nobody's photos stand in a launcher's list of widgets. Four cells, a shade and a name with its count, as the small size lays them out. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="110dp" android:height="110dp" android:viewportWidth="110" android:viewportHeight="110">
+  <path android:fillColor="#8CAAC8" android:pathData="M16,0h38v54h-54v-38c0,-8.8 7.2,-16 16,-16z" />
+  <path android:fillColor="#E0A070" android:pathData="M56,0h38c8.8,0 16,7.2 16,16v38h-54z" />
+  <path android:fillColor="#C86E8C" android:pathData="M0,56h54v54h-38c-8.8,0 -16,-7.2 -16,-16z" />
+  <path android:fillColor="#3C6E3C" android:pathData="M56,56h54v38c0,8.8 -7.2,16 -16,16h-38z" />
+  <path android:fillColor="#66000000" android:pathData="M0,66h110v28c0,8.8 -7.2,16 -16,16h-78c-8.8,0 -16,-7.2 -16,-16z" />
+  <path android:fillColor="#FFFFFF" android:pathData="M14,82h46a3,3 0 0,1 0,6h-46a3,3 0 0,1 0,-6z" />
+  <path android:fillColor="#D0FFFFFF" android:pathData="M14,93h28a2.5,2.5 0 0,1 0,5h-28a2.5,2.5 0 0,1 0,-5z" />
+</vector>

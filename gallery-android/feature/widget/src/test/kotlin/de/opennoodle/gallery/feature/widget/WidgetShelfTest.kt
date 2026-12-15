@@ -31,7 +31,8 @@ class WidgetShelfTest {
   private fun now() = today.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
   private val shelf by lazy { WidgetShelf(folder) }
   private val library = FakeLibrary()
-  private val writer by lazy { ShelfWriter(sessions, shelf, photos, server, { albums.toList() }, { "$it years ago" }, { today }, ::now, library = library) }
+  private val mosaics = HashSet<WidgetSource>()
+  private val writer by lazy { ShelfWriter(sessions, shelf, photos, server, { albums.toList() }, { "$it years ago" }, { today }, ::now, library = library, mosaics = { mosaics.toSet() }) }
 
   private fun write(vararg wanted: WidgetSource) = blocking { writer.write(wanted.toSet()) }
   private val written get() = (shelf.contents.value as ShelfContents.Ready).shelf
@@ -267,5 +268,57 @@ class WidgetShelfTest {
     assertEquals("all new since the viewer looked, by somebody", false, ShelfSpace.neverOpened(newCount = 612, assetCount = 612, contributor = ben.userId))
     assertEquals("nothing in it", false, ShelfSpace.neverOpened(newCount = 0, assetCount = 0, contributor = null))
     assertNull("an older server says nothing", ShelfSpace.neverOpened(newCount = null, assetCount = 612, contributor = null))
+  }
+
+  // Batch 2: mosaic
+
+  @Test
+  fun `an album a mosaic is set to gets its name, count and nine newest photos by upload, as it may show them, and no other album any facts`() {
+    mosaics += WidgetSource.Album(id(50))
+    library.albumCounts[id(50)] = 214
+    photos.albums[id(50)] = (1..12).map { photo(it, uploadedAt = 1_000L * it) } +
+      listOf(photo(20, uploadedAt = 99_000, visibility = AssetVisibility.Locked), photo(21, uploadedAt = 98_000, kind = de.opennoodle.gallery.core.api.AssetKind.Video))
+    photos.albums[id(51)] = listOf(photo(30))
+    albums += id(51) to "Bern"
+    write()
+    val facts = written.facts.getValue("album:${id(50)}")
+    assertEquals("Zürich" to 214, facts.name to facts.count)
+    assertEquals("newest added first, the locked one and the video left out", (12 downTo 4).toList(), facts.newest?.map { it.id.low.toInt() })
+    assertEquals("asset?id=${id(12)}&in=album:${id(50)}", facts.newest?.first()?.link)
+    assertNull("no mosaic is set to it", written.facts["album:${id(51)}"])
+    assertNull("a mosaic's photos are facts, not a set", ids(WidgetSource.Album(id(50))))
+  }
+
+  @Test
+  fun `a Space a mosaic is set to gets its newest photos beside its pulse facts, and leaving it takes them away`() {
+    mosaics += WidgetSource.Space(space)
+    library.spaces = listOf(ShelfSpace(space, "Climbing crew", "green", 30, recent = listOf(id(10))))
+    photos.elsewhere += photo(10, owner = ben)
+    photos.spaces[space] = listOf(photo(10, owner = ben, uploadedAt = 1), photo(11, owner = ben, uploadedAt = 2, visibility = AssetVisibility.Archive))
+    write()
+    val facts = written.facts.getValue("space:$space")
+    assertEquals(listOf(11, 10), facts.newest?.map { it.id.low.toInt() })
+    assertEquals(listOf(10), facts.recent?.map { it.id.low.toInt() })
+    assertEquals("Climbing crew" to 30, facts.name to facts.count)
+    library.spaces = emptyList()
+    write()
+    assertNull("left: nothing of it stays", written.facts["space:$space"])
+  }
+
+  @Test
+  fun `whoever writes, a placed mosaic keeps its photos, a frame's own write does not take them away`() {
+    mosaics += WidgetSource.Album(id(50))
+    photos.albums[id(50)] = listOf(photo(1, uploadedAt = 5))
+    val prepared = blocking { writer.prepare(Session(anna, 1), setOf(WidgetSource.Favorites)) }
+    assertEquals(listOf(id(1)), prepared.facts.getValue("album:${id(50)}").newest?.map { it.id })
+    mosaics.clear()
+    assertNull("once no mosaic is set to it", blocking { writer.prepare(Session(anna, 1), emptySet()) }.facts["album:${id(50)}"])
+  }
+
+  @Test
+  fun `an empty album a mosaic is set to says so, its newest are written, none`() {
+    mosaics += WidgetSource.Album(id(50))
+    write()
+    assertEquals(emptyList<ShelfPhoto>(), written.facts.getValue("album:${id(50)}").newest)
   }
 }

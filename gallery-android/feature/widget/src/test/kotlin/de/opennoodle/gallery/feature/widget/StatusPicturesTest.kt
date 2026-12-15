@@ -34,7 +34,7 @@ import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import java.util.TimeZone
 
-/** The Space pulse and Backup widgets as a launcher draws them, each size and state, in light, dark, right to left and the largest type. */
+/** The Space pulse, Backup and mosaic widgets as a launcher draws them, each size and state, in light, dark, right to left and the largest type. */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w800dp-h800dp-xhdpi")
 class StatusPicturesTest {
@@ -79,6 +79,12 @@ class StatusPicturesTest {
       BackupContent(StatusData.backup(backup, family), strings, widgetColors(ColorPreset.Indigo), NOW) { _, _ -> open }
     }
 
+  private fun mosaic(name: String, source: WidgetSource?, size: DpSize, dark: Boolean = false, language: String = "en", fontScale: Float = 1f) =
+    picture(name, size, dark, language, fontScale) { strings ->
+      val family = WidgetRefresher.familyOf(size.width.value.toInt(), size.height.value.toInt())
+      MosaicContent(MosaicData.plan(source, family), strings, widgetColors(ColorPreset.Indigo), NOW, MosaicData.pictures()) { open }
+    }
+
   private val family = StatusData.family.source
   private val all = WidgetSource.Spaces
 
@@ -112,4 +118,23 @@ class StatusPicturesTest {
   @Test fun backupMediumRightToLeft() = backup("backup-medium-rtl", StatusData.idle, medium, language = "ar")
   @Test fun backupMediumLargestFont() = backup("backup-medium-font-200", StatusData.idle, medium, language = "de", fontScale = 2f)
   @Test fun backupWaiting() = backup("backup-waiting", null, small)
+
+  @Test fun mosaicSmall() = mosaic("mosaic-small", MosaicData.lisbon, small)
+  @Test fun mosaicSmallSpace() = mosaic("mosaic-small-space", MosaicData.wedding, small)
+  @Test fun mosaicSmallDark() = mosaic("mosaic-small-dark", MosaicData.lisbon, small, dark = true)
+  @Test fun mosaicSmallLargestFont() = mosaic("mosaic-small-font-200", MosaicData.lisbon, small, language = "de", fontScale = 2f)
+  @Test fun mosaicSmallEmpty() = mosaic("mosaic-small-empty", MosaicData.empty, small)
+  @Test fun mosaicMedium() = mosaic("mosaic-medium", MosaicData.lisbon, medium)
+  @Test fun mosaicMediumSpace() = mosaic("mosaic-medium-space", MosaicData.wedding, medium)
+  @Test fun mosaicMediumDark() = mosaic("mosaic-medium-dark", MosaicData.wedding, medium, dark = true)
+  @Test fun mosaicMediumRightToLeft() = mosaic("mosaic-medium-rtl", MosaicData.lisbon, medium, language = "ar")
+  @Test fun mosaicMediumLargestFont() = mosaic("mosaic-medium-font-200", MosaicData.wedding, medium, language = "de", fontScale = 2f)
+  @Test fun mosaicMediumFew() = mosaic("mosaic-medium-few", MosaicData.garden, medium)
+  @Test fun mosaicLarge() = mosaic("mosaic-large", MosaicData.wedding, large)
+  @Test fun mosaicLargeAlbum() = mosaic("mosaic-large-album", MosaicData.lisbon, large)
+  @Test fun mosaicLargeDark() = mosaic("mosaic-large-dark", MosaicData.wedding, large, dark = true)
+  @Test fun mosaicLargeRightToLeft() = mosaic("mosaic-large-rtl", MosaicData.wedding, large, language = "ar")
+  @Test fun mosaicLargeLargestFont() = mosaic("mosaic-large-font-200", MosaicData.wedding, large, language = "de", fontScale = 2f)
+  @Test fun mosaicLargeFew() = mosaic("mosaic-large-few", MosaicData.garden, large)
+  @Test fun mosaicMissing() = mosaic("mosaic-missing", null, medium, dark = true)
 }

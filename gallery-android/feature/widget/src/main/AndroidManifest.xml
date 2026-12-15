@@ -49,6 +49,18 @@
         android:resource="@xml/backup_widget" />
     </receiver>
 
+    <receiver
+      android:name=".MosaicWidgetReceiver"
+      android:exported="true"
+      android:label="@string/widget_mosaic_title">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/mosaic_widget" />
+    </receiver>
+
     <!-- Active: drawn when the app asks (requestListeningState), as backup moves, not each time the panel opens. -->
     <service
       android:name=".BackupTile"

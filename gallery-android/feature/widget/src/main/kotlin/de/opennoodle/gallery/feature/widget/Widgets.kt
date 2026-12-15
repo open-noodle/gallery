@@ -50,6 +50,11 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.AppException
+import java.io.IOException
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 
@@ -74,7 +79,7 @@ class Widgets(
   private val sync: SyncStatusPort,
   private val link: Flow<ServerLink?>,
   images: Images,
-  server: WidgetServer,
+  private val server: WidgetServer,
   internal val store: WidgetStore,
   internal val shelf: WidgetShelf,
   internal val strings: () -> Strings,
@@ -136,6 +141,8 @@ class Widgets(
       return list.state.value.value
     }
 
+    override suspend fun albumCount(album: RemoteId): Int? = withTimeoutOrNull(5.seconds) { collections.albums.first() }?.firstOrNull { it.id == album }?.photos
+
     override suspend fun backup(): ShelfBackup? = if (isBackupShown()) withTimeoutOrNull(2.seconds) { backup.filterNotNull().first() } else null
 
     override suspend fun facts(asset: RemoteId): ShelfPhotoFacts? = withTimeoutOrNull(2.seconds) { collections.photoInfo(asset).first() }?.let { info ->
@@ -149,6 +156,7 @@ class Widgets(
     memoryTitle = { years -> strings().get(S.years_ago, "years" to years) },
     problem = problem,
     library = library,
+    mosaics = ::mosaicSources,
   )
 
   private val refresher = WidgetRefresher(
@@ -193,6 +201,14 @@ class Widgets(
       WidgetKind.Random, WidgetKind.Memories -> {
         reach()
         refresher.refresh(id, kind, boxOf(id), again, familyOf(id))
+      }
+      // What a mosaic shows is the shelf's too, its photos asked of the server first.
+      WidgetKind.Mosaic -> {
+        val account = accountKey
+        val written = (shelf.contents.value.of(account ?: "") as? ShelfContents.Ready)?.shelf
+        val source = (session.value as? SessionState.Active)?.session?.account?.let { store[id].settingsOf(it).choice.source }
+        if (account != null && (written == null || source != null && written.facts[source.identity]?.newest == null)) write()
+        check(mapOf(id to kind))
       }
       // What they show is the shelf's: written first where there is none of this account's yet.
       WidgetKind.Pulse, WidgetKind.Backup -> {
@@ -254,13 +270,58 @@ class Widgets(
       when (kind) {
         WidgetKind.Random -> listOf(store[id].settingsOf(account).choice.source)
         WidgetKind.Memories -> listOf(WidgetSource.Memories)
-        // The facts of every Space are written anyway; a pulse has no photos of its own.
-        WidgetKind.Pulse, WidgetKind.Backup -> emptyList()
+        // The facts of every Space are written anyway; a pulse has no photos of its own, and a mosaic's are facts too.
+        WidgetKind.Pulse, WidgetKind.Backup, WidgetKind.Mosaic -> emptyList()
       }
     }
-    if (background && WidgetKind.Pulse in placed.values) withTimeoutOrNull(20.seconds) { spacesList.refresh() }
+    val spaced = placed.any { (id, kind) -> kind == WidgetKind.Pulse || kind == WidgetKind.Mosaic && store[id].settingsOf(account).choice is PhotoChoice.Space }
+    if (background && spaced) withTimeoutOrNull(20.seconds) { spacesList.refresh() }
     writer.write(wanted)
-    draw(placed.filterValues { it == WidgetKind.Pulse }.keys)
+    check(placed)
+    draw(placed.filterValues { it == WidgetKind.Pulse || it == WidgetKind.Mosaic }.keys)
+  }
+
+  /** The albums and Spaces the placed mosaics are set to. */
+  private fun mosaicSources(): Set<WidgetSource> {
+    val account = (session.value as? SessionState.Active)?.session?.account ?: return emptySet()
+    return boundWidgets(context).filterValues { it == WidgetKind.Mosaic }.keys.mapTo(HashSet()) { store[it].settingsOf(account).choice.source }
+  }
+
+  /** When each photo a mosaic shows was last found showable by the server: asked again after [WidgetPlanner.STEP], as a frame's photo. */
+  private val checked = HashMap<RemoteId, Long>()
+  private val checking = Mutex()
+
+  /**
+   * The photos the [placed] mosaics show, asked of the server as a frame's one photo is (spec, "What may be shown"): one locked, hidden
+   * or trashed on another device leaves the shelf, and the next photo takes its cell. Without the server they stay.
+   */
+  private suspend fun check(placed: Map<Int, WidgetKind>) = checking.withLock {
+    val session = (session.value as? SessionState.Active)?.session ?: return@withLock
+    val contents = shelf.contents.value.of(session.account.local) as? ShelfContents.Ready ?: return@withLock
+    val now = clock()
+    val shown = placed.filterValues { it == WidgetKind.Mosaic }.keys.flatMapTo(LinkedHashSet()) { id ->
+      MosaicPlanner.plan(store[id].settingsOf(session.account).choice.source, contents, WidgetRefresher.LARGE, now).photoIds()
+    }
+    val refused = HashSet<RemoteId>()
+    for (photo in shown) {
+      if ((checked[photo] ?: Long.MIN_VALUE) > now - WidgetPlanner.STEP) continue
+      val may = try {
+        server.mayShow(session, photo)
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: AppException) {
+        if (e.error is AppError.Bug) problem(e)
+        return@withLock
+      }
+      if (may) checked[photo] = now else refused += photo
+    }
+    if (refused.isEmpty()) return@withLock
+    refused.forEach(checked::remove)
+    try {
+      shelf.write(contents.shelf.without(refused))
+    } catch (e: IOException) {
+      problem(e)
+    }
   }
 
   /**
@@ -413,4 +474,5 @@ internal fun receiverOf(kind: WidgetKind): Class<out GlanceAppWidgetReceiver> = 
   WidgetKind.Memories -> MemoriesWidgetReceiver::class.java
   WidgetKind.Pulse -> PulseWidgetReceiver::class.java
   WidgetKind.Backup -> BackupWidgetReceiver::class.java
+  WidgetKind.Mosaic -> MosaicWidgetReceiver::class.java
 }

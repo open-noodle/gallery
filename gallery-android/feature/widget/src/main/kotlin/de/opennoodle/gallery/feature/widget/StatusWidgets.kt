@@ -47,7 +47,13 @@ internal suspend fun widgetsOf(context: Context): Widgets? = try {
 internal fun WidgetText.text(strings: Strings, now: Long): String {
   said?.let { return it }
   val key = checkNotNull(key) { "a text with neither key nor words" }
-  val arguments = args.map { (name, value) -> name to if (value is WidgetTime) ago(value.at, now, strings.locale.locale) else value }
+  val arguments = args.map { (name, value) ->
+    name to when (value) {
+      is WidgetTime -> ago(value.at, now, strings.locale.locale)
+      is WidgetDay -> day(value.at, now, strings.locale.locale)
+      else -> value
+    }
+  }
   return strings.get(key, *arguments.toTypedArray())
 }
 
@@ -64,6 +70,19 @@ internal fun ago(at: Long, now: Long, locale: Locale, zone: ZoneId = ZoneId.syst
     minutes < 1 -> formatter.format(RelativeDateTimeFormatter.Direction.PLAIN, RelativeDateTimeFormatter.AbsoluteUnit.NOW)
     minutes < 60 -> formatter.format(minutes.toDouble(), RelativeDateTimeFormatter.Direction.LAST, RelativeDateTimeFormatter.RelativeUnit.MINUTES)
     days < 1 -> formatter.format((minutes / 60).toDouble(), RelativeDateTimeFormatter.Direction.LAST, RelativeDateTimeFormatter.RelativeUnit.HOURS)
+    days == 1L -> formatter.format(RelativeDateTimeFormatter.Direction.LAST, RelativeDateTimeFormatter.AbsoluteUnit.DAY)
+    days < 7 -> then.format(DateTimeFormatter.ofPattern("EEEE", locale))
+    else -> then.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMM"), locale))
+  }
+}
+
+/** "today", "yesterday", "Sunday", "3 Nov": a day as people say it, by the calendar here; a week or more back is a date. */
+internal fun day(at: Long, now: Long, locale: Locale, zone: ZoneId = ZoneId.systemDefault()): String {
+  val formatter = RelativeDateTimeFormatter.getInstance(ULocale.forLocale(locale), null, RelativeDateTimeFormatter.Style.LONG, android.icu.text.DisplayContext.CAPITALIZATION_NONE)
+  val then = Instant.ofEpochMilli(at).atZone(zone)
+  val days = java.time.temporal.ChronoUnit.DAYS.between(then.toLocalDate(), Instant.ofEpochMilli(now).atZone(zone).toLocalDate())
+  return when {
+    days <= 0L -> formatter.format(RelativeDateTimeFormatter.Direction.THIS, RelativeDateTimeFormatter.AbsoluteUnit.DAY)
     days == 1L -> formatter.format(RelativeDateTimeFormatter.Direction.LAST, RelativeDateTimeFormatter.AbsoluteUnit.DAY)
     days < 7 -> then.format(DateTimeFormatter.ofPattern("EEEE", locale))
     else -> then.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMM"), locale))
@@ -96,6 +115,9 @@ internal fun StatusMessageView(strings: Strings?, message: StatusMessage?, icon:
           StatusMessage.PhotosWaiting -> S.widget_photos_waiting
           StatusMessage.NoSpaces -> S.spaces_empty_title
           StatusMessage.BackupWaiting -> S.widget_backup_open_app
+          StatusMessage.AlbumMissing -> S.widget_album_missing
+          StatusMessage.AlbumEmpty -> S.widget_album_empty
+          StatusMessage.SpaceEmpty -> S.widget_space_empty
         },
       ),
       GlanceModifier.semantics { testTag = "message" },

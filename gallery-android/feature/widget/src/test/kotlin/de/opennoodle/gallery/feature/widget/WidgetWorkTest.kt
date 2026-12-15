@@ -608,6 +608,50 @@ class WidgetWorkTest {
   }
 
   @Test
+  fun `a Space mosaic, the writer fills its newest photos, the server is asked about each shown, and the widget draws those it may show`() {
+    val widget = bind(WidgetKind.Mosaic)
+    val space = id(60)
+    timelines.put(
+      TimelineScope.Space(space),
+      listOf(photo(70, owner = ben, uploadedAt = 3), photo(71, uploadedAt = 2), photo(72, owner = ben, uploadedAt = 1), photo(73, visibility = AssetVisibility.Locked, uploadedAt = 9)),
+    )
+    spacesList.next = listOf(ServerSpace(space, "Climbing crew", ben.userId, photos = 3, recent = emptyList(), newPhotos = 0))
+    server.refused += id(71)
+    val widgets = blocking { app.widgets() }
+    blocking { widgets.store.set(widget, anna, WidgetSettings(choice = PhotoChoice.Space(space))) }
+    blocking { widgets.write(background = true) }
+    assertEquals("a mosaic of a Space asks for the Spaces list in a background run", 1, spacesList.refreshes)
+    fun facts() = (shelf.contents.value as ShelfContents.Ready).shelf.facts.getValue("space:$space")
+    assertEquals("newest added first; the locked one never written, the one the server refuses swept", listOf(id(70), id(72)), facts().newest?.map { it.id })
+    assertEquals(listOf("photo 70", "photo 71", "photo 72"), asked)
+    // The work draws what is there, asking again only after 20 minutes.
+    assertEquals(Result.success(), run(widget, WidgetKind.Mosaic))
+    assertEquals(3, asked.size)
+    clock += WidgetPlanner.STEP + 1
+    assertEquals(Result.success(), run(widget, WidgetKind.Mosaic))
+    assertEquals(listOf("photo 70", "photo 71", "photo 72", "photo 70", "photo 72"), asked)
+    val plan = MosaicPlanner.plan(WidgetSource.Space(space), widgets.shelf.contents.value, WidgetRefresher.MEDIUM, clock)
+    val pictures = blocking { mosaicPictures(mapOf(WidgetRefresher.MEDIUM to plan)) { ids, side -> widgets.cells(ids, side) } }
+    assertEquals("each photo once, from the database", setOf(id(70), id(72)), pictures.keys)
+    val texts = texts(DpSize(330.dp, 150.dp)) { MosaicContent(plan, widgets.strings(), widgetColors(ColorPreset.Indigo), clock, pictures) { actionStartActivity(Intent("open")) } }
+    assertEquals(listOf("Climbing crew · 3"), texts)
+    assertEquals(listOf("asset?id=${id(70)}&in=space:$space", "asset?id=${id(72)}&in=space:$space"), plan.cells.map { it.link })
+  }
+
+  @Test
+  fun `a mosaic set to an album the shelf has no photos for is written for at its first work, and offline its photos stay`() {
+    val widget = bind(WidgetKind.Mosaic)
+    timelines.put(TimelineScope.Album(id(50)), listOf(photo(80, uploadedAt = 1)))
+    val widgets = blocking { app.widgets() }
+    blocking { widgets.store.set(widget, anna, WidgetSettings(choice = PhotoChoice.Album(id(50)))) }
+    server.error = AppError.Offline
+    assertEquals(Result.success(), run(widget, WidgetKind.Mosaic))
+    val facts = (shelf.contents.value as ShelfContents.Ready).shelf.facts.getValue("album:${id(50)}")
+    assertEquals("Zug" to 1, facts.name to facts.count)
+    assertEquals(listOf(id(80)), facts.newest?.map { it.id })
+  }
+
+  @Test
   fun `no pulse placed, no list is asked for`() {
     bind(WidgetKind.Random)
     blocking { app.widgets().write(background = true) }

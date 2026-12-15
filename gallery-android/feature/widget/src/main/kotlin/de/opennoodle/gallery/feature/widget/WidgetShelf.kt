@@ -144,6 +144,9 @@ interface ShelfLibrary {
   /** This phone's backup, as the Backup widget shows it. */
   suspend fun backup(): ShelfBackup? = null
 
+  /** How many photos an album's page shows; null where it is not known. */
+  suspend fun albumCount(album: RemoteId): Int? = null
+
   object None : ShelfLibrary
 }
 
@@ -167,6 +170,8 @@ class ShelfWriter(
   private val zone: () -> ZoneId = ZoneId::systemDefault,
   private val problem: (Throwable) -> Unit = {},
   private val library: ShelfLibrary = ShelfLibrary.None,
+  /** The albums and Spaces mosaics are set to: each write gives them their newest photos, whoever writes. */
+  private val mosaics: suspend () -> Set<WidgetSource> = { emptySet() },
 ) {
   private val preparing = Mutex()
 
@@ -252,7 +257,8 @@ class ShelfWriter(
       val source = if (person.space == null) WidgetSource.Person(person.id) else WidgetSource.SpacePerson(person.space, person.id)
       ShelfCollection(source.identity, person.name, ShelfCollection.PERSON, PEOPLE)
     } ?: before?.collections?.filter { it.family == ShelfCollection.PERSON && (it.source as? WidgetSource.SpacePerson)?.space?.let(::isIn) != false }.orEmpty()
-    val facts = spaces?.let { spaceFacts(it, session) } ?: before?.facts?.filterKeys { WidgetSource.of(it) is WidgetSource.Space }.orEmpty()
+    val spaceFacts = spaces?.let { spaceFacts(it, session) } ?: before?.facts?.filterKeys { WidgetSource.of(it) is WidgetSource.Space }.orEmpty()
+    val facts = spaceFacts + mosaicFacts(mosaics(), session, listedAlbums, spaceFacts, ::isIn)
     Shelf(
       writtenAt = now(), account = account.local, sets = sets, collections = (listedAlbums + listedSpaces + listedPeople).take(LISTED), facts = facts,
       backup = library.backup() ?: before?.backup,
@@ -276,6 +282,24 @@ class ShelfWriter(
       )
     }
   }
+
+  /**
+   * What a mosaic shows of each album and Space it is set to (spec, "5. Album or Space mosaic"): their newest photos by upload time,
+   * those that may be shown and are here, beside what is known of a Space; of an album its name and count. None for an album that is not
+   * listed or a Space the viewer is not in: the widget says it is not found.
+   */
+  private suspend fun mosaicFacts(
+    sources: Set<WidgetSource>, session: Session, albums: List<ShelfCollection>, spaces: Map<String, ShelfFacts>, isIn: (RemoteId) -> Boolean,
+  ): Map<String, ShelfFacts> = sources.mapNotNull { source ->
+    val base = when (source) {
+      is WidgetSource.Album -> albums.firstOrNull { it.identity == source.identity }?.let { ShelfFacts(name = it.name, count = library.albumCount(source.id)) }
+      is WidgetSource.Space -> if (isIn(source.id)) spaces[source.identity] ?: ShelfFacts() else null
+      else -> null
+    } ?: return@mapNotNull null
+    val choice = source.choice ?: return@mapNotNull null
+    val newest = allowed(photos.newest(choice, NEWEST * 2), source, session).take(NEWEST).map { cellPhoto(it, source) }
+    source.identity to base.copy(newest = newest)
+  }.toMap()
 
   /** A photo as a cell of a list draws it: where a tap goes and when it was taken, without asking anything of the server. */
   private fun cellPhoto(photo: AssetDetails, source: WidgetSource): ShelfPhoto {
@@ -347,6 +371,9 @@ class ShelfWriter(
 
     /** A Space's newest photos a pulse shows, as the server names them. */
     const val RECENT = 4
+
+    /** A mosaic's photos, three by three. */
+    const val NEWEST = 9
 
     /** Sets the server is asked for in one write: iOS writes the pictures of as many (`ShelfBounds.albums`). */
     const val SERVER_SETS = 4

@@ -41,12 +41,12 @@ internal val ben = AccountKey(id(1002), "ben")
 /** [n] is its id, its row and the day of January 2020 it was taken on. */
 internal fun photo(
   n: Int, kind: AssetKind = AssetKind.Image, visibility: AssetVisibility? = AssetVisibility.Timeline, deletedAt: Long? = null, onServer: Boolean = true,
-  owner: AccountKey = anna, favorite: Boolean = false,
+  owner: AccountKey = anna, favorite: Boolean = false, uploadedAt: Long? = null,
 ) = AssetDetails(
   ref = AssetRef(RowKey(0, n.toLong()), if (onServer) id(n) else null, if (onServer) null else DeviceKey("external", "1", n.toLong())), owner = owner.userId, kind = kind, name = "IMG_$n.jpg",
   createdAt = 0, localDateTime = LocalDate.of(2020, 1, 1).plusDays(n - 1L).atTime(23, 30).toInstant(ZoneOffset.UTC).toEpochMilli(), width = 400, height = 300,
   durationMs = null, isFavorite = favorite, isEdited = false, motionVideo = null, isMotion = false, isAnimated = false, visibility = visibility,
-  deletedAt = deletedAt, uploadedAt = null, stack = null, library = null, thumbHash = null, deviceVersion = null, orientation = 0,
+  deletedAt = deletedAt, uploadedAt = uploadedAt, stack = null, library = null, thumbHash = null, deviceVersion = null, orientation = 0,
 )
 
 internal class FakeSessions(account: AccountKey? = anna) : SessionPort {
@@ -88,6 +88,13 @@ internal class FakePhotos(val library: MutableList<AssetDetails> = ArrayList()) 
     is PhotoChoice.Person -> people[choice.id].orEmpty()
     is PhotoChoice.SpacePerson, is PhotoChoice.Unknown, PhotoChoice.Spaces -> emptyList()
   }.take(count)
+
+  /** An album's or a Space's, newest added first. */
+  override suspend fun newest(choice: PhotoChoice, count: Int) = when (choice) {
+    is PhotoChoice.Album -> albums[choice.id].orEmpty()
+    is PhotoChoice.Space -> spaces[choice.id].orEmpty()
+    else -> emptyList()
+  }.sortedByDescending { it.uploadedAt ?: it.createdAt }.take(count)
 
   /** Those of every list that are here. */
   override suspend fun among(assets: Collection<RemoteId>) =
@@ -180,6 +187,10 @@ internal class FakeLibrary : ShelfLibrary {
   }
 
   override suspend fun facts(asset: RemoteId) = facts[asset]
+
+  val albumCounts = HashMap<RemoteId, Int>()
+
+  override suspend fun albumCount(album: RemoteId) = albumCounts[album]
 }
 
 /** A list of the server's that holds [value] and reads nothing; [refreshes] counts the reads asked for. */

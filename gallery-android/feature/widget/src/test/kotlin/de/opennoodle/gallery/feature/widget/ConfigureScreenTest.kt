@@ -72,6 +72,7 @@ class ConfigureScreenTest {
 
   private fun show(
     state: ConfigureState = ready, size: DpSize = DpSize(412.dp, 915.dp), dark: Boolean = false, fontScale: Float = 1f, language: String = "en",
+    kind: WidgetKind = WidgetKind.Random,
   ) = compose.setContent {
     DeviceConfigurationOverride(
       DeviceConfigurationOverride.ForcedSize(size) then DeviceConfigurationOverride.FontScale(fontScale) then DeviceConfigurationOverride.DarkMode(dark) then
@@ -80,7 +81,7 @@ class ConfigureScreenTest {
     ) {
       ProvideStrings(rememberStringsLoader()) {
         CompositionLocalProvider(LocalHaptics provides Haptics(null)) {
-          GalleryTheme { ConfigureScreen(state, settings, { settings = it }, { done++ }, { back++ }, Modifier.testTag("window")) }
+          GalleryTheme { ConfigureScreen(state, settings, { settings = it }, { done++ }, { back++ }, Modifier.testTag("window"), kind) }
         }
       }
     }
@@ -214,6 +215,33 @@ class ConfigureScreenTest {
     assertEquals(listOf("Mia" to null, "Tom" to "Climbing crew"), state.people!!.map { it.name to it.subtitle })
     assertEquals(null, (configureState(true, emptyList(), null, null) as ConfigureState.Ready).people)
   }
+
+  @Test
+  fun `a mosaic offers albums and Spaces only, and is saved once one is chosen`() {
+    show(kind = WidgetKind.Mosaic)
+    for (gone in listOf("all", "favorites", "person:Mia", "space-person:Tom", "caption-off")) node(gone).assertDoesNotExist()
+    node("done").assertIsNotEnabled()
+    node("space:Climbing crew").performClick()
+    assertEquals(PhotoChoice.Space(id(20)), settings.choice)
+    node("space:Climbing crew").assertIsSelected()
+    node("album:Hiking").performClick()
+    assertEquals(PhotoChoice.Album(id(1)), settings.choice)
+    node("done").assertIsEnabled().performClick()
+    assertEquals(1, done)
+  }
+
+  @Test
+  fun `a mosaic's album or Space that is gone is no choice, one of a list not read yet stays`() {
+    assertEquals(null, WidgetSettings(PhotoChoice.Album(id(9))).amongCollections(ready))
+    assertEquals(null, WidgetSettings(PhotoChoice.All).amongCollections(ready))
+    assertEquals(null, WidgetSettings(PhotoChoice.Person(id(30))).amongCollections(ready))
+    assertEquals(PhotoChoice.Space(id(20)), WidgetSettings(PhotoChoice.Space(id(20))).amongCollections(ready)?.choice)
+    val unread = ConfigureState.Ready(emptyList(), spaces = null)
+    assertEquals(PhotoChoice.Space(id(99)), WidgetSettings(PhotoChoice.Space(id(99))).amongCollections(unread)?.choice)
+  }
+
+  @Test fun pictureMosaic() { settings = WidgetSettings(PhotoChoice.Space(id(20))); show(kind = WidgetKind.Mosaic); picture("configure-mosaic") }
+  @Test fun pictureMosaicLargestFont() { show(kind = WidgetKind.Mosaic, fontScale = 2f, language = "de"); picture("configure-mosaic-font-200") }
 
   @OptIn(ExperimentalRoborazziApi::class)
   private fun picture(name: String) {

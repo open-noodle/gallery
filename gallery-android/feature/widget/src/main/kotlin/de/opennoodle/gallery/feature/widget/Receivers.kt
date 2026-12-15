@@ -52,3 +52,5 @@ class MemoriesWidgetReceiver : PhotoWidgetReceiver(WidgetKind.Memories)
 class PulseWidgetReceiver : StatusWidgetReceiver(WidgetKind.Pulse)
 
 class BackupWidgetReceiver : StatusWidgetReceiver(WidgetKind.Backup)
+
+class MosaicWidgetReceiver : StatusWidgetReceiver(WidgetKind.Mosaic)
