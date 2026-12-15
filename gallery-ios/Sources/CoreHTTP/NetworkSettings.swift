@@ -3,13 +3,15 @@ import Foundation
 import Security
 import Synchronization
 
-/// What is kept across sign-outs: the server's address, headers, certificate, log level.
+/// What is kept across sign-outs: the server's address, headers, certificate, log level. And the addresses of the session's
+/// server, which its end clears (`clearAddresses`).
 struct StoredNetwork: Codable, Hashable, Sendable {
   var lastServer: String?
   /// By origin.
   var headersByOrigin: [String: [CustomHeader]] = [:]
   var certificate: ClientCertificate?
   var logLevel = LogLevel.info
+  var addresses = StoredAddresses()
 
   /// Only what the user set for this server, or for it before it moved to https.
   func headers(for url: ServerURL) -> [CustomHeader] {
@@ -19,6 +21,18 @@ struct StoredNetwork: Codable, Hashable, Sendable {
   func certificateIsFor(_ host: String, _ port: Int) -> Bool {
     guard let origin = certificate.flatMap({ ServerURL($0.origin) }) else { return false }
     return origin.host == host.lowercased() && (origin.port == port || (!origin.isHTTPS && origin.port == 80 && port == 443))
+  }
+}
+
+extension StoredNetwork {
+  /// What an older build saved lacks what came later.
+  init(from decoder: any Decoder) throws {
+    let keys = try decoder.container(keyedBy: CodingKeys.self)
+    lastServer = try keys.decodeIfPresent(String.self, forKey: .lastServer)
+    headersByOrigin = try keys.decodeIfPresent([String: [CustomHeader]].self, forKey: .headersByOrigin) ?? [:]
+    certificate = try keys.decodeIfPresent(ClientCertificate.self, forKey: .certificate)
+    logLevel = try keys.decodeIfPresent(LogLevel.self, forKey: .logLevel) ?? .info
+    addresses = try keys.decodeIfPresent(StoredAddresses.self, forKey: .addresses) ?? StoredAddresses()
   }
 }
 
