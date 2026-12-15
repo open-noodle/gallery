@@ -11,6 +11,8 @@ struct CropControls: View {
   @Environment(\.strings) private var tr
   @Environment(\.motionPolicy) private var policy
   @Environment(\.accent) private var accent
+  /// Every button the same size: each took its symbol's, and the mirror ones are wider than the turning ones.
+  @ScaledMetric(relativeTo: .title3) private var side: CGFloat = 28
 
   var body: some View {
     let on = model.tools[.transform] == .available
@@ -41,7 +43,7 @@ struct CropControls: View {
       withAnimation(policy.move(Motion.photo)) { act() }
       model.services.feel(.tick)
     } label: {
-      Label(tr(title), systemImage: symbol).labelStyle(.iconOnly).font(.title3)
+      Image(systemName: symbol).font(.title3).frame(width: side, height: side).accessibilityLabel(tr(title))
     }
     .photoButton()
     .accessibilityIdentifier("editor-\(id)")
