@@ -33,6 +33,7 @@ final class FakeLibrary: ShelfLibrary {
     /// Nil: the albums, as an app that lists nothing else.
     var collections: [ShelfCollection]?
     var account: String?
+    var facts: [String: ShelfFacts] = [:]
     var sets: [String: [ShelfCandidate]] = [:]
     var memories: [ShelfCandidate]? = []
     /// As they are now, for a recheck.
@@ -66,6 +67,8 @@ final class FakeLibrary: ShelfLibrary {
   }
 
   func account() async throws -> String? { state.withLock { $0.account } }
+
+  func facts(_ key: ShelfKey) async throws -> ShelfFacts? { state.withLock { $0.facts[key.name] } }
 
   func random(_ key: ShelfKey, count: Int) async throws -> [ShelfCandidate] {
     state.withLock { Array(($0.sets[key.name] ?? []).prefix(count)) }
