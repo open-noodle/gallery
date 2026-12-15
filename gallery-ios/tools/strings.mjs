@@ -31,6 +31,9 @@ export const WIDGET_KEYS = [
   'widget_mosaic_collection', 'widget_mosaic_description', 'widget_mosaic_title', 'widget_space_empty',
   // Person.
   'person', 'widget_person_birthday', 'widget_person_description', 'widget_person_empty', 'widget_person_missing',
+  // Birthdays.
+  'widget_birthdays_description', 'widget_birthdays_everyone', 'widget_birthdays_missing', 'widget_birthdays_title',
+  'widget_birthdays_waiting',
 ];
 
 /** (file name, BCP-47 tag) of the locales the Flutter app offers, from its own list so the two stay equal. */

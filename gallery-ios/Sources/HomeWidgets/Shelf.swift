@@ -339,6 +339,48 @@ public struct ShelfFacts: Hashable, Sendable, Codable {
   var photos: [ShelfPhoto] { (cover.map { [$0] } ?? []) + (recent ?? []) + (newest ?? []) }
 }
 
+/// Somebody of a birthdays list, as the People list (or one Space's people) names them. Only the identity, name and birth date
+/// must be there; anything else a reader cannot read is left out.
+public struct ShelfBirthday: Hashable, Sendable, Codable {
+  /// `person:<id>` or `space-person:<spaceId>:<id>`.
+  public var identity: String
+  public var name: String
+  /// `yyyy-MM-dd`, or `--MM-dd` without a year.
+  public var birthDate: String
+  /// Their face's picture in the shelf's folder.
+  public var face: String?
+  /// The Space they are of, for somebody of a Space.
+  public var spaceName: String?
+  public var isPet: Bool?
+  public var isFavorite: Bool?
+
+  public init(
+    identity: String, name: String, birthDate: String, face: String? = nil, spaceName: String? = nil, isPet: Bool? = nil,
+    isFavorite: Bool? = nil
+  ) {
+    self.identity = identity
+    self.name = name
+    self.birthDate = birthDate
+    self.face = face
+    self.spaceName = spaceName
+    self.isPet = isPet
+    self.isFavorite = isFavorite
+  }
+
+  enum CodingKeys: String, CodingKey { case identity, name, birthDate, face, spaceName, isPet, isFavorite }
+
+  public init(from decoder: any Decoder) throws {
+    let box = try decoder.container(keyedBy: CodingKeys.self)
+    identity = try box.decode(String.self, forKey: .identity)
+    name = try box.decode(String.self, forKey: .name)
+    birthDate = try box.decode(String.self, forKey: .birthDate)
+    face = try? box.decodeIfPresent(String.self, forKey: .face)
+    spaceName = try? box.decodeIfPresent(String.self, forKey: .spaceName)
+    isPet = try? box.decodeIfPresent(Bool.self, forKey: .isPet)
+    isFavorite = try? box.decodeIfPresent(Bool.self, forKey: .isFavorite)
+  }
+}
+
 /// This phone's backup, as the app last knew it.
 public struct ShelfBackup: Hashable, Sendable, Codable {
   public enum State: Hashable, Sendable, Codable {
@@ -409,11 +451,14 @@ public struct Shelf: Hashable, Sendable, Codable {
   /// By identity.
   public var facts: [String: ShelfFacts]
   public var backup: ShelfBackup?
+  /// The Birthdays widget's lists by identity (`birthdays`, or `birthdays:space:<id>`), written while one is placed.
+  public var birthdays: [String: [ShelfBirthday]]
 
   public init(
     writtenAt: Int64, account: String? = nil, sets: [ShelfKey: ShelfSet] = [:], collections: [ShelfCollection] = [],
-    facts: [String: ShelfFacts] = [:], backup: ShelfBackup? = nil
+    facts: [String: ShelfFacts] = [:], backup: ShelfBackup? = nil, birthdays: [String: [ShelfBirthday]] = [:]
   ) {
+    self.birthdays = birthdays
     self.writtenAt = writtenAt
     self.account = account
     self.sets = Dictionary(uniqueKeysWithValues: sets.map { ($0.key.name, $0.value) })
@@ -442,10 +487,16 @@ public struct Shelf: Hashable, Sendable, Codable {
   public func collection(_ source: WidgetSource) -> ShelfCollection? { collections.first { $0.identity == source.identity } }
 
   public var files: Set<String> {
-    Set(sets.values.flatMap { $0.photos.map(\.file) } + facts.values.flatMap { $0.photos.map(\.file) + ($0.face.map { [$0] } ?? []) })
+    var all = Set(sets.values.flatMap { $0.photos.map(\.file) })
+    for one in facts.values {
+      all.formUnion(one.photos.map(\.file))
+      if let face = one.face { all.insert(face) }
+    }
+    for list in birthdays.values { all.formUnion(list.compactMap(\.face)) }
+    return all
   }
 
-  enum CodingKeys: String, CodingKey { case format, writtenAt, account, sets, albums, collections, facts, backup }
+  enum CodingKeys: String, CodingKey { case format, writtenAt, account, sets, albums, collections, facts, backup, birthdays }
 
   /// Format 1 or 2; any other throws, and the folder reads it as waiting for the app.
   public init(from decoder: any Decoder) throws {
@@ -459,11 +510,14 @@ public struct Shelf: Hashable, Sendable, Codable {
       collections = try box.decode([ShelfAlbum].self, forKey: .albums).map(ShelfCollection.init(album:))
       facts = [:]
       backup = nil
+      birthdays = [:]
     case 2:
       account = try? box.decodeIfPresent(String.self, forKey: .account)
       collections = (try? box.decodeIfPresent([Tolerant<ShelfCollection>].self, forKey: .collections))?.compactMap(\.value) ?? []
       facts = (try? box.decodeIfPresent([String: Tolerant<ShelfFacts>].self, forKey: .facts))?.compactMapValues(\.value) ?? [:]
       backup = try? box.decodeIfPresent(ShelfBackup.self, forKey: .backup)
+      birthdays = (try? box.decodeIfPresent([String: [Tolerant<ShelfBirthday>]].self, forKey: .birthdays))?
+        .mapValues { $0.compactMap(\.value) } ?? [:]
     default:
       throw DecodingError.dataCorruptedError(forKey: .format, in: box, debugDescription: "format \(format)")
     }
@@ -479,6 +533,7 @@ public struct Shelf: Hashable, Sendable, Codable {
     try box.encode(collections, forKey: .collections)
     if !facts.isEmpty { try box.encode(facts, forKey: .facts) }
     try box.encodeIfPresent(backup, forKey: .backup)
+    if !birthdays.isEmpty { try box.encode(birthdays, forKey: .birthdays) }
   }
 }
 
@@ -501,6 +556,9 @@ public struct ShelfBounds: Hashable, Sendable {
   public var bytes = 40_000_000
   /// A widget that asked for a source this long ago no longer counts (it was removed, or set to another).
   public var wishAge: Int64 = 14 * 86_400_000
+  /// People of one birthdays list, the soonest first, and of those the faces written.
+  public var birthdays = 100
+  public var birthdayFaces = 12
 
   public init() {}
   public static let standard = ShelfBounds()

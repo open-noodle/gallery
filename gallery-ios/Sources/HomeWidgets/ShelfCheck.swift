@@ -69,9 +69,11 @@ public enum WidgetKinds {
   public static let mosaic = "mosaic"
   /// Somebody: their face, photos and birthday.
   public static let person = "person"
+  /// Whose birthday is today or tomorrow, else who is next.
+  public static let birthdays = "birthdays"
   /// Those that show photos.
   public static let photos: Set<String> = [random, memories]
-  public static let all: Set<String> = [random, memories, pulse, backup, mosaic, person]
+  public static let all: Set<String> = [random, memories, pulse, backup, mosaic, person, birthdays]
 
   public static func changed(_ before: Shelf?, _ after: Shelf?) -> Set<String> {
     guard let before, let after, before.account == after.account else { return before == nil && after == nil ? [] : all }
@@ -86,6 +88,9 @@ public enum WidgetKinds {
       }
     }
     if before.collections != after.collections || before.facts != after.facts { kinds.formUnion([random, pulse, mosaic, person]) }
+    // A Space's name, or a Space left, is in what it says; an album is not.
+    let spaces = { (shelf: Shelf) in shelf.collections.filter { $0.family == .space } }
+    if spaces(before) != spaces(after) || before.birthdays != after.birthdays { kinds.insert(birthdays) }
     // Its counts move with every upload, which the view reads from the upload extension's file: only a new state redraws it.
     if before.backup?.state != after.backup?.state || before.backup?.reason != after.backup?.reason || (before.backup == nil) != (after.backup == nil) {
       kinds.insert(backup)

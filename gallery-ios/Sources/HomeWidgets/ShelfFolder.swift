@@ -58,6 +58,13 @@ public struct ShelfFolder: Sendable {
       shelf.facts[identity]?.newest = facts.newest?.filter { Self.isPlain($0.file) }
       shelf.facts[identity]?.face = facts.face.flatMap { Self.isPlain($0) ? $0 : nil }
     }
+    for (list, people) in shelf.birthdays {
+      shelf.birthdays[list] = people.map { one in
+        var one = one
+        one.face = one.face.flatMap { Self.isPlain($0) ? $0 : nil }
+        return one
+      }
+    }
     // A family of a later build is not one a widget can be set to here.
     shelf.collections.removeAll { if case .unknown = $0.family { true } else { false } }
     return .ready(shelf)
@@ -87,7 +94,7 @@ public struct ShelfFolder: Sendable {
     return Dictionary(
       all.compactMap { key, at in
         let source = WidgetSource(entity: key)
-        return source.shelfKey == nil && source != .spaces ? nil : (source, at)
+        return Self.isWished(source) ? (source, at) : nil
       },
       uniquingKeysWith: max
     )
@@ -114,12 +121,18 @@ public struct ShelfFolder: Sendable {
 
   /// A widget is set to `source`: the app prepares its photos at its next look. Only sources with photos are asked for.
   public func wish(_ source: WidgetSource, now: Int64, bounds: ShelfBounds = .standard) throws {
-    // All Spaces is Space pulse's: every Space's facts.
-    guard source.shelfKey != nil || source == .spaces else { return }
+    guard Self.isWished(source) else { return }
     var all = wishes().filter { now - $0.value < bounds.wishAge }
     all[source] = now
     let kept = all.sorted { $0.value > $1.value }.prefix(bounds.albums * 4)
     try write(JSONEncoder().encode(Dictionary(uniqueKeysWithValues: kept.map { ($0.key.identity, $0.value) })), Self.wishesName)
+  }
+
+  /// A source the app prepares something for: a photo set, All Spaces (Space pulse's: every Space's facts), or a birthdays list.
+  static func isWished(_ source: WidgetSource) -> Bool {
+    if source.shelfKey != nil || source == .spaces { return true }
+    if case .birthdays = source { return true }
+    return false
   }
 
   public func wish(_ album: RemoteId, now: Int64, bounds: ShelfBounds = .standard) throws {
