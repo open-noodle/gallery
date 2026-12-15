@@ -1,5 +1,9 @@
 package de.opennoodle.gallery.core.rest.search
 
+import de.opennoodle.gallery.core.model.grid.GridId
+import de.opennoodle.gallery.core.model.grid.GridIds
+import de.opennoodle.gallery.core.model.grid.GridWidget
+
 // The widget catalogue: every filter is one `SearchWidget`, and everything that shows filters (the
 // quick bar, the Filters page, edit mode, the field's tokens, the Filters button's badge, "nothing matches", typing's Filters
 // section, `searchLayout`) iterates `SearchWidgetId.entries` and never names a widget. Ported from the iOS build's
@@ -10,7 +14,7 @@ package de.opennoodle.gallery.core.rest.search
 // the nine locales.
 
 /** The names `searchLayout` stores. Its only exhaustive `when` is [descriptor]; the order is the first-run layout. */
-enum class SearchWidgetId(val wire: String) {
+enum class SearchWidgetId(override val wire: String) : GridId {
   People("people"),
   When("when"),
   Places("places"),
@@ -41,50 +45,12 @@ enum class SearchWidgetId(val wire: String) {
       Untagged -> Catalogue.untagged
     }
 
-  companion object {
+  /** Its layout facts, for the widget grid. */
+  override val grid: GridWidget get() = descriptor.grid
+
+  companion object : GridIds<SearchWidgetId> {
     /** Null for a name this version does not know: a newer app wrote it. */
-    fun of(wire: String): SearchWidgetId? = entries.firstOrNull { it.wire == wire }
-  }
-}
-
-/** A closed set: a new size would touch the resizer, the size labels and the reflow. [columns] × [rows] of the 4-column grid. */
-enum class WidgetSize(val wire: String, val columns: Int, val rows: Int) {
-  Tile("tile", 1, 1),
-  Strip("strip", 2, 1),
-  Small("small", 2, 2),
-  Row("row", 4, 1),
-  Medium("medium", 4, 2),
-  Large("large", 4, 4),
-  ;
-
-  val area: Int get() = columns * rows
-
-  /** Its name's string key: "Medium" of "Medium · 4×2". */
-  val nameKey: String get() = "search_widget_size_$wire"
-
-  /**
-   * Columns × rows on a grid of [grid] columns: four, or two at large text, where Tile is 1×1, Strip and Row 2×1, Small and Medium
-   * 2×2, Large 2×4. The stored size stays what it is.
-   */
-  fun span(grid: Int): Pair<Int, Int> {
-    if (grid >= 4) return columns to rows
-    return when (this) {
-      Tile -> 1 to 1
-      Strip, Row -> minOf(2, grid) to 1
-      Small, Medium -> minOf(2, grid) to 2
-      Large -> minOf(2, grid) to 4
-    }
-  }
-
-  /** How far apart two sizes are for the resize handle: √(Δcolumns² + Δrows²). */
-  fun distance(other: WidgetSize): Double {
-    val dc = (columns - other.columns).toDouble()
-    val dr = (rows - other.rows).toDouble()
-    return Math.sqrt(dc * dc + dr * dr)
-  }
-
-  companion object {
-    fun of(wire: String): WidgetSize? = entries.firstOrNull { it.wire == wire }
+    override fun of(wire: String): SearchWidgetId? = entries.firstOrNull { it.wire == wire }
   }
 }
 
@@ -260,24 +226,17 @@ data class SearchWidget(
 
   // ---- Sizes
 
-  /**
-   * The size a stored one is drawn at: itself where it is offered; otherwise the nearest offered size by the resize distance, the
-   * default on a tie. A size this app does not know is drawn at the default.
-   */
-  fun drawnSize(stored: String): WidgetSize {
-    val size = WidgetSize.of(stored) ?: return defaultSize
-    if (size in sizes) return size
-    val nearest = sizes.minOfOrNull { size.distance(it) } ?: 0.0
-    val ties = sizes.filter { Math.abs(size.distance(it) - nearest) < 1e-9 }
-    return if (defaultSize in ties) defaultSize else ties.firstOrNull() ?: defaultSize
-  }
+  /** Its layout facts, for the widget grid (#1425): every Filters widget is cells at every size. */
+  val grid: GridWidget = GridWidget(
+    sizes, defaultSize,
+    introduced = if (introduced == Introduced.Hidden) GridWidget.Introduced.Hidden else GridWidget.Introduced.Shown,
+    name = name, icon = symbol.name,
+  )
 
-  /**
-   * The size a handle drag asks for. The wanted size is [start] plus the finger's movement in cells, measured from where the touch
-   * began; a finger half a cell right of where it began (or half its [room] to the screen's edge, if less) and at the grid's right edge
-   * counts as every column. The nearest offered size wins, [current] favoured by [bias] of a cell; on a tie, the one the finger is
-   * heading for, then the smaller stored area.
-   */
+  /** The grid's [GridWidget.drawnSize]. */
+  fun drawnSize(stored: String): WidgetSize = grid.drawnSize(stored)
+
+  /** The grid's [GridWidget.resized]. */
   fun resized(
     start: WidgetSize,
     current: WidgetSize,
@@ -287,31 +246,7 @@ data class SearchWidget(
     nearRightEdge: Boolean,
     bias: Double,
     room: Double = Double.POSITIVE_INFINITY,
-  ): WidgetSize {
-    val base = start.span(grid)
-    var wantedColumns = base.first + moved.x / pitch.x
-    var wantedRows = base.second + moved.y / pitch.y
-    if (moved.x >= minOf(pitch.x, room) / 2 && nearRightEdge) wantedColumns = grid.toDouble()
-    wantedColumns = wantedColumns.coerceIn(1.0, grid.toDouble())
-    wantedRows = wantedRows.coerceIn(1.0, 4.0)
-    val out = moved.x + moved.y > 0
-    fun score(size: WidgetSize): Double {
-      val (c, r) = size.span(grid)
-      val d = Math.sqrt((c - wantedColumns) * (c - wantedColumns) + (r - wantedRows) * (r - wantedRows))
-      return d - if (size == current) bias else 0.0
-    }
-    fun area(size: WidgetSize) = size.span(grid).let { it.first * it.second }
-    return sizes.minWithOrNull { a, b ->
-      val sa = score(a)
-      val sb = score(b)
-      when {
-        Math.abs(sa - sb) > 1e-9 -> sa.compareTo(sb)
-        area(a) != area(b) -> if (out) area(b).compareTo(area(a)) else area(a).compareTo(area(b))
-        // Drawn the same on two columns: the smaller.
-        else -> a.area.compareTo(b.area)
-      }
-    } ?: current
-  }
+  ): WidgetSize = this.grid.resized(start, current, moved, pitch, grid, nearRightEdge, bias, room)
 
   companion object {
     val all: List<SearchWidget> get() = SearchWidgetId.entries.map { it.descriptor }
@@ -323,9 +258,6 @@ data class SearchWidget(
     val defaultQuick: List<SearchWidgetId> = listOf(SearchWidgetId.People, SearchWidgetId.When, SearchWidgetId.Places)
   }
 }
-
-/** A widget and the size it stands at. */
-data class WidgetEntry(val id: SearchWidgetId, val size: WidgetSize)
 
 // ---- The search state, through the catalogue
 

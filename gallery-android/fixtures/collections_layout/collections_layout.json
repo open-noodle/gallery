@@ -2105,6 +2105,111 @@
         }
       ],
       "note": "A missing libraryLayoutOf is a layout kept before whose it was, read by anyone, as libraryPinsOf."
+    },
+    {
+      "id": "[fixture-only] an edit that changes nothing does not touch",
+      "tags": [],
+      "note": "Albums resized to the size it has, moved to where it is, hidden twice, and a pin of the row put back where it is: nothing is touched that was not, and Albums is touched once. Whether such an edit marks the layout edited is each app's own (iOS marks it, Android returns the layout as it was), so this case does not ask.",
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": null,
+            "pins": [
+              "P1",
+              "P2"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "ops": [
+              {
+                "op": "resize",
+                "id": "albums",
+                "size": "medium"
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "move",
+                "id": "albums",
+                "to": 1
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "putBack",
+                "pin": "P1",
+                "at": 0
+              },
+              {
+                "op": "touched"
+              },
+              {
+                "op": "hide",
+                "id": "albums"
+              },
+              {
+                "op": "hide",
+                "id": "albums"
+              },
+              {
+                "op": "stored"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              null,
+              [],
+              null,
+              [],
+              [
+                "P1",
+                "P2"
+              ],
+              [],
+              null,
+              null,
+              {
+                "widgets": [
+                  [
+                    "pinned",
+                    "row"
+                  ],
+                  [
+                    "spaces",
+                    "medium"
+                  ],
+                  [
+                    "quick",
+                    "row"
+                  ],
+                  [
+                    "people",
+                    "medium"
+                  ],
+                  [
+                    "places",
+                    "medium"
+                  ],
+                  [
+                    "memories",
+                    "medium"
+                  ]
+                ],
+                "hidden": [
+                  "albums"
+                ],
+                "touched": [
+                  "albums"
+                ]
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }

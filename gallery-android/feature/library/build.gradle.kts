@@ -16,5 +16,13 @@ dependencies {
   implementation(libs.coroutines.android)
   implementation(libs.lifecycle.runtime.compose)
   implementation(libs.serialization.json)
+  testImplementation(project(":testing:fixtures"))
   testImplementation(libs.coroutines.test)
+}
+
+// The shared fixtures the Collections page's layout replays (fixtures/collections_layout).
+tasks.withType<Test>().configureEach {
+  val fixtures = layout.settingsDirectory.dir("fixtures")
+  systemProperty("gallery.fixtures.dir", fixtures.asFile.path)
+  inputs.dir(fixtures.dir("collections_layout")).withPropertyName("collectionsFixtures")
 }

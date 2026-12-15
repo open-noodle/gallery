@@ -241,8 +241,8 @@ Written, like the search files, from the assertions of the iOS build's tests, on
 `widget_grid` from `gallery-ios/Tests/CoreModelTests/WidgetGridLayoutTests.swift` and the band-free geometry recorded before the grid
 was extracted (`SearchLayoutGoldenTests.gridGeometryIsAsBefore`), `collections_layout` from
 `gallery-ios/Tests/FeatureLibraryTests/CollectionsLayout{,Storage}Tests.swift` and `AppSettingsTests`. iOS replays both
-(`WidgetGridFixtureTests`, `CollectionsLayoutFixtureTests`); Android replays them in the slices that port the engine and the model
-(`Suites.pending`). A property over random layouts (`withoutBandsThePackerIsUnchanged`) stays a test in each app.
+(`WidgetGridFixtureTests`, `CollectionsLayoutFixtureTests`). Android replays `widget_grid` in `testing:fixtures`
+(`WidgetGridFixtureTest`, against `core:model`'s `grid`), and `collections_layout` in `feature:library` (`CollectionsLayoutFixtureTest`, beside the model, with its `platform: android` steps and the steps for both). A property over random layouts (`withoutBandsThePackerIsUnchanged`) stays a test in each app. Cases whose id starts `[fixture-only]` have no Swift test behind them: one pins the packed order of a stored list (a later widget that fills a hole beside an earlier one comes first), one that an edit which changes nothing touches nothing. Whether such an edit marks the layout edited is each app's own (iOS marks it; Android returns the layout as it was), so no case asks.
 
 **`widget_grid`.** Ids come from the `catalogue` dataset: `a`, `c`, `e` are cells (`tile strip small medium`, default `tile`), `b`
 and `d` bands at `row` (`small row`, default `row`), and `pin:<any text>` a cell widget removed rather than hidden (`tile strip
@@ -307,6 +307,9 @@ pins, then the layout's rule for a pin added while the row is hidden); `putBack`
 - `search_layout`, `search_fuzzy`, `search_typing` and `search_scope` run in `core:rest` (`SearchLayoutFixtureTest`,
   `SearchFuzzyFixtureTest`, `SearchTypingFixtureTest`, `SearchScopeFixtureTest`, one JUnit test per case), beside the search code they
   exercise.
+
+- `collections_layout` runs in `feature:library` (`CollectionsLayoutFixtureTest`), beside the Collections page's model; its steps marked
+  `platform: ios` are skipped there.
 
 - The action matrix and the viewer's table run in `core:api` (`ActionFixtureTest`, `ViewerFixtureTest`), row by row, with device deletion
   allowed, as the Flutter app has it. What differs while it is off is `EligibilityTest`'s.

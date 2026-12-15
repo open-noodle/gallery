@@ -11,9 +11,11 @@ import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.core.model.Capabilities
 import de.opennoodle.gallery.core.model.PhotoList
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.model.Tab
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -103,16 +105,62 @@ class LibraryModel(
 
   fun summary(of: PhotoList) = summary(of.scope)
 
-  fun pin(route: Route) = edit { Pins.add(it, route) }
+  /** The Collections page's arrangement (`libraryLayout`, #1425) for whoever is signed in: which sections show where, and the pins placed on the page. */
+  val layout: StateFlow<CollectionsLayout> = combine(settings.state, ownerNow) { now, owner -> layoutOf(now, owner, ownPinTexts(now, owner)) }
+    .distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, layoutOf(settings.state.value, ownerNow.value, ownPinTexts(settings.state.value, ownerNow.value)))
 
-  fun unpin(route: Route) = edit { Pins.remove(it, route) }
+  /** The places of the bar the page shows; null until the page says, which is the bar as it came. */
+  private val bar = MutableStateFlow<List<Tab>?>(null)
 
-  fun move(route: Route, by: Int) = edit { Pins.move(it, route, by) }
-
-  private fun edit(change: (List<Route>) -> List<Route>) {
-    val owner = ownerNow.value
-    settings.change { it.copy(libraryPins = Pins.write(change(Pins.read(ownPins(it, owner)))), libraryPinsOf = owner) }
+  /** The page tells which places its bar shows: an untouched Albums or Spaces is drawn by today's rule against them ([leadShelf]). */
+  fun seeBar(tabs: List<Tab>) {
+    bar.value = tabs
   }
+
+  /** What the page draws [layout] against: the pins, Spaces where the server has them, and the lead shelf of the bar. Read on every draw. */
+  fun layoutContext(): CollectionsContext = context(ownPinTexts(settings.state.value, ownerNow.value))
+
+  private fun context(pins: List<String>): CollectionsContext {
+    val capabilities = facts.value.capabilities
+    return CollectionsContext(pins, CollectionsContext.hasSpaces(capabilities), CollectionsContext.leadShelfOnly(bar.value ?: Tab.shown(capabilities), capabilities))
+  }
+
+  /** Keeps [next] as `libraryLayout`, this account's (the page's editor saves through this). Nothing is written while it is what is stored. */
+  fun setLayout(next: CollectionsLayout) {
+    val owner = ownerNow.value
+    settings.change { now ->
+      if (next.toStore == now.layoutOf(owner)) now else now.copy(libraryLayout = next.toStore, libraryLayoutOf = owner)
+    }
+  }
+
+  /** At the end of the row; with the Pinned row hidden, a tile at the start of the page instead, so that it is never out of sight. */
+  fun pin(route: Route) = edit(route) { Pins.add(it, route) }
+
+  /** Off the row, and its widget off the page if it has one. */
+  fun unpin(route: Route) = edit(route) { Pins.remove(it, route) }
+
+  fun move(route: Route, by: Int) = edit(null) { Pins.move(it, route, by) }
+
+  /** The pins and, where [route] was pinned or unpinned, the layout, in one change of the settings. */
+  private fun edit(route: Route?, change: (List<Route>) -> List<Route>) {
+    val owner = ownerNow.value
+    settings.change { now ->
+      val before = Pins.read(ownPins(now, owner))
+      val after = change(before)
+      val pinned = now.copy(libraryPins = Pins.write(after), libraryPinsOf = owner)
+      val text = route?.let { Pins.write(listOf(it)).single() }
+      if (text == null || after == before) return@change pinned
+      val was = Pins.write(before)
+      val texts = Pins.write(after)
+      val layout = layoutOf(pinned, owner, if (text in texts) texts else was)
+      val next = if (text in texts) layout.pinned(text, context(texts)) else layout.unpin(text, context(was)).first
+      if (next.isSameArrangement(layout)) pinned else pinned.copy(libraryLayout = next.toStore, libraryLayoutOf = owner)
+    }
+  }
+
+  private fun ownPinTexts(settings: AppSettings, owner: String?): List<String> = Pins.write(Pins.read(ownPins(settings, owner)))
+
+  private fun layoutOf(settings: AppSettings, owner: String?, pins: List<String>): CollectionsLayout = CollectionsLayout.read(settings.layoutOf(owner), pins)
 
   /** What another account pinned is not shown, nor built on. */
   private fun ownPins(settings: AppSettings, owner: String?): List<String>? =

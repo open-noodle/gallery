@@ -2460,6 +2460,99 @@
         }
       ],
       "note": "Recorded from the code before bands (gallery-ios/fixtures/search_layout_golden/grid_geometry.json, the 'default' layouts), with the Filters ids written as pins so that every widget is cells."
+    },
+    {
+      "id": "[fixture-only] an edit stores the list in packed reading order",
+      "tags": [],
+      "note": "A later widget that fills a hole beside an earlier one comes before it once the list is put in packed order: the case no other one here has, so that a packer which kept list order would fail it.",
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "widgets": [
+              [
+                "a",
+                "small"
+              ],
+              [
+                "c",
+                "medium"
+              ],
+              [
+                "e",
+                "tile"
+              ]
+            ],
+            "hidden": [],
+            "ops": [
+              {
+                "op": "packed"
+              },
+              {
+                "op": "inPackedOrder"
+              },
+              {
+                "op": "stored"
+              },
+              {
+                "op": "move",
+                "id": "a",
+                "to": 0
+              },
+              {
+                "op": "stored"
+              },
+              {
+                "op": "edited"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "a 0,0 2x2",
+                "c 2,0 4x2",
+                "e 0,2 1x1"
+              ],
+              [
+                "a",
+                "e",
+                "c"
+              ],
+              [
+                [
+                  "a",
+                  "small"
+                ],
+                [
+                  "c",
+                  "medium"
+                ],
+                [
+                  "e",
+                  "tile"
+                ]
+              ],
+              null,
+              [
+                [
+                  "a",
+                  "small"
+                ],
+                [
+                  "e",
+                  "tile"
+                ],
+                [
+                  "c",
+                  "medium"
+                ]
+              ],
+              true
+            ]
+          }
+        }
+      ]
     }
   ]
 }

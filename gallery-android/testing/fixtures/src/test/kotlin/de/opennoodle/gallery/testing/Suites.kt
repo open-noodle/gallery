@@ -4,15 +4,10 @@ import java.io.File
 
 /** Every suite the Kotlin side runs, and the ones whose runner a later slice adds. */
 object Suites {
-  val runners: List<SuiteRunner> = listOf(CollectionSortRunner, ScrollDrainRunner)
+  val runners: List<SuiteRunner> = listOf(CollectionSortRunner, ScrollDrainRunner, WidgetGridRunner)
 
   /** Suite to the slice that adds its runner. An entry goes when its runner lands: Coverage fails on a stale one. */
-  val pending = mapOf(
-    // The customizable Collections page (#1425): written from the iOS tests, replayed here when the Android engine and
-    // model land.
-    "widget_grid" to "slice 7 (#1425 grid engine, Android)",
-    "collections_layout" to "slice 8 (#1425 Collections layout model, Android)",
-  )
+  val pending = emptyMap<String, String>()
 
   /** Suites that a module runs in its own tests, because they need more than pure functions. */
   val elsewhere = mapOf(
@@ -25,6 +20,7 @@ object Suites {
     "search_fuzzy" to "core:rest, SearchFuzzyFixtureTest",
     "search_typing" to "core:rest, SearchTypingFixtureTest",
     "search_scope" to "core:rest, SearchScopeFixtureTest",
+    "collections_layout" to "feature:library, CollectionsLayoutFixtureTest",
   )
 
   val fixturesDir: File = File(requireNotNull(System.getProperty("gallery.fixtures.dir")) { "gallery.fixtures.dir is not set" })
