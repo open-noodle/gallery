@@ -27,9 +27,9 @@ interface WidgetPhotos {
 
 /** From what was synced, so that a widget changes without the server too. */
 internal class TimelinePhotos(private val timelines: TimelinePort, private val random: Random = Random) : WidgetPhotos {
-  override suspend fun random(choice: PhotoChoice, count: Int): List<AssetDetails> = read(choice.scope) { source, index ->
-    details(source, sample(index, count)).filter { it.kind == AssetKind.Image }
-  }
+  override suspend fun random(choice: PhotoChoice, count: Int): List<AssetDetails> = choice.scope?.let { scope ->
+    read(scope) { source, index -> details(source, sample(index, count)).filter { it.kind == AssetKind.Image } }
+  }.orEmpty()
 
   override suspend fun among(assets: Collection<RemoteId>): List<AssetDetails> {
     if (assets.isEmpty()) return emptyList()
@@ -63,11 +63,13 @@ internal class TimelinePhotos(private val timelines: TimelinePort, private val r
     return taken.shuffled(random).map(index::key)
   }
 
-  private val PhotoChoice.scope: TimelineScope
+  /** Null: none this version knows. */
+  private val PhotoChoice.scope: TimelineScope?
     get() = when (this) {
       PhotoChoice.All -> TimelineScope.Main()
       PhotoChoice.Favorites -> TimelineScope.Favorites
       is PhotoChoice.Album -> TimelineScope.Album(id)
+      is PhotoChoice.Unknown -> null
     }
 
   private companion object {

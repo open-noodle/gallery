@@ -22,7 +22,6 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import java.io.File
 import java.time.LocalDate
-import kotlin.random.Random
 
 @RunWith(AndroidJUnit4::class)
 class WidgetRefresherTest {
@@ -47,7 +46,12 @@ class WidgetRefresherTest {
     return bitmap(400, 300)
   }
 
-  private val refresher by lazy { WidgetRefresher(sessions, store, photos, server, albums::get, ::picture, { today }, Random(2)) { problems += it } }
+  /** Whether this phone has synced: an album that is not here is gone, not on its way. */
+  private var synced = true
+
+  private val refresher by lazy {
+    WidgetRefresher(sessions, store, photos, server, { albums[it]?.let(AlbumHere::Named) ?: if (synced) AlbumHere.Gone else AlbumHere.NotYet }, ::picture, { today }) { problems += it }
+  }
 
   private fun box() = WidgetBox(listOf(PixelSize(size, size)), Long.MAX_VALUE)
   private fun refresh(kind: WidgetKind = WidgetKind.Random, again: Boolean = false, widget: Int = 1) = blocking { refresher.refresh(widget, kind, box(), again) }
@@ -102,14 +106,45 @@ class WidgetRefresherTest {
   }
 
   @Test
-  fun `an album or favorites without photos is any photo, without a name, and one that is gone too`() {
+  fun `an album without photos says so, never shows another photo, and neither does one that is gone or not here yet`() {
     photos.library += photo(1)
-    for (choice in listOf(PhotoChoice.Favorites, PhotoChoice.Album(id(50)), PhotoChoice.Album(id(51)))) {
-      blocking { store.clear(1, NoPhoto.Loading) }
+    photos.favorites += photo(2)
+    albums[id(51)] = "Empty"
+    fun says(choice: PhotoChoice): Pair<ShownPhoto?, NoPhoto> {
+      blocking { store.show(1, ShownPhoto(anna.local, id(2), 1), byteArrayOf(1)) }
       set(choice, showName = true)
       refresh()
-      assertEquals("$choice", 1 to null, shownId() to shown!!.title)
+      return shown to store[1].without
     }
+    assertEquals(null to NoPhoto.AlbumEmpty, says(PhotoChoice.Album(id(51))))
+    assertEquals(null to NoPhoto.Missing, says(PhotoChoice.Album(id(52))))
+    synced = false
+    assertEquals(null to NoPhoto.Waiting, says(PhotoChoice.Album(id(52))))
+    photos.favorites.clear()
+    assertEquals("favorites are no album", null to NoPhoto.Empty, says(PhotoChoice.Favorites))
+    assertEquals("nothing is asked of the server for it", emptyList<String>(), server.asked)
+  }
+
+  @Test
+  fun `a choice of a later version is not found, and is no other photo`() {
+    photos.library += photo(1)
+    set(PhotoChoice.Unknown(kotlinx.serialization.json.Json.parseToJsonElement("""{"type":"space","id":"x"}""")))
+    refresh()
+    assertEquals(null to NoPhoto.Missing, shown to store[1].without)
+  }
+
+  @Test
+  fun `an album whose photos may none be seen is empty, and one whose pictures are not here waits for the server`() {
+    photos.albums[id(50)] = listOf(photo(3))
+    set(PhotoChoice.Album(id(50)))
+    server.refused += id(3)
+    refresh()
+    assertEquals(null to NoPhoto.AlbumEmpty, shown to store[1].without)
+    server.refused.clear()
+    server.error = AppError.Offline
+    failing[3] = ImageError.Unavailable(null)
+    refresh()
+    assertEquals(null to NoPhoto.Unreachable, shown to store[1].without)
   }
 
   @Test
@@ -329,12 +364,12 @@ class WidgetRefresherTest {
   }
 
   @Test
-  fun `any memory is as likely, whichever has more photos, and any photo in it`() {
-    photos.library += List(11) { photo(it + 1) }
-    memories(2021 to (1..10).toList(), 2022 to listOf(11))
-    val seen = List(300) { refresh(WidgetKind.Memories); shownId()!! }
-    assertTrue("${seen.count { it == 11 }}", seen.count { it == 11 } in 110..190)
-    assertEquals(11, seen.toSet().size)
+  fun `memories in the server's order, and in each its photos in turn`() {
+    photos.library += List(4) { photo(it + 1) }
+    memories(2021 to listOf(1, 2), 2022 to listOf(9, 3), 2020 to listOf(4))
+    val seen = List(9) { refresh(WidgetKind.Memories); shownId()!! to shown!!.title }
+    val years = mapOf(1 to 5, 2 to 5, 3 to 4, 4 to 6)
+    assertEquals(listOf(1, 2, 3, 4, 1, 2, 3, 4, 1).map { it to PhotoTitle.YearsAgo(years.getValue(it)) }, seen)
   }
 
   @Test

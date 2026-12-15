@@ -167,6 +167,9 @@ private fun Message(strings: Strings?, reason: NoPhoto?) {
           NoPhoto.Loading -> S.loading
           NoPhoto.Unreachable -> S.widget_unreachable
           NoPhoto.Empty -> S.space_album_empty_title
+          NoPhoto.AlbumEmpty -> S.widget_album_empty
+          NoPhoto.Missing -> S.widget_album_missing
+          NoPhoto.Waiting -> S.widget_album_waiting
           NoPhoto.Problem -> S.error_loading_image
         },
       ),

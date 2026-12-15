@@ -10,6 +10,7 @@ import de.opennoodle.gallery.core.model.Navigation
 import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.core.model.Tab
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -97,6 +98,8 @@ class MainViewModel(
         is DeepLink.Open -> go(parsed.route)
         DeepLink.Unsupported -> tell(LinkNotice.Unsupported)
         DeepLink.Home -> Unit
+        // Nobody's tab while nobody is signed in: the next one starts where an account starts.
+        is DeepLink.Select -> if (signedIn) select(parsed.tab)
       }
     }
   }
@@ -139,6 +142,9 @@ class MainViewModel(
     saved[PENDING] = null
     go(route)
   }
+
+  /** At its start, as a tap on it from a page does. */
+  private fun select(tab: Tab) = if (readOnly()) tell(LinkNotice.ReadOnly) else navigate { it.copy(pages = emptyList()).select(tab, Policy(readOnly = false)) }
 
   private fun go(route: Route) = when {
     readOnly() -> tell(LinkNotice.ReadOnly)

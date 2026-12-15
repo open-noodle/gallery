@@ -76,6 +76,7 @@ internal class FakePhotos(val library: MutableList<AssetDetails> = ArrayList()) 
     PhotoChoice.All -> library
     PhotoChoice.Favorites -> favorites
     is PhotoChoice.Album -> albums[choice.id].orEmpty()
+    is PhotoChoice.Unknown -> emptyList()
   }.take(count)
 
   override suspend fun among(assets: Collection<RemoteId>) = library.filter { it.ref.remote in assets }

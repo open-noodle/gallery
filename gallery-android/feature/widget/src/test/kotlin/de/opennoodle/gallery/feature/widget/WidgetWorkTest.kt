@@ -7,6 +7,15 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.TextView
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
+import androidx.glance.appwidget.GlanceRemoteViews
+import androidx.glance.appwidget.action.actionStartActivity
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.Configuration
@@ -39,6 +48,7 @@ import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.memories.DayMemory
 import de.opennoodle.gallery.ui.design.strings.AppLocale
 import de.opennoodle.gallery.ui.design.strings.StringsLoader
+import de.opennoodle.gallery.ui.design.theme.ColorPreset
 import de.opennoodle.gallery.ui.design.theme.ThemeSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,6 +57,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -123,17 +135,22 @@ class WidgetWorkTest {
   @Before
   fun start() {
     WorkManagerTestInitHelper.initializeTestWorkManager(app, Configuration.Builder().setExecutor(SynchronousExecutor()).build())
-    val png = ByteArrayOutputStream().also { bitmap(60, 40).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
-    val images = Images(app, scope, Settings, ServerImages { if (pictures) png else throw AppException(AppError.Offline) }, flowOf(null))
-    app.widgets = Widgets(
-      // Unconfined: when it is started it watches, and does not only mean to.
-      app, CoroutineScope(scope.coroutineContext + Dispatchers.Unconfined), sessions, timelines, collections, syncPort, link, images, server, store,
-      app::strings, MutableStateFlow(ThemeSettings()), { Intent("open").setPackage(app.packageName) }, { reached += Unit }, { problems += it },
-    )
+    app.widgets = widgets(store)
     timelines.put(TimelineScope.Main(), listOf(photo(1)))
     timelines.put(TimelineScope.Favorites, listOf(photo(3)))
     timelines.put(TimelineScope.RemoteAssets(listOf(id(2))), listOf(photo(2)))
   }
+
+  private val images by lazy {
+    val png = ByteArrayOutputStream().also { bitmap(60, 40).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    Images(app, scope, Settings, ServerImages { if (pictures) png else throw AppException(AppError.Offline) }, flowOf(null))
+  }
+
+  private fun widgets(store: WidgetStore) = Widgets(
+    // Unconfined: when it is started it watches, and does not only mean to.
+    app, CoroutineScope(scope.coroutineContext + Dispatchers.Unconfined), sessions, timelines, collections, syncPort, link, images, server, store,
+    app::strings, MutableStateFlow(ThemeSettings()), { Intent("open").setPackage(app.packageName) }, { reached += Unit }, { problems += it },
+  )
 
   @After
   fun stop() {
@@ -351,5 +368,48 @@ class WidgetWorkTest {
     blocking { store.sessionEnd { }.onEnd(anna, SessionEnd.Expired) }
     assertEquals(emptyList<File>(), found())
     assertFalse(folder.list()!!.any { it.endsWith(".jpg") })
+  }
+
+  // After an update
+
+  /** As a launcher draws it: the widget's RemoteViews, applied. */
+  @OptIn(ExperimentalGlanceRemoteViewsApi::class)
+  private fun texts(widget: Int): List<String> {
+    val widgets = blocking { app.widgets() }
+    val views = blocking {
+      GlanceRemoteViews().compose(app, DpSize(110.dp, 110.dp)) {
+        WidgetContent(widgets.view(widget), null, widgets.strings(), widgetColors(ColorPreset.Indigo), actionStartActivity(Intent("open")))
+      }.remoteViews
+    }
+    val drawn = views.apply(app, FrameLayout(app))
+    fun texts(view: View): List<String> = when (view) {
+      is TextView -> listOf(view.text.toString())
+      is ViewGroup -> (0 until view.childCount).flatMap { texts(view.getChildAt(it)) }
+      else -> emptyList()
+    }
+    return texts(drawn)
+  }
+
+  @Test
+  fun `after an update an empty album says so, never all photos, and a widget set by a later version is kept as it was`() {
+    val (album, later) = bind(WidgetKind.Random) to bind(WidgetKind.Random)
+    val space = """{"choice":{"type":"space","id":"${id(4)}","extra":1},"caption":"place"}"""
+    folder.mkdirs()
+    // As this version's predecessor wrote it, and a later one beside it.
+    File(folder, "widgets.json").writeText(
+      """{"widgets":{"$album":{"settings":{"anna":{"choice":{"type":"album","id":"${id(50)}"},"showName":true}}},"$later":{"settings":{"anna":$space},"next":1}}}""",
+    )
+    val updated = WidgetStore(folder) { problems += it }
+    app.widgets = widgets(updated)
+    timelines.put(TimelineScope.Album(id(50)), emptyList())
+    assertEquals(Result.success(), run(album, WidgetKind.Random))
+    assertEquals(null to NoPhoto.AlbumEmpty, updated[album].shown to updated[album].without)
+    assertEquals(listOf("This album has no photos"), texts(album))
+    assertEquals(Result.success(), run(later, WidgetKind.Random))
+    assertEquals(listOf("Album not found"), texts(later))
+    val kept = Json.parseToJsonElement(File(folder, "widgets.json").readText()).jsonObject.getValue("widgets").jsonObject.getValue("$later").jsonObject
+    assertEquals(Json.parseToJsonElement(space), kept.getValue("settings").jsonObject.getValue("anna"))
+    assertEquals("1", kept.getValue("next").toString())
+    assertEquals("nothing was shown, nor asked for", emptyList<String>(), asked)
   }
 }
