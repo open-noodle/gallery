@@ -165,48 +165,62 @@ widget, and neither page knows how the other one works.
 **Layer 1: the model (iOS `CoreModel/WidgetGrid/`, Android `core:model` package `...core.model.grid`).** This layer is pure
 and fully covered by unit tests and shared fixtures.
 
-- **`GridWidgetID`**: a string-backed value type. It is not a closed enum, because pin widgets are created at run time.
-  - On iOS, `SearchWidgetID` maps to and from it through `rawValue`.
-  - The ids of collections sections are constants.
-  - A pin's id is `pin:` followed by its pin text, exactly as stored in `libraryPins`.
-- **`GridWidget`** (the layout descriptor). It holds only what the layout needs:
-  - `id`
+- **Generic over the page's id type, not stringly typed.** The engine is `GridLayout<ID: GridID>` (Kotlin:
+  `GridLayout<ID : GridId>`). `GridID` is a protocol: `Hashable`, `Sendable`, `init?(rawValue: String)`, `rawValue`, and
+  `grid: GridWidget` (the id's layout descriptor).
+  - `SearchWidgetID` conforms as it is: its `grid` comes from its existing `descriptor`.
+  - Collections has `CollectionsWidgetID`, an enum of `section(Section)` and `pin(String)`. Its raw value is the section's
+    name or `pin:` followed by the pin text, and every `pin:` id shares one descriptor. An unknown raw value gives nil, so
+    the entry stays stored where it is and is not drawn, the same as `SearchWidgetID(rawValue:) == nil` today.
+  - **Why generics:** the Filters code keeps its exact types. Today's names become typealiases:
+    `WidgetEntry = GridEntry<SearchWidgetID>`, `PackedWidget = PackedGridItem<SearchWidgetID>`. `FiltersPage`,
+    `FiltersEditing`, `LayoutEditor` and their tests therefore compile with almost no edits, and every change on the Filters
+    side shows up in review as a typealias or a moved file, not as rewritten logic. The blast radius is small: on iOS these
+    types are used only in `CoreModel/Search/SearchLayout*.swift`, `SearchWidgets.swift`, `FeatureSearch/FiltersPage.swift`,
+    `FiltersEditing.swift`, `LayoutEditor.swift`, `SearchSessionModel.swift`, `CoreAPI/AppSettings.swift` (the stored
+    string only), `Bench/App/BenchSearch.swift` and the tests.
+- **`GridWidget`** (the layout descriptor) holds only what the layout needs:
   - `sizes` (in order of area)
   - `defaultSize`
   - `introduced` (`.shown` or `.hidden`)
-  - `removal`: `.hide` means the widget goes to Hidden; `.remove` means its entry is deleted, which is what unpinning a pin
-    widget does
-  - `name` and `icon` (string key and symbol, for Hidden, the menus and accessibility)
+  - `removal`: `.hide` (goes to Hidden) or `.remove` (its entry is deleted; unpinning a pin widget)
+  - `name` and `icon` (a string key and a symbol, for Hidden, the menus and accessibility)
   - `height(size)`: either `.cells`, meaning `size.rows` grid cells, or `.band`, meaning the full grid width at the height
     the widget measures itself
-  - Search's `SearchWidget` keeps all its search behaviour and exposes a `GridWidget` (`grid`). Every Filters widget is
-    `.cells` at every size.
-- **`GridCatalogue`**: a lookup `(GridWidgetID) -> GridWidget?`, plus the default entries. An unknown id gives nil: the
-  entry stays stored where it is and is not drawn. This replaces today's `SearchWidgetID(rawValue:) == nil` checks.
-- **`GridLayout`** holds the generic state and rules that today's `SearchLayout` and `SearchLayoutEditing` carry:
+
+  Search's `SearchWidget` keeps all its search behaviour and also builds its `GridWidget`, with every Filters widget
+  `.cells` at every size. `drawnSize` moves to `GridWidget` unchanged.
+- **`GridLayout<ID>`** holds the generic state and rules that `SearchLayout` and `SearchLayoutEditing` carry today, **moved,
+  not rewritten**:
   - state: `widgets: [Entry(id: String, size: String)]`, `hidden`, `isNew`, `isReadable`, `isEdited`, `original`
-  - drawing: `drawn(isShown)`, `hiddenIds`, `drawnSize`
+  - drawing: `drawn(isShown)`, `hiddenIds`
   - packing: `pack`, `inPackedOrder`
   - editing: `arrange`, `move`, `resize`, `nextSize`, `hide`, `restore`, `reset(defaults)`, `position`, `moveEarlier`,
     `moveLater`, `moveToStart`, `moveToEnd`
-  - two new operations: `insert(id, size, at:)`, which places a widget among the drawn ones (used when a pin leaves the
-    row), and `remove(id)`, which deletes an entry (`removal == .remove`)
+  - two new operations, which Filters never calls: `insert(id, size, at:)` places a widget among the drawn ones (a pin
+    leaving the row), and `remove(id)` deletes an entry (`removal == .remove`)
 
-  Every rule is copied without change: "undrawn entries keep their place after the drawn entry before them", "a size no
-  longer offered is kept until the user resizes", and so on.
-- **Each page's own state wraps `GridLayout`.** It does not extend it.
-  - `SearchLayout` becomes `{ grid: GridLayout, quick: [String] }`, plus its quick-bar operations and its own `read` and
-    `text`. The stored JSON keeps exactly today's keys and order (`hidden`, `quick`, `v`, `widgets`, sorted keys,
+  Every rule is copied without change, including "undrawn entries keep their place after the drawn entry before them",
+  "a size no longer offered is kept until the user resizes", and "reset keeps the ids this app does not know".
+- **Each page's own state wraps `GridLayout`. It does not extend it.**
+  - `SearchLayout` becomes `{ grid: GridLayout<SearchWidgetID>, quick: [String] }`. It keeps its quick-bar operations and
+    its own `read`, `text` and `toStore`, and forwards everything else, so callers keep calling `layout.hide(...)` as
+    before. The stored JSON keeps exactly today's keys and encoder settings (`hidden`, `quick`, `v`, `widgets`, sorted keys,
     `withoutEscapingSlashes`), so `searchLayout` is byte-identical.
-  - `CollectionsLayout` is `{ grid: GridLayout, touched: [String] }` (below).
-- **Packing with bands.** The packer stays first-fit over cells. A `.band` widget is placed as a full-width item one row
-  high. Because it needs a whole free row, no cell widget ever shares or crosses its row. `PackedWidget` gains `isBand`.
-  - **Row heights.** The renderer, not the packer, decides how tall each row is: a band row is as tall as the band measures
-    itself, and every other row is `cell`.
-  - **`GridGeometry` changes.** Its uniform `pitchY` becomes `rowTops: [Double]`, built from those heights. Every user of
-    `origin`, `centre`, `landedCentres` and autoscroll goes through `rowTops`.
-  - **The Filters page is unaffected.** It has no bands, so all of its rows are `cell` high and its geometry is
-    numerically identical. A shared fixture case asserts exactly that.
+  - `CollectionsLayout` is `{ grid: GridLayout<CollectionsWidgetID>, touched: [String] }`, described below. Its Reset is
+    the generic reset, followed by dropping every `pin:` entry and clearing `touched`.
+- **Packing with bands, in segments.** A `.band` widget takes the full width and its own row. **A band is also a barrier:**
+  the packer packs the cell widgets between two bands as one segment, first-fit as today, and never lets a widget that
+  comes after a band fill a hole before it.
+  - **Why the barrier:** plain first-fit would let a 1×1 pin listed after Albums jump into a hole above Albums. The user
+    could then never put a single tile under a shelf.
+  - **Filters is unaffected:** it has no bands, so its whole page is one segment, and that segment is packed by the
+    unchanged first-fit code.
+  - **Row heights:** `PackedGridItem` gains `isBand`. The renderer, not the packer, decides row heights: a band row is as
+    tall as the band measures itself, and every other row is `cell`.
+  - **Geometry:** `GridGeometry`'s uniform `pitchY` becomes `rowTops: [Double]`, built from those heights. `origin`,
+    `centre`, `landedCentres` and autoscroll all go through `rowTops`. With no bands, `rowTops[r] == r * (cell + gap)`
+    exactly, and a fixture case asserts that.
 
 **Layer 2: the editor and its views (iOS new module `UIWidgetGrid`, Android `ui:design` package `...ui.design.grid`).**
 
@@ -219,12 +233,12 @@ and fully covered by unit tests and shared fixtures.
     confirmation, the size menu, the size label and the lifted copy.
   - Android: `LayoutEditor`, `EditGestures`, `liftingWidgets`, `HideBadge`, `ResizeHandle`, `SizePill`, `LiftedCopy`,
     `ResetRow`, `WidgetMenu`, `editFrame`, `EditWords` and `holdForMenu`.
-- **`GridEditor` holds the layout through a small adapter**, so each page keeps its own wrapper type:
-  - `get`: returns the `GridLayout`
-  - `set(GridLayout)`: puts the changed `GridLayout` back into the page's wrapper
-  - `save`: persists the wrapper
-
-  This adapter is the only change to how `LayoutEditor` is called.
+- **`GridEditor` works on any page layout that holds a grid.** Each page's layout conforms to `GridHolder`
+  (`var grid: GridLayout<ID> { get set }`), and the page passes in a `save` closure. `SearchLayout` and
+  `CollectionsLayout` conform. The editor keeps today's commit rule ("nothing that changes nothing") and today's undo
+  (`UndoManager` on iOS; on Android it returns the layout from before a Hide or Reset, for the toast). A page-specific
+  operation, such as the quick bar or pins, goes through the editor's `change { }`, so it is saved and undone the same
+  way.
 - **The grid view is generic.** Its parameters are:
   - the packed entries
   - a content closure `(entry, isEditing) -> View`
@@ -266,7 +280,9 @@ Slices 1 and 7 do nothing but the extraction, and they have to show all of the f
   `landedCentres` as the old one, for 2, 4, 8 and 12 columns. Record the old values first.
 - **Before and after screenshots of the Filters page** (normal and edit mode, on a phone and an iPad), compared pixel for
   pixel on the simulator and the emulator.
-- **Mutation check, once:** break `inPackedOrder` and band packing one line at a time, and see a test fail.
+- **Mutation check, once:** break `inPackedOrder`, the band barrier and `rowTops` one line at a time, and see a test fail.
+- **Filters-side diff review:** in the slice's diff, every Filters file change is a typealias, an import, a forward or a
+  move. Any changed logic in `FeatureSearch` is called out in the commit message with its reason.
 
 ### Widgets of the Collections page
 
@@ -287,8 +303,12 @@ Slices 1 and 7 do nothing but the extraction, and they have to show all of the f
 - **Wide screens (iPad, tablets):** the column count comes from `columns(width:)`, as on Filters, within the page's existing
   1100 pt / `MOST_WIDE` cap. A band always spans the full width. A cell widget spans its size's columns.
 
-**Mosaic taps.** A tap anywhere on a tile, strip or small pin opens the pinned page. On medium and large pins, a tap on the
-name strip does the same; what a tap on a photo of the mosaic does is the owner's decision (see "Open questions").
+**Mosaic taps (owner, 2026-12-15).**
+- A tap anywhere on a tile, strip or small pin, or on the name strip of a medium or large pin, opens the pinned page.
+- A tap on a photo of a medium or large mosaic opens the viewer over Collections, on that photo. Swiping moves through the
+  pinned album or list, and closing returns to Collections. The pinned page is not pushed underneath.
+- Slice 5 first checks that the viewer can open with an album, person, Space or list scope from outside that page on both
+  apps.
 
 **Mosaic data.**
 - The photos come from the same source the pinned page reads: the local database where that page reads it, otherwise the
@@ -422,7 +442,7 @@ A new widget for the Filters page is likewise unchanged from today: `SearchWidge
 
 Both platforms replay two new suites, in the format of `gallery-android/fixtures/README.md`:
 - `gallery-android/fixtures/widget_grid/widget_grid.json`, the engine:
-  - packing, including bands and holes
+  - packing, including bands, the band barrier and holes
   - `inPackedOrder`
   - every editing operation, including `insert` and `remove`
   - the 2-column mapping
@@ -455,9 +475,12 @@ both in iOS `FixtureCoverageTests` and in Android's `Suites.kt`.
 - **App downgrade:** the older build ignores and keeps `libraryLayout`, and shows every pin in its row.
 - **Pin texts:** they are unchanged, so no migration is needed.
 
-## Open questions for the owner
+## Decided by the owner
 
-- What does a tap on a photo in a pin's mosaic do, and where does Back go? (Asked in the hand-over message.)
+- Approach 1: a shared grid engine. One PR for both apps, with screenshots and recordings.
+- Pins and sections are widgets on one grid (approach B). The list of pages stays a fixed list below the grid.
+- An untouched page looks like today's, with today's Pinned row as a widget that holds every pin not placed on its own.
+- Medium and large pins show a mosaic. A tap on a photo opens the viewer over Collections, scoped to the pinned list.
 
 ## Slices
 
@@ -509,7 +532,7 @@ Pinned row.
 
 **5. Pin widgets and mosaics (iOS).** `pin:` widgets at all five sizes, the mosaic data rule, taps as decided, and the
 cover as the offline fallback.
-- E2E: a Drive test with a pinned album at medium: tap a photo, and check the owner's decided behaviour.
+- E2E: a Drive test with a pinned album at medium: tap the third photo, the viewer shows it, swipe to the next photo of the album, close, and Collections is showing.
 
 **6. Edit mode (iOS).**
 - Covers: Edit, the menus (including "Edit page" in inner menus), drag, resize, –, Hidden, Reset, "+ Add", undo, a pin
