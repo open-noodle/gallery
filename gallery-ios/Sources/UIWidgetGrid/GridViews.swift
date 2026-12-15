@@ -128,9 +128,16 @@ public struct GridCardsSpacing: Sendable {
   public var bandBadgeInset: CGFloat
   /// How far a band's − stands below its top: into the space a band brings above its title, clear of the row above it.
   public var bandBadgeDrop: CGFloat
+  /// How far a band's handle stands below its corner: into the space the next row brings above it, clear of the band's last
+  /// line (a label of a card in the Pinned row, which runs to the edge).
+  public var bandHandleDrop: CGFloat
 
-  public init(bandGap: CGFloat, lead: CGFloat = 0, inset: CGFloat = 0, bandBadgeInset: CGFloat = 0, bandBadgeDrop: CGFloat = 0) {
+  public init(
+    bandGap: CGFloat, lead: CGFloat = 0, inset: CGFloat = 0, bandBadgeInset: CGFloat = 0, bandBadgeDrop: CGFloat = 0,
+    bandHandleDrop: CGFloat = 0
+  ) {
     self.bandBadgeDrop = bandBadgeDrop
+    self.bandHandleDrop = bandHandleDrop
     self.bandGap = bandGap
     self.lead = lead
     self.inset = inset
@@ -323,6 +330,7 @@ public struct GridCards<Layout: GridHolder, Card: View, Menu: View, Actions: Vie
       // A band spans the page: its − and handle stand in from the sides, where they can be seen and touched.
       .padding(.horizontal, isBand(entry.id) ? spacing?.bandBadgeInset ?? 0 : 0)
       .padding(.top, isBand(entry.id) && !isHandle ? spacing?.bandBadgeDrop ?? 0 : 0)
+      .offset(y: isBand(entry.id) && isHandle ? spacing?.bandHandleDrop ?? 0 : 0)
       .modifier(Jiggle(isOn: isEditing && !isLifted, phase: index.isMultiple(of: 2)))
   }
 

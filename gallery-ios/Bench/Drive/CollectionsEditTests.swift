@@ -179,6 +179,61 @@ final class CollectionsEditTests: XCTestCase {
     shot("edit-7-reset")
   }
 
+  /// Given today's page in edit mode, then no band's handle or − is drawn over what the band shows: a pin's label in the
+  /// Pinned row, which runs to the screen's edge, a person's name, a shelf's title. Each badge is drawn 22 points wide in the
+  /// middle of its 44-point touch area.
+  func testNoBandBadgeCoversWhatTheBandShows() throws {
+    let server = try server()
+    var settings = Self.kept() ?? ["whatsNewSeen": "99.0.0"]
+    settings["libraryLayout"] = nil
+    settings["libraryLayoutOf"] = nil
+    let json = String(decoding: try JSONSerialization.data(withJSONObject: settings), as: UTF8.self)
+    let quoted = "\"" + json.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+    app.launchArguments = ["-settings", quoted]
+    app.launchWhole()
+    signIn(server)
+    tab("Albums")
+    tab("Spaces")
+    tab("Collections")
+    let edit = id("collections-edit")
+    XCTAssertTrue(edit.waitToExist(timeout: 15), "Edit beside the account's picture")
+    edit.tap()
+    XCTAssertTrue(id("collections-done").waitToExist(timeout: 5), "in edit mode")
+    var checked = 0
+    for band in ["pinned", "quick", "people", "places", "memories"] where id("widget-" + band).exists {
+      // Its handle where it has more than one size (Quick lists has one), else its −.
+      reach(id("resize-" + band).exists ? "resize-" + band : "hide-" + band)
+      settleScreen(1)
+      // One look at the screen: the badges jiggle with their widgets.
+      guard let seen = try? app.snapshot(), let widget = Self.find("widget-" + band, in: seen) else {
+        return XCTFail("\(band): no widget")
+      }
+      let shown = Self.leaves(of: widget).filter { !$0.frame.isEmpty && !$0.label.isEmpty }
+      XCTAssertFalse(shown.isEmpty, "\(band) shows something")
+      XCTAssertNotNil(Self.find("hide-" + band, in: seen), "\(band)'s −")
+      for badge in ["resize-" + band, "hide-" + band] {
+        guard let touch = Self.find(badge, in: seen)?.frame else { continue }
+        let drawn = CGRect(x: touch.midX - 11, y: touch.midY - 11, width: 22, height: 22).insetBy(dx: 1, dy: 1)
+        for item in shown where item.frame.intersects(drawn) {
+          XCTFail("\(badge) \(drawn) is drawn over \(item.label) \(item.frame)")
+        }
+      }
+      checked += 1
+    }
+    XCTAssertGreaterThanOrEqual(checked, 4, "the bands of today's page")
+  }
+
+  private static func find(_ identifier: String, in snapshot: XCUIElementSnapshot) -> XCUIElementSnapshot? {
+    if snapshot.identifier == identifier { return snapshot }
+    for child in snapshot.children { if let found = find(identifier, in: child) { return found } }
+    return nil
+  }
+
+  /// What a widget shows: the elements inside it with nothing inside them.
+  private static func leaves(of snapshot: XCUIElementSnapshot) -> [XCUIElementSnapshot] {
+    snapshot.children.isEmpty ? [snapshot] : snapshot.children.flatMap { leaves(of: $0) }
+  }
+
   /// The pins are as they were, and the stored layout is today's page (or none).
   override func tearDown() {
     app.terminate()

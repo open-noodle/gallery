@@ -98,8 +98,10 @@ public struct CollectionsGrid: View {
   /// How far cells stand in from each side: the shelves' margin.
   static let inset: CGFloat = 18
 
-  /// The page's spacing: bands carry their own, cards a lead under a band; a band's − and handle stand in from its sides.
-  static let spacing = GridCardsSpacing(bandGap: 0, lead: ShelfTitle.above, inset: inset, bandBadgeInset: 28, bandBadgeDrop: 10)
+  /// The page's spacing: bands carry their own, cards a lead under a band; a band's − and handle stand in from its sides, the
+  /// − in the space above its title and the handle below its last line.
+  static let spacing = GridCardsSpacing(
+    bandGap: 0, lead: ShelfTitle.above, inset: inset, bandBadgeInset: 28, bandBadgeDrop: 10, bandHandleDrop: 18)
 
   private func connect() {
     let editing = editing, gestures = editing.gestures
