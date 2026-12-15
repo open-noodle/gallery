@@ -18,6 +18,9 @@ import androidx.compose.ui.test.longClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.AlbumOrder
 import de.opennoodle.gallery.core.api.CollectionChange
+import de.opennoodle.gallery.core.api.CollectionResult
+import de.opennoodle.gallery.core.model.AppError
+import androidx.compose.ui.test.getBoundsInRoot
 import de.opennoodle.gallery.core.api.Mutation
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.TimelineState
@@ -66,10 +69,10 @@ class AlbumPageTest {
 
   private fun show(
     role: AlbumRole? = AlbumRole.Owner, online: Boolean = true, activity: Boolean = true, viewer: Boolean = true, capabilities: Capabilities = de.opennoodle.gallery.feature.collections.everything,
-    selectionSearch: (() -> Unit)? = null, aboveField: () -> Boolean = { false },
+    selectionSearch: (() -> Unit)? = null, aboveField: () -> Boolean = { false }, pinned: Boolean = false,
   ) {
     val owner = if (role == AlbumRole.Owner) "me" else "ann"
-    collections.showAlbum(details(album("Alps", owner = owner, role = role, shared = true, activity = activity), owner to AlbumRole.Owner, "ben" to AlbumRole.Editor, "me" to role))
+    collections.showAlbum(details(album("Alps", owner = owner, role = role, shared = true, activity = activity, pinned = pinned), owner to AlbumRole.Owner, "ben" to AlbumRole.Editor, "me" to role))
     compose.setContent {
       Window {
         val scope = rememberCoroutineScope()
@@ -85,7 +88,7 @@ class AlbumPageTest {
 
   private fun menu(): Set<String> {
     compose.onNodeWithTag("album-menu").performClick()
-    return listOf("menu-edit", "menu-add-photos", "menu-add-users", "menu-order", "menu-link", "menu-options", "menu-link-space", "menu-leave", "menu-delete")
+    return listOf("menu-edit", "menu-add-photos", "menu-add-users", "menu-order", "menu-link", "menu-pin", "menu-options", "menu-link-space", "menu-leave", "menu-delete")
       .filterTo(LinkedHashSet()) { compose.onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty() }
   }
 
@@ -122,7 +125,7 @@ class AlbumPageTest {
   @Test
   fun `the owner has every entry`() {
     show()
-    assertEquals(setOf("menu-edit", "menu-add-photos", "menu-add-users", "menu-order", "menu-link", "menu-options", "menu-link-space", "menu-delete"), menu())
+    assertEquals(setOf("menu-edit", "menu-add-photos", "menu-add-users", "menu-order", "menu-link", "menu-pin", "menu-options", "menu-link-space", "menu-delete"), menu())
   }
 
   @Test
@@ -141,6 +144,56 @@ class AlbumPageTest {
   fun `a viewer looks, and leaves`() {
     show(AlbumRole.Viewer)
     assertEquals(setOf("menu-options", "menu-leave"), menu())
+  }
+
+  // Pinning (specs/2026-12-15-native-album-pinning-design.md): the owner, from feature level 4.
+
+  private val belowLevel4 = Capabilities(de.opennoodle.gallery.core.model.Capability.entries.toSet() - de.opennoodle.gallery.core.model.Capability.AlbumPinning, true)
+
+  /** Editors and viewers at level 4 are the exact sets above; below it the owner has none either (CollectionPolicyTest has every role). */
+  @Test
+  fun `the owner of an album on a server below feature level 4 has no pinning`() {
+    show(capabilities = belowLevel4)
+    assertEquals(setOf("menu-edit", "menu-add-photos", "menu-add-users", "menu-order", "menu-link", "menu-options", "menu-link-space", "menu-delete"), menu())
+  }
+
+  @Test
+  fun `Pin album sits just above Options, and pins`() {
+    show()
+    menu()
+    val pin = compose.onNodeWithTag("menu-pin").getBoundsInRoot()
+    val options = compose.onNodeWithTag("menu-options").getBoundsInRoot()
+    assertEquals(pin.bottom, options.top)
+    compose.onNodeWithText("Pin album").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf<CollectionChange>(CollectionChange.EditAlbum(alps, isPinned = true)), collections.changes)
+  }
+
+  @Test
+  fun `a pinned album offers Unpin album, which unpins`() {
+    show(pinned = true)
+    menu()
+    compose.onNodeWithText("Unpin album").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf<CollectionChange>(CollectionChange.EditAlbum(alps, isPinned = false)), collections.changes)
+  }
+
+  @Test
+  fun `a pin that fails says the album could not be updated`() {
+    collections.answer = { CollectionResult(AppError.Unreachable) }
+    show()
+    menu()
+    compose.onNodeWithTag("menu-pin").performClick()
+    compose.onNodeWithText("Unable to update album info").assertIsDisplayed()
+  }
+
+  @Test
+  fun `offline, pinning is shown and does nothing`() {
+    show(online = false)
+    menu()
+    compose.onNodeWithTag("menu-pin").assertIsNotEnabled()
+    compose.onNodeWithTag("menu-pin").performClick()
+    assertEquals(emptyList<CollectionChange>(), collections.changes)
   }
 
   @Test

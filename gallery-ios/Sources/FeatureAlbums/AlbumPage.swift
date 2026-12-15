@@ -218,6 +218,9 @@ private struct AlbumPageContentView: View {
       if let slideshow = albums.hooks.slideshow, model.content == .photos {
         Button(tr(S.slideshow), systemImage: "play.rectangle") { slideshow(scene) }
       }
+      // Just above Options, where the Flutter app has it (`album_option.widget.dart`).
+      let isPinned = model.album?.isPinned == true
+      button(.pin, isPinned ? S.unpin_album : S.pin_album, isPinned ? "pin.fill" : "pin") { togglePin() }
       Button(tr(S.options), systemImage: "gearshape") { sheet = .options }
       Section {
         button(.leave, S.leave_album, "rectangle.portrait.and.arrow.right", .destructive) { leaving = true }
@@ -311,6 +314,11 @@ private struct AlbumPageContentView: View {
       if error != nil { Haptics.shared.play(.reject) }
       shell.say(tr(error == nil ? S.album_cover_updated : S.errors_unable_to_update_album_cover))
     }
+  }
+
+  /// No word when it is done: the album moving to the top of the list says it.
+  private func togglePin() {
+    Task { if await model.togglePin() != nil { refused(S.errors_unable_to_update_album_info) } }
   }
 
   private func turnAround() {

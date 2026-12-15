@@ -52,11 +52,13 @@ internal class CollectionServer(private val transport: HttpTransport) {
    */
   suspend fun editAlbum(
     album: RemoteId, name: String?, description: String?, createdAt: Long?, order: AlbumOrder?, isActivityEnabled: Boolean?, cover: RemoteId?,
+    isPinned: Boolean? = null,
   ): Long? = (json(
     "PATCH", ALBUMS + "$album", "albumName" to name?.let(::JsonPrimitive),
     "description" to description?.let(::JsonPrimitive),
     "createdAt" to createdAt?.let { JsonPrimitive("${Instant.ofEpochMilli(it)}") }, "order" to order?.let { JsonPrimitive(wire(it)) },
     "isActivityEnabled" to isActivityEnabled?.let(::JsonPrimitive), "albumThumbnailAssetId" to cover?.let { JsonPrimitive("$it") },
+    "isPinned" to isPinned?.let(::JsonPrimitive),
   ) as? JsonObject)?.let { Payload(it).timeOrNull("createdAt") }
 
   suspend fun deleteAlbum(album: RemoteId) = call("DELETE", ALBUMS + "$album")

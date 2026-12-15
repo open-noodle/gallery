@@ -39,6 +39,7 @@ struct AlbumServer: Sendable {
     body["order"] = edit.order?.rawValue
     body["isActivityEnabled"] = edit.isActivityEnabled
     body["albumThumbnailAssetId"] = edit.cover?.description
+    body["isPinned"] = edit.isPinned
     guard let json = JSONObject(parsing: try await call("PATCH", ["albums", "\(album)"], body)) else { return nil }
     return Payload(json).timeOrNil("createdAt")
   }

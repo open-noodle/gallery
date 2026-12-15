@@ -29,6 +29,9 @@ enum class Capability {
 
   /** Crop, rotate and mirror on the server (`/assets/{id}/edits`), from Immich 2.6.0. */
   AssetEdits,
+
+  /** An album's owner pins it to the top of the list: Immich 4's feature level 4, which also brings `AlbumsV3`. */
+  AlbumPinning,
 }
 
 /**

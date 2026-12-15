@@ -45,6 +45,7 @@ import de.opennoodle.gallery.core.api.SpacePick
 import de.opennoodle.gallery.core.api.SpacePickProblem
 import de.opennoodle.gallery.core.api.SpaceTargets
 import de.opennoodle.gallery.core.api.albumsToAddTo
+import de.opennoodle.gallery.core.api.pinnedFirst
 import de.opennoodle.gallery.core.api.spaceAccess
 import de.opennoodle.gallery.core.api.spaceTargets
 import de.opennoodle.gallery.core.api.spacesToAddTo
@@ -95,7 +96,8 @@ class AddToChoices(
         if (offered) ListMatch.kept(spacesToAddTo(spaces, context, except = except), query) { listOf(it.name) } else null,
         (targets as? SpaceTargets.Blocked)?.problem,
         (targets as? SpaceTargets.Open)?.leftOut ?: 0,
-        if (context.policy.readOnly) emptyList() else ListMatch.kept(albumsToAddTo(albums), query) { listOf(it.name) },
+        // The pinned first, as the albums list and upstream's picker put them; no badge here.
+        if (context.policy.readOnly) emptyList() else ListMatch.kept(pinnedFirst(albumsToAddTo(albums)), query) { listOf(it.name) },
         !context.policy.readOnly && context.viewer != null,
       )
     }

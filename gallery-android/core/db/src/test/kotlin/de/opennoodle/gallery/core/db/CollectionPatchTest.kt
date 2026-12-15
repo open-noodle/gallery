@@ -43,8 +43,8 @@ class CollectionPatchTest {
   private fun field(name: String, before: Any?, after: Any?, other: Any?, table: RemoteTable, field: String, vararg key: String, line: suspend World.(Any?) -> Unit, change: suspend World.() -> Unit) =
     Case(name, before, after, other, change, { row(table, field, *key)?.single() }, line)
 
-  private suspend fun World.albumLine(title: String = "album", description: String = "", created: Long = 1, order: String = "desc", activity: Boolean = true, cover: String? = "c") =
-    db.write { upsert(RemoteTable.RemoteAlbum, id("album"), title, description, created, 2L, cover?.let { id(it) }, activity, false, order) }
+  private suspend fun World.albumLine(title: String = "album", description: String = "", created: Long = 1, order: String = "desc", activity: Boolean = true, cover: String? = "c", pinned: Boolean = false) =
+    db.write { upsert(RemoteTable.RemoteAlbum, id("album"), title, description, created, 2L, cover?.let { id(it) }, activity, pinned, order) }
 
   private suspend fun World.spaceLine(title: String = "space", description: String? = "about space", color: String? = null) =
     db.write { upsert(RemoteTable.SharedSpace, id("space"), title, description, color, id(viewer), null, 30, true, true, null, 1L, 2L) }
@@ -62,6 +62,7 @@ class CollectionPatchTest {
     field("the order", "desc", "asc", "desc", RemoteTable.RemoteAlbum, "asset_order", "album", line = { albumLine(order = it as String) }) { edit(order = "asc") },
     field("the activity", 1L, 0L, 1L, RemoteTable.RemoteAlbum, "is_activity_enabled", "album", line = { albumLine(activity = it == 1L) }) { edit(activity = false) },
     field("the cover", "c", "a", "b", RemoteTable.RemoteAlbum, "thumbnail_asset_id", "album", line = { albumLine(cover = it as String) }) { edit(cover = "a") },
+    field("pinned", 0L, 1L, 0L, RemoteTable.RemoteAlbum, "is_pinned", "album", line = { albumLine(pinned = it == 1L) }) { edit(pinned = true) },
     field("the name of an album of a space", "trip", "mine", "theirs", RemoteTable.SharedSpaceAlbum, "name", "album", line = { spaceAlbum("album", it as String) }) { edit(name = "mine") },
     link("a photo into an album", RemoteTable.RemoteAlbumAsset, true, "album", "a") { db.write { patchAddedToAlbum(id("album"), listOf(id("a")), at) } },
     link("a photo into an album of a space", RemoteTable.SharedSpaceAlbumAsset, true, "album", "a") { db.write { patchAddedToAlbum(id("album"), listOf(id("a")), at) } },
@@ -108,8 +109,8 @@ class CollectionPatchTest {
   private suspend fun World.personLine(name: String = "Ann", birth: Long? = null) =
     db.write { upsert(RemoteTable.Person, id("ann"), 0L, 0L, id(viewer), name, null, false, false, null, birth) }
 
-  private suspend fun World.edit(name: String? = null, description: String? = null, createdAt: Long? = null, order: String? = null, activity: Boolean? = null, cover: String? = null) =
-    db.write { patchAlbum(id("album"), name, description, createdAt, order, activity, cover?.let { id(it) }, at) }
+  private suspend fun World.edit(name: String? = null, description: String? = null, createdAt: Long? = null, order: String? = null, activity: Boolean? = null, cover: String? = null, pinned: Boolean? = null) =
+    db.write { patchAlbum(id("album"), name, description, createdAt, order, activity, cover?.let { id(it) }, at, pinned) }
 
   private suspend fun World.given() {
     for (name in listOf("a", "b", "c")) asset(name)

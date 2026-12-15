@@ -290,4 +290,70 @@ class AlbumsScreenTest {
     compose.onNodeWithTag("albums-sort").performClick()
     compose.onAllNodesWithTag("card-density").assertCountEquals(0)
   }
+
+  // Pinning (specs/2026-12-15-native-album-pinning-design.md)
+
+  private fun top(name: String) = compose.onNodeWithTag("album:${id(name)}").getBoundsInRoot().top
+
+  /** Title order would be Alps, Beach, Cliffs, Dunes; Dunes (theirs) and Cliffs (mine) are pinned. */
+  private fun pinnedFour() {
+    state = AlbumsState(
+      listOf(
+        album("Alps", description = "trip"), album("Beach", owner = "ben", role = AlbumRole.Viewer), album("Cliffs", description = "trip", pinned = true),
+        album("Dunes", owner = "ben", role = AlbumRole.Viewer, description = "trip", pinned = true),
+      ),
+      AlbumListSettings(AlbumSortMode.Title), context(),
+    )
+  }
+
+  @Test
+  fun `pinned albums come first under every filter, and a search keeps them first`() {
+    pinnedFour()
+    show()
+    val all = listOf("Cliffs", "Dunes", "Alps", "Beach").map(::top)
+    assertEquals(all.sorted(), all)
+    compose.onNodeWithTag("albums-filter:Mine").performClick()
+    assertTrue(top("Cliffs") < top("Alps"))
+    compose.onNodeWithTag("albums-filter:SharedWithMe").performClick()
+    assertTrue(top("Dunes") < top("Beach"))
+    compose.onNodeWithTag("albums-filter:All").performClick()
+    compose.runOnIdle {
+      search.follow(SearchedList.Albums)
+      search.set(ListQuery("trip"))
+    }
+    // Alps, Cliffs and Dunes are trips; Beach is not.
+    compose.onAllNodesWithTag("album:${id("Beach")}").assertCountEquals(0)
+    val found = listOf("Cliffs", "Dunes", "Alps").map(::top)
+    assertEquals(found.sorted(), found)
+  }
+
+  @Test
+  fun `a pinned album has the pin in the list, after its name, and says so`() {
+    pinnedFour()
+    show()
+    compose.onAllNodesWithTag("album-pinned", useUnmergedTree = true).assertCountEquals(2)
+    for (name in listOf("Cliffs", "Dunes")) {
+      val said = compose.onNodeWithTag("album:${id(name)}").fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+      assertEquals(name, listOf("Pinned album"), said)
+    }
+    assertNull(compose.onNodeWithTag("album:${id("Alps")}").fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription))
+    val pin = compose.onAllNodesWithTag("album-pinned", useUnmergedTree = true)[0].getBoundsInRoot()
+    val name = compose.onNodeWithText("Cliffs", useUnmergedTree = true).getBoundsInRoot()
+    assertTrue("after the name", pin.left >= name.right)
+  }
+
+  @Test
+  fun `a pinned album has the pin on its cover in a grid, top right, and says so`() {
+    pinnedFour()
+    grid()
+    show()
+    compose.onAllNodesWithTag("album-pinned", useUnmergedTree = true).assertCountEquals(2)
+    val said = compose.onNodeWithTag("album:${id("Cliffs")}").fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+    assertEquals(listOf("Pinned album"), said)
+    assertNull(compose.onNodeWithTag("album:${id("Alps")}").fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentDescription))
+    val card = compose.onNodeWithTag("album:${id("Cliffs")}").getBoundsInRoot()
+    val pin = compose.onAllNodesWithTag("album-pinned", useUnmergedTree = true)[0].getBoundsInRoot()
+    assertEquals("6 dp from the right", card.right - 6.dp, pin.right)
+    assertEquals("6 dp from the top", card.top + 6.dp, pin.top)
+  }
 }

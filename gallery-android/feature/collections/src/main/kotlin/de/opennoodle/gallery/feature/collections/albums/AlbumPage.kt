@@ -182,6 +182,11 @@ fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, 
           if (hooks.canOpen(Route.NewLink(LinkSource.Album(album.id)))) {
             MenuEntry(tr(S.create_shared_link), CollectionIcons.Link, "menu-link", state.access(AlbumOperation.ShareLink), pick { hooks.open(Route.NewLink(LinkSource.Album(album.id))) })
           }
+          // Above Options, where `album_option.widget.dart` has it. Moving to the top is all it says when it worked.
+          MenuEntry(
+            tr(if (album.isPinned) S.unpin_album else S.pin_album), if (album.isPinned) CollectionIcons.Pinned else CollectionIcons.Pin, "menu-pin",
+            state.access(AlbumOperation.Pin), pick { after(model.pin(!album.isPinned), null, strings.get(S.errors_unable_to_update_album_info)) },
+          )
           MenuEntry(tr(S.options), Icons.Settings, "menu-options", onClick = pick { options = true })
           MenuEntry(tr(S.link_album_to_space), CollectionIcons.Group, "menu-link-space", state.access(AlbumOperation.LinkToSpace), pick { dialog = AlbumDialog.LinkSpace })
           // What removes comes last, in red.

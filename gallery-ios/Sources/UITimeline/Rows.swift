@@ -20,13 +20,15 @@ public struct AlbumRow: View {
   private let zoom: AnyHashable?
   private let space: Namespace.ID?
   private let identifier: String
+  private let pinned: String?
   private let open: () -> Void
   @Environment(\.dynamicTypeSize) private var type
 
-  /// `color` is the cover's, 0xRRGGBB. `zoom` is the id the opened page zooms from, in `space`.
+  /// `color` is the cover's, 0xRRGGBB. `zoom` is the id the opened page zooms from, in `space`. `pinned`, the words of a pin after
+  /// the name, for an album that is pinned.
   public init(
     _ thumbs: Thumbs, cover: RowKey?, color: UInt32, name: String, line: String, zoom: AnyHashable? = nil,
-    in space: Namespace.ID? = nil, identifier: String = "album", open: @escaping () -> Void
+    in space: Namespace.ID? = nil, identifier: String = "album", pinned: String? = nil, open: @escaping () -> Void
   ) {
     self.thumbs = thumbs
     self.cover = cover
@@ -36,6 +38,7 @@ public struct AlbumRow: View {
     self.zoom = zoom
     self.space = space
     self.identifier = identifier
+    self.pinned = pinned
     self.open = open
   }
 
@@ -49,7 +52,13 @@ public struct AlbumRow: View {
           .clipShape(.rect(cornerRadius: Corner.medium, style: .continuous))
         if let zoom { picture.zoomSource(zoom, in: space, radius: Corner.medium) } else { picture }
         VStack(alignment: .leading, spacing: 2) {
-          Text(name).font(.body.weight(.medium)).lineLimit(type.isAccessibilitySize ? 3 : 2)
+          HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Text(name).font(.body.weight(.medium)).lineLimit(type.isAccessibilitySize ? 3 : 2)
+            if let pinned {
+              Image(systemName: "pin.fill").font(.footnote).foregroundStyle(.tint).accessibilityLabel(pinned)
+                .accessibilityIdentifier("album-pin")
+            }
+          }
           Text(line).font(.footnote).foregroundStyle(.secondary).lineLimit(type.isAccessibilitySize ? 3 : 1)
         }
         Spacer(minLength: 0)

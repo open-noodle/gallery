@@ -196,7 +196,7 @@ public final class SyncedAlbums: AlbumsPort {
         if let date = sent.createdAt, let made, made != date { isDated.withLock { $0 = false } }
         try tx.patchAlbum(
           album, name: sent.name, description: sent.description, createdAt: sent.createdAt.map { made ?? $0 }, order: sent.order?.rawValue,
-          isActivityEnabled: sent.isActivityEnabled, cover: sent.cover
+          isActivityEnabled: sent.isActivityEnabled, cover: sent.cover, isPinned: sent.isPinned
         )
       }
       return AlbumResult(error: error ?? (isDated.withLock { $0 } ? nil : .unsupported))
