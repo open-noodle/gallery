@@ -22,7 +22,7 @@ internal val SyncEntity.brings: Set<RemoteTable>
     SyncEntity.MemoryToAssetV1, SyncEntity.MemoryToAssetV2 -> setOf(RemoteTable.MemoryAsset)
     SyncEntity.PartnerV1 -> setOf(RemoteTable.Partner)
     SyncEntity.PersonV1 -> setOf(RemoteTable.Person)
-    SyncEntity.AlbumV2 -> setOf(RemoteTable.RemoteAlbum)
+    SyncEntity.AlbumV2, SyncEntity.AlbumV3 -> setOf(RemoteTable.RemoteAlbum)
     SyncEntity.AlbumV1 -> setOf(RemoteTable.RemoteAlbum, RemoteTable.RemoteAlbumUser)
     SyncEntity.AlbumToAssetV1, SyncEntity.AlbumToAssetBackfillV1 -> setOf(RemoteTable.RemoteAlbumAsset)
     SyncEntity.AlbumUserV1, SyncEntity.AlbumUserBackfillV1 -> setOf(RemoteTable.RemoteAlbumUser)

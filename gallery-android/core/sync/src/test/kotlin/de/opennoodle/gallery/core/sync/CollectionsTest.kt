@@ -87,7 +87,7 @@ class CollectionsTest {
         rig.db.write {
           startSession(rig.session)
           upsert(RemoteTable.User, id("viewer"), "Viewer", "v@test.local", false, 0L, "primary")
-          upsert(RemoteTable.RemoteAlbum, id("album"), "album", "", 1L, 1L, null, true, "desc")
+          upsert(RemoteTable.RemoteAlbum, id("album"), "album", "", 1L, 1L, null, true, false, "desc")
           upsert(RemoteTable.RemoteAlbumUser, id("album"), id("viewer"), "owner")
           upsert(RemoteTable.SharedSpace, id("space"), "space", null, null, id("viewer"), null, null, true, true, null, 1L, 1L)
           upsert(RemoteTable.SharedSpaceMember, id("space"), id("viewer"), "owner", 0L, true)
@@ -581,7 +581,7 @@ class CollectionsTest {
     val session: Session = other.await()
     rig.db.write {
       startSession(session)
-      upsert(RemoteTable.RemoteAlbum, id("album"), "ben's", "", 1L, 1L, null, true, "desc")
+      upsert(RemoteTable.RemoteAlbum, id("album"), "ben's", "", 1L, 1L, null, true, false, "desc")
     }
     runCatching { change.await() }
     assertEquals("ben's", rig.db.read { single("SELECT name FROM remote_album") { it.text(0) } })

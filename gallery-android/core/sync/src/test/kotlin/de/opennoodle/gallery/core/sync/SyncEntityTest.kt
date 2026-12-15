@@ -34,17 +34,17 @@ class SyncEntityTest {
 
   private val control = setOf(SyncEntity.SyncAckV1, SyncEntity.SyncResetV1, SyncEntity.SyncCompleteV1)
 
-  /** Not in this server's list yet. */
-  private val ofImmich4 = setOf("SyncPendingResetV1", "PendingResetV1")
-
   @Test
   fun `every entity type of the server is one of ours`() {
-    assertEquals(enum("SyncEntityType"), SyncEntity.entries.map { it.name }.toSet() - ofImmich4)
+    assertEquals(enum("SyncEntityType"), SyncEntity.entries.map { it.name }.toSet())
   }
+
+  /** Asked of servers before Immich 3 (requestTypes); Immich 4 no longer lists them. */
+  private val ofOlderServers = setOf("AssetsV1", "PartnerAssetsV1", "AlbumsV1", "AlbumAssetsV1", "AssetFacesV1")
 
   @Test
   fun `every request type of the server is one of ours`() {
-    assertEquals(enum("SyncRequestType"), SyncRequest.entries.map { it.name }.toSet() - ofImmich4)
+    assertEquals(enum("SyncRequestType"), SyncRequest.entries.map { it.name }.toSet() - ofOlderServers)
   }
 
   @Test
@@ -81,7 +81,7 @@ class SyncEntityTest {
       .flatMap { entry.findAll(mobile.resolve(it).readText()).map { m -> m.groupValues }.toList() }
       .associate { (_, type, dto) -> SyncEntity.valueOf(type.replaceFirstChar(Char::uppercase)) to dto }
     // Flutter reads these with a later version of the same fields.
-    assertEquals(SyncEntity.entries.toSet() - control - SyncEntity.SyncPendingResetV1 - nativeOnly.keys, found.keys)
+    assertEquals(SyncEntity.entries.toSet() - control - nativeOnly.keys, found.keys)
     found + nativeOnly
   }
 
@@ -89,7 +89,18 @@ class SyncEntityTest {
 
   private fun required(dto: String) = schemas.getValue(dto).jsonObject["required"]?.jsonArray.orEmpty().map { it.jsonPrimitive.content }.toSet()
 
-  private fun nullable(dto: String) = properties(dto).filterValues { it.jsonObject["nullable"]?.jsonPrimitive?.content == "true" }.keys
+  /** OpenAPI 3.0 says `nullable`; 3.1 makes null one of the types, or one of `anyOf`. */
+  private fun nullable(dto: String) = properties(dto).filterValues { property ->
+    val schema = property.jsonObject
+    schema["nullable"]?.jsonPrimitive?.content == "true" || JsonPrimitive("null") in (schema["type"] as? JsonArray).orEmpty() ||
+      schema["anyOf"]?.jsonArray.orEmpty().any { it.jsonObject["type"] == JsonPrimitive("null") }
+  }.keys
+
+  /** The type that is not null. */
+  private fun typeOf(schema: JsonObject): String? = when (val type = schema["type"]) {
+    is JsonArray -> type.map { it.jsonPrimitive.content }.singleOrNull { it != "null" }
+    else -> type?.jsonPrimitive?.content
+  }
 
   /** Stored by neither app (fixtures/sync/README.md), each with what would miss it. */
   private val dropped = mapOf(
@@ -119,16 +130,21 @@ class SyncEntityTest {
     }
   }
 
+  /** A pending reset is acknowledged by the type it resets, and only `AssetOcrV1` can be (SyncEngineTest). */
+  private fun idsOf(dto: String) = if (dto == "SyncPendingResetV1") ids + "type" else ids
+
   private val ids = setOf("id", "assetId", "albumId", "userId", "spaceId", "personId", "memoryId", "stackId", "libraryId", "folderId", "editId", "assetFaceId", "ownerId", "sharedById", "sharedWithId", "createdById", "primaryAssetId", "identityId")
 
   /** A value for every field, valid for its schema. */
-  private fun sample(dto: String): Map<String, JsonElement> = properties(dto).mapValues { (name, schema) -> sample(name, schema.jsonObject) }
+  private fun sample(dto: String): Map<String, JsonElement> = properties(dto).mapValues { (name, schema) ->
+    if (dto == "SyncPendingResetV1" && name == "type") JsonPrimitive("AssetOcrV1") else sample(name, schema.jsonObject)
+  }
 
   private fun sample(name: String, schema: JsonObject): JsonElement {
     val ref = (schema["\$ref"] ?: schema["allOf"]?.jsonArray?.get(0)?.jsonObject?.get("\$ref") ?: schema["anyOf"]?.jsonArray?.get(0)?.jsonObject?.get("\$ref"))
       ?.jsonPrimitive?.content?.substringAfterLast('/')
     if (ref != null) return schemas.getValue(ref).jsonObject.getValue("enum").jsonArray[0]
-    return when (schema["type"]?.jsonPrimitive?.content) {
+    return when (typeOf(schema)) {
       "boolean" -> JsonPrimitive(true)
       "integer", "number" -> JsonPrimitive(7)
       "object" -> JsonObject(mapOf("iCloudId" to JsonPrimitive("x")))
@@ -161,7 +177,7 @@ class SyncEntityTest {
             val change = try {
               entity.read(Payload(data))
             } catch (e: Undecodable) {
-              if (name !in ids) fail("$entity without its $name ($value): ${e.message}")
+              if (name !in idsOf(dto)) fail("$entity without its $name ($value): ${e.message}")
               continue
             }
             read++
@@ -176,7 +192,7 @@ class SyncEntityTest {
   @Test
   fun `a line without its id is unreadable`() {
     for ((entity, dto) in dtos) {
-      for (name in required(dto).filter { it in ids - dropped[dto].orEmpty() && it !in nullable(dto) }) {
+      for (name in required(dto).filter { it in idsOf(dto) - dropped[dto].orEmpty() && it !in nullable(dto) }) {
         // An album whose owner is not named here has one among its users.
         if (entity == SyncEntity.AlbumV1 && name == "ownerId") continue
         assertThrows("$entity without $name", Undecodable::class.java) { entity.read(Payload(JsonObject(sample(dto) - name))) }
