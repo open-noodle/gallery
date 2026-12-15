@@ -1,9 +1,8 @@
 import { INestApplication } from '@nestjs/common';
-import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { Kysely } from 'kysely';
 import { ClsService } from 'nestjs-cls';
-import { ZodSerializerInterceptor, ZodValidationPipe } from 'nestjs-zod';
 import { createHash, randomBytes } from 'node:crypto';
 import { Writable } from 'node:stream';
 import request from 'supertest';
@@ -16,6 +15,7 @@ import { GalleryRawUploadService } from 'src/gallery/services/raw-upload.service
 import { storageBackends } from 'src/gallery/utils/storage-backends.js';
 import { AuthGuard } from 'src/middleware/auth.guard.js';
 import { GlobalExceptionFilter } from 'src/middleware/global-exception.filter.js';
+import { GlobalValidationPipe } from 'src/middleware/global-validation.pipe.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
 import { ApiKeyRepository } from 'src/repositories/api-key.repository.js';
@@ -88,8 +88,7 @@ const setup = async () => {
     controllers: [GalleryRawUploadController, AssetMediaController],
     providers: [
       { provide: APP_FILTER, useClass: GlobalExceptionFilter },
-      { provide: APP_PIPE, useClass: ZodValidationPipe },
-      { provide: APP_INTERCEPTOR, useClass: ZodSerializerInterceptor },
+      { provide: APP_PIPE, useClass: GlobalValidationPipe },
       { provide: APP_GUARD, useClass: AuthGuard },
       { provide: LoggingRepository, useValue: logger },
       { provide: ClsService, useValue: { getId: vi.fn() } },
