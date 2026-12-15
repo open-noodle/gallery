@@ -703,4 +703,31 @@ class LibraryPageTest {
     compose.waitForIdle()
     assertEquals(row * 2, compose.onNodeWithTag("pin:${Route.Photos(PhotoList.Favorites)}").getBoundsInRoot().let { it.right - it.left }.value, .5f)
   }
+
+  /**
+   * Given Recently added with 12 photos, then at tile size it is today's quick tile; made small it is its pin widget, the cover with its
+   * count; made medium a mosaic of its first five, whose third opens the viewer within Recently added (iOS: the lists reuse the pin widget).
+   */
+  @Test
+  fun `a list shows more as it grows, a mosaic at medium`() {
+    everything()
+    photos(PhotoList.RecentlyAdded, 12)
+    slots = LibrarySlots(albums = slots.albums, spaces = slots.spaces, people = slots.people, rows = slots.rows, openPhoto = { s, r -> photoOpened += s to r })
+    show()
+    val recent = CollectionsWidgetId.Section(CollectionsSection.RecentlyAdded)
+    compose.onNodeWithTag("quick:RecentlyAdded").assertExists()
+    fun resize(size: WidgetSize) {
+      compose.runOnIdle { model.setLayout(model.layout.value.resize(recent, size, model.layoutContext(host.tabs, null))) }
+      compose.waitForIdle()
+    }
+    resize(WidgetSize.Small)
+    compose.onNodeWithTag("quick:RecentlyAdded").assertDoesNotExist()
+    compose.onNodeWithTag("pin-count", useUnmergedTree = true).assertTextEquals("12")
+    resize(WidgetSize.Medium)
+    assertEquals(5, photosShown())
+    compose.onNodeWithTag("pin-photo-2").performClick()
+    assertEquals(listOf<Pair<TimelineScope, RowKey>>(TimelineScope.RecentlyAdded to snapshot(12).key(2)), photoOpened)
+    compose.onNodeWithTag("pin-name", useUnmergedTree = true).performClick()
+    assertEquals(listOf<Route>(Route.Photos(PhotoList.RecentlyAdded)), opened)
+  }
 }

@@ -379,6 +379,41 @@ class LibraryTest(private val variant: String, private val server: Int) {
     }
   }
 
+  /**
+   * Recently added at medium (#1425, slice 10) is a mosaic of its latest photos: a tap on the third opens the viewer over Collections,
+   * a swipe goes on to the next photo of the list, and closing it is Collections again, with no page pushed underneath. A picture of the
+   * mosaic and of the viewer go to /data/local/tmp/gna-1425.
+   */
+  @Test
+  fun collectionsMosaic() {
+    tap("tab:Library")
+    tag("quick:RecentlyAdded", 60_000)
+    of("collections-recentlyAdded") { it.longClick() }
+    tapFor("menu-size", "menu-size-medium")
+    tap("menu-size-medium")
+    device.wait(Until.gone(By.res("widget-menu")), TIMEOUT)
+    scrollTo("pin-photo-2")
+    assertEquals("five photos", 5, (0 until 9).count { device.wait(Until.findObject(By.res("pin-photo-$it")), 3_000) != null })
+    shell("mkdir -p /data/local/tmp/gna-1425")
+    Thread.sleep(1_500)
+    shell("screencap -p /data/local/tmp/gna-1425/mosaic-medium.png")
+    tapFor("pin-photo-2", "viewer")
+    tag("viewer-pages")
+    Thread.sleep(1_500)
+    shell("screencap -p /data/local/tmp/gna-1425/mosaic-viewer.png")
+    val first = shell("md5sum /data/local/tmp/gna-1425/mosaic-viewer.png").substringBefore(' ')
+    tag("viewer-pages").swipe(androidx.test.uiautomator.Direction.LEFT, .8f)
+    Thread.sleep(1_500)
+    shell("screencap -p /data/local/tmp/gna-1425/mosaic-next.png")
+    val next = shell("md5sum /data/local/tmp/gna-1425/mosaic-next.png").substringBefore(' ')
+    assertTrue("still in the viewer, on another photo", device.hasObject(By.res("viewer")) && next != first)
+    device.pressBack()
+    assertTrue("closed", device.wait(Until.gone(By.res("viewer")), TIMEOUT))
+    // Collections, not the list's page: the mosaic is there to tap again.
+    tag("pin-photo-2")
+    tag("collections-recentlyAdded")
+  }
+
   companion object {
     private val offset = InstrumentationRegistry.getArguments().getString("offset")?.toInt() ?: 0
     private const val APP = "de.opennoodle.gallery.preview"

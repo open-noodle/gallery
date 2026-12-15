@@ -91,9 +91,14 @@ internal fun libraryViews(model: LibraryModel, pictures: LibraryPictures, slots:
   slots.people?.let { people -> views.register(CollectionsSection.People, WidgetSize.Medium) { Column(Modifier.padding(top = 18.dp)) { people.Shelf(it) } } }
   slots.places?.let { views.register(CollectionsSection.Places, WidgetSize.Medium, it) }
   slots.memories?.let { views.register(CollectionsSection.Memories, WidgetSize.Medium, it) }
-  // At every size a list is its tile, the cover grown to the size chosen.
+  // A list is today's quick tile at tile size; bigger, it is the pin widget of its page (iOS), a mosaic at medium.
+  val own = OwnPins(model)
   for ((section, list) in QUICK_SECTIONS) for (size in CollectionsCatalogue.widget(section).sizes) {
-    views.register(section, size) { scope -> QuickListTile(model, list, pictures) { scope.open(Route.Photos(list)) } }
+    val route = Route.Photos(list)
+    views.register(section, size) { scope ->
+      if (size == WidgetSize.Tile) QuickListTile(model, list, pictures) { scope.open(route) }
+      else PinWidget(route, own.face(route), model, pictures, size, { scope.open(route) }, slots.openPhoto)
+    }
   }
   return views + slots.views
 }
