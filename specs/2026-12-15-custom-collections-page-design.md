@@ -474,7 +474,9 @@ A new section is these steps, each checked against the code (iOS paths; Android'
    `CollectionsLayoutTests`, and the Drive tests that count or name sections (`Bench/Drive/CollectionsEditTests.swift`,
    `CollectionsSizesTests.swift`), as on Android.
 6. **The shared fixture.** `gallery-android/fixtures/collections_layout/collections_layout.json`: the catalogue case's
-   `sections` and widget facts, and a case saying where it appears for a new user and for an existing one.
+   `sections` and widget facts, the datasets `defaults` and `defaultsWithoutSpaces` (the untouched page's drawn list, which
+   the expected values name instead of spelling it out), and a case saying where it appears for a new user and for an
+   existing one.
 
 Nothing else changes: the engine, the editor, the stored format, Hidden, Reset and accessibility all come from the
 catalogue.
