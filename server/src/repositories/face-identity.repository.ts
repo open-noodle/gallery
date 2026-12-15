@@ -4,6 +4,7 @@ import { InjectKysely } from 'nestjs-kysely';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { PeopleResponseDto, PersonResponseDto, ScopedPersonProfileRefDto } from 'src/dtos/person.dto.js';
 import { AssetVisibility, SharedSpaceRole, SourceType } from 'src/enum.js';
+import type { PeopleListSortBy } from 'src/gallery/dtos/person.dto.js';
 import type { PeopleFaceStatistics } from 'src/gallery/repositories/gallery-person.repository.js';
 import { identityFavorite, moveIdentityFavorites } from 'src/gallery/utils/identity-favorite.js';
 import {
@@ -143,6 +144,8 @@ type AccessiblePeopleOptions = {
   minimumFaceCount?: number;
   /** People-page type filter: 'person' or 'pet'. Undefined returns both. */
   type?: string;
+  /** Order applied before paging (#1417). Undefined keeps the name order. */
+  sortBy?: PeopleListSortBy;
 };
 
 type AccessiblePeopleSearchOptions = {
@@ -909,6 +912,7 @@ export class FaceIdentityRepository {
       minimumFaceCount,
       hasTimelineSpaces,
       type: options.type,
+      sortBy: options.sortBy,
     });
 
     const pageRows = rows.slice(0, size);
@@ -1807,6 +1811,7 @@ export class FaceIdentityRepository {
     minimumFaceCount: number;
     searchName?: string;
     hasTimelineSpaces?: boolean;
+    sortBy?: PeopleListSortBy;
   }): Promise<{ rows: AccessiblePeopleIdentityPageRow[]; total: number; hidden: number }> {
     const raw = await this.queryAccessiblePeoplePage({ ...input, withTotals: true });
     return {
@@ -1829,6 +1834,12 @@ export class FaceIdentityRepository {
     searchName?: string;
     /** Resolved by the caller when it runs several of these queries, to avoid repeating the lookup. */
     hasTimelineSpaces?: boolean;
+    /**
+    Order applied before LIMIT/OFFSET (#1417). `photoCount` puts the visible asset count ahead of the name within
+    each tier; it is already computed for every candidate (`identity_counts`, needed by the face-count gate), so
+    the choice costs only the sort key. Undefined or `name` keeps the alphabetical order.
+    */
+    sortBy?: PeopleListSortBy;
     /**
     Also derive the library-wide total/hidden header figures from the CTEs this query already
     builds, instead of a third query that rebuilt them from scratch. Every
@@ -1883,6 +1894,18 @@ export class FaceIdentityRepository {
       : sql``;
     const totalsColumns = input.withTotals ? sql`, totals.total, totals.hidden` : sql``;
     const totalsFrom = input.withTotals ? sql`FROM totals LEFT JOIN page_rows ON true` : sql`FROM page_rows`;
+
+    // Favorites first and unnamed people last, in either order; unnamed people always go by count, then id.
+    const namedKey = sql`lower(NULLIF(BTRIM(best_profiles.name), '')) ASC NULLS LAST`;
+    const countKey = sql`identity_counts."visibleAssetCount" DESC`;
+    const unnamedCountKey = sql`CASE
+                WHEN NULLIF(BTRIM(best_profiles.name), '') IS NULL THEN identity_counts."visibleAssetCount"
+              END DESC NULLS LAST`;
+    const pageOrder = sql`
+              COALESCE(identity_favorites."isFavorite", false) DESC,
+              NULLIF(BTRIM(best_profiles.name), '') IS NULL,
+              ${input.sortBy === 'photoCount' ? sql`${countKey}, ${namedKey}` : sql`${namedKey}, ${unnamedCountKey}`},
+              identity_counts."identityId"`;
 
     const result = await sql<AccessiblePeoplePageRawRow>`
       WITH timeline_spaces AS (
@@ -2017,16 +2040,7 @@ export class FaceIdentityRepository {
         SELECT
           identity_counts."identityId",
           identity_counts."visibleAssetCount",
-          ROW_NUMBER() OVER (
-            ORDER BY
-              COALESCE(identity_favorites."isFavorite", false) DESC,
-              NULLIF(BTRIM(best_profiles.name), '') IS NULL,
-              lower(NULLIF(BTRIM(best_profiles.name), '')) ASC NULLS LAST,
-              CASE
-                WHEN NULLIF(BTRIM(best_profiles.name), '') IS NULL THEN identity_counts."visibleAssetCount"
-              END DESC NULLS LAST,
-              identity_counts."identityId"
-          ) AS ord
+          ROW_NUMBER() OVER (ORDER BY ${pageOrder}) AS ord
         FROM identity_counts
         INNER JOIN best_profiles ON best_profiles."identityId" = identity_counts."identityId"
         INNER JOIN identity_favorites ON identity_favorites."identityId" = identity_counts."identityId"
@@ -2034,14 +2048,7 @@ export class FaceIdentityRepository {
         WHERE NULLIF(BTRIM(best_profiles.name), '') IS NOT NULL
           OR (${typeFilter} = 'pet' AND identity_types."isPet")
           OR identity_counts."visibleAssetCount" >= ${input.minimumFaceCount}
-        ORDER BY
-          COALESCE(identity_favorites."isFavorite", false) DESC,
-          NULLIF(BTRIM(best_profiles.name), '') IS NULL,
-          lower(NULLIF(BTRIM(best_profiles.name), '')) ASC NULLS LAST,
-          CASE
-            WHEN NULLIF(BTRIM(best_profiles.name), '') IS NULL THEN identity_counts."visibleAssetCount"
-          END DESC NULLS LAST,
-          identity_counts."identityId"
+        ORDER BY ${pageOrder}
         LIMIT ${input.limit}
         OFFSET ${input.offset}
       )${totalsCtes}

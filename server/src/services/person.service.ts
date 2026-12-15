@@ -126,6 +126,7 @@ export class PersonService extends BaseService {
         size,
         minimumFaceCount,
         type,
+        sortBy: dto.sortBy,
       });
     }
 
