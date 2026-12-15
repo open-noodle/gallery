@@ -91,7 +91,7 @@ import Testing
     let bob = model(settings, owner: "bob")
     #expect(CollectionsLayoutTests.drawn(bob.layout, bob.layoutContext) == Self.today)
     #expect(bob.layout.hiddenIds(bob.layoutContext).isEmpty)
-    #expect(CollectionsLayoutTests.drawn(model(settings, owner: "alice").layout, alice.layoutContext).count == 6)
+    #expect(CollectionsLayoutTests.drawn(model(settings, owner: "alice").layout, alice.layoutContext).count == 8)
   }
 
   /// Given a pin with a widget, when it is unpinned through the model, then both the pin and the widget are gone from the

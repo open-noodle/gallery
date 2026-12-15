@@ -9,55 +9,55 @@ import UIMotion
 import UITimeline
 import UIWidgetGrid
 
-/// Favorites, Videos, Recently added: each where it has photos, a block of its size while that is not known; the row goes when
-/// none has any (empty sections are hidden). Under large type one under the other.
-public struct QuickTiles: View {
+/// Favorites, Videos or Recently added as a section of its own (#1425). Tile: today's quick tile, the cover with the name and
+/// count over it, drawn even while the list is empty so that the page keeps no blank place; a block of its size while the
+/// list is not known. Strip, small and medium: the list's pin widget, a mosaic at medium.
+public struct QuickListWidget: View {
   private let model: LibraryModel
   private let thumbs: Thumbs
+  private let list: LibraryList
+  private let size: WidgetSize
   private let open: (Route) -> Void
-  @Environment(\.dynamicTypeSize) private var type
   @Environment(\.strings) private var tr
 
-  public init(_ model: LibraryModel, thumbs: Thumbs, open: @escaping (Route) -> Void) {
+  public init(_ model: LibraryModel, list: LibraryList, size: WidgetSize, thumbs: Thumbs, open: @escaping (Route) -> Void) {
     self.model = model
+    self.list = list
+    self.size = size
     self.thumbs = thumbs
     self.open = open
   }
 
   public var body: some View {
-    let lists = LibraryModel.quick.map { ($0, model.summary($0)) }
-    if !lists.allSatisfy({ $0.1?.count == 0 }) {
-      let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
-      layout {
-        ForEach(lists, id: \.0) { list, summary in
-          if let summary {
-            if summary.count > 0 { tile(list, summary) }
-          } else {
-            RoundedRectangle(cornerRadius: Corner.large, style: .continuous).fill(.quaternary).frame(height: 104).frame(maxWidth: .infinity)
-          }
-        }
-      }
-      .padding(.horizontal, 18).padding(.top, ShelfTitle.above)
+    if size == .tile {
+      tile
+    } else {
+      PinWidget(model: model, thumbs: thumbs, text: Pins.write([.photoList(list)]).first ?? "", size: size, open: open)
     }
   }
 
-  private func tile(_ list: LibraryList, _ summary: ListSummary) -> some View {
+  @ViewBuilder private var tile: some View {
     let title = tr(LibraryModel.title(list))
-    return Button { open(.photoList(list)) } label: {
-      Captioned(
-        // No symbol, as the prototype's tiles: three abreast leave a word no room beside one.
-        thumbs: thumbs, cover: summary.cover, color: summary.color, title: title, sub: summary.count.formatted()
-      )
-      .frame(height: 104).frame(maxWidth: .infinity)
-      .clipShape(.rect(cornerRadius: Corner.large, style: .continuous))
-      .contentShape(.rect(cornerRadius: Corner.large))
+    if let summary = model.summary(list) {
+      Button { open(.photoList(list)) } label: {
+        Captioned(
+          // No symbol, as the prototype's tiles: three abreast leave a word no room beside one.
+          thumbs: thumbs, cover: summary.cover, color: summary.color, title: title, sub: summary.count.formatted()
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipShape(.rect(cornerRadius: Corner.large, style: .continuous))
+        .contentShape(.rect(cornerRadius: Corner.large))
+      }
+      .buttonStyle(PressStyle())
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(title)
+      .accessibilityValue(tr(S.items_count, ["count": .number(summary.count)]))
+      .accessibilityAddTraits(.isButton)
+      .accessibilityIdentifier("quick-\(list.rawValue)")
+    } else {
+      RoundedRectangle(cornerRadius: Corner.large, style: .continuous).fill(.quaternary)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-    .buttonStyle(PressStyle())
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(title)
-    .accessibilityValue(tr(S.items_count, ["count": .number(summary.count)]))
-    .accessibilityAddTraits(.isButton)
-    .accessibilityIdentifier("quick-\(list.rawValue)")
   }
 }
 

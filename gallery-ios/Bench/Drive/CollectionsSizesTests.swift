@@ -15,19 +15,19 @@ final class CollectionsSizesTests: XCTestCase {
 
   /// Pinned at medium, and every section that has a small size at small.
   private static let small = layout([
-    ("pinned", "medium"), ("albums", "small"), ("spaces", "small"), ("quick", "row"), ("people", "small"), ("places", "small"),
+    ("pinned", "medium"), ("albums", "small"), ("spaces", "small"), ("favorites", "tile"), ("videos", "tile"), ("recentlyAdded", "tile"), ("people", "small"), ("places", "small"),
     ("memories", "small"),
   ])
 
   /// Every section that has a large size at large.
   private static let large = layout([
-    ("pinned", "row"), ("albums", "large"), ("spaces", "large"), ("quick", "row"), ("people", "large"), ("places", "medium"),
+    ("pinned", "row"), ("albums", "large"), ("spaces", "large"), ("favorites", "tile"), ("videos", "tile"), ("recentlyAdded", "tile"), ("people", "large"), ("places", "medium"),
     ("memories", "large"),
   ])
 
   /// Every section that has an extra large size at extra large: Places a map as tall as the rest.
   private static let xlarge = layout([
-    ("pinned", "row"), ("albums", "xlarge"), ("spaces", "xlarge"), ("quick", "row"), ("people", "xlarge"), ("places", "xlarge"),
+    ("pinned", "row"), ("albums", "xlarge"), ("spaces", "xlarge"), ("favorites", "tile"), ("videos", "tile"), ("recentlyAdded", "tile"), ("people", "xlarge"), ("places", "xlarge"),
     ("memories", "xlarge"),
   ])
 
@@ -160,6 +160,31 @@ final class CollectionsSizesTests: XCTestCase {
     id("memory-close").tap()
     XCTAssertTrue(id("memory-photo").waitToGo(timeout: 10), "the memory closed")
     XCTAssertTrue(id("collections-memories").waitToExist(timeout: 10), "back on Collections")
+  }
+
+  /// Favorites, Videos and Recently added at their three sizes beyond a tile.
+  private static let lists = layout([
+    ("pinned", "row"), ("albums", "medium"), ("spaces", "medium"), ("favorites", "strip"), ("videos", "small"),
+    ("recentlyAdded", "medium"), ("people", "medium"), ("places", "medium"), ("memories", "medium"),
+  ])
+
+  /// Given Favorites a strip, Videos small and Recently added medium, when Collections opens, then each is drawn at its
+  /// size (a strip one row of cells high, small two, medium the grid's width) and a tap opens its list.
+  func testTheThreeListsTakeTheirSizesAndOpen() throws {
+    _ = try launch(Self.lists)
+    let favorites = section("favorites"), videos = id("collections-videos"), recent = id("collections-recentlyAdded")
+    XCTAssertTrue(videos.waitToExist(timeout: 15) && recent.waitToExist(timeout: 15))
+    let cell = 57.0, gap = 9.0
+    XCTAssertEqual(favorites.frame.height, cell, accuracy: 1, "a strip is one row")
+    XCTAssertEqual(videos.frame.height, 2 * cell + gap, accuracy: 1, "small is two rows")
+    XCTAssertEqual(favorites.frame.minY, videos.frame.minY, accuracy: 1, "the strip and small side by side")
+    XCTAssertGreaterThan(recent.frame.width, videos.frame.width * 1.8, "medium spans the grid")
+    shot("lists")
+    favorites.tap()
+    XCTAssertTrue(app.buttons["BackButton"].waitToExist(timeout: 15), "Favorites opened")
+    XCTAssertTrue(app.navigationBars["Favorites"].waitToExist(timeout: 15), "the Favorites page")
+    app.buttons["BackButton"].tap()
+    XCTAssertTrue(id("collections-favorites").waitToExist(timeout: 10), "back on Collections")
   }
 
   /// Given Pinned at medium and Albums, Spaces, People, Places and Memories small, when Collections opens, then each is

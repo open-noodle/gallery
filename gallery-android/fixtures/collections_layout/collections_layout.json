@@ -16,7 +16,9 @@
               "pinned",
               "albums",
               "spaces",
-              "quick",
+              "favorites",
+              "videos",
+              "recentlyAdded",
               "people",
               "places",
               "memories"
@@ -63,14 +65,39 @@
                 "removal": "hide",
                 "introduced": "shown"
               },
-              "quick": {
+              "favorites": {
                 "sizes": [
-                  "row"
+                  "tile",
+                  "strip",
+                  "small",
+                  "medium"
                 ],
-                "default": "row",
-                "bands": [
-                  "row"
+                "default": "tile",
+                "bands": [],
+                "removal": "hide",
+                "introduced": "shown"
+              },
+              "videos": {
+                "sizes": [
+                  "tile",
+                  "strip",
+                  "small",
+                  "medium"
                 ],
+                "default": "tile",
+                "bands": [],
+                "removal": "hide",
+                "introduced": "shown"
+              },
+              "recentlyAdded": {
+                "sizes": [
+                  "tile",
+                  "strip",
+                  "small",
+                  "medium"
+                ],
+                "default": "tile",
+                "bands": [],
                 "removal": "hide",
                 "introduced": "shown"
               },
@@ -212,7 +239,9 @@
                 "pinned:row",
                 "albums:medium",
                 "spaces:medium",
-                "quick:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
                 "people:medium",
                 "places:medium",
                 "memories:medium"
@@ -228,7 +257,9 @@
                 "pinned 0,0 4x1 band",
                 "albums 1,0 4x1 band",
                 "spaces 2,0 4x1 band",
-                "quick 3,0 4x1 band",
+                "favorites 3,0 1x1",
+                "videos 3,1 1x1",
+                "recentlyAdded 3,2 1x1",
                 "people 4,0 4x1 band",
                 "places 5,0 4x1 band",
                 "memories 6,0 4x1 band"
@@ -260,7 +291,9 @@
               [
                 "pinned:row",
                 "albums:medium",
-                "quick:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
                 "people:medium",
                 "places:medium",
                 "memories:medium"
@@ -309,7 +342,9 @@
               [
                 "pinned:row",
                 "albums:medium",
-                "quick:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
                 "people:medium",
                 "places:medium",
                 "memories:medium"
@@ -318,6 +353,8 @@
               [
                 0,
                 1,
+                2,
+                2,
                 2,
                 3,
                 4,
@@ -328,7 +365,9 @@
                 "pinned",
                 "albums",
                 "spaces",
-                "quick",
+                "favorites",
+                "videos",
+                "recentlyAdded",
                 "people",
                 "memories"
               ]
@@ -386,7 +425,9 @@
               [
                 "pinned:row",
                 "spaces:medium",
-                "quick:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
                 "people:medium",
                 "places:medium",
                 "memories:medium"
@@ -395,7 +436,9 @@
               null,
               [
                 "pinned:row",
-                "quick:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
                 "people:medium",
                 "places:medium",
                 "memories:medium"
@@ -405,7 +448,9 @@
                 "pinned:row",
                 "albums:medium",
                 "spaces:medium",
-                "quick:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
                 "people:medium",
                 "places:medium",
                 "memories:medium"
@@ -456,7 +501,9 @@
               [
                 "pinned:row",
                 "spaces:medium",
-                "quick:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
                 "people:medium",
                 "places:medium",
                 "memories:medium"
@@ -465,7 +512,9 @@
               null,
               [
                 "pinned:row",
-                "quick:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
                 "people:medium",
                 "places:medium",
                 "memories:medium"
@@ -474,7 +523,9 @@
               [
                 "pinned:row",
                 "albums:medium",
-                "quick:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
                 "people:medium",
                 "places:medium",
                 "memories:medium"
@@ -677,13 +728,15 @@
                 "pinned:row",
                 "albums:medium",
                 "spaces:medium",
-                "quick:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
                 "people:medium",
                 "places:medium",
                 "memories:medium"
               ],
               null,
-              5
+              7
             ]
           }
         },
@@ -737,13 +790,15 @@
               [
                 "pinned:row",
                 "albums:medium",
-                "quick:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
                 "people:medium",
                 "places:medium",
                 "memories:medium"
               ],
               null,
-              5
+              7
             ]
           }
         }
@@ -792,8 +847,8 @@
             "results": [
               null,
               null,
-              "{\"hidden\":[\"places\"],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"pin:{\\\"album\\\":{\\\"_0\\\":\\\"a/b\\\"}}\",\"size\":\"tile\"},{\"id\":\"albums\",\"size\":\"medium\"},{\"id\":\"spaces\",\"size\":\"medium\"},{\"id\":\"quick\",\"size\":\"row\"},{\"id\":\"people\",\"size\":\"medium\"},{\"id\":\"memories\",\"size\":\"medium\"}]}",
-              "{\"hidden\":[\"places\"],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"pin:{\\\"album\\\":{\\\"_0\\\":\\\"a/b\\\"}}\",\"size\":\"tile\"},{\"id\":\"albums\",\"size\":\"medium\"},{\"id\":\"spaces\",\"size\":\"medium\"},{\"id\":\"quick\",\"size\":\"row\"},{\"id\":\"people\",\"size\":\"medium\"},{\"id\":\"memories\",\"size\":\"medium\"}]}",
+              "{\"hidden\":[\"places\"],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"pin:{\\\"album\\\":{\\\"_0\\\":\\\"a/b\\\"}}\",\"size\":\"tile\"},{\"id\":\"albums\",\"size\":\"medium\"},{\"id\":\"spaces\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"videos\",\"size\":\"tile\"},{\"id\":\"recentlyAdded\",\"size\":\"tile\"},{\"id\":\"people\",\"size\":\"medium\"},{\"id\":\"memories\",\"size\":\"medium\"}]}",
+              "{\"hidden\":[\"places\"],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"pin:{\\\"album\\\":{\\\"_0\\\":\\\"a/b\\\"}}\",\"size\":\"tile\"},{\"id\":\"albums\",\"size\":\"medium\"},{\"id\":\"spaces\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"videos\",\"size\":\"tile\"},{\"id\":\"recentlyAdded\",\"size\":\"tile\"},{\"id\":\"people\",\"size\":\"medium\"},{\"id\":\"memories\",\"size\":\"medium\"}]}",
               true
             ]
           }
@@ -823,7 +878,7 @@
           "expected": {
             "results": [
               null,
-              "{\"hidden\":[\"places\"],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"medium\"},{\"id\":\"spaces\",\"size\":\"medium\"},{\"id\":\"quick\",\"size\":\"row\"},{\"id\":\"people\",\"size\":\"medium\"},{\"id\":\"memories\",\"size\":\"medium\"}]}",
+              "{\"hidden\":[\"places\"],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"medium\"},{\"id\":\"spaces\",\"size\":\"medium\"},{\"id\":\"favorites\",\"size\":\"tile\"},{\"id\":\"videos\",\"size\":\"tile\"},{\"id\":\"recentlyAdded\",\"size\":\"tile\"},{\"id\":\"people\",\"size\":\"medium\"},{\"id\":\"memories\",\"size\":\"medium\"}]}",
               true
             ]
           }
@@ -872,7 +927,7 @@
           "expected": {
             "results": [
               false,
-              7,
+              9,
               "{\"v\":1,\"widgets\":[{\"id\":\"people\"",
               null,
               true,
@@ -915,7 +970,7 @@
           "expected": {
             "results": [
               false,
-              7,
+              9,
               "{\"v\":2,\"widgets\":[],\"hidden\":[],\"touched\":[]}",
               null,
               true,
@@ -958,7 +1013,7 @@
           "expected": {
             "results": [
               false,
-              6,
+              8,
               "{\"v\":1,\"widgets\":[{\"id\":\"people\"",
               null,
               true,
@@ -1001,7 +1056,7 @@
           "expected": {
             "results": [
               false,
-              6,
+              8,
               "{\"v\":2,\"widgets\":[],\"hidden\":[],\"touched\":[]}",
               null,
               true,
@@ -1050,7 +1105,9 @@
                 "pinned:row",
                 "albums:medium",
                 "spaces:medium",
-                "quick:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
                 "people:medium",
                 "places:medium",
                 "memories:medium"
@@ -1080,8 +1137,16 @@
                     "medium"
                   ],
                   [
-                    "quick",
-                    "row"
+                    "favorites",
+                    "tile"
+                  ],
+                  [
+                    "videos",
+                    "tile"
+                  ],
+                  [
+                    "recentlyAdded",
+                    "tile"
                   ],
                   [
                     "people",
@@ -1135,7 +1200,9 @@
               [
                 "pinned:row",
                 "albums:medium",
-                "quick:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
                 "people:medium",
                 "places:medium",
                 "memories:medium"
@@ -1165,8 +1232,16 @@
                     "medium"
                   ],
                   [
-                    "quick",
-                    "row"
+                    "favorites",
+                    "tile"
+                  ],
+                  [
+                    "videos",
+                    "tile"
+                  ],
+                  [
+                    "recentlyAdded",
+                    "tile"
                   ],
                   [
                     "people",
@@ -1190,6 +1265,234 @@
         }
       ],
       "note": "Albums is touched in the text, so both draw it; Android's untouched Spaces stays off."
+    },
+    {
+      "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > aStoredQuickRowBecomesItsThreeLists",
+      "tags": [
+        "native-differs"
+      ],
+      "steps": [
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"quick\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"medium\"}]}",
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "platform": "ios",
+            "ops": [
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "toStore"
+              },
+              {
+                "op": "hide",
+                "id": "videos"
+              },
+              {
+                "op": "stored"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "pinned:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
+                "albums:medium",
+                "spaces:medium",
+                "people:medium",
+                "places:medium",
+                "memories:medium"
+              ],
+              "{\"hidden\":[],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"quick\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"medium\"}]}",
+              null,
+              {
+                "widgets": [
+                  [
+                    "pinned",
+                    "row"
+                  ],
+                  [
+                    "favorites",
+                    "tile"
+                  ],
+                  [
+                    "recentlyAdded",
+                    "tile"
+                  ],
+                  [
+                    "albums",
+                    "medium"
+                  ],
+                  [
+                    "spaces",
+                    "medium"
+                  ],
+                  [
+                    "people",
+                    "medium"
+                  ],
+                  [
+                    "places",
+                    "medium"
+                  ],
+                  [
+                    "memories",
+                    "medium"
+                  ]
+                ],
+                "hidden": [
+                  "videos"
+                ],
+                "touched": []
+              }
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[\"quick\"],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"medium\"}]}",
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "platform": "ios",
+            "ops": [
+              {
+                "op": "hiddenIds"
+              }
+            ]
+          },
+          "expected": {
+            "results": [
+              [
+                "favorites",
+                "videos",
+                "recentlyAdded"
+              ]
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"quick\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"medium\"}]}",
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "ops": [
+              {
+                "op": "drawn"
+              },
+              {
+                "op": "toStore"
+              },
+              {
+                "op": "hide",
+                "id": "videos"
+              },
+              {
+                "op": "stored"
+              }
+            ],
+            "platform": "android"
+          },
+          "expected": {
+            "results": [
+              [
+                "pinned:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
+                "albums:medium",
+                "people:medium",
+                "places:medium",
+                "memories:medium"
+              ],
+              "{\"hidden\":[],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"quick\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"medium\"}]}",
+              null,
+              {
+                "widgets": [
+                  [
+                    "pinned",
+                    "row"
+                  ],
+                  [
+                    "favorites",
+                    "tile"
+                  ],
+                  [
+                    "recentlyAdded",
+                    "tile"
+                  ],
+                  [
+                    "albums",
+                    "medium"
+                  ],
+                  [
+                    "spaces",
+                    "medium"
+                  ],
+                  [
+                    "people",
+                    "medium"
+                  ],
+                  [
+                    "places",
+                    "medium"
+                  ],
+                  [
+                    "memories",
+                    "medium"
+                  ]
+                ],
+                "hidden": [
+                  "videos"
+                ],
+                "touched": []
+              }
+            ]
+          }
+        },
+        {
+          "fn": "layout",
+          "input": {
+            "text": "{\"hidden\":[\"quick\"],\"touched\":[],\"v\":1,\"widgets\":[{\"id\":\"pinned\",\"size\":\"row\"},{\"id\":\"albums\",\"size\":\"medium\"}]}",
+            "pins": [
+              "P1"
+            ],
+            "hasSpaces": true,
+            "bar": [],
+            "ops": [
+              {
+                "op": "hiddenIds"
+              }
+            ],
+            "platform": "android"
+          },
+          "expected": {
+            "results": [
+              [
+                "favorites",
+                "videos",
+                "recentlyAdded"
+              ]
+            ]
+          }
+        }
+      ],
+      "note": "Favorites, Videos and Recently added were one section, 'quick', until #1425's feedback; a stored 'quick' is read as the three, where it stood. Android draws the lead shelf alone, so not Spaces."
     },
     {
       "id": "gallery-ios/Tests/FeatureLibraryTests/CollectionsLayoutTests.swift > aSectionTheTextLacksFollowsIntroduced",
@@ -1223,7 +1526,9 @@
                 "pinned:row",
                 "albums:medium",
                 "spaces:medium",
-                "quick:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
                 "places:medium",
                 "memories:medium"
               ],
@@ -1293,7 +1598,9 @@
                 "people:small",
                 "pinned:row",
                 "albums:medium",
-                "quick:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
                 "places:medium",
                 "memories:medium"
               ],
@@ -1366,7 +1673,7 @@
               },
               {
                 "op": "hide",
-                "id": "quick"
+                "id": "videos"
               },
               {
                 "op": "storedIds"
@@ -1382,6 +1689,8 @@
                 "pinned",
                 "albums",
                 "spaces",
+                "favorites",
+                "recentlyAdded",
                 "people",
                 "places",
                 "memories"
@@ -1489,7 +1798,7 @@
                 "pinned:row",
                 "albums:medium",
                 "pin:P2:tile",
-                "quick:row"
+                "favorites:tile"
               ],
               [
                 "P1",
@@ -1714,7 +2023,9 @@
                 "pinned:row",
                 "albums:medium",
                 "spaces:medium",
-                "quick:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
                 "people:medium",
                 "places:medium",
                 "memories:medium"
@@ -1779,7 +2090,9 @@
               [
                 "pinned:row",
                 "albums:medium",
-                "quick:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
                 "people:medium",
                 "places:medium",
                 "memories:medium"
@@ -1929,7 +2242,9 @@
                 "pinned:row",
                 "albums:medium",
                 "spaces:medium",
-                "quick:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
                 "people:medium",
                 "places:medium",
                 "memories:medium"
@@ -1990,7 +2305,9 @@
               [
                 "pinned:row",
                 "albums:medium",
-                "quick:row",
+                "favorites:tile",
+                "videos:tile",
+                "recentlyAdded:tile",
                 "people:medium",
                 "places:medium",
                 "memories:medium"
@@ -2201,8 +2518,16 @@
                     "medium"
                   ],
                   [
-                    "quick",
-                    "row"
+                    "favorites",
+                    "tile"
+                  ],
+                  [
+                    "videos",
+                    "tile"
+                  ],
+                  [
+                    "recentlyAdded",
+                    "tile"
                   ],
                   [
                     "people",

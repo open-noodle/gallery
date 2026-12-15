@@ -200,8 +200,8 @@ final class CollectionsEditTests: XCTestCase {
     edit.tap()
     XCTAssertTrue(id("collections-done").waitToExist(timeout: 5), "in edit mode")
     var checked = 0
-    for band in ["pinned", "quick", "people", "places", "memories"] where id("widget-" + band).exists {
-      // Its handle where it has more than one size (Quick lists has one), else its −.
+    for band in ["pinned", "people", "places", "memories"] where id("widget-" + band).exists {
+      // Its handle where it has more than one size, else its −.
       reach(id("resize-" + band).exists ? "resize-" + band : "hide-" + band)
       settleScreen(1)
       // One look at the screen: the badges jiggle with their widgets.
@@ -273,7 +273,8 @@ final class CollectionsEditTests: XCTestCase {
     var settings = Self.kept() ?? ["whatsNewSeen": "99.0.0"]
     settings["libraryLayout"] =
       #"{"hidden":[],"touched":[],"v":1,"widgets":[{"id":"pinned","size":"row"},{"id":"albums","size":"medium"},"#
-      + #"{"id":"spaces","size":"medium"},{"id":"quick","size":"row"},{"id":"people","size":"large"},"#
+      + #"{"id":"spaces","size":"medium"},{"id":"favorites","size":"tile"},{"id":"videos","size":"tile"},"#
+      + #"{"id":"recentlyAdded","size":"tile"},{"id":"people","size":"large"},"#
       + #"{"id":"places","size":"medium"},{"id":"memories","size":"medium"}]}"#
     settings["libraryLayoutOf"] = nil
     let json = String(decoding: try JSONSerialization.data(withJSONObject: settings), as: UTF8.self)
@@ -316,7 +317,8 @@ final class CollectionsEditTests: XCTestCase {
     var settings = Self.kept() ?? ["whatsNewSeen": "99.0.0"]
     settings["libraryLayout"] =
       #"{"hidden":[],"touched":[],"v":1,"widgets":[{"id":"pinned","size":"row"},{"id":"albums","size":"medium"},"#
-      + #"{"id":"spaces","size":"medium"},{"id":"quick","size":"row"},{"id":"people","size":"large"},"#
+      + #"{"id":"spaces","size":"medium"},{"id":"favorites","size":"tile"},{"id":"videos","size":"tile"},"#
+      + #"{"id":"recentlyAdded","size":"tile"},{"id":"people","size":"large"},"#
       + #"{"id":"places","size":"medium"},{"id":"memories","size":"medium"}]}"#
     settings["libraryLayoutOf"] = nil
     let json = String(decoding: try JSONSerialization.data(withJSONObject: settings), as: UTF8.self)
@@ -425,7 +427,7 @@ final class CollectionsEditTests: XCTestCase {
 
   /// The sections stored at another size than the untouched page's, as "id size".
   private static func resized(_ stored: [String: Any]) -> [String] {
-    let today = ["pinned": "row", "quick": "row"]
+    let today = ["pinned": "row", "favorites": "tile", "videos": "tile", "recentlyAdded": "tile"]
     return ((stored["widgets"] as? [[String: Any]]) ?? []).compactMap { widget in
       guard let id = widget["id"] as? String, let size = widget["size"] as? String, !id.hasPrefix("pin:") else { return nil }
       return size == (today[id] ?? "medium") ? nil : "\(id) \(size)"

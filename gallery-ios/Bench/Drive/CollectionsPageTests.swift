@@ -46,10 +46,16 @@ final class CollectionsPageTests: XCTestCase {
     tab("Albums")
     tab("Spaces")
     tab("Collections")
-    let sections = ["pinned", "quick", "people", "places", "memories"].map { id("collections-\($0)") }
+    let sections = ["pinned", "favorites", "people", "places", "memories"].map { id("collections-\($0)") }
     for section in sections { XCTAssertTrue(section.waitToExist(timeout: 15), "\(section)") }
     let tops = sections.map(\.frame.minY)
     XCTAssertEqual(tops, tops.sorted(), "in today's order")
+    // Where the quick row stood: Favorites, Videos and Recently added, three tiles side by side, the fourth place free.
+    let lists = ["favorites", "videos", "recentlyAdded"].map { id("collections-\($0)") }
+    for list in lists { XCTAssertTrue(list.waitToExist(timeout: 15), "\(list)") }
+    XCTAssertEqual(Set(lists.map { Int($0.frame.minY.rounded()) }).count, 1, "one row")
+    XCTAssertEqual(lists.map(\.frame.minX), lists.map(\.frame.minX).sorted(), "in that order")
+    XCTAssertLessThan(lists[2].frame.maxX, sections[0].frame.maxX - lists[2].frame.width, "the fourth place free")
     XCTAssertFalse(id("collections-albums").exists, "Albums is in the bar")
     XCTAssertFalse(id("collections-spaces").exists, "Spaces is in the bar")
     let pins = (env["COLLECTIONS_PINS"].map { $0.split(separator: ",").map(String.init) } ?? ["pin-photoList0favorites"])

@@ -40,7 +40,10 @@ class LibraryLayoutTest {
    */
   @Test
   fun `nothing stored is today's page and writes nothing`() {
-    assertEquals(listOf("pinned:row", "quick:row", "people:medium", "places:medium", "memories:medium"), drawn(model.layout.value))
+    assertEquals(
+      listOf("pinned:row", "favorites:tile", "videos:tile", "recentlyAdded:tile", "people:medium", "places:medium", "memories:medium"),
+      drawn(model.layout.value),
+    )
     assertNull(settings.state.value.libraryLayout)
   }
 

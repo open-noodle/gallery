@@ -8,7 +8,20 @@ import Foundation
 /// A section of the Collections page. Its raw value is what `libraryLayout` stores: renaming one loses its place in every
 /// saved layout.
 public enum CollectionsSection: String, CaseIterable, Hashable, Sendable {
-  case pinned, albums, spaces, quick, people, places, memories
+  case pinned, albums, spaces, favorites, videos, recentlyAdded, people, places, memories
+
+  /// Favorites, Videos and Recently added: today's quick row, three sections since (#1425).
+  public static let quickLists: [CollectionsSection] = [.favorites, .videos, .recentlyAdded]
+
+  /// The list a quick section shows.
+  public var list: LibraryList? {
+    switch self {
+    case .favorites: .favorites
+    case .videos: .videos
+    case .recentlyAdded: .recentlyAdded
+    default: nil
+    }
+  }
 
   /// Shown, while the user has not touched it, by the platform's rule against the bar (`CollectionsContext.untouchedShown`).
   public var followsBar: Bool { self == .albums || self == .spaces }
@@ -50,7 +63,9 @@ public enum CollectionsWidgetID: GridID {
 /// The page's widgets, in the untouched page's order. A new section is a case, a line here, its views and its strings (see the
 /// spec's "Adding a section later").
 public enum CollectionsCatalogue {
-  public static let sections: [CollectionsSection] = [.pinned, .albums, .spaces, .quick, .people, .places, .memories]
+  public static let sections: [CollectionsSection] = [
+    .pinned, .albums, .spaces, .favorites, .videos, .recentlyAdded, .people, .places, .memories,
+  ]
 
   /// Each section and its layout facts, for `CollectionsLayout.read`.
   public static var widgets: [(id: CollectionsWidgetID, widget: GridWidget)] { sections.map { (.section($0), widget($0)) } }
@@ -65,8 +80,9 @@ public enum CollectionsCatalogue {
       GridWidget(sizes: [.small, .medium, .large, .xlarge], defaultSize: .medium, bands: [.medium], name: "albums", icon: "rectangle.stack")
     case .spaces:
       GridWidget(sizes: [.small, .medium, .large, .xlarge], defaultSize: .medium, bands: [.medium], name: "spaces", icon: "person.2")
-    case .quick:
-      GridWidget(sizes: [.row], defaultSize: .row, bands: [.row], name: "library_quick_lists", icon: "square.grid.2x2")
+    case .favorites: quickList(name: "favorites", icon: "heart")
+    case .videos: quickList(name: "videos", icon: "play.rectangle")
+    case .recentlyAdded: quickList(name: "recently_added", icon: "clock")
     case .people:
       GridWidget(sizes: [.small, .medium, .large, .xlarge], defaultSize: .medium, bands: [.medium], name: "people", icon: "person.crop.circle")
     case .places:
@@ -74,6 +90,12 @@ public enum CollectionsCatalogue {
     case .memories:
       GridWidget(sizes: [.small, .medium, .large, .xlarge], defaultSize: .medium, bands: [.medium], name: "memories", icon: "clock.arrow.circlepath")
     }
+  }
+
+  /// Favorites, Videos or Recently added, each a section of its own: today's quick tile at its default size, a tile, and a
+  /// pin's widget of the list at its other sizes. Cells at every size.
+  private static func quickList(name: String, icon: String) -> GridWidget {
+    GridWidget(sizes: [.tile, .strip, .small, .medium], defaultSize: .tile, name: name, icon: icon)
   }
 
   /// A pin on the page: a tile when it leaves the row, cells at every size, and unpinned rather than hidden.
@@ -183,6 +205,7 @@ public struct CollectionsLayout: GridHolder {
         isReadable = false
       }
     }
+    layout.grid.split()
     let pinned = Set(pins)
     func isGone(_ id: String) -> Bool { if case let .pin(text)? = ID(rawValue: id) { !pinned.contains(text) } else { false } }
     layout.grid.widgets.removeAll { isGone($0.id) }
@@ -192,6 +215,9 @@ public struct CollectionsLayout: GridHolder {
     layout.touched = touched
     return layout
   }
+
+  /// The quick row's id before it became three sections.
+  static let quick = "quick"
 
   /// The text to store.
   public var text: String {
@@ -311,5 +337,18 @@ public struct CollectionsLayout: GridHolder {
       grid.remove(.pin(pin), columns: columns, isShown(c))
     }
     return c.pins.filter { $0 != pin }
+  }
+}
+
+extension WidgetGridLayout where ID == CollectionsWidgetID {
+  /// A layout stored before the quick row became three sections: where it stood, Favorites, Videos and Recently added stand
+  /// as tiles, hidden if it was. One of them the text already has keeps its own entry.
+  mutating func split() {
+    let known = Set(widgets.map(\.id) + hidden)
+    let added = CollectionsSection.quickLists.map(\.rawValue).filter { !known.contains($0) }
+    let quick = CollectionsLayout.quick
+    guard widgets.contains(where: { $0.id == quick }) || hidden.contains(quick) else { return }
+    widgets = widgets.flatMap { $0.id == quick ? added.map { GridStoredEntry(id: $0, size: WidgetSize.tile.rawValue) } : [$0] }
+    hidden = hidden.flatMap { $0 == quick ? added : [$0] }
   }
 }

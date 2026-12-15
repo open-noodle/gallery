@@ -36,7 +36,24 @@ extension Registry {
     v.register(.spaces, .large) { spaces(.large) }
     v.register(.spaces, .xlarge) { spaces(.xlarge) }
 
-    v.register(.quick, .row) { AnyView(QuickTiles(library, thumbs: thumbs) { nav.open($0) }) }
+    // Favorites, Videos and Recently added: today's quick tile at tile size, the list's pin widget at the others.
+    let quick = { (list: LibraryList, size: WidgetSize) in
+      AnyView(QuickListWidget(library, list: list, size: size, thumbs: thumbs) { nav.open($0) })
+    }
+    v.register(.favorites, .tile) { quick(.favorites, .tile) }
+    v.register(.favorites, .strip) { quick(.favorites, .strip) }
+    v.register(.favorites, .small) { quick(.favorites, .small) }
+    v.register(.favorites, .medium) { quick(.favorites, .medium) }
+
+    v.register(.videos, .tile) { quick(.videos, .tile) }
+    v.register(.videos, .strip) { quick(.videos, .strip) }
+    v.register(.videos, .small) { quick(.videos, .small) }
+    v.register(.videos, .medium) { quick(.videos, .medium) }
+
+    v.register(.recentlyAdded, .tile) { quick(.recentlyAdded, .tile) }
+    v.register(.recentlyAdded, .strip) { quick(.recentlyAdded, .strip) }
+    v.register(.recentlyAdded, .small) { quick(.recentlyAdded, .small) }
+    v.register(.recentlyAdded, .medium) { quick(.recentlyAdded, .medium) }
 
     v.register(.people, .medium) { AnyView(PeopleShelf(f.peopleShelf) { nav.open(.people()) }) }
     v.register(.people, .small) { AnyView(PeopleWidget(f.peopleShelf, size: .small) { nav.open(.people()) }) }

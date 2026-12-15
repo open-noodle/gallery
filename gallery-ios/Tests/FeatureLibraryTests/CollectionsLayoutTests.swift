@@ -22,7 +22,7 @@ struct CollectionsLayoutTests {
   }
 
   static let today = [
-    "pinned:row", "albums:medium", "spaces:medium", "quick:row", "people:medium", "places:medium", "memories:medium",
+    "pinned:row", "albums:medium", "spaces:medium", "favorites:tile", "videos:tile", "recentlyAdded:tile", "people:medium", "places:medium", "memories:medium",
   ]
 
   // MARK: The widgets
@@ -30,7 +30,9 @@ struct CollectionsLayoutTests {
   /// Given the catalogue, then it lists the sections in today's order, each with the spec's sizes, default and bands, and
   /// every pin shares one descriptor: five sizes, all cells, removed rather than hidden.
   @Test func theCatalogueIsTodaysSectionsWithTheirSizes() {
-    #expect(CollectionsCatalogue.sections == [.pinned, .albums, .spaces, .quick, .people, .places, .memories])
+    #expect(CollectionsCatalogue.sections == [
+      .pinned, .albums, .spaces, .favorites, .videos, .recentlyAdded, .people, .places, .memories,
+    ])
     func facts(_ id: ID) -> String {
       let g = id.grid
       let sizes = g.sizes.map { "\($0.rawValue)\(g.height($0) == .band ? "=" : "")" }.joined(separator: " ")
@@ -40,7 +42,9 @@ struct CollectionsLayoutTests {
       "row= medium= *row hide shown",
       "small medium= large xlarge *medium hide shown",
       "small medium= large xlarge *medium hide shown",
-      "row= *row hide shown",
+      "tile strip small medium *tile hide shown",
+      "tile strip small medium *tile hide shown",
+      "tile strip small medium *tile hide shown",
       "small medium= large xlarge *medium hide shown",
       "small medium= large xlarge *medium hide shown",
       "small medium= large xlarge *medium hide shown",
@@ -86,8 +90,13 @@ struct CollectionsLayoutTests {
     #expect(layout.rowPins(c) == ["P1"])
     let packed = CollectionsLayout.pack(layout.drawn(c))
     let rows = packed.map { "\($0.id.rawValue) \($0.row)" }
-    #expect(rows == ["pinned 0", "albums 1", "spaces 2", "quick 3", "people 4", "places 5", "memories 6"])
-    #expect(packed.allSatisfy { $0.isBand })
+    #expect(rows == [
+      "pinned 0", "albums 1", "spaces 2", "favorites 3", "videos 3", "recentlyAdded 3", "people 4", "places 5", "memories 6",
+    ])
+    // The three lists are tiles side by side, the fourth place free; the shelves are bands.
+    #expect(packed.filter { !$0.isBand }.map { "\($0.id.rawValue) \($0.column) \($0.columns)x\($0.rows)" } == [
+      "favorites 0 1x1", "videos 1 1x1", "recentlyAdded 2 1x1",
+    ])
   }
 
   /// Given a server without Spaces, then Spaces is neither drawn nor in Hidden and leaves no gap, and its entry keeps its place
@@ -97,9 +106,9 @@ struct CollectionsLayoutTests {
     let c = Self.context(hasSpaces: false)
     #expect(Self.drawn(layout, c) == Self.today.filter { $0 != "spaces:medium" })
     #expect(layout.hiddenIds(c).isEmpty)
-    #expect(CollectionsLayout.pack(layout.drawn(c)).map(\.row) == Array(0..<6))
+    #expect(CollectionsLayout.pack(layout.drawn(c)).map(\.row) == [0, 1, 2, 2, 2, 3, 4, 5])
     layout.hide(.section(.places), c)
-    #expect(layout.grid.widgets.map(\.id) == ["pinned", "albums", "spaces", "quick", "people", "memories"])
+    #expect(layout.grid.widgets.map(\.id) == ["pinned", "albums", "spaces", "favorites", "videos", "recentlyAdded", "people", "memories"])
   }
 
   // MARK: Albums and Spaces against the bar
@@ -112,7 +121,7 @@ struct CollectionsLayoutTests {
     #expect(Self.drawn(layout, barAlbums) == Self.today.filter { $0 != "albums:medium" })
     #expect(layout.hiddenIds(barAlbums).isEmpty)
     let barBoth = Self.context(bar: [.albums, .spaces])
-    #expect(Self.drawn(layout, barBoth) == ["pinned:row", "quick:row", "people:medium", "places:medium", "memories:medium"])
+    #expect(Self.drawn(layout, barBoth) == ["pinned:row", "favorites:tile", "videos:tile", "recentlyAdded:tile", "people:medium", "places:medium", "memories:medium"])
     #expect(Self.drawn(layout, Self.context()) == Self.today)
   }
 
@@ -148,7 +157,7 @@ struct CollectionsLayoutTests {
     layout.reset()
     #expect(layout.touched.isEmpty)
     #expect(Self.drawn(layout, Self.context()) == Self.today)
-    #expect(Self.drawn(layout, Self.context(bar: [.albums, .spaces])).count == 5)
+    #expect(Self.drawn(layout, Self.context(bar: [.albums, .spaces])).count == 7)
   }
 
   // MARK: Reading and writing
@@ -162,7 +171,7 @@ struct CollectionsLayoutTests {
     layout.hide(.section(.places), c)
     layout.place(pins[1], at: 1, c)
     let text = layout.text
-    #expect(text == #"{"hidden":["places"],"touched":[],"v":1,"widgets":[{"id":"pinned","size":"row"},{"id":"pin:{\"album\":{\"_0\":\"a/b\"}}","size":"tile"},{"id":"albums","size":"medium"},{"id":"spaces","size":"medium"},{"id":"quick","size":"row"},{"id":"people","size":"medium"},{"id":"memories","size":"medium"}]}"#)
+    #expect(text == #"{"hidden":["places"],"touched":[],"v":1,"widgets":[{"id":"pinned","size":"row"},{"id":"pin:{\"album\":{\"_0\":\"a/b\"}}","size":"tile"},{"id":"albums","size":"medium"},{"id":"spaces","size":"medium"},{"id":"favorites","size":"tile"},{"id":"videos","size":"tile"},{"id":"recentlyAdded","size":"tile"},{"id":"people","size":"medium"},{"id":"memories","size":"medium"}]}"#)
     #expect(layout.toStore == text)
     let again = CollectionsLayout.read(text, pins: pins)
     #expect(again.grid.widgets == layout.grid.widgets && again.grid.hidden == layout.grid.hidden && again.touched == layout.touched)
@@ -190,10 +199,31 @@ struct CollectionsLayoutTests {
     #expect(Self.drawn(layout, Self.context()) == Self.today)
     #expect(layout.hiddenIds(Self.context()).isEmpty)
     layout.move(.section(.memories), to: 0, Self.context())
-    #expect(layout.grid.widgets.map(\.id) == ["memories", "pinned", "lens", "albums", "spaces", "quick", "people", "places"])
+    #expect(layout.grid.widgets.map(\.id) == [
+      "memories", "pinned", "lens", "albums", "spaces", "favorites", "videos", "recentlyAdded", "people", "places",
+    ])
     #expect(layout.grid.hidden == ["weather"])
     #expect(layout.touched == ["albums", "lens"])
     #expect(layout.text.contains(#"{"id":"lens","size":"giant"}"#))
+  }
+
+  /// Given a layout stored while Favorites, Videos and Recently added were one quick row, then where the row stood they stand
+  /// as three tiles, hidden where it was; the text is kept until an edit, which writes them in its place.
+  @Test func aStoredQuickRowBecomesItsThreeLists() {
+    let shown = #"{"hidden":[],"touched":[],"v":1,"widgets":[{"id":"pinned","size":"row"},{"id":"quick","size":"row"},{"id":"albums","size":"medium"}]}"#
+    var layout = CollectionsLayout.read(shown, pins: ["P1"])
+    #expect(Array(Self.drawn(layout, Self.context()).prefix(5)) == [
+      "pinned:row", "favorites:tile", "videos:tile", "recentlyAdded:tile", "albums:medium",
+    ])
+    #expect(layout.toStore == shown)
+    layout.hide(.section(.videos), Self.context())
+    #expect(layout.text.contains(#"{"id":"favorites","size":"tile"},{"id":"recentlyAdded","size":"tile"}"#))
+    #expect(!layout.text.contains("quick"))
+
+    let hidden = #"{"hidden":["quick"],"touched":[],"v":1,"widgets":[{"id":"pinned","size":"row"},{"id":"albums","size":"medium"}]}"#
+    let gone = CollectionsLayout.read(hidden, pins: ["P1"])
+    #expect(gone.hiddenIds(Self.context()) == [.section(.favorites), .section(.videos), .section(.recentlyAdded)])
+    #expect(gone.isNew.isEmpty)
   }
 
   /// Given a stored text without a section this version has, then it follows its `introduced` rule: shown, it is appended at
@@ -202,7 +232,7 @@ struct CollectionsLayoutTests {
     let text = #"{"hidden":[],"touched":[],"v":1,"widgets":[{"id":"people","size":"small"},{"id":"pinned","size":"row"}]}"#
     let layout = CollectionsLayout.read(text, pins: ["P1"])
     #expect(Self.drawn(layout, Self.context()) == [
-      "people:small", "pinned:row", "albums:medium", "spaces:medium", "quick:row", "places:medium", "memories:medium",
+      "people:small", "pinned:row", "albums:medium", "spaces:medium", "favorites:tile", "videos:tile", "recentlyAdded:tile", "places:medium", "memories:medium",
     ])
     #expect(layout.isNew.isEmpty)
     var catalogue = CollectionsCatalogue.widgets
@@ -232,7 +262,7 @@ struct CollectionsLayoutTests {
     var layout = CollectionsLayout.read(text, pins: ["P1"])
     #expect(!Self.drawn(layout, Self.context()).contains { $0.hasPrefix("pin:") })
     #expect(layout.toStore == text)
-    layout.hide(.section(.quick), Self.context())
+    layout.hide(.section(.videos), Self.context())
     #expect(!(layout.toStore ?? "").contains("P9"))
   }
 

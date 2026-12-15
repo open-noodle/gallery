@@ -134,9 +134,6 @@ public protocol LibraryTrash: Sendable {
     if layout.toStore != was.toStore || layout.isEdited != was.isEdited { services.setLayout(layout.toStore) }
   }
 
-  /// The lists the Library opens, in the order of its tiles (Android's `quickLists`).
-  public static let quick: [LibraryList] = [.favorites, .videos, .recentlyAdded]
-
   /// The trash is there where the server keeps one. Unknown is absent.
   public func isOffered(_ list: LibraryList) -> Bool { list != .trash || services.capabilities().contains(.trash) }
 

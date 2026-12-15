@@ -34,7 +34,9 @@ enum class CollectionsSection(val wire: String) {
   Pinned("pinned"),
   Albums("albums"),
   Spaces("spaces"),
-  Quick("quick"),
+  Favorites("favorites"),
+  Videos("videos"),
+  RecentlyAdded("recentlyAdded"),
   People("people"),
   Places("places"),
   Memories("memories"),
@@ -92,7 +94,9 @@ object CollectionsCatalogue {
     CollectionsSection.Pinned -> GridWidget(listOf(Row, Medium), Row, bands = setOf(Row, Medium), name = "library_pinned", icon = "pin")
     CollectionsSection.Albums -> shelf("albums", "albums")
     CollectionsSection.Spaces -> shelf("spaces", "spaces")
-    CollectionsSection.Quick -> GridWidget(listOf(Row), Row, bands = setOf(Row), name = "library_quick_lists", icon = "quick")
+    CollectionsSection.Favorites -> quickList("favorites", "favorites")
+    CollectionsSection.Videos -> quickList("videos", "videos")
+    CollectionsSection.RecentlyAdded -> quickList("recently_added", "recent")
     CollectionsSection.People -> shelf("people", "people")
     CollectionsSection.Places -> shelf("places", "places")
     CollectionsSection.Memories -> shelf("memories", "memories")
@@ -103,6 +107,13 @@ object CollectionsCatalogue {
     listOf(WidgetSize.Tile, WidgetSize.Strip, Small, Medium, Large), WidgetSize.Tile, removal = GridWidget.Removal.Remove,
     name = "library_pinned", icon = "pin",
   )
+
+  /**
+   * Favorites, Videos or Recently added, each a section of its own: today's quick tile at its default size, a tile, and a pin's
+   * widget of the list at its other sizes. Cells at every size.
+   */
+  private fun quickList(name: String, icon: String) =
+    GridWidget(listOf(WidgetSize.Tile, WidgetSize.Strip, Small, Medium), WidgetSize.Tile, name = name, icon = icon)
 
   private fun shelf(name: String, icon: String) =
     GridWidget(listOf(Small, Medium, Large, WidgetSize.ExtraLarge), Medium, bands = setOf(Medium), name = name, icon = icon)
@@ -312,11 +323,30 @@ data class CollectionsLayout(
     ): CollectionsLayout {
       val decoded = text?.let(::decode)
       var grid = decoded?.let { WidgetGridLayout(CollectionsWidgetId, it.widgets, it.hidden) } ?: defaults.grid
+      grid = split(grid)
       val pinned = pins.toSet()
       fun isGone(id: String) = (CollectionsWidgetId.of(id) as? CollectionsWidgetId.Pin)?.let { it.text !in pinned } ?: false
       grid = grid.copy(widgets = grid.widgets.filter { !isGone(it.id) }, hidden = grid.hidden.filter { !isGone(it) })
       // Last: what reading did to the lists is not the user's.
       return CollectionsLayout(grid.wasRead(text, isReadable = text == null || decoded != null, catalogue), decoded?.touched.orEmpty())
+    }
+
+    /** The quick row's id before it became three sections. */
+    const val QUICK = "quick"
+
+    /**
+     * A layout stored before the quick row became three sections: where it stood, Favorites, Videos and Recently added stand as tiles,
+     * hidden if it was. One of them the text already has keeps its own entry.
+     */
+    private fun split(grid: WidgetGridLayout<CollectionsWidgetId>): WidgetGridLayout<CollectionsWidgetId> {
+      val lists = listOf(CollectionsSection.Favorites, CollectionsSection.Videos, CollectionsSection.RecentlyAdded).map { it.wire }
+      val known = (grid.widgets.map { it.id } + grid.hidden).toSet()
+      val added = lists.filter { it !in known }
+      val widgets = grid.widgets.flatMap { entry ->
+        if (entry.id == QUICK) added.map { WidgetGridLayout.Entry(it, WidgetSize.Tile.wire) } else listOf(entry)
+      }
+      val hidden = grid.hidden.flatMap { if (it == QUICK) added else listOf(it) }
+      return if (widgets == grid.widgets && hidden == grid.hidden) grid else grid.copy(widgets = widgets, hidden = hidden)
     }
 
     /** The grid's packer. */
@@ -356,7 +386,7 @@ data class CollectionsLayout(
 /** The string keys the catalogue names its widgets by ([GridWidget.name]): Hidden, the menus and TalkBack say them. */
 internal val COLLECTIONS_KEYS: Map<String, StringKey> by lazy {
   mapOf(
-    "library_pinned" to S.library_pinned, "albums" to S.albums, "spaces" to S.spaces, "library_quick_lists" to S.library_quick_lists,
-    "people" to S.people, "places" to S.places, "memories" to S.memories,
+    "library_pinned" to S.library_pinned, "albums" to S.albums, "spaces" to S.spaces, "favorites" to S.favorites,
+    "videos" to S.videos, "recently_added" to S.recently_added, "people" to S.people, "places" to S.places, "memories" to S.memories,
   )
 }
