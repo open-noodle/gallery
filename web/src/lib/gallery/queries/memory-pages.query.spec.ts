@@ -4,11 +4,15 @@ import {
   insertLoadedMemory,
   isNearLoadedEnd,
   memoryPagesQuery,
+  placeLoadedMemory,
   updateCachedMemoryPages,
   type MemoryPages,
 } from '#lib/gallery/queries/memory-pages.query.ts';
 import { queryClient } from '#lib/queries/client.ts';
+import type { MockData } from '#test/common/data.ts';
+import { factory as commonFactory } from '#test/common/factories.ts';
 import { factory } from '#test/unit/factories.ts';
+import { test } from '#test/unit/fixtures.ts';
 import { MemoryType, type MemoryResponseDto } from '@immich/sdk';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -124,5 +128,45 @@ describe('isNearLoadedEnd', () => {
     expect(isNearLoadedEnd(memories, 'c', 1)).toBe(true);
     expect(isNearLoadedEnd(memories, 'd', 1)).toBe(true);
     expect(isNearLoadedEnd(memories, 'unknown', 1)).toBe(false);
+  });
+});
+
+describe('placeLoadedMemory', () => {
+  const addMemories = (data: MockData, count: number) => {
+    data.addMemories(
+      Array.from({ length: count }, (_, index) => {
+        const at = new Date(Date.UTC(2025, 0, 1) - index * 86_400_000).toISOString();
+        return commonFactory.memory({ memoryAt: at, showAt: at });
+      }),
+    );
+    return data.memoryList({ size: count });
+  };
+
+  test('loads the pages up to a linked memory, and no further', async ({ data, api }) => {
+    const memories = addMemories(data, MEMORY_PAGE_SIZE * 3);
+    const target = memories[MEMORY_PAGE_SIZE + 5];
+
+    const placed = await placeLoadedMemory({}, target);
+
+    expect(placed.id).toBe(target.id);
+    expect(api.searchMemories.calls.map(({ params }) => params?.page)).toEqual([1, 2]);
+    const list = flattenMemoryPages(queryClient.getQueryData(memoryPagesQuery({}).queryKey));
+    expect(ids(list.slice(MEMORY_PAGE_SIZE + 4, MEMORY_PAGE_SIZE + 7))).toEqual(
+      ids(memories.slice(MEMORY_PAGE_SIZE + 4, MEMORY_PAGE_SIZE + 7)),
+    );
+  });
+
+  test('stops once the loaded pages pass its place, and inserts it there', async ({ data, api }) => {
+    addMemories(data, MEMORY_PAGE_SIZE * 3);
+    // Excluded by the filters, so no page holds it; it would sit near the top of the order.
+    const at = new Date(Date.UTC(2024, 11, 31, 12)).toISOString();
+    const excluded = memory('excluded', at);
+
+    await placeLoadedMemory({}, excluded);
+
+    expect(api.searchMemories.calls.map(({ params }) => params?.page)).toEqual([1]);
+    expect(ids(flattenMemoryPages(queryClient.getQueryData(memoryPagesQuery({}).queryKey))).indexOf('excluded')).toBe(
+      1,
+    );
   });
 });
