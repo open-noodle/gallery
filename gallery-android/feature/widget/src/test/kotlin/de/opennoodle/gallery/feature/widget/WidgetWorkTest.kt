@@ -14,6 +14,8 @@ import android.widget.TextView
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
+import androidx.glance.action.actionParametersOf
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceRemoteViews
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.test.core.app.ApplicationProvider
@@ -32,6 +34,9 @@ import de.opennoodle.gallery.core.api.AlbumOrder
 import de.opennoodle.gallery.core.api.AssetVisibility
 import de.opennoodle.gallery.core.api.CollectionsPort
 import de.opennoodle.gallery.core.api.ImageSettings
+import de.opennoodle.gallery.core.api.PhotoExif
+import de.opennoodle.gallery.core.api.PhotoInfo
+import de.opennoodle.gallery.core.api.Space
 import de.opennoodle.gallery.core.api.ServerLink
 import de.opennoodle.gallery.core.api.ServerState
 import de.opennoodle.gallery.core.api.SessionEnd
@@ -130,6 +135,8 @@ class WidgetWorkTest {
     when (method.name) {
       "getAlbums" -> flowOf(listOf(album(50, "Zug")))
       "album" -> flowOf(AlbumDetails(album(50, "Zug"), emptyList()))
+      "getSpaces" -> flowOf(listOf(Space(id(60), "Climbing crew", null, "green", ben.userId, null, null, false, false, null, 0, 0, emptyList(), 3, 0, emptyList(), null, false)))
+      "photoInfo" -> flowOf(PhotoInfo(arguments[0] as RemoteId, ben.userId, "Ben", PhotoExif(city = "Dolomites"), emptyList(), emptyList()))
       else -> error(method.name)
     }
   } as CollectionsPort
@@ -456,7 +463,7 @@ class WidgetWorkTest {
   @Test
   fun `after an update an empty album says so, never all photos, and a widget set by a later version is kept as it was`() {
     val (album, later) = bind(WidgetKind.Random) to bind(WidgetKind.Random)
-    val space = """{"choice":{"type":"space","id":"${id(4)}","extra":1},"caption":"place"}"""
+    val space = """{"choice":{"type":"place","name":"Lisbon","extra":1},"caption":"placeAndDate"}"""
     folder.mkdirs()
     // As this version's predecessor wrote it, and a later one beside it.
     File(folder, "widgets.json").writeText(
@@ -474,5 +481,63 @@ class WidgetWorkTest {
     assertEquals(Json.parseToJsonElement(space), kept.getValue("settings").jsonObject.getValue("anna"))
     assertEquals("1", kept.getValue("next").toString())
     assertEquals("nothing was shown, nor asked for", emptyList<String>(), asked)
+  }
+
+  @Test
+  fun `a large Space frame, the writer fills the shelf, the work draws the shared order's photo, and next twice moves it on as the plan says`() {
+    val widget = bind(WidgetKind.Random)
+    // Four cells by four, held upright.
+    manager.updateAppWidgetOptions(
+      widget,
+      Bundle().apply {
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 330)
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 330)
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 330)
+        putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 330)
+      },
+    )
+    val space = id(60)
+    timelines.put(TimelineScope.Space(space), listOf(photo(60, owner = ben), photo(61, visibility = AssetVisibility.Archive), photo(62, owner = ben)))
+    blocking { store.set(widget, anna, WidgetSettings(PhotoChoice.Space(space), caption = Caption.Place)) }
+    val key = WidgetStateKey("random", "space:$space", "systemLarge")
+    val start = System.currentTimeMillis()
+    blocking { store.keepState(key, WidgetState(seed = 7, start = start)) }
+    blocking { app.widgets().write() }
+    val file = ShelfFile.read(File(shelfFolder, "shelf.json").readText()) as ShelfContents.Ready
+    val written = file.shelf.sets.getValue("space:$space").photos
+    assertEquals("all of the Space, archived too", setOf(id(60), id(61), id(62)), written.map { it.id }.toSet())
+    assertEquals("Ben" to "Dolomites", written.first { it.id == id(60) }.ownerName to written.first().place)
+    assertEquals(ShelfCollection("space:$space", "Climbing crew", "space", "spaces"), file.shelf.collection(WidgetSource.Space(space)))
+    val order = readmeOrder(written.map { it.id }, 7)
+    assertEquals(Result.success(), run(widget, WidgetKind.Random))
+    assertEquals(order[0], store[widget].shown!!.asset)
+    // As a launcher draws the large size: the badge, the caption and the three buttons.
+    val widgets = blocking { app.widgets() }
+    fun drawn(): View {
+      val shown = store[widget].shown!!
+      val bitmap = android.graphics.BitmapFactory.decodeFile(store.picture(shown).path)
+      val views = blocking {
+        @OptIn(ExperimentalGlanceRemoteViewsApi::class)
+        GlanceRemoteViews().compose(app, DpSize(330.dp, 330.dp)) {
+          WidgetContent(widgets.view(widget), bitmap, widgets.strings(), widgetColors(ColorPreset.Indigo), actionStartActivity(Intent("open")), controls = ::frameControl)
+        }.remoteViews
+      }
+      return views.apply(app, FrameLayout(app))
+    }
+    fun all(view: View): List<View> = listOf(view) + ((view as? ViewGroup)?.let { group -> (0 until group.childCount).flatMap { all(group.getChildAt(it)) } } ?: emptyList())
+    val first = all(drawn())
+    val texts = first.filterIsInstance<TextView>().map { it.text.toString() }
+    assertTrue("$texts", "Climbing crew" in texts && "Dolomites" in texts)
+    val labels = first.mapNotNull { it.contentDescription?.toString() }
+    assertTrue("$labels", labels.containsAll(listOf("Previous photo", "Shuffle", "Next photo")))
+    // The button, as the launcher runs it.
+    val glance = blocking { GlanceAppWidgetManager(app).getGlanceIdBy(widget) }
+    for (place in 1..2) {
+      blocking { FrameControl().onAction(app, glance, actionParametersOf(FrameControl.STEP to WidgetStep.Next.name)) }
+      assertEquals("after next $place times", order[place], store[widget].shown!!.asset)
+    }
+    assertEquals(WidgetState(7, start, 2), store.widgetState(key))
+    assertEquals("the photo about to be shown is asked of the server each time", order.map { "photo ${it.low}" }, asked)
+    assertEquals("noodle-gallery://asset?id=${order[2]}&in=space:$space", WidgetView.Photo(store[widget].shown!!).route()?.let(::linkTo))
   }
 }

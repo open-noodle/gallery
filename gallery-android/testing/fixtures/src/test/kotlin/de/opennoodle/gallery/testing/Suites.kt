@@ -25,6 +25,8 @@ object Suites {
     "widgets_rules" to "feature:widget, WidgetFixtureTest",
     "widgets_shelf" to "feature:widget, WidgetFixtureTest",
     "widgets_plans" to "feature:widget, WidgetFixtureTest",
+    "widgets_frame" to "feature:widget, WidgetFixtureTest",
+    "widgets_memories" to "feature:widget, WidgetFixtureTest",
   )
 
   val fixturesDir: File = File(requireNotNull(System.getProperty("gallery.fixtures.dir")) { "gallery.fixtures.dir is not set" })

@@ -167,10 +167,10 @@ class WidgetStoreTest {
   private val file get() = File(folder, "widgets.json")
   private fun entries() = Json.parseToJsonElement(file.readText()).jsonObject.getValue("widgets").jsonObject
 
-  /** Written by this version, beside one of a later version: a Space it does not know, with a field it does not know. */
+  /** Written by this version, beside one of a later version: a place it does not know, with a field it does not know. */
   private val later = """{"widgets":{
     "1":{"settings":{"anna":{"choice":{"type":"album","id":"${id(3)}"},"showName":true}},"without":"Empty"},
-    "2":{"settings":{"anna":{"choice":{"type":"space","id":"${id(4)}","extra":1},"caption":"place"}},"without":"Loading","next":[1,2]}
+    "2":{"settings":{"anna":{"choice":{"type":"place","name":"Lisbon","extra":1},"caption":"placeAndDate"}},"without":"Loading","next":[1,2]}
   }}"""
 
   @Test
@@ -204,7 +204,7 @@ class WidgetStoreTest {
     // Chosen again here, it is what was chosen here.
     store.set(2, anna, WidgetSettings(PhotoChoice.Favorites))
     assertEquals(WidgetSettings(PhotoChoice.Favorites), store()[2].settingsOf(anna))
-    assertEquals("""{"choice":{"type":"favorites"},"showName":false}""", entries().getValue("2").jsonObject.getValue("settings").jsonObject.getValue("anna").toString())
+    assertEquals("""{"choice":{"type":"favorites"},"showName":false,"caption":null}""", entries().getValue("2").jsonObject.getValue("settings").jsonObject.getValue("anna").toString())
   }
 
   @Test
@@ -242,7 +242,7 @@ class WidgetStoreTest {
   @Test
   fun `widgets taken away go from the file, those that could not be read too`() = blocking {
     folder.mkdirs()
-    file.writeText("""{"widgets":{"1":{"settings":5},"2":{"settings":{"anna":{"choice":{"type":"space","id":"x"}}}}}}""")
+    file.writeText("""{"widgets":{"1":{"settings":5},"2":{"settings":{"anna":{"choice":{"type":"place","id":"x"}}}}}}""")
     val store = store { }
     store.keepOnly(setOf(3))
     assertEquals(emptySet<String>(), entries().keys)

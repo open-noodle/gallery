@@ -52,13 +52,15 @@ class WidgetFixtureTest(private val case: FixtureCase) {
 
 /** Maps the steps of the four widgets suites onto the Kotlin code. */
 object WidgetFixtureRunners {
-  val suites = setOf("widgets_identities", "widgets_rules", "widgets_shelf", "widgets_plans")
+  val suites = setOf("widgets_identities", "widgets_rules", "widgets_shelf", "widgets_plans", "widgets_frame", "widgets_memories")
 
   fun of(suite: String): SuiteRunner = when (suite) {
     "widgets_identities" -> runner(suite, "identity", "entity", "stateKey")
     "widgets_rules" -> runner(suite, "allows")
     "widgets_shelf" -> runner(suite, "read", "link")
     "widgets_plans" -> runner(suite, "plan")
+    "widgets_frame" -> runner(suite, "frame", "step")
+    "widgets_memories" -> runner(suite, "memories")
     else -> error("no runner for $suite")
   }
 
@@ -110,7 +112,40 @@ object WidgetFixtureRunners {
       }
       plan(plan)
     }
+    "frame" -> {
+      val choice = (input["choice"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.let(WidgetSource::entity)
+      val showName = (input["showName"] as? JsonPrimitive)?.boolean ?: false
+      val caption = WidgetSettings(showName = showName, caption = (input["caption"] as? JsonPrimitive)?.content?.let(::caption)).shownCaption
+      plan(WidgetPlanner.frame(choice, caption, input.text("family"), contents(input), input.getValue("now").jsonPrimitive.long, state(input)), frame = true)
+    }
+    "memories" -> plan(WidgetPlanner.memories(contents(input), input.getValue("now").jsonPrimitive.long, state(input), input.text("family")), frame = true)
+    "step" -> {
+      val step = WidgetStep.entries.single { it.name.lowercase() == input.text("step") }
+      val moved = state(input).stepped(step, input.getValue("seed").jsonPrimitive.long)
+      buildJsonObject {
+        put(
+          "state",
+          buildJsonObject {
+            put("seed", moved.seed)
+            put("start", moved.start)
+            put("offset", moved.offset)
+          },
+        )
+      }
+    }
     else -> error("no function $fn")
+  }
+
+  private fun state(input: JsonObject): WidgetState {
+    val state = input.getValue("state").jsonObject
+    return WidgetState(state.getValue("seed").jsonPrimitive.long, state.getValue("start").jsonPrimitive.long, state.getValue("offset").jsonPrimitive.int)
+  }
+
+  private fun caption(name: String) = when (name) {
+    "off" -> Caption.Off
+    "placeAndDate" -> Caption.Place
+    "collectionName" -> Caption.Name
+    else -> error("no caption $name")
   }
 
   private fun JsonObject.text(key: String) = getValue(key).jsonPrimitive.content
@@ -224,7 +259,8 @@ object WidgetFixtureRunners {
     maybe("addedThisWeek", facts.addedThisWeek)
   }
 
-  private fun plan(plan: WidgetPlan) = buildJsonObject {
+  /** [frame]: with what a photo frame adds to each entry. */
+  private fun plan(plan: WidgetPlan, frame: Boolean = false) = buildJsonObject {
     put(
       "entries",
       JsonArray(
@@ -235,6 +271,36 @@ object WidgetFixtureRunners {
             maybe("link", entry.photo?.link)
             maybe("caption", entry.caption)
             maybe("message", entry.message?.key)
+            if (frame) {
+              maybe("captionDate", entry.captionDate)
+              maybe("from", entry.from)
+              entry.badge?.let { badge ->
+                put(
+                  "badge",
+                  buildJsonObject {
+                    put("kind", badge.kind)
+                    maybe("name", badge.name)
+                    maybe("color", badge.color)
+                  },
+                )
+              }
+              put("controls", entry.controls)
+              entry.photo?.memory?.let { memory ->
+                put(
+                  "memory",
+                  buildJsonObject {
+                    put("id", "${memory.id}")
+                    put("title", memory.title)
+                    maybe("yearsAgo", memory.yearsAgo)
+                    maybe("count", memory.count)
+                    maybe("yearsAgoText", memory.yearsAgoText)
+                    maybe("countText", memory.countText)
+                  },
+                )
+              }
+              if (entry.rows.isNotEmpty()) put("rows", JsonArray(entry.rows.map { JsonPrimitive("${it.id}") }))
+              entry.relevance?.let { put("relevance", it) }
+            }
           }
         },
       ),

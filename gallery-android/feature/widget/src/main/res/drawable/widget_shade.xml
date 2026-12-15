@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Under a photo's caption: clear above, darker towards the bottom. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+  <gradient android:angle="270" android:centerColor="#00000000" android:centerY="0.45" android:endColor="#99000000" android:startColor="#00000000" />
+</shape>

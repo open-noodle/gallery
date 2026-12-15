@@ -24,7 +24,11 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.then
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.DpSize
@@ -37,6 +41,9 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import de.opennoodle.gallery.core.api.Album
 import de.opennoodle.gallery.core.api.AlbumOrder
+import de.opennoodle.gallery.core.api.Person
+import de.opennoodle.gallery.core.api.PersonRef
+import de.opennoodle.gallery.core.api.Space
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
 import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
 import de.opennoodle.gallery.ui.design.theme.GalleryTheme
@@ -57,7 +64,11 @@ class ConfigureScreenTest {
   private var settings by mutableStateOf(WidgetSettings())
   private var done = 0
   private var back = 0
-  private val ready = ConfigureState.Ready(listOf("Hiking", "Winter in the mountains", "Zürich").mapIndexed { i, name -> AlbumRow(id(i + 1), name) })
+  private val ready = ConfigureState.Ready(
+    listOf("Hiking", "Winter in the mountains", "Zürich").mapIndexed { i, name -> ChoiceRow(PhotoChoice.Album(id(i + 1)), name) },
+    listOf(ChoiceRow(PhotoChoice.Space(id(20)), "Climbing crew")),
+    listOf(ChoiceRow(PhotoChoice.Person(id(30)), "Mia"), ChoiceRow(PhotoChoice.SpacePerson(id(20), id(31)), "Tom", "Climbing crew")),
+  )
 
   private fun show(
     state: ConfigureState = ready, size: DpSize = DpSize(412.dp, 915.dp), dark: Boolean = false, fontScale: Float = 1f, language: String = "en",
@@ -78,27 +89,60 @@ class ConfigureScreenTest {
   private fun node(tag: String) = compose.onNodeWithTag(tag)
 
   @Test
-  fun `one of all photos, favorites and the albums is chosen`() {
+  fun `one of all photos, favorites, the albums, Spaces and people is chosen`() {
     show()
     node("all").assertIsSelected()
-    for ((tag, choice) in listOf("favorites" to PhotoChoice.Favorites, "album:Zürich" to PhotoChoice.Album(id(3)), "all" to PhotoChoice.All)) {
+    val tags = listOf(
+      "favorites" to PhotoChoice.Favorites, "album:Zürich" to PhotoChoice.Album(id(3)), "space:Climbing crew" to PhotoChoice.Space(id(20)),
+      "person:Mia" to PhotoChoice.Person(id(30)), "space-person:Tom" to PhotoChoice.SpacePerson(id(20), id(31)), "all" to PhotoChoice.All,
+    )
+    for ((tag, choice) in tags) {
+      node("choices").performScrollToNode(hasTestTag(tag))
       node(tag).performClick()
       assertEquals(choice, settings.choice)
-      for (other in listOf("all", "favorites", "album:Hiking", "album:Zürich")) if (other == tag) node(other).assertIsSelected() else node(other).assertIsNotSelected()
+      node(tag).assertIsSelected()
     }
+    node("choices").performScrollToNode(hasTestTag("space-person:Tom"))
+    compose.onAllNodesWithText("Climbing crew", useUnmergedTree = true).assertCountEquals(2)
   }
 
   @Test
-  fun `the name is shown where there is one`() {
+  fun `a search finds by name or by the Space, whatever the case and accents, in its section`() {
     show()
-    node("show-name").assertIsNotEnabled()
+    node("search").performTextInput("zuri")
+    node("album:Zürich").assertIsDisplayed()
+    for (gone in listOf("all", "favorites", "album:Hiking", "space:Climbing crew", "person:Mia")) node(gone).assertDoesNotExist()
+    node("search").performTextClearance()
+    node("search").performTextInput("CLIMB")
+    node("space:Climbing crew").assertIsDisplayed()
+    node("space-person:Tom").assertIsDisplayed()
+    node("person:Mia").assertDoesNotExist()
+    node("search").performTextClearance()
+    node("search").performTextInput("favor")
+    node("favorites").assertIsDisplayed()
+  }
+
+  @Test
+  fun `the caption is none, the place and date, or the name, which all photos do not have`() {
+    show()
+    node("choices").performScrollToNode(hasTestTag("caption-name"))
+    node("caption-off").assertIsSelected()
+    node("caption-name").assertIsNotEnabled()
+    node("caption-place").performClick()
+    assertEquals(WidgetSettings(caption = Caption.Place), settings)
+    node("choices").performScrollToNode(hasTestTag("album:Hiking"))
     node("album:Hiking").performClick()
-    node("show-name").assertIsEnabled().assertIsOff().performClick()
-    node("show-name").assertIsOn()
-    assertEquals(WidgetSettings(PhotoChoice.Album(id(1)), showName = true), settings)
-    node("all").performClick()
-    node("show-name").assertIsNotEnabled()
-    assertEquals("and comes back with another album", true, settings.showName)
+    node("choices").performScrollToNode(hasTestTag("caption-name"))
+    node("caption-name").assertIsEnabled().performClick()
+    assertEquals("older versions show the name as before", WidgetSettings(PhotoChoice.Album(id(1)), showName = true, caption = Caption.Name), settings)
+  }
+
+  @Test
+  fun `a widget set before captions shows its name as it did`() {
+    settings = WidgetSettings(PhotoChoice.Album(id(2)), showName = true)
+    show()
+    node("choices").performScrollToNode(hasTestTag("caption-name"))
+    node("caption-name").assertIsSelected()
   }
 
   @Test
@@ -111,11 +155,15 @@ class ConfigureScreenTest {
   }
 
   @Test
-  fun `an album that is gone is all photos`() {
+  fun `an album or a Space that is gone is all photos, a person not read yet stays chosen`() {
     settings = WidgetSettings(PhotoChoice.Album(id(9)), true)
     show()
     node("all").assertIsSelected()
-    node("show-name").assertIsNotEnabled()
+    settings = WidgetSettings(PhotoChoice.Space(id(9)))
+    assertEquals(PhotoChoice.All, settings.among(ready).choice)
+    settings = WidgetSettings(PhotoChoice.SpacePerson(id(20), id(99)))
+    assertEquals(PhotoChoice.All, settings.among(ready).choice)
+    assertEquals(settings, settings.among(ConfigureState.Ready(emptyList(), emptyList(), null)))
   }
 
   @Test
@@ -137,7 +185,7 @@ class ConfigureScreenTest {
   @Test
   fun `in a small window with large type everything is reached`() {
     show(size = DpSize(320.dp, 480.dp), fontScale = 2f, language = "de")
-    for (tag in listOf("all", "favorites", "album:Hiking", "album:Zürich", "show-name")) {
+    for (tag in listOf("search", "all", "favorites", "album:Hiking", "album:Zürich", "space:Climbing crew", "person:Mia", "space-person:Tom", "caption-name")) {
       node("choices").performScrollToNode(hasTestTag(tag))
       node(tag).assertIsDisplayed()
     }
@@ -155,6 +203,18 @@ class ConfigureScreenTest {
     assertTrue((configureState(true, emptyList()) as ConfigureState.Ready).albums.isEmpty())
   }
 
+  @Test
+  fun `people without a name, and those of a Space the viewer is not in, are not offered`() {
+    val space = Space(id(20), "Climbing crew", null, null, id(1), null, null, false, false, null, 0, 0, emptyList(), 3, 0, emptyList(), null, true)
+    val people = listOf(
+      Person(PersonRef(id(30)), "Mia"), Person(PersonRef(id(32)), " "), Person(PersonRef(id(31), id(20)), "Tom"), Person(PersonRef(id(33), id(21)), "Ana"),
+    )
+    val state = configureState(true, emptyList(), listOf(space), people) as ConfigureState.Ready
+    assertEquals(listOf(PhotoChoice.Space(id(20))), state.spaces!!.map { it.choice })
+    assertEquals(listOf("Mia" to null, "Tom" to "Climbing crew"), state.people!!.map { it.name to it.subtitle })
+    assertEquals(null, (configureState(true, emptyList(), null, null) as ConfigureState.Ready).people)
+  }
+
   @OptIn(ExperimentalRoborazziApi::class)
   private fun picture(name: String) {
     compose.waitForIdle()
@@ -163,6 +223,7 @@ class ConfigureScreenTest {
   }
 
   @Test fun picture() { settings = WidgetSettings(PhotoChoice.Album(id(2)), true); show(); picture("configure") }
+  @Test fun pictureCaption() { settings = WidgetSettings(PhotoChoice.SpacePerson(id(20), id(31)), caption = Caption.Place); show(); node("choices").performScrollToNode(hasTestTag("caption-name")); picture("configure-caption") }
   @Test fun pictureDark() { show(dark = true); picture("configure-dark") }
   @Test fun pictureRightToLeft() { settings = WidgetSettings(PhotoChoice.Favorites); show(language = "ar"); picture("configure-rtl") }
   @Test fun pictureLargestFont() { settings = WidgetSettings(PhotoChoice.Favorites); show(fontScale = 2f, language = "de"); picture("configure-font-200") }

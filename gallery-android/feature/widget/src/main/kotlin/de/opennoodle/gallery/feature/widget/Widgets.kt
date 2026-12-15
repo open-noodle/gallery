@@ -7,6 +7,9 @@ import android.content.Intent
 import android.view.WindowManager
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import de.opennoodle.gallery.core.api.CollectionsPort
+import de.opennoodle.gallery.core.api.PeopleList
+import de.opennoodle.gallery.core.api.PeopleOrigin
+import de.opennoodle.gallery.core.api.PeopleQuery
 import de.opennoodle.gallery.core.api.ServerLink
 import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.api.SyncStatusPort
@@ -77,13 +80,40 @@ class Widgets(
 
   internal val albums = collections.albums
 
+  internal val spaces = collections.spaces
+
+  /** Everybody the People page shows, those of Spaces too. */
+  internal val people: Flow<PeopleList> by lazy { collections.people.list(PeopleQuery()) }
+
   private val photos = TimelinePhotos(timelines)
+
+  private val library = object : ShelfLibrary {
+    override suspend fun spaces() = withTimeoutOrNull(5.seconds) { collections.spaces.first() }?.map { ShelfSpace(it.id, it.name, it.color, it.photos) }
+
+    override suspend fun people(): List<ShelfPerson>? {
+      val names = spaces()?.associate { it.id to it.name }.orEmpty()
+      val list = withTimeoutOrNull(10.seconds) { people.first { it.origin != PeopleOrigin.Nowhere || it.error != null } } ?: return null
+      if (list.origin == PeopleOrigin.Nowhere) return null
+      return list.people.map { ShelfPerson(it.ref.id, it.name, it.ref.space, it.ref.space?.let(names::get)) }
+    }
+
+    override suspend fun spacePersonPhotos(space: RemoteId, person: RemoteId): List<RemoteId>? {
+      val list = collections.lists.photosOf(space, person)
+      if (list.refresh() != null) return null
+      return list.state.value.value
+    }
+
+    override suspend fun facts(asset: RemoteId): ShelfPhotoFacts? = withTimeoutOrNull(2.seconds) { collections.photoInfo(asset).first() }?.let { info ->
+      ShelfPhotoFacts(info.exif?.city?.takeIf { it.isNotBlank() } ?: info.exif?.country, info.ownerName)
+    }
+  }
 
   private val writer = ShelfWriter(
     sessions, shelf, photos, server,
     albums = { withTimeoutOrNull(5.seconds) { collections.albums.first() }?.map { it.id to it.name } },
     memoryTitle = { years -> strings().get(S.years_ago, "years" to years) },
     problem = problem,
+    library = library,
   )
 
   private val refresher = WidgetRefresher(
@@ -107,6 +137,20 @@ class Widgets(
     return true
   }
 
+  /**
+   * A photo frame's previous, next or shuffle: its state moves, as on iOS, for every widget alike, and this one shows the photo the
+   * state has now.
+   */
+  internal suspend fun step(id: Int, step: WidgetStep) {
+    val kind = boundWidgets(context)[id] ?: return
+    val account = (session.value as? SessionState.Active)?.session?.account ?: return
+    if (kind != WidgetKind.Random) return
+    val key = WidgetStateKey(kind.key, store[id].settingsOf(account).choice.source.identity, familyOf(id))
+    val state = store.widgetState(key) ?: WidgetState(WidgetState.newSeed(), System.currentTimeMillis())
+    store.moveState(key, state.stepped(step, WidgetState.newSeed()))
+    refresh(id, kind, again = false)
+  }
+
   internal suspend fun set(id: Int, settings: WidgetSettings) {
     (session.value as? SessionState.Active)?.let { store.set(id, it.session.account, settings) }
     val kind = boundWidgets(context)[id] ?: return
@@ -123,14 +167,13 @@ class Widgets(
     val placed = boundWidgets(context)
     if (placed.isEmpty()) return
     val account = (session.value as? SessionState.Active)?.session?.account ?: return
-    writer.write(
-      placed.flatMapTo(HashSet()) { (id, kind) ->
-        when (kind) {
-          WidgetKind.Random -> listOf(store[id].settingsOf(account).choice.source)
-          WidgetKind.Memories -> listOf(WidgetSource.Memories)
-        }
-      },
-    )
+    val wanted = placed.flatMapTo(HashSet()) { (id, kind) ->
+      when (kind) {
+        WidgetKind.Random -> listOf(store[id].settingsOf(account).choice.source)
+        WidgetKind.Memories -> listOf(WidgetSource.Memories)
+      }
+    }
+    writer.write(wanted)
   }
 
   /**

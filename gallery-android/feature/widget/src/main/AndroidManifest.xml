@@ -4,7 +4,7 @@
     <receiver
       android:name=".RandomWidgetReceiver"
       android:exported="true"
-      android:label="@string/widget_random_title">
+      android:label="@string/widget_photo_frame_title">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
       </intent-filter>
@@ -16,7 +16,7 @@
     <receiver
       android:name=".MemoriesWidgetReceiver"
       android:exported="true"
-      android:label="@string/memories">
+      android:label="@string/widget_on_this_day">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
       </intent-filter>

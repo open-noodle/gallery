@@ -62,7 +62,7 @@ class WidgetRefresher(
   private val running = ConcurrentHashMap<Int, Mutex>()
 
   private sealed interface Found {
-    class Photo(val photo: ShownPhoto, val jpeg: ByteArray) : Found
+    class Photo(val photo: ShownPhoto, val jpeg: ByteArray, val memories: List<ByteArray?> = emptyList()) : Found
     data object TheSame : Found
     class None(val reason: NoPhoto) : Found
   }
@@ -101,7 +101,7 @@ class WidgetRefresher(
         }
         when (val found = result.found) {
           is Found.Photo -> try {
-            store.show(id, found.photo, found.jpeg)
+            store.show(id, found.photo, found.jpeg, found.memories)
           } catch (e: IOException) {
             problem(e)
           }
@@ -137,7 +137,7 @@ class WidgetRefresher(
 
     suspend fun found(again: Boolean): Found {
       if (again && shown != null) photos.among(listOf(shown.asset)).firstOrNull()?.let { photo ->
-        of(photo, same = false) { shown }?.let { return it }
+        of(photo, same = false, photos.among(shown.memories.map { it.asset })) { shown }?.let { return it }
         if (silent || missed) return kept()
       }
       val found = when (kind) {
@@ -177,23 +177,29 @@ class WidgetRefresher(
       return if (nothing && written == null) attempt(true) else first
     }
 
-    /** A collection that yields nothing says why, and is never other photos (iOS `WidgetPlanner.random`). */
+    /**
+     * A collection that yields nothing says why, and is never other photos (iOS `WidgetPlanner.random`). What is kept is all the
+     * large size shows (`WidgetPlanner.frame`); a smaller one draws less of it.
+     */
     private suspend fun chosen(): Found? {
       val settings = store[id].settingsOf(account)
       val source = settings.choice.source
+      val caption = settings.shownCaption
       val state = state(source)
-      fun plan(contents: ShelfContents) = WidgetPlanner.random(source, settings.showName, contents, at, state)
+      fun plan(contents: ShelfContents) = WidgetPlanner.frame(source, caption, LARGE, contents, at, state)
       return twice { again ->
         val contents = contents(again) { contents -> contents !is ShelfContents.Ready || plan(contents).wish?.let { contents.shelf[it] == null } == true }
         shown(plan(contents), source) { _, entry ->
-          if (!settings.showName) null
-          else if (source == WidgetSource.Favorites) PhotoTitle.Favorites
-          else entry.caption?.let { PhotoTitle.Album(ServerText.line(it)) }
+          when (caption) {
+            Caption.Off -> null
+            Caption.Name -> if (source == WidgetSource.Favorites) PhotoTitle.Favorites else entry.caption?.let { PhotoTitle.Album(ServerText.line(it)) }
+            Caption.Place -> PhotoTitle.Place(entry.caption?.let(ServerText::line)?.takeIf { it.isNotBlank() }, entry.captionDate?.let(::epochDay))
+          }
         }
       }
     }
 
-    /** Today's memories in the server's order, one photo after the other; without any, a photo of all. */
+    /** Today's memories in the server's order, one photo after the other, with the day's list; without any, a photo of all. */
     private suspend fun remembered(): Found? {
       val state = state(WidgetSource.Memories)
       return twice { again ->
@@ -206,7 +212,11 @@ class WidgetRefresher(
         val set = (contents as? ShelfContents.Ready)?.shelf?.get(WidgetSource.Memories)?.photos.orEmpty()
         val next = set.indexOfFirst { it.id == shown?.asset && it.memory?.id == shown.memory } + 1
         val turn = (set.drop(next) + set.take(next)).map { PlanEntry(at, it, it.caption) }
-        pick(turn) { photo, _ -> photo.memory?.yearsAgo?.takeIf { it > 0 }?.let { PhotoTitle.YearsAgo(it) } }
+        val listed = set.filter { it.memory != null }.distinctBy { it.memory!!.id }.take(MEMORIES).map { photo ->
+          val memory = photo.memory!!
+          ShownMemory(memory.id, photo.id, memory.yearsAgo, memory.count, photo.takenAt?.let(::epochDay))
+        }
+        pick(turn, listed) { photo, _ -> photo.memory?.yearsAgo?.takeIf { it > 0 }?.let { PhotoTitle.YearsAgo(it) } }
           ?: shown(WidgetPlanner.random(WidgetSource.All, false, contents, at, state), WidgetSource.All) { _, _ -> null }
       }
     }
@@ -214,7 +224,7 @@ class WidgetRefresher(
     private suspend fun shown(plan: WidgetPlan, source: WidgetSource, title: (ShelfPhoto, PlanEntry) -> PhotoTitle?): Found? {
       val collection = source.family != null
       val message = plan.entries.firstOrNull()?.message
-        ?: return pick(plan.entries, title) ?: if (collection && !silent && !missed) Found.None(NoPhoto.AlbumEmpty) else null
+        ?: return pick(plan.entries, emptyList(), title) ?: if (collection && !silent && !missed) Found.None(NoPhoto.AlbumEmpty) else null
       return when (message) {
         WidgetMessage.Unreachable -> null.also { silent = true }
         WidgetMessage.NoPhotos -> null
@@ -226,19 +236,26 @@ class WidgetRefresher(
     }
 
     /** The first of [entries] that may be shown and whose picture is here: another than the one that is shown, if there is one. */
-    private suspend fun pick(entries: List<PlanEntry>, title: (ShelfPhoto, PlanEntry) -> PhotoTitle?): Found? {
+    private suspend fun pick(entries: List<PlanEntry>, memories: List<ShownMemory>, title: (ShelfPhoto, PlanEntry) -> PhotoTitle?): Found? {
       val some = entries.filter { it.photo != null }.distinctBy { it.photo!!.id }.take(TRIES)
-      val here = photos.among(some.map { it.photo!!.id }).associateBy { it.ref.remote }
+      val here = photos.among(some.map { it.photo!!.id } + memories.map { it.asset }).associateBy { it.ref.remote }
       for (entry in some.sortedBy { it.photo!!.id == shown?.asset }) {
         val photo = here[entry.photo!!.id] ?: continue
-        val album = WidgetSource.of(entry.photo.link.substringAfter("&in=", "")).let { it as? WidgetSource.Album }?.id
-        of(photo, same = true) { shownOf(photo, title(entry.photo, entry), entry.photo.memory?.id, album) }?.let { return it }
+        val within = WidgetSource.of(entry.photo.link.substringAfter("&in=", ""))
+        val space = (within as? WidgetSource.Space)?.id ?: (within as? WidgetSource.SpacePerson)?.space
+        of(photo, same = true, memories.mapNotNull { here[it.asset] }) {
+          shownOf(photo, title(entry.photo, entry), entry.photo.memory?.id, (within as? WidgetSource.Album)?.id).copy(
+            space = space, place = entry.photo.place?.let(ServerText::line), ownerName = entry.from?.let(ServerText::line),
+            source = entry.badge?.let { it.copy(name = it.name?.let(ServerText::line)) },
+            count = entry.photo.memory?.count, memories = memories,
+          )
+        }?.let { return it }
       }
       return null
     }
 
-    /** [same]: the one that is shown is not drawn again. */
-    private suspend fun of(photo: AssetDetails, same: Boolean, shownAs: () -> ShownPhoto): Found? {
+    /** [same]: the one that is shown is not drawn again. [listed]: the photos of the memories it lists, here. */
+    private suspend fun of(photo: AssetDetails, same: Boolean, listed: List<AssetDetails> = emptyList(), shownAs: () -> ShownPhoto): Found? {
       if (!mayShow(photo)) return null
       val asset = checkNotNull(photo.ref.remote)
       if (!silent && asked { server.mayShow(session, asset) } == false) {
@@ -246,9 +263,21 @@ class WidgetRefresher(
         return null
       }
       val next = shownAs()
-      if (same && shown != null && next == shown.copy(picture = next.picture)) return Found.TheSame
+      if (same && shown != null && next.withoutPictures() == shown.withoutPictures()) return Found.TheSame
       return try {
-        Found.Photo(next, picture(photo, box.side).forWidget(box))
+        val jpeg = picture(photo, box.side).forWidget(box)
+        val byAsset = listed.associateBy { it.ref.remote }
+        // A memory without its picture is listed all the same.
+        val small = next.memories.map { memory ->
+          byAsset[memory.asset]?.let { details ->
+            try {
+              picture(details, MEMORY_SIDE).forWidget(WidgetBox(listOf(PixelSize(MEMORY_SIDE, MEMORY_SIDE)), box.maxBytes / (MEMORIES + 1)))
+            } catch (_: ImageError) {
+              null
+            }
+          }
+        }
+        Found.Photo(next, jpeg, small)
       } catch (e: ImageError) {
         if (e is ImageError.Unavailable) missed = true
         null
@@ -278,6 +307,18 @@ class WidgetRefresher(
   companion object {
     /** Photos that are looked at before giving up: without the server, few of them have a picture here. */
     const val TRIES = 24
+
+    /** Memories a widget lists at most: four years on the large one. */
+    const val MEMORIES = 4
+
+    /** Pixels of a listed memory's picture, a side. */
+    const val MEMORY_SIDE = 240
+
+    private fun epochDay(text: String): Long? = try {
+      LocalDate.parse(text).toEpochDay()
+    } catch (_: java.time.format.DateTimeParseException) {
+      null
+    }
 
     const val SMALL = "systemSmall"
     const val MEDIUM = "systemMedium"
