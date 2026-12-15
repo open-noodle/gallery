@@ -321,3 +321,39 @@ regenerated (the diff against the previous tip equals upstream's own).
 Verification (local): server build and `tsc`, SDK build, e2e and web `tsc`, lint and prettier on touched files, unit tests (8775
 pass; the same 25 native-addon tests fail locally only), `merge.mjs --check`, `commit-autolink-check`, `fork-patches-check`,
 `ci-invariants-check`.
+
+## Fork sync 2026-12-15: `main` from #1377 to #1435 (27 commits, up to `f182681302f`)
+
+The rc.1 and rc.2 cycles replayed the fork onto upstream but pulled nothing from `main`, so the 27 fork commits merged
+there since #1379 (`fe9175dd715`) were missing. They were cherry-picked by hand, oldest first: `make
+upstream-sync-fork-main` needs a batch plan and state file that the release-branch method does not produce (the same
+was done for #1364 and #1379 on 12-11). Backup `backup/rolling-v40-pre-forksync-1215`.
+
+Conflicts:
+
+- **#1372** (`download.service.ts`): rolling builds download names with upstream's `getDownloadFile`; the import now
+  names it beside `getContentDispositionHeader`. The archive header and `file.ts` applied cleanly.
+- **#1371** (`PeopleSearch.svelte`): upstream moved the field onto TanStack Query (`searchPersonQuery`,
+  `cancelQueries`). Kept upstream's query: `searchPersonAfterPause` now waits for the pause, then calls
+  `queryClient.query(searchPersonQuery(...))`, and the component aborts the pause and cancels the query. The fork's
+  complete-page rule (`isPeopleSearchComplete`) and unmount handling are kept. One assertion in
+  `people-search-request.spec.ts` now expects the query's own abort signal.
+- **#1403** (`media.repository.ts`): rolling writes thumbnails through the native core (`saveBitmap`), not sharp. The
+  fix wraps that call in `writeAtomically`. `media.repository.gallery.spec.ts` was ported: test 1 decodes a PPM with the
+  native core, as upstream's spec does; test 2 uses a bitmap whose `save` writes part of a file and throws. Both need
+  the native addon and run in CI only.
+- **#1393** (`i18n/gallery/zh_Hant.json`): its new keys are kept; `memories_upcoming` stays out, since upstream ships
+  the same translation and rolling had removed the duplicate.
+
+Rolling-only adaptations (`a4ef5cef279`): the raw-upload DTO and medium spec moved from `nestjs-zod` to
+`@immich/nestjs-standard-schema/zod` and `GlobalValidationPipe`; `POST assets/raw` joined the shared-link route list
+in `controllers/index.spec.ts`; the OpenAPI spec was regenerated with rolling's generator; the tag palette (#1398)
+handles rolling's nullable `UserResponseDto.name`; the #874 DetailPanel tests (#1401) pass `assetFaces`; one
+`.github` script reformatted.
+
+Verification (local): server build and `tsc`, SDK build, web `tsc` and svelte-check, e2e `tsc`, lint and prettier on
+touched files, server unit tests (8842 pass; failures limited to the native-addon files, now including the ported
+thumbnail spec), the 14 web spec files the sync touched plus the global search spec (717 tests), SQL query docs
+regenerated against a migrated database (no diff), `merge.mjs --check`, branding override scan, `commit-autolink-check`,
+`ci-invariants-check`, `fork-patches-check`. `fork-ownership-coverage-check` fails, as it already did before the sync;
+no workflow runs it. Mobile (#1397) and the native apps are left to CI.
