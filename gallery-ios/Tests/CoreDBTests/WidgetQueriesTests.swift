@@ -100,6 +100,135 @@ struct WidgetQueriesTests {
       watching.cancel()
     }
   }
+
+  // MARK: Spaces, people and Space people (Batch 1)
+
+  /// A face of `person` on `asset`; with `space`, linked as somebody of that Space.
+  private func face(_ w: World, _ person: String, _ asset: String, space: String? = nil, visible: Bool = true) async throws {
+    let face = w.id("face \(person) \(asset)")
+    try await w.upsert(.assetFace, face, w.id(asset), space == nil ? w.id(person) : nil, 100, 100, 1, 1, 2, 2, "machine-learning", visible, nil)
+    if let space { try await w.upsert(.sharedSpacePersonFace, w.id(person), face, w.id(space)) }
+  }
+
+  /// A Space's photos are its page's: put in it, of an album it shows, of a library it holds; archived too, never locked.
+  @Test func aSpacesPhotosComeInItsThreeWaysWhileTheViewerIsInIt() async throws {
+    try await world { w in
+      try await w.space("Family")
+      try await w.member("Family")
+      try await w.asset("put", owner: "other")
+      try await w.asset("archived", owner: "other", visibility: "archive")
+      try await w.asset("locked", owner: "other", visibility: "locked")
+      try await w.asset("video", owner: "other", type: "video")
+      try await w.asset("of album", owner: "other")
+      try await w.asset("of hidden album", owner: "other")
+      try await w.asset("of library", owner: "other", library: "lib")
+      try await w.asset("elsewhere", owner: "other")
+      try await w.inSpace("Family", "put", "archived", "locked", "video")
+      try await w.linkAlbum("Family", "A")
+      try await w.inAlbum("A", "of album")
+      try await w.linkAlbum("Family", "B", shown: false)
+      try await w.inAlbum("B", "of hidden album")
+      try await w.linkLibrary("Family", "lib")
+      let widgets = DatabaseWidgetPhotos(w.db), viewer = w.id("viewer")
+      let all = ["archived", "of album", "of library", "put"]
+      #expect(names(w, try await widgets.random(.space(w.id("Family")), owner: viewer, count: 50)) == all)
+      let ids = (all + ["elsewhere", "of hidden album"]).map(w.id)
+      #expect(names(w, try await widgets.rows(ids, space: w.id("Family"), viewer: viewer)) == all)
+      try await w.db.write { try $0.delete(.sharedSpaceMember, w.id("Family"), viewer) }
+      #expect(try await widgets.random(.space(w.id("Family")), owner: viewer, count: 50).isEmpty)
+      #expect(try await widgets.rows(ids, space: w.id("Family"), viewer: viewer).isEmpty)
+    }
+  }
+
+  /// A person's photos are those the People page shows of them: their faces on photos in the timeline, whoever's; never a hidden
+  /// person's, and never another viewer's person.
+  @Test func aPersonsPhotosAreTheirFacesInTheTimeline() async throws {
+    try await world { w in
+      try await w.upsert(.person, w.id("Mia"), 0, 0, w.id("viewer"), "Mia", nil, false, false, nil, nil)
+      try await w.upsert(.person, w.id("Hidden"), 0, 0, w.id("viewer"), "Hidden", nil, false, true, nil, nil)
+      try await w.upsert(.person, w.id("Theirs"), 0, 0, w.id("other"), "Theirs", nil, false, false, nil, nil)
+      try await w.upsert(.person, w.id("Nameless"), 0, 0, w.id("viewer"), "", nil, false, false, nil, nil)
+      for name in ["mia 1", "mia archived", "mia unseen", "hidden 1", "theirs 1", "nameless 1"] {
+        try await w.asset(name, visibility: name == "mia archived" ? "archive" : "timeline")
+      }
+      try await face(w, "Mia", "mia 1")
+      try await face(w, "Mia", "mia archived")
+      try await face(w, "Mia", "mia unseen", visible: false)
+      try await face(w, "Hidden", "hidden 1")
+      try await face(w, "Theirs", "theirs 1")
+      try await face(w, "Nameless", "nameless 1")
+      let widgets = DatabaseWidgetPhotos(w.db), viewer = w.id("viewer")
+      #expect(names(w, try await widgets.random(.person(w.id("Mia")), owner: viewer, count: 50)) == ["mia 1"])
+      #expect(try await widgets.random(.person(w.id("Hidden")), owner: viewer, count: 50).isEmpty)
+      #expect(try await widgets.random(.person(w.id("Theirs")), owner: viewer, count: 50).isEmpty)
+      #expect(names(w, try await widgets.rows(["mia 1", "theirs 1"].map(w.id), person: w.id("Mia"), viewer: viewer)) == ["mia 1"])
+      // Named people only: a picker of every face cluster is no use.
+      #expect(try await widgets.people(of: viewer).map(\.name) == ["Mia"])
+    }
+  }
+
+  /// Somebody of a Space: their faces on the Space's photos, while the viewer is in it and they are not hidden; listed only once
+  /// the people of Spaces came in full.
+  @Test func aSpacePersonsPhotosAreTheirFacesInTheSpace() async throws {
+    try await world { w in
+      try await w.space("Family")
+      try await w.member("Family")
+      try await w.upsert(.sharedSpacePerson, w.id("Tom"), w.id("Family"), "Tom", nil, false, "person", nil, nil, 2, 2, 0, 9)
+      try await w.upsert(.sharedSpacePerson, w.id("Gone"), w.id("Family"), "Gone", nil, true, "person", nil, nil, 1, 1, 0, 9)
+      try await w.upsert(.sharedSpacePerson, w.id("Nobody"), w.id("Family"), "", nil, false, "person", nil, nil, 1, 1, 0, 9)
+      for name in ["tom 1", "tom outside", "gone 1"] { try await w.asset(name, owner: "other") }
+      try await w.inSpace("Family", "tom 1", "gone 1")
+      try await face(w, "Tom", "tom 1", space: "Family")
+      try await face(w, "Tom", "tom outside", space: "Family")
+      try await face(w, "Gone", "gone 1", space: "Family")
+      let widgets = DatabaseWidgetPhotos(w.db), viewer = w.id("viewer")
+      let tom = DatabaseWidgetPhotos.Pick.spacePerson(space: w.id("Family"), person: w.id("Tom"))
+      #expect(names(w, try await widgets.random(tom, owner: viewer, count: 50)) == ["tom 1"])
+      #expect(try await widgets.random(.spacePerson(space: w.id("Family"), person: w.id("Gone")), owner: viewer, count: 50).isEmpty)
+      let ids = ["tom 1", "tom outside", "gone 1"].map(w.id)
+      #expect(names(w, try await widgets.rows(ids, space: w.id("Family"), person: w.id("Tom"), viewer: viewer)) == ["tom 1"])
+      // Not listed until the people of Spaces have come in full.
+      try await w.db.write { try $0.execute("UPDATE sync_state SET space_people = 0") }
+      #expect(try await widgets.spacePeople(of: viewer).isEmpty)
+      try await w.db.write { try $0.execute("UPDATE sync_state SET space_people = 1") }
+      let listed = try await widgets.spacePeople(of: viewer)
+      #expect(listed.map(\.name) == ["Tom"] && listed.map(\.spaceName) == ["Family"])
+      try await w.db.write { try $0.delete(.sharedSpaceMember, w.id("Family"), viewer) }
+      #expect(try await widgets.random(tom, owner: viewer, count: 50).isEmpty)
+      #expect(try await widgets.spacePeople(of: viewer).isEmpty)
+    }
+  }
+
+  /// The Spaces a widget can be set to: those the viewer is in, by name, with their colour.
+  @Test func theSpacesAreThoseTheViewerIsIn() async throws {
+    try await world { w in
+      try await w.space("Work", color: "blue")
+      try await w.space("Family", color: "green")
+      try await w.space("Theirs")
+      try await w.member("Work")
+      try await w.member("Family")
+      try await w.upsert(.sharedSpace, w.id("Not mine"), "Not mine", nil, nil, w.id("other"), nil, nil, true, true, nil, 0, 0)
+      let spaces = try await DatabaseWidgetPhotos(w.db).spaces(of: w.id("viewer"))
+      // Only as a member: left, it goes from the picker and its widget says it is not found.
+      #expect(spaces.map(\.name) == ["Family", "Work"] && spaces.map(\.color) == ["green", "blue"])
+    }
+  }
+
+  /// What a widget says of a photo: the day it was taken where it was taken, its place, and whose it is.
+  @Test func aRowSaysWhenWhereAndWhose() async throws {
+    try await world { w in
+      try await w.upsert(.user, w.id("other"), "Tom", "tom@example.com", false, 7, "green")
+      try await w.asset("a", owner: "other", at: "2023-08-14T22:30:00Z", local: "2023-08-15T00:30:00Z")
+      try await w.asset("b")
+      try await w.upsert(
+        .remoteExif, w.id("a"), "Lisbon", nil, "Portugal", nil, "", nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
+      )
+      let rows = try await DatabaseWidgetPhotos(w.db).rows(["a", "b"].map(w.id))
+      #expect(rows.map(\.takenAt) == ["2023-08-15", "2024-01-01"])
+      #expect(rows.map(\.city) == ["Lisbon", nil] && rows.map(\.country) == ["Portugal", nil])
+      #expect(rows.map(\.ownerName) == ["Tom", nil])
+    }
+  }
 }
 
 private actor WidgetChanges {
