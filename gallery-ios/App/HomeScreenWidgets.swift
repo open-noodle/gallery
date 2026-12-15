@@ -80,6 +80,7 @@ final class HomeScreenWidgets: Sendable {
       for await session in sessions.state.values() {
         if case .active = session {
           await refresh()
+          await showShortcuts()
         } else {
           // The end hook has cleared it; this covers a start after the app was ended halfway through one.
           state.withLock { state in
@@ -90,6 +91,7 @@ final class HomeScreenWidgets: Sendable {
           }
           do { try await keeper.clear() } catch { log.error("widgets", "clear", error) }
           WidgetCenter.shared.reloadAllTimelines()
+          await showShortcuts()
         }
       }
     }
@@ -125,6 +127,8 @@ final class HomeScreenWidgets: Sendable {
         guard now != shown else { continue }
         let isFirst = shown == nil
         shown = now
+        // The icon's shortcut to the Space with the most new photos, whatever widgets are placed.
+        await showShortcuts()
         if !isFirst, await !placedKinds().isDisjoint(with: [WidgetKinds.pulse, WidgetKinds.mosaic]) { await refresh() }
       }
     }
@@ -205,7 +209,10 @@ final class HomeScreenWidgets: Sendable {
       state.strings = strings
       state.reloadAll = true
     }
-    Task { await refresh() }
+    Task {
+      await refresh()
+      await showShortcuts()
+    }
   }
 
   /// In the system's refresh and processing runs: new photos, if the last are not new; the server asked about those there are.
@@ -229,6 +236,23 @@ final class HomeScreenWidgets: Sendable {
     if kinds.contains(WidgetKinds.birthdays) { fetched = true }
     let due = await isDue()
     if fetched || due { await refresh() } else { await check(force: true) }
+  }
+
+  /// The app icon's shortcuts (`AppShortcuts`): the Space among them is the one with the most new photos, from the same facts as
+  /// Space pulse's. Signed out, none: a Space's name is the account's.
+  private func showShortcuts() async {
+    let strings = state.withLock { $0.strings }
+    var spaces: [(id: RemoteId, facts: ShelfFacts)]?
+    if case let .active(session) = sessions.state.value {
+      let listed = (try? await photos.pulse(session.account)) ?? []
+      spaces = listed.map { space in
+        (space.id, ShelfFacts(
+          name: space.name, newCount: space.newPhotos, lastActivityAt: space.lastActivityAt, neverOpened: space.neverOpened ? true : nil
+        ))
+      }
+    }
+    let items = WidgetPlanner.shortcuts(spaces: spaces)
+    await MainActor.run { AppShortcuts.show(items, strings: strings) }
   }
 
   /// The kinds of the widgets placed now.

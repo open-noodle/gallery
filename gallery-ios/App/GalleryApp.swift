@@ -298,6 +298,17 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
   /// nothing did, so after the app had been ended the system's wake-up was never answered and nothing more was handed over).
   nonisolated static func whenNeeded(_ call: @escaping @Sendable () -> Void) { start.set(call) }
 
+  /// The main window's scene gets a delegate for the icon's shortcuts; every other role (the external display) is the one
+  /// Info.plist declares.
+  func application(
+    _ application: UIApplication, configurationForConnecting session: UISceneSession, options: UIScene.ConnectionOptions
+  ) -> UISceneConfiguration {
+    guard session.role == .windowApplication else { return session.configuration }
+    let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)
+    configuration.delegateClass = MainSceneDelegate.self
+    return configuration
+  }
+
   func application(
     _ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void
   ) {
