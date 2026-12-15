@@ -133,9 +133,10 @@ class LibraryModel(
 
   private fun context(pins: List<String>, tabs: List<Tab>? = bar.value, shown: Set<String>? = shownPins.value): CollectionsContext {
     val capabilities = facts.value.capabilities
+    val bar = tabs ?: Tab.shown(capabilities)
     return CollectionsContext(
-      pins, CollectionsContext.hasSpaces(capabilities), CollectionsContext.leadShelfOnly(tabs ?: Tab.shown(capabilities), capabilities),
-      pinShown = { shown == null || it in shown },
+      pins, CollectionsContext.hasSpaces(capabilities), CollectionsContext.leadShelfOnly(bar, capabilities),
+      pinShown = { shown == null || it in shown }, barShows = CollectionsContext.barShows(bar),
     )
   }
 
