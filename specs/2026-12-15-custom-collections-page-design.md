@@ -21,7 +21,7 @@ The owner also asked for two things about how this is built:
 - The Collections page becomes a grid of widgets. It uses the Filters page's grid (4 columns on a phone, more on a wide
   screen, 2 at accessibility text sizes), the same sizes and the same editor: drag to move, a resize handle, hide, Hidden,
   Reset layout, undo, and VoiceOver/TalkBack actions.
-- Each section is a widget: Pinned row, Albums, Spaces, quick lists, People, Places, Memories.
+- Each section is a widget: Pinned row, Albums, Spaces, Favorites, Videos, Recently added, People, Places, Memories.
 - A pin can leave the Pinned row and become a widget of its own, at any of five sizes. At medium and large it shows a
   mosaic of its latest photos.
 - **A page the user has never touched looks exactly as it does today.** Every change after that is the user's.
@@ -289,15 +289,30 @@ Slices 1 and 7 do nothing but the extraction, and they have to show all of the f
 | Widget id | Sizes (★ = default, which is today's look) | Height | Contents |
 |---|---|---|---|
 | `pinned` | `row` ★, `medium` | band, both | Row: today's heading, the pins in a sideways scroller and the "+" card. Medium: the same with pin cards about twice the size. It holds every pin that has no widget of its own. |
-| `albums` | `medium` ★, `small`, `large` | medium is a band; small and large are cells | Medium: today's shelf. Small (2×2): the 4 latest albums. Large (4×4): a grid of albums. |
-| `spaces` | `medium` ★, `small`, `large` | as albums | As albums. Present only with the `sharedSpaces` capability. |
-| `quick` | `row` ★ | band | Today's three tiles. It can be hidden but not resized. |
-| `people` | `medium` ★, `small`, `large` | as albums | Small: 4 faces. Large: a grid of faces. |
-| `places` | `medium` ★, `small` | as albums | Small: the map alone. |
-| `memories` | `medium` ★, `small`, `large` | as albums | Small: one memory card. Large: more memories. |
+| `albums` | `medium` ★, `small`, `large`, `xlarge` | medium is a band; the others are cells | Medium: today's shelf. Small (2×2): the latest albums. Large (4×4): more of them. Extra large (4×10): up to 12 taller album cards with name and count. |
+| `spaces` | `medium` ★, `small`, `large`, `xlarge` | as albums | Small: one Space card. Large: more. Extra large: up to three tall cards. Present only with the `sharedSpaces` capability. |
+| `favorites` | `tile` ★, `strip`, `small`, `medium` | cells | Tile: today's quick tile (cover, name and count), drawn even while the list is empty. Strip, small and medium: the list's pin widget, a mosaic at medium. |
+| `videos` | as favorites | cells | As favorites. |
+| `recentlyAdded` | as favorites | cells | As favorites. |
+| `people` | `medium` ★, `small`, `large`, `xlarge` | as albums | Small: a few faces. Large: more faces. Extra large: up to 12 big faces with names. |
+| `places` | `medium` ★, `small`, `large`, `xlarge` | as albums | Small, large and extra large: the map, under the shelf's heading, with the Map page's photo clusters (by its options), framed around all the photos; still, and a tap opens the Map page. VoiceOver reads how many photos it shows. |
+| `memories` | `medium` ★, `small`, `large`, `xlarge` | as albums | Small: one memory card. Large: three. Extra large: a 2×2 of larger cards. |
 | `pin:<text>` | `tile`, `strip`, `small`, `medium`, `large` | cells | Tile: the cover with the name over it. Strip and small: the cover, name and count. Medium and large: a mosaic of the latest photos (medium is one large photo plus 4 small ones; large is 3×3), with the name and count over it. |
 
-- **Default sizes are bands, which is how the untouched page stays exactly as it is today.** Each default-size view wraps
+- **Every size keeps the default size's heading and background; sizes change how much is shown** (owner, 2026-12-15).
+  Each section's other sizes have today's shelf heading (`ShelfTitle`: big bold title and chevron, no icon), stand on the
+  page's own background with no card behind them, and use the shelf's type and corner radii. A bigger size shows more
+  items, or bigger ones; no size leaves a blank place where an item would fit (`TileFit`).
+- **Extra large (`xlarge`) is 4 columns by 10 rows** (2 by 10 on two columns). Ten rows of 57-point cells with 9-point
+  gaps are 651 points, the most that fits the 675 points an iPhone 17 Pro shows between the header and the tab bar; the
+  "around 4×7" first asked for is 453 points, about two thirds of that screen. Filters offers no widget at that size.
+- **Favorites, Videos and Recently added are three sections** (owner, 2026-12-15: "they should be separate widgets").
+  The untouched page draws them as three 1×1 tiles side by side where the quick row stood, the fourth place left free.
+  A tile is one cell, smaller than a quick tile was, so everything below the row sits 47 points higher; above it the
+  page is pixel for pixel what it was. This is the one change to the untouched page. A list that is pinned may also show
+  as its section: a pin is the user's shortcut and the section a part of the page, and the two were already both on
+  today's page (Favorites pinned by default, and its quick tile), so neither hides the other.
+- **Default sizes are bands (the three lists' `tile` aside), which is how the untouched page stays as it is today.** Each default-size view wraps
   the current shelf view unchanged, and measures its own height.
 - **Other sizes are cell-sized**, so on a wide screen they can sit side by side.
 - **Wide screens (iPad, tablets):** the column count comes from `columns(width:)`, as on Filters, within the page's existing
@@ -344,6 +359,10 @@ Stored per device, per account, in `AppSettings`:
 - **Unreadable text** (damaged, or another `v`): the default layout stands in, and the stored text is kept until the user
   edits the layout. This is the same as `SearchLayout.read`.
 - **Unknown ids** are kept where they are and not drawn.
+- **`quick`**, the quick row's id until the three lists became sections, is read as `favorites`, `videos` and
+  `recentlyAdded` at `tile`, where it stood (hidden if it was); a list the text already has keeps its own entry. The text
+  is kept until an edit, which writes the three in its place. An older app reading a newer text keeps the three ids
+  undrawn and appends its `quick` row at the end, by its `introduced` rule.
 - **A section that exists in this version but is missing from the stored text** (for example, added in a later release)
   follows its `introduced` rule. With `.shown` it is appended at its default size. With `.hidden` it goes to Hidden marked
   "New".
@@ -351,8 +370,8 @@ Stored per device, per account, in `AppSettings`:
 ### Defaults: the untouched page
 
 The default layout is today's page.
-- **iOS:** `pinned`, `albums`, `spaces`, `quick`, `people`, `places`, `memories`, each at ★.
-- **Android:** `pinned`, `albums`, `spaces`, `quick`, `people`, `places`, `memories`, each at ★, in that order (today's
+- **iOS:** `pinned`, `albums`, `spaces`, `favorites`, `videos`, `recentlyAdded`, `people`, `places`, `memories`, each at ★.
+- **Android:** the same, each at ★, in that order (today's
   `LibraryPage.kt` order with the lead shelf in its place).
 
 **Albums and Spaces against the bar (the `touched` rule).** While `albums` or `spaces` is not in `touched`, whether it
@@ -407,7 +426,11 @@ The engine's editor, as on the Filters page:
   - A pin widget has no inner items, so the whole widget opens the widget menu.
 - **In edit mode:**
   - Widgets jiggle, and the contents inside them do nothing.
-  - Drag to move. The corner handle steps through the allowed sizes.
+  - Drag to move. The corner handle steps through the allowed sizes; dragged, it takes the size nearest the finger, up to
+    extra large, and held at the top or bottom edge it scrolls the page.
+  - The handle is drawn 22 points wide and takes touches in a 44-point square, and up to 16 points further in towards the
+    widget's middle (60 points on a widget large enough): never further out, and never where a − can be (its own −, or a
+    neighbour's, which reaches 8 points in past the gap). The engine does this, so both pages have it.
   - **–** hides a section or unpins a pin.
   - "+ Add" in the toolbar opens `PinSheet`.
   - Below the grid: Hidden (tap an item to show it) and Reset layout (with a confirmation).
