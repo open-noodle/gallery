@@ -3,6 +3,7 @@
   import ControlAppBar from '#lib/components/shared-components/ControlAppBar.svelte';
   import SearchBar from '#lib/elements/SearchBar.svelte';
   import { handleError } from '#lib/utils/handle-error.ts';
+  import { normalizeSearchString } from '#lib/utils/string-utils.ts';
   import { Button, Icon, IconButton, modalManager, toastManager } from '@immich/ui';
   import { mdiCallMerge, mdiMerge, mdiSwapHorizontal, mdiSwapVertical } from '@mdi/js';
   import { onMount } from 'svelte';
@@ -67,14 +68,14 @@
   };
 
   const handleSearch = async () => {
-    const name = searchName.trim().toLowerCase();
+    const name = normalizeSearchString(searchName);
     if (!name) {
       searchedPeople = [];
       return;
     }
 
     if (!searchPeople) {
-      searchedPeople = people.filter((person) => getDisplayName(person).toLowerCase().includes(name));
+      searchedPeople = people.filter((person) => normalizeSearchString(getDisplayName(person)).includes(name));
       return;
     }
 

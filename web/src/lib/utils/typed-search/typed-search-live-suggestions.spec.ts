@@ -147,6 +147,47 @@ describe('resolveLiveTypedSearchSuggestions foundation', () => {
     }
   });
 
+  it('keeps diacritic names the server matched for an ascii query', async () => {
+    // The server search is accent-insensitive (unaccent); the local narrowing must not drop its rows
+    // for decomposable marks (ó, ě, ...).
+    vi.mocked(searchPerson).mockResolvedValue([{ id: 'person-1', name: 'Róza' }] as never);
+    const parsed = parseTypedSearch('person:roza', { mode: 'draft' });
+
+    const result = await resolveLiveTypedSearchSuggestions({ parsed, activeToken: parsed.tokens[0] });
+
+    expect(result).toMatchObject({ status: 'ok', key: 'person', total: 1 });
+    if (result.status === 'ok') {
+      expect(result.items[0]).toMatchObject({ label: 'Róza', entityId: 'person-1' });
+    }
+  });
+
+  it('matches space people without diacritics and case', async () => {
+    vi.mocked(getFilterSuggestions).mockResolvedValue({
+      people: [
+        { id: 'space-person-1', name: 'Róza' },
+        { id: 'space-person-2', name: 'Běta' },
+      ],
+      countries: [],
+      cameraMakes: [],
+      tags: [],
+      ratings: [],
+      mediaTypes: [],
+      hasUnnamedPeople: false,
+    } as never);
+    const parsed = parseTypedSearch('person:ROZA', { mode: 'draft' });
+
+    const result = await resolveLiveTypedSearchSuggestions({
+      parsed,
+      activeToken: parsed.tokens[0],
+      spaceId: 'space-1',
+    });
+
+    expect(result).toMatchObject({ status: 'ok', key: 'person', total: 1 });
+    if (result.status === 'ok') {
+      expect(result.items[0]).toMatchObject({ entityId: 'space-person-1', label: 'Róza' });
+    }
+  });
+
   it('returns empty when no people match', async () => {
     vi.mocked(searchPerson).mockResolvedValue([]);
     const parsed = parseTypedSearch('person:zzzz', { mode: 'draft' });
