@@ -28,6 +28,13 @@ class DisclosureCopyTest {
       "Noodle Gallery collects location data to center the map", "current area", "only while you use the map and never in the background",
       "Your location is not stored, sent to your server or shared",
     ),
+    // What the native map says before Android asks (Play rejected the map dialog's earlier title and wording, 2026-12).
+    S.map_location_disclosure_content to listOf(
+      "Noodle Gallery collects location data to enable", "on the map", "never in the background", "Your location is not stored, sent to your server or shared",
+    ),
+    S.map_location_disclosure_background to listOf(
+      "automatic server switching", "Noodle Gallery collects location data", "even when the app is closed or not in use",
+    ),
     S.map_location_service_disabled_content to listOf(
       "Noodle Gallery collects location data to center the map", "current area", "only while you use the map and never in the background",
       "Location services must be enabled", "open location settings",
