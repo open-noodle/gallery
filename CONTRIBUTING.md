@@ -31,13 +31,6 @@ We encourage the use of LLMs and AI coding tools. Some projects ban AI-generated
 
 The "large amount of back-and-forth" that some projects blame on LLM-generated code is, in our experience, a symptom of missing specs and unclear requirements. Solve that, add tests, and it stops mattering which tool wrote the code.
 
-## Feature freezes
-
-From time to time, we put a feature freeze on parts of the codebase. For us, this means we won't accept most PRs that make changes in that area. Exempted from this are simple bug fixes that require only minor changes. We will close feature PRs that target a feature-frozen area, even if that feature is highly requested and you put a lot of work into it. Please keep that in mind, and if you're ever uncertain if a PR would be accepted, reach out to us first (e.g., in the aforementioned `#contributing` channel). We hate to throw away work. Currently, we have feature freezes on:
-
-- Sharing/Asset ownership
-- (External) libraries
-
 ## Non-code contributions
 
 If you want to contribute to Immich but you don't feel comfortable programming in our tech stack, there are other ways you can help the team.
