@@ -83,7 +83,10 @@ test("renderContributors @-mentions each contributor and lists every one of thei
   ]);
   assert.match(markdown, /^## Contributors\n/);
   assert.match(markdown, /^- @alice: #1165, #1166$/m);
-  assert.match(markdown, /^- @maintainer: #1, #2, #3, #4, #5, #6, #7, #8, #9$/m);
+  assert.match(
+    markdown,
+    /^- @maintainer: #1, #2, #3, #4, #5, #6, #7, #8, #9$/m,
+  );
 });
 
 test("renderContributors is empty when there is nobody to credit", () => {
