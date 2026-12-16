@@ -616,7 +616,8 @@ class WidgetWorkTest {
   fun `a pulse, the server's Spaces list and the database fill the shelf, and the widget draws what is new and who added it`() {
     val widget = bind(WidgetKind.Pulse)
     val space = id(60)
-    val now = System.currentTimeMillis()
+    // Noon today on the machine's own clock: "2 hr. ago" stays today whatever hour the test runs (at 01:00 it was yesterday).
+    val now = java.time.LocalDate.now().atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
     timelines.put(TimelineScope.Space(space), listOf(photo(60, owner = ben), photo(61, visibility = AssetVisibility.Locked), photo(62, owner = ben)))
     spaces.value = listOf(
       Space(
