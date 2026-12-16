@@ -139,6 +139,7 @@ internal fun widgetOf(kind: WidgetKind): GlanceAppWidget = when (kind) {
   WidgetKind.Person -> PersonWidget()
   WidgetKind.Birthdays -> BirthdaysWidget()
   WidgetKind.Quick -> QuickWidget()
+  WidgetKind.Cleanup -> CleanupWidget()
 }
 
 /** What a photo frame's button runs. */

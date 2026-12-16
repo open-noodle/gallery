@@ -34,10 +34,11 @@ class WidgetShelfTest {
   private val mosaics = HashSet<WidgetSource>()
   private val persons = HashSet<WidgetSource>()
   private val birthdays = HashSet<WidgetSource>()
+  private var cleanupPlaced = false
   private val writer by lazy {
     ShelfWriter(
       sessions, shelf, photos, server, { albums.toList() }, { "$it years ago" }, { today }, ::now, library = library, mosaics = { mosaics.toSet() }, people = { persons.toSet() },
-      birthdays = { birthdays.toSet() },
+      birthdays = { birthdays.toSet() }, cleanup = { cleanupPlaced },
     )
   }
 
@@ -462,5 +463,66 @@ class WidgetShelfTest {
     library.spaces = library.spaces!!.drop(1)
     write()
     assertNull("left: nothing of it stays", written.birthdays[family])
+  }
+  private fun cleanupOf(vararg queues: ShelfCleanupQueue) = ShelfCleanup(now(), queues.sumOf { it.bytes }, queues.toList())
+
+  @Test
+  fun `no Cleanup widget placed, its figures are never asked for and none are written, whoever writes`() {
+    library.cleanup = cleanupOf(ShelfCleanupQueue("blurry", 3, 5))
+    blocking { writer.write(emptySet(), cleanup = true) }
+    write()
+    assertEquals(emptyList<String>(), library.asked.filter { it == "cleanup" })
+    assertNull(written.cleanup)
+  }
+
+  @Test
+  fun `a placed Cleanup widget's figures are fetched by the background run alone, kept by other writes, and kept when the server does not answer`() {
+    cleanupPlaced = true
+    photos.library += listOf(photo(70), photo(71))
+    val fetched = cleanupOf(
+      ShelfCleanupQueue("space_hogs", 6, 600, picture = ShelfWriter.fileOf(id(70)), photo = id(70)),
+      ShelfCleanupQueue("screenshots", 52, 80, picture = ShelfWriter.fileOf(id(71)), photo = id(71)),
+    )
+    library.cleanup = fetched
+    blocking { writer.write(emptySet(), cleanup = true) }
+    assertEquals(fetched, written.cleanup)
+    assertEquals(listOf("cleanup"), library.asked.filter { it == "cleanup" })
+    library.cleanup = cleanupOf(ShelfCleanupQueue("blurry", 1, 1))
+    write(WidgetSource.All)
+    assertEquals("a write at a sync asks nothing", fetched, written.cleanup)
+    library.cleanup = null
+    blocking { writer.write(emptySet(), cleanup = true) }
+    assertEquals("offline, the figures stay, with when they were fetched", fetched, written.cleanup)
+    assertEquals(2, library.asked.count { it == "cleanup" })
+    blocking { writer.writeBackup(ShelfBackup(1, 1, 0, "idle")) }
+    assertEquals(fetched, written.cleanup)
+    cleanupPlaced = false
+    write()
+    assertNull("the widget taken away, its figures go", written.cleanup)
+  }
+
+  @Test
+  fun `a queue's picture is written for the three it shows alone, and only where its photo may be one of all photos`() {
+    cleanupPlaced = true
+    photos.library += listOf(
+      photo(70), photo(71, visibility = AssetVisibility.Archive), photo(72, visibility = AssetVisibility.Locked),
+      photo(73, deletedAt = 5), photo(74, owner = ben), photo(75), photo(77, kind = de.opennoodle.gallery.core.api.AssetKind.Video),
+    )
+    fun queue(id: String, bytes: Long, photo: Int?) = ShelfCleanupQueue(id, 1, bytes, picture = photo?.let { ShelfWriter.fileOf(id(it)) }, photo = photo?.let(::id))
+    fun pictures() = written.cleanup!!.queues.map { it.picture }
+    library.cleanup = cleanupOf(queue("space_hogs", 600, 70), queue("bursts", 500, 71), queue("screenshots", 400, 72), queue("duplicates", 300, 75), queue("blurry", 200, 75))
+    blocking { writer.write(emptySet(), cleanup = true) }
+    assertEquals("archived, locked: not; beyond the three shown: not", listOf(ShelfWriter.fileOf(id(70)), null, null, null, null), pictures())
+    assertEquals(listOf(id(70), null, null, null, null), written.cleanup!!.queues.map { it.photo })
+    library.cleanup = cleanupOf(queue("space_hogs", 600, 73), queue("bursts", 500, 74), queue("screenshots", 400, 76), queue("blurry", 300, 77))
+    blocking { writer.write(emptySet(), cleanup = true) }
+    assertEquals("in the trash, someone else's, not here, a video", listOf(null, null, null, null), pictures())
+    // Kept figures are checked again at every write, as every shelf photo is: a cover locked since leaves the widget.
+    library.cleanup = cleanupOf(queue("space_hogs", 600, 70), queue("bursts", 500, 75))
+    blocking { writer.write(emptySet(), cleanup = true) }
+    assertEquals(listOf(ShelfWriter.fileOf(id(70)), ShelfWriter.fileOf(id(75))), pictures())
+    photos.library.replaceAll { if (it.ref.remote == id(70)) photo(70, visibility = AssetVisibility.Locked) else it }
+    write(WidgetSource.All)
+    assertEquals(listOf(null, ShelfWriter.fileOf(id(75))), pictures())
   }
 }

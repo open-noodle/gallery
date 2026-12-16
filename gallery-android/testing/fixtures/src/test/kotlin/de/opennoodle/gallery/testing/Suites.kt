@@ -7,9 +7,7 @@ object Suites {
   val runners: List<SuiteRunner> = listOf(CollectionSortRunner, ScrollDrainRunner)
 
   /** Suite to the slice that adds its runner. An entry goes when its runner lands: Coverage fails on a stale one. */
-  val pending = mapOf(
-    "widgets_cleanup" to "B2 Android cleanup (feature:widget, WidgetFixtureTest)",
-  )
+  val pending = emptyMap<String, String>()
 
   /** Suites that a module runs in its own tests, because they need more than pure functions. */
   val elsewhere = mapOf(
@@ -35,6 +33,7 @@ object Suites {
     "widgets_person" to "feature:widget, WidgetFixtureTest",
     "widgets_birthdays" to "feature:widget, WidgetFixtureTest",
     "widgets_quick" to "feature:widget, WidgetFixtureTest",
+    "widgets_cleanup" to "feature:widget, WidgetFixtureTest",
   )
 
   val fixturesDir: File = File(requireNotNull(System.getProperty("gallery.fixtures.dir")) { "gallery.fixtures.dir is not set" })

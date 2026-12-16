@@ -754,6 +754,8 @@ class AppCore(
       val words = strings()
       widgetBackup(said, situation.status?.totals, account?.let { journal.lastAcceptedAt(it) }, words.sentence(said, Moments(words, DateFormat.is24HourFormat(app)), situation.now))
     },
+    // The Cleanup widget's figures, asked as the overview asks them, of the session's hub.
+    cleanup = { cleanup.value },
   ).also {
     it.start()
     widgetsMade.complete(it)
