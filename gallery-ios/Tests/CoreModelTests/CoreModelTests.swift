@@ -60,6 +60,10 @@ struct DeepLinkTests {
     ("backup", .backup), ("cleanup", .cleanup), ("search", .search), ("spaces", .spaces), ("BACKUP?x=1", .backup),
     // The Backup widget's and control's Back up now.
     ("backup?now=1", .backUpNow), ("backup?now=0", .backup),
+    // The Cleanup widget's rows: Cleanup on that queue; one this build does not have opens Cleanup.
+    ("cleanup?queue=blurry", .cleanupQueue(.blurry)), ("cleanup?queue=space_hogs", .cleanupQueue(.spaceHogs)),
+    ("cleanup?queue=duplicates", .cleanupQueue(.duplicates)), ("cleanup?queue=rewind", .cleanup), ("cleanup?queue=later", .cleanup),
+    ("cleanup?queue=", .cleanup),
     // The Birthdays widget's background: the People page.
     ("people", .people()),
     ("people?id=\(text)&space=\(other)", .spacePerson(id, space: otherId)), ("people?space=\(other)", nil),

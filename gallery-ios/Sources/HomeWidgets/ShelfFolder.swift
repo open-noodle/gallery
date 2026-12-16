@@ -65,6 +65,13 @@ public struct ShelfFolder: Sendable {
         return one
       }
     }
+    if let cleanup = shelf.cleanup {
+      shelf.cleanup?.queues = cleanup.queues.map { one in
+        var one = one
+        one.picture = one.picture.flatMap { Self.isPlain($0) ? $0 : nil }
+        return one
+      }
+    }
     // A family of a later build is not one a widget can be set to here.
     shelf.collections.removeAll { if case .unknown = $0.family { true } else { false } }
     return .ready(shelf)
@@ -128,11 +135,12 @@ public struct ShelfFolder: Sendable {
     try write(JSONEncoder().encode(Dictionary(uniqueKeysWithValues: kept.map { ($0.key.identity, $0.value) })), Self.wishesName)
   }
 
-  /// A source the app prepares something for: a photo set, All Spaces (Space pulse's: every Space's facts), or a birthdays list.
+  /// A source the app prepares something for: a photo set, All Spaces (Space pulse's: every Space's facts), a birthdays list, or
+  /// Cleanup's figures.
   static func isWished(_ source: WidgetSource) -> Bool {
     if source.shelfKey != nil || source == .spaces { return true }
     if case .birthdays = source { return true }
-    return false
+    return source == .cleanup
   }
 
   public func wish(_ album: RemoteId, now: Int64, bounds: ShelfBounds = .standard) throws {

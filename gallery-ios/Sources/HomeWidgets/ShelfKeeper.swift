@@ -114,6 +114,9 @@ public protocol ShelfLibrary: Sendable {
   /// Everybody of a birthdays list (`birthdays` for the People list, `birthdays:space:<id>` for one Space's people) who has a birth
   /// date. Nil where no Birthdays widget is placed: nothing of it is written. By default nil.
   func birthdays(_ list: WidgetSource) async throws -> [ShelfBirthdayPerson]?
+  /// The Cleanup overview's figures, as its calls answer them now. Nil where no Cleanup widget is placed: nothing of it is
+  /// written. Throws where the server did not answer: what there was stays. By default nil.
+  func cleanup() async throws -> ShelfCleanupFound?
   /// Their face, decoded: the person's thumbnail, or for somebody of a Space the Space's, which asks for membership.
   func face(_ key: ShelfKey, side: Int) async throws -> CGImage
   /// Up to `count` photos at random: of the user's timeline, of its favorites, or of a collection.
@@ -136,6 +139,7 @@ extension ShelfLibrary {
   public func person(_ key: ShelfKey) async throws -> ShelfPerson? { nil }
   public func face(_ key: ShelfKey, side: Int) async throws -> CGImage { throw ShelfError.noFace }
   public func birthdays(_ list: WidgetSource) async throws -> [ShelfBirthdayPerson]? { nil }
+  public func cleanup() async throws -> ShelfCleanupFound? { nil }
 }
 
 /// What may be on a home screen, which anyone who picks up the phone sees: never a locked or hidden photo, nothing in the
@@ -197,10 +201,12 @@ public actor ShelfKeeper {
   public func isWaiting() -> Bool {
     guard let shelf = folder.shelf() else { return false }
     if wanted(shelf.collections).contains(where: { shelf[$0] == nil }) { return true }
-    // A Birthdays widget whose list is not written yet.
+    // A Birthdays widget whose list is not written yet, or a Cleanup widget without its figures.
     let at = now()
     return folder.wishes().contains { source, asked in
-      guard at - asked < bounds.wishAge, case let .birthdays(whose) = source else { return false }
+      guard at - asked < bounds.wishAge else { return false }
+      if source == .cleanup { return shelf.cleanup == nil }
+      guard case let .birthdays(whose) = source else { return false }
       switch whose {
       case nil, .favorites?: return shelf.birthdays[WidgetSource.birthdays(nil).identity] == nil
       case let .space(id)?: return shelf.collection(.space(id)) != nil && shelf.birthdays[source.identity] == nil
@@ -270,8 +276,68 @@ public actor ShelfKeeper {
     try await prepareMosaic(&shelf, wanted: wanted, library, before: before, epoch: epoch, bytes: &bytes)
     try await preparePeople(&shelf, wanted: wanted, library, before: before, epoch: epoch, bytes: &bytes)
     try await prepareBirthdays(&shelf, library, before: before, epoch: epoch, bytes: &bytes)
+    try await prepareCleanup(&shelf, library, before: before, epoch: epoch, bytes: &bytes)
     return Prepared(shelf: shelf, epoch: epoch)
   }
+
+  /// The Cleanup widget's: the overview's figures when the library fetches them (one is placed), in the order the widget shows
+  /// them, up to `bounds.cleanupQueues`, with the first photo of the first `bounds.cleanupPictures` as a picture where it may be
+  /// on a home screen (as a photo of all photos: the viewer's own still image, in the timeline). Figures the server did not answer
+  /// for stay as they were, with their time, so the widget says how old they are.
+  private func prepareCleanup(
+    _ shelf: inout Shelf, _ library: some ShelfLibrary, before: Shelf?, epoch: Int, bytes: inout Int
+  ) async throws {
+    try Task.checkCancellation()
+    let found: ShelfCleanupFound?
+    do {
+      found = try await library.cleanup()
+    } catch is CancellationError {
+      throw CancellationError()
+    } catch {
+      if var old = before?.cleanup {
+        for at in old.queues.indices where old.queues[at].picture.map(folder.has) != true { old.queues[at].picture = nil }
+        shelf.cleanup = old
+      }
+      return
+    }
+    guard let found else { return }
+    guard found.supported else {
+      shelf.cleanup = ShelfCleanup(fetchedAt: now(), supported: false)
+      return
+    }
+    let order = WidgetPlanner.cleanupShown(found.queues.map { ($0.id, $0.count, $0.bytes) })
+    let ranked = found.queues.sorted { a, b in
+      let (x, y) = (order.firstIndex(of: a.id) ?? Int.max, order.firstIndex(of: b.id) ?? Int.max)
+      return x != y ? x < y : a.id < b.id
+    }.prefix(bounds.cleanupQueues)
+    let covers = ranked.prefix(bounds.cleanupPictures).compactMap(\.cover)
+    let allowed = Dictionary(
+      try await library.recheck(.all, covers).filter { ShelfRules.allows($0, in: .all) }.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }
+    )
+    var queues: [ShelfCleanupQueue] = []
+    for (at, one) in ranked.enumerated() {
+      var queue = ShelfCleanupQueue(
+        id: String(one.id.prefix(bounds.nameLength)), count: one.count, bytes: one.bytes, analysing: one.analysing ? true : nil
+      )
+      if at < bounds.cleanupPictures, let cover = one.cover, let candidate = allowed[cover] {
+        do {
+          let (photo, size) = try await put(candidate, .all, library, epoch: epoch, budget: bounds.bytes - bytes, side: Self.cleanupSide)
+          queue.picture = photo.file
+          queue.photo = candidate.id
+          bytes += size
+        } catch is CancellationError {
+          throw CancellationError()
+        } catch Failure.cleared {
+          throw Failure.cleared
+        } catch {}
+      }
+      queues.append(queue)
+    }
+    shelf.cleanup = ShelfCleanup(fetchedAt: now(), bytes: found.queues.reduce(0) { $0 + max(0, $1.bytes) }, queues: queues)
+  }
+
+  /// A queue's picture fills a third of a medium widget.
+  static let cleanupSide = 300
 
   /// The Birthdays widget's: each list a placed widget reads (everyone's, for everyone and favourites; a Space's own, while the
   /// viewer is in it), when the library names it (one is placed). Up to `bounds.birthdays` people, the soonest by the local day
@@ -565,6 +631,15 @@ public actor ShelfKeeper {
         changed = true
       }
     }
+    // Cleanup's pictures, as photos of all photos.
+    if let cleanup = shelf.cleanup, !cleanup.photos.isEmpty {
+      let still = Set(try await library.recheck(.all, cleanup.photos).filter { ShelfRules.allows($0, in: .all) }.map(\.id))
+      let kept = cleanup.without(Set(cleanup.photos).subtracting(still))
+      if kept != cleanup {
+        shelf.cleanup = kept
+        changed = true
+      }
+    }
     for (name, set) in shelf.sets {
       guard let key = ShelfKey(name: name) else { continue }
       let still = Set(try await library.recheck(key, set.photos.map(\.id)).filter { ShelfRules.allows($0, in: key) }.map(\.id))
@@ -599,9 +674,9 @@ public actor ShelfKeeper {
 
   /// The picture, written now unless a clear came first, or as it already is. Its size counts against `budget`.
   private func put(
-    _ candidate: ShelfCandidate, _ key: ShelfKey, _ library: some ShelfLibrary, epoch: Int, budget: Int
+    _ candidate: ShelfCandidate, _ key: ShelfKey, _ library: some ShelfLibrary, epoch: Int, budget: Int, side: Int? = nil
   ) async throws -> (ShelfPhoto, Int) {
-    let name = Self.file(candidate)
+    let name = Self.file(candidate, side: side)
     let link = ShelfLink.of(candidate.id, memory: candidate.memory, in: key)
     func cut(_ text: String?) -> String? { text.map { String($0.prefix(bounds.nameLength)) } }
     let photo = ShelfPhoto(
@@ -609,7 +684,7 @@ public actor ShelfKeeper {
       ownerName: cut(candidate.ownerName), memory: candidate.memoryFacts
     )
     if folder.has(name) { return (photo, folder.size(name)) }
-    let image = try await library.picture(candidate, side: bounds.side)
+    let image = try await library.picture(candidate, side: side ?? bounds.side)
     guard let data = ShelfPictures.encode(image, bounds), data.count <= budget else { throw ShelfError.tooLarge }
     // Nothing waits between the check and the write: a clear runs before or after both.
     guard epoch == self.epoch else { throw Failure.cleared }
@@ -618,8 +693,9 @@ public actor ShelfKeeper {
   }
 
   /// Of the photo and its content, so that an edit is fetched again; nothing in it says whose it is.
-  static func file(_ candidate: ShelfCandidate) -> String {
-    let digest = SHA256.hash(data: Data("\(candidate.id) \(candidate.version)".utf8))
+  static func file(_ candidate: ShelfCandidate, side: Int? = nil) -> String {
+    // A smaller picture of the same photo is another file.
+    let digest = SHA256.hash(data: Data("\(candidate.id) \(candidate.version)\(side.map { " \($0)" } ?? "")".utf8))
     return digest.prefix(16).map { String(format: "%02x", $0) }.joined() + ".jpg"
   }
 }

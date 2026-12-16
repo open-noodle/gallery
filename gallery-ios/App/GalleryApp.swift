@@ -259,6 +259,7 @@ private struct ReadyView: View {
         Task { [core] in _ = await core.background.backUpNow() }
       }
     case .cleanup: main?.features.showCleanup()
+    case let .cleanupQueue(queue): main?.features.showCleanup(on: queue)
     case .search: main?.features.searchFromLink()
     case .spaces: main?.nav.showSpacesFromLink()
     // Only where the album has its activity on (e).

@@ -50,7 +50,10 @@ public enum DeepLinkParser {
     case "activity": return query["albumId"].flatMap { RemoteId($0) }.map { .albumActivity($0) }
     // The widgets' own (`specs/2026-12-15-native-widgets-design.md`, "Deep links").
     case "backup": return query["now"] == "1" ? .backUpNow : .backup
-    case "cleanup": return .cleanup
+    // On a queue where one is named that the overview has; any other opens Cleanup.
+    case "cleanup":
+      guard let queue = query["queue"].flatMap(CleanupQueue.init(rawValue:)), CleanupQueue.quickWins.contains(queue) else { return .cleanup }
+      return .cleanupQueue(queue)
     case "search": return .search
     case "spaces": return .spaces
     default: return nil

@@ -34,6 +34,7 @@ struct FixtureCoverageTests {
     Runner(file: "widgets/person.json", test: "WidgetFixtureTests", functions: ["person"], tags: []),
     Runner(file: "widgets/quick.json", test: "WidgetFixtureTests", functions: ["quick", "shortcuts"], tags: []),
     Runner(file: "widgets/birthdays.json", test: "WidgetFixtureTests", functions: ["birthdays"], tags: []),
+    Runner(file: "widgets/cleanup.json", test: "WidgetFixtureTests", functions: ["cleanup"], tags: []),
   ]
 
   /// Not run in Swift yet: the slice that will, and the tags it will have to handle. When it does, its line moves to
@@ -51,7 +52,6 @@ struct FixtureCoverageTests {
     "search_layout/search_layout.json": Pending(slice: "Android fixtures in Swift (search)", tags: []),
     "search_scope/search_scope.json": Pending(slice: "Android fixtures in Swift (search)", tags: []),
     "search_typing/search_typing.json": Pending(slice: "Android fixtures in Swift (search)", tags: []),
-    "widgets/cleanup.json": Pending(slice: "B2 iOS cleanup", tags: []),
   ]
 
   /// Run by a test of another module: its file or folder, the test, and the tags that test handles.

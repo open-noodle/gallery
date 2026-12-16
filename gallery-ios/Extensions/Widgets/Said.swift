@@ -1,3 +1,4 @@
+import CoreModel
 import Foundation
 import GalleryStrings
 import HomeWidgets
@@ -82,6 +83,7 @@ enum Said {
         let date = Date(timeIntervalSince1970: Double(at) / 1000)
         return .text(date.formatted(Date.FormatStyle(locale: Shelves.locale, calendar: calendar).weekday(.wide)))
       case let .date(at): return .text(Self.date(at))
+      case let .bytes(n): return .text(formatBytes(n))
       }
     }
     return (strings.text(key, arguments), time, day)

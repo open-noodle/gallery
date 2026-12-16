@@ -82,17 +82,6 @@ public struct AccountFacts: Hashable, Codable, Sendable {
   }
 }
 
-/// As the server writes sizes (`bytes_units.dart`), so a quota reads like the disk.
-public func formatBytes(_ bytes: Int64) -> String {
-  let units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"]
-  var value = Double(bytes), unit = 0
-  while value >= 1024, unit < units.count - 1 {
-    value /= 1024
-    unit += 1
-  }
-  return String(format: unit == 0 ? "%.0f %@" : "%.1f %@", locale: Locale(identifier: "en_US_POSIX"), value, units[unit])
-}
-
 /// The profile picture's file, and of which version it is.
 public struct AccountPicture: Hashable, Codable, Sendable {
   public let version: String

@@ -48,6 +48,8 @@ final class HomeScreenWidgets: Sendable {
   private let refreshSpaces: @Sendable () async -> Void
   /// Every change to the Spaces as the app shows them, the server's words included.
   private let spaceChanges: @Sendable () -> AsyncStream<SpacesState>
+  /// Whether the server has cleanup, as the overview's probe reads it from the server's version.
+  private let cleanupKind: @Sendable () -> CleanupServerKind
   private let state: Mutex<State>
   /// New photos at most this often while the library changes; a refresh run brings new ones anyway.
   static let fresh: Int64 = 30 * 60_000
@@ -59,8 +61,10 @@ final class HomeScreenWidgets: Sendable {
   init(
     _ keeper: ShelfKeeper, _ db: CoreDatabase, _ sessions: SessionManager, _ memories: any Memories, _ loader: ImageLoader,
     transport: @escaping @Sendable (Session) -> any HTTPTransport, strings: Strings, log: FileLog,
-    refreshSpaces: @escaping @Sendable () async -> Void = {}, spaceChanges: @escaping @Sendable () -> AsyncStream<SpacesState> = { AsyncStream { $0.finish() } }
+    refreshSpaces: @escaping @Sendable () async -> Void = {}, spaceChanges: @escaping @Sendable () -> AsyncStream<SpacesState> = { AsyncStream { $0.finish() } },
+    cleanupKind: @escaping @Sendable () -> CleanupServerKind = { .unknown }
   ) {
+    self.cleanupKind = cleanupKind
     self.refreshSpaces = refreshSpaces
     self.spaceChanges = spaceChanges
     self.keeper = keeper
@@ -234,6 +238,8 @@ final class HomeScreenWidgets: Sendable {
     if !kinds.isDisjoint(with: [WidgetKinds.random, WidgetKinds.person]), await fetchSpacePeoplesPhotos() { fetched = true }
     // Birthdays are the People list's, asked again at each run while a Birthdays widget is placed (the write asks it).
     if kinds.contains(WidgetKinds.birthdays) { fetched = true }
+    // Cleanup's figures are the overview's calls, made at each run while a Cleanup widget is placed (the write makes them).
+    if kinds.contains(WidgetKinds.cleanup) { fetched = true }
     let due = await isDue()
     if fetched || due { await refresh() } else { await check(force: true) }
   }
@@ -389,7 +395,7 @@ final class HomeScreenWidgets: Sendable {
     if backup != nil { backup?.lastUploadAt = await lastUpload?(session.account) }
     let library = ShelfSource(
       session, photos, memories, loader, strings, listed: listed, backup: backup, kinds: await placedKinds(),
-      people: PeopleCalls(ApiCaller(transport(session)))
+      people: PeopleCalls(ApiCaller(transport(session))), cleanup: CleanupCalls(ApiCaller(transport(session))), cleanupKind: cleanupKind
     )
     let before = keeper.folder.shelf()
     do {
@@ -442,12 +448,18 @@ private final class ShelfSource: ShelfLibrary {
   private let faceVersions = Mutex<[String: Int64]>([:])
   /// The server's people, for the Birthdays widget's lists; nil where none is asked (a sweep).
   private let people: (any PeopleServer)?
+  /// Cleanup's calls, for the Cleanup widget's figures; nil where none is asked (a sweep).
+  private let cleanupCalls: CleanupCalls?
+  private let cleanupKind: @Sendable () -> CleanupServerKind
 
   init(
     _ session: Session, _ photos: DatabaseWidgetPhotos, _ memories: any Memories, _ loader: ImageLoader, _ strings: Strings,
-    listed: [String: [RemoteId]] = [:], backup: ShelfBackup? = nil, kinds: Set<String> = [], people: (any PeopleServer)? = nil
+    listed: [String: [RemoteId]] = [:], backup: ShelfBackup? = nil, kinds: Set<String> = [], people: (any PeopleServer)? = nil,
+    cleanup: CleanupCalls? = nil, cleanupKind: @escaping @Sendable () -> CleanupServerKind = { .unknown }
   ) {
     self.people = people
+    cleanupCalls = cleanup
+    self.cleanupKind = cleanupKind
     self.listed = listed
     self.kinds = kinds
     backupNow = backup
@@ -569,6 +581,12 @@ private final class ShelfSource: ShelfLibrary {
       )
       return ShelfBirthdayPerson(birthday: birthday, faceVersion: version)
     }
+  }
+
+  /// The Cleanup overview's figures, while a Cleanup widget is placed: its calls, without filters (`OverviewModel.loadRest`).
+  func cleanup() async throws -> ShelfCleanupFound? {
+    guard kinds.contains(WidgetKinds.cleanup), let calls = cleanupCalls else { return nil }
+    return try await ShelfCleanupFetch.fetch(kind: cleanupKind(), count: { try await calls.count($0) }, cover: { try await calls.cover($0) })
   }
 
   /// The server's `updatedAt` in epoch milliseconds, the face's version; 0 where it says none.
