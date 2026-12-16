@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -106,6 +107,8 @@ internal class CollectionsEdit(
   val toast: (String, () -> Unit) -> Unit,
   /** What the size label says while a handle is dragged; null once it is let go. */
   val onSizing: (String?) -> Unit = {},
+  /** Where the page shows its content, in the window: a widget carried near its edges scrolls it. */
+  val viewport: Rect = Rect.Zero,
 )
 
 /**
@@ -135,6 +138,7 @@ internal fun EditableCollectionsGrid(
   gestures.gap = CollectionsGridNumbers.GAP
   with(density) { gestures.spacing = GridSpacing(cell.toPx().toDouble(), spacing.gap.toPx().toDouble(), 0.0, spacing.lead.toPx().toDouble(), spacing.inset.toPx().toDouble()) }
   gestures.scroll = edit.list
+  gestures.viewport = edit.viewport
   gestures.dropped = { order -> editor.arrange(order) }
   gestures.resized = { id, size -> editor.resize(id, size) }
   gestures.stepped = { id -> editor.stepSize(id) }

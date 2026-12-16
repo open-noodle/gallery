@@ -869,6 +869,32 @@ class LibraryPageTest {
     compose.onNodeWithTag("widget-menu").assertDoesNotExist()
   }
 
+  /** Given edit mode, when People is lifted and held still in the middle of the page, then the page does not scroll by itself. */
+  @Test
+  fun `a widget lifted and held mid-page leaves the page where it is`() {
+    everything()
+    // Tall enough that People is in the middle of the page without scrolling.
+    show(DpSize(412.dp, 1300.dp))
+    compose.onNodeWithTag("collections-people").performTouchInput { longClick() }
+    compose.onNodeWithTag("menu-edit").performClick()
+    compose.waitForIdle()
+    val people = compose.onNodeWithTag("collections-people").getBoundsInRoot()
+    val window = compose.onNodeWithTag("library").getBoundsInRoot()
+    assertTrue("mid-page: $people $window", people.top > window.top + 150.dp && people.bottom < window.bottom - 150.dp)
+    val before = compose.onNodeWithTag("collections-places").getBoundsInRoot().top
+    val at = androidx.compose.ui.geometry.Offset(((people.left + people.right) / 2).value, ((people.top + people.bottom) / 2).value)
+    compose.mainClock.autoAdvance = false
+    val root = compose.onAllNodes(androidx.compose.ui.test.isRoot()).onFirst()
+    root.performTouchInput { down(at) }
+    compose.mainClock.advanceTimeBy(1_000)
+    compose.onNodeWithTag("collections-gap").assertExists()
+    assertEquals(before, compose.onNodeWithTag("collections-places").getBoundsInRoot().top)
+    root.performTouchInput { up() }
+    compose.mainClock.advanceTimeBy(1_000)
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+  }
+
   /** Holds [tag] 250 ms, carries it to just below [below], checks it is lifted and no menu is open, and lets go. */
   private fun carry(tag: String, below: String) {
     val from = compose.onNodeWithTag(tag).getBoundsInRoot()

@@ -57,6 +57,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -174,6 +177,8 @@ fun LibraryPage(host: TabHost, model: LibraryModel, pictures: LibraryPictures, s
       }
     }
     var sizing by remember { mutableStateOf<String?>(null) }
+    // Where the page shows its content, in the window: a widget carried near its top or bottom edge scrolls the page.
+    var viewport by remember { mutableStateOf(Rect.Zero) }
     var adding by rememberSaveable { mutableStateOf(false) }
     val haptics = LocalHaptics.current
     val edit = CollectionsEdit(
@@ -185,10 +190,15 @@ fun LibraryPage(host: TabHost, model: LibraryModel, pictures: LibraryPictures, s
         }
       },
       onSizing = { sizing = it },
+      viewport = viewport,
     )
     OnBack(BackLayer.Editing, editing) { editing = false }
     LazyColumn(
-      Modifier.fillMaxSize().foldsDock(host.dock, list).testTag("library"), list, horizontalAlignment = Alignment.CenterHorizontally,
+      Modifier.fillMaxSize().onGloballyPositioned {
+        val b = it.boundsInRoot()
+        // Below the header and above the dock, which the content scrolls under.
+        viewport = with(density) { Rect(b.left, b.top + host.room.top.toPx(), b.right, b.bottom - host.room.bottom.toPx()) }
+      }.foldsDock(host.dock, list).testTag("library"), list, horizontalAlignment = Alignment.CenterHorizontally,
     ) {
       item("top") { Spacer(Modifier.height(host.room.top)) }
       item("grid") {
