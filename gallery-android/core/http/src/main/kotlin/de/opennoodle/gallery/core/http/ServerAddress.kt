@@ -5,15 +5,30 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.net.IDN
 import java.net.InetAddress
 
-/** A server address as a user types it. `https` when no scheme is given; the host in its ASCII form. */
-data class ServerAddress(val url: HttpUrl) {
+/**
+ * A server address as a user types it. `https` when no scheme is given, and then plain http after it: a server on a home
+ * network often has no certificate, and the warning before credentials says what that means. The host in its ASCII form.
+ */
+data class ServerAddress(
+  val url: HttpUrl,
+  /**
+   * The same address over plain http, tried when [url] cannot be reached or fails its handshake. Only where no scheme was
+   * typed, and never with a user name or password: those were typed for the encrypted address.
+   */
+  val withoutTls: HttpUrl? = null,
+) {
   companion object {
     fun parse(text: String): ServerAddress? {
       val trimmed = text.trim()
       if (trimmed.isEmpty()) return null
-      val url = (if ("://" in trimmed) trimmed else "https://$trimmed").trimEnd('/').toHttpUrlOrNull() ?: return null
-      return ServerAddress(url.newBuilder().query(null).fragment(null).build())
+      val hasScheme = "://" in trimmed
+      val url = parsed(if (hasScheme) trimmed else "https://$trimmed") ?: return null
+      if (hasScheme || url.username.isNotEmpty() || url.password.isNotEmpty()) return ServerAddress(url)
+      // A port that was not typed is each scheme's own.
+      return ServerAddress(url, parsed("http://$trimmed"))
     }
+
+    private fun parsed(text: String) = text.trimEnd('/').toHttpUrlOrNull()?.newBuilder()?.query(null)?.fragment(null)?.build()
   }
 }
 

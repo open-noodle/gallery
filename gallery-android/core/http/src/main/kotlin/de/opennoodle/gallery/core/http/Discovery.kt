@@ -39,9 +39,21 @@ class Discovery(
 ) {
   private val client = base.newBuilder().callTimeout(Duration.ofMillis(waits.discovery)).build()
 
+  /**
+   * Typed without a scheme, an address that https cannot reach, or whose handshake fails, is tried over plain http: what
+   * answers there is found as plain http, and the sign-in form warns before anything secret goes to it.
+   */
   suspend fun resolve(address: ServerAddress): Discovered {
-    val first = find(address.url)
-    return if (first is Moved) find(address.url.upgraded()).settled() else first.settled()
+    val found = search(address.url)
+    val plain = address.withoutTls ?: return found
+    if (found != Discovered.Handshake && found != Discovered.Unreachable) return found
+    val there = search(plain)
+    return if (there is Discovered.Found || there is Discovered.Elsewhere) there else found
+  }
+
+  private suspend fun search(url: HttpUrl): Discovered {
+    val first = find(url)
+    return if (first is Moved) find(url.upgraded()).settled() else first.settled()
   }
 
   private object Moved

@@ -20,6 +20,20 @@ class ServerAddressTest {
   }
 
   @Test
+  fun `without a scheme, plain http is the second try, on its own port`() {
+    fun plain(text: String) = ServerAddress.parse(text)?.withoutTls?.toString()
+    assertEquals("http://192.168.1.1:2283/", plain("192.168.1.1:2283"))
+    assertEquals("http://192.168.1.1/", plain("192.168.1.1"))
+    assertEquals("443 not typed is 80", "http://nas.lan/photos", plain("nas.lan/photos/"))
+    assertEquals("a typed port is kept", "http://nas.lan:443/", plain("nas.lan:443"))
+    assertEquals("query and fragment go", "http://nas.lan/x", plain("nas.lan/x?y=1#z"))
+    assertNull("a typed scheme is the only one", plain("http://nas.lan"))
+    assertNull("a typed scheme is the only one", plain("https://nas.lan"))
+    assertNull("a password typed is for https only", plain("me:pw@nas.lan"))
+    assertNull("a user name typed is for https only", plain("me@nas.lan"))
+  }
+
+  @Test
   fun `what cannot be a server is refused`() {
     for (text in listOf("", "   ", "ftp://demo.immich.app", "https://", "not a url", "http://:80")) assertNull(text, parsed(text))
   }
