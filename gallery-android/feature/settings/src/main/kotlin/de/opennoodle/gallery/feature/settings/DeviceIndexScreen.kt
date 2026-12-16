@@ -1,5 +1,10 @@
 package de.opennoodle.gallery.feature.settings
 
+import de.opennoodle.gallery.ui.design.components.Confirm
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -115,10 +120,20 @@ fun DeviceIndexScreen(
 ) {
   // Also where photos are picked again under partial access.
   val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onRefresh() }
+  // What is read and why, before Android asks: Google Play's prominent disclosure.
+  var disclosing by rememberSaveable { mutableStateOf(false) }
+  if (disclosing) Confirm(
+    tr(S.backup_intro_photos), tr(S.backup_intro_photos_text), tr(S.grant_permission),
+    onConfirm = {
+      disclosing = false
+      ask.launch(permissions.toTypedArray())
+    },
+    onDismiss = { disclosing = false },
+  )
   LargePage(tr(S.on_this_device), onBack, modifier) {
     Column(Modifier.padding(top = largePageTop()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
       FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-        QuietButton(tr(S.grant_permission), "grant") { ask.launch(permissions.toTypedArray()) }
+        QuietButton(tr(S.grant_permission), "grant") { disclosing = true }
         QuietButton(tr(S.refresh), "refresh", onClick = onRefresh)
         QuietButton(tr(S.retry), "retry", onClick = onRetry)
         QuietButton(tr(S.backup), "now", onClick = onBackUpNow)
