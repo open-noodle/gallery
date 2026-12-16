@@ -9,10 +9,12 @@ void main() {
       'Noodle Gallery uses your precise current location to center the map and show photos and videos from your current area. Your precise device location is not stored or shared. Do you want to allow location access now?';
   const englishMapServiceDisclosure =
       'Noodle Gallery uses your precise current location to center the map and show photos and videos from your current area. Location services must be enabled before Noodle Gallery can access this location. Your precise device location is not stored or shared. Do you want to open location settings now?';
+  // The wording Google Play's review asks for: what is collected, for which feature, and, for background
+  // location, that it continues "even when the app is closed or not in use". Play review rejected the earlier wording (2026-04, 2026-12).
   const englishForegroundDisclosure =
-      'Android requires precise location permission so Noodle Gallery can read the current Wi-Fi network name for automatic server switching. The Wi-Fi network name is saved on this device for matching, and your precise device location is not stored or shared.';
+      'Noodle Gallery collects location data to enable automatic server switching. Android gives apps the name of your Wi-Fi network only with location access, and Noodle Gallery uses that name to connect to your server\'s local address when you are on the Wi-Fi network you set up. If you also allow background location, this continues even when the app is closed or not in use. The Wi-Fi network name is saved only on this device. Your location is not stored, sent to your server or shared.';
   const englishBackgroundDisclosure =
-      'Noodle Gallery uses background location permission so it can keep reading the Wi-Fi network name while automatic server switching runs. The Wi-Fi network name is saved on this device for matching. Your precise device location is not stored or shared.';
+      'Noodle Gallery collects location data to enable automatic server switching even when the app is closed or not in use, for example while your photos back up in the background. It reads only the name of your Wi-Fi network, to choose your server\'s local address. The Wi-Fi network name is saved only on this device. Your location is not stored, sent to your server or shared.';
 
   Map<String, dynamic> loadTranslations(String path) {
     final file = File(path);
@@ -61,11 +63,11 @@ void main() {
     if (translations case {'location_permission_content': final String foreground}) {
       expectBranding(source, foreground);
       if (isEnglishSource(source)) {
-        expect(foreground, contains('precise location'), reason: source);
-        expect(foreground, contains('Wi-Fi network name'), reason: source);
-        expect(foreground, contains('saved on this device for matching'), reason: source);
-        expect(foreground, contains('automatic server switching'), reason: source);
-        expect(foreground, contains('precise device location is not stored or shared'), reason: source);
+        expect(foreground, startsWith('Noodle Gallery collects location data to enable automatic server switching'), reason: source);
+        expect(foreground, contains('Wi-Fi network'), reason: source);
+        expect(foreground, contains('even when the app is closed or not in use'), reason: source);
+        expect(foreground, contains('saved only on this device'), reason: source);
+        expect(foreground, contains('Your location is not stored, sent to your server or shared'), reason: source);
       } else {
         expect(foreground, isNot(englishForegroundDisclosure), reason: source);
       }
@@ -74,11 +76,16 @@ void main() {
     if (translations case {'background_location_permission_content': final String background}) {
       expectBranding(source, background);
       if (isEnglishSource(source)) {
-        expect(background, contains('background location'), reason: source);
-        expect(background, contains('Wi-Fi network name'), reason: source);
-        expect(background, contains('saved on this device for matching'), reason: source);
-        expect(background, contains('automatic server switching'), reason: source);
-        expect(background, contains('precise device location is not stored or shared'), reason: source);
+        expect(
+          background,
+          startsWith(
+            'Noodle Gallery collects location data to enable automatic server switching even when the app is closed or not in use',
+          ),
+          reason: source,
+        );
+        expect(background, contains('Wi-Fi network'), reason: source);
+        expect(background, contains('saved only on this device'), reason: source);
+        expect(background, contains('Your location is not stored, sent to your server or shared'), reason: source);
       } else {
         expect(background, isNot(englishBackgroundDisclosure), reason: source);
       }
