@@ -149,7 +149,7 @@ fun rememberLocating(whereabouts: Whereabouts, wasAsked: () -> Boolean, onAsked:
   val close = { locating.step = LocateStep.Nothing }
   when (locating.step) {
     LocateStep.TurnOn -> Confirm(
-      tr(S.map_location_service_disabled_title), tr(S.map_location_service_disabled_content), tr(S.yes),
+      tr(S.map_location_disclosure_title), "${tr(S.map_location_disclosure_content)}\n\n${tr(S.map_location_disclosure_services_off)}", tr(S.map_location_open_settings),
       onConfirm = {
         close()
         context.open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
@@ -157,7 +157,10 @@ fun rememberLocating(whereabouts: Whereabouts, wasAsked: () -> Boolean, onAsked:
       onDismiss = close,
     )
     LocateStep.ExplainAndAsk, LocateStep.ExplainAndOpenSettings -> Confirm(
-      tr(S.map_no_location_permission_title), tr(S.map_no_location_permission_content), tr(S.yes),
+      // Google Play's prominent disclosure: what is collected, for which feature, that the map never uses it in the background, what
+      // becomes of it, and the app's one background use, before Android asks.
+      tr(S.map_location_disclosure_title), "${tr(S.map_location_disclosure_content)}\n\n${tr(S.map_location_disclosure_background)}",
+      tr(if (locating.step == LocateStep.ExplainAndAsk) S.map_location_allow else S.map_location_open_settings),
       onConfirm = {
         if (locating.step == LocateStep.ExplainAndAsk) {
           close()

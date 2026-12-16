@@ -79,12 +79,15 @@ public struct MapPage: View {
     }
     .alert(alertTitle, isPresented: Binding { asking != nil && asking != .ask } set: { if !$0 { asking = nil } }) {
       Button(strings(S.cancel), role: .cancel) { asking = nil }
-      Button(strings(S.yes)) {
+      Button(strings(S.map_location_open_settings)) {
         asking = nil
         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
       }
     } message: {
-      Text(asking == .turnOn ? strings(S.map_location_service_disabled_content) : strings(S.map_no_location_permission_content))
+      // As on Android, without its background paragraph: iOS never gives this app the location in the background.
+      Text(asking == .turnOn
+        ? strings(S.map_location_disclosure_content) + "\n\n" + strings(S.map_location_disclosure_services_off)
+        : strings(S.map_location_disclosure_content))
     }
     .onAppear {
       if voiceOver { model.showsList = true }
@@ -95,7 +98,7 @@ public struct MapPage: View {
   }
 
   private var alertTitle: String {
-    asking == .turnOn ? strings(S.map_location_service_disabled_title) : strings(S.map_no_location_permission_title)
+    strings(S.map_location_disclosure_title)
   }
 
   // MARK: the map
