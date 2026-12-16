@@ -93,6 +93,7 @@ struct MemoriesModelTests {
     await model.follow(memory(4).id)
     #expect(model.open?.play.memories.map(\.id) == [memory(4).id])
     model.closed()
+    source.lane.set([])
     await model.follow(nil)
     #expect(model.open == nil && said().last == "No memories yet.")
     source.lane.set([memory(1), memory(2)])
@@ -101,6 +102,17 @@ struct MemoriesModelTests {
     await until { model.lane.count == 2 }
     await model.follow(nil)
     #expect(model.open?.play.memories.count == 2)
+  }
+
+  /// A cold launch from a shortcut or a control (On this day): the link to today's lane comes before the lane is known, and
+  /// waits for it rather than saying there is none.
+  @Test func aLinkToTodayWaitsForTheLaneToBeKnown() async {
+    let (model, said) = make()
+    let follow = Task { await model.follow(nil) }
+    try? await Task.sleep(for: .milliseconds(50))
+    source.lane.set([memory(1), memory(2)])
+    await follow.value
+    #expect(model.open?.play.memories.count == 2 && said().isEmpty)
   }
 
   /// #1047: `view_in_timeline_destination.dart`.
