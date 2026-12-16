@@ -8,12 +8,16 @@ import Foundation
 public enum TileFit {
   /// How many items each row holds, for `count` items in at most `maxColumns` × `maxRows` places across `width` × `height`
   /// with `gap` between. `aspect` is the width over height the items look best at. Kept (`stretch` false), as faces are: the
-  /// arrangement whose places hold the largest item of that shape; a tie goes to fewer empty places, then to fewer columns.
+  /// arrangement whose places hold the largest item of that shape, no larger than `largest` (nil: no cap), the largest an item is
+  /// drawn, as a width at that shape; a tie goes to fewer empty places, then to fewer columns. So where several arrangements
+  /// draw every item at its largest, the one with fewer columns and more rows fills the card, rather than one row over an empty
+  /// band (more rows of items at their largest also leave the least height unused, so no further rule is needed).
   /// Stretched, as covers are: a short last row's items share its whole width, and the arrangement whose worst place is
   /// closest to that shape, so one cover stretched across a row is never averaged away by good ones (four on a wide card
   /// are two and two, not three and one); a tie goes to the closer places on average, then to fewer columns.
   public static func rows(
-    count: Int, maxColumns: Int, maxRows: Int, width: Double, height: Double, gap: Double, aspect: Double, stretch: Bool
+    count: Int, maxColumns: Int, maxRows: Int, width: Double, height: Double, gap: Double, aspect: Double, stretch: Bool,
+    largest: Double? = nil
   ) -> [Int] {
     let n = min(count, maxColumns * maxRows)
     guard n > 0, maxColumns > 0, maxRows > 0 else { return [] }
@@ -34,8 +38,8 @@ public enum TileFit {
         let off = rows.flatMap { k in Array(repeating: abs(log(w(k) / h / aspect)), count: k) }
         score = [off.max() ?? 0, off.reduce(0, +) / Double(n)]
       } else {
-        // The largest item of its shape a place holds, and how many places are left empty.
-        score = [-min(w(across), h * aspect), Double(across * lines - n)]
+        // The largest item of its shape a place holds, never more than an item is drawn at, and how many places are left empty.
+        score = [-min(w(across), h * aspect, largest ?? .infinity), Double(across * lines - n)]
       }
       // Columns rise through the loop, so only a strictly better arrangement replaces one with fewer.
       if let b = best, !better(score, b.score) { continue }

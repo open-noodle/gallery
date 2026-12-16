@@ -53,4 +53,33 @@ struct TileFitTests {
     #expect(fit(20, columns: 3, rows: 2, aspect: 4.0 / 3, stretch: true) == [3, 3])
     #expect(fit(0, columns: 3, rows: 2, aspect: 4.0 / 3, stretch: true) == [])
   }
+
+  /// Given four faces on a wide, tall card where a face reaches its largest (160 points and its name: 145.6 at 0.8) in one row
+  /// or in two, then two by two: past its largest a face grows no more, so the single row only leaves the card empty below.
+  /// Without the cap the single row's taller places win.
+  @Test func facesAtTheirLargestShareTheCardInRows() {
+    #expect(
+      TileFit.rows(
+        count: 4, maxColumns: 4, maxRows: 2, width: 996, height: 412, gap: 12, aspect: 0.8, stretch: false, largest: 145.6)
+        == [2, 2])
+    #expect(TileFit.rows(count: 4, maxColumns: 4, maxRows: 2, width: 996, height: 412, gap: 12, aspect: 0.8, stretch: false) == [4])
+  }
+
+  /// Given four faces on the iPad's large People card (about 493 by 218 points), then one row: no face reaches its largest,
+  /// and a row's faces (about 106 points) are larger than two rows' (about 81).
+  @Test func facesShortOfTheirLargestKeepTheLargerRow() {
+    #expect(
+      TileFit.rows(
+        count: 4, maxColumns: 4, maxRows: 2, width: 493.5, height: 218.5, gap: 12, aspect: 0.8, stretch: false, largest: 145.6)
+        == [4])
+  }
+
+  /// Given three faces on the phone's extra large People card (about 366 by 615 points), where every arrangement draws them at
+  /// their largest, then one above another: no empty place, and the card's height filled.
+  @Test func threeFacesAtTheirLargestLeaveNoPlaceEmpty() {
+    #expect(
+      TileFit.rows(
+        count: 3, maxColumns: 3, maxRows: 4, width: 366, height: 614.7, gap: 12, aspect: 0.8, stretch: false, largest: 145.6)
+        == [1, 1, 1])
+  }
 }

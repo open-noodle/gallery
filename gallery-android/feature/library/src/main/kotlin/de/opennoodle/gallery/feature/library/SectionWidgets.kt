@@ -57,8 +57,11 @@ import kotlinx.coroutines.flow.Flow
 /** One thing a section widget shows: drawn by [draw] in the place it gets, opened by [onOpen], said by TalkBack as [said]. */
 class WidgetItem(val key: Any, val tag: String, val said: String, val onOpen: () -> Unit, val draw: @Composable (Modifier) -> Unit)
 
-/** How a section's items share its widget at one size: at most [columns] × [rows], each best at [aspect]; covers [stretch], faces not. */
-data class TileShape(val columns: Int, val rows: Int, val aspect: Double, val stretch: Boolean)
+/**
+ * How a section's items share its widget at one size: at most [columns] × [rows], each best at [aspect]; covers [stretch], faces not.
+ * [largest]: the largest a kept item is drawn, as a width at [aspect] (null: no cap; `TileFit`).
+ */
+data class TileShape(val columns: Int, val rows: Int, val aspect: Double, val stretch: Boolean, val largest: Double? = null)
 
 /** The space between a widget's items. */
 private val ITEM_GAP = 12.dp
@@ -78,12 +81,13 @@ fun SectionFrame(title: String, tag: String, onAll: (() -> Unit)?, heading: (@Co
 
 /**
  * [count] items in the rows [shape] fits them to in the place given (`TileFit`), [gap] apart: [item] draws the item of an index in its
- * place. Kept shapes stand in places as wide as the fullest row's; stretched ones share their row.
+ * place. Kept shapes stand in places as wide as the fullest row's, centred in them, so that a row with room to spare above and below
+ * sits in the middle of the card rather than at its top; stretched ones share their row.
  */
 @Composable
 fun FittedRows(count: Int, shape: TileShape, gap: androidx.compose.ui.unit.Dp = ITEM_GAP, item: @Composable (Int, Modifier) -> Unit) {
   BoxWithConstraints(Modifier.fillMaxSize()) {
-    val rows = TileFit.rows(count, shape.columns, shape.rows, maxWidth.value.toDouble(), maxHeight.value.toDouble(), gap.value.toDouble(), shape.aspect, shape.stretch)
+    val rows = TileFit.rows(count, shape.columns, shape.rows, maxWidth.value.toDouble(), maxHeight.value.toDouble(), gap.value.toDouble(), shape.aspect, shape.stretch, shape.largest)
     val across = rows.maxOrNull() ?: 1
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(gap)) {
       var at = 0
@@ -92,7 +96,7 @@ fun FittedRows(count: Int, shape: TileShape, gap: androidx.compose.ui.unit.Dp = 
         at += k
         Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(gap)) {
           for (i in first until first + k) {
-            Box(Modifier.weight(1f).fillMaxHeight(), Alignment.TopCenter) {
+            Box(Modifier.weight(1f).fillMaxHeight(), Alignment.Center) {
               item(i, if (shape.stretch) Modifier.fillMaxSize() else Modifier.aspectRatio(shape.aspect.toFloat(), matchHeightConstraintsFirst = true))
             }
           }
@@ -152,12 +156,18 @@ object WidgetShapes {
     else -> TileShape(1, 3, 1.9, true)
   }
 
-  /** A few faces small (2×1), more large (4×2), up to 12 big ones extra large (3×4). */
+  /** A few faces small (2×1), more large (4×2), up to 12 big ones extra large (3×4); none past its largest (`PersonInPlace`). */
   fun people(size: WidgetSize) = when (size) {
-    WidgetSize.Small -> TileShape(2, 1, .8, false)
-    WidgetSize.Large -> TileShape(4, 2, .8, false)
-    else -> TileShape(3, 4, .8, false)
+    WidgetSize.Small -> TileShape(2, 1, .8, false, PERSON_LARGEST)
+    WidgetSize.Large -> TileShape(4, 2, .8, false, PERSON_LARGEST)
+    else -> TileShape(3, 4, .8, false, PERSON_LARGEST)
   }
+
+  /**
+   * A face at its largest with its name (`PersonInPlace`: 160, and 24 under it) as the width of a place of 0.8, the width `TileFit`
+   * compares: past it, a place draws the face no larger.
+   */
+  const val PERSON_LARGEST = (160.0 + 24.0) * .8
 
   /** One card small, three large, a 2×2 extra large: the lane's cards (154 wide over 204 of picture) filling the place, 10 apart. */
   fun memories(size: WidgetSize) = when (size) {

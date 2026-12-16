@@ -3224,6 +3224,102 @@
           }
         }
       ]
+    },
+    {
+      "id": "gallery-ios/Tests/UITimelineTests/TileFitTests.swift > facesAtTheirLargestShareTheCardInRows",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 4,
+            "columns": 4,
+            "rows": 2,
+            "width": 996,
+            "height": 412,
+            "gap": 12,
+            "aspect": 0.8,
+            "stretch": false,
+            "largest": 145.6
+          },
+          "expected": {
+            "rows": [
+              2,
+              2
+            ]
+          }
+        },
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 4,
+            "columns": 4,
+            "rows": 2,
+            "width": 996,
+            "height": 412,
+            "gap": 12,
+            "aspect": 0.8,
+            "stretch": false
+          },
+          "expected": {
+            "rows": [
+              4
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/UITimelineTests/TileFitTests.swift > facesShortOfTheirLargestKeepTheLargerRow",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 4,
+            "columns": 4,
+            "rows": 2,
+            "width": 493.5,
+            "height": 218.5,
+            "gap": 12,
+            "aspect": 0.8,
+            "stretch": false,
+            "largest": 145.6
+          },
+          "expected": {
+            "rows": [
+              4
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "gallery-ios/Tests/UITimelineTests/TileFitTests.swift > threeFacesAtTheirLargestLeaveNoPlaceEmpty",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 3,
+            "columns": 3,
+            "rows": 4,
+            "width": 366,
+            "height": 614.7,
+            "gap": 12,
+            "aspect": 0.8,
+            "stretch": false,
+            "largest": 145.6
+          },
+          "expected": {
+            "rows": [
+              1,
+              1,
+              1
+            ]
+          }
+        }
+      ]
     }
   ]
 }

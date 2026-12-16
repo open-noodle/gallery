@@ -456,6 +456,16 @@ public struct PeopleWidget: View {
   /// The name under a face, and the space between them (`FaceCell`).
   static let words: CGFloat = 22
 
+  /// The largest a face is drawn: one person is not a poster.
+  static let largestFace: CGFloat = 160
+
+  /// The shape a face and its name look best in, width over height.
+  static let aspect = 0.8
+
+  /// A face at its largest with its name, as the width of a place of `aspect` (`TileFit` compares widths): past it, a place
+  /// draws the face no larger.
+  static let largest = Double(largestFace + words) * aspect
+
   public var body: some View {
     let fit = Self.fit(size)
     let people = Array(model.list.people.prefix(fit.most))
@@ -463,9 +473,12 @@ public struct PeopleWidget: View {
       if people.isEmpty {
         SectionEmpty("person.crop.circle")
       } else {
-        WidgetTiles(count: people.count, columns: fit.columns, rows: fit.rows, spacing: 12, aspect: 0.8, stretch: false) { i, place in
-          // At least the shelf's face, where it fits; no larger than a face reads well: one person is not a poster.
-          let side = max(0, min(place.width - 8, place.height - Self.words, 160))
+        WidgetTiles(
+          count: people.count, columns: fit.columns, rows: fit.rows, spacing: 12, aspect: Self.aspect, stretch: false,
+          largest: Self.largest
+        ) { i, place in
+          // At least the shelf's face, where it fits; no larger than a face reads well.
+          let side = max(0, min(place.width - 8, place.height - Self.words, Self.largestFace))
           face(people[i], side: side)
         }
       }
@@ -478,7 +491,8 @@ public struct PeopleWidget: View {
   private func face(_ person: Person, side: CGFloat) -> some View {
     Button { model.book.hooks.open?(person.ref) } label: {
       FaceCell(person.hasName ? person.name : "", side: side) { FaceView(model.book.faces, person: person, side: side) }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // Centred in its place: a row with room to spare above and below sits in the middle of the card, not at its top.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(.rect)
     }
     .buttonStyle(.plain)

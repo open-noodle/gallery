@@ -281,7 +281,7 @@ server has no Spaces, the two apps answer alike, and such steps are shared.
 | `ids` | `raw` | `{ids}`: `section <name>`, `pin <text>` or null |
 | `layoutOf` | `libraryLayout`, `libraryLayoutOf`, `owner` | `{text}` that account reads (null: the untouched page) |
 | `layout` | `text` (stored `libraryLayout` or null), `pins` (`libraryPins`), `hasSpaces`, `bar` (sections whose place the bar shows), optional `platform`, `introducedHidden`, `ops` | `{results}` |
-| `tileFit` | `count`, `columns`, `rows` (the most), `width`, `height`, `gap`, `aspect`, `stretch` | `{rows}`: how many items each row holds (`TileFit.rows`) |
+| `tileFit` | `count`, `columns`, `rows` (the most), `width`, `height`, `gap`, `aspect`, `stretch`, optional `largest` (the largest a kept item is drawn, in the score's units; absent: no cap) | `{rows}`: how many items each row holds (`TileFit.rows`) |
 
 `layout` queries: `drawn`, `drawnCount`, `drawnFirst` (`count`), `drawnHas` (`entry`), `drawnHasPin`, `hiddenIds`, `isNew`
 (catalogue order), `touched`, `rowPins`, `readable`, `edited`, `toStore`, `toStoreIsText`, `text`, `stored` (`{widgets, hidden,

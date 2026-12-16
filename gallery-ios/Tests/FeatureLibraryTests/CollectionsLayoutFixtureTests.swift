@@ -41,7 +41,7 @@ struct CollectionsLayoutFixtureTests {
 
   @Test func theSuiteIsTheOneThisRunnerKnows() {
     #expect(Self.json["format"] as? Int == 1 && Self.json["suite"] as? String == "collections_layout")
-    #expect(Self.cases.count == 38)
+    #expect(Self.cases.count == 41)
     #expect(Set(Self.cases.flatMap(\.tags)) == ["native-differs"], "the one tag this runner handles")
     // A case whose steps differ by platform is tagged so, and has a step for each.
     for c in Self.cases {
@@ -88,7 +88,7 @@ struct CollectionsLayoutFixtureTests {
         let rows = TileFit.rows(
           count: input["count"] as! Int, maxColumns: input["columns"] as! Int, maxRows: input["rows"] as! Int,
           width: number("width"), height: number("height"), gap: number("gap"), aspect: number("aspect"),
-          stretch: input["stretch"] as! Bool)
+          stretch: input["stretch"] as! Bool, largest: (input["largest"] as? NSNumber)?.doubleValue)
         #expect(same(rows, expected?["rows"]), "\(c.id) step \(n)")
       default: Issue.record("no runner for \(step["fn"]!)")
       }

@@ -111,7 +111,8 @@ object CollectionsLayoutRunner : SuiteRunner {
     "tileFit" -> buildJsonObject {
       fun n(key: String) = input.getValue(key).jsonPrimitive.double
       fun i(key: String) = input.getValue(key).jsonPrimitive.int
-      val rows = TileFit.rows(i("count"), i("columns"), i("rows"), n("width"), n("height"), n("gap"), n("aspect"), input.getValue("stretch").jsonPrimitive.boolean)
+      val rows = TileFit.rows(i("count"), i("columns"), i("rows"), n("width"), n("height"), n("gap"), n("aspect"), input.getValue("stretch").jsonPrimitive.boolean,
+        input["largest"]?.jsonPrimitive?.double)
       put("rows", JsonArray(rows.map(::JsonPrimitive)))
     }
     else -> error("no function $fn")

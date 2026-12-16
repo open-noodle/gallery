@@ -71,7 +71,7 @@ fun PeopleShelf(state: PeopleState, faces: FacePictures, onOpen: (PersonRef) -> 
 
 /**
  * A person as the Collections page's people widget draws them (#1425): the shelf's face and name, the face as large as its place
- * allows, at most 160.
+ * allows, at most 160. The widget's arrangement counts on these numbers (`WidgetShapes.PERSON_LARGEST`).
  */
 @Composable
 fun PersonInPlace(person: Person, faces: FacePictures, isOnline: Boolean, onOpen: (PersonRef) -> Unit, modifier: Modifier) {

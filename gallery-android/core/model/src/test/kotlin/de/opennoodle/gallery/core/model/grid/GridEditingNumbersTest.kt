@@ -138,6 +138,28 @@ class GridEditingNumbersTest {
     assertEquals(listOf(2, 2), TileFit.rows(4, 3, 2, width = 491.0, height = 218.0, gap = 12.0, aspect = 1.3, stretch = true))
   }
 
+  /**
+   * Given four faces on a wide, tall card where a face reaches its largest (160 and its name: 147.2 at 0.8) in one row or in two, then
+   * two by two: past its largest a face grows no more. Without the cap, the single row's taller places win.
+   */
+  @Test
+  fun facesAtTheirLargestShareTheCardInRows() {
+    assertEquals(listOf(2, 2), TileFit.rows(4, 4, 2, width = 996.0, height = 412.0, gap = 12.0, aspect = .8, stretch = false, largest = 147.2))
+    assertEquals(listOf(4), TileFit.rows(4, 4, 2, width = 996.0, height = 412.0, gap = 12.0, aspect = .8, stretch = false))
+  }
+
+  /** Given four faces on a half-width tablet card (493 by 218), then one row: no face reaches its largest, and a row's are larger. */
+  @Test
+  fun facesShortOfTheirLargestKeepTheLargerRow() {
+    assertEquals(listOf(4), TileFit.rows(4, 4, 2, width = 493.5, height = 218.5, gap = 12.0, aspect = .8, stretch = false, largest = 147.2))
+  }
+
+  /** Given three faces on a phone's extra large card, every arrangement at their largest, then one above another: no place empty. */
+  @Test
+  fun threeFacesAtTheirLargestLeaveNoPlaceEmpty() {
+    assertEquals(listOf(1, 1, 1), TileFit.rows(3, 3, 4, width = 366.0, height = 614.7, gap = 12.0, aspect = .8, stretch = false, largest = 147.2))
+  }
+
   /** Given memories, then two then one stretched; one alone fills the widget; more than it holds fill it; none is nothing. */
   @Test
   fun whatIsThereFillsTheWidget() {

@@ -11,8 +11,9 @@ import UIDesign
 // its frame are `SectionWidget` (UIDesign).
 
 /// A card's contents in at most `columns` by `rows` places that fill it: `tile(i, size)` for each of the first `count`.
-/// Fewer items take fewer, larger places (`TileFit`). Kept to their `aspect` (faces), a short last row is centred; stretched
-/// (covers), its items share the whole row.
+/// Fewer items take fewer, larger places (`TileFit`). Kept to their `aspect` (faces), a short last row is centred, and
+/// `largest` is the largest an item is drawn, as a width at that shape (nil: no cap); stretched (covers), its items share the
+/// whole row.
 public struct WidgetTiles<Tile: View>: View {
   private let count: Int
   private let columns: Int
@@ -20,11 +21,12 @@ public struct WidgetTiles<Tile: View>: View {
   private let spacing: CGFloat
   private let aspect: Double
   private let stretch: Bool
+  private let largest: Double?
   private let tile: (Int, CGSize) -> Tile
 
   public init(
     count: Int, columns: Int, rows: Int, spacing: CGFloat = 8, aspect: Double, stretch: Bool,
-    @ViewBuilder tile: @escaping (Int, CGSize) -> Tile
+    largest: Double? = nil, @ViewBuilder tile: @escaping (Int, CGSize) -> Tile
   ) {
     self.count = count
     self.columns = columns
@@ -32,6 +34,7 @@ public struct WidgetTiles<Tile: View>: View {
     self.spacing = spacing
     self.aspect = aspect
     self.stretch = stretch
+    self.largest = largest
     self.tile = tile
   }
 
@@ -39,7 +42,7 @@ public struct WidgetTiles<Tile: View>: View {
     GeometryReader { room in
       let lines = TileFit.rows(
         count: count, maxColumns: columns, maxRows: rows, width: room.size.width, height: room.size.height,
-        gap: spacing, aspect: aspect, stretch: stretch)
+        gap: spacing, aspect: aspect, stretch: stretch, largest: largest)
       let across = lines.max() ?? 1
       let height = (room.size.height - CGFloat(max(lines.count - 1, 0)) * spacing) / CGFloat(max(lines.count, 1))
       VStack(spacing: spacing) {
