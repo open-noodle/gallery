@@ -827,6 +827,71 @@ class LibraryPageTest {
     assertEquals("large", model.layout.value.grid.widgets.single { it.id == "people" }.size)
   }
 
+  /**
+   * Given edit mode entered from People's menu (Edit page), when People is held 250 ms and carried below Places, then it is lifted (its
+   * gap shows) and no menu opens; let go, it is stored after Places.
+   */
+  @Test
+  fun `in edit mode entered from a widget's menu a widget held a moment is carried`() {
+    everything()
+    show()
+    scrollTo("collections-people")
+    compose.onNodeWithTag("collections-people").performTouchInput { longClick() }
+    compose.onNodeWithTag("menu-edit").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("hide-people").assertExists()
+    carry("collections-people", below = "collections-places")
+    val order = model.layout.value.drawn(model.layoutContext(host.tabs, null)).map { it.id }
+    assertTrue("$order", order.indexOf(section(CollectionsSection.People)) > order.indexOf(section(CollectionsSection.Places)))
+  }
+
+  /** Given edit mode entered from People's menu, when People is held still for 600 ms, then it is lifted and its menu does not open. */
+  @Test
+  fun `in edit mode entered from a widget's menu a hold lifts and opens no menu`() {
+    everything()
+    show()
+    scrollTo("collections-people")
+    compose.onNodeWithTag("collections-people").performTouchInput { longClick() }
+    compose.onNodeWithTag("menu-edit").performClick()
+    compose.waitForIdle()
+    val people = compose.onNodeWithTag("collections-people").getBoundsInRoot()
+    val at = androidx.compose.ui.geometry.Offset(((people.left + people.right) / 2).value, ((people.top + people.bottom) / 2).value)
+    compose.mainClock.autoAdvance = false
+    val root = compose.onAllNodes(androidx.compose.ui.test.isRoot()).onFirst()
+    root.performTouchInput { down(at) }
+    compose.mainClock.advanceTimeBy(600)
+    compose.onNodeWithTag("collections-gap").assertExists()
+    compose.onNodeWithTag("widget-menu").assertDoesNotExist()
+    root.performTouchInput { up() }
+    compose.mainClock.advanceTimeBy(1_000)
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+    compose.onNodeWithTag("widget-menu").assertDoesNotExist()
+  }
+
+  /** Holds [tag] 250 ms, carries it to just below [below], checks it is lifted and no menu is open, and lets go. */
+  private fun carry(tag: String, below: String) {
+    val from = compose.onNodeWithTag(tag).getBoundsInRoot()
+    val to = compose.onNodeWithTag(below).getBoundsInRoot()
+    val start = androidx.compose.ui.geometry.Offset(((from.left + from.right) / 2).value, ((from.top + from.bottom) / 2).value)
+    val end = androidx.compose.ui.geometry.Offset(start.x, to.bottom.value + 10f)
+    compose.mainClock.autoAdvance = false
+    val root = compose.onAllNodes(androidx.compose.ui.test.isRoot()).onFirst()
+    root.performTouchInput { down(start) }
+    compose.mainClock.advanceTimeBy(250)
+    for (i in 1..20) {
+      root.performTouchInput { moveTo(start + (end - start) * (i / 20f)) }
+      compose.mainClock.advanceTimeBy(32)
+    }
+    compose.mainClock.advanceTimeBy(300)
+    compose.onNodeWithTag("collections-gap").assertExists()
+    compose.onNodeWithTag("widget-menu").assertDoesNotExist()
+    root.performTouchInput { up() }
+    compose.mainClock.advanceTimeBy(1_000)
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+  }
+
   /** Given edit mode, while a widget's handle is dragged, then a label says the size it will be; let go, the label goes. */
   @Test
   fun `a handle dragged shows the size it will be`() {

@@ -143,8 +143,10 @@ internal fun EditableCollectionsGrid(
   var menu by remember { mutableStateOf<CollectionsWidgetId?>(null) }
   var origin by remember { mutableStateOf(Offset.Zero) }
   val editing = edit.isEditing
-  // The touch handlers below outlive a size change (a handle's tap): they read the widgets as they are now, not as they were when the
-  // handler started, or a widget lifted after it is carried by the old sizes and its drop is lost.
+  // The touch handlers below outlive edit mode's start and a size change (a handle's tap): they read both as they are now, not as they
+  // were when the handler started, or a hold in edit mode opens the menu instead of lifting, and a widget lifted after a resize is
+  // carried by its old size and its drop is lost.
+  val editingNow by rememberUpdatedState(editing)
   val baseNow by rememberUpdatedState(base)
   EditFrames(gestures)
   val sizing = gestures.sizeLabel?.let { words.sizeLabel(it, columns) }
@@ -166,7 +168,7 @@ internal fun EditableCollectionsGrid(
     Modifier.fillMaxWidth().onGloballyPositioned {
       gestures.grid = it
       origin = it.positionInRoot()
-    }.liftingWidgets(gestures, { gestures.entries(baseNow) }, { editing }),
+    }.liftingWidgets(gestures, { gestures.entries(baseNow) }, { editingNow }),
   ) {
     SpacedWidgetGrid(packed, columns, spacing, "collections", animate = editing, onPlaced = { placed -> gestures.bandHeights = placed.bands.mapValues { it.value.toDouble() } }) { p ->
       val id = p.id
@@ -177,7 +179,7 @@ internal fun EditableCollectionsGrid(
       val frame = Modifier.onGloballyPositioned { slot = it }
         .editFrame(editing && !lifted, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium, resizing = gestures.resize?.takeIf { it.moved }?.id == id, accent = MaterialTheme.colorScheme.primary)
         .holdForMenu(
-          isEditing = { editing }, at = { slot },
+          isEditing = { editingNow }, at = { slot },
           onMenu = {
             haptics.play(Haptic.LongPress)
             menu = id
