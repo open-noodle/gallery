@@ -52,6 +52,8 @@ public enum Route: Hashable, Codable, Sendable {
   case search
   /// Its pages have a stack of their own.
   case cleanup
+  /// Cleanup on one of its queues (the Cleanup widget's rows).
+  case cleanupQueue(CleanupQueue)
   /// It always opens closed, with the question for the PIN.
   case lockedFolder
   /// A folder of the server's files by its path, "/" being the top.

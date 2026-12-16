@@ -16,6 +16,7 @@ struct Widgets: WidgetBundle {
     MosaicWidget()
     PersonWidget()
     BirthdaysWidget()
+    CleanupWidget()
     BackupWidget()
     BackupControl()
     QuickWidget()

@@ -24,7 +24,8 @@ extension ShelfKeeper {
     let epoch = self.epochNow
     guard let shelf = folder.shelf() else { return false }
     var seen = Set<RemoteId>()
-    let ids = (shelf.sets.values.flatMap(\.photos) + shelf.facts.values.flatMap(\.photos)).map(\.id).filter { seen.insert($0).inserted }
+    let ids = ((shelf.sets.values.flatMap(\.photos) + shelf.facts.values.flatMap(\.photos)).map(\.id) + (shelf.cleanup?.photos ?? []))
+      .filter { seen.insert($0).inserted }
     let gone = await withTaskGroup(of: (RemoteId, ShelfVerdict).self) { group in
       var gone = Set<RemoteId>(), next = ids.makeIterator()
       for _ in 0..<max(1, most) {
@@ -48,6 +49,7 @@ extension ShelfKeeper {
       if let cover = facts.cover, gone.contains(cover.id) { now.facts[name]?.cover = nil }
       if let recent = facts.recent { now.facts[name]?.recent = recent.filter { !gone.contains($0.id) } }
     }
+    now.cleanup = now.cleanup?.without(gone)
     guard now != before else { return false }
     try folder.write(now)
     folder.prune(keeping: now.files)
@@ -71,11 +73,13 @@ public enum WidgetKinds {
   public static let person = "person"
   /// Whose birthday is today or tomorrow, else who is next.
   public static let birthdays = "birthdays"
+  /// What the Cleanup overview counted: what could be freed, and where.
+  public static let cleanup = "cleanup"
   /// Four doors into the app; it reads no shelf.
   public static let quick = "quick"
   /// Those that show photos.
   public static let photos: Set<String> = [random, memories]
-  public static let all: Set<String> = [random, memories, pulse, backup, mosaic, person, birthdays]
+  public static let all: Set<String> = [random, memories, pulse, backup, mosaic, person, birthdays, cleanup]
 
   public static func changed(_ before: Shelf?, _ after: Shelf?) -> Set<String> {
     guard let before, let after, before.account == after.account else { return before == nil && after == nil ? [] : all }
@@ -93,11 +97,23 @@ public enum WidgetKinds {
     // A Space's name, or a Space left, is in what it says; an album is not.
     let spaces = { (shelf: Shelf) in shelf.collections.filter { $0.family == .space } }
     if spaces(before) != spaces(after) || before.birthdays != after.birthdays { kinds.insert(birthdays) }
+    // Cleanup's figures, or the time they were fetched where the ones drawn had turned stale: within a day the widget turns stale
+    // on its own timeline, so a new fetch of the same figures costs no reload.
+    if before.cleanup.map(Self.figures) != after.cleanup.map(Self.figures)
+      || (after.cleanup?.fetchedAt ?? 0) - (before.cleanup?.fetchedAt ?? 0) > WidgetPlanner.cleanupFresh {
+      kinds.insert(cleanup)
+    }
     // Its counts move with every upload, which the view reads from the upload extension's file: only a new state redraws it.
     if before.backup?.state != after.backup?.state || before.backup?.reason != after.backup?.reason || (before.backup == nil) != (after.backup == nil) {
       kinds.insert(backup)
     }
     return kinds
+  }
+
+  private static func figures(_ cleanup: ShelfCleanup) -> ShelfCleanup {
+    var figures = cleanup
+    figures.fetchedAt = 0
+    return figures
   }
 }
 

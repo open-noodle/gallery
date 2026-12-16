@@ -38,6 +38,8 @@ export const WIDGET_KEYS = [
   'search', 'search_your_photos', 'widget_backup_tile', 'widget_control_memories_description_ios', 'widget_control_search_description_ios',
   'widget_control_search_ios', 'widget_control_space_description_ios', 'widget_control_space_ios', 'widget_quick_description',
   'widget_quick_title',
+  // Cleanup.
+  'cleanup', 'widget_cleanup_description', 'widget_cleanup_unavailable', 'widget_cleanup_waiting',
 ];
 
 /** (file name, BCP-47 tag) of the locales the Flutter app offers, from its own list so the two stay equal. */

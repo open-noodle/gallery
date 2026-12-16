@@ -381,6 +381,81 @@ public struct ShelfBirthday: Hashable, Sendable, Codable {
   }
 }
 
+/// A queue of the Cleanup overview, as it counted it. Only the id and the count must be there.
+public struct ShelfCleanupQueue: Hashable, Sendable, Codable {
+  /// The server's name of the queue (`space_hogs`, `blurry`, ...). One this build does not know is not shown.
+  public var id: String
+  public var count: Int
+  public var bytes: Int64?
+  /// The server is still analysing it: its count is "so far".
+  public var analysing: Bool?
+  /// Its first photo's picture in the shelf's folder, and that photo, which the app checks and sweeps as it does the others.
+  public var picture: String?
+  public var photo: RemoteId?
+
+  public init(id: String, count: Int, bytes: Int64? = nil, analysing: Bool? = nil, picture: String? = nil, photo: RemoteId? = nil) {
+    self.id = id
+    self.count = count
+    self.bytes = bytes
+    self.analysing = analysing
+    self.picture = picture
+    self.photo = photo
+  }
+
+  enum CodingKeys: String, CodingKey { case id, count, bytes, analysing, picture, photo }
+
+  public init(from decoder: any Decoder) throws {
+    let box = try decoder.container(keyedBy: CodingKeys.self)
+    id = try box.decode(String.self, forKey: .id)
+    count = try box.decode(Int.self, forKey: .count)
+    bytes = try? box.decodeIfPresent(Int64.self, forKey: .bytes)
+    analysing = try? box.decodeIfPresent(Bool.self, forKey: .analysing)
+    picture = try? box.decodeIfPresent(String.self, forKey: .picture)
+    photo = try? box.decodeIfPresent(RemoteId.self, forKey: .photo)
+  }
+}
+
+/// What the Cleanup overview counted when the app last asked, written while a Cleanup widget is placed.
+public struct ShelfCleanup: Hashable, Sendable, Codable {
+  /// Epoch milliseconds: numbers older than a day show their age.
+  public var fetchedAt: Int64
+  /// What could be freed: the overview's "Could still free", over the queues that answered.
+  public var bytes: Int64
+  /// False on a server without cleanup.
+  public var supported: Bool?
+  public var queues: [ShelfCleanupQueue]
+
+  public init(fetchedAt: Int64, bytes: Int64 = 0, supported: Bool? = nil, queues: [ShelfCleanupQueue] = []) {
+    self.fetchedAt = fetchedAt
+    self.bytes = bytes
+    self.supported = supported
+    self.queues = queues
+  }
+
+  enum CodingKeys: String, CodingKey { case fetchedAt, bytes, supported, queues }
+
+  public init(from decoder: any Decoder) throws {
+    let box = try decoder.container(keyedBy: CodingKeys.self)
+    fetchedAt = try box.decode(Int64.self, forKey: .fetchedAt)
+    bytes = (try? box.decodeIfPresent(Int64.self, forKey: .bytes)) ?? 0
+    supported = try? box.decodeIfPresent(Bool.self, forKey: .supported)
+    queues = (try? box.decodeIfPresent([Tolerant<ShelfCleanupQueue>].self, forKey: .queues))?.compactMap(\.value) ?? []
+  }
+
+  var pictures: [String] { queues.compactMap(\.picture) }
+  var photos: [RemoteId] { queues.compactMap { $0.picture == nil ? nil : $0.photo } }
+
+  /// Without the pictures of `gone`.
+  func without(_ gone: Set<RemoteId>) -> ShelfCleanup {
+    var kept = self
+    for at in kept.queues.indices where kept.queues[at].photo.map(gone.contains) == true {
+      kept.queues[at].picture = nil
+      kept.queues[at].photo = nil
+    }
+    return kept
+  }
+}
+
 /// This phone's backup, as the app last knew it.
 public struct ShelfBackup: Hashable, Sendable, Codable {
   public enum State: Hashable, Sendable, Codable {
@@ -453,11 +528,15 @@ public struct Shelf: Hashable, Sendable, Codable {
   public var backup: ShelfBackup?
   /// The Birthdays widget's lists by identity (`birthdays`, or `birthdays:space:<id>`), written while one is placed.
   public var birthdays: [String: [ShelfBirthday]]
+  /// The Cleanup widget's figures, written while one is placed.
+  public var cleanup: ShelfCleanup?
 
   public init(
     writtenAt: Int64, account: String? = nil, sets: [ShelfKey: ShelfSet] = [:], collections: [ShelfCollection] = [],
-    facts: [String: ShelfFacts] = [:], backup: ShelfBackup? = nil, birthdays: [String: [ShelfBirthday]] = [:]
+    facts: [String: ShelfFacts] = [:], backup: ShelfBackup? = nil, birthdays: [String: [ShelfBirthday]] = [:],
+    cleanup: ShelfCleanup? = nil
   ) {
+    self.cleanup = cleanup
     self.birthdays = birthdays
     self.writtenAt = writtenAt
     self.account = account
@@ -493,10 +572,11 @@ public struct Shelf: Hashable, Sendable, Codable {
       if let face = one.face { all.insert(face) }
     }
     for list in birthdays.values { all.formUnion(list.compactMap(\.face)) }
+    if let cleanup { all.formUnion(cleanup.pictures) }
     return all
   }
 
-  enum CodingKeys: String, CodingKey { case format, writtenAt, account, sets, albums, collections, facts, backup, birthdays }
+  enum CodingKeys: String, CodingKey { case format, writtenAt, account, sets, albums, collections, facts, backup, birthdays, cleanup }
 
   /// Format 1 or 2; any other throws, and the folder reads it as waiting for the app.
   public init(from decoder: any Decoder) throws {
@@ -511,6 +591,7 @@ public struct Shelf: Hashable, Sendable, Codable {
       facts = [:]
       backup = nil
       birthdays = [:]
+      cleanup = nil
     case 2:
       account = try? box.decodeIfPresent(String.self, forKey: .account)
       collections = (try? box.decodeIfPresent([Tolerant<ShelfCollection>].self, forKey: .collections))?.compactMap(\.value) ?? []
@@ -518,6 +599,7 @@ public struct Shelf: Hashable, Sendable, Codable {
       backup = try? box.decodeIfPresent(ShelfBackup.self, forKey: .backup)
       birthdays = (try? box.decodeIfPresent([String: [Tolerant<ShelfBirthday>]].self, forKey: .birthdays))?
         .mapValues { $0.compactMap(\.value) } ?? [:]
+      cleanup = try? box.decodeIfPresent(ShelfCleanup.self, forKey: .cleanup)
     default:
       throw DecodingError.dataCorruptedError(forKey: .format, in: box, debugDescription: "format \(format)")
     }
@@ -534,6 +616,7 @@ public struct Shelf: Hashable, Sendable, Codable {
     if !facts.isEmpty { try box.encode(facts, forKey: .facts) }
     try box.encodeIfPresent(backup, forKey: .backup)
     if !birthdays.isEmpty { try box.encode(birthdays, forKey: .birthdays) }
+    try box.encodeIfPresent(cleanup, forKey: .cleanup)
   }
 }
 
@@ -559,6 +642,9 @@ public struct ShelfBounds: Hashable, Sendable {
   /// People of one birthdays list, the soonest first, and of those the faces written.
   public var birthdays = 100
   public var birthdayFaces = 12
+  /// Queues of the Cleanup widget's figures, and of those the pictures written: the most a widget shows.
+  public var cleanupQueues = 8
+  public var cleanupPictures = 3
 
   public init() {}
   public static let standard = ShelfBounds()

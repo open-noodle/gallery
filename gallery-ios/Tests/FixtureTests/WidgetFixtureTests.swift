@@ -7,7 +7,7 @@ import Testing
 /// The widgets' shared fixtures (`gallery-android/fixtures/widgets`): source identities, what may be shown, the shelf as a widget
 /// reads it, and the timelines it makes. Formats: that folder's README, "Widgets".
 struct WidgetFixtureTests {
-  static let files = ["identities", "rules", "shelf", "plans", "frame", "memories", "pulse", "backup", "mosaic", "person", "birthdays", "quick"]
+  static let files = ["identities", "rules", "shelf", "plans", "frame", "memories", "pulse", "backup", "mosaic", "person", "birthdays", "quick", "cleanup"]
 
   struct Replay: @unchecked Sendable, CustomTestStringConvertible {
     let suite: Fixtures.Suite
@@ -147,6 +147,10 @@ struct WidgetFixtureTests {
           one["subtitle"] = item.subtitle.map(said)
           return one
         }]
+      }
+    case "cleanup":
+      return try withShelf(input) { contents in
+        Self.cleanup(WidgetPlanner.cleanup(family: input["family"] as! String, shelf: contents, now: date(input["now"])))
       }
     case "step":
       let state = widgetState(input["state"]).stepped(
@@ -331,6 +335,7 @@ struct WidgetFixtureTests {
         case let .day(at): ["day": at]
         case let .weekday(at): ["weekday": at]
         case let .date(at): ["date": at]
+        case let .bytes(n): ["bytes": n]
         }
       }
     }
@@ -481,6 +486,32 @@ struct WidgetFixtureTests {
         one["face"] = row.face
         one["spaceName"] = row.spaceName
         if row.isPet { one["isPet"] = true }
+        return one
+      }
+    }
+    return out
+  }
+
+  static func cleanup(_ plan: CleanupPlan) -> [String: Any] {
+    var out: [String: Any] = ["reload": reload(plan.reload)]
+    out["wish"] = plan.wish?.identity
+    if let message = plan.message {
+      out["message"] = message.rawValue
+      return out
+    }
+    out["link"] = plan.link?.path
+    out["bytes"] = plan.bytes
+    out["title"] = plan.title.map(said)
+    out["action"] = plan.action.map(said)
+    out["stale"] = plan.stale.map(said)
+    if plan.isEmpty { out["empty"] = true }
+    if !plan.rows.isEmpty {
+      out["rows"] = plan.rows.map { row -> [String: Any] in
+        var one: [String: Any] = [
+          "queue": row.queue, "name": said(row.name), "count": row.count, "bytes": row.bytes, "link": row.link.path,
+        ]
+        one["countText"] = row.countText.map(said)
+        one["picture"] = row.picture
         return one
       }
     }
