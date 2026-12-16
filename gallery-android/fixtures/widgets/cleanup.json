@@ -1,0 +1,1072 @@
+{
+  "format": 1,
+  "suite": "widgets_cleanup",
+  "source": "specs/2026-12-15-native-widgets-design.md, \"9. Cleanup\"",
+  "notes": "Hand-written from the spec. `cleanup`: the Cleanup widget at `family` (`systemSmall`, `systemMedium`; it has no other size) at `now`. The shelf's optional `cleanup` section is what the Cleanup overview counted when the app last fetched it: `{fetchedAt, bytes, queues, supported?}`, `fetchedAt` epoch ms (required: without it the section is not read), `bytes` the total the overview could free (its \"Could still free\": the sum of the queues that answered; absent 0), `supported` false for a server without cleanup (absent true), and `queues` each `{id, count, bytes?, analysing?, picture?}` with `id` the server's queue name (`space_hogs`, `bursts`, `screenshots`, `duplicates`, `blurry`), `count` and `bytes` its figures, `analysing` true while the server is still analysing it, `picture` a plain picture file name (its first photo, written for at most the three shown). A queue that does not decode (no id, a count that is no integer) or of an id the build does not know is skipped alone; a picture that is no plain file name is dropped. Signed out: `widget_signed_out`, reload `never`. No section, or a shelf of a later format: `widget_cleanup_waiting`, reload `never`, wish `cleanup`. `supported` false: `widget_cleanup_unavailable`, reload an hour after now, wish `cleanup`. Otherwise: `link` `cleanup`, `wish` `cleanup`, `bytes` the total; `stale` `widget_cleanup_as_of` {day} with `fetchedAt` when now is more than a day (86,400,000 ms) after `fetchedAt` (exactly a day is not), and then `reload` an hour after now; else `reload` at `fetchedAt` plus a day plus 1 ms, when it turns stale. Shown queues: those with a count above 0, by bytes, the most first, equal bytes in the overview's order (`space_hogs`, `bursts`, `screenshots`, `duplicates`, `blurry`). None shown: `empty` true and `title` `widget_cleanup_nothing`. Small: `title` `widget_cleanup_could_free` under the total, said as a size, and `action` `widget_cleanup_review`. Medium: `title` `widget_cleanup_to_free` {size} and up to three `rows`: `queue`, `name` (`cleanup_queue_<id>`), `count`, `bytes`, `countText?` as the overview says it (`space_hogs`: `cleanup_queue_count_files`; `bursts`: `cleanup_up_to_count`; `duplicates`: `cleanup_queue_count_groups`; another queue while analysing: `cleanup_queue_count_so_far`; else absent, and the count is said as a number), `picture?`, and `link` `cleanup?queue=<id>`, which opens Cleanup on that queue. `{bytes: n}` is a text argument: a size in bytes, said as the Cleanup screen says sizes (\"1.2 GiB\").",
+  "datasets": {
+    "full": {
+      "format": 2,
+      "writtenAt": 1797325200000,
+      "account": "u1-1",
+      "sets": {},
+      "collections": [],
+      "cleanup": {
+        "fetchedAt": 1797325200000,
+        "bytes": 1949093069,
+        "queues": [
+          {
+            "id": "space_hogs",
+            "count": 6,
+            "bytes": 1288490189,
+            "picture": "hogs.jpg"
+          },
+          {
+            "id": "bursts",
+            "count": 14,
+            "bytes": 157286400
+          },
+          {
+            "id": "screenshots",
+            "count": 52,
+            "bytes": 83886080,
+            "picture": "shots.jpg"
+          },
+          {
+            "id": "duplicates",
+            "count": 12,
+            "bytes": 314572800
+          },
+          {
+            "id": "blurry",
+            "count": 38,
+            "bytes": 104857600,
+            "picture": "blurry.jpg"
+          }
+        ]
+      }
+    },
+    "two": {
+      "format": 2,
+      "writtenAt": 1797325200000,
+      "account": "u1-1",
+      "sets": {},
+      "collections": [],
+      "cleanup": {
+        "fetchedAt": 1797325200000,
+        "bytes": 26214400,
+        "queues": [
+          {
+            "id": "space_hogs",
+            "count": 0,
+            "bytes": 0
+          },
+          {
+            "id": "bursts",
+            "count": 0,
+            "bytes": 0
+          },
+          {
+            "id": "screenshots",
+            "count": 9,
+            "bytes": 20971520,
+            "picture": "shots.jpg"
+          },
+          {
+            "id": "duplicates",
+            "count": 0,
+            "bytes": 0
+          },
+          {
+            "id": "blurry",
+            "count": 3,
+            "bytes": 5242880,
+            "picture": "blurry.jpg"
+          }
+        ]
+      }
+    },
+    "ties": {
+      "format": 2,
+      "writtenAt": 1797325200000,
+      "account": "u1-1",
+      "sets": {},
+      "collections": [],
+      "cleanup": {
+        "fetchedAt": 1797325200000,
+        "bytes": 157286400,
+        "queues": [
+          {
+            "id": "blurry",
+            "count": 4,
+            "bytes": 52428800,
+            "picture": "blurry.jpg"
+          },
+          {
+            "id": "duplicates",
+            "count": 2,
+            "bytes": 52428800
+          },
+          {
+            "id": "screenshots",
+            "count": 7,
+            "bytes": 52428800,
+            "picture": "shots.jpg"
+          },
+          {
+            "id": "bursts",
+            "count": 5,
+            "bytes": 0
+          },
+          {
+            "id": "space_hogs",
+            "count": 0,
+            "bytes": 0
+          }
+        ]
+      }
+    },
+    "nothing": {
+      "format": 2,
+      "writtenAt": 1797325200000,
+      "account": "u1-1",
+      "sets": {},
+      "collections": [],
+      "cleanup": {
+        "fetchedAt": 1797325200000,
+        "bytes": 0,
+        "queues": [
+          {
+            "id": "space_hogs",
+            "count": 0,
+            "bytes": 0
+          },
+          {
+            "id": "bursts",
+            "count": 0,
+            "bytes": 0
+          },
+          {
+            "id": "screenshots",
+            "count": 0,
+            "bytes": 0
+          },
+          {
+            "id": "duplicates",
+            "count": 0,
+            "bytes": 0
+          },
+          {
+            "id": "blurry",
+            "count": 0,
+            "bytes": 0
+          }
+        ]
+      }
+    },
+    "noQueues": {
+      "format": 2,
+      "writtenAt": 1797325200000,
+      "account": "u1-1",
+      "sets": {},
+      "collections": [],
+      "cleanup": {
+        "fetchedAt": 1797325200000,
+        "bytes": 0,
+        "queues": []
+      }
+    },
+    "analysing": {
+      "format": 2,
+      "writtenAt": 1797325200000,
+      "account": "u1-1",
+      "sets": {},
+      "collections": [],
+      "cleanup": {
+        "fetchedAt": 1797325200000,
+        "bytes": 188743680,
+        "queues": [
+          {
+            "id": "screenshots",
+            "count": 52,
+            "bytes": 83886080,
+            "analysing": true
+          },
+          {
+            "id": "blurry",
+            "count": 38,
+            "bytes": 104857600
+          },
+          {
+            "id": "bursts",
+            "count": 14,
+            "bytes": 0,
+            "analysing": true
+          }
+        ]
+      }
+    },
+    "odd": {
+      "format": 2,
+      "writtenAt": 1797325200000,
+      "account": "u1-1",
+      "sets": {},
+      "collections": [],
+      "cleanup": {
+        "fetchedAt": 1797325200000,
+        "bytes": 1372376269,
+        "queues": [
+          {
+            "id": "albums_nobody_knows",
+            "count": 99,
+            "bytes": 9663676416,
+            "picture": "new.jpg"
+          },
+          {
+            "id": "space_hogs",
+            "count": 6,
+            "bytes": 1288490189,
+            "picture": "../escape.jpg"
+          },
+          {
+            "id": "blurry",
+            "count": "many",
+            "bytes": 4294967296
+          },
+          {
+            "id": "screenshots",
+            "count": 52,
+            "bytes": 83886080,
+            "picture": "shots.jpg"
+          },
+          "not a queue",
+          {
+            "id": "duplicates",
+            "count": 12
+          }
+        ]
+      }
+    },
+    "unsupported": {
+      "format": 2,
+      "writtenAt": 1797325200000,
+      "account": "u1-1",
+      "sets": {},
+      "collections": [],
+      "cleanup": {
+        "fetchedAt": 1797325200000,
+        "bytes": 0,
+        "queues": [],
+        "supported": false
+      }
+    },
+    "unwritten": {
+      "format": 2,
+      "writtenAt": 1797325200000,
+      "account": "u1-1",
+      "sets": {},
+      "collections": []
+    },
+    "later": {
+      "format": 3,
+      "writtenAt": 1797325200000,
+      "account": "u1-1",
+      "sets": {},
+      "collections": [],
+      "cleanup": {
+        "fetchedAt": 1797325200000,
+        "bytes": 1949093069,
+        "queues": [
+          {
+            "id": "space_hogs",
+            "count": 6,
+            "bytes": 1288490189,
+            "picture": "hogs.jpg"
+          },
+          {
+            "id": "bursts",
+            "count": 14,
+            "bytes": 157286400
+          },
+          {
+            "id": "screenshots",
+            "count": 52,
+            "bytes": 83886080,
+            "picture": "shots.jpg"
+          },
+          {
+            "id": "duplicates",
+            "count": 12,
+            "bytes": 314572800
+          },
+          {
+            "id": "blurry",
+            "count": 38,
+            "bytes": 104857600,
+            "picture": "blurry.jpg"
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "widgets > cleanup > small: the bytes you could free and Review; fresh, reloads when a day has passed",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "cleanup",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797332400000,
+            "shelf": {
+              "dataset": "full"
+            }
+          },
+          "expected": {
+            "link": "cleanup",
+            "wish": "cleanup",
+            "bytes": 1949093069,
+            "reload": "after 1797411600001",
+            "title": {
+              "key": "widget_cleanup_could_free"
+            },
+            "action": {
+              "key": "widget_cleanup_review"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > cleanup > medium: the total and the three largest queues by bytes, with pictures where written, counts as the overview says them",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "cleanup",
+          "input": {
+            "family": "systemMedium",
+            "now": 1797332400000,
+            "shelf": {
+              "dataset": "full"
+            }
+          },
+          "expected": {
+            "link": "cleanup",
+            "wish": "cleanup",
+            "bytes": 1949093069,
+            "reload": "after 1797411600001",
+            "title": {
+              "key": "widget_cleanup_to_free",
+              "args": {
+                "size": {
+                  "bytes": 1949093069
+                }
+              }
+            },
+            "rows": [
+              {
+                "queue": "space_hogs",
+                "name": {
+                  "key": "cleanup_queue_space_hogs"
+                },
+                "count": 6,
+                "bytes": 1288490189,
+                "link": "cleanup?queue=space_hogs",
+                "countText": {
+                  "key": "cleanup_queue_count_files",
+                  "args": {
+                    "count": 6
+                  }
+                },
+                "picture": "hogs.jpg"
+              },
+              {
+                "queue": "duplicates",
+                "name": {
+                  "key": "cleanup_queue_duplicates"
+                },
+                "count": 12,
+                "bytes": 314572800,
+                "link": "cleanup?queue=duplicates",
+                "countText": {
+                  "key": "cleanup_queue_count_groups",
+                  "args": {
+                    "count": 12
+                  }
+                }
+              },
+              {
+                "queue": "bursts",
+                "name": {
+                  "key": "cleanup_queue_bursts"
+                },
+                "count": 14,
+                "bytes": 157286400,
+                "link": "cleanup?queue=bursts",
+                "countText": {
+                  "key": "cleanup_up_to_count",
+                  "args": {
+                    "count": 14
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > cleanup > medium with two queues that have something: two rows, empty queues left out",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "cleanup",
+          "input": {
+            "family": "systemMedium",
+            "now": 1797328800000,
+            "shelf": {
+              "dataset": "two"
+            }
+          },
+          "expected": {
+            "link": "cleanup",
+            "wish": "cleanup",
+            "bytes": 26214400,
+            "reload": "after 1797411600001",
+            "title": {
+              "key": "widget_cleanup_to_free",
+              "args": {
+                "size": {
+                  "bytes": 26214400
+                }
+              }
+            },
+            "rows": [
+              {
+                "queue": "screenshots",
+                "name": {
+                  "key": "cleanup_queue_screenshots"
+                },
+                "count": 9,
+                "bytes": 20971520,
+                "link": "cleanup?queue=screenshots",
+                "picture": "shots.jpg"
+              },
+              {
+                "queue": "blurry",
+                "name": {
+                  "key": "cleanup_queue_blurry"
+                },
+                "count": 3,
+                "bytes": 5242880,
+                "link": "cleanup?queue=blurry",
+                "picture": "blurry.jpg"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > cleanup > medium: equal bytes keep the overview's order, a queue of no bytes comes after",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "cleanup",
+          "input": {
+            "family": "systemMedium",
+            "now": 1797328800000,
+            "shelf": {
+              "dataset": "ties"
+            }
+          },
+          "expected": {
+            "link": "cleanup",
+            "wish": "cleanup",
+            "bytes": 157286400,
+            "reload": "after 1797411600001",
+            "title": {
+              "key": "widget_cleanup_to_free",
+              "args": {
+                "size": {
+                  "bytes": 157286400
+                }
+              }
+            },
+            "rows": [
+              {
+                "queue": "screenshots",
+                "name": {
+                  "key": "cleanup_queue_screenshots"
+                },
+                "count": 7,
+                "bytes": 52428800,
+                "link": "cleanup?queue=screenshots",
+                "picture": "shots.jpg"
+              },
+              {
+                "queue": "duplicates",
+                "name": {
+                  "key": "cleanup_queue_duplicates"
+                },
+                "count": 2,
+                "bytes": 52428800,
+                "link": "cleanup?queue=duplicates",
+                "countText": {
+                  "key": "cleanup_queue_count_groups",
+                  "args": {
+                    "count": 2
+                  }
+                }
+              },
+              {
+                "queue": "blurry",
+                "name": {
+                  "key": "cleanup_queue_blurry"
+                },
+                "count": 4,
+                "bytes": 52428800,
+                "link": "cleanup?queue=blurry",
+                "picture": "blurry.jpg"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > cleanup > small with every queue empty: nothing to free",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "cleanup",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797328800000,
+            "shelf": {
+              "dataset": "nothing"
+            }
+          },
+          "expected": {
+            "link": "cleanup",
+            "wish": "cleanup",
+            "bytes": 0,
+            "reload": "after 1797411600001",
+            "empty": true,
+            "title": {
+              "key": "widget_cleanup_nothing"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > cleanup > medium with every queue empty: nothing to free",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "cleanup",
+          "input": {
+            "family": "systemMedium",
+            "now": 1797328800000,
+            "shelf": {
+              "dataset": "nothing"
+            }
+          },
+          "expected": {
+            "link": "cleanup",
+            "wish": "cleanup",
+            "bytes": 0,
+            "reload": "after 1797411600001",
+            "empty": true,
+            "title": {
+              "key": "widget_cleanup_nothing"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > cleanup > small with no queue answered: nothing to free",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "cleanup",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797328800000,
+            "shelf": {
+              "dataset": "noQueues"
+            }
+          },
+          "expected": {
+            "link": "cleanup",
+            "wish": "cleanup",
+            "bytes": 0,
+            "reload": "after 1797411600001",
+            "empty": true,
+            "title": {
+              "key": "widget_cleanup_nothing"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > cleanup > exactly a day old is not stale yet",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "cleanup",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797411600000,
+            "shelf": {
+              "dataset": "full"
+            }
+          },
+          "expected": {
+            "link": "cleanup",
+            "wish": "cleanup",
+            "bytes": 1949093069,
+            "reload": "after 1797411600001",
+            "title": {
+              "key": "widget_cleanup_could_free"
+            },
+            "action": {
+              "key": "widget_cleanup_review"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > cleanup > a millisecond over a day shows its age: as of the day fetched",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "cleanup",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797411600001,
+            "shelf": {
+              "dataset": "full"
+            }
+          },
+          "expected": {
+            "link": "cleanup",
+            "wish": "cleanup",
+            "bytes": 1949093069,
+            "stale": {
+              "key": "widget_cleanup_as_of",
+              "args": {
+                "day": {
+                  "day": 1797325200000
+                }
+              }
+            },
+            "reload": "after 1797415200001",
+            "title": {
+              "key": "widget_cleanup_could_free"
+            },
+            "action": {
+              "key": "widget_cleanup_review"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > cleanup > medium three days old: as of that day, rows as they were",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "cleanup",
+          "input": {
+            "family": "systemMedium",
+            "now": 1797584400000,
+            "shelf": {
+              "dataset": "full"
+            }
+          },
+          "expected": {
+            "link": "cleanup",
+            "wish": "cleanup",
+            "bytes": 1949093069,
+            "stale": {
+              "key": "widget_cleanup_as_of",
+              "args": {
+                "day": {
+                  "day": 1797325200000
+                }
+              }
+            },
+            "reload": "after 1797588000000",
+            "title": {
+              "key": "widget_cleanup_to_free",
+              "args": {
+                "size": {
+                  "bytes": 1949093069
+                }
+              }
+            },
+            "rows": [
+              {
+                "queue": "space_hogs",
+                "name": {
+                  "key": "cleanup_queue_space_hogs"
+                },
+                "count": 6,
+                "bytes": 1288490189,
+                "link": "cleanup?queue=space_hogs",
+                "countText": {
+                  "key": "cleanup_queue_count_files",
+                  "args": {
+                    "count": 6
+                  }
+                },
+                "picture": "hogs.jpg"
+              },
+              {
+                "queue": "duplicates",
+                "name": {
+                  "key": "cleanup_queue_duplicates"
+                },
+                "count": 12,
+                "bytes": 314572800,
+                "link": "cleanup?queue=duplicates",
+                "countText": {
+                  "key": "cleanup_queue_count_groups",
+                  "args": {
+                    "count": 12
+                  }
+                }
+              },
+              {
+                "queue": "bursts",
+                "name": {
+                  "key": "cleanup_queue_bursts"
+                },
+                "count": 14,
+                "bytes": 157286400,
+                "link": "cleanup?queue=bursts",
+                "countText": {
+                  "key": "cleanup_up_to_count",
+                  "args": {
+                    "count": 14
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > cleanup > nothing to free, two days old: says its age too",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "cleanup",
+          "input": {
+            "family": "systemMedium",
+            "now": 1797498000000,
+            "shelf": {
+              "dataset": "nothing"
+            }
+          },
+          "expected": {
+            "link": "cleanup",
+            "wish": "cleanup",
+            "bytes": 0,
+            "stale": {
+              "key": "widget_cleanup_as_of",
+              "args": {
+                "day": {
+                  "day": 1797325200000
+                }
+              }
+            },
+            "reload": "after 1797501600000",
+            "empty": true,
+            "title": {
+              "key": "widget_cleanup_nothing"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > cleanup > fetched after now (the clock moved back): not stale",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "cleanup",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797321600000,
+            "shelf": {
+              "dataset": "full"
+            }
+          },
+          "expected": {
+            "link": "cleanup",
+            "wish": "cleanup",
+            "bytes": 1949093069,
+            "reload": "after 1797411600001",
+            "title": {
+              "key": "widget_cleanup_could_free"
+            },
+            "action": {
+              "key": "widget_cleanup_review"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > cleanup > medium while screenshots are analysed: so far; blurry done: the number alone; bursts: up to",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "cleanup",
+          "input": {
+            "family": "systemMedium",
+            "now": 1797328800000,
+            "shelf": {
+              "dataset": "analysing"
+            }
+          },
+          "expected": {
+            "link": "cleanup",
+            "wish": "cleanup",
+            "bytes": 188743680,
+            "reload": "after 1797411600001",
+            "title": {
+              "key": "widget_cleanup_to_free",
+              "args": {
+                "size": {
+                  "bytes": 188743680
+                }
+              }
+            },
+            "rows": [
+              {
+                "queue": "blurry",
+                "name": {
+                  "key": "cleanup_queue_blurry"
+                },
+                "count": 38,
+                "bytes": 104857600,
+                "link": "cleanup?queue=blurry"
+              },
+              {
+                "queue": "screenshots",
+                "name": {
+                  "key": "cleanup_queue_screenshots"
+                },
+                "count": 52,
+                "bytes": 83886080,
+                "link": "cleanup?queue=screenshots",
+                "countText": {
+                  "key": "cleanup_queue_count_so_far",
+                  "args": {
+                    "count": 52
+                  }
+                }
+              },
+              {
+                "queue": "bursts",
+                "name": {
+                  "key": "cleanup_queue_bursts"
+                },
+                "count": 14,
+                "bytes": 0,
+                "link": "cleanup?queue=bursts",
+                "countText": {
+                  "key": "cleanup_up_to_count",
+                  "args": {
+                    "count": 14
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > cleanup > medium: an unknown queue, a count that is no number and a line that is no queue are skipped; a picture that is no plain name is dropped",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "cleanup",
+          "input": {
+            "family": "systemMedium",
+            "now": 1797328800000,
+            "shelf": {
+              "dataset": "odd"
+            }
+          },
+          "expected": {
+            "link": "cleanup",
+            "wish": "cleanup",
+            "bytes": 1372376269,
+            "reload": "after 1797411600001",
+            "title": {
+              "key": "widget_cleanup_to_free",
+              "args": {
+                "size": {
+                  "bytes": 1372376269
+                }
+              }
+            },
+            "rows": [
+              {
+                "queue": "space_hogs",
+                "name": {
+                  "key": "cleanup_queue_space_hogs"
+                },
+                "count": 6,
+                "bytes": 1288490189,
+                "link": "cleanup?queue=space_hogs",
+                "countText": {
+                  "key": "cleanup_queue_count_files",
+                  "args": {
+                    "count": 6
+                  }
+                }
+              },
+              {
+                "queue": "screenshots",
+                "name": {
+                  "key": "cleanup_queue_screenshots"
+                },
+                "count": 52,
+                "bytes": 83886080,
+                "link": "cleanup?queue=screenshots",
+                "picture": "shots.jpg"
+              },
+              {
+                "queue": "duplicates",
+                "name": {
+                  "key": "cleanup_queue_duplicates"
+                },
+                "count": 12,
+                "bytes": 0,
+                "link": "cleanup?queue=duplicates",
+                "countText": {
+                  "key": "cleanup_queue_count_groups",
+                  "args": {
+                    "count": 12
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > cleanup > a server without cleanup says so",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "cleanup",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797328800000,
+            "shelf": {
+              "dataset": "unsupported"
+            }
+          },
+          "expected": {
+            "message": "widget_cleanup_unavailable",
+            "reload": "after 1797332400000",
+            "wish": "cleanup"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > cleanup > medium on a server without cleanup",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "cleanup",
+          "input": {
+            "family": "systemMedium",
+            "now": 1797328800000,
+            "shelf": {
+              "dataset": "unsupported"
+            }
+          },
+          "expected": {
+            "message": "widget_cleanup_unavailable",
+            "reload": "after 1797332400000",
+            "wish": "cleanup"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > cleanup > a shelf without the cleanup section waits for the app",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "cleanup",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797328800000,
+            "shelf": {
+              "dataset": "unwritten"
+            }
+          },
+          "expected": {
+            "message": "widget_cleanup_waiting",
+            "reload": "never",
+            "wish": "cleanup"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > cleanup > a shelf of a later format waits",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "cleanup",
+          "input": {
+            "family": "systemMedium",
+            "now": 1797328800000,
+            "shelf": {
+              "dataset": "later"
+            }
+          },
+          "expected": {
+            "message": "widget_cleanup_waiting",
+            "reload": "never",
+            "wish": "cleanup"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > cleanup > signed out",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "cleanup",
+          "input": {
+            "family": "systemSmall",
+            "now": 1797328800000
+          },
+          "expected": {
+            "message": "widget_signed_out",
+            "reload": "never"
+          }
+        }
+      ]
+    }
+  ]
+}

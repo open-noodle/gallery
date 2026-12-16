@@ -17,7 +17,7 @@ gallery-android/fixtures/
   search_fuzzy/search_fuzzy.json         fuzzy matching and list search, from the iOS build's tests (below)
   search_typing/search_typing.json       the typing panel's list, Return and the widgets' suggestions, from the iOS build's tests
   search_scope/search_scope.json         the people translation and the scope stack (move, back, Library), from the iOS build's tests
-  widgets/{identities,rules,shelf,plans,frame,memories,pulse,backup,mosaic,person,birthdays,quick}.json the widgets: sources, what may be shown, the shelf, timelines (below)
+  widgets/{identities,rules,shelf,plans,frame,memories,pulse,backup,mosaic,person,birthdays,quick,cleanup}.json the widgets: sources, what may be shown, the shelf, timelines (below)
 mobile/test/gallery/native_fixtures/     the Dart exporters (they are tests)
 ```
 
@@ -257,6 +257,7 @@ each: `widgets_identities`, `widgets_rules`, `widgets_shelf`, `widgets_plans`. i
 | widgets_birthdays | `birthdays` | `shelf` (with its optional `birthdays` section), `choice` (`birthdays`, `birthdays:favorites` or `birthdays:space:<id>`; absent: `birthdays`), `family`, `now`, `zone` (IANA) | `quiet`, `header`, `title?`, `subtitle?` (large), `detail?`, `today?` (medium), `rows` (`{identity, name, title, day, when?, face?, spaceName?, isPet?, link}`), `more?` (medium), `inline?`, `link`, `next`, `reload`, `wish`, `relevance?`, or `{message}` (the file's notes) |
 | widgets_quick | `quick` | `family` | `tiles` (`{id, title, link}`: Search, Spaces, Back up, Memories) and, at medium, `field` (`{title, link}`) |
 | | `shortcuts` | `shelf` (absent: signed out) | `{items}`: `{type, title, subtitle?, link}`, Search, the Space with the most new photos, Back up now, On this day (the file's notes) |
+| widgets_cleanup | `cleanup` | `shelf` (with its optional `cleanup` section), `family`, `now` | `bytes`, `title`, `action?` (small), `rows` (medium: `{queue, name, count, bytes, countText?, picture?, link}`), `empty?`, `stale?`, `link`, `reload`, `wish`, or `{message}` (the file's notes) |
 
 - **Kinds** of source: `all`, `favorites`, `memories`, `album`, `space`, `spaces`, `person`, `spacePerson`, `birthdays`, `backup`,
   `cleanup`, `feed`, `place`, `unknown`. Ids are lowercase UUIDs; an id that is not one, an unknown prefix, a missing or extra part
@@ -272,10 +273,10 @@ each: `widgets_identities`, `widgets_rules`, `widgets_shelf`, `widgets_plans`. i
 - **Links** are deep links without the scheme: `asset?id=…`, `memory?id=…`. A collection's photo (album, Space, person, Space
   person) adds `&in=<the set's identity>`, which opens it within that collection, so a photo outside the main timeline opens. Format 1 wrote Swift's enum encoding
   (`{"photo":{"_0":id}}`), which a reader still accepts.
-- **Texts** in `pulse`, `backup`, `mosaic`, `person` and `birthdays` are `{key, args?}`: a string key of `i18n/gallery` and its ICU arguments (a number, a text,
+- **Texts** in `pulse`, `backup`, `mosaic`, `person`, `birthdays` and `cleanup` are `{key, args?}`: a string key of `i18n/gallery` and its ICU arguments (a number, a text,
   `{at}`: a time in epoch milliseconds, said relative to now as the platform says it, `{day}`: a day in epoch milliseconds, said
   as today, yesterday, a weekday within the week, else the date, `{weekday}`: the start of a day in epoch milliseconds, said as its
-  weekday, or `{date}`: the start of a day in epoch milliseconds, said as its day and abbreviated month, "22 Dec"); `{said}` is a text the app already said.
+  weekday, or `{date}`: the start of a day in epoch milliseconds, said as its day and abbreviated month, "22 Dec", or `{bytes}`: a size in bytes, said as the Cleanup screen says sizes, "1.2 GiB"); `{said}` is a text the app already said.
 - **Plans**: `entries` are `{at, photo, link, caption?}` or `{at, message}`, `at` in epoch milliseconds; `message` is the string key;
   `reload` is `atEnd`, `never` or `after <ms>`; `wish` the identity the app should prepare, absent when none.
 - **Order of a photo frame.** `state` is `{seed, start, offset}`. Place `p` of the sequence is photo `order(r)[p - r·n]` for round
