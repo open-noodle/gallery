@@ -393,6 +393,8 @@ class LibraryTest(private val variant: String, private val server: Int) {
       tag("places-grid").swipe(androidx.test.uiautomator.Direction.LEFT, .9f)
       Thread.sleep(500)
     }
+    // Where every card fits across (few places, many rows), the card is the top of the last column, up the page from what is in sight.
+    scrollUpTo("places-all")
     tapFor("places-all", "places")
   }
 
