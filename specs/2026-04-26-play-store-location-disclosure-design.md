@@ -86,3 +86,14 @@ Both dialogs now open with that sentence:
 The keys are shared, so the Flutter app gets the same text. English ships from `branding/i18n/overrides-en.json` (it overrides `en.json` at build time), so that file changes with the overlay. `location_permission_content_ios` (the iOS app) is unchanged: App Store review has no equivalent requirement, and iOS asks for the location only while the app is in use.
 
 The copy is pinned by `mobile/test/policy/location_disclosure_copy_test.dart` and `gallery-android/ui/design/src/test/kotlin/de/opennoodle/gallery/ui/design/strings/DisclosureCopyTest.kt`, which now also require the two Chinese locales.
+
+## Revision 2026-12-16 (later): every permission request
+
+Play rejected the native Android app again after #1445 ("accesses the BACKGROUND_LOCATION permission without a prominent disclosure", "check all areas of your app"). The networking dialogs were already fixed; the remaining requests either had copy that did not follow the template or asked Android with no disclosure at all. Because the app declares `ACCESS_BACKGROUND_LOCATION`, a reviewer treats any location prompt as part of that finding.
+
+- **Map, "locate me"** (`map_no_location_permission_content`, `map_location_service_disabled_content`): now "Noodle Gallery collects location data to center the map and show photos and videos from your current area, only while you use the map and never in the background", and ends with the same handling sentence as the networking dialogs. It asks for the foreground only, and says so.
+- **Backup, place in photos** (`ACCESS_MEDIA_LOCATION`, `backup_intro_location_text`): says Gallery collects the location saved in photos and videos, for a complete backup, also while backup runs in the background, and that it goes only to the user's server.
+- **Backup, photos** (`backup_intro_photos_text`): says what is read, for the timeline and for backup, also in the background.
+- **No request without a disclosure.** The backup introduction's pages were the disclosure, but the same requests were also made straight from the backup status page (the problem cards' fix buttons), backup options (notifications) and Settings → On this device ("Grant permission"). `rememberPermissions` now shows a dialog with the introduction's title and text first, and asks Android only on its affirmative button; closing or cancelling asks nothing. The introduction passes `disclosed = true`. On this device shows the photos disclosure before its request.
+
+Pinned by `DisclosureCopyTest.kt` (map words, and the two backup texts in the nine kept locales) and `location_disclosure_copy_test.dart`. The keys are shared, so the Flutter and iOS apps show the new copy; iOS has no equivalent review rule and is otherwise unchanged.

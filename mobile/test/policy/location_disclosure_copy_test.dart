@@ -6,9 +6,9 @@ import 'package:immich_mobile/generated/codegen_loader.g.dart';
 
 void main() {
   const englishMapDisclosure =
-      'Noodle Gallery uses your precise current location to center the map and show photos and videos from your current area. Your precise device location is not stored or shared. Do you want to allow location access now?';
+      'Noodle Gallery collects location data to center the map and show photos and videos from your current area, only while you use the map and never in the background. Your location is not stored, sent to your server or shared. Do you want to allow location access now?';
   const englishMapServiceDisclosure =
-      'Noodle Gallery uses your precise current location to center the map and show photos and videos from your current area. Location services must be enabled before Noodle Gallery can access this location. Your precise device location is not stored or shared. Do you want to open location settings now?';
+      'Noodle Gallery collects location data to center the map and show photos and videos from your current area, only while you use the map and never in the background. Location services must be enabled before Noodle Gallery can access your location. Your location is not stored, sent to your server or shared. Do you want to open location settings now?';
   // The wording Google Play's review asks for: what is collected, for which feature, and, for background
   // location, that it continues "even when the app is closed or not in use". Play review rejected the earlier wording (2026-04, 2026-12).
   const englishForegroundDisclosure =
@@ -40,10 +40,10 @@ void main() {
   void expectMapDisclosure(String source, String content) {
     expectBranding(source, content);
     if (isEnglishSource(source)) {
-      expect(content, contains('precise current location'), reason: source);
-      expect(content, contains('center the map'), reason: source);
+      expect(content, contains('collects location data to center the map'), reason: source);
       expect(content, contains('current area'), reason: source);
-      expect(content, contains('precise device location is not stored or shared'), reason: source);
+      expect(content, contains('only while you use the map and never in the background'), reason: source);
+      expect(content, contains('Your location is not stored, sent to your server or shared'), reason: source);
     } else {
       expect(content, isNot(englishMapDisclosure), reason: source);
     }

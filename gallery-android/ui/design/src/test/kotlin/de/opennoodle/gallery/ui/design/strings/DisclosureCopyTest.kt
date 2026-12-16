@@ -23,9 +23,30 @@ class DisclosureCopyTest {
       "Noodle Gallery collects location data to enable automatic server switching even when the app is closed or not in use", "Wi-Fi network",
       "saved only on this device", "Your location is not stored, sent to your server or shared",
     ),
-    S.map_no_location_permission_content to listOf("precise current location", "center the map", "current area", "precise device location is not stored or shared"),
-    S.map_location_service_disabled_content to listOf("precise current location", "center the map", "current area", "Location services must be enabled", "open location settings"),
+    // The map asks only for the foreground; it says so, because the app also declares background location (2026-12).
+    S.map_no_location_permission_content to listOf(
+      "Noodle Gallery collects location data to center the map", "current area", "only while you use the map and never in the background",
+      "Your location is not stored, sent to your server or shared",
+    ),
+    S.map_location_service_disabled_content to listOf(
+      "Noodle Gallery collects location data to center the map", "current area", "only while you use the map and never in the background",
+      "Location services must be enabled", "open location settings",
+    ),
   )
+
+  // What backup says before Android asks for the photos and where they were taken (the intro, and the dialog before a fix).
+  private val photos = mapOf(
+    S.backup_intro_location_text to listOf("collects the location saved in your photos and videos", "in the background", "sent only to your server"),
+    S.backup_intro_photos_text to listOf("reads the photos and videos on this phone", "in the background", "Nothing leaves this phone until you turn on backup"),
+  )
+
+  @Test
+  fun `before the photos it says what is read, for what, and where it goes`() {
+    for ((key, words) in photos) for (word in words) assertTrue("$word in ${english[key]}", word in english[key].orEmpty())
+    for (language in listOf("de", "fr", "it", "nl", "pl", "es", "ru", "zh-Hans", "zh-Hant")) for (key in photos.keys) {
+      assertNotEquals(language, english[key], catalogs.getValue(language)[key])
+    }
+  }
 
   @Test
   fun `in English it says what is read, for what, and what becomes of it`() {

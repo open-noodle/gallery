@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.activity.compose.BackHandler
+import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.core.api.DeviceDeletionSwitch
 import de.opennoodle.gallery.core.api.FreeUpKeep
 import de.opennoodle.gallery.feature.backup.FreeUpActions
@@ -218,9 +219,19 @@ private fun FreeUp(core: AppCore, situation: Situation, leave: () -> Unit) {
 /** Asks Android. Where it does not ask any more, it answers at once, and only its settings help. */
 class Permissions(val photos: () -> Unit, val location: (() -> Unit) -> Unit, val notifications: (() -> Unit) -> Unit)
 
+/** What is asked for: what [Disclosed] says before Android asks. */
+private enum class Asked { Photos, Location, Notifications }
+
+/**
+ * [disclosed]: the page that calls it already says what Android will ask for, why, and what becomes of it, and asks only on a tap
+ * (the introduction). Everywhere else a dialog says it first, and Android asks only when it is agreed to: Google Play's prominent
+ * disclosure.
+ */
 @Composable
-fun rememberPermissions(core: AppCore, activity: Activity, onAsked: () -> Unit = {}): Permissions {
+fun rememberPermissions(core: AppCore, activity: Activity, disclosed: Boolean = false, onAsked: () -> Unit = {}): Permissions {
   val scope = rememberCoroutineScope()
+  var disclosing by rememberSaveable { mutableStateOf<Asked?>(null) }
+  var disclosedThen by remember { mutableStateOf<() -> Unit>({ }) }
   var then by remember { mutableStateOf<() -> Unit>({ }) }
   var began by remember { mutableStateOf(0L) }
   val photos = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
@@ -239,7 +250,7 @@ fun rememberPermissions(core: AppCore, activity: Activity, onAsked: () -> Unit =
     core.health.shownBy(activity)
     then()
   }
-  return remember(core, activity) {
+  val asks = remember(core, activity) {
     Permissions(
       photos = {
         began = SystemClock.elapsedRealtime()
@@ -260,6 +271,38 @@ fun rememberPermissions(core: AppCore, activity: Activity, onAsked: () -> Unit =
           next()
         }
       },
+    )
+  }
+  if (disclosed) return asks
+  val words = when (disclosing) {
+    Asked.Photos -> Triple(S.backup_intro_photos, S.backup_intro_photos_text, S.backup_intro_choose_access)
+    Asked.Location -> Triple(S.backup_intro_location, S.backup_intro_location_text, S.backup_allow_location)
+    Asked.Notifications -> Triple(S.backup_intro_notifications, S.backup_intro_notifications_text, S.backup_allow_notifications)
+    null -> null
+  }
+  if (words != null) {
+    val (title, text, verb) = words
+    val shown = disclosing
+    Confirm(
+      tr(title), tr(text), tr(verb),
+      onConfirm = {
+        disclosing = null
+        when (shown) {
+          Asked.Photos -> asks.photos()
+          Asked.Location -> asks.location(disclosedThen)
+          Asked.Notifications -> asks.notifications(disclosedThen)
+          null -> Unit
+        }
+      },
+      // Closed or refused: Android is not asked.
+      onDismiss = { disclosing = null },
+    )
+  }
+  return remember(asks) {
+    Permissions(
+      photos = { disclosing = Asked.Photos },
+      location = { next -> disclosedThen = next; disclosing = Asked.Location },
+      notifications = { next -> disclosedThen = next; disclosing = Asked.Notifications },
     )
   }
 }
@@ -665,7 +708,7 @@ fun Introduction(graph: AppGraph, core: AppCore, model: MainViewModel, activity:
   val health by core.health.state.collectAsStateWithLifecycle()
   val sync by core.sync.status.collectAsStateWithLifecycle()
   var asked by rememberSaveable { mutableStateOf(false) }
-  val permissions = rememberPermissions(core, activity) { asked = true }
+  val permissions = rememberPermissions(core, activity, disclosed = true) { asked = true }
   val work = remember(graph, core, model, activity, permissions) { BackupWork(graph, core, model, activity, permissions) }
   val actions = remember(work) {
     object : IntroActions {
