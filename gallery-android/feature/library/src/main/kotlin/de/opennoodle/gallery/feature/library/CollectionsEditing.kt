@@ -18,6 +18,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -142,6 +143,9 @@ internal fun EditableCollectionsGrid(
   var menu by remember { mutableStateOf<CollectionsWidgetId?>(null) }
   var origin by remember { mutableStateOf(Offset.Zero) }
   val editing = edit.isEditing
+  // The touch handlers below outlive a size change (a handle's tap): they read the widgets as they are now, not as they were when the
+  // handler started, or a widget lifted after it is carried by the old sizes and its drop is lost.
+  val baseNow by rememberUpdatedState(base)
   EditFrames(gestures)
   val sizing = gestures.sizeLabel?.let { words.sizeLabel(it, columns) }
   SideEffect { edit.onSizing(sizing) }
@@ -162,7 +166,7 @@ internal fun EditableCollectionsGrid(
     Modifier.fillMaxWidth().onGloballyPositioned {
       gestures.grid = it
       origin = it.positionInRoot()
-    }.liftingWidgets(gestures, { gestures.entries(base) }, { editing }),
+    }.liftingWidgets(gestures, { gestures.entries(baseNow) }, { editing }),
   ) {
     SpacedWidgetGrid(packed, columns, spacing, "collections", animate = editing, onPlaced = { placed -> gestures.bandHeights = placed.bands.mapValues { it.value.toDouble() } }) { p ->
       val id = p.id
@@ -181,7 +185,7 @@ internal fun EditableCollectionsGrid(
           onDragOut = { finger ->
             menu = null
             edit.onEditing(true)
-            gestures.began(gestures.entries(base), id, finger)
+            gestures.began(gestures.entries(baseNow), id, finger)
           },
           onMove = gestures::moved, onUp = gestures::drop,
         )

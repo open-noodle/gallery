@@ -788,6 +788,45 @@ class LibraryPageTest {
     compose.onNodeWithTag("menu-put-back").assertDoesNotExist()
   }
 
+  /**
+   * Given edit mode entered from Edit page (the page was drawn out of it first) and People made large by a tap on its handle, when People
+   * is held 250 ms and carried down, then it is lifted (its gap shows) and no menu opens; let go below Places, it is stored after Places
+   * at its new size.
+   */
+  @Test
+  fun `in edit mode a widget held a moment is lifted and carried`() {
+    everything()
+    show()
+    scrollTo("collections-edit")
+    compose.onNodeWithTag("collections-edit").performClick()
+    compose.waitForIdle()
+    scrollTo("collections-people")
+    compose.onNodeWithTag("resize-people").performClick()
+    compose.waitForIdle()
+    val people = compose.onNodeWithTag("collections-people").getBoundsInRoot()
+    val places = compose.onNodeWithTag("collections-places").getBoundsInRoot()
+    val start = androidx.compose.ui.geometry.Offset(((people.left + people.right) / 2).value, ((people.top + people.bottom) / 2).value)
+    val end = androidx.compose.ui.geometry.Offset(start.x, places.bottom.value + 10f)
+    compose.mainClock.autoAdvance = false
+    val root = compose.onAllNodes(androidx.compose.ui.test.isRoot()).onFirst()
+    root.performTouchInput { down(start) }
+    compose.mainClock.advanceTimeBy(250)
+    for (i in 1..20) {
+      root.performTouchInput { moveTo(start + (end - start) * (i / 20f)) }
+      compose.mainClock.advanceTimeBy(32)
+    }
+    compose.mainClock.advanceTimeBy(300)
+    compose.onNodeWithTag("collections-gap").assertExists()
+    compose.onNodeWithTag("widget-menu").assertDoesNotExist()
+    root.performTouchInput { up() }
+    compose.mainClock.advanceTimeBy(1_000)
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+    val order = model.layout.value.drawn(model.layoutContext(host.tabs, null)).map { it.id }
+    assertTrue("$order", order.indexOf(section(CollectionsSection.People)) > order.indexOf(section(CollectionsSection.Places)))
+    assertEquals("large", model.layout.value.grid.widgets.single { it.id == "people" }.size)
+  }
+
   /** Given edit mode, while a widget's handle is dragged, then a label says the size it will be; let go, the label goes. */
   @Test
   fun `a handle dragged shows the size it will be`() {
