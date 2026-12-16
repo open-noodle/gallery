@@ -25,6 +25,13 @@ struct TileFitTests {
     #expect(fit(4, columns: 3, rows: 2, aspect: 4.0 / 3, stretch: true) == [2, 2])
   }
 
+  /// Given four covers on the iPad's large Albums card (about 491 by 218 points, three columns allowed), then two by two:
+  /// never three and one cover stretched across the whole row, the place furthest from a cover's shape.
+  @Test func fourCoversOnAWideCardNeverStretchOne() {
+    #expect(
+      TileFit.rows(count: 4, maxColumns: 3, maxRows: 2, width: 491, height: 218, gap: 12, aspect: 1.3, stretch: true) == [2, 2])
+  }
+
   /// Given two covers, then side by side, each as tall as the card.
   @Test func twoCoversStandSideBySide() {
     #expect(fit(2, columns: 3, rows: 2, aspect: 4.0 / 3, stretch: true) == [2])

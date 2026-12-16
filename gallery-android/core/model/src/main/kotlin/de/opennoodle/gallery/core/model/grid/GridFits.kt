@@ -32,15 +32,18 @@ object TileFit {
   /**
    * How many items each row holds, for [count] items in at most [maxColumns] × [maxRows] places across [width] × [height] with [gap]
    * between. [aspect]: the width over height the items look best at. Kept ([stretch] false), as faces are: the arrangement whose places
-   * hold the largest item of that shape. Stretched, as covers are: a short last row's items share its whole width, and the arrangement
-   * whose places are closest to that shape. A tie goes to fewer empty places, then to fewer columns.
+   * hold the largest item of that shape; a tie goes to fewer empty places, then to fewer columns. Stretched, as covers are: a short last
+   * row's items share its whole width, and the arrangement whose worst place is closest to that shape, so one cover stretched across a
+   * row is never averaged away by good ones (four on a wide card are two and two, not three and one); a tie goes to the closer places on
+   * average, then to fewer columns.
    */
   fun rows(count: Int, maxColumns: Int, maxRows: Int, width: Double, height: Double, gap: Double, aspect: Double, stretch: Boolean): List<Int> {
     val n = minOf(count, maxColumns * maxRows)
     if (n <= 0 || maxColumns <= 0 || maxRows <= 0) return emptyList()
+    // Compared in order, lower is better: stretched, the worst place's distance from the shape, then the mean; kept, the item a place
+    // holds (negated), then the empty places.
     var best: List<Int>? = null
-    var bestScore = 0.0
-    var bestEmpty = 0
+    var bestScore = emptyList<Double>()
     for (columns in 1..maxColumns) {
       val lines = (n + columns - 1) / columns
       if (lines > maxRows) continue
@@ -48,13 +51,23 @@ object TileFit {
       val across = rows.max()
       val h = (height - (lines - 1) * gap) / lines
       fun w(k: Int) = (width - (k - 1) * gap) / k
-      val score = if (stretch) -rows.sumOf { k -> k * abs(ln(w(k) / h / aspect)) } / n else minOf(w(across), h * aspect)
-      val empty = if (stretch) 0 else across * lines - n
-      if (best != null && !(score > bestScore + 1e-9 || (abs(score - bestScore) <= 1e-9 && empty < bestEmpty))) continue
+      val score = if (stretch) {
+        val off = rows.flatMap { k -> List(k) { abs(ln(w(k) / h / aspect)) } }
+        listOf(off.max(), off.sum() / n)
+      } else {
+        listOf(-minOf(w(across), h * aspect), (across * lines - n).toDouble())
+      }
+      // Columns rise through the loop, so only a strictly better arrangement replaces one with fewer.
+      if (best != null && !better(score, bestScore)) continue
       best = rows
       bestScore = score
-      bestEmpty = empty
     }
     return best.orEmpty()
+  }
+
+  /** Whether [a] is lower than [b] in the first place they differ by more than rounding. */
+  private fun better(a: List<Double>, b: List<Double>): Boolean {
+    for ((x, y) in a.zip(b)) if (abs(x - y) > 1e-9) return x < y
+    return false
   }
 }

@@ -41,7 +41,7 @@ struct CollectionsLayoutFixtureTests {
 
   @Test func theSuiteIsTheOneThisRunnerKnows() {
     #expect(Self.json["format"] as? Int == 1 && Self.json["suite"] as? String == "collections_layout")
-    #expect(Self.cases.count == 37)
+    #expect(Self.cases.count == 38)
     #expect(Set(Self.cases.flatMap(\.tags)) == ["native-differs"], "the one tag this runner handles")
     // A case whose steps differ by platform is tagged so, and has a step for each.
     for c in Self.cases {

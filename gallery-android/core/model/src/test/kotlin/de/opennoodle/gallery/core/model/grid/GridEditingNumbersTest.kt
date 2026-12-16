@@ -132,6 +132,12 @@ class GridEditingNumbersTest {
     assertEquals(listOf(2), fit(2, 3, 2, 4.0 / 3, true))
   }
 
+  /** Given four covers on the iPad's large Albums card, then two by two, never three and one cover stretched across its row. */
+  @Test
+  fun fourCoversOnAWideCardNeverStretchOne() {
+    assertEquals(listOf(2, 2), TileFit.rows(4, 3, 2, width = 491.0, height = 218.0, gap = 12.0, aspect = 1.3, stretch = true))
+  }
+
   /** Given memories, then two then one stretched; one alone fills the widget; more than it holds fill it; none is nothing. */
   @Test
   fun whatIsThereFillsTheWidget() {

@@ -3069,6 +3069,31 @@
       ]
     },
     {
+      "id": "gallery-ios/Tests/UITimelineTests/TileFitTests.swift > fourCoversOnAWideCardNeverStretchOne",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "tileFit",
+          "input": {
+            "count": 4,
+            "columns": 3,
+            "rows": 2,
+            "width": 491,
+            "height": 218,
+            "gap": 12,
+            "aspect": 1.3,
+            "stretch": true
+          },
+          "expected": {
+            "rows": [
+              2,
+              2
+            ]
+          }
+        }
+      ]
+    },
+    {
       "id": "gallery-ios/Tests/UITimelineTests/TileFitTests.swift > twoCoversStandSideBySide",
       "tags": [],
       "steps": [
