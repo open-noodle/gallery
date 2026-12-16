@@ -1,7 +1,9 @@
+import Foundation
+
 // Cleanup: what it lists, counts and asks with. Ported from `mobile/lib/gallery/cleanup`. Ids are the server's own text,
 // as requests carry them back.
 
-public enum CleanupQueue: String, CaseIterable, Sendable {
+public enum CleanupQueue: String, CaseIterable, Codable, Sendable {
   case rewind
   case spaceHogs = "space_hogs"
   case bursts, screenshots, blurry, duplicates
@@ -225,6 +227,17 @@ public func dominantCity(_ assets: [CleanupAsset]) -> String? {
 
 /// The server counts bytes in a number that may be anything.
 public func wholeBytes(_ bytes: Double) -> Int64 { bytes.isFinite ? Int64(min(max(bytes.rounded(), 0), 1e15)) : 0 }
+
+/// As the server writes sizes (`bytes_units.dart`), so a quota reads like the disk.
+public func formatBytes(_ bytes: Int64) -> String {
+  let units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"]
+  var value = Double(bytes), unit = 0
+  while value >= 1024, unit < units.count - 1 {
+    value /= 1024
+    unit += 1
+  }
+  return String(format: unit == 0 ? "%.0f %@" : "%.1f %@", locale: Locale(identifier: "en_US_POSIX"), value, units[unit])
+}
 
 public struct CleanupCount: Hashable, Sendable {
   public let count: Int

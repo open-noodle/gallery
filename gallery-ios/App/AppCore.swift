@@ -261,7 +261,8 @@ final class AppCore: Sendable {
     widgets = shelf.map {
       HomeScreenWidgets(
         $0, db, sessions, memories, loader, transport: { connection.transport($0) }, strings: strings, log: log,
-        refreshSpaces: { _ = await widgetSpaces.refresh(nil) }, spaceChanges: { widgetSpaces.spaces() }
+        refreshSpaces: { _ = await widgetSpaces.refresh(nil) }, spaceChanges: { widgetSpaces.spaces() },
+        cleanupKind: { facts.state.value.cleanupKind }
       )
     }
     var settings = SettingsTools(

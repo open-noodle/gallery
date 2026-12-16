@@ -751,10 +751,10 @@ import UITimeline
     folders.hooks.goTo = { nav.goToFolder($0) }
   }
 
-  /// Cleanup's pages come as a sheet with a stack of their own, as backup's do: the shell's stack holds routes alone.
-  func showCleanup() {
-    let cleanup = cleanup
-    sheets.present(AnyView(NavigationStack { OverviewScreen(cleanup).cleanupDestinations(cleanup) }))
+  /// Cleanup's pages come as a sheet with a stack of their own, as backup's do: the shell's stack holds routes alone. With a
+  /// queue (the Cleanup widget's rows), that queue's page is open over the overview, which Back returns to.
+  func showCleanup(on queue: CleanupQueue? = nil) {
+    sheets.present(AnyView(CleanupSheet(cleanup: cleanup, path: queue.map { [CleanupRoute.queue($0)] } ?? [])))
   }
 
   /// A photo a link names, with the page of the album the link names under it. A locked photo never opens: the
@@ -928,5 +928,15 @@ import UITimeline
     Task.detached(priority: .userInitiated) { _ = await covers.load(key, .small) }
     let end = ContinuousClock.now + most
     while covers.peek(key, .small) == nil, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(8)) }
+  }
+}
+
+/// Cleanup in a sheet, on the overview or on one of its queues.
+private struct CleanupSheet: View {
+  let cleanup: CleanupFeature
+  @State var path: [CleanupRoute]
+
+  var body: some View {
+    NavigationStack(path: $path) { OverviewScreen(cleanup).cleanupDestinations(cleanup) }
   }
 }

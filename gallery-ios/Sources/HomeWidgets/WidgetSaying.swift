@@ -15,6 +15,8 @@ public struct WidgetSaying: Hashable, Sendable {
     case weekday(Int64)
     /// Epoch milliseconds of the start of a day, said as its day and abbreviated month ("22 Dec").
     case date(Int64)
+    /// A size in bytes, said as the Cleanup screen says sizes ("1.2 GiB").
+    case bytes(Int64)
   }
 
   /// Nil for one the app said.
@@ -48,4 +50,8 @@ extension ShelfLink {
   public static let backup = ShelfLink(path: "backup")
   /// The sheet with a run started (Back up now).
   public static let backUpNow = ShelfLink(path: "backup?now=1")
+  /// Cleanup, as the app opens it from its icon.
+  public static let cleanup = ShelfLink(path: "cleanup")
+  /// Cleanup on one of its queues (`space_hogs`, `blurry`, ...).
+  public static func cleanup(_ queue: String) -> ShelfLink { ShelfLink(path: "cleanup?queue=\(queue)") }
 }

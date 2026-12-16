@@ -48,6 +48,10 @@ final class FakeLibrary: ShelfLibrary {
     var birthdays: [String: [ShelfBirthdayPerson]] = [:]
     var failingBirthdays: Set<String> = []
     var birthdaysAsked: [String] = []
+    /// The Cleanup overview's figures; nil where no Cleanup widget is placed. Whether the fetch fails, and how often it was asked.
+    var cleanup: ShelfCleanupFound?
+    var cleanupFails = false
+    var cleanupAsked = 0
     /// As they are now, for a recheck.
     var now: [RemoteId: ShelfCandidate] = [:]
     /// Of a collection, by its set's name.
@@ -123,6 +127,15 @@ final class FakeLibrary: ShelfLibrary {
     let (found, fails) = state.withLock { state in
       state.birthdaysAsked.append(list.identity)
       return (state.birthdays[list.identity], state.failingBirthdays.contains(list.identity))
+    }
+    if fails { throw URLError(.cannotConnectToHost) }
+    return found
+  }
+
+  func cleanup() async throws -> ShelfCleanupFound? {
+    let (found, fails) = state.withLock { state in
+      state.cleanupAsked += 1
+      return (state.cleanup, state.cleanupFails)
     }
     if fails { throw URLError(.cannotConnectToHost) }
     return found
