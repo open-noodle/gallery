@@ -60,3 +60,5 @@ class PersonWidgetReceiver : StatusWidgetReceiver(WidgetKind.Person)
 class BirthdaysWidgetReceiver : StatusWidgetReceiver(WidgetKind.Birthdays)
 
 class QuickWidgetReceiver : StatusWidgetReceiver(WidgetKind.Quick)
+
+class CleanupWidgetReceiver : StatusWidgetReceiver(WidgetKind.Cleanup)

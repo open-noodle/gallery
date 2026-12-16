@@ -26,6 +26,7 @@ import de.opennoodle.gallery.core.image.ImageSubject
 import de.opennoodle.gallery.core.image.Images
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.core.rest.cleanup.CleanupHub
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.Strings
 import de.opennoodle.gallery.ui.design.theme.ThemeSettings
@@ -97,7 +98,12 @@ class Widgets(
   /** Whether the screen is on: progress is drawn only then. */
   private val interactive: () -> Boolean = { context.getSystemService(PowerManager::class.java)?.isInteractive != false },
   private val clock: () -> Long = System::currentTimeMillis,
+  /** Library Cleanup of the session, whose overview's figures a Cleanup widget shows; null while there is none. */
+  private val cleanup: () -> CleanupHub? = { null },
 ) {
+  /** Now, as the widgets say how old what they show is. */
+  internal fun now(): Long = clock()
+
   internal val session: StateFlow<SessionState> get() = sessions.state
 
   internal val albums = collections.albums
@@ -153,6 +159,8 @@ class Widgets(
 
     override suspend fun backup(): ShelfBackup? = if (isBackupShown()) withTimeoutOrNull(2.seconds) { backup.filterNotNull().first() } else null
 
+    override suspend fun cleanup(): ShelfCleanup? = this@Widgets.cleanup()?.let { CleanupFetch.of(it, clock()) }
+
     override suspend fun facts(asset: RemoteId): ShelfPhotoFacts? = withTimeoutOrNull(2.seconds) { collections.photoInfo(asset).first() }?.let { info ->
       ShelfPhotoFacts(info.exif?.city?.takeIf { it.isNotBlank() } ?: info.exif?.country, info.ownerName)
     }
@@ -168,6 +176,7 @@ class Widgets(
     mosaics = ::mosaicSources,
     people = ::personSources,
     birthdays = ::birthdaySources,
+    cleanup = { WidgetKind.Cleanup in boundWidgets(context).values },
   )
 
   private val refresher = WidgetRefresher(
@@ -249,6 +258,12 @@ class Widgets(
       }
       // Four doors, the same for everyone: nothing to write.
       WidgetKind.Quick -> Unit
+      // What it shows is the shelf's: the overview's figures are asked for first where the shelf has none yet.
+      WidgetKind.Cleanup -> {
+        val account = accountKey
+        val written = (shelf.contents.value.of(account ?: "") as? ShelfContents.Ready)?.shelf
+        if (account != null && written?.cleanup == null) write(cleanup = true)
+      }
       // What they show is the shelf's: written first where there is none of this account's yet.
       WidgetKind.Pulse, WidgetKind.Backup -> {
         val account = accountKey
@@ -299,9 +314,10 @@ class Widgets(
   /**
    * Writes the shelf for the widgets that are placed: when a sync completes, at sign-in, and in each background run. While none is
    * placed, only its Spaces and facts matter, to the app's shortcuts. [background]: a background run, which asks the server for the
-   * Spaces list first while a pulse is placed, since no screen does. Then the widgets that draw the shelf's facts are drawn anew.
+   * Spaces list first while a pulse is placed, since no screen does. [cleanup]: the Cleanup overview's figures are asked for too, while
+   * a Cleanup widget is placed. Then the widgets that draw the shelf's facts are drawn anew.
    */
-  suspend fun write(background: Boolean = false) {
+  suspend fun write(background: Boolean = false, cleanup: Boolean = background) {
     val placed = boundWidgets(context)
     val account = (session.value as? SessionState.Active)?.session?.account ?: return
     // The app's shortcuts name the Space with the most new photos, from the shelf's facts.
@@ -311,14 +327,15 @@ class Widgets(
         WidgetKind.Random -> listOf(store[id].settingsOf(account).choice.source)
         WidgetKind.Memories -> listOf(WidgetSource.Memories)
         // The facts of every Space are written anyway; a pulse has no photos of its own, and a mosaic's are facts too.
-        WidgetKind.Pulse, WidgetKind.Backup, WidgetKind.Mosaic, WidgetKind.Person, WidgetKind.Birthdays, WidgetKind.Quick -> emptyList()
+        WidgetKind.Pulse, WidgetKind.Backup, WidgetKind.Mosaic, WidgetKind.Person, WidgetKind.Birthdays, WidgetKind.Quick, WidgetKind.Cleanup -> emptyList()
       }
     }
     val spaced = placed.any { (id, kind) -> kind == WidgetKind.Pulse || kind == WidgetKind.Mosaic && store[id].settingsOf(account).choice is PhotoChoice.Space }
     if (background && spaced) withTimeoutOrNull(20.seconds) { spacesList.refresh() }
-    writer.write(wanted)
+    // The Cleanup overview's figures, only in a background run (no screen asks for them then) and while a Cleanup widget is placed.
+    writer.write(wanted, cleanup = cleanup && WidgetKind.Cleanup in placed.values)
     check(placed)
-    draw(placed.filterValues { it == WidgetKind.Pulse || it == WidgetKind.Mosaic || it == WidgetKind.Person || it == WidgetKind.Birthdays }.keys)
+    draw(placed.filterValues { it == WidgetKind.Pulse || it == WidgetKind.Mosaic || it == WidgetKind.Person || it == WidgetKind.Birthdays || it == WidgetKind.Cleanup }.keys)
     midnight()
   }
 
@@ -394,7 +411,7 @@ class Widgets(
   private val checking = Mutex()
 
   /**
-   * The photos the [placed] mosaics show, asked of the server as a frame's one photo is (spec, "What may be shown"): one locked, hidden
+   * The photos the [placed] mosaics, person widgets and Cleanup widgets show, asked of the server as a frame's one photo is (spec, "What may be shown"): one locked, hidden
    * or trashed on another device leaves the shelf, and the next photo takes its cell. Without the server they stay.
    */
   private suspend fun check(placed: Map<Int, WidgetKind>) = checking.withLock {
@@ -407,6 +424,8 @@ class Widgets(
         WidgetKind.Mosaic -> MosaicPlanner.plan(source, contents, WidgetRefresher.LARGE, now).photoIds()
         // The medium size's photos, the first of which the small size draws blurred.
         WidgetKind.Person -> PersonPlanner.plan(source, contents, WidgetRefresher.MEDIUM, now).photoIds()
+        // The queues' first photos the medium size shows.
+        WidgetKind.Cleanup -> contents.shelf.cleanup?.queues.orEmpty().filter { it.picture != null }.mapNotNull { it.photo }
         else -> emptyList()
       }
     }
@@ -607,4 +626,5 @@ internal fun receiverOf(kind: WidgetKind): Class<out GlanceAppWidgetReceiver> = 
   WidgetKind.Person -> PersonWidgetReceiver::class.java
   WidgetKind.Birthdays -> BirthdaysWidgetReceiver::class.java
   WidgetKind.Quick -> QuickWidgetReceiver::class.java
+  WidgetKind.Cleanup -> CleanupWidgetReceiver::class.java
 }

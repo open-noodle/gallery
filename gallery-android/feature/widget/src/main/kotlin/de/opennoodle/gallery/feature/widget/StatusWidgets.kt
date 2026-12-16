@@ -53,6 +53,7 @@ internal fun WidgetText.text(strings: Strings, now: Long): String {
       is WidgetDay -> day(value.at, now, strings.locale.locale)
       is WidgetWeekday -> Instant.ofEpochMilli(value.at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("EEEE", strings.locale.locale))
       is WidgetDate -> date(value.at, strings.locale.locale)
+      is WidgetBytes -> size(value.bytes, strings.locale.locale)
       else -> value
     }
   }
@@ -95,8 +96,24 @@ internal fun day(at: Long, now: Long, locale: Locale, zone: ZoneId = ZoneId.syst
 internal fun date(at: Long, locale: Locale, zone: ZoneId = ZoneId.systemDefault()): String =
   Instant.ofEpochMilli(at).atZone(zone).format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMM"), locale))
 
+/**
+ * "1.2 GiB": a size as the Cleanup screen says it (`feature/cleanup`, `bytes`), in binary units as the web and Flutter say them. A
+ * feature does not see another's code, so it is said again here.
+ */
+internal fun size(count: Long, locale: Locale): String {
+  if (count < 1024) return "$count B"
+  val units = listOf("KiB", "MiB", "GiB", "TiB")
+  var value = count / 1024.0
+  var unit = 0
+  while (value >= 1024 && unit < units.lastIndex) {
+    value /= 1024
+    unit++
+  }
+  return String.format(locale, if (value < 10) "%.1f %s" else "%.0f %s", value, units[unit])
+}
+
 /** A status widget's type grows with the user's up to this much: past it, a cell has no room for its words. */
-private const val MOST_SCALE = 1.3f
+internal const val MOST_SCALE = 1.3f
 
 /** [sp] as large as the user's type, up to [MOST_SCALE]. */
 @Composable
@@ -128,6 +145,8 @@ internal fun StatusMessageView(strings: Strings?, message: StatusMessage?, icon:
           StatusMessage.PersonEmpty -> S.widget_person_empty
           StatusMessage.BirthdaysWaiting -> S.widget_birthdays_waiting
           StatusMessage.BirthdaysMissing -> S.widget_birthdays_missing
+          StatusMessage.CleanupWaiting -> S.widget_cleanup_waiting
+          StatusMessage.CleanupUnavailable -> S.widget_cleanup_unavailable
         },
       ),
       GlanceModifier.semantics { testTag = "message" },
