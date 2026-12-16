@@ -39,7 +39,7 @@ object QuickPlanner {
 
   /**
    * Search, the Space with the most new photos, Back up now and On this day, in that order. The Space is a listed one with facts and
-   * the most new photos above none, one never opened not counted (all of it is new to them); a tie goes to the latest activity (none
+   * the most new photos above none, one never opened counted like any other; a tie goes to the latest activity (none
    * last), then the name ignoring case, then the id. Without such a Space, or on a shelf this version cannot read, no Space item;
    * signed out, or before the first shelf, none at all.
    */
@@ -49,7 +49,7 @@ object QuickPlanner {
     val busiest = shelf?.collections.orEmpty().filter { it.family == ShelfCollection.SPACE }.mapNotNull { collection ->
       val id = (collection.source as? WidgetSource.Space)?.id ?: return@mapNotNull null
       val facts = shelf?.facts?.get(collection.identity) ?: return@mapNotNull null
-      val count = facts.newCount?.takeIf { it > 0 && facts.neverOpened != true } ?: return@mapNotNull null
+      val count = facts.newCount?.takeIf { it > 0 } ?: return@mapNotNull null
       Busy(id, facts.name ?: collection.name, count, facts.lastActivityAt)
     }.sortedWith(
       compareByDescending<Busy> { it.count }.thenBy { it.lastActivityAt == null }.thenByDescending { it.lastActivityAt ?: 0 }
