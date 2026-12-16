@@ -70,3 +70,19 @@ Then run targeted mobile tests and Dart analysis if feasible in the worktree.
 ## Risks
 
 Google Play policy review is ultimately manual and may flag other screens or Play Console metadata. This change addresses the in-app prominent disclosure issue identified in the rejection, but the Play Console Data safety form and privacy policy should still match the app's actual location access.
+
+## Revision 2026-12-16: second rejection, native Android app
+
+Google Play rejected the native Android app (`gallery-android`, released 2026-12-14 under the same package id `de.opennoodle.gallery`) with the same finding: "The in-app Prominent Disclosure does not disclose the usage of accessed or collected Location data." The reviewer's screenshot shows Settings → Networking → automatic URL switching: the "Location permission" dialog, Android's permission prompt, then the "Background location permission" dialog. The map and backup-intro disclosures were not flagged.
+
+The copy above was still built around the permission ("Android requires precise location permission so …", "uses background location permission so …"). It never said that the app collects location data, and the background dialog did not say that the access continues when the app is closed. Google's guidance for a prominent disclosure, and its template for background location, ask for exactly that: "[app] collects location data to enable [feature] even when the app is closed or not in use."
+
+Both dialogs now open with that sentence:
+
+- **Foreground** (`location_permission_content`): collects location data to enable automatic server switching; Android only gives an app the Wi-Fi network name when it has location access; the name selects the server's local address; if background location is also allowed this continues even when the app is closed or not in use. It names the background use before the first runtime request, so the reviewer sees it before Android's own prompt.
+- **Background** (`background_location_permission_content`): collects location data to enable automatic server switching even when the app is closed or not in use, for example during background backup; reads only the Wi-Fi network name.
+- Both end with what happens to the data: the Wi-Fi network name is saved only on this device; the location is not stored, sent to the server or shared.
+
+The keys are shared, so the Flutter app gets the same text. English ships from `branding/i18n/overrides-en.json` (it overrides `en.json` at build time), so that file changes with the overlay. `location_permission_content_ios` (the iOS app) is unchanged: App Store review has no equivalent requirement, and iOS asks for the location only while the app is in use.
+
+The copy is pinned by `mobile/test/policy/location_disclosure_copy_test.dart` and `gallery-android/ui/design/src/test/kotlin/de/opennoodle/gallery/ui/design/strings/DisclosureCopyTest.kt`, which now also require the two Chinese locales.

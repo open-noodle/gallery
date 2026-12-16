@@ -13,11 +13,15 @@ class DisclosureCopyTest {
   private val english = catalogs.getValue("en")
 
   private val required = mapOf(
+    // Play review asks for what is collected, for which feature, and for background location "even when the app is closed or
+    // not in use"; it rejected the earlier wording (2026-04, 2026-12).
     S.location_permission_content to listOf(
-      "precise location", "Wi-Fi network name", "saved on this device for matching", "automatic server switching", "precise device location is not stored or shared",
+      "Noodle Gallery collects location data to enable automatic server switching", "Wi-Fi network", "even when the app is closed or not in use",
+      "saved only on this device", "Your location is not stored, sent to your server or shared",
     ),
     S.background_location_permission_content to listOf(
-      "background location", "Wi-Fi network name", "saved on this device for matching", "automatic server switching", "precise device location is not stored or shared",
+      "Noodle Gallery collects location data to enable automatic server switching even when the app is closed or not in use", "Wi-Fi network",
+      "saved only on this device", "Your location is not stored, sent to your server or shared",
     ),
     S.map_no_location_permission_content to listOf("precise current location", "center the map", "current area", "precise device location is not stored or shared"),
     S.map_location_service_disabled_content to listOf("precise current location", "center the map", "current area", "Location services must be enabled", "open location settings"),
@@ -40,6 +44,6 @@ class DisclosureCopyTest {
 
   @Test
   fun `the languages that are kept up have them`() {
-    for (language in listOf("de", "fr", "it", "nl", "pl", "es", "ru")) for (key in required.keys) assertTrue(language, catalogs.getValue(language)[key] != null)
+    for (language in listOf("de", "fr", "it", "nl", "pl", "es", "ru", "zh-Hans", "zh-Hant")) for (key in required.keys) assertTrue(language, catalogs.getValue(language)[key] != null)
   }
 }
