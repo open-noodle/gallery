@@ -34,6 +34,9 @@ object DeepLinkParser {
   /** `searchRoute(SearchScope.Photos())`, which this module cannot see; a test of the app holds them the same. */
   const val LIBRARY_SEARCH = """{"type":"de.opennoodle.gallery.core.rest.search.SearchScope.Photos"}"""
 
+  /** The quick wins' names, `CleanupQueue.quickWins`, which this module cannot see; a test of the app holds them the same. */
+  val CLEANUP_QUEUES = setOf("space_hogs", "bursts", "screenshots", "duplicates", "blurry")
+
   fun parse(link: String, signedIn: Boolean): DeepLink {
     val uri = try {
       URI(link)
@@ -105,7 +108,8 @@ object DeepLinkParser {
       "people" -> id?.let { person -> if ("space" !in query) Route.Person(person) else query["space"]?.let(RemoteId::parse)?.let { Route.Person(person, it) } }
       "activity" -> query["albumId"]?.let(RemoteId::parse)?.let { Route.AlbumActivity(it) }
       "backup" -> Route.Backup
-      "cleanup" -> Route.Cleanup
+      // The Cleanup widget's queues open on their queue; any other name, or none, opens Cleanup.
+      "cleanup" -> query["queue"]?.takeIf { it in CLEANUP_QUEUES }?.let { Route.CleanupQueue(it) } ?: Route.Cleanup
       "search" -> Route.Search(LIBRARY_SEARCH)
       else -> null
     }

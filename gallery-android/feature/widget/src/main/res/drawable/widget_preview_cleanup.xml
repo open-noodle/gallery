@@ -1,0 +1,10 @@
+<!-- Drawn: the broom, the size you could free in large type, "you could free" and the Review button, as the Cleanup widget lays them out. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="110dp" android:height="110dp" android:viewportWidth="110" android:viewportHeight="110">
+  <path android:fillColor="#F4F1FA" android:pathData="M16,0h78c8.8,0 16,7.2 16,16v78c0,8.8 -7.2,16 -16,16h-78c-8.8,0 -16,-7.2 -16,-16v-78c0,-8.8 7.2,-16 16,-16z" />
+  <path android:fillColor="#E4E1F4" android:pathData="M20,12h16a8,8 0 0,1 8,8v16a8,8 0 0,1 -8,8h-16a8,8 0 0,1 -8,-8v-16a8,8 0 0,1 8,-8z" />
+  <path android:fillColor="#4F46E5" android:pathData="M37.36,18.72 L38.78,20.14 33.06,25.85C34.13,27.39 34.28,29.24 33.38,30.44L27.06,24.12C28.26,23.22 30.11,23.37 31.65,24.44zM23.93,33.57C21.92,31.56 20.69,29.16 20.35,26.92L25.23,24.83 32.67,32.27 30.58,37.15C28.34,36.81 25.94,35.58 23.93,33.57z" />
+  <path android:fillColor="#2E2A38" android:pathData="M15,58h50a4,4 0 0,1 0,8h-50a4,4 0 0,1 0,-8z" />
+  <path android:fillColor="#77748A" android:pathData="M15,72h40a2.5,2.5 0 0,1 0,5h-40a2.5,2.5 0 0,1 0,-5z" />
+  <path android:fillColor="#4F46E5" android:pathData="M23,84h26a8,8 0 0,1 0,16h-26a8,8 0 0,1 0,-16z" />
+</vector>

@@ -57,7 +57,7 @@ class WidgetFixtureTest(private val case: FixtureCase) {
 object WidgetFixtureRunners {
   val suites = setOf(
     "widgets_identities", "widgets_rules", "widgets_shelf", "widgets_plans", "widgets_frame", "widgets_memories", "widgets_pulse", "widgets_backup", "widgets_mosaic",
-    "widgets_person", "widgets_birthdays", "widgets_quick",
+    "widgets_person", "widgets_birthdays", "widgets_quick", "widgets_cleanup",
   )
 
   fun of(suite: String): SuiteRunner = when (suite) {
@@ -73,6 +73,7 @@ object WidgetFixtureRunners {
     "widgets_person" -> runner(suite, "person")
     "widgets_birthdays" -> runner(suite, "birthdays")
     "widgets_quick" -> runner(suite, "quick", "shortcuts")
+    "widgets_cleanup" -> runner(suite, "cleanup")
     else -> error("no runner for $suite")
   }
 
@@ -187,6 +188,7 @@ object WidgetFixtureRunners {
         ),
       )
     }
+    "cleanup" -> cleanup(CleanupPlanner.plan(contents(input), input.text("family"), input.getValue("now").jsonPrimitive.long))
     "backup" -> {
       val progress = (input["progress"] as? JsonObject)?.let { file ->
         BackupProgress(file.getValue("accepted").jsonArray.map { it.jsonPrimitive.long }, (file["lastAcceptedAt"] as? JsonPrimitive)?.long)
@@ -356,6 +358,7 @@ object WidgetFixtureRunners {
                 is WidgetDay -> buildJsonObject { put("day", value.at) }
                 is WidgetWeekday -> buildJsonObject { put("weekday", value.at) }
                 is WidgetDate -> buildJsonObject { put("date", value.at) }
+                is WidgetBytes -> buildJsonObject { put("bytes", value.bytes) }
                 else -> JsonPrimitive("$value")
               }
             },
@@ -373,6 +376,36 @@ object WidgetFixtureRunners {
     PlanReload.AtEnd -> "atEnd"
     PlanReload.Never -> "never"
     is PlanReload.After -> "after ${reload.at}"
+  }
+
+  private fun cleanup(plan: CleanupPlan) = buildJsonObject {
+    plan.message?.let { put("message", it.key) }
+    plan.link?.let { put("link", it) }
+    plan.wish?.let { put("wish", it.identity) }
+    maybe("bytes", plan.bytes)
+    put("reload", reload(plan.reload))
+    maybe("title", plan.title)
+    maybe("action", plan.action)
+    if (plan.empty) put("empty", true)
+    maybe("stale", plan.stale)
+    if (plan.rows.isNotEmpty()) {
+      put(
+        "rows",
+        JsonArray(
+          plan.rows.map { row ->
+            buildJsonObject {
+              put("queue", row.queue)
+              put("name", text(row.name))
+              put("count", row.count)
+              put("bytes", row.bytes)
+              put("link", row.link)
+              maybe("countText", row.countText)
+              maybe("picture", row.picture)
+            }
+          },
+        ),
+      )
+    }
   }
 
   private fun pulse(plan: PulsePlan) = buildJsonObject {

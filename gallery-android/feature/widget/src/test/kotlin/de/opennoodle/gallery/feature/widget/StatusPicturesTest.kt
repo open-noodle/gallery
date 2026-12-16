@@ -102,6 +102,12 @@ class StatusPicturesTest {
       QuickContent(QuickPlanner.plan(WidgetRefresher.familyOf(size.width.value.toInt(), size.height.value.toInt())), strings, widgetColors(ColorPreset.Indigo)) { open }
     }
 
+  private fun cleanup(name: String, size: DpSize, shown: ShelfCleanup? = CleanupData.full, dark: Boolean = false, language: String = "en", fontScale: Float = 1f, now: Long = CleanupData.NOW) =
+    picture(name, size, dark, language, fontScale) { strings ->
+      val family = WidgetRefresher.familyOf(size.width.value.toInt(), size.height.value.toInt())
+      CleanupContent(CleanupData.plan(family, shown, now), strings, widgetColors(ColorPreset.Indigo), now, CleanupData.pictures()) { open }
+    }
+
   private val family = StatusData.family.source
   private val all = WidgetSource.Spaces
 
@@ -207,4 +213,22 @@ class StatusPicturesTest {
   @Test fun quickMediumDark() = quick("quick-medium-dark", medium, dark = true)
   @Test fun quickMediumRightToLeft() = quick("quick-medium-rtl", medium, language = "ar")
   @Test fun quickMediumLargestFont() = quick("quick-medium-font-200", medium, language = "de", fontScale = 2f)
+  @Test fun cleanupSmall() = cleanup("cleanup-small", small)
+  @Test fun cleanupSmallRoomy() = cleanup("cleanup-small-roomy", DpSize(170.dp, 170.dp))
+  @Test fun cleanupSmallRoomyDark() = cleanup("cleanup-small-roomy-dark", DpSize(170.dp, 170.dp), dark = true)
+  @Test fun cleanupSmallRoomyRightToLeft() = cleanup("cleanup-small-roomy-rtl", DpSize(170.dp, 170.dp), language = "ar")
+  @Test fun cleanupSmallDark() = cleanup("cleanup-small-dark", small, dark = true)
+  @Test fun cleanupSmallRightToLeft() = cleanup("cleanup-small-rtl", small, language = "ar")
+  @Test fun cleanupSmallLargestFont() = cleanup("cleanup-small-font-200", small, language = "de", fontScale = 2f)
+  @Test fun cleanupSmallStale() = cleanup("cleanup-small-stale", small, now = CleanupData.NOW + 3 * CleanupData.DAY)
+  @Test fun cleanupSmallNothing() = cleanup("cleanup-small-nothing", small, CleanupData.nothing)
+  @Test fun cleanupMedium() = cleanup("cleanup-medium", medium)
+  @Test fun cleanupMediumLow() = cleanup("cleanup-medium-low", DpSize(250.dp, 110.dp))
+  @Test fun cleanupMediumDark() = cleanup("cleanup-medium-dark", medium, dark = true)
+  @Test fun cleanupMediumRightToLeft() = cleanup("cleanup-medium-rtl", medium, language = "ar")
+  @Test fun cleanupMediumLargestFont() = cleanup("cleanup-medium-font-200", medium, language = "de", fontScale = 2f)
+  @Test fun cleanupMediumStale() = cleanup("cleanup-medium-stale", medium, now = CleanupData.NOW + 3 * CleanupData.DAY, dark = true)
+  @Test fun cleanupMediumNothing() = cleanup("cleanup-medium-nothing", medium, CleanupData.nothing)
+  @Test fun cleanupUnavailable() = cleanup("cleanup-unavailable", medium, CleanupData.full.copy(supported = false, queues = emptyList(), bytes = 0))
+  @Test fun cleanupWaiting() = cleanup("cleanup-waiting", small, null, dark = true)
 }

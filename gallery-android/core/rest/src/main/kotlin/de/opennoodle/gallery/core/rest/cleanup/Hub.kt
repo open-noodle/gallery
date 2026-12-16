@@ -184,6 +184,33 @@ class CleanupHub(
     _duplicatesForbidden.value = true
   }
 
+  /** Runs [work] on the hub's thread, from whichever thread asks (a background run's). */
+  suspend fun <T> onHub(work: suspend CleanupHub.() -> T): T = scope.async { work() }.await()
+
+  /** A quick win's count as the overview asks it: refused (403) it is hidden, and so are Duplicates once they were refused. */
+  suspend fun countOf(queue: CleanupQueue): CountState {
+    if (queue == CleanupQueue.Duplicates && duplicatesForbidden.value) return CountState.Hidden
+    return try {
+      CountState.Loaded(server.count(queue, null))
+    } catch (e: Exception) {
+      if (errorOf(e) == AppError.Forbidden) CountState.Hidden else CountState.Failed
+    }
+  }
+
+  /**
+   * A quick win's cover as the overview shows it, once its [count] is in: its first photo where the web loads one, and only for a queue
+   * with something in it. Decorative: null for none, and for a failure, which leaves the icon.
+   */
+  suspend fun coverOf(queue: CleanupQueue, count: CountState): CleanupPhoto? {
+    if (queue !in CleanupQueue.covered || count !is CountState.Loaded || count.count.count == 0) return null
+    return try {
+      server.page(queue, null, 1, null).items.firstOrNull()
+    } catch (e: Exception) {
+      errorOf(e)
+      null
+    }
+  }
+
   fun overview(today: () -> Int): OverviewModel = OverviewModel(scope, this, today)
 
   /** [on] is the page's: the session ends with it. */
@@ -303,25 +330,9 @@ class OverviewModel internal constructor(private val scope: CoroutineScope, priv
   }
 
   private suspend fun loadCount(queue: CleanupQueue) {
-    if (queue == CleanupQueue.Duplicates && hub.duplicatesForbidden.value) {
-      _state.update { it.copy(counts = it.counts + (queue to CountState.Hidden)) }
-      return
-    }
-    val said = try {
-      CountState.Loaded(hub.server.count(queue, null))
-    } catch (e: Exception) {
-      if (errorOf(e) == AppError.Forbidden) CountState.Hidden else CountState.Failed
-    }
+    val said = hub.countOf(queue)
     _state.update { it.copy(counts = it.counts + (queue to said)) }
-    // A cover where the web loads one, and only for a queue with something in it. Decorative: a failure leaves the icon.
-    if (queue in CleanupQueue.covered && said is CountState.Loaded && said.count.count > 0) {
-      val cover = try {
-        hub.server.page(queue, null, 1, null).items.firstOrNull()
-      } catch (e: Exception) {
-        errorOf(e)
-        null
-      }
-      if (cover != null) _state.update { it.copy(covers = it.covers + (queue to cover)) }
-    }
+    val cover = hub.coverOf(queue, said)
+    if (cover != null) _state.update { it.copy(covers = it.covers + (queue to cover)) }
   }
 }

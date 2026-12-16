@@ -121,6 +121,32 @@ data class ShelfBackup(
   }
 }
 
+/**
+ * One quick win of the Cleanup overview as last fetched: [id] the server's queue name (`space_hogs`, `bursts`, `screenshots`,
+ * `duplicates`, `blurry`), [count] and [bytes] its figures, [analysing] while the server still analyses it, [picture] its first photo's
+ * file, a plain name as [ShelfPhoto.file] is, written for those a widget shows and only where that photo may be one of all photos, and
+ * [photo] that photo, which each write checks again as it does every shelf photo, taking the picture off when it goes.
+ */
+data class ShelfCleanupQueue(
+  val id: String,
+  val count: Int,
+  val bytes: Long = 0,
+  val analysing: Boolean = false,
+  val picture: String? = null,
+  val photo: RemoteId? = null,
+)
+
+/**
+ * What the Cleanup overview counted when the app last fetched it (`specs/2026-12-15-native-widgets-design.md`, "cleanup"): [bytes] its
+ * "could still free", [fetchedAt] epoch milliseconds, which says how old the numbers are, [supported] false on a server without cleanup.
+ */
+data class ShelfCleanup(val fetchedAt: Long, val bytes: Long = 0, val queues: List<ShelfCleanupQueue> = emptyList(), val supported: Boolean = true) {
+  companion object {
+    /** The queues this version knows, in the overview's order (`CleanupQueue.quickWins`). */
+    val known = listOf("space_hogs", "bursts", "screenshots", "duplicates", "blurry")
+  }
+}
+
 /** All that is written, at once. [sets] by their source's identity. */
 data class Shelf(
   /** Epoch milliseconds. */
@@ -133,6 +159,8 @@ data class Shelf(
   val backup: ShelfBackup? = null,
   /** Who a Birthdays widget may show, by the list's identity: `birthdays` (everyone, favorites marked) or `birthdays:space:<id>`. */
   val birthdays: Map<String, List<ShelfBirthday>> = emptyMap(),
+  /** The Cleanup overview's figures, while a Cleanup widget is placed. */
+  val cleanup: ShelfCleanup? = null,
 ) {
   operator fun get(source: WidgetSource): ShelfSet? = if (source.hasPhotoSet) sets[source.identity] else null
 
@@ -146,6 +174,8 @@ data class Shelf(
         cover = facts.cover?.takeIf { it.id !in photos }, recent = facts.recent?.filter { it.id !in photos }, newest = facts.newest?.filter { it.id !in photos },
       )
     },
+    // A Cleanup queue keeps its figures; its picture goes, and its symbol takes the place.
+    cleanup = cleanup?.copy(queues = cleanup.queues.map { if (it.photo in photos) it.copy(picture = null, photo = null) else it }),
   )
 
   companion object {
@@ -204,6 +234,7 @@ object ShelfFile {
         birthdays = (root["birthdays"] as? JsonObject).orEmpty().mapNotNull { (identity, list) ->
           (list as? JsonArray)?.let { people -> identity to people.mapNotNull(::birthday) }
         }.toMap(),
+        cleanup = cleanup(root["cleanup"]),
       )
     }
     return ShelfContents.Ready(
@@ -216,6 +247,7 @@ object ShelfFile {
           )
         },
         birthdays = shelf.birthdays.mapValues { (_, people) -> people.map { it.copy(face = it.face?.takeIf(::isPlain)) } },
+        cleanup = shelf.cleanup?.let { it.copy(queues = it.queues.map { queue -> queue.copy(picture = queue.picture?.takeIf(::isPlain)) }) },
         // A family of a later version is not one a widget can be set to here.
         collections = shelf.collections.filter { it.family in ShelfCollection.families },
       ),
@@ -231,6 +263,7 @@ object ShelfFile {
     if (shelf.facts.isNotEmpty()) put("facts", JsonObject(shelf.facts.mapValues { facts(it.value) }))
     shelf.backup?.let { put("backup", backup(it)) }
     if (shelf.birthdays.isNotEmpty()) put("birthdays", JsonObject(shelf.birthdays.mapValues { (_, people) -> buildJsonArray { people.forEach { add(birthday(it)) } } }))
+    shelf.cleanup?.let { put("cleanup", cleanup(it)) }
   }.toString()
 
   /** A name of a file in the shelf's folder, and nothing else. */
@@ -352,6 +385,24 @@ object ShelfFile {
     )
   }
 
+  /** Without [ShelfCleanup.fetchedAt] there is none; a queue that does not decode, or of a name this version does not know, is skipped alone. */
+  private fun cleanup(e: JsonElement?): ShelfCleanup? = tolerant {
+    val fields = e as? JsonObject ?: return@tolerant null
+    ShelfCleanup(
+      long(fields["fetchedAt"]) ?: return@tolerant null, optional(fields["bytes"], ::long) ?: 0,
+      (fields["queues"] as? JsonArray).orEmpty().mapNotNull(::cleanupQueue), optional(fields["supported"], ::bool) ?: true,
+    )
+  }
+
+  private fun cleanupQueue(e: JsonElement): ShelfCleanupQueue? = tolerant {
+    val fields = e as? JsonObject ?: return@tolerant null
+    val id = string(fields["id"])?.takeIf { it in ShelfCleanup.known } ?: return@tolerant null
+    ShelfCleanupQueue(
+      id, int(fields["count"]) ?: return@tolerant null, optional(fields["bytes"], ::long) ?: 0, optional(fields["analysing"], ::bool) ?: false,
+      optional(fields["picture"], ::string), optional(fields["photo"], ::id),
+    )
+  }
+
   // Writing: optional fields only where they are.
 
   private fun JsonObjectBuilder.maybe(key: String, value: String?) = value?.let { put(key, it) }
@@ -425,6 +476,29 @@ object ShelfFile {
     maybe("spaceName", person.spaceName)
     if (person.isPet) put("isPet", true)
     if (person.isFavorite) put("isFavorite", true)
+  }
+
+  private fun cleanup(cleanup: ShelfCleanup) = buildJsonObject {
+    put("fetchedAt", cleanup.fetchedAt)
+    put("bytes", cleanup.bytes)
+    put(
+      "queues",
+      buildJsonArray {
+        cleanup.queues.forEach { queue ->
+          add(
+            buildJsonObject {
+              put("id", queue.id)
+              put("count", queue.count)
+              put("bytes", queue.bytes)
+              if (queue.analysing) put("analysing", true)
+              maybe("picture", queue.picture)
+              maybe("photo", queue.photo?.toString())
+            },
+          )
+        }
+      },
+    )
+    if (!cleanup.supported) put("supported", false)
   }
 
   private fun backup(backup: ShelfBackup) = buildJsonObject {

@@ -205,8 +205,18 @@ class WidgetWorkTest {
     // Unconfined: when it is started it watches, and does not only mean to.
     app, CoroutineScope(scope.coroutineContext + Dispatchers.Unconfined), sessions, timelines, collections, syncPort, link, images, server, store, shelf,
     app::strings, MutableStateFlow(ThemeSettings()), { Intent("open").setPackage(app.packageName) }, { reached += Unit }, { problems += it },
-    backup, { screenOn }, { clock },
+    backup, { screenOn }, { clock }, cleanup = { cleanupHub },
   )
+
+  /** The Cleanup calls as the server answers them, behind the session's hub. */
+  private val cleanupServer = FakeCleanup()
+  private val cleanupHub by lazy {
+    de.opennoodle.gallery.core.rest.cleanup.CleanupHub(
+      CoroutineScope(scope.coroutineContext + Dispatchers.Unconfined), cleanupServer,
+      de.opennoodle.gallery.core.rest.cleanup.MarksStore({ File(app.noBackupFilesDir, "cleanup") }), anna.userId,
+      { de.opennoodle.gallery.core.rest.cleanup.ServerKind.Gallery }, { true },
+    )
+  }
 
   @After
   fun stop() {
@@ -906,5 +916,82 @@ class WidgetWorkTest {
     widgets.start()
     backup.value = ShelfBackup(100, 40, 60, "running")
     assertNull((shelf.contents.value as ShelfContents.Ready).shelf.backup)
+  }
+  @Test
+  fun `a Cleanup widget, the background run asks the overview's figures, the writer puts them on the shelf, the work draws them, and a day on they say their age`() {
+    val zone = TimeZone.getDefault()
+    TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+    try {
+      val widget = bind(WidgetKind.Cleanup)
+      cleanupServer.asked.clear()
+      val hogs = 70
+      timelines.put(TimelineScope.RemoteAssets(listOf(id(hogs))), listOf(photo(hogs)))
+      cleanupServer.counts += mapOf(
+        de.opennoodle.gallery.core.rest.cleanup.CleanupQueue.SpaceHogs to de.opennoodle.gallery.core.rest.cleanup.QueueCount(6, 1_288_490_189),
+        de.opennoodle.gallery.core.rest.cleanup.CleanupQueue.Duplicates to de.opennoodle.gallery.core.rest.cleanup.QueueCount(12, 314_572_800),
+        de.opennoodle.gallery.core.rest.cleanup.CleanupQueue.Blurry to de.opennoodle.gallery.core.rest.cleanup.QueueCount(38, 104_857_600),
+      )
+      cleanupServer.firsts[de.opennoodle.gallery.core.rest.cleanup.CleanupQueue.SpaceHogs] = cleanupPhoto(hogs, video = true)
+      cleanupServer.firsts[de.opennoodle.gallery.core.rest.cleanup.CleanupQueue.Blurry] = cleanupPhoto(71)
+      val widgets = blocking { app.widgets() }
+      blocking { widgets.write(background = true) }
+      val written = (shelf.contents.value as ShelfContents.Ready).shelf.cleanup!!
+      assertEquals(clock to 1_707_920_589L, written.fetchedAt to written.bytes)
+      assertEquals(listOf(ShelfWriter.fileOf(id(hogs)), null, null), written.queues.filter { it.count > 0 }.map { it.picture })
+      assertEquals("one fetch of the overview's calls", 1, cleanupServer.asked.count { it == "count space_hogs" })
+      // The work draws what the shelf has, asking the server nothing more.
+      val asked = cleanupServer.asked.size
+      assertEquals(Result.success(), run(widget, WidgetKind.Cleanup))
+      assertEquals(asked, cleanupServer.asked.size)
+      fun drawn(size: DpSize): List<String> {
+        val plans = CleanupWidget.FAMILIES.associateWith { CleanupPlanner.plan(widgets.shelf.contents.value, it, clock) }
+        val pictures = blocking { cleanupPictures(plans) { ids, side -> widgets.cells(ids, side) } }
+        val family = WidgetRefresher.familyOf(size.width.value.toInt(), size.height.value.toInt())
+        return texts(size) { CleanupContent(plans.getValue(family), widgets.strings(), widgetColors(ColorPreset.Indigo), clock, pictures) { actionStartActivity(Intent(it)) } }
+      }
+      assertEquals(listOf("1.6 GiB", "you could free", "Review"), drawn(DpSize(110.dp, 110.dp)))
+      assertEquals(listOf("Cleanup", "1.6 GiB to free", "Space hogs", "6 files", "Duplicates", "12 groups", "Blurry & botched", "38"), drawn(DpSize(330.dp, 150.dp)))
+      assertTrue("the queue's picture, at a cell's size, of the photo the database has", fetched.any { it.startsWith("assets/${id(hogs)}/thumbnail") })
+      // A day and a moment on, offline: the figures stay and say the day they are of.
+      clock += 24 * 3_600_000L + 1
+      cleanupServer.refused += de.opennoodle.gallery.core.rest.cleanup.CleanupQueue.quickWins.associateWith { AppError.Offline }
+      blocking { widgets.write(background = true) }
+      assertEquals(written, (shelf.contents.value as ShelfContents.Ready).shelf.cleanup)
+      assertEquals(listOf("1.6 GiB", "you could free", "as of yesterday", "Review"), drawn(DpSize(110.dp, 110.dp)))
+    } finally {
+      TimeZone.setDefault(zone)
+    }
+  }
+
+  @Test
+  fun `a Cleanup queue's picture the server refuses is swept, and the queue keeps its figures and draws its symbol`() {
+    bind(WidgetKind.Cleanup)
+    timelines.put(TimelineScope.RemoteAssets(listOf(id(70))), listOf(photo(70)))
+    cleanupServer.counts[de.opennoodle.gallery.core.rest.cleanup.CleanupQueue.SpaceHogs] = de.opennoodle.gallery.core.rest.cleanup.QueueCount(6, 600)
+    cleanupServer.firsts[de.opennoodle.gallery.core.rest.cleanup.CleanupQueue.SpaceHogs] = cleanupPhoto(70)
+    server.refused += id(70)
+    val widgets = blocking { app.widgets() }
+    blocking { widgets.write(background = true) }
+    assertTrue("the server is asked about the cover", "photo 70" in asked)
+    val hogs = (shelf.contents.value as ShelfContents.Ready).shelf.cleanup!!.queues.first { it.id == "space_hogs" }
+    assertEquals(ShelfCleanupQueue("space_hogs", 6, 600), hogs)
+  }
+
+  @Test
+  fun `no Cleanup widget placed, the background run asks nothing of Cleanup`() {
+    bind(WidgetKind.Random)
+    blocking { app.widgets().write(background = true) }
+    assertEquals(emptyList<String>(), cleanupServer.asked)
+    assertNull((shelf.contents.value as ShelfContents.Ready).shelf.cleanup)
+  }
+
+  @Test
+  fun `a Cleanup widget placed with nothing of Cleanup on the shelf asks for it at its first work, and only then`() {
+    // Its receiver asks for its work when it is added.
+    val widget = bind(WidgetKind.Cleanup)
+    assertEquals(1, cleanupServer.asked.count { it == "calendar" })
+    assertNotNull((shelf.contents.value as ShelfContents.Ready).shelf.cleanup)
+    assertEquals(Result.success(), run(widget, WidgetKind.Cleanup))
+    assertEquals("the next work draws what is there", 1, cleanupServer.asked.count { it == "calendar" })
   }
 }

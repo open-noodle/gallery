@@ -163,6 +163,9 @@ interface ShelfLibrary {
   /** How many photos an album's page shows; null where it is not known. */
   suspend fun albumCount(album: RemoteId): Int? = null
 
+  /** The Cleanup overview's figures, asked of the server now (`CleanupFetch`); null where it does not answer. */
+  suspend fun cleanup(): ShelfCleanup? = null
+
   object None : ShelfLibrary
 }
 
@@ -192,13 +195,18 @@ class ShelfWriter(
   private val people: suspend () -> Set<WidgetSource> = { emptySet() },
   /** Whose birthdays the Birthdays widgets show: each write gives them their lists, whoever writes. */
   private val birthdays: suspend () -> Set<WidgetSource> = { emptySet() },
+  /** Whether a Cleanup widget is placed: only then are its figures fetched and kept. */
+  private val cleanup: suspend () -> Boolean = { false },
 ) {
   private val preparing = Mutex()
 
-  /** Writes it now for [wanted], as part of the session; nothing once the session is over. */
-  suspend fun write(wanted: Set<WidgetSource>) {
+  /**
+   * Writes it now for [wanted], as part of the session; nothing once the session is over. [cleanup]: the Cleanup overview's figures are
+   * asked of the server too, where a Cleanup widget is placed (a background run, or the widget's first drawing).
+   */
+  suspend fun write(wanted: Set<WidgetSource>, cleanup: Boolean = false) {
     val session = (sessions.state.value as? SessionState.Active)?.session ?: return
-    sessions.run(session, { prepare(session, wanted) }) { prepared ->
+    sessions.run(session, { prepare(session, wanted, cleanup) }) { prepared ->
       try {
         shelf.write(prepared)
       } catch (e: IOException) {
@@ -231,7 +239,7 @@ class ShelfWriter(
   fun dayOf(written: Shelf): LocalDate = Instant.ofEpochMilli(written.writtenAt).atZone(zone()).toLocalDate()
 
   /** What [session]'s shelf holds for [wanted]; all photos and favorites always, since they cost nothing but the database. */
-  suspend fun prepare(session: Session, wanted: Set<WidgetSource>): Shelf = preparing.withLock {
+  suspend fun prepare(session: Session, wanted: Set<WidgetSource>, fetchCleanup: Boolean = false): Shelf = preparing.withLock {
     val account = session.account
     val day = today()
     val before = (shelf.contents.value.of(account.local) as? ShelfContents.Ready)?.shelf
@@ -293,6 +301,27 @@ class ShelfWriter(
       writtenAt = now(), account = account.local, sets = sets, collections = (listedAlbums + listedSpaces + listedPeople).take(LISTED), facts = facts,
       backup = library.backup() ?: before?.backup,
       birthdays = birthdayLists(birthdaySources, people, before, spaces?.associate { it.id to it.name }.orEmpty(), day, ::isIn),
+      cleanup = cleanupSection(fetchCleanup, before, session),
+    )
+  }
+
+  /**
+   * The Cleanup overview's figures (spec, "9. Cleanup"), only while a Cleanup widget is placed: asked of the server when [fetch] says so,
+   * else, or where it does not answer, what was fetched before, which says when that was. A queue's picture is kept for the three the
+   * widget shows alone, and only where its photo may be one of all photos (the viewer's own still image in the timeline), checked again
+   * at each write, as every shelf photo is: a cover locked, trashed or gone since leaves the widget.
+   */
+  private suspend fun cleanupSection(fetch: Boolean, before: Shelf?, session: Session): ShelfCleanup? {
+    if (!cleanup()) return null
+    val section = (if (fetch) library.cleanup() else null) ?: before?.cleanup ?: return null
+    val shown = CleanupPlanner.shown(section.queues).take(CleanupPlanner.ROWS).mapTo(HashSet()) { it.id }
+    val showable = allowed(photos.among(section.queues.filter { it.id in shown }.mapNotNull { it.photo }), WidgetSource.All, session)
+      .mapNotNullTo(HashSet()) { it.ref.remote }
+    return section.copy(
+      queues = section.queues.map { queue ->
+        val photo = queue.photo?.takeIf { queue.id in shown && it in showable }
+        queue.copy(picture = photo?.let(::fileOf), photo = photo)
+      },
     )
   }
 
@@ -505,6 +534,12 @@ class ShelfWriter(
 
     /** The photo's file as the shelf names it: Android draws each widget's picture itself, at its own size, so nothing is written. */
     fun fileOf(id: RemoteId) = "$id".replace("-", "") + ".jpg"
+
+    /** The photo a file of [fileOf] names; null for any other name. */
+    fun idOfFile(file: String): RemoteId? {
+      val hex = file.removeSuffix(".jpg").takeIf { it.length == 32 && file.endsWith(".jpg") } ?: return null
+      return RemoteId.parse("${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}")
+    }
   }
 }
 

@@ -200,6 +200,14 @@ internal class FakeLibrary : ShelfLibrary {
   val albumCounts = HashMap<RemoteId, Int>()
 
   override suspend fun albumCount(album: RemoteId) = albumCounts[album]
+
+  /** The Cleanup overview's figures, as the server would give them now; null: it does not answer. */
+  var cleanup: ShelfCleanup? = null
+
+  override suspend fun cleanup(): ShelfCleanup? {
+    asked += "cleanup"
+    return cleanup
+  }
 }
 
 /** A list of the server's that holds [value] and reads nothing; [refreshes] counts the reads asked for. */

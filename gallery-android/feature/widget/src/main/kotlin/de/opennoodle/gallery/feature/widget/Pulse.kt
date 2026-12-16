@@ -32,6 +32,8 @@ enum class StatusMessage(val key: String) {
   PersonEmpty("widget_person_empty"),
   BirthdaysWaiting("widget_birthdays_waiting"),
   BirthdaysMissing("widget_birthdays_missing"),
+  CleanupWaiting("widget_cleanup_waiting"),
+  CleanupUnavailable("widget_cleanup_unavailable"),
 }
 
 /**
