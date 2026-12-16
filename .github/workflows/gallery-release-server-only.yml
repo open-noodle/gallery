@@ -544,6 +544,13 @@ jobs:
         run: |
           set -euo pipefail
 
+          # A re-run, or a release published by hand after a failed run, must
+          # not fail here: that would skip the version endpoint job.
+          if gh release view "$VERSION" --repo "$REPO" >/dev/null 2>&1; then
+            echo "Release $VERSION already exists, keeping it"
+            exit 0
+          fi
+
           upstream_version=$(jq -r '.upstream.version' branding/config.json)
 
           # Find the most recent previous release to diff against. We just pushed
@@ -598,6 +605,13 @@ jobs:
               #     these are upstream's work, not the fork's, regardless of
               #     when they landed relative to base_new/base_old
               gallery_all=$(echo "$gallery_all" | awk '{ if (match($0, /\(#[0-9]+\)$/)) { n = substr($0, RSTART+2, RLENGTH-3) + 0; if (n < 10000) print } }')
+
+              # A release/* branch is a hotfix cut from a tag: every commit on it
+              # was put there on purpose, often a backported upstream fix that
+              # carries no Gallery PR number. List them all.
+              if [[ "$GITHUB_REF_NAME" == release/* ]]; then
+                gallery_all=$(git log --no-merges --pretty=format:'%s' "${prev_tag}..${SHA}" || true)
+              fi
 
               upstream_commits=$(git log --pretty=format:'- %s' "${base_old}..${base_new}" || true)
             else
