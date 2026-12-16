@@ -163,6 +163,63 @@ class DiscoveryTest {
     secure.web.close()
   }
 
+  /** Fails every https request the way [failure] says, and keeps what went out. */
+  private fun failingHttps(failure: () -> java.io.IOException, sent: MutableList<HttpUrl> = mutableListOf()) = client.newBuilder().addInterceptor { chain ->
+    sent += chain.request().url
+    if (chain.request().url.isHttps) throw failure() else chain.proceed(chain.request())
+  }.build()
+
+  private fun resolveTyped(text: String, with: okhttp3.OkHttpClient = client, waits: ServerWaits = patient) =
+    runBlocking { Discovery(with, waits = waits) { headers }.resolve(ServerAddress.parse(text)!!) }
+
+  private val typed get() = "${server.web.hostName}:${server.web.port}"
+
+  /**
+   * Given a server with plain http only, when its address is typed without a scheme, then https is tried first and fails, and
+   * the server is found over http, for the sign-in form to warn about. (iOS: `anAddressTypedWithoutASchemeIsTriedOverHTTPWhenHTTPSFails`.)
+   * A plain server may refuse the handshake or never answer it: either way the deadline passes and http is next.
+   */
+  @Test
+  fun `an address typed without a scheme is found over http, on the port typed`() {
+    val found = resolveTyped(typed, waits = ServerWaits(discovery = 1_000))
+    assertEquals(Discovered.Found(server.url("/api")), found)
+    assertTrue(!(found as Discovered.Found).endpoint.isHttps)
+  }
+
+  @Test
+  fun `http is tried when the https handshake fails, or https cannot be reached`() {
+    for (failure in listOf({ javax.net.ssl.SSLHandshakeException("not tls") }, { java.net.ConnectException("refused") }, { java.net.SocketTimeoutException("timeout") })) {
+      assertEquals("${failure()}", Discovered.Found(server.url("/api")), resolveTyped(typed, failingHttps(failure)))
+    }
+  }
+
+  @Test
+  fun `with https typed, or a user name or password, plain http is never tried`() {
+    for (text in listOf("https://$typed", "me:pw@$typed", "me@$typed")) {
+      val sent = mutableListOf<HttpUrl>()
+      assertEquals(text, Discovered.Unreachable, resolveTyped(text, failingHttps({ java.net.ConnectException("refused") }, sent)))
+      assertTrue(text, sent.isNotEmpty() && sent.all { it.isHttps })
+    }
+    assertEquals("neither reached the plain server", emptyList<String>(), server.paths)
+  }
+
+  @Test
+  fun `when plain http finds no server either, the https failure is what is reported`() {
+    server.answers.remove("/api/server/ping")
+    assertEquals(Discovered.Handshake, resolveTyped(typed, failingHttps({ javax.net.ssl.SSLHandshakeException("not tls") })))
+    server.answers["/api/server/ping"] = { page() }
+    assertEquals("a page over http is no server", Discovered.Unreachable, resolveTyped(typed, failingHttps({ java.net.ConnectException("refused") })))
+    server.web.close()
+    assertEquals("nothing there at all", Discovered.Handshake, resolveTyped(typed, failingHttps({ javax.net.ssl.SSLHandshakeException("not tls") })))
+  }
+
+  /** What is offered over http on another server stays the user's to confirm, as it is when typed with http. */
+  @Test
+  fun `a redirect found over http is reported as it is for an address typed with http`() {
+    server.answers["/.well-known/immich"] = { redirect("${other.url("/")}") }
+    assertEquals(Discovered.Elsewhere(other.url("/")), resolveTyped(typed, failingHttps({ java.net.ConnectException("refused") })))
+  }
+
   @Test
   fun `a server that trickles is given up after five seconds`() {
     assertEquals(5_000, ServerWaits().discovery)
