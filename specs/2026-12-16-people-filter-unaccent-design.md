@@ -4,7 +4,7 @@
 
 ## Problem
 
-A name typed without diacritics finds nothing. A teacher types `roz` and expects `Róza`; the people
+A name typed without diacritics finds nothing. A user types `roz` and expects `Róza`; the people
 suggestions stay empty. Czech, Slovak, Polish, German and Scandinavian names make this a daily
 annoyance: people type without diacritics.
 
