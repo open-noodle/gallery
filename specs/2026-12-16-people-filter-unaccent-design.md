@@ -4,20 +4,23 @@
 
 ## Problem
 
-The server's person search (`PersonRepository.getByName`, `SearchService.searchPerson`) runs through
-Postgres `unaccent`, so `roza` finds `Róza` there. Four fork-owned web surfaces then narrowed the rows
-again with `name.toLowerCase().includes(query.toLowerCase())`, which is accent-sensitive, and dropped
-her:
+A name typed without diacritics finds nothing. A teacher types `roz` and expects `Róza`; the people
+suggestions stay empty. Czech, Slovak, Polish, German and Scandinavian names make this a daily
+annoyance: people type without diacritics.
+
+## Why
+
+The server's person search (`PersonRepository.getByName`, `SearchService.searchPerson`) already runs
+through Postgres `unaccent`, so `roz` finds `Róza` there. Four fork-owned web surfaces then narrow the
+rows again with `name.toLowerCase().includes(query.toLowerCase())`, which is accent-sensitive, and
+drop her:
 
 | surface | file | effect before |
 |---|---|---|
-| palette typed search, live `person:` suggestions | `web/src/lib/utils/typed-search/typed-search-live-suggestions.ts` | server returned Róza for `person:roza`, the dropdown showed nothing |
-| palette typed search, submit without picking a suggestion | `web/src/lib/utils/typed-search/typed-search-resolver.ts` | `person:roza` resolved to "no match" |
-| filter panel, people list | `web/src/lib/components/filter-panel/people-filter.svelte` | typing `roza` hid Róza |
+| palette typed search, live `person:` suggestions | `web/src/lib/utils/typed-search/typed-search-live-suggestions.ts` | server returned Róza for `person:roz`, the dropdown showed nothing |
+| palette typed search, submit without picking a suggestion | `web/src/lib/utils/typed-search/typed-search-resolver.ts` | `person:roz` resolved to "no match" |
+| filter panel, people list | `web/src/lib/components/filter-panel/people-filter.svelte` | typing `roz` hid Róza |
 | merge selector, offline search (no `searchPeople` callback) | `web/src/lib/components/people/people-merge-selector.svelte` | same |
-
-Czech, Slovak, Polish, German and Scandinavian names make this a daily annoyance for a kindergarten
-or club: teachers type without diacritics.
 
 ## Change
 
