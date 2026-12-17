@@ -19,6 +19,8 @@ public struct MapPage: View {
   @State private var asking: LocateStep?
   @State private var busy = false
   @State private var placed = false
+  @State private var credits: [MapCredit] = []
+  @State private var crediting = false
   @Environment(\.strings) private var strings
   @Environment(\.colorScheme) private var scheme
   @Environment(\.horizontalSizeClass) private var width
@@ -77,6 +79,14 @@ public struct MapPage: View {
     .sheet(isPresented: $settings) {
       MapSettingsSheet(model: model).environment(\.strings, strings)
     }
+    .confirmationDialog(strings(S.info), isPresented: $crediting, titleVisibility: .visible) {
+      ForEach(credits, id: \.self) { credit in
+        if let url = credit.url { Button(credit.name) { openURL(url) } }
+      }
+      Button(strings(S.close), role: .cancel) {}
+    } message: {
+      Text(credits.map(\.name).joined(separator: "\n"))
+    }
     .alert(alertTitle, isPresented: Binding { asking != nil && asking != .ask } set: { if !$0 { asking = nil } }) {
       Button(strings(S.cancel), role: .cancel) { asking = nil }
       Button(strings(S.map_location_open_settings)) {
@@ -111,7 +121,7 @@ public struct MapPage: View {
           start: nil, startAt: at.map { ($0, Self.atZoom) }, bottomInset: bottom,
           onRest: { model.show($0, zoom: $1) },
           onTap: { cluster in if let bounds = model.tapped(cluster) { control.show(bounds, animated: !motion.reduced) } },
-          onStyle: { model.styleLoaded($0) }
+          onStyle: { model.styleLoaded($0) }, onCredits: { credits = $0 }
         )
         .ignoresSafeArea(edges: width == .regular ? [.bottom] : [.bottom, .horizontal])
         .accessibilityHidden(model.showsList)
@@ -130,6 +140,13 @@ public struct MapPage: View {
         }
         Spacer()
         if !model.showsList { buttons.padding(.bottom, bottom + 12) }
+      }
+      if !credits.isEmpty && !model.showsList && model.ground == .shown {
+        Button { crediting = true } label: { Image(systemName: "info.circle") }
+          .buttonStyle(.plain).padding(8).background(.regularMaterial, in: .circle)
+          .accessibilityLabel(strings(S.info)).accessibilityIdentifier("map-credits")
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+          .padding(.leading, 12).padding(.bottom, bottom + 12)
       }
     }
     .onChange(of: model.index?.markers.count) { _, _ in placeOnce() }
