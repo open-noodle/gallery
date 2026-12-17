@@ -25,6 +25,24 @@ import MapLibre
   public func showUser(_ on: Bool) { userDot?(on) }
 }
 
+/// A name to be given with the map, and where it leads.
+struct MapCredit: Hashable {
+  let name: String
+  let url: URL?
+
+  #if canImport(MapLibre)
+  /// Nobody's name comes twice; the style's own "Improve this map" link is not a credit.
+  static func of(_ infos: [MLNAttributionInfo]) -> [MapCredit] {
+    var seen = Set<String>()
+    return infos.compactMap { info in
+      let name = info.title.string.trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !name.isEmpty, !info.isFeedbackLink, seen.insert(name).inserted else { return nil }
+      return MapCredit(name: name, url: info.url.flatMap { $0.scheme.map { ["https", "http"].contains($0) } == true ? $0 : nil })
+    }
+  }
+  #endif
+}
+
 /// The map, drawn by MapLibre from the server's style and nothing else (I4). Without a style there is no map view at all,
 /// because MapLibre falls back to a demonstration style of its own, from a host the server did not name.
 struct MapCanvas: View {
@@ -43,6 +61,8 @@ struct MapCanvas: View {
   var onTap: ((MapCluster) -> Void)?
   var onPick: ((Coordinate) -> Void)?
   var onStyle: (Bool) -> Void = { _ in }
+  /// Who made the map, as the style's sources name them; the page shows them, because the license asks for it.
+  var onCredits: ([MapCredit]) -> Void = { _ in }
 
   var body: some View {
     #if canImport(MapLibre)
@@ -72,9 +92,8 @@ private struct MapLibreCanvas: UIViewRepresentable {
     map.isRotateEnabled = false
     map.isPitchEnabled = false
     map.compassView.isHidden = true
-    // The credits the style's licenses ask for, beside the logo: the trailing corner holds the page's buttons.
-    map.attributionButtonPosition = .bottomLeft
-    map.attributionButtonMargins = CGPoint(x: 120, y: 8)
+    // The credits the style's licenses ask for are the page's to show (`MapCredit`): MapLibre's own button sat out of sight.
+    map.attributionButton.isHidden = true
     map.automaticallyAdjustsContentInset = false
     map.accessibilityLabel = strings(S.map)
     if let at = canvas.startAt {
@@ -205,7 +224,10 @@ private struct MapLibreCanvas: UIViewRepresentable {
       canvas?.onRest(wrapped(bounds), map.zoomLevel)
     }
 
-    func mapView(_ map: MLNMapView, didFinishLoading style: MLNStyle) { canvas?.onStyle(true) }
+    func mapView(_ map: MLNMapView, didFinishLoading style: MLNStyle) {
+      canvas?.onCredits(MapCredit.of(style.sources.flatMap { ($0 as? MLNTileSource)?.attributionInfos ?? [] }))
+      canvas?.onStyle(true)
+    }
 
     func mapViewDidFailLoadingMap(_ map: MLNMapView, withError error: any Error) { canvas?.onStyle(false) }
 
