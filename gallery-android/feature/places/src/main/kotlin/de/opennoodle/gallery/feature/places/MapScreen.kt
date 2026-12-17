@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.feature.places
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,6 +77,7 @@ import de.opennoodle.gallery.core.model.GeoBounds
 import de.opennoodle.gallery.core.model.GeoPoint
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.StatusIcons
 import de.opennoodle.gallery.ui.design.components.LargePage
 import de.opennoodle.gallery.ui.design.components.ToastHost
 import de.opennoodle.gallery.ui.design.components.largePageTop
@@ -336,10 +338,21 @@ internal fun Credits(map: MapState, modifier: Modifier = Modifier) {
       }
     }
   }
-  Text(
-    text, modifier.testTag("map-credits").clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surface.copy(alpha = .8f)).padding(horizontal = 6.dp, vertical = 2.dp),
-    color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
-  )
+  // Folded to an "i" as on iOS, so the map stays in sight; a tap opens the names the licenses ask for.
+  var open by rememberSaveable { mutableStateOf(false) }
+  Row(modifier, Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+    Icon(
+      StatusIcons.Info, tr(S.info),
+      Modifier.testTag("map-credits-toggle").clip(CircleShape).background(MaterialTheme.colorScheme.surface.copy(alpha = .8f))
+        .clickable { open = !open }.padding(6.dp).size(18.dp),
+      tint = MaterialTheme.colorScheme.onSurface,
+    )
+    if (open) Text(
+      text, Modifier.testTag("map-credits").weight(1f, fill = false).clip(MaterialTheme.shapes.small)
+        .background(MaterialTheme.colorScheme.surface.copy(alpha = .8f)).padding(horizontal = 6.dp, vertical = 2.dp),
+      color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
+    )
+  }
 }
 
 @Composable
