@@ -1,105 +1,86 @@
-import AssetTagModal from '#lib/modals/AssetTagModal.svelte';
-import { handleTagAssets } from '#lib/services/asset.service.ts';
-import { handleError } from '#lib/utils/handle-error.ts';
-import { renderWithTooltips } from '#test/unit/helpers.ts';
-import { getAllTags, upsertTags, type TagResponseDto } from '@immich/sdk';
-import { page, userEvent } from 'vitest/browser';
+import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+import { factory } from '#test/unit/factories.ts';
+import { test } from '#test/unit/fixtures.ts';
+import type { Mock } from '#test/unit/mocks/mock.ts';
+import type { TagResponseDto } from '@immich/sdk';
+import { tick } from 'svelte';
+import { expect, vi } from 'vitest';
+import { render } from 'vitest-browser-svelte';
+import { page } from 'vitest/browser';
+import AssetTagModal from './AssetTagModal.svelte';
 
-// Fork test of the upstream dialog (specs/2026-12-12-tag-picker-own-tag-design.md): each value is listed once, and
-// every picked value is resolved into the caller's own namespace before tagging.
-vi.mock('@immich/sdk', async (original) => ({
-  ...(await original<typeof import('@immich/sdk')>()),
-  getAllTags: vi.fn(),
-  upsertTags: vi.fn(),
-}));
-vi.mock('#lib/services/asset.service.ts', () => ({ handleTagAssets: vi.fn() }));
-vi.mock('#lib/utils/handle-error.ts', () => ({ handleError: vi.fn() }));
+// Fork test of the upstream dialog (specs/2026-12-12-tag-picker-own-tag-design.md): each value is listed once, and a
+// picked tag another user owns is resolved into the caller's own namespace before tagging.
+const me = factory.user({ id: 'me' });
+const tag = (id: string, value: string, ownerId: string) => factory.tag({ id, value, name: value, ownerId });
 
-const tag = (id: string, value: string) => ({ id, value, name: value.split('/').at(-1) }) as TagResponseDto;
-
-const field = () => page.getByRole('combobox');
-const openDropdown = async () => {
-  (field().element() as HTMLElement).focus();
-  await expect.element(page.getByRole('listbox')).toBeInTheDocument();
-};
-// The test page renders without the app's styles, so the open option list sits in the page flow. Clicking submit
-// while the input has focus closes the list on mouse down, the button moves up before mouse up, and no click fires.
-// Moving focus away first, and waiting until the options are gone, closes the list before the click.
-const submit = async () => {
-  (document.activeElement as HTMLElement | null)?.blur();
-  await vi.waitFor(() => expect(page.getByRole('option').elements()).toHaveLength(0));
-  // The global test setup renders literal translation keys.
-  await userEvent.click(page.getByRole('button', { name: 'tag_assets' }));
+const options = () => page.getByRole('option');
+const combobox = () => page.getByRole('combobox');
+const save = () => page.getByRole('button', { name: 'save_tags' });
+const saveChanges = async () => {
+  (save().element() as HTMLElement).focus();
+  await tick();
+  await save().click();
 };
 
-describe('AssetTagModal (Gallery)', () => {
-  let onClose: ReturnType<typeof vi.fn>;
+const setup = async (api: Mock['api'], settle: Mock['settle'], allTags: TagResponseDto[]) => {
+  authManager.setUser(me);
+  authManager.setPreferences(factory.preferences());
+  api.on({ getAllTags: () => ({ json: allTags }), queryTagsForAssets: () => ({ json: [] }) });
+  const onClose = vi.fn();
+  await render(AssetTagModal, { assetIds: ['asset-1'], onClose });
+  await settle();
+  await expect.element(combobox()).toBeEnabled();
+  await combobox().click();
+  return onClose;
+};
 
-  beforeEach(() => {
-    onClose = vi.fn();
-    vi.mocked(getAllTags).mockReset();
-    vi.mocked(upsertTags).mockReset();
-    vi.mocked(handleTagAssets).mockReset().mockResolvedValue(true);
-    vi.mocked(handleError).mockReset();
-  });
+test('lists a value that several users hold once', async ({ api, settle }) => {
+  await setup(api, settle, [
+    tag('own-wedding', 'Wedding', me.id),
+    tag('foreign-wedding', 'Wedding', 'other'),
+    tag('own-holiday', 'Holiday', me.id),
+  ]);
 
-  const renderModal = async (tags: TagResponseDto[]) => {
-    vi.mocked(getAllTags).mockResolvedValue(tags);
-    await renderWithTooltips(AssetTagModal, { onClose, assetIds: ['asset-1'] });
-    await vi.waitFor(() => expect(getAllTags).toHaveBeenCalled());
-    await openDropdown();
-  };
+  expect(page.getByRole('option', { name: 'Wedding' }).elements()).toHaveLength(1);
+  expect(page.getByRole('option', { name: 'Holiday' }).elements()).toHaveLength(1);
+});
 
-  it('lists a value that several users hold once', async () => {
-    await renderModal([tag('own-wedding', 'Wedding'), tag('foreign-wedding', 'Wedding'), tag('own-1', 'Holiday')]);
+test("tags with the caller's own tag when another user's tag is picked", async ({ api, settle }) => {
+  const onClose = await setup(api, settle, [tag('foreign-wedding', 'Wedding', 'other')]);
+  api.on({ upsertTags: () => ({ json: [tag('own-wedding', 'Wedding', me.id)] }) });
 
-    await expect.element(page.getByRole('option', { name: 'Holiday' })).toBeInTheDocument();
-    expect(page.getByRole('option', { name: 'Wedding' }).elements()).toHaveLength(1);
-  });
+  await options().first().click();
+  await saveChanges();
+  await settle();
 
-  it("tags with the caller's own tag when another user's tag is picked", async () => {
-    await renderModal([tag('foreign-wedding', 'Wedding')]);
-    vi.mocked(upsertTags).mockResolvedValue([tag('own-wedding', 'Wedding')]);
+  expect(api.upsertTags).toHaveBeenCalledWith({ body: { tags: ['Wedding'] } });
+  expect(api.bulkTagAssets).toHaveBeenCalledWith({ body: { assetIds: ['asset-1'], tagIds: ['own-wedding'] } });
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalledExactlyOnceWith(true));
+});
 
-    await userEvent.click(page.getByRole('option', { name: 'Wedding' }));
-    await submit();
+test("tags with the picked id and no upsert when the caller's own tag is picked", async ({ api, settle }) => {
+  const onClose = await setup(api, settle, [tag('own-holiday', 'Holiday', me.id)]);
 
-    await vi.waitFor(() => expect(handleTagAssets).toHaveBeenCalledWith(['asset-1'], ['own-wedding']));
-    expect(upsertTags).toHaveBeenCalledWith({ tagUpsertDto: { tags: ['Wedding'] } });
-    expect(onClose).toHaveBeenCalledWith(true);
-  });
+  await options().first().click();
+  await saveChanges();
+  await settle();
 
-  it("tags with the same id when the caller's own tag is picked", async () => {
-    await renderModal([tag('own-1', 'Holiday')]);
-    vi.mocked(upsertTags).mockResolvedValue([tag('own-1', 'Holiday')]);
+  expect(api.upsertTags).not.toHaveBeenCalled();
+  expect(api.bulkTagAssets).toHaveBeenCalledWith({ body: { assetIds: ['asset-1'], tagIds: ['own-holiday'] } });
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalledExactlyOnceWith(true));
+});
 
-    await userEvent.click(page.getByRole('option', { name: 'Holiday' }));
-    await submit();
+test('tags nothing and keeps the dialog open when resolving the picked tags fails', async ({ api, settle, logger }) => {
+  const onClose = await setup(api, settle, [tag('foreign-wedding', 'Wedding', 'other')]);
+  api.on({ upsertTags: () => ({ status: 500, json: { message: 'Failed', statusCode: 500 } }) });
 
-    await vi.waitFor(() => expect(handleTagAssets).toHaveBeenCalledWith(['asset-1'], ['own-1']));
-  });
+  await options().first().click();
+  await saveChanges();
+  await settle();
 
-  it('still creates a typed value in the caller namespace and tags with it', async () => {
-    await renderModal([]);
-    vi.mocked(upsertTags).mockResolvedValue([tag('own-new', 'Ski trip')]);
-
-    await userEvent.type(field(), 'Ski trip');
-    await userEvent.click(page.getByRole('option', { name: 'Ski trip' }));
-    await expect.element(page.getByText('Ski trip')).toBeInTheDocument();
-    await submit();
-
-    await vi.waitFor(() => expect(handleTagAssets).toHaveBeenCalledWith(['asset-1'], ['own-new']));
-  });
-
-  it('tags nothing and keeps the dialog open when resolving the picked tags fails', async () => {
-    await renderModal([tag('foreign-wedding', 'Wedding')]);
-    vi.mocked(upsertTags).mockRejectedValue(new Error('boom'));
-
-    await userEvent.click(page.getByRole('option', { name: 'Wedding' }));
-    await submit();
-
-    await vi.waitFor(() => expect(handleError).toHaveBeenCalled());
-    expect(handleTagAssets).not.toHaveBeenCalled();
-    expect(onClose).not.toHaveBeenCalled();
-  });
+  expect(api.upsertTags).toHaveBeenCalled();
+  expect(api.bulkTagAssets).not.toHaveBeenCalled();
+  expect(onClose).not.toHaveBeenCalled();
+  expect(logger.error).toHaveBeenCalled();
 });

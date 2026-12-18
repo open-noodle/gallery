@@ -478,12 +478,12 @@ describe('single-photo Tag action (shortcut t and command palette)', () => {
   const tagsOn = () => factory.preferences({ tags: { enabled: true, sidebarWeb: false } });
 
   beforeEach(() => {
-    authManager.reset();
+    resetAuth();
     setSharedLink(undefined);
   });
 
   afterEach(() => {
-    authManager.reset();
+    resetAuth();
     setSharedLink(undefined);
   });
 
