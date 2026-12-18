@@ -37,6 +37,7 @@ import {
   SharedSpaceAssetAddDto,
   SharedSpaceAssetLinkedAlbumDto,
   SharedSpaceAssetRemoveDto,
+  SharedSpaceAssetTrashDto,
   SharedSpaceCreateDto,
   SharedSpaceLibraryLinkDto,
   SharedSpaceLinkedAlbumDto,
@@ -104,10 +105,11 @@ import { transformFaceBoundingBox } from 'src/utils/transform.js';
 const ROLE_HIERARCHY: Record<SharedSpaceRole, number> = {
   [SharedSpaceRole.Viewer]: 0,
   [SharedSpaceRole.Editor]: 1,
-  [SharedSpaceRole.Owner]: 2,
+  [SharedSpaceRole.Contributor]: 2,
+  [SharedSpaceRole.Owner]: 3,
 };
 
-const getSharedSpaceRoleScore = (role: string) => ROLE_HIERARCHY[role as SharedSpaceRole] ?? 0;
+const getSharedSpaceRoleScore = (role: string) => ROLE_HIERARCHY[role as SharedSpaceRole] ?? -1;
 const getMetadataSourceScore = (sourceProfileType?: string | null) => (sourceProfileType === 'user-person' ? 1 : 0);
 
 /**
@@ -605,6 +607,9 @@ export class SharedSpaceService extends BaseService {
       if (dto.role === SharedSpaceRole.Owner) {
         throw new ForbiddenException('Only an owner can add an owner');
       }
+      if (dto.role === SharedSpaceRole.Contributor) {
+        throw new ForbiddenException('Only an owner can add a contributor');
+      }
       if (dto.role === SharedSpaceRole.Editor && !management.canChangeRoles) {
         throw new ForbiddenException('Not allowed to add an editor');
       }
@@ -673,13 +678,15 @@ export class SharedSpaceService extends BaseService {
       throw new BadRequestException('Member not found');
     }
 
-    // Editors manage only viewers and editors: they can neither touch an owner nor make one.
     if (!callerIsOwner) {
       if (existingMember.role === SharedSpaceRole.Owner) {
         throw new ForbiddenException("Cannot change an owner's role");
       }
       if (dto.role === SharedSpaceRole.Owner) {
         throw new ForbiddenException('Only an owner can add an owner');
+      }
+      if (existingMember.role === SharedSpaceRole.Contributor || dto.role === SharedSpaceRole.Contributor) {
+        throw new ForbiddenException('Only an owner can manage contributor roles');
       }
     }
 
@@ -1673,6 +1680,23 @@ export class SharedSpaceService extends BaseService {
     }
 
     return removedAssetIds;
+  }
+
+  async trashAssets(auth: AuthDto, spaceId: string, dto: SharedSpaceAssetTrashDto): Promise<void> {
+    await this.requireRole(auth, spaceId, SharedSpaceRole.Contributor);
+
+    const assetIds = [...new Set(dto.assetIds)];
+    if (assetIds.length === 0) {
+      return;
+    }
+    if (!(await this.sharedSpaceRepository.trashSpaceAssets(spaceId, auth.user.id, assetIds))) {
+      throw new BadRequestException('One or more assets are not visible in this space');
+    }
+
+    await this.eventRepository.emit('AssetTrashAll', {
+      assetIds,
+      userId: auth.user.id,
+    });
   }
 
   /**
@@ -4649,7 +4673,7 @@ export class SharedSpaceService extends BaseService {
 
   private async requireRole(auth: AuthDto, spaceId: string, minimumRole: SharedSpaceRole) {
     const member = await this.requireMembership(auth, spaceId);
-    if (ROLE_HIERARCHY[member.role as SharedSpaceRole] < ROLE_HIERARCHY[minimumRole]) {
+    if (getSharedSpaceRoleScore(member.role) < ROLE_HIERARCHY[minimumRole]) {
       throw new ForbiddenException('Insufficient role');
     }
     return member;

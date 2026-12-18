@@ -2,6 +2,7 @@ import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
 import type { OnArchive, OnDelete, OnFavorite, OnUndoDelete } from '#lib/utils/actions.ts';
 import { isAlbumsRoute, isSpacesRoute } from '#lib/utils/navigation.ts';
+import { canTrashSpaceAssets, canWriteSpace } from '#lib/utils/space-utils.ts';
 import {
   AlbumUserRole,
   AssetVisibility,
@@ -31,6 +32,7 @@ export interface SpaceContext {
   isOwner: boolean;
   isMember: boolean;
   canWrite: boolean;
+  canDeleteFromSpace: boolean;
   addPhotosToCurrentSpace?: () => void;
   /** Original DTO. */
   raw: SharedSpaceResponseDto;
@@ -253,7 +255,8 @@ export function registerSpaceContext(
     const self = members.find((m) => m.userId === currentUserId);
     const role = self?.role as unknown as SharedSpaceRole | undefined;
     const isOwner = currentUserId !== null && currentUserId === space.createdById;
-    const canWrite = role === SharedSpaceRole.Owner || role === SharedSpaceRole.Editor;
+    const canWrite = canWriteSpace(role);
+    const canDeleteFromSpace = canTrashSpaceAssets(role);
     commandContextManager.setSpace({
       id: space.id,
       name: space.name,
@@ -261,6 +264,7 @@ export function registerSpaceContext(
       isOwner,
       isMember: self !== undefined,
       canWrite,
+      canDeleteFromSpace,
       addPhotosToCurrentSpace: options.getAddPhotosToCurrentSpace?.(),
       raw: space,
       members,
