@@ -14064,6 +14064,15 @@
             }
           },
           {
+            "description": "Order of the list with `withSharedSpaces`, applied before paging. `name` (the default) lists named people A–Z; `photoCount` lists them by visible photo count, most first. Favorites come first and unnamed people last in both.",
+            "in": "query",
+            "name": "sortBy",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PeopleListSortBy"
+            }
+          },
+          {
             "description": "Filter the list. `person` returns human people. `pet` returns the individual pets that pet recognition identified, and the People-page minimumFaces threshold is waived. Species buckets, which the detector produces without an embedding, are never listed. Omit for the unfiltered list.",
             "in": "query",
             "name": "type",
@@ -14409,6 +14418,15 @@
             }
           },
           {
+            "description": "Order of the list with `withSharedSpaces`, applied before paging. `name` (the default) lists named people A–Z; `photoCount` lists them by visible photo count, most first. Favorites come first and unnamed people last in both.",
+            "in": "query",
+            "name": "sortBy",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PeopleListSortBy"
+            }
+          },
+          {
             "description": "Filter the list. `person` returns human people. `pet` returns the individual pets that pet recognition identified, and the People-page minimumFaces threshold is waived. Species buckets, which the detector produces without an embedding, are never listed. Omit for the unfiltered list.",
             "in": "query",
             "name": "type",
@@ -14687,6 +14705,15 @@
               "maximum": 1000,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "Order of the list with `withSharedSpaces`, applied before paging. `name` (the default) lists named people A–Z; `photoCount` lists them by visible photo count, most first. Favorites come first and unnamed people last in both.",
+            "in": "query",
+            "name": "sortBy",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/PeopleListSortBy"
             }
           },
           {
