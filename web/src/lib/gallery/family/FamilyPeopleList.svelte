@@ -150,8 +150,10 @@
             <span
               class="line-clamp-2 w-full text-center text-xs/tight {person.name
                 ? ''
-                : 'text-gray-500 dark:text-gray-400'}">{person.name || $t('family_unnamed')}</span
+                : 'text-gray-500 dark:text-gray-400'}"
             >
+              {person.name || $t('family_unnamed')}
+            </span>
           </button>
         {/each}
       </div>

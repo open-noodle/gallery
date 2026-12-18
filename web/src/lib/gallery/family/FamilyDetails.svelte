@@ -428,8 +428,10 @@
                   <button
                     type="button"
                     class="block max-w-full truncate text-sm font-medium"
-                    onclick={() => onGo(edge.parentId)}>{nameOf(edge.parentId)}</button
+                    onclick={() => onGo(edge.parentId)}
                   >
+                    {nameOf(edge.parentId)}
+                  </button>
                   {#if canEdit}
                     <select
                       class="rounded-lg border-none bg-transparent py-0.5 ps-0 pe-1 text-xs text-gray-500 hover:text-primary dark:text-gray-400"

@@ -45,6 +45,8 @@
     variant="ghost"
     color="secondary"
     fullWidth
-    onclick={() => fallback && onChoose(fallback)}>{$t('family_add_separately')}</Button
+    onclick={() => fallback && onChoose(fallback)}
   >
+    {$t('family_add_separately')}
+  </Button>
 {/if}

@@ -7,13 +7,14 @@ when somebody loses access.
 Mutation-checked: with `holding` answering every agreement, with diverged values overwritten, and with undo not asking
 for rights, cells fail.
 */
+import { imageDimensions } from '@immich/native-core';
 import { Kysely } from 'kysely';
 import { randomUUID } from 'node:crypto';
-import sharp from 'sharp';
 import type { FamilyOperationDto } from 'src/gallery/dtos/family-tree.dto.js';
 import { FamilyTreeRole, FamilyOperationType as Op, SharedSpaceRole } from 'src/gallery/enum.js';
 import { FamilyTreeRepository } from 'src/gallery/repositories/family-tree.repository.js';
 import * as familyGraph from 'src/gallery/utils/family-graph.js';
+import { portraitFormat } from 'src/gallery/utils/portrait-image.js';
 import { DB } from 'src/schema/index.js';
 import { SharedSpaceService } from 'src/services/shared-space.service.js';
 import {
@@ -29,6 +30,7 @@ import {
   type FamilyCtx,
   type TestUser,
 } from 'test/gallery/family-tree.js';
+import { solidPng } from 'test/gallery/solid-png.js';
 import { getKyselyDB } from 'test/utils.js';
 
 let database: Kysely<DB>;
@@ -108,9 +110,7 @@ describe('copy and link', () => {
     await familyService(ctx).change(authOf(user), a.id, {
       operations: [{ type: Op.PhotoLink, memberId: a.ids.Ruth, version: photoVersion, profile: ownRef(recognised) }],
     });
-    const image = await sharp({ create: { width: 9, height: 9, channels: 3, background: '#123' } })
-      .png()
-      .toBuffer();
+    const image = solidPng(9, 9, '#123');
     const { version } = await memberOf(ctx, a.id, a.ids.Ruth);
     await familyService(ctx).setPortrait(authOf(user), a.id, a.ids.Ruth, version, image);
 
@@ -151,9 +151,7 @@ describe('copy and link', () => {
     });
     expect((await graphOf(ctx, b)).photos.get(ruthB)!.identityId).toBe(person.identityId);
 
-    const image = await sharp({ create: { width: 9, height: 9, channels: 3, background: '#456' } })
-      .png()
-      .toBuffer();
+    const image = solidPng(9, 9, '#456');
     await familyService(ctx).setPortrait(authOf(eve), b, ruthB, (await memberOf(ctx, b, ruthB)).version, image);
     expect((await graphOf(ctx, a)).portraits.get(ruthA)).toEqual((await graphOf(ctx, b)).portraits.get(ruthB));
     expect(await ctx.get(FamilyTreeRepository).getPortrait(a, ruthA)).toBeDefined();
@@ -360,9 +358,7 @@ describe('losing access', () => {
   it('a portrait can no longer be read, nor a change undone, once the share is gone', async () => {
     const { ctx, alice, eve, a, ruthA } = await world();
     const service = familyService(ctx);
-    const image = await sharp({ create: { width: 9, height: 7, channels: 3, background: '#789' } })
-      .png()
-      .toBuffer();
+    const image = solidPng(9, 7, '#789');
     const { version } = await memberOf(ctx, a, ruthA);
     const { changeId } = await service.setPortrait(authOf(eve), a, ruthA, version, image);
     await expect(service.getPortrait(authOf(eve), a, ruthA)).resolves.toBeDefined();
@@ -563,9 +559,7 @@ describe('undo', () => {
     const tree = await newTree(ctx, alice, ['Ruth']);
     await share(ctx, tree.id, bob, FamilyTreeRole.Editor);
     const service = familyService(ctx);
-    const image = await sharp({ create: { width: 900, height: 700, channels: 3, background: '#789' } })
-      .png()
-      .toBuffer();
+    const image = solidPng(900, 700, '#789');
     await service.setPortrait(
       authOf(alice),
       tree.id,
@@ -584,8 +578,8 @@ describe('undo', () => {
       ],
     });
     const stored = await service.getPortrait(authOf(bob), tree.id, tree.ids.Ruth);
-    const metadata = await sharp(stored.data).metadata();
-    expect([metadata.format, metadata.width! <= 512, metadata.height! <= 512]).toEqual(['jpeg', true, true]);
+    const metadata = await imageDimensions(stored.data);
+    expect([portraitFormat(stored.data), metadata.width <= 512, metadata.height <= 512]).toEqual(['jpeg', true, true]);
 
     const { changeId } = await service.change(authOf(bob), tree.id, {
       operations: [
@@ -661,9 +655,7 @@ describe('the portrait limit on the far side', () => {
   it('ends the agreement instead of telling the editor why', async () => {
     const { ctx, alice, a, b, ruthA, ruthB } = await world();
     vi.spyOn(FamilyTreeRepository.prototype, 'countPortraits').mockResolvedValue(familyGraph.FAMILY_PORTRAIT_LIMIT);
-    const image = await sharp({ create: { width: 9, height: 9, channels: 3, background: '#abc' } })
-      .png()
-      .toBuffer();
+    const image = solidPng(9, 9, '#abc');
     const { version } = await memberOf(ctx, a, ruthA);
     const reply = await familyService(ctx).setPortrait(authOf(alice), a, ruthA, version, image);
     vi.restoreAllMocks();

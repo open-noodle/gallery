@@ -564,8 +564,10 @@
         {#if isShown(label.x, label.y)}
           <span
             class="pointer-events-none absolute -translate-1/2 text-xs whitespace-nowrap text-gray-500 tabular-nums dark:text-gray-400"
-            style="left:{label.x}px;top:{label.y}px">{label.text}</span
+            style="left:{label.x}px;top:{label.y}px"
           >
+            {label.text}
+          </span>
         {/if}
       {/each}
       {#each layout.extras as extra (extra.childId + extra.parentId)}
@@ -575,8 +577,10 @@
         {#if kind && isShown(extra.x, extra.y)}
           <span
             class="pointer-events-none absolute -translate-1/2 bg-light px-1 text-xs whitespace-nowrap text-gray-500 dark:text-gray-400"
-            style="left:{extra.x}px;top:{extra.y}px">{$t(`family_kind_${kind}`)}</span
+            style="left:{extra.x}px;top:{extra.y}px"
           >
+            {$t(`family_kind_${kind}`)}
+          </span>
         {/if}
       {/each}
     {/if}
@@ -753,7 +757,9 @@
           />
         </span>
         {#each MENU as item (item.x + ':' + item.y)}
-          {const isOn = $derived(hover.kind === item.kind && (item.kind !== 'sibling' || isLeftHalf === !!item.isLeft))}
+          {const isOn = $derived(
+            hover.kind === item.kind && (item.kind !== 'sibling' || isLeftHalf === (item.isLeft === true)),
+          )}
           {const isOff = $derived(isBlocked(hover.plans[item.kind]))}
           <span
             class="absolute flex -translate-1/2 items-center gap-1 rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap shadow-md transition-[scale,background-color,color] duration-150

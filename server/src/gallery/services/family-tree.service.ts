@@ -7,7 +7,6 @@ import {
 } from '@nestjs/common';
 import type { Transaction } from 'kysely';
 import { createHash } from 'node:crypto';
-import sharp from 'sharp';
 import { OnEvent } from 'src/decorators.js';
 import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { mapUser } from 'src/dtos/user.dto.js';
@@ -58,6 +57,7 @@ import {
   type FamilyOperationContext,
 } from 'src/gallery/utils/family-operations.js';
 import { assertUntouched, inverseOf, previousPhotos, restoreFamilyGraph } from 'src/gallery/utils/family-undo.js';
+import { toPortraitJpeg } from 'src/gallery/utils/portrait-image.js';
 import { isPostgresUniqueViolation } from 'src/gallery/utils/postgres-errors.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import type { MemberProfile } from 'src/repositories/face-identity.repository.js';
@@ -1313,20 +1313,9 @@ const portraitChange = (
   },
 });
 
-/** Photographs only: no SVG, PDF or other formats whose loaders do more than decode pixels. */
-const PORTRAIT_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif', 'heif', 'tiff']);
 const toPortrait = async (file: Buffer) => {
   try {
-    const { format } = await sharp(file).metadata();
-    if (!format || !PORTRAIT_FORMATS.has(format)) {
-      throw new Error('Unsupported format');
-    }
-    return await sharp(file, { failOn: 'error' })
-      .rotate()
-      .resize(PORTRAIT_SIZE, PORTRAIT_SIZE, { fit: 'cover', position: 'attention', withoutEnlargement: true })
-      .flatten({ background: '#ffffff' })
-      .jpeg({ quality: 82 })
-      .toBuffer();
+    return await toPortraitJpeg(file, PORTRAIT_SIZE);
   } catch {
     throw new BadRequestException('The portrait is not an image Gallery can read');
   }
