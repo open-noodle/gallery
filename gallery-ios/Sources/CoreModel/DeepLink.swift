@@ -36,11 +36,26 @@ public enum DeepLinkParser {
     switch parts.host?.lowercased() {
     // A memory link without an id opens today's lane; with one that is no id it opens nothing.
     case "memory": return query["id"] == nil ? .memory() : id.map { .memory($0) }
-    case "asset": return id.map { .asset($0) }
+    // Within a collection a widget names (`in=album:<id>`); one this build does not know opens the photo alone, as before.
+    case "asset": return id.map { .asset($0, within: query["in"].flatMap(PhotoCollection.init(identity:))) }
     case "album": return id.map { .album($0) }
     case "space": return id.map { .space($0) }
-    case "people": return id.map { .person($0) }
+    // Somebody of a Space has an id of the Space's: with a space that is no id, nothing opens rather than someone else.
+    // Without an id, the People page (the Birthdays widget's); with one that is no id, nothing.
+    case "people":
+      if query["id"] == nil, query["space"] == nil { return .people() }
+      guard let id else { return nil }
+      guard let space = query["space"] else { return .person(id) }
+      return RemoteId(space).map { .spacePerson(id, space: $0) }
     case "activity": return query["albumId"].flatMap { RemoteId($0) }.map { .albumActivity($0) }
+    // The widgets' own (`specs/2026-12-15-native-widgets-design.md`, "Deep links").
+    case "backup": return query["now"] == "1" ? .backUpNow : .backup
+    // On a queue where one is named that the overview has; any other opens Cleanup.
+    case "cleanup":
+      guard let queue = query["queue"].flatMap(CleanupQueue.init(rawValue:)), CleanupQueue.quickWins.contains(queue) else { return .cleanup }
+      return .cleanupQueue(queue)
+    case "search": return .search
+    case "spaces": return .spaces
     default: return nil
     }
   }

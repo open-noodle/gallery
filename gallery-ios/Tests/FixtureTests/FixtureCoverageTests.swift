@@ -22,6 +22,19 @@ struct FixtureCoverageTests {
     Runner(file: "album_sort/album_sort.json", test: "AlbumSortFixtureTests", functions: ["sortAlbums"], tags: ["native-differs"]),
     Runner(file: "actions/appendix-b.json", test: "SelectionActionFixtureTests", functions: [], tags: []),
     Runner(file: "actions/viewer-eligibility.json", test: "ViewerActionFixtureTests", functions: [], tags: []),
+    Runner(file: "widgets/identities.json", test: "WidgetFixtureTests", functions: ["identity", "entity", "stateKey"], tags: []),
+    Runner(file: "widgets/rules.json", test: "WidgetFixtureTests", functions: ["allows"], tags: []),
+    Runner(file: "widgets/shelf.json", test: "WidgetFixtureTests", functions: ["read", "link"], tags: []),
+    Runner(file: "widgets/plans.json", test: "WidgetFixtureTests", functions: ["plan"], tags: []),
+    Runner(file: "widgets/frame.json", test: "WidgetFixtureTests", functions: ["frame", "step"], tags: []),
+    Runner(file: "widgets/memories.json", test: "WidgetFixtureTests", functions: ["memories"], tags: []),
+    Runner(file: "widgets/pulse.json", test: "WidgetFixtureTests", functions: ["pulse"], tags: []),
+    Runner(file: "widgets/backup.json", test: "WidgetFixtureTests", functions: ["backup"], tags: []),
+    Runner(file: "widgets/mosaic.json", test: "WidgetFixtureTests", functions: ["mosaic"], tags: []),
+    Runner(file: "widgets/person.json", test: "WidgetFixtureTests", functions: ["person"], tags: []),
+    Runner(file: "widgets/quick.json", test: "WidgetFixtureTests", functions: ["quick", "shortcuts"], tags: []),
+    Runner(file: "widgets/birthdays.json", test: "WidgetFixtureTests", functions: ["birthdays"], tags: []),
+    Runner(file: "widgets/cleanup.json", test: "WidgetFixtureTests", functions: ["cleanup"], tags: []),
   ]
 
   /// Not run in Swift yet: the slice that will, and the tags it will have to handle. When it does, its line moves to
@@ -115,7 +128,7 @@ struct FixtureCoverageTests {
   @Test func everyCaseOfARunFileIsReached() {
     // The runners take every case of their file, so a case counts unless it has no steps to run or shares its id.
     for runner in Self.runners where !runner.functions.isEmpty {
-      let cases = Fixtures.suite(String(runner.file.split(separator: "/")[0])).cases
+      let cases = Fixtures.Suite(json: Fixtures.json(runner.file)).cases
       #expect(
         !cases.isEmpty && cases.allSatisfy { !$0.steps.isEmpty } && Set(cases.map(\.id)).count == cases.count, "\(runner.file)")
     }

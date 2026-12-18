@@ -125,6 +125,7 @@ class LiveCollectionListsTest {
     assertEquals(id("me"), family.createdBy)
     assertEquals(listOf("", "green", 2, 2, 1, "Ben", true, true), family.run { listOf(description, color, photos, albums, newPhotos, lastContributor, hasPeople, hasPets) })
     assertEquals(listOf(id("bens"), id("a")), family.recent)
+    assertEquals("the widgets' pulse names who, by id", id("ben"), family.lastContributorId)
     assertEquals(listOf(id("me") to SpaceRole.Owner, id("ben") to SpaceRole.Editor), family.members.map { it.user to it.spaceRole })
     assertEquals(listOf(false, true), family.members.map { it.showsInTimeline })
     assertEquals("lived", spaces.single { it.name == "Short" }.description)

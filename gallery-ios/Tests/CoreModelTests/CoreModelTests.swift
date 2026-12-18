@@ -45,6 +45,8 @@ struct IdsTests {
 
 struct DeepLinkTests {
   static let id = RemoteId(text)!
+  static let other = "11111111-2222-3333-4444-555555555555"
+  static let otherId = RemoteId(other)!
 
   static let routes: [(String, Route?)] = [
     ("memory", .memory()), ("memory?id=\(text)", .memory(id)), ("memory?id=", nil), ("memory?id=abc", nil),
@@ -52,8 +54,27 @@ struct DeepLinkTests {
     ("ASSET?id=\(text)", .asset(id)), ("asset?x=1&id=\(text)", .asset(id)), ("asset", nil), ("asset?id=", nil),
     ("asset?id=abc", nil), ("asset?id=abc&id=\(text)", .asset(id)), ("asset/\(text)", nil),
     ("album?id=\(text)", .album(id)), ("album", nil), ("space?id=\(text)", .space(id)), ("space?id=1", nil),
-    ("people?id=\(text)", .person(id)), ("people", nil), ("activity?albumId=\(text)", .albumActivity(id)),
+    ("people?id=\(text)", .person(id)), ("people?id=abc", nil), ("people?id=", nil), ("activity?albumId=\(text)", .albumActivity(id)),
     ("activity?id=\(text)", nil), ("", nil), ("settings", nil), ("oauth-callback?code=1", nil),
+    // The widgets' links (`specs/2026-12-15-native-widgets-design.md`, "Deep links").
+    ("backup", .backup), ("cleanup", .cleanup), ("search", .search), ("spaces", .spaces), ("BACKUP?x=1", .backup),
+    // The Backup widget's and control's Back up now.
+    ("backup?now=1", .backUpNow), ("backup?now=0", .backup),
+    // The Cleanup widget's rows: Cleanup on that queue; one this build does not have opens Cleanup.
+    ("cleanup?queue=blurry", .cleanupQueue(.blurry)), ("cleanup?queue=space_hogs", .cleanupQueue(.spaceHogs)),
+    ("cleanup?queue=duplicates", .cleanupQueue(.duplicates)), ("cleanup?queue=rewind", .cleanup), ("cleanup?queue=later", .cleanup),
+    ("cleanup?queue=", .cleanup),
+    // The Birthdays widget's background: the People page.
+    ("people", .people()),
+    ("people?id=\(text)&space=\(other)", .spacePerson(id, space: otherId)), ("people?space=\(other)", nil),
+    ("people?id=\(text)&space=bad", nil),
+    ("asset?id=\(text)&in=album:\(other)", .asset(id, within: .album(otherId))),
+    ("asset?id=\(text)&in=space:\(other)", .asset(id, within: .space(otherId))),
+    ("asset?id=\(text)&in=person:\(other)", .asset(id, within: .person(otherId))),
+    ("asset?id=\(text)&in=space-person:\(other):\(text)", .asset(id, within: .spacePerson(space: otherId, person: id))),
+    // What it is in is not known to this build: the photo alone, as before.
+    ("asset?id=\(text)&in=place:Paris", .asset(id)), ("asset?id=\(text)&in=album:bad", .asset(id)), ("asset?id=\(text)&in=", .asset(id)),
+    ("asset?in=album:\(other)", nil),
   ]
 
   @Test(arguments: ["immich", "noodle-gallery", "IMMICH", "noodle-gallery-preview"])
@@ -78,6 +99,21 @@ struct DeepLinkTests {
   @Test func aRouteSurvivesBeingSaved() throws {
     for route in Self.routes.compactMap(\.1) + [.connect, .asset(Self.id, album: Self.id), .headerSettings(origin: "https://a:1")] {
       #expect(try JSONDecoder().decode(Route.self, from: JSONEncoder().encode(route)) == route)
+    }
+  }
+
+  /// A photo's route saved before it could be within a collection reads as it was.
+  @Test func aPhotoSavedByAnEarlierVersionStillReads() throws {
+    let saved = #"{"asset":{"_0":"\#(text)","album":"\#(Self.other)"}}"#
+    #expect(try JSONDecoder().decode(Route.self, from: Data(saved.utf8)) == .asset(Self.id, album: Self.otherId))
+  }
+
+  @Test func aCollectionIsNamedByItsWidgetIdentity() {
+    let all: [PhotoCollection] = [.album(Self.id), .space(Self.id), .person(Self.id), .spacePerson(space: Self.otherId, person: Self.id)]
+    for one in all { #expect(PhotoCollection(identity: one.identity) == one) }
+    #expect(all.map(\.identity) == ["album:\(text)", "space:\(text)", "person:\(text)", "space-person:\(Self.other):\(text)"])
+    for unknown in ["all", "album:", "album:x", "place:Paris", "space-person:\(text)", "Album:\(text)", ""] {
+      #expect(PhotoCollection(identity: unknown) == nil, "\(unknown)")
     }
   }
 }

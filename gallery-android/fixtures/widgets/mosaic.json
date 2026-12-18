@@ -1,0 +1,1046 @@
+{
+  "format": 1,
+  "suite": "widgets_mosaic",
+  "source": "specs/2026-12-15-native-widgets-design.md, \"5. Album or Space mosaic\"",
+  "notes": "Hand-written from the spec. `mosaic`: the mosaic widget for `choice` (`album:<id>` or `space:<id>`; anything else, or none, is not found) at `family`. The shelf's facts carry `newest`: the collection's newest photos by upload time, up to nine, which the writer fills for an album or a Space a mosaic is set to. Cells: for a Space, `recent` (newest taken) first, then `newest`, without repeating a photo; for an album, `newest`. Small takes four, medium five, large and extra large nine; fewer when there are fewer. A cell is `{photo, link}` from medium up (each opens its photo), `{photo}` at small (the whole widget opens the collection). `link` is the collection (`album?id=` or `space?id=`). `count` and `countText` come from the facts' `count`, absent when it is not known. `detail` (large, Space, with `lastActivityAt`): who added last and the day, or only the day; `{day: ms}` is a day said as the platform names it (today, yesterday, a weekday within the week, else the date). `reload` is `after <ms>` (six hours; an hour for a message) or `never`; `wish` the source the app should prepare.",
+  "datasets": {
+    "collections": {
+      "format": 2,
+      "writtenAt": 1799999000000,
+      "account": "account-1",
+      "sets": {
+        "all": {
+          "photos": [
+            {
+              "id": "00000000-0000-4000-8000-000000000001",
+              "file": "1.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000001"
+            }
+          ]
+        }
+      },
+      "collections": [
+        {
+          "identity": "album:b0000000-0000-4000-8000-000000000001",
+          "name": "Lisbon 2024",
+          "family": "album"
+        },
+        {
+          "identity": "album:b0000000-0000-4000-8000-000000000002",
+          "name": "Empty",
+          "family": "album"
+        },
+        {
+          "identity": "album:b0000000-0000-4000-8000-000000000003",
+          "name": "Not written yet",
+          "family": "album"
+        },
+        {
+          "identity": "album:b0000000-0000-4000-8000-000000000004",
+          "name": "No newest",
+          "family": "album"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000001",
+          "name": "Wedding 2026",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000002",
+          "name": "Garden",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000003",
+          "name": "Book club",
+          "family": "space"
+        },
+        {
+          "identity": "space:50000000-0000-4000-8000-000000000004",
+          "name": "Quiet",
+          "family": "space"
+        },
+        {
+          "identity": "person:c0000000-0000-4000-8000-000000000001",
+          "name": "Mia",
+          "family": "person"
+        }
+      ],
+      "facts": {
+        "album:b0000000-0000-4000-8000-000000000001": {
+          "name": "Lisbon 2024",
+          "count": 214,
+          "newest": [
+            {
+              "id": "00000000-0000-4000-8000-000000000101",
+              "file": "101.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000101&in=album:b0000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000102",
+              "file": "102.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000102&in=album:b0000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000103",
+              "file": "103.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000103&in=album:b0000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000104",
+              "file": "104.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000104&in=album:b0000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000105",
+              "file": "105.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000105&in=album:b0000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000106",
+              "file": "106.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000106&in=album:b0000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000107",
+              "file": "107.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000107&in=album:b0000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000108",
+              "file": "108.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000108&in=album:b0000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000109",
+              "file": "109.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000109&in=album:b0000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000110",
+              "file": "110.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000110&in=album:b0000000-0000-4000-8000-000000000001"
+            }
+          ]
+        },
+        "album:b0000000-0000-4000-8000-000000000002": {
+          "name": "Empty",
+          "count": 0,
+          "newest": []
+        },
+        "album:b0000000-0000-4000-8000-000000000004": {
+          "name": "No newest",
+          "count": 12
+        },
+        "space:50000000-0000-4000-8000-000000000001": {
+          "name": "Wedding 2026",
+          "color": "purple",
+          "count": 612,
+          "newCount": 41,
+          "lastContributor": {
+            "id": "a0000000-0000-4000-8000-000000000001",
+            "name": "Ana",
+            "color": "red"
+          },
+          "lastActivityAt": 1799827200000,
+          "cover": {
+            "id": "00000000-0000-4000-8000-000000000201",
+            "file": "201.jpg",
+            "link": "asset?id=00000000-0000-4000-8000-000000000201&in=space:50000000-0000-4000-8000-000000000001"
+          },
+          "recent": [
+            {
+              "id": "00000000-0000-4000-8000-000000000201",
+              "file": "201.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000201&in=space:50000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000202",
+              "file": "202.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000202&in=space:50000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000203",
+              "file": "203.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000203&in=space:50000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000204",
+              "file": "204.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000204&in=space:50000000-0000-4000-8000-000000000001"
+            }
+          ],
+          "newest": [
+            {
+              "id": "00000000-0000-4000-8000-000000000211",
+              "file": "211.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000211&in=space:50000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000202",
+              "file": "202.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000202&in=space:50000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000212",
+              "file": "212.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000212&in=space:50000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000213",
+              "file": "213.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000213&in=space:50000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000214",
+              "file": "214.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000214&in=space:50000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000215",
+              "file": "215.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000215&in=space:50000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000216",
+              "file": "216.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000216&in=space:50000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000217",
+              "file": "217.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000217&in=space:50000000-0000-4000-8000-000000000001"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000218",
+              "file": "218.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000218&in=space:50000000-0000-4000-8000-000000000001"
+            }
+          ]
+        },
+        "space:50000000-0000-4000-8000-000000000002": {
+          "name": "Garden",
+          "color": "green",
+          "count": 3,
+          "newCount": 0,
+          "lastActivityAt": 1799136000000,
+          "newest": [
+            {
+              "id": "00000000-0000-4000-8000-000000000301",
+              "file": "301.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000301&in=space:50000000-0000-4000-8000-000000000002"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000302",
+              "file": "302.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000302&in=space:50000000-0000-4000-8000-000000000002"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000303",
+              "file": "303.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000303&in=space:50000000-0000-4000-8000-000000000002"
+            }
+          ]
+        },
+        "space:50000000-0000-4000-8000-000000000003": {
+          "name": "Book club",
+          "newest": [
+            {
+              "id": "00000000-0000-4000-8000-000000000401",
+              "file": "401.jpg",
+              "link": "asset?id=00000000-0000-4000-8000-000000000401&in=space:50000000-0000-4000-8000-000000000003"
+            }
+          ]
+        },
+        "space:50000000-0000-4000-8000-000000000004": {
+          "name": "Quiet",
+          "color": "blue",
+          "count": 0,
+          "newCount": 0,
+          "recent": [],
+          "newest": []
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "widgets > mosaic > small album: four newest by upload, name and count, one tap for the album",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "mosaic",
+          "input": {
+            "family": "systemSmall",
+            "now": 1800000000000,
+            "shelf": {
+              "dataset": "collections"
+            },
+            "choice": "album:b0000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "name": "Lisbon 2024",
+            "family": "album",
+            "link": "album?id=b0000000-0000-4000-8000-000000000001",
+            "cells": [
+              {
+                "photo": "00000000-0000-4000-8000-000000000101"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000102"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000103"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000104"
+              }
+            ],
+            "reload": "after 1800021600000",
+            "wish": "album:b0000000-0000-4000-8000-000000000001",
+            "count": 214,
+            "countText": {
+              "key": "widget_mosaic_photos",
+              "args": {
+                "count": 214
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > mosaic > medium album: five, each cell opening its photo within the album",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "mosaic",
+          "input": {
+            "family": "systemMedium",
+            "now": 1800000000000,
+            "shelf": {
+              "dataset": "collections"
+            },
+            "choice": "album:b0000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "name": "Lisbon 2024",
+            "family": "album",
+            "link": "album?id=b0000000-0000-4000-8000-000000000001",
+            "cells": [
+              {
+                "photo": "00000000-0000-4000-8000-000000000101",
+                "link": "asset?id=00000000-0000-4000-8000-000000000101&in=album:b0000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000102",
+                "link": "asset?id=00000000-0000-4000-8000-000000000102&in=album:b0000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000103",
+                "link": "asset?id=00000000-0000-4000-8000-000000000103&in=album:b0000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000104",
+                "link": "asset?id=00000000-0000-4000-8000-000000000104&in=album:b0000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000105",
+                "link": "asset?id=00000000-0000-4000-8000-000000000105&in=album:b0000000-0000-4000-8000-000000000001"
+              }
+            ],
+            "reload": "after 1800021600000",
+            "wish": "album:b0000000-0000-4000-8000-000000000001",
+            "count": 214,
+            "countText": {
+              "key": "widget_mosaic_photos",
+              "args": {
+                "count": 214
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > mosaic > large album: nine, no who or when (no app knows it for an album)",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "mosaic",
+          "input": {
+            "family": "systemLarge",
+            "now": 1800000000000,
+            "shelf": {
+              "dataset": "collections"
+            },
+            "choice": "album:b0000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "name": "Lisbon 2024",
+            "family": "album",
+            "link": "album?id=b0000000-0000-4000-8000-000000000001",
+            "cells": [
+              {
+                "photo": "00000000-0000-4000-8000-000000000101",
+                "link": "asset?id=00000000-0000-4000-8000-000000000101&in=album:b0000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000102",
+                "link": "asset?id=00000000-0000-4000-8000-000000000102&in=album:b0000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000103",
+                "link": "asset?id=00000000-0000-4000-8000-000000000103&in=album:b0000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000104",
+                "link": "asset?id=00000000-0000-4000-8000-000000000104&in=album:b0000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000105",
+                "link": "asset?id=00000000-0000-4000-8000-000000000105&in=album:b0000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000106",
+                "link": "asset?id=00000000-0000-4000-8000-000000000106&in=album:b0000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000107",
+                "link": "asset?id=00000000-0000-4000-8000-000000000107&in=album:b0000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000108",
+                "link": "asset?id=00000000-0000-4000-8000-000000000108&in=album:b0000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000109",
+                "link": "asset?id=00000000-0000-4000-8000-000000000109&in=album:b0000000-0000-4000-8000-000000000001"
+              }
+            ],
+            "reload": "after 1800021600000",
+            "wish": "album:b0000000-0000-4000-8000-000000000001",
+            "count": 214,
+            "countText": {
+              "key": "widget_mosaic_photos",
+              "args": {
+                "count": 214
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > mosaic > extra large draws as large",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "mosaic",
+          "input": {
+            "family": "systemExtraLarge",
+            "now": 1800000000000,
+            "shelf": {
+              "dataset": "collections"
+            },
+            "choice": "album:b0000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "name": "Lisbon 2024",
+            "family": "album",
+            "link": "album?id=b0000000-0000-4000-8000-000000000001",
+            "cells": [
+              {
+                "photo": "00000000-0000-4000-8000-000000000101",
+                "link": "asset?id=00000000-0000-4000-8000-000000000101&in=album:b0000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000102",
+                "link": "asset?id=00000000-0000-4000-8000-000000000102&in=album:b0000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000103",
+                "link": "asset?id=00000000-0000-4000-8000-000000000103&in=album:b0000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000104",
+                "link": "asset?id=00000000-0000-4000-8000-000000000104&in=album:b0000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000105",
+                "link": "asset?id=00000000-0000-4000-8000-000000000105&in=album:b0000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000106",
+                "link": "asset?id=00000000-0000-4000-8000-000000000106&in=album:b0000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000107",
+                "link": "asset?id=00000000-0000-4000-8000-000000000107&in=album:b0000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000108",
+                "link": "asset?id=00000000-0000-4000-8000-000000000108&in=album:b0000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000109",
+                "link": "asset?id=00000000-0000-4000-8000-000000000109&in=album:b0000000-0000-4000-8000-000000000001"
+              }
+            ],
+            "reload": "after 1800021600000",
+            "wish": "album:b0000000-0000-4000-8000-000000000001",
+            "count": 214,
+            "countText": {
+              "key": "widget_mosaic_photos",
+              "args": {
+                "count": 214
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > mosaic > small Space: recent (newest taken) first",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "mosaic",
+          "input": {
+            "family": "systemSmall",
+            "now": 1800000000000,
+            "shelf": {
+              "dataset": "collections"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "name": "Wedding 2026",
+            "family": "space",
+            "link": "space?id=50000000-0000-4000-8000-000000000001",
+            "cells": [
+              {
+                "photo": "00000000-0000-4000-8000-000000000201"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000202"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000203"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000204"
+              }
+            ],
+            "reload": "after 1800021600000",
+            "wish": "space:50000000-0000-4000-8000-000000000001",
+            "count": 612,
+            "countText": {
+              "key": "widget_mosaic_photos",
+              "args": {
+                "count": 612
+              }
+            },
+            "color": "purple"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > mosaic > medium Space: recent, then by upload",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "mosaic",
+          "input": {
+            "family": "systemMedium",
+            "now": 1800000000000,
+            "shelf": {
+              "dataset": "collections"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "name": "Wedding 2026",
+            "family": "space",
+            "link": "space?id=50000000-0000-4000-8000-000000000001",
+            "cells": [
+              {
+                "photo": "00000000-0000-4000-8000-000000000201",
+                "link": "asset?id=00000000-0000-4000-8000-000000000201&in=space:50000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000202",
+                "link": "asset?id=00000000-0000-4000-8000-000000000202&in=space:50000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000203",
+                "link": "asset?id=00000000-0000-4000-8000-000000000203&in=space:50000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000204",
+                "link": "asset?id=00000000-0000-4000-8000-000000000204&in=space:50000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000211",
+                "link": "asset?id=00000000-0000-4000-8000-000000000211&in=space:50000000-0000-4000-8000-000000000001"
+              }
+            ],
+            "reload": "after 1800021600000",
+            "wish": "space:50000000-0000-4000-8000-000000000001",
+            "count": 612,
+            "countText": {
+              "key": "widget_mosaic_photos",
+              "args": {
+                "count": 612
+              }
+            },
+            "color": "purple"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > mosaic > large Space: recent then newest by upload without repeating one, with who added last and the day",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "mosaic",
+          "input": {
+            "family": "systemLarge",
+            "now": 1800000000000,
+            "shelf": {
+              "dataset": "collections"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "name": "Wedding 2026",
+            "family": "space",
+            "link": "space?id=50000000-0000-4000-8000-000000000001",
+            "cells": [
+              {
+                "photo": "00000000-0000-4000-8000-000000000201",
+                "link": "asset?id=00000000-0000-4000-8000-000000000201&in=space:50000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000202",
+                "link": "asset?id=00000000-0000-4000-8000-000000000202&in=space:50000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000203",
+                "link": "asset?id=00000000-0000-4000-8000-000000000203&in=space:50000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000204",
+                "link": "asset?id=00000000-0000-4000-8000-000000000204&in=space:50000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000211",
+                "link": "asset?id=00000000-0000-4000-8000-000000000211&in=space:50000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000212",
+                "link": "asset?id=00000000-0000-4000-8000-000000000212&in=space:50000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000213",
+                "link": "asset?id=00000000-0000-4000-8000-000000000213&in=space:50000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000214",
+                "link": "asset?id=00000000-0000-4000-8000-000000000214&in=space:50000000-0000-4000-8000-000000000001"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000215",
+                "link": "asset?id=00000000-0000-4000-8000-000000000215&in=space:50000000-0000-4000-8000-000000000001"
+              }
+            ],
+            "reload": "after 1800021600000",
+            "wish": "space:50000000-0000-4000-8000-000000000001",
+            "count": 612,
+            "countText": {
+              "key": "widget_mosaic_photos",
+              "args": {
+                "count": 612
+              }
+            },
+            "color": "purple",
+            "detail": {
+              "key": "widget_mosaic_added_by",
+              "args": {
+                "name": "Ana",
+                "day": {
+                  "day": 1799827200000
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > mosaic > large Space with nobody named: only the day",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "mosaic",
+          "input": {
+            "family": "systemLarge",
+            "now": 1800000000000,
+            "shelf": {
+              "dataset": "collections"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000002"
+          },
+          "expected": {
+            "name": "Garden",
+            "family": "space",
+            "link": "space?id=50000000-0000-4000-8000-000000000002",
+            "cells": [
+              {
+                "photo": "00000000-0000-4000-8000-000000000301",
+                "link": "asset?id=00000000-0000-4000-8000-000000000301&in=space:50000000-0000-4000-8000-000000000002"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000302",
+                "link": "asset?id=00000000-0000-4000-8000-000000000302&in=space:50000000-0000-4000-8000-000000000002"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000303",
+                "link": "asset?id=00000000-0000-4000-8000-000000000303&in=space:50000000-0000-4000-8000-000000000002"
+              }
+            ],
+            "reload": "after 1800021600000",
+            "wish": "space:50000000-0000-4000-8000-000000000002",
+            "count": 3,
+            "countText": {
+              "key": "widget_mosaic_photos",
+              "args": {
+                "count": 3
+              }
+            },
+            "color": "green",
+            "detail": {
+              "key": "widget_pulse_last_added",
+              "args": {
+                "time": {
+                  "day": 1799136000000
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > mosaic > medium Space with fewer photos than cells: those there are",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "mosaic",
+          "input": {
+            "family": "systemMedium",
+            "now": 1800000000000,
+            "shelf": {
+              "dataset": "collections"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000002"
+          },
+          "expected": {
+            "name": "Garden",
+            "family": "space",
+            "link": "space?id=50000000-0000-4000-8000-000000000002",
+            "cells": [
+              {
+                "photo": "00000000-0000-4000-8000-000000000301",
+                "link": "asset?id=00000000-0000-4000-8000-000000000301&in=space:50000000-0000-4000-8000-000000000002"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000302",
+                "link": "asset?id=00000000-0000-4000-8000-000000000302&in=space:50000000-0000-4000-8000-000000000002"
+              },
+              {
+                "photo": "00000000-0000-4000-8000-000000000303",
+                "link": "asset?id=00000000-0000-4000-8000-000000000303&in=space:50000000-0000-4000-8000-000000000002"
+              }
+            ],
+            "reload": "after 1800021600000",
+            "wish": "space:50000000-0000-4000-8000-000000000002",
+            "count": 3,
+            "countText": {
+              "key": "widget_mosaic_photos",
+              "args": {
+                "count": 3
+              }
+            },
+            "color": "green"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > mosaic > older server: no count and no activity, so no count text and no day",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "mosaic",
+          "input": {
+            "family": "systemLarge",
+            "now": 1800000000000,
+            "shelf": {
+              "dataset": "collections"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000003"
+          },
+          "expected": {
+            "name": "Book club",
+            "family": "space",
+            "link": "space?id=50000000-0000-4000-8000-000000000003",
+            "cells": [
+              {
+                "photo": "00000000-0000-4000-8000-000000000401",
+                "link": "asset?id=00000000-0000-4000-8000-000000000401&in=space:50000000-0000-4000-8000-000000000003"
+              }
+            ],
+            "reload": "after 1800021600000",
+            "wish": "space:50000000-0000-4000-8000-000000000003"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > mosaic > an album with no photos says so",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "mosaic",
+          "input": {
+            "family": "systemSmall",
+            "now": 1800000000000,
+            "shelf": {
+              "dataset": "collections"
+            },
+            "choice": "album:b0000000-0000-4000-8000-000000000002"
+          },
+          "expected": {
+            "message": "widget_album_empty",
+            "reload": "after 1800003600000",
+            "wish": "album:b0000000-0000-4000-8000-000000000002"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > mosaic > a Space with no photos says so",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "mosaic",
+          "input": {
+            "family": "systemMedium",
+            "now": 1800000000000,
+            "shelf": {
+              "dataset": "collections"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000004"
+          },
+          "expected": {
+            "message": "widget_space_empty",
+            "reload": "after 1800003600000",
+            "wish": "space:50000000-0000-4000-8000-000000000004"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > mosaic > an album whose facts are not written yet waits for the app",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "mosaic",
+          "input": {
+            "family": "systemSmall",
+            "now": 1800000000000,
+            "shelf": {
+              "dataset": "collections"
+            },
+            "choice": "album:b0000000-0000-4000-8000-000000000003"
+          },
+          "expected": {
+            "message": "widget_photos_waiting",
+            "reload": "never",
+            "wish": "album:b0000000-0000-4000-8000-000000000003"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > mosaic > an album written without its newest photos waits for the app",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "mosaic",
+          "input": {
+            "family": "systemLarge",
+            "now": 1800000000000,
+            "shelf": {
+              "dataset": "collections"
+            },
+            "choice": "album:b0000000-0000-4000-8000-000000000004"
+          },
+          "expected": {
+            "message": "widget_photos_waiting",
+            "reload": "never",
+            "wish": "album:b0000000-0000-4000-8000-000000000004"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > mosaic > an album not on the shelf is not found, never another",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "mosaic",
+          "input": {
+            "family": "systemSmall",
+            "now": 1800000000000,
+            "shelf": {
+              "dataset": "collections"
+            },
+            "choice": "album:b0000000-0000-4000-8000-000000000009"
+          },
+          "expected": {
+            "message": "widget_album_missing",
+            "reload": "after 1800003600000"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > mosaic > a Space not on the shelf (left, or a stock Immich server) is not found",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "mosaic",
+          "input": {
+            "family": "systemSmall",
+            "now": 1800000000000,
+            "shelf": {
+              "dataset": "collections"
+            },
+            "choice": "space:50000000-0000-4000-8000-000000000009"
+          },
+          "expected": {
+            "message": "widget_space_missing",
+            "reload": "after 1800003600000"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > mosaic > a person is not a mosaic source: not found",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "mosaic",
+          "input": {
+            "family": "systemSmall",
+            "now": 1800000000000,
+            "shelf": {
+              "dataset": "collections"
+            },
+            "choice": "person:c0000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "message": "widget_album_missing",
+            "reload": "after 1800003600000"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > mosaic > an unknown prefix is not found",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "mosaic",
+          "input": {
+            "family": "systemMedium",
+            "now": 1800000000000,
+            "shelf": {
+              "dataset": "collections"
+            },
+            "choice": "place:Lisbon"
+          },
+          "expected": {
+            "message": "widget_album_missing",
+            "reload": "after 1800003600000"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > mosaic > no choice yet is not found, never all photos",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "mosaic",
+          "input": {
+            "family": "systemSmall",
+            "now": 1800000000000,
+            "shelf": {
+              "dataset": "collections"
+            }
+          },
+          "expected": {
+            "message": "widget_album_missing",
+            "reload": "after 1800003600000"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > mosaic > signed out",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "mosaic",
+          "input": {
+            "family": "systemSmall",
+            "now": 1800000000000,
+            "choice": "album:b0000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "message": "widget_signed_out",
+            "reload": "never"
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > mosaic > a shelf of a later format waits, with the source wished for",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "mosaic",
+          "input": {
+            "family": "systemSmall",
+            "now": 1800000000000,
+            "shelf": {
+              "format": 3,
+              "writtenAt": 1800000000000
+            },
+            "choice": "album:b0000000-0000-4000-8000-000000000001"
+          },
+          "expected": {
+            "message": "widget_photos_waiting",
+            "reload": "never",
+            "wish": "album:b0000000-0000-4000-8000-000000000001"
+          }
+        }
+      ]
+    }
+  ]
+}

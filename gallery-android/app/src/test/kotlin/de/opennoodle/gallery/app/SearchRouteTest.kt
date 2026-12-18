@@ -1,5 +1,7 @@
 package de.opennoodle.gallery.app
 
+import de.opennoodle.gallery.core.model.DeepLink
+import de.opennoodle.gallery.core.model.DeepLinkParser
 import de.opennoodle.gallery.core.rest.search.DateFilter
 import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.core.rest.search.SearchState
@@ -17,5 +19,10 @@ class SearchRouteTest {
     val day = LocalDate.of(2022, 8, 15).toEpochDay()
     assertEquals(DateFilter.Custom(day, day), Json.decodeFromString<SearchState>(route.state).filters.date)
     assertEquals("", searchRoute(SearchScope.Videos).state)
+  }
+
+  @Test
+  fun `a link to search opens the search of Photos`() {
+    assertEquals(DeepLink.Open(searchRoute(SearchScope.Photos())), DeepLinkParser.parse("noodle-gallery://search", signedIn = true))
   }
 }

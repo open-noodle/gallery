@@ -187,6 +187,9 @@ private struct ReadyView: View {
       // "Open in" hands over a file; everything else is a link.
       if url.isFileURL { sharing.open(url) } else { receive(url.absoluteString) }
     }
+    // A widget's or a control's intent (Back up now) runs here, the app brought forward.
+    .onReceive(NotificationCenter.default.publisher(for: GalleryIntentLinks.notification)) { _ in takeIntentLink() }
+    .task { takeIntentLink() }
     .task { for await now in core.sessions.state.values() { session = now } }
     .task { for await now in core.connection.link.values() { link = now } }
     .task { for await now in core.facts.state.values() { hasSpaces = now.capabilities.contains(.sharedSpaces) } }
@@ -221,6 +224,10 @@ private struct ReadyView: View {
     savedLink = ""
   }
 
+  private func takeIntentLink() {
+    if let url = GalleryIntentLinks.take() { receive(url.absoluteString) }
+  }
+
   private func receive(_ link: String) {
     if let route = pending.receive(link, signedIn: active != nil, server: core.sessions.secret?.endpoint) { follow(route) }
     savedLink = pending.waiting == nil ? "" : link
@@ -233,9 +240,28 @@ private struct ReadyView: View {
       .syncStatus, .whatsNew:
       settingsPath = [route]
     case let .memory(id): if let main { Task { await main.features.memories.follow(id) } }
-    // In an album, the album's page under it; alone, it waits for the first sync after a sign-in (35's widgets).
-    case let .asset(id, album):
-      if let album { main?.features.openLinked(id, album: album) } else if let main { Task { await main.openPhoto(id) } }
+    // Within a collection, among its photos (the widgets'); in an album, the album's page under it; alone, it waits for the first
+    // sync after a sign-in (35's widgets).
+    case let .asset(id, album, within):
+      if let within {
+        main?.features.openWithin(id, within)
+      } else if let album {
+        main?.features.openLinked(id, album: album)
+      } else if let main {
+        Task { await main.openPhoto(id) }
+      }
+    // Sheets and places of the bar, not pages (the widgets' links).
+    case .backup: main?.features.showBackup()
+    // A run only where the sheet offers one: with backup off the sheet is where it is turned on.
+    case .backUpNow:
+      main?.features.showBackup()
+      if let status = core.backup.status.value, status.totals != nil, status.reason != .off {
+        Task { [core] in _ = await core.background.backUpNow() }
+      }
+    case .cleanup: main?.features.showCleanup()
+    case let .cleanupQueue(queue): main?.features.showCleanup(on: queue)
+    case .search: main?.features.searchFromLink()
+    case .spaces: main?.nav.showSpacesFromLink()
     // Only where the album has its activity on (e).
     case let .albumActivity(id):
       if let main {
@@ -272,6 +298,17 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
   /// What builds the core when the system wakes the app for its uploads before any screen did (without it
   /// nothing did, so after the app had been ended the system's wake-up was never answered and nothing more was handed over).
   nonisolated static func whenNeeded(_ call: @escaping @Sendable () -> Void) { start.set(call) }
+
+  /// The main window's scene gets a delegate for the icon's shortcuts; every other role (the external display) is the one
+  /// Info.plist declares.
+  func application(
+    _ application: UIApplication, configurationForConnecting session: UISceneSession, options: UIScene.ConnectionOptions
+  ) -> UISceneConfiguration {
+    guard session.role == .windowApplication else { return session.configuration }
+    let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)
+    configuration.delegateClass = MainSceneDelegate.self
+    return configuration
+  }
 
   func application(
     _ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void

@@ -24,10 +24,8 @@ import de.opennoodle.gallery.feature.cleanup.CleanupPictures
 import de.opennoodle.gallery.core.model.Capability
 import android.app.Application
 import android.content.ComponentCallbacks2
-import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
-import androidx.core.net.toUri
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.opennoodle.gallery.app.background.AndroidHealth
 import de.opennoodle.gallery.app.background.AndroidJobs
@@ -98,6 +96,10 @@ import de.opennoodle.gallery.core.device.TrashMirrorCopies
 import de.opennoodle.gallery.core.api.FreeUpSource
 import de.opennoodle.gallery.core.backup.TrashMirror
 import de.opennoodle.gallery.feature.backup.FreeUpModel
+import de.opennoodle.gallery.feature.backup.Moments
+import de.opennoodle.gallery.feature.backup.say
+import de.opennoodle.gallery.feature.backup.sentence
+import android.text.format.DateFormat
 import de.opennoodle.gallery.app.platform.MediaManagement
 import de.opennoodle.gallery.app.platform.MediaStoreDeleter
 import de.opennoodle.gallery.app.platform.SystemQuestions
@@ -181,6 +183,7 @@ import de.opennoodle.gallery.feature.places.PlacePictures
 import de.opennoodle.gallery.feature.settings.themeSettings
 import de.opennoodle.gallery.feature.sharing.SharingPictures
 import de.opennoodle.gallery.feature.widget.LiveWidgetServer
+import de.opennoodle.gallery.feature.widget.WidgetShelf
 import de.opennoodle.gallery.feature.widget.WidgetStore
 import de.opennoodle.gallery.feature.widget.Widgets
 import de.opennoodle.gallery.feature.widget.sessionEnd
@@ -190,6 +193,7 @@ import de.opennoodle.gallery.ui.design.strings.StringsLoader
 import de.opennoodle.gallery.ui.map.MapEngine
 import de.opennoodle.gallery.ui.map.MapLibreEngine
 import de.opennoodle.gallery.ui.timeline.PhotoPlaces
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -207,6 +211,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -318,6 +323,11 @@ class AppCore(
 
   private val shownInWidgets = WidgetStore(app.noBackupFilesDir.resolve("widgets"), onProblem = problem("widgets"))
   private val clearWidgets = shownInWidgets.sessionEnd { scope.launch { Widgets.redraw(app, ::widgetProblem) } }
+  private val widgetShelf = WidgetShelf(app.noBackupFilesDir.resolve("widget-shelf"), onProblem = problem("widget shelf"))
+  private val clearWidgetShelf = widgetShelf.sessionEnd()
+
+  /** Background runs write the widgets' shelf, once there are widgets. */
+  private val widgetsMade = CompletableDeferred<Widgets>()
 
   private fun widgetProblem(e: Throwable) = log.write(LogLevel.Error, "widget", "failed", e)
 
@@ -346,7 +356,7 @@ class AppCore(
   private val clearLater = SessionEndLater()
 
   val sessions: SessionManager = runBlocking {
-    SessionManager.restore(scope, store, listOf(clearCookies, clearAddresses(stored), clearSyncedData(database, serverCache), clearPicture, clearCleanup, clearImages, clearMap, clearPin, clearWidgets, endBackup(journal), clearLater)) { log.write(LogLevel.Error, "session", "end hook", it) }
+    SessionManager.restore(scope, store, listOf(clearCookies, clearAddresses(stored), clearSyncedData(database, serverCache), clearPicture, clearCleanup, clearImages, clearMap, clearPin, clearWidgetShelf, clearWidgets, endBackup(journal), clearLater)) { log.write(LogLevel.Error, "session", "end hook", it) }
   }
 
   /** Who was signed in when the process started. */
@@ -644,6 +654,8 @@ class AppCore(
       }
     },
     log = { text, error -> log.write(LogLevel.Warning, "background", text, error) },
+    // The Spaces list too, while a pulse is placed: no screen reads it in the background.
+    alongside = { widgetsMade.await().write(background = true) },
   ).also { it.start() }
 
   val screens = BackupScreens(scope, sessions, backup, background, device, sync, connection.link)
@@ -731,11 +743,23 @@ class AppCore(
   val accountKey: () -> AccountKey? = { (sessions.state.value as? SessionState.Active)?.session?.account }
 
   val widgets = Widgets(
-    app, scope, sessions, timelines, collections, sync, connection.link, images, LiveWidgetServer { ApiCaller(connection.transport(it)) }, shownInWidgets, strings,
+    app, scope, sessions, timelines, collections, sync, connection.link, images, LiveWidgetServer { ApiCaller(connection.transport(it)) }, shownInWidgets, widgetShelf, strings,
     appSettings.state.map { it.themeSettings }.stateIn(scope, SharingStarted.Eagerly, appSettings.state.value.themeSettings),
-    { link -> Intent(app, MainActivity::class.java).apply { if (link != null) setAction(Intent.ACTION_VIEW).setData(link.toUri()) } },
+    { link -> appAt(app, link) },
     { connection.check() }, ::widgetProblem,
-  ).also { it.start() }
+    // Read while a Backup widget or the tile is there: it keeps backup's sources going.
+    screens.situation.mapLatest { situation ->
+      val said = say(situation)
+      val account = (sessions.state.value as? SessionState.Active)?.session?.account
+      val words = strings()
+      widgetBackup(said, situation.status?.totals, account?.let { journal.lastAcceptedAt(it) }, words.sentence(said, Moments(words, DateFormat.is24HourFormat(app)), situation.now))
+    },
+    // The Cleanup widget's figures, asked as the overview asks them, of the session's hub.
+    cleanup = { cleanup.value },
+  ).also {
+    it.start()
+    widgetsMade.complete(it)
+  }
 
   /** Copies made for other apps, but for those of this process, which they may still be reading. False when some stay. */
   suspend fun clearFileCache(): Boolean {

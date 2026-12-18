@@ -21,6 +21,19 @@ object Suites {
     "search_fuzzy" to "core:rest, SearchFuzzyFixtureTest",
     "search_typing" to "core:rest, SearchTypingFixtureTest",
     "search_scope" to "core:rest, SearchScopeFixtureTest",
+    "widgets_identities" to "feature:widget, WidgetFixtureTest",
+    "widgets_rules" to "feature:widget, WidgetFixtureTest",
+    "widgets_shelf" to "feature:widget, WidgetFixtureTest",
+    "widgets_plans" to "feature:widget, WidgetFixtureTest",
+    "widgets_frame" to "feature:widget, WidgetFixtureTest",
+    "widgets_memories" to "feature:widget, WidgetFixtureTest",
+    "widgets_pulse" to "feature:widget, WidgetFixtureTest",
+    "widgets_backup" to "feature:widget, WidgetFixtureTest",
+    "widgets_mosaic" to "feature:widget, WidgetFixtureTest",
+    "widgets_person" to "feature:widget, WidgetFixtureTest",
+    "widgets_birthdays" to "feature:widget, WidgetFixtureTest",
+    "widgets_quick" to "feature:widget, WidgetFixtureTest",
+    "widgets_cleanup" to "feature:widget, WidgetFixtureTest",
   )
 
   val fixturesDir: File = File(requireNotNull(System.getProperty("gallery.fixtures.dir")) { "gallery.fixtures.dir is not set" })

@@ -751,10 +751,10 @@ import UITimeline
     folders.hooks.goTo = { nav.goToFolder($0) }
   }
 
-  /// Cleanup's pages come as a sheet with a stack of their own, as backup's do: the shell's stack holds routes alone.
-  func showCleanup() {
-    let cleanup = cleanup
-    sheets.present(AnyView(NavigationStack { OverviewScreen(cleanup).cleanupDestinations(cleanup) }))
+  /// Cleanup's pages come as a sheet with a stack of their own, as backup's do: the shell's stack holds routes alone. With a
+  /// queue (the Cleanup widget's rows), that queue's page is open over the overview, which Back returns to.
+  func showCleanup(on queue: CleanupQueue? = nil) {
+    sheets.present(AnyView(CleanupSheet(cleanup: cleanup, path: queue.map { [CleanupRoute.queue($0)] } ?? [])))
   }
 
   /// A photo a link names, with the page of the album the link names under it. A locked photo never opens: the
@@ -762,6 +762,74 @@ import UITimeline
   func openLinked(_ id: RemoteId, album: RemoteId?) {
     if let album { main.nav.open(.album(album)) }
     openPhoto("\(id)", opening: .deepLink)
+  }
+
+  /// A photo a link names within a collection (a widget's, `asset?id=…&in=album:…`): the collection's page, with the photo open
+  /// among its photos, so that one outside the main timeline (archived, someone else's) opens too. A person's page opens with the
+  /// photo over it from the main timeline, which holds the people's photos the People page shows. Right after a sign-in the photo
+  /// arrives with the first sync.
+  func openWithin(_ id: RemoteId, _ collection: PhotoCollection) {
+    closeViewer()
+    main.nav.endSearch()
+    let scope: TimelineScope, opening: ViewerOpening
+    switch collection {
+    case let .album(album):
+      main.nav.open(.album(album))
+      scope = .album(album)
+      let own = albums.list.all.first { $0.id == album }?.role == .owner
+      opening = ViewerOpening(ActionPlace(own ? .ownAlbum : .otherAlbum))
+    case let .space(space):
+      main.nav.open(.space(space), in: main.nav.bar.places.contains(.spaces) ? .spaces : .library)
+      scope = .space(space)
+      opening = ViewerOpening(ActionPlace(.space, role: spaces.list.all.first { $0.id == space }?.role))
+    case let .person(person):
+      main.nav.open(.person(person))
+      return openPhoto("\(id)")
+    case let .spacePerson(space, person):
+      main.nav.open(.spacePerson(person, space: space))
+      return openPhoto("\(id)")
+    }
+    let timelines = core.library.timelines, thumbs = main.photos.grid.thumbs
+    Task { [weak self] in
+      var found: RowKey?
+      for _ in 0..<60 {
+        found = try? await timelines.row(of: id)
+        if found != nil || Task.isCancelled { break }
+        try? await Task.sleep(for: .milliseconds(500))
+      }
+      guard let key = found, let index = await Self.index(timelines.open(scope), holding: key) else { return }
+      // The viewer that was open closes first.
+      for _ in 0..<30 where self?.open != nil { try? await Task.sleep(for: .milliseconds(50)) }
+      self?.show(key, nil, over: LooseSurface(index, thumbs), opening: opening)
+    }
+  }
+
+  /// The collection's photos once they hold `key`, for 20 seconds at most.
+  private static func index(_ source: any TimelineSource, holding key: RowKey) async -> TimelineIndex? {
+    await withTaskGroup(of: TimelineIndex?.self) { group in
+      group.addTask {
+        for await state in source.states() {
+          guard case let .ready(snapshot) = state else { continue }
+          let index = TimelineIndex(snapshot)
+          if index.find(key) != nil { return index }
+        }
+        return nil
+      }
+      group.addTask {
+        try? await Task.sleep(for: .seconds(20))
+        return nil
+      }
+      let first = await group.next() ?? nil
+      group.cancelAll()
+      return first
+    }
+  }
+
+  /// A link to search (a widget's): the Library's search, with the keyboard up.
+  func searchFromLink() {
+    closeViewer()
+    main.nav.searchFromLink()
+    if main.nav.search != nil { searchSession.isTyping = true }
   }
 
   /// A photo of the timeline in the viewer, over whatever is on top. One the timeline does not show is not opened.
@@ -860,5 +928,15 @@ import UITimeline
     Task.detached(priority: .userInitiated) { _ = await covers.load(key, .small) }
     let end = ContinuousClock.now + most
     while covers.peek(key, .small) == nil, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(8)) }
+  }
+}
+
+/// Cleanup in a sheet, on the overview or on one of its queues.
+private struct CleanupSheet: View {
+  let cleanup: CleanupFeature
+  @State var path: [CleanupRoute]
+
+  var body: some View {
+    NavigationStack(path: $path) { OverviewScreen(cleanup).cleanupDestinations(cleanup) }
   }
 }

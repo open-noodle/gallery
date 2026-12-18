@@ -72,7 +72,11 @@ public final class SyncedSpaces: SpacesPort {
           all.removeAll { $0.id == space }
           // One space's answer has no last contributor; the list's stays.
           if var news {
-            news.lastContributor = news.lastContributor ?? before?.lastContributor
+            if news.lastContributor == nil {
+              news.lastContributor = before?.lastContributor
+              news.lastContributorId = before?.lastContributorId
+            }
+            news.recent = news.recent ?? before?.recent
             all.append(news)
           }
         }

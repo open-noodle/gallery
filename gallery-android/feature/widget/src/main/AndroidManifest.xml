@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- The midnight alarm is set again after a start of the phone. -->
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
   <application>
     <receiver
       android:name=".RandomWidgetReceiver"
       android:exported="true"
-      android:label="@string/widget_random_title">
+      android:label="@string/widget_photo_frame_title">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
       </intent-filter>
@@ -16,7 +19,7 @@
     <receiver
       android:name=".MemoriesWidgetReceiver"
       android:exported="true"
-      android:label="@string/memories">
+      android:label="@string/widget_on_this_day">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
       </intent-filter>
@@ -24,6 +27,118 @@
         android:name="android.appwidget.provider"
         android:resource="@xml/memories_widget" />
     </receiver>
+
+    <receiver
+      android:name=".PulseWidgetReceiver"
+      android:exported="true"
+      android:label="@string/widget_pulse_title">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/pulse_widget" />
+    </receiver>
+
+    <receiver
+      android:name=".BackupWidgetReceiver"
+      android:exported="true"
+      android:label="@string/widget_backup_title">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/backup_widget" />
+    </receiver>
+
+    <receiver
+      android:name=".MosaicWidgetReceiver"
+      android:exported="true"
+      android:label="@string/widget_mosaic_title">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/mosaic_widget" />
+    </receiver>
+
+    <receiver
+      android:name=".PersonWidgetReceiver"
+      android:exported="true"
+      android:label="@string/person">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/person_widget" />
+    </receiver>
+
+    <receiver
+      android:name=".BirthdaysWidgetReceiver"
+      android:exported="true"
+      android:label="@string/widget_birthdays_title">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/birthdays_widget" />
+    </receiver>
+
+    <receiver
+      android:name=".QuickWidgetReceiver"
+      android:exported="true"
+      android:label="@string/widget_quick_title">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/quick_widget" />
+    </receiver>
+
+    <receiver
+      android:name=".CleanupWidgetReceiver"
+      android:exported="true"
+      android:label="@string/cleanup">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/cleanup_widget" />
+    </receiver>
+
+    <!-- The alarm at local midnight of the widgets that name the day: the app's own, nobody else's. Set again when the clock, the
+         time zone, the phone or the app changes; the system's broadcasts reach it all the same. -->
+    <receiver
+      android:name=".MidnightReceiver"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+      </intent-filter>
+    </receiver>
+
+    <!-- Active: drawn when the app asks (requestListeningState), as backup moves, not each time the panel opens. -->
+    <service
+      android:name=".BackupTile"
+      android:exported="true"
+      android:icon="@drawable/widget_cloud"
+      android:label="@string/widget_backup_tile"
+      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+      </intent-filter>
+      <meta-data
+        android:name="android.service.quicksettings.ACTIVE_TILE"
+        android:value="true" />
+    </service>
 
     <!-- Exported: some launchers start it themselves instead of asking the system to. -->
     <activity

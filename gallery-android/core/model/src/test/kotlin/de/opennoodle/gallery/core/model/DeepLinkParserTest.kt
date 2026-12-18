@@ -29,6 +29,22 @@ class DeepLinkParserTest {
     "space?id=1" to null,
     "people?id=$id" to Route.Person(id),
     "people" to null,
+    "people?id=$id&space=$other" to Route.Person(id, other),
+    "people?id=$id&space=abc" to null,
+    "people?space=$other" to null,
+    "asset?id=$id&in=space:$other" to Route.Asset(id, space = other),
+    "asset?id=$id&in=album:$other" to Route.Asset(id, album = other),
+    "asset?id=$id&in=space:abc" to Route.Asset(id),
+    "asset?id=$id&in=person:$other" to Route.Asset(id),
+    "asset?id=$id&in=all" to Route.Asset(id),
+    "asset?in=space:$other" to null,
+    "backup" to Route.Backup,
+    "cleanup" to Route.Cleanup,
+    "cleanup?queue=space_hogs" to Route.CleanupQueue("space_hogs"),
+    "cleanup?queue=" to Route.Cleanup,
+    "cleanup?queue=blurry" to Route.CleanupQueue("blurry"),
+    "cleanup?queue=large_videos" to Route.Cleanup,
+    "search" to Route.Search(DeepLinkParser.LIBRARY_SEARCH),
     "activity?albumId=$id" to Route.AlbumActivity(id),
     "activity?id=$id" to null,
     "" to null,
@@ -46,6 +62,14 @@ class DeepLinkParserTest {
         assertEquals(uri, open, DeepLinkParser.parse(uri, signedIn = true))
         assertEquals(uri, needsSession, DeepLinkParser.parse(uri, signedIn = false))
       }
+    }
+  }
+
+  @Test
+  fun `spaces is the Spaces tab, signed in or not yet`() {
+    for (scheme in listOf("immich", "noodle-gallery")) for (signedIn in listOf(true, false)) {
+      assertEquals(DeepLink.Select(Tab.Spaces), DeepLinkParser.parse("$scheme://spaces", signedIn))
+      assertEquals(DeepLink.Select(Tab.Spaces), DeepLinkParser.parse("$scheme://SPACES?x=1", signedIn))
     }
   }
 

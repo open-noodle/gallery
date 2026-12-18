@@ -1,6 +1,8 @@
 package de.opennoodle.gallery.feature.widget
 
 import de.opennoodle.gallery.core.api.SessionEnd
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -32,6 +34,32 @@ class WidgetStoreTest {
     val kept = again[4].shown!!
     assertEquals(shown, kept.copy(picture = ""))
     assertArrayEquals(byteArrayOf(1, 2, 3), again.picture(kept).readBytes())
+  }
+
+  @Test
+  fun `a photo frame's place is kept by kind, source and size, shared by widgets alike, and goes with the session`() = blocking {
+    val store = store()
+    val album = WidgetStateKey("random", "album:${id(3)}", "systemSmall")
+    store.keepState(album, WidgetState(7, 1_000, 2))
+    store.keepState(album, WidgetState(8, 2_000))
+    assertEquals("the first stays", WidgetState(7, 1_000, 2), store.widgetState(album))
+    assertNull("another size has its own", store.widgetState(album.copy(family = "systemLarge")))
+    store.set(1, anna, WidgetSettings())
+    assertEquals("after a restart", WidgetState(7, 1_000, 2), store().widgetState(album))
+    val document = Json.parseToJsonElement(File(folder, "widgets.json").readText()).jsonObject
+    assertEquals(setOf("random|album:${id(3)}|systemSmall"), document.getValue("states").jsonObject.keys)
+    store.endSession()
+    assertNull(store.widgetState(album))
+    assertNull(store().widgetState(album))
+  }
+
+  @Test
+  fun `no more places are kept than widgets are placed at once, the newest`() = blocking {
+    val store = store()
+    repeat(70) { store.keepState(WidgetStateKey("random", "all", "f$it"), WidgetState(1, it.toLong())) }
+    assertNull(store.widgetState(WidgetStateKey("random", "all", "f5")))
+    assertEquals(WidgetState(1, 6), store.widgetState(WidgetStateKey("random", "all", "f6")))
+    assertEquals(WidgetState(1, 69), store().widgetState(WidgetStateKey("random", "all", "f69")))
   }
 
   @Test
@@ -124,14 +152,113 @@ class WidgetStoreTest {
   }
 
   @Test
-  fun `what cannot be read is as if there were none, and a later version's is read`() = blocking {
+  fun `a later version's fields are read past, and a choice of a later version is kept as it was`() = blocking {
     folder.mkdirs()
     File(folder, "widgets.json").writeText("""{"widgets":{"1":{"settings":{"anna":{"choice":{"type":"favorites"},"new":1}},"without":"Later"}}}""")
     assertEquals(WidgetSettings(PhotoChoice.Favorites), store()[1].settingsOf(anna))
     assertEquals(NoPhoto.Loading, store()[1].without)
     File(folder, "widgets.json").writeText("""{"widgets":{"1":{"settings":{"anna":{"choice":{"type":"of later"}}}}}}""")
     var problems = 0
-    assertEquals(emptyMap<Int, StoredWidget>(), store { problems++ }.state.value)
+    val choice = store { problems++ }[1].settingsOf(anna).choice
+    assertTrue("$choice", choice is PhotoChoice.Unknown)
+    assertEquals(0, problems)
+  }
+
+  private val file get() = File(folder, "widgets.json")
+  private fun entries() = Json.parseToJsonElement(file.readText()).jsonObject.getValue("widgets").jsonObject
+
+  /** Written by this version, beside one of a later version: a place it does not know, with a field it does not know. */
+  private val later = """{"widgets":{
+    "1":{"settings":{"anna":{"choice":{"type":"album","id":"${id(3)}"},"showName":true}},"without":"Empty"},
+    "2":{"settings":{"anna":{"choice":{"type":"place","name":"Lisbon","extra":1},"caption":"placeAndDate"}},"without":"Loading","next":[1,2]}
+  }}"""
+
+  @Test
+  fun `the widgets of a later version are written back as they were when another is set`() = blocking {
+    folder.mkdirs()
+    file.writeText(later)
+    val before = Json.parseToJsonElement(later).jsonObject.getValue("widgets").jsonObject
+    val store = store()
+    assertEquals(PhotoChoice.Album(id(3)), store[1].settingsOf(anna).choice)
+    assertTrue(store[2].settingsOf(anna).choice is PhotoChoice.Unknown)
+    store.set(3, anna, WidgetSettings(PhotoChoice.Favorites))
+    val after = entries()
+    assertEquals(before.getValue("1"), after.getValue("1"))
+    assertEquals(before.getValue("2"), after.getValue("2"))
+    assertEquals(WidgetSettings(PhotoChoice.Favorites), store()[3].settingsOf(anna))
+  }
+
+  @Test
+  fun `a widget's choice and fields of a later version stay while it shows photos, and for another account's choice`() = blocking {
+    folder.mkdirs()
+    file.writeText(later)
+    val before = Json.parseToJsonElement(later).jsonObject.getValue("widgets").jsonObject.getValue("2").jsonObject
+    val store = store()
+    store.show(2, shown, byteArrayOf(1))
+    store.set(2, ben, WidgetSettings(PhotoChoice.Favorites))
+    val after = entries().getValue("2").jsonObject
+    assertEquals(before.getValue("settings").jsonObject.getValue("anna"), after.getValue("settings").jsonObject.getValue("anna"))
+    assertEquals(before.getValue("next"), after.getValue("next"))
+    assertEquals(WidgetSettings(PhotoChoice.Favorites), store()[2].settingsOf(ben))
+    assertEquals(shown, store()[2].shown!!.copy(picture = ""))
+    // Chosen again here, it is what was chosen here.
+    store.set(2, anna, WidgetSettings(PhotoChoice.Favorites))
+    assertEquals(WidgetSettings(PhotoChoice.Favorites), store()[2].settingsOf(anna))
+    assertEquals("""{"choice":{"type":"favorites"},"showName":false,"caption":null}""", entries().getValue("2").jsonObject.getValue("settings").jsonObject.getValue("anna").toString())
+  }
+
+  @Test
+  fun `a widget that cannot be read fails alone, and stays in the file`() = blocking {
+    folder.mkdirs()
+    file.writeText("""{"widgets":{"1":{"settings":{"anna":{"choice":{"type":"favorites"}}}},"2":{"settings":5},"x":{},"4":{"settings":{"anna":{"choice":{"type":"album","id":"${id(3)}"}}},"shown":{"title":{"type":"of later"}}}}}""")
+    val problems = ArrayList<Exception>()
+    val store = store { problems += it }
+    assertEquals(WidgetSettings(PhotoChoice.Favorites), store[1].settingsOf(anna))
+    assertEquals(WidgetSettings(), store[2].settingsOf(anna))
+    assertEquals("a photo it cannot read is none", WidgetSettings(PhotoChoice.Album(id(3))), store[4].settingsOf(anna))
+    assertNull(store[4].shown)
+    assertTrue("$problems", problems.isNotEmpty())
+    store.set(3, anna, WidgetSettings(PhotoChoice.Favorites))
+    assertEquals("""{"settings":5}""", entries().getValue("2").toString())
+    assertEquals("{}", entries().getValue("x").toString())
+    assertEquals(setOf("1", "2", "3", "4", "x"), entries().keys)
+  }
+
+  @Test
+  fun `a file that cannot be read is never written empty`() = blocking {
+    folder.mkdirs()
+    file.writeText("""{"widgets":{"1":""")
+    var problems = 0
+    val store = store { problems++ }
+    assertEquals(emptyMap<Int, StoredWidget>(), store.state.value)
     assertEquals(1, problems)
+    store.keepOnly(emptySet())
+    store.endSession()
+    assertEquals("""{"widgets":{"1":""", file.readText())
+    store.set(1, anna, WidgetSettings(PhotoChoice.Favorites))
+    assertEquals(WidgetSettings(PhotoChoice.Favorites), store()[1].settingsOf(anna))
+  }
+
+  @Test
+  fun `widgets taken away go from the file, those that could not be read too`() = blocking {
+    folder.mkdirs()
+    file.writeText("""{"widgets":{"1":{"settings":5},"2":{"settings":{"anna":{"choice":{"type":"place","id":"x"}}}}}}""")
+    val store = store { }
+    store.keepOnly(setOf(3))
+    assertEquals(emptySet<String>(), entries().keys)
+  }
+
+  @Test
+  fun `a Birthdays widget keeps whose birthdays it shows, and an older one reads a choice it does not know as unknown, as it was`() {
+    val everyone = PhotoChoice.Birthdays(null)
+    val favorites = PhotoChoice.Birthdays(WidgetSource.Birthdays.Whose.Favorites)
+    val family = PhotoChoice.Birthdays(WidgetSource.Birthdays.Whose.Space(id(60)))
+    val written = listOf(everyone, favorites, family).map { Json.encodeToString(PhotoChoiceSerializer, it) }
+    assertEquals(listOf("""{"type":"birthdays"}""", """{"type":"birthdays","of":"favorites"}""", """{"type":"birthdays","space":"${id(60)}"}"""), written)
+    assertEquals(listOf(everyone, favorites, family), written.map { Json.decodeFromString(PhotoChoiceSerializer, it) })
+    assertEquals(listOf("birthdays", "birthdays:favorites", "birthdays:space:${id(60)}"), listOf(everyone, favorites, family).map { it.source.identity })
+    assertEquals(family, WidgetSource.of("birthdays:space:${id(60)}").choice)
+    val later = """{"type":"birthdays","of":"pets"}"""
+    assertEquals(PhotoChoice.Unknown(Json.parseToJsonElement(later)), Json.decodeFromString(PhotoChoiceSerializer, later))
   }
 }

@@ -78,4 +78,16 @@ class TimelinePhotosTest {
     }
     assertEquals(listOf<TimelineScope>(TimelineScope.Main()), timelines.closed)
   }
+
+  private fun newest(choice: PhotoChoice, count: Int = 9) = blocking { photos.newest(choice, count).map { it.ref.row.low.toInt() } }
+
+  @Test
+  fun `a collection's newest added first, still photos of the server's that may be shown, among its most recently taken`() {
+    // The index is newest taken first: 1 was taken last.
+    val taken = (1..250).map { photo(it, uploadedAt = if (it == 240) 9_999 else 1_000L - it) }
+    timelines.put(TimelineScope.Space(id(9)), listOf(photo(300, AssetKind.Video, uploadedAt = 50_000), photo(301, visibility = AssetVisibility.Locked, uploadedAt = 50_000)) + taken)
+    assertEquals("by upload; one taken long ago is past what one look reads", (1..9).toList(), newest(PhotoChoice.Space(id(9))))
+    timelines.put(TimelineScope.Album(id(8)), listOf(photo(5, uploadedAt = 1), photo(6, uploadedAt = 3), photo(7, uploadedAt = 2)))
+    assertEquals(listOf(6, 7), newest(PhotoChoice.Album(id(8)), 2))
+  }
 }

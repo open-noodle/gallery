@@ -1,0 +1,814 @@
+{
+  "format": 1,
+  "suite": "widgets_rules",
+  "source": "specs/2026-12-15-native-widgets-design.md, \"What may be shown\"",
+  "notes": "Hand-written from the spec. Every source against every kind of photo: visibility (none is a photo without one), own or another's, favorite, trashed, image or video. Whether a photo is still in the source (left Space, hidden person, failed server check) is the writer's, not these rules'.",
+  "datasets": {
+    "photos": [
+      {
+        "name": "timeline own favorite kept image",
+        "visibility": "timeline",
+        "isOwn": true,
+        "isFavorite": true,
+        "isTrashed": false,
+        "isImage": true
+      },
+      {
+        "name": "timeline own favorite kept video",
+        "visibility": "timeline",
+        "isOwn": true,
+        "isFavorite": true,
+        "isTrashed": false,
+        "isImage": false
+      },
+      {
+        "name": "timeline own favorite trashed image",
+        "visibility": "timeline",
+        "isOwn": true,
+        "isFavorite": true,
+        "isTrashed": true,
+        "isImage": true
+      },
+      {
+        "name": "timeline own favorite trashed video",
+        "visibility": "timeline",
+        "isOwn": true,
+        "isFavorite": true,
+        "isTrashed": true,
+        "isImage": false
+      },
+      {
+        "name": "timeline own plain kept image",
+        "visibility": "timeline",
+        "isOwn": true,
+        "isFavorite": false,
+        "isTrashed": false,
+        "isImage": true
+      },
+      {
+        "name": "timeline own plain kept video",
+        "visibility": "timeline",
+        "isOwn": true,
+        "isFavorite": false,
+        "isTrashed": false,
+        "isImage": false
+      },
+      {
+        "name": "timeline own plain trashed image",
+        "visibility": "timeline",
+        "isOwn": true,
+        "isFavorite": false,
+        "isTrashed": true,
+        "isImage": true
+      },
+      {
+        "name": "timeline own plain trashed video",
+        "visibility": "timeline",
+        "isOwn": true,
+        "isFavorite": false,
+        "isTrashed": true,
+        "isImage": false
+      },
+      {
+        "name": "timeline other favorite kept image",
+        "visibility": "timeline",
+        "isOwn": false,
+        "isFavorite": true,
+        "isTrashed": false,
+        "isImage": true
+      },
+      {
+        "name": "timeline other favorite kept video",
+        "visibility": "timeline",
+        "isOwn": false,
+        "isFavorite": true,
+        "isTrashed": false,
+        "isImage": false
+      },
+      {
+        "name": "timeline other favorite trashed image",
+        "visibility": "timeline",
+        "isOwn": false,
+        "isFavorite": true,
+        "isTrashed": true,
+        "isImage": true
+      },
+      {
+        "name": "timeline other favorite trashed video",
+        "visibility": "timeline",
+        "isOwn": false,
+        "isFavorite": true,
+        "isTrashed": true,
+        "isImage": false
+      },
+      {
+        "name": "timeline other plain kept image",
+        "visibility": "timeline",
+        "isOwn": false,
+        "isFavorite": false,
+        "isTrashed": false,
+        "isImage": true
+      },
+      {
+        "name": "timeline other plain kept video",
+        "visibility": "timeline",
+        "isOwn": false,
+        "isFavorite": false,
+        "isTrashed": false,
+        "isImage": false
+      },
+      {
+        "name": "timeline other plain trashed image",
+        "visibility": "timeline",
+        "isOwn": false,
+        "isFavorite": false,
+        "isTrashed": true,
+        "isImage": true
+      },
+      {
+        "name": "timeline other plain trashed video",
+        "visibility": "timeline",
+        "isOwn": false,
+        "isFavorite": false,
+        "isTrashed": true,
+        "isImage": false
+      },
+      {
+        "name": "archive own favorite kept image",
+        "visibility": "archive",
+        "isOwn": true,
+        "isFavorite": true,
+        "isTrashed": false,
+        "isImage": true
+      },
+      {
+        "name": "archive own favorite kept video",
+        "visibility": "archive",
+        "isOwn": true,
+        "isFavorite": true,
+        "isTrashed": false,
+        "isImage": false
+      },
+      {
+        "name": "archive own favorite trashed image",
+        "visibility": "archive",
+        "isOwn": true,
+        "isFavorite": true,
+        "isTrashed": true,
+        "isImage": true
+      },
+      {
+        "name": "archive own favorite trashed video",
+        "visibility": "archive",
+        "isOwn": true,
+        "isFavorite": true,
+        "isTrashed": true,
+        "isImage": false
+      },
+      {
+        "name": "archive own plain kept image",
+        "visibility": "archive",
+        "isOwn": true,
+        "isFavorite": false,
+        "isTrashed": false,
+        "isImage": true
+      },
+      {
+        "name": "archive own plain kept video",
+        "visibility": "archive",
+        "isOwn": true,
+        "isFavorite": false,
+        "isTrashed": false,
+        "isImage": false
+      },
+      {
+        "name": "archive own plain trashed image",
+        "visibility": "archive",
+        "isOwn": true,
+        "isFavorite": false,
+        "isTrashed": true,
+        "isImage": true
+      },
+      {
+        "name": "archive own plain trashed video",
+        "visibility": "archive",
+        "isOwn": true,
+        "isFavorite": false,
+        "isTrashed": true,
+        "isImage": false
+      },
+      {
+        "name": "archive other favorite kept image",
+        "visibility": "archive",
+        "isOwn": false,
+        "isFavorite": true,
+        "isTrashed": false,
+        "isImage": true
+      },
+      {
+        "name": "archive other favorite kept video",
+        "visibility": "archive",
+        "isOwn": false,
+        "isFavorite": true,
+        "isTrashed": false,
+        "isImage": false
+      },
+      {
+        "name": "archive other favorite trashed image",
+        "visibility": "archive",
+        "isOwn": false,
+        "isFavorite": true,
+        "isTrashed": true,
+        "isImage": true
+      },
+      {
+        "name": "archive other favorite trashed video",
+        "visibility": "archive",
+        "isOwn": false,
+        "isFavorite": true,
+        "isTrashed": true,
+        "isImage": false
+      },
+      {
+        "name": "archive other plain kept image",
+        "visibility": "archive",
+        "isOwn": false,
+        "isFavorite": false,
+        "isTrashed": false,
+        "isImage": true
+      },
+      {
+        "name": "archive other plain kept video",
+        "visibility": "archive",
+        "isOwn": false,
+        "isFavorite": false,
+        "isTrashed": false,
+        "isImage": false
+      },
+      {
+        "name": "archive other plain trashed image",
+        "visibility": "archive",
+        "isOwn": false,
+        "isFavorite": false,
+        "isTrashed": true,
+        "isImage": true
+      },
+      {
+        "name": "archive other plain trashed video",
+        "visibility": "archive",
+        "isOwn": false,
+        "isFavorite": false,
+        "isTrashed": true,
+        "isImage": false
+      },
+      {
+        "name": "hidden own favorite kept image",
+        "visibility": "hidden",
+        "isOwn": true,
+        "isFavorite": true,
+        "isTrashed": false,
+        "isImage": true
+      },
+      {
+        "name": "hidden own favorite kept video",
+        "visibility": "hidden",
+        "isOwn": true,
+        "isFavorite": true,
+        "isTrashed": false,
+        "isImage": false
+      },
+      {
+        "name": "hidden own favorite trashed image",
+        "visibility": "hidden",
+        "isOwn": true,
+        "isFavorite": true,
+        "isTrashed": true,
+        "isImage": true
+      },
+      {
+        "name": "hidden own favorite trashed video",
+        "visibility": "hidden",
+        "isOwn": true,
+        "isFavorite": true,
+        "isTrashed": true,
+        "isImage": false
+      },
+      {
+        "name": "hidden own plain kept image",
+        "visibility": "hidden",
+        "isOwn": true,
+        "isFavorite": false,
+        "isTrashed": false,
+        "isImage": true
+      },
+      {
+        "name": "hidden own plain kept video",
+        "visibility": "hidden",
+        "isOwn": true,
+        "isFavorite": false,
+        "isTrashed": false,
+        "isImage": false
+      },
+      {
+        "name": "hidden own plain trashed image",
+        "visibility": "hidden",
+        "isOwn": true,
+        "isFavorite": false,
+        "isTrashed": true,
+        "isImage": true
+      },
+      {
+        "name": "hidden own plain trashed video",
+        "visibility": "hidden",
+        "isOwn": true,
+        "isFavorite": false,
+        "isTrashed": true,
+        "isImage": false
+      },
+      {
+        "name": "hidden other favorite kept image",
+        "visibility": "hidden",
+        "isOwn": false,
+        "isFavorite": true,
+        "isTrashed": false,
+        "isImage": true
+      },
+      {
+        "name": "hidden other favorite kept video",
+        "visibility": "hidden",
+        "isOwn": false,
+        "isFavorite": true,
+        "isTrashed": false,
+        "isImage": false
+      },
+      {
+        "name": "hidden other favorite trashed image",
+        "visibility": "hidden",
+        "isOwn": false,
+        "isFavorite": true,
+        "isTrashed": true,
+        "isImage": true
+      },
+      {
+        "name": "hidden other favorite trashed video",
+        "visibility": "hidden",
+        "isOwn": false,
+        "isFavorite": true,
+        "isTrashed": true,
+        "isImage": false
+      },
+      {
+        "name": "hidden other plain kept image",
+        "visibility": "hidden",
+        "isOwn": false,
+        "isFavorite": false,
+        "isTrashed": false,
+        "isImage": true
+      },
+      {
+        "name": "hidden other plain kept video",
+        "visibility": "hidden",
+        "isOwn": false,
+        "isFavorite": false,
+        "isTrashed": false,
+        "isImage": false
+      },
+      {
+        "name": "hidden other plain trashed image",
+        "visibility": "hidden",
+        "isOwn": false,
+        "isFavorite": false,
+        "isTrashed": true,
+        "isImage": true
+      },
+      {
+        "name": "hidden other plain trashed video",
+        "visibility": "hidden",
+        "isOwn": false,
+        "isFavorite": false,
+        "isTrashed": true,
+        "isImage": false
+      },
+      {
+        "name": "locked own favorite kept image",
+        "visibility": "locked",
+        "isOwn": true,
+        "isFavorite": true,
+        "isTrashed": false,
+        "isImage": true
+      },
+      {
+        "name": "locked own favorite kept video",
+        "visibility": "locked",
+        "isOwn": true,
+        "isFavorite": true,
+        "isTrashed": false,
+        "isImage": false
+      },
+      {
+        "name": "locked own favorite trashed image",
+        "visibility": "locked",
+        "isOwn": true,
+        "isFavorite": true,
+        "isTrashed": true,
+        "isImage": true
+      },
+      {
+        "name": "locked own favorite trashed video",
+        "visibility": "locked",
+        "isOwn": true,
+        "isFavorite": true,
+        "isTrashed": true,
+        "isImage": false
+      },
+      {
+        "name": "locked own plain kept image",
+        "visibility": "locked",
+        "isOwn": true,
+        "isFavorite": false,
+        "isTrashed": false,
+        "isImage": true
+      },
+      {
+        "name": "locked own plain kept video",
+        "visibility": "locked",
+        "isOwn": true,
+        "isFavorite": false,
+        "isTrashed": false,
+        "isImage": false
+      },
+      {
+        "name": "locked own plain trashed image",
+        "visibility": "locked",
+        "isOwn": true,
+        "isFavorite": false,
+        "isTrashed": true,
+        "isImage": true
+      },
+      {
+        "name": "locked own plain trashed video",
+        "visibility": "locked",
+        "isOwn": true,
+        "isFavorite": false,
+        "isTrashed": true,
+        "isImage": false
+      },
+      {
+        "name": "locked other favorite kept image",
+        "visibility": "locked",
+        "isOwn": false,
+        "isFavorite": true,
+        "isTrashed": false,
+        "isImage": true
+      },
+      {
+        "name": "locked other favorite kept video",
+        "visibility": "locked",
+        "isOwn": false,
+        "isFavorite": true,
+        "isTrashed": false,
+        "isImage": false
+      },
+      {
+        "name": "locked other favorite trashed image",
+        "visibility": "locked",
+        "isOwn": false,
+        "isFavorite": true,
+        "isTrashed": true,
+        "isImage": true
+      },
+      {
+        "name": "locked other favorite trashed video",
+        "visibility": "locked",
+        "isOwn": false,
+        "isFavorite": true,
+        "isTrashed": true,
+        "isImage": false
+      },
+      {
+        "name": "locked other plain kept image",
+        "visibility": "locked",
+        "isOwn": false,
+        "isFavorite": false,
+        "isTrashed": false,
+        "isImage": true
+      },
+      {
+        "name": "locked other plain kept video",
+        "visibility": "locked",
+        "isOwn": false,
+        "isFavorite": false,
+        "isTrashed": false,
+        "isImage": false
+      },
+      {
+        "name": "locked other plain trashed image",
+        "visibility": "locked",
+        "isOwn": false,
+        "isFavorite": false,
+        "isTrashed": true,
+        "isImage": true
+      },
+      {
+        "name": "locked other plain trashed video",
+        "visibility": "locked",
+        "isOwn": false,
+        "isFavorite": false,
+        "isTrashed": true,
+        "isImage": false
+      },
+      {
+        "name": "none own favorite kept image",
+        "visibility": null,
+        "isOwn": true,
+        "isFavorite": true,
+        "isTrashed": false,
+        "isImage": true
+      },
+      {
+        "name": "none own favorite kept video",
+        "visibility": null,
+        "isOwn": true,
+        "isFavorite": true,
+        "isTrashed": false,
+        "isImage": false
+      },
+      {
+        "name": "none own favorite trashed image",
+        "visibility": null,
+        "isOwn": true,
+        "isFavorite": true,
+        "isTrashed": true,
+        "isImage": true
+      },
+      {
+        "name": "none own favorite trashed video",
+        "visibility": null,
+        "isOwn": true,
+        "isFavorite": true,
+        "isTrashed": true,
+        "isImage": false
+      },
+      {
+        "name": "none own plain kept image",
+        "visibility": null,
+        "isOwn": true,
+        "isFavorite": false,
+        "isTrashed": false,
+        "isImage": true
+      },
+      {
+        "name": "none own plain kept video",
+        "visibility": null,
+        "isOwn": true,
+        "isFavorite": false,
+        "isTrashed": false,
+        "isImage": false
+      },
+      {
+        "name": "none own plain trashed image",
+        "visibility": null,
+        "isOwn": true,
+        "isFavorite": false,
+        "isTrashed": true,
+        "isImage": true
+      },
+      {
+        "name": "none own plain trashed video",
+        "visibility": null,
+        "isOwn": true,
+        "isFavorite": false,
+        "isTrashed": true,
+        "isImage": false
+      },
+      {
+        "name": "none other favorite kept image",
+        "visibility": null,
+        "isOwn": false,
+        "isFavorite": true,
+        "isTrashed": false,
+        "isImage": true
+      },
+      {
+        "name": "none other favorite kept video",
+        "visibility": null,
+        "isOwn": false,
+        "isFavorite": true,
+        "isTrashed": false,
+        "isImage": false
+      },
+      {
+        "name": "none other favorite trashed image",
+        "visibility": null,
+        "isOwn": false,
+        "isFavorite": true,
+        "isTrashed": true,
+        "isImage": true
+      },
+      {
+        "name": "none other favorite trashed video",
+        "visibility": null,
+        "isOwn": false,
+        "isFavorite": true,
+        "isTrashed": true,
+        "isImage": false
+      },
+      {
+        "name": "none other plain kept image",
+        "visibility": null,
+        "isOwn": false,
+        "isFavorite": false,
+        "isTrashed": false,
+        "isImage": true
+      },
+      {
+        "name": "none other plain kept video",
+        "visibility": null,
+        "isOwn": false,
+        "isFavorite": false,
+        "isTrashed": false,
+        "isImage": false
+      },
+      {
+        "name": "none other plain trashed image",
+        "visibility": null,
+        "isOwn": false,
+        "isFavorite": false,
+        "isTrashed": true,
+        "isImage": true
+      },
+      {
+        "name": "none other plain trashed video",
+        "visibility": null,
+        "isOwn": false,
+        "isFavorite": false,
+        "isTrashed": true,
+        "isImage": false
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "widgets > rules > all: the viewer's own photos in their timeline",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "allows",
+          "input": {
+            "source": "all",
+            "photos": {
+              "dataset": "photos"
+            }
+          },
+          "expected": {
+            "allowed": [
+              "timeline own favorite kept image",
+              "timeline own plain kept image"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > rules > memories: the viewer's own photos in their timeline",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "allows",
+          "input": {
+            "source": "memories",
+            "photos": {
+              "dataset": "photos"
+            }
+          },
+          "expected": {
+            "allowed": [
+              "timeline own favorite kept image",
+              "timeline own plain kept image"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > rules > favorites: the viewer's own favorites in their timeline",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "allows",
+          "input": {
+            "source": "favorites",
+            "photos": {
+              "dataset": "photos"
+            }
+          },
+          "expected": {
+            "allowed": [
+              "timeline own favorite kept image"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > rules > album: what is in it, timeline or archive, whoever added it",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "allows",
+          "input": {
+            "source": "album:a0000000-0000-4000-8000-000000000001",
+            "photos": {
+              "dataset": "photos"
+            }
+          },
+          "expected": {
+            "allowed": [
+              "timeline own favorite kept image",
+              "timeline own plain kept image",
+              "timeline other favorite kept image",
+              "timeline other plain kept image",
+              "archive own favorite kept image",
+              "archive own plain kept image",
+              "archive other favorite kept image",
+              "archive other plain kept image"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > rules > space: what is in it as the Space page shows it, timeline or archive, whoever added it",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "allows",
+          "input": {
+            "source": "space:50000000-0000-4000-8000-000000000001",
+            "photos": {
+              "dataset": "photos"
+            }
+          },
+          "expected": {
+            "allowed": [
+              "timeline own favorite kept image",
+              "timeline own plain kept image",
+              "timeline other favorite kept image",
+              "timeline other plain kept image",
+              "archive own favorite kept image",
+              "archive own plain kept image",
+              "archive other favorite kept image",
+              "archive other plain kept image"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > rules > person: as the People page shows them: the timeline, whoever owns the photo",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "allows",
+          "input": {
+            "source": "person:e0000000-0000-4000-8000-000000000001",
+            "photos": {
+              "dataset": "photos"
+            }
+          },
+          "expected": {
+            "allowed": [
+              "timeline own favorite kept image",
+              "timeline own plain kept image",
+              "timeline other favorite kept image",
+              "timeline other plain kept image"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "widgets > rules > spacePerson: as the People page shows them: the timeline, whoever owns the photo",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "allows",
+          "input": {
+            "source": "space-person:50000000-0000-4000-8000-000000000001:e0000000-0000-4000-8000-000000000001",
+            "photos": {
+              "dataset": "photos"
+            }
+          },
+          "expected": {
+            "allowed": [
+              "timeline own favorite kept image",
+              "timeline own plain kept image",
+              "timeline other favorite kept image",
+              "timeline other plain kept image"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

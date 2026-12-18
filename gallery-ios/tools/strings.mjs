@@ -16,9 +16,30 @@ const widgets = join(here, '../Extensions/Widgets/Generated');
 
 /** What the widget extension says itself: the system reads its names and options from its own bundle, never the app's. */
 export const WIDGET_KEYS = [
-  'album', 'all_photos', 'favorites', 'memories', 'no_assets_to_show', 'select_album', 'widget_album_empty', 'widget_album_missing',
-  'widget_album_waiting', 'widget_full_color', 'widget_memories_description', 'widget_random_description_ios', 'widget_random_title_ios',
-  'widget_show_album_name_ios', 'widget_signed_out', 'widget_unreachable_ios',
+  'album', 'albums', 'all_photos', 'favorites', 'library', 'memories', 'no_assets_to_show', 'people', 'select_album', 'spaces',
+  'widget_album_empty', 'widget_album_missing', 'widget_album_waiting', 'widget_caption', 'widget_caption_collection_name',
+  'widget_caption_off', 'widget_caption_place_date', 'widget_from_owner', 'widget_full_color', 'widget_memories_description',
+  'widget_next_photo', 'widget_on_this_day', 'widget_on_this_day_description_ios', 'widget_photo_frame_description_ios',
+  'widget_photo_frame_title', 'widget_previous_photo',
+  'widget_random_description_ios', 'widget_random_title_ios', 'widget_show_album_name_ios', 'widget_shuffle_photos',
+  'widget_signed_out', 'widget_unreachable_ios',
+  // Space pulse and Backup: what the system reads (the gallery, the settings, the control) and the messages.
+  'spaces_empty_title', 'widget_all_spaces', 'widget_photos_waiting', 'widget_pulse_description', 'widget_pulse_title',
+  'widget_space', 'widget_space_missing', 'backup', 'widget_backup_description', 'widget_backup_now', 'widget_backup_open_app',
+  'widget_backup_title', 'widget_open_screen_ios',
+  // Mosaic.
+  'widget_mosaic_collection', 'widget_mosaic_description', 'widget_mosaic_title', 'widget_space_empty',
+  // Person.
+  'person', 'widget_person_birthday', 'widget_person_description', 'widget_person_empty', 'widget_person_missing',
+  // Birthdays.
+  'widget_birthdays_description', 'widget_birthdays_everyone', 'widget_birthdays_missing', 'widget_birthdays_title',
+  'widget_birthdays_waiting',
+  // Quick actions and the Control Center controls.
+  'search', 'search_your_photos', 'widget_backup_tile', 'widget_control_memories_description_ios', 'widget_control_search_description_ios',
+  'widget_control_search_ios', 'widget_control_space_description_ios', 'widget_control_space_ios', 'widget_quick_description',
+  'widget_quick_title',
+  // Cleanup.
+  'cleanup', 'widget_cleanup_description', 'widget_cleanup_unavailable', 'widget_cleanup_waiting',
 ];
 
 /** (file name, BCP-47 tag) of the locales the Flutter app offers, from its own list so the two stay equal. */
