@@ -21,6 +21,12 @@ struct FixtureCoverageTests {
     ),
     Runner(file: "album_sort/album_sort.json", test: "AlbumSortFixtureTests", functions: ["sortAlbums"], tags: ["native-differs"]),
     Runner(file: "actions/appendix-b.json", test: "SelectionActionFixtureTests", functions: [], tags: []),
+    Runner(
+      file: "widget_grid/widget_grid.json", test: "WidgetGridFixtureTests",
+      functions: [
+        "pack", "layout", "drawnSize", "spans", "rowTops", "frames", "landedCentres", "geometry", "spacingTops", "spacingColumns",
+      ], tags: []
+    ),
     Runner(file: "actions/viewer-eligibility.json", test: "ViewerActionFixtureTests", functions: [], tags: []),
   ]
 
@@ -43,6 +49,8 @@ struct FixtureCoverageTests {
 
   /// Run by a test of another module: its file or folder, the test, and the tags that test handles.
   static let elsewhere: [String: (test: String, tags: Set<String>)] = [
+    // The Collections page's model lives in FeatureLibrary; its Android-only steps are Android's.
+    "collections_layout/collections_layout.json": ("CollectionsLayoutFixtureTests", ["native-differs"]),
     "sync/canonical-schema.json": ("CanonicalExportTests", []),
     "sync/backfill_and_sync_ack": ("SyncFixtureTests", []),
     "sync/deletes": ("SyncFixtureTests", []),
@@ -149,6 +157,7 @@ struct FixtureCoverageTests {
     let files = Fixtures.files(in: Fixtures.iosRoot), pictures = files.filter { $0.hasPrefix("images/") }
     let contracts = ["albums_contract/": "AlbumContractTests", "spaces_contract/": "SpaceContractTests",
       "sharing_contract/": "SharingContractTests", "space_albums_contract/": "SpaceAlbumContractTests",
+      "search_layout_golden/": "SearchLayoutGoldenTests",
     ]
     #expect(files.filter { file in !file.hasPrefix("images/") && !contracts.keys.contains { file.hasPrefix($0) } } == ["README.md", "actions.json"])
     let tests = Fixtures.repo.appendingPathComponent("gallery-ios/Tests")
@@ -160,6 +169,7 @@ struct FixtureCoverageTests {
     }
     let replayed = try [
       "CoreSyncTests/AlbumsTests.swift", "CoreSyncTests/SpacesTests.swift", "CoreRESTTests/SharingContractTests.swift", "CoreSyncTests/SpaceAlbumsTests.swift",
+      "CoreModelTests/SearchLayoutGoldenTests.swift",
     ].map {
       try String(contentsOf: tests.appendingPathComponent($0), encoding: .utf8)
     }.joined()

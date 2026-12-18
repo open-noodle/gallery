@@ -25,14 +25,23 @@ final class FiltersEditTests: XCTestCase {
     let e = id(identifier)
     XCTAssertTrue(e.waitToExist(timeout: 10), "no \(identifier)", line: line)
     for _ in 0..<6 where !e.isHittable || e.frame.maxY > app.frame.height * 0.85 { drag(0.7, 0.45) }
-    for _ in 0..<6 where !e.isHittable || e.frame.minY < app.frame.height * 0.12 { drag(0.3, 0.6) }
+    for _ in 0..<6 where !e.isHittable || e.frame.minY < top { drag(0.3, 0.6) }
     XCTAssertTrue(e.isHittable, "\(identifier) can be reached", line: line)
     return e
   }
 
+  /// Where the page's content starts to be clear of its title bar: an eighth of the screen, or less where the bar ends
+  /// higher. The iPad's first row stands above an eighth, at the top of the page; a drag down there would close the page.
+  private var top: CGFloat { min(app.frame.height * 0.12, app.staticTexts["Filters"].firstMatch.frame.maxY + 8) }
+
+  /// A scroll of the page, from just inside its content's left edge: the middle of the screen is the right edge of a widget
+  /// two columns wide, where its resize handle takes the touch, and a drag that starts there resizes the widget instead.
+  /// A handle is always at a widget's right edge, so none is at the content's left edge.
   private func drag(_ from: Double, _ to: Double) {
-    let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))
-    start.press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: to)))
+    let x = (id("filters-reset").exists ? id("filters-reset").frame.minX : app.frame.width * 0.05) + 4
+    let origin = app.coordinate(withNormalizedOffset: .zero)
+    let start = origin.withOffset(CGVector(dx: x, dy: app.frame.height * from))
+    start.press(forDuration: 0.02, thenDragTo: origin.withOffset(CGVector(dx: x, dy: app.frame.height * to)))
     settleScreen(0.6)
   }
 
@@ -129,7 +138,11 @@ final class FiltersEditTests: XCTestCase {
   /// Given edit mode, when a widget is held only briefly and the finger moves at once, then the page scrolls and nothing
   /// is lifted.
   func testAQuickSwipeOnAWidgetScrolls() {
-    launch(["-searchWidgets", "people:large,when:large,places:large,tags:medium,rating:row,favorites:tile"])
+    // A page taller than the screen. The iPad puts these side by side on one screen; at the largest text size it has four
+    // columns, and each Large takes a row of its own.
+    let large = UIDevice.current.userInterfaceIdiom == .pad
+      ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : []
+    launch(["-searchWidgets", "people:large,when:large,places:large,tags:medium,rating:row,favorites:tile"] + large)
     openSearch()
     openPage()
     edit()
@@ -152,13 +165,16 @@ final class FiltersEditTests: XCTestCase {
     let when = id("widget-when"), handle = id("resize-when")
     let small = when.frame.width
     XCTAssertEqual(handle.value as? String, "Small, 2 by 2")
+    // To the grid's edge: on a phone When ends there, and 16 points take the finger past it; on the iPad it is further.
     let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-    start.press(forDuration: 0.3, thenDragTo: start.withOffset(CGVector(dx: 16, dy: 2)), withVelocity: 260, thenHoldForDuration: 0.6)
+    let out = max(16, app.frame.width - 24 - handle.frame.midX)
+    start.press(forDuration: 0.3, thenDragTo: start.withOffset(CGVector(dx: out, dy: 2)), withVelocity: 260, thenHoldForDuration: 0.6)
     settleScreen(1)
     XCTAssertGreaterThan(when.frame.width, small * 1.8, "Medium spans the grid")
     XCTAssertEqual(handle.value as? String, "Medium, 4 by 2")
     let back = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-    back.press(forDuration: 0.05, thenDragTo: back.withOffset(CGVector(dx: -app.frame.width * 0.45, dy: 0)), withVelocity: 300,
+    // Back by what it grew: two columns.
+    back.press(forDuration: 0.05, thenDragTo: back.withOffset(CGVector(dx: small - when.frame.width, dy: 0)), withVelocity: 300,
                thenHoldForDuration: 0.4)
     settleScreen(1)
     XCTAssertEqual(when.frame.width, small, accuracy: 2, "Small again")
