@@ -261,11 +261,11 @@
       const people = await getFamilyTreePeople({ id: manager.tree.id });
       const person = people.find((item) => item.profile.id === profile.id);
       if (person) {
-        chooseIfKnown({ ...person, name: person.name || authManager.user.name }, corner(), (asNew) => {
+        chooseIfKnown({ ...person, name: person.name || authManager.user.name || '' }, corner(), (asNew) => {
           void placeLoose(asNew);
         });
       } else {
-        await placeLoose({ type: 'profile', name: authManager.user.name, profile: profileRef(profile) });
+        await placeLoose({ type: 'profile', name: authManager.user.name ?? '', profile: profileRef(profile) });
       }
     } catch (error) {
       handleError(error, $t('family_unable_to_save'));
@@ -320,7 +320,7 @@
   const pickPhoto = async (person: FamilyTreePersonResponseDto, id: string) => {
     if (isPickingMe) {
       await setMe(person.profile);
-      const me = { ...person, name: person.name || authManager.user.name };
+      const me = { ...person, name: person.name || authManager.user.name || '' };
       chooseIfKnown(me, corner(), (asNew) => void placeLoose(asNew));
       return;
     }
