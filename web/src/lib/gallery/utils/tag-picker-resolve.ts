@@ -1,3 +1,4 @@
+import { ownTagIds } from '#lib/gallery/utils/tag-explorer.ts';
 import { handleError } from '#lib/utils/handle-error.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import { upsertTags, type TagResponseDto } from '@immich/sdk';
@@ -80,4 +81,13 @@ export const tagWithOwnTags = async (
   }
 
   return tagAssets(assetIds, [...new Set([...resolvedIds, ...keptIds])]);
+};
+
+/**
+The tags `tagWithOwnTags` resolves: those another user owns, by `ownerId`. The caller's own tags and tags without
+`ownerId` are left out, so picking them tags with the picked id and needs no upsert.
+*/
+export const othersTagsById = (tags: TagResponseDto[]): Record<string, TagResponseDto> => {
+  const ownIds = ownTagIds(tags);
+  return Object.fromEntries(tags.filter((tag) => !!tag.ownerId && !ownIds.has(tag.id)).map((tag) => [tag.id, tag]));
 };
