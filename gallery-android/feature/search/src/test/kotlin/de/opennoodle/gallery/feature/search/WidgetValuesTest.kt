@@ -40,7 +40,7 @@ class WidgetValuesTest {
 
   @Test
   fun `each size lists as many values as iOS draws, in one or two columns`() {
-    assertEquals(listOf(0, 3, 4, 20, 6, 12), WidgetSize.entries.map(WidgetValues::shown))
+    assertEquals(listOf(0, 3, 4, 20, 6, 12, 12), WidgetSize.entries.map(WidgetValues::shown))
     assertEquals(listOf(1, 2, 2), listOf(WidgetSize.Small, WidgetSize.Medium, WidgetSize.Large).map(WidgetValues::columns))
   }
 

@@ -69,6 +69,15 @@ class MapState(position: MapPosition? = null) {
     wanted = Move.Fit(bounds, nearest)
   }
 
+  /**
+   * Nearer to photos clustered within [bounds], centred on [at]: as near as all of them can be seen, and always a step nearer than now
+   * (up to [DEEPEST]), so that a tap is never lost on photos that lie close together.
+   */
+  fun closer(at: GeoPoint, bounds: GeoBounds) {
+    val now = position ?: return
+    wanted = Move.Closer(at, bounds, closerZoom(now.zoom, null))
+  }
+
   fun zoomBy(steps: Double) {
     val now = position ?: return
     wanted = Move.To(MapPosition(now.at, (now.zoom + steps).coerceIn(0.0, DEEPEST)))
@@ -84,12 +93,17 @@ class MapState(position: MapPosition? = null) {
   internal sealed interface Move {
     data class To(val position: MapPosition) : Move
     data class Fit(val bounds: GeoBounds, val nearest: Double) : Move
+    /** At [at], as near as [bounds] can be seen, and no farther than [least]. */
+    data class Closer(val at: GeoPoint, val bounds: GeoBounds, val least: Double) : Move
   }
 
   companion object {
     /** Where a street fills the screen. */
     const val NEAR = 16.0
     const val DEEPEST = 20.0
+
+    /** A step nearer than [now], or as near as [fit] if that is nearer still; never past [DEEPEST]. */
+    fun closerZoom(now: Double, fit: Double?): Double = maxOf(now + 1, fit ?: now).coerceAtMost(DEEPEST)
 
     val saver = Saver<MapState, List<Double>>(
       save = { state -> state.position?.let { listOf(it.at.latitude, it.at.longitude, it.zoom) } ?: emptyList() },

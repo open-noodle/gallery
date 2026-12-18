@@ -165,6 +165,15 @@ enum Loaded<Value> {
     return nil
   }
 
+  /// Where a still map of the photos is framed, as the Collections page's Places map shows them: around all of them. Nil until
+  /// they are read, and without any.
+  public var glance: MapBounds? { index?.bounds }
+
+  /// What the map says of itself to VoiceOver: the photos in sight, in the words of the Map page's caption.
+  public var photosInSight: String? {
+    areaCount.map { strings(S.map_assets_in_bounds, ["count": .number($0)]) }
+  }
+
   /// How many photos are listed below the map: those of the markers in the area, which the list reads by the same rule.
   var areaCount: Int? {
     guard let area, let list = markers.value else { return nil }
@@ -262,19 +271,50 @@ enum Loaded<Value> {
 
   func styleLoaded(_ ok: Bool) { ground = ok ? .shown : .failed }
 
-  /// A photo alone opens; several are shown closer.
-  func tapped(_ cluster: MapCluster) -> MapBounds? {
+  /// The closest the map goes for a tap: where the clusters stop splitting (`MarkerIndex`).
+  static let closest = Double(MarkerIndex.deepest)
+
+  /// Where a tap on a cluster takes the map: centred on it, closer.
+  struct Closer: Equatable {
+    let at: Coordinate
+    let zoom: Double
+  }
+
+  /// A photo alone opens. Several are shown closer, centred on them: by as many levels as bring them apart (from how much of
+  /// the map they take), one at least and four at most, so that a tap never does nothing. Photos at one spot, or a map at
+  /// its closest, can never be told apart: they open as a single photo does, at the newest.
+  func tapped(_ cluster: MapCluster) -> Closer? {
     guard let markers = markers.value, markers.indices.contains(cluster.newest) else { return nil }
-    if cluster.count == 1, let open = hooks.openPhoto {
-      open(markers[cluster.newest].row, area ?? cluster.bounds)
+    let zoom = view?.zoom ?? 0, b = cluster.bounds
+    let height = b.north - b.south, width = b.crossesAntimeridian ? b.east + 360 - b.west : b.east - b.west
+    let oneSpot = height < 1e-7 && width < 1e-7
+    if cluster.count == 1 || oneSpot || zoom >= Self.closest - 1e-9 {
+      hooks.openPhoto?(markers[cluster.newest].row, area ?? cluster.bounds)
       return nil
     }
-    return cluster.bounds
+    // A cluster spanning a fraction r of the view is apart after about log2(1/r) levels, less the room kept around photos.
+    var steps = 4.0
+    if let view {
+      let viewHeight = view.bounds.north - view.bounds.south
+      let viewWidth = view.bounds.crossesAntimeridian ? view.bounds.east + 360 - view.bounds.west : view.bounds.east - view.bounds.west
+      let r = max(height / max(viewHeight, 1e-12), width / max(viewWidth, 1e-12))
+      if r > 0 { steps = min(max((log2(0.5 / r)).rounded(.down), 1), 4) }
+    }
+    return Closer(at: cluster.at, zoom: min(zoom + steps, Self.closest))
   }
 
   func marker(_ cluster: MapCluster) -> MapMarker? {
     guard let list = markers.value, list.indices.contains(cluster.newest) else { return nil }
     return list[cluster.newest]
+  }
+}
+
+/// The room left around photos a map is fitted to: the Map page's, and in proportion on a map too small for it (a widget of
+/// the Collections page): a quarter of its size, so the photos keep half of it and a marker (52 points) on the edge of them
+/// stays whole.
+enum MapFit {
+  static func padding(width: Double, height: Double) -> (top: Double, left: Double, bottom: Double, right: Double) {
+    (min(72, height / 4), min(48, width / 4), min(72, height / 4), min(48, width / 4))
   }
 }
 
@@ -321,4 +361,33 @@ enum Loaded<Value> {
     services.toasts.say(services.strings(S.errors_unable_to_update_location) + (away ? " · " + services.strings(S.offline) : ""))
     return false
   }
+}
+
+/// Places at large and extra large (#1425): no map, its places as square cards of their cover, name and how many photos, in
+/// rows that fill the widget and run sideways, ending with See all. Two rows at large; at extra large the most rows whose cards
+/// are no smaller than a large one's, about `card` points on a phone. The newest places first, by when their newest photo
+/// was taken; eight columns of them.
+public enum PlacesCards {
+  /// Between two cards, both ways.
+  public static let gap = 10.0
+  /// About a card's side at large on a phone: four rows of cells less the title, in two rows.
+  public static let card = 100.0
+
+  /// By when their newest photo was taken, the newest first; those taken at the same time in the order given (the Places
+  /// page's).
+  public static func newestFirst(_ places: [Place]) -> [Place] {
+    places.enumerated().sorted { ($0.element.newest, $1.offset) > ($1.element.newest, $0.offset) }.map(\.element)
+  }
+
+  public static func rows(_ size: WidgetSize, height: Double) -> Int {
+    guard size == .xlarge else { return 2 }
+    return max(2, Int(((height + gap) / (card + gap)).rounded(.down)))
+  }
+
+  /// The rows and the gaps between them fill the height.
+  public static func side(rows: Int, height: Double) -> Double {
+    max(0, (height - gap * Double(rows - 1)) / Double(max(rows, 1)))
+  }
+
+  public static func most(rows: Int) -> Int { rows * 8 }
 }

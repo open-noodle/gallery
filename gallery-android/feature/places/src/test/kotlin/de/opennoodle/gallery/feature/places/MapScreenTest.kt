@@ -34,6 +34,7 @@ import de.opennoodle.gallery.core.model.GeoBounds
 import de.opennoodle.gallery.core.model.GeoPoint
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.map.MapPosition
+import de.opennoodle.gallery.ui.map.MapState
 import de.opennoodle.gallery.ui.map.MarkerIndex
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,9 +53,9 @@ import java.time.ZoneId
 class MapScreenTest {
   @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-  private val engine = FakeEngine()
+  private var engine = FakeEngine()
   private val whereabouts = FakeWhereabouts()
-  private val kit = MapKit(engine, whereabouts, { false }, { })
+  private val kit by lazy { MapKit(engine, whereabouts, { false }, { }) }
   private val server = MapServer("https://x/light", "https://x/dark")
   private val europe = GeoBounds(40.0, 0.0, 60.0, 20.0)
   private val scope = TimelineScope.Map(europe)
@@ -104,8 +105,15 @@ class MapScreenTest {
     compose.onAllNodesWithTag("photo")[0].assertExists()
   }
 
+  /** Berlin alone; two in Paris a street apart. */
+  private fun apart() {
+    val apart = MarkerIndex(markers(GeoPoint(52.5, 13.4), GeoPoint(48.9, 2.3), GeoPoint(48.901, 2.301)))
+    state = MapPageState(MapSettings(), server, apart, apart.clusters(GeoBounds.World, 5.0), shown(9, scope))
+  }
+
   @Test
   fun `a photo alone opens among those in sight, more than one are looked at from nearer`() {
+    apart()
     show()
     compose.waitUntil(5_000) { engine.content.markers.size == 2 }
     compose.runOnIdle { engine.listener!!.onMarker(engine.content.markers.single { it.at.latitude == 52.5 }.id) }
@@ -116,6 +124,29 @@ class MapScreenTest {
     assertEquals(1, photos.size)
     compose.runOnIdle { engine.listener!!.onMarker("77 1 +") }
     assertEquals("one that went meanwhile", 1, photos.size)
+  }
+
+  @Test
+  fun `photos taken at the very same spot open at once, among themselves, as nearer would never part them`() {
+    show()
+    compose.waitUntil(5_000) { engine.content.markers.size == 2 }
+    compose.runOnIdle { engine.listener!!.onMarker(engine.content.markers.single { it.at.latitude != 52.5 }.id) }
+    compose.waitForIdle()
+    val spot = GeoBounds(48.9, 2.3, 48.9, 2.3)
+    assertEquals(RowKey(0, 2) to TimelineScope.Map(spot), photos.single().let { it.first.row to it.second })
+  }
+
+  @Test
+  fun `on a map as near as it goes, a cluster opens among its own photos`() {
+    apart()
+    engine = FakeEngine(zoom = MapState.DEEPEST)
+    show()
+    compose.waitUntil(5_000) { engine.content.markers.size == 2 }
+    compose.runOnIdle { engine.listener!!.onMarker(engine.content.markers.single { it.at.latitude != 52.5 }.id) }
+    compose.waitForIdle()
+    val (photo, among) = photos.single()
+    assertEquals("the newest of them", RowKey(0, 2), photo.row)
+    assertEquals(GeoBounds(48.9, 2.3, 48.901, 2.301), (among as TimelineScope.Map).bounds)
   }
 
   @Test

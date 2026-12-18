@@ -147,7 +147,8 @@ struct GenericWidget: View {
     case .row: row
     // One column at accessibility text sizes, where two cut every name short.
     case .medium: list(6, columns: type.isAccessibilitySize ? 1 : 2)
-    case .large: list(12, columns: type.isAccessibilitySize ? 1 : 2, all: true)
+    // Extra large is the Collections page's: no widget of this page offers it.
+    case .large, .xlarge: list(12, columns: type.isAccessibilitySize ? 1 : 2, all: true)
     }
   }
 

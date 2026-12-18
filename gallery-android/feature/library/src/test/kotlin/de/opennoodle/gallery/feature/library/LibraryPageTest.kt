@@ -1,5 +1,11 @@
 package de.opennoodle.gallery.feature.library
 
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performScrollTo
+import de.opennoodle.gallery.core.model.grid.WidgetSize
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assert
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
@@ -272,46 +278,107 @@ class LibraryPageTest {
     everything()
     slots = LibrarySlots(rows = slots.rows)
     show()
-    compose.onNodeWithTag("quick").assertExists()
+    compose.onNodeWithTag("quick:Favorites").assertExists()
     compose.onNodeWithTag("shelf:albums").assertDoesNotExist()
     compose.onNodeWithTag("shelf:people").assertDoesNotExist()
   }
 
+  /**
+   * Given the lists not read yet, then each of Favorites, Videos and Recently added is a block of its size; once read, each is its tile
+   * saying how many, an empty one too (#1425: three sections, none leaves a blank place).
+   */
   @Test
-  fun `quick tiles are blocks while unknown, then those with photos, saying how many`() {
+  fun `quick tiles are blocks while unknown, then each says how many`() {
     show()
     compose.onNodeWithTag("quick:Favorites").assertDoesNotExist()
-    compose.onNodeWithTag("quick").assertExists()
+    compose.onNodeWithTag("quick-block:Favorites").assertExists()
     photos(PhotoList.Favorites, 3)
     photos(PhotoList.Videos, 0)
     photos(PhotoList.RecentlyAdded, 1200)
     compose.onNodeWithTag("quick:Favorites").assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Favorites, 3 items")))
-    compose.onNodeWithTag("quick:Videos").assertDoesNotExist()
+    compose.onNodeWithTag("quick:Videos").assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Videos, 0 items")))
     compose.onNodeWithTag("quick:RecentlyAdded").performClick()
     assertEquals(listOf<Route>(Route.Photos(PhotoList.RecentlyAdded)), opened)
   }
 
+  /** Given a phone, then the three lists are tiles of one cell (64 high) of four columns, 14 in from the sides, side by side. */
   @Test
-  fun `quick tiles are 104 high and show their count`() = quickTiles(Phone)
+  fun `quick tiles are one cell of the grid and show their count`() = quickTiles(Phone, columns = 4)
 
+  /** Given a wider window, then the grid has more columns (eight at 900), and a tile is still one cell. */
   @Test
-  fun `quick tiles are as high in a wide window`() = quickTiles(DpSize(900.dp, 1200.dp))
+  fun `quick tiles are one cell in a wide window`() = quickTiles(DpSize(900.dp, 1200.dp), columns = 8)
 
-  private fun quickTiles(size: DpSize) {
+  private fun quickTiles(size: DpSize, columns: Int) {
     show(size)
     photos(PhotoList.Favorites, 3)
+    photos(PhotoList.Videos, 0)
     photos(PhotoList.RecentlyAdded, 1200)
     compose.waitForIdle()
-    assertEquals(104f, compose.onNodeWithTag("quick:Favorites").getBoundsInRoot().height.value, .5f)
+    val favorites = compose.onNodeWithTag("quick:Favorites").getBoundsInRoot()
+    val videos = compose.onNodeWithTag("quick:Videos").getBoundsInRoot()
+    val width = (size.width - 28.dp - 8.dp * (columns - 1)) / columns
+    assertEquals(64f, (favorites.bottom - favorites.top).value, .5f)
+    assertEquals(width.value, (favorites.right - favorites.left).value, .5f)
+    assertEquals(14f, favorites.left.value, .5f)
+    assertEquals((favorites.right + 8.dp).value, videos.left.value, .5f)
+    assertEquals(favorites.top.value, videos.top.value, .5f)
     compose.onNodeWithTag("quick-count:RecentlyAdded", useUnmergedTree = true).assertTextEquals("1,200")
     compose.onNodeWithTag("quick-count:Favorites", useUnmergedTree = true).assertTextEquals("3")
   }
 
+  /** Given no photos in any of the three lists, then each is still its tile, saying none: a section of the page leaves no blank place. */
   @Test
-  fun `no photos in any of them, and the row goes`() {
+  fun `no photos in any of them, and each is still a tile`() {
     for (list in quickLists) photos(list, 0)
     show()
-    compose.onNodeWithTag("quick").assertDoesNotExist()
+    for (list in quickLists) compose.onNodeWithTag("quick:${list.name}").assertExists()
+  }
+
+  /**
+   * Given nothing stored (the untouched page), then it draws today's order: the Pinned row, the lead shelf, the three lists in one row
+   * a lead (20) below it, People, then the quiet rows.
+   */
+  @Test
+  fun `the untouched page draws today's order`() {
+    everything()
+    show()
+    fun top(tag: String) = compose.onNodeWithTag(tag).getBoundsInRoot().top.value
+    val order = listOf("pinned", "shelf:albums", "quick:Favorites", "shelf:people").map(::top)
+    assertEquals(order.sorted(), order)
+    assertEquals(top("quick:Favorites"), top("quick:RecentlyAdded"), .5f)
+    assertEquals(compose.onNodeWithTag("shelf:albums").getBoundsInRoot().bottom.value + 20f, top("quick:Favorites"), .5f)
+  }
+
+  /** Given a stored layout that hid People and touched Spaces, then People is not drawn, and Spaces is although the bar leads with Albums. */
+  @Test
+  fun `a stored layout decides what is drawn`() {
+    everything()
+    val c = model.layoutContext(host.tabs, null)
+    val spaces = CollectionsWidgetId.Section(CollectionsSection.Spaces)
+    val layout = model.layout.value.hide(CollectionsWidgetId.Section(CollectionsSection.People), c).hide(spaces, c).restore(spaces, c)
+    model.setLayout(layout)
+    show()
+    compose.onNodeWithTag("shelf:people").assertDoesNotExist()
+    compose.onNodeWithTag("shelf:spaces").assertExists()
+    compose.onNodeWithTag("shelf:albums").assertExists()
+  }
+
+  /**
+   * Given pins that all have a widget of their own on the page, then the Pinned row is not drawn; given pins none of which can be shown
+   * (their pages gone), then the row stays, with its "+" (iOS `PinnedRow`'s rule).
+   */
+  @Test
+  fun `the Pinned row goes once every pin is on the page, and stays while none can be shown`() {
+    everything()
+    val favorites = Pins.write(listOf(Route.Photos(PhotoList.Favorites))).single()
+    model.setLayout(model.layout.value.place(favorites, 1, model.layoutContext(host.tabs, null)))
+    show()
+    compose.onNodeWithTag("add-pin").assertDoesNotExist()
+    compose.onNodeWithTag("collections-pin:$favorites").assertExists()
+    compose.runOnIdle { model.setLayout(CollectionsLayout.defaults) }
+    compose.runOnIdle { settings.change { it.copy(libraryPins = Pins.write(listOf(Route.Album(id("gone"))))) } }
+    compose.onNodeWithTag("add-pin").assertExists()
   }
 
   @Test
@@ -404,5 +471,503 @@ class LibraryPageTest {
     assertTrue(Route.Album(id("trip")) in Pins.read(settings.state.value.libraryPins))
     compose.onNodeWithTag("pin:${Route.Album(id("trip"))}").assertIsDisplayed().performClick()
     assertEquals(listOf<Route>(Route.Album(id("trip"))), opened)
+  }
+
+  // ---- edit mode (#1425, slice 10)
+
+  private fun album(name: String, n: Int) = Album(id(name), name, "", 0, 0, details(RowKey(0, n.toLong())), false, AlbumOrder.NewestFirst, n, null, null, null, null, false)
+
+  private fun section(s: CollectionsSection) = CollectionsWidgetId.Section(s)
+
+  /** Given the untouched page, when Edit page is tapped, then each widget has its −; when Done is tapped, then they go. */
+  @Test
+  fun `Edit page puts the page in edit mode, and Done takes it out`() {
+    everything()
+    show()
+    compose.onNodeWithTag("hide-people").assertDoesNotExist()
+    scrollTo("collections-edit")
+    compose.onNodeWithTag("collections-edit").performClick()
+    compose.onNodeWithTag("hide-people").assertExists()
+    compose.onNodeWithTag("collections-edit").assertDoesNotExist()
+    scrollTo("collections-done")
+    compose.onNodeWithTag("collections-done").performClick()
+    compose.onNodeWithTag("hide-people").assertDoesNotExist()
+  }
+
+  /** Given edit mode, when People's − is tapped, then People is not drawn, is stored hidden and listed under Hidden; its + brings it back. */
+  @Test
+  fun `a widget's minus hides it under Hidden, and its plus brings it back`() {
+    everything()
+    show()
+    scrollTo("collections-edit")
+    compose.onNodeWithTag("collections-edit").performClick()
+    compose.onNodeWithTag("hide-people").performClick()
+    compose.onNodeWithTag("shelf:people").assertDoesNotExist()
+    val c = model.layoutContext(host.tabs, null)
+    assertTrue(section(CollectionsSection.People) in model.layout.value.hiddenIds(c))
+    compose.onNodeWithText("People hidden").assertExists()
+    scrollTo("collections-restore-people")
+    compose.onNodeWithTag("collections-restore-people").performClick()
+    compose.waitForIdle()
+    assertTrue(section(CollectionsSection.People) !in model.layout.value.hiddenIds(c))
+    compose.onNodeWithTag("shelf:people").assertExists()
+  }
+
+  /** Given a changed layout, when Reset is confirmed, then the page is the untouched one; Undo brings the changed one back. */
+  @Test
+  fun `Reset asks first, then puts the page back, and Undo undoes it`() {
+    everything()
+    val c = model.layoutContext(host.tabs, null)
+    val changed = model.layout.value.hide(section(CollectionsSection.People), c)
+    model.setLayout(changed)
+    show()
+    scrollTo("collections-edit")
+    compose.onNodeWithTag("collections-edit").performClick()
+    scrollTo("collections-reset")
+    compose.onNodeWithTag("collections-reset").performClick()
+    assertTrue(model.layout.value.isSameArrangement(changed))
+    compose.onNodeWithTag("confirm").performClick()
+    compose.waitForIdle()
+    assertTrue(model.layout.value.isSameArrangement(CollectionsLayout.defaults))
+    compose.onNodeWithText("Undo").performClick()
+    compose.waitForIdle()
+    assertTrue(model.layout.value.isSameArrangement(changed))
+  }
+
+  /** Given twelve albums, when the Albums widget's menu makes it small, large, then extra large, then each size shows more of them. */
+  @Test
+  fun `a bigger size shows more albums, chosen from the widget's menu`() {
+    everything()
+    val list = MutableStateFlow((1..12).map { album("a$it", it) })
+    val views = CollectionsViews()
+    for (size in listOf(de.opennoodle.gallery.core.model.grid.WidgetSize.Small, de.opennoodle.gallery.core.model.grid.WidgetSize.Large, de.opennoodle.gallery.core.model.grid.WidgetSize.ExtraLarge)) {
+      views.register(CollectionsSection.Albums, size, albumsWidget(list, pictures, size))
+    }
+    slots = LibrarySlots(albums = albumsShelf(list, pictures), rows = slots.rows, views = views)
+    show()
+    fun shown() = compose.onAllNodes(SemanticsMatcher("album") { n -> n.config.getOrElseNullable(SemanticsProperties.TestTag) { null }?.startsWith("album:") == true }).fetchSemanticsNodes().size
+    val counts = listOf("small", "large", "xlarge").map { wire ->
+      compose.onNodeWithTag("collections-albums").performTouchInput { longClick() }
+      compose.onNodeWithTag("menu-size").performClick()
+      compose.onNodeWithTag("menu-size-$wire").performClick()
+      compose.waitForIdle()
+      assertEquals(wire, model.layout.value.grid.widgets.single { it.id == "albums" }.size)
+      shown()
+    }
+    assertEquals(counts.sorted().distinct(), counts)
+    assertEquals(12, counts.last())
+  }
+
+  /** Given edit mode, then a widget offers TalkBack the four moves and Hide, and says its size; a move is announced. */
+  @Test
+  fun `in edit mode TalkBack moves and hides a widget by actions`() {
+    everything()
+    show()
+    scrollTo("collections-edit")
+    compose.onNodeWithTag("collections-edit").performClick()
+    val people = compose.onNodeWithTag("collections-people")
+    val actions = people.fetchSemanticsNode().config[SemanticsActions.CustomActions]
+    assertEquals(listOf("Move earlier", "Move later", "Move to start", "Move to end", "Hide"), actions.map { it.label })
+    compose.runOnIdle { actions.first().action() }
+    compose.waitForIdle()
+    val c = model.layoutContext(host.tabs, null)
+    val order = model.layout.value.drawn(c).map { it.id }
+    assertTrue(order.indexOf(section(CollectionsSection.People)) < order.indexOf(section(CollectionsSection.RecentlyAdded)))
+  }
+
+  /** Given a pin in the row, when it is placed on the page, then it is a widget of the page and the row goes; Put back returns it. */
+  @Test
+  fun `a pin is placed on the page from edit mode and put back from its menu`() {
+    everything()
+    val favorites = Pins.write(listOf(Route.Photos(PhotoList.Favorites))).single()
+    show()
+    scrollTo("collections-edit")
+    compose.onNodeWithTag("collections-edit").performClick()
+    scrollTo("collections-place-$favorites")
+    compose.onNodeWithTag("collections-place-$favorites").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("collections-pin:$favorites").assertExists()
+    scrollTo("collections-done")
+    compose.onNodeWithTag("collections-done").performClick()
+    compose.onNodeWithTag("collections-pin:$favorites").performTouchInput { longClick() }
+    compose.onNodeWithTag("menu-put-back").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("collections-pin:$favorites").assertDoesNotExist()
+    compose.onNodeWithTag("pin:${Route.Photos(PhotoList.Favorites)}").assertExists()
+  }
+
+  /** Given a pin on the page in edit mode, when its − is tapped, then it is unpinned; Undo pins it on the page again. */
+  @Test
+  fun `a pin's minus unpins it, and Undo brings it back`() {
+    everything()
+    val favorites = Pins.write(listOf(Route.Photos(PhotoList.Favorites))).single()
+    val placed = model.layout.value.place(favorites, 1, model.layoutContext(host.tabs, null))
+    model.setLayout(placed)
+    show()
+    scrollTo("collections-edit")
+    compose.onNodeWithTag("collections-edit").performClick()
+    compose.onNodeWithTag("hide-pin:$favorites").performClick()
+    compose.waitForIdle()
+    assertTrue(Route.Photos(PhotoList.Favorites) !in Pins.read(settings.state.value.libraryPins))
+    compose.onNodeWithText("Undo").performClick()
+    compose.waitForIdle()
+    assertTrue(Route.Photos(PhotoList.Favorites) in Pins.read(settings.state.value.libraryPins))
+    compose.onNodeWithTag("collections-pin:$favorites").assertExists()
+  }
+
+  // ---- pin widgets and mosaics (#1425)
+
+  private val favorites get() = Pins.write(listOf(Route.Photos(PhotoList.Favorites))).single()
+  private val photoOpened = ArrayList<Pair<TimelineScope, RowKey>>()
+
+  /** Favorites placed on the page at [size], with [count] photos, and the viewer's hook listening. */
+  private fun favoritesAt(size: WidgetSize, count: Int = 12) {
+    everything()
+    photos(PhotoList.Favorites, count)
+    slots = LibrarySlots(albums = slots.albums, spaces = slots.spaces, people = slots.people, rows = slots.rows, openPhoto = { s, r -> photoOpened += s to r })
+    model.setLayout(model.layout.value.place(favorites, 1, model.layoutContext(host.tabs, null), size))
+    show()
+  }
+
+  private fun photosShown() = compose.onAllNodes(SemanticsMatcher("a photo") { n -> n.config.getOrElseNullable(SemanticsProperties.TestTag) { null }?.startsWith("pin-photo-") == true })
+    .fetchSemanticsNodes().size
+
+  /**
+   * Given Favorites pinned on the page at medium with 12 photos, then a mosaic of its first five; when the third is tapped, then the viewer
+   * opens on it among Favorites' photos; when its name is tapped, then Favorites opens.
+   */
+  @Test
+  fun `a pin at medium is a mosaic of five photos, a photo opens the viewer and the name the page`() {
+    favoritesAt(WidgetSize.Medium)
+    assertEquals(5, photosShown())
+    compose.onNodeWithTag("pin-photo-2").assertIsDisplayed().performClick()
+    assertEquals(listOf<Pair<TimelineScope, RowKey>>(TimelineScope.Favorites to snapshot(12).key(2)), photoOpened)
+    assertTrue("no page under the viewer", opened.isEmpty())
+    compose.onNodeWithTag("pin-name", useUnmergedTree = true).assert(hasStateDescription("12 items")).performClick()
+    assertEquals(listOf<Route>(Route.Photos(PhotoList.Favorites)), opened)
+  }
+
+  /** Given a pin at large, then nine photos, three by three, filling the widget. */
+  @Test
+  fun `a pin at large is a mosaic of nine photos`() {
+    favoritesAt(WidgetSize.Large)
+    assertEquals(9, photosShown())
+    val widget = compose.onNodeWithTag("pin-widget:$favorites").getBoundsInRoot()
+    val first = compose.onNodeWithTag("pin-photo-0").getBoundsInRoot()
+    val last = compose.onNodeWithTag("pin-photo-8").getBoundsInRoot()
+    assertEquals(widget.left.value, first.left.value, .5f)
+    assertEquals(widget.right.value, last.right.value, .5f)
+    assertEquals(widget.bottom.value, last.bottom.value, .5f)
+  }
+
+  /** Given fewer photos than the mosaic holds, then each is shown and they fill it; given none, then the cover with its name. */
+  @Test
+  fun `a mosaic of few photos shows each, an empty one is the cover`() {
+    favoritesAt(WidgetSize.Medium, count = 3)
+    assertEquals(3, photosShown())
+    val widget = compose.onNodeWithTag("pin-widget:$favorites").getBoundsInRoot()
+    assertEquals(widget.right.value, compose.onNodeWithTag("pin-photo-2").getBoundsInRoot().right.value, .5f)
+    assertEquals(widget.bottom.value, compose.onNodeWithTag("pin-photo-2").getBoundsInRoot().bottom.value, .5f)
+    compose.runOnIdle { timelines.open(PhotoList.Favorites.scope, 0) }
+    compose.waitForIdle()
+    assertEquals(0, photosShown())
+    compose.onNodeWithTag("pin-cover").assertExists()
+  }
+
+  /** Given no server, then a medium pin is its cover, the same size, and opens its page. */
+  @Test
+  fun `offline, a mosaic is its cover`() {
+    facts.value = LibraryFacts(gallery, isOnline = false)
+    favoritesAt(WidgetSize.Medium)
+    assertEquals(0, photosShown())
+    compose.onNodeWithTag("pin-cover").performClick()
+    assertEquals(listOf<Route>(Route.Photos(PhotoList.Favorites)), opened)
+  }
+
+  /** Given a strip pin, then its count under its name; a tile has none. */
+  @Test
+  fun `a strip pin says how many photos, a tile does not`() {
+    favoritesAt(WidgetSize.Strip)
+    compose.onNodeWithTag("pin-count", useUnmergedTree = true).assertTextEquals("12")
+    compose.runOnIdle { model.setLayout(model.layout.value.resize(CollectionsWidgetId.Pin(favorites), WidgetSize.Tile, model.layoutContext(host.tabs, null))) }
+    compose.waitForIdle()
+    compose.onNodeWithTag("pin-count", useUnmergedTree = true).assertDoesNotExist()
+  }
+
+  /** Given the Pinned row at medium, then its cards are twice the size of the row's. */
+  @Test
+  fun `the Pinned row at medium has cards twice the size`() {
+    everything()
+    show()
+    val row = compose.onNodeWithTag("pin:${Route.Photos(PhotoList.Favorites)}").getBoundsInRoot().let { it.right - it.left }.value
+    val pinned = CollectionsWidgetId.Section(CollectionsSection.Pinned)
+    compose.runOnIdle { model.setLayout(model.layout.value.resize(pinned, WidgetSize.Medium, model.layoutContext(host.tabs, null))) }
+    compose.waitForIdle()
+    assertEquals(row * 2, compose.onNodeWithTag("pin:${Route.Photos(PhotoList.Favorites)}").getBoundsInRoot().let { it.right - it.left }.value, .5f)
+  }
+
+  /**
+   * Given Recently added with 12 photos, then at tile size it is today's quick tile; made small it is its pin widget, the cover with its
+   * count; made medium a mosaic of its first five, whose third opens the viewer within Recently added (iOS: the lists reuse the pin widget).
+   */
+  @Test
+  fun `a list shows more as it grows, a mosaic at medium`() {
+    everything()
+    photos(PhotoList.RecentlyAdded, 12)
+    slots = LibrarySlots(albums = slots.albums, spaces = slots.spaces, people = slots.people, rows = slots.rows, openPhoto = { s, r -> photoOpened += s to r })
+    show()
+    val recent = CollectionsWidgetId.Section(CollectionsSection.RecentlyAdded)
+    compose.onNodeWithTag("quick:RecentlyAdded").assertExists()
+    fun resize(size: WidgetSize) {
+      compose.runOnIdle { model.setLayout(model.layout.value.resize(recent, size, model.layoutContext(host.tabs, null))) }
+      compose.waitForIdle()
+    }
+    resize(WidgetSize.Small)
+    compose.onNodeWithTag("quick:RecentlyAdded").assertDoesNotExist()
+    compose.onNodeWithTag("pin-count", useUnmergedTree = true).assertTextEquals("12")
+    resize(WidgetSize.Medium)
+    assertEquals(5, photosShown())
+    compose.onNodeWithTag("pin-photo-2").performClick()
+    assertEquals(listOf<Pair<TimelineScope, RowKey>>(TimelineScope.RecentlyAdded to snapshot(12).key(2)), photoOpened)
+    compose.onNodeWithTag("pin-name", useUnmergedTree = true).performClick()
+    assertEquals(listOf<Route>(Route.Photos(PhotoList.RecentlyAdded)), opened)
+  }
+
+  // ---- edit mode: Pin something and the size label (#1425)
+
+  /** Given edit mode, when Pin something is tapped and Videos chosen, then Videos is pinned and the page stays in edit mode. */
+  @Test
+  fun `in edit mode Pin something opens the pin sheet, and a choice is pinned`() {
+    everything()
+    show()
+    scrollTo("collections-edit")
+    compose.onNodeWithTag("collections-edit").performClick()
+    scrollTo("collections-pin-something")
+    compose.onNodeWithTag("collections-pin-something").performClick()
+    compose.onNodeWithTag("add-pin-sheet").assertExists()
+    compose.onNodeWithTag("candidate:${Route.Photos(PhotoList.Videos)}").performScrollTo().performClick()
+    compose.waitForIdle()
+    assertTrue(Route.Photos(PhotoList.Videos) in Pins.read(settings.state.value.libraryPins))
+    compose.onNodeWithTag("add-pin-sheet").assertDoesNotExist()
+    compose.onNodeWithTag("collections-done").assertExists()
+  }
+
+  /**
+   * Given edit mode with the Pinned row hidden, when Videos is pinned from Pin something, then it lands as a tile at the start of the page,
+   * never out of sight, and its toast's Undo unpins it and takes its tile away, the row still hidden (iOS: one step of the page's undo).
+   */
+  @Test
+  fun `a pin added in edit mode is undone by its toast, its tile too`() {
+    everything()
+    val c = model.layoutContext(host.tabs, null)
+    model.setLayout(model.layout.value.hide(CollectionsWidgetId.Section(CollectionsSection.Pinned), c))
+    show()
+    scrollTo("collections-edit")
+    compose.onNodeWithTag("collections-edit").performClick()
+    scrollTo("collections-pin-something")
+    compose.onNodeWithTag("collections-pin-something").performClick()
+    compose.onNodeWithTag("candidate:${Route.Photos(PhotoList.Videos)}").performScrollTo().performClick()
+    compose.waitForIdle()
+    val videos = Pins.write(listOf(Route.Photos(PhotoList.Videos))).single()
+    assertEquals(CollectionsWidgetId.Pin(videos), model.layout.value.drawn(model.layoutContext(host.tabs, null)).first().id)
+    compose.onNodeWithText("Undo").performClick()
+    compose.waitForIdle()
+    assertTrue(Route.Photos(PhotoList.Videos) !in Pins.read(settings.state.value.libraryPins))
+    assertTrue("its tile gone with it", model.layout.value.drawn(model.layoutContext(host.tabs, null)).none { it.id is CollectionsWidgetId.Pin })
+    assertTrue("the row still hidden", CollectionsSection.Pinned.wire in model.layout.value.grid.hidden)
+  }
+
+  /** Given a pin on the page and the Pinned row hidden, then its menu does not offer to put it back there, where it would be out of sight. */
+  @Test
+  fun `a pin is not offered back into a hidden row`() {
+    everything()
+    val c = model.layoutContext(host.tabs, null)
+    model.setLayout(model.layout.value.place(favorites, 1, c).hide(CollectionsWidgetId.Section(CollectionsSection.Pinned), c))
+    show()
+    compose.onNodeWithTag("collections-pin:$favorites").performTouchInput { longClick() }
+    compose.onNodeWithTag("menu-put-back").assertDoesNotExist()
+  }
+
+  /**
+   * Given edit mode entered from Edit page (the page was drawn out of it first) and People made large by a tap on its handle, when People
+   * is held 250 ms and carried down, then it is lifted (its gap shows) and no menu opens; let go below Places, it is stored after Places
+   * at its new size.
+   */
+  @Test
+  fun `in edit mode a widget held a moment is lifted and carried`() {
+    everything()
+    show()
+    scrollTo("collections-edit")
+    compose.onNodeWithTag("collections-edit").performClick()
+    compose.waitForIdle()
+    scrollTo("collections-people")
+    compose.onNodeWithTag("resize-people").performClick()
+    compose.waitForIdle()
+    val people = compose.onNodeWithTag("collections-people").getBoundsInRoot()
+    val places = compose.onNodeWithTag("collections-places").getBoundsInRoot()
+    val start = androidx.compose.ui.geometry.Offset(((people.left + people.right) / 2).value, ((people.top + people.bottom) / 2).value)
+    val end = androidx.compose.ui.geometry.Offset(start.x, places.bottom.value + 10f)
+    compose.mainClock.autoAdvance = false
+    val root = compose.onAllNodes(androidx.compose.ui.test.isRoot()).onFirst()
+    root.performTouchInput { down(start) }
+    compose.mainClock.advanceTimeBy(250)
+    for (i in 1..20) {
+      root.performTouchInput { moveTo(start + (end - start) * (i / 20f)) }
+      compose.mainClock.advanceTimeBy(32)
+    }
+    compose.mainClock.advanceTimeBy(300)
+    compose.onNodeWithTag("collections-gap").assertExists()
+    compose.onNodeWithTag("widget-menu").assertDoesNotExist()
+    root.performTouchInput { up() }
+    compose.mainClock.advanceTimeBy(1_000)
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+    val order = model.layout.value.drawn(model.layoutContext(host.tabs, null)).map { it.id }
+    assertTrue("$order", order.indexOf(section(CollectionsSection.People)) > order.indexOf(section(CollectionsSection.Places)))
+    assertEquals("large", model.layout.value.grid.widgets.single { it.id == "people" }.size)
+  }
+
+  /**
+   * Given edit mode entered from People's menu (Edit page), when People is held 250 ms and carried below Places, then it is lifted (its
+   * gap shows) and no menu opens; let go, it is stored after Places.
+   */
+  @Test
+  fun `in edit mode entered from a widget's menu a widget held a moment is carried`() {
+    everything()
+    show()
+    scrollTo("collections-people")
+    compose.onNodeWithTag("collections-people").performTouchInput { longClick() }
+    compose.onNodeWithTag("menu-edit").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("hide-people").assertExists()
+    carry("collections-people", below = "collections-places")
+    val order = model.layout.value.drawn(model.layoutContext(host.tabs, null)).map { it.id }
+    assertTrue("$order", order.indexOf(section(CollectionsSection.People)) > order.indexOf(section(CollectionsSection.Places)))
+  }
+
+  /** Given edit mode entered from People's menu, when People is held still for 600 ms, then it is lifted and its menu does not open. */
+  @Test
+  fun `in edit mode entered from a widget's menu a hold lifts and opens no menu`() {
+    everything()
+    show()
+    scrollTo("collections-people")
+    compose.onNodeWithTag("collections-people").performTouchInput { longClick() }
+    compose.onNodeWithTag("menu-edit").performClick()
+    compose.waitForIdle()
+    val people = compose.onNodeWithTag("collections-people").getBoundsInRoot()
+    val at = androidx.compose.ui.geometry.Offset(((people.left + people.right) / 2).value, ((people.top + people.bottom) / 2).value)
+    compose.mainClock.autoAdvance = false
+    val root = compose.onAllNodes(androidx.compose.ui.test.isRoot()).onFirst()
+    root.performTouchInput { down(at) }
+    compose.mainClock.advanceTimeBy(600)
+    compose.onNodeWithTag("collections-gap").assertExists()
+    compose.onNodeWithTag("widget-menu").assertDoesNotExist()
+    root.performTouchInput { up() }
+    compose.mainClock.advanceTimeBy(1_000)
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+    compose.onNodeWithTag("widget-menu").assertDoesNotExist()
+  }
+
+  /** Given edit mode, when People is lifted and held still in the middle of the page, then the page does not scroll by itself. */
+  @Test
+  fun `a widget lifted and held mid-page leaves the page where it is`() {
+    everything()
+    // Tall enough that People is in the middle of the page without scrolling.
+    show(DpSize(412.dp, 1300.dp))
+    compose.onNodeWithTag("collections-people").performTouchInput { longClick() }
+    compose.onNodeWithTag("menu-edit").performClick()
+    compose.waitForIdle()
+    val people = compose.onNodeWithTag("collections-people").getBoundsInRoot()
+    val window = compose.onNodeWithTag("library").getBoundsInRoot()
+    assertTrue("mid-page: $people $window", people.top > window.top + 150.dp && people.bottom < window.bottom - 150.dp)
+    val before = compose.onNodeWithTag("collections-places").getBoundsInRoot().top
+    val at = androidx.compose.ui.geometry.Offset(((people.left + people.right) / 2).value, ((people.top + people.bottom) / 2).value)
+    compose.mainClock.autoAdvance = false
+    val root = compose.onAllNodes(androidx.compose.ui.test.isRoot()).onFirst()
+    root.performTouchInput { down(at) }
+    compose.mainClock.advanceTimeBy(1_000)
+    compose.onNodeWithTag("collections-gap").assertExists()
+    assertEquals(before, compose.onNodeWithTag("collections-places").getBoundsInRoot().top)
+    root.performTouchInput { up() }
+    compose.mainClock.advanceTimeBy(1_000)
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+  }
+
+  /** Holds [tag] 250 ms, carries it to just below [below], checks it is lifted and no menu is open, and lets go. */
+  private fun carry(tag: String, below: String) {
+    val from = compose.onNodeWithTag(tag).getBoundsInRoot()
+    val to = compose.onNodeWithTag(below).getBoundsInRoot()
+    val start = androidx.compose.ui.geometry.Offset(((from.left + from.right) / 2).value, ((from.top + from.bottom) / 2).value)
+    val end = androidx.compose.ui.geometry.Offset(start.x, to.bottom.value + 10f)
+    compose.mainClock.autoAdvance = false
+    val root = compose.onAllNodes(androidx.compose.ui.test.isRoot()).onFirst()
+    root.performTouchInput { down(start) }
+    compose.mainClock.advanceTimeBy(250)
+    for (i in 1..20) {
+      root.performTouchInput { moveTo(start + (end - start) * (i / 20f)) }
+      compose.mainClock.advanceTimeBy(32)
+    }
+    compose.mainClock.advanceTimeBy(300)
+    compose.onNodeWithTag("collections-gap").assertExists()
+    compose.onNodeWithTag("widget-menu").assertDoesNotExist()
+    root.performTouchInput { up() }
+    compose.mainClock.advanceTimeBy(1_000)
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+  }
+
+  /** Given edit mode, while a widget's handle is dragged, then a label says the size it will be; let go, the label goes. */
+  @Test
+  fun `a handle dragged shows the size it will be`() {
+    everything()
+    show()
+    scrollTo("collections-edit")
+    compose.onNodeWithTag("collections-edit").performClick()
+    compose.waitForIdle()
+    val handle = compose.onNodeWithTag("resize-favorites").getBoundsInRoot().let { androidx.compose.ui.geometry.Offset(((it.left + it.right) / 2).value, ((it.top + it.bottom) / 2).value) }
+    compose.mainClock.autoAdvance = false
+    val root = compose.onAllNodes(androidx.compose.ui.test.isRoot()).onFirst()
+    root.performTouchInput { down(handle) }
+    for (i in 1..12) {
+      root.performTouchInput { moveTo(handle + androidx.compose.ui.geometry.Offset(12f * i, 10f * i)) }
+      compose.mainClock.advanceTimeBy(32)
+    }
+    compose.onNodeWithTag("collections-size-label").assertExists()
+    root.performTouchInput { up() }
+    compose.mainClock.advanceTimeBy(500)
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+    compose.onNodeWithTag("collections-size-label").assertDoesNotExist()
+  }
+
+  /**
+   * Given Favorites at small in edit mode, when a finger comes down 12 dp in and up from its handle's touch square and drags, then the
+   * handle takes it and the size label shows (#1425; iOS `HandleReach`).
+   */
+  @Test
+  fun `a handle takes a touch a little in from its square`() {
+    everything()
+    val favorites = CollectionsWidgetId.Section(CollectionsSection.Favorites)
+    model.setLayout(model.layout.value.resize(favorites, WidgetSize.Small, model.layoutContext(host.tabs, null)))
+    show()
+    scrollTo("collections-edit")
+    compose.onNodeWithTag("collections-edit").performClick()
+    compose.waitForIdle()
+    val square = compose.onNodeWithTag("resize-favorites").getBoundsInRoot()
+    val start = androidx.compose.ui.geometry.Offset(square.left.value - 12f, square.top.value - 12f)
+    compose.mainClock.autoAdvance = false
+    val root = compose.onAllNodes(androidx.compose.ui.test.isRoot()).onFirst()
+    root.performTouchInput { down(start) }
+    for (i in 1..12) {
+      root.performTouchInput { moveTo(start + androidx.compose.ui.geometry.Offset(12f * i, 10f * i)) }
+      compose.mainClock.advanceTimeBy(32)
+    }
+    compose.onNodeWithTag("collections-size-label").assertExists()
+    root.performTouchInput { up() }
+    compose.mainClock.advanceTimeBy(500)
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
   }
 }

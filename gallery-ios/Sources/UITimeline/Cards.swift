@@ -12,6 +12,47 @@ public func captionShade(_ rgb: UInt32) -> Color {
   return Color(uiColor: h.ui)
 }
 
+/// A cover with its name over it, darkened toward the bottom (the prototype's `Captioned`): the Library's quick lists and
+/// pins, and the Collections page's widgets.
+public struct Captioned: View {
+  let thumbs: Thumbs
+  let cover: RowKey?
+  let color: UInt32
+  let title: String
+  var sub: String?
+  var symbol: String?
+
+  public init(thumbs: Thumbs, cover: RowKey?, color: UInt32, title: String, sub: String? = nil, symbol: String? = nil) {
+    self.thumbs = thumbs
+    self.cover = cover
+    self.color = color
+    self.title = title
+    self.sub = sub
+    self.symbol = symbol
+  }
+
+  public var body: some View {
+    let dark = captionShade(color == 0 ? 0x333333 : color)
+    PhotoCover(thumbs, cover, color: color)
+      .overlay {
+        LinearGradient(
+          stops: [.init(color: .clear, location: 0.2), .init(color: dark.opacity(0.62), location: 0.72), .init(color: dark.opacity(0.94), location: 1)],
+          startPoint: .top, endPoint: .bottom)
+      }
+      .overlay(alignment: .bottomLeading) {
+        HStack(spacing: 7) {
+          if let symbol { Image(systemName: symbol).font(.footnote.weight(.semibold)) }
+          VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(.subheadline.weight(.bold)).kerning(-0.2).lineLimit(2).minimumScaleFactor(0.8)
+            if let sub { Text(sub).font(.footnote.weight(.medium)).opacity(0.85).lineLimit(1) }
+          }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 14).padding(.bottom, 11)
+      }
+  }
+}
+
 /// A photo filling its frame, for cards: color, then hash, then the picture.
 public struct PhotoCover: View {
   private let thumbs: Thumbs

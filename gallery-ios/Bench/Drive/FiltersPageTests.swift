@@ -32,12 +32,16 @@ final class FiltersPageTests: XCTestCase {
     for _ in 0..<6 where !e.isHittable || e.frame.maxY > app.frame.height * 0.82 {
       drag(0.7, 0.45)
     }
-    for _ in 0..<6 where !e.isHittable || e.frame.minY < app.frame.height * 0.1 {
+    for _ in 0..<6 where !e.isHittable || e.frame.minY < top {
       drag(0.3, 0.6)
     }
     XCTAssertTrue(e.isHittable, "\(identifier) can be reached", line: line)
     return e
   }
+
+  /// Where the page's content starts to be clear of its title bar: a tenth of the screen, or less where the bar ends higher.
+  /// The iPad's first row stands above a tenth, at the top of the page; a drag down there would close the page instead.
+  private var top: CGFloat { min(app.frame.height * 0.1, app.staticTexts["Filters"].firstMatch.frame.maxY + 8) }
 
   private func drag(_ from: Double, _ to: Double) {
     let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: from))

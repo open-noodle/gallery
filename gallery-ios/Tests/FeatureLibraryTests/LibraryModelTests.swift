@@ -40,6 +40,7 @@ import Testing
 
   private final class Box {
     var pins: [String]?
+    var layout: String?
     var said: [String] = []
     var changed = 0
     var offline = false
@@ -59,6 +60,8 @@ import Testing
     var s = LibraryServices(open: { lists.source($0) }, strings: strings)
     s.pins = { box.pins }
     s.setPins = { box.pins = $0 }
+    s.layout = { box.layout }
+    s.setLayout = { box.layout = $0 }
     s.capabilities = { box.capabilities }
     s.isOffline = { box.offline }
     s.isReadOnly = { box.readOnly }
@@ -171,6 +174,64 @@ import Testing
     let model = model(Lists(), box)
     #expect(model.shownPins.map(\.0) == [.photoList(.videos)])
     #expect(model.pins == [gone, .photoList(.videos)])
+  }
+
+  /// The Pinned row draws the pins without a widget of their own, in `libraryPins`' order; the untouched page has all of them.
+  @Test func theRowHoldsThePinsWithoutAWidgetOfTheirOwn() {
+    let box = Box()
+    let italy = Route.album(RemoteId(high: 1, low: 1))
+    box.pins = Pins.write([.photoList(.favorites), italy, .photoList(.videos)])
+    #expect(model(Lists(), box).rowPins.map(\.0) == [.photoList(.favorites), italy, .photoList(.videos)])
+    var layout = CollectionsLayout.read(nil, pins: box.pins!)
+    let context = CollectionsContext(pins: box.pins!, hasSpaces: true, untouchedShown: { _ in true })
+    layout.place(Pins.write([italy])[0], at: 0, context)
+    box.layout = layout.text
+    let model = model(Lists(), box)
+    #expect(model.rowPins.map(\.0) == [.photoList(.favorites), .photoList(.videos)])
+    #expect(model.shownPins.map(\.0) == [.photoList(.favorites), italy, .photoList(.videos)], "still pinned")
+  }
+
+  /// Given pins another version of the app wrote that this one cannot read, when a pin is added, moved or removed, then they
+  /// stay in `libraryPins`, each after the pin it followed; a pin this app reads keeps the text it was stored as, so a widget
+  /// of the layout that names it still finds it.
+  @Test func pinsThisAppCannotReadAreKeptAsTheyWere() {
+    let box = Box()
+    let favorites = Pins.write([.photoList(.favorites)])[0]
+    // The same pin as an older app wrote it: other spacing, the same route.
+    let spaced = favorites.replacingOccurrences(of: ":", with: ": ")
+    let newer = #"{"futurePage":{"_0":"x"}}"#, newest = #"{"otherPage":{}}"#
+    box.pins = [newer, spaced, newest]
+    let model = model(Lists(), box)
+    #expect(model.pins == [.photoList(.favorites)])
+    #expect(model.layoutContext.pins == [spaced], "the text it was stored as")
+    model.pin(.photoList(.videos))
+    #expect(box.pins == [newer, spaced, newest, Pins.write([.photoList(.videos)])[0]])
+    model.step(.photoList(.videos), -1)
+    #expect(box.pins == [newer, Pins.write([.photoList(.videos)])[0], spaced, newest])
+    model.unpin(.photoList(.favorites))
+    #expect(box.pins == [newer, Pins.write([.photoList(.videos)])[0], newest], "what followed it follows the pin before it")
+  }
+
+  /// Given pins whose pages are all gone (a deleted album) and none with a widget of its own, then the Pinned row is still
+  /// drawn out of edit mode, with its "+", as before #1425; only once every pin has a widget of its own is it left out.
+  @Test func theRowStaysForItsPlusWhenNoPinOfItCanBeShown() {
+    let box = Box()
+    let gone = Route.album(RemoteId(high: 8, low: 8)), italy = Route.album(RemoteId(high: 1, low: 1))
+    box.pins = Pins.write([gone])
+    #expect(model(Lists(), box).rowPins.isEmpty, "nothing of the row can be shown")
+    #expect(model(Lists(), box).drawsPinnedRow(isEditing: false), "the row and its + stay")
+    box.readOnly = true
+    #expect(!model(Lists(), box).drawsPinnedRow(isEditing: false), "read-only: no + to show")
+    box.readOnly = false
+    box.pins = Pins.write([italy])
+    var layout = CollectionsLayout.read(nil, pins: box.pins!)
+    layout.place(box.pins![0], at: 0, CollectionsContext(pins: box.pins!, hasSpaces: true, untouchedShown: { _ in true }))
+    box.layout = layout.text
+    #expect(!model(Lists(), box).drawsPinnedRow(isEditing: false), "every pin on the page: no row")
+    #expect(model(Lists(), box).drawsPinnedRow(isEditing: true), "in edit mode, where pins are dropped")
+    box.pins = []
+    box.layout = nil
+    #expect(model(Lists(), box).drawsPinnedRow(isEditing: false), "no pins: the + as today")
   }
 
   @Test func theTrashIsEmptiedAndRestoredByTheServerAndSaysSoOnlyAfter() async {

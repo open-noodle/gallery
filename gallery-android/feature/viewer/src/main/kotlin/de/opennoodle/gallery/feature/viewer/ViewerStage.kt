@@ -70,11 +70,14 @@ class ViewerStage(
     private set
 
   /** [person]: opened from somebody's page; a video then shows their moments in it at once. */
-  fun open(scope: TimelineScope, row: RowKey, places: () -> PhotoPlaces? = { null }, origin: ViewerOrigin = originOf(scope), person: RemoteId? = null) {
+  fun open(
+    scope: TimelineScope, row: RowKey, places: () -> PhotoPlaces? = { null }, origin: ViewerOrigin = originOf(scope), person: RemoteId? = null,
+    aside: Boolean = false,
+  ) {
     this.places = places
     fromTile = places() != null
     visit++
-    opened = OpenPhoto(scope, row, origin, person)
+    opened = OpenPhoto(scope, row, origin, person, aside)
   }
 
   /** What [opened] last was, after the process was ended. Its grid, if any, says where it is through [attach]. */

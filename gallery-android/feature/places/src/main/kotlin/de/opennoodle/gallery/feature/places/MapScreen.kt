@@ -244,13 +244,15 @@ private fun Map(frame: Frame, modifier: Modifier, sheet: Dp) {
         val row = id.substringBefore(' ').toLongOrNull() ?: return
         val markers = index?.markers ?: return
         val cluster = clusters.firstOrNull { markers.row(it.newest).low == row } ?: return
-        if (cluster.count == 1 && open != null) scope.launch { openPhoto(markers.row(cluster.newest), cluster) } else map.fit(cluster.bounds)
+        // Photos that nearer would never part (at one spot, or on a map as near as it goes) open as one would.
+        val opens = cluster.count == 1 || cluster.bounds.let { it.south == it.north && it.west == it.east } || (map.position?.zoom ?: 0.0) >= MapState.DEEPEST
+        if (opens && open != null) scope.launch { openPhoto(markers.row(cluster.newest), cluster) } else map.closer(cluster.at, cluster.bounds)
       }
 
       private suspend fun openPhoto(row: RowKey, cluster: MapCluster) {
         val photo: AssetRef = frame.actions.details(listOf(row)).firstOrNull()?.ref ?: return
-        // Among those in sight, where it is one of them.
-        val among = (photos as? PhotosState.Shown)?.photos?.scope ?: TimelineScope.Map(cluster.bounds, filter)
+        // One photo: among those in sight, where it is one of them. More: among themselves.
+        val among = (photos as? PhotosState.Shown)?.photos?.scope?.takeIf { cluster.count == 1 } ?: TimelineScope.Map(cluster.bounds, filter)
         open?.open(photo, among)
       }
     }

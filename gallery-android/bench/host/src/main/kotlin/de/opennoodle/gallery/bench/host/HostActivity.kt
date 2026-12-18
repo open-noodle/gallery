@@ -92,6 +92,8 @@ class HostActivity : ComponentActivity() {
     )
     val app = BenchApp(this, core, images, hooks, SearchStage.Server()).also { this.app = it }
     val stage = app.open()
+    // --es sizes albums:large,people:small: the Collections page at those sizes (contact sheets of #1425).
+    intent.getStringExtra("sizes")?.let(app::sized)
     setContentView(stage)
     val load = Load(core) { snapshot -> app.photosList.value = TimelineState.Ready(snapshot) }
     if (intent.getBooleanExtra("bench", false)) {

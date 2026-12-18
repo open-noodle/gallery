@@ -32,6 +32,7 @@ targets:
       - { package: GalleryKit, product: FeatureConnect }
       - { package: GalleryKit, product: FeaturePhotos }
       - { package: GalleryKit, product: FeatureSearch }
+      - { package: GalleryKit, product: UIWidgetGrid }
       - { package: GalleryKit, product: FeatureAlbums }
       - { package: GalleryKit, product: FeatureShell }
       - { package: GalleryKit, product: FeatureSettings }
@@ -162,6 +163,7 @@ targets:
       - { package: GalleryKit, product: FeatureCleanup }
       - { package: GalleryKit, product: FeatureLibrary }
       - { package: GalleryKit, product: FeatureSearch }
+      - { package: GalleryKit, product: UIWidgetGrid }
       - { package: GalleryKit, product: FeatureConnect }
     info:
       path: Bench/App/Info.plist

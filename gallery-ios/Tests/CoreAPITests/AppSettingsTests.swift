@@ -58,6 +58,8 @@ struct AppSettingsTests {
       $0.libraryPins = [#"{"album":{"_0":"x"}}"#, ""]
       $0.libraryPinsOf = "alice"
       $0.searchLayout = #"{"v":1,"widgets":[],"hidden":[],"quick":["tags"]}"#
+      $0.libraryLayout = #"{"hidden":["places"],"touched":[],"v":1,"widgets":[]}"#
+      $0.libraryLayoutOf = "alice"
       $0.searchPeopleSort = "name"
       $0.searchPlacesSort = "name"
       $0.searchPeopleType = "pets"
@@ -82,6 +84,19 @@ struct AppSettingsTests {
     settings.libraryPinsOf = "alice"
     #expect(settings.pins(of: "alice") == ["mine"])
     #expect(settings.pins(of: "bob") == nil)
+  }
+
+  /// Given a Collections layout kept for alice, then alice reads it, bob reads the untouched page (nil), and one kept before
+  /// whose it was is anyone's, as the pins.
+  @Test func whatOneAccountArrangedIsTheDefaultForAnother() {
+    var settings = AppSettings()
+    settings.libraryLayout = "mine"
+    #expect(settings.libraryLayout(of: "bob") == "mine")
+    settings.libraryLayoutOf = "alice"
+    #expect(settings.libraryLayout(of: "alice") == "mine")
+    #expect(settings.libraryLayout(of: "bob") == nil)
+    settings.libraryPinsOf = "bob"
+    #expect(settings.libraryLayout(of: "bob") == nil, "its own owner, not the pins'")
   }
 
   /// The search pickers' sorts survive a restart; one that cannot be read is its default and takes no other with it.
