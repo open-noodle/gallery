@@ -8,6 +8,7 @@ import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { PartnerRepository } from 'src/repositories/partner.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { StackRepository } from 'src/repositories/stack.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
@@ -59,7 +60,7 @@ const buildWorld = async (role: Role, relation: Relation, state: State) => {
       StackRepository,
       UserRepository,
     ],
-    mock: [JobRepository, LoggingRepository],
+    mock: [ResourceRepository, JobRepository, LoggingRepository],
   });
   const jobs = ctx.getMock(JobRepository);
   jobs.queueAll.mockResolvedValue();

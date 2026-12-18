@@ -13,6 +13,7 @@ import { DatabaseRepository } from 'src/repositories/database.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SessionRepository } from 'src/repositories/session.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
@@ -44,7 +45,7 @@ const setup = () => {
       SharedSpaceRepository,
       UserRepository,
     ],
-    mock: [EventRepository, JobRepository, LoggingRepository, StorageRepository],
+    mock: [ResourceRepository, EventRepository, JobRepository, LoggingRepository, StorageRepository],
   });
   ctx.getMock(JobRepository).queue.mockResolvedValue(void 0);
   return { sut, ctx, spaces: ctx.getService(SharedSpaceService) };
