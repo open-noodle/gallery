@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tagChangeConfirmationThreshold } from '#lib/constants.ts';
   import { notifyTagAssets } from '#lib/gallery/utils/tag-assets-result.ts';
-  import { tagPickerOptions, tagWithOwnTags } from '#lib/gallery/utils/tag-picker-resolve.ts';
+  import { othersTagsById, tagPickerOptions, tagWithOwnTags } from '#lib/gallery/utils/tag-picker-resolve.ts';
   import { createMutation, createQuery } from '#lib/queries/client.ts';
   import {
     getAllTagsQuery,
@@ -90,7 +90,7 @@
       }
     };
 
-    if (await tagWithOwnTags(applyTags, assetIds, tagIds, Object.fromEntries(tagMap))) {
+    if (await tagWithOwnTags(applyTags, assetIds, tagIds, othersTagsById(allTags))) {
       onClose(true);
     }
   };
