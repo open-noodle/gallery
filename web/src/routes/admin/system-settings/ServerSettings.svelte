@@ -3,6 +3,7 @@
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
   import SystemConfigButtonRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
   import { SettingInputFieldType } from '#lib/constants.ts';
+  import FamilyTreeSettings from '#lib/gallery/components/admin/family-tree-settings.svelte';
   import SpaceMemberManagementSettings from '#lib/gallery/components/admin/space-member-management-settings.svelte';
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
@@ -53,6 +54,7 @@
         />
 
         <SpaceMemberManagementSettings bind:server={configToEdit.server} />
+        <FamilyTreeSettings bind:server={configToEdit.server} />
         <div class="ms-4">
           <SystemConfigButtonRow bind:configToEdit keys={['server']} />
         </div>

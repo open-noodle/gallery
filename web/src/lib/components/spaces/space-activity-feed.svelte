@@ -92,6 +92,16 @@
       case 'album_unlink': {
         return $t('spaces_activity_unlinked_album', { values: { name, albumName: String(data.albumName ?? '') } });
       }
+      case 'family_tree_link':
+      case 'family_tree_unlink': {
+        const treeName = typeof data.treeName === 'string' ? data.treeName : $t('family_a_tree');
+        return $t(
+          activity.type === 'family_tree_link'
+            ? 'spaces_activity_linked_family_tree'
+            : 'spaces_activity_unlinked_family_tree',
+          { values: { name, treeName } },
+        );
+      }
       case 'person_update': {
         return $t('spaces_activity_updated_person', { values: { name, personName: String(data.personName ?? '') } });
       }

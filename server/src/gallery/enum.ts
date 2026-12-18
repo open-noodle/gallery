@@ -26,6 +26,50 @@ export enum SharedSpaceActivityType {
   PersonFaceDetach = 'person_face_detach',
   AlbumLink = 'album_link',
   AlbumUnlink = 'album_unlink',
+  FamilyTreeLink = 'family_tree_link',
+  FamilyTreeUnlink = 'family_tree_unlink',
+}
+
+// Family trees (specs/2026-11-29-family-trees-design.md)
+export enum FamilyTreeRole {
+  Owner = 'owner',
+  Editor = 'editor',
+  Viewer = 'viewer',
+}
+
+export enum FamilyPartnershipStatus {
+  Married = 'married',
+  Partnered = 'partnered',
+  Separated = 'separated',
+  Divorced = 'divorced',
+  Widowed = 'widowed',
+}
+
+export enum FamilyParentKind {
+  Birth = 'birth',
+  Adoptive = 'adoptive',
+  Foster = 'foster',
+  Step = 'step',
+  Guardian = 'guardian',
+}
+
+export enum FamilyOperationType {
+  PersonAdd = 'person-add',
+  PersonUpdate = 'person-update',
+  PersonRemove = 'person-remove',
+  PlaceholderTake = 'placeholder-take',
+  PartnershipAdd = 'partnership-add',
+  PartnershipUpdate = 'partnership-update',
+  PartnershipRemove = 'partnership-remove',
+  ParentAdd = 'parent-add',
+  ParentUpdate = 'parent-update',
+  ParentRemove = 'parent-remove',
+  MainParentsSet = 'main-parents-set',
+  OpeningSet = 'opening-set',
+  PhotoLink = 'photo-link',
+  PhotoUnlink = 'photo-unlink',
+  Copy = 'copy',
+  SyncRemove = 'sync-remove',
 }
 
 export enum TimeBucketSize {
