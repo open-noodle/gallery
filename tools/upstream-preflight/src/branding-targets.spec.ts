@@ -58,7 +58,7 @@ describe('branding target paths', () => {
     });
   }
 
-  // M8 — the branch is rebased onto upstream Immich v3.4.2, so
+  // M8 — the branch is rebased onto upstream Immich v4.0.0, so
   // `branding/config.json` upstream.version is bumped to match. The
   // gallery-revert-to-immich-validation workflow boots the Gallery image
   // against `ghcr.io/immich-app/immich-server:v${upstream.version}`, so this
@@ -83,10 +83,11 @@ describe('branding target paths', () => {
   // (a mobile fix, two base-image bumps and a people-query rewrite). The 3.3.3→3.3.5
   // bump removes none: v3.3.4 ships one new migration (AddAssetFaceAssetState), but
   // this branch carried it only from this very cycle, so revert-to-immich.sql never
-  // had an entry for it and the tagged release now owns it.
+  // had an entry for it and the tagged release now owns it. The 3.4.2→4.0.0 bump removes
+  // thirteen: every post-tag upstream migration this branch carried ships in v4.0.0.
   //
   // Keep this pinned to the base Immich version.
-  it('M8: config.json upstream.version is 3.4.2 (base is immich v3.4.2)', () => {
-    expect(CONFIG.upstream.version).toBe('3.4.2');
+  it('M8: config.json upstream.version is 4.0.0 (base is immich v4.0.0)', () => {
+    expect(CONFIG.upstream.version).toBe('4.0.0');
   });
 });
