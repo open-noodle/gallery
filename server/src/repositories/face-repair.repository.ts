@@ -48,7 +48,9 @@ export class FaceRepairRepository {
     const base = this.db
       .selectFrom('person')
       .where('person.ownerId', '=', ownerId)
-      .$if(!!namePattern, (qb) => qb.where(() => sql`"person"."name" ILIKE ${namePattern} ESCAPE '\\'`));
+      .$if(!!namePattern, (qb) =>
+        qb.where(() => sql`f_unaccent("person"."name") ILIKE f_unaccent(${namePattern}) ESCAPE '\\'`),
+      );
 
     const { count } = await base.select((eb) => eb.fn.countAll().as('count')).executeTakeFirstOrThrow();
     const total = Number(count);

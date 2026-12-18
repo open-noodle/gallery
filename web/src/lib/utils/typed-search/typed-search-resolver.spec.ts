@@ -82,6 +82,18 @@ describe('resolveTypedSearchFilters', () => {
     }
   });
 
+  it('resolves a person the server matched without diacritics', async () => {
+    vi.mocked(searchPerson).mockResolvedValue([{ id: 'person-1', name: 'Róza' } as never]);
+
+    const result = await resolveTypedSearchFilters(parseTypedSearch('person:roza'), {});
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.filters.personIds).toEqual(['person:person-1']);
+      expect(result.personNames.get('person:person-1')).toBe('Róza');
+    }
+  });
+
   it('prefixes bare global person ids from search results', async () => {
     vi.mocked(searchPerson).mockResolvedValue([
       {

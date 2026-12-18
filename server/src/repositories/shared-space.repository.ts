@@ -2457,7 +2457,9 @@ export class SharedSpaceRepository {
           ),
         )
         .$if(!!options.named, (qb) => qb.where('shared_space_person.name', '!=', ''))
-        .$if(!!namePattern, (qb) => qb.where(() => sql`"shared_space_person"."name" ILIKE ${namePattern} ESCAPE '\\'`))
+        .$if(!!namePattern, (qb) =>
+          qb.where(() => sql`f_unaccent("shared_space_person"."name") ILIKE f_unaccent(${namePattern}) ESCAPE '\\'`),
+        )
         .$if(minimumFaceCount !== undefined, (qb) =>
           qb.where((eb) =>
             eb.or([
@@ -2602,7 +2604,7 @@ export class SharedSpaceRepository {
         : sql``;
     const namedPersonFilter = options.named ? sql`AND "shared_space_person"."name" != ''` : sql``;
     const namePersonFilter = namePattern
-      ? sql`AND "shared_space_person"."name" ILIKE ${namePattern} ESCAPE '\\'`
+      ? sql`AND f_unaccent("shared_space_person"."name") ILIKE f_unaccent(${namePattern}) ESCAPE '\\'`
       : sql``;
     const minimumPersonFilter =
       minimumFaceCount === undefined
@@ -2760,7 +2762,7 @@ export class SharedSpaceRepository {
     const petPersonFilter = options.petsEnabled ? sql`` : sql`AND "shared_space_person"."type" != 'pet'`;
     const namedPersonFilter = options.named ? sql`AND "shared_space_person"."name" != ''` : sql``;
     const namePersonFilter = namePattern
-      ? sql`AND "shared_space_person"."name" ILIKE ${namePattern} ESCAPE '\\'`
+      ? sql`AND f_unaccent("shared_space_person"."name") ILIKE f_unaccent(${namePattern}) ESCAPE '\\'`
       : sql``;
     const minimumPersonFilter =
       minimumFaceCount === undefined

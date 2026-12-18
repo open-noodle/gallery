@@ -69,6 +69,28 @@ describe('PeopleMergeSelector', () => {
     expect(onMerge).toHaveBeenCalledWith(target);
   });
 
+  it('filters loaded candidates by name without regard to diacritics when no search callback is given', async () => {
+    const target = { id: 'p1', name: 'Alice' };
+    const roza = { id: 'p2', name: 'Róza' };
+    const beta = { id: 'p3', name: 'Běta' };
+
+    await renderSelector({
+      person: target,
+      getDisplayName,
+      getThumbnailUrl,
+      loadPeople: vi.fn().mockResolvedValue([target, roza, beta]),
+      mergePeople: vi.fn(),
+      onBack: vi.fn(),
+      onMerge: vi.fn(),
+    });
+
+    await expect.element(page.getByRole('button', { name: 'Běta' })).toBeVisible();
+    await page.getByPlaceholder('search_people').fill('roza');
+
+    await expect.element(page.getByRole('button', { name: 'Róza' })).toBeVisible();
+    await expect.element(page.getByRole('button', { name: 'Běta' })).not.toBeInTheDocument();
+  });
+
   it('auto-promotes a named candidate without triggering the manual swap callback', async () => {
     const unnamed = { id: 'p1', name: '' };
     const named = { id: 'p2', name: 'Alice' };

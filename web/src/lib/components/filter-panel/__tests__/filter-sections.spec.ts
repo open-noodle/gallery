@@ -125,6 +125,24 @@ describe('PeopleFilter', () => {
     expect(getByTestId('people-item-p5').query()).toBeNull();
   });
 
+  it('should match names without regard to diacritics and case', async () => {
+    const { getByTestId } = await render(PeopleFilter, {
+      props: {
+        people: [
+          { id: 'p1', name: 'Róza' },
+          { id: 'p2', name: 'Běta' },
+        ],
+        selectedIds: [],
+        onSelectionChange: () => {},
+      },
+    });
+
+    await userEvent.fill(getByTestId('people-search-input').element(), 'ROZA');
+
+    expect(getByTestId('people-item-p1').query()).toBeTruthy();
+    expect(getByTestId('people-item-p2').query()).toBeNull();
+  });
+
   it('should show "Show N more" when list exceeds 5 items', async () => {
     const { getByTestId } = await render(PeopleFilter, {
       props: {

@@ -1,3 +1,4 @@
+import { normalizeSearchString } from '#lib/utils/string-utils.ts';
 import { SearchSuggestionType, getFilterSuggestions, getSearchSuggestions, searchPerson } from '@immich/sdk';
 import type { TypedSearchParseResult, TypedSearchTokenSpan } from './typed-search-parser';
 
@@ -198,11 +199,11 @@ async function resolvePersonLiveSuggestions(
       const response = await getFilterSuggestions({ withSharedSpaces: true }, { signal: context.signal });
       return response.people;
     })();
-    const normalizedValue = value.toLowerCase();
+    const normalizedValue = normalizeSearchString(value);
     const scope = context.spaceId ? 'space' : 'global';
     const matches = people
       .filter((person) => getPersonLabel(person))
-      .filter((person) => !normalizedValue || getPersonLabel(person).toLowerCase().includes(normalizedValue))
+      .filter((person) => !normalizedValue || normalizeSearchString(getPersonLabel(person)).includes(normalizedValue))
       .slice(0, LIVE_RESULT_LIMIT)
       .map((person) => personChoice(token, person, scope));
 

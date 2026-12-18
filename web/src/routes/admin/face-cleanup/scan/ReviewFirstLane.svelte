@@ -2,6 +2,7 @@
   import UserAvatar from '#lib/components/shared-components/UserAvatar.svelte';
   import { Route } from '#lib/route.ts';
   import { getAdminFaceThumbnailUrl } from '#lib/utils/people-utils.ts';
+  import { normalizeSearchString } from '#lib/utils/string-utils.ts';
   import { getPeopleThumbnailPath, type UserAdminResponseDto } from '@immich/sdk';
   import { Icon } from '@immich/ui';
   import { mdiAlertCircle, mdiArrowRight, mdiChevronRight, mdiClose, mdiMagnify } from '@mdi/js';
@@ -38,12 +39,12 @@
   const COL_HEADING = 'text-[11px] font-semibold tracking-wide text-gray-400 uppercase';
 
   const matches = (p: FaceCleanupPerson) => {
-    const q = query.trim().toLowerCase();
+    const q = normalizeSearchString(query);
     if (!q) {
       return true;
     }
-    const name = (p.personName ?? '').toLowerCase();
-    const owner = p.suspectedOwners.map((o) => (o.ownerName ?? '').toLowerCase()).join(' ');
+    const name = normalizeSearchString(p.personName ?? '');
+    const owner = p.suspectedOwners.map((o) => normalizeSearchString(o.ownerName ?? '')).join(' ');
     return name.includes(q) || owner.includes(q);
   };
   const visible = $derived(people.filter((p) => matches(p)));
