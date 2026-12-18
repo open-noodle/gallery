@@ -1498,7 +1498,7 @@ WITH
       "shared_space_person"
     WHERE
       "shared_space_person"."spaceId" = $10
-      AND "shared_space_person"."name" ILIKE $11 ESCAPE '\'
+      AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($11) ESCAPE '\'
       AND (
         "shared_space_person"."name" != ''
         OR "shared_space_person"."assetCount" >= $12
@@ -1553,7 +1553,7 @@ WITH
         WHERE
           "shared_space_person_face"."assetFaceId" = "asset_face"."id"
           AND "shared_space_person"."spaceId" = $13
-          AND "shared_space_person"."name" ILIKE $14 ESCAPE '\'
+          AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($14) ESCAPE '\'
       )
   )
 SELECT
@@ -1635,7 +1635,7 @@ WITH
             "spf"."personId" = "shared_space_person"."id"
         )
       )
-      AND "shared_space_person"."name" ILIKE $12 ESCAPE '\'
+      AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($12) ESCAPE '\'
       AND (
         "shared_space_person"."name" != ''
         OR "shared_space_person"."assetCount" >= $13
@@ -1691,7 +1691,7 @@ WITH
         WHERE
           "shared_space_person_face"."assetFaceId" = "asset_face"."id"
           AND "shared_space_person"."spaceId" = $14
-          AND "shared_space_person"."name" ILIKE $15 ESCAPE '\'
+          AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($15) ESCAPE '\'
       )
   )
 SELECT
@@ -1761,7 +1761,7 @@ WITH
       COALESCE(
         BOOL_OR(
           "shared_space_person"."id" IS NOT NULL
-          AND "shared_space_person"."name" ILIKE $10 ESCAPE '\'
+          AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($10) ESCAPE '\'
           AND (
             "shared_space_person"."name" != ''
             OR "shared_space_person"."assetCount" >= $11
@@ -1772,7 +1772,7 @@ WITH
       COALESCE(
         BOOL_OR(
           "shared_space_person"."isHidden" = false
-          AND "shared_space_person"."name" ILIKE $12 ESCAPE '\'
+          AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($12) ESCAPE '\'
           AND (
             "shared_space_person"."name" != ''
             OR "shared_space_person"."assetCount" >= $13
@@ -1783,7 +1783,7 @@ WITH
       COALESCE(
         BOOL_OR(
           "shared_space_person"."isHidden" = true
-          AND "shared_space_person"."name" ILIKE $14 ESCAPE '\'
+          AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($14) ESCAPE '\'
           AND (
             "shared_space_person"."name" != ''
             OR "shared_space_person"."assetCount" >= $15
@@ -1822,7 +1822,7 @@ WITH
       AND "shared_space_person"."spaceId" = $17
     WHERE
       true
-      AND "shared_space_person"."name" ILIKE $18 ESCAPE '\'
+      AND f_unaccent ("shared_space_person"."name") ILIKE f_unaccent ($18) ESCAPE '\'
   ),
   "matching_person_keys" AS (
     SELECT

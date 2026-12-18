@@ -265,16 +265,34 @@ const identityPage = (searchName?: string) => ({
 const blank = (length: number) => ' '.repeat(length);
 
 describe('isNameFirstSearchTerm', () => {
-  it.each(['a', 'an', ' a', 'a ', 'Ann Lee', '%a', 'a_', String.raw`\a`, 'é', '0', '\t'])('accepts %j', (term) => {
-    expect(isNameFirstSearchTerm(term)).toBe(true);
-  });
-
-  it.each([undefined, '', blank(1), blank(3), '%', '_', '%_', '\\', String.raw` % _ \ `])(
-    'keeps %j on the general path',
+  it.each(['a', 'an', ' a', 'a ', 'Ann Lee', '%a', 'a_', String.raw`\a`, 'é', '0', '\t', '％a'])(
+    'accepts %j',
     (term) => {
-      expect(isNameFirstSearchTerm(term)).toBe(false);
+      expect(isNameFirstSearchTerm(term)).toBe(true);
     },
   );
+
+  // The names are compared through f_unaccent, which turns `∖ ﹨ ＼` into `\`, `﹪ ％` into `%` and `＿` into `_`.
+  it.each([
+    undefined,
+    '',
+    blank(1),
+    blank(3),
+    '%',
+    '_',
+    '%_',
+    '\\',
+    String.raw` % _ \ `,
+    '\u{2216}',
+    '\u{FE68}',
+    '\u{FE6A}',
+    '\u{FF05}',
+    '\u{FF3C}',
+    '\u{FF3F}',
+    ' ％＿＼ ',
+  ])('keeps %j on the general path', (term) => {
+    expect(isNameFirstSearchTerm(term)).toBe(false);
+  });
 });
 
 describe('FaceIdentityRepository.getAccessiblePeopleIdentityPage routing (#1234)', () => {

@@ -254,6 +254,13 @@ const TERMS = [
   ' an',
   'ann ',
   'é',
+  // Marks fold through f_unaccent on both queries (specs/2026-12-16-people-filter-unaccent-design.md).
+  'ánn',
+  'ÁNNÁ',
+  // unaccent turns these into `%`, `_` and `\`, so alone they must stay on the general query.
+  '％',
+  '＿',
+  '＼',
 ];
 
 describe('people name search, name first (#1234)', () => {
@@ -355,6 +362,9 @@ describe('people name search, name first (#1234)', () => {
     expect(has(await searchByName(sut, owner.id, 'a_nn'), ids.underscore.identityId)).toBe(true);
     expect(has(await searchByName(sut, owner.id, String.raw`\%`), ids.percent.identityId)).toBe(true);
 
+    // Marks on either side do not matter.
+    expect(has(await searchByName(sut, owner.id, 'ánná álphá'), ids.annaAlpha.identityId)).toBe(true);
+
     // Counts are the visible assets of the identity.
     const annaRows = await searchByName(sut, owner.id, 'anna alpha');
     const anna = annaRows.find((row) => row.identityId === ids.annaAlpha.identityId);
@@ -362,7 +372,7 @@ describe('people name search, name first (#1234)', () => {
   });
 
   it('keeps blank and pattern-only terms on the general query', async () => {
-    for (const searchName of ['', ' '.repeat(3), '%', '_']) {
+    for (const searchName of ['', ' '.repeat(3), '%', '_', '％', '＿', '＼']) {
       const rows = await sut.getAccessiblePeopleIdentityPage({
         userId: world.actors.owner.id,
         withHidden: false,

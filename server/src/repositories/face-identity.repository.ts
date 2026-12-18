@@ -253,12 +253,21 @@ const toAssetCounts = (rows: AccessiblePeopleIdentityPageRow[]): ReadonlyMap<str
 /**
 Whether a people search term can take the name-first path (specs/2026-12-01-people-name-search-performance-design.md).
 
-It needs one character that every name matching `ILIKE '%term%'` must contain literally and that `BTRIM` cannot
-remove. Then every match is a named profile, so the page query's face-count gate always passes and its count
-order term never applies. A term made only of spaces and the pattern characters `%`, `_` and `\` (which can match
-a blank name) keeps the general path.
+It needs one character that every name matching `f_unaccent(name) ILIKE '%' || f_unaccent(term) || '%'` must
+contain and that `BTRIM` cannot remove. Then every match is a named profile, so the page query's face-count gate
+always passes and its count order term never applies. A term made only of spaces and the pattern characters `%`,
+`_` and `\` (which can match a blank name) keeps the general path. So do the characters `unaccent` turns into a
+pattern character (`∖ ﹨ ＼` into `\`, `﹪ ％` into `%`, `＿` into `_`).
 */
-export const isNameFirstSearchTerm = (term: string | undefined): term is string => /[^ %_\\]/.test(term ?? '');
+export const isNameFirstSearchTerm = (term: string | undefined): term is string =>
+  /[^ %_\\\u{2216}\u{FE68}\u{FE6A}\u{FF05}\u{FF3C}\u{FF3F}]/u.test(term ?? '');
+
+/**
+A typed person name matches regardless of diacritics, as upstream's `PersonRepository.getByName` does:
+both sides go through `f_unaccent`, so `roz` finds `Róza` (specs/2026-12-16-people-filter-unaccent-design.md).
+*/
+const unaccentedNameMatches = (name: RawBuilder<unknown>, pattern: string) =>
+  sql`f_unaccent(${name}) ILIKE f_unaccent(${pattern})`;
 
 type AccessiblePeopleCountRow = {
   total: string | number | null;
@@ -1996,7 +2005,7 @@ export class FaceIdentityRepository {
         SELECT *
         FROM accessible_profiles
         WHERE (${input.withHidden}::boolean OR "isHidden" = false)
-          AND (${searchName} = '' OR name ILIKE ${`%${searchName}%`})
+          AND (${searchName} = '' OR ${unaccentedNameMatches(sql.ref('name'), `%${searchName}%`)})
       ),
       -- Pets are exempt from the minimumFaceCount gate below: pet clustering already applied its
       -- own petRecognition.minFaces, and re-applying a human-tuned threshold hides exactly the
@@ -2126,7 +2135,7 @@ export class FaceIdentityRepository {
         WHERE person."ownerId" = ${input.userId}
           AND ${personIdentityId()} IS NOT NULL
           AND (${input.withHidden}::boolean OR person."isHidden" = false)
-          AND person.name ILIKE ${namePattern}
+          AND ${unaccentedNameMatches(sql.ref('person.name'), namePattern)}
           AND (
             NOT ${personIsPet()}
             OR ${personIdentityId()} IN (SELECT "identityId" FROM embedded_pet_identities)
@@ -2147,7 +2156,10 @@ export class FaceIdentityRepository {
           AND shared_space_person_alias."userId" = ${input.userId}
         WHERE shared_space_person."identityId" IS NOT NULL
           AND (${input.withHidden}::boolean OR shared_space_person."isHidden" = false)
-          AND COALESCE(NULLIF(shared_space_person_alias.alias, ''), shared_space_person.name, '') ILIKE ${namePattern}
+          AND ${unaccentedNameMatches(
+            sql`COALESCE(NULLIF(shared_space_person_alias.alias, ''), shared_space_person.name, '')`,
+            namePattern,
+          )}
           AND EXISTS (
             SELECT 1
             FROM shared_space_person_face
