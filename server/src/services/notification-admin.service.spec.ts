@@ -157,10 +157,12 @@ describe(NotificationAdminService.name, () => {
       const userId = newUuid();
       const user = factory.userAdmin({ id: userId, name: 'Test', email: 'test@example.com' });
       mocks.user.get.mockResolvedValue(user);
-      mocks.email.verifySmtp.mockRejectedValue(new Error('Connection refused'));
+      mocks.email.verifySmtp.mockRejectedValue(new Error('getaddrinfo ENOTFOUND smtp.example.com'));
 
       await expect(sut.sendTestEmail(userId, smtpConfig)).rejects.toThrow(BadRequestException);
-      await expect(sut.sendTestEmail(userId, smtpConfig)).rejects.toThrow('Failed to verify SMTP configuration');
+      await expect(sut.sendTestEmail(userId, smtpConfig)).rejects.toThrow(
+        'Failed to verify SMTP configuration: getaddrinfo ENOTFOUND smtp.example.com',
+      );
     });
 
     it('should send a test email with default domain', async () => {
