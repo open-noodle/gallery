@@ -576,13 +576,13 @@ const applyView = (view: ResponseView | undefined, path: string, body: Json): Js
   if (!view || path !== '/api/server/features' || !body || typeof body !== 'object' || Array.isArray(body)) {
     return body;
   }
-  // rawUpload (the iOS upload extension's endpoint) came after both older servers.
+  // rawUpload (the iOS upload extension's endpoint) and galleryNotifications came after both older servers.
   if (view === 'older-gallery') {
-    const later = new Set(['searchOptions', 'searchFavoritesAcrossSpaces', 'rawUpload']);
+    const later = new Set(['searchOptions', 'searchFavoritesAcrossSpaces', 'rawUpload', 'galleryNotifications']);
     return Object.fromEntries(Object.entries(body).filter(([key]) => !later.has(key)));
   }
   if (view === 'own-favorites-only') {
-    const later = new Set(['searchFavoritesAcrossSpaces', 'rawUpload']);
+    const later = new Set(['searchFavoritesAcrossSpaces', 'rawUpload', 'galleryNotifications']);
     return Object.fromEntries(Object.entries(body).filter(([key]) => !later.has(key)));
   }
   return Object.fromEntries(Object.entries(body).filter(([key]) => UPSTREAM_FEATURE_KEYS.has(key)));

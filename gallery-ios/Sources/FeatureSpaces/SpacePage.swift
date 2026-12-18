@@ -309,6 +309,7 @@ private struct SpacePageContentView: View {
              model.isShownInTimeline ? "eye.slash" : "eye") { toggleTimeline() }
       if let people = spaces.hooks.people { button(.viewPeople, S.people, "person.crop.square") { people(model.id) } }
       button(.viewMembers, S.members, "person.2") { sheet = .members }
+      if let bell = model.bell { bellItems(bell) }
       if let share = spaces.hooks.shareLink { button(.edit, S.create_shared_link, "link") { share(model.id) } }
       button(.edit, S.spaces_edit, "pencil") { if let space = model.space { sheet = .edit(space) } }
       if model.content == .photos { button(.setCover, S.change_cover_photo, "photo.badge.checkmark") { choosingCover = true } }
@@ -321,6 +322,32 @@ private struct SpacePageContentView: View {
       Label(tr(S.options), systemImage: "ellipsis")
     }
     .accessibilityIdentifier("space-menu")
+  }
+
+  /// The bell (`notify_space_bell`): on or off, what mutes it, or that Notifications turned all of them off.
+  @ViewBuilder private func bellItems(_ bell: SpaceBell) -> some View {
+    let now = Int64(Date().timeIntervalSince1970 * 1000)
+    Section {
+      Toggle(isOn: Binding { bell.rings(at: now) } set: { on in ring(on) }) {
+        Label(tr(S.notify_space_bell), systemImage: bell.rings(at: now) ? "bell" : "bell.slash")
+      }
+      .disabled(!bell.isMasterOn || model.isBusy)
+      .accessibilityIdentifier("space-bell")
+      if !bell.isMasterOn {
+        Text(tr(S.notify_turned_off_in_settings))
+      } else if bell.isMuted(at: now), let until = bell.mutedUntil {
+        Text(tr(S.notify_muted_until, ["date": .text(Date(timeIntervalSince1970: Double(until) / 1000).formatted(.dateTime.day().month(.abbreviated)))]))
+      }
+    }
+  }
+
+  private func ring(_ on: Bool) {
+    Task {
+      if await model.ring(on) != nil {
+        Haptics.shared.play(.reject)
+        shell.say(tr(S.errors_unable_to_save_settings))
+      }
+    }
   }
 
   @ViewBuilder private func button(

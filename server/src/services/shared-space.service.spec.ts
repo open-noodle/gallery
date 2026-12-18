@@ -1675,6 +1675,10 @@ describe(SharedSpaceService.name, () => {
   });
 
   describe('remove', () => {
+    beforeEach(() => {
+      mocks.sharedSpace.getMembers.mockResolvedValue([]);
+    });
+
     it('should remove when user is owner', async () => {
       const auth = factory.auth();
       const spaceId = newUuid();
@@ -13473,11 +13477,13 @@ describe(SharedSpaceService.name, () => {
 
       await sut.handleSharedSpaceBulkAddAssets({ spaceId, userId });
 
-      expect(mocks.job.queue).toHaveBeenCalledTimes(1);
+      expect(mocks.job.queue).toHaveBeenCalledTimes(2);
       expect(mocks.job.queue).toHaveBeenCalledWith({
         name: JobName.SharedSpaceFaceMatchAll,
         data: { spaceId },
       });
+      // and the space's debounced new-photos notification pass
+      expect(mocks.job.queue).toHaveBeenCalledWith({ name: JobName.SpaceNewAssetsNotify, data: { spaceId } });
     });
 
     it('should NOT queue SharedSpaceFaceMatchAll when faceRecognitionEnabled is false', async () => {

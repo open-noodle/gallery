@@ -2635,6 +2635,34 @@ export type VideoFaceSightingSplitResponseDto = {
     /** The sightings the original face has left, as GET /faces/{id}/sightings lists them */
     sightings: VideoFaceSightingDto[];
 };
+export type NotificationDeviceCheckInDto = {
+    permission: NotificationDevicePermission;
+    platform: NotificationDevicePlatform;
+};
+export type NotificationDeviceCheckInResponseDto = {
+    /** When this session first checked in. A phone posts only notifications created after it. */
+    registeredAt: string;
+};
+export type NotificationPreferenceItemDto = {
+    /** Values this kind accepts */
+    allowedValues: string[];
+    /** Value of this kind for a user who never changed it */
+    "default": string;
+    /** Notification kind, for example spaceNewAssets or memory */
+    kind: string;
+    /** The user's value for this kind (the default when they never changed it) */
+    value: string;
+};
+export type NotificationPreferencesResponseDto = {
+    /** Every server-sourced notification kind */
+    kinds: NotificationPreferenceItemDto[];
+};
+export type NotificationPreferencesUpdateDto = {
+    /** Kind to new value. Kinds left out keep their value. An unknown kind or a value the kind does not allow rejects the whole request. */
+    values: {
+        [key: string]: string;
+    };
+};
 export type QueueStatisticsDto = {
     /** Number of active jobs */
     active: number;
@@ -4259,6 +4287,8 @@ export type ServerFeaturesDto = {
     email: boolean;
     /** Whether facial recognition is enabled */
     facialRecognition: boolean;
+    /** Whether the mobile notification endpoints under /gallery/notifications exist and the server writes Gallery notifications. Absent on older servers, which a client reads as no server notifications. */
+    galleryNotifications?: boolean;
     /** Whether face import is enabled */
     importFaces: boolean;
     /** Whether takenAfter/takenBefore filters compare the local (wall-clock) taken time with an exclusive end. Absent on older servers, which compare the UTC instant with an inclusive end. */
@@ -4546,6 +4576,10 @@ export type SharedSpaceMemberResponseDto = {
     lastActiveAt?: string | null;
     /** User name */
     name: string;
+    /** Until when this member’s notifications for the space are muted (null: not muted). Present only on the caller’s own row. */
+    notifyMutedUntil?: string | null;
+    /** Whether this member is notified of new photos in the space. Present only on the caller’s own row. */
+    notifyNewAssets?: boolean;
     /** Profile change date */
     profileChangedAt?: string;
     /** Profile image path */
@@ -4815,6 +4849,10 @@ export type SharedSpaceMemberCreateDto = {
     userId: string;
 };
 export type SharedSpaceMemberPreferencesDto = {
+    /** Mute my notifications for this space until this time (null: unmute) */
+    notifyMutedUntil?: string | null;
+    /** Notify me of new photos in this space */
+    notifyNewAssets?: boolean;
     /** Share person names and birth dates with this space */
     sharePersonMetadata?: boolean;
     /** Show space assets in personal timeline */
@@ -8704,6 +8742,47 @@ export function getFilteredMapMarkers({ albumId, aspectClasses, city, country, d
     }))}`, {
         ...opts
     }));
+}
+/**
+ * Check in a notification device
+ */
+export function checkInNotificationDevice({ notificationDeviceCheckInDto }: {
+    notificationDeviceCheckInDto: NotificationDeviceCheckInDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: NotificationDeviceCheckInResponseDto;
+    }>("/gallery/notifications/devices/check-in", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: notificationDeviceCheckInDto
+    })));
+}
+/**
+ * Get notification preferences
+ */
+export function getNotificationPreferences(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: NotificationPreferencesResponseDto;
+    }>("/gallery/notifications/preferences", {
+        ...opts
+    }));
+}
+/**
+ * Update notification preferences
+ */
+export function updateNotificationPreferences({ notificationPreferencesUpdateDto }: {
+    notificationPreferencesUpdateDto: NotificationPreferencesUpdateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: NotificationPreferencesResponseDto;
+    }>("/gallery/notifications/preferences", oazapfts.json({
+        ...opts,
+        method: "PATCH",
+        body: notificationPreferencesUpdateDto
+    })));
 }
 /**
  * Retrieve queue counts and status
@@ -13591,6 +13670,15 @@ export enum MapMediaType {
     Image = "IMAGE",
     Video = "VIDEO"
 }
+export enum NotificationDevicePermission {
+    Allowed = "allowed",
+    Provisional = "provisional",
+    Denied = "denied"
+}
+export enum NotificationDevicePlatform {
+    Ios = "ios",
+    Android = "android"
+}
 export enum ManualJobName {
     PersonCleanup = "person-cleanup",
     TagCleanup = "tag-cleanup",
@@ -13790,6 +13878,10 @@ export enum JobName {
     SharedSpacePersonDedup = "SharedSpacePersonDedup",
     SharedSpacePersonMetadataBackfill = "SharedSpacePersonMetadataBackfill",
     SharedSpaceBulkAddAssets = "SharedSpaceBulkAddAssets",
+    SpaceNewAssetsNotify = "SpaceNewAssetsNotify",
+    MemoryNotify = "MemoryNotify",
+    CleanupNotify = "CleanupNotify",
+    NotificationRetention = "NotificationRetention",
     SharedSpaceAlbumGrantReconcile = "SharedSpaceAlbumGrantReconcile",
     SharedSpaceAlbumGrantReconcileSweep = "SharedSpaceAlbumGrantReconcileSweep",
     SharedSpaceIdentityReconciliationSweep = "SharedSpaceIdentityReconciliationSweep",

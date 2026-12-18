@@ -11,6 +11,7 @@ import { GalleryAlbumController } from 'src/gallery/controllers/gallery-album.co
 import { GalleryAssetController } from 'src/gallery/controllers/gallery-asset.controller.js';
 import { GalleryClusterGroupController } from 'src/gallery/controllers/gallery-cluster-group.controller.js';
 import { GalleryFaceController } from 'src/gallery/controllers/gallery-face.controller.js';
+import { GalleryNotificationController } from 'src/gallery/controllers/gallery-notification.controller.js';
 import { GalleryPeopleController } from 'src/gallery/controllers/gallery-people.controller.js';
 import { GallerySearchController } from 'src/gallery/controllers/gallery-search.controller.js';
 import { GalleryServerController } from 'src/gallery/controllers/gallery-server.controller.js';
@@ -30,11 +31,14 @@ import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.rep
 import { ImageAdjustRepository } from 'src/gallery/repositories/image-adjust.repository.js';
 import { GalleryRepositories } from 'src/gallery/repositories/index.js';
 import { MemoryRuleAssetRepository } from 'src/gallery/repositories/memory-rule-asset.repository.js';
+import { NotificationProducerRepository } from 'src/gallery/repositories/notification-producer.repository.js';
+import { NotificationSettingsRepository } from 'src/gallery/repositories/notification-settings.repository.js';
 import { PersonCoverRepository } from 'src/gallery/repositories/person-cover.repository.js';
 import { PetFaceRepository } from 'src/gallery/repositories/pet-face.repository.js';
 import { QueueMaintenanceRepository } from 'src/gallery/repositories/queue-maintenance.repository.js';
 import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
+import { SpaceNotificationRepository } from 'src/gallery/repositories/space-notification.repository.js';
 import { SpatialSceneRepository } from 'src/gallery/repositories/spatial-scene.repository.js';
 import { StorageUsageRepository } from 'src/gallery/repositories/storage-usage.repository.js';
 import { VideoFaceRepository } from 'src/gallery/repositories/video-face.repository.js';
@@ -48,9 +52,12 @@ import { GalleryAssetService } from 'src/gallery/services/gallery-asset.service.
 import { GalleryPeopleService } from 'src/gallery/services/gallery-people.service.js';
 import { GallerySearchService } from 'src/gallery/services/gallery-search.service.js';
 import { GalleryStackService } from 'src/gallery/services/gallery-stack.service.js';
+import { NotificationProducerService } from 'src/gallery/services/notification-producer.service.js';
+import { NotificationSettingsService } from 'src/gallery/services/notification-settings.service.js';
 import { PersonCoverService } from 'src/gallery/services/person-cover.service.js';
 import { GalleryRawUploadService } from 'src/gallery/services/raw-upload.service.js';
 import { RuleMemoryService } from 'src/gallery/services/rule-memory.service.js';
+import { SpaceNotificationService } from 'src/gallery/services/space-notification.service.js';
 import { SpatialSceneService } from 'src/gallery/services/spatial-scene.service.js';
 import { StorageTemplateS3Service } from 'src/gallery/services/storage-template-s3.service.js';
 import { StorageUsageService } from 'src/gallery/services/storage-usage.service.js';
@@ -94,6 +101,7 @@ export const galleryControllers = [
   GalleryClusterGroupController,
   GalleryFaceController,
   GalleryMapController,
+  GalleryNotificationController,
   GalleryPeopleController,
   GalleryRawUploadController,
   GallerySearchController,
@@ -142,6 +150,9 @@ export const galleryRepositories = [
   DataSaverVideoRepository,
   VideoFaceRepository,
   PersonCoverRepository,
+  NotificationSettingsRepository,
+  SpaceNotificationRepository,
+  NotificationProducerRepository,
 ];
 
 export const galleryServices = [
@@ -161,8 +172,11 @@ export const galleryServices = [
   GallerySearchService,
   GalleryStackService,
   LibraryManifestService,
+  NotificationSettingsService,
+  NotificationProducerService,
   PersonCoverService,
   PetDetectionService,
+  SpaceNotificationService,
   SpatialSceneService,
   DataSaverVideoService,
   PetRecognitionService,

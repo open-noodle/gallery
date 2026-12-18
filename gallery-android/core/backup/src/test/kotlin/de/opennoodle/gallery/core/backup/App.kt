@@ -184,9 +184,13 @@ class App(
         delay(20)
       },
       steps = watch, log = { text, e -> logged += "$text ${e?.stackTraceToString() ?: ""}" },
+      also = { kind -> alsoRan += "$kind after ${journal.runs(account, 5).firstOrNull { it.kind == kind }?.end?.why}" },
     ).also { backgroundIsOn = true }
   }
   private var backgroundIsOn = false
+
+  /** What the app hooks into the periodic runs ran, after which run's end. */
+  val alsoRan = java.util.concurrent.CopyOnWriteArrayList<String>()
 
   /** The process of the app is there; [visible] is its screen. */
   fun begin(visible: Boolean = false) {

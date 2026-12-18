@@ -22,6 +22,7 @@ import de.opennoodle.gallery.core.rest.cleanup.MarksStore
 import de.opennoodle.gallery.core.rest.cleanup.ServerKind
 import de.opennoodle.gallery.feature.cleanup.CleanupPictures
 import de.opennoodle.gallery.core.model.Capability
+import de.opennoodle.gallery.core.backup.NotificationAccess
 import android.app.Application
 import android.content.ComponentCallbacks2
 import android.content.Intent
@@ -34,6 +35,7 @@ import de.opennoodle.gallery.app.background.AndroidJobs
 import de.opennoodle.gallery.app.background.BackupNotices
 import de.opennoodle.gallery.app.background.TaskNotices
 import de.opennoodle.gallery.app.background.BackupNotifications
+import de.opennoodle.gallery.app.background.AndroidNoticePoster
 import de.opennoodle.gallery.app.platform.AndroidBackupConditions
 import de.opennoodle.gallery.app.platform.AndroidBiometrics
 import de.opennoodle.gallery.app.platform.AndroidNetworkState
@@ -213,6 +215,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import de.opennoodle.gallery.core.rest.notifications.DeliveryHours
+import de.opennoodle.gallery.core.rest.notifications.DevicePermission
+import de.opennoodle.gallery.core.rest.notifications.FileNoticeStore
+import de.opennoodle.gallery.core.rest.notifications.LiveNotificationServer
+import de.opennoodle.gallery.core.rest.notifications.Notices
 
 /** Wires everything by hand. The only place that sees implementations. */
 class AppGraph(val app: Application) {
@@ -255,6 +262,9 @@ class AppGraph(val app: Application) {
   @OptIn(ExperimentalCoroutinesApi::class)
   fun coreNow(): AppCore? = if (core.isCompleted && !core.isCancelled) core.getCompleted() else null
 }
+
+/** Gallery's notifications are looked for when the app comes up, at most this often. */
+private const val NOTICES_EVERY = 5 * 60_000L
 
 /** What cleanup's probe answered last, per account. */
 private const val CLEANUP_SUPPORTED = "cleanup.supported"
@@ -342,11 +352,17 @@ class AppCore(
     } ?: Images.wipe(app, reason)
   }
 
+  /** Made after the sessions; what it showed and kept of an account goes with its session, and so does what a former run left. */
+  @Volatile private var noticesMade: Notices? = null
+  private val clearNotices = SessionEndHook { account, _ ->
+    noticesMade?.signedOut(account) ?: app.noBackupFilesDir.resolve("notifications/${account.local}").deleteRecursively()
+  }
+
   /** What is made after the sessions, and joins their end hooks once it is: see [SessionEndLater]. */
   private val clearLater = SessionEndLater()
 
   val sessions: SessionManager = runBlocking {
-    SessionManager.restore(scope, store, listOf(clearCookies, clearAddresses(stored), clearSyncedData(database, serverCache), clearPicture, clearCleanup, clearImages, clearMap, clearPin, clearWidgets, endBackup(journal), clearLater)) { log.write(LogLevel.Error, "session", "end hook", it) }
+    SessionManager.restore(scope, store, listOf(clearCookies, clearAddresses(stored), clearSyncedData(database, serverCache), clearPicture, clearCleanup, clearImages, clearMap, clearPin, clearWidgets, endBackup(journal), clearNotices, clearLater)) { log.write(LogLevel.Error, "session", "end hook", it) }
   }
 
   /** Who was signed in when the process started. */
@@ -630,6 +646,20 @@ class AppCore(
 
   val networkKind: StateFlow<NetworkKind> = conditions.network
   val health = AndroidHealth(app, conditions.localNetworkAllowed)
+  /** Gallery's notifications on this phone (`specs/2026-12-14-mobile-notifications-design.md`): only where the server has them. */
+  val noticePoster = AndroidNoticePoster(app, strings)
+  val galleryNotices = Notices(
+    session = { session },
+    server = { s -> LiveNotificationServer { connection.transport(s) } },
+    store = { account -> FileNoticeStore(app.noBackupFilesDir.resolve("notifications/${account.local}/notices.json")) },
+    poster = noticePoster,
+    capable = { Capability.Notifications in facts.state.value.capabilities() },
+    permission = { if (health.state.value.notifications == NotificationAccess.Granted) DevicePermission.Allowed else DevicePermission.Denied },
+    hours = { appSettings.state.value.notifications.let { DeliveryHours(it.deliverFrom, it.deliverUntil, it.memoryAt) } },
+    zone = { zone.state.value },
+    log = { text, error -> log.write(LogLevel.Warning, "notifications", text, error) },
+  ).also { notices -> noticesMade = notices }
+
   val background = BackgroundBackup(
     scope, backup, sessions, device, sync, conditions, AndroidJobs(app) { text, error -> log.write(LogLevel.Warning, "background", text, error) },
     object : BackupNotifier {
@@ -644,6 +674,7 @@ class AppCore(
       }
     },
     log = { text, error -> log.write(LogLevel.Warning, "background", text, error) },
+    also = { galleryNotices.run() },
   ).also { it.start() }
 
   val screens = BackupScreens(scope, sessions, backup, background, device, sync, connection.link)
@@ -665,6 +696,16 @@ class AppCore(
       notifications.follow(scope, backup, background, chosen, foreground.state)
     }
     scope.launch { connection.link.map { it?.address }.distinctUntilChanged().collect { conditions.checkLocalNetwork(connection.isLocal()) } }
+    // In the foreground too, a while apart; and at once when the server turns out to have them.
+    scope.launch(Dispatchers.IO) {
+      var last = 0L
+      merge(foreground.resumes, facts.state.map { Capability.Notifications in it.capabilities() }.distinctUntilChanged().map { }).collect {
+        val now = System.currentTimeMillis()
+        if (now - last < NOTICES_EVERY) return@collect
+        last = now
+        runCatching { galleryNotices.run() }.onFailure { log.write(LogLevel.Warning, "notifications", "run", it) }
+      }
+    }
     // Nobody announces that a permission or a restriction changed.
     scope.launch {
       merge(foreground.resumes, background.running.map { }).collect {

@@ -36,6 +36,8 @@
 --   * Library Cleanup progress: keep decisions (cleanup_decision), reviewed
 --     dates (cleanup_day_review) and quality-analysis scores (asset_quality,
 --     asset_job_status_gallery.qualityAnalyzedAt)
+--   * Mobile notification settings, registered phones, and the notifications
+--     Gallery wrote into the web's bell
 --
 -- Assets you uploaded through Gallery are preserved as long as they are stored
 -- in Immich-native rows (asset, asset_exif, asset_face, etc.). If an asset
@@ -617,6 +619,11 @@ DELETE FROM "session_sync_checkpoint"
     'SharedSpacePersonFaceV1', 'SharedSpacePersonV1'
  );
 
+-- Gallery's mobile notifications (specs/2026-12-14-mobile-notifications-design.md).
+-- They sit in upstream's notification table as Custom rows with data.gallery;
+-- Immich would show them in the bell with a title and no way to open them.
+DELETE FROM "notification" WHERE "data" ? 'gallery';
+
 -- -----------------------------------------------------------------------------
 -- 1. Drop Gallery-only triggers on Immich-native tables.
 --
@@ -775,6 +782,11 @@ DROP TABLE IF EXISTS "asset_data_saver_video" CASCADE;
 -- Best frames of video faces. The faces stay in asset_face; the <assetId>_faces/
 -- folders stay in the thumbnails folder, where Immich never reads them.
 DROP TABLE IF EXISTS "asset_face_video_frame" CASCADE;
+-- Mobile notifications: registered phones, settings and producer state. The
+-- per-space settings went with shared_space_member above.
+DROP TABLE IF EXISTS "notification_device" CASCADE;
+DROP TABLE IF EXISTS "notification_preference" CASCADE;
+DROP TABLE IF EXISTS "notification_state" CASCADE;
 
 -- -----------------------------------------------------------------------------
 -- 3. Drop Gallery-only functions.
@@ -1311,6 +1323,8 @@ DELETE FROM "kysely_migrations"
   '1801300000000-AddPersonIdentityManualLink',
   '1801400000000-AddSpacePersonMetadataAuthor',
   '1801500000000-AddSpacePeopleSync',
+  '1801600000000-AddNotificationTables',
+  '1801700000000-AddSpaceMemberNotifyColumns',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
   -- renumbered off 1793000000000 when fork PR #1060 took that timestamp, but rolling RC instances
   -- had already recorded the pre-rename name. Drop that row too, or upstream's migrator aborts
@@ -1431,6 +1445,7 @@ BEGIN
        'person_pet',
        'person_group_split', 'person_group_split_share', 'person_group_split_person',
        'cleanup_decision', 'cleanup_day_review', 'asset_quality',
+       'notification_device', 'notification_preference', 'notification_state',
        'gallery_migrations', 'gallery_migrations_lock'
      );
   IF fork_tables_left > 0 THEN

@@ -283,6 +283,9 @@ targets:
       - { package: GalleryKit, product: FeatureBackup }
       - { package: GalleryKit, product: GalleryStrings }
       - { package: GalleryKit, product: UIDesign }
+      # NoticeTests: Gallery's notifications posted through the simulator's own notification center.
+      - { package: GalleryKit, product: CoreREST }
+      - { package: GalleryKit, product: FeatureSettings }
     info:
       path: SimulatorTests/Host/Info.plist
       properties:
@@ -325,6 +328,18 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: de.opennoodle.gallery.photo-tests.keychain
         GENERATE_INFOPLIST_FILE: YES
         SUPPORTED_PLATFORMS: iphonesimulator
+  # Gallery's notifications end to end: the app's calls against a real server (GNA_TESTSERVERS, gallery-android/tools/testserver.sh)
+  # and what the simulator's notification center then shows.
+  NoticeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [SimulatorTests/NoticeTests]
+    dependencies: [{ target: PhotoLibraryHost }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.opennoodle.gallery.photo-tests.notices
+        GENERATE_INFOPLIST_FILE: YES
+        SUPPORTED_PLATFORMS: iphonesimulator
   PromptTests:
     type: bundle.ui-testing
     platform: iOS
@@ -337,8 +352,8 @@ targets:
         SUPPORTED_PLATFORMS: iphonesimulator
 schemes:
   PhotoLibrary:
-    build: { targets: { PhotoLibraryHost: all, PhotoLibraryTests: [test], KeychainTests: [test], PromptTests: [test] } }
-    test: { targets: [PhotoLibraryTests, KeychainTests, PromptTests] }
+    build: { targets: { PhotoLibraryHost: all, PhotoLibraryTests: [test], KeychainTests: [test], PromptTests: [test], NoticeTests: [test] } }
+    test: { targets: [PhotoLibraryTests, KeychainTests, PromptTests, NoticeTests] }
   GalleryPreview:
     build: { targets: { GalleryPreview: all } }
     run: { config: Debug }

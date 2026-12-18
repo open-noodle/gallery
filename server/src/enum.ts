@@ -1113,6 +1113,13 @@ export enum JobName {
   // Shared Space Bulk Operations
   SharedSpaceBulkAddAssets = 'SharedSpaceBulkAddAssets',
 
+  // Mobile notifications: the debounced new-photos pass of one space
+  SpaceNewAssetsNotify = 'SpaceNewAssetsNotify',
+  // Mobile notifications: the daily memory and cleanup producers, and retention of their rows
+  MemoryNotify = 'MemoryNotify',
+  CleanupNotify = 'CleanupNotify',
+  NotificationRetention = 'NotificationRetention',
+
   // Shared Space Album Grant Reconciliation
   SharedSpaceAlbumGrantReconcile = 'SharedSpaceAlbumGrantReconcile',
   // L8: low-frequency nightly backstop — reconciles every album with a live grant, making the

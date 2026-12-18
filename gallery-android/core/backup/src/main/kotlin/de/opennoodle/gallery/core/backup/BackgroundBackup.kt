@@ -102,6 +102,8 @@ class BackgroundBackup(
   private val wait: suspend (millis: Long) -> Unit = { delay(it) },
   private val steps: Steps = Steps { },
   private val log: (String, Throwable?) -> Unit = { _, _ -> },
+  /** What else a periodic run does, once its backup is over: the app's notifications. */
+  private val also: suspend (RunKind) -> Unit = { },
 ) {
   private val journal = engine.journal
   private val active: Session? get() = (sessions.state.value as? SessionState.Active)?.session
@@ -186,6 +188,7 @@ class BackgroundBackup(
         ready.await()
         steps.at("$kind started")
         again = if (kind == RunKind.NewPhotos) newPhotos() else execute(kind, running)
+        if (kind == RunKind.Periodic || kind == RunKind.Charging) guarded("what else runs") { also(kind) }
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {

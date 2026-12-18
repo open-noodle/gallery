@@ -115,6 +115,15 @@ class ServerFactsTest {
   }
 
   @Test
+  fun `notifications are there where the server says so, and absent on older servers and stock Immich is no`() {
+    fun has(value: Boolean?) = Capability.Notifications in ServerFacts(ServerVersion(5, 12, 0), ServerFeatures(galleryNotifications = value)).capabilities()
+    assertTrue(has(true))
+    assertFalse(has(false))
+    assertFalse(has(null))
+    for (server in listOf("gallery-5.11.1", "gallery-5.2.0", "immich-3.4.2")) assertFalse(server, Capability.Notifications in can(server))
+  }
+
+  @Test
   fun `Spatial Scene is there while the administrator has it on, and absent on older servers and stock Immich is no`() {
     fun has(value: Boolean?) = Capability.SpatialScene in ServerFacts(ServerVersion(5, 11, 1), ServerFeatures(spatialScene = value)).capabilities()
     assertTrue(has(true))

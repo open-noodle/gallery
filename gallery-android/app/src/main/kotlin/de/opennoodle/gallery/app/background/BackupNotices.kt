@@ -22,6 +22,8 @@ import de.opennoodle.gallery.feature.backup.Said
 import de.opennoodle.gallery.feature.backup.Told
 import de.opennoodle.gallery.feature.backup.detail
 import de.opennoodle.gallery.feature.backup.isOver
+import de.opennoodle.gallery.feature.backup.isWanted
+import de.opennoodle.gallery.feature.backup.tellsCompleted
 import de.opennoodle.gallery.feature.backup.notice
 import de.opennoodle.gallery.feature.backup.sentence
 import de.opennoodle.gallery.feature.backup.staleNotice
@@ -52,7 +54,12 @@ class BackupNotices(
   private val turn = Mutex()
 
   fun follow(scope: CoroutineScope, tasks: TaskProgressStore, background: BackgroundBackup) {
-    scope.launch(Dispatchers.IO) { engine.finished.collect { look() } }
+    scope.launch(Dispatchers.IO) {
+      engine.finished.collect { result ->
+        look()
+        if (!result.continues && tellsCompleted(result.uploaded, settings.value.notifications.backupCompleted, visible.value)) completed(result.uploaded)
+      }
+    }
     // Seen, or put right: what was shown goes.
     scope.launch(Dispatchers.IO) { visible.collect { if (it) look() } }
     scope.launch(Dispatchers.IO) {
@@ -81,8 +88,19 @@ class BackupNotices(
   private suspend fun look() = turn.withLock {
     val now = screens.now()
     if (isOver(now, told)) clear()
-    notice(now, told, visible.value)?.let { tell(it, it.said(), PROBLEM) }
+    notice(now, told, visible.value)?.takeIf { it.isWanted(settings.value.notifications.backupFailed) }?.let { tell(it, it.said(), PROBLEM) }
     Unit
+  }
+
+  /** "Backup completed": once a run is over, how many it backed up. Quiet when it says so again. */
+  private fun completed(uploaded: Int) {
+    val strings = strings()
+    val text = strings.get(S.backup_say_some, "count" to uploaded)
+    manager.notify(
+      COMPLETED,
+      builder(NoticeChannel.Completed, SHOW).setContentTitle(strings.get(S.notify_kind_backup_completed)).setContentText(text)
+        .setCategory(Notification.CATEGORY_STATUS).setAutoCancel(true).setOnlyAlertOnce(true).build(),
+    )
   }
 
   /** No upload may end to tell of it: every job goes with the session. */
@@ -134,6 +152,7 @@ class BackupNotices(
     const val SHOW_FAILED = "de.opennoodle.gallery.app.SHOW_FAILED"
     private const val PROBLEM = 3
     private const val UPLOADS = 4
+    private const val COMPLETED = 5
     private const val TOLD = "told"
     private const val EVERY = 1_000L
   }

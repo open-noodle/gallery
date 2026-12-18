@@ -33,12 +33,15 @@ struct AppBase: Sendable {
   let vault: KeychainVault
   /// The system's half of background backup: its tasks are registered before the app has finished launching.
   let system: SystemBackground
+  /// Gallery's notifications as iOS shows them: their categories are registered before launching ends too.
+  let notices: SystemNotices
   /// In the language of the app's start.
   let strings: Strings
 
   init(strings: Strings) {
     self.strings = strings
     system = SystemBackground(strings: strings)
+    notices = SystemNotices(strings: strings)
     log = FileLog(folder: Self.folder.appendingPathComponent("log"), redactor: redactor)
     reports = SystemReports(folder: Self.folder.appendingPathComponent("log/system"), redactor: redactor)
     reporting = SystemReporting(reports)
@@ -111,6 +114,8 @@ final class AppCore: Sendable {
   /// in a notification. Asks for no permission: backup does.
   let downloadList: DownloadsModel
   let memories: LiveMemories
+  /// Gallery's notifications: posted in the background runs and at each start in front, answered by `NoticeDelegate`.
+  let notices: LiveNotices
   let backup: BackupEngine
   let system: SystemBackground
   let background: BackgroundBackup
@@ -264,7 +269,16 @@ final class AppCore: Sendable {
       },
       log: LogBook(log, stored, reports: base.reports, about: AppBase.about), app: appSettings, pictures: library.caches
     )
-    settings.notifications = .system
+    var noticeParts = LiveNotices.Parts(
+      sessions: sessions, facts: facts.state, cache: cache, transport: { connection.transport($0) }, system: base.notices,
+      times: { appSettings.value.noticeTimes }
+    )
+    noticeParts.log = { what, error in log.warning("notifications", what, error) }
+    let notices = LiveNotices(noticeParts)
+    self.notices = notices
+    // Everything it posted goes with the session.
+    endLater.add(notices.endHook())
+    settings.notifications = .system(notices)
     settings.addresses = addresses
     settings.wifi = await MainActor.run { WifiAccess.system }
     settings.link = connection.link
@@ -327,14 +341,30 @@ final class AppCore: Sendable {
     background.start()
     foregroundBackup.start()
     base.system.attach(background)
-    if let widgets {
-      widgets.start(foreground: base.foreground.isUp)
-      background.alsoRun { _ in await widgets.refreshInBackground() }
+    base.system.noticesFollow { appSettings.value }
+    let widgets = widgets
+    widgets?.start(foreground: base.foreground.isUp)
+    // The widgets' photos and Gallery's notifications, side by side in each refresh and processing run.
+    background.alsoRun { _ in
+      async let pictures: Void = widgets?.refreshInBackground() ?? ()
+      await notices.run()
+      await pictures
     }
+    // At each start in front, at each sign-in, and once the server is known to have them: whichever comes last runs.
+    Task { for await up in base.foreground.isUp.values() where up { await notices.run() } }
+    Task { for await state in sessions.state.values() { if case .active = state { await notices.run() } } }
+    Task {
+      for await now in facts.state.values() where now.capabilities.contains(.galleryNotifications) {
+        await notices.run()
+        break
+      }
+    }
+    NoticeDelegate.shared.connect(notices)
     AppDelegate.connect(uploads)
     AppDelegate.connect(shared)
     if case let .active(session) = sessions.state.value { Task { [downloads] in await downloads.begin(session) } }
     Task { @MainActor [downloadList] in await downloadList.run() }
+    NoticeAsking.run(self)
   }
 }
 
