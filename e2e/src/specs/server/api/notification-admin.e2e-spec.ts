@@ -17,7 +17,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 //   - Create-side DTO validation (missing title, missing userId, malformed UUID)
 //   - Template render happy path (welcome, album-invite, album-update)
 //   - test-email failure mode (bogus SMTP) — pins the BadRequestException
-//     'Failed to verify SMTP configuration' branch
+//     'Failed to verify SMTP configuration: <cause>' branch
 //
 // The test-email success path is NOT covered — it would require a real SMTP
 // server in the e2e stack, which is out of scope.
@@ -169,7 +169,8 @@ describe('/admin/notifications (T37 — content paths)', () => {
           },
         });
       expect(status).toBe(400);
-      expect((body as { message: string }).message).toBe('Failed to verify SMTP configuration');
+      // immich-34179 appends the cause, e.g. `connect ECONNREFUSED 127.0.0.1:1`
+      expect((body as { message: string }).message).toMatch(/^Failed to verify SMTP configuration: /);
     });
   });
 });
