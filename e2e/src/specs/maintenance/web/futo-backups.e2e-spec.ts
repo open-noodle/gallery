@@ -6,7 +6,9 @@ import { asBearerAuth, baseUrl, utils } from 'src/utils';
 
 test.describe.configure({ mode: 'serial' });
 
-test.describe('FUTO Backups', () => {
+// gallery-fork: Gallery hides FUTO Backups (web/src/lib/gallery/futo-backups.ts), so its pages redirect and this
+// upstream spec has nothing to drive.
+test.describe.skip('FUTO Backups', () => {
   let admin: LoginResponseDto;
   let socket: Socket;
 
