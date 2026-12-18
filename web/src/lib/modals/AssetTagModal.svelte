@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tagChangeConfirmationThreshold } from '#lib/constants.ts';
   import { notifyTagAssets } from '#lib/gallery/utils/tag-assets-result.ts';
+  import { othersTagsById, tagPickerOptions, tagWithOwnTags } from '#lib/gallery/utils/tag-picker-resolve.ts';
   import { createMutation, createQuery } from '#lib/queries/client.ts';
   import {
     getAllTagsQuery,
@@ -68,20 +69,30 @@
       return;
     }
 
-    updateAssetTags.mutate([{ assetIds, tagIds, untagIds }], {
-      onSuccess: ({ tagged, taggedCount, untaggedCount }) => {
+    // Gallery: a picked tag of another member resolves to the caller's own tag of that value (tag-picker-resolve.ts)
+    const applyTags = async (ids: string[], ownTagIds: string[]) => {
+      try {
+        const { tagged, taggedCount, untaggedCount } = await updateAssetTags.mutateAsync([
+          { assetIds: ids, tagIds: ownTagIds, untagIds },
+        ]);
         // Gallery: says which assets and tags were skipped (src/lib/gallery/utils/tag-assets-result.ts)
         if (tagged) {
-          notifyTagAssets($t, assetIds, tagged);
+          notifyTagAssets($t, ids, tagged);
         } else if (taggedCount) {
           toastManager.primary($t('tagged_assets', { values: { count: taggedCount } }));
         }
         if (untaggedCount) {
           toastManager.primary($t('removed_tagged_assets', { values: { count: untaggedCount } }));
         }
-        onClose(true);
-      },
-    });
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    if (await tagWithOwnTags(applyTags, assetIds, tagIds, othersTagsById(allTags))) {
+      onClose(true);
+    }
   };
 
   const handleSelect = (option?: ComboBoxOption) => {
@@ -144,9 +155,7 @@
       allowCreate
       disabled={isBusy}
       defaultFirstOption
-      options={allTags
-        .filter((tag) => !fullTagIds.has(tag.id))
-        .map((tag) => ({ id: tag.id, label: tag.value, value: tag.id }))}
+      options={tagPickerOptions(allTags.filter((tag) => !fullTagIds.has(tag.id)))}
       placeholder={$t('search_tags')}
       forceFocus={isReady && assignedCounts.size === 0}
     />

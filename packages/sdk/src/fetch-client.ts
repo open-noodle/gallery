@@ -1781,6 +1781,8 @@ export type AssetResponseDto = {
     /** Owner user ID */
     ownerId: string;
     people?: PersonResponseDto[];
+    /** IDs of the tags on this asset that the caller owns and so may remove from it. Present only on single-asset reads outside shared links; absent from list responses. */
+    removableTagIds?: string[];
     /** Resolved space ID (when server auto-detects space context) */
     resolvedSpaceId?: string;
     /** Whether the viewer offers Spatial Scene for this photo: it has a depth map and the admin offers it on every photo, or the photo counts as suitable. Present only on single-asset reads. */

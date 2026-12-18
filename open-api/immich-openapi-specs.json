@@ -35261,6 +35261,13 @@
             },
             "type": "array"
           },
+          "removableTagIds": {
+            "description": "IDs of the tags on this asset that the caller owns and so may remove from it. Present only on single-asset reads outside shared links; absent from list responses.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "resolvedSpaceId": {
             "description": "Resolved space ID (when server auto-detects space context)",
             "type": "string"
