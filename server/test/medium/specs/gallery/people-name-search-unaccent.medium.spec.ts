@@ -176,10 +176,10 @@ describe('people name searches ignore diacritics', () => {
 
     it('counts the space person in the header figures', async () => {
       const counts = await context.spaces.countPersonsBySpaceId(world.space.id, { name: 'roz', petsEnabled: true });
-      expect(Number(counts.total)).toBe(1);
+      expect(counts.total).toBe(1);
 
       const statistics = await context.spaces.getPeopleFaceStatisticsBySpaceId(world.space.id, { name: 'roz' });
-      expect(Number(statistics.assignedVisibleFaceCount)).toBe(1);
+      expect(statistics.assignedVisibleFaceCount).toBe(1);
     });
 
     it('still escapes pattern characters', async () => {
