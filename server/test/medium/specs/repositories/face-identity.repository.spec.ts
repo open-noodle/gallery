@@ -71,7 +71,7 @@ const seedSortLibrary = async (ctx: ReturnType<typeof setup>['ctx'], sut: FaceId
 
 /** The names on each page of two, as `getAccessiblePeople` returns them. */
 const listSortedPages = async (sut: FaceIdentityRepository, userId: string, sortBy?: 'name' | 'photoCount') => {
-  const pages: Array<Array<string | undefined>> = [];
+  const pages: Array<Array<string | null>> = [];
   for (let page = 1; page <= 3; page++) {
     const result = await sut.getAccessiblePeople(userId, {
       withHidden: false,
