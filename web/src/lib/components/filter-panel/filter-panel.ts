@@ -110,6 +110,8 @@ export interface FilterSuggestionsResponse {
   mediaTypes: string[];
   hasUnnamedPeople: boolean;
   hasFavorites: boolean;
+  /** A member shares favorites in scope, on a surface that offers them (specs/2026-12-05-shared-favorites-design.md). */
+  hasSharedFavorites?: boolean;
   hasAssetsInAlbum: boolean;
   hasAssetsNotInAlbum: boolean;
 }
@@ -169,6 +171,8 @@ export interface FilterState {
   rating?: number;
   mediaType: 'all' | 'image' | 'video';
   isFavorite?: boolean;
+  /** With `isFavorite: true`: also the favorites members share with a space (the "Shared favorites" chip). */
+  sharedFavorites?: boolean;
   isNotInAlbum?: boolean;
   isInAlbum?: boolean;
   sortOrder: 'asc' | 'desc' | 'relevance';
@@ -420,6 +424,7 @@ export function clearFilters(state: FilterState): FilterState {
     rating: undefined,
     mediaType: 'all',
     isFavorite: undefined,
+    sharedFavorites: undefined,
     isNotInAlbum: undefined,
     isInAlbum: undefined,
     dateAfter: undefined,

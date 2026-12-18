@@ -206,6 +206,7 @@ void expectOptionsEqualFixtures(SearchOptions options, String prefix) {
       'hasPeople': a.hasPeople,
       'hasPlaces': a.hasPlaces,
       'hasRatings': a.hasRatings,
+      'hasSharedFavorites': a.hasSharedFavorites,
       'hasTags': a.hasTags,
       'hasVideos': a.hasVideos,
     },

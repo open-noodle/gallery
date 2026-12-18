@@ -114,7 +114,7 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
         hasPlaces = strings(r["countries"]).isNotEmpty(), hasCameras = strings(r["cameraMakes"]).isNotEmpty(),
         hasRatings = (r["ratings"] as? JsonArray).orEmpty().isNotEmpty(), hasImages = "IMAGE" in types, hasVideos = "VIDEO" in types,
         hasFavorites = r.bool("hasFavorites") == true, hasAssetsInAlbum = r.bool("hasAssetsInAlbum") == true,
-        hasAssetsNotInAlbum = r.bool("hasAssetsNotInAlbum") == true,
+        hasAssetsNotInAlbum = r.bool("hasAssetsNotInAlbum") == true, hasSharedFavorites = r.bool("hasSharedFavorites") == true,
       ),
       people = r.rows("people").mapNotNull { person ->
         val id = person.text("id") ?: return@mapNotNull null
@@ -314,6 +314,7 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
             it.bool("hasAssets") == true, it.bool("hasPeople") == true, it.bool("hasTags") == true, it.bool("hasPlaces") == true,
             it.bool("hasCameras") == true, it.bool("hasRatings") == true, it.bool("hasImages") == true, it.bool("hasVideos") == true,
             it.bool("hasFavorites") == true, it.bool("hasAssetsInAlbum") == true, it.bool("hasAssetsNotInAlbum") == true,
+            it.bool("hasSharedFavorites") == true,
           )
         },
         total = r.int("total"),

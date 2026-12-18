@@ -34,12 +34,9 @@
 </script>
 
 {#if management}
-  <div
-    class="mb-4 flex flex-col gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-800"
-    data-testid="member-permission-settings"
-  >
+  <div class="flex flex-col gap-3" data-testid="member-permission-settings">
     <div class="flex items-center justify-between gap-3">
-      <Text size="small" fontWeight="medium">{$t('spaces_editors_can_add_members')}</Text>
+      <Text size="small" fontWeight="medium" color="primary">{$t('spaces_editors_can_add_members')}</Text>
       <Field class="w-48 shrink-0">
         <Select
           value={toChoice(management.editorsCanAddMembers)}
@@ -49,7 +46,7 @@
       </Field>
     </div>
     <div class="flex items-center justify-between gap-3">
-      <Text size="small" fontWeight="medium">{$t('spaces_editors_can_change_roles')}</Text>
+      <Text size="small" fontWeight="medium" color="primary">{$t('spaces_editors_can_change_roles')}</Text>
       <Field class="w-48 shrink-0">
         <Select
           value={toChoice(management.editorsCanChangeRoles)}

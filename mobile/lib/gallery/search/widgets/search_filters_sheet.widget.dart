@@ -69,19 +69,38 @@ class SearchFiltersSheet extends ConsumerWidget {
     final notifier = ref.read(searchStateProvider.notifier);
     final minRating = filters.minRating;
     final text = filters.text;
+    // Shared favorites (specs/2026-12-05-shared-favorites-design.md): three choices once someone shares theirs with me
+    // here, the switch otherwise. Kept while selected, so it can be changed back.
+    final sharedFavorites =
+        scope.offersSharedFavorites &&
+        (scopeAvailability?.hasSharedFavorites == true || filters.favorites == SearchFavorites.shared);
     final specs = <_SectionSpec>[
       _SectionSpec(
         name: SearchSection.favorites.name,
         label: context.t.search_mode_favorites_only,
+        title: sharedFavorites ? context.t.favorites : null,
         active: filters.favoritesOnly,
         state: stateOf(SearchSection.favorites),
-        body: () => _Switch(
-          key: const Key('search-filter-favorites'),
-          icon: Icons.favorite_rounded,
-          label: context.t.search_mode_favorites_only,
-          value: filters.favoritesOnly,
-          onChanged: notifier.setFavoritesOnly,
-        ),
+        body: () => sharedFavorites
+            ? _Segmented<SearchFavorites>(
+                keyPrefix: 'search-filter-favorites',
+                name: (value) => value.name,
+                selected: filters.favorites,
+                onSelected: notifier.setFavorites,
+                // Short labels under the Favorites title: "Shared favorites" does not fit a third of a phone.
+                options: [
+                  (SearchFavorites.all, context.t.all, null),
+                  (SearchFavorites.mine, context.t.search_mode_favorites_mine, null),
+                  (SearchFavorites.shared, context.t.search_mode_favorites_shared, null),
+                ],
+              )
+            : _Switch(
+                key: const Key('search-filter-favorites'),
+                icon: Icons.favorite_rounded,
+                label: context.t.search_mode_favorites_only,
+                value: filters.favoritesOnly,
+                onChanged: notifier.setFavoritesOnly,
+              ),
       ),
       _SectionSpec(
         name: SearchSection.mediaType.name,

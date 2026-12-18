@@ -38,6 +38,7 @@
         "hasPeople": false,
         "hasPlaces": true,
         "hasRatings": false,
+        "hasSharedFavorites": false,
         "hasTags": false,
         "hasVideos": true
       },

@@ -24,6 +24,7 @@ const emptyOptions: SearchOptionsResult = {
     hasImages: false,
     hasVideos: false,
     hasFavorites: false,
+    hasSharedFavorites: false,
     hasAssetsInAlbum: false,
     hasAssetsNotInAlbum: false,
   },
@@ -269,6 +270,11 @@ describe(GallerySearchService.name, () => {
       [{ albumIds: [newUuid()], spaceId: newUuid() }, 'Cannot use albumId with spaceId'],
       [{ spaceId: newUuid(), withSharedSpaces: true }, 'Cannot use both spaceId and withSharedSpaces'],
       [{ spacePersonIds: [newUuid()] }, 'spacePersonIds requires spaceId'],
+      [{ withSharedFavorites: true }, 'withSharedFavorites requires isFavorite=true'],
+      [
+        { withSharedFavorites: true, isFavorite: false, query: 'beach' },
+        'withSharedFavorites requires isFavorite=true',
+      ],
     ])('rejects %o', async (dto, message) => {
       await expect(sut.getSearchOptions(auth, dto)).rejects.toThrow(new BadRequestException(message));
       expect(mocks.smartFacet.getSearchOptions).not.toHaveBeenCalled();
@@ -398,6 +404,19 @@ describe(GallerySearchService.name, () => {
         'timeline',
         expect.objectContaining({ isFavorite: true, userId: auth.user.id }),
       );
+    });
+
+    it('keeps the favourites probe to my own hearts under Shared favorites; the results request carries them', async () => {
+      await sut.getSearchOptions(auth, {
+        withSharedSpaces: true,
+        visibility: AssetVisibility.Timeline,
+        isFavorite: true,
+        withSharedFavorites: true,
+      });
+
+      expect(browse().timeline).toMatchObject({ isFavorite: true, withSharedFavorites: true });
+      expect(browse().favorites).toMatchObject({ isFavorite: true });
+      expect(browse().favorites.withSharedFavorites).toBeUndefined();
     });
 
     it('passes every filter through in the timeline vocabulary', async () => {

@@ -4,6 +4,7 @@ import type { TimeBucketDto } from 'src/dtos/time-bucket.dto.js';
 import { AssetVisibility, Permission, TimeBucketSize } from 'src/enum.js';
 import type { GalleryBaseService } from 'src/gallery/services/gallery-base.service.js';
 import { isFavoritesAcrossScope } from 'src/gallery/utils/favorites-scope.js';
+import { requireFavoriteFilterForSharedFavorites } from 'src/gallery/utils/shared-favorites.js';
 import type { AccessRepository } from 'src/repositories/access.repository.js';
 import type { TimeBucketOptions } from 'src/repositories/asset.repository.js';
 import type { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
@@ -57,6 +58,8 @@ export const galleryTimeBucketChecks = async (access: AccessRepository, auth: Au
   }
 
   rejectSharedLinkFavoriteFilter(auth, dto.isFavorite);
+
+  requireFavoriteFilterForSharedFavorites(dto);
 
   if (dto.withSharedSpaces) {
     const requestedArchived =

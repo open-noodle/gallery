@@ -20,8 +20,8 @@ import { asBearerAuth, utils } from 'src/utils.js';
 // #1041 slice 14: three `showInTimeline`-shaped toggles exist and are NOT interchangeable
 // (shared-space.dto.ts:108/114/133/169; design doc specs/2026-08-31-space-hide-from-timeline-design.md):
 //   - SPACE-level, member-scoped (`shared_space_member.showInTimeline`, "Hide all space photos from
-//     my timeline" / "Show all space photos in my timeline" on the space page's own "More" overflow
-//     menu) = subtract everything reachable via this space from MY personal /photos timeline. Per
+//     my timeline" / "Show all space photos in my timeline", a switch in the space's Settings tab)
+//     = subtract everything reachable via this space from MY personal /photos timeline. Per
 //     viewer; toggling it never touches anyone else's view or the space's own Photos tab.
 //   - ALBUM-level, member-scoped (`shared_space_album_hidden`, "Hide this album from my timeline" /
 //     "Show this album in my timeline" on every member's card/row menu) = same subtraction, scoped
@@ -100,9 +100,8 @@ async function hideSpaceFromMyTimeline(page: Page, spaceId: string): Promise<Loc
       response.request().method() === 'GET' &&
       response.url().endsWith(`/shared-spaces/${spaceId}/timeline-hide-preview`),
   );
-  const overflowMenu = page.getByTestId('space-overflow');
-  await overflowMenu.getByRole('button', { name: 'More' }).click();
-  await overflowMenu.getByRole('menuitem', { name: 'Hide all space photos from my timeline' }).click();
+  await page.goto(`/spaces/${spaceId}/settings`);
+  await spaceTimelineSwitch(page).click();
   await previewResponse;
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
@@ -117,11 +116,13 @@ async function showSpaceOnMyTimeline(page: Page, spaceId: string) {
       response.request().method() === 'PATCH' &&
       response.url().includes(`/shared-spaces/${spaceId}/members/me/timeline`),
   );
-  const overflowMenu = page.getByTestId('space-overflow');
-  await overflowMenu.getByRole('button', { name: 'More' }).click();
-  await overflowMenu.getByRole('menuitem', { name: 'Show all space photos in my timeline' }).click();
+  await page.goto(`/spaces/${spaceId}/settings`);
+  await spaceTimelineSwitch(page).click();
   await patchResponse;
 }
+
+// The space-level member switch, in the space's Settings tab: on = the space's photos are on my timeline.
+const spaceTimelineSwitch = (page: Page) => page.getByRole('switch', { name: 'Show all space photos in my timeline' });
 
 // ALBUM-level member-scoped toggle, HIDE direction: same preview + confirm shape as the space-level
 // switch above, scoped to one album via AlbumHideFromMyTimelineConfirmModal.
@@ -527,8 +528,8 @@ test.describe('Spaces — Albums timeline UI round-trips (S4b)', () => {
     await expectThumbnailVisible(page, asset.id);
   });
 
-  // 10. The confirm dialog states a count, and cancelling changes nothing: no PATCH fires, the menu
-  // item still reads "Hide...", and the photo is still on /photos afterwards.
+  // 10. The confirm dialog states a count, and cancelling changes nothing: no PATCH fires, the switch
+  // is still on, and the photo is still on /photos afterwards.
   test('the hide-from-timeline confirm dialog states a count, and cancelling changes nothing', async ({
     context,
     page,
@@ -543,11 +544,8 @@ test.describe('Spaces — Albums timeline UI round-trips (S4b)', () => {
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toHaveCount(0);
 
-    // Nothing was written: the menu item still reads "Hide...", not "Show...".
-    const overflowMenu = page.getByTestId('space-overflow');
-    await overflowMenu.getByRole('button', { name: 'More' }).click();
-    await expect(overflowMenu.getByRole('menuitem', { name: 'Hide all space photos from my timeline' })).toBeVisible();
-    await page.keyboard.press('Escape');
+    // Nothing was written: the switch is still on.
+    await expect(spaceTimelineSwitch(page)).toBeChecked();
 
     await gotoAndWaitForTimeline(page, '/photos');
     await expectThumbnailVisible(page, asset.id);

@@ -9,6 +9,7 @@ import {
 } from 'src/gallery/dtos/search.dto.js';
 import { SearchOptionsQuery, SearchOptionsResult } from 'src/gallery/repositories/smart-facet.repository.js';
 import { isFavoritesAcrossScope } from 'src/gallery/utils/favorites-scope.js';
+import { requireFavoriteFilterForSharedFavorites } from 'src/gallery/utils/shared-favorites.js';
 import { TimeBucketOptions } from 'src/repositories/asset.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import { requireElevatedPermission } from 'src/utils/access.js';
@@ -60,6 +61,7 @@ export class GallerySearchService extends BaseService {
     if (filters.spacePersonIds?.length && !filters.spaceId) {
       throw new BadRequestException('spacePersonIds requires spaceId');
     }
+    requireFavoriteFilterForSharedFavorites(filters);
     if (filters.visibility === AssetVisibility.Locked) {
       requireElevatedPermission(auth);
     }
@@ -248,10 +250,12 @@ export class GallerySearchService extends BaseService {
     const albumSpaceIds = albumId
       ? await getAlbumSpaceIds({ auth, albumId, repository: this.sharedSpaceRepository })
       : undefined;
-    const build = async (isFavorite: boolean | undefined): Promise<TimeBucketOptions> => ({
+    const build = async (
+      favorite: Pick<TimeBucketOptions, 'isFavorite' | 'withSharedFavorites'>,
+    ): Promise<TimeBucketOptions> => ({
       ...request,
-      isFavorite,
-      ...(await this.resolveViewerScope(auth, 'timeline', { ...request, isFavorite, userId })),
+      ...favorite,
+      ...(await this.resolveViewerScope(auth, 'timeline', { ...request, ...favorite, userId })),
       userIds,
       albumSpaceIds,
       callerId: userId ? auth.user.id : undefined,
@@ -261,9 +265,10 @@ export class GallerySearchService extends BaseService {
     return {
       mode: 'browse',
       callerId: auth.user.id,
-      timeline: await build(request.isFavorite),
-      // #763: the favourites filter resolves its own scope (every member space), so the probe asks that request.
-      favorites: await build(true),
+      timeline: await build({ isFavorite: request.isFavorite, withSharedFavorites: request.withSharedFavorites }),
+      // #763: the favourites filter resolves its own scope (every member space), so the probes ask that request: the
+      // caller's own favourites, and the shared ones on top (see SmartFacetRepository's hasSharedFavorites probe).
+      favorites: await build({ isFavorite: true, withSharedFavorites: undefined }),
       untagged: tagIds === null,
     };
   }
